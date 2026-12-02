@@ -1,0 +1,17 @@
+# Godot
+.godot/
+# builds exportadas
+build/
+# macOS
+.DS_Store
+# ambiente Python das ferramentas
+.venv/
+# fotos de conferência (-- --foto)
+tools/capturas/
+# a godot-cpp é baixada à parte; os objetos saem da compilação
+enxame/godot-cpp/
+enxame/**/*.o
+enxame/**/*.os
+.sconsign.dblite
+# a extensão compilada (o GitHub Actions compila a de cada sistema; fica só o bin/enxame.gdextension)
+bin/libenxame*

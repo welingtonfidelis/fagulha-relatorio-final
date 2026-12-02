@@ -1,0 +1,729 @@
+# Fagulha: Relatório Final
+
+Documento único do projeto: ideia, decisões, desenho do jogo, tecnologia e etapas. Segue o jeito do
+Fagulha (`../fagulha/docs/JOGO-VOO.md`) e do Outpost 7 (`../posto-avancado/docs/POSTO-AVANCADO.md`): uma
+seção por assunto agora e, depois, uma seção nova por data. **A seção mais nova vale.**
+
+O projeto nasceu como "Sonda" (nome provisório). O nome é do usuário, de 2026-12-02.
+
+**Estado (2026-12-02):** GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
+aprovadas pelo usuário ("Sim, escreva o GDD") e as respostas dele às perguntas da primeira versão; o que ainda
+pede resposta está na §24.
+
+## Sumário
+
+1. Ideia (texto do usuário)
+2. Decisões
+3. Pilares
+4. História e mundo
+5. O ciclo de jogo
+6. O robô
+7. As armaduras grandes
+8. A base e os prédios
+9. Coletores e robôs de combate
+10. Recursos e economia
+11. Pesquisa e relatórios
+12. O enxame
+13. Pressão, estágios e o teto da horda
+14. O mapa
+15. Começo, meio e fim da partida
+16. Morte, derrota e saves
+17. Controles
+18. Interface
+19. Arte e som
+20. Tecnologia
+21. O que vem do Fagulha e do Outpost 7
+22. Etapas
+23. Riscos
+24. Em aberto
+
+---
+
+## 1. Ideia (texto do usuário, 2026-12-02)
+
+Mantido como veio.
+
+> um robo chega em uma nave em um novo planeja, enviado pra explorar e enviar informaçoes sobre o planeta
+> para possiveis futuras colonias. Mas o planeta é hostil, com formas de vidas insectoides muito agressivas e
+> que existem aos milhoes. O robo precisa se defender, aumentar a sua base, construir outros robos que trazem
+> recursos que vao ser usados pra aumentar e evoluir ainda mais a base e o proprio robo. Toda melhoria vem de
+> prédios especificos que o robo entra pra ser atualizado, tambem há predios que constroem robos de ataque pra
+> ajudar a base e tambem constroem armaduras maiores e com mais equipamentos que o nosso robo pode entrar e
+> usar. Os inimigos vem em hordas grandes, cada vez maiores e mais fortes (mas com um limite pro jogador ainda
+> ter capacidade de vencer), com variaçao de inimigos voadores, terrestres, residentes, rapidos, etc.
+
+Pedido de tom: "um teor um pouco mais adulto" que o Fagulha.
+
+## 2. Decisões
+
+| Assunto | Decisão | Desde |
+|---|---|---|
+| Motor | Godot 4.7 com GDScript, como o Fagulha | 2026-12-02 |
+| Enxame | Simulação numa **GDExtension em C++**, portando a lógica do Outpost 7. O resto em GDScript (§20) | 2026-12-02 |
+| Projeto | **Pasta nova** (`games/fagulha-relatorio-final/`), copiando o que serve do Fagulha. Não é um modo do Fagulha, que é sossegado de propósito | 2026-12-02 |
+| Câmera | **3ª pessoa de perto**, como no Fagulha. Uma **visão do drone**, de cima, só para construir e dar ordens (§8.1) | 2026-12-02 |
+| Estrutura | **Um mapa grande com final**; depois do final, modo sem fim (§15) | 2026-12-02 |
+| Plataforma | PC: o Bazzite do usuário (RTX 3060 Ti, Ryzen 5 5500, 16 GB, DualSense). Builds de Linux, Windows e Mac. Sem web | 2026-12-02 |
+| Controle | DualSense primeiro; teclado e mouse também | 2026-12-02 |
+| Tom | **Sem exagero, mas não infantil** (palavras do usuário). Violência com peso, sem gore explícito (§19.3) | 2026-12-02 |
+| Nome | **Fagulha: Relatório Final**. Pasta `games/fagulha-relatorio-final/` | 2026-12-02 |
+| Morte do robô | Reconstruir custa metal. **Sem metal para reconstruir, a partida acaba**, como quando o módulo cai (§16) | 2026-12-02 |
+| Visão do drone | **O tempo corre mais devagar** enquanto ela está aberta (§8.1) | 2026-12-02 |
+| Relevo | **Experimentar o Terrain3D** desta vez, se trouxer vantagem (§14.1) | 2026-12-02 |
+| Repositório | **Público** no GitHub, como o Fagulha (§20.8) | 2026-12-02 |
+| Referências | Gênero de The Riftbreaker (base e hordas num planeta) e de Earth Defense Force (insetos gigantes em massa). Nada de nomes, personagens, visual ou história de outro jogo ou filme, como já valeu no Outpost 7 (§A.5 de lá) | 2026-12-02 |
+
+## 3. Pilares
+
+1. **O robô é o herói.** A luta é de ação em 3ª pessoa, com o movimento e o voo do Fagulha. O jogador não
+   comanda de longe: ele está no meio.
+2. **A base é a vida.** Tudo o que deixa o robô mais forte sai de um prédio. Perder a base é perder o jogo.
+3. **A horda é o clima.** Milhares de insetos de uma vez, com tipos que pedem respostas diferentes. Ela
+   cresce, mas tem teto (§13).
+4. **O planeta responde.** Explorar e transmitir é a missão e é o que faz o jogo andar. Cada relatório
+   enviado muda o planeta e a história.
+
+**O que não entra:** multiplayer, mapa procedural, comando de RTS com seleção em caixa, vários planetas,
+versão web.
+
+## 4. História e mundo
+
+Rascunho para orientar arte e progressão. Os detalhes se decidem depois (§24).
+
+**O nome liga este jogo ao Fagulha.** No Fagulha, o Faísca passou o que sabia para um corpo novo, "como a
+fagulha que salta de um fogo e acende outro". Aqui a mesma ideia vira regra de jogo: cada corpo que o módulo
+reconstrói é uma fagulha nova da mesma mente (§16). Se a sonda **é** o robô do Fagulha, mandado para longe,
+ou só herda o nome, fica em aberto (§24).
+
+- **A sonda.** Um robô de 1,2 m chega num módulo de pouso. A missão: mapear o planeta e transmitir para uma
+  nave-colônia que ainda está a caminho, com gente dormindo a bordo. Os relatórios dela vão decidir se e onde
+  a colônia pousa.
+- **Ela não é a primeira.** É a sétima. As seis anteriores pararam de transmitir. Os destroços delas estão
+  espalhados pelo mapa e guardam registros, como os cristais de memória do Fagulha: cada uma conta como caiu.
+- **O enxame.** Insetoides de muitos tamanhos, aos milhões, debaixo da terra. Os relatórios vão revelando que
+  eles são um organismo só, ligado por uma colmeia, e que ele reage à extração: quanto mais a base cava e faz
+  barulho, mais ele responde (§13).
+- **O final.** A sonda carrega a transmissão final e aguenta a última horda enquanto ela sobe. O conteúdo é
+  escolha do jogador: "venham" ou "não venham". Os dois finais são legítimos; nenhum é o certo.
+- **O robô sabe que é descartável.** Quando o corpo cai, o módulo reconstrói outro e carrega a última cópia da
+  mente (§16). Isso dá tom sem precisar de cena: a sonda conta as próprias mortes nos relatórios.
+
+## 5. O ciclo de jogo
+
+### 5.1 Três escalas
+
+| Escala | O que o jogador faz |
+|---|---|
+| Segundos | Mira, atira, voa, desvia, sacode o saltador que grudou, troca de arma, entra e sai da armadura |
+| Um ciclo (12 a 20 min) | Calma → aviso → horda → rescaldo (abaixo) |
+| Horas | Abrir pesquisa com relatórios, subir de estágio (§13), expandir para os anéis de fora do mapa, destruir ninhos, chegar ao final |
+
+### 5.2 O ciclo
+
+1. **Calma** (10 min no primeiro ciclo, depois de 6 a 8 min; números de partida). Explorar, escanear,
+   achar jazidas, construir, mandar coletores, melhorar o robô, atacar um ninho.
+2. **Aviso** (60 s). O radar pega a horda na borda do mapa e mostra de que lado ela vem; a sirene toca. Os
+   coletores precisam voltar. O robô, se estiver longe, voa de volta: a 18 m/s, 1 km leva uns 55 s. O aviso é
+   maior que os 20 s do Outpost 7 porque aqui o jogador está no mapa, não olhando de cima.
+3. **Horda** (de 2 a 5 min). Defender. Ela acaba quando o último inseto morre ou recua.
+4. **Rescaldo** (entra na calma seguinte). As carcaças ficam no chão e viram biomassa se os coletores as
+   recolherem (§10). Consertar muros, contar as perdas.
+
+**Noite.** O dia inteiro dura 30 min de jogo. A horda que cai de noite vem 30% maior, a vista fica curta e os
+holofotes passam a importar.
+
+## 6. O robô
+
+### 6.1 Movimento (do Fagulha)
+
+Tudo o que o robô do Fagulha faz entra como está: andar, correr, pular, pulo duplo, pairar, voo com
+arrancada, freada e mergulho, esquiva, e o calor do motor que enche no voo e apaga o motor a 100%. Valores de
+partida, os do Fagulha (o robô tem 1,2 m): andar 3 m/s, correr 7,5 m/s, voo 18 m/s, arrancada 22 m/s (28 com
+os bocais), calor cheio em uns 3 min de voo reto. (A primeira versão deste doc dizia 2,6 m e 9/30/45 m/s: era
+engano, corrigido na Etapa 0.)
+
+O que muda:
+- **O voo é forte, e por isso tem freio.** O zumbidor (§12) caça quem voa. Voar é a forma de chegar rápido e
+  de ver a horda de cima, não de ficar a salvo no céu.
+- **Esfriar.** No Fagulha, a água esfria o motor. Aqui não há água limpa: esfriam a sombra das cavernas, a
+  chuva e um prédio de recarga na base. Isso se fecha na Etapa 2.
+- **Nado:** fica no código, desligado, até o mapa pedir.
+
+### 6.2 Armas
+
+Do Fagulha vêm a roda de armas (L1), as granadas (R1), a espada de laser, o escudo e as armas: pistola, tiro
+duplo, precisão, rajada, canhão com carga e mísseis com trava. Elas foram feitas para lutar com poucos robôs
+por vez, na Fundição, não com 3 mil insetos. Por isso:
+
+- **Matar insetos fracos tem que ser fácil.** Um tiro de pistola derruba um corredor. O desafio é a massa, não
+  a vida de cada um.
+- **Armas novas, para a massa:**
+  - **lança-chamas:** cone curto, dano em área, esquenta rápido;
+  - **arco elétrico:** o tiro pula de inseto em inseto, até 6;
+  - **morteiro de ombro:** área grande, lento, bom contra a pilha no muro.
+- **Encaixes.** O robô começa com duas armas na roda e ganha encaixes no cilindro (§6.3), até seis.
+- **Munição e calor.** As armas leves só esquentam; as pesadas (mísseis, morteiro, granadas) gastam munição,
+  feita na Forja (§8.2) com metal e biomassa.
+
+### 6.3 Melhorias no cilindro
+
+O robô entra no **cilindro de montagem** (o interior do Fagulha, `interior_cilindro.gd`) e sai melhorado. Os
+braços do teto trocam as peças na frente do jogador. Cada melhoria pede pesquisa (§11) e recursos.
+
+| Linha | O que melhora |
+|---|---|
+| Chassi | vida e blindagem |
+| Motor | tempo de voo, velocidade, decolagem |
+| Dissipador | quanto o voo e as armas esquentam |
+| Encaixes | armas na roda (2 → 6) e o encaixe de ombro |
+| Sensores | alcance do escâner, radar pessoal, quantos alvos o míssil trava |
+| Cópia | custo e tempo de imprimir um corpo novo (§16) |
+
+O corpo modular do Fagulha (`corpo.gd`, `tools/vale/robo_pecas.py`) mostra as melhorias por fora: cada degrau
+de chassi e motor troca peças visíveis.
+
+## 7. As armaduras grandes
+
+O **hangar** fabrica armaduras de 5 a 8 m. O robô entra por trás, a armadura fecha e a câmera se afasta. Ela
+tem vida própria. Quando ela cai, o robô é **ejetado**, com um tranco e o alarme, e volta a lutar a pé. A
+armadura caída fica no chão como sucata: um coletor pode levá-la de volta ao hangar para o conserto, que sai
+mais barato que uma nova.
+
+Classes, nesta ordem de chegada:
+
+| Classe | Tamanho | Papel | Armas | Movimento |
+|---|---|---|---|---|
+| Andador pesado | 6 m | segurar a brecha | metralhadora giratória, foguetes | lento; pisoteia corredores; não voa |
+| Assalto | 5 m | furar a horda | lâminas, lança-chamas | rápido; salto longo com jatos |
+| Cerco | 7 m | virar torre | morteiro, canhão | ancora no chão e vira uma torre que anda |
+| Caça | 6 m | dono do céu | antiaérea, mísseis | voo pleno (a última, no estágio 4) |
+
+- Só uma armadura vestida por vez. O hangar guarda até três prontas.
+- Modelos de partida: `Mech_00` (modular, com armaduras, armas e mochila a jato) e o Animated Mech Pack, em
+  `bibliotecas/`. O jeito de gerar os nossos no Blender, como o `robo_v2.py` do Fagulha, fica para a Etapa 4.
+
+## 8. A base e os prédios
+
+### 8.1 Construir: a visão do drone
+
+- O drone colega do Fagulha vira o **construtor**. Uma tecla (§17) sobe a câmera para a visão dele: de cima,
+  com uma grade de 2 m, o alcance da rede de energia e o custo de cada prédio.
+- Na visão do drone o jogo **não para, mas o tempo corre mais devagar** (decisão do usuário, 2026-12-02; de
+  partida, a 25%, para ajustar jogando). O robô fica parado onde estava, e um inseto ainda pode pegá-lo.
+- Na horda, a visão do drone serve para remendar o muro e mudar ordens com calma, não para fugir da luta: o
+  robô parado é alvo.
+- Construir leva tempo. O drone voa até o lugar e monta. Mais drones construtores vêm por pesquisa.
+- Os prédios só vão onde chega a rede de energia (postes) ou perto do módulo e dos postos avançados.
+- Na mesma visão o jogador dá ordens aos robôs de combate (§9.2).
+
+### 8.2 Os prédios
+
+| Grupo | Prédio | O que faz |
+|---|---|---|
+| Núcleo | **Módulo de pouso** | o centro da base; guarda a cópia da mente; imprime corpos novos. Se cair, a partida acaba (§16) |
+| Energia | Painel solar | barato; rende pouco de noite |
+| | Gerador geotérmico | só em fissuras do mapa; rende sempre, faz muito barulho |
+| | Bateria | guarda a sobra do dia para a noite |
+| | Poste | leva a rede adiante |
+| Extração | Extrator | em cima da jazida de metal; enche um depósito |
+| | Digestor | transforma carcaças em biomassa |
+| Produção | **Cilindro de montagem** | o robô entra e é melhorado (§6.3) |
+| | Forja | armas novas, munição pesada, granadas |
+| | Fábrica de coletores | coletores (§9.1) |
+| | **Fábrica de combate** | robôs de ataque (§9.2) |
+| | **Hangar** | as armaduras grandes (§7) |
+| Pesquisa | **Antena** | transmite os relatórios (§11); a antena maior é o prédio do final |
+| Defesa | Muro e portão | o muro segura e é escalado; o portão abre para os coletores |
+| | Torre leve | metralhadora, barata |
+| | Torre pesada | canhão de área |
+| | Torre antiaérea | só contra voadores |
+| | Lança-chamas de muro | curto alcance, contra a pilha encostada |
+| | Mina e cerca elétrica | baratas, gastam com o uso |
+| | Holofote | de noite, mostra o que está vindo |
+| | Sensor sísmico | avisa onde o escavador vai sair |
+| | Isca de feromônio | puxa a horda para um ponto: vira o caminho do enxame para a zona de matança (§12.3) |
+| Logística | Posto avançado | uma base menor longe do módulo: rede, depósito, conserto |
+
+## 9. Coletores e robôs de combate
+
+### 9.1 Coletores (o ciclo do trabalhador do Outpost 7)
+
+- Andam sozinhos entre os depósitos dos extratores e a base, recolhem carcaças no rescaldo e levam armaduras
+  caídas ao hangar.
+- Na sirene, voltam. Quem demora e fica fora quando a horda cruza o perímetro passa pela **rolagem de
+  pânico** do Outpost 7 (`src/sim/panic.ts`): pela velocidade e pela distância do portão, chega inteiro,
+  chega sem a carga ou é pego. A morte de um coletor é mostrada de perto, com os insetos em cima dele.
+- Ficar com eles fora até o último segundo rende mais. É a aposta do jogador.
+
+### 9.2 Robôs de combate
+
+| Tipo | Papel |
+|---|---|
+| Atirador | barato, fuzil, o grosso da tropa |
+| Chama | lança-chamas, contra a massa de perto |
+| Antiaéreo | contra voadores |
+| Pesado | escudo; segura a brecha |
+| Reparador | conserta muros e prédios durante a horda |
+
+- **Ordens simples:** seguir o robô, segurar este ponto, defender este prédio, voltar à base. Dadas pelas
+  setas do controle (rápido) ou na visão do drone (preciso).
+- **Teto de tropa:** começa em 8 e sobe com pesquisa até uns 40. Mais do que isso vira RTS, e o jogo não é
+  isso.
+- Eles são cenas da Godot (poucos), mas a mira deles pergunta ao enxame quem está perto (§20.4).
+
+## 10. Recursos e economia
+
+| Recurso | De onde vem | Para que serve |
+|---|---|---|
+| Metal | extratores nas jazidas; mais rico nos anéis de fora | quase tudo: prédios, robôs, armaduras, corpos novos |
+| Energia | painéis, geotérmico, baterias | não se carrega: é a rede. Prédio sem energia para |
+| Biomassa | carcaças da horda, pelo digestor | munição pesada, blindagem de quitina, isca de feromônio, consertos de armadura |
+| Dados | escanear lugares, sondas antigas e espécies novas; amostras de ninho | os relatórios (§11), que abrem a pesquisa |
+
+- **Lutar também é economia.** A horda deixa biomassa no chão. Recolher pede coletores no campo, e o campo
+  é perigoso até a próxima sirene.
+- **Explorar também é economia.** Os dados só vêm de ir lá. A pesquisa não anda com a sonda parada na base.
+- Números iniciais ficam para a Etapa 1 e para o balanceador (§20.6).
+
+## 11. Pesquisa e relatórios
+
+- Os dados se juntam e, na antena, viram um **relatório**. Cada relatório enviado abre um degrau de
+  pesquisa: a nave-colônia responde com projetos novos (prédios, armas, melhorias, armaduras).
+- Alguns relatórios são **marcos**: contam uma parte da história e sobem o **estágio** do planeta (§13).
+- O jogador escolhe quando mandar um marco. Isso é o controle de ritmo dele: quem quer firmar a base antes
+  de a horda subir de estágio, espera.
+- A árvore de pesquisa sai na Etapa 2. Ela segue as linhas do cilindro (§6.3), dos prédios (§8.2) e das
+  armaduras (§7).
+
+## 12. O enxame
+
+### 12.1 Espécies
+
+Desenhos nossos, inspirados em insetos de verdade (como no Outpost 7, §C.36 de lá). Cada espécie tem
+silhueta, cor e som próprios, para ser lida no meio da massa. Os números são multiplicadores do corredor. Os
+tamanhos são para o robô de 1,2 m: o corredor bate na cintura dele (a primeira versão media tudo contra um robô
+de 2,6 m; as proporções ficaram).
+
+| Espécie | Tamanho | Vida | Velocidade | Desde o estágio | Papel | Resposta |
+|---|---|---|---|---|---|---|
+| Corredor | 0,6 m | 1× | 1× | 1 | a massa | qualquer arma; área |
+| Saltador | 0,7 m | 0,6× | 1,3× | 1 | bote até 6 m; **gruda no robô** e morde até ele se sacudir (esquiva); pula o muro | esquiva, tropa de perto |
+| Zumbidor | 0,25 m | 0,3× | 1,6× (voa) | 1 (fim) | nuvem pequena que caça quem voa | rajada, arco elétrico, antiaérea |
+| Couraçado | 1,6 m | 3× | 0,55× | 2 | frente blindada, costas fracas; abre brecha no muro | flanquear, canhão, armadura pesada |
+| Cuspidor | 1,2 m | 1,3× | 0,75× | 2 | para a 8 m e cospe ácido: corrói blindagem e prédio | prioridade de mira, precisão |
+| Escavador | 0,7 m | 1× | 1× | 3 | cava e abre um túnel dentro da base, com aviso | sensor sísmico, minas na saída |
+| Bombardeiro | 1 m de asa | 1,5× | 1,2× (voa) | 3 | mergulha nos prédios e estoura | antiaérea, mísseis |
+| Matriz (elite) | 3 m | 25× | 0,4× | 3 | lenta, solta crias enquanto vive | foco do robô, armadura |
+| Colosso (chefe) | 7 a 9 m | — | 0,3× | 4 | um ninho que anda; pontos fracos que brilham | tudo junto |
+
+Quatro delas já existem no Outpost 7, com comportamento e números de partida em
+`posto-avancado/src/sim/config.ts`: o corredor, o saltador, o cuspidor e o besouro (aqui, o couraçado). Os
+números de vida e velocidade da tabela são os de lá.
+
+**Os "residentes".** Além da horda, o mapa tem **ninhos** com bichos que moram ali e não vêm na horda: eles
+guardam as jazidas ricas e as sondas antigas. Destruir um ninho dá amostras (dados) e baixa a pressão (§13).
+
+### 12.2 Comportamento (portado do Outpost 7)
+
+- **Caminho:** um campo de fluxo até a base. O muro tem custo pela vida, então o enxame acha o ponto fraco
+  sozinho.
+- **Bandos:** a horda vem em bandos com líder e flanco, não em fila.
+- **Caçadores:** uma parte da horda vai atrás de prédios de fora do muro.
+- **Pilha no muro:** quem encosta ganha vaga numa pilha que sobe; cheia, o trecho fica passável.
+- **Túnel:** evento com aviso; abre uma saída dentro da base.
+- **Voadores:** novo aqui. Vão em linha reta com desvio, sem o campo do chão. O zumbidor mira o que está no
+  ar; o bombardeiro, os prédios.
+- **O robô é alvo.** Novo aqui: os insetos perto dele o atacam, e o saltador dá o bote nele.
+
+### 12.3 A isca
+
+A isca de feromônio entra no campo de fluxo como um alvo a mais. O enxame vai até ela antes da base. Com ela,
+o jogador monta uma zona de matança. Custa biomassa e dura uma horda.
+
+## 13. Pressão, estágios e o teto da horda
+
+O pedido do usuário: hordas cada vez maiores e mais fortes, **com um limite para o jogador ainda poder
+vencer**. Três peças fazem isso:
+
+1. **Estágio** (de 1 a 5). Sobe quando o jogador envia um relatório marco (§11). Cada estágio tem um **teto**
+   de tamanho de horda e abre espécies novas. **Sem enviar marco, a horda não passa do teto.**
+2. **Crescimento dentro do estágio.** A cada ciclo a horda cresce uns 15% até o teto do estágio.
+3. **Pressão.** Cada prédio faz barulho (extrator, geotérmico e fábricas mais). O barulho total e os ninhos
+   vivos mudam o tamanho da horda entre −20% e +30% e decidem de que lado ela vem. Destruir ninhos baixa a
+   pressão; eles voltam devagar, ciclos depois.
+
+Números de partida (para o balanceador ajustar):
+
+| Estágio | Horda inicial → teto | Entram |
+|---|---|---|
+| 1 | 80 → 600 | corredor, saltador; zumbidor no fim |
+| 2 | → 1.500 | couraçado, cuspidor |
+| 3 | → 3.500 | escavador, bombardeiro, matriz rara |
+| 4 | → 7.000 | elites mais comuns; colosso de tempos em tempos |
+| 5 (final) | horda final: 15.000 em 10 min | todos, em levas |
+
+- Depois do teto, a horda muda a **mistura** (mais elites), não o tamanho.
+- **Vivos ao mesmo tempo:** 12 mil no PC (ajustável por preset). O resto espera numa fila fora da vista e
+  entra conforme os outros morrem. A horda final de 15 mil vem em levas por isso.
+
+## 14. O mapa
+
+- **Feito à mão**, como o Fagulha, com os lugares postos um a um. O relevo vai para o Terrain3D (§14.1).
+- **Uns 2 km de lado.** Menor que a ilha de 3 km do Fagulha, porque a horda precisa atravessá-lo e o robô
+  precisa voltar a tempo no aviso.
+- **Em anéis a partir do pouso.** Perto é calmo e pobre. Longe estão as jazidas ricas, as fissuras
+  geotérmicas, os ninhos e as sondas antigas. No fundo, a colmeia.
+- **Lugares e paisagens (rascunho):** a planície do pouso (rocha ocre e poeira), a mata de fungos que brilham
+  de noite, o pântano ácido, o cemitério de colossos (ossadas antigas, como os gigantes do Fagulha), os
+  destroços das seis sondas e a colmeia.
+- **Clima:** a chuva esfria o motor; tempestade de esporos tira a vista e o radar por um tempo.
+
+### 14.1 Terrain3D
+
+Decisão do usuário (2026-12-02): experimentar o Terrain3D desta vez, se trouxer vantagem e facilitar.
+
+No Fagulha (§77 de lá) o Terrain3D empatou em desempenho e perdeu na aparência, e os custos eram reescrever o
+shader do chão e levar uma extensão compilada em todas as builds. **Aqui esses dois custos quase somem:**
+- o projeto é novo, então não há shader de chão para reescrever: o visual nasce no Terrain3D;
+- o jogo já vai levar uma extensão compilada (o enxame, §20.2), então o caminho das builds com bibliotecas por
+  sistema já tem que existir.
+
+**O que ele traz:** chão com detalhe de 1 a 2 m no mapa todo, níveis de detalhe e colisão prontos, e esculpir
+e pintar no editor. O relevo de partida pode sair de script, como no Fagulha, e entrar no Terrain3D como mapa
+de alturas; o editor fica para os retoques.
+
+**Com o enxame:** a simulação não lê o Terrain3D a cada tick. Ela recebe uma vez uma grade de alturas
+amostrada dele (no Fagulha, amostrar a ilha a cada 2 m levou 0,6 s) e a refaz só se o chão mudar.
+
+**Na Etapa 0** o chão de teste já é um Terrain3D pequeno, com morros. Se ele atrapalhar (build, colisão,
+desempenho no PC), o relevo volta a ser por script e a decisão é registrada aqui.
+
+O addon está em `bibliotecas/terrain3d/Terrain3D_v1.1.0-stable.zip` (MIT, Godot 4.5 a 4.8).
+
+## 15. Começo, meio e fim da partida
+
+- **Começo.** O pouso, curto e jogado: o módulo desce, a sonda sai, o drone acorda. Os comandos se ensinam
+  como na simulação do Fagulha, mas no próprio mapa, durante a primeira calma, que é longa.
+- **Meio.** Ciclos, relatórios, estágios, expansão para os anéis de fora, ninhos.
+- **Fim.** Com o último marco, a antena maior pode ser erguida. Carregar a transmissão final leva 10 min, sob a
+  horda final. Ao terminar, o jogador escolhe o conteúdo (§4).
+- **Depois do fim:** modo sem fim no mesmo mapa, com o estágio 5 e o teto subindo devagar, e um placar de
+  ciclos vencidos.
+- **Duração alvo:** de 10 a 15 h até o final, perto de 40 hordas.
+
+## 16. Morte, derrota e saves
+
+Decisão do usuário (2026-12-02): reconstruir o robô custa metal, e sem metal a partida acaba.
+
+- **O robô morre:** o módulo reconstrói o corpo em 15 s e cobra metal. As armas e as melhorias ficam (estão na
+  cópia). A armadura que ele vestia fica caída onde estava.
+- **Sem metal para reconstruir:** a partida acaba, como quando o módulo cai. O corpo não volta.
+- **O módulo cai:** a partida acaba.
+- **A reserva.** Como gastar o metal todo pode acabar a partida na próxima morte, a interface marca no contador
+  de metal o custo de uma reconstrução. Construir algo que deixa o metal abaixo da marca pede confirmação
+  (proposta; testar na Etapa 1).
+- **O custo** começa baixo e sobe um pouco por estágio; a linha "Cópia" do cilindro (§6.3) o baixa.
+- **Depois da derrota:** volta-se ao save automático do começo da última calma.
+- **Saves:** um automático no começo de cada calma, mais o manual fora da horda. A pasta e o formato são os
+  do Fagulha (`guardado.gd`).
+
+## 17. Controles
+
+Proposta. Tudo o que o Fagulha já faz fica no mesmo botão (`fagulha/scripts/controles.gd`). Lá as quatro
+setas já têm uso: esquerda senta, baixo marca, cima acende a luz, direita liga o escâner. Aqui:
+- **sentar sai** (não combina com o jogo);
+- **a luz acende sozinha** no escuro;
+- as duas setas que sobram viram as ordens rápidas;
+- **a visão do drone vai para o touchpad**, e o mapa passa a ser essa mesma visão, afastada.
+
+| Ação | DualSense | Teclado e mouse |
+|---|---|---|
+| Andar / correr | analógico esquerdo (até o fim corre) | WASD; Shift |
+| Pular; segurar liga o voo | X | Espaço |
+| Esquiva; sacudir o saltador | O | C |
+| Mirar / atirar | L2 / R2 | botão direito / esquerdo |
+| Roda de armas / granada / espada | L1 / R1 / quadrado | R / G / X |
+| Entrar (cilindro, armadura, prédio) | triângulo no chão | E |
+| Mergulho com impacto | triângulo no ar | V |
+| Escâner | seta para a direita | T |
+| Marcar ponto; com tropa perto, "ataquem aqui" | seta para baixo | Q |
+| **Ordem rápida:** seguir / segurar aqui | seta para cima / para a esquerda | 1 / 2 |
+| **Visão do drone** (construir, ordens, mapa) | touchpad | B |
+| Pausa | Options | Esc |
+
+**Na visão do drone:** analógico esquerdo move, direito gira e aproxima, L1/R1 trocam o grupo de prédios, X
+põe, O cancela, triângulo gira o prédio, quadrado desmonta.
+
+## 18. Interface
+
+- **Sempre na tela:** vida e blindagem; calor; arma e munição; recursos no alto; o relógio do ciclo com a
+  direção da próxima horda.
+- **No aviso:** a seta da horda na bússola (a bússola do Fagulha), os coletores que ainda estão fora e a
+  distância deles do portão.
+- **Na horda:** quantos insetos faltam, a vida do módulo, e avisos por figura (como na Fundição do Fagulha):
+  "túnel ao norte", "muro caindo a leste".
+- **Visão do drone:** a grade, a rede de energia, os custos e as tropas com a ordem de cada uma.
+- Letra grande e figuras, como nos menus revistos do Fagulha (§133 de lá).
+
+## 19. Arte e som
+
+### 19.1 Visual
+
+- **Mesma família do Fagulha** (pintado, luz em faixas, névoa), com outra paleta: mais dura e mais fria, céu
+  baço, poeira ocre de dia; de noite, a mata de fungos brilha e a base vira uma ilha de luz.
+- **A base é limpa e humana**, o planeta não. Peças do Modular SciFi MegaKit e do Sci-Fi Essentials Kit
+  (licença Quaternius Standard: repositório privado, como o Fagulha), do Factory Kit do Kenney (CC0) e da
+  KayKit Space Base Bits (CC0).
+- **Insetos:** nossos, feitos no Blender pelo caminho do artista do Fagulha (ficha, folha de silhuetas,
+  bloco, forma, pintura). Para os testes das Etapas 0 e 1, provisórios: a aranha e a vespa do Easy Animated
+  Enemy Pack (CC0) e os aliens do MegaKit.
+
+### 19.2 Som
+
+A sirene, o zumbido da massa chegando (cresce com o número de insetos perto), o estalo de casco partido, o
+alarme da armadura antes da ejeção. O jeito de gerar e gravar sons é o do Fagulha (`tools/gerar_sons.py`,
+créditos em `CREDITOS.md`).
+
+### 19.3 O tom
+
+Decisão do usuário (2026-12-02): "não precisa de exagero, só não quero um jogo infantil".
+
+- **Peso, não gore.** O inseto acertado reage, o casco racha, ele tomba e solta fluido. A carcaça fica no
+  chão até o rescaldo. Sem desmembramento em detalhe nem close gratuito.
+- **Perda de verdade.** O coletor pego some debaixo dos insetos, com o som e o sinal dele apagando no rádio. A
+  câmera não se demora.
+- **O robô se estraga à vista:** blindagem marcada de ácido, faíscas e peças soltando antes de cair.
+- Não há gente no planeta, então não há violência contra pessoas.
+- **Sem cara de jogo infantil:** paleta séria, interface sóbria, sem bichos fofos, sem piada; a história é
+  seca e ambígua (§4).
+
+## 20. Tecnologia
+
+### 20.1 Por que o enxame vai para C++
+
+O Outpost 7 mediu (§A.0 de lá): o mesmo algoritmo de enxame em GDScript ficou **20 a 30 vezes mais lento**
+que em JavaScript. Lá, 20 mil insetos custavam 2 ms por tick em JS. Em GDScript isso não cabe. O resto do jogo
+(robô, prédios, interface, tropa) é pouco e fica em GDScript, aproveitando o Fagulha.
+
+### 20.2 A simulação (GDExtension em C++)
+
+- Uma classe `Enxame` exposta à Godot, com os dados em arrays contínuos (posição, velocidade, espécie, vida,
+  estado, fase), sem um objeto por inseto.
+- Tick fixo de 20 por segundo, numa thread própria. A tela interpola entre ticks.
+- **Campo de fluxo** sobre uma grade do mapa (de partida, 4 m por célula: 500 × 500), refeito só quando um muro
+  cai ou sobe, fatiado entre ticks se pesar.
+- **Hash espacial** de 1 m para separar os vizinhos, com teto de vizinhos por inseto.
+- **Altura do chão** lida de um mapa de alturas passado pela Godot uma vez.
+- **Determinístico** (sem acaso fora do gerador próprio), para o balanceador e os testes.
+- Porta direto do `posto-avancado/src/sim/`: `swarm.ts` (1.375 linhas), `path.ts`, `hash.ts`, `panic.ts`,
+  `rng.ts` e os números de `config.ts`.
+
+### 20.3 O desenho
+
+- **A massa:** um `MultiMesh` por espécie e por nível de detalhe. O C++ escreve o buffer direto no
+  `RenderingServer`. As patas e as asas mexem no vertex shader (como no `bugMesh.ts` do Outpost 7). Sombra de
+  mancha embaixo, sem mapa de sombra.
+- **Os de perto:** os 30 a 60 insetos mais perto da câmera viram cenas completas, com esqueleto, animação de
+  ataque e uma morte com peso (§19.3). Quando se afastam, voltam para a massa. É a camada que dá peso à luta.
+- **Carcaças:** um lote à parte que desbota devagar, até o coletor levar ou o tempo acabar.
+
+### 20.4 Como o resto conversa com o enxame
+
+| Chamada | Quem usa |
+|---|---|
+| `raio(origem, direção, alcance)` → inseto acertado | tiros do robô, das torres e da tropa |
+| `area(centro, raio, dano)` | granada, canhão, morteiro, mina, estouro |
+| `cone(origem, direção, ângulo, alcance, dano)` | lança-chamas |
+| `perto(ponto, raio)` → lista | arco elétrico, espada, mira da tropa, camada de perto |
+| `eventos()` → mordidas, mortes, túneis, pilhas | dano no robô e nos prédios, sons, avisos |
+| `muro(célula, vida)`, `alvo(ponto, peso)` | prédios, muros e a isca mudam o campo |
+
+As torres miram dentro do próprio C++ (hitscan, como no Outpost 7); o GDScript só desenha o tiro.
+
+### 20.5 Orçamento
+
+| Coisa | Alvo |
+|---|---|
+| Vivos ao mesmo tempo | 12 mil no PC (preset baixo: 5 mil) |
+| Quadros | 60 fps em 1080p no PC do usuário, com a horda cheia |
+| Simulação | até 4 ms por tick na thread do enxame |
+| Mac M4 (desenvolvimento) | jogável; números medidos e anotados, sem meta |
+
+A Etapa 0 mede tudo isso antes de qualquer outra coisa.
+
+### 20.6 Testes e balanceador
+
+- Baterias sem janela como as do Fagulha (`-- --teste`).
+- **Balanceador:** o enxame em C++ roda sem janela com bases montadas por bots e um "robô médio" (um atirador
+  com o dano e a mobilidade de um jogador comum). Mede em que ciclo cada bot cai, como o `npm run balance` do
+  Outpost 7. Meta de partida: o bot médio chega ao estágio 4; o bot que só constrói sem lutar cai no 3.
+
+### 20.7 Builds
+
+- A GDExtension é compilada uma vez por sistema: Linux x86_64, Windows x86_64 e Mac universal. No Mac sai
+  local; Linux e Windows pelo GitHub Actions (ou na própria máquina Bazzite, num contêiner).
+- O resto segue o caminho do Fagulha: `export_presets.cfg`, `CREDITOS.md` junto da build, atualização pelo
+  próprio jogo com pacote `.pck` assinado (§171 de lá). A GDExtension não vai no `.pck`: mudou o C++, é
+  build inteira.
+
+### 20.8 Repositório
+
+Público no GitHub, como o Fagulha (decisão do usuário, 2026-12-02: privado só se não houver saída).
+
+- Não há impedimento de licença. Os pacotes "Standard" da Quaternius (Modular SciFi MegaKit, Sci-Fi Essentials
+  Kit) trazem no `License_Standard.txt` a licença CC0 1.0, e o Fagulha já é público com eles. A nota antiga do
+  `bibliotecas/INDICE.md` que pedia repositório privado não vale para esses pacotes.
+- Falta conferir: a licença do `Mech_00` (itch.io), antes de ele entrar na Etapa 4.
+- Criar o repositório no GitHub é um passo do usuário (ou com a autorização dele), quando a Etapa 0 precisar
+  das builds de Linux e Windows.
+
+## 21. O que vem do Fagulha e do Outpost 7
+
+| De lá | Para cá | Trabalho |
+|---|---|---|
+| `fagulha/scripts/armadura.gd` (1.500 linhas) | o robô: movimento, voo, calor | troca `ilha.altura()` pelo mapa novo; depende de `Ajustes`, `Melhorias` e `Arsenal`, que vêm juntos |
+| `armadura_visual.gd`, `corpo.gd`, `tools/vale/robo_pecas.py` | o corpo do robô e as peças | quase direto |
+| `camera_voo.gd` | a câmera | direto |
+| `controles.gd`, `botoes.gd`, `texto_botoes.gd`, `vibra.gd` | DualSense, figuras dos botões, vibração | direto |
+| `scripts/vale/tiro.gd`, `arsenal.gd` | armas, roda, granadas, mísseis | o tiro passa a perguntar ao `Enxame` (§20.4) |
+| `scripts/vale/interior_cilindro.gd` | o cilindro de montagem | troca a única ligação com a `Oficina` |
+| `pausa.gd`, `ajustes.gd`, `qualidade.gd`, `modo_tela.gd`, `carregando.gd`, `guardado.gd`, `som.gd`, `sons.gd`, `atualizacao.gd` | menus, ajustes, saves, som, atualização | direto ou quase |
+| `hud.gd` | a interface | reescrever (está presa à Fundição, às rotas e aos acampamentos); aproveitar a bússola e os avisos por figura |
+| `.claude/agents/` (game designer, level designer, artista 3D) | a equipe | copiar e trocar o jogo, a pasta e as seções |
+| `posto-avancado/src/sim/swarm.ts`, `path.ts`, `hash.ts`, `panic.ts`, `rng.ts`, `config.ts` | o enxame em C++ | porte |
+| `posto-avancado/src/render/bugMesh.ts` | patas no shader | referência |
+| a ideia do `npm run balance` | o balanceador | refazer na Godot |
+
+## 22. Etapas
+
+Cada etapa termina com o usuário jogando no PC e aprovando.
+
+| # | Etapa | Pronto quando |
+|---|---|---|
+| 0 | **Teste técnico.** Projeto novo com o robô, a câmera, os controles e o tiro do Fagulha num chão plano. `Enxame` em C++ com 10 a 20 mil corredores indo até um ponto, desenhados em `MultiMesh`. O robô atira e eles morrem. | Medido no Mac e no PC (fps, ms do tick, vivos). Se o PC não segurar 10 mil a 60 fps, o plano muda para menos insetos e maiores antes de seguir |
+| 1 | **Ciclo mínimo.** Módulo, extrator, coletor, muro, portão, torre leve. Corredor, saltador e zumbidor. Calma → aviso → horda → rescaldo, derrota quando o módulo cai. Visão do drone simples. | Dá para jogar 5 ciclos seguidos e a tensão do aviso aparece |
+| 2 | **Progresso.** Cilindro de montagem, os quatro recursos, dados e relatórios, estágios 1 e 2, couraçado e cuspidor, Forja e as armas da massa. | Uma partida de 2 h tem escolhas de verdade |
+| 3 | **Tropa.** Fábrica de combate, os tipos de robô, as ordens. | A tropa ajuda sem pedir controle miúdo |
+| 4 | **A primeira armadura.** Hangar, andador pesado, entrar, ejetar, sucata e conserto. | Vestir a armadura muda a luta |
+| 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. | O mapa pede expansão |
+| 6 | **O fim.** Sondas antigas e a história, colosso, estágio 5, transmissão final, os dois finais, modo sem fim, balanceador. | Dá para zerar |
+| 7 | **Acabamento.** Arte nossa dos insetos, som, tom adulto, desempenho, builds e créditos. | Versão 1.0 |
+
+## 23. Riscos
+
+| Risco | Como reduzir |
+|---|---|
+| O PC não segura a contagem | A Etapa 0 mede antes de tudo. Menos detalhe longe, teto de vivos por preset, horda total maior que os vivos |
+| GDExtension complica as builds | Montar o caminho das três builds já na Etapa 0, com uma extensão mínima |
+| Escopo: ação + base + tropa + armaduras + enxame | Etapas curtas, cada uma jogável. Tropa e armaduras só depois do ciclo mínimo estar bom |
+| A luta de perto parecer "atirar em grama" | A camada de perto com esqueleto e morte em pedaços, o bote do saltador, o som da massa |
+| O voo deixar tudo fácil | O zumbidor, o calor, a base que precisa do robô no chão |
+| Construir em 3ª pessoa com controle ser chato | A visão do drone com grade, testada já na Etapa 1 |
+| O teto da horda ser furado pelo modo sem fim | No sem fim o teto sobe devagar e o placar é de ciclos, não de vitória |
+| O enxame parecer gosma | Bandos com flanco, variação de tamanho, cor, ritmo e fase (lição do Outpost 7) |
+
+## 24. Em aberto
+
+Respondidas em 2026-12-02 (agora na §2): o tom, o nome, a morte do robô, o tempo na visão do drone, o
+Terrain3D e o repositório.
+
+1. **A história** (§4). O rascunho tem três ideias, e cada uma pede um sim ou não:
+   - a sonda é a sétima enviada; as seis anteriores pararam de transmitir, e os destroços delas pelo mapa
+     contam como cada uma caiu;
+   - o enxame é um organismo só, que reage à extração;
+   - no final, o jogador escolhe o que transmite: "venham" ou "não venham".
+2. **A ligação com o Fagulha** (§4): a sonda é o próprio robô do Fagulha, mandado para longe, ou só herda o
+   nome e a ideia da fagulha que passa de um corpo para outro?
+
+---
+
+## 25. Etapa 0: o teste técnico (2026-12-02, falta o PC)
+
+### 25.1 O enxame em C++
+
+- **Onde fica:** `enxame/src/enxame.h` e `enxame/src/enxame.cpp` (classe `Enxame`), `enxame/SConstruct`,
+  `bin/enxame.gdextension`. O godot-cpp é o da tag `godot-4.5-stable`, clonado em `enxame/godot-cpp` (fora do
+  git; o `.gdignore` da pasta esconde o C++ da Godot). O SCons fica num `.venv` do projeto.
+- **Compilar no Mac:**
+
+  ```bash
+  git clone --depth 1 --branch godot-4.5-stable https://github.com/godotengine/godot-cpp enxame/godot-cpp
+  python3 -m venv .venv && .venv/bin/pip install scons==4.11.1
+  cd enxame && ../.venv/bin/scons platform=macos arch=arm64 target=template_debug
+  ```
+
+  A primeira vez leva 1,5 min (o godot-cpp); depois, 3 s.
+- **O que faz:** campo de fluxo de 8 vizinhos até os alvos (a ladeira custa mais, célula bloqueada não entra),
+  hash espacial de 1,5 m, separação com teto de 12 vizinhos, perseguição do robô a até 22 m, mordida no robô
+  (só se ele estiver a menos de 1,5 m do chão; o raio dele vem de `definir_raio_robo`) e no alvo, fila de
+  saída, carcaças num anel e o desenho direto nos MultiMesh, interpolado entre os passos.
+- **Fila, não tapete.** Quem encosta em outro perde a parte da velocidade que vai contra ele: para e escorrega
+  de lado. Antes disso, o de trás seguia a toda contra o da frente, a separação só desfazia metade, e a massa
+  em volta do robô virava um tapete de dois ou três insetos por lugar (um estouro de 3 m matava 308; agora,
+  uns 150).
+- **O corredor tem 0,6 m** (`especies_[0]`: raio 0,3, escala 0,5). A malha de perto tem 514 triângulos e a de
+  longe, 156; a troca é a 16 m da câmera, com no máximo 1.000 de perto (só esses têm sombra).
+- **Threads:** o movimento roda em 16 lotes no `WorkerThreadPool` da Godot. Cada inseto lê os vizinhos na
+  posição do passo anterior e só escreve a própria vaga, então os lotes não se pisam. O acaso dentro do
+  movimento vem de um ruído sem estado (inseto e número do passo), e o resultado é o mesmo a cada rodada: o
+  teste deu os mesmos acertos e mortos com e sem threads.
+- **Chamadas para o GDScript:** as da §20.4 (`segmento`, `area`, `cone`, `perto`), mais `primeiro` (o
+  primeiro inseto no caminho, sem ferir, para a mira), `tirar_dano_robo`, `tirar_dano_alvo` e os números.
+- **O tiro do robô** (`scripts/tiro.gd`) acha o enxame por `EnxameNo.atual`: a mira para no primeiro inseto
+  da linha (contando a partir do robô, não da câmera); o projétil olha o trecho que andou a cada quadro e some
+  no primeiro inseto (`segmento`, ou `primeiro` e um estouro nas armas de área); o estouro fere em volta
+  (`area`), a espada em arco (`cone`), e a granada estoura ao passar rente a um inseto (`perto`).
+
+### 25.2 Medidas no Mac (M4, sem janela)
+
+`godot --headless --path . -s tools/bench_enxame.gd -- <n>`: n corredores saem de 8 pontos a 230 m, num chão
+de 512 m com morros e um anel de muro com 4 vãos, e vão até o alvo no centro e até o robô; 70 s de jogo.
+
+| Insetos | Atravessando o mapa | Amontoados no fim | Campo de fluxo (256 × 256) |
+|---|---|---|---|
+| 10 mil, sem threads | 1,5 ms por passo | 3,3 ms | 6,5 ms |
+| 20 mil, sem threads | 4,7 ms (pico 27) | 7,0 ms | 6,5 ms |
+| **12 mil, com threads** | **0,4 ms** | **0,9 ms (pico 1,5)** | 6,9 ms |
+| **20 mil, com threads** | **0,8 ms** | **1,4 ms (pico 1,8)** | 6,8 ms |
+
+(As linhas com threads são da segunda rodada, já com o corredor de 0,6 m e a fila.)
+
+- A meta da §20.5 era até 4 ms por passo: com threads, 20 mil ficam em 1,4 ms no pior momento.
+- 2.000 tiros de 60 m pela massa: 13 a 17 ms (7 a 9 µs cada). 200 estouros de 5 m: menos de 0,1 ms.
+- **O campo de fluxo é o que pesa.** 7 ms para 256 × 256 células. O mapa de 2 km com células de 2 m teria
+  1.000 × 1.000 e passaria de 100 ms. Antes da Etapa 5: célula de 4 m no campo (500 × 500), recálculo fora
+  do passo (numa thread, trocando o campo pronto) e só quando um muro cair ou subir.
+
+### 25.3 Em jogo, no Mac (M4, janela de 1600 × 900)
+
+A cena de teste (`scenes/teste.tscn`, `scripts/teste.gd`) agora tem o chão no Terrain3D (512 m, montado em
+0,4 s), o módulo falso no meio, o anel de muro, o enxame e hordas de 1.500 a cada 45 s (`HordaTeste`). O robô
+nasce a 12 m do módulo olhando para fora. Na tela, os números do enxame; H solta a horda grande, J limpa, K
+liga e desliga as automáticas.
+
+`godot --path . --disable-vsync -- --medir --horda=<n>`: a horda inteira sai a 200 m na frente do robô, chega
+em uns 30 s, cerca o robô e enche a base. Imprime a média de cada 5 s e fecha em 75 s com uma foto
+(`tools/capturas/medir_<n>.png`).
+
+| Insetos | Chegando (até 30 s) | Cercando o robô e enchendo a base |
+|---|---|---|
+| 10 mil | 75 fps (o teto da tela) | 75 fps; passo de 0,8 a 1,9 ms |
+| 20 mil (perto a 28 m, até 1.500) | 75 fps | 55 a 58 fps |
+| **20 mil (perto a 16 m, até 1.000)** | **75 fps** | **66 a 68 fps** (14,7 a 15,2 ms); passo de 2,7 a 3,6 ms |
+
+- **O Mac prende o vsync na tela** (75 Hz), mesmo com `--disable-vsync`, e o Metal não mede o tempo da GPU:
+  "75 fps" quer dizer "pelo menos 75". No PC, com Vulkan, as duas medidas valem.
+- Em jogo o passo custa 2 a 3 vezes o do teste sem janela, porque o desenho disputa os núcleos com os lotes.
+- **Pico de 100 a 120 ms aos 60 s**, nas duas primeiras rodadas: era o cochilo do robô parado (`Espera`, do
+  Fagulha), não o enxame. Desligado na medição; no jogo, o robô mordido não deve cochilar.
+- **A foto** (`godot --path . -- --foto`): 1.500 insetos a 20 m do robô, 8 tiros da pistola e um estouro de
+  3 m. Os 8 tiros acertaram 8 insetos; o estouro matou uns 150.
+
+### 25.4 Falta
+
+- **O PC** (Ryzen 5 5500, RTX 3060 Ti, Bazzite): a build para Linux sai do GitHub Actions
+  (`.github/workflows/builds.yml`), que precisa do repositório no GitHub. No PC:
+  `./RelatorioFinal.x86_64 --disable-vsync -- --medir --horda=10000` e depois com 20000. Se 10 mil não
+  passarem de 60 fps, o plano muda (§22).
+- Escolher se o robô fica com 1,2 m (os insetos da §12.1 já foram medidos contra ele) ou cresce para 2,6 m,
+  o que pede uma passada no `ArmaduraVisual` e no `MelhoriasVisual`.

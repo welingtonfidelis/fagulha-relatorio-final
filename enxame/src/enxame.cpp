@@ -1,0 +1,894 @@
+// O enxame (doc §20). Portado da ideia do Outpost 7 (posto-avancado/src/sim/swarm.ts): campo de fluxo até os
+// alvos, hash espacial para separar os vizinhos, fila de saída e carcaças. Aqui o robô também é alvo.
+#include "enxame.h"
+
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/worker_thread_pool.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/core/error_macros.hpp>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <functional>
+#include <limits>
+#include <queue>
+
+using namespace godot;
+
+namespace {
+
+constexpr float PI_F = 3.14159265358979f;
+constexpr float SEM_CAMINHO = std::numeric_limits<float>::infinity();
+constexpr float ALCANCE_MORDIDA = 0.5f; // folga entre a borda do inseto e a do robô para morder
+constexpr float ALVO_PERTO = 3.0f; // a essa distância de um alvo, o inseto para e morde
+constexpr float INTERVALO_MORDIDA = 1.0f;
+constexpr int VIZINHOS_MAX = 12;
+
+double agora_ms() {
+	using namespace std::chrono;
+	return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
+}
+
+float ang_dif(float a, float b) {
+	float d = b - a;
+	while (d > PI_F) {
+		d -= 2.0f * PI_F;
+	}
+	while (d < -PI_F) {
+		d += 2.0f * PI_F;
+	}
+	return d;
+}
+
+// Um inseto no buffer do MultiMesh: girado em Y pelo rumo, com escala, cor e o dado livre do shader.
+inline void escrever(float *o, float x, float y, float z, float head, float s, float r, float g, float b, float c0, float c1, float c2, float c3) {
+	const float c = std::cos(head) * s;
+	const float sn = std::sin(head) * s;
+	o[0] = c;
+	o[1] = 0.0f;
+	o[2] = sn;
+	o[3] = x;
+	o[4] = 0.0f;
+	o[5] = s;
+	o[6] = 0.0f;
+	o[7] = y;
+	o[8] = -sn;
+	o[9] = 0.0f;
+	o[10] = c;
+	o[11] = z;
+	o[12] = r;
+	o[13] = g;
+	o[14] = b;
+	o[15] = 1.0f;
+	o[16] = c0;
+	o[17] = c1;
+	o[18] = c2;
+	o[19] = c3;
+}
+
+} // namespace
+
+Enxame::Enxame() {
+	// Corredor (doc §12.1): a massa. Os outros entram nas etapas seguintes por `definir_especie`.
+	especies_[0] = { 1.0f, 6.0f, 0.3f, 0.5f, 1.0f }; // o corredor: 0,6 m de comprimento, metade da altura do robô
+}
+
+// ------------------------------------------------------------------ montagem
+
+void Enxame::configurar(int max_insetos, int max_perto, int max_carcacas) {
+	max_ = std::max(1, max_insetos);
+	cap_perto_ = std::clamp(max_perto, 0, max_);
+	cap_carc_ = std::max(0, max_carcacas);
+	for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_ }) {
+		v->assign(max_, 0.0f);
+	}
+	esp_.assign(max_, 0);
+	vivo_.assign(max_, 0);
+	hord_.assign(max_, 0);
+	hcel_.assign(max_, 0);
+	carc_.assign(cap_carc_, Carcaca{ 0, 0, 0, 0, 0, 0, 1e9f, 0 });
+	n_ = vivos_ = 0;
+	carc_prox_ = carc_ativas_ = 0;
+	buf_perto_.resize(cap_perto_ * PASSO_BUF);
+	buf_longe_.resize(max_ * PASSO_BUF);
+	buf_carc_.resize(cap_carc_ * PASSO_BUF);
+}
+
+void Enxame::definir_chao(float origem_x, float origem_z, float passo, int nx, int nz, const PackedFloat32Array &alturas) {
+	ERR_FAIL_COND_MSG(nx <= 1 || nz <= 1 || passo <= 0.0f, "Enxame: grade do chão inválida");
+	ERR_FAIL_COND_MSG(alturas.size() != nx * nz, "Enxame: alturas precisam ter nx * nz valores");
+	gx0_ = origem_x;
+	gz0_ = origem_z;
+	gp_ = passo;
+	gnx_ = nx;
+	gnz_ = nz;
+	alt_.assign(alturas.ptr(), alturas.ptr() + alturas.size());
+	bloq_.assign(nx * nz, 0);
+	dist_.assign(nx * nz, SEM_CAMINHO);
+	fdx_.assign(nx * nz, 0.0f);
+	fdz_.assign(nx * nz, 0.0f);
+	hnx_ = int(std::ceil(nx * passo / hp_)) + 1;
+	hnz_ = int(std::ceil(nz * passo / hp_)) + 1;
+	hini_.assign(hnx_ * hnz_ + 1, 0);
+	campo_sujo_ = true;
+}
+
+void Enxame::bloquear(float x0, float z0, float x1, float z1, bool sim) {
+	if (gnx_ == 0) {
+		return;
+	}
+	const int i0 = std::clamp(int(std::floor((std::min(x0, x1) - gx0_) / gp_)), 0, gnx_ - 1);
+	const int i1 = std::clamp(int(std::floor((std::max(x0, x1) - gx0_) / gp_)), 0, gnx_ - 1);
+	const int j0 = std::clamp(int(std::floor((std::min(z0, z1) - gz0_) / gp_)), 0, gnz_ - 1);
+	const int j1 = std::clamp(int(std::floor((std::max(z0, z1) - gz0_) / gp_)), 0, gnz_ - 1);
+	for (int j = j0; j <= j1; j++) {
+		for (int i = i0; i <= i1; i++) {
+			bloq_[j * gnx_ + i] = sim ? 1 : 0;
+		}
+	}
+	campo_sujo_ = true;
+}
+
+void Enxame::definir_alvos(const PackedVector3Array &pontos) {
+	alvos_.assign(pontos.ptr(), pontos.ptr() + pontos.size());
+	campo_sujo_ = true;
+}
+
+void Enxame::definir_especie(int esp, float vida, float velocidade, float raio, float escala, float mordida) {
+	ERR_FAIL_INDEX(esp, ESPECIES);
+	especies_[esp] = { vida, velocidade, raio, escala, mordida };
+}
+
+void Enxame::definir_robo(const Vector3 &pos, bool no_ar) {
+	robo_ = pos;
+	robo_ar_ = no_ar;
+	tem_robo_ = true;
+}
+
+void Enxame::definir_raio_robo(float raio) {
+	robo_raio_ = std::max(0.05f, raio);
+}
+
+void Enxame::definir_perseguicao(float raio) {
+	persegue_ = std::max(0.0f, raio);
+}
+
+// ------------------------------------------------------------------ horda
+
+void Enxame::soltar(int quantidade, const Vector3 &centro, float raio, int especie) {
+	if (quantidade <= 0) {
+		return;
+	}
+	fila_.push_back({ quantidade, centro, raio, std::clamp(especie, 0, ESPECIES - 1) });
+}
+
+void Enxame::limpar() {
+	n_ = vivos_ = 0;
+	fila_.clear();
+	carc_prox_ = carc_ativas_ = 0;
+	for (auto &c : carc_) {
+		c.idade = 1e9f;
+	}
+	dano_robo_ = dano_alvo_ = 0.0f;
+}
+
+int Enxame::na_fila() const {
+	int t = 0;
+	for (const auto &o : fila_) {
+		t += o.resta;
+	}
+	return t;
+}
+
+// ------------------------------------------------------------------ ajudantes
+
+float Enxame::sorte() {
+	uint32_t x = rng_;
+	x ^= x << 13;
+	x ^= x >> 17;
+	x ^= x << 5;
+	rng_ = x;
+	return float(x >> 8) * (1.0f / 16777216.0f);
+}
+
+int Enxame::celula(float x, float z) const {
+	const int i = int(std::floor((x - gx0_) / gp_));
+	const int j = int(std::floor((z - gz0_) / gp_));
+	if (i < 0 || j < 0 || i >= gnx_ || j >= gnz_) {
+		return -1;
+	}
+	return j * gnx_ + i;
+}
+
+bool Enxame::bloqueado(float x, float z) const {
+	const int c = celula(x, z);
+	return c < 0 || bloq_[c] != 0;
+}
+
+float Enxame::altura(float x, float z) const {
+	if (gnx_ == 0) {
+		return 0.0f;
+	}
+	// As alturas ficam no centro de cada célula; entre elas, bilinear.
+	const float fx = std::clamp((x - gx0_) / gp_ - 0.5f, 0.0f, float(gnx_ - 1));
+	const float fz = std::clamp((z - gz0_) / gp_ - 0.5f, 0.0f, float(gnz_ - 1));
+	const int i = std::min(int(fx), gnx_ - 2);
+	const int j = std::min(int(fz), gnz_ - 2);
+	const float u = fx - i, v = fz - j;
+	const float a = alt_[j * gnx_ + i], b = alt_[j * gnx_ + i + 1];
+	const float c = alt_[(j + 1) * gnx_ + i], d = alt_[(j + 1) * gnx_ + i + 1];
+	return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+}
+
+void Enxame::amostrar_campo(float x, float z, float &dx, float &dz) const {
+	const float fx = std::clamp((x - gx0_) / gp_ - 0.5f, 0.0f, float(gnx_ - 1));
+	const float fz = std::clamp((z - gz0_) / gp_ - 0.5f, 0.0f, float(gnz_ - 1));
+	const int i = std::min(int(fx), gnx_ - 2);
+	const int j = std::min(int(fz), gnz_ - 2);
+	const float u = fx - i, v = fz - j;
+	const int a = j * gnx_ + i, b = a + 1, c = a + gnx_, d = c + 1;
+	dx = (fdx_[a] * (1 - u) + fdx_[b] * u) * (1 - v) + (fdx_[c] * (1 - u) + fdx_[d] * u) * v;
+	dz = (fdz_[a] * (1 - u) + fdz_[b] * u) * (1 - v) + (fdz_[c] * (1 - u) + fdz_[d] * u) * v;
+	const float l = std::sqrt(dx * dx + dz * dz);
+	if (l > 1e-4f) {
+		dx /= l;
+		dz /= l;
+	} else {
+		dx = dz = 0.0f;
+	}
+}
+
+// Dijkstra de 8 vizinhos a partir dos alvos (doc §12.2). A ladeira custa mais; célula bloqueada não entra;
+// diagonal não corta quina bloqueada. Cada célula aponta para o vizinho de menor distância.
+void Enxame::calcular_campo() {
+	const double t0 = agora_ms();
+	const int total = gnx_ * gnz_;
+	std::fill(dist_.begin(), dist_.end(), SEM_CAMINHO);
+	using Par = std::pair<float, int>;
+	std::priority_queue<Par, std::vector<Par>, std::greater<Par>> fila;
+	for (const Vector3 &a : alvos_) {
+		const int c = celula(a.x, a.z);
+		if (c >= 0 && !bloq_[c]) {
+			dist_[c] = 0.0f;
+			fila.push({ 0.0f, c });
+		}
+	}
+	static const int DX[8] = { 1, -1, 0, 0, 1, 1, -1, -1 };
+	static const int DZ[8] = { 0, 0, 1, -1, 1, -1, 1, -1 };
+	static const float DC[8] = { 1, 1, 1, 1, 1.41421356f, 1.41421356f, 1.41421356f, 1.41421356f };
+	while (!fila.empty()) {
+		const auto [d, c] = fila.top();
+		fila.pop();
+		if (d > dist_[c]) {
+			continue;
+		}
+		const int cx = c % gnx_, cz = c / gnx_;
+		for (int k = 0; k < 8; k++) {
+			const int nx = cx + DX[k], nz = cz + DZ[k];
+			if (nx < 0 || nz < 0 || nx >= gnx_ || nz >= gnz_) {
+				continue;
+			}
+			const int n = nz * gnx_ + nx;
+			if (bloq_[n]) {
+				continue;
+			}
+			if (k >= 4 && (bloq_[cz * gnx_ + nx] || bloq_[nz * gnx_ + cx])) {
+				continue;
+			}
+			const float ladeira = std::fabs(alt_[n] - alt_[c]) / gp_;
+			const float nd = d + DC[k] * (1.0f + 3.0f * ladeira);
+			if (nd < dist_[n]) {
+				dist_[n] = nd;
+				fila.push({ nd, n });
+			}
+		}
+	}
+	for (int c = 0; c < total; c++) {
+		fdx_[c] = fdz_[c] = 0.0f;
+		if (bloq_[c] || dist_[c] == SEM_CAMINHO || dist_[c] == 0.0f) {
+			continue;
+		}
+		const int cx = c % gnx_, cz = c / gnx_;
+		float melhor = dist_[c];
+		int mk = -1;
+		for (int k = 0; k < 8; k++) {
+			const int nx = cx + DX[k], nz = cz + DZ[k];
+			if (nx < 0 || nz < 0 || nx >= gnx_ || nz >= gnz_) {
+				continue;
+			}
+			const int n = nz * gnx_ + nx;
+			if (bloq_[n] || (k >= 4 && (bloq_[cz * gnx_ + nx] || bloq_[nz * gnx_ + cx]))) {
+				continue;
+			}
+			if (dist_[n] < melhor) {
+				melhor = dist_[n];
+				mk = k;
+			}
+		}
+		if (mk >= 0) {
+			const float l = DC[mk];
+			fdx_[c] = DX[mk] / l;
+			fdz_[c] = DZ[mk] / l;
+		}
+	}
+	campo_sujo_ = false;
+	ms_campo_ = float(agora_ms() - t0);
+}
+
+int Enxame::hcelula(float x, float z) const {
+	const int i = std::clamp(int((x - gx0_) / hp_), 0, hnx_ - 1);
+	const int j = std::clamp(int((z - gz0_) / hp_), 0, hnz_ - 1);
+	return j * hnx_ + i;
+}
+
+// Contagem por célula e ordem por célula (counting sort): hini_[c]..hini_[c+1] são os índices em hord_.
+void Enxame::montar_hash() {
+	std::fill(hini_.begin(), hini_.end(), 0);
+	for (int i = 0; i < n_; i++) {
+		const int c = hcelula(px_[i], pz_[i]);
+		hcel_[i] = c;
+		hini_[c + 1]++;
+	}
+	for (size_t c = 1; c < hini_.size(); c++) {
+		hini_[c] += hini_[c - 1];
+	}
+	std::vector<int> cursor(hini_.begin(), hini_.end() - 1);
+	for (int i = 0; i < n_; i++) {
+		hord_[cursor[hcel_[i]]++] = i;
+	}
+}
+
+template <typename F>
+void Enxame::na_caixa(float x0, float z0, float x1, float z1, F &&fn) const {
+	if (hnx_ == 0) {
+		return;
+	}
+	const int i0 = std::clamp(int((x0 - gx0_) / hp_), 0, hnx_ - 1);
+	const int i1 = std::clamp(int((x1 - gx0_) / hp_), 0, hnx_ - 1);
+	const int j0 = std::clamp(int((z0 - gz0_) / hp_), 0, hnz_ - 1);
+	const int j1 = std::clamp(int((z1 - gz0_) / hp_), 0, hnz_ - 1);
+	for (int j = j0; j <= j1; j++) {
+		for (int i = i0; i <= i1; i++) {
+			const int c = j * hnx_ + i;
+			for (int k = hini_[c]; k < hini_[c + 1]; k++) {
+				const int idx = hord_[k];
+				if (idx < n_ && vivo_[idx]) {
+					fn(idx);
+				}
+			}
+		}
+	}
+}
+
+void Enxame::ferir(int i, float dano) {
+	if (!vivo_[i]) {
+		return;
+	}
+	vida_[i] -= dano;
+	golpe_[i] = 1.0f;
+	if (vida_[i] > 0.0f) {
+		return;
+	}
+	vivo_[i] = 0;
+	vivos_--;
+	mortos_++;
+	if (cap_carc_ > 0) {
+		Carcaca &c = carc_[carc_prox_];
+		if (c.idade >= carc_vida_) {
+			carc_ativas_++;
+		}
+		c = { px_[i], py_[i], pz_[i], head_[i], esc_[i] * especies_[esp_[i]].escala, tom_[i], 0.0f, esp_[i] };
+		carc_prox_ = (carc_prox_ + 1) % cap_carc_;
+	}
+}
+
+void Enxame::compactar() {
+	int w = 0;
+	for (int r = 0; r < n_; r++) {
+		if (!vivo_[r]) {
+			continue;
+		}
+		if (w != r) {
+			for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_ }) {
+				(*v)[w] = (*v)[r];
+			}
+			esp_[w] = esp_[r];
+			vivo_[w] = 1;
+		}
+		w++;
+	}
+	for (int r = w; r < n_; r++) {
+		vivo_[r] = 0;
+	}
+	n_ = w;
+}
+
+// ------------------------------------------------------------------ simulação
+
+void Enxame::passo(float dt) {
+	if (gnx_ == 0 || max_ == 0) {
+		return;
+	}
+	const double t0 = agora_ms();
+	if (campo_sujo_) {
+		calcular_campo();
+	}
+	compactar();
+
+	// Fila de saída: entra quem cabe.
+	int cota = por_passo_;
+	for (auto &o : fila_) {
+		while (o.resta > 0 && cota > 0 && n_ < max_) {
+			const float a = sorte() * 2.0f * PI_F;
+			const float r = std::sqrt(sorte()) * o.raio;
+			float x = o.centro.x + std::cos(a) * r;
+			float z = o.centro.z + std::sin(a) * r;
+			if (bloqueado(x, z)) {
+				x = o.centro.x;
+				z = o.centro.z;
+			}
+			const int i = n_++;
+			px_[i] = ox_[i] = x;
+			pz_[i] = oz_[i] = z;
+			py_[i] = oy_[i] = altura(x, z);
+			vx_[i] = vz_[i] = 0.0f;
+			head_[i] = ohead_[i] = sorte() * 2.0f * PI_F;
+			fase_[i] = ofase_[i] = sorte();
+			esp_[i] = uint8_t(o.esp);
+			vida_[i] = especies_[o.esp].vida;
+			golpe_[i] = 0.0f;
+			mord_[i] = sorte() * INTERVALO_MORDIDA;
+			tom_[i] = sorte();
+			esc_[i] = 0.9f + 0.25f * sorte();
+			vivo_[i] = 1;
+			vivos_++;
+			o.resta--;
+			cota--;
+		}
+	}
+	fila_.erase(std::remove_if(fila_.begin(), fila_.end(), [](const Ordem &o) { return o.resta <= 0; }), fila_.end());
+
+	// Guarda o tick anterior para a tela interpolar.
+	std::memcpy(ox_.data(), px_.data(), sizeof(float) * n_);
+	std::memcpy(oy_.data(), py_.data(), sizeof(float) * n_);
+	std::memcpy(oz_.data(), pz_.data(), sizeof(float) * n_);
+	std::memcpy(ohead_.data(), head_.data(), sizeof(float) * n_);
+	std::memcpy(ofase_.data(), fase_.data(), sizeof(float) * n_);
+
+	montar_hash();
+
+	// O movimento roda em lotes nas threads da Godot. Cada inseto lê os vizinhos na posição do tick anterior
+	// (ox_, oz_) e escreve só a própria vaga, então os lotes não se pisam.
+	tick_dt_ = dt;
+	tick_++;
+	const int lotes = n_ < 2000 ? 1 : LOTES;
+	for (int l = 0; l < LOTES; l++) {
+		dano_robo_lote_[l] = dano_alvo_lote_[l] = 0.0f;
+	}
+	lotes_ = lotes;
+	if (lotes == 1) {
+		mover_lote(0);
+	} else {
+		WorkerThreadPool *wtp = WorkerThreadPool::get_singleton();
+		const int64_t grupo = wtp->add_group_task(callable_mp(this, &Enxame::mover_lote), lotes, -1, true, "enxame");
+		wtp->wait_for_group_task_completion(grupo);
+	}
+	for (int l = 0; l < lotes; l++) {
+		dano_robo_ += dano_robo_lote_[l];
+		dano_alvo_ += dano_alvo_lote_[l];
+	}
+
+	// Carcaças envelhecem.
+	for (auto &c : carc_) {
+		if (c.idade < carc_vida_) {
+			c.idade += dt;
+			if (c.idade >= carc_vida_) {
+				carc_ativas_--;
+			}
+		}
+	}
+	ms_passo_ = float(agora_ms() - t0);
+}
+
+// Ruído sem estado (para as threads): o mesmo inseto no mesmo tick dá sempre o mesmo número.
+float Enxame::ruido(int i, int salt) const {
+	uint32_t h = uint32_t(i) * 0x9E3779B1u ^ uint32_t(tick_) * 0x85EBCA77u ^ uint32_t(salt) * 0xC2B2AE3Du;
+	h ^= h >> 15;
+	h *= 0x2C1B3C6Du;
+	h ^= h >> 12;
+	h *= 0x297A2D39u;
+	h ^= h >> 15;
+	return float(h >> 8) * (1.0f / 16777216.0f);
+}
+
+void Enxame::mover_lote(int lote) {
+	const float dt = tick_dt_;
+	const int ini = int(int64_t(n_) * lote / lotes_);
+	const int fim = int(int64_t(n_) * (lote + 1) / lotes_);
+	const float alcance2_persegue = persegue_ * persegue_;
+	const float acel = std::min(1.0f, 6.0f * dt);
+	const float vira = std::min(1.0f, 10.0f * dt);
+	float dano_robo = 0.0f, dano_alvo = 0.0f;
+	for (int i = ini; i < fim; i++) {
+		if (!vivo_[i]) {
+			continue;
+		}
+		const Especie &e = especies_[esp_[i]];
+		const float raio = e.raio * esc_[i];
+		const float vel = e.vel * (0.85f + 0.3f * tom_[i]);
+		const float x = ox_[i], z = oz_[i];
+		mord_[i] = std::max(0.0f, mord_[i] - dt);
+		golpe_[i] = std::max(0.0f, golpe_[i] - dt * 4.0f);
+
+		// Para onde quer ir: o campo; perto do robô, direto nele.
+		float dx = 0.0f, dz = 0.0f;
+		bool mordendo = false;
+		if (tem_robo_) {
+			const float rx = robo_.x - x, rz = robo_.z - z;
+			const float d2 = rx * rx + rz * rz;
+			if (d2 < alcance2_persegue) {
+				const float d = std::sqrt(d2);
+				if (d <= raio + robo_raio_ + ALCANCE_MORDIDA) {
+					mordendo = true;
+					if (!robo_ar_ && mord_[i] <= 0.0f) {
+						dano_robo += e.mordida;
+						mord_[i] = INTERVALO_MORDIDA * (0.8f + 0.4f * ruido(i, 1));
+					}
+				}
+				if (d > 1e-3f) {
+					dx = rx / d;
+					dz = rz / d;
+				}
+			}
+		}
+		if (!mordendo && dx == 0.0f && dz == 0.0f) {
+			const int c = celula(x, z);
+			if (c >= 0 && dist_[c] < ALVO_PERTO / gp_) {
+				mordendo = true;
+				if (mord_[i] <= 0.0f) {
+					dano_alvo += e.mordida;
+					mord_[i] = INTERVALO_MORDIDA * (0.8f + 0.4f * ruido(i, 2));
+				}
+			} else {
+				amostrar_campo(x, z, dx, dz);
+				if (dx == 0.0f && dz == 0.0f && !alvos_.empty()) {
+					// Fora do campo (sem caminho): reto para o primeiro alvo.
+					const float ax = alvos_[0].x - x, az = alvos_[0].z - z;
+					const float l = std::sqrt(ax * ax + az * az);
+					if (l > 1e-3f) {
+						dx = ax / l;
+						dz = az / l;
+					}
+				}
+			}
+		}
+		const float quer = mordendo ? 0.0f : vel;
+		float vx = vx_[i] + (dx * quer - vx_[i]) * acel;
+		float vz = vz_[i] + (dz * quer - vz_[i]) * acel;
+
+		// Separação: empurra para fora de quem encosta (na posição do tick anterior), com teto de vizinhos.
+		float sx = 0.0f, sz = 0.0f;
+		int vistos = 0;
+		const int hc = hcel_[i];
+		const int hi = hc % hnx_, hj = hc / hnx_;
+		for (int j = std::max(0, hj - 1); j <= std::min(hnz_ - 1, hj + 1) && vistos < VIZINHOS_MAX; j++) {
+			for (int k = std::max(0, hi - 1); k <= std::min(hnx_ - 1, hi + 1) && vistos < VIZINHOS_MAX; k++) {
+				const int c = j * hnx_ + k;
+				for (int q = hini_[c]; q < hini_[c + 1] && vistos < VIZINHOS_MAX; q++) {
+					const int o = hord_[q];
+					if (o == i || !vivo_[o]) {
+						continue;
+					}
+					const float ox = x - ox_[o], oz = z - oz_[o];
+					const float soma = raio + especies_[esp_[o]].raio * esc_[o];
+					const float d2 = ox * ox + oz * oz;
+					if (d2 >= soma * soma) {
+						continue;
+					}
+					vistos++;
+					if (d2 < 1e-8f) {
+						const float a = ruido(i, 3 + o) * 2.0f * PI_F;
+						sx += std::cos(a) * soma * 0.5f;
+						sz += std::sin(a) * soma * 0.5f;
+					} else {
+						const float d = std::sqrt(d2);
+						const float f = (soma - d) / d;
+						sx += ox * f;
+						sz += oz * f;
+					}
+				}
+			}
+		}
+		// Encostado, não empurra: tira da velocidade a parte que vai contra quem está na frente. Sem isso o de trás
+		// seguia a toda contra o da frente e a separação só desfazia metade, e a multidão virava um tapete
+		// (dois ou três insetos por lugar). Assim quem não passa para e escorrega de lado, e a fila se forma.
+		const float s2 = sx * sx + sz * sz;
+		if (s2 > 1e-8f) {
+			const float contra = vx * sx + vz * sz;
+			if (contra < 0.0f) {
+				vx -= sx * contra / s2;
+				vz -= sz * contra / s2;
+			}
+		}
+		float nx = x + vx * dt + sx * 0.5f;
+		float nz = z + vz * dt + sz * 0.5f;
+
+		// Bloqueio: escorrega pela parede.
+		if (bloqueado(nx, nz)) {
+			if (!bloqueado(nx, z)) {
+				nz = z;
+			} else if (!bloqueado(x, nz)) {
+				nx = x;
+			} else {
+				nx = x;
+				nz = z;
+			}
+		}
+		px_[i] = nx;
+		pz_[i] = nz;
+		py_[i] = altura(nx, nz);
+		vx_[i] = vx;
+		vz_[i] = vz;
+
+		// Rumo e patas.
+		const float mx = nx - x, mz = nz - z;
+		const float anda = std::sqrt(mx * mx + mz * mz) / dt;
+		if (anda > 0.3f) {
+			head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(mx, mz)) * vira;
+		} else if (mordendo && tem_robo_) {
+			head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(robo_.x - nx, robo_.z - nz)) * vira;
+		}
+		// Uma passada a cada 0,9 m do tamanho do bicho; mordendo, as patas mexem devagar.
+		fase_[i] = ofase_[i] + (anda / (0.9f * e.escala * esc_[i]) + (mordendo ? 0.6f : 0.0f)) * dt;
+	}
+	dano_robo_lote_[lote] = dano_robo;
+	dano_alvo_lote_[lote] = dano_alvo;
+}
+
+// ------------------------------------------------------------------ dano
+
+int Enxame::area(const Vector3 &centro, float raio, float dano) {
+	int mortos = 0;
+	const float m = raio + 1.0f;
+	na_caixa(centro.x - m, centro.z - m, centro.x + m, centro.z + m, [&](int i) {
+		const Especie &e = especies_[esp_[i]];
+		const float r = e.raio * esc_[i];
+		const float cy = py_[i] + 0.45f * e.escala * esc_[i];
+		const float dx = px_[i] - centro.x, dy = cy - centro.y, dz = pz_[i] - centro.z;
+		const float lim = raio + r;
+		if (dx * dx + dy * dy + dz * dz <= lim * lim) {
+			ferir(i, dano);
+			if (!vivo_[i]) {
+				mortos++;
+			}
+		}
+	});
+	return mortos;
+}
+
+// O primeiro inseto no caminho de a até b: o índice e, em `t`, a fração do caminho; -1 se não há nenhum.
+int Enxame::achar_no_segmento(const Vector3 &a, const Vector3 &b, float grossura, float &t_saida) const {
+	const Vector3 ab = b - a;
+	const float len2 = ab.length_squared();
+	if (len2 < 1e-8f || n_ == 0 || hnx_ == 0) {
+		return -1;
+	}
+	const float len = std::sqrt(len2);
+	int melhor = -1;
+	float melhor_t = 2.0f;
+	// Anda pelo segmento em passos de meia célula do hash e olha a vizinhança de cada passo.
+	const int passos = std::max(1, int(std::ceil(len / (hp_ * 0.5f))));
+	int ultima = -1;
+	for (int s = 0; s <= passos; s++) {
+		const Vector3 p = a + ab * (float(s) / passos);
+		const int c = hcelula(p.x, p.z);
+		if (c == ultima) {
+			continue;
+		}
+		ultima = c;
+		const int ci = c % hnx_, cj = c / hnx_;
+		for (int j = std::max(0, cj - 1); j <= std::min(hnz_ - 1, cj + 1); j++) {
+			for (int k = std::max(0, ci - 1); k <= std::min(hnx_ - 1, ci + 1); k++) {
+				const int hc = j * hnx_ + k;
+				for (int q = hini_[hc]; q < hini_[hc + 1]; q++) {
+					const int i = hord_[q];
+					if (i >= n_ || !vivo_[i]) {
+						continue;
+					}
+					const Especie &e = especies_[esp_[i]];
+					const Vector3 cen(px_[i], py_[i] + 0.45f * e.escala * esc_[i], pz_[i]);
+					const float t = std::clamp((cen - a).dot(ab) / len2, 0.0f, 1.0f);
+					const float lim = grossura + e.raio * esc_[i];
+					if ((a + ab * t - cen).length_squared() <= lim * lim && t < melhor_t) {
+						melhor_t = t;
+						melhor = i;
+					}
+				}
+			}
+		}
+		// Já achou um antes deste trecho: não precisa ir mais longe.
+		if (melhor >= 0 && melhor_t * len < (float(s) / passos) * len - hp_ * 1.5f) {
+			break;
+		}
+	}
+	t_saida = melhor_t;
+	return melhor;
+}
+
+// O tiro: fere o primeiro inseto do caminho e devolve {ponto, morreu, indice}; vazio se não bateu.
+Dictionary Enxame::segmento(const Vector3 &a, const Vector3 &b, float grossura, float dano) {
+	Dictionary r;
+	float t = 0.0f;
+	const int i = achar_no_segmento(a, b, grossura, t);
+	if (i < 0) {
+		return r;
+	}
+	ferir(i, dano);
+	r["ponto"] = a + (b - a) * t;
+	r["morreu"] = !vivo_[i];
+	r["indice"] = i;
+	return r;
+}
+
+// Só olha, sem ferir (para a mira): o ponto do primeiro inseto no caminho, ou Vector3(INF, INF, INF).
+Vector3 Enxame::primeiro(const Vector3 &a, const Vector3 &b, float grossura) const {
+	float t = 0.0f;
+	const int i = achar_no_segmento(a, b, grossura, t);
+	if (i < 0) {
+		const float inf = std::numeric_limits<float>::infinity();
+		return Vector3(inf, inf, inf);
+	}
+	return a + (b - a) * t;
+}
+
+int Enxame::cone(const Vector3 &origem, const Vector3 &direcao, float angulo, float alcance, float dano) {
+	const Vector3 d = direcao.normalized();
+	const float cosmin = std::cos(angulo);
+	int mortos = 0;
+	na_caixa(origem.x - alcance, origem.z - alcance, origem.x + alcance, origem.z + alcance, [&](int i) {
+		const Vector3 v(px_[i] - origem.x, py_[i] + 0.4f - origem.y, pz_[i] - origem.z);
+		const float l = v.length();
+		if (l > alcance || l < 1e-3f || v.dot(d) / l < cosmin) {
+			return;
+		}
+		ferir(i, dano);
+		if (!vivo_[i]) {
+			mortos++;
+		}
+	});
+	return mortos;
+}
+
+PackedInt32Array Enxame::perto(const Vector3 &ponto, float raio, int maximo) const {
+	PackedInt32Array r;
+	const float r2 = raio * raio;
+	na_caixa(ponto.x - raio, ponto.z - raio, ponto.x + raio, ponto.z + raio, [&](int i) {
+		if (r.size() >= maximo) {
+			return;
+		}
+		const float dx = px_[i] - ponto.x, dz = pz_[i] - ponto.z;
+		if (dx * dx + dz * dz <= r2) {
+			r.push_back(i);
+		}
+	});
+	return r;
+}
+
+Vector3 Enxame::posicao(int i) const {
+	ERR_FAIL_INDEX_V(i, n_, Vector3());
+	return Vector3(px_[i], py_[i], pz_[i]);
+}
+
+float Enxame::tirar_dano_robo() {
+	const float d = dano_robo_;
+	dano_robo_ = 0.0f;
+	return d;
+}
+
+float Enxame::tirar_dano_alvo() {
+	const float d = dano_alvo_;
+	dano_alvo_ = 0.0f;
+	return d;
+}
+
+// ------------------------------------------------------------------ desenho
+
+void Enxame::ligar_desenho(const RID &perto, const RID &longe, const RID &carcacas, float dist_lod) {
+	mm_perto_ = perto;
+	mm_longe_ = longe;
+	mm_carc_ = carcacas;
+	dist_lod_ = dist_lod;
+}
+
+// Interpola entre o tick anterior e este (alfa de 0 a 1) e escreve os buffers. Perto da câmera vai para a
+// malha detalhada; o resto, para a simples. Dado livre do shader: (fase, golpe, espécie, morto).
+void Enxame::desenhar(float alfa, const Vector3 &camera) {
+	const double t0 = agora_ms();
+	RenderingServer *rs = RenderingServer::get_singleton();
+	const float lod2 = dist_lod_ * dist_lod_;
+	float *bp = buf_perto_.ptrw();
+	float *bl = buf_longe_.ptrw();
+	n_perto_ = n_longe_ = 0;
+	for (int i = 0; i < n_; i++) {
+		if (!vivo_[i]) {
+			continue;
+		}
+		const float x = ox_[i] + (px_[i] - ox_[i]) * alfa;
+		const float y = oy_[i] + (py_[i] - oy_[i]) * alfa;
+		const float z = oz_[i] + (pz_[i] - oz_[i]) * alfa;
+		const float h = ohead_[i] + ang_dif(ohead_[i], head_[i]) * alfa;
+		const float f = ofase_[i] + (fase_[i] - ofase_[i]) * alfa;
+		const float s = especies_[esp_[i]].escala * esc_[i];
+		const float t = tom_[i];
+		const float dx = x - camera.x, dy = y - camera.y, dz = z - camera.z;
+		float *o;
+		if (dx * dx + dy * dy + dz * dz < lod2 && n_perto_ < cap_perto_) {
+			o = bp + (n_perto_++) * PASSO_BUF;
+		} else {
+			o = bl + (n_longe_++) * PASSO_BUF;
+		}
+		escrever(o, x, y, z, h, s, 0.85f + 0.3f * t, 0.85f + 0.2f * (1.0f - t), 0.9f + 0.1f * t, f, golpe_[i], float(esp_[i]), 0.0f);
+	}
+	if (mm_perto_.is_valid() && cap_perto_ > 0) {
+		rs->multimesh_set_buffer(mm_perto_, buf_perto_);
+		rs->multimesh_set_visible_instances(mm_perto_, n_perto_);
+	}
+	if (mm_longe_.is_valid()) {
+		rs->multimesh_set_buffer(mm_longe_, buf_longe_);
+		rs->multimesh_set_visible_instances(mm_longe_, n_longe_);
+	}
+	if (mm_carc_.is_valid() && cap_carc_ > 0) {
+		float *bc = buf_carc_.ptrw();
+		int nc = 0;
+		for (const Carcaca &c : carc_) {
+			if (c.idade >= carc_vida_) {
+				continue;
+			}
+			// Nos últimos 8 s a carcaça afunda no chão.
+			const float afunda = std::max(0.0f, c.idade - (carc_vida_ - 8.0f)) / 8.0f;
+			escrever(bc + (nc++) * PASSO_BUF, c.x, c.y - afunda * 0.6f * c.esc, c.z, c.head, c.esc, 0.55f + 0.2f * c.tom, 0.5f, 0.5f, 0.0f, 0.0f, float(c.esp), 1.0f);
+		}
+		rs->multimesh_set_buffer(mm_carc_, buf_carc_);
+		rs->multimesh_set_visible_instances(mm_carc_, nc);
+	}
+	ms_desenho_ = float(agora_ms() - t0);
+}
+
+// ------------------------------------------------------------------ ligação com a Godot
+
+void Enxame::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("configurar", "max_insetos", "max_perto", "max_carcacas"), &Enxame::configurar);
+	ClassDB::bind_method(D_METHOD("definir_chao", "origem_x", "origem_z", "passo", "nx", "nz", "alturas"), &Enxame::definir_chao);
+	ClassDB::bind_method(D_METHOD("bloquear", "x0", "z0", "x1", "z1", "sim"), &Enxame::bloquear);
+	ClassDB::bind_method(D_METHOD("definir_alvos", "pontos"), &Enxame::definir_alvos);
+	ClassDB::bind_method(D_METHOD("definir_especie", "esp", "vida", "velocidade", "raio", "escala", "mordida"), &Enxame::definir_especie);
+	ClassDB::bind_method(D_METHOD("definir_robo", "pos", "no_ar"), &Enxame::definir_robo);
+	ClassDB::bind_method(D_METHOD("definir_raio_robo", "raio"), &Enxame::definir_raio_robo);
+	ClassDB::bind_method(D_METHOD("definir_perseguicao", "raio"), &Enxame::definir_perseguicao);
+	ClassDB::bind_method(D_METHOD("soltar", "quantidade", "centro", "raio", "especie"), &Enxame::soltar);
+	ClassDB::bind_method(D_METHOD("limpar"), &Enxame::limpar);
+	ClassDB::bind_method(D_METHOD("passo", "dt"), &Enxame::passo);
+	ClassDB::bind_method(D_METHOD("area", "centro", "raio", "dano"), &Enxame::area);
+	ClassDB::bind_method(D_METHOD("segmento", "a", "b", "grossura", "dano"), &Enxame::segmento);
+	ClassDB::bind_method(D_METHOD("primeiro", "a", "b", "grossura"), &Enxame::primeiro);
+	ClassDB::bind_method(D_METHOD("cone", "origem", "direcao", "angulo", "alcance", "dano"), &Enxame::cone);
+	ClassDB::bind_method(D_METHOD("perto", "ponto", "raio", "maximo"), &Enxame::perto);
+	ClassDB::bind_method(D_METHOD("posicao", "i"), &Enxame::posicao);
+	ClassDB::bind_method(D_METHOD("tirar_dano_robo"), &Enxame::tirar_dano_robo);
+	ClassDB::bind_method(D_METHOD("tirar_dano_alvo"), &Enxame::tirar_dano_alvo);
+	ClassDB::bind_method(D_METHOD("ligar_desenho", "perto", "longe", "carcacas", "dist_lod"), &Enxame::ligar_desenho);
+	ClassDB::bind_method(D_METHOD("desenhar", "alfa", "camera"), &Enxame::desenhar);
+	ClassDB::bind_method(D_METHOD("altura", "x", "z"), &Enxame::altura);
+	ClassDB::bind_method(D_METHOD("vivos"), &Enxame::vivos);
+	ClassDB::bind_method(D_METHOD("na_fila"), &Enxame::na_fila);
+	ClassDB::bind_method(D_METHOD("mortos"), &Enxame::mortos);
+	ClassDB::bind_method(D_METHOD("desenhados_perto"), &Enxame::desenhados_perto);
+	ClassDB::bind_method(D_METHOD("desenhados_longe"), &Enxame::desenhados_longe);
+	ClassDB::bind_method(D_METHOD("carcacas"), &Enxame::carcacas);
+	ClassDB::bind_method(D_METHOD("ms_passo"), &Enxame::ms_passo);
+	ClassDB::bind_method(D_METHOD("ms_desenho"), &Enxame::ms_desenho);
+	ClassDB::bind_method(D_METHOD("ms_campo"), &Enxame::ms_campo);
+}

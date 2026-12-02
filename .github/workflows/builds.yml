@@ -1,0 +1,91 @@
+# Builds do jogo (doc §20.7): compila o enxame (GDExtension) para Linux, Windows e Mac e exporta o jogo para
+# Linux e Windows. Roda a cada push na main e pelo botão "Run workflow".
+name: Builds
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_CPP_TAG: godot-4.5-stable
+
+jobs:
+  enxame:
+    name: Enxame (${{ matrix.nome }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: linux
+            os: ubuntu-22.04
+            plataforma: linux
+            arch: x86_64
+          - nome: windows
+            os: windows-latest
+            plataforma: windows
+            arch: x86_64
+          - nome: macos
+            os: macos-latest
+            plataforma: macos
+            arch: universal
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install scons==4.11.1
+      - name: godot-cpp
+        run: git clone --depth 1 --branch ${{ env.GODOT_CPP_TAG }} https://github.com/godotengine/godot-cpp enxame/godot-cpp
+      - name: Compilar (debug)
+        working-directory: enxame
+        run: scons platform=${{ matrix.plataforma }} arch=${{ matrix.arch }} target=template_debug -j4
+      - name: Compilar (release)
+        working-directory: enxame
+        run: scons platform=${{ matrix.plataforma }} arch=${{ matrix.arch }} target=template_release -j4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enxame-${{ matrix.nome }}
+          path: bin/libenxame*
+
+  jogo:
+    name: Exportar o jogo
+    needs: enxame
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: enxame-*
+          path: bin
+          merge-multiple: true
+      - name: Godot e modelos de exportação
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          destino="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$destino"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mv templates/* "$destino/"
+      - name: Importar
+        run: ./godot --headless --path . --import || true
+      - name: Exportar
+        run: |
+          mkdir -p build/linux build/windows
+          ./godot --headless --path . --export-release "Linux" build/linux/RelatorioFinal.x86_64
+          ./godot --headless --path . --export-release "Windows" build/windows/RelatorioFinal.exe
+          cp CREDITOS.md LICENSE build/linux/
+          cp CREDITOS.md LICENSE build/windows/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RelatorioFinal-linux
+          path: build/linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RelatorioFinal-windows
+          path: build/windows

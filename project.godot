@@ -1,0 +1,39 @@
+; Engine configuration file.
+; Feito à mão, com base no do Fagulha. Tudo do jogo é montado por código em scripts/.
+
+config_version=5
+
+[application]
+
+config/name="Fagulha: Relatório Final"
+config/version="0.0.1"
+config/description="Uma sonda-robô num planeta hostil, contra milhares de insetos."
+run/main_scene="res://scenes/teste.tscn"
+boot_splash/bg_color=Color(0.035, 0.05, 0.085, 1)
+boot_splash/show_image=false
+config/icon="res://assets/ui/icone.png"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[layer_names]
+
+3d_physics/layer_1="terreno"
+3d_physics/layer_2="arvores"
+3d_physics/layer_3="armadura"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+textures/vram_compression/import_etc2_astc=true
