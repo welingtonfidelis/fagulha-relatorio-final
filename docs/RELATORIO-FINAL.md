@@ -6,8 +6,9 @@ seção por assunto agora e, depois, uma seção nova por data. **A seção mais
 
 O projeto nasceu como "Sonda" (nome provisório). O nome é do usuário, de 2026-12-02.
 
-**Estado (2026-12-02):** Etapa 0 feita no Mac (§25); Etapa 1, o ciclo mínimo, feita no Mac (§26). As duas
-esperam o PC. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
+**Estado (2026-12-02):** Etapa 0 feita no Mac (§25). Etapa 1, o ciclo mínimo, feita no Mac e aprovada pelo
+usuário jogando no Mac (§26). Etapa 2, o progresso, feita no Mac (§27), com as escolhas de desenho para ele confirmar
+jogando. As três esperam o PC. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
 aprovadas pelo usuário ("Sim, escreva o GDD") e as respostas dele às perguntas da primeira versão; o que ainda
 pede resposta está na §24.
 
@@ -39,6 +40,7 @@ pede resposta está na §24.
 24. Em aberto
 25. Etapa 0: o teste técnico
 26. Etapa 1: o ciclo mínimo
+27. Etapa 2: o progresso
 
 ---
 
@@ -875,3 +877,196 @@ como o jogador faria.
   - o ritmo do metal;
   - os 25% do tempo na visão do drone;
   - se o muro alto (3 m) esconde demais a horda do robô no chão.
+
+## 27. Etapa 2: o progresso (2026-12-02, falta jogar no PC)
+
+O usuário jogou a Etapa 1 e aprovou ("joguei, está ok. pode continuar"), sem o PC ainda. A Etapa 2 traz o que
+a §22 pede: o cilindro de montagem, os quatro recursos, os dados e os relatórios, os estágios 1 e 2, o
+couraçado e o cuspidor, e a Forja com as armas da massa. As escolhas de desenho desta etapa foram minhas, sem
+pergunta. Estão na §27.2 para o usuário confirmar jogando. Os números estão todos em `scripts/jogo/num.gd`.
+
+### 27.1 O que tem
+
+- **Prédios novos** (visão do drone, de 1 a 0 no teclado ou Tab / Shift+Tab):
+
+  | Prédio | Metal | Vida | Energia | Barulho | Pede pesquisa |
+  |---|---|---|---|---|---|
+  | Painel solar | 30 | 150 | +6 | — | não |
+  | Poste | 10 | 120 | — (leva a rede 20 m) | — | não |
+  | Antena | 80 | 250 | −4 | — | não |
+  | Cilindro de montagem | 100 | 600 | −5 | — | não |
+  | Gerador geotérmico | 120 | 400 | +30, só numa fissura | 4 | sim |
+  | Digestor | 90 | 350 | −4 | 1 | sim |
+  | Forja | 120 | 450 | −6 | 2 | sim |
+
+  A torre passou a gastar 2 de energia e o extrator 3 (com 1 de barulho). O módulo rende 12.
+- **A energia** (`base.gd`) é uma rede, sem bateria e sem noite:
+  - O módulo cobre 44 m em volta e cada poste 20 m. A rede anda de poste em poste. Um prédio fora dela não
+    liga, e a visão do drone mostra os anéis e escreve "fora da rede" em cima dele.
+  - Quando se gasta mais do que se rende, tudo trabalha na fração (18 de 24 é tudo a 75%: a torre atira mais
+    devagar, o extrator tira menos). Abaixo de 25%, os prédios param.
+  - Há fissuras acesas no chão perto da base. O geotérmico só vai em cima de uma, e cada uma aceita um.
+- **A biomassa:**
+  - Cada inseto morto deixa uma carcaça no chão por 10 min. A do couraçado vale 3 e a do cuspidor 2.
+  - Com um digestor com espaço no tanque e nenhum extrator pronto para esvaziar, os coletores saem para as
+    carcaças a até 70 m do módulo e juntam até 12 por viagem.
+  - O digestor tem um tanque de 80 e faz 0,5 de biomassa por segundo, na fração da rede.
+- **Os dados:**
+  - O escâner (seta para a direita ou T) solta uma onda até o alcance dos sensores (25 m no começo).
+  - Rendem dados os 15 lugares do planeta (`planeta.gd`), entre 12 perto e 40 longe, 381 ao todo. São sondas
+    antigas, ossadas, cristais, ninhos abandonados, pedras marcadas e poças de resina. Cada um tem uma coluna
+    de luz até ser lido.
+  - A primeira leitura de cada espécie, viva ou carcaça, vale 25.
+  - Cada horda vencida dá 8 mais 2 por ciclo.
+- **Os relatórios** (a antena, triângulo ou E perto dela):
+  - Um relatório custa 30 dados, mais 15 a cada um enviado. Ele transmite por 20 s e dá 1 crédito.
+  - Cada crédito abre um projeto. São 12:
+    - 3 prédios: geotérmico, digestor e Forja;
+    - as 6 linhas do cilindro;
+    - 3 armas da Forja.
+- **O marco 1** custa 120 dados e pede 3 espécies lidas e 4 relatórios. Ele transmite por 40 s. Ele sobe o planeta para
+  o estágio 2:
+  - a horda × 1,35, com teto de 1.500;
+  - o couraçado e o cuspidor (a partir de 5% e 4% da horda, crescendo até 12% e 10%).
+  - O jogador escolhe quando mandar. O alto da tela mostra o estágio e o tamanho da próxima horda.
+- **A pressão** (§13): cada prédio pronto soma o seu barulho, e a horda fica entre 0,85 e 1,3 do tamanho
+  (0,85 mais 0,05 por ponto de barulho). O lado da horda puxa para onde o barulho está, com chance de
+  0,08 por ponto, até 70%.
+- **O cilindro de montagem** (`terminal.gd`, `montagem.gd`, `interior_cilindro.gd`):
+  - O robô entra no berço e a câmera vai para dentro do tubo. A tela fica à direita.
+  - Instalando, as peças se afastam e os braços do teto soldam por 2,6 s de verdade.
+  - São 6 linhas de 3 níveis. Cada linha pede o projeto dela. Os níveis custam 60 de metal, depois 120 + 20
+    de biomassa, depois 200 + 50:
+
+    | Linha | Níveis |
+    |---|---|
+    | Chassi | vida 145 / 170 / 200 e blindagem 25 / 50 / 80 (vida 120 no começo) |
+    | Motor | as peças do Fagulha: bocais (arrancada), molas (pulo), asas (planar) |
+    | Dissipador | radiador de aletas (voa mais), células (esfria mais depressa no chão), radiador duplo |
+    | Encaixes | armas na roda: 2 → 3 → 4 → 6 |
+    | Sensores | escâner a 40 m; 60 m e a bússola dos lugares; 90 m e leitura fina (+25% de dados) |
+    | Cópia | corpo novo: 50 de metal e 15 s → 40/12 → 30/9 → 20/7 |
+
+  - A blindagem segura o dano antes da vida e volta a 10 por segundo depois de 8 s sem dano.
+  - O tubo sobe acima do chão desigual: o piso de dentro fica sempre acima do terreno.
+- **A Forja:**
+  - Ela fabrica as armas do Fagulha: duplo, precisão, canhão e mísseis. Também fabrica as três da massa, que
+    pedem projeto:
+
+    | Arma | Custo (metal + biomassa) | O que faz |
+    |---|---|---|
+    | Lança-chamas | 80 + 15 | segure: cone de fogo de 9 m |
+    | Arco elétrico | 90 + 20 | o raio pula de inseto em inseto, até 6, 6 m por salto |
+    | Morteiro de ombro | 100 + 25 | estouro de 9 m de raio, lento, até 70 m; gasta morteiros |
+
+  - Ela fabrica a munição em levas: granadas (3), mísseis (8) e morteiros (6).
+  - Uma arma nova vai direto para a roda se houver encaixe livre; se não houver, fica guardada. A tela da
+    Forja tira e põe armas na roda.
+  - A partida começa com a pistola e a rajada na roda (2 encaixes), 3 granadas e a espada.
+- **Os insetos do estágio 2** (`enxame/src/`):
+  - **O couraçado** (1,6 m, 3× a vida de um corredor, lento):
+    - leva só 25% do dano pela frente e 150% por trás;
+    - a mordida dele vale 3× numa estrutura: abre brecha no muro.
+  - **O cuspidor** (1,2 m):
+    - para a 8 m da presa e cospe ácido em arco, a cada 2,4 s;
+    - o ácido dá 5 de dano na presa, inclusive no ar, e 30 em cada estrutura no respingo;
+    - no robô, o ácido come a blindagem em dobro.
+- **Os terminais** (antena, cilindro e Forja) seguem a visão do drone: o mundo corre a 25%, o robô fica
+  parado e ainda pode ser mordido. A tela da partida some enquanto o terminal está aberto.
+- **A tela da partida** ganhou:
+  - biomassa, dados e créditos;
+  - a rede ("ENERGIA 18/24 · tudo a 75%");
+  - a blindagem;
+  - a transmissão da antena;
+  - a bússola dos lugares;
+  - o convite "usar" perto de um prédio.
+- **A volta da derrota** guarda também os dados, a biomassa, a pesquisa, o estágio, as linhas do cilindro, o
+  arsenal e os lugares lidos.
+- **Sons novos**, sintetizados por `tools/sons_etapa2.py`: o ácido, a chama, o arco, o morteiro, o escâner e
+  a leitura, a transmissão, a Forja e a solda do cilindro.
+
+### 27.2 As escolhas (para o usuário confirmar jogando)
+
+1. **A energia é só rede, sem bateria e sem noite.** A bateria da §10 só faz sentido com a noite, que ainda
+   não existe. Faltar energia deixa tudo mais lento antes de parar, em vez de desligar prédio por prioridade.
+2. **O geotérmico só vai em fissura e faz barulho.** É a energia barata que puxa a horda.
+3. **Os coletores fazem as duas coisas**, metal e carcaça, em vez de um robô novo. Eles preferem o metal.
+4. **Os dados vêm de três fontes:** lugares, espécies e hordas. Não há amostra de ninho, porque os ninhos são
+   da Etapa 5.
+5. **Um relatório, um crédito.** O jogador escolhe o projeto. Numa partida de 2 h, lendo o mapa todo, os dados
+   dão uns 7 ou 8 relatórios além do marco. Com 12 projetos, não dá para abrir tudo: essa é a escolha de verdade que a §22 pede.
+6. **O marco é separado dos relatórios** e tem requisitos. Ele pode esperar à vontade: sem marco, a horda fica
+   no teto de 600.
+7. **O barulho mexe pouco** (−15% a +30%) e puxa o lado da horda. Assim a base calada é mais fácil e mais
+   pobre.
+8. **A blindagem volta sozinha**, e o ácido a come em dobro. O cuspidor é a resposta à blindagem.
+9. **Os sensores ganharam a bússola**, em vez do radar pessoal e da trava dos mísseis da §6.3.
+10. **O dissipador mexe só no voo.** O calor das armas fica como está.
+11. **O encaixe de ombro** da §6.3 não existe à parte. O morteiro é uma arma da roda, com munição própria.
+
+### 27.3 Erros que as fotos acharam
+
+As baterias passavam, mas as fotos mostraram três erros:
+- **O interior do cilindro na origem do mapa.** `InteriorCilindro.montar` espera um transform global, e o
+  prédio passava o local. O berço, o piso e a câmera estavam errados do mesmo jeito, então nada se queixava.
+  Agora a bateria confere a posição do interior e a altura do piso sobre o terreno.
+- **A câmera do cilindro** ficava pendurada no interior, que é refeito quando o prédio volta da derrota. Isso
+  dava um RID vazando na saída e um travamento esperando para acontecer. Agora ela sai do interior quando o
+  robô sai.
+- **O lança-chamas e o arco** não se viam direito: um borrão branco e uns tracinhos. A chama agora usa a
+  textura de fogo do Kenney com cor forte. O raio é feito de barras que piscam três vezes em ziguezague, com
+  uma luz.
+
+### 27.4 A bateria
+
+`godot --headless --path . -- --teste-etapa2` (`teste_etapa2.gd`, uns 90 s) passa por tudo na ordem de uma
+partida e termina com `ETAPA2 OK`:
+
+| Parte | O que confere | Saiu |
+|---|---|---|
+| Energia | rede, fração, fora da rede, o poste liga, sem poste a torre não atira | 18/15; a torre longe deu 6 tiros com o poste |
+| Escâner | lugar lido uma vez, o farol apaga, espécies | sonda 12; 3 espécies 75 |
+| Antena | relatórios pelo terminal, créditos, projetos | 4 relatórios, 8 projetos, 177 dados |
+| Geotérmico | só em fissura, uma por fissura | energia 48/15, barulho 4 (pressão 1,05) |
+| Digestor | os coletores buscam carcaças, o tanque, a biomassa | 30 carcaças, 1 viagem, 12 entregues |
+| Cilindro | o interior no lugar, o piso acima do chão, a instalação, os encaixes | piso a 0,89 m, chão a 0; vida 145, blindagem 25; 3 encaixes |
+| Forja | fabricar, roda cheia, tirar e pôr, munição | roda pistola + lança-chamas + arco; 12 morteiros |
+| Armas | as três da massa contra insetos de verdade | chamas 11 mortos; arco 6 tocados; morteiro 20 mortos |
+| Ácido | a blindagem come em dobro, o resto passa; 6 cuspidores vivos | blindagem 15/25, vida 145 |
+| Estágio 2 | o marco, a mistura, o tamanho da horda | horda de 130 (pressão 1,20) com couraçados e cuspidores |
+| Volta | perder e tentar de novo refaz tudo | chassi 1, 11 morteiros, 11 prédios, estágio 2 |
+
+- As outras baterias continuam passando:
+  - `ENXAME OK`;
+  - `ROBO OK (58 pontos)`;
+  - `JOGO OK (5 ciclos em 564 s de jogo, 284 de metal entregue, 1062 tiros das torres)`.
+- A base da bateria de 5 ciclos ganhou dois painéis, porque com a energia nova as quatro torres e os três
+  extratores passam do que o módulo rende.
+- **Fotos:** `godot --path . -- --foto-etapa2` salva 10 fotos em `tools/capturas/`:
+  - `etapa2_drone.png`: a visão do drone com os anéis da rede;
+  - `etapa2_escaner.png`: a onda;
+  - `etapa2_antena.png`: o terminal da antena;
+  - `etapa2_cilindro.png`: o robô no berço;
+  - `etapa2_cilindro_instalando.png`: as peças afastadas;
+  - `etapa2_forja.png`;
+  - `etapa2_chamas.png`, `etapa2_arco.png` e `etapa2_morteiro.png`;
+  - `etapa2_estagio2.png`: couraçados e cuspidores.
+
+### 27.5 Falta
+
+- **Jogar no PC e aprovar** (§22). Isso pede a primeira build, que o usuário pediu para deixar para quando o
+  jogo estiver mais jogável. O "pronto quando" desta etapa ("uma partida de 2 h tem escolhas de verdade") só se
+  confere jogando: nenhuma bateria joga 2 h nem escolhe projetos como uma pessoa.
+- **Confirmar as escolhas da §27.2.**
+- **Ajustar jogando:**
+  - o preço dos relatórios;
+  - o tamanho do marco;
+  - a força do couraçado e do cuspidor;
+  - o ritmo da biomassa;
+  - os custos do cilindro e da Forja.
+- **Os mísseis só travam em máquinas,** não em insetos, como no Fagulha.
+- **Ficou para depois:**
+  - a noite e a bateria;
+  - a isca de feromônio e a blindagem de quitina (§10);
+  - o conserto de armadura (Etapa 4);
+  - a história dos lugares e do marco (§24).

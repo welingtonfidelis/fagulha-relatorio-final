@@ -1,8 +1,10 @@
 class_name HudJogo
 extends Control
-## A tela da partida (Etapa 1, doc §17): a fase e o relógio no alto, o metal e os coletores à esquerda, a vida
-## do módulo à direita, a do robô embaixo à esquerda, a seta para o lado da horda, as notícias da base, o
-## vermelho da mordida e a tela da derrota. A mira, o calor e a arma continuam com o `HudTeste`.
+## A tela da partida (doc §17 e §18): a fase, o relógio e o estágio no alto; os recursos (metal, biomassa,
+## dados e a rede de energia), os coletores e as obras à esquerda; a vida do módulo à direita; a vida e a
+## blindagem do robô embaixo à esquerda; a seta para o lado da horda, a bússola dos lugares (sensores 2), o
+## convite para usar um prédio ou escanear, a transmissão da antena, as notícias da base, o vermelho da mordida
+## e a tela da derrota. A mira, o calor e a arma continuam com o `HudTeste`.
 
 const LARANJA := Color(1.0, 0.62, 0.3)
 const AZUL := Color(0.5, 0.9, 1.0)
@@ -83,6 +85,10 @@ func _draw() -> void:
 		_grudados()
 	if partida.fase == Partida.Fase.AVISO or partida.fase == Partida.Fase.HORDA:
 		_seta(partida)
+	if not no_drone and not bool(jogo.get("morto")):
+		_bussola()
+		_convites()
+	_transmissao(partida)
 	_lista_noticias()
 	if bool(jogo.get("morto")) and partida.fase != Partida.Fase.FIM:
 		_corpo_novo()
@@ -106,7 +112,7 @@ func _topo(partida: Partida) -> void:
 				cor = VERDE
 			else:
 				titulo = "CALMA · %s" % relogio(partida.tempo)
-				sub = "ciclo %d · a próxima horda tem uns %d insetos" % [partida.ciclo + 1, _proxima(partida)]
+				sub = "estágio %d · ciclo %d · a próxima horda tem uns %d insetos" % [partida.estagio, partida.ciclo + 1, _proxima(partida)]
 		Partida.Fase.AVISO:
 			titulo = "SIRENE · HORDA EM %s" % relogio(partida.tempo)
 			sub = "vem do %s · %d insetos" % [partida.nome_lado(), _proxima(partida)]
@@ -123,23 +129,42 @@ func _topo(partida: Partida) -> void:
 
 
 func _proxima(partida: Partida) -> int:
-	var m := Num.mistura(partida.ciclo)
-	return m[0] + m[1] + m[2]
+	var m := partida.mistura() if partida.fase != Partida.Fase.CALMA else Num.mistura(partida.ciclo, partida.estagio, partida.ciclo_estagio, Num.pressao(partida.ruido))
+	var n := 0
+	for k in m:
+		n += k
+	return n
 
 
 ## Em cima, à esquerda: o metal (com a reserva de um corpo novo), os coletores e as obras.
 func _esquerda(partida: Partida) -> void:
 	var base: Base = jogo.get("base")
 	var y := 40.0
-	var abaixo := partida.metal < Num.CORPO_CUSTO
+	var corpo := Montagem.corpo_custo()
+	var abaixo := partida.metal < corpo
 	_texto(Vector2(24, y), "METAL %d" % partida.metal, 26, LARANJA if abaixo else AZUL)
 	y += 22.0
 	if abaixo:
-		_texto(Vector2(24, y), "abaixo de %d: sem metal para um corpo novo" % Num.CORPO_CUSTO, 13, LARANJA)
+		_texto(Vector2(24, y), "abaixo de %d: sem metal para um corpo novo" % corpo, 13, LARANJA)
 	else:
-		_texto(Vector2(24, y), "um corpo novo custa %d" % Num.CORPO_CUSTO, 13, Color(1, 1, 1, 0.55))
+		_texto(Vector2(24, y), "um corpo novo custa %d" % corpo, 13, Color(1, 1, 1, 0.55))
+	y += 24.0
+	var linha := "BIOMASSA %d   DADOS %d" % [partida.biomassa, partida.dados]
+	if partida.pesquisa.creditos > 0:
+		linha += "   CRÉDITOS %d" % partida.pesquisa.creditos
+	_texto(Vector2(24, y), linha, 17, Color(0.85, 1.0, 0.7))
 	if base == null:
 		return
+	y += 22.0
+	var f := base.fator_rede
+	var cor_e := VERDE if f >= 1.0 else (LARANJA if f > 0.0 else VERMELHO)
+	var te := "ENERGIA %d/%d" % [base.energia_prod, base.energia_cons]
+	if f < 1.0:
+		te += " · os prédios param" if f <= 0.0 else " · tudo a %d%%" % roundi(f * 100.0)
+	_texto(Vector2(24, y), te, 16, cor_e)
+	if base.tanque_bio >= 1.0:
+		y += 18.0
+		_texto(Vector2(24, y), "digestor: %d no tanque" % floori(base.tanque_bio), 13, Color(0.85, 1.0, 0.7, 0.7))
 	y += 26.0
 	var fora := base.coletores_fora().size()
 	var vivos := base.coletores_vivos()
@@ -179,13 +204,22 @@ func _modulo() -> void:
 ## Embaixo, à esquerda: a vida do robô e o botão da visão do drone.
 func _robo() -> void:
 	var vida := float(jogo.get("vida"))
-	var q := clampf(vida / Num.ROBO_VIDA, 0.0, 1.0)
+	var q := clampf(vida / Montagem.vida_max(), 0.0, 1.0)
 	var larg := 220.0
 	var r := Rect2(Vector2(24.0, size.y - 52.0), Vector2(larg, 10.0))
-	_texto(Vector2(24.0, size.y - 60.0), "CORPO %d" % ceili(vida), 16, Color(1, 1, 1, 0.9))
+	var bmax := Montagem.blindagem_max()
+	var bl := float(jogo.get("blindagem"))
+	var t := "CORPO %d" % ceili(vida)
+	if bmax > 0.0:
+		t += "   BLINDAGEM %d" % ceili(bl)
+	_texto(Vector2(24.0, size.y - 60.0), t, 16, Color(1, 1, 1, 0.9))
 	draw_rect(r.grow(2.0), SOMBRA)
 	var cor := Color(0.85, 0.95, 1.0).lerp(VERMELHO, smoothstep(0.5, 0.2, q))
 	draw_rect(Rect2(r.position, Vector2(larg * q, r.size.y)), cor)
+	if bmax > 0.0:
+		var rb := Rect2(Vector2(24.0, size.y - 40.0), Vector2(larg, 5.0))
+		draw_rect(rb.grow(1.5), SOMBRA)
+		draw_rect(Rect2(rb.position, Vector2(larg * clampf(bl / bmax, 0.0, 1.0), rb.size.y)), Color(0.95, 0.8, 0.45))
 	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{drone} visão do drone", 14, Color(1, 1, 1, 0.75))
 
 
@@ -226,10 +260,79 @@ func _seta(partida: Partida) -> void:
 	_texto(ponta - dir * 22.0 + Vector2(0, 5), "horda", 13, cor, true)
 
 
+## A bússola dos lugares (o segundo nível dos sensores): uma seta azul na roda em volta da mira, para o lugar não
+## lido mais perto, com a distância.
+func _bussola() -> void:
+	if not Montagem.bussola():
+		return
+	var j := jogo as Jogo
+	var l := j.planeta.mais_perto(j.armadura.global_position, j.partida.pesquisa.lugares)
+	if l.is_empty():
+		return
+	var d := roundi(Vector2(l["pos"].x - j.armadura.global_position.x, l["pos"].z - j.armadura.global_position.z).length())
+	_seta_para(l["pos"], AZUL, "%d m" % d, 0.3)
+
+
+## Embaixo, no meio: o que dá para fazer aqui (usar o prédio perto; escanear um lugar no alcance).
+func _convites() -> void:
+	var j := jogo as Jogo
+	var y := size.y * 0.74
+	if j.escaner and j.escaner.t > 0.0:
+		_texto(Vector2(size.x * 0.5, y), "escaneando…", 18, AZUL, true)
+		return
+	if j.perto_uso:
+		var nomes := {"antena": "usar a antena", "forja": "usar a Forja", "cilindro": "entrar no cilindro"}
+		_botoes(size.x * 0.5, y, "{agir} " + String(nomes.get(j.perto_uso.tipo, "usar")), 19, Color(1, 1, 1, 0.95))
+		y += 28.0
+	var r := Montagem.escaner_alcance()
+	var lugares := j.planeta.perto(j.armadura.global_position, r, j.partida.pesquisa.lugares)
+	if not lugares.is_empty():
+		var l: Dictionary = lugares[0]
+		var d := roundi((l["pos"] as Vector3).distance_to(j.armadura.global_position))
+		_botoes(size.x * 0.5, y, "{scanner} escanear: %s (%d m)" % [String(l["nome"]), d], 17, AZUL)
+
+
+## A antena transmitindo: a barra embaixo do título.
+func _transmissao(partida: Partida) -> void:
+	var pq := partida.pesquisa
+	if pq.transmitindo == "":
+		return
+	var larg := 300.0
+	var r := Rect2(Vector2(size.x * 0.5 - larg * 0.5, 78.0), Vector2(larg, 6.0))
+	var marco := pq.transmitindo == "marco"
+	var parada := partida.antena_fator <= 0.0
+	var t := ("TRANSMITINDO O MARCO 1" if marco else "TRANSMITINDO O RELATÓRIO %d" % (pq.enviados + 1)) + " · %d%%" % roundi(pq.transmissao * 100.0)
+	if parada:
+		t += " · a antena está sem energia"
+	_texto(Vector2(size.x * 0.5, r.position.y + 24.0), t, 14, VERMELHO if parada else AZUL, true)
+	draw_rect(r.grow(1.5), SOMBRA)
+	draw_rect(Rect2(r.position, Vector2(larg * pq.transmissao, r.size.y)), LARANJA if marco else AZUL)
+
+
+## Uma seta na roda em volta da mira, apontando para `alvo` no mundo (`fator` é o tamanho da roda na tela).
+func _seta_para(alvo: Vector3, cor: Color, texto: String, fator: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var para := alvo - cam.global_position
+	var frente := -cam.global_basis.z
+	frente.y = 0.0
+	var lado := cam.global_basis.x
+	lado.y = 0.0
+	if frente.length() < 0.01:
+		return
+	var a := atan2(para.dot(lado.normalized()), para.dot(frente.normalized()))
+	var dir := Vector2(sin(a), -cos(a))
+	var ponta := size * 0.5 + dir * minf(size.x, size.y) * fator
+	var perp := Vector2(-dir.y, dir.x)
+	draw_colored_polygon(PackedVector2Array([ponta + dir * 12.0, ponta + perp * 9.0, ponta - perp * 9.0]), cor)
+	_texto(ponta - dir * 18.0 + Vector2(0, 5), texto, 12, cor, true)
+
+
 # ---------------------------------------------------------------- avisos
 
 func _lista_noticias() -> void:
-	var y := 190.0
+	var y := 236.0
 	for n: Array in _noticias:
 		var a := clampf(float(n[2]), 0.0, 1.0)
 		_texto(Vector2(24, y), String(n[0]), 17, Color(LARANJA, a))
@@ -259,7 +362,7 @@ func _borda_aviso() -> void:
 func _corpo_novo() -> void:
 	var falta := float(jogo.get("morto_t"))
 	_texto(Vector2(size.x * 0.5, size.y * 0.42), "CORPO DESTRUÍDO", 34, VERMELHO, true)
-	_texto(Vector2(size.x * 0.5, size.y * 0.42 + 30.0), "o módulo imprime outro em %d s (%d de metal)" % [ceili(falta), Num.CORPO_CUSTO], 17, Color(1, 1, 1, 0.85), true)
+	_texto(Vector2(size.x * 0.5, size.y * 0.42 + 30.0), "o módulo imprime outro em %d s (%d de metal)" % [ceili(falta), Montagem.corpo_custo()], 17, Color(1, 1, 1, 0.85), true)
 
 
 func _derrota(partida: Partida) -> void:

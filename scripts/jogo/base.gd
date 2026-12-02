@@ -1,8 +1,13 @@
 class_name Base
 extends Node3D
-## A base (doc §8): a grade de 2 m (a mesma do enxame), os prédios, as jazidas de metal, o drone construtor,
-## os coletores e o caminho deles. Cada prédio pronto vira uma estrutura no enxame (C++), que a morde; o que
-## cai some daqui.
+## A base (doc §8): a grade de 2 m (a mesma do enxame), os prédios, as jazidas de metal, as fissuras, o drone
+## construtor, os coletores e o caminho deles. Cada prédio pronto vira uma estrutura no enxame (C++), que a morde;
+## o que cai some daqui.
+##
+## A rede de energia (doc §10, Etapa 2): o módulo cobre 44 m e cada poste 20 m, encadeados a partir do módulo.
+## Fora do muro e do portão, todo prédio precisa estar na rede. O que os prédios ligados rendem sobre o que gastam
+## é o `fator_rede`: abaixo de 1 tudo anda mais devagar, e abaixo de `Num.ENERGIA_PARA` para. O barulho dos
+## prédios prontos vai para a `Partida` (a pressão da horda, §13).
 ##
 ## Construir (pela `VistaDrone`): o metal sai na hora, o prédio aparece em obra e o drone voa até ele e monta,
 ## um de cada vez, na ordem pedida. Os coletores são impressos pelo módulo.
@@ -20,6 +25,9 @@ const JAZIDAS := [
 	[160.0, -60.0, 2000], [-150.0, -120.0, 2000], [20.0, 176.0, 2000],
 ]
 
+## As fissuras (só nelas vai o gerador geotérmico): [x, z]. Perto do módulo, mas fora do alcance dele.
+const FISSURAS := [[-46.0, -30.0], [46.0, 14.0], [-18.0, 62.0], [112.0, -24.0], [-124.0, -6.0]]
+
 var sim: Object
 var partida: Partida
 var funcao_altura := Callable()
@@ -32,7 +40,15 @@ var recolher_na_sirene := true  # os coletores voltam na sirene (ou só quando a
 var fila_coletores := 0
 var coletores_feitos := 0
 var metal_entregue := 0  # testes
+var bio_entregue := 0  # testes
 var caidos := 0  # testes
+var fissuras: Array[Dictionary] = []
+var energia_prod := 0
+var energia_cons := 0
+var fator_rede := 1.0
+var ruido := 0.0
+var tanque_bio := 0.0  # carcaças trazidas, esperando o digestor
+var campos: Array[Dictionary] = []  # onde há carcaças juntas: {pos, n}
 
 var _ocupado := {}  # Vector2i -> Predio
 var _por_estr := {}  # id no enxame -> Predio
@@ -41,6 +57,12 @@ var _drone: Node3D
 var _feixe: MeshInstance3D
 var _coletor_t := 0.0
 var _faisca_t := 0.0
+var _rede_t := 0.0
+var _rede_suja := true
+var _nos_vivos: Array = []  # [centro, raio] dos nós da rede prontos (o módulo e os postes ligados)
+var _nos_plano: Array = []  # os mesmos, contando os postes em obra (para pôr prédio adiante)
+var _campos_t := 0.0
+var _bio_resto := 0.0
 
 
 func altura(x: float, z: float) -> float:
@@ -73,6 +95,8 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
 	for j in JAZIDAS:
 		_jazida(Vector3(j[0], 0, j[1]), int(j[2]))
+	for f in FISSURAS:
+		_fissura(Vector3(f[0], 0, f[1]))
 	_montar_drone()
 	for k in Num.COLETORES_INICIO:
 		_novo_coletor()
@@ -178,12 +202,106 @@ func jazida_perto(p: Vector3, raio: float) -> Dictionary:
 	return melhor
 
 
+func fissura_perto(p: Vector3, raio: float) -> Dictionary:
+	var melhor := {}
+	var md := raio
+	for f in fissuras:
+		var d := Vector2(f["pos"].x - p.x, f["pos"].z - p.z).length()
+		if d < md:
+			md = d
+			melhor = f
+	return melhor
+
+
+## Os prédios prontos de um tipo.
+func prontos(tipo: String) -> Array[Predio]:
+	var r: Array[Predio] = []
+	for p in predios:
+		if p.tipo == tipo and p.pronto and not p.caido:
+			r.append(p)
+	return r
+
+
+## O prédio pronto (de um dos `tipos`) mais perto de `p`, com a borda a até `folga` m. Null se nenhum.
+func predio_perto(p: Vector3, tipos: Array, folga := Num.PERTO_PREDIO) -> Predio:
+	var melhor: Predio = null
+	var md := folga
+	for q in predios:
+		if not q.pronto or q.caido or not tipos.has(q.tipo):
+			continue
+		var meia := Vector2(q.tam.x, q.tam.y) * Num.CELULA * 0.5
+		var d := Vector2(absf(p.x - q.centro().x), absf(p.z - q.centro().z)) - meia
+		var fora := Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length()
+		if fora <= md:
+			md = fora
+			melhor = q
+	return melhor
+
+
+## Há digestor pronto e lugar no tanque? (os coletores só buscam carcaça assim)
+func quer_carcaca() -> bool:
+	var n := prontos("digestor").size()
+	return n > 0 and tanque_bio < Num.DIGESTOR_TANQUE * n - Num.CARCACA_CARGA * 0.5
+
+
+## O melhor monte de carcaças para `quem` buscar: o maior que nenhum outro coletor está indo buscar. Vazio se
+## não há (ou se não vale a viagem).
+func campo_livre(quem: Coletor) -> Dictionary:
+	var melhor := {}
+	for f in campos:
+		if int(f["n"]) < 3:
+			continue
+		var tomado := false
+		for c in coletores:
+			if c != quem and is_instance_valid(c) and c.fora() and c.campo.is_finite() and c.campo.distance_to(f["pos"]) < Num.CARCACA_JUNTA * 2.0:
+				tomado = true
+				break
+		if tomado:
+			continue
+		if melhor.is_empty() or int(f["n"]) > int(melhor["n"]):
+			melhor = f
+	return melhor
+
+
+## A rede cobre o ponto? (`plano`: contando os postes em obra)
+func na_rede(p: Vector3, plano := false) -> bool:
+	if _rede_suja:
+		_rede()
+	return _cobre(_nos_plano if plano else _nos_vivos, p)
+
+
+## Os nós da rede, para a visão do drone desenhar: [centro, raio, pronto].
+func nos_rede() -> Array:
+	if _rede_suja:
+		_rede()
+	var r: Array = []
+	for n in _nos_plano:
+		var vivo := false
+		for v in _nos_vivos:
+			if (v[0] as Vector3).distance_to(n[0]) < 0.1:
+				vivo = true
+		r.append([n[0], n[1], vivo])
+	return r
+
+
 # ---------------------------------------------------------------- construir
 
 ## Pode pôr um `tipo` com o canto em `c0` e o tamanho `tam`? Devolve "" ou o motivo.
 func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
+	var d_tipo: Dictionary = Num.PREDIOS[tipo]
+	if d_tipo.has("projeto") and partida and not partida.pesquisa.aberto(String(d_tipo["projeto"])):
+		return "pede a pesquisa: " + String(Num.PROJETOS[d_tipo["projeto"]]["titulo"]).to_lower()
 	var jz := {}
-	if tipo == "extrator":
+	if tipo == "geotermico":
+		var fs := {}
+		for f in fissuras:
+			if f["cel"] == c0:
+				fs = f
+		if fs.is_empty():
+			return "o gerador vai numa fissura"
+		if fs["gerador"] != null and is_instance_valid(fs["gerador"]):
+			return "a fissura já tem gerador"
+	elif tipo == "extrator":
 		for j in jazidas:
 			if j["cel"] == c0:
 				jz = j
@@ -193,10 +311,12 @@ func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
 			return "a jazida já tem extrator"
 		if int(jz["estoque"]) <= 0:
 			return "a jazida acabou"
-	else:
+	elif tipo == "muro" or tipo == "portao":
 		var d := Vector2(meio(c0, tam).x - modulo.centro().x, meio(c0, tam).z - modulo.centro().z).length()
 		if d > Num.BASE_RAIO:
 			return "longe demais do módulo"
+	if not Num.SEM_REDE.has(tipo) and not na_rede(meio(c0, tam), true):
+		return "fora da rede de energia: ponha um poste perto"
 	var porta := celula_porta()
 	var hmin := INF
 	var hmax := -INF
@@ -214,10 +334,15 @@ func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
 					var jc: Vector2i = jj["cel"]
 					if i >= jc.x and i < jc.x + 2 and j >= jc.y and j < jc.y + 2:
 						return "em cima de uma jazida"
+			if tipo != "geotermico":
+				for ff in fissuras:
+					var fc: Vector2i = ff["cel"]
+					if i >= fc.x and i < fc.x + 2 and j >= fc.y and j < fc.y + 2:
+						return "em cima de uma fissura"
 			var h := altura(ORIGEM + (i + 0.5) * Num.CELULA, ORIGEM + (j + 0.5) * Num.CELULA)
 			hmin = minf(hmin, h)
 			hmax = maxf(hmax, h)
-	if tipo != "extrator" and hmax - hmin > 1.4:
+	if tipo != "extrator" and tipo != "geotermico" and hmax - hmin > 1.4:
 		return "chão torto demais"
 	return ""
 
@@ -231,6 +356,7 @@ func colocar(tipo: String, c0: Vector2i, tam: Vector2i) -> Predio:
 		return null
 	var p := _novo(tipo, c0, tam, false)
 	obras.append(p)
+	_rede_suja = true
 	return p
 
 
@@ -307,6 +433,11 @@ func ao_concluir(p: Predio) -> void:
 				j["extrator"] = p
 				p.jazida = j
 				(j["visual"] as Node3D).visible = false
+	if p.tipo == "geotermico":
+		for f in fissuras:
+			if f["cel"] == p.cel:
+				f["gerador"] = p
+	_rede_suja = true
 
 
 # ---------------------------------------------------------------- o laço
@@ -320,6 +451,13 @@ func _process(delta: float) -> void:
 			_ao_cair(p)
 	_obras(delta)
 	_imprimir_coletores(delta)
+	_rede_t -= delta
+	if _rede_suja or _rede_t <= 0.0:
+		_rede()
+	_campos_t -= delta
+	if _campos_t <= 0.0:
+		_campos_t = 3.0
+		_achar_campos()
 	# os portões abrem para os coletores (o enxame não passa por eles de jeito nenhum)
 	var aberto := partida.fase == Partida.Fase.CALMA or not coletores_fora().is_empty()
 	for p in predios:
@@ -330,6 +468,7 @@ func _process(delta: float) -> void:
 func _ao_cair(p: Predio) -> void:
 	_por_estr.erase(p.estr_id)
 	caidos += 1
+	_rede_suja = true
 	if p == modulo:
 		p.cair()
 		modulo_caiu.emit()
@@ -341,6 +480,124 @@ func _ao_cair(p: Predio) -> void:
 			noticia.emit("%s caiu" % p.nome().to_lower(), _direcao(p.centro()))
 		_:
 			noticia.emit("%s destruído" % p.nome().to_lower(), _direcao(p.centro()))
+
+
+## A rede: liga os nós a partir do módulo, mede o que rende e o que gasta, dá a cada prédio o fator dele e
+## passa o barulho e a antena para a partida.
+func _rede() -> void:
+	_rede_suja = false
+	_rede_t = 0.25
+	_nos_vivos = _ligar(true)
+	_nos_plano = _ligar(false)
+	var prod := 0
+	var cons := 0
+	var r := 0.0
+	var r_centro := Vector3.ZERO
+	for p in predios:
+		if not is_instance_valid(p) or p.caido:
+			continue
+		var d: Dictionary = Num.PREDIOS[p.tipo]
+		p.na_rede = Num.SEM_REDE.has(p.tipo) or _cobre(_nos_vivos, p.centro())
+		if not p.pronto:
+			continue
+		var ru := float(d.get("ruido", 0))
+		if ru > 0.0:
+			r += ru
+			r_centro += p.centro() * ru
+		if not p.na_rede:
+			continue
+		var e := int(d.get("energia", 0))
+		if e > 0:
+			prod += e
+		elif e < 0:
+			cons -= e
+	energia_prod = prod
+	energia_cons = cons
+	var f := 1.0 if cons == 0 else minf(1.0, float(prod) / cons)
+	if f < Num.ENERGIA_PARA:
+		f = 0.0
+	fator_rede = f
+	var antena := 0.0
+	for p in predios:
+		if not is_instance_valid(p) or p.caido:
+			continue
+		var e := int(Num.PREDIOS[p.tipo].get("energia", 0))
+		p.fator = 0.0 if not p.na_rede else (f if e < 0 else 1.0)
+		if p.tipo == "antena" and p.pronto:
+			antena = maxf(antena, p.fator)
+	ruido = r
+	if partida:
+		partida.ruido = r
+		partida.ruido_centro = r_centro / r if r > 0.0 else modulo.centro()
+		partida.antena_fator = antena
+
+
+func _ligar(so_prontos: bool) -> Array:
+	var nos: Array = []
+	if not is_instance_valid(modulo) or modulo.caido:
+		return nos
+	nos.append([modulo.centro(), float(Num.PREDIOS["modulo"]["rede"])])
+	var soltos: Array[Predio] = []
+	for p in predios:
+		if p.tipo == "poste" and not p.caido and (p.pronto or not so_prontos):
+			soltos.append(p)
+	var mudou := true
+	while mudou and not soltos.is_empty():
+		mudou = false
+		for p in soltos.duplicate():
+			if _cobre(nos, p.centro()):
+				nos.append([p.centro(), float(Num.PREDIOS["poste"]["rede"])])
+				soltos.erase(p)
+				mudou = true
+	return nos
+
+
+static func _cobre(nos: Array, p: Vector3) -> bool:
+	for n in nos:
+		var c: Vector3 = n[0]
+		if Vector2(c.x - p.x, c.z - p.z).length() <= float(n[1]) + 1.0:
+			return true
+	return false
+
+
+## Os montes de carcaça em volta do módulo (o C++ guarda as carcaças): procura em quatro anéis e junta os
+## pontos perto um do outro.
+func _achar_campos() -> void:
+	campos.clear()
+	if not quer_carcaca() or not is_instance_valid(modulo):
+		return
+	var m := modulo.centro()
+	for r: float in [14.0, 30.0, 46.0, 62.0]:
+		for k in 8:
+			var a := k * TAU / 8.0 + r * 0.05
+			var q := m + Vector3(cos(a), 0.0, sin(a)) * r
+			var c: Vector3 = sim.carcaca_perto(q, 16.0)
+			if not c.is_finite() or Vector2(c.x - m.x, c.z - m.z).length() > Num.CARCACA_RAIO:
+				continue
+			var repetido := false
+			for f in campos:
+				if (f["pos"] as Vector3).distance_to(c) < Num.CARCACA_JUNTA * 1.5:
+					repetido = true
+					break
+			if not repetido:
+				campos.append({"pos": c, "n": int(sim.carcacas_em(c, Num.CARCACA_JUNTA))})
+
+
+## O coletor trouxe carcaças: vão para o tanque do digestor.
+func receber_bio(n: int) -> void:
+	tanque_bio += n
+	bio_entregue += n
+
+
+## O digestor digere o tanque, no ritmo da rede (cada digestor pronto chama).
+func digerir(quanto: float) -> void:
+	var leva := minf(tanque_bio, quanto)
+	tanque_bio -= leva
+	_bio_resto += leva
+	var inteiro := floori(_bio_resto)
+	if inteiro > 0 and partida:
+		_bio_resto -= inteiro
+		partida.biomassa += inteiro
 
 
 ## "a 34 m, ao norte do módulo"
@@ -425,6 +682,11 @@ func _tirar(p: Predio) -> void:
 	if p.tipo == "extrator" and not p.jazida.is_empty():
 		p.jazida["extrator"] = null
 		(p.jazida["visual"] as Node3D).visible = true
+	if p.tipo == "geotermico":
+		for f in fissuras:
+			if f["gerador"] == p:
+				f["gerador"] = null
+	_rede_suja = true
 
 
 func _solido(p: Predio, sim_: bool) -> void:
@@ -445,6 +707,7 @@ func _novo_coletor() -> void:
 	c.entregou.connect(func(m: int) -> void:
 		partida.metal += m
 		metal_entregue += m)
+	c.entregou_bio.connect(receber_bio)
 	c.morreu.connect(func(k: Coletor) -> void:
 		noticia.emit("coletor %s pego" % k.nome(), "o sinal apagou " + _direcao(k.global_position)))
 	coletores.append(c)
@@ -484,6 +747,91 @@ func _jazida(p: Vector3, estoque: int) -> void:
 	luz.position.y = 1.0
 	v.add_child(luz)
 	jazidas.append({"pos": centro, "cel": c0, "estoque": estoque, "max": estoque, "extrator": null, "visual": v})
+
+
+## Uma fissura: uma rachadura escura no chão, acesa por dentro, soltando vapor. O gerador geotérmico vai em cima
+## (2 × 2 células, com o canto em `cel`).
+func _fissura(p: Vector3) -> void:
+	var c0 := cel(p)
+	var centro := meio(c0, Vector2i(2, 2))
+	var v := Node3D.new()
+	add_child(v)
+	v.global_position = centro
+	var brasa := StandardMaterial3D.new()
+	brasa.albedo_color = Color(0.1, 0.04, 0.02)
+	brasa.emission_enabled = true
+	brasa.emission = Color(1.0, 0.42, 0.1)
+	brasa.emission_energy_multiplier = 2.2
+	var borda := StandardMaterial3D.new()
+	borda.albedo_color = Color(0.09, 0.08, 0.075)
+	borda.roughness = 0.95
+	var rng := RandomNumberGenerator.new()
+	rng.seed = c0.x * 7919 + c0.y
+	var ang := rng.randf() * PI
+	for k in 5:
+		var t := (k - 2) * 1.3
+		var seg := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.25 + rng.randf() * 0.2, 0.08, 1.6 + rng.randf())
+		seg.mesh = b
+		seg.material_override = brasa
+		seg.position = Vector3(sin(ang) * t + rng.randf_range(-0.2, 0.2), 0.03, cos(ang) * t)
+		seg.rotation.y = ang + rng.randf_range(-0.35, 0.35)
+		v.add_child(seg)
+		var lab := MeshInstance3D.new()
+		var bl := BoxMesh.new()
+		bl.size = Vector3(0.9, 0.18, b.size.z * 1.05)
+		lab.mesh = bl
+		lab.material_override = borda
+		lab.position = seg.position + Vector3(0, -0.04, 0)
+		lab.rotation.y = seg.rotation.y
+		v.add_child(lab)
+	v.add_child(Base.vapor(24, Vector3(1.5, 0.1, 1.5), 0.13))
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(1.0, 0.5, 0.2)
+	luz.light_energy = 0.8
+	luz.omni_range = 6.0
+	luz.position.y = 0.6
+	v.add_child(luz)
+	fissuras.append({"pos": centro, "cel": c0, "gerador": null, "visual": v})
+
+
+## Uma coluna de vapor (a fissura, o geotérmico, a Forja).
+static func vapor(quantos: int, caixa: Vector3, alfa: float, cor := Color(0.85, 0.82, 0.78)) -> CPUParticles3D:
+	var vp := CPUParticles3D.new()
+	vp.amount = quantos
+	vp.lifetime = 3.0
+	vp.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	vp.emission_box_extents = caixa
+	vp.direction = Vector3.UP
+	vp.spread = 12.0
+	vp.initial_velocity_min = 1.2
+	vp.initial_velocity_max = 2.2
+	vp.gravity = Vector3(0.3, 0.2, 0)
+	vp.scale_amount_min = 0.8
+	vp.scale_amount_max = 1.8
+	var curva := Curve.new()
+	curva.add_point(Vector2(0, 0.4))
+	curva.add_point(Vector2(1, 1.6))
+	vp.scale_amount_curve = curva
+	var esfera := SphereMesh.new()
+	esfera.radius = 0.5
+	esfera.height = 1.0
+	esfera.radial_segments = 8
+	esfera.rings = 4
+	var mv := StandardMaterial3D.new()
+	mv.albedo_color = Color(cor.r, cor.g, cor.b, alfa)
+	mv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mv.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mv.vertex_color_use_as_albedo = true
+	mv.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	esfera.material = mv
+	vp.mesh = esfera
+	var sumir := Gradient.new()
+	sumir.set_color(0, Color(1, 1, 1, 1))
+	sumir.set_color(1, Color(1, 1, 1, 0))
+	vp.color_ramp = sumir
+	return vp
 
 
 ## O drone construtor: um corpo pequeno com quatro rotores e uma luz azul, e o feixe com que ele monta.
@@ -549,7 +897,8 @@ func retrato() -> Dictionary:
 	var jz := []
 	for j in jazidas:
 		jz.append(int(j["estoque"]))
-	return {"predios": lista, "modulo": modulo.vida, "coletores": coletores_vivos(), "jazidas": jz, "feitos": coletores_feitos}
+	return {"predios": lista, "modulo": modulo.vida, "coletores": coletores_vivos(), "jazidas": jz, "feitos": coletores_feitos,
+		"tanque": tanque_bio}
 
 
 ## Desfaz tudo e remonta a base como no retrato, já pronta.
@@ -580,3 +929,5 @@ func restaurar(r: Dictionary) -> void:
 	coletores_feitos = int(r["feitos"]) - int(r["coletores"])
 	for k in int(r["coletores"]):
 		_novo_coletor()
+	tanque_bio = float(r.get("tanque", 0.0))
+	_rede_suja = true

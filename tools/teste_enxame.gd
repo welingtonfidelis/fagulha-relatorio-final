@@ -1,8 +1,9 @@
 extends SceneTree
-## Bateria do enxame da Etapa 1 (doc §26), sem janela:
+## Bateria do enxame das Etapas 1 e 2 (doc §26 e §27), sem janela:
 ##   godot --headless --path . -s tools/teste_enxame.gd
 ## Confere, num chão plano: o muro mordido e derrubado, o saltador pulando o muro, o bote que gruda no robô e a
-## sacudida da esquiva, o zumbidor caçando o robô no ar e o recuo da horda. Imprime "ENXAME OK" ou o que falhou.
+## sacudida da esquiva, o zumbidor caçando o robô no ar e o recuo da horda; na Etapa 2, a carapaça do couraçado,
+## o ácido do cuspidor, o arco elétrico e o recolher das carcaças. Imprime "ENXAME OK" ou o que falhou.
 
 var _falhas: Array[String] = []
 
@@ -16,6 +17,10 @@ func _initialize() -> void:
 	_bote()
 	_zumbidor()
 	_recuo()
+	_couracado()
+	_cuspidor()
+	_cadeia()
+	_carcacas()
 	if _falhas.is_empty():
 		print("ENXAME OK")
 		quit(0)
@@ -135,3 +140,95 @@ func _recuo() -> void:
 	_rodar(e, 45.0)
 	_conferir(int(e.vivos()) == 0, "todos recuaram e sumiram (vivos %d)" % e.vivos())
 	_conferir(int(e.mortos()) == mortos, "recuar não conta como morte")
+
+
+## O couraçado: o tiro de frente quase não entra, o de trás entra mais; e a mordida dele abre o muro depressa.
+func _couracado() -> void:
+	print("couraçado")
+	var e := _novo()
+	e.soltar(1, Vector3(0, 0, -40), 0.1, 3)
+	_rodar(e, 1.0)  # anda para +Z (o alvo): a frente olha para o módulo
+	var p: Vector3 = e.posicao(0)
+	var r: Dictionary = e.segmento(p + Vector3(0, 0.8, 6), p + Vector3(0, 0.8, -1), 0.3, 1.0)
+	_conferir(r.get("blindado", false), "o tiro de frente bateu na carapaça")
+	r = e.segmento(p + Vector3(0, 0.8, -6), p + Vector3(0, 0.8, 1), 0.3, 1.0)
+	_conferir(not r.get("blindado", true), "o tiro de trás não bateu na carapaça")
+	_conferir(int(e.vivos()) == 1, "dois tiros de 1 não matam um couraçado de vida 3 (só 1,75 entrou)")
+	r = e.segmento(p + Vector3(0, 0.8, -6), p + Vector3(0, 0.8, 1), 0.3, 1.0)
+	_conferir(int(e.vivos()) == 0, "o segundo tiro nas costas mata")
+	# a brecha: 10 couraçados contra um muro de 3000 e 10 corredores contra outro igual, por 15 s
+	var b := _novo()
+	b.estrutura(-4, -4, 4, 4, 9000.0, 1)
+	var m1: int = b.estrutura(-30, -20, 30, -18, 3000.0, 0)
+	b.soltar(10, Vector3(0, 0, -40), 4.0, 3)
+	_rodar(b, 15.0)
+	var c := _novo()
+	c.estrutura(-4, -4, 4, 4, 9000.0, 1)
+	var m2: int = c.estrutura(-30, -20, 30, -18, 3000.0, 0)
+	c.soltar(10, Vector3(0, 0, -40), 4.0, 0)
+	_rodar(c, 15.0)
+	var v1: float = b.vida_estrutura(m1)
+	var v2: float = c.vida_estrutura(m2)
+	_conferir(v1 < v2 - 100.0, "os couraçados morderam o muro mais depressa (muro %.0f contra %.0f dos corredores)" % [v1, v2])
+
+
+## O cuspidor para a uns 8 m do muro e cospe: o muro perde vida sem ninguém encostar nele; o robô perto leva ácido.
+func _cuspidor() -> void:
+	print("cuspidor")
+	var e := _novo()
+	e.estrutura(-4, -4, 4, 4, 9000.0, 1)
+	var muro: int = e.estrutura(-30, -20, 30, -18, 1000.0, 0)
+	e.soltar(6, Vector3(0, 0, -45), 3.0, 4)
+	var viu := 0
+	for i in 600:  # 30 s
+		e.passo(0.05)
+		viu = maxi(viu, (e.cuspes() as PackedVector3Array).size())
+	var vida: float = e.vida_estrutura(muro)
+	var perto := 0
+	for k in e.perto(Vector3(0, 0, -19), 5.0, 100):
+		perto += 1
+	_conferir(viu > 0, "houve ácido no ar (%d de uma vez)" % viu)
+	_conferir(vida < 1000.0, "o ácido corroeu o muro (vida %.0f)" % vida)
+	_conferir(perto == 0, "os cuspidores ficaram longe do muro (%d a menos de 5 m)" % perto)
+	_conferir((e.tirar_respingos() as PackedVector3Array).size() > 0, "os respingos foram contados")
+	var r := _novo()
+	r.soltar(3, Vector3(0, 0, -30), 2.0, 4)
+	var robo := Vector3(0, 0, -15)
+	var acido := 0.0
+	for i in 300:
+		r.definir_presas(PackedVector3Array([robo]), PackedFloat32Array([0.45]), PackedByteArray([0]))
+		r.passo(0.05)
+		var a: PackedFloat32Array = r.tirar_acido_presas()
+		acido += a[0]
+	_conferir(acido > 0.0, "o robô levou ácido (%.0f)" % acido)
+
+
+## O arco elétrico pula de inseto em inseto, até o número de saltos.
+func _cadeia() -> void:
+	print("arco elétrico")
+	var e := _novo()
+	e.definir_alvos(PackedVector3Array([Vector3(0, 0, 200)]))
+	e.soltar(30, Vector3(0, 0, 20), 4.0, 0)
+	e.passo(0.05)
+	var pts: PackedVector3Array = e.cadeia(Vector3(0, 0.5, 0), Vector3(0, 0.5, 40), 6.0, 6, 2.0)
+	_conferir(pts.size() == 6, "o arco acertou 6 (%d)" % pts.size())
+	_conferir(int(e.vivos()) == 24, "6 morreram (vivos %d)" % e.vivos())
+
+
+## As carcaças ficam no chão e o coletor as recolhe como biomassa (o couraçado rende 3).
+func _carcacas() -> void:
+	print("carcaças")
+	var e := _novo()
+	e.definir_vida_carcaca(600.0)
+	e.definir_alvos(PackedVector3Array([Vector3(0, 0, 200)]))
+	e.soltar(10, Vector3(0, 0, 20), 3.0, 0)
+	e.soltar(2, Vector3(0, 0, 20), 1.0, 3)
+	e.passo(0.05)
+	e.area(Vector3(0, 0.5, 20), 8.0, 10.0)
+	_rodar(e, 60.0)
+	_conferir(int(e.carcacas_em(Vector3(0, 0, 20), 10.0)) == 12, "12 carcaças ficaram depois de 60 s (%d)" % e.carcacas_em(Vector3(0, 0, 20), 10.0))
+	var c: Vector3 = e.carcaca_perto(Vector3(0, 0, 0), 50.0)
+	_conferir(c.is_finite() and c.distance_to(Vector3(0, 0, 20)) < 8.0, "a carcaça mais perto foi achada")
+	var bio: int = e.recolher_carcacas(Vector3(0, 0, 20), 10.0, 100)
+	_conferir(bio == 16, "recolheu 16 de biomassa (10 corredores e 2 couraçados; %d)" % bio)
+	_conferir(int(e.carcacas()) == 0, "não sobrou carcaça (%d)" % e.carcacas())

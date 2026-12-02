@@ -54,6 +54,12 @@ constexpr float GRAVIDADE = 20.0f;
 constexpr float ALTURA_VOO = 2.4f;
 constexpr float VOO_CACA = 120.0f;
 
+constexpr float CUSPE_ALCANCE = 8.0f; // o cuspidor para a esta distância e cospe
+constexpr float CUSPE_INTERVALO = 2.4f;
+constexpr float CUSPE_DANO = 5.0f; // na presa (no robô, come a blindagem primeiro)
+constexpr float CUSPE_DANO_ESTR = 30.0f; // em cada estrutura no respingo
+constexpr float CUSPE_G = 14.0f;
+constexpr float CUSPE_RESPINGO = 1.4f;
 constexpr float RECUO_TEMPO = 40.0f; // recuando, some depois disso mesmo sem chegar
 
 double agora_ms() {
@@ -105,7 +111,17 @@ Enxame::Enxame() {
 	especies_[CORREDOR] = { 1.0f, 6.0f, 0.3f, 0.5f, 1.0f, false, false }; // 0,6 m: a massa
 	especies_[SALTADOR] = { 0.6f, 7.8f, 0.32f, 0.58f, 0.8f, false, true }; // 0,7 m: bote, gruda, pula muro
 	especies_[ZUMBIDOR] = { 0.3f, 9.6f, 0.15f, 0.21f, 0.3f, true, false }; // 0,25 m: voa
-	for (int e = 3; e < ESPECIES; e++) {
+	// Estágio 2. O couraçado (1,6 m): blindado na frente, fraco atrás, abre brecha no muro. O cuspidor (1,2 m):
+	// para a 8 m e cospe ácido na presa ou no muro.
+	especies_[COURACADO] = { 3.0f, 3.3f, 0.7f, 1.35f, 2.0f, false, false };
+	especies_[COURACADO].frente = 0.25f;
+	especies_[COURACADO].costas = 1.5f;
+	especies_[COURACADO].estr = 3.0f;
+	especies_[COURACADO].biomassa = 3.0f;
+	especies_[CUSPIDOR] = { 1.3f, 4.5f, 0.5f, 1.0f, 0.6f, false, false };
+	especies_[CUSPIDOR].cospe = true;
+	especies_[CUSPIDOR].biomassa = 2.0f;
+	for (int e = 5; e < ESPECIES; e++) {
 		especies_[e] = especies_[CORREDOR];
 	}
 }
@@ -311,7 +327,7 @@ void Enxame::morder_estruturas(float dt) {
 		}
 		mn_[c]++;
 		Estrutura &s = estruturas_[e];
-		s.vida -= especies_[esp_[i]].mordida * MORDIDA_ESTR * dt;
+		s.vida -= especies_[esp_[i]].mordida * especies_[esp_[i]].estr * MORDIDA_ESTR * dt;
 		vida_mudou_ = true;
 		if (s.vida <= 0.0f) {
 			derrubar(e);
@@ -337,8 +353,11 @@ void Enxame::limpar() {
 	}
 	for (int p = 0; p < PRESAS_MAX; p++) {
 		dano_presa_[p] = 0.0f;
+		acido_presa_[p] = 0.0f;
 		presos_n_[p] = 0;
 	}
+	cuspes_.clear();
+	respingos_.clear();
 	dano_alvo_ = 0.0f;
 	saltos_muro_ = 0;
 }
@@ -728,6 +747,11 @@ void Enxame::passo(float dt) {
 		}
 	}
 	morder_estruturas(dt);
+	for (int l = 0; l < lotes; l++) {
+		cuspes_.insert(cuspes_.end(), pedidos_lote_[l].begin(), pedidos_lote_[l].end());
+		pedidos_lote_[l].clear();
+	}
+	mover_cuspes(dt);
 
 	// Quem recuou e chegou à borda (ou cansou) some.
 	for (int i = 0; i < n_; i++) {
@@ -770,6 +794,8 @@ void Enxame::mover_lote(int lote) {
 	const float acel = std::min(1.0f, 6.0f * dt);
 	const float vira = std::min(1.0f, 10.0f * dt);
 	float *dano_presa = dano_presa_lote_[lote];
+	std::vector<Cuspe> &pedidos = pedidos_lote_[lote];
+	pedidos.clear();
 	float dano_alvo = 0.0f;
 	int saltos = 0;
 	for (int i = ini; i < fim; i++) {
@@ -1082,6 +1108,14 @@ void Enxame::mover_lote(int lote) {
 					dx = rx / d;
 					dz = rz / d;
 				}
+				// O cuspidor para a 8 m da presa e cospe (quem está no ar também leva).
+				if (e.cospe && !mordendo && d < CUSPE_ALCANCE) {
+					mordendo = true;
+					if (espera_[i] <= 0.0f) {
+						lancar_cuspe(Vector3(x, y + 0.8f * e.escala * esc_[i], z), pr.pos + Vector3(0.0f, 0.6f, 0.0f), pedidos);
+						espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7));
+					}
+				}
 			}
 			if (!mordendo && dx == 0.0f && dz == 0.0f) {
 				const int c = celula(x, z);
@@ -1103,6 +1137,23 @@ void Enxame::mover_lote(int lote) {
 						}
 					}
 				}
+			}
+		}
+		// O cuspidor vê uma estrutura a até 8 m no caminho: para e cospe nela.
+		if (e.cospe && !mordendo && alvo_p < 0 && est_[i] == ANDA && (dx != 0.0f || dz != 0.0f)) {
+			for (int k = 1; k <= int(CUSPE_ALCANCE / gp_); k++) {
+				const int cs = estrutura_em(x + dx * gp_ * k, z + dz * gp_ * k);
+				if (cs < 0) {
+					continue;
+				}
+				mordendo = true;
+				if (espera_[i] <= 0.0f) {
+					const float cx = gx0_ + (float(cs % gnx_) + 0.5f) * gp_;
+					const float cz = gz0_ + (float(cs / gnx_) + 0.5f) * gp_;
+					lancar_cuspe(Vector3(x, y + 0.8f * e.escala * esc_[i], z), Vector3(cx, altura(cx, cz) + 0.8f, cz), pedidos);
+					espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7));
+				}
+				break;
 			}
 		}
 		// Uma estrutura logo na frente: morde (ou, sendo saltador com a pilha alta, pula o muro).
@@ -1306,8 +1357,10 @@ Dictionary Enxame::segmento(const Vector3 &a, const Vector3 &b, float grossura, 
 	if (i < 0) {
 		return r;
 	}
-	ferir(i, dano);
+	const float f = couraca(i, a.x, a.z);
+	ferir(i, dano * f);
 	r["ponto"] = a + (b - a) * t;
+	r["blindado"] = f < 1.0f;
 	r["morreu"] = !vivo_[i];
 	r["indice"] = i;
 	return r;
@@ -1335,12 +1388,126 @@ int Enxame::cone(const Vector3 &origem, const Vector3 &direcao, float angulo, fl
 		if (l < 1e-3f || l > alcance || (est_[i] != PRESO && v.dot(d) / l < cosmin)) {
 			return;
 		}
-		ferir(i, dano);
+		ferir(i, dano * couraca(i, origem.x, origem.z));
 		if (!vivo_[i]) {
 			mortos++;
 		}
 	});
 	return mortos;
+}
+
+// O arco elétrico (doc §6.2): acerta o primeiro inseto de `a` até `b` e pula para o mais perto ainda não
+// acertado, a até `salto` m, `saltos` vezes no máximo. Devolve os pontos acertados, em ordem, para o desenho.
+PackedVector3Array Enxame::cadeia(const Vector3 &a, const Vector3 &b, float salto, int saltos, float dano) {
+	PackedVector3Array r;
+	float t = 0.0f;
+	int i = achar_no_segmento(a, b, 1.0f, t);
+	std::vector<int> feitos;
+	Vector3 de = a;
+	while (i >= 0 && int(feitos.size()) < saltos) {
+		feitos.push_back(i);
+		const Especie &e = especies_[esp_[i]];
+		const Vector3 p(px_[i], py_[i] + 0.45f * e.escala * esc_[i], pz_[i]);
+		ferir(i, dano * couraca(i, de.x, de.z));
+		r.push_back(p);
+		de = p;
+		int prox = -1;
+		float melhor = salto * salto;
+		na_caixa(p.x - salto, p.z - salto, p.x + salto, p.z + salto, [&](int o) {
+			if (est_[o] == PRESO || std::find(feitos.begin(), feitos.end(), o) != feitos.end()) {
+				return;
+			}
+			const float dx = px_[o] - p.x, dy = py_[o] - py_[i], dz = pz_[o] - p.z;
+			const float d2 = dx * dx + dy * dy + dz * dz;
+			if (d2 < melhor) {
+				melhor = d2;
+				prox = o;
+			}
+		});
+		i = prox;
+	}
+	return r;
+}
+
+// A carapaça: o dano vindo de (sx, sz) vale `frente` se vem da frente do bicho, `costas` se vem de trás.
+float Enxame::couraca(int i, float sx, float sz) const {
+	const Especie &e = especies_[esp_[i]];
+	if (e.frente == 1.0f && e.costas == 1.0f) {
+		return 1.0f;
+	}
+	const float tx = sx - px_[i], tz = sz - pz_[i];
+	const float l = std::sqrt(tx * tx + tz * tz);
+	if (l < 1e-3f) {
+		return 1.0f;
+	}
+	const float d = (std::sin(head_[i]) * tx + std::cos(head_[i]) * tz) / l;
+	return d > 0.35f ? e.frente : (d < -0.35f ? e.costas : 1.0f);
+}
+
+// Um cuspe de ácido em arco, de `de` até `ate`, mais rápido perto e mais alto longe.
+void Enxame::lancar_cuspe(const Vector3 &de, const Vector3 &ate, std::vector<Cuspe> &saida) const {
+	const Vector3 d = ate - de;
+	const float h = std::sqrt(d.x * d.x + d.z * d.z);
+	const float dur = std::clamp(h / 12.0f, 0.35f, 0.9f);
+	Cuspe c;
+	c.p = de;
+	c.v = Vector3(d.x / dur, (d.y + 0.5f * CUSPE_G * dur * dur) / dur, d.z / dur);
+	c.dur = dur;
+	saida.push_back(c);
+}
+
+// O ácido voa; ao chegar (ou bater no chão, ou num muro), respinga: fere as presas perto e corrói as estruturas
+// em volta.
+void Enxame::mover_cuspes(float dt) {
+	int w = 0;
+	for (size_t k = 0; k < cuspes_.size(); k++) {
+		Cuspe c = cuspes_[k];
+		c.p += c.v * dt;
+		c.v.y -= CUSPE_G * dt;
+		c.t += dt;
+		const float chao = altura(c.p.x, c.p.z);
+		const bool muro = estrutura_em(c.p.x, c.p.z) >= 0 && c.p.y < chao + 2.5f;
+		if (c.t < c.dur && c.p.y > chao && !muro) {
+			cuspes_[w++] = c;
+			continue;
+		}
+		for (int p = 0; p < n_presas_; p++) {
+			const Vector3 meio = presas_[p].pos + Vector3(0.0f, 0.6f, 0.0f);
+			const float lim = CUSPE_RESPINGO + presas_[p].raio;
+			if (meio.distance_squared_to(c.p) < lim * lim) {
+				dano_presa_[p] += CUSPE_DANO;
+				acido_presa_[p] += CUSPE_DANO;
+			}
+		}
+		int feitas[9];
+		int nf = 0;
+		for (int oz = -1; oz <= 1; oz++) {
+			for (int ox = -1; ox <= 1; ox++) {
+				const int cel = estrutura_em(c.p.x + ox * 1.4f, c.p.z + oz * 1.4f);
+				if (cel < 0) {
+					continue;
+				}
+				const int e = estr_[cel];
+				if (std::find(feitas, feitas + nf, e) != feitas + nf) {
+					continue;
+				}
+				feitas[nf++] = e;
+				Estrutura &s = estruturas_[e];
+				if (!s.viva) {
+					continue;
+				}
+				s.vida -= CUSPE_DANO_ESTR;
+				vida_mudou_ = true;
+				if (s.vida <= 0.0f) {
+					derrubar(e);
+				}
+			}
+		}
+		if (respingos_.size() < 512) {
+			respingos_.push_back(c.p);
+		}
+	}
+	cuspes_.resize(w);
 }
 
 PackedInt32Array Enxame::perto(const Vector3 &ponto, float raio, int maximo) const {
@@ -1390,6 +1557,31 @@ int Enxame::contar(const Vector3 &ponto, float raio) const {
 		}
 	});
 	return t;
+}
+
+// Quantos de cada espécie (vivos e carcaças) há a até `raio` de `ponto`: o escâner do robô cataloga.
+PackedInt32Array Enxame::especies_perto(const Vector3 &ponto, float raio) const {
+	PackedInt32Array r;
+	r.resize(ESPECIES);
+	r.fill(0);
+	const float r2 = raio * raio;
+	na_caixa(ponto.x - raio, ponto.z - raio, ponto.x + raio, ponto.z + raio, [&](int i) {
+		const float dx = px_[i] - ponto.x, dz = pz_[i] - ponto.z;
+		if (dx * dx + dz * dz <= r2) {
+			r.set(esp_[i], r[esp_[i]] + 1);
+		}
+	});
+	for (const Carcaca &c : carc_) {
+		if (c.idade >= carc_vida_) {
+			continue;
+		}
+		const float dx = c.x - ponto.x, dz = c.z - ponto.z;
+		if (dx * dx + dz * dz <= r2) {
+			const int e = std::clamp(c.esp, 0, ESPECIES - 1);
+			r.set(e, r[e] + 1);
+		}
+	}
+	return r;
 }
 
 // A esquiva do robô sacode quem está grudado nele: saem voando para fora, com `dano`, e ficam tontos.
@@ -1460,6 +1652,95 @@ int Enxame::tirar_saltos_muro() {
 	const int s = saltos_muro_;
 	saltos_muro_ = 0;
 	return s;
+}
+
+PackedFloat32Array Enxame::tirar_acido_presas() {
+	PackedFloat32Array r;
+	r.resize(PRESAS_MAX);
+	for (int p = 0; p < PRESAS_MAX; p++) {
+		r.set(p, acido_presa_[p]);
+		acido_presa_[p] = 0.0f;
+	}
+	return r;
+}
+
+PackedVector3Array Enxame::tirar_respingos() {
+	PackedVector3Array r;
+	for (const Vector3 &p : respingos_) {
+		r.push_back(p);
+	}
+	respingos_.clear();
+	return r;
+}
+
+PackedVector3Array Enxame::cuspes() const {
+	PackedVector3Array r;
+	for (const Cuspe &c : cuspes_) {
+		r.push_back(c.p);
+	}
+	return r;
+}
+
+// ------------------------------------------------------------------ carcaças
+
+void Enxame::definir_vida_carcaca(float segundos) {
+	carc_vida_ = std::max(10.0f, segundos);
+}
+
+// A carcaça mais perto de `ponto` até `raio` (no plano), ou INF.
+Vector3 Enxame::carcaca_perto(const Vector3 &ponto, float raio) const {
+	const float inf = std::numeric_limits<float>::infinity();
+	Vector3 r(inf, inf, inf);
+	float melhor = raio * raio;
+	for (const Carcaca &c : carc_) {
+		if (c.idade >= carc_vida_) {
+			continue;
+		}
+		const float dx = c.x - ponto.x, dz = c.z - ponto.z;
+		const float d2 = dx * dx + dz * dz;
+		if (d2 < melhor) {
+			melhor = d2;
+			r = Vector3(c.x, c.y, c.z);
+		}
+	}
+	return r;
+}
+
+int Enxame::carcacas_em(const Vector3 &ponto, float raio) const {
+	int t = 0;
+	const float r2 = raio * raio;
+	for (const Carcaca &c : carc_) {
+		if (c.idade >= carc_vida_) {
+			continue;
+		}
+		const float dx = c.x - ponto.x, dz = c.z - ponto.z;
+		if (dx * dx + dz * dz <= r2) {
+			t++;
+		}
+	}
+	return t;
+}
+
+// O coletor recolhe as carcaças em volta de `ponto` até juntar `maximo` de biomassa; devolve quanto juntou.
+int Enxame::recolher_carcacas(const Vector3 &ponto, float raio, int maximo) {
+	int t = 0;
+	const float r2 = raio * raio;
+	for (Carcaca &c : carc_) {
+		if (t >= maximo) {
+			break;
+		}
+		if (c.idade >= carc_vida_) {
+			continue;
+		}
+		const float dx = c.x - ponto.x, dz = c.z - ponto.z;
+		if (dx * dx + dz * dz > r2) {
+			continue;
+		}
+		c.idade = carc_vida_;
+		carc_ativas_--;
+		t += std::max(1, int(std::lround(especies_[std::clamp(c.esp, 0, ESPECIES - 1)].biomassa)));
+	}
+	return t;
 }
 
 // ------------------------------------------------------------------ desenho
@@ -1585,6 +1866,14 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("vida_estrutura", "id"), &Enxame::vida_estrutura);
 	ClassDB::bind_method(D_METHOD("definir_vida_estrutura", "id", "vida"), &Enxame::definir_vida_estrutura);
 	ClassDB::bind_method(D_METHOD("estruturas_caidas"), &Enxame::estruturas_caidas);
+	ClassDB::bind_method(D_METHOD("definir_vida_carcaca", "segundos"), &Enxame::definir_vida_carcaca);
+	ClassDB::bind_method(D_METHOD("carcaca_perto", "ponto", "raio"), &Enxame::carcaca_perto);
+	ClassDB::bind_method(D_METHOD("carcacas_em", "ponto", "raio"), &Enxame::carcacas_em);
+	ClassDB::bind_method(D_METHOD("recolher_carcacas", "ponto", "raio", "maximo"), &Enxame::recolher_carcacas);
+	ClassDB::bind_method(D_METHOD("cadeia", "a", "b", "salto", "saltos", "dano"), &Enxame::cadeia);
+	ClassDB::bind_method(D_METHOD("tirar_acido_presas"), &Enxame::tirar_acido_presas);
+	ClassDB::bind_method(D_METHOD("tirar_respingos"), &Enxame::tirar_respingos);
+	ClassDB::bind_method(D_METHOD("cuspes"), &Enxame::cuspes);
 	ClassDB::bind_method(D_METHOD("soltar", "quantidade", "centro", "raio", "especie"), &Enxame::soltar);
 	ClassDB::bind_method(D_METHOD("limpar"), &Enxame::limpar);
 	ClassDB::bind_method(D_METHOD("recuar", "ponto"), &Enxame::recuar);
@@ -1596,6 +1885,7 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("perto", "ponto", "raio", "maximo"), &Enxame::perto);
 	ClassDB::bind_method(D_METHOD("mais_perto", "ponto", "raio"), &Enxame::mais_perto);
 	ClassDB::bind_method(D_METHOD("contar", "ponto", "raio"), &Enxame::contar);
+	ClassDB::bind_method(D_METHOD("especies_perto", "ponto", "raio"), &Enxame::especies_perto);
 	ClassDB::bind_method(D_METHOD("sacudir", "presa", "forca", "dano"), &Enxame::sacudir);
 	ClassDB::bind_method(D_METHOD("presos", "presa"), &Enxame::presos);
 	ClassDB::bind_method(D_METHOD("posicao", "i"), &Enxame::posicao);

@@ -7,8 +7,9 @@ base, fabrica coletores e robôs de combate, entra em prédios para ser melhorad
 Feito na Godot 4.7 com GDScript, sobre a base do [Fagulha](../fagulha). O enxame do
 [Outpost 7](../posto-avancado) é portado para C++ (GDExtension).
 
-**Estado:** Etapa 1, o ciclo mínimo (base, coletores, três espécies, calma → aviso → horda, visão do drone):
-feita no Mac (doc §26). A Etapa 0 (doc §25) e a Etapa 1 esperam o PC.
+**Estado:** Etapa 2, o progresso (energia, biomassa, dados e relatórios, o estágio 2 com o couraçado e o
+cuspidor, o cilindro de montagem, a Forja e as armas da massa): feita no Mac (doc §27). As Etapas 0, 1 e 2
+esperam o PC.
 
 ## Rodar
 
@@ -16,10 +17,15 @@ feita no Mac (doc §26). A Etapa 0 (doc §25) e a Etapa 1 esperam o PC.
 godot --path .                                # joga (teclado e mouse ou DualSense)
 godot --path . -- --rapido                    # calmas e avisos curtos
 godot --headless --path . -- --teste-jogo     # bateria de 5 ciclos: "JOGO OK"
+godot --headless --path . -- --teste-etapa2   # bateria da Etapa 2: "ETAPA2 OK"
+godot --path . -- --foto-etapa2               # fotos da Etapa 2 em tools/capturas/
 godot --path . -- --teste                     # a cena de teste do enxame (Etapa 0)
 ```
 
-Na partida, M (Create ou touchpad no controle) abre a visão do drone, onde se constrói.
+Na partida:
+- M (Create ou touchpad no controle) abre a visão do drone, onde se constrói;
+- E (triângulo) usa o prédio perto: a antena, o cilindro de montagem ou a Forja;
+- T (seta para a direita) escaneia.
 
 ## Documentação
 

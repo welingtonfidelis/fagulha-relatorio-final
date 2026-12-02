@@ -1,13 +1,17 @@
 class_name Jogo
 extends CenaRobo
-## O jogo (Etapa 1, doc §22): o robô na base, o módulo, os prédios, os coletores, o enxame em C++ e o ciclo
-## calma → aviso → horda → rescaldo. A partida acaba quando o módulo cai, ou quando o robô cai sem metal para
-## um corpo novo; aí dá para tentar de novo do começo da última calma (guardada na memória, sem save).
+## O jogo (Etapas 1 e 2, doc §22): o robô na base, o módulo, os prédios, os coletores, o enxame em C++ e o ciclo
+## calma → aviso → horda → rescaldo. Na Etapa 2: a rede de energia, a biomassa, os dados (o escâner e os lugares
+## do `Planeta`), os relatórios e os projetos na antena, o estágio 2, o cilindro de montagem e a Forja (o
+## `Terminal`). A partida acaba quando o módulo cai, ou quando o robô cai sem metal para um corpo novo; aí dá
+## para tentar de novo do começo da última calma (guardada na memória, sem save).
 ##
 ##   godot --path .                               joga (teclado e mouse ou DualSense; Esc solta o mouse)
 ##   godot --path . -- --rapido                   calmas e avisos curtos (45/35 s e 20 s)
 ##   godot --headless --path . -- --teste-jogo    bateria de 5 ciclos com uma base pronta (`TesteJogo`): "JOGO OK"
 ##   godot --path . -- --foto-jogo                a horda no muro e a visão do drone: tools/capturas/jogo_*.png
+##   godot --headless --path . -- --teste-etapa2  bateria da Etapa 2 (`TesteEtapa2`): "ETAPA2 OK"
+##   godot --path . -- --foto-etapa2              os prédios novos, o cilindro por dentro e as armas: etapa2_*.png
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
 ## para ela (`teste.tscn`).
 
@@ -18,7 +22,14 @@ var partida: Partida
 var base: Base
 var drone: VistaDrone
 var hud_jogo: HudJogo
+var planeta: Planeta
+var escaner: Escaner
+var terminal: Terminal
+var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
 var vida := Num.ROBO_VIDA
+var blindagem := 0.0
+var _sem_dano := 0.0  # para a blindagem voltar
+var acido_total := 0.0  # testes: o dano de ácido que o robô levou
 var morto := false
 var morto_t := 0.0  # quanto falta para o corpo novo
 var mortes := 0  # testes
@@ -37,10 +48,11 @@ func _ready() -> void:
 		if a in PARA_TESTE or a.begins_with("--horda="):
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
-	_bateria = "--teste-jogo" in args
-	var fotografar := "--foto-jogo" in args
+	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args
 	_espera_ok = not (_bateria or fotografar)
 	_preparar(_espera_ok)
+	_comeco_do_robo()
 	_ambiente()
 	_chao()
 	_montar_robo()
@@ -57,6 +69,14 @@ func _ready() -> void:
 	add_child(base)
 	base.montar(enxame.sim, partida, TerrenoTeste.altura)
 	partida.centro = base.modulo.centro()
+	planeta = Planeta.new()
+	planeta.name = "Planeta"
+	add_child(planeta)
+	planeta.montar(TerrenoTeste.altura)
+	escaner = Escaner.new()
+	escaner.name = "Escaner"
+	escaner.jogo = self
+	add_child(escaner)
 	drone = VistaDrone.new()
 	drone.name = "Drone"
 	drone.jogo = self
@@ -67,6 +87,10 @@ func _ready() -> void:
 	hud_jogo.jogo = self
 	tela.add_child(hud_jogo)
 	drone.montar_painel(tela)
+	terminal = Terminal.new()
+	terminal.name = "Terminal"
+	terminal.jogo = self
+	add_child(terminal)
 	_sirene = AudioStreamPlayer.new()
 	_sirene.stream = Som.stream("sirene")
 	_sirene.volume_db = -4.0
@@ -75,8 +99,19 @@ func _ready() -> void:
 	partida.acabou.connect(_ao_acabar)
 	base.modulo_caiu.connect(func() -> void: partida.perder("O módulo caiu."))
 	base.noticia.connect(hud_jogo.noticia)
+	partida.ganhou_dados.connect(func(n: int, de_onde: String) -> void: hud_jogo.noticia("+%d dados" % n, de_onde))
+	partida.transmitiu.connect(_ao_transmitir)
+	partida.estagio_subiu.connect(_ao_subir_estagio)
 	partida.comecar_calma()
-	if _bateria:
+	if "--teste-etapa2" in args:
+		var t2 := TesteEtapa2.new()
+		add_child(t2)
+		t2.rodar(self)
+	elif "--foto-etapa2" in args:
+		var t2 := TesteEtapa2.new()
+		add_child(t2)
+		t2.fotografar(self)
+	elif _bateria:
 		var t := TesteJogo.new()
 		add_child(t)
 		t.rodar(self)
@@ -87,6 +122,30 @@ func _ready() -> void:
 	elif not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		hud_jogo.noticia("o módulo pousou", "construa antes da primeira sirene: {drone} abre a visão do drone".format({"drone": "Create" if Botoes.controle else "M"}))
+
+
+## O robô do começo da partida (doc §6.2 e §6.3): a pistola e a rajada na roda (dois encaixes), três granadas no
+## ombro, a espada, e nenhuma linha do cilindro. A cena de teste da Etapa 0 liga tudo; aqui não.
+func _comeco_do_robo() -> void:
+	Arsenal.zerar()
+	Arsenal.tudo = false
+	Arsenal.usar_roda = true
+	Arsenal.fabricados = ["rajada", "granadas"]
+	Arsenal.roda = ["pistola", "rajada"]
+	Arsenal.granadas = 3
+	Arsenal.modo = "pistola"
+	Melhorias.tudo = false
+	Montagem.zerar()
+	vida = Montagem.vida_max()
+	blindagem = Montagem.blindagem_max()
+
+
+## Depois de uma instalação no cilindro: a vida e a blindagem sobem junto com o máximo, e o corpo veste as peças.
+func aplicar_montagem() -> void:
+	vida = minf(Montagem.vida_max(), vida + 25.0) if vida < Montagem.vida_max() else Montagem.vida_max()
+	blindagem = Montagem.blindagem_max()
+	if armadura and armadura.visual:
+		armadura.visual.vestir_melhorias()
 
 
 ## O chão é o relevo do `TerrenoTeste` (o Terrain3D vem depois, com a câmera). O robô sai pela porta do módulo,
@@ -120,6 +179,9 @@ func _process(delta: float) -> void:
 		return
 	enxame.presas.assign(base.coletores)
 	_vida_do_robo(delta)
+	perto_uso = null
+	if not morto and not drone.ativa and not terminal.aberto and armadura.estado == Armadura.Estado.CHAO:
+		perto_uso = base.predio_perto(armadura.global_position, ["antena", "forja", "cilindro"])
 	if partida.fase == Partida.Fase.AVISO and not _sirene_meio and partida.tempo <= partida.aviso_total() * 0.4:
 		_sirene_meio = true
 		_tocar_sirene()
@@ -129,7 +191,10 @@ func _process(delta: float) -> void:
 ## módulo imprime um corpo novo por `CORPO_CUSTO` de metal em `CORPO_TEMPO` (doc §16), ou a partida acaba.
 func _vida_do_robo(delta: float) -> void:
 	var dano := enxame.dano_robo
+	var acido := minf(enxame.acido_robo, dano)
 	enxame.dano_robo = 0.0
+	enxame.acido_robo = 0.0
+	acido_total += acido
 	if morto:
 		if partida.fase != Partida.Fase.FIM:
 			morto_t -= delta
@@ -137,15 +202,34 @@ func _vida_do_robo(delta: float) -> void:
 				_corpo_novo()
 		return
 	if dano > 0.0:
-		vida -= dano
+		vida -= _pela_blindagem(dano, acido)
 		_sem_mordida = 0.0
+		_sem_dano = 0.0
 		hud_jogo.mordida(dano)
 	if vida <= 0.0:
 		_cair()
 		return
 	_sem_mordida += delta
+	_sem_dano += delta
 	if _sem_mordida > Num.SARA_ESPERA:
-		vida = minf(Num.ROBO_VIDA, vida + Num.ROBO_SARA * delta)
+		vida = minf(Montagem.vida_max(), vida + Num.ROBO_SARA * delta)
+	if _sem_dano > Num.BLINDAGEM_ESPERA:
+		blindagem = minf(Montagem.blindagem_max(), blindagem + Num.BLINDAGEM_VOLTA * delta)
+
+
+## A blindagem do chassi segura o dano antes da vida; o ácido do cuspidor a come em dobro. Devolve o que passa
+## para a vida.
+func _pela_blindagem(dano: float, acido: float) -> float:
+	if blindagem <= 0.0:
+		return dano
+	var mordida := dano - acido
+	var peso := mordida + acido * Num.ACIDO_BLINDAGEM
+	if blindagem >= peso:
+		blindagem -= peso
+		return 0.0
+	var passou := 1.0 - blindagem / peso
+	blindagem = 0.0
+	return dano * passou
 
 
 func _cair() -> void:
@@ -156,16 +240,18 @@ func _cair() -> void:
 	armadura.morrer()
 	enxame.soltar_grudados()
 	enxame.robo_ativo = false
-	if not partida.gastar(Num.CORPO_CUSTO):
+	terminal.fechar()
+	if not partida.gastar(Montagem.corpo_custo()):
 		partida.perder("O robô caiu e não havia metal para um corpo novo.")
 		return
-	morto_t = Num.CORPO_TEMPO
-	hud_jogo.noticia("corpo destruído", "o módulo imprime outro: %d de metal" % Num.CORPO_CUSTO)
+	morto_t = Montagem.corpo_tempo()
+	hud_jogo.noticia("corpo destruído", "o módulo imprime outro: %d de metal" % Montagem.corpo_custo())
 
 
 func _corpo_novo() -> void:
 	morto = false
-	vida = Num.ROBO_VIDA
+	vida = Montagem.vida_max()
+	blindagem = Montagem.blindagem_max()
 	_sem_mordida = 0.0
 	var p := base.porta_modulo() + Vector3(0, 0.1, 0)
 	armadura.reviver(p, PI)
@@ -186,7 +272,7 @@ func _ao_mudar(fase: int) -> void:
 	match fase:
 		Partida.Fase.CALMA:
 			# o começo de cada calma é o ponto de volta da derrota (doc §16; sem save em disco na Etapa 1)
-			_retrato = {"base": base.retrato(), "partida": partida.retrato()}
+			_retrato = {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato()}
 			if partida.ciclo > 0 and partida.horda_total > 0:
 				hud_jogo.noticia("a horda %d acabou" % partida.ciclo, "%d insetos mortos" % partida.horda_mortos)
 		Partida.Fase.AVISO:
@@ -201,8 +287,23 @@ func _ao_mudar(fase: int) -> void:
 				c.recolher()
 
 
+## A antena acabou de mandar um relatório (um crédito) ou o marco (o estágio sobe: `_ao_subir_estagio`).
+func _ao_transmitir(qual: String) -> void:
+	Som.toque3d(self, "transmissao", base.modulo.centro(), -4.0, 20.0, 300.0)
+	if qual == "relatorio":
+		hud_jogo.noticia("relatório %d enviado" % partida.pesquisa.enviados, "a nave respondeu: um crédito para abrir um projeto na antena")
+	if terminal.aberto:
+		terminal.refazer()
+
+
+func _ao_subir_estagio(estagio: int) -> void:
+	hud.avisar("ESTÁGIO %d" % estagio, "o marco foi: o planeta respondeu. Hordas maiores, o couraçado e o cuspidor")
+	hud_jogo.noticia("marco 1 enviado", "o planeta subiu para o estágio %d" % estagio)
+
+
 func _ao_acabar(motivo: String) -> void:
 	drone.fechar()
+	terminal.fechar()
 	Som.toque3d(self, "sinal_perdido", camera.cam.global_position, -6.0, 20.0, 200.0)
 	if not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -215,10 +316,14 @@ func tentar_de_novo() -> void:
 		return
 	tentativas += 1
 	drone.fechar()
+	terminal.fechar()
 	enxame.sim.limpar()
 	enxame.dano_robo = 0.0
+	Montagem.restaurar(_retrato["montagem"])
+	Arsenal.restaurar(_retrato["arsenal"])
 	base.restaurar(_retrato["base"])
 	partida.restaurar(_retrato["partida"])  # chama a calma: guarda o retrato de novo
+	planeta.atualizar(partida.pesquisa.lugares)
 	morto = true
 	morto_t = 0.0
 	_corpo_novo()
@@ -234,8 +339,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			tentar_de_novo()
 			get_viewport().set_input_as_handled()
 		return
+	if terminal.aberto:
+		return
 	if event.is_action_pressed("medidor"):
 		HudTeste.canto = not HudTeste.canto
+	if event.is_action_pressed("scanner") and not drone.ativa and not morto:
+		escaner.comecar()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("agir") and perto_uso and not drone.ativa and not morto:
+		terminal.abrir(perto_uso)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("drone") and not drone.ativa and not morto:
 		drone.abrir()
 		get_viewport().set_input_as_handled()

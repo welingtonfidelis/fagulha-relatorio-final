@@ -136,14 +136,15 @@ func _desenhar_travas(cam: Camera3D) -> void:
 
 ## Ao lado da mira: a rajada esquentando (curva à direita).
 func _desenhar_municao(c: Vector2) -> void:
-	if tiro == null or Arsenal.modo != "rajada":
+	if tiro == null or not (Arsenal.modo == "rajada" or Arsenal.modo == "lanca_chamas"):
 		return
-	var q := tiro.calor_rajada
+	var chamas := Arsenal.modo == "lanca_chamas"
+	var q := tiro.calor_chamas if chamas else tiro.calor_rajada
 	var raio := 46.0
 	var abre := deg_to_rad(40.0)
 	var cor := Color(0.4, 0.9, 0.95).lerp(Color(1.0, 0.62, 0.15), smoothstep(0.45, 0.75, q))
 	cor = cor.lerp(Color(1.0, 0.18, 0.12), smoothstep(0.82, 0.98, q))
-	if tiro.rajada_quente:
+	if tiro.chamas_quente if chamas else tiro.rajada_quente:
 		cor = Color(1.0, 0.15, 0.1) if fmod(Time.get_ticks_msec() * 0.001, 0.4) < 0.2 else Color(0.5, 0.08, 0.05)
 	draw_arc(c, raio, -abre, abre, 24, SOMBRA, 10.0, true)
 	if q > 0.01:
@@ -178,7 +179,14 @@ func _desenhar_arma() -> void:
 	var w := _fonte.get_string_size(titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	Icones.desenhar(self, Arsenal.modo, Vector2(size.x - w - 62.0, size.y - 46.0), 0.9, Color(1, 1, 1, 0.9), 1.5)
 	_texto(Vector2(size.x - w - 34.0, size.y - 40.0), titulo, 18, Color(1, 1, 1, 0.92))
-	var mun := "granadas %d/%d · mísseis %d/%d" % [Arsenal.granadas, Arsenal.granadas_max(), Arsenal.misseis, Arsenal.misseis_max()]
+	var partes: Array[String] = []
+	if Arsenal.granadas_max() > 0:
+		partes.append("granadas %d/%d" % [Arsenal.granadas, Arsenal.granadas_max()])
+	if Arsenal.misseis_max() > 0:
+		partes.append("mísseis %d/%d" % [Arsenal.misseis, Arsenal.misseis_max()])
+	if Arsenal.morteiros_max() > 0:
+		partes.append("morteiros %d/%d" % [Arsenal.morteiros, Arsenal.morteiros_max()])
+	var mun := " · ".join(partes)
 	var wm := _fonte.get_string_size(mun, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	_texto(Vector2(size.x - wm - 34.0, size.y - 18.0), mun, 13, Color(1, 1, 1, 0.7))
 

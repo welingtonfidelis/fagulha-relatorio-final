@@ -4,12 +4,14 @@ extends Node3D
 ## 25%, o robô fica parado onde estava (e ainda pode ser mordido). Daqui se constrói e se dão as ordens.
 ##
 ## Teclado e mouse: WASD move, Q/E giram, roda do mouse aproxima, o mouse aponta; clique põe, botão direito
-## cancela, 1 a 5 escolhem, R gira o portão, X desmonta o que está sob o cursor; F conserta tudo, H chama a horda
-## agora (na calma), C troca o recolher dos coletores; B (ou o touchpad, ou o Create) volta para o robô.
+## cancela, 1 a 9 e 0 (ou Tab / Shift+Tab) escolhem, R gira, X desmonta o que está sob o cursor; F conserta tudo,
+## H chama a horda agora (na calma), C troca o recolher dos coletores; M (ou o touchpad, ou o Create) volta.
+## Na Etapa 2 a vista mostra a rede de energia: um anel em volta do módulo e de cada poste (o que está fora não
+## liga), e os prédios parados por falta de energia.
 ## Controle: analógico esquerdo move, direito gira e aproxima, L1/R1 escolhem, X põe, O cancela, triângulo
 ## gira, quadrado desmonta; setas: cima conserta, direita chama a horda, esquerda troca o recolher.
 
-const OPCOES := ["muro", "portao", "torre", "extrator", "coletor"]
+const OPCOES := ["muro", "portao", "torre", "extrator", "painel", "poste", "antena", "cilindro", "geotermico", "digestor", "forja", "coletor"]
 const DIST_MIN := 16.0
 const DIST_MAX := 160.0
 
@@ -41,6 +43,9 @@ var _fantasmas: Array[MeshInstance3D] = []
 var _mat_ok: StandardMaterial3D
 var _mat_nao: StandardMaterial3D
 var _anel: MeshInstance3D
+var _aneis: Array[MeshInstance3D] = []  # a rede: um por nó
+var _mat_rede: StandardMaterial3D
+var _mat_rede_plano: StandardMaterial3D
 var _painel: Control
 
 
@@ -61,6 +66,8 @@ func _ready() -> void:
 	_anel.material_override = _mat_fantasma(Color(0.4, 0.85, 1.0, 0.25))
 	_anel.top_level = true
 	add_child(_anel)
+	_mat_rede = _mat_fantasma(Color(0.45, 0.9, 1.0, 0.35))
+	_mat_rede_plano = _mat_fantasma(Color(0.45, 0.9, 1.0, 0.14))
 	visible = false
 
 
@@ -120,6 +127,8 @@ func fechar() -> void:
 	_painel.visible = false
 	for f in _fantasmas:
 		f.visible = false
+	for a in _aneis:
+		a.visible = false
 
 
 ## O Terrain3D detalha o chão em volta da câmera que segue: a do drone fica longe do robô.
@@ -149,6 +158,36 @@ func _process(delta: float) -> void:
 	_mover(d)
 	_cursor()
 	_previa()
+	_rede()
+
+
+## Os anéis da rede: o módulo e cada poste ligado (os em obra, mais fracos). O anel do muro só com muro ou portão.
+func _rede() -> void:
+	var nos := base.nos_rede()
+	while _aneis.size() < nos.size():
+		var mi := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.rings = 72
+		t.ring_segments = 4
+		mi.mesh = t
+		mi.top_level = true
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_aneis.append(mi)
+	for k in _aneis.size():
+		var mi := _aneis[k]
+		mi.visible = k < nos.size()
+		if not mi.visible:
+			continue
+		var n: Array = nos[k]
+		var r := float(n[1])
+		var t := mi.mesh as TorusMesh
+		if not is_equal_approx(t.outer_radius, r + 0.2):
+			t.inner_radius = r - 0.2
+			t.outer_radius = r + 0.2
+		mi.global_position = (n[0] as Vector3) + Vector3(0, 0.4, 0)
+		mi.material_override = _mat_rede if bool(n[2]) else _mat_rede_plano
+	_anel.visible = tipo() == "muro" or tipo() == "portao"
 
 
 func _mover(d: float) -> void:
@@ -236,15 +275,19 @@ func _previa() -> void:
 			custo = quantos * int(Num.PREDIOS["muro"]["custo"])
 			if quantos == 0:
 				motivo = base.cabe("muro", c, Vector2i.ONE)
-		"portao", "torre":
-			_tam = Vector2i(int(Num.PREDIOS[t]["tam"].x), int(Num.PREDIOS[t]["tam"].y))
-			if girado:
-				_tam = Vector2i(_tam.y, _tam.x)
-			var c0 := c - Vector2i(_tam.x / 2, _tam.y / 2)
-			_celulas.append(c0)
-			motivo = base.cabe(t, c0, _tam)
-			_boas.append(motivo == "")
-			custo = int(Num.PREDIOS[t]["custo"])
+		"geotermico":
+			_tam = Vector2i(2, 2)
+			var fs := base.fissura_perto(cursor, 8.0)
+			if fs.is_empty():
+				motivo = base.cabe("geotermico", Vector2i(-99, -99), _tam) if not partida.pesquisa.aberto("geotermico") else "aponte uma fissura (as rachaduras acesas)"
+			else:
+				var c0: Vector2i = fs["cel"]
+				_celulas.append(c0)
+				motivo = base.cabe("geotermico", c0, _tam)
+				_boas.append(motivo == "")
+			custo = int(Num.PREDIOS["geotermico"]["custo"])
+		"coletor":
+			custo = Num.COLETOR_CUSTO
 		"extrator":
 			_tam = Vector2i(2, 2)
 			var jz := base.jazida_perto(cursor, 8.0)
@@ -256,8 +299,15 @@ func _previa() -> void:
 				motivo = base.cabe("extrator", c0, _tam)
 				_boas.append(motivo == "")
 			custo = int(Num.PREDIOS["extrator"]["custo"])
-		"coletor":
-			custo = Num.COLETOR_CUSTO
+		_:
+			_tam = Vector2i(int(Num.PREDIOS[t]["tam"].x), int(Num.PREDIOS[t]["tam"].y))
+			if girado:
+				_tam = Vector2i(_tam.y, _tam.x)
+			var c0 := c - Vector2i(_tam.x / 2, _tam.y / 2)
+			_celulas.append(c0)
+			motivo = base.cabe(t, c0, _tam)
+			_boas.append(motivo == "")
+			custo = int(Num.PREDIOS[t]["custo"])
 	if motivo == "" and custo > partida.metal:
 		motivo = "falta metal (%d)" % custo
 	_fantasmas_desenhar()
@@ -276,7 +326,7 @@ func _fantasmas_desenhar() -> void:
 			f.visible = false
 			continue
 		f.visible = true
-		var alto := 3.0 if tipo() == "muro" else (3.6 if tipo() != "extrator" else 2.0)
+		var alto := 3.0 if tipo() == "muro" else (3.6 if tipo() != "extrator" and tipo() != "geotermico" else 2.0)
 		(f.mesh as BoxMesh).size = Vector3(_tam.x * Num.CELULA - 0.1, alto, _tam.y * Num.CELULA - 0.1)
 		f.global_position = base.meio(_celulas[k], _tam) + Vector3(0, alto * 0.5, 0)
 		f.material_override = _mat_ok if (_boas[k] and motivo == "") else _mat_nao
@@ -340,8 +390,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 	var k := ev as InputEventKey
 	if k and k.pressed and not k.echo:
 		match k.physical_keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 				_escolher(k.physical_keycode - KEY_1)
+			KEY_0:
+				_escolher(9)
+			KEY_TAB:
+				_escolher(escolha + (-1 if k.shift_pressed else 1))
 			KEY_R:
 				girado = not girado
 			KEY_X, KEY_DELETE, KEY_BACKSPACE:
@@ -371,9 +425,10 @@ func _cancelar() -> void:
 
 ## Gastar a ponto de não sobrar metal para um corpo novo pede um segundo aperto (doc §16).
 func _reserva_ok(gasto: int) -> bool:
-	if partida.metal >= Num.CORPO_CUSTO and partida.metal - gasto < Num.CORPO_CUSTO and confirmar_t <= 0.0:
+	var corpo := Montagem.corpo_custo()
+	if partida.metal >= corpo and partida.metal - gasto < corpo and confirmar_t <= 0.0:
 		confirmar_t = 3.0
-		avisar("isso deixa menos de %d de metal, o preço de um corpo novo: aperte de novo para confirmar" % Num.CORPO_CUSTO)
+		avisar("isso deixa menos de %d de metal, o preço de um corpo novo: aperte de novo para confirmar" % corpo)
 		return false
 	confirmar_t = 0.0
 	return true
@@ -475,6 +530,16 @@ class PainelDrone:
 			var cor := Color(0.4, 0.85, 1.0) if not p.pronto else Color(1, 0.25, 0.2).lerp(Color(0.4, 1.0, 0.5), f)
 			draw_rect(Rect2(s - Vector2(w * 0.5, 3), Vector2(w, 6)), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(s - Vector2(w * 0.5, 3), Vector2(w * f, 6)), cor)
+		# os prédios parados (fora da rede ou sem energia)
+		for p in b.predios:
+			if not is_instance_valid(p) or p.caido or not p.pronto or p.fator > 0.0 or Num.SEM_REDE.has(p.tipo):
+				continue
+			if int(Num.PREDIOS[p.tipo].get("energia", 0)) >= 0:
+				continue
+			var onde := p.centro() + Vector3(0, 5.0, 0)
+			if cam.is_position_behind(onde):
+				continue
+			_texto(cam.unproject_position(onde), "sem energia" if p.na_rede else "fora da rede", 13, Color(1.0, 0.35, 0.25, 0.95), true)
 		# as jazidas: quanto metal resta
 		for j in b.jazidas:
 			var onde: Vector3 = j["pos"] + Vector3(0, 2.5, 0)
@@ -510,26 +575,40 @@ class PainelDrone:
 			var info := "%s · vida %d/%d" % [p.nome(), roundi(p.vida), roundi(p.vida_max)]
 			if p.tipo == "extrator":
 				info += " · depósito %d/%d · jazida %d" % [floori(p.deposito), Num.EXTRATOR_DEPOSITO, int(p.jazida.get("estoque", 0))]
+			var e := int(Num.PREDIOS[p.tipo].get("energia", 0))
+			if e > 0:
+				info += " · rende %d de energia" % e
+			elif e < 0:
+				info += " · gasta %d de energia" % -e + ("" if p.na_rede else " · FORA DA REDE")
 			if not p.pronto:
 				info = "%s em obra (%d%%)" % [p.nome(), roundi(p.obra * 100.0)]
 			_texto(sc + Vector2(18, 30), info, 13, Color(0.8, 0.95, 1.0, 0.9))
 		# a barra de baixo: os prédios
 		var n := VistaDrone.OPCOES.size()
-		var larg := 170.0
+		var larg := minf(170.0, (size.x - 40.0) / n)
 		var x0 := size.x * 0.5 - n * larg * 0.5
 		var y0 := size.y - 96.0
 		for k in n:
 			var tk: String = VistaDrone.OPCOES[k]
-			var r := Rect2(Vector2(x0 + k * larg + 4, y0), Vector2(larg - 8, 52))
+			var r := Rect2(Vector2(x0 + k * larg + 3, y0), Vector2(larg - 6, 52))
 			var sel := k == vista.escolha
+			var fechado: bool = tk != "coletor" and Num.PREDIOS[tk].has("projeto") and not vista.partida.pesquisa.aberto(String(Num.PREDIOS[tk]["projeto"]))
 			draw_rect(r, Color(0.08, 0.1, 0.12, 0.85) if not sel else Color(0.15, 0.35, 0.45, 0.92))
 			if sel:
 				draw_rect(r, Color(0.4, 0.85, 1.0), false, 2.0)
 			var nome := "Coletor" if tk == "coletor" else String(Num.PREDIOS[tk]["nome"])
+			nome = nome.replace("Gerador geotérmico", "Geotérmico").replace("Cilindro de montagem", "Cilindro")
 			var c := Num.COLETOR_CUSTO if tk == "coletor" else int(Num.PREDIOS[tk]["custo"])
-			_texto(r.position + Vector2(10, 22), "%d  %s" % [k + 1, nome], 16, Color(1, 1, 1, 0.95))
-			_texto(r.position + Vector2(10, 42), "%d de metal" % c + (" (por célula)" if tk == "muro" else ""), 13, Color(0.75, 0.9, 1.0, 0.8))
+			var tecla := str((k + 1) % 10) + "  " if k < 10 else ""
+			_texto(r.position + Vector2(8, 22), tecla + nome, 15, Color(1, 1, 1, 0.45 if fechado else 0.95))
+			var baixo := "pede pesquisa" if fechado else "%d de metal" % c + (" (célula)" if tk == "muro" else "")
+			var e := 0 if tk == "coletor" else int(Num.PREDIOS[tk].get("energia", 0))
+			if not fechado and e != 0:
+				baixo += " · %s%d" % ["+" if e > 0 else "", e]
+			_texto(r.position + Vector2(8, 42), baixo, 12, Color(1.0, 0.55, 0.4, 0.7) if fechado else Color(0.75, 0.9, 1.0, 0.8))
 		var partida := vista.partida
+		_texto(Vector2(24, y0 - 60), "energia %d/%d" % [b.energia_prod, b.energia_cons] + ("" if b.fator_rede >= 1.0 else " · tudo a %d%%" % roundi(b.fator_rede * 100.0)), 15,
+			Color(0.55, 1.0, 0.6) if b.fator_rede >= 1.0 else Color(1.0, 0.5, 0.3))
 		var cole := "voltam na sirene" if b.recolher_na_sirene else "trabalham até a horda sair"
 		var dicas := ""
 		if Botoes.controle:
@@ -537,7 +616,7 @@ class PainelDrone:
 			if partida.fase == Partida.Fase.CALMA:
 				dicas += " · → chama a horda agora"
 		else:
-			dicas = "clique põe · botão direito cancela · R gira · X desmonta · F conserta tudo (%d) · C coletores: %s" % [b.custo_conserto(), cole]
+			dicas = "clique põe · botão direito cancela · 1-0 / Tab escolhem · R gira · X desmonta · F conserta tudo (%d) · C coletores: %s" % [b.custo_conserto(), cole]
 			if partida.fase == Partida.Fase.CALMA:
 				dicas += " · H chama a horda agora"
 		_texto(Vector2(size.x * 0.5, y0 - 14), dicas, 14, Color(1, 1, 1, 0.75), true)

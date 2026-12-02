@@ -5,9 +5,12 @@ extends Node3D
 ## Na sirene, larga o trabalho e volta. Fora do muro ele é presa do enxame (`EnxameNo.presas`): os insetos
 ## vêm nele e mordem, e ele não corre mais que um corredor. A aposta do Outpost 7 (a rolagem de pânico) virou
 ## perseguição de verdade aqui.
+## Na Etapa 2, com um digestor pronto e lugar no tanque, o coletor também sai para os montes de carcaça que a
+## horda deixou (`Base.campos`), junta as de perto e traz a biomassa para o digestor (doc §9.1 e §10).
 
 signal morreu(c: Coletor)
 signal entregou(metal: int)
+signal entregou_bio(quanto: int)
 
 enum Estado { EM_CASA, INDO, CARREGANDO, VOLTANDO, MORTO }
 
@@ -16,7 +19,10 @@ var base: Base
 var numero := 1
 var vida := Num.COLETOR_VIDA
 var carga := 0
+var carga_bio := 0
 var entregas := 0  # testes
+var viagens_bio := 0  # testes
+var campo := Vector3.INF  # o monte de carcaça para onde está indo (INF: vai a um extrator)
 var raio_presa := 0.4
 var presa_ativa := false  # fora do módulo e vivo: o enxame o vê
 var alvo: Predio  # o extrator
@@ -29,6 +35,8 @@ var _caixa: MeshInstance3D
 var _luz: OmniLight3D
 var _rodas: Array[Node3D] = []
 var _mordido := 0.0
+var _mat_minerio: StandardMaterial3D
+var _mat_bio: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -70,7 +78,7 @@ func _process(delta: float) -> void:
 				_espera = 1.5
 				_sair()
 		Estado.INDO:
-			if alvo == null or not is_instance_valid(alvo) or alvo.caido:
+			if not campo.is_finite() and (alvo == null or not is_instance_valid(alvo) or alvo.caido):
 				_voltar()
 			elif _andar(delta, Num.COLETOR_VEL):
 				estado = Estado.CARREGANDO
@@ -78,21 +86,25 @@ func _process(delta: float) -> void:
 		Estado.CARREGANDO:
 			_espera -= delta
 			if _espera <= 0.0:
-				if alvo and is_instance_valid(alvo):
+				if campo.is_finite():
+					carga_bio = int(base.sim.recolher_carcacas(campo, Num.CARCACA_JUNTA, Num.CARCACA_CARGA))
+					campo = Vector3.INF
+				elif alvo and is_instance_valid(alvo):
 					var leva := mini(Num.COLETOR_CARGA, floori(alvo.deposito))
 					alvo.deposito -= leva
 					carga = leva
 				_soltar_reserva()
 				_voltar()
 		Estado.VOLTANDO:
-			if _andar(delta, Num.COLETOR_VEL_CHEIO if carga > 0 else Num.COLETOR_VEL):
+			if _andar(delta, Num.COLETOR_VEL_CHEIO if (carga > 0 or carga_bio > 0) else Num.COLETOR_VEL):
 				_chegar()
 		Estado.MORTO:
 			_morto_t += delta
 			if _morto_t > 25.0:
 				queue_free()
 	if _caixa:
-		_caixa.visible = carga > 0
+		_caixa.visible = carga > 0 or carga_bio > 0
+		_caixa.material_override = _mat_bio if carga_bio > 0 else _mat_minerio
 	if _luz:
 		_luz.light_color = Color(1, 0.15, 0.1) if _mordido > 0.0 else Color(1.0, 0.7, 0.3)
 
@@ -112,6 +124,7 @@ func _sair() -> void:
 		if melhor == null or tem > melhor.deposito:
 			melhor = p
 	if melhor == null:
+		_sair_carcaca()
 		return
 	var de := base.porta_modulo()
 	var ate := base.doca(melhor)
@@ -119,7 +132,29 @@ func _sair() -> void:
 	if c.is_empty():
 		return
 	alvo = melhor
+	campo = Vector3.INF
 	melhor.reservado = self
+	_caminho = c
+	_passo = 0
+	global_position = de
+	visible = true
+	presa_ativa = true
+	estado = Estado.INDO
+
+
+## Sem extrator para esvaziar: vai ao maior monte de carcaça que ninguém está buscando (com digestor pronto).
+func _sair_carcaca() -> void:
+	if not base.quer_carcaca():
+		return
+	var f := base.campo_livre(self)
+	if f.is_empty():
+		return
+	var de := base.porta_modulo()
+	var c := base.caminho(de, f["pos"])
+	if c.is_empty():
+		return
+	alvo = null
+	campo = f["pos"]
 	_caminho = c
 	_passo = 0
 	global_position = de
@@ -142,6 +177,11 @@ func _chegar() -> void:
 		entregas += 1
 		entregou.emit(carga)
 		carga = 0
+	if carga_bio > 0:
+		viagens_bio += 1
+		entregou_bio.emit(carga_bio)
+		carga_bio = 0
+	campo = Vector3.INF
 	estado = Estado.EM_CASA
 	visible = false
 	presa_ativa = false
@@ -179,6 +219,8 @@ func _morrer() -> void:
 	estado = Estado.MORTO
 	presa_ativa = false
 	carga = 0
+	carga_bio = 0
+	campo = Vector3.INF
 	_visual.rotation = Vector3(0.0, 0.0, 1.9)  # de lado
 	_visual.position.y = 0.3
 	if _luz:
@@ -238,6 +280,12 @@ func _desenhar() -> void:
 	minerio.emission_enabled = true
 	minerio.emission = Color(0.3, 0.6, 0.9) * 0.4
 	_caixa.material_override = minerio
+	_mat_minerio = minerio
+	_mat_bio = StandardMaterial3D.new()
+	_mat_bio.albedo_color = Color(0.2, 0.17, 0.1)
+	_mat_bio.roughness = 0.4
+	_mat_bio.emission_enabled = true
+	_mat_bio.emission = Color(0.4, 0.7, 0.15) * 0.25
 	_caixa.position = Vector3(0, 0.72, -0.2)
 	_visual.add_child(_caixa)
 	_luz = OmniLight3D.new()

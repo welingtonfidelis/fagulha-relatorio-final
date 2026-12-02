@@ -52,6 +52,9 @@ func montar_base(jogo: Jogo) -> void:
 		_por("muro", c, Vector2i.ONE)
 	for d in [Vector2i(-8, -8), Vector2i(8, -8), Vector2i(-8, 8), Vector2i(8, 8)]:
 		_por("torre", m + d, Vector2i.ONE)
+	# dois painéis (Etapa 2): com eles a rede rende 24 e as torres e os extratores gastam 17, como antes da energia
+	for d in [Vector2i(-7, -1), Vector2i(5, -1)]:
+		_por("painel", m + d, Vector2i(2, 2))
 	for jz in b.jazidas:
 		if int(jz["estoque"]) <= 400:
 			_por("extrator", jz["cel"], Vector2i(2, 2))
@@ -116,7 +119,7 @@ func rodar(jogo: Jogo) -> void:
 			fase = j.partida.fase
 			if fase == Partida.Fase.HORDA:
 				inicio_horda = _t
-				var mix := Num.mistura(j.partida.ciclo)
+				var mix := j.partida.mistura()
 				print("  horda %d: %d insetos (%d corredores, %d saltadores, %d zumbidores) pelo %s" % [j.partida.ciclo + 1, j.partida.horda_total, mix[0], mix[1], mix[2], j.partida.nome_lado()])
 		if j.partida.ciclo != ciclo:
 			ciclo = j.partida.ciclo

@@ -63,3 +63,9 @@ Os sons da Etapa 1 também são do projeto, sintetizados por `tools/sons_etapa1.
 a sirene do aviso (`sirene.wav`), o tiro da torre (`torre_tiro.wav`), o fim de uma obra (`obra_pronta.wav`) e
 o sinal perdido da derrota (`sinal_perdido.wav`). Os prédios, o coletor e o drone são feitos de formas simples,
 montadas por código (`scripts/jogo/`).
+
+Os sons da Etapa 2 também são do projeto, sintetizados por `tools/sons_etapa2.py`: o ácido do cuspidor
+(`acido.wav`), o lança-chamas (`chama.wav`), o arco elétrico (`arco.wav`), o morteiro (`morteiro.wav`), o
+escâner (`escaner.wav` e `escaneado.wav`), a transmissão da antena (`transmissao.wav`), a Forja (`forja.wav`) e
+a solda do cilindro (`solda.wav`). O interior do cilindro de montagem (`scripts/jogo/interior_cilindro.gd`)
+veio do Fagulha; os prédios novos e os lugares do planeta são formas simples montadas por código.

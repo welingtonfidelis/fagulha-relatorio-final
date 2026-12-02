@@ -9,6 +9,9 @@ extends Node3D
 ## `TiroAgua`) foi cortada: não há água aqui. Os alvos continuam sendo os nós do grupo "maquinas"; o enxame
 ## (doc §20) entra direto: a mira para no primeiro inseto, o projétil olha o trecho que andou a cada quadro, e o
 ## estouro, a espada e a granada ferem os insetos em volta (`EnxameNo.atual.sim`).
+## As armas da massa (doc §6.2, Etapa 2): o lança-chamas (segura; um cone curto no enxame, esquenta rápido), o
+## arco elétrico (o raio pula de inseto em inseto, `Enxame.cadeia`) e o morteiro de ombro (gasta morteiros; o
+## projétil sobe em arco e estoura grande).
 
 signal disparou(origem: Vector3, alvo: Vector3)
 
@@ -28,6 +31,9 @@ const RAJADA_ESFRIA := 0.55  # por segundo, sem atirar
 const RAJADA_ESFRIA_QUENTE := 0.4  # por segundo, travada
 const RAJADA_PAUSA := 0.25  # s depois do último tiro até começar a esfriar
 const RAJADA_VOLTA := 0.25  # travada, volta a atirar abaixo disto
+const CHAMA_ENCHE := 1.0 / 30.0  # 30 lufadas (uns 2,4 s de gatilho) enchem
+const CHAMA_ESFRIA := 0.45
+const CHAMA_ESFRIA_QUENTE := 0.35
 
 var armadura: Armadura
 var hud: HudTeste  # era `Hud` no Fagulha: só o `avisar(titulo, texto)` é usado
@@ -60,6 +66,16 @@ var golpes_espada := 0
 var espada_acertos := 0
 var insetos_acertados := 0  # tiros que bateram num inseto (testes)
 var insetos_mortos := 0  # pelos estouros e pela espada (testes)
+var calor_chamas := 0.0  # 0 a 1 (a tela desenha)
+var chamas_quente := false
+var chamas_mortos := 0  # testes
+var arcos := 0  # testes: raios do arco que pegaram algum inseto
+var arco_saltos := 0  # testes: insetos tocados pelos raios
+var morteiros_lancados := 0  # testes
+var _chama_t := 0.0
+var _chama_som := 0.0
+var _chama_parada := 0.0
+var _fogo: CPUParticles3D
 var _espada_espera := 0.0
 var _granadas: Array[Dictionary] = []
 var _mat_projetil: StandardMaterial3D
@@ -118,11 +134,14 @@ func _physics_process(delta: float) -> void:
 	_espera = maxf(0.0, _espera - delta)
 	_aviso_amigo = maxf(0.0, _aviso_amigo - delta)
 	_esfriar_rajada(delta)
+	_esfriar_chamas(delta)
 	if armadura == null or not is_instance_valid(armadura):
 		return
 	_atualizar_trava()
 	var modo: Dictionary = Arsenal.dados(Arsenal.modo if Arsenal.tem_arma(Arsenal.modo) else "pistola")  # com os degraus da oficina
 	CameraVoo.fov_mira = float(modo.get("fov", Ajustes.FOV_MIRA))
+	if _fogo and String(modo["gatilho"]) != "chama":
+		_fogo.emitting = false
 	_granada(delta)
 	_espada(delta)
 	# o gatilho de cada arma: a pistola dispara uma vez por aperto (segurar não repete; um aperto dado um
@@ -170,6 +189,20 @@ func _physics_process(delta: float) -> void:
 		"trava":
 			_travar_misseis(delta, modo)
 			return
+		"chama":
+			_chamas(delta, modo)
+			return
+		"arco", "morteiro":
+			if Input.is_action_just_pressed("atirar"):
+				_pedido = 0.14
+			_pedido = maxf(0.0, _pedido - delta)
+			if _pedido > 0.0 and _espera <= 0.0 and not RodaArmas.aberta and _pode_atirar():
+				_pedido = 0.0
+				if String(modo["gatilho"]) == "arco":
+					_arco_eletrico(modo)
+				else:
+					_morteiro(modo)
+			return
 		_:
 			if Input.is_action_just_pressed("atirar"):
 				_pedido = 0.14
@@ -202,6 +235,249 @@ func _physics_process(delta: float) -> void:
 	_disparar(modo, forca)
 	if String(modo["gatilho"]) == "segura":
 		_aquecer_rajada()
+
+
+## O lança-chamas: segurando, uma lufada a cada `cadencia` queima o cone à frente da mão (no enxame, `cone`); o
+## fogo sai em partículas. Esquenta rápido e, cheio, para até esfriar (a curva ao lado da mira).
+func _chamas(delta: float, modo: Dictionary) -> void:
+	_fogo_preparar()
+	var quer := Input.is_action_pressed("atirar") and not RodaArmas.aberta and _pode_atirar() and not chamas_quente
+	if Input.is_action_just_pressed("atirar") and chamas_quente:
+		Som.toque3d(self, "sem_municao", armadura.global_position, -6.0)
+	var origem := _mao(false)
+	var cam := armadura.camera
+	var dir: Vector3 = cam.mira() if cam else -armadura.global_basis.z
+	_fogo.emitting = quer
+	if quer:
+		_fogo.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), origem)
+		armadura.atirando = 0.6
+	_chama_t -= delta
+	if not quer or _chama_t > 0.0:
+		return
+	_chama_t = float(modo["cadencia"])
+	_chama_parada = 0.0
+	calor_chamas = minf(1.0, calor_chamas + CHAMA_ENCHE)
+	if calor_chamas >= 1.0:
+		chamas_quente = true
+		Som.toque3d(self, "sem_municao", armadura.global_position, -3.0)
+	disparos += 1
+	var sim := _enxame()
+	if sim != null:
+		var n := int(sim.cone(origem, dir, deg_to_rad(float(modo["abre"])), float(modo["alcance"]), float(modo["dano"])))
+		insetos_mortos += n
+		chamas_mortos += n
+	_chama_som -= float(modo["cadencia"])
+	if _chama_som <= 0.0:
+		_chama_som = 0.32
+		Som.toque3d(self, "chama", origem, -5.0)
+	get_tree().call_group("bichos", "assustar", armadura.global_position)
+
+
+func _esfriar_chamas(delta: float) -> void:
+	_chama_parada += delta
+	if _chama_parada < RAJADA_PAUSA:
+		return
+	calor_chamas = maxf(0.0, calor_chamas - (CHAMA_ESFRIA_QUENTE if chamas_quente else CHAMA_ESFRIA) * delta)
+	if chamas_quente and calor_chamas <= RAJADA_VOLTA:
+		chamas_quente = false
+
+
+## As partículas do fogo: as manchas macias de chama do Kenney (`flame_04`), giradas ao acaso, saem rápido da mão,
+## crescem, vão do amarelo ao vermelho escuro e somem em uns 9 m. Somam luz, mas fracas: juntas não estouram em
+## branco (os quadros lisos de antes viravam um bloco branco).
+func _fogo_preparar() -> void:
+	if _fogo:
+		return
+	_fogo = CPUParticles3D.new()
+	_fogo.top_level = true
+	_fogo.amount = 85
+	_fogo.lifetime = 0.5
+	_fogo.local_coords = false
+	_fogo.direction = Vector3(0, 0, -1)
+	_fogo.spread = 8.0
+	_fogo.initial_velocity_min = 14.0
+	_fogo.initial_velocity_max = 18.0
+	_fogo.gravity = Vector3(0, 2.5, 0)
+	_fogo.damping_min = 7.0
+	_fogo.damping_max = 10.0
+	_fogo.angle_min = -180.0
+	_fogo.angle_max = 180.0
+	_fogo.angular_velocity_min = -90.0
+	_fogo.angular_velocity_max = 90.0
+	_fogo.scale_amount_min = 0.45
+	_fogo.scale_amount_max = 0.7
+	var curva := Curve.new()
+	curva.add_point(Vector2(0, 0.35))
+	curva.add_point(Vector2(1, 2.8))
+	_fogo.scale_amount_curve = curva
+	var cores := Gradient.new()
+	cores.set_color(0, Color(1.0, 0.85, 0.45, 0.75))
+	cores.add_point(0.3, Color(1.0, 0.48, 0.12, 0.6))
+	cores.add_point(0.7, Color(0.7, 0.16, 0.04, 0.32))
+	cores.set_color(cores.get_point_count() - 1, Color(0.25, 0.05, 0.02, 0.0))
+	_fogo.color_ramp = cores
+	var q := QuadMesh.new()
+	q.size = Vector2(1.1, 1.1)
+	q.material = EfeitosTiro.mat("flame_04", Color(2.6, 2.0, 1.5, 1.0))  # passa de 1: o brilho da câmera pega
+	_fogo.mesh = q
+	_fogo.emitting = false
+	add_child(_fogo)
+
+
+## O arco elétrico: o raio sai da mão para onde a mira aponta, pega o primeiro inseto e pula para o mais perto
+## de cada um, até `saltos`. Desenha o raio quebrado de ponto a ponto.
+func _arco_eletrico(modo: Dictionary) -> void:
+	_espera = float(modo["cadencia"])
+	armadura.atirando = 0.6  # sem o `clarao_tiro`: o jato da mão acendia uma coluna branca embaixo do raio
+	disparos += 1
+	var origem := _mao(false)
+	var alvo := _ponto_de_impacto()
+	var longe := float(modo["alcance"])
+	if origem.distance_to(alvo) > longe:
+		alvo = origem + (alvo - origem).normalized() * longe
+	var cor: Color = modo["cor"]
+	var pontos := PackedVector3Array()
+	var sim := _enxame()
+	if sim != null:
+		pontos = sim.cadeia(origem, alvo + (alvo - origem).normalized() * 1.5, float(modo["salto"]), int(modo["saltos"]), float(modo["dano"]))
+	disparou.emit(origem, alvo)
+	if pontos.is_empty():
+		_relampago(origem, PackedVector3Array([alvo]), cor, 0.5)
+		return
+	arcos += 1
+	arco_saltos += pontos.size()
+	for p in pontos:
+		EfeitosTiro.impacto_laser(self, p, cor, 0.6)
+	_relampago(origem, pontos, cor, 1.0)
+	get_tree().call_group("bichos", "assustar", armadura.global_position)
+
+
+## O desenho do arco: o raio quebrado da mão a cada ponto, com um halo largo na cor da arma e o miolo quase
+## branco, refeito três vezes em 0,1 s com outro zigue-zague (o tremido do relâmpago) e uma luz no primeiro.
+## Ele parte da boca da luva de cada vez, nunca abaixo do peito: no primeiro tiro o braço ainda está no quadril
+## e sobe enquanto o raio está na tela (o dano sai de `origem`, onde a luva estava).
+func _relampago(origem: Vector3, pontos: PackedVector3Array, cor: Color, forca: float) -> void:
+	var luz := OmniLight3D.new()
+	luz.light_color = cor
+	luz.light_energy = 3.0 * forca
+	luz.omni_range = 7.0
+	luz.top_level = true
+	add_child(luz)
+	luz.global_position = pontos[0] + Vector3(0, 0.8, 0)
+	var tw := luz.create_tween()
+	tw.tween_property(luz, "light_energy", 0.0, 0.18)
+	tw.tween_callback(luz.queue_free)
+	for vez in 3:
+		if vez > 0:
+			await get_tree().create_timer(0.05, false).timeout
+			if not is_inside_tree():
+				return
+		var de := _mao(false) if is_instance_valid(armadura) else origem
+		if is_instance_valid(armadura):
+			de.y = maxf(de.y, armadura.global_position.y + 0.95)
+		var saida := de
+		for p in pontos:
+			var linha := _zigue(de, p)
+			for k in range(1, linha.size()):
+				# afina perto da mão: de perto da câmera o halo virava uma placa
+				var t := clampf(linha[k - 1].distance_to(saida) / 4.0, 0.0, 1.0)
+				_traco(linha[k - 1], linha[k], Color(cor.r * 1.3, cor.g * 1.3, cor.b * 1.6, 0.3 * forca), lerpf(0.03, 0.24, t), 0.09)
+				_traco(linha[k - 1], linha[k], Color(1.5, 1.7, 2.1, forca), lerpf(0.035, 0.06, t), 0.07)
+			de = p
+
+
+var _mats_raio := {}
+
+
+func _mat_raio(cor: Color) -> StandardMaterial3D:
+	var k := "%.2f %.2f %.2f %.2f" % [cor.r, cor.g, cor.b, cor.a]
+	if not _mats_raio.has(k):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_color = cor
+		_mats_raio[k] = m
+	return _mats_raio[k]
+
+
+## O caminho quebrado de `a` até `b`: uns pedaços retos que desviam um pouco da reta.
+func _zigue(a: Vector3, b: Vector3) -> PackedVector3Array:
+	var n := clampi(int(a.distance_to(b) / 1.1), 2, 14)
+	var r := PackedVector3Array([a])
+	for k in range(1, n + 1):
+		var p := a.lerp(b, float(k) / n)
+		if k < n:
+			p += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.4
+		r.append(p)
+	return r
+
+
+## Um traço de luz reto de `de` até `ate` (uma barra fina que soma luz; a cor passa de 1 para o brilho pegar),
+## que some em `vida` s. A textura do rastro apagava nas pontas e o raio virava um tracejado.
+func _traco(de: Vector3, ate: Vector3, cor: Color, largura: float, vida: float) -> void:
+	var comp := de.distance_to(ate)
+	if comp < 0.05:
+		return
+	var no := MeshInstance3D.new()
+	var barra := BoxMesh.new()
+	barra.size = Vector3(largura, largura, comp + largura)
+	no.mesh = barra
+	no.material_override = _mat_raio(cor)
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	no.top_level = true
+	add_child(no)
+	var dir := (ate - de) / comp
+	no.look_at_from_position((de + ate) * 0.5, ate, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
+	var tw := no.create_tween()
+	tw.tween_interval(vida * 0.5)
+	tw.tween_property(no, "scale", Vector3(0.2, 0.2, 1.0), vida * 0.5)
+	tw.tween_callback(no.queue_free)
+
+
+## O morteiro de ombro: gasta um morteiro, o projétil sobe do ombro direito em arco até onde a mira bate (até o
+## alcance) e estoura grande.
+func _morteiro(modo: Dictionary) -> void:
+	if Arsenal.morteiros <= 0:
+		_espera = 0.4
+		Som.toque3d(self, "sem_municao", armadura.global_position, -4.0)
+		if hud:
+			hud.avisar("Sem morteiros", "a Forja faz mais")
+		return
+	_espera = float(modo["cadencia"])
+	Arsenal.gastar("morteiros")
+	morteiros_lancados += 1
+	disparos += 1
+	armadura.lancando = 0.5
+	armadura.tremor = maxf(armadura.tremor, 0.3)
+	var origem := _ombro(1.0)
+	var alvo := _ponto_de_impacto()
+	var longe := float(modo["alcance"])
+	var plano := Vector3(alvo.x - origem.x, 0, alvo.z - origem.z)
+	if plano.length() > longe:
+		alvo = origem + plano.normalized() * longe
+		var sim := _enxame()
+		alvo.y = float(sim.altura(alvo.x, alvo.z)) if sim else alvo.y
+	disparou.emit(origem, alvo)
+	EfeitosTiro.clarao(self, origem, Vector3.UP, 0.7)
+	var proj := _corpo_granada()
+	add_child(proj)
+	proj.global_position = origem
+	proj.scale = Vector3.ONE * 1.4
+	var topo := maxf(origem.y, alvo.y) + clampf(origem.distance_to(alvo) * 0.45, 6.0, 26.0)
+	var voo := float(modo["voo"])
+	var dano := float(modo["dano"])
+	var area := float(modo["area"])
+	var passo := func(k: float) -> void:
+		var p := origem.lerp(alvo, k)
+		p.y = lerpf(origem.y, alvo.y, k) + (topo - lerpf(origem.y, alvo.y, 0.5)) * 4.0 * k * (1.0 - k)
+		proj.global_position = p
+		proj.rotation += Vector3(0.3, 0.2, 0.1)
+	var tw := proj.create_tween()
+	tw.tween_method(passo, 0.0, 1.0, voo)
+	tw.tween_callback(func() -> void: _estouro(alvo, dano, area))
+	tw.tween_callback(proj.queue_free)
 
 
 func _aquecer_rajada() -> void:

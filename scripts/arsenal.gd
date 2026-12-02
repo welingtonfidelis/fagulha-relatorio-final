@@ -25,6 +25,11 @@ static var fabricados: Array = []  # o que já foi fabricado na oficina
 static var modo := "pistola"  # a arma em uso (a roda do L1 troca)
 static var granadas := 0  # no lançador agora
 static var misseis := 0  # no lançador agora
+static var morteiros := 0  # no morteiro de ombro agora
+## O jogo (Etapa 2, doc §6.2): o robô leva na roda só as armas encaixadas (`roda`), até o número de encaixes do
+## cilindro; as outras ficam guardadas na Forja. Fora do jogo (a cena de teste) vale o jeito do Fagulha.
+static var usar_roda := false
+static var roda: Array = ["pistola"]
 
 ## Os modos de tiro (doc §67). gatilho: "aperto" (um tiro por aperto), "segura" (repete) ou "carga" (segura
 ## para carregar e solta). dano é em tiros de pistola; area, o raio do estouro; fov, o zoom ao mirar.
@@ -33,7 +38,7 @@ static var misseis := 0  # no lançador agora
 ## hordas as lutas ficavam fáceis demais).
 ## O alcance (doc §167): até `cheio` m o tiro vale inteiro; dali até `some` ele apaga e perde força (até 40 % do dano)
 ## e some no ar, sem bater em nada. Os mísseis vão até onde travam (`Tiro.TRAVA_ALCANCE`).
-const ORDEM := ["pistola", "duplo", "precisao", "rajada", "canhao", "misseis"]
+const ORDEM := ["pistola", "duplo", "precisao", "rajada", "canhao", "misseis", "lanca_chamas", "arco", "morteiro"]
 const MODOS := {
 	"pistola": {"som": "laser_pistola", "cor": Color(1.0, 0.55, 0.2), "boca": "muzzle_01", "comp": 2.2, "grosso": 1.0, "titulo": "Pistola", "resumo": "um tiro por aperto", "gatilho": "aperto", "cadencia": 0.2, "dano": 1.0, "calor": 3.5, "area": 0.0, "vel": 130.0, "cheio": 70.0, "some": 110.0},
 	"rajada": {"som": "laser_rajada", "cor": Color(1.0, 0.88, 0.3), "boca": "muzzle_03", "comp": 1.5, "grosso": 0.6, "titulo": "Rajada", "resumo": "muitos tiros fracos; esquenta e para", "gatilho": "segura", "cadencia": 0.085, "dano": 0.34, "calor": 1.5, "area": 0.0, "vel": 150.0, "espalha": 0.022, "cheio": 45.0, "some": 70.0},
@@ -41,6 +46,10 @@ const MODOS := {
 	"precisao": {"som": "laser_precisao", "cor": Color(0.35, 0.75, 1.0), "boca": "muzzle_02", "comp": 6.0, "grosso": 0.7, "titulo": "Precisão", "resumo": "zoom, um tiro forte e lento", "gatilho": "aperto", "cadencia": 1.15, "dano": 3.2, "calor": 8.0, "area": 0.0, "vel": 320.0, "fov": 20.0, "cheio": 160.0, "some": 200.0},
 	"duplo": {"som": "laser_duplo", "cor": Color(0.4, 1.0, 0.8), "boca": "muzzle_01", "comp": 2.2, "grosso": 1.0, "titulo": "Tiro duplo", "resumo": "R2 o braço direito, L2 o esquerdo; menos preciso", "gatilho": "duplo", "cadencia": 0.2, "dano": 0.7, "calor": 3.5, "area": 0.0, "vel": 130.0, "espalha": 0.03, "solto": true, "cheio": 55.0, "some": 85.0},
 	"misseis": {"som": "missil_sai", "titulo": "Mísseis", "resumo": "segure para travar os alvos e solte", "gatilho": "trava", "cadencia": 0.9, "dano": 3.0, "calor": 4.0, "area": 4.5, "vel": 34.0},
+	# as armas da massa (doc §6.2, Etapa 2)
+	"lanca_chamas": {"som": "chama", "cor": Color(1.0, 0.5, 0.15), "titulo": "Lança-chamas", "resumo": "segure: cone curto de fogo; esquenta rápido", "gatilho": "chama", "cadencia": 0.08, "dano": 0.35, "calor": 0.0, "area": 0.0, "vel": 0.0, "alcance": 9.0, "abre": 13.0},
+	"arco": {"som": "arco", "cor": Color(0.62, 0.78, 1.0), "titulo": "Arco elétrico", "resumo": "o raio pula de inseto em inseto, até 6", "gatilho": "arco", "cadencia": 0.55, "dano": 1.2, "calor": 0.0, "area": 0.0, "vel": 0.0, "saltos": 6, "salto": 6.0, "alcance": 40.0},
+	"morteiro": {"som": "morteiro", "cor": Color(1.0, 0.6, 0.25), "titulo": "Morteiro", "resumo": "estouro grande e lento; gasta morteiros", "gatilho": "morteiro", "cadencia": 1.4, "dano": 3.0, "calor": 0.0, "area": 9.0, "vel": 0.0, "voo": 1.2, "alcance": 70.0},
 }
 ## A espada de laser (quadrado no chão): um golpe em arco, que alterna de lado a cada vez.
 ## O alcance é o do braço mais a lâmina curta de pulso, a partir do meio do robô: defesa de perto. Eram 3,6 m.
@@ -50,15 +59,78 @@ const ANGULO_LANCE := deg_to_rad(70.0)  # granadas e mísseis saem dos lançador
 
 
 static func tem_arma(nome: String) -> bool:
-	return nome == "pistola" or fabricados.has(nome) or tudo
+	if tudo:
+		return true
+	if usar_roda:
+		return roda.has(nome)
+	return nome == "pistola" or fabricados.has(nome)
+
+
+## As armas que a roda mostra, na ordem dela: no jogo, só as encaixadas.
+static func lista_roda() -> Array:
+	if not usar_roda or tudo:
+		return ORDEM
+	var r: Array = []
+	for nome: String in ORDEM:
+		if roda.has(nome):
+			r.append(nome)
+	return r
+
+
+## A munição de um lançador no jogo (`qual`: "granadas", "misseis" ou "morteiros").
+static func municao(qual: String) -> int:
+	match qual:
+		"granadas":
+			return granadas
+		"misseis":
+			return misseis
+		"morteiros":
+			return morteiros
+	return 0
+
+
+static func por_municao(qual: String, n: int) -> void:
+	match qual:
+		"granadas":
+			granadas = n
+		"misseis":
+			misseis = n
+		"morteiros":
+			morteiros = n
+
+
+## O que o robô leva (a volta da derrota guarda e devolve).
+static func retrato() -> Dictionary:
+	return {"fabricados": fabricados.duplicate(), "roda": roda.duplicate(), "modo": modo, "granadas": granadas,
+		"misseis": misseis, "morteiros": morteiros}
+
+
+static func restaurar(r: Dictionary) -> void:
+	fabricados = (r["fabricados"] as Array).duplicate()
+	roda = (r["roda"] as Array).duplicate()
+	modo = String(r["modo"])
+	granadas = int(r["granadas"])
+	misseis = int(r["misseis"])
+	morteiros = int(r["morteiros"])
+	_cache.clear()
 
 
 static func granadas_max() -> int:
+	if usar_roda and not tudo:
+		return int(Num.FORJA_MUNICAO["granadas"]["max"]) if fabricados.has("granadas") else 0
 	return 3 + int(_soma("granadas", "municao")) if (fabricados.has("granadas") or tudo) else 0
 
 
 static func misseis_max() -> int:
+	if usar_roda and not tudo:
+		return int(Num.FORJA_MUNICAO["misseis"]["max"]) if fabricados.has("misseis") else 0
 	return 8 + int(_soma("misseis", "municao")) if (fabricados.has("misseis") or tudo) else 0
+
+
+static func morteiros_max() -> int:
+	if usar_roda and not tudo:
+		return int(Num.FORJA_MUNICAO["morteiros"]["max"]) if fabricados.has("morteiro") else 0
+	return 6 if (fabricados.has("morteiro") or tudo) else 0
 
 
 ## Quantas máquinas os mísseis travam de uma vez (4; o último degrau do lança-mísseis trava 5).
@@ -280,6 +352,7 @@ static func texto_premio(g: Dictionary) -> String:
 static func repor_granadas() -> void:
 	granadas = granadas_max()
 	misseis = misseis_max()
+	morteiros = morteiros_max()
 
 
 ## Gasta uma granada ou um míssil do lançador (`qual`: "granadas" ou "misseis"). Com a chave de teste o
@@ -289,6 +362,8 @@ static func gastar(qual: String) -> void:
 		granadas = maxi(0, granadas - 1)
 	elif qual == "misseis":
 		misseis = maxi(0, misseis - 1)
+	elif qual == "morteiros":
+		morteiros = maxi(0, morteiros - 1)
 	if teste:
 		repor_granadas()
 
@@ -298,7 +373,7 @@ static func gastar(qual: String) -> void:
 ## Chave de teste (a cena de teste liga): todas as armas da roda abertas, os dois lançadores no ombro e a
 ## munição de granada e míssil sempre cheia. O escudo e a vida extra ficam de fora (mudam o dano no robô).
 static var teste := false
-const ARMAS_TESTE := ["duplo", "precisao", "rajada", "canhao", "misseis", "granadas", "mira"]
+const ARMAS_TESTE := ["duplo", "precisao", "rajada", "canhao", "misseis", "granadas", "mira", "lanca_chamas", "arco", "morteiro"]
 
 
 static func ligar_teste() -> void:
@@ -452,3 +527,6 @@ static func zerar() -> void:
 	modo = "pistola"
 	granadas = 0
 	misseis = 0
+	morteiros = 0
+	usar_roda = false
+	roda = ["pistola"]

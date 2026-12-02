@@ -59,13 +59,25 @@ void fragment() {
 	} else if (v_esp > 1.5 && v_esp < 2.5) {
 		c_casco = vec3(0.045, 0.035, 0.025); // zumbidor: âmbar e preto
 		c_placa = vec3(0.66, 0.42, 0.06);
+	} else if (v_esp > 2.5 && v_esp < 3.5) {
+		c_casco = vec3(0.03, 0.035, 0.045); // couraçado: preto azulado, escudo cor de osso
+		c_placa = vec3(0.42, 0.38, 0.3);
+	} else if (v_esp > 3.5 && v_esp < 4.5) {
+		c_casco = vec3(0.16, 0.14, 0.09); // cuspidor: pardo pálido
+		c_placa = vec3(0.3, 0.32, 0.12);
 	}
 	vec3 cor = mix(c_casco, c_placa, clamp(v_tom, 0.0, 1.0));
 	cor *= 1.0 + min(v_tom, 0.0) * 0.6;
 	ALBEDO = cor * COLOR.rgb;
 	ROUGHNESS = 0.32;
 	SPECULAR = 0.6;
-	if (v_tom > 2.5) {
+	if (v_tom > 3.5) {
+		// O ácido aceso do cuspidor (o saco e a boca); morto, apaga quase todo.
+		ALBEDO = vec3(0.1, 0.26, 0.05);
+		ROUGHNESS = 0.18;
+		SPECULAR = 0.8;
+		EMISSION = vec3(0.35, 0.95, 0.12) * (1.1 - 0.9 * v_morto);
+	} else if (v_tom > 2.5) {
 		// Asa: fina e brilhante.
 		ALBEDO = vec3(0.5, 0.46, 0.38);
 		ROUGHNESS = 0.15;

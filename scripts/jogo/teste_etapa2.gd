@@ -1,0 +1,753 @@
+class_name TesteEtapa2
+extends Node
+## A bateria da Etapa 2 (`--teste-etapa2`, sem janela). No jogo de verdade, com o tempo acelerado e a calma
+## segurada, confere em ordem:
+##   a rede de energia (o que rende e o que gasta, o poste que estende a rede, a torre fora dela parada);
+##   o escâner (um lugar do planeta e três espécies);
+##   os relatórios na antena (pelo terminal), os créditos e os projetos (a pesquisa que tranca prédio);
+##   o geotérmico na fissura;
+##   o digestor (os coletores trazem carcaça e sai biomassa);
+##   o cilindro (o robô no berço; chassi e encaixes);
+##   a Forja (fabricar, a roda cheia, a munição);
+##   as três armas da massa nos insetos (lança-chamas, arco elétrico e morteiro);
+##   o ácido contra a blindagem;
+##   o marco 1 (o estágio 2, com o couraçado e o cuspidor na horda);
+##   a volta da derrota, com a montagem e o arsenal do começo da calma.
+## No fim: "ETAPA2 OK" (código 0) ou a lista do que falhou (código 1).
+## `fotografar` (`--foto-etapa2`, com janela): a base nova na visão do drone, o escâner, a antena, o cilindro
+## por dentro, a Forja, o lança-chamas, o arco e o estágio 2 (tools/capturas/etapa2_*.png).
+
+const ACELERA := 4.0
+
+var j: Jogo
+var m := Vector2i.ZERO  # a célula do meio do módulo
+var antena: Predio
+var cilindro: Predio
+var digestor: Predio
+var forja: Predio
+var _falhas: Array[String] = []
+
+
+func _ok(cond: bool, falha: String) -> void:
+	if not cond:
+		_falhas.append(falha)
+		print("  FALHOU: " + falha)
+
+
+## Segundos de jogo (andam com o `Engine.time_scale`).
+func _segundos(s: float) -> void:
+	await get_tree().create_timer(s, true, false, false).timeout
+
+
+## Segundos de verdade (a instalação no cilindro conta assim).
+func _real(s: float) -> void:
+	await get_tree().create_timer(s, true, false, true).timeout
+
+
+## Espera até `cond` valer, por no máximo `limite` segundos de jogo. Devolve se valeu.
+func _ate(cond: Callable, limite: float) -> bool:
+	var t := 0.0
+	while t < limite:
+		if cond.call():
+			return true
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	return bool(cond.call())
+
+
+func _apertar(acao: String) -> void:
+	Input.action_press(acao)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release(acao)
+
+
+## A célula mais perto de `perto` (em espiral) onde o `tipo` cabe; (-1, -1) se nenhuma.
+func _lugar(tipo: String, tam: Vector2i, perto: Vector2i) -> Vector2i:
+	for r in 10:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var c := perto + Vector2i(dx, dy)
+				if j.base.cabe(tipo, c, tam) == "":
+					return c
+	return Vector2i(-1, -1)
+
+
+## Põe um prédio perto de `perto`, pagando, e acaba a obra na hora (o drone fica para o jogo).
+func _por(tipo: String, perto: Vector2i) -> Predio:
+	var tam: Vector2i = Num.PREDIOS[tipo]["tam"]
+	var c := _lugar(tipo, tam, perto)
+	if c.x < 0:
+		_ok(false, "não achei lugar para %s perto de %s: %s" % [tipo, perto, j.base.cabe(tipo, perto, tam)])
+		return null
+	var p := j.base.colocar(tipo, c, tam)
+	if p == null:
+		_ok(false, "não deu para pôr %s em %s (metal %d)" % [tipo, c, j.partida.metal])
+		return null
+	p.avancar(10000.0)
+	return p
+
+
+## Um ponto no chão a uns `perto` m do robô, `lado` m para o lado da mira.
+func _chao(frente: float, lado := 0.0) -> Vector3:
+	var a := j.armadura.global_position
+	var f := j.camera.mira()
+	f.y = 0.0
+	f = f.normalized()
+	var p := a + f * frente + Vector3(-f.z, 0.0, f.x) * lado
+	p.y = TerrenoTeste.altura(p.x, p.z)
+	return p
+
+
+func rodar(jogo: Jogo) -> void:
+	j = jogo
+	m = j.base.cel(j.base.modulo.centro())
+	j.partida.metal = 5000
+	j.partida.tempo = 99999.0  # a calma fica até a bateria chamar a horda
+	Engine.time_scale = ACELERA
+	await _segundos(1.0)
+	print("TESTE ETAPA 2")
+	await _energia()
+	await _escaner()
+	await _relatorios()
+	await _geotermico()
+	await _digestor()
+	await _cilindro()
+	await _forja()
+	await _armas()
+	await _acido()
+	await _marco()
+	await _volta()
+	Engine.time_scale = 1.0
+	if _falhas.is_empty():
+		print("ETAPA2 OK (%d dados, %d relatórios, estágio %d, chassi %d, %d armas na roda)" % [j.partida.dados, j.partida.pesquisa.enviados,
+			j.partida.estagio, Montagem.nivel("chassi"), Arsenal.roda.size()])
+		j.fechar(0)
+	else:
+		print("ETAPA2 FALHOU (%d):" % _falhas.size())
+		for f in _falhas:
+			print("  - " + f)
+		j.fechar(1)
+
+
+# ---------------------------------------------------------------- a energia
+
+func _energia() -> void:
+	var b := j.base
+	var sim: Object = j.enxame.sim
+	await _segundos(0.3)
+	_ok(b.energia_prod == 12 and b.energia_cons == 0 and is_equal_approx(b.fator_rede, 1.0),
+		"a rede do começo devia ser 12/0 a 100%%: %d/%d a %d%%" % [b.energia_prod, b.energia_cons, roundi(b.fator_rede * 100.0)])
+	var trancado := b.cabe("forja", m + Vector2i(10, 7), Vector2i(2, 2))
+	_ok(trancado.begins_with("pede a pesquisa"), "a Forja coube sem a pesquisa: '%s'" % trancado)
+	antena = _por("antena", m + Vector2i(-10, -10))
+	cilindro = _por("cilindro", m + Vector2i(9, -10))
+	var t1 := _por("torre", m + Vector2i(-12, 5))
+	_por("torre", m + Vector2i(12, 5))
+	await _segundos(0.4)
+	_ok(b.energia_prod == 12 and b.energia_cons == 13, "a antena, o cilindro e duas torres deviam gastar 13 de 12: %d/%d" % [b.energia_prod, b.energia_cons])
+	_ok(is_equal_approx(b.fator_rede, 12.0 / 13.0) and t1 != null and is_equal_approx(t1.fator, b.fator_rede),
+		"com 12 de 13 tudo devia andar a 92%%: rede %.2f, torre %.2f" % [b.fator_rede, t1.fator if t1 else -1.0])
+	_por("painel", m + Vector2i(-8, 8))
+	await _segundos(0.4)
+	_ok(b.energia_prod == 18 and is_equal_approx(b.fator_rede, 1.0), "o painel não deu energia: %d/%d" % [b.energia_prod, b.energia_cons])
+	# o poste estende a rede; sem ele, a torre de longe para
+	var longe := m + Vector2i(30, -2)
+	var motivo := b.cabe("torre", longe, Vector2i.ONE)
+	_ok(motivo.begins_with("fora da rede"), "a torre a 60 m do módulo coube sem poste: '%s'" % motivo)
+	var poste := _por("poste", m + Vector2i(20, -2))
+	await _segundos(0.4)
+	var t3 := _por("torre", longe)
+	await _segundos(0.4)
+	_ok(t3 != null and t3.na_rede and t3.fator > 0.0, "a torre que o poste alcança ficou fora da rede")
+	if t3 == null:
+		return
+	b.demolir(poste)
+	await _segundos(0.4)
+	_ok(not t3.na_rede and t3.fator == 0.0, "sem o poste a torre de longe continuou na rede (fator %.2f)" % t3.fator)
+	var tiros0 := t3.tiros
+	sim.soltar(10, t3.centro() + Vector3(6, 0, 0), 2.0, 0)
+	await _segundos(1.5)
+	_ok(t3.tiros == tiros0, "a torre fora da rede atirou %d vezes" % (t3.tiros - tiros0))
+	_por("poste", m + Vector2i(20, -2))
+	sim.soltar(10, t3.centro() + Vector3(6, 0, 0), 2.0, 0)
+	await _segundos(2.0)
+	_ok(t3.tiros > tiros0, "a torre que voltou à rede não atirou")
+	sim.limpar()
+	print("  energia: %d/%d; a torre de longe parada sem o poste, %d tiros com ele" % [b.energia_prod, b.energia_cons, t3.tiros - tiros0])
+
+
+# ---------------------------------------------------------------- o escâner
+
+func _escaner() -> void:
+	var pt := j.partida
+	var sim: Object = j.enxame.sim
+	var lugar: Dictionary = j.planeta.lugares[0]
+	var perto: Vector3 = (lugar["pos"] as Vector3) + Vector3(8, 0, 0)
+	perto.y = TerrenoTeste.altura(perto.x, perto.z) + 0.2
+	j.armadura.teleportar(perto, Armadura.Estado.CHAO)
+	await _segundos(0.5)
+	var dados0 := pt.dados
+	_ok(j.escaner.comecar(), "o escâner não começou")
+	_ok(j.armadura.escaneando, "o robô não parou para escanear")
+	await _segundos(Num.ESCANER_TEMPO + 0.4)
+	_ok(not j.armadura.escaneando, "o robô ficou preso escaneando")
+	_ok(pt.pesquisa.lugares.has(0), "o escâner não leu %s" % lugar["nome"])
+	_ok(pt.dados - dados0 == int(lugar["dados"]), "o lugar rendeu %d dados, devia render %d" % [pt.dados - dados0, int(lugar["dados"])])
+	_ok(not (lugar["farol"] as Node3D).visible, "o farol do lugar lido continuou aceso")
+	var lugar_dados := pt.dados - dados0
+	dados0 = pt.dados
+	j.escaner.comecar()
+	await _segundos(Num.ESCANER_TEMPO + 0.4)
+	_ok(pt.dados == dados0, "escanear o mesmo lugar de novo rendeu %d dados" % (pt.dados - dados0))
+	for esp in 3:
+		sim.soltar(3, perto + Vector3(10, 0, 4 * (esp - 1)), 1.5, esp)
+	await _segundos(0.3)
+	dados0 = pt.dados
+	j.escaner.comecar()
+	await _segundos(Num.ESCANER_TEMPO + 0.4)
+	_ok(pt.pesquisa.especies.size() == 3, "o escâner leu %d espécies, eram 3" % pt.pesquisa.especies.size())
+	_ok(pt.dados - dados0 == 3 * Num.DADOS_ESPECIE, "as três espécies renderam %d dados, deviam render %d" % [pt.dados - dados0, 3 * Num.DADOS_ESPECIE])
+	sim.limpar()
+	print("  escâner: %s rendeu %d dados; as três espécies, %d" % [lugar["nome"], lugar_dados, pt.dados - dados0])
+
+
+# ---------------------------------------------------------------- relatórios e projetos
+
+func _relatorios() -> void:
+	var pt := j.partida
+	var pq := pt.pesquisa
+	var t := j.terminal
+	if antena == null:
+		_ok(false, "sem antena, não deu para testar os relatórios")
+		return
+	t.abrir(antena)
+	_ok(t.aberto and is_equal_approx(Engine.time_scale, Num.DRONE_TEMPO), "o terminal da antena não abriu (ou não desacelerou o tempo)")
+	_ok(j.armadura.process_mode == Node.PROCESS_MODE_DISABLED, "o terminal não parou o robô")
+	var i := t.achar("Mandar o MARCO")
+	_ok(i >= 0 and t.fazer(i) != "", "o marco foi sem os relatórios")
+	var dados0 := pt.dados
+	i = t.achar("Mandar um relatório")
+	var motivo := t.fazer(i) if i >= 0 else "não achei o item"
+	_ok(motivo == "", "o primeiro relatório não foi: " + motivo)
+	_ok(pq.transmitindo == "relatorio" and pt.dados == dados0 - Num.custo_relatorio(0), "o relatório não começou a transmitir (ou cobrou errado)")
+	t.fechar()
+	_ok(is_equal_approx(Engine.time_scale, 1.0) and j.armadura.process_mode == Node.PROCESS_MODE_INHERIT, "fechar o terminal não devolveu o tempo e o robô")
+	Engine.time_scale = ACELERA
+	var foi := await _ate(func() -> bool: return pq.enviados >= 1, Num.RELATORIO_TEMPO * 1.5)
+	_ok(foi and pq.creditos == 1, "o relatório não chegou (parou em %d%%)" % roundi(pq.transmissao * 100.0))
+	# os outros três direto, com os dados que o jogador acharia andando pelo planeta
+	pt.dados += 300
+	for k in 3:
+		var mot := pt.transmitir("relatorio")
+		_ok(mot == "", "o relatório %d não foi: %s" % [k + 2, mot])
+		await _ate(func() -> bool: return pq.transmitindo == "", Num.RELATORIO_TEMPO * 1.5)
+	_ok(pq.enviados == 4 and pq.creditos == 4, "quatro relatórios deviam dar quatro créditos: %d enviados, %d créditos" % [pq.enviados, pq.creditos])
+	t.abrir(antena)
+	for nome in ["Digestor", "Forja", "Gerador geotérmico", "Chassi"]:
+		i = t.achar("Abrir: " + nome)
+		var mot2 := t.fazer(i) if i >= 0 else "não achei o item"
+		_ok(mot2 == "", "o projeto %s não abriu: %s" % [nome, mot2])
+	i = t.achar("Abrir: Motor")
+	_ok(i >= 0 and t.fazer(i) != "", "um projeto abriu sem crédito")
+	t.fechar()
+	Engine.time_scale = ACELERA
+	_ok(pq.abertos.size() == 4 and pq.creditos == 0, "os quatro créditos não viraram quatro projetos (%s)" % [pq.abertos])
+	_ok(j.base.cabe("forja", m + Vector2i(10, 7), Vector2i(2, 2)) == "", "a Forja continuou trancada com o projeto aberto")
+	# os projetos que o resto da bateria usa, com créditos dados
+	for nome in ["encaixes", "lanca_chamas", "arco", "morteiro"]:
+		pq.creditos += 1
+		_ok(pq.abrir(nome), "não abriu " + nome)
+	print("  antena: %d relatórios, %d projetos abertos, %d dados sobrando" % [pq.enviados, pq.abertos.size(), pt.dados])
+
+
+func _geotermico() -> void:
+	var b := j.base
+	var f: Dictionary = b.fissuras[1]  # a de (46, 14), que o poste alcança
+	var c: Vector2i = f["cel"]
+	var fora := b.cabe("geotermico", c + Vector2i(4, 0), Vector2i(2, 2))
+	_ok(fora == "o gerador vai numa fissura", "o geotérmico coube fora da fissura: '%s'" % fora)
+	var em_cima := b.cabe("torre", c, Vector2i.ONE)
+	_ok(em_cima == "em cima de uma fissura", "uma torre coube na fissura: '%s'" % em_cima)
+	var prod0 := b.energia_prod
+	var ruido0 := b.ruido
+	var motivo := b.cabe("geotermico", c, Vector2i(2, 2))
+	var g := b.colocar("geotermico", c, Vector2i(2, 2))
+	_ok(g != null, "o geotérmico não entrou na fissura: " + motivo)
+	if g == null:
+		return
+	g.avancar(10000.0)
+	await _segundos(0.4)
+	_ok(b.energia_prod == prod0 + 30, "o geotérmico devia render 30: %d → %d" % [prod0, b.energia_prod])
+	_ok(is_equal_approx(b.ruido, ruido0 + 4.0) and is_equal_approx(j.partida.ruido, b.ruido), "o barulho do geotérmico não chegou à partida (%.1f)" % j.partida.ruido)
+	_ok(b.cabe("geotermico", c, Vector2i(2, 2)) == "a fissura já tem gerador", "a fissura aceitou dois geradores")
+	print("  geotérmico: energia %d/%d, barulho %.0f (pressão %.2f)" % [b.energia_prod, b.energia_cons, b.ruido, Num.pressao(b.ruido)])
+
+
+# ---------------------------------------------------------------- a biomassa
+
+func _digestor() -> void:
+	var b := j.base
+	var pt := j.partida
+	var sim: Object = j.enxame.sim
+	_ok(not b.quer_carcaca(), "sem digestor a base quis carcaça")
+	digestor = _por("digestor", m + Vector2i(-14, -1))
+	await _segundos(0.4)
+	_ok(b.quer_carcaca(), "com o digestor pronto a base não quis carcaça")
+	var onde := b.modulo.centro() + Vector3(-6, 0, 26)
+	onde.y = TerrenoTeste.altura(onde.x, onde.z)
+	sim.soltar(30, onde, 3.0, 0)
+	await _segundos(0.3)
+	sim.area(onde, 14.0, 50.0)
+	await _segundos(0.2)
+	sim.area(onde, 24.0, 50.0)
+	await _segundos(0.2)
+	var carcacas := int(sim.carcacas())
+	_ok(carcacas >= 10, "as carcaças não ficaram no chão (%d)" % carcacas)
+	var bio0 := pt.biomassa
+	var ok := await _ate(func() -> bool: return pt.biomassa > bio0, 150.0)
+	var viagens := 0
+	for c in b.coletores:
+		if is_instance_valid(c):
+			viagens += c.viagens_bio
+	_ok(ok, "a biomassa não veio: entregue %d, tanque %.1f, montes %d, viagens %d" % [b.bio_entregue, b.tanque_bio, b.campos.size(), viagens])
+	print("  digestor: %d carcaças, %d viagens, %d entregue, biomassa %d" % [carcacas, viagens, b.bio_entregue, pt.biomassa])
+
+
+# ---------------------------------------------------------------- o cilindro
+
+func _cilindro() -> void:
+	var pt := j.partida
+	var t := j.terminal
+	if cilindro == null:
+		_ok(false, "sem cilindro, não deu para testar a montagem")
+		return
+	# o interior fica dentro do tubo, e o chão não fura o piso
+	var no_tubo := Vector2(cilindro.interior.global_position.x - cilindro.global_position.x, cilindro.interior.global_position.z - cilindro.global_position.z).length()
+	_ok(no_tubo < 0.5, "o interior do cilindro ficou a %.1f m do prédio" % no_tubo)
+	var piso := cilindro.interior.to_global(Vector3(0, InteriorCilindro.PISO, 0)).y
+	var chao := -INF
+	for a in 7:
+		for k in 5:
+			var q := cilindro.interior.to_global(Vector3(lerpf(InteriorCilindro.X0, InteriorCilindro.X1, a / 6.0), 0.0, lerpf(-1.8, 1.8, k / 4.0)))
+			chao = maxf(chao, TerrenoTeste.altura(q.x, q.z))
+	_ok(chao < piso, "o chão fura o piso do cilindro: chão a %.2f, piso a %.2f" % [chao, piso])
+	print("  cilindro em %s: piso a %.2f, o chão mais alto embaixo a %.2f" % [cilindro.global_position.snapped(Vector3.ONE * 0.01), piso, chao])
+	t.abrir(cilindro)
+	await _real(0.3)
+	_ok(j.armadura.travado, "o robô não ficou preso no berço")
+	_ok(j.armadura.global_position.distance_to(cilindro.berco().origin) < 1.0, "o robô não foi para o berço (%.1f m)" % j.armadura.global_position.distance_to(cilindro.berco().origin))
+	var i := t.achar("Motor")
+	_ok(i >= 0 and t.fazer(i).begins_with("pede a pesquisa"), "o motor subiu sem o projeto")
+	var metal0 := pt.metal
+	var vida0 := j.vida
+	i = t.achar("Chassi")
+	var mot := t.fazer(i) if i >= 0 else "não achei o chassi"
+	_ok(mot == "" and t.instalando > 0.0, "o chassi não começou a instalar: " + mot)
+	_ok(pt.metal == metal0 - int(Num.LINHA_CUSTO[0]["metal"]), "o chassi cobrou %d de metal" % (metal0 - pt.metal))
+	_ok(t.fazer(t.achar("Encaixes")) == "nada", "o terminal aceitou outra instalação no meio da primeira")
+	await _real(Terminal.INSTALA_REAL + 0.5)
+	_ok(Montagem.nivel("chassi") == 1, "o chassi não subiu")
+	_ok(is_equal_approx(Montagem.vida_max(), 145.0) and is_equal_approx(j.blindagem, 25.0), "o chassi 1 devia dar vida 145 e blindagem 25: %.0f e %.0f" % [Montagem.vida_max(), j.blindagem])
+	_ok(j.vida > vida0 or is_equal_approx(j.vida, Montagem.vida_max()), "a vida não acompanhou o chassi novo")
+	i = t.achar("Encaixes")
+	mot = t.fazer(i) if i >= 0 else "não achei os encaixes"
+	_ok(mot == "", "os encaixes não começaram a instalar: " + mot)
+	await _real(Terminal.INSTALA_REAL + 0.5)
+	_ok(Montagem.encaixes() == 3, "os encaixes deviam ir a 3: %d" % Montagem.encaixes())
+	t.fechar()
+	Engine.time_scale = ACELERA
+	await _segundos(0.3)
+	_ok(not j.armadura.travado, "o robô ficou preso no berço depois de sair")
+	_ok(j.armadura.global_position.distance_to(cilindro.frente_boca()) < 2.5, "o robô não saiu pela boca do cilindro")
+	print("  cilindro: chassi %d (vida %.0f, blindagem %.0f), %d encaixes, metal %d" % [Montagem.nivel("chassi"), Montagem.vida_max(), j.blindagem, Montagem.encaixes(), pt.metal])
+
+
+# ---------------------------------------------------------------- a Forja
+
+func _forja() -> void:
+	var pt := j.partida
+	var t := j.terminal
+	forja = _por("forja", m + Vector2i(10, 7))
+	if forja == null:
+		return
+	await _segundos(0.3)
+	pt.biomassa = maxi(pt.biomassa, 200)  # o digestor já mostrou que a biomassa vem; aqui é a Forja
+	t.abrir(forja)
+	var metal0 := pt.metal
+	var bio0 := pt.biomassa
+	var i := t.achar("Lança-chamas ·")
+	var mot := t.fazer(i) if i >= 0 else "não achei o item"
+	_ok(mot == "" and Arsenal.fabricados.has("lanca_chamas") and Arsenal.roda.has("lanca_chamas"), "o lança-chamas não saiu na roda: " + mot)
+	var c: Dictionary = Num.FORJA_ARMAS["lanca_chamas"]
+	_ok(pt.metal == metal0 - int(c["metal"]) and pt.biomassa == bio0 - int(c["bio"]), "o lança-chamas cobrou errado")
+	i = t.achar("Arco elétrico ·")
+	mot = t.fazer(i) if i >= 0 else "não achei o item"
+	_ok(mot == "" and Arsenal.fabricados.has("arco") and not Arsenal.roda.has("arco"), "o arco devia ficar guardado (a roda cheia): " + mot)
+	i = t.achar("○ Arco elétrico")
+	_ok(i >= 0 and t.fazer(i).begins_with("a roda está cheia"), "a roda passou dos encaixes")
+	i = t.achar("● Rajada")
+	_ok(i >= 0 and t.fazer(i) == "" and not Arsenal.roda.has("rajada"), "a rajada não saiu da roda")
+	i = t.achar("○ Arco elétrico")
+	_ok(i >= 0 and t.fazer(i) == "" and Arsenal.roda.has("arco"), "o arco não entrou na roda")
+	i = t.achar("Morteiro ·")
+	mot = t.fazer(i) if i >= 0 else "não achei o item"
+	_ok(mot == "" and Arsenal.morteiros == int(Num.FORJA_MUNICAO["morteiros"]["leva"]), "o morteiro não veio com a primeira leva: " + mot)
+	i = t.achar("Morteiros +")
+	mot = t.fazer(i) if i >= 0 else "não achei o item"
+	_ok(mot == "" and Arsenal.morteiros == 2 * int(Num.FORJA_MUNICAO["morteiros"]["leva"]), "a munição do morteiro não veio: " + mot)
+	t.fechar()
+	Engine.time_scale = ACELERA
+	print("  Forja: na roda %s, guardadas %s, %d morteiros, metal %d, biomassa %d" % [Arsenal.roda, Arsenal.fabricados, Arsenal.morteiros, pt.metal, pt.biomassa])
+
+
+# ---------------------------------------------------------------- as armas da massa
+
+## Põe `nome` na roda no lugar da última arma (a bateria troca direto, sem o terminal).
+func _na_roda(nome: String) -> void:
+	if not Arsenal.roda.has(nome):
+		if Arsenal.roda.size() >= Montagem.encaixes():
+			Arsenal.roda.remove_at(Arsenal.roda.size() - 1)
+		Arsenal.roda.append(nome)
+	Arsenal.modo = nome
+
+
+## Abaixa a mira até ela bater no chão a até `longe` m do robô. Devolve onde bate.
+func _mirar_chao(longe := 20.0) -> Vector3:
+	var p := Vector3.ZERO
+	for k in 18:
+		j.camera.pitch = -0.04 - 0.025 * k
+		await get_tree().process_frame
+		await get_tree().process_frame
+		p = j.tiro._ponto_de_impacto()
+		var d := Vector2(p.x - j.armadura.global_position.x, p.z - j.armadura.global_position.z).length()
+		if d <= longe:
+			break
+	return p
+
+
+func _armas() -> void:
+	var sim: Object = j.enxame.sim
+	var tiro := j.tiro
+	Engine.time_scale = 1.0
+	sim.limpar()
+	var robo := j.base.modulo.centro() + Vector3(0, 0, 32)
+	robo.y = TerrenoTeste.altura(robo.x, robo.z) + 0.2
+	j.armadura.teleportar(robo, Armadura.Estado.CHAO)
+	j.camera.yaw = PI  # olhando para o sul, de costas para a base
+	j.camera.pitch = -0.12
+	await _segundos(0.8)
+	# o lança-chamas: segurando, o cone queima quem está a uns 6 m
+	_na_roda("lanca_chamas")
+	sim.soltar(14, _chao(6.0), 1.0, 0)
+	await _segundos(0.15)
+	Input.action_press("atirar")
+	await _segundos(1.0)
+	Input.action_release("atirar")
+	_ok(tiro.chamas_mortos > 0, "o lança-chamas não queimou nenhum inseto")
+	_ok(tiro.calor_chamas > 0.0, "o lança-chamas não esquentou")
+	var chamas := tiro.chamas_mortos
+	sim.limpar()
+	await _segundos(0.6)
+	# o arco elétrico: o raio pega o primeiro e pula
+	_na_roda("arco")
+	var alvo := await _mirar_chao()
+	var d_arco := Vector2(alvo.x - robo.x, alvo.z - robo.z).length()
+	sim.soltar(20, alvo, 3.0, 0)
+	await _segundos(0.2)
+	await _apertar("atirar")
+	await _segundos(0.3)
+	_ok(tiro.arcos > 0 and tiro.arco_saltos >= 2, "o arco não pulou de inseto em inseto (%d raios, %d tocados, mira a %.0f m)" % [tiro.arcos, tiro.arco_saltos, d_arco])
+	sim.limpar()
+	await _segundos(0.6)
+	# o morteiro: o estouro grande onde a mira bate
+	_na_roda("morteiro")
+	alvo = await _mirar_chao()
+	var mortos0 := tiro.insetos_mortos
+	var n0 := Arsenal.morteiros
+	sim.soltar(20, alvo, 3.0, 0)
+	await _segundos(0.2)
+	await _apertar("atirar")
+	await _segundos(1.8)
+	_ok(tiro.morteiros_lancados == 1 and Arsenal.morteiros == n0 - 1, "o morteiro não saiu (lançados %d, sobram %d de %d)" % [tiro.morteiros_lancados, Arsenal.morteiros, n0])
+	_ok(tiro.insetos_mortos > mortos0, "o estouro do morteiro não matou ninguém")
+	print("  armas: lança-chamas %d mortos; arco %d tocados num raio (mira a %.0f m); morteiro %d mortos" % [chamas, tiro.arco_saltos, d_arco, tiro.insetos_mortos - mortos0])
+	sim.limpar()
+	j.camera.pitch = -0.12
+
+
+# ---------------------------------------------------------------- o ácido
+
+func _acido() -> void:
+	var sim: Object = j.enxame.sim
+	Engine.time_scale = 1.0
+	sim.limpar()
+	await _segundos(0.3)
+	var bmax := Montagem.blindagem_max()
+	var vmax := Montagem.vida_max()
+	j.blindagem = bmax
+	j.vida = vmax
+	j.enxame.dano_robo = 10.0
+	j.enxame.acido_robo = 10.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_ok(is_equal_approx(j.blindagem, bmax - 10.0 * Num.ACIDO_BLINDAGEM) and is_equal_approx(j.vida, vmax),
+		"10 de ácido deviam comer 20 de blindagem e nada da vida: blindagem %.1f, vida %.1f" % [j.blindagem, j.vida])
+	j.enxame.dano_robo = 10.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_ok(is_equal_approx(j.blindagem, 0.0) and is_equal_approx(j.vida, vmax - 5.0),
+		"10 de mordida com 5 de blindagem deviam passar 5 para a vida: blindagem %.1f, vida %.1f" % [j.blindagem, j.vida])
+	# cuspidores de verdade, a 14 m
+	j.blindagem = bmax
+	j.vida = vmax
+	var acido0 := j.acido_total
+	sim.soltar(6, _chao(14.0), 2.0, 4)
+	var ok := await _ate(func() -> bool: return j.acido_total > acido0, 15.0)
+	_ok(ok, "nenhum cuspe de ácido acertou o robô em 15 s")
+	_ok(j.blindagem < bmax, "o ácido não comeu a blindagem")
+	print("  ácido: %.1f de dano de ácido, blindagem %.0f de %.0f, vida %.0f" % [j.acido_total - acido0, j.blindagem, bmax, j.vida])
+	sim.limpar()
+
+
+# ---------------------------------------------------------------- o marco e o estágio 2
+
+func _marco() -> void:
+	var pt := j.partida
+	var pq := pt.pesquisa
+	var sim: Object = j.enxame.sim
+	Engine.time_scale = ACELERA
+	pt.dados = maxi(pt.dados, int(Num.MARCO["dados"]))
+	var falta := pq.falta_marco(pt.dados, true)
+	_ok(falta == "", "o marco ainda pede: " + falta)
+	var mot := pt.transmitir("marco")
+	_ok(mot == "", "o marco não foi: " + mot)
+	var ok := await _ate(func() -> bool: return pt.estagio == 2, float(Num.MARCO["tempo"]) * 1.5)
+	_ok(ok and pq.marco_feito and pt.ciclo_estagio == pt.ciclo, "o marco não subiu o estágio")
+	var mix := Num.mistura(pt.ciclo, pt.estagio, pt.ciclo_estagio, Num.pressao(pt.ruido))
+	_ok(mix[3] > 0 and mix[4] > 0, "a horda do estágio 2 não tem couraçado e cuspidor: %s" % [mix])
+	pt.antecipar()
+	ok = await _ate(func() -> bool: return pt.fase == Partida.Fase.HORDA, 60.0)
+	_ok(ok, "a horda não veio depois da sirene")
+	var maior := [0, 0, 0, 0, 0]
+	while pt.fase == Partida.Fase.HORDA and pt.tempo < Num.BANDOS * Num.BANDO_INTERVALO + 2.0:
+		for e in 5:
+			maior[e] = maxi(maior[e], int(sim.vivos_especie(e)))
+		await get_tree().process_frame
+	_ok(maior[3] > 0 and maior[4] > 0, "nenhum couraçado ou cuspidor na horda do estágio 2 (%s)" % [maior])
+	_ok(pt.horda_total == Num.horda(pt.ciclo, 2, pt.pressao), "a horda do estágio 2 tem %d, devia ter %d" % [pt.horda_total, Num.horda(pt.ciclo, 2, pt.pressao)])
+	var ciclo0 := pt.ciclo
+	var dados0 := pt.dados
+	print("  estágio 2: horda de %d (pressão %.2f), máximo vivo por espécie %s" % [pt.horda_total, pt.pressao, maior])
+	sim.limpar()  # a bateria vence a horda na hora
+	ok = await _ate(func() -> bool: return pt.fase == Partida.Fase.CALMA, 10.0)
+	var premio := Num.DADOS_HORDA + Num.DADOS_HORDA_CICLO * ciclo0
+	_ok(ok and pt.ciclo == ciclo0 + 1 and pt.dados == dados0 + premio, "vencer a horda devia dar %d dados e fechar o ciclo (dados %d → %d)" % [premio, dados0, pt.dados])
+	pt.tempo = 99999.0
+
+
+# ---------------------------------------------------------------- a volta da derrota
+
+func _volta() -> void:
+	var pt := j.partida
+	var b := j.base
+	# o retrato é o do começo desta calma; muda tudo depois dele e perde
+	var chassi := Montagem.nivel("chassi")
+	var morteiros := Arsenal.morteiros
+	var roda := Arsenal.roda.duplicate()
+	var predios := b.predios.size()
+	var abertos := pt.pesquisa.abertos.size()
+	Montagem.subir("chassi")
+	j.aplicar_montagem()
+	Arsenal.fabricados.append("duplo")
+	Arsenal.morteiros = 0
+	pt.pesquisa.lugares.append(5)
+	pt.perder("a bateria derrubou a base")
+	await _segundos(1.0)
+	j.tentar_de_novo()
+	await _segundos(1.0)
+	_ok(pt.fase == Partida.Fase.CALMA and pt.estagio == 2 and pt.pesquisa.marco_feito, "a volta perdeu o estágio 2")
+	_ok(Montagem.nivel("chassi") == chassi and is_equal_approx(Montagem.vida_max(), float(Num.CHASSI_VIDA[chassi])), "a volta não devolveu o chassi do começo da calma (%d, era %d)" % [Montagem.nivel("chassi"), chassi])
+	_ok(not Arsenal.fabricados.has("duplo") and Arsenal.morteiros == morteiros and Arsenal.roda == roda, "a volta não devolveu o arsenal (morteiros %d, era %d; roda %s)" % [Arsenal.morteiros, morteiros, Arsenal.roda])
+	_ok(not pt.pesquisa.lugares.has(5) and (j.planeta.lugares[5]["farol"] as Node3D).visible, "a volta não devolveu os lugares lidos")
+	_ok(pt.pesquisa.abertos.size() == abertos, "a volta mudou os projetos abertos")
+	_ok(b.predios.size() == predios, "a volta refez %d prédios, eram %d" % [b.predios.size(), predios])
+	var cil := b.prontos("cilindro")
+	_ok(cil.size() == 1 and cil[0].interior != null, "o cilindro refeito veio sem o interior")
+	_ok(not j.morto and j.vida <= Montagem.vida_max() + 0.01, "o corpo da volta passou da vida do chassi")
+	await _segundos(1.0)
+	_ok(b.prontos("digestor").size() == 1 and b.prontos("forja").size() == 1 and b.prontos("geotermico").size() == 1, "a volta não refez os prédios novos")
+	print("  volta: chassi %d, %d morteiros, %d prédios, estágio %d" % [Montagem.nivel("chassi"), Arsenal.morteiros, b.predios.size(), pt.estagio])
+
+
+# ---------------------------------------------------------------- as fotos
+
+## As fotos da Etapa 2, sobre a base da Etapa 1 com os prédios novos em volta.
+func fotografar(jogo: Jogo) -> void:
+	j = jogo
+	m = j.base.cel(j.base.modulo.centro())
+	var tj := TesteJogo.new()
+	add_child(tj)
+	tj.montar_base(j)
+	var pt := j.partida
+	var sim: Object = j.enxame.sim
+	pt.metal = 5000
+	pt.tempo = 99999.0
+	pt.biomassa = 300
+	pt.dados = 140
+	for nome: String in Num.PROJETOS_ORDEM:
+		if not pt.pesquisa.abertos.has(nome):
+			pt.pesquisa.abertos.append(nome)
+	antena = _por("antena", m + Vector2i(-17, -8))
+	cilindro = _por("cilindro", m + Vector2i(16, -9))
+	forja = _por("forja", m + Vector2i(17, 4))
+	digestor = _por("digestor", m + Vector2i(-17, 5))
+	_por("painel", m + Vector2i(-6, -17))
+	_por("painel", m + Vector2i(3, -17))
+	_por("poste", m + Vector2i(-26, -12))
+	var f: Dictionary = j.base.fissuras[0]  # a de (-46, -30)
+	var g := j.base.colocar("geotermico", f["cel"], Vector2i(2, 2))
+	if g:
+		g.avancar(10000.0)
+	Engine.time_scale = 1.0
+	await _segundos(1.0)
+
+	# a visão do drone: a base nova com os anéis da rede
+	j.drone.abrir()
+	j.drone.usando_mouse = false
+	j.drone.escolha = VistaDrone.OPCOES.find("poste")
+	j.drone.yaw = PI * 0.85
+	j.drone.dist = 95.0
+	j.drone.foco = j.base.modulo.centro() + Vector3(-8, 0, -4)
+	for i in 40:
+		await get_tree().process_frame
+	await j.foto("etapa2_drone")
+	j.drone.fechar()
+	Engine.time_scale = 1.0
+
+	# o escâner perto da sonda antiga, com o farol
+	var lugar: Dictionary = j.planeta.lugares[0]
+	var perto: Vector3 = (lugar["pos"] as Vector3) + Vector3(9, 0, 5)
+	perto.y = TerrenoTeste.altura(perto.x, perto.z) + 0.2
+	j.armadura.teleportar(perto, Armadura.Estado.CHAO)
+	var para: Vector3 = (lugar["pos"] as Vector3) - perto
+	j.camera.yaw = atan2(-para.x, -para.z) + 0.35
+	j.camera.pitch = -0.1
+	for i in 40:
+		await get_tree().process_frame
+	j.escaner.comecar()
+	await _segundos(0.55)
+	await j.foto("etapa2_escaner")
+	await _segundos(1.2)
+
+	# a antena: o terminal com os relatórios e os projetos, transmitindo
+	pt.pesquisa.abertos.clear()
+	pt.pesquisa.abertos.append("digestor")
+	pt.pesquisa.creditos = 1
+	pt.pesquisa.enviados = 2
+	pt.antena_fator = 1.0
+	pt.transmitir("relatorio")
+	pt.pesquisa.transmissao = 0.4
+	_frente_de(antena, 7.0)
+	for i in 30:
+		await get_tree().process_frame
+	j.terminal.abrir(antena)
+	for i in 20:
+		await get_tree().process_frame
+	await j.foto("etapa2_antena")
+	j.terminal.fechar()
+	for nome: String in Num.PROJETOS_ORDEM:
+		if not pt.pesquisa.abertos.has(nome):
+			pt.pesquisa.abertos.append(nome)
+
+	# o cilindro por dentro, no meio de uma instalação
+	j.terminal.abrir(cilindro)
+	for i in 20:
+		await get_tree().process_frame
+	await j.foto("etapa2_cilindro")
+	j.terminal.fazer(j.terminal.achar("Chassi"))
+	await _real(Terminal.INSTALA_REAL * 0.45)
+	await j.foto("etapa2_cilindro_instalando")
+	await _real(Terminal.INSTALA_REAL * 0.7)
+	j.terminal.fechar()
+
+	# a Forja: o terminal com as armas da massa
+	_frente_de(forja, 7.0)
+	for i in 30:
+		await get_tree().process_frame
+	j.terminal.abrir(forja)
+	j.terminal.fazer(j.terminal.achar("Lança-chamas ·"))
+	for i in 20:
+		await get_tree().process_frame
+	await j.foto("etapa2_forja")
+	j.terminal.fazer(j.terminal.achar("Arco elétrico ·"))
+	j.terminal.fazer(j.terminal.achar("Morteiro ·"))
+	j.terminal.fechar()
+	Engine.time_scale = 1.0
+
+	# as armas, fora do muro, para o sul
+	var robo := j.base.modulo.centro() + Vector3(4, 0, 40)
+	robo.y = TerrenoTeste.altura(robo.x, robo.z) + 0.2
+	j.armadura.teleportar(robo, Armadura.Estado.CHAO)
+	j.camera.yaw = PI + 0.25
+	j.camera.pitch = -0.1
+	await _segundos(0.8)
+	Arsenal.roda = ["pistola", "lanca_chamas", "arco", "morteiro"]
+	Arsenal.modo = "lanca_chamas"
+	sim.soltar(30, _chao(9.0), 3.0, 0)
+	await _segundos(0.4)
+	Input.action_press("atirar")
+	await _segundos(0.45)
+	await j.foto("etapa2_chamas")
+	Input.action_release("atirar")
+	sim.limpar()
+	await _segundos(0.8)
+	Arsenal.modo = "arco"
+	var alvo := await _mirar_chao(18.0)
+	sim.soltar(26, alvo, 4.0, 0)
+	await _segundos(0.35)
+	Input.action_press("atirar")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("atirar")
+	await get_tree().process_frame
+	await j.foto("etapa2_arco")
+	sim.limpar()
+	await _segundos(1.6)
+	Arsenal.modo = "morteiro"
+	alvo = await _mirar_chao(24.0)
+	sim.soltar(40, alvo, 4.0, 0)
+	await _segundos(0.3)
+	await _apertar("atirar")
+	await _segundos(1.25)
+	await j.foto("etapa2_morteiro")
+	sim.limpar()
+
+	# o estágio 2: couraçados e cuspidores vindo, o ácido no ar
+	j.camera.pitch = -0.08
+	await _segundos(0.5)
+	sim.soltar(12, _chao(22.0, -4.0), 3.0, 3)
+	sim.soltar(10, _chao(26.0, 5.0), 3.0, 4)
+	sim.soltar(20, _chao(30.0), 5.0, 0)
+	j.vida = 9999.0
+	await _segundos(3.2)
+	var caminho: String = await j.foto("etapa2_estagio2")
+	j.fechar(0 if caminho != "" else 1)
+
+
+## O robô a `dist` m do prédio, do lado do módulo, olhando para ele.
+func _frente_de(p: Predio, dist: float) -> void:
+	if p == null:
+		return
+	var c := p.centro()
+	var dir := j.base.modulo.centro() - c
+	dir.y = 0.0
+	dir = dir.normalized()
+	var pos := c + dir * dist
+	pos.y = TerrenoTeste.altura(pos.x, pos.z) + 0.2
+	j.armadura.teleportar(pos, Armadura.Estado.CHAO)
+	var olhar := c - pos
+	j.camera.yaw = atan2(-olhar.x, -olhar.z)
+	j.camera.pitch = -0.15

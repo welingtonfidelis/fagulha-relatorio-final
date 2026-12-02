@@ -30,6 +30,9 @@ public:
 	static constexpr int CORREDOR = 0;
 	static constexpr int SALTADOR = 1;
 	static constexpr int ZUMBIDOR = 2;
+	// Etapa 2 (estágio 2 do planeta).
+	static constexpr int COURACADO = 3;
+	static constexpr int CUSPIDOR = 4;
 
 	// Tipos de estrutura: o saltador pula a parede; o alvo (o módulo) e o prédio, não.
 	static constexpr int PAREDE = 0;
@@ -56,6 +59,12 @@ public:
 	void definir_vida_estrutura(int id, float vida);
 	PackedInt32Array estruturas_caidas();
 
+	// ---- carcaças (a biomassa da §10) ----
+	void definir_vida_carcaca(float segundos);
+	Vector3 carcaca_perto(const Vector3 &ponto, float raio) const;
+	int carcacas_em(const Vector3 &ponto, float raio) const;
+	int recolher_carcacas(const Vector3 &ponto, float raio, int maximo);
+
 	// ---- horda ----
 	void soltar(int quantidade, const Vector3 &centro, float raio, int especie);
 	void limpar();
@@ -69,9 +78,11 @@ public:
 	Dictionary segmento(const Vector3 &a, const Vector3 &b, float grossura, float dano);
 	Vector3 primeiro(const Vector3 &a, const Vector3 &b, float grossura) const;
 	int cone(const Vector3 &origem, const Vector3 &direcao, float angulo, float alcance, float dano);
+	PackedVector3Array cadeia(const Vector3 &a, const Vector3 &b, float salto, int saltos, float dano);
 	PackedInt32Array perto(const Vector3 &ponto, float raio, int maximo) const;
 	Vector3 mais_perto(const Vector3 &ponto, float raio) const;
 	int contar(const Vector3 &ponto, float raio) const;
+	PackedInt32Array especies_perto(const Vector3 &ponto, float raio) const;
 	int sacudir(int presa, float forca, float dano);
 	int presos(int presa) const;
 	Vector3 posicao(int i) const;
@@ -81,6 +92,9 @@ public:
 	float tirar_dano_alvo();
 	PackedFloat32Array tirar_dano_presas();
 	int tirar_saltos_muro();
+	PackedFloat32Array tirar_acido_presas();
+	PackedVector3Array tirar_respingos();
+	PackedVector3Array cuspes() const;
 
 	// ---- desenho ----
 	void ligar_desenho(const RID &perto, const RID &longe, const RID &carcacas, float dist_lod);
@@ -122,6 +136,15 @@ private:
 		float mordida = 1.0f;
 		bool voa = false;
 		bool salta = false;
+		float frente = 1.0f; // o dano que entra pela frente (o couraçado: a carapaça)
+		float costas = 1.0f; // e pelas costas
+		float estr = 1.0f; // quanto a mordida dele vale numa estrutura (o couraçado abre brecha)
+		float biomassa = 1.0f; // o que a carcaça rende no digestor
+		bool cospe = false; // o cuspidor
+	};
+	struct Cuspe {
+		Vector3 p, v;
+		float t = 0.0f, dur = 0.5f;
 	};
 	struct Ordem {
 		int resta;
@@ -199,6 +222,10 @@ private:
 	float robo_raio_ = 0.45f; // metade da largura do robô (1,2 m de altura)
 	float persegue_ = 22.0f;
 	float dano_presa_[PRESAS_MAX] = {};
+	float acido_presa_[PRESAS_MAX] = {}; // a parte do dano que veio do ácido (corrói a blindagem)
+	std::vector<Cuspe> cuspes_; // o ácido no ar
+	std::vector<Vector3> respingos_; // onde o ácido caiu (o GDScript desenha e zera)
+	std::vector<Cuspe> pedidos_lote_[LOTES]; // os cuspes pedidos por cada lote de threads
 	int presos_n_[PRESAS_MAX] = {};
 
 	// eventos
@@ -250,6 +277,9 @@ private:
 	void tirar(int i); // some sem carcaça (o recuo)
 	void derrubar(int e);
 	void morder_estruturas(float dt);
+	float couraca(int i, float sx, float sz) const;
+	void lancar_cuspe(const Vector3 &de, const Vector3 &ate, std::vector<Cuspe> &saida) const;
+	void mover_cuspes(float dt);
 	int achar_no_segmento(const Vector3 &a, const Vector3 &b, float grossura, float &t_saida) const;
 	void compactar();
 	template <typename F>

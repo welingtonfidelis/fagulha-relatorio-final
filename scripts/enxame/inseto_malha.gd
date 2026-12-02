@@ -3,9 +3,10 @@ extends RefCounted
 ## As malhas dos insetos (doc §12.1), feitas por código, com a frente em +Z e uns 1,2 m de comprimento (o
 ## enxame escala cada espécie). Ideia do `bugMesh.ts` do Outpost 7: elipsoides no corpo e caixas nas patas.
 ## Provisórias até a arte da Etapa 7: o corredor, o saltador (patas de trás grandes, de gafanhoto) e o
-## zumbidor (vespa pequena com quatro asas).
+## zumbidor (vespa pequena com quatro asas); na Etapa 2, o couraçado (besouro baixo de escudo claro na frente) e o
+## cuspidor (o saco de ácido aceso nas costas).
 ## Atributos lidos pelo `inseto.gdshader`:
-## - UV.x: tom da peça (0 casco, 1 placa clara, 2 olho aceso, negativo mais escuro);
+## - UV.x: tom da peça (0 casco, 1 placa clara, 2 olho aceso, 3 asa, 4 ácido aceso, negativo mais escuro);
 ## - UV2: (pata, peso). Pata de 0 a 5 (0–2 esquerda, 3–5 direita, de frente para trás) ou -1 no corpo; o peso
 ##   vai de 0 no quadril a 1 no pé e diz quanto a pata mexe. As asas são a pata 6 (esquerda) e 7 (direita), com
 ##   o peso de 0 na junta a 1 na ponta.
@@ -16,7 +17,7 @@ const LONGE := 1
 static var _cache := {}
 
 
-## `especie`: 0 corredor, 1 saltador, 2 zumbidor (os números do `Enxame`).
+## `especie`: 0 corredor, 1 saltador, 2 zumbidor, 3 couraçado, 4 cuspidor (os números do `Enxame`).
 static func criar(detalhe: int, especie := 0) -> ArrayMesh:
 	var chave := detalhe * 10 + especie
 	if _cache.has(chave):
@@ -28,6 +29,10 @@ static func criar(detalhe: int, especie := 0) -> ArrayMesh:
 			m.saltador()
 		2:
 			m.zumbidor()
+		3:
+			m.couracado()
+		4:
+			m.cuspidor()
 		_:
 			m.corredor()
 	var malha := m.malha()
@@ -220,3 +225,61 @@ class _Montador:
 					var hz := 0.08 - linha * 0.08
 					caixa(Vector3(0.05 * lado, 0.48, hz), Vector3(0.16 * lado, 0.36, hz - 0.04), 0.012, pata, 0.0, 0.1, -0.3)
 					caixa(Vector3(0.16 * lado, 0.36, hz - 0.04), Vector3(0.2 * lado, 0.2, hz - 0.12), 0.01, pata, 0.1, 0.15, -0.3)
+
+	## O couraçado: um besouro baixo e largo, de carapaça em domo, com um escudo claro e grosso na frente (é por
+	## onde o tiro não entra) e um chifre curto. Seis patas grossas. 1,2 m na malha; o enxame o põe com 1,6 m.
+	func couracado() -> void:
+		var lat := 6 if detalhe == PERTO else 3
+		var lon := 10 if detalhe == PERTO else 5
+		elipsoide(Vector3(0, 0.5, -0.14), Vector3(0.42, 0.3, 0.48), lat, lon)  # os élitros
+		elipsoide(Vector3(0, 0.48, 0.36), Vector3(0.38, 0.27, 0.13), lat, lon, 1.0)  # o escudo
+		elipsoide(Vector3(0, 0.3, 0.46), Vector3(0.15, 0.11, 0.12), lat, lon, -0.2)  # a cabeça, embaixo
+		if detalhe == PERTO:
+			caixa(Vector3(0, 0.81, 0.24), Vector3(0, 0.8, -0.56), 0.018, -1, 0, 0, -0.6)  # a fenda dos élitros
+			caixa(Vector3(0, 0.62, 0.46), Vector3(0, 0.84, 0.64), 0.05, -1, 0, 0, 1.0)  # o chifre
+			for lado in [1.0, -1.0]:
+				elipsoide(Vector3(0.1 * lado, 0.33, 0.55), Vector3(0.035, 0.03, 0.03), 2, 4, 2.0)
+				caixa(Vector3(0.07 * lado, 0.24, 0.55), Vector3(0.14 * lado, 0.2, 0.66), 0.035, -1, 0, 0, -0.5)
+		for linha in 3:
+			for lado in [1.0, -1.0]:
+				var pata := (0 if lado > 0 else 3) + linha
+				var hz := 0.2 - linha * 0.2
+				var quadril := Vector3(0.28 * lado, 0.36, hz)
+				var joelho := Vector3(0.58 * lado, 0.5, hz + (1 - linha) * 0.06)
+				var pe := Vector3(0.72 * lado, 0.0, hz + (1 - linha) * 0.16)
+				if detalhe == PERTO:
+					caixa(quadril, joelho, 0.06, pata, 0.0, 0.45)
+					caixa(joelho, pe, 0.045, pata, 0.45, 1.0, -0.3)
+				else:
+					caixa(quadril, joelho, 0.065, pata, 0.0, 0.5)
+					caixa(joelho, pe, 0.05, pata, 0.5, 1.0, -0.3)
+
+	## O cuspidor: um saco de ácido grande e erguido atrás, que brilha por dentro, o tórax pequeno e a cabeça
+	## alta num pescoço, com a boca acesa. Patas compridas e finas. 1,2 m na malha (o enxame mantém).
+	func cuspidor() -> void:
+		var lat := 6 if detalhe == PERTO else 3
+		var lon := 10 if detalhe == PERTO else 5
+		elipsoide(Vector3(0, 0.74, -0.32), Vector3(0.3, 0.3, 0.34), lat, lon, 4.0)  # o saco de ácido
+		if detalhe == PERTO:
+			for k in 3:
+				elipsoide(Vector3(0, 0.75, -0.18 - k * 0.13), Vector3(0.31, 0.31, 0.025), 2, lon, -0.3)  # as costelas
+		elipsoide(Vector3(0, 0.6, 0.06), Vector3(0.15, 0.15, 0.18), lat, lon)  # o tórax
+		caixa(Vector3(0, 0.66, 0.18), Vector3(0, 0.86, 0.34), 0.06, -1, 0, 0, -0.2)  # o pescoço
+		elipsoide(Vector3(0, 0.9, 0.4), Vector3(0.12, 0.1, 0.13), lat, lon, -0.2)  # a cabeça
+		caixa(Vector3(0, 0.86, 0.5), Vector3(0, 0.82, 0.6), 0.04, -1, 0, 0, 4.0)  # a boca acesa
+		if detalhe == PERTO:
+			for lado in [1.0, -1.0]:
+				elipsoide(Vector3(0.08 * lado, 0.94, 0.47), Vector3(0.035, 0.035, 0.03), 2, 4, 2.0)
+		for linha in 3:
+			for lado in [1.0, -1.0]:
+				var pata := (0 if lado > 0 else 3) + linha
+				var hz := 0.14 - linha * 0.14
+				var quadril := Vector3(0.12 * lado, 0.54, hz)
+				var joelho := Vector3(0.46 * lado, 0.86, hz + (1 - linha) * 0.08)
+				var pe := Vector3(0.64 * lado, 0.0, hz + (1 - linha) * 0.22)
+				if detalhe == PERTO:
+					caixa(quadril, joelho, 0.03, pata, 0.0, 0.45)
+					caixa(joelho, pe, 0.022, pata, 0.45, 1.0, -0.3)
+				else:
+					caixa(quadril, joelho, 0.035, pata, 0.0, 0.5)
+					caixa(joelho, pe, 0.028, pata, 0.5, 1.0, -0.3)

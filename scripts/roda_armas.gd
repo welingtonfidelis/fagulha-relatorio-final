@@ -63,9 +63,9 @@ func _fechar(aplica: bool) -> void:
 
 ## Passa para a próxima arma fabricada, na ordem da roda, e mostra a faixa.
 func proxima() -> void:
-	var i := Arsenal.ORDEM.find(Arsenal.modo)
-	for k in range(1, Arsenal.ORDEM.size() + 1):
-		var nome: String = Arsenal.ORDEM[(i + k) % Arsenal.ORDEM.size()]
+	var i := maxi(0, Arsenal.lista_roda().find(Arsenal.modo))
+	for k in range(1, Arsenal.lista_roda().size() + 1):
+		var nome: String = Arsenal.lista_roda()[(i + k) % Arsenal.lista_roda().size()]
 		if Arsenal.tem_arma(nome):
 			if nome != Arsenal.modo:
 				trocar(nome, false)
@@ -93,8 +93,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_mouse = (_mouse + (event as InputEventMouseMotion).relative).limit_length(140.0)
 	if event is InputEventKey and event.pressed and not event.echo and not get_tree().paused:
 		var k := (event as InputEventKey).physical_keycode
-		if k >= KEY_1 and k <= KEY_6:
-			trocar(Arsenal.ORDEM[k - KEY_1])
+		if k >= KEY_1 and k <= KEY_6 and k - KEY_1 < Arsenal.lista_roda().size():
+			trocar(Arsenal.lista_roda()[k - KEY_1])
 
 
 func _process(_delta: float) -> void:
@@ -137,9 +137,9 @@ func _process(_delta: float) -> void:
 	if dir.length() >= 0.35:
 		# o gomo de cima é o primeiro; seguem no sentido do relógio
 		var ang := wrapf(atan2(dir.x, -dir.y), 0.0, TAU)
-		var i := int(round(ang / (TAU / Arsenal.ORDEM.size()))) % Arsenal.ORDEM.size()
-		if Arsenal.tem_arma(Arsenal.ORDEM[i]):
-			escolha = Arsenal.ORDEM[i]
+		var i := int(round(ang / (TAU / Arsenal.lista_roda().size()))) % Arsenal.lista_roda().size()
+		if Arsenal.tem_arma(Arsenal.lista_roda()[i]):
+			escolha = Arsenal.lista_roda()[i]
 	_tela.queue_redraw()
 
 
@@ -151,9 +151,9 @@ func _desenhar() -> void:
 	var c := tam * 0.5
 	_tela.draw_rect(Rect2(Vector2.ZERO, tam), Color(0, 0, 0, 0.3))
 	_tela.draw_circle(c, 252.0, FUNDO)
-	var n := Arsenal.ORDEM.size()
+	var n := Arsenal.lista_roda().size()
 	for i in n:
-		var nome: String = Arsenal.ORDEM[i]
+		var nome: String = Arsenal.lista_roda()[i]
 		var tem := Arsenal.tem_arma(nome)
 		var meio := -PI * 0.5 + i * TAU / n
 		var a0 := meio - PI / n + 0.025
@@ -189,7 +189,7 @@ func _desenhar_fita(tam: Vector2) -> void:
 		return
 	var alfa := clampf(_fita_t * 2.5, 0.0, 1.0)
 	var nomes := []
-	for nome: String in Arsenal.ORDEM:
+	for nome: String in Arsenal.lista_roda():
 		if Arsenal.tem_arma(nome):
 			nomes.append(nome)
 	var passo := 92.0

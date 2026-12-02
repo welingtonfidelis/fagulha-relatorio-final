@@ -1,7 +1,7 @@
 class_name Num
 extends RefCounted
-## Os números de partida da Etapa 1 (doc §26) num lugar só, como o `config.ts` do Outpost 7: o balanceador e os
-## testes mexem aqui. Tempos em segundos, distâncias em metros, custos em metal.
+## Os números de partida (doc §26 e §27) num lugar só, como o `config.ts` do Outpost 7: o balanceador e os
+## testes mexem aqui. Tempos em segundos, distâncias em metros, custos em metal (e biomassa, onde diz "bio").
 
 const CELULA := 2.0  # a grade da base é a mesma do enxame
 
@@ -15,7 +15,8 @@ const HORDA_MAX := 240.0  # depois disso, quem sobrou recua
 const SAIDA_RAIO := 210.0  # de onde a horda sai, a partir do módulo
 const HORDA_INICIAL := 80
 const HORDA_CRESCE := 1.15  # por ciclo (§13)
-const HORDA_TETO := 600  # o teto do estágio 1
+const TETOS := [600, 1500]  # o teto da horda em cada estágio (§13)
+const ESTAGIO_SALTO := 1.35  # o estágio 2 multiplica a horda do ciclo
 const BANDOS := 3  # a horda sai em bandos, uns segundos um do outro
 const BANDO_INTERVALO := 5.0
 
@@ -23,18 +24,31 @@ const BANDO_INTERVALO := 5.0
 const ROBO_VIDA := 120.0
 const ROBO_SARA := 6.0  # vida por segundo, depois de SARA_ESPERA s sem levar mordida
 const SARA_ESPERA := 5.0
-const CORPO_CUSTO := 50  # o módulo imprime um corpo novo (§16)
+const CORPO_CUSTO := 50  # o módulo imprime um corpo novo (§16); a linha Cópia do cilindro baixa
 const CORPO_TEMPO := 15.0
 
-# ---- os prédios. `tam` em células (x, z); a vida é a do C++ (o enxame morde).
+# ---- os prédios. `tam` em células (x, z); a vida é a do C++ (o enxame morde). `energia`: o que rende (+) ou
+# gasta (-) na rede; `rede`: o raio que ele cobre (o módulo e o poste); `ruido`: o que puxa a horda (§13);
+# `projeto`: a pesquisa que o abre (sem ele, vem desde o começo).
 const PREDIOS := {
-	"modulo": {"nome": "Módulo de pouso", "custo": 0, "vida": 2500.0, "tam": Vector2i(4, 4), "obra": 0.0},
+	"modulo": {"nome": "Módulo de pouso", "custo": 0, "vida": 2500.0, "tam": Vector2i(4, 4), "obra": 0.0, "energia": 12, "rede": 44.0},
 	"muro": {"nome": "Muro", "custo": 3, "vida": 400.0, "tam": Vector2i(1, 1), "obra": 1.2},
 	"portao": {"nome": "Portão", "custo": 15, "vida": 300.0, "tam": Vector2i(3, 1), "obra": 5.0},
-	"torre": {"nome": "Torre leve", "custo": 45, "vida": 250.0, "tam": Vector2i(1, 1), "obra": 8.0},
-	"extrator": {"nome": "Extrator", "custo": 60, "vida": 300.0, "tam": Vector2i(2, 2), "obra": 10.0},
+	"torre": {"nome": "Torre leve", "custo": 45, "vida": 250.0, "tam": Vector2i(1, 1), "obra": 8.0, "energia": -2},
+	"extrator": {"nome": "Extrator", "custo": 60, "vida": 300.0, "tam": Vector2i(2, 2), "obra": 10.0, "energia": -3, "ruido": 1},
+	"painel": {"nome": "Painel solar", "custo": 30, "vida": 150.0, "tam": Vector2i(2, 2), "obra": 4.0, "energia": 6},
+	"poste": {"nome": "Poste", "custo": 10, "vida": 120.0, "tam": Vector2i(1, 1), "obra": 2.0, "rede": 20.0},
+	"antena": {"nome": "Antena", "custo": 80, "vida": 250.0, "tam": Vector2i(2, 2), "obra": 12.0, "energia": -4},
+	"cilindro": {"nome": "Cilindro de montagem", "custo": 100, "vida": 600.0, "tam": Vector2i(3, 2), "obra": 16.0, "energia": -5},
+	"geotermico": {"nome": "Gerador geotérmico", "custo": 120, "vida": 400.0, "tam": Vector2i(2, 2), "obra": 14.0, "energia": 30, "ruido": 4, "projeto": "geotermico"},
+	"digestor": {"nome": "Digestor", "custo": 90, "vida": 350.0, "tam": Vector2i(2, 2), "obra": 12.0, "energia": -4, "ruido": 1, "projeto": "digestor"},
+	"forja": {"nome": "Forja", "custo": 120, "vida": 450.0, "tam": Vector2i(2, 2), "obra": 14.0, "energia": -6, "ruido": 2, "projeto": "forja"},
 }
-const BASE_RAIO := 80.0  # até onde se constrói em volta do módulo (o extrator vai em qualquer jazida)
+## A ordem dos prédios na visão do drone.
+const MENU := ["muro", "portao", "torre", "extrator", "painel", "poste", "antena", "cilindro", "geotermico", "digestor", "forja"]
+## Os que não precisam de rede (não gastam nada).
+const SEM_REDE := ["modulo", "muro", "portao"]
+const BASE_RAIO := 80.0  # até onde se põe muro e portão em volta do módulo (o resto vai onde a rede chega)
 const MURO_MAX := 40  # células de muro numa linha só
 const DEMOLIR_VOLTA := 0.5  # quanto do custo volta ao desmontar um prédio pronto
 const CONSERTO := 0.02  # metal por ponto de vida consertado
@@ -49,7 +63,7 @@ const TORRE_CADENCIA := 3.0  # tiros por segundo (com 6, quatro torres limpavam 
 const TORRE_DANO := 0.55  # o corredor tem 1 de vida: dois tiros
 
 # ---- o extrator e as jazidas
-const EXTRATOR_RITMO := 0.5  # metal por segundo
+const EXTRATOR_RITMO := 0.5  # metal por segundo, com a rede cheia
 const EXTRATOR_DEPOSITO := 60
 
 # ---- os coletores (doc §9.1)
@@ -59,25 +73,132 @@ const COLETOR_VIDA := 12.0
 const COLETOR_VEL := 4.5
 const COLETOR_VEL_CHEIO := 3.8
 const COLETOR_CARGA := 15
-const COLETOR_CARREGA := 3.0  # tempo parado no extrator
+const COLETOR_CARREGA := 3.0  # tempo parado no extrator (e juntando carcaça)
 const COLETORES_MAX := 12
 const COLETORES_INICIO := 2
 
 # ---- a visão do drone (doc §8.1)
 const DRONE_TEMPO := 0.25  # o tempo corre a 25%
 
+# ---- a energia (doc §10): a rede é o que rende menos o que gasta, sem bateria (nem noite, por enquanto)
+const ENERGIA_PARA := 0.25  # abaixo disso (o que rende sobre o que gasta) os prédios param
 
-## O tamanho da horda no ciclo `c` (0 é a primeira), no estágio 1.
-static func horda(c: int) -> int:
-	return mini(HORDA_TETO, roundi(HORDA_INICIAL * pow(HORDA_CRESCE, c)))
+# ---- a biomassa: as carcaças da horda, pelo digestor
+const CARCACA_VIDA := 600.0  # quanto uma carcaça fica no chão (o C++ apaga depois)
+const CARCACA_RAIO := 70.0  # até onde os coletores buscam carcaça, a partir do módulo
+const CARCACA_CARGA := 12  # unidades de biomassa por viagem
+const CARCACA_JUNTA := 6.0  # o raio em que o coletor junta as carcaças em volta de onde parou
+const DIGESTOR_RITMO := 0.5  # biomassa por segundo, com a rede cheia
+const DIGESTOR_TANQUE := 80
+
+# ---- os dados (doc §10 e §11)
+const DADOS_ESPECIE := 25  # a primeira leitura de cada espécie
+const DADOS_HORDA := 8  # cada horda vencida: 8 + 2 por ciclo
+const DADOS_HORDA_CICLO := 2
+const ESCANER_ALCANCE := [25.0, 40.0, 60.0, 90.0]  # pelo nível dos sensores
+const ESCANER_TEMPO := 1.2
+const RELATORIO_CUSTO := 30
+const RELATORIO_SOBE := 15  # cada relatório enviado encarece o próximo
+const RELATORIO_TEMPO := 20.0  # transmitindo na antena (com a rede cheia)
+## O marco 1 (§11): conta a primeira parte da história e sobe o planeta para o estágio 2.
+const MARCO := {"dados": 120, "especies": 3, "relatorios": 4, "tempo": 40.0}
+
+## Os projetos que um relatório abre (um crédito cada). "linha" abre uma linha do cilindro; "arma", uma arma
+## da Forja; "predio", um prédio da visão do drone.
+const PROJETOS := {
+	"geotermico": {"titulo": "Gerador geotérmico", "tipo": "predio", "texto": "energia forte, só nas fissuras; faz barulho"},
+	"digestor": {"titulo": "Digestor", "tipo": "predio", "texto": "os coletores trazem carcaças e ele faz biomassa"},
+	"forja": {"titulo": "Forja", "tipo": "predio", "texto": "armas novas e munição pesada"},
+	"chassi": {"titulo": "Chassi", "tipo": "linha", "texto": "vida e blindagem do robô"},
+	"motor": {"titulo": "Motor", "tipo": "linha", "texto": "arrancada, pulo e o planador"},
+	"dissipador": {"titulo": "Dissipador", "tipo": "linha", "texto": "voa mais tempo e esfria mais depressa"},
+	"encaixes": {"titulo": "Encaixes", "tipo": "linha", "texto": "mais armas na roda (de 2 até 6)"},
+	"sensores": {"titulo": "Sensores", "tipo": "linha", "texto": "o escâner alcança mais longe"},
+	"copia": {"titulo": "Cópia", "tipo": "linha", "texto": "o corpo novo sai mais barato e mais depressa"},
+	"lanca_chamas": {"titulo": "Lança-chamas", "tipo": "arma", "texto": "cone curto de fogo; esquenta rápido"},
+	"arco": {"titulo": "Arco elétrico", "tipo": "arma", "texto": "o raio pula de inseto em inseto, até 6"},
+	"morteiro": {"titulo": "Morteiro de ombro", "tipo": "arma", "texto": "estouro grande e lento, bom na pilha do muro"},
+}
+const PROJETOS_ORDEM := ["geotermico", "digestor", "forja", "chassi", "motor", "dissipador", "encaixes", "sensores", "copia", "lanca_chamas", "arco", "morteiro"]
+
+# ---- o cilindro de montagem (doc §6.3): seis linhas de três níveis
+const LINHAS := ["chassi", "motor", "dissipador", "encaixes", "sensores", "copia"]
+const LINHA_CUSTO := [{"metal": 60, "bio": 0}, {"metal": 120, "bio": 20}, {"metal": 200, "bio": 50}]
+const LINHA_TEMPO := 4.0  # os braços do teto trocam as peças
+const CHASSI_VIDA := [120.0, 145.0, 170.0, 200.0]
+const CHASSI_BLINDAGEM := [0.0, 25.0, 50.0, 80.0]
+const BLINDAGEM_ESPERA := 8.0  # sem levar dano, a blindagem volta
+const BLINDAGEM_VOLTA := 10.0  # por segundo
+const ACIDO_BLINDAGEM := 2.0  # o ácido come a blindagem em dobro
+const MOTOR_PECAS := ["bocais", "amortecedores", "asas"]  # as melhorias do Fagulha, uma por nível
+const DISSIPADOR_PECAS := ["radiador", "celulas", "radiador2"]
+const ENCAIXES := [2, 3, 4, 6]
+const COPIA_CUSTO := [50, 40, 30, 20]
+const COPIA_TEMPO := [15.0, 12.0, 9.0, 7.0]
+const SENSORES_FINO := 1.25  # o terceiro nível dos sensores lê mais dados de cada lugar
+## O que cada nível faz, para a tela do cilindro.
+const LINHA_TEXTO := {
+	"chassi": ["vida 145 e blindagem 25", "vida 170 e blindagem 50", "vida 200 e blindagem 80"],
+	"motor": ["bocais largos: arrancada mais rápida", "molas: pula mais alto", "asas: no voo, segure para planar"],
+	"dissipador": ["radiador de aletas: voa mais tempo", "células: esfria mais depressa no chão", "radiador duplo: voa três vezes mais"],
+	"encaixes": ["3 armas na roda", "4 armas na roda", "6 armas na roda"],
+	"sensores": ["escâner até 40 m", "escâner até 60 m e a bússola dos lugares", "escâner até 90 m e leitura fina (+25% de dados)"],
+	"copia": ["corpo novo: 40 de metal, 12 s", "corpo novo: 30 de metal, 9 s", "corpo novo: 20 de metal, 7 s"],
+}
+
+# ---- a Forja (doc §6.2 e §8.2)
+const FORJA_ARMAS := {
+	"duplo": {"metal": 40, "bio": 0},
+	"precisao": {"metal": 60, "bio": 0},
+	"canhao": {"metal": 90, "bio": 10},
+	"misseis": {"metal": 110, "bio": 20},
+	"lanca_chamas": {"metal": 80, "bio": 15, "projeto": "lanca_chamas"},
+	"arco": {"metal": 90, "bio": 20, "projeto": "arco"},
+	"morteiro": {"metal": 100, "bio": 25, "projeto": "morteiro"},
+}
+const FORJA_ORDEM := ["duplo", "precisao", "canhao", "misseis", "lanca_chamas", "arco", "morteiro"]
+const FORJA_MUNICAO := {
+	"granadas": {"titulo": "Granadas", "leva": 3, "metal": 10, "bio": 6, "max": 9},
+	"misseis": {"titulo": "Mísseis", "leva": 8, "metal": 15, "bio": 10, "max": 24},
+	"morteiros": {"titulo": "Morteiros", "leva": 6, "metal": 15, "bio": 12, "max": 18},
+}
+const FORJA_TEMPO := 3.0
+const PERTO_PREDIO := 4.5  # quão perto da borda do prédio o robô usa (triângulo / E)
 
 
-## A mistura de espécies no ciclo `c`: [corredores, saltadores, zumbidores]. O saltador entra no segundo ciclo
-## e o zumbidor no quarto ("no fim do estágio 1", §13).
-static func mistura(c: int) -> Array[int]:
-	var total := horda(c)
+## O tamanho da horda no ciclo `c` (0 é a primeira) no `estagio` (1 ou 2), com a `pressao` do barulho da
+## base (1 é neutro; de 0,85 a 1,3, §13).
+static func horda(c: int, estagio := 1, pressao_ := 1.0) -> int:
+	var b := HORDA_INICIAL * pow(HORDA_CRESCE, c) * (ESTAGIO_SALTO if estagio >= 2 else 1.0)
+	return mini(int(TETOS[clampi(estagio - 1, 0, TETOS.size() - 1)]), roundi(b * pressao_))
+
+
+## A mistura de espécies no ciclo `c`: [corredores, saltadores, zumbidores, couraçados, cuspidores]. O saltador
+## entra no segundo ciclo e o zumbidor no quarto ("no fim do estágio 1", §13). No estágio 2 (desde o ciclo
+## `c_estagio`) vêm o couraçado e o cuspidor, crescendo a cada ciclo.
+static func mistura(c: int, estagio := 1, c_estagio := 0, pressao_ := 1.0) -> Array[int]:
+	var total := horda(c, estagio, pressao_)
 	var salt := 0.0 if c < 1 else minf(0.25, 0.08 + 0.03 * (c - 1))
 	var zumb := 0.0 if c < 3 else minf(0.15, 0.06 + 0.02 * (c - 3))
+	var cour := 0.0
+	var cusp := 0.0
+	if estagio >= 2:
+		var k := maxi(0, c - c_estagio)
+		cour = minf(0.12, 0.05 + 0.015 * k)
+		cusp = minf(0.10, 0.04 + 0.015 * k)
 	var s := roundi(total * salt)
 	var z := roundi(total * zumb)
-	return [total - s - z, s, z]
+	var co := roundi(total * cour)
+	var cu := roundi(total * cusp)
+	return [total - s - z - co - cu, s, z, co, cu]
+
+
+## A pressão do barulho: 0,85 com a base calada, 1 com três extratores, até 1,3 (§13). `ruido` é a soma do
+## barulho dos prédios prontos.
+static func pressao(ruido: float) -> float:
+	return clampf(0.85 + 0.05 * ruido, 0.85, 1.3)
+
+
+## O custo do próximo relatório, com `enviados` já enviados.
+static func custo_relatorio(enviados: int) -> int:
+	return RELATORIO_CUSTO + RELATORIO_SOBE * enviados

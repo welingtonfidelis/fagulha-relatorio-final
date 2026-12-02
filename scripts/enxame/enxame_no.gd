@@ -11,6 +11,10 @@ const PASSOS_MAX := 3  # passos por quadro, no máximo, para não afundar quando
 const CORREDOR := 0
 const SALTADOR := 1
 const ZUMBIDOR := 2
+const COURACADO := 3
+const CUSPIDOR := 4
+const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (viram biomassa, doc §10)
+const COR_ACIDO := Color(0.45, 1.0, 0.2)
 const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
 const SACODE_DANO := 0.35  # o saltador tem 0,6 de vida: duas sacudidas matam
 
@@ -31,6 +35,8 @@ var altura_voo := 1.5  # o robô tem 1,2 m; o inseto, uns 0,6 m de altura
 ## As outras presas: nós com `raio_presa` (float) e `levar_mordida(dano)`. Quem tem `presa_ativa` falso fica de fora.
 var presas: Array[Node3D] = []
 var dano_robo := 0.0
+var acido_robo := 0.0  # a parte de `dano_robo` que veio do ácido do cuspidor (come a blindagem)
+var respingos := 0  # testes
 var dano_alvo := 0.0
 var saltos_muro := 0
 var sacudidos := 0  # testes
@@ -39,6 +45,7 @@ var _acc := 0.0
 var _vistas: Array[Node3D] = []  # as presas mandadas no último passo, na ordem (a 0 é o robô)
 var _esquiva_antes := false
 var _mm: Array[MultiMeshInstance3D] = []
+var _cuspes: MultiMeshInstance3D
 
 
 ## Monta o enxame sobre a grade do chão. `altura` recebe (x, z) e devolve a altura do chão ali.
@@ -57,7 +64,8 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 	sim.definir_chao(origem.x, origem.y, passo, nx, nz, alturas)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://scripts/enxame/inseto.gdshader")
-	for esp in [CORREDOR, SALTADOR, ZUMBIDOR]:
+	sim.definir_vida_carcaca(CARCACA_VIDA)
+	for esp in [CORREDOR, SALTADOR, ZUMBIDOR, COURACADO, CUSPIDOR]:
 		var perto := _multimesh(InsetoMalha.criar(InsetoMalha.PERTO, esp), max_perto, mat, true)
 		var longe := _multimesh(InsetoMalha.criar(InsetoMalha.LONGE, esp), max_insetos, mat, false)
 		var carc := _multimesh(InsetoMalha.criar(InsetoMalha.LONGE, esp), max_carcacas, mat, false)
@@ -65,6 +73,19 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 			sim.ligar_desenho(perto.multimesh.get_rid(), longe.multimesh.get_rid(), carc.multimesh.get_rid(), dist_lod)
 		else:
 			sim.ligar_desenho_especie(esp, perto.multimesh.get_rid(), longe.multimesh.get_rid(), carc.multimesh.get_rid())
+	# o ácido no ar: bolhas verdes acesas
+	var bolha := SphereMesh.new()
+	bolha.radius = 0.16
+	bolha.height = 0.3
+	bolha.radial_segments = 8
+	bolha.rings = 4
+	var mb := StandardMaterial3D.new()
+	mb.albedo_color = Color(0.3, 0.8, 0.15)
+	mb.emission_enabled = true
+	mb.emission = COR_ACIDO
+	mb.emission_energy_multiplier = 2.5
+	mb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_cuspes = _multimesh(bolha, 256, mb, false)
 	return true
 
 
@@ -104,6 +125,9 @@ func _process(delta: float) -> void:
 				dano_robo += danos[k]
 			elif is_instance_valid(_vistas[k]):
 				_vistas[k].call("levar_mordida", danos[k])
+		var acido: PackedFloat32Array = sim.tirar_acido_presas()
+		if acido.size() > 0:
+			acido_robo += acido[0]
 		dano_alvo += sim.tirar_dano_alvo()
 		saltos_muro += sim.tirar_saltos_muro()
 		_acc -= TICK
@@ -114,6 +138,25 @@ func _process(delta: float) -> void:
 	_mandar_presas()
 	var cam := get_viewport().get_camera_3d()
 	sim.desenhar(_acc / TICK, cam.global_position if cam else Vector3.ZERO)
+	_desenhar_acido()
+
+
+## As bolhas de ácido no ar e o chiado verde onde caem.
+func _desenhar_acido() -> void:
+	if _cuspes == null:
+		return
+	var no_ar: PackedVector3Array = sim.cuspes()
+	var mm := _cuspes.multimesh
+	var n := mini(no_ar.size(), mm.instance_count)
+	for k in n:
+		mm.set_instance_transform(k, Transform3D(Basis(), no_ar[k]))
+	mm.visible_instance_count = n
+	var caiu: PackedVector3Array = sim.tirar_respingos()
+	respingos += caiu.size()
+	for k in mini(caiu.size(), 12):
+		EfeitosTiro.impacto_laser(self, caiu[k], COR_ACIDO, 0.6)
+	if caiu.size() > 0 and Engine.get_frames_drawn() % 3 == 0:
+		Som.toque3d(self, "acido", caiu[0], -12.0, 6.0, 60.0)
 
 
 ## As presas para o C++: o robô primeiro (longe de tudo se estiver morto) e depois as outras ativas.
