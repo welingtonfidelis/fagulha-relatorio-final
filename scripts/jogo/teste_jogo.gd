@@ -1,0 +1,224 @@
+class_name TesteJogo
+extends Node
+## A bateria da Etapa 1 (`--teste-jogo`, sem janela): monta uma base pronta (um anel de muro com portão ao sul,
+## quatro torres, extratores nas jazidas de perto e dois coletores a mais), acelera o tempo e joga 5 ciclos
+## sozinha. Confere que os ciclos fecham, o módulo aguenta, o metal chega, as torres atiram, as três espécies
+## aparecem, o robô cai e volta, a visão do drone abre e fecha, e que a derrota volta ao começo da última calma.
+## No fim: "JOGO OK" (código 0) ou a lista do que falhou (código 1).
+## `fotografar` (`--foto-jogo`, com janela) usa a mesma base: a horda no muro e a visão do drone.
+
+const CICLOS := 5
+const LIMITE := 2400.0  # segundos de jogo: passou disso, travou em algum lugar
+const ACELERA := 4.0
+const ANEL := 12  # o muro fica a 12 células (24 m) do meio do módulo
+
+var j: Jogo
+var _falhas: Array[String] = []
+var _max_esp := [0, 0, 0]
+var _t := 0.0
+var _tiros_soma := 0  # os prédios da volta da derrota são novos: a conta das torres recomeça neles
+var _muro_min := 1.0  # a menor vida de muro ou portão vista numa horda (a pressão no muro)
+
+
+func _ok(cond: bool, falha: String) -> void:
+	if not cond:
+		_falhas.append(falha)
+		print("  FALHOU: " + falha)
+
+
+func _segundos(s: float) -> void:
+	await get_tree().create_timer(s, true, false, false).timeout
+
+
+## A base de teste: o que um jogador faria nos primeiros minutos, mas pronto na hora.
+func montar_base(jogo: Jogo) -> void:
+	j = jogo
+	var b := j.base
+	var metal := j.partida.metal
+	j.partida.metal = 100000
+	var m := b.cel(b.modulo.centro())
+	var portao := m + Vector2i(-1, ANEL)
+	_por("portao", portao, Vector2i(3, 1))
+	var anel: Array[Vector2i] = []
+	for i in range(-ANEL, ANEL + 1):
+		anel.append(m + Vector2i(i, -ANEL))
+		anel.append(m + Vector2i(i, ANEL))
+	for k in range(-ANEL + 1, ANEL):
+		anel.append(m + Vector2i(-ANEL, k))
+		anel.append(m + Vector2i(ANEL, k))
+	for c in anel:
+		if c.y == portao.y and c.x >= portao.x and c.x < portao.x + 3:
+			continue
+		_por("muro", c, Vector2i.ONE)
+	for d in [Vector2i(-8, -8), Vector2i(8, -8), Vector2i(-8, 8), Vector2i(8, 8)]:
+		_por("torre", m + d, Vector2i.ONE)
+	for jz in b.jazidas:
+		if int(jz["estoque"]) <= 400:
+			_por("extrator", jz["cel"], Vector2i(2, 2))
+	for k in 2:
+		_ok(b.pedir_coletor() == "", "o módulo não aceitou imprimir um coletor")
+	j.partida.metal = metal
+	print("TESTE JOGO: base com %d prédios, %d de metal" % [b.predios.size(), j.partida.metal])
+
+
+func _por(tipo: String, c: Vector2i, tam: Vector2i) -> void:
+	var motivo := j.base.cabe(tipo, c, tam)
+	var p := j.base.colocar(tipo, c, tam)
+	if p == null:
+		_ok(false, "não deu para pôr %s em %s: %s" % [tipo, c, motivo])
+		return
+	p.avancar(10000.0)  # a obra acaba na hora
+
+
+func rodar(jogo: Jogo) -> void:
+	montar_base(jogo)
+	var b := j.base
+	var sim: Object = j.enxame.sim
+	Engine.time_scale = ACELERA
+	await _segundos(2.0)
+
+	# o robô cai e o módulo imprime outro corpo
+	var metal_antes := j.partida.metal
+	var entregue_antes := b.metal_entregue
+	j.vida = 0.0
+	await _segundos(1.0)
+	_ok(j.morto and j.armadura.morto, "o robô não caiu com a vida a zero")
+	await _segundos(Num.CORPO_TEMPO + 1.0)
+	_ok(not j.morto and not j.armadura.morto, "o corpo novo não saiu do módulo")
+	_ok(j.vida >= Num.ROBO_VIDA - 1.0, "o corpo novo não veio com a vida cheia")
+	var esperado := metal_antes + (b.metal_entregue - entregue_antes) - Num.CORPO_CUSTO
+	_ok(j.partida.metal == esperado, "o corpo novo custou errado: metal %d, esperado %d" % [j.partida.metal, esperado])
+	_ok(j.armadura.global_position.distance_to(b.porta_modulo()) < 3.0, "o corpo novo não saiu pela porta do módulo")
+
+	# a visão do drone desacelera o tempo e devolve
+	j.drone.abrir()
+	_ok(is_equal_approx(Engine.time_scale, Num.DRONE_TEMPO), "a visão do drone não desacelerou o tempo")
+	_ok(j.armadura.process_mode == Node.PROCESS_MODE_DISABLED, "a visão do drone não parou o robô")
+	j.drone.fechar()
+	_ok(is_equal_approx(Engine.time_scale, 1.0), "a visão do drone não devolveu o tempo")
+	_ok(j.armadura.process_mode == Node.PROCESS_MODE_INHERIT, "a visão do drone não soltou o robô")
+	Engine.time_scale = ACELERA
+
+	# cinco ciclos
+	var ciclo := j.partida.ciclo
+	var fase := j.partida.fase
+	var inicio_horda := 0.0
+	var caidos_antes := b.caidos
+	var tiros_antes := 0
+	while j.partida.ciclo < CICLOS and j.partida.fase != Partida.Fase.FIM and _t < LIMITE:
+		await get_tree().process_frame
+		_t += get_process_delta_time()
+		for esp in 3:
+			_max_esp[esp] = maxi(_max_esp[esp], int(sim.vivos_especie(esp)))
+		var muro_min := _menor_muro()
+		_muro_min = minf(_muro_min, muro_min)
+		if j.partida.fase != fase:
+			fase = j.partida.fase
+			if fase == Partida.Fase.HORDA:
+				inicio_horda = _t
+				var mix := Num.mistura(j.partida.ciclo)
+				print("  horda %d: %d insetos (%d corredores, %d saltadores, %d zumbidores) pelo %s" % [j.partida.ciclo + 1, j.partida.horda_total, mix[0], mix[1], mix[2], j.partida.nome_lado()])
+		if j.partida.ciclo != ciclo:
+			ciclo = j.partida.ciclo
+			var tiros := _tiros()
+			_tiros_soma += tiros - tiros_antes
+			print("  ciclo %d fechado: horda de %d s, %d mortos, %d prédios caídos, muro a %d%% no pior trecho, %d tiros das torres, metal %d (entregue %d), módulo %d/%d, coletores %d, robô caiu %d vez(es), saltos de muro %d" % [
+				ciclo, roundi(_t - inicio_horda), j.partida.horda_mortos, b.caidos - caidos_antes, roundi(_muro_min * 100.0), tiros - tiros_antes,
+				j.partida.metal, b.metal_entregue, roundi(b.modulo.vida), roundi(b.modulo.vida_max), b.coletores_vivos(), j.mortes, j.enxame.saltos_muro])
+			caidos_antes = b.caidos
+			tiros_antes = tiros
+			_muro_min = 1.0
+			b.consertar_tudo()  # como o jogador faria no rescaldo
+	_ok(j.partida.ciclo >= CICLOS, "só %d ciclos em %d s de jogo (fase %d)" % [j.partida.ciclo, roundi(_t), j.partida.fase])
+	_ok(j.partida.fase != Partida.Fase.FIM, "a partida acabou: " + j.partida.motivo)
+	_ok(is_instance_valid(b.modulo) and not b.modulo.caido, "o módulo caiu")
+	_ok(b.metal_entregue > 0, "os coletores não entregaram metal")
+	_ok(_tiros_soma > 0, "as torres não atiraram")
+	_ok(_max_esp[1] > 0, "nenhum saltador apareceu")
+	_ok(_max_esp[2] > 0, "nenhum zumbidor apareceu")
+	print("  espécies (máximo vivo ao mesmo tempo): corredor %d, saltador %d, zumbidor %d" % _max_esp)
+
+	# a derrota: insetos dentro do muro, o módulo quase sem vida
+	var predios_antes := b.predios.size()
+	var ciclo_antes := j.partida.ciclo
+	var metal_retrato := j.partida.metal
+	sim.definir_vida_estrutura(b.modulo.estr_id, 5.0)
+	sim.soltar(40, b.modulo.centro() + Vector3(0, 0, -9), 3.0, 0)
+	var t0 := _t
+	while j.partida.fase != Partida.Fase.FIM and _t - t0 < 40.0:
+		await get_tree().process_frame
+		_t += get_process_delta_time()
+	_ok(j.partida.fase == Partida.Fase.FIM and j.partida.motivo == "O módulo caiu.", "o módulo não caiu sob os insetos (fase %d, motivo '%s')" % [j.partida.fase, j.partida.motivo])
+	await _segundos(10.0)  # o módulo caído fica até a volta
+	j.tentar_de_novo()
+	await _segundos(1.0)
+	_ok(j.partida.fase == Partida.Fase.CALMA, "a volta não começou pela calma")
+	_ok(j.partida.ciclo == ciclo_antes, "a volta mudou o ciclo: %d, era %d" % [j.partida.ciclo, ciclo_antes])
+	_ok(is_instance_valid(b.modulo) and not b.modulo.caido and b.modulo.pronto, "a volta não refez o módulo")
+	_ok(b.predios.size() == predios_antes, "a volta refez %d prédios, eram %d" % [b.predios.size(), predios_antes])
+	_ok(int(sim.vivos()) == 0, "a volta deixou %d insetos vivos" % int(sim.vivos()))
+	_ok(not j.morto, "a volta não trouxe o robô")
+	_ok(j.partida.metal >= metal_retrato - 1, "a volta não devolveu o metal: %d, era %d" % [j.partida.metal, metal_retrato])
+	await _segundos(2.0)
+	_ok(is_instance_valid(b.modulo) and b.modulo.vida > 100.0, "o módulo refeito está sem vida")
+
+	Engine.time_scale = 1.0
+	if _falhas.is_empty():
+		print("JOGO OK (%d ciclos em %d s de jogo, %d de metal entregue, %d tiros das torres)" % [j.partida.ciclo, roundi(_t), b.metal_entregue, _tiros_soma])
+		j.fechar(0)
+	else:
+		print("JOGO FALHOU (%d):" % _falhas.size())
+		for f in _falhas:
+			print("  - " + f)
+		j.fechar(1)
+
+
+func _menor_muro() -> float:
+	var m := 1.0
+	for p in j.base.predios:
+		if (p.tipo == "muro" or p.tipo == "portao") and p.pronto and not p.caido:
+			m = minf(m, p.vida / p.vida_max)
+	return m
+
+
+func _tiros() -> int:
+	var n := 0
+	for p in j.base.predios:
+		if p.tipo == "torre":
+			n += p.tiros
+	return n
+
+
+## As fotos da Etapa 1: a horda chegando no muro sul (vista do robô, na porta do módulo) e a visão do drone.
+func fotografar(jogo: Jogo) -> void:
+	montar_base(jogo)
+	var sim: Object = j.enxame.sim
+	# a horda vem do sul (+Z), de frente para o robô
+	j.partida.mudou.connect(func(f: int) -> void:
+		if f == Partida.Fase.AVISO:
+			j.partida.lado = PI * 0.5)
+	Engine.time_scale = ACELERA
+	await _segundos(1.0)
+	j.partida.ciclo = 3  # com as três espécies
+	j.partida.antecipar()
+	var muro := j.base.modulo.centro() + Vector3(0, 0, ANEL * Num.CELULA)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 90000:
+		await get_tree().process_frame
+		if j.partida.fase == Partida.Fase.HORDA and int(sim.contar(muro, 14.0)) > 40:
+			break
+	Engine.time_scale = 1.0
+	for i in 50:
+		await get_tree().process_frame
+	await j.foto("jogo_horda")
+	j.drone.abrir()
+	j.drone.usando_mouse = false
+	j.drone.escolha = 2  # a torre: o fantasma aparece no meio da vista
+	j.drone.yaw = PI
+	j.drone.dist = 75.0
+	j.drone.foco = j.base.modulo.centro() + Vector3(6, 0, 12)
+	for i in 30:
+		await get_tree().process_frame
+	var caminho: String = await j.foto("jogo_drone")
+	j.drone.fechar()
+	j.fechar(0 if caminho != "" else 1)

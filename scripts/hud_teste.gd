@@ -9,6 +9,7 @@ extends Control
 
 static var linhas := {}  # nome -> texto
 static var limpa := false  # apreciando a vista (a câmera avisa): a tela some
+static var canto := true  # o fps, o estado e o bloco livre no alto à esquerda (no jogo, só com o F3)
 
 var alvo: Armadura
 var tiro: Tiro  # para o colchete da mira assistida, os losangos dos mísseis, a carga e a rajada
@@ -69,6 +70,8 @@ func _draw() -> void:
 
 ## Em cima, à esquerda: o fps, o estado do robô e o bloco livre.
 func _desenhar_canto() -> void:
+	if not canto:
+		return
 	var y := 26.0
 	var ms := 1000.0 / maxf(1.0, _fps)
 	_texto(Vector2(16, y), "%d fps · %.1f ms" % [roundi(_fps), ms], 16, BRANCO)

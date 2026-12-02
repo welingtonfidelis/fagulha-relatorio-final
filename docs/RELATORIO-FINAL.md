@@ -6,7 +6,8 @@ seção por assunto agora e, depois, uma seção nova por data. **A seção mais
 
 O projeto nasceu como "Sonda" (nome provisório). O nome é do usuário, de 2026-12-02.
 
-**Estado (2026-12-02):** GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
+**Estado (2026-12-02):** Etapa 0 feita no Mac (§25); Etapa 1, o ciclo mínimo, feita no Mac (§26). As duas
+esperam o PC. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
 aprovadas pelo usuário ("Sim, escreva o GDD") e as respostas dele às perguntas da primeira versão; o que ainda
 pede resposta está na §24.
 
@@ -36,6 +37,8 @@ pede resposta está na §24.
 22. Etapas
 23. Riscos
 24. Em aberto
+25. Etapa 0: o teste técnico
+26. Etapa 1: o ciclo mínimo
 
 ---
 
@@ -448,7 +451,7 @@ setas já têm uso: esquerda senta, baixo marca, cima acende a luz, direita liga
 | Escâner | seta para a direita | T |
 | Marcar ponto; com tropa perto, "ataquem aqui" | seta para baixo | Q |
 | **Ordem rápida:** seguir / segurar aqui | seta para cima / para a esquerda | 1 / 2 |
-| **Visão do drone** (construir, ordens, mapa) | touchpad | B |
+| **Visão do drone** (construir, ordens, mapa) | touchpad (e Create) | M (era B; §26.2) |
 | Pausa | Options | Esc |
 
 **Na visão do drone:** analógico esquerdo move, direito gira e aproxima, L1/R1 trocam o grupo de prédios, X
@@ -729,3 +732,146 @@ em uns 30 s, cerca o robô e enche a base. Imprime a média de cada 5 s e fecha 
   passarem de 60 fps no PC, o plano muda (§22).
 - Escolher se o robô fica com 1,2 m (os insetos da §12.1 já foram medidos contra ele) ou cresce para 2,6 m,
   o que pede uma passada no `ArmaduraVisual` e no `MelhoriasVisual`.
+
+---
+
+## 26. Etapa 1: o ciclo mínimo (2026-12-02, falta jogar no PC)
+
+O jogo agora abre na partida (`scenes/jogo.tscn`, `scripts/jogo/`). A cena de teste da Etapa 0 continua
+lá: `godot --path . -- --teste` (e as outras opções da §25) passa para ela.
+
+### 26.1 O que tem
+
+- **O ciclo** (`partida.gd`): calma (10 min na primeira, 7 nas outras), aviso (60 s), horda, e o rescaldo,
+  que são os 25 s do começo da calma seguinte, com o resumo no alto da tela. A horda sai de um lado sorteado
+  na sirene, a 210 m do módulo, em 3 bandos num leque de uns 50°, 5 s um do outro. Ela acaba quando o último
+  inseto morre. Passados 4 min, quem sobrou recua para a borda e some.
+- **O aviso** é onde a tensão aparece. A sirene toca no começo e de novo nos últimos 40%. No alto da tela
+  aparecem "SIRENE · HORDA EM 0:42" pulsando e o lado da horda, com o número de insetos. A borda da tela
+  pisca laranja, e uma seta na roda em volta da mira aponta para onde a horda vem. Os coletores que estavam
+  fora voltam.
+- **O tamanho da horda** segue a §13: 80 insetos na primeira, mais 15% por ciclo, com teto de 600. O
+  saltador entra no 2º ciclo (8% da horda, mais 3% por ciclo, até 25%). O zumbidor entra no 4º (6%, mais 2%,
+  até 15%).
+- **Os prédios** (`predio.gd`, `num.gd`) são feitos de formas simples, montadas por código:
+
+  | Prédio | Metal | Vida | Tamanho | Obra |
+  |---|---|---|---|---|
+  | Módulo | — | 2.500 | 8 × 8 m | — |
+  | Muro | 3 por célula | 400 | 2 × 2 m | 1,2 s |
+  | Portão | 15 | 300 | 6 × 2 m (gira) | 5 s |
+  | Torre leve | 45 | 250 | 2 × 2 m | 8 s |
+  | Extrator | 60 | 300 | 2 × 2 m, em cima da jazida | 10 s |
+
+  - A torre dá 3 tiros por segundo, de 0,55 cada (dois tiros matam um corredor), com 22 m de alcance. Na
+    primeira versão eram 6 tiros por segundo e 26 m: quatro torres limpavam a horda antes de ela encostar no
+    muro.
+  - O extrator tira 0,5 de metal por segundo da jazida e guarda até 60. São 10 jazidas, mais pobres perto do
+    módulo e mais ricas longe: 3 de 400, 4 de 900 e 3 de 2.000.
+  - Desmontar um prédio devolve metade do custo. Consertar custa 0,02 de metal por ponto de vida.
+- **O drone construtor** voa até cada obra da fila e monta com um feixe. O prédio sobe como um holograma
+  enquanto a obra anda.
+- **Os coletores** (`coletor.gd`):
+  - Custam 40 de metal e o módulo imprime cada um em 8 s. O limite é 12, e a partida começa com 2.
+  - Saem pela porta do módulo e vão ao extrator com mais metal esperando, pela grade (A\*). Passam pelos
+    portões, não pelo muro.
+  - Carregam 15 de metal e têm 12 de vida.
+  - Na sirene, voltam. Na visão do drone, a tecla C troca para "a aposta": eles trabalham até a horda sair.
+- **O robô** tem 120 de vida e volta a ganhar 6 por segundo depois de 5 s sem mordida. Sem vida, cai. O
+  módulo imprime um corpo novo em 15 s por 50 de metal, e ele sai pela porta. Sem 50 de metal, a partida acaba.
+- **A derrota.** A partida acaba quando o módulo cai, ou quando o robô cai e não há metal para um corpo
+  novo. Aparece a tela "SINAL PERDIDO", e X (ou Espaço) volta ao começo da última calma. O começo de cada
+  calma é guardado na memória: os prédios com a vida, o metal, os coletores, o estoque das jazidas e o
+  sorteio dos lados.
+- **A visão do drone** (`vista_drone.gd`):
+  - Abre com Create ou touchpad no controle e M no teclado.
+  - O tempo corre a 25% e o robô fica parado.
+  - A câmera fica no alto: o analógico ou WASD move, Q/E ou o analógico direito gira, e a roda do mouse
+    aproxima.
+  - A grade é a de 2 m do enxame. O fantasma do prédio fica verde ou vermelho, com o custo e o motivo.
+  - O muro vai em linha: um clique no começo e outro no fim, e a linha continua do último ponto. Uma linha
+    tem até 40 células.
+  - Gastar abaixo de 50 de metal (o preço de um corpo novo) pede um segundo aperto (a reserva da §16).
+  - R gira o prédio e X desmonta. F conserta tudo, H chama a horda agora e C troca a aposta dos coletores.
+  - Uma barra mostra a vida dos prédios feridos e das obras, e cada jazida mostra o metal que resta.
+- **O enxame** (`enxame/src/`, §25) ganhou o que a Etapa 1 pede:
+  - **As três espécies.** O saltador e o zumbidor têm malha e cores próprias, e as asas batem no shader.
+  - **Estruturas que se mordem.** O muro, o portão, os prédios e o módulo têm vida no C++. Até 3 insetos
+    mordem cada célula; os de trás empurram. Uma célula sem vida cai.
+  - **O campo de fluxo** cobra pela vida da estrutura, então a horda acha o trecho mais fraco sozinha. Com
+    um portão de 300 de vida e muro de 400, ela vai no portão.
+  - **O saltador** dá o bote a até 6 m e gruda no robô (até 6 grudados). A esquiva ou a manobra do voo o
+    sacode, e a tela avisa "N grudados · O sacode". Ele pula o muro quando 5 empurram o mesmo trecho.
+  - **O zumbidor** voa a 2,4 m, caça a até 120 m e prefere quem está no ar.
+  - **Até 32 presas.** O robô e os coletores que estão fora.
+
+### 26.2 O que mudou em relação ao doc
+
+- **Os coletores fogem de verdade** em vez de passar pela rolagem de pânico do Outpost 7 (§9.1). Fora do
+  muro, eles são presas do enxame: os insetos vão neles, e eles não correm mais que um corredor (4,5 m/s,
+  3,8 carregados). A aposta continua: ficar fora rende mais e pode custar o coletor.
+- **O portão** é sempre estrutura para o enxame: aberto ou fechado, os insetos não passam por ele, só o
+  mordem. Ele abre para os coletores.
+- **Ficaram para depois:**
+  - a energia (postes, painéis);
+  - o save em disco: a volta da derrota fica na memória;
+  - o recolher de carcaças no rescaldo;
+  - os robôs de combate;
+  - a pausa.
+- **A visão do drone no teclado** é M, não B (§17): as imagens de botão do Kenney que vieram do Fagulha não
+  têm o B. No controle ficaram o touchpad e o Create.
+- **O robô continua com 1,2 m** (§25.4).
+- **A tela da Etapa 1** (`hud_jogo.gd`):
+  - no alto, a fase e o relógio, o metal (laranja abaixo da reserva) e os coletores;
+  - em cima, à direita, a vida do módulo; embaixo, à esquerda, a vida do robô;
+  - as notícias da base ("muro caiu, a 24 m, ao norte do módulo", "coletor C-3 pego") e o vermelho da
+    mordida.
+
+  O fps e o estado do robô passaram para o F3.
+- **Sons novos**, sintetizados por `tools/sons_etapa1.py`: a sirene, o tiro da torre, a obra pronta e o sinal
+  perdido.
+
+### 26.3 A bateria
+
+`godot --headless --path . -- --teste-jogo` (`teste_jogo.gd`) monta na hora uma base de 102 prédios:
+- um anel de muro a 24 m do módulo, com o portão ao sul;
+- quatro torres;
+- extratores nas três jazidas de perto;
+- dois coletores a mais.
+
+Depois ela joga 5 ciclos sozinha, com as calmas e os avisos curtos (`--rapido`: 45/35 s e 20 s) e o tempo a
+4×. O robô fica parado na porta e não atira; quem defende são as torres. No rescaldo, a bateria conserta tudo,
+como o jogador faria.
+
+| Ciclo | Horda | Mortos | Pior trecho do muro | Saltos do muro | Prédios caídos | Metal entregue (acumulado) |
+|---|---|---|---|---|---|---|
+| 1 | 80 corredores, do norte | 80 | 46% | 0 | 0 | 44 |
+| 2 | 85 + 7 saltadores | 92 | 49% | 0 | 0 | 104 |
+| 3 | 94 + 12 saltadores | 106 | 42% | 2 | 0 | 164 |
+| 4 | 98 + 17 saltadores + 7 zumbidores | 122 | 38% | 7 | 0 | 224 |
+| 5 | 105 + 24 saltadores + 11 zumbidores | 140 | 0% | 15 | 1 (um trecho de muro) | 284 |
+
+- O módulo não levou mordida em nenhum ciclo. Cada horda durou 54 a 61 s, quase tudo andando os 210 m.
+- A bateria também confere quatro coisas:
+  - **O corpo novo:** o robô cai, sai pela porta com a vida cheia e custa 50 de metal.
+  - **A visão do drone:** desacelera o tempo, para o robô e devolve os dois ao fechar.
+  - **A derrota:** depois do 5º ciclo, 40 corredores soltos dentro do muro derrubam o módulo (a vida dele vai
+    a 5). A partida acaba com "O módulo caiu.".
+  - **A volta:** ela refaz o ciclo, o metal, os mesmos 102 prédios e o módulo, sem insetos vivos.
+- No fim: `JOGO OK (5 ciclos em 557 s de jogo, 284 de metal entregue, 1062 tiros das torres)`.
+- As baterias da Etapa 0 continuam passando: `ENXAME OK` (`tools/teste_enxame.gd`, agora com o muro, o bote,
+  o zumbidor e o recuo) e `ROBO OK (58 pontos)`.
+- **Fotos:** `godot --path . -- --foto-jogo` salva `tools/capturas/jogo_horda.png` (a horda 4 chegando ao
+  portão sul, vista da porta do módulo) e `jogo_drone.png` (a visão do drone: a fila de insetos no portão e o
+  fantasma de uma torre).
+
+### 26.4 Falta
+
+- **Jogar no PC e aprovar** (§22). Isso pede a primeira build, que só sai pelo botão "Run workflow" da aba
+  Actions (§25.4). Com ela dá para medir também o enxame no PC.
+- **Ajustar jogando**, porque os números de partida estão todos em `scripts/jogo/num.gd`:
+  - a força da torre;
+  - o tamanho das primeiras hordas (80 é pouco para uma base de quatro torres);
+  - o ritmo do metal;
+  - os 25% do tempo na visão do drone;
+  - se o muro alto (3 m) esconde demais a horda do robô no chão.

@@ -1,6 +1,6 @@
 // O inseto do enxame (doc §20.3). Uma instância do MultiMesh por inseto; o C++ escreve o dado livre:
 // INSTANCE_CUSTOM = (fase das patas em voltas, golpe 0..1, espécie, morto 0/1).
-// A malha (InsetoMalha) traz no UV2 a pata e o peso, e no UV.x o tom da peça.
+// A malha (InsetoMalha) traz no UV2 a pata e o peso, e no UV.x o tom da peça. As asas (pata 6 e 7) batem aqui.
 shader_type spatial;
 render_mode cull_back;
 
@@ -13,14 +13,24 @@ uniform float ergue = 0.2; // quanto o pé sobe no passo (m)
 varying float v_tom;
 varying float v_golpe;
 varying float v_morto;
+varying float v_esp;
 
 void vertex() {
 	float pata = UV2.x;
 	float peso = UV2.y;
 	v_tom = UV.x;
 	v_golpe = INSTANCE_CUSTOM.y;
+	v_esp = INSTANCE_CUSTOM.z;
 	v_morto = INSTANCE_CUSTOM.w;
-	if (pata >= 0.0) {
+	if (pata > 5.5) {
+		// Asa: gira em volta da junta, no eixo do corpo. Morto, fica dobrada para trás.
+		float lado = pata < 6.5 ? 1.0 : -1.0;
+		float a = v_morto > 0.5 ? -0.5 : sin(TIME * 70.0 + INSTANCE_CUSTOM.x * 13.0) * 0.8 + 0.2;
+		vec2 p = VERTEX.xy - vec2(0.07 * lado, 0.66);
+		float ca = cos(a * lado);
+		float sa = sin(a * lado);
+		VERTEX.xy = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca) + vec2(0.07 * lado, 0.66);
+	} else if (pata >= 0.0) {
 		if (v_morto > 0.5) {
 			// Morto: as patas se encolhem para o corpo.
 			VERTEX.x *= 1.0 - 0.5 * peso;
@@ -40,12 +50,27 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 cor = mix(casco, placa, clamp(v_tom, 0.0, 1.0));
+	// Cada espécie com a sua cor, para ser lida no meio da massa (doc §12.1).
+	vec3 c_casco = casco;
+	vec3 c_placa = placa;
+	if (v_esp > 0.5 && v_esp < 1.5) {
+		c_casco = vec3(0.085, 0.08, 0.035); // saltador: oliva
+		c_placa = vec3(0.34, 0.33, 0.1);
+	} else if (v_esp > 1.5 && v_esp < 2.5) {
+		c_casco = vec3(0.045, 0.035, 0.025); // zumbidor: âmbar e preto
+		c_placa = vec3(0.66, 0.42, 0.06);
+	}
+	vec3 cor = mix(c_casco, c_placa, clamp(v_tom, 0.0, 1.0));
 	cor *= 1.0 + min(v_tom, 0.0) * 0.6;
 	ALBEDO = cor * COLOR.rgb;
 	ROUGHNESS = 0.32;
 	SPECULAR = 0.6;
-	if (v_tom > 1.5) {
+	if (v_tom > 2.5) {
+		// Asa: fina e brilhante.
+		ALBEDO = vec3(0.5, 0.46, 0.38);
+		ROUGHNESS = 0.15;
+		SPECULAR = 0.9;
+	} else if (v_tom > 1.5) {
 		ALBEDO = vec3(0.02);
 		EMISSION = olho * 3.0 * (1.0 - v_morto);
 	}

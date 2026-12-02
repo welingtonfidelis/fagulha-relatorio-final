@@ -58,3 +58,8 @@ Os outros sons são do próprio Fagulha, feitos por síntese, sem gravação de 
 
 Os insetos (a malha em `scripts/enxame/inseto_malha.gd` e o shader `inseto.gdshader`) e o enxame em C++
 (`enxame/src/`) são do próprio projeto. A lógica do enxame é um porte do *Outpost 7*, do mesmo autor.
+
+Os sons da Etapa 1 também são do projeto, sintetizados por `tools/sons_etapa1.py` (só Python, sem gravação):
+a sirene do aviso (`sirene.wav`), o tiro da torre (`torre_tiro.wav`), o fim de uma obra (`obra_pronta.wav`) e
+o sinal perdido da derrota (`sinal_perdido.wav`). Os prédios, o coletor e o drone são feitos de formas simples,
+montadas por código (`scripts/jogo/`).

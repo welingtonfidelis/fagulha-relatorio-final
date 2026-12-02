@@ -154,6 +154,7 @@ var golpes := 0  # quantos golpes de máquina levou (testes)
 var avaria := 0  # acertos acumulados; saram com o tempo
 var _dano_frac := 0.0  # pedaço de acerto das balas, até somar um inteiro
 var em_pane := false  # desligado por excesso de acertos (o visual, a tela e as máquinas leem)
+var morto := false  # Etapa 1: o enxame derrubou o corpo; fica em pane até o módulo imprimir outro (`reviver`)
 var graca_pane := 0.0  # depois de religar, as máquinas não o enxergam por este tempo
 var panes := 0
 var _avaria_tempo := 0.0
@@ -327,7 +328,7 @@ func _pane(delta: float) -> bool:
 	move_and_slide()
 	if is_on_floor() and estado != Estado.CHAO:
 		_mudar(Estado.CHAO)
-	if _pane_t >= Ajustes.PANE_TEMPO and is_on_floor():
+	if _pane_t >= Ajustes.PANE_TEMPO and is_on_floor() and not morto:
 		em_pane = false
 		avaria = 0
 		calor = 0.0
@@ -411,6 +412,24 @@ func teleportar(pos: Vector3, novo: int, vel := Vector3.ZERO) -> void:
 	esquivando = 0.0
 	if ilha:
 		ilha.atualizar_colisao_arvores(pos, true)
+
+
+## Etapa 1 (doc §16): o corpo cai e fica desligado até `reviver`.
+func morrer() -> void:
+	morto = true
+	em_pane = true
+	_pane_t = 0.0
+	if estado != Estado.CHAO:
+		_mudar(Estado.AR)
+	entrou_pane.emit()
+
+
+## O corpo novo sai do módulo em `pos`, olhando para `yaw`.
+func reviver(pos: Vector3, yaw: float) -> void:
+	morto = false
+	ponto_inicio = pos
+	yaw_inicio = yaw
+	recomecar()
 
 
 func recomecar() -> void:

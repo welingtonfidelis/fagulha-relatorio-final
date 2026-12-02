@@ -1,0 +1,582 @@
+class_name Base
+extends Node3D
+## A base (doc §8): a grade de 2 m (a mesma do enxame), os prédios, as jazidas de metal, o drone construtor,
+## os coletores e o caminho deles. Cada prédio pronto vira uma estrutura no enxame (C++), que a morde; o que
+## cai some daqui.
+##
+## Construir (pela `VistaDrone`): o metal sai na hora, o prédio aparece em obra e o drone voa até ele e monta,
+## um de cada vez, na ordem pedida. Os coletores são impressos pelo módulo.
+
+signal noticia(titulo: String, sub: String)
+signal modulo_caiu
+
+const ORIGEM := -256.0  # o canto da grade (o mesmo do Terrain3D e do enxame)
+const N := 256  # células de lado
+
+## As jazidas de metal (doc §14): perto e pobres, longe e ricas. [x, z, estoque]
+const JAZIDAS := [
+	[28.0, -22.0, 400], [-34.0, 10.0, 400], [12.0, 36.0, 400],
+	[86.0, 40.0, 900], [-70.0, -76.0, 900], [-96.0, 60.0, 900], [40.0, -100.0, 900],
+	[160.0, -60.0, 2000], [-150.0, -120.0, 2000], [20.0, 176.0, 2000],
+]
+
+var sim: Object
+var partida: Partida
+var funcao_altura := Callable()
+var modulo: Predio
+var predios: Array[Predio] = []
+var coletores: Array[Coletor] = []
+var jazidas: Array[Dictionary] = []
+var obras: Array[Predio] = []
+var recolher_na_sirene := true  # os coletores voltam na sirene (ou só quando a horda sai)
+var fila_coletores := 0
+var coletores_feitos := 0
+var metal_entregue := 0  # testes
+var caidos := 0  # testes
+
+var _ocupado := {}  # Vector2i -> Predio
+var _por_estr := {}  # id no enxame -> Predio
+var _astar := AStarGrid2D.new()
+var _drone: Node3D
+var _feixe: MeshInstance3D
+var _coletor_t := 0.0
+var _faisca_t := 0.0
+
+
+func altura(x: float, z: float) -> float:
+	return float(funcao_altura.call(x, z)) if funcao_altura.is_valid() else 0.0
+
+
+## A célula de um ponto do mundo.
+func cel(p: Vector3) -> Vector2i:
+	return Vector2i(floori((p.x - ORIGEM) / Num.CELULA), floori((p.z - ORIGEM) / Num.CELULA))
+
+
+## O meio, no chão, de um retângulo de células com o canto em `c0`.
+func meio(c0: Vector2i, tam: Vector2i) -> Vector3:
+	var x := ORIGEM + (c0.x + tam.x * 0.5) * Num.CELULA
+	var z := ORIGEM + (c0.y + tam.y * 0.5) * Num.CELULA
+	return Vector3(x, altura(x, z), z)
+
+
+func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
+	sim = sim_
+	partida = partida_
+	funcao_altura = altura_
+	_astar.region = Rect2i(0, 0, N, N)
+	_astar.cell_size = Vector2(1, 1)
+	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_astar.update()
+	modulo = _novo("modulo", cel(Vector3(-4, 0, -4)), Vector2i(4, 4), true)
+	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
+	for j in JAZIDAS:
+		_jazida(Vector3(j[0], 0, j[1]), int(j[2]))
+	_montar_drone()
+	for k in Num.COLETORES_INICIO:
+		_novo_coletor()
+
+
+# ---------------------------------------------------------------- consultas
+
+func extratores() -> Array[Predio]:
+	var r: Array[Predio] = []
+	for p in predios:
+		if p.tipo == "extrator" and p.pronto and not p.caido:
+			r.append(p)
+	return r
+
+
+func coletores_vivos() -> int:
+	var n := 0
+	for c in coletores:
+		if is_instance_valid(c) and c.estado != Coletor.Estado.MORTO:
+			n += 1
+	return n
+
+
+func coletores_fora() -> Array[Coletor]:
+	var r: Array[Coletor] = []
+	for c in coletores:
+		if is_instance_valid(c) and c.fora():
+			r.append(c)
+	return r
+
+
+## Os coletores podem sair agora? Na calma, sim; no aviso, só sem o recolher; na horda, não.
+func pode_sair() -> bool:
+	if partida == null:
+		return true
+	match partida.fase:
+		Partida.Fase.CALMA:
+			return true
+		Partida.Fase.AVISO:
+			return not recolher_na_sirene
+	return false
+
+
+## A porta do módulo, para o sul: de onde saem o robô e os coletores.
+func porta_modulo() -> Vector3:
+	var p := modulo.centro() + Vector3(0, 0, 6.0)
+	p.y = altura(p.x, p.z)
+	return p
+
+
+func celula_porta() -> Vector2i:
+	return cel(porta_modulo())
+
+
+## Onde o coletor para, do lado de um extrator: a célula livre da borda mais perto do módulo.
+func doca(p: Predio) -> Vector3:
+	var melhor := Vector2i(-1, -1)
+	var md := INF
+	var m := cel(modulo.centro())
+	for j in range(p.cel.y - 1, p.cel.y + p.tam.y + 1):
+		for i in range(p.cel.x - 1, p.cel.x + p.tam.x + 1):
+			var c := Vector2i(i, j)
+			if _ocupado.has(c) or _astar.is_point_solid(c) or not _astar.is_in_boundsv(c):
+				continue
+			var d := Vector2(c - m).length()
+			if d < md:
+				md = d
+				melhor = c
+	if melhor.x < 0:
+		return p.centro()
+	return meio(melhor, Vector2i.ONE)
+
+
+## O caminho pela grade de `de` até `ate` (desvia de muro e prédio, passa por portão). Vazio se não há.
+func caminho(de: Vector3, ate: Vector3) -> PackedVector3Array:
+	var a := cel(de)
+	var b := cel(ate)
+	var r := PackedVector3Array()
+	if not _astar.is_in_boundsv(a) or not _astar.is_in_boundsv(b):
+		return r
+	var ids := _astar.get_id_path(a, b, true)
+	if ids.is_empty() or ids[ids.size() - 1] != b:
+		return r
+	for c in ids:
+		r.append(meio(c, Vector2i.ONE))
+	r.append(ate)
+	return r
+
+
+func predio_em(c: Vector2i) -> Predio:
+	var p: Predio = _ocupado.get(c)
+	return p if p and is_instance_valid(p) else null
+
+
+func jazida_perto(p: Vector3, raio: float) -> Dictionary:
+	var melhor := {}
+	var md := raio
+	for j in jazidas:
+		var d := Vector2(j["pos"].x - p.x, j["pos"].z - p.z).length()
+		if d < md:
+			md = d
+			melhor = j
+	return melhor
+
+
+# ---------------------------------------------------------------- construir
+
+## Pode pôr um `tipo` com o canto em `c0` e o tamanho `tam`? Devolve "" ou o motivo.
+func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
+	var jz := {}
+	if tipo == "extrator":
+		for j in jazidas:
+			if j["cel"] == c0:
+				jz = j
+		if jz.is_empty():
+			return "o extrator vai numa jazida"
+		if jz["extrator"] != null and is_instance_valid(jz["extrator"]):
+			return "a jazida já tem extrator"
+		if int(jz["estoque"]) <= 0:
+			return "a jazida acabou"
+	else:
+		var d := Vector2(meio(c0, tam).x - modulo.centro().x, meio(c0, tam).z - modulo.centro().z).length()
+		if d > Num.BASE_RAIO:
+			return "longe demais do módulo"
+	var porta := celula_porta()
+	var hmin := INF
+	var hmax := -INF
+	for j in range(c0.y, c0.y + tam.y):
+		for i in range(c0.x, c0.x + tam.x):
+			var c := Vector2i(i, j)
+			if not _astar.is_in_boundsv(c):
+				return "fora do mapa"
+			if _ocupado.has(c):
+				return "já tem algo aqui"
+			if c == porta or c == porta + Vector2i(0, 1):
+				return "na frente da porta do módulo"
+			if tipo != "extrator":
+				for jj in jazidas:
+					var jc: Vector2i = jj["cel"]
+					if i >= jc.x and i < jc.x + 2 and j >= jc.y and j < jc.y + 2:
+						return "em cima de uma jazida"
+			var h := altura(ORIGEM + (i + 0.5) * Num.CELULA, ORIGEM + (j + 0.5) * Num.CELULA)
+			hmin = minf(hmin, h)
+			hmax = maxf(hmax, h)
+	if tipo != "extrator" and hmax - hmin > 1.4:
+		return "chão torto demais"
+	return ""
+
+
+## Põe um prédio em obra (pagando) e o manda para a fila do drone. Null se não deu.
+func colocar(tipo: String, c0: Vector2i, tam: Vector2i) -> Predio:
+	if cabe(tipo, c0, tam) != "":
+		return null
+	var custo := int(Num.PREDIOS[tipo]["custo"])
+	if not partida.gastar(custo):
+		return null
+	var p := _novo(tipo, c0, tam, false)
+	obras.append(p)
+	return p
+
+
+## As células de muro numa linha de `a` até `b`, andando só de lado (sem diagonal: o enxame passaria na quina).
+static func linha(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	var r: Array[Vector2i] = [a]
+	var c := a
+	var sx := signi(b.x - a.x)
+	var sz := signi(b.y - a.y)
+	var guarda := 0
+	while c != b and guarda < 400:
+		guarda += 1
+		var ex := absi((c.x + sx - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) if c.x != b.x else 1 << 30
+		var ez := absi((c.x - a.x) * (b.y - a.y) - (c.y + sz - a.y) * (b.x - a.x)) if c.y != b.y else 1 << 30
+		if ex <= ez:
+			c.x += sx
+		else:
+			c.y += sz
+		r.append(c)
+	return r
+
+
+## Tira um prédio (o jogador desmontou): devolve o metal (todo, se ainda nem começou; metade, se pronto).
+func demolir(p: Predio) -> void:
+	if p == null or p == modulo or p.caido:
+		return
+	var volta := p.custo if p.obra <= 0.0 else roundi(p.custo * Num.DEMOLIR_VOLTA * (p.vida / p.vida_max if p.pronto else 1.0))
+	partida.metal += volta
+	_tirar(p)
+	p.desmontar()
+
+
+func custo_conserto() -> int:
+	var t := 0
+	for p in predios:
+		t += p.custo_conserto()
+	return t
+
+
+## Conserta tudo o que der com o metal que há (do mais barato ao mais caro). Devolve o que gastou.
+func consertar_tudo() -> int:
+	var lista := predios.filter(func(p: Predio) -> bool: return p.custo_conserto() > 0)
+	lista.sort_custom(func(a: Predio, b: Predio) -> bool: return a.custo_conserto() < b.custo_conserto())
+	var gasto := 0
+	for p: Predio in lista:
+		var c := p.custo_conserto()
+		if partida.gastar(c):
+			p.consertar()
+			gasto += c
+	return gasto
+
+
+func pedir_coletor() -> String:
+	if coletores_vivos() + fila_coletores >= Num.COLETORES_MAX:
+		return "o módulo já cuida de %d coletores" % Num.COLETORES_MAX
+	if not partida.gastar(Num.COLETOR_CUSTO):
+		return "falta metal"
+	fila_coletores += 1
+	return ""
+
+
+## Chamado pelo prédio quando a obra acaba.
+func ao_concluir(p: Predio) -> void:
+	var x0 := ORIGEM + p.cel.x * Num.CELULA
+	var z0 := ORIGEM + p.cel.y * Num.CELULA
+	var tipo_estr := 0 if (p.tipo == "muro" or p.tipo == "portao") else (1 if p.tipo == "modulo" else 2)
+	p.estr_id = sim.estrutura(x0, z0, x0 + p.tam.x * Num.CELULA, z0 + p.tam.y * Num.CELULA, p.vida_max, tipo_estr)
+	_por_estr[p.estr_id] = p
+	if p.tipo != "portao":
+		_solido(p, true)
+	if p.tipo == "extrator":
+		for j in jazidas:
+			if j["cel"] == p.cel:
+				j["extrator"] = p
+				p.jazida = j
+				(j["visual"] as Node3D).visible = false
+
+
+# ---------------------------------------------------------------- o laço
+
+func _process(delta: float) -> void:
+	if sim == null:
+		return
+	for id in sim.estruturas_caidas():
+		var p: Predio = _por_estr.get(id)
+		if p and is_instance_valid(p):
+			_ao_cair(p)
+	_obras(delta)
+	_imprimir_coletores(delta)
+	# os portões abrem para os coletores (o enxame não passa por eles de jeito nenhum)
+	var aberto := partida.fase == Partida.Fase.CALMA or not coletores_fora().is_empty()
+	for p in predios:
+		if p.tipo == "portao":
+			p.aberto = aberto
+
+
+func _ao_cair(p: Predio) -> void:
+	_por_estr.erase(p.estr_id)
+	caidos += 1
+	if p == modulo:
+		p.cair()
+		modulo_caiu.emit()
+		return
+	_tirar(p)
+	p.cair()
+	match p.tipo:
+		"muro", "portao":
+			noticia.emit("%s caiu" % p.nome().to_lower(), _direcao(p.centro()))
+		_:
+			noticia.emit("%s destruído" % p.nome().to_lower(), _direcao(p.centro()))
+
+
+## "a 34 m, ao norte do módulo"
+func _direcao(p: Vector3) -> String:
+	var d := p - modulo.centro()
+	var graus := fposmod(rad_to_deg(atan2(d.z, d.x)) + 90.0, 360.0)
+	var nomes := ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"]
+	return "a %d m, %s do módulo" % [roundi(Vector2(d.x, d.z).length()), "ao " + nomes[roundi(graus / 45.0) % 8]]
+
+
+## O drone voa até a primeira obra da fila e monta; sem obra, para em cima do módulo.
+func _obras(delta: float) -> void:
+	while not obras.is_empty() and (not is_instance_valid(obras[0]) or obras[0].pronto or obras[0].caido):
+		obras.pop_front()
+	var alvo := modulo.centro() + Vector3(0, 10.0, 0)
+	var obra: Predio = obras[0] if not obras.is_empty() else null
+	if obra:
+		alvo = obra.centro() + Vector3(0, Num.DRONE_ALTURA, 0)
+	var falta := alvo - _drone.global_position
+	var passo := Num.DRONE_VEL * delta
+	if falta.length() > passo:
+		_drone.global_position += falta.normalized() * passo
+	else:
+		_drone.global_position = alvo
+	_drone.rotation.y = lerp_angle(_drone.rotation.y, atan2(falta.x, falta.z), minf(1.0, delta * 4.0)) if falta.length() > 0.5 else _drone.rotation.y
+	_drone.position.y += sin(Time.get_ticks_msec() * 0.003) * 0.004
+	var montando := obra != null and falta.length() < 1.0
+	_feixe.visible = montando
+	if montando:
+		obra.avancar(delta)
+		var topo := obra.centro() + Vector3(0, 0.5, 0)
+		var meio_feixe := (_drone.global_position + topo) * 0.5
+		var comp := _drone.global_position.distance_to(topo)
+		_feixe.global_transform = Transform3D(Basis(), meio_feixe)
+		(_feixe.mesh as CylinderMesh).height = comp
+		_faisca_t -= delta
+		if _faisca_t <= 0.0:
+			_faisca_t = 0.35
+			EfeitosTiro.impacto_laser(self, topo + Vector3(randf_range(-0.6, 0.6), 0.0, randf_range(-0.6, 0.6)), Color(0.4, 0.85, 1.0), 0.4)
+		if obra.pronto:
+			Som.toque3d(self, "obra_pronta", obra.centro(), -12.0, 10.0, 80.0)
+
+
+func _imprimir_coletores(delta: float) -> void:
+	if fila_coletores <= 0:
+		_coletor_t = 0.0
+		return
+	_coletor_t += delta
+	if _coletor_t >= Num.COLETOR_OBRA:
+		_coletor_t = 0.0
+		fila_coletores -= 1
+		_novo_coletor()
+		noticia.emit("coletor %s pronto" % coletores[coletores.size() - 1].nome(), "")
+
+
+# ---------------------------------------------------------------- peças
+
+func _novo(tipo: String, c0: Vector2i, tam: Vector2i, pronto: bool) -> Predio:
+	var p := Predio.new()
+	add_child(p)
+	p.global_position = meio(c0, tam)
+	for j in range(c0.y, c0.y + tam.y):
+		for i in range(c0.x, c0.x + tam.x):
+			_ocupado[Vector2i(i, j)] = p
+	predios.append(p)
+	p.montar(tipo, c0, tam, self, pronto)
+	return p
+
+
+## Tira o prédio da grade, do enxame e das listas (ele mesmo some depois).
+func _tirar(p: Predio) -> void:
+	for j in range(p.cel.y, p.cel.y + p.tam.y):
+		for i in range(p.cel.x, p.cel.x + p.tam.x):
+			if _ocupado.get(Vector2i(i, j)) == p:
+				_ocupado.erase(Vector2i(i, j))
+	_solido(p, false)
+	if p.estr_id >= 0:
+		sim.remover_estrutura(p.estr_id)
+		_por_estr.erase(p.estr_id)
+	predios.erase(p)
+	obras.erase(p)
+	if p.tipo == "extrator" and not p.jazida.is_empty():
+		p.jazida["extrator"] = null
+		(p.jazida["visual"] as Node3D).visible = true
+
+
+func _solido(p: Predio, sim_: bool) -> void:
+	for j in range(p.cel.y, p.cel.y + p.tam.y):
+		for i in range(p.cel.x, p.cel.x + p.tam.x):
+			if _astar.is_in_boundsv(Vector2i(i, j)):
+				_astar.set_point_solid(Vector2i(i, j), sim_)
+
+
+func _novo_coletor() -> void:
+	coletores_feitos += 1
+	var c := Coletor.new()
+	c.base = self
+	c.numero = coletores_feitos
+	c.name = "Coletor%d" % c.numero
+	add_child(c)
+	c.global_position = porta_modulo()
+	c.entregou.connect(func(m: int) -> void:
+		partida.metal += m
+		metal_entregue += m)
+	c.morreu.connect(func(k: Coletor) -> void:
+		noticia.emit("coletor %s pego" % k.nome(), "o sinal apagou " + _direcao(k.global_position)))
+	coletores.append(c)
+
+
+## Uma jazida: um punhado de cristais de metal azulado, saindo do chão, na célula de canto `cel` (2 × 2).
+func _jazida(p: Vector3, estoque: int) -> void:
+	var c0 := cel(p)
+	var centro := meio(c0, Vector2i(2, 2))
+	var v := Node3D.new()
+	add_child(v)
+	v.global_position = centro
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.42, 0.55, 0.66)
+	mat.metallic = 0.9
+	mat.roughness = 0.25
+	mat.emission_enabled = true
+	mat.emission = Color(0.25, 0.55, 0.9)
+	mat.emission_energy_multiplier = 0.5
+	var rng := RandomNumberGenerator.new()
+	rng.seed = c0.x * 1000 + c0.y
+	var n := 5 + estoque / 500
+	for k in n:
+		var cristal := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		var h := rng.randf_range(0.6, 1.6) * (1.0 + estoque / 2000.0)
+		pm.size = Vector3(rng.randf_range(0.3, 0.6), h, rng.randf_range(0.3, 0.6))
+		cristal.mesh = pm
+		cristal.material_override = mat
+		cristal.position = Vector3(rng.randf_range(-1.3, 1.3), h * 0.4, rng.randf_range(-1.3, 1.3))
+		cristal.rotation = Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))
+		v.add_child(cristal)
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(0.4, 0.65, 1.0)
+	luz.light_energy = 0.6
+	luz.omni_range = 6.0
+	luz.position.y = 1.0
+	v.add_child(luz)
+	jazidas.append({"pos": centro, "cel": c0, "estoque": estoque, "max": estoque, "extrator": null, "visual": v})
+
+
+## O drone construtor: um corpo pequeno com quatro rotores e uma luz azul, e o feixe com que ele monta.
+func _montar_drone() -> void:
+	_drone = Node3D.new()
+	_drone.name = "DroneConstrutor"
+	add_child(_drone)
+	_drone.global_position = modulo.centro() + Vector3(0, 10.0, 0)
+	var corpo := StandardMaterial3D.new()
+	corpo.albedo_color = Color(0.85, 0.86, 0.88)
+	corpo.metallic = 0.5
+	corpo.roughness = 0.35
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.7, 0.25, 0.7)
+	mi.mesh = b
+	mi.material_override = corpo
+	_drone.add_child(mi)
+	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var r := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.28
+		cm.bottom_radius = 0.28
+		cm.height = 0.04
+		r.mesh = cm
+		r.material_override = corpo
+		r.position = Vector3(s.x * 0.5, 0.12, s.y * 0.5)
+		_drone.add_child(r)
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(0.4, 0.85, 1.0)
+	luz.omni_range = 5.0
+	luz.position.y = -0.3
+	_drone.add_child(luz)
+	_feixe = MeshInstance3D.new()
+	var fm := CylinderMesh.new()
+	fm.top_radius = 0.06
+	fm.bottom_radius = 0.18
+	fm.height = 6.0
+	fm.radial_segments = 8
+	_feixe.mesh = fm
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(0.4, 0.85, 1.0, 0.4)
+	fmat.emission_enabled = true
+	fmat.emission = Color(0.4, 0.85, 1.0)
+	fmat.emission_energy_multiplier = 2.0
+	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_feixe.material_override = fmat
+	_feixe.top_level = true
+	_feixe.visible = false
+	add_child(_feixe)
+
+
+# ---------------------------------------------------------------- a volta depois da derrota
+
+## O que está de pé agora (o começo de cada calma guarda isto).
+func retrato() -> Dictionary:
+	var lista := []
+	for p in predios:
+		if p == modulo or p.caido or not p.pronto:
+			continue
+		lista.append([p.tipo, p.cel.x, p.cel.y, p.tam.x, p.tam.y, p.vida, p.deposito])
+	var jz := []
+	for j in jazidas:
+		jz.append(int(j["estoque"]))
+	return {"predios": lista, "modulo": modulo.vida, "coletores": coletores_vivos(), "jazidas": jz, "feitos": coletores_feitos}
+
+
+## Desfaz tudo e remonta a base como no retrato, já pronta.
+func restaurar(r: Dictionary) -> void:
+	for p in predios.duplicate():
+		if p != modulo:
+			_tirar(p)
+			p.desmontar()
+	obras.clear()
+	if not is_instance_valid(modulo) or modulo.caido:
+		if is_instance_valid(modulo):
+			_tirar(modulo)
+			modulo.queue_free()
+		modulo = _novo("modulo", cel(Vector3(-4, 0, -4)), Vector2i(4, 4), true)
+	for c in coletores:
+		if is_instance_valid(c):
+			c.queue_free()
+	coletores.clear()
+	fila_coletores = 0
+	var jz: Array = r["jazidas"]
+	for k in jazidas.size():
+		jazidas[k]["estoque"] = int(jz[k])
+	for d: Array in r["predios"]:
+		var p := _novo(String(d[0]), Vector2i(int(d[1]), int(d[2])), Vector2i(int(d[3]), int(d[4])), true)
+		p.deposito = float(d[6])
+		sim.definir_vida_estrutura(p.estr_id, float(d[5]))
+	sim.definir_vida_estrutura(modulo.estr_id, float(r["modulo"]))
+	coletores_feitos = int(r["feitos"]) - int(r["coletores"])
+	for k in int(r["coletores"]):
+		_novo_coletor()

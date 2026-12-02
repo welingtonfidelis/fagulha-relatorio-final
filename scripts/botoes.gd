@@ -28,6 +28,7 @@ const ACOES := {
 	"scanner": [["dir"], ["k_t"]],
 	"menu": [["options"], ["k_esc"]],
 	"caderno": [["create"], ["k_m"]],
+	"drone": [["create"], ["k_m"]],
 	"medidor": [["l1", "r1"], ["k_f3"]],
 }
 

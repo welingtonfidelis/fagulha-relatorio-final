@@ -1,11 +1,18 @@
 class_name EnxameNo
 extends Node3D
 ## O enxame na cena (doc §20): guarda o `Enxame` (C++), roda o passo a 20 por segundo e desenha a cada quadro,
-## interpolando entre os passos. Três MultiMesh: os de perto (malha detalhada, com sombra), os de longe (malha
-## simples, sem sombra) e as carcaças.
+## interpolando entre os passos. Cada espécie tem três MultiMesh: os de perto (malha detalhada, com sombra), os
+## de longe (malha simples, sem sombra) e as carcaças.
+## As presas: o robô (a presa 0) e quem mais estiver em `presas` (os coletores, na Etapa 1). A esquiva do robô
+## sacode os saltadores grudados nele.
 
 const TICK := 0.05
 const PASSOS_MAX := 3  # passos por quadro, no máximo, para não afundar quando o quadro demora
+const CORREDOR := 0
+const SALTADOR := 1
+const ZUMBIDOR := 2
+const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
+const SACODE_DANO := 0.35  # o saltador tem 0,6 de vida: duas sacudidas matam
 
 ## O enxame da cena, para o tiro achar sem procurar na árvore.
 static var atual: EnxameNo
@@ -17,16 +24,21 @@ var dist_lod := 16.0  # o corredor tem 0,6 m: além disso a malha simples já ba
 
 ## A simulação em C++. `Object` para este script compilar mesmo se a extensão faltar (aí `montar` avisa).
 var sim: Object
-## Quem o enxame persegue e morde. Acima de `altura_voo` do chão, ninguém morde (doc §12.2).
+## Quem o enxame persegue e morde. Acima de `altura_voo` do chão, ninguém do chão morde (doc §12.2).
 var robo: Node3D
+var robo_ativo := true  # morto, o robô sai da lista (os insetos param de vir nele)
 var altura_voo := 1.5  # o robô tem 1,2 m; o inseto, uns 0,6 m de altura
+## As outras presas: nós com `raio_presa` (float) e `levar_mordida(dano)`. Quem tem `presa_ativa` falso fica de fora.
+var presas: Array[Node3D] = []
 var dano_robo := 0.0
 var dano_alvo := 0.0
+var saltos_muro := 0
+var sacudidos := 0  # testes
 
 var _acc := 0.0
-var _mm_perto: MultiMeshInstance3D
-var _mm_longe: MultiMeshInstance3D
-var _mm_carc: MultiMeshInstance3D
+var _vistas: Array[Node3D] = []  # as presas mandadas no último passo, na ordem (a 0 é o robô)
+var _esquiva_antes := false
+var _mm: Array[MultiMeshInstance3D] = []
 
 
 ## Monta o enxame sobre a grade do chão. `altura` recebe (x, z) e devolve a altura do chão ali.
@@ -45,10 +57,14 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 	sim.definir_chao(origem.x, origem.y, passo, nx, nz, alturas)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://scripts/enxame/inseto.gdshader")
-	_mm_perto = _multimesh(InsetoMalha.criar(InsetoMalha.PERTO), max_perto, mat, true)
-	_mm_longe = _multimesh(InsetoMalha.criar(InsetoMalha.LONGE), max_insetos, mat, false)
-	_mm_carc = _multimesh(InsetoMalha.criar(InsetoMalha.LONGE), max_carcacas, mat, false)
-	sim.ligar_desenho(_mm_perto.multimesh.get_rid(), _mm_longe.multimesh.get_rid(), _mm_carc.multimesh.get_rid(), dist_lod)
+	for esp in [CORREDOR, SALTADOR, ZUMBIDOR]:
+		var perto := _multimesh(InsetoMalha.criar(InsetoMalha.PERTO, esp), max_perto, mat, true)
+		var longe := _multimesh(InsetoMalha.criar(InsetoMalha.LONGE, esp), max_insetos, mat, false)
+		var carc := _multimesh(InsetoMalha.criar(InsetoMalha.LONGE, esp), max_carcacas, mat, false)
+		if esp == CORREDOR:
+			sim.ligar_desenho(perto.multimesh.get_rid(), longe.multimesh.get_rid(), carc.multimesh.get_rid(), dist_lod)
+		else:
+			sim.ligar_desenho_especie(esp, perto.multimesh.get_rid(), longe.multimesh.get_rid(), carc.multimesh.get_rid())
 	return true
 
 
@@ -67,27 +83,80 @@ func _multimesh(malha: Mesh, n: int, mat: Material, sombra: bool) -> MultiMeshIn
 	# O MultiMesh não sabe onde os insetos estão: a caixa cobre o mapa todo para não ser cortado.
 	mi.custom_aabb = AABB(Vector3(-4000, -500, -4000), Vector3(8000, 1000, 8000))
 	add_child(mi)
+	_mm.append(mi)
 	return mi
 
 
 func _process(delta: float) -> void:
 	if sim == null:
 		return
+	_sacudir()
 	_acc += delta
 	var passos := 0
 	while _acc >= TICK and passos < PASSOS_MAX:
-		if is_instance_valid(robo):
-			var p := robo.global_position
-			sim.definir_robo(p, p.y - sim.altura(p.x, p.z) > altura_voo)
+		_mandar_presas()
 		sim.passo(TICK)
-		dano_robo += sim.tirar_dano_robo()
+		var danos: PackedFloat32Array = sim.tirar_dano_presas()
+		for k in danos.size():
+			if danos[k] <= 0.0 or k >= _vistas.size():
+				continue
+			if k == 0:
+				dano_robo += danos[k]
+			elif is_instance_valid(_vistas[k]):
+				_vistas[k].call("levar_mordida", danos[k])
 		dano_alvo += sim.tirar_dano_alvo()
+		saltos_muro += sim.tirar_saltos_muro()
 		_acc -= TICK
 		passos += 1
 	if _acc > TICK:
 		_acc = 0.0
+	# de novo, com as posições deste quadro: quem está grudado é desenhado em cima delas
+	_mandar_presas()
 	var cam := get_viewport().get_camera_3d()
 	sim.desenhar(_acc / TICK, cam.global_position if cam else Vector3.ZERO)
+
+
+## As presas para o C++: o robô primeiro (longe de tudo se estiver morto) e depois as outras ativas.
+func _mandar_presas() -> void:
+	var pos := PackedVector3Array()
+	var raios := PackedFloat32Array()
+	var ar := PackedByteArray()
+	_vistas.clear()
+	if is_instance_valid(robo):
+		var p: Vector3 = robo.call("pos_suave") if robo.has_method("pos_suave") else robo.global_position
+		if not robo_ativo:
+			p = Vector3(1e5, -1000.0, 1e5)
+		pos.append(p)
+		raios.append(0.45)
+		ar.append(1 if (not robo_ativo or p.y - sim.altura(p.x, p.z) > altura_voo) else 0)
+		_vistas.append(robo)
+	for n in presas:
+		if pos.size() >= 32:
+			break
+		if not is_instance_valid(n) or not bool(n.get("presa_ativa")):
+			continue
+		pos.append(n.global_position)
+		raios.append(float(n.get("raio_presa")))
+		ar.append(0)
+		_vistas.append(n)
+	sim.definir_presas(pos, raios, ar)
+
+
+## A esquiva (no chão) e a manobra (no voo) sacodem quem está grudado no robô (doc §12.1).
+func _sacudir() -> void:
+	if not is_instance_valid(robo) or not "esquivando" in robo:
+		return
+	var agora := float(robo.get("esquivando")) > 0.0 or float(robo.get("manobra")) > 0.0
+	if agora and not _esquiva_antes:
+		var n: int = sim.sacudir(0, SACODE_FORCA, SACODE_DANO)
+		sacudidos += n
+	_esquiva_antes = agora
+
+
+## Larga todos os grudados no robô (ele morreu ou foi teleportado).
+func soltar_grudados() -> void:
+	if sim:
+		sim.sacudir(0, 3.0, 0.0)
 
 
 ## Os números para a tela de teste (doc §22, Etapa 0).
@@ -100,6 +169,7 @@ func numeros() -> Dictionary:
 		"mortos": sim.mortos(),
 		"perto": sim.desenhados_perto(),
 		"carcaças": sim.carcacas(),
+		"grudados": sim.presos(0),
 		"ms passo": snappedf(sim.ms_passo(), 0.01),
 		"ms desenho": snappedf(sim.ms_desenho(), 0.01),
 		"ms campo": snappedf(sim.ms_campo(), 0.01),

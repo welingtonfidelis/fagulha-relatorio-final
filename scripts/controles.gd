@@ -105,6 +105,10 @@ static func configurar() -> void:
 	_tecla("caderno", [KEY_M])
 	_botao("caderno", JOY_BUTTON_BACK)
 	_botao("caderno", JOY_BUTTON_TOUCHPAD)
+	# A visão do drone (Etapa 1): Create / M, e o touchpad. O caderno do Fagulha não existe aqui.
+	_tecla("drone", [KEY_M])
+	_botao("drone", JOY_BUTTON_BACK)
+	_botao("drone", JOY_BUTTON_TOUCHPAD)
 	# Pausa e medidor de desempenho. No controle, o medidor é L1 e R1 juntos por 2 s (`acorde`, o Hud conta).
 	_tecla("menu", [KEY_ESCAPE, KEY_TAB])
 	_botao("menu", JOY_BUTTON_START)
