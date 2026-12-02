@@ -1,10 +1,9 @@
 # Builds do jogo (doc §20.7): compila o enxame (GDExtension) para Linux, Windows e Mac e exporta o jogo para
-# Linux e Windows. Roda a cada push na main e pelo botão "Run workflow".
+# Linux e Windows. Só roda pelo botão "Run workflow" (aba Actions): as builds ficam para quando o jogo estiver
+# jogável (pedido do usuário, 2026-12-02), não a cada push.
 name: Builds
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 env:

@@ -721,9 +721,11 @@ em uns 30 s, cerca o robô e enche a base. Imprime a média de cada 5 s e fecha 
 
 ### 25.4 Falta
 
-- **O PC** (Ryzen 5 5500, RTX 3060 Ti, Bazzite): a build para Linux sai do GitHub Actions
-  (`.github/workflows/builds.yml`), que precisa do repositório no GitHub. No PC:
-  `./RelatorioFinal.x86_64 --disable-vsync -- --medir --horda=10000` e depois com 20000. Se 10 mil não
-  passarem de 60 fps, o plano muda (§22).
+- **O PC** (Ryzen 5 5500, RTX 3060 Ti, Bazzite), adiado. O repositório público
+  (github.com/welingtonfidelis/fagulha-relatorio-final) foi criado em 2026-12-02, mas as builds ficam para
+  quando o jogo estiver mais jogável: o `.github/workflows/builds.yml` só roda pelo botão "Run workflow" da aba
+  Actions. Com a build do Linux em mãos: `./RelatorioFinal.x86_64 --disable-vsync -- --medir --horda=10000` e
+  depois com 20000. Até lá, o risco da §23 ("o PC não segura a contagem") fica aberto: se 10 mil não
+  passarem de 60 fps no PC, o plano muda (§22).
 - Escolher se o robô fica com 1,2 m (os insetos da §12.1 já foram medidos contra ele) ou cresce para 2,6 m,
   o que pede uma passada no `ArmaduraVisual` e no `MelhoriasVisual`.
