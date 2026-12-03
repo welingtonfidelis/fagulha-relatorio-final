@@ -444,7 +444,7 @@ func _armas() -> void:
 	sim.soltar(14, _chao(6.0), 1.0, 0)
 	await _segundos(0.15)
 	Input.action_press("atirar")
-	await _segundos(1.0)
+	await _segundos(1.6)  # o guerreiro da §28 tem 8 de vida: o fogo leva quase um segundo
 	Input.action_release("atirar")
 	_ok(tiro.chamas_mortos > 0, "o lança-chamas não queimou nenhum inseto")
 	_ok(tiro.calor_chamas > 0.0, "o lança-chamas não esquentou")
@@ -532,7 +532,7 @@ func _marco() -> void:
 	ok = await _ate(func() -> bool: return pt.fase == Partida.Fase.HORDA, 60.0)
 	_ok(ok, "a horda não veio depois da sirene")
 	var maior := [0, 0, 0, 0, 0]
-	while pt.fase == Partida.Fase.HORDA and pt.tempo < Num.BANDOS * Num.BANDO_INTERVALO + 2.0:
+	while pt.fase == Partida.Fase.HORDA and pt.tempo < 3.0:  # a primeira onda leva todas as espécies
 		for e in 5:
 			maior[e] = maxi(maior[e], int(sim.vivos_especie(e)))
 		await get_tree().process_frame

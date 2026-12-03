@@ -1,6 +1,9 @@
-// O enxame (doc §20). Portado da ideia do Outpost 7 (posto-avancado/src/sim/swarm.ts): campo de fluxo até os
-// alvos, hash espacial para separar os vizinhos, fila de saída e carcaças. Aqui o robô e os coletores também
+// O enxame (doc §20 e §28). Portado da ideia do Outpost 7 (posto-avancado/src/sim/swarm.ts): campo de fluxo até
+// os alvos, hash espacial para separar os vizinhos, fila de saída e carcaças. Aqui o robô e os coletores também
 // são presas, os muros e prédios têm vida e são mordidos, o saltador gruda e o zumbidor voa (Etapa 1, doc §26).
+// Desde a §28 a horda vem em ondas: chega numa frente larga, espera fora do alcance das torres e investe junta;
+// em volta do robô só uns poucos atacam de cada vez, com o golpe armado à vista, e os outros cercam numa roda.
+// O desenho dos corpos (as patas por IK) fica no enxame_corpo.cpp.
 #include "enxame.h"
 
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -23,15 +26,18 @@ namespace {
 
 constexpr float PI_F = 3.14159265358979f;
 constexpr float SEM_CAMINHO = std::numeric_limits<float>::infinity();
-constexpr float ALCANCE_MORDIDA = 0.5f; // folga entre a borda do inseto e a da presa para morder
 constexpr float ALVO_PERTO = 3.0f; // a essa distância de um alvo sem estrutura, o inseto para e morde
-constexpr float INTERVALO_MORDIDA = 1.0f;
-constexpr int VIZINHOS_MAX = 12;
+constexpr float INTERVALO_GOLPE = 1.3f; // entre um golpe e o próximo
+constexpr float GOLPE_ARMA = 0.3f; // do começo do golpe (a foice sobe) até acertar: dá para esquivar
+constexpr int VIZINHOS_MAX = 16;
+constexpr float ONDA_JUNTA = 0.75f; // a onda investe com esse tanto esperando
+constexpr float ONDA_MAX = 150.0f; // ou depois disso, de qualquer jeito
+constexpr float ONDA_MIN = 10.0f; // mas espera pelo menos isso depois que o primeiro chega (dá tempo de ver)
 
 // Muros e prédios (doc §12.2, como no Outpost 7): cada mordida tira vida por segundo; só umas poucas cabem na
 // frente de cada célula. No caminho, a célula de estrutura custa mais quanto mais vida tem: o enxame acha o
 // ponto fraco sozinho.
-constexpr float MORDIDA_ESTR = 4.0f; // vida por segundo de cada mordida, vezes a mordida da espécie
+constexpr float MORDIDA_ESTR = 2.0f; // vida por segundo de cada mordida, vezes a mordida da espécie
 constexpr int VAGAS_MORDIDA = 3;
 constexpr float CUSTO_VIDA = 40.0f; // cada 40 de vida custa uma célula a mais de caminho
 constexpr float CAMPO_INTERVALO = 3.0f; // com vida mudando, o campo se refaz no máximo a cada tanto
@@ -42,7 +48,7 @@ constexpr float BOTE_TEMPO = 0.45f;
 constexpr float BOTE_VEL = 3.0f; // vezes a velocidade dele
 constexpr float BOTE_ALTURA = 0.9f;
 constexpr float BOTE_ESPERA = 3.0f;
-constexpr int PRESOS_MAX = 6; // grudados numa presa ao mesmo tempo
+constexpr int PRESOS_MAX = 3; // grudados numa presa ao mesmo tempo
 constexpr float INTERVALO_PRESO = 0.7f;
 constexpr float SALTO_TEMPO = 0.8f;
 constexpr float SALTO_ALTURA = 4.5f;
@@ -50,13 +56,16 @@ constexpr int SALTO_PILHA = 5; // quantos empurrando a célula do muro para o sa
 constexpr float TEMPO_TONTO = 1.2f;
 constexpr float GRAVIDADE = 20.0f;
 
-// Zumbidor: voa a uns 2,4 m, caça a presa até 120 m (quem voa chama mais) e não liga para muro.
-constexpr float ALTURA_VOO = 2.4f;
-constexpr float VOO_CACA = 120.0f;
+// Zumbidor: voa a uns 3 m, caça a presa até 45 m (quem voa chama mais) e não liga para muro.
+constexpr float ALTURA_VOO = 3.0f;
+constexpr float VOO_CACA = 45.0f;
 
-constexpr float CUSPE_ALCANCE = 8.0f; // o cuspidor para a esta distância e cospe
+// Cuspidor: fica longe da presa. Chegando a menos de CUSPE_PERTO, recua; até CUSPE_ALCANCE, para e cospe.
+constexpr float CUSPE_PERTO = 6.0f;
+constexpr float CUSPE_ALCANCE = 14.0f;
+constexpr float CUSPE_MURO = 9.0f; // vê o muro no caminho a até isso e cospe nele
 constexpr float CUSPE_INTERVALO = 2.4f;
-constexpr float CUSPE_DANO = 5.0f; // na presa (no robô, come a blindagem primeiro)
+constexpr float CUSPE_DANO = 8.0f; // na presa (no robô, come a blindagem primeiro)
 constexpr float CUSPE_DANO_ESTR = 30.0f; // em cada estrutura no respingo
 constexpr float CUSPE_G = 14.0f;
 constexpr float CUSPE_RESPINGO = 1.4f;
@@ -78,49 +87,40 @@ float ang_dif(float a, float b) {
 	return d;
 }
 
-// Um inseto no buffer do MultiMesh: girado em Y pelo rumo, com escala, cor e o dado livre do shader.
-inline void escrever(float *o, float x, float y, float z, float head, float s, float r, float g, float b, float c0, float c1, float c2, float c3) {
-	const float c = std::cos(head) * s;
-	const float sn = std::sin(head) * s;
-	o[0] = c;
-	o[1] = 0.0f;
-	o[2] = sn;
-	o[3] = x;
-	o[4] = 0.0f;
-	o[5] = s;
-	o[6] = 0.0f;
-	o[7] = y;
-	o[8] = -sn;
-	o[9] = 0.0f;
-	o[10] = c;
-	o[11] = z;
-	o[12] = r;
-	o[13] = g;
-	o[14] = b;
-	o[15] = 1.0f;
-	o[16] = c0;
-	o[17] = c1;
-	o[18] = c2;
-	o[19] = c3;
-}
-
 } // namespace
 
 Enxame::Enxame() {
-	// Doc §12.1, para o robô de 1,2 m. Vida, velocidade e mordida são os multiplicadores do Outpost 7.
-	especies_[CORREDOR] = { 1.0f, 6.0f, 0.3f, 0.5f, 1.0f, false, false }; // 0,6 m: a massa
-	especies_[SALTADOR] = { 0.6f, 7.8f, 0.32f, 0.58f, 0.8f, false, true }; // 0,7 m: bote, gruda, pula muro
-	especies_[ZUMBIDOR] = { 0.3f, 9.6f, 0.15f, 0.21f, 0.3f, true, false }; // 0,25 m: voa
-	// Estágio 2. O couraçado (1,6 m): blindado na frente, fraco atrás, abre brecha no muro. O cuspidor (1,2 m):
-	// para a 8 m e cospe ácido na presa ou no muro.
-	especies_[COURACADO] = { 3.0f, 3.3f, 0.7f, 1.35f, 2.0f, false, false };
+	// Doc §28: poucos e fortes. Vida em tiros de pistola; velocidade em m/s; mordida, o dano de cada golpe no
+	// robô (que tem 120 de vida). O raio, a escala e a altura do meio do corpo vêm do esqueleto (definir_corpo);
+	// os daqui valem para os testes sem corpo.
+	// { vida, vel, raio, escala, mordida, voa, salta }
+	especies_[CORREDOR] = { 8.0f, 7.0f, 0.62f, 0.8f, 6.0f, false, false }; // o guerreiro: foices, a massa
+	especies_[CORREDOR].centro = 0.8f;
+	especies_[CORREDOR].vagas = 3;
+	especies_[CORREDOR].cerco = 4.5f;
+	especies_[SALTADOR] = { 4.0f, 8.5f, 0.5f, 1.0f, 2.5f, false, true }; // bote, gruda, pula muro, flanqueia
+	especies_[SALTADOR].centro = 0.6f;
+	especies_[SALTADOR].flanco = 1.6f;
+	especies_[SALTADOR].caca = 1.3f;
+	especies_[ZUMBIDOR] = { 2.5f, 11.0f, 0.45f, 1.0f, 4.0f, true, false }; // voa: roda, mergulha, sobe
+	especies_[ZUMBIDOR].centro = 0.0f;
+	// Estágio 2. O couraçado: blindado na frente, fraco atrás, abre brecha no muro. O cuspidor: fica longe e
+	// cospe ácido na presa ou no muro.
+	especies_[COURACADO] = { 40.0f, 3.8f, 1.05f, 1.0f, 10.0f, false, false };
+	especies_[COURACADO].centro = 0.72f;
 	especies_[COURACADO].frente = 0.25f;
 	especies_[COURACADO].costas = 1.5f;
 	especies_[COURACADO].estr = 3.0f;
 	especies_[COURACADO].biomassa = 3.0f;
-	especies_[CUSPIDOR] = { 1.3f, 4.5f, 0.5f, 1.0f, 0.6f, false, false };
+	especies_[COURACADO].vagas = 2;
+	especies_[COURACADO].alcance = 0.8f;
+	especies_[COURACADO].cerco = 4.5f;
+	especies_[COURACADO].flanco = 0.6f;
+	especies_[CUSPIDOR] = { 10.0f, 5.0f, 0.6f, 1.0f, 3.0f, false, false };
+	especies_[CUSPIDOR].centro = 0.8f;
 	especies_[CUSPIDOR].cospe = true;
 	especies_[CUSPIDOR].biomassa = 2.0f;
+	especies_[CUSPIDOR].caca = 1.2f;
 	for (int e = 5; e < ESPECIES; e++) {
 		especies_[e] = especies_[CORREDOR];
 	}
@@ -128,23 +128,33 @@ Enxame::Enxame() {
 
 // ------------------------------------------------------------------ montagem
 
-void Enxame::configurar(int max_insetos, int max_perto, int max_carcacas) {
+void Enxame::configurar(int max_insetos, int max_carcacas) {
 	max_ = std::max(1, max_insetos);
-	cap_perto_ = std::clamp(max_perto, 0, max_);
 	cap_carc_ = std::max(0, max_carcacas);
-	for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offy_, &offz_ }) {
+	for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offy_, &offz_, &lado_, &pend_, &recuo_, &bate_ }) {
 		v->assign(max_, 0.0f);
 	}
-	for (auto *v : { &esp_, &vivo_, &est_, &presa_ }) {
+	for (auto *v : { &esp_, &vivo_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_ }) {
 		v->assign(max_, 0);
 	}
+	onda_.assign(max_, -1);
 	mord_cel_.assign(max_, -1);
 	hord_.assign(max_, 0);
 	hcel_.assign(max_, 0);
 	carc_.assign(cap_carc_, Carcaca{ 0, 0, 0, 0, 0, 0, 1e9f, 0 });
+	// o estado do desenho (os pés e a animação)
+	for (auto *v : { &pe_, &pde_, &ppara_ }) {
+		v->assign(size_t(max_) * PERNAS_MAX * 3, 0.0f);
+	}
+	pt_.assign(size_t(max_) * PERNAS_MAX, -1.0f);
+	pok_.assign(max_, 0);
+	for (auto *v : { &an_y_, &an_pit_, &an_rol_, &an_erg_, &an_olhar_, &an_bate_, &an_boca_ }) {
+		v->assign(max_, 0.0f);
+	}
 	n_ = vivos_ = 0;
 	carc_prox_ = carc_ativas_ = 0;
-	grupos_.clear();
+	ondas_.clear();
+	onda_atual_ = -1;
 }
 
 void Enxame::definir_chao(float origem_x, float origem_z, float passo, int nx, int nz, const PackedFloat32Array &alturas) {
@@ -341,7 +351,77 @@ void Enxame::soltar(int quantidade, const Vector3 &centro, float raio, int espec
 	if (quantidade <= 0) {
 		return;
 	}
-	fila_.push_back({ quantidade, centro, raio, std::clamp(especie, 0, ESPECIES - 1) });
+	Ordem o{ quantidade, centro, raio, std::clamp(especie, 0, ESPECIES - 1) };
+	fila_.push_back(o);
+}
+
+// Uma onda nova, vinda de `de`: os `soltar_frente` seguintes entram nela.
+int Enxame::nova_onda(const Vector3 &de) {
+	Onda o;
+	o.de = de;
+	const Vector3 c = alvos_.empty() ? Vector3() : alvos_[0];
+	o.ang = std::atan2(de.x - c.x, de.z - c.z);
+	ondas_.push_back(o);
+	onda_atual_ = int(ondas_.size()) - 1;
+	return onda_atual_;
+}
+
+// A frente da onda: `quantidade` insetos espalhados de -largura/2 a +largura/2 na direção `lateral`, a partir de
+// `centro`, e até `fundo` para trás (para longe da base). O lugar de cada um na frente decide para que lado do
+// arco de espera ele vai: a onda chega e abre em volta da base.
+void Enxame::soltar_frente(int quantidade, const Vector3 &centro, const Vector3 &lateral, float largura, float fundo, int especie) {
+	if (quantidade <= 0) {
+		return;
+	}
+	Ordem o{ quantidade, centro, 0.0f, std::clamp(especie, 0, ESPECIES - 1) };
+	o.onda = onda_atual_;
+	Vector3 l(lateral.x, 0.0f, lateral.z);
+	o.lateral = l.length_squared() > 1e-6f ? l.normalized() : Vector3(1.0f, 0.0f, 0.0f);
+	o.largura = std::max(0.0f, largura);
+	o.fundo = std::max(0.0f, fundo);
+	fila_.push_back(o);
+}
+
+int Enxame::onda_estado(int onda) const {
+	if (onda < 0 || onda >= int(ondas_.size())) {
+		return -1;
+	}
+	const Onda &o = ondas_[onda];
+	if (o.investe) {
+		return 2;
+	}
+	return o.t_chegou >= 0.0f ? 1 : 0;
+}
+
+// A onda investe agora (-1: todas).
+void Enxame::investir(int onda) {
+	for (int k = 0; k < int(ondas_.size()); k++) {
+		if (onda < 0 || k == onda) {
+			ondas_[k].investe = true;
+		}
+	}
+}
+
+void Enxame::definir_espera(float distancia, float tempo_max) {
+	espera_dist_ = std::max(0.0f, distancia);
+	espera_max_ = std::max(0.0f, tempo_max);
+}
+
+int Enxame::esperando() const {
+	int t = 0;
+	for (int i = 0; i < n_; i++) {
+		if (vivo_[i] && modo_[i] == ESPERA) {
+			t++;
+		}
+	}
+	return t;
+}
+
+int Enxame::atacantes(int presa) const {
+	if (presa < 0 || presa >= PRESAS_MAX) {
+		return 0;
+	}
+	return atac_n_[presa];
 }
 
 void Enxame::limpar() {
@@ -360,6 +440,11 @@ void Enxame::limpar() {
 	respingos_.clear();
 	dano_alvo_ = 0.0f;
 	saltos_muro_ = 0;
+	ondas_.clear();
+	onda_atual_ = -1;
+	for (int p = 0; p < PRESAS_MAX; p++) {
+		atac_n_[p] = 0;
+	}
 }
 
 // A horda desiste: quem está vivo larga tudo e volta para `ponto`, onde some (sem carcaça). A fila que ainda
@@ -597,6 +682,9 @@ void Enxame::ferir(int i, float dano) {
 	}
 	vida_[i] -= dano;
 	golpe_[i] = 1.0f;
+	if (modo_[i] != INVESTE && onda_[i] >= 0 && size_t(onda_[i]) < ondas_.size()) {
+		ondas_[onda_[i]].provocada = true; // mexeram com a onda antes da hora: ela investe
+	}
 	if (vida_[i] > 0.0f) {
 		return;
 	}
@@ -609,7 +697,7 @@ void Enxame::ferir(int i, float dano) {
 			carc_ativas_++;
 		}
 		// Quem voava, pulava ou estava grudado cai no chão.
-		c = { px_[i], altura(px_[i], pz_[i]), pz_[i], head_[i], esc_[i] * especies_[esp_[i]].escala, tom_[i], 0.0f, esp_[i] };
+		c = { px_[i], altura(px_[i], pz_[i]), pz_[i], head_[i], esc_[i], tom_[i], 0.0f, esp_[i] };
 		carc_prox_ = (carc_prox_ + 1) % cap_carc_;
 	}
 }
@@ -629,12 +717,18 @@ void Enxame::compactar() {
 			continue;
 		}
 		if (w != r) {
-			for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offy_, &offz_ }) {
+			for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offy_, &offz_, &lado_, &pend_, &recuo_, &bate_, &an_y_, &an_pit_, &an_rol_, &an_erg_, &an_olhar_, &an_bate_, &an_boca_ }) {
 				(*v)[w] = (*v)[r];
 			}
-			esp_[w] = esp_[r];
-			est_[w] = est_[r];
-			presa_[w] = presa_[r];
+			for (auto *v : { &esp_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &pok_ }) {
+				(*v)[w] = (*v)[r];
+			}
+			onda_[w] = onda_[r];
+			const size_t k3 = size_t(PERNAS_MAX) * 3;
+			std::memcpy(&pe_[w * k3], &pe_[r * k3], sizeof(float) * k3);
+			std::memcpy(&pde_[w * k3], &pde_[r * k3], sizeof(float) * k3);
+			std::memcpy(&ppara_[w * k3], &ppara_[r * k3], sizeof(float) * k3);
+			std::memcpy(&pt_[w * PERNAS_MAX], &pt_[r * PERNAS_MAX], sizeof(float) * PERNAS_MAX);
 			vivo_[w] = 1;
 		}
 		w++;
@@ -643,6 +737,65 @@ void Enxame::compactar() {
 		vivo_[r] = 0;
 	}
 	n_ = w;
+}
+
+// Até onde vão as estruturas, a partir do módulo: o arco de espera fica além disso.
+void Enxame::medir_base() {
+	if (alvos_.empty()) {
+		return;
+	}
+	const Vector3 c = alvos_[0];
+	float r = 6.0f;
+	for (const Estrutura &s : estruturas_) {
+		if (!s.viva) {
+			continue;
+		}
+		for (int k = 0; k < 4; k++) {
+			const float x = gx0_ + float((k & 1) ? s.i1 + 1 : s.i0) * gp_;
+			const float z = gz0_ + float((k & 2) ? s.j1 + 1 : s.j0) * gp_;
+			r = std::max(r, std::sqrt((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z)));
+		}
+	}
+	raio_base_ = r;
+}
+
+// O andamento das ondas: quantos vivem e quantos esperam; a onda investe com quase todos esperando, com o tempo
+// de espera esgotado, cansada de esperar ou provocada.
+void Enxame::cuidar_ondas(float dt) {
+	const int no = int(ondas_.size());
+	if (no == 0) {
+		return;
+	}
+	for (Onda &o : ondas_) {
+		o.vivos = o.esperando = 0;
+	}
+	for (int i = 0; i < n_; i++) {
+		const int k = onda_[i];
+		if (!vivo_[i] || k < 0 || k >= no) {
+			continue;
+		}
+		ondas_[k].vivos++;
+		if (modo_[i] == ESPERA) {
+			ondas_[k].esperando++;
+		}
+	}
+	for (const Ordem &f : fila_) {
+		if (f.onda >= 0 && f.onda < no) {
+			ondas_[f.onda].vivos += f.resta;
+		}
+	}
+	for (Onda &o : ondas_) {
+		if (o.investe) {
+			continue;
+		}
+		o.t += dt;
+		if (o.esperando > 0 && o.t_chegou < 0.0f) {
+			o.t_chegou = o.t;
+		}
+		if (o.provocada || o.t > ONDA_MAX || (o.vivos > 0 && o.esperando >= ONDA_JUNTA * o.vivos && o.t - o.t_chegou >= ONDA_MIN) || (o.t_chegou >= 0.0f && o.t - o.t_chegou > espera_max_)) {
+			o.investe = true;
+		}
+	}
 }
 
 // ------------------------------------------------------------------ simulação
@@ -654,20 +807,50 @@ void Enxame::passo(float dt) {
 	const double t0 = agora_ms();
 	campo_t_ += dt;
 	if (campo_sujo_ || (vida_mudou_ && campo_t_ >= CAMPO_INTERVALO)) {
+		const bool mudou = campo_sujo_;
 		calcular_campo();
 		campo_t_ = 0.0f;
 		vida_mudou_ = false;
+		if (mudou) {
+			medir_base();
+		}
 	}
 	compactar();
 
-	// Fila de saída: entra quem cabe.
+	// Fila de saída: entra quem cabe. Na frente de uma onda, cada um tem o lugar dele (o `lado_`); solto à toa,
+	// um lado qualquer.
 	int cota = por_passo_;
+	const Vector3 base = alvos_.empty() ? Vector3() : alvos_[0];
 	for (auto &o : fila_) {
 		while (o.resta > 0 && cota > 0 && n_ < max_) {
-			const float a = sorte() * 2.0f * PI_F;
-			const float r = std::sqrt(sorte()) * o.raio;
-			float x = o.centro.x + std::cos(a) * r;
-			float z = o.centro.z + std::sin(a) * r;
+			float x = o.centro.x, z = o.centro.z, lado = 0.0f;
+			for (int tenta = 0; tenta < 6; tenta++) {
+				if (o.largura <= 0.0f) {
+					break;
+				}
+				const float u = sorte() * 2.0f - 1.0f;
+				Vector3 tras(o.centro.x - base.x, 0.0f, o.centro.z - base.z);
+				tras = tras.length_squared() > 1e-6f ? tras.normalized() : Vector3(0.0f, 0.0f, -1.0f);
+				const float f = sorte() * o.fundo;
+				x = o.centro.x + o.lateral.x * u * o.largura * 0.5f + tras.x * f;
+				z = o.centro.z + o.lateral.z * u * o.largura * 0.5f + tras.z * f;
+				// o lado no arco: visto da base, onde ele está na frente (as pontas da frente são -1 e +1)
+				const float ang = std::atan2(x - base.x, z - base.z);
+				const float meio = std::atan2(o.centro.x - base.x, o.centro.z - base.z);
+				const float dist = std::max(1.0f, Vector2(o.centro.x - base.x, o.centro.z - base.z).length());
+				const float meia = std::max(0.05f, std::atan2(o.largura * 0.5f, dist));
+				lado = std::clamp(ang_dif(meio, ang) / meia + (sorte() - 0.5f) * 0.2f, -1.0f, 1.0f);
+				if (!bloqueado(x, z)) {
+					break; // senão, outro ponto da frente
+				}
+			}
+			if (o.largura <= 0.0f) {
+				const float a = sorte() * 2.0f * PI_F;
+				const float r = std::sqrt(sorte()) * o.raio;
+				x = o.centro.x + std::cos(a) * r;
+				z = o.centro.z + std::sin(a) * r;
+				lado = sorte() * 2.0f - 1.0f;
+			}
 			if (bloqueado(x, z)) {
 				x = o.centro.x;
 				z = o.centro.z;
@@ -678,20 +861,27 @@ void Enxame::passo(float dt) {
 			pz_[i] = oz_[i] = z;
 			py_[i] = oy_[i] = altura(x, z) + (e.voa ? ALTURA_VOO * (0.7f + 0.6f * sorte()) : 0.0f);
 			vx_[i] = vy_[i] = vz_[i] = 0.0f;
-			head_[i] = ohead_[i] = sorte() * 2.0f * PI_F;
+			head_[i] = ohead_[i] = std::atan2(base.x - x, base.z - z) + (sorte() - 0.5f) * 0.6f;
 			fase_[i] = ofase_[i] = sorte();
 			esp_[i] = uint8_t(o.esp);
 			vida_[i] = e.vida;
 			golpe_[i] = 0.0f;
-			mord_[i] = sorte() * INTERVALO_MORDIDA;
+			mord_[i] = sorte() * INTERVALO_GOLPE;
 			tom_[i] = sorte();
-			esc_[i] = 0.9f + 0.25f * sorte();
+			esc_[i] = 0.92f + 0.16f * sorte();
 			est_[i] = ANDA;
 			t_est_[i] = 0.0f;
 			espera_[i] = sorte() * BOTE_ESPERA;
 			presa_[i] = 0;
 			offx_[i] = offy_[i] = offz_[i] = 0.0f;
 			mord_cel_[i] = -1;
+			lado_[i] = lado;
+			onda_[i] = int16_t(o.onda);
+			modo_[i] = o.onda >= 0 ? CHEGA : INVESTE;
+			atac_[i] = golpes_[i] = voo_[i] = 0;
+			pend_[i] = recuo_[i] = bate_[i] = 0.0f;
+			pok_[i] = 0;
+			an_erg_[i] = an_bate_[i] = an_olhar_[i] = an_boca_[i] = 0.0f;
 			vivo_[i] = 1;
 			vivos_++;
 			o.resta--;
@@ -713,11 +903,19 @@ void Enxame::passo(float dt) {
 	for (int p = 0; p < PRESAS_MAX; p++) {
 		presos_n_[p] = 0;
 	}
+	for (int p = 0; p < PRESAS_MAX; p++) {
+		atac_n_[p] = 0;
+	}
 	for (int i = 0; i < n_; i++) {
 		if (vivo_[i] && est_[i] == PRESO && presa_[i] < PRESAS_MAX) {
 			presos_n_[presa_[i]]++;
 		}
+		// quem tem a vez de atacar uma presa (os outros cercam)
+		if (vivo_[i] && atac_[i] && presa_[i] < PRESAS_MAX) {
+			atac_n_[presa_[i]]++;
+		}
 	}
+	cuidar_ondas(dt);
 
 	// O movimento roda em lotes nas threads da Godot. Cada inseto lê os vizinhos na posição do tick anterior
 	// (ox_, oz_) e escreve só a própria vaga, então os lotes não se pisam.
@@ -790,9 +988,6 @@ void Enxame::mover_lote(int lote) {
 	const float dt = tick_dt_;
 	const int ini = int(int64_t(n_) * lote / lotes_);
 	const int fim = int(int64_t(n_) * (lote + 1) / lotes_);
-	const float alcance2_persegue = persegue_ * persegue_;
-	const float acel = std::min(1.0f, 6.0f * dt);
-	const float vira = std::min(1.0f, 10.0f * dt);
 	float *dano_presa = dano_presa_lote_[lote];
 	std::vector<Cuspe> &pedidos = pedidos_lote_[lote];
 	pedidos.clear();
@@ -804,8 +999,6 @@ void Enxame::mover_lote(int lote) {
 			continue;
 		}
 		const Especie &e = especies_[esp_[i]];
-		const float raio = e.raio * esc_[i];
-		const float vel = e.vel * (0.85f + 0.3f * tom_[i]);
 		const float x = ox_[i], y = oy_[i], z = oz_[i];
 		mord_[i] = std::max(0.0f, mord_[i] - dt);
 		golpe_[i] = std::max(0.0f, golpe_[i] - dt * 4.0f);
@@ -825,6 +1018,7 @@ void Enxame::mover_lote(int lote) {
 				fase_[i] = ofase_[i] + 1.5f * dt;
 				if (mord_[i] <= 0.0f) {
 					dano_presa[p] += e.mordida;
+					bate_[i] = 1.0f;
 					mord_[i] = INTERVALO_PRESO * (0.8f + 0.4f * ruido(i, 4));
 				}
 				continue;
@@ -865,7 +1059,7 @@ void Enxame::mover_lote(int lote) {
 			continue;
 		}
 
-		// ---- saltador pulando o muro ----
+		// ---- pulando o muro ----
 		if (est_[i] == SALTO_MURO) {
 			const float f = std::min(1.0f, t_est_[i] / SALTO_TEMPO);
 			float nx = x + vx_[i] * dt, nz = z + vz_[i] * dt;
@@ -887,336 +1081,54 @@ void Enxame::mover_lote(int lote) {
 			continue;
 		}
 
-		// ---- quem voa (zumbidor) ----
+		if (onda_[i] >= 0 && modo_[i] != INVESTE && size_t(onda_[i]) < ondas_.size() && ondas_[onda_[i]].investe) {
+			modo_[i] = INVESTE;
+		}
 		if (e.voa) {
-			const float chao = altura(x, z);
-			const float balanco = 0.4f * std::sin((fase_[i] + tom_[i]) * 2.3f);
-			float tx = x, tz = z, ty = chao + ALTURA_VOO + balanco;
-			int alvo_p = -1;
-			bool mordendo = false;
-			if (est_[i] == RECUA) {
-				tx = recua_.x;
-				tz = recua_.z;
-			} else {
-				// A presa mais perto; quem está no ar conta como duas vezes mais perto.
-				float melhor = VOO_CACA * VOO_CACA;
-				for (int p = 0; p < n_presas_; p++) {
-					const float rx = presas_[p].pos.x - x, rz = presas_[p].pos.z - z;
-					float d2 = rx * rx + rz * rz;
-					if (presas_[p].ar) {
-						d2 *= 0.25f;
-					}
-					if (d2 < melhor) {
-						melhor = d2;
-						alvo_p = p;
-					}
-				}
-				if (alvo_p >= 0) {
-					const Presa &pr = presas_[alvo_p];
-					tx = pr.pos.x;
-					tz = pr.pos.z;
-					const float rx = tx - x, rz = tz - z;
-					const float dh = std::sqrt(rx * rx + rz * rz);
-					const float cy = pr.pos.y + 0.6f; // o meio do corpo
-					if (dh < 8.0f) {
-						ty = cy + 0.3f * balanco;
-					}
-					const float dy = (y + 0.45f * e.escala * esc_[i]) - cy;
-					const float lim = raio + pr.raio + ALCANCE_MORDIDA;
-					if (dh * dh + dy * dy <= lim * lim) {
-						mordendo = true;
-						if (mord_[i] <= 0.0f) {
-							dano_presa[alvo_p] += e.mordida;
-							mord_[i] = INTERVALO_MORDIDA * (0.8f + 0.4f * ruido(i, 1));
-						}
-					}
-				} else if (!alvos_.empty()) {
-					tx = alvos_[0].x;
-					tz = alvos_[0].z;
-					const float rx = tx - x, rz = tz - z;
-					if (rx * rx + rz * rz < 36.0f) {
-						// Em cima do módulo: desce e morde a estrutura dele (ou o alvo, sem estrutura).
-						mordendo = true;
-						const int c = estrutura_em(tx, tz);
-						if (c >= 0) {
-							mord_cel_[i] = c;
-						} else if (mord_[i] <= 0.0f) {
-							dano_alvo += e.mordida;
-							mord_[i] = INTERVALO_MORDIDA * (0.8f + 0.4f * ruido(i, 2));
-						}
-						ty = alvos_[0].y + 7.0f + balanco;
-					}
-				}
-			}
-			float dx = tx - x, dz = tz - z;
-			const float l = std::sqrt(dx * dx + dz * dz);
-			if (l > 1e-3f) {
-				dx /= l;
-				dz /= l;
-			} else {
-				dx = dz = 0.0f;
-			}
-			// Nuvem, não fila: um vaivém de lado.
-			const float lado = 0.45f * std::sin(t_est_[i] * 2.1f + tom_[i] * 6.28f);
-			const float qx = dx - dz * lado, qz = dz + dx * lado;
-			const float quer = mordendo ? vel * 0.15f : vel;
-			float vx = vx_[i] + (qx * quer - vx_[i]) * acel;
-			float vz = vz_[i] + (qz * quer - vz_[i]) * acel;
-			// Separação só entre quem voa.
-			float sx = 0.0f, sz = 0.0f;
-			int vistos = 0;
-			const int hc = hcel_[i];
-			const int hi = hc % hnx_, hj = hc / hnx_;
-			for (int j = std::max(0, hj - 1); j <= std::min(hnz_ - 1, hj + 1) && vistos < VIZINHOS_MAX; j++) {
-				for (int k = std::max(0, hi - 1); k <= std::min(hnx_ - 1, hi + 1) && vistos < VIZINHOS_MAX; k++) {
-					const int c = j * hnx_ + k;
-					for (int q = hini_[c]; q < hini_[c + 1] && vistos < VIZINHOS_MAX; q++) {
-						const int o = hord_[q];
-						if (o == i || !vivo_[o] || !especies_[esp_[o]].voa) {
-							continue;
-						}
-						const float ox = x - ox_[o], oz = z - oz_[o];
-						const float soma = (raio + especies_[esp_[o]].raio * esc_[o]) * 1.6f;
-						const float d2 = ox * ox + oz * oz;
-						if (d2 >= soma * soma) {
-							continue;
-						}
-						vistos++;
-						if (d2 > 1e-8f) {
-							const float d = std::sqrt(d2);
-							sx += ox * (soma - d) / d;
-							sz += oz * (soma - d) / d;
-						}
-					}
-				}
-			}
-			const float nx = x + vx * dt + sx * 0.5f;
-			const float nz = z + vz * dt + sz * 0.5f;
-			const float sobe = 6.0f * dt;
-			const float ny = std::max(altura(nx, nz) + 0.3f, y + std::clamp(ty - y, -sobe, sobe));
-			px_[i] = nx;
-			py_[i] = ny;
-			pz_[i] = nz;
-			vx_[i] = vx;
-			vz_[i] = vz;
-			if (vx * vx + vz * vz > 0.25f) {
-				head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(vx, vz)) * vira;
-			} else if (alvo_p >= 0) {
-				head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(tx - nx, tz - nz)) * vira;
-			}
-			fase_[i] = ofase_[i] + 3.0f * dt;
-			continue;
-		}
-
-		// ---- no chão: corredor e saltador ----
-		float dx = 0.0f, dz = 0.0f;
-		bool mordendo = false;
-		int alvo_p = -1;
-		if (est_[i] == BOTE) {
-			// O bote: rápido, num arco, até a presa. Encostando nela, gruda (se houver vaga).
-			const int p = presa_[i];
-			const float f = std::min(1.0f, t_est_[i] / BOTE_TEMPO);
-			if (p < n_presas_) {
-				const Presa &pr = presas_[p];
-				const float rx = pr.pos.x - x, rz = pr.pos.z - z;
-				const float dh = std::sqrt(rx * rx + rz * rz);
-				if (dh <= raio + pr.raio + 0.35f && std::fabs(y - pr.pos.y) < 1.8f) {
-					if (presos_n_[p] < PRESOS_MAX) {
-						const float a = std::atan2(x - pr.pos.x, z - pr.pos.z) + (ruido(i, 6) - 0.5f) * 0.8f;
-						const float r = pr.raio + raio * 0.3f;
-						est_[i] = PRESO;
-						t_est_[i] = 0.0f;
-						offx_[i] = std::sin(a) * r;
-						offz_[i] = std::cos(a) * r;
-						offy_[i] = 0.25f + 0.55f * ruido(i, 5);
-						px_[i] = pr.pos.x + offx_[i];
-						py_[i] = pr.pos.y + offy_[i];
-						pz_[i] = pr.pos.z + offz_[i];
-						head_[i] = std::atan2(-offx_[i], -offz_[i]);
-						fase_[i] = ofase_[i];
-						vx_[i] = vz_[i] = 0.0f;
-						continue;
-					}
-					// Sem vaga: uma mordida só, e acaba o bote.
-					dano_presa[p] += e.mordida;
-					est_[i] = ANDA;
-					t_est_[i] = 0.0f;
-					espera_[i] = BOTE_ESPERA;
-				} else if (dh > 1e-3f) {
-					vx_[i] = rx / dh * vel * BOTE_VEL;
-					vz_[i] = rz / dh * vel * BOTE_VEL;
-				}
-			}
-			if (est_[i] == BOTE) {
-				float nx = x + vx_[i] * dt, nz = z + vz_[i] * dt;
-				if (bloqueado(nx, nz) && !bloqueado(x, z)) {
-					nx = x;
-					nz = z;
-				}
-				px_[i] = nx;
-				pz_[i] = nz;
-				py_[i] = altura(nx, nz) + BOTE_ALTURA * 4.0f * f * (1.0f - f);
-				head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(vx_[i], vz_[i])) * vira;
-				fase_[i] = ofase_[i] + 0.2f * dt;
-				if (f >= 1.0f) {
-					est_[i] = ANDA;
-					t_est_[i] = 0.0f;
-					espera_[i] = BOTE_ESPERA;
-					vx_[i] *= 0.4f;
-					vz_[i] *= 0.4f;
-				}
-				continue;
-			}
-		}
-		if (est_[i] == RECUA) {
-			const float rx = recua_.x - x, rz = recua_.z - z;
-			const float l = std::sqrt(rx * rx + rz * rz);
-			if (l > 1e-3f) {
-				dx = rx / l;
-				dz = rz / l;
-			}
+			mover_voo(i, dt, dano_presa, dano_alvo);
 		} else {
-			// Perto de uma presa, vai direto nela (a mais perto ao alcance).
-			float melhor = alcance2_persegue;
-			for (int p = 0; p < n_presas_; p++) {
-				const float rx = presas_[p].pos.x - x, rz = presas_[p].pos.z - z;
-				const float d2 = rx * rx + rz * rz;
-				if (d2 < melhor) {
-					melhor = d2;
-					alvo_p = p;
-				}
-			}
-			if (alvo_p >= 0) {
-				const Presa &pr = presas_[alvo_p];
-				const float rx = pr.pos.x - x, rz = pr.pos.z - z;
-				const float d = std::sqrt(melhor);
-				if (d <= raio + pr.raio + ALCANCE_MORDIDA) {
-					mordendo = true;
-					// Acima do chão (voando), ninguém do chão morde (doc §12.2).
-					if (!pr.ar && mord_[i] <= 0.0f) {
-						dano_presa[alvo_p] += e.mordida;
-						mord_[i] = INTERVALO_MORDIDA * (0.8f + 0.4f * ruido(i, 1));
-					}
-				} else if (e.salta && espera_[i] <= 0.0f && d < BOTE_ALCANCE && pr.pos.y - altura(pr.pos.x, pr.pos.z) < 2.5f && presos_n_[alvo_p] < PRESOS_MAX) {
-					est_[i] = BOTE;
-					t_est_[i] = 0.0f;
-					presa_[i] = uint8_t(alvo_p);
-					vx_[i] = rx / d * vel * BOTE_VEL;
-					vz_[i] = rz / d * vel * BOTE_VEL;
-				}
-				if (d > 1e-3f) {
-					dx = rx / d;
-					dz = rz / d;
-				}
-				// O cuspidor para a 8 m da presa e cospe (quem está no ar também leva).
-				if (e.cospe && !mordendo && d < CUSPE_ALCANCE) {
-					mordendo = true;
-					if (espera_[i] <= 0.0f) {
-						lancar_cuspe(Vector3(x, y + 0.8f * e.escala * esc_[i], z), pr.pos + Vector3(0.0f, 0.6f, 0.0f), pedidos);
-						espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7));
-					}
-				}
-			}
-			if (!mordendo && dx == 0.0f && dz == 0.0f) {
-				const int c = celula(x, z);
-				if (c >= 0 && dist_[c] < ALVO_PERTO / gp_ && estr_[c] < 0) {
-					mordendo = true;
-					if (mord_[i] <= 0.0f) {
-						dano_alvo += e.mordida;
-						mord_[i] = INTERVALO_MORDIDA * (0.8f + 0.4f * ruido(i, 2));
-					}
-				} else {
-					amostrar_campo(x, z, dx, dz);
-					if (dx == 0.0f && dz == 0.0f && !alvos_.empty()) {
-						// Fora do campo (sem caminho): reto para o primeiro alvo.
-						const float ax = alvos_[0].x - x, az = alvos_[0].z - z;
-						const float l = std::sqrt(ax * ax + az * az);
-						if (l > 1e-3f) {
-							dx = ax / l;
-							dz = az / l;
-						}
-					}
-				}
-			}
+			mover_chao(i, dt, dano_presa, dano_alvo, saltos, pedidos);
 		}
-		// O cuspidor vê uma estrutura a até 8 m no caminho: para e cospe nela.
-		if (e.cospe && !mordendo && alvo_p < 0 && est_[i] == ANDA && (dx != 0.0f || dz != 0.0f)) {
-			for (int k = 1; k <= int(CUSPE_ALCANCE / gp_); k++) {
-				const int cs = estrutura_em(x + dx * gp_ * k, z + dz * gp_ * k);
-				if (cs < 0) {
+	}
+	dano_alvo_lote_[lote] = dano_alvo;
+	saltos_lote_[lote] = saltos;
+}
+
+// O ponto do inseto no arco de espera: do lado de onde a onda veio, aberto para os lados pelo `lado_` dele,
+// a `espera_dist_` além do raio da base (fora do alcance das torres do muro).
+void Enxame::ponto_espera(int i, float &x, float &z) const {
+	const Onda &o = ondas_[onda_[i]];
+	const Vector3 c = alvos_.empty() ? o.de : alvos_[0];
+	const float ang = o.ang + lado_[i] * 0.95f * especies_[esp_[i]].flanco;
+	const float r = raio_base_ + espera_dist_ + (tom_[i] - 0.5f) * 9.0f;
+	x = c.x + std::sin(ang) * r;
+	z = c.z + std::cos(ang) * r;
+}
+
+// Os vizinhos: `sx, sz` empurram para fora de quem encosta; `lado` diz para que lado desviar de quem está na
+// frente, no caminho (dx, dz). Desviar em vez de esperar atrás é o que desfaz a fila: a multidão se espalha.
+void Enxame::separar(int i, float x, float z, float raio, float dx, float dz, float &sx, float &sz, float &lado) const {
+	sx = sz = lado = 0.0f;
+	int vistos = 0;
+	const int hc = hcel_[i];
+	const int hi = hc % hnx_, hj = hc / hnx_;
+	const bool anda = dx != 0.0f || dz != 0.0f;
+	for (int j = std::max(0, hj - 1); j <= std::min(hnz_ - 1, hj + 1) && vistos < VIZINHOS_MAX; j++) {
+		for (int k = std::max(0, hi - 1); k <= std::min(hnx_ - 1, hi + 1) && vistos < VIZINHOS_MAX; k++) {
+			const int c = j * hnx_ + k;
+			for (int q = hini_[c]; q < hini_[c + 1] && vistos < VIZINHOS_MAX; q++) {
+				const int o = hord_[q];
+				if (o == i || !vivo_[o] || especies_[esp_[o]].voa || est_[o] == SALTO_MURO || est_[o] == PRESO) {
 					continue;
 				}
-				mordendo = true;
-				if (espera_[i] <= 0.0f) {
-					const float cx = gx0_ + (float(cs % gnx_) + 0.5f) * gp_;
-					const float cz = gz0_ + (float(cs / gnx_) + 0.5f) * gp_;
-					lancar_cuspe(Vector3(x, y + 0.8f * e.escala * esc_[i], z), Vector3(cx, altura(cx, cz) + 0.8f, cz), pedidos);
-					espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7));
+				const float ox = x - ox_[o], oz = z - oz_[o];
+				const float soma = raio + especies_[esp_[o]].raio * esc_[o];
+				const float d2 = ox * ox + oz * oz;
+				if (d2 >= soma * soma * 6.0f) {
+					continue;
 				}
-				break;
-			}
-		}
-		// Uma estrutura logo na frente: morde (ou, sendo saltador com a pilha alta, pula o muro).
-		const bool dentro = bloqueado(x, z); // nasceu ou foi empurrado para dentro de algo: deixa sair
-		if (!mordendo && !dentro && (dx != 0.0f || dz != 0.0f)) {
-			const float sonda = raio + 0.3f;
-			const int cs = estrutura_em(x + dx * sonda, z + dz * sonda);
-			if (cs >= 0) {
-				const Estrutura &s = estruturas_[estr_[cs]];
-				if (e.salta && est_[i] == ANDA && s.tipo == PAREDE && espera_[i] <= 0.0f && mtick_[cs] == tick_ - 1 && pn_[cs] >= SALTO_PILHA) {
-					for (int k = 2; k <= 5; k++) {
-						const float lx = x + dx * gp_ * k, lz = z + dz * gp_ * k;
-						if (!bloqueado(lx, lz)) {
-							est_[i] = SALTO_MURO;
-							t_est_[i] = 0.0f;
-							offx_[i] = lx;
-							offz_[i] = lz;
-							offy_[i] = y;
-							vx_[i] = (lx - x) / SALTO_TEMPO;
-							vz_[i] = (lz - z) / SALTO_TEMPO;
-							head_[i] = std::atan2(dx, dz);
-							saltos++;
-							break;
-						}
-					}
-					if (est_[i] == SALTO_MURO) {
-						px_[i] = x;
-						py_[i] = y;
-						pz_[i] = z;
-						fase_[i] = ofase_[i];
-						continue;
-					}
-				}
-				if (est_[i] != RECUA) {
-					mord_cel_[i] = cs;
-				}
-				mordendo = true;
-			}
-		}
-		const float quer = mordendo ? 0.0f : vel;
-		float vx = vx_[i] + (dx * quer - vx_[i]) * acel;
-		float vz = vz_[i] + (dz * quer - vz_[i]) * acel;
-
-		// Separação: empurra para fora de quem encosta (na posição do tick anterior), com teto de vizinhos.
-		float sx = 0.0f, sz = 0.0f;
-		int vistos = 0;
-		const int hc = hcel_[i];
-		const int hi = hc % hnx_, hj = hc / hnx_;
-		for (int j = std::max(0, hj - 1); j <= std::min(hnz_ - 1, hj + 1) && vistos < VIZINHOS_MAX; j++) {
-			for (int k = std::max(0, hi - 1); k <= std::min(hnx_ - 1, hi + 1) && vistos < VIZINHOS_MAX; k++) {
-				const int c = j * hnx_ + k;
-				for (int q = hini_[c]; q < hini_[c + 1] && vistos < VIZINHOS_MAX; q++) {
-					const int o = hord_[q];
-					if (o == i || !vivo_[o] || especies_[esp_[o]].voa || est_[o] == SALTO_MURO || est_[o] == PRESO) {
-						continue;
-					}
-					const float ox = x - ox_[o], oz = z - oz_[o];
-					const float soma = raio + especies_[esp_[o]].raio * esc_[o];
-					const float d2 = ox * ox + oz * oz;
-					if (d2 >= soma * soma) {
-						continue;
-					}
-					vistos++;
+				vistos++;
+				if (d2 < soma * soma) {
 					if (d2 < 1e-8f) {
 						const float a = ruido(i, 3 + o) * 2.0f * PI_F;
 						sx += std::cos(a) * soma * 0.5f;
@@ -1228,65 +1140,590 @@ void Enxame::mover_lote(int lote) {
 						sz += oz * f;
 					}
 				}
+				if (anda) {
+					const float frente = -ox * dx - oz * dz;
+					if (frente > 0.0f && frente < soma * 2.2f) {
+						const float lat = -ox * (-dz) - oz * dx; // de que lado do caminho ele está: (-dz, dx) é o positivo
+						if (std::fabs(lat) < soma * 1.1f) {
+							const float w = 1.0f - frente / (soma * 2.2f);
+							const float sinal = lat > 0.05f ? -1.0f : (lat < -0.05f ? 1.0f : (lado_[i] >= 0.0f ? 1.0f : -1.0f));
+							lado += sinal * w;
+						}
+					}
+				}
 			}
 		}
-		// Encostado, não empurra: tira da velocidade a parte que vai contra quem está na frente. Sem isso o de trás
-		// seguia a toda contra o da frente e a separação só desfazia metade, e a multidão virava um tapete
-		// (dois ou três insetos por lugar). Assim quem não passa para e escorrega de lado, e a fila se forma.
-		const float s2 = sx * sx + sz * sz;
-		if (s2 > 1e-8f) {
-			const float contra = vx * sx + vz * sz;
-			if (contra < 0.0f) {
-				vx -= sx * contra / s2;
-				vz -= sz * contra / s2;
-			}
-		}
-		float nx = x + vx * dt + sx * 0.5f;
-		float nz = z + vz * dt + sz * 0.5f;
-
-		// Bloqueio: escorrega pela parede.
-		if (!dentro && bloqueado(nx, nz)) {
-			if (!bloqueado(nx, z)) {
-				nz = z;
-			} else if (!bloqueado(x, nz)) {
-				nx = x;
-			} else {
-				nx = x;
-				nz = z;
-			}
-		}
-		px_[i] = nx;
-		pz_[i] = nz;
-		py_[i] = altura(nx, nz);
-		vx_[i] = vx;
-		vz_[i] = vz;
-
-		// Rumo e patas.
-		const float mx = nx - x, mz = nz - z;
-		const float anda = std::sqrt(mx * mx + mz * mz) / dt;
-		if (anda > 0.3f) {
-			head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(mx, mz)) * vira;
-		} else if (mordendo && alvo_p >= 0) {
-			head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(presas_[alvo_p].pos.x - nx, presas_[alvo_p].pos.z - nz)) * vira;
-		} else if (mordendo && (dx != 0.0f || dz != 0.0f)) {
-			head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(dx, dz)) * vira;
-		}
-		// Uma passada a cada 0,9 m do tamanho do bicho; mordendo, as patas mexem devagar.
-		fase_[i] = ofase_[i] + (anda / (0.9f * e.escala * esc_[i]) + (mordendo ? 0.6f : 0.0f)) * dt;
 	}
-	dano_alvo_lote_[lote] = dano_alvo;
-	saltos_lote_[lote] = saltos;
+	lado = std::clamp(lado, -1.3f, 1.3f);
+}
+
+void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, int &saltos, std::vector<Cuspe> &pedidos) {
+	const Especie &e = especies_[esp_[i]];
+	const float raio = e.raio * esc_[i];
+	const float vel = e.vel * (0.85f + 0.3f * tom_[i]);
+	const float x = ox_[i], y = oy_[i], z = oz_[i];
+	const float acel = std::min(1.0f, 6.0f * dt);
+	const float vira = std::min(1.0f, 7.0f * dt);
+	float dx = 0.0f, dz = 0.0f; // para onde quer ir
+	float quer = vel;
+	bool parado = false;
+	float fx = 0.0f, fz = 0.0f; // para onde olhar (0: o rumo do passo)
+	int alvo_p = -1;
+
+	// ---- o bote do saltador: rápido, num arco, até a presa; encostando, gruda (se houver vaga) ----
+	if (est_[i] == BOTE) {
+		const int p = presa_[i];
+		const float f = std::min(1.0f, t_est_[i] / BOTE_TEMPO);
+		if (p < n_presas_) {
+			const Presa &pr = presas_[p];
+			const float rx = pr.pos.x - x, rz = pr.pos.z - z;
+			const float dh = std::sqrt(rx * rx + rz * rz);
+			if (dh <= raio + pr.raio + 0.35f && std::fabs(y - pr.pos.y) < 1.8f) {
+				if (presos_n_[p] < PRESOS_MAX) {
+					const float a = std::atan2(x - pr.pos.x, z - pr.pos.z) + (ruido(i, 6) - 0.5f) * 0.8f;
+					const float r = pr.raio + raio * 0.3f;
+					est_[i] = PRESO;
+					t_est_[i] = 0.0f;
+					offx_[i] = std::sin(a) * r;
+					offz_[i] = std::cos(a) * r;
+					offy_[i] = 0.25f + 0.55f * ruido(i, 5);
+					px_[i] = pr.pos.x + offx_[i];
+					py_[i] = pr.pos.y + offy_[i];
+					pz_[i] = pr.pos.z + offz_[i];
+					head_[i] = std::atan2(-offx_[i], -offz_[i]);
+					fase_[i] = ofase_[i];
+					vx_[i] = vz_[i] = 0.0f;
+					return;
+				}
+				// Sem vaga: uma mordida só, e acaba o bote.
+				dano_presa[p] += e.mordida;
+				bate_[i] = 1.0f;
+				est_[i] = ANDA;
+				t_est_[i] = 0.0f;
+				espera_[i] = BOTE_ESPERA;
+			} else if (dh > 1e-3f) {
+				vx_[i] = rx / dh * vel * BOTE_VEL;
+				vz_[i] = rz / dh * vel * BOTE_VEL;
+			}
+		}
+		if (est_[i] == BOTE) {
+			float nx = x + vx_[i] * dt, nz = z + vz_[i] * dt;
+			if (bloqueado(nx, nz) && !bloqueado(x, z)) {
+				nx = x;
+				nz = z;
+			}
+			px_[i] = nx;
+			pz_[i] = nz;
+			py_[i] = altura(nx, nz) + BOTE_ALTURA * 4.0f * f * (1.0f - f);
+			head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(vx_[i], vz_[i])) * vira;
+			fase_[i] = ofase_[i] + 0.2f * dt;
+			if (f >= 1.0f) {
+				est_[i] = ANDA;
+				t_est_[i] = 0.0f;
+				espera_[i] = BOTE_ESPERA;
+				vx_[i] *= 0.4f;
+				vz_[i] *= 0.4f;
+			}
+			return;
+		}
+	}
+
+	// ---- o golpe armado: cai agora, se a presa ainda estiver ao alcance (dá para esquivar) ----
+	if (pend_[i] > 0.0f) {
+		pend_[i] -= dt;
+		if (pend_[i] <= 0.0f) {
+			const int p = presa_[i];
+			if (p < n_presas_ && !presas_[p].ar) {
+				const float rx = presas_[p].pos.x - x, rz = presas_[p].pos.z - z;
+				const float lim = raio + presas_[p].raio + e.alcance + 0.45f;
+				if (rx * rx + rz * rz <= lim * lim) {
+					dano_presa[p] += e.mordida;
+				}
+			}
+			golpes_[i]++;
+			if (golpes_[i] >= 2) {
+				// deu a vez: recua um pouco e volta para a roda
+				atac_[i] = 0;
+				golpes_[i] = 0;
+				recuo_[i] = 1.0f + 1.4f * tom_[i];
+			}
+		}
+	}
+	recuo_[i] = std::max(0.0f, recuo_[i] - dt);
+
+	if (est_[i] == RECUA) {
+		atac_[i] = 0;
+		const float rx = recua_.x - x, rz = recua_.z - z;
+		const float l = std::sqrt(rx * rx + rz * rz);
+		if (l > 1e-3f) {
+			dx = rx / l;
+			dz = rz / l;
+		}
+	} else {
+		// ---- uma presa ao alcance ----
+		const float caca = persegue_ * e.caca;
+		float melhor = caca * caca;
+		for (int p = 0; p < n_presas_; p++) {
+			const float rx = presas_[p].pos.x - x, rz = presas_[p].pos.z - z;
+			float d2 = rx * rx + rz * rz;
+			if (atac_[i] && presa_[i] == p) {
+				d2 *= 0.5f; // quem tem a vez fica nela
+			}
+			if (d2 < melhor) {
+				melhor = d2;
+				alvo_p = p;
+			}
+		}
+		if (alvo_p < 0) {
+			atac_[i] = 0;
+		} else {
+			const Presa &pr = presas_[alvo_p];
+			const float rx = pr.pos.x - x, rz = pr.pos.z - z;
+			const float d = std::max(1e-3f, std::sqrt(rx * rx + rz * rz));
+			fx = rx;
+			fz = rz;
+			if (e.cospe) {
+				// O cuspidor fica longe: recua se chegam perto, para e cospe no alcance, chega mais se está longe.
+				if (d < CUSPE_PERTO) {
+					dx = -rx / d;
+					dz = -rz / d;
+					quer = vel * 0.8f;
+				} else if (d < CUSPE_ALCANCE) {
+					parado = true;
+					if (espera_[i] <= 0.0f) {
+						lancar_cuspe(Vector3(x, y + e.centro * esc_[i] + 0.6f, z), pr.pos + Vector3(0.0f, 0.6f, 0.0f), pedidos);
+						espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7));
+						bate_[i] = 1.0f;
+					}
+				} else {
+					dx = rx / d;
+					dz = rz / d;
+				}
+			} else if (e.salta && espera_[i] <= 0.0f && d < BOTE_ALCANCE && d > 2.0f && !pr.ar && presos_n_[alvo_p] < PRESOS_MAX) {
+				est_[i] = BOTE;
+				t_est_[i] = 0.0f;
+				presa_[i] = uint8_t(alvo_p);
+				vx_[i] = rx / d * vel * BOTE_VEL;
+				vz_[i] = rz / d * vel * BOTE_VEL;
+				px_[i] = x;
+				py_[i] = y;
+				pz_[i] = z;
+				return;
+			} else {
+				// A vez de atacar: só `vagas` de cada vez em cima da mesma presa; os outros cercam numa roda.
+				bool vez = atac_[i] && presa_[i] == alvo_p;
+				if (!vez && recuo_[i] <= 0.0f && atac_n_[alvo_p] < e.vagas) {
+					vez = true;
+					atac_n_[alvo_p]++; // (o movimento roda numa thread só com menos de 2000 insetos)
+					atac_[i] = 1;
+					presa_[i] = uint8_t(alvo_p);
+					golpes_[i] = 0;
+				}
+				if (vez) {
+					const float lim = raio + pr.raio + e.alcance;
+					if (d <= lim) {
+						parado = true;
+						if (!pr.ar && mord_[i] <= 0.0f && pend_[i] <= 0.0f) {
+							pend_[i] = GOLPE_ARMA;
+							bate_[i] = 1.0f;
+							mord_[i] = INTERVALO_GOLPE * (0.85f + 0.3f * ruido(i, 1));
+						}
+					} else {
+						dx = rx / d;
+						dz = rz / d;
+					}
+				} else {
+					atac_[i] = 0;
+					const float r_roda = pr.raio + raio + e.cerco + 2.5f * tom_[i] + (recuo_[i] > 0.0f ? 1.5f : 0.0f);
+					const float giro = (tom_[i] < 0.5f ? 1.0f : -1.0f) * 0.45f;
+					const float ang = std::atan2(x - pr.pos.x, z - pr.pos.z) + giro;
+					const float tx = pr.pos.x + std::sin(ang) * r_roda, tz = pr.pos.z + std::cos(ang) * r_roda;
+					const float ex = tx - x, ez = tz - z;
+					const float el = std::sqrt(ex * ex + ez * ez);
+					if (el > 0.4f) {
+						dx = ex / el;
+						dz = ez / el;
+						quer = std::min(vel * (recuo_[i] > 0.0f ? 0.9f : 0.55f), el * 2.0f + 0.5f);
+					} else {
+						parado = true;
+					}
+				}
+			}
+		}
+		if (alvo_p < 0) {
+			if (modo_[i] == CHEGA || modo_[i] == ESPERA) {
+				// ---- a onda: vai ao ponto dele no arco e espera ali, de frente para a base ----
+				float tx, tz;
+				ponto_espera(i, tx, tz);
+				if (modo_[i] == ESPERA) {
+					tx += std::sin(t_est_[i] * 0.45f + tom_[i] * 6.28f) * 2.5f;
+					tz += std::cos(t_est_[i] * 0.33f + tom_[i] * 9.0f) * 2.5f;
+					if (!alvos_.empty()) {
+						fx = alvos_[0].x - x;
+						fz = alvos_[0].z - z;
+					}
+				}
+				const float ex = tx - x, ez = tz - z;
+				const float el = std::sqrt(ex * ex + ez * ez);
+				// chegou ao ponto dele no arco (se o ponto cair numa pedra, o tempo da onda resolve: ela investe)
+				if (modo_[i] == CHEGA && el < 4.0f) {
+					modo_[i] = ESPERA;
+				}
+				if (el > 0.5f) {
+					dx = ex / el;
+					dz = ez / el;
+					quer = modo_[i] == ESPERA ? std::min(vel * 0.3f, el) : vel;
+				} else {
+					parado = true;
+				}
+				// o caminho reto esbarra em pedra: segue o campo (que contorna) até passar
+				if (modo_[i] == CHEGA && bloqueado(x + dx * 2.5f, z + dz * 2.5f)) {
+					float cx, cz;
+					amostrar_campo(x, z, cx, cz);
+					if (cx != 0.0f || cz != 0.0f) {
+						dx = cx;
+						dz = cz;
+					}
+				}
+			} else {
+				// ---- o ataque à base: o campo até o módulo ----
+				const int c = celula(x, z);
+				if (c >= 0 && dist_[c] < ALVO_PERTO / gp_ && estr_[c] < 0) {
+					parado = true;
+					if (mord_[i] <= 0.0f) {
+						dano_alvo += e.mordida;
+						bate_[i] = 1.0f;
+						mord_[i] = INTERVALO_GOLPE * (0.8f + 0.4f * ruido(i, 2));
+					}
+				} else {
+					// O campo tem só 8 direções e junta todo mundo na mesma linha (a fila). Com o caminho reto
+					// livre de pedra, cada um vai mais reto para o módulo, do lado de onde veio; o campo só puxa
+					// um pouco (para o ponto fraco). Muro na frente se morde do mesmo jeito.
+					amostrar_campo(x, z, dx, dz);
+					if (!alvos_.empty()) {
+						const float ax = alvos_[0].x - x, az = alvos_[0].z - z;
+						const float l = std::sqrt(ax * ax + az * az);
+						if (l > 1e-3f) {
+							const float rx = ax / l, rz = az / l;
+							bool livre = true;
+							for (int k = 1; k <= 3 && livre; k++) {
+								const int c2 = celula(x + rx * gp_ * k, z + rz * gp_ * k);
+								livre = c2 >= 0 && !bloq_[c2];
+							}
+							if (dx == 0.0f && dz == 0.0f) {
+								dx = rx;
+								dz = rz;
+							} else if (livre) {
+								dx = rx * 0.7f + dx * 0.3f;
+								dz = rz * 0.7f + dz * 0.3f;
+								const float m = std::sqrt(dx * dx + dz * dz);
+								if (m > 1e-4f) {
+									dx /= m;
+									dz /= m;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// O cuspidor vê uma estrutura no caminho, a até CUSPE_MURO: para e cospe nela.
+	if (e.cospe && !parado && alvo_p < 0 && est_[i] == ANDA && modo_[i] == INVESTE && (dx != 0.0f || dz != 0.0f)) {
+		for (int k = 1; k <= int(CUSPE_MURO / gp_); k++) {
+			const int cs = estrutura_em(x + dx * gp_ * k, z + dz * gp_ * k);
+			if (cs < 0) {
+				continue;
+			}
+			parado = true;
+			fx = dx;
+			fz = dz;
+			if (espera_[i] <= 0.0f) {
+				const float cx = gx0_ + (float(cs % gnx_) + 0.5f) * gp_;
+				const float cz = gz0_ + (float(cs / gnx_) + 0.5f) * gp_;
+				lancar_cuspe(Vector3(x, y + e.centro * esc_[i] + 0.6f, z), Vector3(cx, altura(cx, cz) + 0.8f, cz), pedidos);
+				espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7));
+				bate_[i] = 1.0f;
+			}
+			break;
+		}
+	}
+	// Uma estrutura logo na frente: morde (ou, sendo saltador com a pilha alta, pula o muro).
+	const bool dentro = bloqueado(x, z); // nasceu ou foi empurrado para dentro de algo: deixa sair
+	if (!parado && !dentro && (dx != 0.0f || dz != 0.0f)) {
+		const float sonda = raio + 0.35f;
+		const int cs = estrutura_em(x + dx * sonda, z + dz * sonda);
+		if (cs >= 0) {
+			const Estrutura &s = estruturas_[estr_[cs]];
+			if (e.salta && est_[i] == ANDA && s.tipo == PAREDE && espera_[i] <= 0.0f && mtick_[cs] == tick_ - 1 && pn_[cs] >= SALTO_PILHA) {
+				for (int k = 2; k <= 5; k++) {
+					const float lx = x + dx * gp_ * k, lz = z + dz * gp_ * k;
+					if (!bloqueado(lx, lz)) {
+						est_[i] = SALTO_MURO;
+						t_est_[i] = 0.0f;
+						offx_[i] = lx;
+						offz_[i] = lz;
+						offy_[i] = y;
+						vx_[i] = (lx - x) / SALTO_TEMPO;
+						vz_[i] = (lz - z) / SALTO_TEMPO;
+						head_[i] = std::atan2(dx, dz);
+						saltos++;
+						break;
+					}
+				}
+				if (est_[i] == SALTO_MURO) {
+					px_[i] = x;
+					py_[i] = y;
+					pz_[i] = z;
+					fase_[i] = ofase_[i];
+					return;
+				}
+			}
+			if (est_[i] != RECUA) {
+				mord_cel_[i] = cs;
+				if (mord_[i] <= 0.0f) {
+					bate_[i] = 1.0f;
+					mord_[i] = INTERVALO_GOLPE * (0.8f + 0.4f * ruido(i, 2));
+				}
+			}
+			parado = true;
+			fx = dx;
+			fz = dz;
+		}
+	}
+	if (parado) {
+		quer = 0.0f;
+	}
+	float sx, sz, desvio;
+	separar(i, x, z, raio, parado ? 0.0f : dx, parado ? 0.0f : dz, sx, sz, desvio);
+	if (!parado && desvio != 0.0f) {
+		const float ldx = -dz, ldz = dx;
+		dx += ldx * desvio * 0.9f;
+		dz += ldz * desvio * 0.9f;
+		const float l = std::sqrt(dx * dx + dz * dz);
+		if (l > 1e-4f) {
+			dx /= l;
+			dz /= l;
+		}
+	}
+	float vx = vx_[i] + (dx * quer - vx_[i]) * acel;
+	float vz = vz_[i] + (dz * quer - vz_[i]) * acel;
+	// Encostado, não empurra quem está na frente: tira a parte da velocidade que vai contra ele (o desvio de
+	// lado continua, então a multidão abre em vez de fazer fila).
+	const float s2 = sx * sx + sz * sz;
+	if (s2 > 1e-8f) {
+		const float contra = vx * sx + vz * sz;
+		if (contra < 0.0f) {
+			vx -= sx * contra / s2;
+			vz -= sz * contra / s2;
+		}
+	}
+	float nx = x + vx * dt + sx * 0.4f;
+	float nz = z + vz * dt + sz * 0.4f;
+	// Bloqueio: escorrega pela parede.
+	if (!dentro && bloqueado(nx, nz)) {
+		if (!bloqueado(nx, z)) {
+			nz = z;
+		} else if (!bloqueado(x, nz)) {
+			nx = x;
+		} else {
+			nx = x;
+			nz = z;
+		}
+	}
+	px_[i] = nx;
+	pz_[i] = nz;
+	py_[i] = altura(nx, nz);
+	vx_[i] = vx;
+	vz_[i] = vz;
+
+	// Rumo: de frente para o que importa (a presa, a base, o muro) quando há; senão, para onde anda.
+	const float mx = nx - x, mz = nz - z;
+	const float anda = std::sqrt(mx * mx + mz * mz) / dt;
+	if ((fx != 0.0f || fz != 0.0f) && (parado || anda < vel * 0.75f)) {
+		head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(fx, fz)) * vira;
+	} else if (anda > 0.3f) {
+		head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(mx, mz)) * vira;
+	}
+	// Uma passada a cada 1,4 m do tamanho do bicho.
+	fase_[i] = ofase_[i] + (anda / (1.4f * e.escala * esc_[i])) * dt;
+}
+
+// O zumbidor: roda em volta da presa no alto, mergulha, acerta e sobe de novo (doc §28). Sem presa, vai ao
+// módulo.
+void Enxame::mover_voo(int i, float dt, float *dano_presa, float &dano_alvo) {
+	const Especie &e = especies_[esp_[i]];
+	const float raio = e.raio * esc_[i];
+	const float vel = e.vel * (0.85f + 0.3f * tom_[i]);
+	const float x = ox_[i], y = oy_[i], z = oz_[i];
+	const float acel = std::min(1.0f, 3.5f * dt);
+	const float vira = std::min(1.0f, 8.0f * dt);
+	const float chao = altura(x, z);
+	const float balanco = 0.5f * std::sin((t_est_[i] + tom_[i] * 7.0f) * 1.7f);
+	float tx = x, tz = z, ty = chao + ALTURA_VOO + balanco;
+	float quer = vel;
+	int alvo_p = -1;
+	if (est_[i] == RECUA) {
+		tx = recua_.x;
+		tz = recua_.z;
+	} else {
+		float melhor = VOO_CACA * VOO_CACA;
+		for (int p = 0; p < n_presas_; p++) {
+			const float rx = presas_[p].pos.x - x, rz = presas_[p].pos.z - z;
+			float d2 = rx * rx + rz * rz;
+			if (presas_[p].ar) {
+				d2 *= 0.25f;
+			}
+			if (d2 < melhor) {
+				melhor = d2;
+				alvo_p = p;
+			}
+		}
+		if (alvo_p >= 0) {
+			const Presa &pr = presas_[alvo_p];
+			const Vector3 meio = pr.pos + Vector3(0.0f, 0.6f, 0.0f);
+			const float rx = pr.pos.x - x, rz = pr.pos.z - z;
+			const float dh = std::sqrt(rx * rx + rz * rz);
+			if (voo_[i] == 0) {
+				// roda no alto, uns 8 m em volta, e escolhe a hora de descer
+				const float giro = (tom_[i] < 0.5f ? 1.0f : -1.0f) * 0.7f;
+				const float ang = std::atan2(x - pr.pos.x, z - pr.pos.z) + giro;
+				const float r = 7.0f + 4.0f * tom_[i];
+				tx = pr.pos.x + std::sin(ang) * r;
+				tz = pr.pos.z + std::cos(ang) * r;
+				ty = std::max(chao, pr.pos.y) + 3.5f + balanco;
+				quer = vel * 0.75f;
+				if (espera_[i] <= 0.0f && dh < 16.0f) {
+					voo_[i] = 1;
+					t_est_[i] = 0.0f;
+				}
+			} else if (voo_[i] == 1) {
+				// o mergulho
+				tx = meio.x;
+				tz = meio.z;
+				ty = meio.y;
+				quer = vel * 1.5f;
+				const float dy = y - meio.y;
+				const float lim = raio + pr.raio + 0.5f;
+				if (dh * dh + dy * dy <= lim * lim) {
+					dano_presa[alvo_p] += e.mordida;
+					bate_[i] = 1.0f;
+					voo_[i] = 2;
+					t_est_[i] = 0.0f;
+				} else if (t_est_[i] > 2.5f) {
+					voo_[i] = 2;
+					t_est_[i] = 0.0f;
+				}
+			} else {
+				// sobe e se afasta antes de rodar de novo
+				const float l = std::max(0.1f, std::sqrt(vx_[i] * vx_[i] + vz_[i] * vz_[i]));
+				tx = x + vx_[i] / l * 10.0f;
+				tz = z + vz_[i] / l * 10.0f;
+				ty = std::max(chao, pr.pos.y) + 6.0f;
+				if (t_est_[i] > 1.4f) {
+					voo_[i] = 0;
+					t_est_[i] = 0.0f;
+					espera_[i] = 1.2f + 2.5f * tom_[i];
+				}
+			}
+		} else if (modo_[i] != INVESTE && onda_[i] >= 0 && size_t(onda_[i]) < ondas_.size()) {
+			// com a onda: paira sobre o ponto dele no arco
+			voo_[i] = 0;
+			ponto_espera(i, tx, tz);
+			ty = chao + 4.5f + balanco;
+			const float ex = tx - x, ez = tz - z;
+			if (modo_[i] == CHEGA && ex * ex + ez * ez < 64.0f) {
+				modo_[i] = ESPERA;
+			}
+			quer = modo_[i] == ESPERA ? vel * 0.3f : vel;
+		} else if (!alvos_.empty()) {
+			voo_[i] = 0;
+			tx = alvos_[0].x;
+			tz = alvos_[0].z;
+			const float rx = tx - x, rz = tz - z;
+			if (rx * rx + rz * rz < 36.0f) {
+				// em cima do módulo: desce e morde a estrutura dele (ou o alvo, sem estrutura)
+				const int c = estrutura_em(tx, tz);
+				if (c >= 0) {
+					mord_cel_[i] = c;
+				} else if (mord_[i] <= 0.0f) {
+					dano_alvo += e.mordida;
+					mord_[i] = INTERVALO_GOLPE * (0.8f + 0.4f * ruido(i, 2));
+				}
+				if (mord_[i] <= 0.0f) {
+					bate_[i] = 1.0f;
+					mord_[i] = INTERVALO_GOLPE;
+				}
+				ty = alvos_[0].y + 7.0f + balanco;
+				quer = vel * 0.2f;
+			}
+		}
+	}
+	float dx = tx - x, dy = ty - y, dz = tz - z;
+	const float l = std::sqrt(dx * dx + dy * dy + dz * dz);
+	if (l > 1e-3f) {
+		dx /= l;
+		dy /= l;
+		dz /= l;
+	}
+	quer = std::min(quer, l * 3.0f + 1.0f);
+	float vx = vx_[i] + (dx * quer - vx_[i]) * acel;
+	float vy = vy_[i] + (dy * quer - vy_[i]) * acel;
+	float vz = vz_[i] + (dz * quer - vz_[i]) * acel;
+	// separação só entre quem voa
+	float sx = 0.0f, sz = 0.0f;
+	int vistos = 0;
+	const int hc = hcel_[i];
+	const int hi = hc % hnx_, hj = hc / hnx_;
+	for (int j = std::max(0, hj - 1); j <= std::min(hnz_ - 1, hj + 1) && vistos < VIZINHOS_MAX; j++) {
+		for (int k = std::max(0, hi - 1); k <= std::min(hnx_ - 1, hi + 1) && vistos < VIZINHOS_MAX; k++) {
+			const int c = j * hnx_ + k;
+			for (int q = hini_[c]; q < hini_[c + 1] && vistos < VIZINHOS_MAX; q++) {
+				const int o = hord_[q];
+				if (o == i || !vivo_[o] || !especies_[esp_[o]].voa) {
+					continue;
+				}
+				const float ox = x - ox_[o], oz = z - oz_[o];
+				const float soma = (raio + especies_[esp_[o]].raio * esc_[o]) * 1.5f;
+				const float d2 = ox * ox + oz * oz;
+				if (d2 >= soma * soma) {
+					continue;
+				}
+				vistos++;
+				if (d2 > 1e-8f) {
+					const float d = std::sqrt(d2);
+					sx += ox * (soma - d) / d;
+					sz += oz * (soma - d) / d;
+				}
+			}
+		}
+	}
+	const float nx = x + vx * dt + sx * 0.4f;
+	const float nz = z + vz * dt + sz * 0.4f;
+	const float ny = std::max(altura(nx, nz) + 0.4f, y + vy * dt);
+	px_[i] = nx;
+	py_[i] = ny;
+	pz_[i] = nz;
+	vx_[i] = vx;
+	vy_[i] = vy;
+	vz_[i] = vz;
+	if (vx * vx + vz * vz > 0.25f) {
+		head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(vx, vz)) * vira;
+	} else if (alvo_p >= 0) {
+		head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(presas_[alvo_p].pos.x - nx, presas_[alvo_p].pos.z - nz)) * vira;
+	}
+	fase_[i] = ofase_[i] + 3.0f * dt;
 }
 
 // ------------------------------------------------------------------ dano
 
 int Enxame::area(const Vector3 &centro, float raio, float dano) {
 	int mortos = 0;
-	const float m = raio + 1.0f;
+	const float m = raio + 2.0f;
 	na_caixa(centro.x - m, centro.z - m, centro.x + m, centro.z + m, [&](int i) {
 		const Especie &e = especies_[esp_[i]];
 		const float r = e.raio * esc_[i];
-		const float cy = py_[i] + 0.45f * e.escala * esc_[i];
+		const float cy = py_[i] + e.centro * esc_[i];
 		const float dx = px_[i] - centro.x, dy = cy - centro.y, dz = pz_[i] - centro.z;
 		const float lim = raio + r;
 		if (dx * dx + dy * dy + dz * dz <= lim * lim) {
@@ -1330,7 +1767,7 @@ int Enxame::achar_no_segmento(const Vector3 &a, const Vector3 &b, float grossura
 						continue;
 					}
 					const Especie &e = especies_[esp_[i]];
-					const Vector3 cen(px_[i], py_[i] + 0.45f * e.escala * esc_[i], pz_[i]);
+					const Vector3 cen(px_[i], py_[i] + e.centro * esc_[i], pz_[i]);
 					const float t = std::clamp((cen - a).dot(ab) / len2, 0.0f, 1.0f);
 					const float lim = grossura + e.raio * esc_[i];
 					if ((a + ab * t - cen).length_squared() <= lim * lim && t < melhor_t) {
@@ -1382,7 +1819,7 @@ int Enxame::cone(const Vector3 &origem, const Vector3 &direcao, float angulo, fl
 	const float cosmin = std::cos(angulo);
 	int mortos = 0;
 	na_caixa(origem.x - alcance, origem.z - alcance, origem.x + alcance, origem.z + alcance, [&](int i) {
-		const Vector3 v(px_[i] - origem.x, py_[i] + 0.4f - origem.y, pz_[i] - origem.z);
+		const Vector3 v(px_[i] - origem.x, py_[i] + especies_[esp_[i]].centro * esc_[i] - origem.y, pz_[i] - origem.z);
 		const float l = v.length();
 		// Grudado no robô, a espada pega mesmo atrás (é o golpe que limpa as costas).
 		if (l < 1e-3f || l > alcance || (est_[i] != PRESO && v.dot(d) / l < cosmin)) {
@@ -1407,7 +1844,7 @@ PackedVector3Array Enxame::cadeia(const Vector3 &a, const Vector3 &b, float salt
 	while (i >= 0 && int(feitos.size()) < saltos) {
 		feitos.push_back(i);
 		const Especie &e = especies_[esp_[i]];
-		const Vector3 p(px_[i], py_[i] + 0.45f * e.escala * esc_[i], pz_[i]);
+		const Vector3 p(px_[i], py_[i] + e.centro * esc_[i], pz_[i]);
 		ferir(i, dano * couraca(i, de.x, de.z));
 		r.push_back(p);
 		de = p;
@@ -1536,7 +1973,7 @@ Vector3 Enxame::mais_perto(const Vector3 &ponto, float raio) const {
 			return;
 		}
 		const Especie &e = especies_[esp_[i]];
-		const float cy = py_[i] + 0.45f * e.escala * esc_[i];
+		const float cy = py_[i] + e.centro * esc_[i];
 		const float dx = px_[i] - ponto.x, dy = cy - ponto.y, dz = pz_[i] - ponto.z;
 		const float d2 = dx * dx + dy * dy + dz * dz;
 		if (d2 < melhor) {
@@ -1743,116 +2180,10 @@ int Enxame::recolher_carcacas(const Vector3 &ponto, float raio, int maximo) {
 	return t;
 }
 
-// ------------------------------------------------------------------ desenho
-
-// O desenho de todas as espécies num só jogo de MultiMesh (a Etapa 0 e os testes).
-void Enxame::ligar_desenho(const RID &perto, const RID &longe, const RID &carcacas, float dist_lod) {
-	grupos_.clear();
-	Grupo g;
-	g.perto = perto;
-	g.longe = longe;
-	g.carc = carcacas;
-	g.bp.resize(cap_perto_ * PASSO_BUF);
-	g.bl.resize(max_ * PASSO_BUF);
-	g.bc.resize(cap_carc_ * PASSO_BUF);
-	grupos_.push_back(g);
-	for (int e = 0; e < ESPECIES; e++) {
-		grupo_de_[e] = 0;
-	}
-	dist_lod_ = dist_lod;
-}
-
-// Uma espécie com malha própria: os MultiMesh dela (com o mesmo número de instâncias dos de `ligar_desenho`).
-void Enxame::ligar_desenho_especie(int esp, const RID &perto, const RID &longe, const RID &carcacas) {
-	ERR_FAIL_INDEX(esp, ESPECIES);
-	ERR_FAIL_COND_MSG(grupos_.empty(), "Enxame: chame ligar_desenho antes de ligar_desenho_especie");
-	Grupo g;
-	g.perto = perto;
-	g.longe = longe;
-	g.carc = carcacas;
-	g.bp.resize(cap_perto_ * PASSO_BUF);
-	g.bl.resize(max_ * PASSO_BUF);
-	g.bc.resize(cap_carc_ * PASSO_BUF);
-	grupo_de_[esp] = int(grupos_.size());
-	grupos_.push_back(g);
-}
-
-// Interpola entre o tick anterior e este (alfa de 0 a 1) e escreve os buffers. Perto da câmera vai para a
-// malha detalhada; o resto, para a simples. Dado livre do shader: (fase, golpe, espécie, morto). Quem está
-// grudado é desenhado sobre a posição de agora da presa, sem interpolar.
-void Enxame::desenhar(float alfa, const Vector3 &camera) {
-	if (grupos_.empty()) {
-		return;
-	}
-	const double t0 = agora_ms();
-	RenderingServer *rs = RenderingServer::get_singleton();
-	const float lod2 = dist_lod_ * dist_lod_;
-	for (Grupo &g : grupos_) {
-		g.np = g.nl = g.nc = 0;
-	}
-	n_perto_ = n_longe_ = 0;
-	for (int i = 0; i < n_; i++) {
-		if (!vivo_[i]) {
-			continue;
-		}
-		float x, y, z, h;
-		if (est_[i] == PRESO && presa_[i] < n_presas_) {
-			const Presa &pr = presas_[presa_[i]];
-			x = pr.pos.x + offx_[i];
-			y = pr.pos.y + offy_[i];
-			z = pr.pos.z + offz_[i];
-			h = head_[i];
-		} else {
-			x = ox_[i] + (px_[i] - ox_[i]) * alfa;
-			y = oy_[i] + (py_[i] - oy_[i]) * alfa;
-			z = oz_[i] + (pz_[i] - oz_[i]) * alfa;
-			h = ohead_[i] + ang_dif(ohead_[i], head_[i]) * alfa;
-		}
-		const float f = ofase_[i] + (fase_[i] - ofase_[i]) * alfa;
-		const float s = especies_[esp_[i]].escala * esc_[i];
-		const float t = tom_[i];
-		const float dx = x - camera.x, dy = y - camera.y, dz = z - camera.z;
-		Grupo &g = grupos_[grupo_de_[esp_[i]]];
-		float *o;
-		if (dx * dx + dy * dy + dz * dz < lod2 && n_perto_ < cap_perto_) {
-			o = g.bp.ptrw() + (g.np++) * PASSO_BUF;
-			n_perto_++;
-		} else {
-			o = g.bl.ptrw() + (g.nl++) * PASSO_BUF;
-			n_longe_++;
-		}
-		escrever(o, x, y, z, h, s, 0.85f + 0.3f * t, 0.85f + 0.2f * (1.0f - t), 0.9f + 0.1f * t, f, golpe_[i], float(esp_[i]), 0.0f);
-	}
-	for (const Carcaca &c : carc_) {
-		if (c.idade >= carc_vida_) {
-			continue;
-		}
-		Grupo &g = grupos_[grupo_de_[std::clamp(c.esp, 0, ESPECIES - 1)]];
-		// Nos últimos 8 s a carcaça afunda no chão.
-		const float afunda = std::max(0.0f, c.idade - (carc_vida_ - 8.0f)) / 8.0f;
-		escrever(g.bc.ptrw() + (g.nc++) * PASSO_BUF, c.x, c.y - afunda * 0.6f * c.esc, c.z, c.head, c.esc, 0.55f + 0.2f * c.tom, 0.5f, 0.5f, 0.0f, 0.0f, float(c.esp), 1.0f);
-	}
-	for (Grupo &g : grupos_) {
-		if (g.perto.is_valid() && cap_perto_ > 0) {
-			rs->multimesh_set_buffer(g.perto, g.bp);
-			rs->multimesh_set_visible_instances(g.perto, g.np);
-		}
-		if (g.longe.is_valid()) {
-			rs->multimesh_set_buffer(g.longe, g.bl);
-			rs->multimesh_set_visible_instances(g.longe, g.nl);
-		}
-		if (g.carc.is_valid() && cap_carc_ > 0) {
-			rs->multimesh_set_buffer(g.carc, g.bc);
-			rs->multimesh_set_visible_instances(g.carc, g.nc);
-		}
-	}
-	ms_desenho_ = float(agora_ms() - t0);
-}
-
 // ------------------------------------------------------------------ ligação com a Godot
 
 void Enxame::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("configurar", "max_insetos", "max_perto", "max_carcacas"), &Enxame::configurar);
+	ClassDB::bind_method(D_METHOD("configurar", "max_insetos", "max_carcacas"), &Enxame::configurar);
 	ClassDB::bind_method(D_METHOD("definir_chao", "origem_x", "origem_z", "passo", "nx", "nz", "alturas"), &Enxame::definir_chao);
 	ClassDB::bind_method(D_METHOD("bloquear", "x0", "z0", "x1", "z1", "sim"), &Enxame::bloquear);
 	ClassDB::bind_method(D_METHOD("definir_alvos", "pontos"), &Enxame::definir_alvos);
@@ -1875,6 +2206,14 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tirar_respingos"), &Enxame::tirar_respingos);
 	ClassDB::bind_method(D_METHOD("cuspes"), &Enxame::cuspes);
 	ClassDB::bind_method(D_METHOD("soltar", "quantidade", "centro", "raio", "especie"), &Enxame::soltar);
+	ClassDB::bind_method(D_METHOD("nova_onda", "de"), &Enxame::nova_onda);
+	ClassDB::bind_method(D_METHOD("soltar_frente", "quantidade", "centro", "lateral", "largura", "fundo", "especie"), &Enxame::soltar_frente);
+	ClassDB::bind_method(D_METHOD("onda_estado", "onda"), &Enxame::onda_estado);
+	ClassDB::bind_method(D_METHOD("investir", "onda"), &Enxame::investir);
+	ClassDB::bind_method(D_METHOD("definir_espera", "distancia", "tempo_max"), &Enxame::definir_espera);
+	ClassDB::bind_method(D_METHOD("esperando"), &Enxame::esperando);
+	ClassDB::bind_method(D_METHOD("atacantes", "presa"), &Enxame::atacantes);
+	ClassDB::bind_method(D_METHOD("raio_base"), &Enxame::raio_base);
 	ClassDB::bind_method(D_METHOD("limpar"), &Enxame::limpar);
 	ClassDB::bind_method(D_METHOD("recuar", "ponto"), &Enxame::recuar);
 	ClassDB::bind_method(D_METHOD("passo", "dt"), &Enxame::passo);
@@ -1893,16 +2232,15 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tirar_dano_alvo"), &Enxame::tirar_dano_alvo);
 	ClassDB::bind_method(D_METHOD("tirar_dano_presas"), &Enxame::tirar_dano_presas);
 	ClassDB::bind_method(D_METHOD("tirar_saltos_muro"), &Enxame::tirar_saltos_muro);
-	ClassDB::bind_method(D_METHOD("ligar_desenho", "perto", "longe", "carcacas", "dist_lod"), &Enxame::ligar_desenho);
-	ClassDB::bind_method(D_METHOD("ligar_desenho_especie", "esp", "perto", "longe", "carcacas"), &Enxame::ligar_desenho_especie);
-	ClassDB::bind_method(D_METHOD("desenhar", "alfa", "camera"), &Enxame::desenhar);
+	ClassDB::bind_method(D_METHOD("definir_corpo", "esp", "esqueleto"), &Enxame::definir_corpo);
+	ClassDB::bind_method(D_METHOD("ligar_malha", "esp", "peca", "multimesh", "capacidade"), &Enxame::ligar_malha);
+	ClassDB::bind_method(D_METHOD("desenhar", "alfa", "camera", "dt"), &Enxame::desenhar);
 	ClassDB::bind_method(D_METHOD("altura", "x", "z"), &Enxame::altura);
 	ClassDB::bind_method(D_METHOD("vivos"), &Enxame::vivos);
 	ClassDB::bind_method(D_METHOD("vivos_especie", "esp"), &Enxame::vivos_especie);
 	ClassDB::bind_method(D_METHOD("na_fila"), &Enxame::na_fila);
 	ClassDB::bind_method(D_METHOD("mortos"), &Enxame::mortos);
-	ClassDB::bind_method(D_METHOD("desenhados_perto"), &Enxame::desenhados_perto);
-	ClassDB::bind_method(D_METHOD("desenhados_longe"), &Enxame::desenhados_longe);
+	ClassDB::bind_method(D_METHOD("desenhados"), &Enxame::desenhados);
 	ClassDB::bind_method(D_METHOD("carcacas"), &Enxame::carcacas);
 	ClassDB::bind_method(D_METHOD("ms_passo"), &Enxame::ms_passo);
 	ClassDB::bind_method(D_METHOD("ms_desenho"), &Enxame::ms_desenho);

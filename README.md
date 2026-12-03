@@ -1,15 +1,19 @@
 # Fagulha: Relatório Final
 
 Ação em 3ª pessoa e construção de base num planeta hostil. Um robô-sonda pousa para mapear o planeta e
-transmitir para uma futura colônia. Os insetoides de lá existem aos milhões e vêm em hordas. O robô ergue a
+transmitir para uma futura colônia. Os insetoides de lá são gigantes e vêm em ondas que cercam a base. O robô ergue a
 base, fabrica coletores e robôs de combate, entra em prédios para ser melhorado e veste armaduras maiores.
 
 Feito na Godot 4.7 com GDScript, sobre a base do [Fagulha](../fagulha). O enxame do
 [Outpost 7](../posto-avancado) é portado para C++ (GDExtension).
 
-**Estado:** Etapa 2, o progresso (energia, biomassa, dados e relatórios, o estágio 2 com o couraçado e o
-cuspidor, o cilindro de montagem, a Forja e as armas da massa): feita no Mac (doc §27). As Etapas 0, 1 e 2
-esperam o PC.
+**Estado:** Etapa 2, o progresso, feita no Mac (doc §27). Depois veio a horda nova (doc §28):
+- dezenas a centenas de insetos grandes e fortes, com corpos feitos no Blender e patas por IK;
+- a horda em ondas, que chegam abertas, esperam fora do alcance das torres e investem juntas;
+- o cerco em volta do robô;
+- um começo mais apertado.
+
+As etapas esperam o PC.
 
 ## Rodar
 
@@ -19,7 +23,22 @@ godot --path . -- --rapido                    # calmas e avisos curtos
 godot --headless --path . -- --teste-jogo     # bateria de 5 ciclos: "JOGO OK"
 godot --headless --path . -- --teste-etapa2   # bateria da Etapa 2: "ETAPA2 OK"
 godot --path . -- --foto-etapa2               # fotos da Etapa 2 em tools/capturas/
+godot --path . -- --foto-jogo                 # a onda parada, a investida e a visão do drone
 godot --path . -- --teste                     # a cena de teste do enxame (Etapa 0)
+godot --headless --path . -s tools/teste_enxame.gd   # bateria do enxame: "ENXAME OK"
+godot --path . -s tools/foto_enxame.gd               # fotos dos insetos, do cerco e da onda
+```
+
+Os insetos saem do Blender:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/insetos.py -- exportar assets/insetos
+```
+
+O enxame é C++ (GDExtension): depois de mexer em `enxame/src/`, compile.
+
+```bash
+cd enxame && ../.venv/bin/scons platform=macos arch=arm64 target=template_debug
 ```
 
 Na partida:

@@ -102,6 +102,7 @@ func _ready() -> void:
 	partida.ganhou_dados.connect(func(n: int, de_onde: String) -> void: hud_jogo.noticia("+%d dados" % n, de_onde))
 	partida.transmitiu.connect(_ao_transmitir)
 	partida.estagio_subiu.connect(_ao_subir_estagio)
+	partida.onda_mudou.connect(_ao_mudar_onda)
 	partida.comecar_calma()
 	if "--teste-etapa2" in args:
 		var t2 := TesteEtapa2.new()
@@ -285,6 +286,14 @@ func _ao_mudar(fase: int) -> void:
 		Partida.Fase.HORDA:
 			for c in base.coletores_fora():
 				c.recolher()
+
+
+## A onda parou fora do alcance das torres, ou investiu (§28).
+func _ao_mudar_onda(_qual: int, estado: int, de_onde: String) -> void:
+	if estado == 1:
+		hud.avisar("A HORDA PAROU", "esperam ao %s, fora do alcance das torres" % de_onde)
+	elif estado == 2:
+		hud.avisar("INVESTEM", "a horda do %s vem para a base" % de_onde)
 
 
 ## A antena acabou de mandar um relatório (um crédito) ou o marco (o estágio sobe: `_ao_subir_estagio`).

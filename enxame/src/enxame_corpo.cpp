@@ -1,0 +1,479 @@
+// O corpo dos insetos (doc §28): cada bicho é montado peça por peça a cada quadro, a partir do esqueleto que o
+// `tools/insetos.py` grava (esqueletos.json). As patas andam por IK de dois ossos, com os pés presos no chão até
+// o passo seguinte (as patas de um grupo pisam enquanto as do outro seguram, em diagonal); o corpo segue a
+// ladeira, balança com o passo, empina antes do golpe e avança na hora da foice. Tudo isso é só desenho: a
+// simulação (enxame.cpp) não sabe dos pés.
+#include "enxame.h"
+
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/basis.hpp>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+
+using namespace godot;
+
+namespace {
+
+constexpr float PI_C = 3.14159265358979f;
+constexpr int BUF = 20; // floats por instância: transform 12 + cor 4 + dado livre 4
+constexpr float BATE_DUR = 0.55f; // o golpe todo, do armar à volta (o dano cai em ~55%, como o `pend_` do C++)
+
+double agora_ms_c() {
+	using namespace std::chrono;
+	return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
+}
+
+Vector3 v3(const Variant &v) {
+	const Array a = v;
+	if (a.size() < 3) {
+		return Vector3();
+	}
+	return Vector3(float(a[0]), float(a[1]), float(a[2]));
+}
+
+Vector3 espelho(const Vector3 &v, float lado) {
+	return Vector3(v.x * lado, v.y, v.z);
+}
+
+float ang_dif_c(float a, float b) {
+	float d = b - a;
+	while (d > PI_C) {
+		d -= 2.0f * PI_C;
+	}
+	while (d < -PI_C) {
+		d += 2.0f * PI_C;
+	}
+	return d;
+}
+
+float suave(float t) {
+	t = std::clamp(t, 0.0f, 1.0f);
+	return t * t * (3.0f - 2.0f * t);
+}
+
+// IK de dois ossos: o joelho, dobrado para o lado do `polo`.
+void ik2(const Vector3 &a, const Vector3 &alvo, float l1, float l2, const Vector3 &polo, Vector3 &joelho, Vector3 &perp) {
+	Vector3 d = alvo - a;
+	float dist = d.length();
+	if (dist < 1e-4f) {
+		d = Vector3(0.0f, -1.0f, 0.0f);
+		dist = 1e-4f;
+	}
+	const Vector3 dir = d / dist;
+	const float dc = std::clamp(dist, std::fabs(l1 - l2) + 1e-3f, l1 + l2 - 1e-3f);
+	perp = polo - dir * polo.dot(dir);
+	if (perp.length_squared() < 1e-8f) {
+		perp = Vector3(0.0f, 1.0f, 0.0f) - dir * dir.y;
+	}
+	perp.normalize();
+	const float ca = std::clamp((l1 * l1 + dc * dc - l2 * l2) / (2.0f * l1 * dc), -1.0f, 1.0f);
+	const float sa = std::sqrt(std::max(0.0f, 1.0f - ca * ca));
+	joelho = a + dir * (ca * l1) + perp * (sa * l1);
+}
+
+// Um osso de `a` para `b`: +Z ao longo do osso, +Y para o `polo`, na escala `s`.
+Transform3D seg(const Vector3 &a, const Vector3 &b, const Vector3 &polo, float s) {
+	Vector3 z = b - a;
+	const float l = z.length();
+	z = l > 1e-6f ? z / l : Vector3(0.0f, 0.0f, 1.0f);
+	Vector3 y = polo - z * polo.dot(z);
+	if (y.length_squared() < 1e-8f) {
+		y = Vector3(0.0f, 1.0f, 0.0f) - z * z.y;
+	}
+	if (y.length_squared() < 1e-8f) {
+		y = Vector3(1.0f, 0.0f, 0.0f);
+	}
+	y.normalize();
+	const Vector3 x = y.cross(z);
+	Basis bs;
+	bs.set_column(0, x * s);
+	bs.set_column(1, y * s);
+	bs.set_column(2, z * s);
+	return Transform3D(bs, a);
+}
+
+Basis giro(float rumo, float inclina, float rola) {
+	return Basis(Vector3(0.0f, 1.0f, 0.0f), rumo) * Basis(Vector3(1.0f, 0.0f, 0.0f), -inclina) * Basis(Vector3(0.0f, 0.0f, 1.0f), rola);
+}
+
+} // namespace
+
+// ------------------------------------------------------------------ montagem
+
+void Enxame::definir_corpo(int esp, const Dictionary &d) {
+	ERR_FAIL_INDEX(esp, ESPECIES);
+	Corpo c;
+	c.escala = float(d.get("escala", 1.0));
+	c.altura = float(d.get("altura", 1.0));
+	c.raio = float(d.get("raio", 0.5));
+	c.voa = bool(d.get("voa", false));
+	c.cabeca = v3(d.get("cabeca", Array()));
+	c.abdomen = v3(d.get("abdomen", Array()));
+	const Array md = d.get("mandibulas", Array());
+	for (int k = 0; k < 2 && k < md.size(); k++) {
+		c.mand[k] = v3(md[k]);
+	}
+	const Array pernas = d.get("pernas", Array());
+	for (int k = 0; k < pernas.size(); k++) {
+		const Dictionary p = pernas[k];
+		const int par = std::clamp(int(p.get("par", k)), 0, 2);
+		for (int lado = 0; lado < 2 && int(c.pernas.size()) < PERNAS_MAX; lado++) {
+			const float l = lado == 0 ? 1.0f : -1.0f;
+			Perna pp;
+			pp.quadril = espelho(v3(p["quadril"]), l);
+			pp.pe = espelho(v3(p["pe"]), l);
+			pp.polo = espelho(v3(p["polo"]), l);
+			pp.l1 = float(p["l1"]);
+			pp.l2 = float(p["l2"]);
+			pp.coxa = P_COXA0 + 2 * par;
+			pp.canela = P_CANELA0 + 2 * par;
+			pp.grupo = (par + lado) % 2; // em diagonal: o par da frente de um lado com o de trás do outro
+			c.pernas.push_back(pp);
+		}
+	}
+	const Dictionary b = d.get("bracos", Dictionary());
+	if (!b.is_empty()) {
+		for (int lado = 0; lado < 2; lado++) {
+			const float l = lado == 0 ? 1.0f : -1.0f;
+			Braco bb;
+			bb.lado = l;
+			bb.ombro = espelho(v3(b["ombro"]), l);
+			bb.guarda = espelho(v3(b["guarda"]), l);
+			bb.golpe = espelho(v3(b["golpe"]), l);
+			bb.erguida = espelho(v3(b["erguida"]), l);
+			bb.polo = espelho(v3(b["polo"]), l);
+			bb.l1 = float(b["l1"]);
+			bb.l2 = float(b["l2"]);
+			c.bracos.push_back(bb);
+		}
+	}
+	const Array asas = d.get("asas", Array());
+	for (int k = 0; k < asas.size(); k++) {
+		const Dictionary a = asas[k];
+		for (int lado = 0; lado < 2; lado++) {
+			const float l = lado == 0 ? 1.0f : -1.0f;
+			Asa aa;
+			aa.lado = l;
+			aa.base = espelho(v3(a["base"]), l);
+			aa.dir = espelho(v3(a["dir"]), l).normalized();
+			aa.comp = float(a["comp"]);
+			aa.fase = float(a.get("fase", 0.0));
+			c.asas.push_back(aa);
+		}
+	}
+	c.ok = true;
+	corpos_[esp] = c;
+	Especie &e = especies_[esp];
+	e.escala = c.escala;
+	e.raio = c.raio * c.escala;
+	e.centro = c.voa ? 0.0f : c.altura * c.escala;
+}
+
+void Enxame::ligar_malha(int esp, const String &peca, const RID &multimesh, int capacidade) {
+	ERR_FAIL_INDEX(esp, ESPECIES);
+	static const char *NOMES[P_PECAS] = { "torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
+		"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2" };
+	for (int k = 0; k < P_PECAS; k++) {
+		if (peca == String(NOMES[k])) {
+			Saida &s = saidas_[esp][k];
+			s.rid = multimesh;
+			s.cap = std::max(0, capacidade);
+			s.buf.resize(s.cap * BUF);
+			s.buf.fill(0.0f);
+			s.n = 0;
+			return;
+		}
+	}
+	ERR_PRINT(String("Enxame: peça desconhecida: ") + peca);
+}
+
+void Enxame::escrever_peca(int esp, int peca, const Transform3D &t, float c0, float c1, float c2, float c3) {
+	Saida &s = saidas_[esp][peca];
+	if (s.n >= s.cap) {
+		return;
+	}
+	float *o = s.buf.ptrw() + (s.n++) * BUF;
+	const Basis &b = t.basis;
+	for (int r = 0; r < 3; r++) {
+		o[r * 4 + 0] = b.rows[r][0];
+		o[r * 4 + 1] = b.rows[r][1];
+		o[r * 4 + 2] = b.rows[r][2];
+		o[r * 4 + 3] = t.origin[r];
+	}
+	o[12] = o[13] = o[14] = o[15] = 1.0f;
+	o[16] = c0;
+	o[17] = c1;
+	o[18] = c2;
+	o[19] = c3;
+}
+
+// ------------------------------------------------------------------ desenho
+
+// Interpola entre o tick anterior e este (alfa de 0 a 1), monta cada bicho e escreve os buffers. Dado livre do
+// shader: (golpe levado 0..1, espécie, morto 0/1, tom 0..1).
+void Enxame::desenhar(float alfa, const Vector3 &camera, float dt) {
+	const double t0 = agora_ms_c();
+	dt = std::clamp(dt, 0.0f, 0.1f);
+	tempo_ += dt;
+	for (int e = 0; e < ESPECIES; e++) {
+		for (int k = 0; k < P_PECAS; k++) {
+			saidas_[e][k].n = 0;
+		}
+	}
+	n_desenho_ = 0;
+	for (int i = 0; i < n_; i++) {
+		if (vivo_[i]) {
+			desenhar_corpo(i, alfa, dt);
+		}
+	}
+	for (const Carcaca &c : carc_) {
+		if (c.idade >= carc_vida_) {
+			continue;
+		}
+		const int e = std::clamp(c.esp, 0, ESPECIES - 1);
+		// Nos últimos 8 s a carcaça afunda no chão.
+		const float afunda = std::max(0.0f, c.idade - (carc_vida_ - 8.0f)) / 8.0f;
+		const Basis b = Basis(Vector3(0.0f, 1.0f, 0.0f), c.head).scaled(Vector3(c.esc, c.esc, c.esc));
+		escrever_peca(e, P_CARCACA, Transform3D(b, Vector3(c.x, c.y - afunda * 0.8f * c.esc, c.z)), 0.0f, float(e), 1.0f, c.tom);
+	}
+	RenderingServer *rs = RenderingServer::get_singleton();
+	for (int e = 0; e < ESPECIES; e++) {
+		for (int k = 0; k < P_PECAS; k++) {
+			Saida &s = saidas_[e][k];
+			if (!s.rid.is_valid() || s.cap <= 0 || (s.n == 0 && s.vazio)) {
+				continue;
+			}
+			s.vazio = s.n == 0;
+			if (s.n > 0) {
+				rs->multimesh_set_buffer(s.rid, s.buf);
+			}
+			rs->multimesh_set_visible_instances(s.rid, s.n);
+		}
+	}
+	(void)camera;
+	ms_desenho_ = float(agora_ms_c() - t0);
+}
+
+void Enxame::desenhar_corpo(int i, float alfa, float dt) {
+	const int esp = esp_[i];
+	const Corpo &cp = corpos_[esp];
+	if (!cp.ok) {
+		return;
+	}
+	n_desenho_++;
+	const float s = cp.escala * esc_[i];
+	const float tom = tom_[i];
+	const uint8_t est = est_[i];
+
+	// a posição, interpolada (quem está grudado vai em cima da presa de agora)
+	float x, y, z, h;
+	if (est == PRESO && presa_[i] < n_presas_) {
+		const Presa &pr = presas_[presa_[i]];
+		x = pr.pos.x + offx_[i];
+		y = pr.pos.y + offy_[i];
+		z = pr.pos.z + offz_[i];
+		h = head_[i];
+	} else {
+		x = ox_[i] + (px_[i] - ox_[i]) * alfa;
+		y = oy_[i] + (py_[i] - oy_[i]) * alfa;
+		z = oz_[i] + (pz_[i] - oz_[i]) * alfa;
+		h = ohead_[i] + ang_dif_c(ohead_[i], head_[i]) * alfa;
+	}
+	const float ivt = 1.0f / std::max(1e-3f, tick_dt_);
+	const float vxw = (px_[i] - ox_[i]) * ivt, vyw = (py_[i] - oy_[i]) * ivt, vzw = (pz_[i] - oz_[i]) * ivt;
+	const float vel = std::sqrt(vxw * vxw + vzw * vzw);
+	const bool chao = !cp.voa && (est == ANDA || est == RECUA);
+	const float sh = std::sin(h), ch = std::cos(h);
+	const Vector3 frente(sh, 0.0f, ch), esquerda(ch, 0.0f, -sh);
+
+	// o golpe: o C++ marca o começo em `bate_`; aqui ele corre a cada quadro
+	if (bate_[i] > 0.5f) {
+		an_bate_[i] = 1.0f;
+		bate_[i] = 0.0f;
+	}
+	an_bate_[i] = std::max(0.0f, an_bate_[i] - dt / BATE_DUR);
+	float f_arma = 0.0f, f_golpe = 0.0f;
+	if (an_bate_[i] > 0.0f) {
+		const float t = 1.0f - an_bate_[i];
+		f_arma = t < 0.45f ? suave(t / 0.45f) : 1.0f - suave((t - 0.45f) / 0.12f);
+		f_golpe = t < 0.45f ? 0.0f : (t < 0.6f ? suave((t - 0.45f) / 0.15f) : 1.0f - suave((t - 0.6f) / 0.4f));
+	}
+	// empinar: esperando a onda, de vez em quando, para ameaçar; e armando o golpe
+	float erg_alvo = f_arma;
+	if (modo_[i] == ESPERA && est == ANDA && std::sin(tempo_ * 0.55f + tom * 40.0f) > 0.82f) {
+		erg_alvo = std::max(erg_alvo, 1.0f);
+	}
+	an_erg_[i] += (erg_alvo - an_erg_[i]) * std::min(1.0f, dt * (erg_alvo > an_erg_[i] ? 7.0f : 3.0f));
+	const float erg = an_erg_[i];
+
+	// o corpo: a altura, a ladeira e o balanço
+	float pit = 0.0f, rol = 0.0f, base_y;
+	if (chao) {
+		const float L = 0.9f * s, W = 0.7f * s;
+		const float hf = altura(x + frente.x * L, z + frente.z * L), hb = altura(x - frente.x * L, z - frente.z * L);
+		const float hl = altura(x + esquerda.x * W, z + esquerda.z * W), hr = altura(x - esquerda.x * W, z - esquerda.z * W);
+		pit = std::atan2(hf - hb, 2.0f * L);
+		rol = std::atan2(hl - hr, 2.0f * W);
+		base_y = std::max(altura(x, z), (hf + hb) * 0.5f) + cp.altura * s;
+	} else if (cp.voa) {
+		base_y = y;
+		pit = -std::atan2(vyw, std::max(1.0f, vel)) * 0.7f;
+	} else {
+		base_y = y + cp.altura * s * 0.75f; // no ar (bote, salto, tonto) ou grudado
+	}
+	if (!pok_[i]) {
+		an_y_[i] = base_y;
+		an_pit_[i] = pit;
+		an_rol_[i] = rol;
+	}
+	const float k_suave = std::min(1.0f, dt * 10.0f);
+	an_y_[i] += (base_y - an_y_[i]) * (chao ? k_suave : 1.0f);
+	an_pit_[i] += (pit - an_pit_[i]) * k_suave;
+	an_rol_[i] += (rol - an_rol_[i]) * k_suave;
+	const float fase = ofase_[i] + (fase_[i] - ofase_[i]) * alfa;
+	const float bob = chao ? -0.045f * s * std::fabs(std::sin(fase * 2.0f * PI_C)) * std::min(1.0f, vel * 0.5f) : 0.0f;
+	const float tonto = est == ATORDOADO ? tempo_ * 9.0f : 0.0f;
+	const float inclina = an_pit_[i] + 0.38f * erg - 0.22f * f_golpe + 0.12f * golpe_[i];
+	const Basis B = giro(h, inclina, an_rol_[i] + tonto);
+	const Vector3 O = Vector3(x, an_y_[i] + bob + 0.12f * s * erg, z) + frente * (0.28f * s * f_golpe);
+	const Transform3D cs(B.scaled(Vector3(s, s, s)), O);
+	const float flash = golpe_[i], fe = float(esp);
+
+	escrever_peca(esp, P_TORAX, cs, flash, fe, 0.0f, tom);
+	// a cabeça olha a presa (até uns 35° para o lado)
+	float olhar_alvo = 0.0f;
+	if (atac_[i] || est == PRESO) {
+		const int p = presa_[i];
+		if (p < n_presas_) {
+			olhar_alvo = std::clamp(ang_dif_c(h, std::atan2(presas_[p].pos.x - x, presas_[p].pos.z - z)), -0.6f, 0.6f);
+		}
+	} else {
+		olhar_alvo = 0.35f * std::sin(tempo_ * 0.7f + tom * 30.0f) * (vel < 0.5f ? 1.0f : 0.3f);
+	}
+	an_olhar_[i] += (olhar_alvo - an_olhar_[i]) * std::min(1.0f, dt * 5.0f);
+	const Basis Rc = Basis(Vector3(0.0f, 1.0f, 0.0f), an_olhar_[i]) * Basis(Vector3(1.0f, 0.0f, 0.0f), -0.12f - 0.35f * erg + 0.3f * f_golpe);
+	const Transform3D cab = cs * Transform3D(Rc, cp.cabeca);
+	escrever_peca(esp, P_CABECA, cab, flash, fe, 0.0f, tom);
+	// as mandíbulas mastigam o ar; abrem de vez armando o golpe
+	float boca_alvo = 0.25f + 0.2f * std::sin(tempo_ * 9.0f + tom * 17.0f) * std::sin(tempo_ * 1.3f + tom * 5.0f);
+	boca_alvo = std::max(boca_alvo, f_arma * 1.0f);
+	if (f_golpe > 0.3f || est == PRESO) {
+		boca_alvo = 0.05f + 0.5f * std::fabs(std::sin(tempo_ * 14.0f));
+	}
+	an_boca_[i] += (boca_alvo - an_boca_[i]) * std::min(1.0f, dt * 12.0f);
+	const float boca = an_boca_[i];
+	escrever_peca(esp, P_MAND_E, cab * Transform3D(Basis(Vector3(0.0f, 1.0f, 0.0f), boca * 0.6f), cp.mand[0] - cp.cabeca), flash, fe, 0.0f, tom);
+	escrever_peca(esp, P_MAND_D, cab * Transform3D(Basis(Vector3(0.0f, 1.0f, 0.0f), -boca * 0.6f), cp.mand[1] - cp.cabeca), flash, fe, 0.0f, tom);
+	// o abdome balança com o passo e levanta quando empina
+	const float balanco = 0.07f * std::sin(fase * 2.0f * PI_C) * std::min(1.0f, vel * 0.4f) + 0.04f * std::sin(tempo_ * 1.1f + tom * 9.0f);
+	const Basis Ra = Basis(Vector3(0.0f, 1.0f, 0.0f), balanco) * Basis(Vector3(1.0f, 0.0f, 0.0f), 0.06f + 0.3f * erg);
+	escrever_peca(esp, P_ABDOMEN, cs * Transform3D(Ra, cp.abdomen), flash, fe, 0.0f, tom);
+
+	// as patas
+	const Vector3 lead = Vector3(vxw, 0.0f, vzw) * 0.22f;
+	const float lead_l = lead.length();
+	const Vector3 lead_c = lead_l > 0.7f * s ? lead * (0.7f * s / lead_l) : lead;
+	const float dur = std::clamp(0.3f - vel * 0.025f, 0.12f, 0.3f);
+	const float ergue_pe = 0.2f * s + vel * 0.02f;
+	const int np = int(cp.pernas.size());
+	float *pe = &pe_[size_t(i) * PERNAS_MAX * 3];
+	float *de = &pde_[size_t(i) * PERNAS_MAX * 3];
+	float *para = &ppara_[size_t(i) * PERNAS_MAX * 3];
+	float *pt = &pt_[size_t(i) * PERNAS_MAX];
+	for (int k = 0; k < np; k++) {
+		const Perna &pp = cp.pernas[k];
+		const Vector3 hip = cs.xform(pp.quadril);
+		const Vector3 polo = B.xform(pp.polo);
+		Vector3 foot;
+		if (chao) {
+			Vector3 home = Vector3(x, 0.0f, z) + Basis(Vector3(0.0f, 1.0f, 0.0f), h).xform(pp.pe * s) + lead_c;
+			home.y = altura(home.x, home.z);
+			if (!pok_[i]) {
+				pe[k * 3] = home.x;
+				pe[k * 3 + 1] = home.y;
+				pe[k * 3 + 2] = home.z;
+				pt[k] = -1.0f;
+			}
+			if (pt[k] >= 0.0f) {
+				pt[k] += dt / dur;
+				if (pt[k] >= 1.0f) {
+					pt[k] = -1.0f;
+					pe[k * 3] = para[k * 3];
+					pe[k * 3 + 1] = altura(para[k * 3], para[k * 3 + 2]);
+					pe[k * 3 + 2] = para[k * 3 + 2];
+				}
+			} else {
+				const float ddx = pe[k * 3] - home.x, ddz = pe[k * 3 + 2] - home.z;
+				const float dist = std::sqrt(ddx * ddx + ddz * ddz);
+				const float limiar = (pp.l1 + pp.l2) * 0.16f * s;
+				bool livre = true;
+				for (int q = 0; q < np; q++) {
+					if (cp.pernas[q].grupo != pp.grupo && pt[q] >= 0.0f) {
+						livre = false;
+						break;
+					}
+				}
+				if ((dist > limiar && livre) || dist > limiar * 2.6f) {
+					pt[k] = 0.0f;
+					for (int c = 0; c < 3; c++) {
+						de[k * 3 + c] = pe[k * 3 + c];
+					}
+					const Vector3 vai = home + lead_c * 0.6f;
+					para[k * 3] = vai.x;
+					para[k * 3 + 1] = altura(vai.x, vai.z);
+					para[k * 3 + 2] = vai.z;
+				}
+			}
+			if (pt[k] >= 0.0f) {
+				const float t = suave(pt[k]);
+				foot = Vector3(de[k * 3], de[k * 3 + 1], de[k * 3 + 2]).lerp(Vector3(para[k * 3], para[k * 3 + 1], para[k * 3 + 2]), t);
+				foot.y += std::sin(pt[k] * PI_C) * ergue_pe;
+			} else {
+				foot = Vector3(pe[k * 3], pe[k * 3 + 1], pe[k * 3 + 2]);
+			}
+		} else if (cp.voa) {
+			foot = cs.xform(pp.pe + Vector3(0.0f, 0.05f * std::sin(tempo_ * 3.0f + k), 0.0f));
+		} else {
+			// no ar ou grudado: as patas encolhem e se abrem
+			foot = cs.xform(pp.quadril + (pp.pe - pp.quadril) * Vector3(0.8f, 0.45f, 0.8f));
+		}
+		Vector3 joelho, perp;
+		ik2(hip, foot, pp.l1 * s, pp.l2 * s, polo, joelho, perp);
+		escrever_peca(esp, pp.coxa, seg(hip, joelho, perp, s), flash, fe, 0.0f, tom);
+		Vector3 dirc = foot - joelho;
+		dirc = dirc.length_squared() > 1e-8f ? dirc.normalized() : Vector3(0.0f, -1.0f, 0.0f);
+		escrever_peca(esp, pp.canela, seg(joelho, joelho + dirc * (pp.l2 * s), perp, s), flash, fe, 0.0f, tom);
+	}
+	pok_[i] = chao ? 1 : 0;
+
+	// as foices: em guarda balançando; armam para cima e descem na presa
+	for (const Braco &b : cp.bracos) {
+		const float vai = std::sin(tempo_ * 2.1f + tom * 11.0f + b.lado) * 0.06f;
+		Vector3 alvo = b.guarda + Vector3(0.0f, vai, vai * 0.5f);
+		alvo = alvo.lerp(b.erguida, erg * (1.0f - f_golpe));
+		alvo = alvo.lerp(b.golpe, f_golpe);
+		if (est == PRESO || est == BOTE) {
+			alvo = b.golpe;
+		}
+		const Vector3 ow = cs.xform(b.ombro);
+		const Vector3 aw = cs.xform(alvo);
+		Vector3 cot, perp;
+		ik2(ow, aw, b.l1 * s, b.l2 * s, B.xform(b.polo), cot, perp);
+		escrever_peca(esp, P_BRACO, seg(ow, cot, perp, s), flash, fe, 0.0f, tom);
+		Vector3 d = aw - cot;
+		d = d.length_squared() > 1e-8f ? d.normalized() : Vector3(0.0f, 0.0f, 1.0f);
+		escrever_peca(esp, P_FOICE, seg(cot, cot + d * (b.l2 * s), perp, s), flash, fe, 0.0f, tom);
+	}
+	// as asas batem rápido (no chão, tonto ou grudado, dobram)
+	for (const Asa &a : cp.asas) {
+		const bool batendo = cp.voa && est != ATORDOADO;
+		const float bat = batendo ? std::sin(tempo_ * 46.0f + tom * 20.0f + a.fase * 6.28f) * 0.85f + 0.2f : -0.6f;
+		const Vector3 d = Basis(Vector3(0.0f, 0.0f, 1.0f), a.lado * bat).xform(a.dir);
+		const Vector3 bw = cs.xform(a.base);
+		const Vector3 wd = B.xform(d).normalized();
+		escrever_peca(esp, P_ASA, seg(bw, bw + wd * (a.comp * s), B.xform(Vector3(0.0f, 1.0f, 0.0f)), s), flash, fe, 0.0f, tom);
+	}
+}

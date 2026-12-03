@@ -17,8 +17,8 @@ const MEDIR_S := 75.0
 var enxame: EnxameNo
 var robo: Node3D
 var nucleo := Vector3.ZERO
-var horda_grande := 10000
-var horda_auto := 1500
+var horda_grande := 300
+var horda_auto := 60
 var automatico := true
 var _relogio := 10.0
 var _hordas := 0
@@ -212,8 +212,8 @@ func _medicao(delta: float) -> void:
 	_pior_gpu = maxf(_pior_gpu, gpu)
 	_pior_cpu = maxf(_pior_cpu, cpu)
 	var n := enxame.numeros()
-	var linha := "MEDIR t=%2d s  quadro %.2f ms (%d fps)  GPU %.2f ms  process %.2f ms  vivos %d  perto %d  passo %.2f ms  desenho %.2f ms" % [
-		int(_t), media, roundi(1000.0 / maxf(media, 0.01)), gpu, cpu, n["vivos"], n["perto"], n["ms passo"], n["ms desenho"]]
+	var linha := "MEDIR t=%2d s  quadro %.2f ms (%d fps)  GPU %.2f ms  process %.2f ms  vivos %d  desenhados %d  passo %.2f ms  desenho %.2f ms" % [
+		int(_t), media, roundi(1000.0 / maxf(media, 0.01)), gpu, cpu, n["vivos"], n["desenhados"], n["ms passo"], n["ms desenho"]]
 	print(linha)
 	_resumo.append(linha)
 	if _t >= MEDIR_S:

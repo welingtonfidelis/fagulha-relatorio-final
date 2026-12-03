@@ -1,24 +1,29 @@
 class_name Num
 extends RefCounted
-## Os números de partida (doc §26 e §27) num lugar só, como o `config.ts` do Outpost 7: o balanceador e os
+## Os números de partida (doc §26, §27 e §28) num lugar só, como o `config.ts` do Outpost 7: o balanceador e os
 ## testes mexem aqui. Tempos em segundos, distâncias em metros, custos em metal (e biomassa, onde diz "bio").
 
 const CELULA := 2.0  # a grade da base é a mesma do enxame
 
 # ---- a partida (doc §5.2, §13, §16)
-const METAL_INICIAL := 300
-const CALMA_PRIMEIRA := 600.0
-const CALMA := 420.0
-const AVISO := 60.0
+# §28: a primeira calma dava para murar tudo, pôr meia dúzia de torres e já abrir melhorias. Agora o começo é
+# apertado: metal para um extrator e uma torre, e a calma curta.
+const METAL_INICIAL := 150
+const CALMA_PRIMEIRA := 300.0
+const CALMA := 300.0
+const AVISO := 45.0
 const RESCALDO := 25.0  # o começo da calma que a tela chama de rescaldo
-const HORDA_MAX := 240.0  # depois disso, quem sobrou recua
-const SAIDA_RAIO := 210.0  # de onde a horda sai, a partir do módulo
-const HORDA_INICIAL := 80
-const HORDA_CRESCE := 1.15  # por ciclo (§13)
-const TETOS := [600, 1500]  # o teto da horda em cada estágio (§13)
-const ESTAGIO_SALTO := 1.35  # o estágio 2 multiplica a horda do ciclo
-const BANDOS := 3  # a horda sai em bandos, uns segundos um do outro
-const BANDO_INTERVALO := 5.0
+const HORDA_MAX := 300.0  # depois disso, quem sobrou recua
+const SAIDA_RAIO := 150.0  # de onde a horda sai, a partir do módulo
+# A horda da §28: poucos e fortes. Dezenas no começo, algumas centenas no fim.
+const HORDA_INICIAL := 12
+const HORDA_CRESCE := 1.2  # por ciclo (§13)
+const TETOS := [150, 320]  # o teto da horda em cada estágio (§13)
+const ESTAGIO_SALTO := 1.3  # o estágio 2 multiplica a horda do ciclo
+const ONDA_INTERVALO := 45.0  # a horda vem em ondas, uma depois da outra, por lados diferentes
+const FRENTE_LARGURA := 70.0  # a onda sai numa frente larga, não em fila
+const FRENTE_FUNDO := 18.0
+const ESPERA_MAX := 25.0  # depois que a onda chega, espera no máximo isso antes de investir
 
 # ---- o robô
 const ROBO_VIDA := 120.0
@@ -31,15 +36,15 @@ const CORPO_TEMPO := 15.0
 # gasta (-) na rede; `rede`: o raio que ele cobre (o módulo e o poste); `ruido`: o que puxa a horda (§13);
 # `projeto`: a pesquisa que o abre (sem ele, vem desde o começo).
 const PREDIOS := {
-	"modulo": {"nome": "Módulo de pouso", "custo": 0, "vida": 2500.0, "tam": Vector2i(4, 4), "obra": 0.0, "energia": 12, "rede": 44.0},
-	"muro": {"nome": "Muro", "custo": 3, "vida": 400.0, "tam": Vector2i(1, 1), "obra": 1.2},
+	"modulo": {"nome": "Módulo de pouso", "custo": 0, "vida": 4000.0, "tam": Vector2i(4, 4), "obra": 0.0, "energia": 12, "rede": 44.0},
+	"muro": {"nome": "Muro", "custo": 4, "vida": 400.0, "tam": Vector2i(1, 1), "obra": 1.2},
 	"portao": {"nome": "Portão", "custo": 15, "vida": 300.0, "tam": Vector2i(3, 1), "obra": 5.0},
-	"torre": {"nome": "Torre leve", "custo": 45, "vida": 250.0, "tam": Vector2i(1, 1), "obra": 8.0, "energia": -2},
-	"extrator": {"nome": "Extrator", "custo": 60, "vida": 300.0, "tam": Vector2i(2, 2), "obra": 10.0, "energia": -3, "ruido": 1},
-	"painel": {"nome": "Painel solar", "custo": 30, "vida": 150.0, "tam": Vector2i(2, 2), "obra": 4.0, "energia": 6},
+	"torre": {"nome": "Torre leve", "custo": 75, "vida": 300.0, "tam": Vector2i(1, 1), "obra": 10.0, "energia": -2},
+	"extrator": {"nome": "Extrator", "custo": 70, "vida": 300.0, "tam": Vector2i(2, 2), "obra": 10.0, "energia": -3, "ruido": 1},
+	"painel": {"nome": "Painel solar", "custo": 35, "vida": 150.0, "tam": Vector2i(2, 2), "obra": 4.0, "energia": 6},
 	"poste": {"nome": "Poste", "custo": 10, "vida": 120.0, "tam": Vector2i(1, 1), "obra": 2.0, "rede": 20.0},
-	"antena": {"nome": "Antena", "custo": 80, "vida": 250.0, "tam": Vector2i(2, 2), "obra": 12.0, "energia": -4},
-	"cilindro": {"nome": "Cilindro de montagem", "custo": 100, "vida": 600.0, "tam": Vector2i(3, 2), "obra": 16.0, "energia": -5},
+	"antena": {"nome": "Antena", "custo": 120, "vida": 250.0, "tam": Vector2i(2, 2), "obra": 12.0, "energia": -4},
+	"cilindro": {"nome": "Cilindro de montagem", "custo": 150, "vida": 600.0, "tam": Vector2i(3, 2), "obra": 16.0, "energia": -5},
 	"geotermico": {"nome": "Gerador geotérmico", "custo": 120, "vida": 400.0, "tam": Vector2i(2, 2), "obra": 14.0, "energia": 30, "ruido": 4, "projeto": "geotermico"},
 	"digestor": {"nome": "Digestor", "custo": 90, "vida": 350.0, "tam": Vector2i(2, 2), "obra": 12.0, "energia": -4, "ruido": 1, "projeto": "digestor"},
 	"forja": {"nome": "Forja", "custo": 120, "vida": 450.0, "tam": Vector2i(2, 2), "obra": 14.0, "energia": -6, "ruido": 2, "projeto": "forja"},
@@ -59,11 +64,12 @@ const DRONE_ALTURA := 6.0
 
 # ---- a torre leve
 const TORRE_ALCANCE := 22.0
-const TORRE_CADENCIA := 3.0  # tiros por segundo (com 6, quatro torres limpavam a horda antes do muro)
-const TORRE_DANO := 0.55  # o corredor tem 1 de vida: dois tiros
+const TORRE_CADENCIA := 2.5  # tiros por segundo
+const TORRE_DANO := 1.6  # o corredor tem 8 de vida: cinco tiros
+const ESPERA_DIST := TORRE_ALCANCE + 8.0  # a onda para a isso além da borda da base, fora do alcance das torres
 
 # ---- o extrator e as jazidas
-const EXTRATOR_RITMO := 0.5  # metal por segundo, com a rede cheia
+const EXTRATOR_RITMO := 0.35  # metal por segundo, com a rede cheia
 const EXTRATOR_DEPOSITO := 60
 
 # ---- os coletores (doc §9.1)
@@ -92,16 +98,16 @@ const DIGESTOR_RITMO := 0.5  # biomassa por segundo, com a rede cheia
 const DIGESTOR_TANQUE := 80
 
 # ---- os dados (doc §10 e §11)
-const DADOS_ESPECIE := 25  # a primeira leitura de cada espécie
-const DADOS_HORDA := 8  # cada horda vencida: 8 + 2 por ciclo
-const DADOS_HORDA_CICLO := 2
+const DADOS_ESPECIE := 15  # a primeira leitura de cada espécie
+const DADOS_HORDA := 10  # cada horda vencida: 10 + 3 por ciclo
+const DADOS_HORDA_CICLO := 3
 const ESCANER_ALCANCE := [25.0, 40.0, 60.0, 90.0]  # pelo nível dos sensores
 const ESCANER_TEMPO := 1.2
-const RELATORIO_CUSTO := 30
-const RELATORIO_SOBE := 15  # cada relatório enviado encarece o próximo
+const RELATORIO_CUSTO := 50
+const RELATORIO_SOBE := 25  # cada relatório enviado encarece o próximo
 const RELATORIO_TEMPO := 20.0  # transmitindo na antena (com a rede cheia)
 ## O marco 1 (§11): conta a primeira parte da história e sobe o planeta para o estágio 2.
-const MARCO := {"dados": 120, "especies": 3, "relatorios": 4, "tempo": 40.0}
+const MARCO := {"dados": 200, "especies": 3, "relatorios": 4, "tempo": 40.0}
 
 ## Os projetos que um relatório abre (um crédito cada). "linha" abre uma linha do cilindro; "arma", uma arma
 ## da Forja; "predio", um prédio da visão do drone.
@@ -123,7 +129,7 @@ const PROJETOS_ORDEM := ["geotermico", "digestor", "forja", "chassi", "motor", "
 
 # ---- o cilindro de montagem (doc §6.3): seis linhas de três níveis
 const LINHAS := ["chassi", "motor", "dissipador", "encaixes", "sensores", "copia"]
-const LINHA_CUSTO := [{"metal": 60, "bio": 0}, {"metal": 120, "bio": 20}, {"metal": 200, "bio": 50}]
+const LINHA_CUSTO := [{"metal": 90, "bio": 0}, {"metal": 160, "bio": 25}, {"metal": 260, "bio": 60}]
 const LINHA_TEMPO := 4.0  # os braços do teto trocam as peças
 const CHASSI_VIDA := [120.0, 145.0, 170.0, 200.0]
 const CHASSI_BLINDAGEM := [0.0, 25.0, 50.0, 80.0]
@@ -171,6 +177,11 @@ const PERTO_PREDIO := 4.5  # quão perto da borda do prédio o robô usa (triân
 static func horda(c: int, estagio := 1, pressao_ := 1.0) -> int:
 	var b := HORDA_INICIAL * pow(HORDA_CRESCE, c) * (ESTAGIO_SALTO if estagio >= 2 else 1.0)
 	return mini(int(TETOS[clampi(estagio - 1, 0, TETOS.size() - 1)]), roundi(b * pressao_))
+
+
+## Em quantas ondas a horda do ciclo `c` vem: uma no começo, depois duas e, do sexto ciclo em diante, três.
+static func ondas(c: int) -> int:
+	return 1 if c < 2 else (2 if c < 5 else 3)
 
 
 ## A mistura de espécies no ciclo `c`: [corredores, saltadores, zumbidores, couraçados, cuspidores]. O saltador

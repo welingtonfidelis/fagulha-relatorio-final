@@ -2,8 +2,9 @@ class_name Partida
 extends Node
 ## O ciclo da partida (doc §5.2): calma → aviso → horda → rescaldo (o começo da calma seguinte). Guarda os
 ## recursos (metal, biomassa e dados; a energia é da rede, na `Base`), a pesquisa e o estágio do planeta, conta
-## os ciclos, escolhe o lado de cada horda (puxado pelo barulho da base, §13) e a solta em bandos. A partida
-## acaba quando o módulo cai ou quando o robô morre sem metal para um corpo novo (§16).
+## os ciclos, escolhe o lado de cada horda (puxado pelo barulho da base, §13) e a solta em ondas (§28): cada onda
+## chega numa frente larga, para fora do alcance das torres e investe junta; as seguintes vêm por outros lados.
+## A partida acaba quando o módulo cai ou quando o robô morre sem metal para um corpo novo (§16).
 
 enum Fase { CALMA, AVISO, HORDA, FIM }
 
@@ -12,6 +13,7 @@ signal acabou(motivo: String)
 signal ganhou_dados(quantos: int, de_onde: String)
 signal transmitiu(qual: String)  # "relatorio" ou "marco"
 signal estagio_subiu(estagio: int)
+signal onda_mudou(qual: int, estado: int, de_onde: String)  # estado: 1 parou e espera, 2 investe
 
 var fase := Fase.CALMA
 var tempo := Num.CALMA_PRIMEIRA  # o que falta da fase (na horda, o tempo dela)
@@ -35,7 +37,8 @@ var ultima_calma := 0.0  # quanto durou a calma em curso, para a tela mostrar o 
 
 var sim: Object  # o Enxame
 var centro := Vector3.ZERO  # o módulo
-var _bandos: Array = []  # [quando, quantos, onde, espécie]
+var _ondas: Array = []  # as que ainda vão sair: [quando, ângulo, [quantos de cada espécie]]
+var _soltas: Array = []  # as que saíram: [id no Enxame, ângulo, último estado]
 var _recuou := false
 var _mortos_antes := 0
 var _sorteio := RandomNumberGenerator.new()
@@ -62,7 +65,8 @@ func comecar_calma() -> void:
 	tempo = calma_total()
 	ultima_calma = tempo
 	motivo = ""
-	_bandos.clear()
+	_ondas.clear()
+	_soltas.clear()
 	mudou.emit(fase)
 
 
@@ -123,9 +127,11 @@ func restam() -> int:
 
 
 ## O lado da horda em palavras, para a tela: "norte", "nordeste"...
-func nome_lado() -> String:
+func nome_lado(a := INF) -> String:
+	if a == INF:
+		a = lado
 	# 0 rad é +X (leste); -Z é o norte.
-	var graus := fposmod(rad_to_deg(lado) + 90.0, 360.0)  # 0 = norte, 90 = leste
+	var graus := fposmod(rad_to_deg(a) + 90.0, 360.0)  # 0 = norte, 90 = leste
 	var nomes := ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"]
 	return nomes[roundi(graus / 45.0) % 8]
 
@@ -158,10 +164,10 @@ func _process(delta: float) -> void:
 				_horda()
 		Fase.HORDA:
 			tempo += delta
-			_soltar_bandos()
+			_soltar_ondas()
 			if sim:
 				horda_mortos = int(sim.mortos()) - _mortos_antes
-			if _bandos.is_empty() and restam() == 0:
+			if _ondas.is_empty() and restam() == 0:
 				_fim_da_horda()
 			elif tempo > Num.HORDA_MAX and not _recuou and sim:
 				# a horda desiste: quem sobrou volta para a borda (doc §5.2)
@@ -192,31 +198,50 @@ func _horda() -> void:
 	horda_total = 0
 	for n in m:
 		horda_total += n
-	# Os bandos saem do mesmo lado, num leque de uns 50°, um depois do outro (doc §12.2).
-	_bandos.clear()
-	for b in Num.BANDOS:
-		var a := lado + (b - (Num.BANDOS - 1) * 0.5) * 0.4 + _sorteio.randf_range(-0.1, 0.1)
-		var onde := centro + Vector3(cos(a), 0.0, sin(a)) * (Num.SAIDA_RAIO + _sorteio.randf_range(-10.0, 10.0))
-		var quando := b * Num.BANDO_INTERVALO
+	# A horda em ondas (§28): a primeira do lado sorteado; as outras, uns segundos depois, de um flanco.
+	_ondas.clear()
+	_soltas.clear()
+	var n := Num.ondas(ciclo)
+	for k in n:
+		var a := lado
+		if k > 0:
+			a += (1.0 if k % 2 == 1 else -1.0) * _sorteio.randf_range(1.0, 1.9)
+		var parte: Array[int] = []
 		for esp in m.size():
-			var n := floori(m[esp] / float(Num.BANDOS)) + (m[esp] % Num.BANDOS if b == 0 else 0)
-			if n > 0:
-				_bandos.append([quando, n, onde, esp])
+			parte.append(floori(m[esp] / float(n)) + (m[esp] % n if k == 0 else 0))
+		_ondas.append([k * Num.ONDA_INTERVALO, a, parte])
+	if sim:
+		sim.definir_espera(Num.ESPERA_DIST, Num.ESPERA_MAX)
 	mudou.emit(fase)
-	_soltar_bandos()
+	_soltar_ondas()
 
 
-func _soltar_bandos() -> void:
+func _soltar_ondas() -> void:
 	if sim == null:
-		_bandos.clear()
+		_ondas.clear()
 		return
 	var fica: Array = []
-	for b: Array in _bandos:
-		if tempo >= float(b[0]):
-			sim.soltar(int(b[1]), b[2], 14.0, int(b[3]))
-		else:
-			fica.append(b)
-	_bandos = fica
+	for o: Array in _ondas:
+		if tempo < float(o[0]):
+			fica.append(o)
+			continue
+		var a := float(o[1])
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var onde := centro + dir * Num.SAIDA_RAIO
+		var id: int = sim.nova_onda(onde)
+		var lateral := Vector3(-dir.z, 0.0, dir.x)
+		var parte: Array = o[2]
+		for esp in parte.size():
+			if int(parte[esp]) > 0:
+				sim.soltar_frente(int(parte[esp]), onde, lateral, Num.FRENTE_LARGURA, Num.FRENTE_FUNDO, esp)
+		_soltas.append([id, a, 0])
+	_ondas = fica
+	# avisa quando uma onda para e quando investe
+	for s: Array in _soltas:
+		var e: int = sim.onda_estado(int(s[0]))
+		if e > int(s[2]):
+			s[2] = e
+			onda_mudou.emit(int(s[0]), e, nome_lado(float(s[1])))
 
 
 func _fim_da_horda() -> void:

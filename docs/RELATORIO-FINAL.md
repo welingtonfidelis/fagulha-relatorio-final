@@ -6,9 +6,10 @@ seção por assunto agora e, depois, uma seção nova por data. **A seção mais
 
 O projeto nasceu como "Sonda" (nome provisório). O nome é do usuário, de 2026-12-02.
 
-**Estado (2026-12-02):** Etapa 0 feita no Mac (§25). Etapa 1, o ciclo mínimo, feita no Mac e aprovada pelo
-usuário jogando no Mac (§26). Etapa 2, o progresso, feita no Mac (§27), com as escolhas de desenho para ele confirmar
-jogando. As três esperam o PC. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
+**Estado (2026-12-03):** Etapa 0 feita no Mac (§25). Etapa 1, o ciclo mínimo, feita no Mac e aprovada pelo
+usuário jogando no Mac (§26). Etapa 2, o progresso, feita no Mac (§27). Depois de jogar a Etapa 2, o usuário pediu
+a virada da §28: poucos insetos e fortes, corpos novos feitos no Blender, a horda em ondas que cercam, e um começo
+mais apertado. As etapas esperam o PC. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
 aprovadas pelo usuário ("Sim, escreva o GDD") e as respostas dele às perguntas da primeira versão; o que ainda
 pede resposta está na §24.
 
@@ -41,6 +42,7 @@ pede resposta está na §24.
 25. Etapa 0: o teste técnico
 26. Etapa 1: o ciclo mínimo
 27. Etapa 2: o progresso
+28. A horda nova: poucos e fortes
 
 ---
 
@@ -1070,3 +1072,171 @@ partida e termina com `ETAPA2 OK`:
   - a isca de feromônio e a blindagem de quitina (§10);
   - o conserto de armadura (Etapa 4);
   - a história dos lugares e do marco (§24).
+
+## 28. A horda nova: poucos e fortes (2026-12-03, falta jogar)
+
+O usuário jogou a Etapa 2 no Mac e pediu três mudanças:
+
+1. "esta desbalanceado, na primeira rodada conseguu colocar muitas torres e desbloquear upgrades."
+2. Inimigos menos comuns ("estilo formiga e besouro"), mais perto dos aracnídeos de guerra do cinema.
+3. "esperava algo como enxame não enfileirado. os inimigos não precisam ser milhares, podem comecar nas
+   dezenas e ir ate algumas centenas, mas serem mais fortes e melhores trabalhadas visualmente e em
+   inteligência".
+
+**Esta seção vale sobre a §12 (o enxame), a §13 (o teto da horda), a §20.3 (o desenho dos insetos) e os números
+da §26 e da §27.** A horda deixa de ser milhares de bichos pequenos e passa a ser dezenas a centenas de bichos
+grandes, cada um montado peça por peça.
+
+### 28.1 Os corpos
+
+- **Desenho próprio.** A família é a dos aracnídeos de guerra gigantes: patas mais altas que o corpo terminando
+  em ponta, foices, casca escura com as frestas acesas em brasa (a "fagulha" do planeta).
+  - Nada é copiado de filme ou jogo.
+  - O usuário mandou modelos baixados (aracnídeos de *Starship Troopers* e Terminídeos de *Helldivers 2*). Eles
+    não entram no jogo: são personagens de outras empresas, e o repositório é público. Serviram só para ver o
+    gosto: patas em lâmina, casca serrilhada, placa frontal no bicho que investe, asas grandes nos voadores.
+- **No Blender** (`tools/insetos.py`, Blender 5.3 sem janela):
+  - O script monta as cinco espécies com primitivas (lofts, elipsoides, espinhos) e cor nos vértices.
+  - Exporta um .glb por espécie em `assets/insetos/`, com uma malha por peça: tórax, abdome, cabeça, duas
+    mandíbulas, coxa e canela de cada par de patas, braço e foice, asa, e a carcaça (de costas, patas
+    encolhidas).
+  - Exporta também o `esqueletos.json`, com as juntas de cada espécie.
+  - `-- folha` desenha a folha de estudo com o robô para comparar o tamanho.
+- **No jogo:**
+  - Cada peça de cada espécie é um MultiMesh. O C++ (`enxame_corpo.cpp`) monta cada bicho a cada quadro.
+  - As patas são por IK de dois ossos, com o pé preso no chão. O passo alterna em diagonal e sobe quando o pé
+    fica para trás.
+  - O corpo inclina com a ladeira e balança com o passo. A cabeça olha a presa e as mandíbulas mastigam.
+  - Esperando, o bicho empina de vez em quando para ameaçar.
+  - O golpe é armado à vista: a foice sobe, desce, e o dano só entra 0,3 s depois de começar. Dá para esquivar.
+  - O zumbidor bate as asas.
+- **Os materiais** (`inseto_corpo.gdshader`, `inseto_asa.gdshader`):
+  - a casca com a cor dos vértices e verniz;
+  - a brasa acesa, pulsando;
+  - o ácido verde do cuspidor;
+  - a asa translúcida.
+  - O tiro acende o bicho por um instante. A carcaça escurece.
+- **O tamanho:** os joelhos do guerreiro passam da cabeça do robô (1,2 m). O couraçado é o maior.
+
+### 28.2 A horda em ondas
+
+- **A onda** (`nova_onda` e `soltar_frente` no `Enxame`):
+  - A horda sai numa frente de 70 m por 18 m de fundo, a 150 m do módulo. Não sai mais num círculo.
+  - O lugar de cada bicho na frente decide o ponto dele num arco em volta da base. O arco fica a 30 m além da
+    borda da base (8 m além do alcance da torre) e se abre uns ±55° para os lados; o saltador abre ±87°.
+  - Os bichos vão a esse ponto e esperam ali, rodeando, de frente para a base.
+- **A onda investe junta** quando qualquer uma destas acontece:
+  - 75% dela esperando, contados pelo menos 10 s depois que o primeiro chegou;
+  - 25 s depois que o primeiro chegou;
+  - 150 s desde que saiu;
+  - alguém atirou num bicho dela antes da hora. Provocada, ela investe na hora: atirar de longe na onda parada
+    é uma escolha.
+  - A tela avisa "A HORDA PAROU" e "INVESTEM".
+- **Várias ondas:** a horda vem em uma onda nos dois primeiros ciclos, duas até o quinto e três depois.
+  - As ondas saem a 45 s uma da outra.
+  - A segunda e a terceira vêm de um flanco, a 60° a 110° da primeira.
+- **Sem fila:**
+  - Investindo, cada bicho vai mais reto para o módulo, do lado de onde veio. O campo de fluxo (só 8 direções)
+    juntava todos na mesma linha; agora ele só puxa 30%, e manda sozinho só quando há pedra no caminho.
+  - Encostado em alguém na frente, o bicho desvia de lado em vez de esperar atrás.
+- **O cerco** em volta do robô (e de cada presa):
+  - Só uns poucos têm a vez de atacar ao mesmo tempo: 3 guerreiros, 2 couraçados.
+  - Quem tem a vez dá dois golpes e recua um pouco.
+  - Os outros rodam numa roda a uns 5 a 8 m, virados para a presa, esperando a vez.
+- **O cuspidor** recua quando chegam a menos de 6 m. Até 14 m, para e cospe.
+- **O zumbidor** roda no alto em volta da presa, mergulha, acerta e sobe de novo. Com a onda, paira sobre o
+  ponto dele.
+- **O saltador** gruda no máximo de 3 em 3 (eram 6).
+
+### 28.3 Os números
+
+| Espécie | Vida (tiros de pistola) | Velocidade (m/s) | Golpe | Notas |
+|---|---|---|---|---|
+| Guerreiro (corredor) | 8 (era 1) | 7 | 6 | 3 com a vez; roda a 4,5 m |
+| Saltador | 4 (era 0,6) | 8,5 | 2,5 grudado | flanqueia |
+| Zumbidor | 2,5 (era 0,3) | 11 | 4 no mergulho | caça a até 45 m |
+| Couraçado | 40 (era 3) | 3,8 | 10 | frente ×0,25, costas ×1,5; abre brecha |
+| Cuspidor | 10 (era 1,3) | 5 | 3; ácido 8 | fica a 6 a 14 m |
+
+- **A horda:**
+  - 12 insetos no primeiro ciclo (eram 80), × 1,2 por ciclo;
+  - teto de 150 no estágio 1 e 320 no estágio 2 (eram 600 e 1.500);
+  - o estágio 2 multiplica por 1,3.
+- **A mordida nas estruturas** caiu à metade por golpe (2 em vez de 4), porque cada golpe ficou 6 vezes mais forte.
+- **O módulo** tem 4.000 de vida (eram 2.500).
+- **O começo** (a queixa 1):
+
+  | | Antes | Agora |
+  |---|---|---|
+  | Metal inicial | 300 | 150 |
+  | Primeira calma | 600 s | 300 s |
+  | Calmas seguintes | 420 s | 300 s |
+  | Aviso | 60 s | 45 s |
+  | Torre (metal) | 45 | 75 |
+  | Extrator (metal; metal/s) | 60; 0,5 | 70; 0,35 |
+  | Muro (célula) | 3 | 4 |
+  | Antena | 80 | 120 |
+  | Cilindro | 100 | 150 |
+  | Níveis do cilindro | 60 / 120 / 200 | 90 / 160 / 260 (e bio 25 / 60) |
+  | Relatório (dados) | 30, +15 | 50, +25 |
+  | Marco 1 (dados) | 120 | 200 |
+  | Cada espécie lida (dados) | 25 | 15 |
+  | Cada horda vencida (dados) | 8 + 2 por ciclo | 10 + 3 por ciclo |
+
+  Com 150 de metal dá um extrator e uma torre, ou duas torres sem economia. Na primeira calma não dá mais para
+  abrir projeto.
+- **A torre:** 1,6 de dano, 2,5 tiros por segundo (era 0,55 e 3).
+- **As armas** (em tiros de pistola; a pistola segue 1):
+
+  | Arma | Antes | Agora |
+  |---|---|---|
+  | Rajada | 0,34 | 0,5 |
+  | Tiro duplo | 0,7 | 0,9 |
+  | Canhão | 3,6 | 10 |
+  | Precisão | 3,2 | 9 |
+  | Mísseis | 3 | 7,5 |
+  | Lança-chamas (por toque) | 0,35 | 0,9 |
+  | Arco elétrico (por salto) | 1,2 | 3 |
+  | Morteiro | 3 | 9 |
+  | Granada | 2,6 | 7 |
+  | Espada | 2 | 4 |
+
+  A esquiva que sacode os grudados tira 2 (eram 0,35).
+
+### 28.4 Como foi conferido
+
+- **`tools/teste_enxame.gd`** (`ENXAME OK`) ganhou três provas:
+  - **A onda:** chega, para em arco aberto em 134° em volta da base, ninguém espera ao alcance das torres,
+    ela investe junta 10 s depois e chega ao módulo.
+  - **A provocação:** um tiro num bicho que espera faz a onda investir.
+  - **O cerco:** 20 guerreiros em volta do robô parado. No máximo 3 têm a vez, só 3 ficam colados e os outros
+    rodeiam a até 9 m.
+- **As outras baterias passam:**
+  - `JOGO OK (5 ciclos em 594 s de jogo, 252 de metal entregue, 486 tiros das torres)`;
+  - `ETAPA2 OK`;
+  - `ROBO OK (58 pontos)`.
+  - Na `--teste-etapa2`, o lança-chamas segura 1,6 s (o guerreiro aguenta quase um segundo de fogo).
+- **Fotos** (`godot --path . -s tools/foto_enxame.gd` e `-- --foto-jogo`), em `tools/capturas/`:
+  - `enxame_perfil.png`: as cinco espécies andando de lado;
+  - `enxame_golpe.png`: o cerco visto de cima;
+  - `enxame_longe.png`: a onda parada em arco;
+  - `jogo_espera.png`: a onda na visão do drone.
+- **Desempenho:** a cena de teste com 40 bichos perto do robô roda a 136 fps no Mac. O passo do enxame leva
+  0,03 ms e o desenho 0,15 ms.
+- **Um erro achado pelas fotos:** a cor dos vértices chega do importador em sRGB. O shader converte para linear;
+  sem isso, a casca saía clara, cor de areia, e sumia no chão.
+
+### 28.5 Falta
+
+- **Jogar e aprovar:**
+  - o tamanho e a força dos bichos;
+  - o tempo de espera da onda;
+  - o começo apertado;
+  - o dano das armas.
+- **Os desenhos podem puxar mais** para o gosto que o usuário mostrou: patas mais em lâmina, casca mais
+  serrilhada, espinhos. É mexer no `tools/insetos.py` e exportar de novo.
+- **A torre não sabe da onda.** Ela atira em quem entra no alcance; a onda para fora dele. Uma torre de longo
+  alcance (ou o morteiro) seria o jeito de mexer com a onda parada.
+- **O campo de fluxo ainda decide o fim do caminho** quando há pedra. Num mapa cheio de rocha, a fila pode voltar
+  em trechos.
+

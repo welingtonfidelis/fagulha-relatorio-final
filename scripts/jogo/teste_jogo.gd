@@ -192,7 +192,8 @@ func _tiros() -> int:
 	return n
 
 
-## As fotos da Etapa 1: a horda chegando no muro sul (vista do robô, na porta do módulo) e a visão do drone.
+## As fotos: a onda parada fora do alcance das torres (do alto), a investida no muro sul (vista do robô, na
+## porta do módulo) e a visão do drone.
 func fotografar(jogo: Jogo) -> void:
 	montar_base(jogo)
 	var sim: Object = j.enxame.sim
@@ -202,13 +203,30 @@ func fotografar(jogo: Jogo) -> void:
 			j.partida.lado = PI * 0.5)
 	Engine.time_scale = ACELERA
 	await _segundos(1.0)
-	j.partida.ciclo = 3  # com as três espécies
+	j.partida.ciclo = 6  # com as três espécies e a horda em três ondas
 	j.partida.antecipar()
-	var muro := j.base.modulo.centro() + Vector3(0, 0, ANEL * Num.CELULA)
 	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 120000:
+		await get_tree().process_frame
+		if j.partida.fase == Partida.Fase.HORDA and int(sim.esperando()) >= 8:
+			break
+	Engine.time_scale = 1.0
+	j.drone.abrir()
+	j.drone.usando_mouse = false
+	j.drone.escolha = 0
+	j.drone.yaw = 0.0
+	j.drone.dist = 120.0
+	j.drone.foco = j.base.modulo.centro() + Vector3(0, 0, 25)
+	for i in 40:
+		await get_tree().process_frame
+	await j.foto("jogo_espera")
+	j.drone.fechar()
+	Engine.time_scale = ACELERA
+	var muro := j.base.modulo.centro() + Vector3(0, 0, ANEL * Num.CELULA)
+	t0 = Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 90000:
 		await get_tree().process_frame
-		if j.partida.fase == Partida.Fase.HORDA and int(sim.contar(muro, 14.0)) > 40:
+		if j.partida.fase == Partida.Fase.HORDA and int(sim.contar(muro, 18.0)) > 8:
 			break
 	Engine.time_scale = 1.0
 	for i in 50:

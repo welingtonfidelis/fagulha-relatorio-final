@@ -1,6 +1,8 @@
-// O enxame (doc §20): a simulação de milhares de insetos, fora do GDScript.
-// Os dados ficam em arrays contínuos (um por campo), sem um objeto por inseto. O GDScript chama `passo` a
-// 20 por segundo e `desenhar` a cada quadro; o desenho vai direto para os MultiMesh pelo RenderingServer.
+// O enxame (doc §20 e §28): a simulação dos insetos, fora do GDScript. Desde a §28 são dezenas a algumas centenas
+// de bichos grandes, cada um montado peça por peça (o tórax, a cabeça, as mandíbulas, o abdome, as patas por IK
+// com os pés presos no chão, as foices, as asas). Os dados ficam em arrays contínuos (um por campo), sem um
+// objeto por inseto. O GDScript chama `passo` a 20 por segundo e `desenhar` a cada quadro; o desenho vai direto
+// para os MultiMesh (um por peça e espécie) pelo RenderingServer.
 #pragma once
 
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -10,6 +12,8 @@
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/string.hpp>
+#include <godot_cpp/variant/transform3d.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
 #include <cstdint>
@@ -42,7 +46,7 @@ public:
 	Enxame();
 
 	// ---- montagem ----
-	void configurar(int max_insetos, int max_perto, int max_carcacas);
+	void configurar(int max_insetos, int max_carcacas);
 	void definir_chao(float origem_x, float origem_z, float passo, int nx, int nz, const PackedFloat32Array &alturas);
 	void bloquear(float x0, float z0, float x1, float z1, bool sim);
 	void definir_alvos(const PackedVector3Array &pontos);
@@ -66,7 +70,17 @@ public:
 	int recolher_carcacas(const Vector3 &ponto, float raio, int maximo);
 
 	// ---- horda ----
+	// Sem onda: quem sai vai direto ao ataque (os testes). Com `nova_onda` antes, a horda chega numa frente larga
+	// (`soltar_frente`), espera fora do alcance das torres em volta da base e investe junta (doc §28).
 	void soltar(int quantidade, const Vector3 &centro, float raio, int especie);
+	int nova_onda(const Vector3 &de);
+	void soltar_frente(int quantidade, const Vector3 &centro, const Vector3 &lateral, float largura, float fundo, int especie);
+	int onda_estado(int onda) const; // 0 chegando, 1 esperando, 2 investindo, -1 não existe
+	void investir(int onda);
+	void definir_espera(float distancia, float tempo_max);
+	int esperando() const;
+	int atacantes(int presa) const;
+	float raio_base() const { return raio_base_; }
 	void limpar();
 	void recuar(const Vector3 &ponto);
 
@@ -96,10 +110,11 @@ public:
 	PackedVector3Array tirar_respingos();
 	PackedVector3Array cuspes() const;
 
-	// ---- desenho ----
-	void ligar_desenho(const RID &perto, const RID &longe, const RID &carcacas, float dist_lod);
-	void ligar_desenho_especie(int esp, const RID &perto, const RID &longe, const RID &carcacas);
-	void desenhar(float alfa, const Vector3 &camera);
+	// ---- corpos e desenho ----
+	// O esqueleto de uma espécie (o `esqueletos.json` do `tools/insetos.py`) e o MultiMesh de cada peça dela.
+	void definir_corpo(int esp, const Dictionary &esqueleto);
+	void ligar_malha(int esp, const String &peca, const RID &multimesh, int capacidade);
+	void desenhar(float alfa, const Vector3 &camera, float dt);
 
 	// ---- consultas e números ----
 	float altura(float x, float z) const;
@@ -107,8 +122,7 @@ public:
 	int vivos_especie(int esp) const;
 	int na_fila() const;
 	int mortos() const { return mortos_; }
-	int desenhados_perto() const { return n_perto_; }
-	int desenhados_longe() const { return n_longe_; }
+	int desenhados() const { return n_desenho_; }
 	int carcacas() const { return carc_ativas_; }
 	float ms_passo() const { return ms_passo_; }
 	float ms_desenho() const { return ms_desenho_; }
@@ -118,6 +132,12 @@ protected:
 	static void _bind_methods();
 
 private:
+	// A parte da horda em que o inseto está (doc §28).
+	enum : uint8_t {
+		CHEGA = 0, // vai para o ponto dele no arco de espera, fora do alcance das torres
+		ESPERA = 1, // rodeia ali, de frente para a base, até a onda investir
+		INVESTE = 2, // segue o campo até o módulo, mordendo o que estiver no caminho
+	};
 	// O que o inseto está fazendo.
 	enum : uint8_t {
 		ANDA = 0, // segue o campo, persegue a presa perto, morde
@@ -141,7 +161,55 @@ private:
 		float estr = 1.0f; // quanto a mordida dele vale numa estrutura (o couraçado abre brecha)
 		float biomassa = 1.0f; // o que a carcaça rende no digestor
 		bool cospe = false; // o cuspidor
+		float centro = 0.45f; // a altura do meio do corpo (onde o tiro mira), sobre o chão
+		float alcance = 0.5f; // a folga do golpe, além do raio
+		int vagas = 3; // quantos atacam a mesma presa ao mesmo tempo; os outros cercam e esperam a vez
+		float caca = 1.0f; // o raio de perseguição, vezes o do enxame
+		float flanco = 1.0f; // o quanto o ponto de espera abre para os lados (o saltador flanqueia)
+		float cerco = 3.0f; // a distância da roda em volta da presa, além dos raios
 	};
+	struct Onda {
+		Vector3 de;
+		float ang = 0.0f; // de onde vem, visto do módulo (atan2(x, z))
+		float t = 0.0f, t_chegou = -1.0f;
+		int vivos = 0, esperando = 0;
+		bool investe = false, provocada = false;
+	};
+	// O corpo montado (os números do esqueletos.json). As patas e as foices já vêm dos dois lados.
+	struct Perna {
+		Vector3 quadril, pe, polo;
+		float l1 = 1.0f, l2 = 1.0f;
+		int coxa = -1, canela = -1, grupo = 0;
+	};
+	struct Braco {
+		Vector3 ombro, guarda, golpe, erguida, polo;
+		float l1 = 0.5f, l2 = 0.8f;
+		float lado = 1.0f;
+	};
+	struct Asa {
+		Vector3 base, dir;
+		float comp = 1.0f, fase = 0.0f, lado = 1.0f;
+	};
+	struct Corpo {
+		bool ok = false, voa = false;
+		float escala = 1.0f, altura = 1.0f, raio = 0.5f;
+		Vector3 cabeca, abdomen, mand[2];
+		std::vector<Perna> pernas;
+		std::vector<Braco> bracos;
+		std::vector<Asa> asas;
+	};
+	// As peças de cada espécie, um MultiMesh cada (pelo nome da malha no .glb).
+	enum : int {
+		P_TORAX = 0, P_ABDOMEN, P_CABECA, P_MAND_E, P_MAND_D, P_BRACO, P_FOICE, P_ASA, P_CARCACA,
+		P_COXA0, P_CANELA0, P_COXA1, P_CANELA1, P_COXA2, P_CANELA2, P_PECAS
+	};
+	struct Saida {
+		RID rid;
+		PackedFloat32Array buf;
+		int n = 0, cap = 0;
+		bool vazio = false; // já mandou o buffer vazio: não precisa mandar de novo
+	};
+	static constexpr int PERNAS_MAX = 6;
 	struct Cuspe {
 		Vector3 p, v;
 		float t = 0.0f, dur = 0.5f;
@@ -151,6 +219,9 @@ private:
 		Vector3 centro;
 		float raio;
 		int esp;
+		int onda = -1;
+		Vector3 lateral; // a frente: de -largura/2 a +largura/2 nesta direção, e `fundo` para trás
+		float largura = 0.0f, fundo = 0.0f;
 	};
 	struct Carcaca {
 		float x, y, z, head, esc, tom, idade;
@@ -166,11 +237,6 @@ private:
 		float vida = 0.0f, vida_max = 0.0f;
 		int tipo = PAREDE;
 		bool viva = false;
-	};
-	struct Grupo {
-		RID perto, longe, carc;
-		PackedFloat32Array bp, bl, bc;
-		int np = 0, nl = 0, nc = 0;
 	};
 
 	// tamanho
@@ -189,6 +255,16 @@ private:
 	std::vector<float> offx_, offy_, offz_; // grudado: onde, em volta da presa; no salto: aonde vai
 	std::vector<uint8_t> esp_, vivo_, est_, presa_;
 	std::vector<int> mord_cel_; // célula da estrutura que mordeu neste tick (-1: nenhuma)
+	// a horda e o ataque (doc §28)
+	std::vector<float> lado_; // o lugar dele na frente, de -1 a 1: abre o ponto de espera para os lados
+	std::vector<uint8_t> modo_; // CHEGA, ESPERA, INVESTE
+	std::vector<int16_t> onda_; // -1: sem onda
+	std::vector<uint8_t> atac_; // tem a vez de atacar a presa `presa_`
+	std::vector<uint8_t> golpes_; // golpes dados nesta vez
+	std::vector<float> pend_; // o golpe armado: quando zera, acerta (se a presa ainda estiver ao alcance)
+	std::vector<float> recuo_; // depois da vez, recua um pouco antes de voltar à roda
+	std::vector<float> bate_; // 1 quando começa um golpe (o desenho consome)
+	std::vector<uint8_t> voo_; // o zumbidor: 0 rodeia, 1 mergulha, 2 sobe
 
 	Especie especies_[ESPECIES];
 
@@ -201,6 +277,13 @@ private:
 	std::vector<Vector3> alvos_;
 	bool campo_sujo_ = true;
 
+	float raio_base_ = 10.0f; // até onde vão as estruturas, a partir do módulo
+	float espera_dist_ = 30.0f; // o arco de espera fica a isso além do raio da base
+	float espera_max_ = 25.0f; // depois que o primeiro chega, a onda espera no máximo isso
+	std::vector<Onda> ondas_;
+	int onda_atual_ = -1;
+	int atac_n_[PRESAS_MAX] = {};
+
 	// estruturas: a célula aponta para a estrutura (-1: nenhuma)
 	std::vector<int> estr_;
 	std::vector<Estrutura> estruturas_;
@@ -211,7 +294,7 @@ private:
 	bool vida_mudou_ = false;
 
 	// hash espacial para vizinhos e consultas
-	float hp_ = 1.5f;
+	float hp_ = 3.5f;
 	int hnx_ = 0, hnz_ = 0;
 	std::vector<int> hini_, hord_;
 	std::vector<int> hcel_;
@@ -242,12 +325,18 @@ private:
 	int carc_prox_ = 0, carc_ativas_ = 0;
 	float carc_vida_ = 45.0f;
 
-	// desenho
-	std::vector<Grupo> grupos_;
-	int grupo_de_[ESPECIES] = {};
-	int cap_perto_ = 0, cap_carc_ = 0;
-	float dist_lod_ = 30.0f;
-	int n_perto_ = 0, n_longe_ = 0;
+	// desenho: os corpos, as peças e o estado da animação (só na thread principal)
+	int cap_carc_ = 0;
+	Corpo corpos_[ESPECIES];
+	Saida saidas_[ESPECIES][P_PECAS];
+	int n_desenho_ = 0;
+	float tempo_ = 0.0f;
+	std::vector<float> pe_, pde_, ppara_; // os pés no mundo, de onde o passo saiu e aonde vai (3 por pé)
+	std::vector<float> pt_; // o passo de cada pé: -1 firme no chão, 0..1 no ar
+	std::vector<uint8_t> pok_; // os pés já foram postos no chão
+	std::vector<float> an_y_, an_pit_, an_rol_, an_erg_, an_olhar_, an_bate_, an_boca_;
+	void escrever_peca(int esp, int peca, const Transform3D &t, float c0, float c1, float c2, float c3);
+	void desenhar_corpo(int i, float alfa, float dt);
 
 	// números
 	float ms_passo_ = 0.0f, ms_desenho_ = 0.0f, ms_campo_ = 0.0f;
@@ -271,6 +360,10 @@ private:
 	int estrutura_em(float x, float z) const; // a célula de estrutura em (x, z), ou -1
 	void amostrar_campo(float x, float z, float &dx, float &dz) const;
 	void calcular_campo();
+	void ponto_espera(int i, float &x, float &z) const;
+	void mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, int &saltos, std::vector<Cuspe> &pedidos);
+	void mover_voo(int i, float dt, float *dano_presa, float &dano_alvo);
+	void separar(int i, float x, float z, float raio, float dx, float dz, float &sx, float &sz, float &lado) const;
 	void montar_hash();
 	int hcelula(float x, float z) const;
 	void ferir(int i, float dano);
@@ -282,6 +375,8 @@ private:
 	void mover_cuspes(float dt);
 	int achar_no_segmento(const Vector3 &a, const Vector3 &b, float grossura, float &t_saida) const;
 	void compactar();
+	void medir_base();
+	void cuidar_ondas(float dt);
 	template <typename F>
 	void na_caixa(float x0, float z0, float x1, float z1, F &&fn) const;
 };

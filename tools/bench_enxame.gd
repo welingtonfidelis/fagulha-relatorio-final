@@ -1,18 +1,18 @@
 extends SceneTree
 ## Mede a simulação do enxame sem janela (doc §22, Etapa 0).
-##   godot --headless --path . -s tools/bench_enxame.gd -- 20000
+##   godot --headless --path . -s tools/bench_enxame.gd -- 600
 ## Solta N corredores em 8 pontos a 230 m do centro, num chão de 512 m com morros e paredes, e mede o passo
 ## enquanto eles chegam ao alvo e ao robô. Depois mede tiros (segmento) e estouros (área).
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var n := int(args[0]) if args.size() > 0 else 20000
+	var n := int(args[0]) if args.size() > 0 else 600
 	if not ClassDB.class_exists("Enxame"):
 		print("FALHOU: a extensão Enxame não carregou")
 		quit(1)
 		return
 	var e: Object = ClassDB.instantiate("Enxame")
-	e.configurar(n, 1500, 6000)
+	e.configurar(n, 6000)
 	var nx := 256
 	var passo := 2.0
 	var o := -256.0

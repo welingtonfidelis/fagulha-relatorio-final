@@ -1,8 +1,10 @@
 class_name EnxameNo
 extends Node3D
-## O enxame na cena (doc §20): guarda o `Enxame` (C++), roda o passo a 20 por segundo e desenha a cada quadro,
-## interpolando entre os passos. Cada espécie tem três MultiMesh: os de perto (malha detalhada, com sombra), os
-## de longe (malha simples, sem sombra) e as carcaças.
+## O enxame na cena (doc §20 e §28): guarda o `Enxame` (C++), roda o passo a 20 por segundo e desenha a cada
+## quadro, interpolando entre os passos. Os corpos vêm do Blender (`tools/insetos.py`): um .glb por espécie, com
+## uma malha por peça (o tórax, a cabeça, as mandíbulas, o abdome, as patas, as foices, as asas, a carcaça), e o
+## `esqueletos.json` com as juntas. Cada peça de cada espécie é um MultiMesh; o C++ monta os bichos (as patas
+## por IK, com os pés presos no chão) e escreve os buffers.
 ## As presas: o robô (a presa 0) e quem mais estiver em `presas` (os coletores, na Etapa 1). A esquiva do robô
 ## sacode os saltadores grudados nele.
 
@@ -16,22 +18,27 @@ const CUSPIDOR := 4
 const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (viram biomassa, doc §10)
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
-const SACODE_DANO := 0.35  # o saltador tem 0,6 de vida: duas sacudidas matam
+const SACODE_DANO := 2.0  # o saltador tem 4 de vida: duas sacudidas matam
+const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor"]
+const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
+	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2"]
+## Quantos de cada espécie cabem no desenho ao mesmo tempo (a horda da §28 vai de dezenas a umas centenas).
+const CABE := [400, 160, 120, 60, 80]
+## O material de cada superfície, pelo nome que vem do Blender: o `tipo` do inseto_corpo.gdshader.
+const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2}
 
 ## O enxame da cena, para o tiro achar sem procurar na árvore.
 static var atual: EnxameNo
 
-var max_insetos := 20000
-var max_perto := 1000
-var max_carcacas := 6000
-var dist_lod := 16.0  # o corredor tem 0,6 m: além disso a malha simples já basta
+var max_insetos := 600
+var max_carcacas := 1500
 
 ## A simulação em C++. `Object` para este script compilar mesmo se a extensão faltar (aí `montar` avisa).
 var sim: Object
 ## Quem o enxame persegue e morde. Acima de `altura_voo` do chão, ninguém do chão morde (doc §12.2).
 var robo: Node3D
 var robo_ativo := true  # morto, o robô sai da lista (os insetos param de vir nele)
-var altura_voo := 1.5  # o robô tem 1,2 m; o inseto, uns 0,6 m de altura
+var altura_voo := 1.5  # o robô tem 1,2 m
 ## As outras presas: nós com `raio_presa` (float) e `levar_mordida(dano)`. Quem tem `presa_ativa` falso fica de fora.
 var presas: Array[Node3D] = []
 var dano_robo := 0.0
@@ -54,7 +61,7 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 		push_error("Enxame: a extensão C++ não carregou (bin/enxame.gdextension)")
 		return false
 	sim = ClassDB.instantiate("Enxame")
-	sim.configurar(max_insetos, max_perto, max_carcacas)
+	sim.configurar(max_insetos, max_carcacas)
 	var alturas := PackedFloat32Array()
 	alturas.resize(nx * nz)
 	for j in nz:
@@ -62,17 +69,8 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 		for i in nx:
 			alturas[j * nx + i] = altura.call(origem.x + (i + 0.5) * passo, z)
 	sim.definir_chao(origem.x, origem.y, passo, nx, nz, alturas)
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://scripts/enxame/inseto.gdshader")
 	sim.definir_vida_carcaca(CARCACA_VIDA)
-	for esp in [CORREDOR, SALTADOR, ZUMBIDOR, COURACADO, CUSPIDOR]:
-		var perto := _multimesh(InsetoMalha.criar(InsetoMalha.PERTO, esp), max_perto, mat, true)
-		var longe := _multimesh(InsetoMalha.criar(InsetoMalha.LONGE, esp), max_insetos, mat, false)
-		var carc := _multimesh(InsetoMalha.criar(InsetoMalha.LONGE, esp), max_carcacas, mat, false)
-		if esp == CORREDOR:
-			sim.ligar_desenho(perto.multimesh.get_rid(), longe.multimesh.get_rid(), carc.multimesh.get_rid(), dist_lod)
-		else:
-			sim.ligar_desenho_especie(esp, perto.multimesh.get_rid(), longe.multimesh.get_rid(), carc.multimesh.get_rid())
+	_montar_corpos()
 	# o ácido no ar: bolhas verdes acesas
 	var bolha := SphereMesh.new()
 	bolha.radius = 0.16
@@ -89,6 +87,53 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 	return true
 
 
+## Os corpos das cinco espécies: o esqueleto vai para o C++ e cada peça do .glb vira um MultiMesh.
+func _montar_corpos() -> void:
+	var esq: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/insetos/esqueletos.json"))
+	if not esq is Dictionary:
+		push_error("Enxame: não li assets/insetos/esqueletos.json")
+		return
+	var mats := {}
+	for nome: String in MATERIAIS:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scripts/enxame/inseto_corpo.gdshader")
+		m.set_shader_parameter("tipo", MATERIAIS[nome])
+		mats[nome] = m
+	var m_asa := ShaderMaterial.new()
+	m_asa.shader = load("res://scripts/enxame/inseto_asa.gdshader")
+	mats["asa"] = m_asa
+	for esp in NOMES.size():
+		var nome: String = NOMES[esp]
+		var dados: Dictionary = esq.get(nome, {})
+		var cena := load("res://assets/insetos/%s.glb" % nome) as PackedScene
+		if dados.is_empty() or cena == null:
+			push_error("Enxame: falta o corpo do %s" % nome)
+			continue
+		sim.definir_corpo(esp, dados)
+		var raiz := cena.instantiate()
+		var asas := (dados.get("asas", []) as Array).size()
+		for peca: String in PECAS:
+			var mi := raiz.find_child(peca, true, false) as MeshInstance3D
+			if mi == null or mi.mesh == null:
+				continue
+			var n: int = CABE[esp]
+			if peca == "carcaca":
+				n = CABE[esp] * 3
+			elif peca in ["braco", "foice"] or peca.begins_with("coxa") or peca.begins_with("canela"):
+				n = CABE[esp] * 2
+			elif peca == "asa":
+				n = CABE[esp] * 2 * maxi(1, asas)
+			# o material de cada superfície, pelo nome que veio do Blender, numa cópia da malha
+			var malha := mi.mesh.duplicate() as ArrayMesh
+			for k in malha.get_surface_count():
+				var sm := malha.surface_get_material(k)
+				var qual := sm.resource_name if sm else "quitina"
+				malha.surface_set_material(k, mats.get(qual, mats["quitina"]))
+			var inst := _multimesh(malha, n, null, peca != "asa")
+			sim.ligar_malha(esp, peca, inst.multimesh.get_rid(), n)
+		raiz.free()
+
+
 func _multimesh(malha: Mesh, n: int, mat: Material, sombra: bool) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -99,7 +144,8 @@ func _multimesh(malha: Mesh, n: int, mat: Material, sombra: bool) -> MultiMeshIn
 	mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.material_override = mat
+	if mat:
+		mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sombra else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# O MultiMesh não sabe onde os insetos estão: a caixa cobre o mapa todo para não ser cortado.
 	mi.custom_aabb = AABB(Vector3(-4000, -500, -4000), Vector3(8000, 1000, 8000))
@@ -137,7 +183,7 @@ func _process(delta: float) -> void:
 	# de novo, com as posições deste quadro: quem está grudado é desenhado em cima delas
 	_mandar_presas()
 	var cam := get_viewport().get_camera_3d()
-	sim.desenhar(_acc / TICK, cam.global_position if cam else Vector3.ZERO)
+	sim.desenhar(_acc / TICK, cam.global_position if cam else Vector3.ZERO, delta)
 	_desenhar_acido()
 
 
@@ -210,7 +256,9 @@ func numeros() -> Dictionary:
 		"vivos": sim.vivos(),
 		"fila": sim.na_fila(),
 		"mortos": sim.mortos(),
-		"perto": sim.desenhados_perto(),
+		"desenhados": sim.desenhados(),
+		"esperando": sim.esperando(),
+		"atacando": sim.atacantes(0),
 		"carcaças": sim.carcacas(),
 		"grudados": sim.presos(0),
 		"ms passo": snappedf(sim.ms_passo(), 0.01),
