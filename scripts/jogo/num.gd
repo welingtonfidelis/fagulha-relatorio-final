@@ -14,6 +14,13 @@ const CALMA := 300.0
 const AVISO := 45.0
 const RESCALDO := 25.0  # o começo da calma que a tela chama de rescaldo
 const HORDA_MAX := 300.0  # depois disso, quem sobrou recua
+## Os comuns da §29 (a parte das vagas da horda; o resto é do corredor, nunca menos de CORREDOR_MIN).
+const RASTEJADOR_PARTE := 0.25  # desde a primeira horda, crescendo um pouco a cada ciclo
+const RASTEJADOR_MAX := 0.3
+const MATILHA := 2  # rastejadores por vaga
+const FERRAO_PARTE := 0.08  # desde a segunda
+const FERRAO_MAX := 0.15
+const CORREDOR_MIN := 0.25
 const SAIDA_RAIO := 150.0  # de onde a horda sai, a partir do módulo
 # A horda da §28: poucos e fortes. Dezenas no começo, algumas centenas no fim.
 const HORDA_INICIAL := 12
@@ -184,24 +191,35 @@ static func ondas(c: int) -> int:
 	return 1 if c < 2 else (2 if c < 5 else 3)
 
 
-## A mistura de espécies no ciclo `c`: [corredores, saltadores, zumbidores, couraçados, cuspidores]. O saltador
-## entra no segundo ciclo e o zumbidor no quarto ("no fim do estágio 1", §13). No estágio 2 (desde o ciclo
-## `c_estagio`) vêm o couraçado e o cuspidor, crescendo a cada ciclo.
+## A mistura de espécies no ciclo `c`: [corredores, saltadores, zumbidores, couraçados, cuspidores, rastejadores,
+## ferrões]. Os dois comuns da §29 variam a mesma horda desde cedo: o rastejador vem desde a primeira, em matilha
+## (cada vaga dele na conta da horda são `MATILHA` bichos, porque ele é fraco), e o ferrão entra no segundo ciclo.
+## O saltador entra no segundo ciclo e o zumbidor no quarto ("no fim do estágio 1", §13). No estágio 2 (desde o
+## ciclo `c_estagio`) vêm o couraçado e o cuspidor, crescendo a cada ciclo. O corredor fica com o resto, nunca
+## menos de `CORREDOR_MIN` das vagas.
 static func mistura(c: int, estagio := 1, c_estagio := 0, pressao_ := 1.0) -> Array[int]:
 	var total := horda(c, estagio, pressao_)
-	var salt := 0.0 if c < 1 else minf(0.25, 0.08 + 0.03 * (c - 1))
-	var zumb := 0.0 if c < 3 else minf(0.15, 0.06 + 0.02 * (c - 3))
-	var cour := 0.0
-	var cusp := 0.0
+	var p := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	p[1] = 0.0 if c < 1 else minf(0.25, 0.08 + 0.03 * (c - 1))
+	p[2] = 0.0 if c < 3 else minf(0.15, 0.06 + 0.02 * (c - 3))
 	if estagio >= 2:
 		var k := maxi(0, c - c_estagio)
-		cour = minf(0.12, 0.05 + 0.015 * k)
-		cusp = minf(0.10, 0.04 + 0.015 * k)
-	var s := roundi(total * salt)
-	var z := roundi(total * zumb)
-	var co := roundi(total * cour)
-	var cu := roundi(total * cusp)
-	return [total - s - z - co - cu, s, z, co, cu]
+		p[3] = minf(0.12, 0.05 + 0.015 * k)
+		p[4] = minf(0.10, 0.04 + 0.015 * k)
+	p[5] = minf(RASTEJADOR_MAX, RASTEJADOR_PARTE + 0.015 * c)
+	p[6] = 0.0 if c < 1 else minf(FERRAO_MAX, FERRAO_PARTE + 0.02 * (c - 1))
+	var outros := 0.0
+	for e in range(1, 7):
+		outros += p[e]
+	var corta := minf(1.0, (1.0 - CORREDOR_MIN) / maxf(0.001, outros))
+	var n: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+	var vagas := 0
+	for e in range(1, 7):
+		n[e] = roundi(total * p[e] * corta)
+		vagas += n[e]
+	n[0] = maxi(0, total - vagas)
+	n[5] *= MATILHA
+	return n
 
 
 ## A pressão do barulho: 0,85 com a base calada, 1 com três extratores, até 1,3 (§13). `ruido` é a soma do

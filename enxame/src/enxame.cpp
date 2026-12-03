@@ -94,20 +94,20 @@ Enxame::Enxame() {
 	// robô (que tem 120 de vida). O raio, a escala e a altura do meio do corpo vêm do esqueleto (definir_corpo);
 	// os daqui valem para os testes sem corpo.
 	// { vida, vel, raio, escala, mordida, voa, salta }
-	especies_[CORREDOR] = { 8.0f, 7.0f, 0.62f, 0.8f, 6.0f, false, false }; // o guerreiro: foices, a massa
-	especies_[CORREDOR].centro = 0.8f;
+	especies_[CORREDOR] = { 8.0f, 7.0f, 0.72f, 1.0f, 6.0f, false, false }; // o guerreiro: foices, a massa
+	especies_[CORREDOR].centro = 1.0f;
 	especies_[CORREDOR].vagas = 3;
 	especies_[CORREDOR].cerco = 4.5f;
 	especies_[SALTADOR] = { 4.0f, 8.5f, 0.5f, 1.0f, 2.5f, false, true }; // bote, gruda, pula muro, flanqueia
 	especies_[SALTADOR].centro = 0.6f;
 	especies_[SALTADOR].flanco = 1.6f;
 	especies_[SALTADOR].caca = 1.3f;
-	especies_[ZUMBIDOR] = { 2.5f, 11.0f, 0.45f, 1.0f, 4.0f, true, false }; // voa: roda, mergulha, sobe
+	especies_[ZUMBIDOR] = { 2.5f, 11.0f, 0.5f, 1.1f, 4.0f, true, false }; // voa: roda, mergulha, sobe
 	especies_[ZUMBIDOR].centro = 0.0f;
 	// Estágio 2. O couraçado: blindado na frente, fraco atrás, abre brecha no muro. O cuspidor: fica longe e
 	// cospe ácido na presa ou no muro.
-	especies_[COURACADO] = { 40.0f, 3.8f, 1.05f, 1.0f, 10.0f, false, false };
-	especies_[COURACADO].centro = 0.72f;
+	especies_[COURACADO] = { 40.0f, 3.8f, 1.09f, 1.15f, 10.0f, false, false };
+	especies_[COURACADO].centro = 0.83f;
 	especies_[COURACADO].frente = 0.25f;
 	especies_[COURACADO].costas = 1.5f;
 	especies_[COURACADO].estr = 3.0f;
@@ -116,12 +116,27 @@ Enxame::Enxame() {
 	especies_[COURACADO].alcance = 0.8f;
 	especies_[COURACADO].cerco = 4.5f;
 	especies_[COURACADO].flanco = 0.6f;
-	especies_[CUSPIDOR] = { 10.0f, 5.0f, 0.6f, 1.0f, 3.0f, false, false };
-	especies_[CUSPIDOR].centro = 0.8f;
+	especies_[CUSPIDOR] = { 10.0f, 5.0f, 0.62f, 1.0f, 3.0f, false, false };
+	especies_[CUSPIDOR].centro = 1.05f;
 	especies_[CUSPIDOR].cospe = true;
 	especies_[CUSPIDOR].biomassa = 2.0f;
 	especies_[CUSPIDOR].caca = 1.2f;
-	for (int e = 5; e < ESPECIES; e++) {
+	// Os comuns da §29. O rastejador: fraco e rápido, vem em matilha e cerca de perto (quatro mordem de cada vez).
+	// O ferrão: a cauda pica de mais longe (o `alcance`), então para antes e cerca mais aberto.
+	especies_[RASTEJADOR] = { 3.0f, 9.5f, 0.41f, 0.9f, 3.0f, false, false };
+	especies_[RASTEJADOR].centro = 0.32f;
+	especies_[RASTEJADOR].vagas = 4;
+	especies_[RASTEJADOR].alcance = 0.35f;
+	especies_[RASTEJADOR].cerco = 2.5f;
+	especies_[RASTEJADOR].flanco = 1.3f;
+	especies_[RASTEJADOR].biomassa = 0.5f;
+	especies_[FERRAO] = { 10.0f, 6.0f, 0.68f, 1.05f, 7.0f, false, false };
+	especies_[FERRAO].centro = 0.82f;
+	especies_[FERRAO].vagas = 2;
+	especies_[FERRAO].alcance = 1.0f;
+	especies_[FERRAO].cerco = 5.0f;
+	especies_[FERRAO].biomassa = 1.5f;
+	for (int e = FERRAO + 1; e < ESPECIES; e++) {
 		especies_[e] = especies_[CORREDOR];
 	}
 }

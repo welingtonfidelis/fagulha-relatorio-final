@@ -37,6 +37,10 @@ public:
 	// Etapa 2 (estágio 2 do planeta).
 	static constexpr int COURACADO = 3;
 	static constexpr int CUSPIDOR = 4;
+	// Os comuns da §29, para variar a mesma horda: o rastejador (pequeno, rápido, em matilha) e o ferrão (a cauda
+	// em arco que pica de mais longe).
+	static constexpr int RASTEJADOR = 5;
+	static constexpr int FERRAO = 6;
 
 	// Tipos de estrutura: o saltador pula a parede; o alvo (o módulo) e o prédio, não.
 	static constexpr int PAREDE = 0;
@@ -193,6 +197,7 @@ private:
 	struct Corpo {
 		bool ok = false, voa = false;
 		float escala = 1.0f, altura = 1.0f, raio = 0.5f;
+		float cauda = 0.0f; // o ferrão: quanto o abdome (a cauda) gira para a frente no golpe, em radianos
 		Vector3 cabeca, abdomen, mand[2];
 		std::vector<Perna> pernas;
 		std::vector<Braco> bracos;

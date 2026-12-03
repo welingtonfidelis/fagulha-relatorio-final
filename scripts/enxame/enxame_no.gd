@@ -15,15 +15,17 @@ const SALTADOR := 1
 const ZUMBIDOR := 2
 const COURACADO := 3
 const CUSPIDOR := 4
+const RASTEJADOR := 5
+const FERRAO := 6
 const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (viram biomassa, doc §10)
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
 const SACODE_DANO := 2.0  # o saltador tem 4 de vida: duas sacudidas matam
-const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor"]
+const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
 	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2"]
 ## Quantos de cada espécie cabem no desenho ao mesmo tempo (a horda da §28 vai de dezenas a umas centenas).
-const CABE := [400, 160, 120, 60, 80]
+const CABE := [360, 160, 120, 60, 80, 300, 120]
 ## O material de cada superfície, pelo nome que vem do Blender: o `tipo` do inseto_corpo.gdshader.
 const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2}
 
@@ -87,7 +89,7 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 	return true
 
 
-## Os corpos das cinco espécies: o esqueleto vai para o C++ e cada peça do .glb vira um MultiMesh.
+## Os corpos das sete espécies: o esqueleto vai para o C++ e cada peça do .glb vira um MultiMesh.
 func _montar_corpos() -> void:
 	var esq: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/insetos/esqueletos.json"))
 	if not esq is Dictionary:

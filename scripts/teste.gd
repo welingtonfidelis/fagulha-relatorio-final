@@ -216,7 +216,9 @@ func _foto() -> void:
 	var sim: Object = horda.enxame.sim if horda and horda.enxame else null
 	if sim:
 		horda.automatico = false
-		sim.soltar(40, mapa.spawn + Vector3(0.0, 0.0, -20.0), 8.0, 0)
+		sim.soltar(22, mapa.spawn + Vector3(0.0, 0.0, -20.0), 8.0, EnxameNo.CORREDOR)
+		sim.soltar(12, mapa.spawn + Vector3(-6.0, 0.0, -18.0), 5.0, EnxameNo.RASTEJADOR)
+		sim.soltar(6, mapa.spawn + Vector3(6.0, 0.0, -22.0), 4.0, EnxameNo.FERRAO)
 	for i in 140:
 		await get_tree().process_frame
 	# uns tiros e um estouro para conferir que acertam os insetos (o `Tiro` conta)

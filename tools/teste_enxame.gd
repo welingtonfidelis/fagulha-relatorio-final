@@ -4,7 +4,8 @@ extends SceneTree
 ## Confere, num chão plano: o muro mordido e derrubado, o saltador pulando o muro, o bote que gruda no robô e a
 ## sacudida da esquiva, o zumbidor caçando o robô no ar e o recuo da horda; na Etapa 2, a carapaça do couraçado,
 ## o ácido do cuspidor, o arco elétrico e o recolher das carcaças; na §28, a onda que chega aberta, espera fora
-## do alcance das torres e investe junta (ou quando provocada), e o cerco em que só uns poucos atacam de cada vez.
+## do alcance das torres e investe junta (ou quando provocada), e o cerco em que só uns poucos atacam de cada vez;
+## na §29, os comuns novos: a matilha de rastejadores (quatro mordem de cada vez) e o ferrão que pica de longe.
 ## Imprime "ENXAME OK" ou o que falhou.
 
 var _falhas: Array[String] = []
@@ -26,6 +27,7 @@ func _initialize() -> void:
 	_ondas()
 	_provocada()
 	_cerco()
+	_comuns()
 	if _falhas.is_empty():
 		print("ENXAME OK")
 		quit(0)
@@ -340,3 +342,38 @@ func _cerco() -> void:
 	_conferir(dano > 0.0, "quem tem a vez acertou (dano %.0f)" % dano)
 	_conferir(colados <= 4, "só uns poucos colados no robô (%d)" % colados)
 	_conferir(roda >= 12, "os outros cercam em volta (%d a até 9 m)" % roda)
+
+
+## Os comuns da §29: os rastejadores mordem em quatro de cada vez; o ferrão para mais longe que o corredor e pica
+## dali (a cauda alcança).
+func _comuns() -> void:
+	print("comuns")
+	var robo := Vector3(40, 0, 40)
+	var e := _novo()
+	e.soltar(10, robo + Vector3(0, 0, 10), 3.0, 5)
+	var max_vez := 0
+	var dano := 0.0
+	for i in 160:  # 8 s
+		e.definir_presas(PackedVector3Array([robo]), PackedFloat32Array([0.45]), PackedByteArray([0]))
+		e.passo(0.05)
+		max_vez = maxi(max_vez, int(e.atacantes(0)))
+		dano += (e.tirar_dano_presas() as PackedFloat32Array)[0]
+	_conferir(max_vez == 4, "quatro rastejadores com a vez (%d)" % max_vez)
+	_conferir(dano > 0.0, "os rastejadores morderam (dano %.0f)" % dano)
+	var parou := {}
+	for esp in [0, 6]:
+		e = _novo()
+		e.soltar(1, robo + Vector3(0, 0, 12), 0.0, esp)
+		var perto := INF
+		dano = 0.0
+		for i in 160:
+			e.definir_presas(PackedVector3Array([robo]), PackedFloat32Array([0.45]), PackedByteArray([0]))
+			e.passo(0.05)
+			var p: Vector3 = e.posicao(0)
+			if i > 5:
+				perto = minf(perto, Vector2(p.x - robo.x, p.z - robo.z).length())
+			dano += (e.tirar_dano_presas() as PackedFloat32Array)[0]
+		parou[esp] = perto
+		_conferir(dano > 0.0, "a espécie %d acertou o robô (dano %.0f)" % [esp, dano])
+	print("  o corredor parou a %.1f m do robô; o ferrão, a %.1f m" % [parou[0], parou[6]])
+	_conferir(parou[6] > parou[0] + 0.3, "o ferrão pica de mais longe que o corredor (%.1f m contra %.1f m)" % [parou[6], parou[0]])

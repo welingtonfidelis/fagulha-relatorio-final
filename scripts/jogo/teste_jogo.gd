@@ -14,7 +14,7 @@ const ANEL := 12  # o muro fica a 12 células (24 m) do meio do módulo
 
 var j: Jogo
 var _falhas: Array[String] = []
-var _max_esp := [0, 0, 0]
+var _max_esp := [0, 0, 0, 0, 0, 0, 0]
 var _t := 0.0
 var _tiros_soma := 0  # os prédios da volta da derrota são novos: a conta das torres recomeça neles
 var _muro_min := 1.0  # a menor vida de muro ou portão vista numa horda (a pressão no muro)
@@ -111,7 +111,7 @@ func rodar(jogo: Jogo) -> void:
 	while j.partida.ciclo < CICLOS and j.partida.fase != Partida.Fase.FIM and _t < LIMITE:
 		await get_tree().process_frame
 		_t += get_process_delta_time()
-		for esp in 3:
+		for esp in 7:
 			_max_esp[esp] = maxi(_max_esp[esp], int(sim.vivos_especie(esp)))
 		var muro_min := _menor_muro()
 		_muro_min = minf(_muro_min, muro_min)
@@ -120,7 +120,7 @@ func rodar(jogo: Jogo) -> void:
 			if fase == Partida.Fase.HORDA:
 				inicio_horda = _t
 				var mix := j.partida.mistura()
-				print("  horda %d: %d insetos (%d corredores, %d saltadores, %d zumbidores) pelo %s" % [j.partida.ciclo + 1, j.partida.horda_total, mix[0], mix[1], mix[2], j.partida.nome_lado()])
+				print("  horda %d: %d insetos (%d corredores, %d rastejadores, %d ferrões, %d saltadores, %d zumbidores) pelo %s" % [j.partida.ciclo + 1, j.partida.horda_total, mix[0], mix[5], mix[6], mix[1], mix[2], j.partida.nome_lado()])
 		if j.partida.ciclo != ciclo:
 			ciclo = j.partida.ciclo
 			var tiros := _tiros()
@@ -139,7 +139,10 @@ func rodar(jogo: Jogo) -> void:
 	_ok(_tiros_soma > 0, "as torres não atiraram")
 	_ok(_max_esp[1] > 0, "nenhum saltador apareceu")
 	_ok(_max_esp[2] > 0, "nenhum zumbidor apareceu")
-	print("  espécies (máximo vivo ao mesmo tempo): corredor %d, saltador %d, zumbidor %d" % _max_esp)
+	_ok(_max_esp[5] > 0, "nenhum rastejador apareceu")
+	_ok(_max_esp[6] > 0, "nenhum ferrão apareceu")
+	print("  espécies (máximo vivo ao mesmo tempo): corredor %d, saltador %d, zumbidor %d, rastejador %d, ferrão %d" % [
+		_max_esp[0], _max_esp[1], _max_esp[2], _max_esp[5], _max_esp[6]])
 
 	# a derrota: insetos dentro do muro, o módulo quase sem vida
 	var predios_antes := b.predios.size()

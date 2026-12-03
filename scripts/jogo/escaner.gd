@@ -5,7 +5,7 @@ extends Node3D
 ## tudo o que ela pegou vira dados: os lugares não lidos do `Planeta` e a primeira leitura de cada espécie de
 ## inseto (vivo ou carcaça, pelo `Enxame.especies_perto`).
 
-const NOMES_ESPECIE := ["corredor", "saltador", "zumbidor", "couraçado", "cuspidor"]
+const NOMES_ESPECIE := ["corredor", "saltador", "zumbidor", "couraçado", "cuspidor", "rastejador", "ferrão"]
 
 var jogo: Jogo
 var t := 0.0  # o que falta da leitura em curso

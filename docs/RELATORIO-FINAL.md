@@ -9,7 +9,8 @@ O projeto nasceu como "Sonda" (nome provisório). O nome é do usuário, de 2026
 **Estado (2026-12-03):** Etapa 0 feita no Mac (§25). Etapa 1, o ciclo mínimo, feita no Mac e aprovada pelo
 usuário jogando no Mac (§26). Etapa 2, o progresso, feita no Mac (§27). Depois de jogar a Etapa 2, o usuário pediu
 a virada da §28: poucos insetos e fortes, corpos novos feitos no Blender, a horda em ondas que cercam, e um começo
-mais apertado. As etapas esperam o PC. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
+mais apertado. Na §29 os corpos foram refeitos (patas em lâmina, serrilhadas) e vieram dois comuns para variar a
+mesma horda: o rastejador e o ferrão. As etapas esperam o PC. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
 aprovadas pelo usuário ("Sim, escreva o GDD") e as respostas dele às perguntas da primeira versão; o que ainda
 pede resposta está na §24.
 
@@ -43,6 +44,7 @@ pede resposta está na §24.
 26. Etapa 1: o ciclo mínimo
 27. Etapa 2: o progresso
 28. A horda nova: poucos e fortes
+29. Os corpos refeitos e dois comuns novos
 
 ---
 
@@ -1234,9 +1236,125 @@ grandes, cada um montado peça por peça.
   - o começo apertado;
   - o dano das armas.
 - **Os desenhos podem puxar mais** para o gosto que o usuário mostrou: patas mais em lâmina, casca mais
-  serrilhada, espinhos. É mexer no `tools/insetos.py` e exportar de novo.
+  serrilhada, espinhos. É mexer no `tools/insetos.py` e exportar de novo. (Feito na §29.)
 - **A torre não sabe da onda.** Ela atira em quem entra no alcance; a onda para fora dele. Uma torre de longo
   alcance (ou o morteiro) seria o jeito de mexer com a onda parada.
 - **O campo de fluxo ainda decide o fim do caminho** quando há pedra. Num mapa cheio de rocha, a fila pode voltar
   em trechos.
 
+## 29. Os corpos refeitos e dois comuns novos (2026-12-03, falta jogar)
+
+O usuário mandou modelos baixados (§28.1) e pediu para usar ou alterar. Recusado: são personagens de outras
+empresas, e alterar um pouco ainda é copiar. Ele então pediu: "sim refaz, mas adiciona mais 2 tipos que sejam
+"comum" pra variar bastante os inimigos na mesma horda".
+
+**Esta seção vale sobre a §28.1 (os corpos) e a mistura da horda da §12.1 e da §28.3.** O desenho continua nosso.
+Os modelos baixados só mostraram o gosto do usuário; nada deles entrou no repositório.
+
+### 29.1 Os corpos refeitos
+
+O `tools/insetos.py` ganhou peças novas, usadas pelas sete espécies:
+
+- **O fêmur** (`coxa`): achatado dos lados, com uma quilha serrilhada no lado de fora da dobra e um espigão que
+  passa do joelho para o alto. Os joelhos ficam bem acima do corpo.
+- **A canela em lâmina** (`lamina`): fina dos lados e larga no plano da pata, curva como uma foice. O fio de
+  dentro é serrilhado, com os dentes virados para a ponta. Tem um gancho perto do joelho e termina em agulha.
+- **As placas do dorso** (`placas_dorso`): o rebordo de trás de cada placa sai em dentes, e cada placa tem um
+  espinho de cada lado.
+- **O abdome** (`cauda_blindada`): espinhos maiores no dorso e um par de espinhos de lado em cada anel.
+
+Por espécie:
+
+| Espécie | O que mudou |
+|---|---|
+| Corredor | escala 0,8 → 1,0: o corpo a 1 m do chão, os joelhos perto de 2 m. Patas em lâmina de 2 m, crista serrilhada no elmo, chifres maiores, foice com mais dentes |
+| Saltador | patas em lâmina; a coxa de pulo serrilhada; o chifre da frente serrilhado e dois chifres para trás |
+| Zumbidor | escala 1,1; asas de 1,5 m (eram 1,15) com quatro nervuras; abdome comprido com as frestas acesas por baixo |
+| Couraçado | escala 1,0 → 1,15. A cabeça virou um aríete: três lâminas grossas de osso sobrepostas como telhas, em proa, cada uma de rebordo serrilhado. Uma serra de dentes grandes na quilha, chifres nos cantos, presas embaixo, os olhos acesos no vão entre as lâminas. Três pares de patas em lâmina |
+| Cuspidor | sobre pernas de pau: três pares de patas longas, o corpo a 1,05 m. O saco de artilharia é maior, cintado de anéis com espinhos, com três chaminés de ácido acesas. O bocal no fim do pescoço é largo e aceso por dentro |
+
+O peso quase não mudou: o corredor tem 14,9 mil triângulos no .glb, contando a carcaça (eram 14,4 mil). A
+espécie mais pesada é o ferrão, com 16 mil.
+
+### 29.2 Os dois comuns
+
+| | Rastejador | Ferrão |
+|---|---|---|
+| Ideia | pequeno, baixo e chato, rápido, em matilha | a cauda em arco que pica de mais longe |
+| Corpo | carapaça larga e chata de rebordo serrilhado, três pares de patas abertas como de caranguejo, mandíbulas longas em gancho, quatro olhos acesos | casca puxando para o ferrugem, três pares de patas em lâmina, cabeça baixa sob um capuz serrilhado, seis olhos. A cauda tem sete gomos, sobe por trás e passa por cima do corpo; termina na glândula acesa e na agulha curva |
+| Vida (tiros de pistola) | 3 | 10 |
+| Velocidade (m/s) | 9,5 | 6 |
+| Golpe | 3 | 7 |
+| Com a vez | 4 ao mesmo tempo | 2 |
+| Roda (cerco) | 2,5 m | 5 m |
+| Alcance do golpe | 0,35 m além dos raios | 1 m além dos raios |
+| Biomassa | 0,5 | 1,5 |
+
+- **O golpe do ferrão:** o esqueleto tem `"cauda": 1.15`. O C++ gira o abdome inteiro para a frente nessa
+  quantidade, em radianos, no golpe, e recua um pouco ao armar. A agulha desce por cima da cabeça até a presa, a
+  1,5 m do corpo.
+- **A carcaça do ferrão** fica com a cauda deitada para trás.
+- **No código:**
+  - `Enxame.RASTEJADOR = 5` e `Enxame.FERRAO = 6` (o C++ já tinha lugar para 8 espécies);
+  - `EnxameNo.NOMES` e `CABE`;
+  - `Escaner.NOMES_ESPECIE`: cada uma rende os dados de espécie lida.
+
+### 29.3 A mistura
+
+`Num.mistura` devolve sete números: [corredores, saltadores, zumbidores, couraçados, cuspidores, rastejadores,
+ferrões].
+
+- **O rastejador** vem desde a primeira horda.
+  - Fica com 25% das vagas, mais 1,5% por ciclo, até 30%.
+  - Cada vaga dele são **dois** bichos (`Num.MATILHA`). Ele é fraco; contado um por um, a horda ficaria mais
+    fácil que a da §28.
+- **O ferrão** entra no segundo ciclo: 8% das vagas, mais 2% por ciclo, até 15%.
+- **O corredor** fica com o resto, nunca menos de 25% das vagas (`Num.CORREDOR_MIN`).
+- O saltador, o zumbidor, o couraçado e o cuspidor seguem como na §28.
+
+| Ciclo | Vagas | Corredor | Rastejador | Ferrão | Saltador | Zumbidor | Bichos |
+|---|---|---|---|---|---|---|---|
+| 1 | 12 | 9 | 6 | 0 | 0 | 0 | 15 |
+| 2 | 14 | 8 | 8 | 1 | 1 | 0 | 18 |
+| 3 | 17 | 8 | 10 | 2 | 2 | 0 | 22 |
+| 4 | 21 | 8 | 12 | 3 | 3 | 1 | 27 |
+| 5 | 25 | 7 | 16 | 4 | 4 | 2 | 33 |
+
+- **Na primeira horda,** a vida somada fica perto da §28: 90 tiros de pistola, eram 96.
+- **No estágio 2,** por exemplo no ciclo 7 com o marco no ciclo 6, a horda vem com 58 bichos de sete
+  espécies: 12 corredores, 22 rastejadores, 6 ferrões, 9 saltadores, 5 zumbidores, 2 couraçados e 2 cuspidores.
+
+### 29.4 Como foi conferido
+
+- **`tools/teste_enxame.gd`** (`ENXAME OK`) ganhou a prova dos comuns:
+  - 10 rastejadores em volta do robô: no máximo 4 têm a vez, e eles mordem;
+  - um corredor e um ferrão sozinhos contra o robô parado: o corredor chega a 0,6 m e o ferrão para a 1,4 m.
+    Os dois acertam.
+- **A bateria de cinco ciclos** (`JOGO OK (5 ciclos em 583 s de jogo, 267 de metal entregue, 450 tiros das
+  torres)`) agora exige rastejador e ferrão na horda:
+  - as hordas foram de 15, 18, 22, 27 e 33 bichos;
+  - nenhum prédio caiu e o módulo ficou inteiro;
+  - o máximo vivo ao mesmo tempo foi 9 corredores, 8 rastejadores, 2 ferrões, 2 saltadores e 1 zumbidor.
+- **As outras baterias:**
+  - `ETAPA2 OK`. Ela confere que os comuns vêm como a mistura manda; no estágio 2 do teste, que chega no
+    ciclo 1, ainda não há ferrão;
+  - `ROBO OK (58 pontos)`.
+- **Fotos:**
+  - a folha do Blender (`-- folha`) com o robô para comparar o tamanho;
+  - `tools/foto_enxame.gd`: o perfil das sete espécies, o cerco misturado e a onda;
+  - `-- --foto-jogo`.
+- **Um erro achado pela foto do jogo:** a asa maior do zumbidor, deitada na carcaça, virava um espelho branco
+  contra o sol. A asa agora brilha menos, e a asa morta é fosca (`inseto_asa.gdshader`).
+- **A cena de teste e a horda do H** (`--teste`) também saem misturadas: corredores, rastejadores e ferrões.
+
+### 29.5 Falta
+
+- **Jogar e aprovar:**
+  - os desenhos novos;
+  - a matilha de rastejadores, que pode ser fraca demais ou rápida demais;
+  - o alcance do ferrão;
+  - a mistura.
+- **O cerco do ferrão** usa a roda comum. Um ferrão que fique de fora picando por cima dos outros seria o
+  próximo passo, se o usuário gostar dele.
+- **O peso no PC:** são de 6 a 9 mil triângulos por bicho vivo, e as carcaças pesam o mesmo. Com centenas na
+  tela, talvez precise de uma malha mais simples de longe.

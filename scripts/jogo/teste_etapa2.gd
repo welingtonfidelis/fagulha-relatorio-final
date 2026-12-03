@@ -531,13 +531,18 @@ func _marco() -> void:
 	pt.antecipar()
 	ok = await _ate(func() -> bool: return pt.fase == Partida.Fase.HORDA, 60.0)
 	_ok(ok, "a horda não veio depois da sirene")
-	var maior := [0, 0, 0, 0, 0]
+	var maior := [0, 0, 0, 0, 0, 0, 0]
 	while pt.fase == Partida.Fase.HORDA and pt.tempo < 3.0:  # a primeira onda leva todas as espécies
-		for e in 5:
+		for e in 7:
 			maior[e] = maxi(maior[e], int(sim.vivos_especie(e)))
 		await get_tree().process_frame
 	_ok(maior[3] > 0 and maior[4] > 0, "nenhum couraçado ou cuspidor na horda do estágio 2 (%s)" % [maior])
-	_ok(pt.horda_total == Num.horda(pt.ciclo, 2, pt.pressao), "a horda do estágio 2 tem %d, devia ter %d" % [pt.horda_total, Num.horda(pt.ciclo, 2, pt.pressao)])
+	var esperado := 0
+	for n in Num.mistura(pt.ciclo, 2, pt.ciclo_estagio, pt.pressao):
+		esperado += n
+	_ok(pt.horda_total == esperado, "a horda do estágio 2 tem %d, devia ter %d" % [pt.horda_total, esperado])
+	var mix2 := Num.mistura(pt.ciclo, 2, pt.ciclo_estagio, pt.pressao)
+	_ok(maior[5] > 0 and (maior[6] > 0) == (mix2[6] > 0), "os comuns da §29 não vieram como a mistura manda: vivos %s, mistura %s" % [maior, mix2])
 	var ciclo0 := pt.ciclo
 	var dados0 := pt.dados
 	print("  estágio 2: horda de %d (pressão %.2f), máximo vivo por espécie %s" % [pt.horda_total, pt.pressao, maior])

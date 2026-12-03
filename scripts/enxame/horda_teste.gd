@@ -150,7 +150,14 @@ func soltar(total: int) -> void:
 	var base := _sorteio.randf() * TAU
 	for k in lados:
 		var a := base + k * TAU / lados + _sorteio.randf_range(-0.3, 0.3)
-		enxame.sim.soltar(total / lados, Vector3(cos(a), 0, sin(a)) * SAIDA_RAIO, 25.0, 0)
+		# misturada como a horda do jogo (§29): corredores, uma matilha de rastejadores e uns ferrões
+		var n := total / lados
+		var onde := Vector3(cos(a), 0, sin(a)) * SAIDA_RAIO
+		var rast := roundi(n * 0.3)
+		var ferr := roundi(n * 0.15)
+		enxame.sim.soltar(n - rast - ferr, onde, 25.0, EnxameNo.CORREDOR)
+		enxame.sim.soltar(rast, onde, 25.0, EnxameNo.RASTEJADOR)
+		enxame.sim.soltar(ferr, onde, 25.0, EnxameNo.FERRAO)
 	_hordas += 1
 
 

@@ -13,10 +13,11 @@ void vertex() {
 
 void fragment() {
 	float morto = v_dado.z;
-	ALBEDO = cor * (0.85 + 0.3 * v_dado.w);
-	ROUGHNESS = 0.18;
-	SPECULAR = 0.9;
-	RIM = 0.6;
+	ALBEDO = cor * (0.85 + 0.3 * v_dado.w) * mix(1.0, 0.45, morto);
+	// a asa grande (§29) deitada para o sol virava um espelho branco: o brilho é contido, e a asa morta é fosca
+	ROUGHNESS = mix(0.3, 0.75, morto);
+	SPECULAR = mix(0.5, 0.15, morto);
+	RIM = mix(0.35, 0.0, morto);
 	RIM_TINT = 0.3;
 	ALPHA = mix(0.45, 0.8, morto);
 	EMISSION = vec3(1.0, 0.55, 0.25) * v_dado.x * 0.5;

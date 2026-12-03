@@ -110,6 +110,7 @@ void Enxame::definir_corpo(int esp, const Dictionary &d) {
 	c.altura = float(d.get("altura", 1.0));
 	c.raio = float(d.get("raio", 0.5));
 	c.voa = bool(d.get("voa", false));
+	c.cauda = float(d.get("cauda", 0.0));
 	c.cabeca = v3(d.get("cabeca", Array()));
 	c.abdomen = v3(d.get("abdomen", Array()));
 	const Array md = d.get("mandibulas", Array());
@@ -367,9 +368,11 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	const float boca = an_boca_[i];
 	escrever_peca(esp, P_MAND_E, cab * Transform3D(Basis(Vector3(0.0f, 1.0f, 0.0f), boca * 0.6f), cp.mand[0] - cp.cabeca), flash, fe, 0.0f, tom);
 	escrever_peca(esp, P_MAND_D, cab * Transform3D(Basis(Vector3(0.0f, 1.0f, 0.0f), -boca * 0.6f), cp.mand[1] - cp.cabeca), flash, fe, 0.0f, tom);
-	// o abdome balança com o passo e levanta quando empina
+	// o abdome balança com o passo e levanta quando empina; a cauda do ferrão recua armando e gira inteira para a
+	// frente no golpe, por cima do corpo
 	const float balanco = 0.07f * std::sin(fase * 2.0f * PI_C) * std::min(1.0f, vel * 0.4f) + 0.04f * std::sin(tempo_ * 1.1f + tom * 9.0f);
-	const Basis Ra = Basis(Vector3(0.0f, 1.0f, 0.0f), balanco) * Basis(Vector3(1.0f, 0.0f, 0.0f), 0.06f + 0.3f * erg);
+	const float pica = cp.cauda * (f_golpe - 0.35f * f_arma);
+	const Basis Ra = Basis(Vector3(0.0f, 1.0f, 0.0f), balanco) * Basis(Vector3(1.0f, 0.0f, 0.0f), 0.06f + 0.3f * erg + pica);
 	escrever_peca(esp, P_ABDOMEN, cs * Transform3D(Ra, cp.abdomen), flash, fe, 0.0f, tom);
 
 	// as patas

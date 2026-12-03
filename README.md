@@ -13,6 +13,10 @@ Feito na Godot 4.7 com GDScript, sobre a base do [Fagulha](../fagulha). O enxame
 - o cerco em volta do robô;
 - um começo mais apertado.
 
+Depois os corpos foram refeitos (doc §29): patas em lâmina serrilhadas e mais altas que o corpo, o aríete do
+couraçado, o saco de artilharia do cuspidor. Vieram também dois comuns para variar a mesma horda: o rastejador,
+em matilha, e o ferrão, que pica de longe com a cauda.
+
 As etapas esperam o PC.
 
 ## Rodar

@@ -2,6 +2,11 @@
 # "formiga e besouro" e mais perto dos aracnídeos de guerra de ficção científica: grandes, de patas longas e
 # arqueadas, foices na frente e mandíbulas. O desenho é nosso: a família tem casca ocre de placas sobrepostas,
 # juntas escuras e as frestas acesas em brasa (a "fagulha" do planeta), nada copiado de filme ou jogo.
+# A segunda passada (doc §29) puxou para o gosto do usuário sem copiar nada: patas em lâmina, serrilhadas e mais
+# altas que o corpo (o joelho com espigão, a canela curva como foice e terminada em agulha), placas de rebordo
+# serrilhado, o aríete do couraçado, as asas grandes do zumbidor, o saco de artilharia do cuspidor; e duas
+# espécies comuns para variar a mesma horda: o rastejador (baixo, chato, de matilha) e o ferrão (a cauda em arco
+# que pica de mais longe).
 #
 #   Folha para discutir:  blender -b --factory-startup -P tools/insetos.py -- folha /caminho/folha.png
 #   Para o jogo:          blender -b --factory-startup -P tools/insetos.py -- exportar assets/insetos
@@ -203,30 +208,58 @@ JUNTA = (0.07, 0.045, 0.035)
 BARRIGA = (0.56, 0.46, 0.33)
 PONTA = (0.84, 0.76, 0.6)
 OSSO = (0.8, 0.74, 0.62)
+FERRUGEM = (0.5, 0.22, 0.09)  # o ferrão puxa para o vermelho
 
 
 # ---------------------------------------------------------------- peças comuns
-def segmento_pata(comp, r0, r1, cor, espinhos=0, ponta=False, joelho=False, grosso=1.0, n=10, curvo=0.0):
-    """Um osso de pata ao longo de +Z, de `comp` m, do raio `r0` na junta ao `r1` no fim. `curvo` entorta o
-    meio para trás (para baixo do osso, -Y)."""
+def serra(m, pts, alturas, de, ate, n, comp, raio, cor, lado=1, inclina=0.8, alto=(0, 1, 0)):
+    """Dentes de serra no fio de cima (`lado` 1, o "alto" da curva) ou no de baixo (-1) da curva `pts`, de `de`
+    a `ate` (frações da curva), cada um tombado para a frente dela (`inclina`). `alturas[k]` é a distância do
+    eixo ao fio naquele ponto."""
+    pts = [Vector(p) for p in pts]
+    T, U, S = _quadros(pts, alto)
+    nn = len(pts)
+    for k in range(n):
+        t = de + (ate - de) * k / max(1, n - 1)
+        i = min(nn - 1, max(0, int(round(t * (nn - 1)))))
+        u = U[i] * lado
+        espinho(m, pts[i] + u * alturas[i] * 0.8, u + T[i] * inclina, comp, raio, cor, n=4)
+
+
+def coxa(comp, r0, r1, cor, dentes=3, joelho=0.0, grosso=1.0, n=10):
+    """O fêmur, do quadril (z = 0) ao joelho (z = `comp`): achatado dos lados, com uma quilha serrilhada no fio de
+    fora da dobra (+Y) e, com `joelho` > 0, o espigão que passa do joelho para o alto (a silhueta das patas mais
+    altas que o corpo)."""
     m = Malha()
-    tab = [(0.0, r0 * 0.85), (0.08, r0 * 1.1 * grosso), (0.35, (r0 * 0.6 + r1 * 0.4) * grosso), (0.92, r1), (1.0, r1 * 0.9)]
-    if ponta:
-        tab = [(0.0, r0 * 0.85), (0.1, r0 * 1.15 * grosso), (0.3, r0 * 0.9 * grosso), (0.75, r1 * 1.4), (0.97, r1 * 0.35), (1.0, 0.004)]
-    nn = 14
-    rs = interp(tab, nn)
-    pts = [V(0, -curvo * math.sin(math.pi * k / (nn - 1)), comp * k / (nn - 1)) for k in range(nn)]
-    secs = [(r[0] * 0.92, r[0]) for r in rs]
+    nn = 12
+    rs = interp([(0.0, r0 * 0.85), (0.1, r0 * 1.12 * grosso), (0.45, (r0 * 0.55 + r1 * 0.45) * grosso), (0.88, r1 * 1.08), (1.0, r1 * 0.85)], nn)
+    pts = [V(0, 0, comp * k / (nn - 1)) for k in range(nn)]
     cores = [mistura(JUNTA, cor, min(1.0, 4 * min(k, nn - 1 - k) / nn)) for k in range(nn)]
-    if ponta:
-        cores = [mistura(JUNTA, mistura(cor, PONTA, max(0.0, (k / (nn - 1) - 0.62) / 0.38)), min(1.0, 5 * k / nn)) for k in range(nn)]
-    loft(m, pts, secs, cor, n=n, crista=0.35, barriga=CASCA_ESCURA, cores=cores, ini="plano", fim="ponto" if ponta else "plano")
-    for k in range(espinhos):
-        t = 0.25 + 0.55 * k / max(1, espinhos - 1)
-        r = (r0 * (1 - t) + r1 * t) * grosso
-        espinho(m, V(0, r * 0.8, comp * t), V(0, 1.0, -0.55), r * 1.7, r * 0.35, CASCA_ESCURA)
+    loft(m, pts, [(r[0] * 0.8, r[0]) for r in rs], cor, n=n, crista=0.45, expo=2.4, barriga=CASCA_ESCURA, cores=cores,
+         ini="plano", fim="plano")
+    if dentes:
+        serra(m, pts, [r[0] * 1.4 for r in rs], 0.18, 0.78, dentes, r1 * 2.0, r1 * 0.36, CASCA_ESCURA, inclina=1.1)
     if joelho:
-        espinho(m, V(0, r0 * 0.7, r0 * 0.3), V(0, 1.0, -0.3), r0 * 3.6, r0 * 0.45, OCRE_CLARO)
+        espinho(m, V(0, r1 * 0.9, comp * 0.93), V(0, 1.0, 0.45), joelho, r1 * 0.42, OCRE_CLARO)
+    return m
+
+
+def lamina(comp, larg, esp, cor, dentes=5, curvo=0.1, ganchos=1, n=8):
+    """A canela em lâmina, do joelho (z = 0) ao pé: fina dos lados (`esp`), larga no plano da pata (`larg`),
+    curva como uma foice para o fio de dentro (-Y), que é serrilhado com os dentes virados para a ponta; um
+    gancho para trás perto do joelho e a agulha no fim."""
+    m = Malha()
+    nn = 16
+    rs = interp([(0.0, esp * 0.9, larg * 0.7), (0.08, esp * 1.15, larg * 1.05), (0.32, esp, larg), (0.7, esp * 0.72, larg * 0.72),
+                 (0.9, esp * 0.38, larg * 0.3), (1.0, 0.003, 0.003)], nn)
+    pts = [V(0, -curvo * math.sin(math.pi * k / (nn - 1)), comp * k / (nn - 1)) for k in range(nn)]
+    cores = [mistura(JUNTA, mistura(cor, PONTA, max(0.0, (k / (nn - 1) - 0.62) / 0.38)), min(1.0, 5 * k / nn)) for k in range(nn)]
+    loft(m, pts, [(r[0], r[1]) for r in rs], cor, n=n, expo=1.5, barriga=CASCA_ESCURA, cores=cores, ini="plano", fim="ponto")
+    if dentes:
+        serra(m, pts, [r[1] for r in rs], 0.2, 0.74, dentes, larg * 1.25, esp * 0.75, PONTA, lado=-1, inclina=1.2)
+    for k in range(ganchos):
+        z = comp * (0.07 + 0.1 * k)
+        espinho(m, V(0, larg * 0.85, z), V(0, 1.0, -0.55), larg * 1.7, esp * 0.6, OCRE_CLARO)
     return m
 
 
@@ -235,8 +268,10 @@ def olhos(m, pontos, raio):
         elipsoide(m, p, raio, raio, raio, (1, 1, 1), n=8, aneis=4, mat=BRASA)
 
 
-def cauda_blindada(m, comp, r_max, cor, anel_cor, n_anel=5, sobe=0.3, ponta=0.15, achata=0.85, frestas=True, espinhos=True):
-    """O abdome de placas que se encaixam uma na outra (como a cauda de uma lagosta), de 0 a -`comp` em Z."""
+def cauda_blindada(m, comp, r_max, cor, anel_cor, n_anel=5, sobe=0.3, ponta=0.15, achata=0.85, frestas=True, espinhos=True,
+                   dorso=0.45, laterais=0.0):
+    """O abdome de placas que se encaixam uma na outra (como a cauda de uma lagosta), de 0 a -`comp` em Z. Os
+    espinhos do dorso têm `dorso` vezes o raio; com `laterais` > 0, cada anel ganha um par de espinhos dos lados."""
     ctrl = [V(0, 0, 0), V(0, sobe * 0.1, -comp * 0.3), V(0, sobe * 0.4, -comp * 0.65), V(0, sobe, -comp)]
     centro = curva(ctrl, 40)
     perfil = interp([(0.0, 0.55), (0.25, 1.0), (0.55, 0.92), (0.85, 0.55), (1.0, 0.2)], 40)
@@ -257,17 +292,23 @@ def cauda_blindada(m, comp, r_max, cor, anel_cor, n_anel=5, sobe=0.3, ponta=0.15
             p = centro[i0]
             r = r_max * perfil[i0][0] * 0.86
             elipsoide(m, p + V(0, -r * achata * 0.55, 0), r * 0.75, 0.045, 0.03, (1, 1, 1), n=10, aneis=3, mat=BRASA)
+        meio = (i0 + i1) // 2
+        p = centro[meio]
+        r = r_max * perfil[meio][0]
         if espinhos and 0 < k < n_anel - 1:
-            p = centro[(i0 + i1) // 2]
-            r = r_max * perfil[(i0 + i1) // 2][0]
-            espinho(m, p + V(0, r * achata * 0.9, 0), V(0, 1, -0.6), r * 0.45, r * 0.1, CASCA_ESCURA)
+            espinho(m, p + V(0, r * achata * 0.9, 0), V(0, 1, -0.6), r * dorso, r * 0.11, CASCA_ESCURA)
+        if laterais and k < n_anel - 1:
+            for lado in (-1, 1):
+                espinho(m, p + V(r * 0.92 * lado, r * achata * 0.2, 0), V(lado, 0.3, -0.7), r * laterais, r * 0.09, CASCA_ESCURA, n=4)
     fim = centro[-1]
     t = (centro[-1] - centro[-3]).normalized()
     espinho(m, fim, t, ponta, r_max * 0.12, PONTA)
     return centro
 
 
-def placas_dorso(m, z0, z1, larg, alt, y0, cor, n=3, espinhos=True):
+def placas_dorso(m, z0, z1, larg, alt, y0, cor, n=3, espinhos=True, serra_n=0, borda=0.0):
+    """As placas do dorso, de trás (`z0`) para a frente, cada uma passando um pouco por cima da de trás. Com
+    `serra_n`, o rebordo de trás de cada placa sai em dentes; com `borda` > 0, um espinho de lado em cada placa."""
     passo = (z1 - z0) / n
     for k in range(n):
         a = z0 + k * passo - passo * 0.15
@@ -281,6 +322,14 @@ def placas_dorso(m, z0, z1, larg, alt, y0, cor, n=3, espinhos=True):
             for lado in (-1, 1):
                 espinho(m, V(larg * 0.35 * lado, y0 + alt * 0.9, a + passo * 0.1), V(0.3 * lado, 0.55, -1.0), alt * 0.75, alt * 0.13,
                         CASCA_ESCURA)
+        for q in range(serra_n):
+            f = -0.8 + 1.6 * q / max(1, serra_n - 1)
+            y = y0 + alt * 0.62 * math.sqrt(max(0.0, 1.0 - f * f))
+            espinho(m, V(larg * 0.55 * f, y, a + passo * 0.06), V(f * 0.5, 0.4, -1.0), alt * 0.6, alt * 0.12, CASCA_ESCURA, n=4)
+        if borda:
+            for lado in (-1, 1):
+                espinho(m, V(larg * 0.9 * lado, y0 + alt * 0.12, a + passo * 0.6), V(lado, -0.1, -0.45), borda, alt * 0.13,
+                        OCRE_CLARO, n=4)
 
 
 def mandibulas(P, comp, grossura, cor, abre=0.07, serras=2):
@@ -293,12 +342,13 @@ def mandibulas(P, comp, grossura, cor, abre=0.07, serras=2):
         loft(m, pts, [(r[0], r[0] * 1.25) for r in rs], cor, n=8, ini="plano", fim="ponto",
              cores=[mistura(JUNTA, mistura(cor, PONTA, k / 10), min(1.0, 3 * k / 10)) for k in range(11)])
         for k in range(serras):
-            p = pts[3 + 2 * k]
+            p = pts[2 + 2 * k] if serras > 3 else pts[3 + 2 * k]
             espinho(m, p, V(-1.0 * lado, -0.2, 0.3), grossura * 1.4, grossura * 0.3, PONTA)
         P[nome] = m
 
 
 def foice(comp, larg, cor):
+    """A foice do corredor: a lâmina curva com a serra de dentes no fio de dentro e dois ganchos nas costas."""
     m = Malha()
     nn = 16
     ctrl = [V(0, 0, 0), V(0, 0.05, comp * 0.3), V(0, 0.02, comp * 0.6), V(0, -0.1, comp * 0.86), V(0, -0.25, comp)]
@@ -307,78 +357,93 @@ def foice(comp, larg, cor):
     loft(m, pts, [(r[0], r[1]) for r in rs], cor, n=10, ini="plano", fim="ponto", expo=1.6,
          cores=[mistura(JUNTA, mistura(cor, PONTA, max(0.0, k / nn - 0.4)), min(1.0, 4 * k / nn)) for k in range(nn)])
     for k in range(3, nn - 2, 2):
-        espinho(m, pts[k] + V(0, -rs[k][1] * 0.8, 0), V(0, -1.0, 0.5), 0.085, 0.018, PONTA)
-    espinho(m, pts[2] + V(0, rs[2][1] * 0.7, 0), V(0, 1.0, -0.4), 0.14, 0.025, CASCA_ESCURA)
+        espinho(m, pts[k] + V(0, -rs[k][1] * 0.8, 0), V(0, -1.0, 0.6), comp * 0.1, 0.02, PONTA, n=4)
+    for k in (2, 6):
+        espinho(m, pts[k] + V(0, rs[k][1] * 0.7, 0), V(0, 1.0, -0.4), comp * 0.14, 0.025, CASCA_ESCURA)
     return m
 
 
 def asa(comp, larg):
+    """A asa: a membrana (material asa, meio transparente) com as nervuras escuras por cima e a borda de ataque
+    mais grossa, com espinhos na raiz."""
     m = Malha()
-    nn = 10
-    for camada, (dy, cor) in enumerate(((0.004, (1, 1, 1)), (-0.004, (1, 1, 1)))):
-        pass
+    nn = 12
     pts = [V(0, 0, comp * k / (nn - 1)) for k in range(nn)]
-    rs = interp([(0, 0.04), (0.2, larg * 0.8), (0.55, larg), (0.85, larg * 0.7), (1.0, 0.02)], nn)
+    rs = interp([(0, 0.04), (0.18, larg * 0.85), (0.5, larg), (0.82, larg * 0.75), (1.0, 0.02)], nn)
     loft(m, pts, [(r[0], 0.006) for r in rs], (1, 1, 1), n=8, ini="plano", fim="ponto", mat=ASA)
-    # nervuras escuras por cima
-    for dx in (-0.45, 0.0, 0.4):
-        loft(m, [V(larg * dx * 0.2, 0.008, 0.02), V(larg * dx * 0.7, 0.008, comp * 0.5), V(larg * dx * 0.5, 0.008, comp * 0.9)],
-             [(0.012, 0.006), (0.008, 0.005), (0.004, 0.004)], CASCA_ESCURA, n=5, ini="plano", fim="ponto")
-    elipsoide(m, V(0, 0, 0.03), 0.04, 0.03, 0.06, JUNTA, n=6, aneis=3)
+    for dx in (0.85, 0.35, -0.15, -0.6):
+        loft(m, [V(larg * dx * 0.3, 0.008, 0.02), V(larg * dx * 0.8, 0.008, comp * 0.45), V(larg * dx * 0.55, 0.008, comp * 0.9)],
+             [(0.014 if dx > 0.8 else 0.01, 0.007), (0.009, 0.005), (0.004, 0.004)], CASCA_ESCURA, n=5, ini="plano", fim="ponto")
+    for z in (0.35, 0.65):
+        loft(m, [V(larg * 0.7, 0.009, comp * z), V(-larg * 0.55, 0.009, comp * (z + 0.04))], [(0.006, 0.004), (0.004, 0.003)],
+             CASCA_ESCURA, n=4, ini="plano", fim="plano", alto=(0, 1, 0))
+    elipsoide(m, V(0, 0, 0.04), 0.05, 0.035, 0.08, JUNTA, n=6, aneis=3)
+    espinho(m, V(larg * 0.25, 0.01, 0.1), V(0.4, 0.3, 1.0), 0.16, 0.02, CASCA_ESCURA, n=4)
     return m
+
+
+def juntas(m, pontos, r):
+    for p in pontos:
+        for lado in (-1, 1):
+            elipsoide(m, V(p[0] * lado, p[1], p[2]), r, r, r, JUNTA, n=8, aneis=4)
+
+
+def fresta(m, y, z, rx, ry):
+    """Uma fresta acesa (brasa) atravessando o corpo por baixo."""
+    loft(m, [V(0, y, z - 0.012), V(0, y, z + 0.012)], [(rx, ry), (rx, ry)], (1, 1, 1), n=14, mat=BRASA, plano=0.7, ini=None, fim=None)
 
 
 # ---------------------------------------------------------------- O corredor (o guerreiro da massa)
 def corredor():
     P = {}
     m = Malha()
-    pts = [V(0, -0.02, -0.46), V(0, 0.03, -0.3), V(0, 0.05, -0.08), V(0, 0.05, 0.14), V(0, 0.03, 0.32), V(0, 0.0, 0.47)]
+    pts = [V(0, -0.02, -0.46), V(0, 0.03, -0.3), V(0, 0.06, -0.08), V(0, 0.06, 0.14), V(0, 0.04, 0.32), V(0, 0.0, 0.47)]
     loft(m, pts, [(0.15, 0.12), (0.27, 0.2), (0.31, 0.24), (0.29, 0.23), (0.23, 0.18), (0.14, 0.11)], OCRE, n=14,
          barriga=BARRIGA, crista=0.25, expo=2.6, plano=0.75, ini="plano", fim="plano")
-    placas_dorso(m, -0.46, 0.46, 0.31, 0.17, 0.06, OCRE_CLARO, n=3)
-    for x in (-1, 1):
-        for z in (0.16, -0.26):
-            elipsoide(m, V(0.26 * x, -0.03, z), 0.1, 0.1, 0.1, JUNTA, n=8, aneis=4)
-    for z in (-0.12, 0.16):
-        loft(m, [V(0, -0.03, z - 0.012), V(0, -0.03, z + 0.012)], [(0.28, 0.19), (0.28, 0.19)], (1, 1, 1), n=14, mat=BRASA, plano=0.7,
-             ini=None, fim=None)
+    placas_dorso(m, -0.46, 0.46, 0.31, 0.17, 0.07, OCRE_CLARO, n=3, serra_n=5, borda=0.18)
+    juntas(m, [(0.26, -0.03, 0.16), (0.26, -0.03, -0.26)], 0.1)
+    fresta(m, -0.03, -0.12, 0.28, 0.19)
+    fresta(m, -0.03, 0.16, 0.28, 0.19)
     P["torax"] = m
     m = Malha()
-    cauda_blindada(m, 1.05, 0.34, OCRE, CASCA_ESCURA, n_anel=5, sobe=0.32, ponta=0.22)
+    cauda_blindada(m, 1.1, 0.36, OCRE, CASCA_ESCURA, n_anel=5, sobe=0.34, ponta=0.32, dorso=0.75, laterais=0.6)
     P["abdomen"] = m
-    # cabeça: um elmo comprido e anguloso, com a crista que cobre a nuca e dois chifres para trás
+    # a cabeça: um elmo comprido e anguloso, a crista serrilhada que cobre a nuca e os chifres para trás
     m = Malha()
     nn = 12
     rs = interp([(0.0, 0.15, 0.14), (0.25, 0.2, 0.16), (0.6, 0.15, 0.12), (0.85, 0.09, 0.07), (1.0, 0.05, 0.035)], nn)
     pts = curva([V(0, 0, 0), V(0, 0.02, 0.2), V(0, -0.03, 0.42), V(0, -0.12, 0.62)], nn)
     loft(m, pts, [(r[0], r[1]) for r in rs], OCRE, n=14, barriga=CASCA_ESCURA, crista=0.5, expo=2.8, ini="plano", fim="ponto",
          ponta_fim=0.04, cores=[mistura(OCRE_CLARO, OCRE, k / nn) for k in range(nn)])
-    loft(m, curva([V(0, 0.1, 0.42), V(0, 0.17, 0.2), V(0, 0.16, -0.05), V(0, 0.1, -0.2)], 8),
-         [(0.05, 0.03), (0.14, 0.05), (0.18, 0.06), (0.16, 0.05), (0.1, 0.03), (0.05, 0.02), (0.03, 0.015), (0.01, 0.01)],
-         OCRE_CLARO, n=10, crista=0.6, expo=2.8, ini="ponto", fim="ponto", cores=[mistura(OCRE_CLARO, CASCA_ESCURA, k / 10) for k in range(8)])
+    crista = curva([V(0, 0.1, 0.42), V(0, 0.17, 0.2), V(0, 0.16, -0.05), V(0, 0.1, -0.2)], 8)
+    rc = [(0.05, 0.03), (0.14, 0.05), (0.18, 0.06), (0.16, 0.05), (0.1, 0.03), (0.05, 0.02), (0.03, 0.015), (0.01, 0.01)]
+    loft(m, crista, rc, OCRE_CLARO, n=10, crista=0.6, expo=2.8, ini="ponto", fim="ponto",
+         cores=[mistura(OCRE_CLARO, CASCA_ESCURA, k / 10) for k in range(8)])
+    serra(m, crista, [r[1] * 1.6 for r in rc], 0.1, 0.75, 5, 0.1, 0.022, CASCA_ESCURA, inclina=0.9)
     for lado in (-1, 1):
-        espinho(m, V(0.1 * lado, 0.17, 0.02), V(0.3 * lado, 0.55, -1.0), 0.42, 0.05, OCRE_CLARO)
-        espinho(m, V(0.15 * lado, 0.08, 0.14), V(0.9 * lado, 0.35, -1.0), 0.2, 0.035, CASCA_ESCURA)
+        espinho(m, V(0.1 * lado, 0.17, 0.02), V(0.3 * lado, 0.55, -1.0), 0.56, 0.055, OCRE_CLARO)
+        espinho(m, V(0.15 * lado, 0.08, 0.14), V(0.9 * lado, 0.35, -1.0), 0.24, 0.035, CASCA_ESCURA)
         olhos(m, [V(0.16 * lado, 0.05, 0.25), V(0.145 * lado, 0.02, 0.33), V(0.12 * lado, -0.01, 0.4)], 0.026)
     elipsoide(m, V(0, -0.12, 0.5), 0.06, 0.04, 0.08, JUNTA, n=8, aneis=4)
     P["cabeca"] = m
-    mandibulas(P, 0.5, 0.05, OCRE_CLARO, abre=0.09, serras=3)
-    P["coxa_0"] = segmento_pata(1.2, 0.09, 0.075, OCRE, espinhos=2)
-    P["canela_0"] = segmento_pata(1.7, 0.08, 0.035, mistura(OCRE, CASCA_ESCURA, 0.45), ponta=True, joelho=True, curvo=0.06)
-    P["coxa_1"] = segmento_pata(1.25, 0.095, 0.078, OCRE, espinhos=2)
-    P["canela_1"] = segmento_pata(1.8, 0.082, 0.036, mistura(OCRE, CASCA_ESCURA, 0.45), ponta=True, joelho=True, curvo=0.06)
-    P["braco"] = segmento_pata(0.6, 0.08, 0.07, OCRE, espinhos=1)
-    P["foice"] = foice(1.0, 0.13, mistura(OCRE, CASCA_ESCURA, 0.3))
+    mandibulas(P, 0.52, 0.05, OCRE_CLARO, abre=0.09, serras=4)
+    canela = mistura(OCRE, CASCA_ESCURA, 0.4)
+    P["coxa_0"] = coxa(1.3, 0.09, 0.07, OCRE, dentes=4, joelho=0.34)
+    P["canela_0"] = lamina(2.0, 0.13, 0.036, canela, dentes=6)
+    P["coxa_1"] = coxa(1.35, 0.095, 0.072, OCRE, dentes=4, joelho=0.36)
+    P["canela_1"] = lamina(2.1, 0.135, 0.038, canela, dentes=6)
+    P["braco"] = coxa(0.65, 0.08, 0.07, OCRE, dentes=2)
+    P["foice"] = foice(1.15, 0.15, mistura(OCRE, CASCA_ESCURA, 0.3))
     esq = {
-        "escala": 0.8, "altura": 1.02, "raio": 0.8, "voa": False,
+        "escala": 1.0, "altura": 1.0, "raio": 0.72, "voa": False,
         "cabeca": [0.0, 0.06, 0.45], "abdomen": [0.0, 0.0, -0.44],
         "mandibulas": [[0.09, -0.08, 0.5], [-0.09, -0.08, 0.5]],
         "pernas": [
-            {"par": 0, "quadril": [0.27, -0.02, 0.16], "l1": 1.2, "l2": 1.7, "pe": [1.1, -1.02, 0.95], "polo": [0.3, 1.0, 0.1]},
-            {"par": 1, "quadril": [0.26, -0.02, -0.26], "l1": 1.25, "l2": 1.8, "pe": [1.1, -1.02, -1.1], "polo": [0.3, 1.0, -0.15]},
+            {"par": 0, "quadril": [0.27, -0.02, 0.16], "l1": 1.3, "l2": 2.0, "pe": [1.3, -1.0, 1.05], "polo": [0.3, 1.0, 0.1]},
+            {"par": 1, "quadril": [0.26, -0.02, -0.26], "l1": 1.35, "l2": 2.1, "pe": [1.35, -1.0, -1.25], "polo": [0.3, 1.0, -0.15]},
         ],
-        "bracos": {"ombro": [0.17, 0.08, 0.42], "l1": 0.6, "l2": 1.0, "guarda": [0.24, 0.05, 1.25], "golpe": [0.15, -0.95, 1.55],
-                   "erguida": [0.45, 1.05, 0.75], "polo": [0.45, 1.0, -0.5]},
+        "bracos": {"ombro": [0.17, 0.08, 0.42], "l1": 0.65, "l2": 1.15, "guarda": [0.26, 0.08, 1.3], "golpe": [0.15, -0.95, 1.7],
+                   "erguida": [0.48, 1.15, 0.8], "polo": [0.45, 1.0, -0.5]},
     }
     return P, esq
 
@@ -391,35 +456,43 @@ def saltador():
     pts = [V(0, 0.0, -0.28), V(0, 0.03, -0.12), V(0, 0.04, 0.08), V(0, 0.02, 0.24), V(0, -0.01, 0.32)]
     loft(m, pts, [(0.12, 0.1), (0.19, 0.15), (0.2, 0.16), (0.16, 0.13), (0.1, 0.08)], cor, n=12, barriga=BARRIGA, crista=0.3, expo=2.4,
          plano=0.7, ini="plano", fim="plano")
-    placas_dorso(m, -0.28, 0.3, 0.2, 0.11, 0.05, OCRE_CLARO, n=2)
-    for x in (-1, 1):
-        elipsoide(m, V(0.18 * x, 0.0, 0.14), 0.07, 0.07, 0.07, JUNTA, n=8, aneis=4)
-        elipsoide(m, V(0.17 * x, 0.04, -0.14), 0.1, 0.1, 0.1, JUNTA, n=8, aneis=4)
+    placas_dorso(m, -0.28, 0.3, 0.2, 0.11, 0.05, OCRE_CLARO, n=2, serra_n=4, borda=0.1)
+    elipsoide(m, V(0.18, 0.0, 0.14), 0.07, 0.07, 0.07, JUNTA, n=8, aneis=4)
+    elipsoide(m, V(-0.18, 0.0, 0.14), 0.07, 0.07, 0.07, JUNTA, n=8, aneis=4)
+    juntas(m, [(0.17, 0.04, -0.14)], 0.1)
+    fresta(m, -0.02, 0.0, 0.19, 0.14)
     P["torax"] = m
     m = Malha()
-    cauda_blindada(m, 0.75, 0.22, cor, OCRE_CLARO, n_anel=4, sobe=0.35, ponta=0.16)
+    cauda_blindada(m, 0.75, 0.22, cor, OCRE_CLARO, n_anel=4, sobe=0.35, ponta=0.24, dorso=0.7, laterais=0.45)
     P["abdomen"] = m
     m = Malha()
     nn = 10
     rs = interp([(0.0, 0.11, 0.1), (0.3, 0.13, 0.11), (0.7, 0.08, 0.07), (1.0, 0.03, 0.03)], nn)
     pts = curva([V(0, 0, 0), V(0, 0.0, 0.15), V(0, -0.04, 0.3), V(0, -0.08, 0.4)], nn)
     loft(m, pts, [(r[0], r[1]) for r in rs], cor, n=12, barriga=CASCA_ESCURA, crista=0.4, expo=2.6, ini="plano", fim="ponto")
-    espinho(m, V(0, 0.08, 0.12), V(0, 0.45, 1.0), 0.38, 0.04, OCRE_CLARO)  # o chifre da frente
+    # o chifre da frente, serrilhado nas costas, e dois menores para trás
+    chifre = curva([V(0, 0.08, 0.1), V(0, 0.22, 0.24), V(0, 0.4, 0.34), V(0, 0.52, 0.32)], 9)
+    rch = [(0.05, 0.05), (0.045, 0.045), (0.04, 0.04), (0.033, 0.033), (0.026, 0.026), (0.02, 0.02), (0.014, 0.014), (0.008, 0.008), (0.003, 0.003)]
+    loft(m, chifre, rch, OCRE_CLARO, n=8, ini="plano", fim="ponto", alto=(0, 0, -1),
+         cores=[mistura(OCRE_CLARO, PONTA, k / 8) for k in range(9)])
+    serra(m, chifre, [r[1] for r in rch], 0.2, 0.7, 3, 0.07, 0.014, CASCA_ESCURA, lado=1, inclina=0.6, alto=(0, 0, -1))
     for lado in (-1, 1):
+        espinho(m, V(0.08 * lado, 0.09, 0.02), V(0.5 * lado, 0.6, -1.0), 0.22, 0.03, CASCA_ESCURA)
         olhos(m, [V(0.1 * lado, 0.04, 0.16), V(0.085 * lado, 0.02, 0.23)], 0.022)
     P["cabeca"] = m
-    mandibulas(P, 0.24, 0.03, OCRE_CLARO, abre=0.05, serras=1)
-    P["coxa_0"] = segmento_pata(0.6, 0.06, 0.05, cor, espinhos=1)
-    P["canela_0"] = segmento_pata(0.85, 0.055, 0.025, mistura(cor, OCRE, 0.3), ponta=True)
-    P["coxa_1"] = segmento_pata(0.85, 0.09, 0.08, OCRE_CLARO, espinhos=3, grosso=1.5)  # a coxa de pulo
-    P["canela_1"] = segmento_pata(1.0, 0.07, 0.03, mistura(cor, OCRE, 0.3), ponta=True, joelho=True)
+    mandibulas(P, 0.26, 0.03, OCRE_CLARO, abre=0.05, serras=2)
+    canela = mistura(cor, OCRE, 0.3)
+    P["coxa_0"] = coxa(0.62, 0.06, 0.05, cor, dentes=2, joelho=0.14)
+    P["canela_0"] = lamina(0.9, 0.065, 0.028, canela, dentes=4)
+    P["coxa_1"] = coxa(0.88, 0.1, 0.085, OCRE_CLARO, dentes=5, joelho=0.26, grosso=1.45)  # a coxa de pulo
+    P["canela_1"] = lamina(1.05, 0.085, 0.032, canela, dentes=5)
     esq = {
         "escala": 1.0, "altura": 0.62, "raio": 0.5, "voa": False,
         "cabeca": [0.0, 0.03, 0.31], "abdomen": [0.0, 0.02, -0.27],
         "mandibulas": [[0.05, -0.06, 0.36], [-0.05, -0.06, 0.36]],
         "pernas": [
-            {"par": 0, "quadril": [0.18, 0.0, 0.14], "l1": 0.6, "l2": 0.85, "pe": [0.6, -0.62, 0.75], "polo": [0.4, 1.0, 0.2]},
-            {"par": 1, "quadril": [0.17, 0.04, -0.14], "l1": 0.85, "l2": 1.0, "pe": [0.5, -0.62, -0.55], "polo": [0.15, 1.0, -0.9]},
+            {"par": 0, "quadril": [0.18, 0.0, 0.14], "l1": 0.62, "l2": 0.9, "pe": [0.62, -0.62, 0.78], "polo": [0.4, 1.0, 0.2]},
+            {"par": 1, "quadril": [0.17, 0.04, -0.14], "l1": 0.88, "l2": 1.05, "pe": [0.52, -0.62, -0.58], "polo": [0.15, 1.0, -0.9]},
         ],
     }
     return P, esq
@@ -430,41 +503,45 @@ def zumbidor():
     P = {}
     cor = mistura(CASCA_ESCURA, OCRE, 0.5)
     m = Malha()
-    elipsoide(m, V(0, 0, 0), 0.16, 0.15, 0.22, cor, n=12, aneis=6, barriga=BARRIGA)
-    placas_dorso(m, -0.2, 0.2, 0.15, 0.08, 0.1, OCRE_CLARO, n=2, espinhos=False)
+    elipsoide(m, V(0, 0, 0), 0.17, 0.16, 0.24, cor, n=12, aneis=6, barriga=BARRIGA)
+    placas_dorso(m, -0.22, 0.22, 0.16, 0.09, 0.1, OCRE_CLARO, n=2, espinhos=False, serra_n=4)
+    for lado in (-1, 1):
+        espinho(m, V(0.07 * lado, 0.17, 0.12), V(0.35 * lado, 1.0, 0.25), 0.2, 0.03, CASCA_ESCURA)
+    juntas(m, [(0.12, 0.12, 0.06)], 0.05)
     P["torax"] = m
     m = Malha()
-    centro = cauda_blindada(m, 0.95, 0.16, cor, OCRE_CLARO, n_anel=5, sobe=-0.25, ponta=0.3, frestas=False, espinhos=False)
+    cauda_blindada(m, 1.1, 0.17, cor, OCRE_CLARO, n_anel=6, sobe=-0.3, ponta=0.4, dorso=0.6, laterais=0.4)
     P["abdomen"] = m
     m = Malha()
     elipsoide(m, V(0, 0, 0.1), 0.12, 0.11, 0.12, cor, n=12, aneis=6)
     for lado in (-1, 1):  # olhos grandes de muitas faces, acesos
-        elipsoide(m, V(0.09 * lado, 0.03, 0.13), 0.06, 0.07, 0.075, (1, 1, 1), n=10, aneis=5, mat=BRASA)
-        espinho(m, V(0.04 * lado, 0.1, 0.12), V(0.4 * lado, 1.0, 0.6), 0.22, 0.012, CASCA_ESCURA)  # antenas
+        elipsoide(m, V(0.09 * lado, 0.03, 0.13), 0.065, 0.075, 0.08, (1, 1, 1), n=10, aneis=5, mat=BRASA)
+        espinho(m, V(0.04 * lado, 0.1, 0.12), V(0.4 * lado, 1.0, 0.6), 0.26, 0.012, CASCA_ESCURA)  # antenas
+        espinho(m, V(0.06 * lado, 0.09, 0.04), V(0.3 * lado, 0.5, -1.0), 0.16, 0.025, OCRE_CLARO)
     P["cabeca"] = m
-    mandibulas(P, 0.16, 0.022, OCRE_CLARO, abre=0.03, serras=1)
-    P["coxa_0"] = segmento_pata(0.4, 0.035, 0.03, cor)
-    P["canela_0"] = segmento_pata(0.5, 0.03, 0.015, cor, ponta=True)
-    P["coxa_1"] = segmento_pata(0.45, 0.035, 0.03, cor)
-    P["canela_1"] = segmento_pata(0.55, 0.03, 0.015, cor, ponta=True)
-    P["asa"] = asa(1.15, 0.24)
+    mandibulas(P, 0.2, 0.025, OCRE_CLARO, abre=0.035, serras=2)
+    P["coxa_0"] = coxa(0.42, 0.035, 0.03, cor, dentes=1)
+    P["canela_0"] = lamina(0.6, 0.04, 0.016, cor, dentes=3, ganchos=0)
+    P["coxa_1"] = coxa(0.46, 0.035, 0.03, cor, dentes=1)
+    P["canela_1"] = lamina(0.65, 0.04, 0.016, cor, dentes=3, ganchos=0)
+    P["asa"] = asa(1.5, 0.3)
     esq = {
-        "escala": 1.0, "altura": 0.0, "raio": 0.45, "voa": True,
-        "cabeca": [0.0, 0.02, 0.2], "abdomen": [0.0, 0.0, -0.18],
-        "mandibulas": [[0.035, -0.06, 0.2], [-0.035, -0.06, 0.2]],
+        "escala": 1.1, "altura": 0.0, "raio": 0.45, "voa": True,
+        "cabeca": [0.0, 0.02, 0.21], "abdomen": [0.0, 0.0, -0.19],
+        "mandibulas": [[0.035, -0.06, 0.21], [-0.035, -0.06, 0.21]],
         "pernas": [
-            {"par": 0, "quadril": [0.12, -0.1, 0.08], "l1": 0.4, "l2": 0.5, "pe": [0.22, -0.55, 0.3], "polo": [0.5, 1.0, 0.6]},
-            {"par": 1, "quadril": [0.12, -0.1, -0.08], "l1": 0.45, "l2": 0.55, "pe": [0.25, -0.6, -0.4], "polo": [0.5, 1.0, -0.4]},
+            {"par": 0, "quadril": [0.12, -0.1, 0.08], "l1": 0.42, "l2": 0.6, "pe": [0.25, -0.6, 0.32], "polo": [0.5, 1.0, 0.6]},
+            {"par": 1, "quadril": [0.12, -0.1, -0.08], "l1": 0.46, "l2": 0.65, "pe": [0.28, -0.65, -0.42], "polo": [0.5, 1.0, -0.4]},
         ],
         "asas": [
-            {"base": [0.1, 0.13, 0.08], "dir": [1.0, 0.12, 0.25], "comp": 1.15, "fase": 0.0},
-            {"base": [0.1, 0.11, -0.06], "dir": [1.0, 0.05, -0.35], "comp": 1.0, "fase": 0.25},
+            {"base": [0.1, 0.14, 0.08], "dir": [1.0, 0.12, 0.25], "comp": 1.5, "fase": 0.0},
+            {"base": [0.1, 0.12, -0.07], "dir": [1.0, 0.05, -0.4], "comp": 1.5, "fase": 0.25},
         ],
     }
     return P, esq
 
 
-# ---------------------------------------------------------------- O couraçado (o escudo que abre brecha)
+# ---------------------------------------------------------------- O couraçado (o aríete que abre brecha)
 def couracado():
     P = {}
     cor = mistura(OCRE, CASCA_ESCURA, 0.45)
@@ -472,59 +549,64 @@ def couracado():
     pts = [V(0, -0.02, -0.55), V(0, 0.05, -0.32), V(0, 0.08, 0.0), V(0, 0.06, 0.3), V(0, 0.02, 0.52)]
     loft(m, pts, [(0.34, 0.24), (0.52, 0.34), (0.58, 0.38), (0.54, 0.35), (0.4, 0.26)], cor, n=16, barriga=BARRIGA, crista=0.2, expo=2.8,
          plano=0.7, ini="plano", fim="plano")
-    placas_dorso(m, -0.55, 0.5, 0.58, 0.24, 0.12, mistura(OCRE_CLARO, OSSO, 0.3), n=4)
-    for x in (-1, 1):
-        for z in (0.3, 0.0, -0.3):
-            elipsoide(m, V(0.5 * x, -0.1, z), 0.13, 0.13, 0.13, JUNTA, n=8, aneis=4)
-    for z in (-0.2, 0.15):
-        loft(m, [V(0, -0.08, z - 0.015), V(0, -0.08, z + 0.015)], [(0.52, 0.3), (0.52, 0.3)], (1, 1, 1), n=16, mat=BRASA, plano=0.7,
-             ini=None, fim=None)
+    placas_dorso(m, -0.55, 0.5, 0.58, 0.24, 0.12, mistura(OCRE_CLARO, OSSO, 0.3), n=4, serra_n=6, borda=0.3)
+    juntas(m, [(0.5, -0.1, 0.3), (0.5, -0.1, 0.0), (0.5, -0.1, -0.3)], 0.13)
+    fresta(m, -0.08, -0.2, 0.52, 0.3)
+    fresta(m, -0.08, 0.15, 0.52, 0.3)
     P["torax"] = m
     m = Malha()
-    cauda_blindada(m, 0.9, 0.55, cor, CASCA_ESCURA, n_anel=4, sobe=0.1, ponta=0.15, achata=0.75)
+    cauda_blindada(m, 0.95, 0.55, cor, CASCA_ESCURA, n_anel=4, sobe=0.1, ponta=0.22, achata=0.72, dorso=0.6, laterais=0.42)
     P["abdomen"] = m
-    # a cabeça é o escudo: uma placa larga e curva de osso, com veios escuros
+    # a cabeça é o aríete: três lâminas grossas de osso sobrepostas como telhas, em proa (o meio avança), cada uma
+    # com o rebordo de baixo serrilhado; uma serra de dentes grandes na quilha do meio, chifres nos cantos de cima,
+    # presas embaixo e as fendas dos olhos acesas no vão entre a primeira lâmina e a segunda
     m = Malha()
-    elipsoide(m, V(0, -0.05, 0.18), 0.3, 0.22, 0.26, cor, n=12, aneis=6)
-    # o escudo: uma concha larga de osso, inclinada para trás, com veios e o rebordo escuro
-    inc = Matrix.Rotation(R(-22), 3, "X")
-    c0 = V(0, 0.12, 0.42)
-    esc = Malha()
-    elipsoide(esc, V(0, 0, 0), 0.78, 0.6, 0.16, OSSO, n=20, aneis=8)
-    for q, x in enumerate((-0.45, -0.22, 0.0, 0.22, 0.45)):
-        h = 0.55 * math.cos(x * 1.6)
-        loft(esc, [V(x, -h * 0.85, 0.11 - abs(x) * 0.12), V(x * 1.05, 0.0, 0.16 - abs(x) * 0.14), V(x, h * 0.85, 0.11 - abs(x) * 0.12)],
-             [(0.03, 0.035)] * 3, mistura(OSSO, CASCA_ESCURA, 0.55), n=6, ini="ponto", fim="ponto", alto=(0, 0, 1))
-    for k in range(16):
-        a = 2 * math.pi * k / 16
-        espinho(esc, V(0.74 * math.cos(a), 0.56 * math.sin(a), 0.0), V(math.cos(a), math.sin(a), 0.25), 0.12, 0.035, CASCA_ESCURA)
+    elipsoide(m, V(0, -0.08, 0.12), 0.32, 0.24, 0.28, cor, n=12, aneis=6)
+    lj = Malha()
+    nn = 13
+    W = 0.9
+
+    def proa(x):
+        return 0.3 * (1.0 - min(1.0, abs(x) / W)) ** 1.3
+
+    for y, meia, avanco, larg in ((0.32, 0.21, 0.1, 0.82), (0.0, 0.21, 0.05, 0.9), (-0.3, 0.19, 0.0, 0.84)):
+        xs = [-larg + 2 * larg * k / (nn - 1) for k in range(nn)]
+        alt = [meia * (1.0 - 0.3 * (x / larg) ** 2) for x in xs]
+        loft(lj, [V(x, y, proa(x) + avanco) for x in xs], [(0.075, a) for a in alt], OSSO, n=12, expo=3.2, ini="plano", fim="plano",
+             barriga=mistura(OSSO, CASCA_ESCURA, 0.75),
+             cores=[mistura(OSSO, mistura(OCRE_CLARO, CASCA_ESCURA, 0.45), abs(x / larg) ** 1.6) for x in xs])
+        for k in range(1, nn - 1):
+            x = xs[k]
+            espinho(lj, V(x, y - alt[k] * 0.85, proa(x) + avanco + 0.03), V(0, -1.0, 0.55), 0.1 + 0.05 * (k % 2), 0.035,
+                    mistura(OSSO, CASCA_ESCURA, 0.4), n=4)
+    for k in range(5):
+        y = -0.42 + 0.22 * k
+        espinho(lj, V(0, y, proa(0) + 0.1 + 0.04), V(0, -0.25, 1.0), 0.16 + 0.05 * (k % 2), 0.05, CASCA_ESCURA, n=4)
     for lado in (-1, 1):
-        espinho(esc, V(0.55 * lado, 0.4, 0.0), V(0.5 * lado, 0.9, -0.4), 0.45, 0.07, OSSO)
-    m.juntar(esc, Matrix.Translation(c0) @ inc.to_4x4())
-    for lado in (-1, 1):
-        olhos(m, [V(0.2 * lado, -0.22, 0.38)], 0.03)
+        espinho(lj, V(0.74 * lado, 0.42, 0.04), V(0.55 * lado, 0.9, -0.35), 0.55, 0.08, OSSO)
+        espinho(lj, V(0.62 * lado, -0.4, 0.1), V(0.25 * lado, -0.3, 1.0), 0.6, 0.08, OSSO)
+        elipsoide(lj, V(0.3 * lado, 0.09, proa(0.3) + 0.06), 0.09, 0.02, 0.03, (1, 1, 1), n=8, aneis=3, mat=BRASA)
+    m.juntar(lj, Matrix.Translation(V(0, 0.12, 0.4)) @ Matrix.Rotation(R(-20), 4, "X"))
     P["cabeca"] = m
-    mandibulas(P, 0.3, 0.06, OSSO, abre=0.08, serras=2)
-    P["coxa_0"] = segmento_pata(0.6, 0.12, 0.1, cor, espinhos=2, grosso=1.2)
-    P["canela_0"] = segmento_pata(0.85, 0.1, 0.05, mistura(cor, OCRE_CLARO, 0.2), ponta=True, joelho=True)
-    P["coxa_1"] = segmento_pata(0.6, 0.12, 0.1, cor, espinhos=2, grosso=1.2)
-    P["canela_1"] = segmento_pata(0.85, 0.1, 0.05, mistura(cor, OCRE_CLARO, 0.2), ponta=True, joelho=True)
-    P["coxa_2"] = segmento_pata(0.65, 0.12, 0.1, cor, espinhos=2, grosso=1.2)
-    P["canela_2"] = segmento_pata(0.9, 0.1, 0.05, mistura(cor, OCRE_CLARO, 0.2), ponta=True, joelho=True)
+    mandibulas(P, 0.32, 0.06, OSSO, abre=0.08, serras=3)
+    canela = mistura(cor, OCRE_CLARO, 0.2)
+    for par, l1 in ((0, 0.7), (1, 0.7), (2, 0.75)):
+        P["coxa_%d" % par] = coxa(l1, 0.13, 0.11, cor, dentes=3, joelho=0.24, grosso=1.2)
+        P["canela_%d" % par] = lamina(1.0 + 0.05 * (par == 2), 0.15, 0.065, canela, dentes=4, curvo=0.06)
     esq = {
-        "escala": 1.0, "altura": 0.72, "raio": 1.05, "voa": False,
+        "escala": 1.15, "altura": 0.72, "raio": 0.95, "voa": False,
         "cabeca": [0.0, 0.05, 0.52], "abdomen": [0.0, 0.0, -0.55],
         "mandibulas": [[0.12, -0.3, 0.38], [-0.12, -0.3, 0.38]],
         "pernas": [
-            {"par": 0, "quadril": [0.5, -0.1, 0.3], "l1": 0.6, "l2": 0.85, "pe": [1.0, -0.72, 0.85], "polo": [0.4, 1.0, 0.1]},
-            {"par": 1, "quadril": [0.5, -0.1, 0.0], "l1": 0.6, "l2": 0.85, "pe": [1.1, -0.72, 0.0], "polo": [0.4, 1.0, 0.0]},
-            {"par": 2, "quadril": [0.5, -0.1, -0.3], "l1": 0.65, "l2": 0.9, "pe": [1.0, -0.72, -0.85], "polo": [0.4, 1.0, -0.1]},
+            {"par": 0, "quadril": [0.5, -0.1, 0.3], "l1": 0.7, "l2": 1.0, "pe": [1.15, -0.72, 0.95], "polo": [0.4, 1.0, 0.1]},
+            {"par": 1, "quadril": [0.5, -0.1, 0.0], "l1": 0.7, "l2": 1.0, "pe": [1.28, -0.72, 0.0], "polo": [0.4, 1.0, 0.0]},
+            {"par": 2, "quadril": [0.5, -0.1, -0.3], "l1": 0.75, "l2": 1.05, "pe": [1.15, -0.72, -0.98], "polo": [0.4, 1.0, -0.1]},
         ],
     }
     return P, esq
 
 
-# ---------------------------------------------------------------- O cuspidor (o saco de ácido)
+# ---------------------------------------------------------------- O cuspidor (a artilharia de ácido, sobre pernas de pau)
 def cuspidor():
     P = {}
     cor = mistura(OCRE, CASCA_ESCURA, 0.25)
@@ -532,59 +614,211 @@ def cuspidor():
     pts = [V(0, 0.0, -0.3), V(0, 0.03, -0.12), V(0, 0.04, 0.1), V(0, 0.02, 0.26), V(0, 0.0, 0.34)]
     loft(m, pts, [(0.14, 0.12), (0.22, 0.17), (0.23, 0.18), (0.19, 0.15), (0.12, 0.1)], cor, n=12, barriga=BARRIGA, crista=0.3, expo=2.4,
          plano=0.7, ini="plano", fim="plano")
-    placas_dorso(m, -0.3, 0.32, 0.23, 0.12, 0.06, OCRE_CLARO, n=2)
-    for x in (-1, 1):
-        for z in (0.14, -0.16):
-            elipsoide(m, V(0.2 * x, -0.02, z), 0.08, 0.08, 0.08, JUNTA, n=8, aneis=4)
+    placas_dorso(m, -0.3, 0.32, 0.23, 0.12, 0.06, OCRE_CLARO, n=2, serra_n=4, borda=0.1)
+    juntas(m, [(0.2, -0.02, 0.16), (0.22, -0.02, 0.0), (0.2, -0.02, -0.18)], 0.075)
     P["torax"] = m
-    # o saco: verde aceso por dentro, costelas escuras por cima, levantado para trás
+    # o saco: verde aceso por dentro, cintado de costelas escuras, blindado por cima e com as chaminés de ácido
     m = Malha()
-    eixo = V(0, 0.55, -0.85).normalized()
-    centro = eixo * 0.55
-    elipsoide(m, centro, 0.4, 0.38, 0.55, (1, 1, 1), n=14, aneis=8, mat=ACIDO, eixo=eixo)
-    for k in range(4):
-        f = -0.6 + 1.2 * k / 3
-        r = 0.405 * math.cos(math.asin(max(-1, min(1, f)))) + 0.01
-        c = centro + eixo * 0.55 * f
-        loft(m, [c - eixo * 0.018, c + eixo * 0.018], [(r, r * 0.95), (r, r * 0.95)], CASCA_ESCURA, n=14, ini=None, fim=None,
-             alto=(0, 0.85, 0.55))
-    costas = Malha()
-    placas_dorso(costas, -0.45, 0.45, 0.3, 0.16, 0.3, mistura(OCRE_CLARO, CASCA_ESCURA, 0.3), n=3)
-    m.juntar(costas, Matrix.Translation(centro) @ Matrix.Rotation(math.atan2(0.55, 0.85), 4, "X"))
-    loft(m, [V(0, 0, 0), centro - eixo * 0.45], [(0.14, 0.12), (0.22, 0.2)], cor, n=12, ini="plano", fim="plano")
+    eixo = V(0, 0.6, -0.8).normalized()
+    centro = eixo * 0.66
+    elipsoide(m, centro, 0.5, 0.46, 0.68, (1, 1, 1), n=16, aneis=8, mat=ACIDO, eixo=eixo)
+    # as cintas: anéis grossos de casca em volta do saco, cada um com a crista de espinhos por cima
+    cima = V(0, 0.8, 0.6)
+    lado_s = cima.cross(eixo).normalized()
+    for k in range(5):
+        f = -0.7 + 1.4 * k / 4
+        r = 0.505 * math.cos(math.asin(max(-1, min(1, f)))) + 0.02
+        c = centro + eixo * 0.68 * f
+        loft(m, [c - eixo * 0.04, c, c + eixo * 0.04], [(r, r * 0.93), (r + 0.03, r * 0.93 + 0.03), (r, r * 0.93)],
+             mistura(CASCA_ESCURA, OCRE, 0.3), n=16, ini=None, fim=None, alto=(0, 0.8, 0.6), barriga=JUNTA)
+        for q in (-1, 0, 1):
+            d = (cima + lado_s * 0.55 * q).normalized()
+            espinho(m, c + d * (r * 0.93 + 0.02), d - eixo * 0.5, 0.1 + 0.06 * (q == 0), 0.028, OCRE_CLARO, n=4)
+    rot = Matrix.Translation(centro) @ Matrix.Rotation(math.atan2(0.6, 0.8), 4, "X")
+    chamine = Malha()
+    for x, z in ((0.22, -0.15), (-0.22, -0.15), (0.0, 0.2)):
+        base = V(x, 0.36, z)
+        topo = V(x * 1.4, 0.62, z - 0.06)
+        loft(chamine, [base, (base + topo) * 0.5, topo], [(0.07, 0.07), (0.055, 0.055), (0.075, 0.075)], CASCA_ESCURA, n=10, ini="plano",
+             fim=None, alto=(0, 0, 1))
+        elipsoide(chamine, topo, 0.06, 0.06, 0.025, (1, 1, 1), n=10, aneis=3, mat=ACIDO, eixo=(topo - base).normalized())
+    m.juntar(chamine, rot)
+    loft(m, [V(0, 0, 0), centro - eixo * 0.5], [(0.14, 0.12), (0.24, 0.22)], cor, n=12, ini="plano", fim="plano")
     P["abdomen"] = m
-    # a cabeça: o pescoço comprido que termina no bocal
+    # a cabeça: o pescoço comprido em anéis que termina no bocal largo, aceso por dentro
     m = Malha()
-    nn = 12
-    pts = curva([V(0, 0, 0), V(0, 0.12, 0.18), V(0, 0.28, 0.34), V(0, 0.38, 0.5)], nn)
+    nn = 14
+    pts = curva([V(0, 0, 0), V(0, 0.14, 0.2), V(0, 0.32, 0.38), V(0, 0.44, 0.58)], nn)
     rs = interp([(0, 0.11), (0.4, 0.08), (0.8, 0.075), (1.0, 0.1)], nn)
     loft(m, pts, [(r[0], r[0]) for r in rs], cor, n=12, barriga=CASCA_ESCURA, crista=0.3, ini="plano", fim="plano",
-         cores=[mistura(cor, OCRE_CLARO, 0.4 if k % 3 == 0 else 0.0) for k in range(nn)])
+         cores=[mistura(cor, OCRE_CLARO, 0.45 if k % 3 == 0 else 0.0) for k in range(nn)])
     fim = pts[-1]
     t = (pts[-1] - pts[-2]).normalized()
-    elipsoide(m, fim + t * 0.02, 0.06, 0.06, 0.03, (1, 1, 1), n=10, aneis=3, mat=ACIDO, eixo=t)
+    loft(m, [fim - t * 0.02, fim + t * 0.06, fim + t * 0.1], [(0.1, 0.1), (0.14, 0.14), (0.15, 0.15)], CASCA_ESCURA, n=12, ini=None,
+         fim=None, alto=(0, 1, 0))
+    elipsoide(m, fim + t * 0.05, 0.12, 0.12, 0.04, (1, 1, 1), n=12, aneis=3, mat=ACIDO, eixo=t)
     for lado in (-1, 1):
-        olhos(m, [pts[3] + V(0.08 * lado, 0.04, 0.0)], 0.022)
-        espinho(m, pts[5] + V(0.06 * lado, 0.05, 0), V(0.5 * lado, 0.6, -0.6), 0.14, 0.025, CASCA_ESCURA)
+        olhos(m, [pts[3] + V(0.08 * lado, 0.04, 0.0), pts[4] + V(0.075 * lado, 0.05, 0.0)], 0.02)
+        espinho(m, pts[6] + V(0.06 * lado, 0.05, 0), V(0.5 * lado, 0.6, -0.6), 0.2, 0.026, CASCA_ESCURA)
+        espinho(m, pts[9] + V(0.05 * lado, 0.05, 0), V(0.5 * lado, 0.7, -0.4), 0.14, 0.02, CASCA_ESCURA)
     P["cabeca"] = m
     mandibulas(P, 0.18, 0.025, OCRE_CLARO, abre=0.04, serras=1)
-    P["coxa_0"] = segmento_pata(0.85, 0.065, 0.055, cor, espinhos=1)
-    P["canela_0"] = segmento_pata(1.15, 0.06, 0.028, mistura(cor, CASCA_ESCURA, 0.3), ponta=True, joelho=True)
-    P["coxa_1"] = segmento_pata(0.9, 0.065, 0.055, cor, espinhos=1)
-    P["canela_1"] = segmento_pata(1.2, 0.06, 0.028, mistura(cor, CASCA_ESCURA, 0.3), ponta=True, joelho=True)
+    canela = mistura(cor, CASCA_ESCURA, 0.3)
+    for par, l1, l2 in ((0, 1.0, 1.45), (1, 0.95, 1.4), (2, 1.0, 1.5)):
+        P["coxa_%d" % par] = coxa(l1, 0.065, 0.055, cor, dentes=3, joelho=0.2)
+        P["canela_%d" % par] = lamina(l2, 0.075, 0.03, canela, dentes=5)
     esq = {
-        "escala": 1.0, "altura": 0.8, "raio": 0.6, "voa": False,
+        "escala": 1.0, "altura": 1.05, "raio": 0.62, "voa": False,
         "cabeca": [0.0, 0.04, 0.32], "abdomen": [0.0, 0.03, -0.28],
-        "mandibulas": [[0.04, 0.36, 0.52], [-0.04, 0.36, 0.52]],
+        "mandibulas": [[0.05, 0.42, 0.86], [-0.05, 0.42, 0.86]],
         "pernas": [
-            {"par": 0, "quadril": [0.2, -0.02, 0.14], "l1": 0.85, "l2": 1.15, "pe": [0.85, -0.8, 0.75], "polo": [0.3, 1.0, 0.1]},
-            {"par": 1, "quadril": [0.2, -0.02, -0.16], "l1": 0.9, "l2": 1.2, "pe": [0.85, -0.8, -0.8], "polo": [0.3, 1.0, -0.15]},
+            {"par": 0, "quadril": [0.2, -0.02, 0.16], "l1": 1.0, "l2": 1.45, "pe": [0.95, -1.05, 0.9], "polo": [0.3, 1.0, 0.1]},
+            {"par": 1, "quadril": [0.22, -0.02, 0.0], "l1": 0.95, "l2": 1.4, "pe": [1.12, -1.05, 0.0], "polo": [0.3, 1.0, 0.0]},
+            {"par": 2, "quadril": [0.2, -0.02, -0.18], "l1": 1.0, "l2": 1.5, "pe": [0.95, -1.05, -0.92], "polo": [0.3, 1.0, -0.15]},
         ],
     }
     return P, esq
 
 
-ESPECIES = {"corredor": corredor, "saltador": saltador, "zumbidor": zumbidor, "couracado": couracado, "cuspidor": cuspidor}
+# ---------------------------------------------------------------- O rastejador (o comum de matilha: baixo, chato, rápido)
+def rastejador():
+    P = {}
+    cor = mistura(CASCA_ESCURA, OCRE, 0.42)
+    m = Malha()
+    # a carapaça: um escudo chato e largo, de rebordo serrilhado e uma fileira de espinhos no meio
+    zs = [-0.4, -0.25, 0.0, 0.22, 0.36]
+    ls = [0.2, 0.36, 0.42, 0.38, 0.22]
+    loft(m, [V(0, 0.02 * math.sin(math.pi * (z + 0.4) / 0.76), z) for z in zs], [(l, l * 0.36) for l in ls], cor, n=16, barriga=BARRIGA,
+         crista=0.45, expo=3.0, plano=0.45, ini="plano", fim="plano",
+         cores=[mistura(cor, OCRE_CLARO, 0.25) for _ in zs])
+    for k in range(11):
+        z = -0.34 + 0.66 * k / 10
+        w = 0.0
+        for q in range(len(zs) - 1):
+            if zs[q] <= z <= zs[q + 1]:
+                f = (z - zs[q]) / (zs[q + 1] - zs[q])
+                w = ls[q] + (ls[q + 1] - ls[q]) * f
+        for lado in (-1, 1):
+            espinho(m, V(w * 0.94 * lado, -0.01, z), V(lado, 0.12, -0.35), 0.1 + 0.05 * (k % 2), 0.03, OCRE_CLARO, n=4)
+    for z in (-0.22, 0.0, 0.2):
+        espinho(m, V(0, 0.17, z), V(0, 1.0, -0.7), 0.16, 0.035, CASCA_ESCURA)
+    juntas(m, [(0.3, -0.04, 0.2), (0.33, -0.04, 0.0), (0.3, -0.04, -0.2)], 0.06)
+    fresta(m, -0.06, 0.3, 0.2, 0.07)
+    P["torax"] = m
+    m = Malha()
+    cauda_blindada(m, 0.48, 0.2, cor, OCRE_CLARO, n_anel=3, sobe=0.04, ponta=0.16, achata=0.55, dorso=0.6, laterais=0.6)
+    P["abdomen"] = m
+    # a cabeça: uma cunha baixa, com quatro olhos acesos, debaixo da carapaça
+    m = Malha()
+    nn = 8
+    pts = curva([V(0, 0, 0), V(0, 0.0, 0.1), V(0, -0.02, 0.2)], nn)
+    rs = interp([(0, 0.15, 0.07), (0.6, 0.13, 0.06), (1.0, 0.06, 0.03)], nn)
+    loft(m, pts, [(r[0], r[1]) for r in rs], cor, n=12, barriga=CASCA_ESCURA, crista=0.3, expo=2.8, ini="plano", fim="ponto")
+    for lado in (-1, 1):
+        olhos(m, [V(0.08 * lado, 0.05, 0.1), V(0.12 * lado, 0.04, 0.05)], 0.018)
+    P["cabeca"] = m
+    mandibulas(P, 0.42, 0.04, OCRE_CLARO, abre=0.12, serras=3)
+    canela = mistura(cor, OCRE, 0.25)
+    for par in range(3):
+        P["coxa_%d" % par] = coxa(0.45, 0.06, 0.05, cor, dentes=2, joelho=0.12)
+        P["canela_%d" % par] = lamina(0.72, 0.065, 0.028, canela, dentes=4, curvo=0.08)
+    esq = {
+        "escala": 0.9, "altura": 0.36, "raio": 0.45, "voa": False,
+        "cabeca": [0.0, -0.03, 0.34], "abdomen": [0.0, 0.0, -0.38],
+        "mandibulas": [[0.07, -0.05, 0.48], [-0.07, -0.05, 0.48]],
+        "pernas": [
+            {"par": 0, "quadril": [0.3, -0.03, 0.2], "l1": 0.45, "l2": 0.72, "pe": [0.82, -0.36, 0.68], "polo": [0.2, 1.0, 0.1]},
+            {"par": 1, "quadril": [0.33, -0.03, 0.0], "l1": 0.45, "l2": 0.72, "pe": [0.95, -0.36, 0.0], "polo": [0.2, 1.0, 0.0]},
+            {"par": 2, "quadril": [0.3, -0.03, -0.2], "l1": 0.45, "l2": 0.72, "pe": [0.82, -0.36, -0.62], "polo": [0.2, 1.0, -0.1]},
+        ],
+    }
+    return P, esq
+
+
+# ---------------------------------------------------------------- O ferrão (o comum de alcance: a cauda em arco que pica de longe)
+def ferrao():
+    P = {}
+    cor = mistura(FERRUGEM, OCRE, 0.35)
+    m = Malha()
+    pts = [V(0, 0.0, -0.34), V(0, 0.04, -0.16), V(0, 0.06, 0.06), V(0, 0.04, 0.26), V(0, 0.0, 0.38)]
+    loft(m, pts, [(0.18, 0.13), (0.27, 0.19), (0.29, 0.2), (0.25, 0.17), (0.15, 0.11)], cor, n=14, barriga=BARRIGA, crista=0.3, expo=2.6,
+         plano=0.7, ini="plano", fim="plano")
+    placas_dorso(m, -0.34, 0.36, 0.29, 0.15, 0.06, mistura(OCRE_CLARO, FERRUGEM, 0.3), n=3, serra_n=4, borda=0.13)
+    juntas(m, [(0.26, -0.03, 0.2), (0.28, -0.03, 0.0), (0.26, -0.03, -0.2)], 0.075)
+    fresta(m, -0.03, 0.08, 0.27, 0.17)
+    P["torax"] = m
+    # a cauda: sete gomos num arco que sobe por trás e passa por cima do corpo, com a glândula acesa na ponta e a
+    # agulha curva virada para a frente. O C++ gira a peça inteira para a frente no golpe (`cauda`).
+    m = Malha()
+    ctrl = [V(0, 0, 0), V(0, 0.14, -0.38), V(0, 0.65, -0.72), V(0, 1.25, -0.6), V(0, 1.6, -0.15), V(0, 1.58, 0.35)]
+    eixo = curva(ctrl, 60)
+    T, U, S = _quadros(eixo, (0, 1, 0))
+    n_gomo = 7
+    for k in range(n_gomo):
+        i0 = int(k * 59 / n_gomo)
+        i1 = min(59, int((k + 1.2) * 59 / n_gomo))
+        gomo = eixo[i0:i1 + 1]
+        r = 0.2 - 0.1 * k / (n_gomo - 1)
+        nq = len(gomo)
+        prof = [r * (0.78 + 0.28 * math.sin(math.pi * q / (nq - 1))) for q in range(nq)]
+        cores = [mistura(OCRE_CLARO, cor, min(1.0, 3 * q / (nq - 1))) for q in range(nq)]
+        cores[-1] = tom(cores[-1], 0.7)
+        loft(m, gomo, [(p, p * 0.9) for p in prof], cor, n=12, barriga=BARRIGA, crista=0.3, expo=2.3, cores=cores, ini="plano", fim="plano",
+             alto=(0, 1, 0))
+        meio = (i0 + i1) // 2
+        fora = -U[meio]  # U aponta para dentro do arco
+        espinho(m, eixo[meio] + fora * r * 0.95, fora - T[meio] * 0.5, r * 0.8, r * 0.13, CASCA_ESCURA)
+        for lado in (-1, 1):
+            espinho(m, eixo[meio] + S[meio] * r * 0.9 * lado, S[meio] * lado + fora * 0.3 - T[meio] * 0.5, r * 0.55, r * 0.1, CASCA_ESCURA, n=4)
+        if 0 < k < n_gomo - 1:
+            elipsoide(m, eixo[i0] + U[i0] * r * 0.6, r * 0.55, 0.03, 0.025, (1, 1, 1), n=8, aneis=3, mat=BRASA, eixo=T[i0], alto=U[i0])
+    fim = eixo[-1]
+    t = T[-1]
+    elipsoide(m, fim + t * 0.1, 0.13, 0.12, 0.16, (1, 1, 1), n=12, aneis=6, mat=BRASA, eixo=t)
+    for f in (-0.5, 0.4):
+        c = fim + t * (0.1 + 0.16 * f)
+        rr = 0.135 * math.cos(math.asin(f)) + 0.008
+        loft(m, [c - t * 0.015, c + t * 0.015], [(rr, rr * 0.93), (rr, rr * 0.93)], CASCA_ESCURA, n=12, ini=None, fim=None, alto=(0, 1, 0))
+    baixo = V(0, -1, 0)
+    agulha = curva([fim + t * 0.22, fim + t * 0.36 + baixo * 0.03, fim + t * 0.46 + baixo * 0.16, fim + t * 0.48 + baixo * 0.34], 9)
+    ra = [(0.06 - 0.0065 * k, 0.06 - 0.0065 * k) for k in range(9)]
+    loft(m, agulha, ra, PONTA, n=8, ini="plano", fim="ponto", alto=(0, 1, 0),
+         cores=[mistura(CASCA_ESCURA, PONTA, k / 8) for k in range(9)])
+    P["abdomen"] = m
+    # a cabeça: baixa, sob um capuz chato de rebordo serrilhado, com seis olhos acesos
+    m = Malha()
+    nn = 9
+    pts = curva([V(0, 0, 0), V(0, 0.02, 0.14), V(0, -0.03, 0.28), V(0, -0.08, 0.36)], nn)
+    rs = interp([(0, 0.17, 0.12), (0.4, 0.19, 0.12), (0.8, 0.12, 0.08), (1, 0.05, 0.04)], nn)
+    loft(m, pts, [(r[0], r[1]) for r in rs], cor, n=12, barriga=CASCA_ESCURA, crista=0.3, expo=2.8, ini="plano", fim="ponto")
+    elipsoide(m, V(0, 0.1, 0.1), 0.27, 0.05, 0.2, mistura(OCRE_CLARO, FERRUGEM, 0.3), n=14, aneis=5)
+    for k in range(7):
+        a = math.pi * (0.15 + 0.7 * k / 6)
+        espinho(m, V(0.26 * math.cos(a), 0.1, 0.1 + 0.19 * math.sin(a)), V(math.cos(a), 0.15, math.sin(a)), 0.09, 0.025, CASCA_ESCURA, n=4)
+    for lado in (-1, 1):
+        olhos(m, [V(0.11 * lado, 0.05, 0.22), V(0.15 * lado, 0.04, 0.16), V(0.07 * lado, 0.04, 0.27)], 0.02)
+    P["cabeca"] = m
+    mandibulas(P, 0.3, 0.04, OCRE_CLARO, abre=0.07, serras=2)
+    canela = mistura(cor, CASCA_ESCURA, 0.35)
+    for par, l1, l2 in ((0, 0.85, 1.25), (1, 0.85, 1.3), (2, 0.9, 1.3)):
+        P["coxa_%d" % par] = coxa(l1, 0.075, 0.062, cor, dentes=3, joelho=0.2)
+        P["canela_%d" % par] = lamina(l2, 0.085, 0.034, canela, dentes=5)
+    esq = {
+        "escala": 1.05, "altura": 0.78, "raio": 0.65, "voa": False, "cauda": 1.15,
+        "cabeca": [0.0, 0.03, 0.38], "abdomen": [0.0, 0.05, -0.32],
+        "mandibulas": [[0.07, -0.07, 0.62], [-0.07, -0.07, 0.62]],
+        "pernas": [
+            {"par": 0, "quadril": [0.26, -0.03, 0.2], "l1": 0.85, "l2": 1.25, "pe": [1.0, -0.78, 0.95], "polo": [0.3, 1.0, 0.1]},
+            {"par": 1, "quadril": [0.28, -0.03, 0.0], "l1": 0.85, "l2": 1.3, "pe": [1.15, -0.78, 0.05], "polo": [0.3, 1.0, 0.0]},
+            {"par": 2, "quadril": [0.26, -0.03, -0.2], "l1": 0.9, "l2": 1.3, "pe": [1.0, -0.78, -0.85], "polo": [0.3, 1.0, -0.15]},
+        ],
+    }
+    return P, esq
+
+
+# A ordem é a das espécies no C++ (0 a 6).
+ESPECIES = {"corredor": corredor, "saltador": saltador, "zumbidor": zumbidor, "couracado": couracado, "cuspidor": cuspidor,
+            "rastejador": rastejador, "ferrao": ferrao}
 
 
 # ---------------------------------------------------------------- pose (a mesma conta do C++)
@@ -634,7 +868,12 @@ def pose(esq, corpo, pes=None, ataque=0.0, boca=0.3, olhar=0.0, levanta=0.0, erg
     for k, nome in enumerate(("mandibula_e", "mandibula_d")):
         lado = 1 if k == 0 else -1
         out.append((nome, cab @ Matrix.Translation(V(esq["mandibulas"][k]) - V(esq["cabeca"])) @ rot_y(lado * boca * 0.6)))
-    out.append(("abdomen", cs @ Matrix.Translation(V(esq["abdomen"])) @ rot_x(0.08 + 0.25 * levanta)))
+    # a cauda do ferrão gira inteira para a frente no golpe (o C++ faz a mesma conta); morto, fica deitada atrás
+    cauda = esq.get("cauda", 0.0)
+    ab = 0.08 + 0.25 * levanta + cauda * ataque
+    if morto and cauda:
+        ab = -1.75
+    out.append(("abdomen", cs @ Matrix.Translation(V(esq["abdomen"])) @ rot_x(ab)))
     k = 0
     for perna in esq["pernas"]:
         for lado in (1, -1):
@@ -927,56 +1166,73 @@ def folha():
     PAINEIS = []
     limpar()
     bicho("corredor", 0, 0, R(-25), andando=True, boca=0.4)
-    por_robo(2.3, 1.5, R(200))
-    mirar((-4.0, 2.4, 5.2), (0.5, 0.7, 0.2), lente=38)
+    por_robo(2.6, 1.8, R(200))
+    mirar((-5.0, 2.8, 6.4), (0.4, 0.9, 0.0), lente=38)
     PAINEIS.append(("O corredor andando, com o robô (1,2 m) ao lado", render("corredor_anda")))
     limpar()
     bicho("corredor", 0, 0, R(160), inclina=R(12), erguer=1.0, levanta=0.6, boca=1.0)
-    por_robo(-0.8, -2.6, R(10))
-    mirar((3.4, 1.5, -4.4), (0, 1.0, 0.2), lente=38)
+    por_robo(-0.9, -3.0, R(10))
+    mirar((4.2, 1.8, -5.4), (0, 1.2, 0.2), lente=38)
     PAINEIS.append(("O corredor ergue as foices antes do golpe", render("corredor_golpe")))
     limpar()
-    bicho("saltador", -1.3, 0, R(35), boca=0.6)
-    bicho("zumbidor", 1.5, -0.6, R(-30), alto=1.9, bate=0.45, boca=0.5)
-    por_robo(0.4, 2.0, R(180))
-    mirar((-1.0, 2.0, 5.6), (0.2, 0.8, -0.2), lente=38)
+    bicho("saltador", -1.4, 0, R(35), boca=0.6)
+    bicho("zumbidor", 1.7, -0.6, R(-30), alto=2.0, bate=0.45, boca=0.5)
+    por_robo(0.4, 2.2, R(180))
+    mirar((-1.0, 2.2, 6.4), (0.2, 0.9, -0.2), lente=38)
     PAINEIS.append(("O saltador (patas de pulo) e o zumbidor (voa)", render("saltador_zumbidor")))
     limpar()
-    bicho("couracado", -1.5, 0, R(25), boca=0.5)
-    bicho("cuspidor", 2.0, -0.6, R(-35), boca=0.3)
-    por_robo(0.4, 2.6, R(180))
-    mirar((-0.8, 2.4, 6.6), (0.3, 0.8, -0.3), lente=36)
-    PAINEIS.append(("O couraçado (escudo de osso) e o cuspidor (saco de ácido)", render("couracado_cuspidor")))
+    bicho("couracado", -1.9, 0, R(25), boca=0.5)
+    bicho("cuspidor", 2.3, -0.6, R(-35), boca=0.3)
+    por_robo(0.3, 3.0, R(180))
+    mirar((-1.0, 2.8, 8.0), (0.3, 1.0, -0.3), lente=36)
+    PAINEIS.append(("O couraçado (o aríete) e o cuspidor (a artilharia de ácido)", render("couracado_cuspidor")))
     limpar()
-    por_robo(-4.8, 0, R(90))
-    bicho("saltador", -3.0, 0, R(90))
-    bicho("corredor", 0.0, 0, R(90))
-    bicho("cuspidor", 3.4, 0, R(90))
-    bicho("couracado", 6.6, 0, R(90))
-    bicho("zumbidor", 9.4, 0, R(90), alto=1.9, bate=0.2)
-    mirar((2.3, 1.2, 20), (2.3, 1.2, 0), orto=16.0)
-    PAINEIS.append(("De perfil: robô, saltador, corredor, cuspidor, couraçado e zumbidor", render("perfil")))
+    bicho("rastejador", -2.4, 0.4, R(20), andando=True, boca=0.8)
+    bicho("rastejador", -0.6, 1.4, R(-5), boca=0.3)
+    bicho("rastejador", -1.3, -1.3, R(35), andando=True, boca=0.5)
+    bicho("ferrao", 2.2, -0.6, R(-30), boca=0.4)
+    por_robo(0.4, 3.2, R(180))
+    mirar((-1.0, 2.6, 7.6), (0.3, 0.8, -0.2), lente=36)
+    PAINEIS.append(("Os comuns novos: rastejadores (em matilha) e o ferrão", render("rastejador_ferrao")))
     limpar()
-    for k in range(10):
-        x = -9 + (k % 5) * 4.4 + random.uniform(-1.2, 1.2)
-        z = -3 - (k // 5) * 5.0 + random.uniform(-1.5, 1.5)
+    bicho("ferrao", 0, 0, 0.0, ataque=1.0, inclina=R(-8), boca=0.8)
+    por_robo(0.0, 2.1, R(180))
+    mirar((5.6, 1.9, 0.9), (0.0, 1.0, 0.9), lente=34)
+    PAINEIS.append(("O ferrão pica de mais longe: a cauda inteira gira para a frente", render("ferrao_golpe")))
+    limpar()
+    por_robo(-10.5, 0, R(90))
+    for nome, x, alto in (("rastejador", -8.3, None), ("saltador", -5.6, None), ("corredor", -2.0, None), ("ferrao", 1.9, None),
+                          ("cuspidor", 5.4, None), ("couracado", 9.0, None), ("zumbidor", 12.6, 2.2)):
+        bicho(nome, x, 0, R(90), alto=alto, bate=0.2)
+    mirar((1.0, 1.9, 30), (1.0, 1.9, 0), orto=24.0)
+    PAINEIS.append(("De perfil: robô, rastejador, saltador, corredor, ferrão, cuspidor, couraçado e zumbidor", render("perfil")))
+    limpar()
+    for k in range(8):
+        x = -9 + (k % 4) * 5.6 + random.uniform(-1.2, 1.2)
+        z = -3 - (k // 4) * 6.0 + random.uniform(-1.5, 1.5)
         bicho("corredor", x, z, R(random.uniform(-25, 25)), andando=k % 2 == 0, ataque=random.uniform(0, 0.2),
               boca=random.uniform(0, 1), olhar=random.uniform(-0.3, 0.3))
-    bicho("saltador", -12.5, 1.0, R(40), andando=True)
-    bicho("saltador", 11.0, 0.5, R(-45), andando=True)
-    bicho("couracado", 1.0, -14.0, R(5))
-    bicho("cuspidor", -5.0, -15.0, R(10))
-    bicho("zumbidor", 5.0, -8.0, R(-10), alto=3.2, bate=0.6)
-    por_robo(0.0, 7.0, R(180))
-    mirar((1.5, 2.0, 11.0), (-1.0, 0.6, -6), lente=26)
-    PAINEIS.append(("Uma horda que vem espalhada, vista de perto do robô", render("bando")))
-    mirar((0.0, 34.0, 8.0), (0.0, 0.0, -4.0), lente=30)
+    for k in range(6):
+        x = -10 + k * 3.8 + random.uniform(-0.8, 0.8)
+        z = 1.5 - (k % 2) * 2.5 + random.uniform(-0.8, 0.8)
+        bicho("rastejador", x, z, R(random.uniform(-35, 35)), andando=k % 2 == 1, boca=random.uniform(0, 1))
+    bicho("ferrao", -4.0, -9.5, R(15))
+    bicho("ferrao", 6.5, -10.0, R(-20))
+    bicho("saltador", -13.5, 0.0, R(40), andando=True)
+    bicho("saltador", 12.0, -0.5, R(-45), andando=True)
+    bicho("couracado", 1.0, -16.0, R(5))
+    bicho("cuspidor", -8.0, -17.0, R(10))
+    bicho("zumbidor", 5.0, -7.0, R(-10), alto=3.4, bate=0.6)
+    por_robo(0.0, 8.0, R(180))
+    mirar((1.5, 2.2, 12.5), (-1.0, 0.7, -6), lente=26)
+    PAINEIS.append(("Uma horda misturada, vista de perto do robô", render("bando")))
+    mirar((0.0, 38.0, 9.0), (0.0, 0.0, -5.0), lente=30)
     PAINEIS.append(("A mesma, de cima: uma frente larga, não uma fila", render("bando_cima")))
     limpar()
-    for k, nome in enumerate(("saltador", "corredor", "cuspidor", "couracado", "zumbidor")):
-        carcaca_em(nome, -6 + k * 3.0, 0, R(30 + 40 * k))
-    por_robo(-8.6, 0.8, R(120))
-    mirar((0.0, 5.0, 7.5), (0.0, 0.0, 0.0), lente=30)
+    for k, nome in enumerate(("rastejador", "saltador", "corredor", "ferrao", "cuspidor", "couracado", "zumbidor")):
+        carcaca_em(nome, -10.5 + k * 3.5, 0, R(30 + 40 * k))
+    por_robo(-13.2, 1.2, R(120))
+    mirar((0.0, 10.0, 14.5), (0.0, 0.0, 0.3), lente=24)
     PAINEIS.append(("As carcaças (viram biomassa)", render("carcacas")))
     # monta a folha
     G, TOPO = 16, 46
