@@ -57,26 +57,30 @@ func _configurar_robo() -> void:
 
 
 func _ambiente() -> void:
+	var m := TerrenoTeste.mundo()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
-	var ceu := ProceduralSkyMaterial.new()
-	# um céu de planeta estranho, mas simples: alto cinza-azulado, horizonte de poeira quente
-	ceu.sky_top_color = Color(0.24, 0.3, 0.42)
-	ceu.sky_horizon_color = Color(0.74, 0.66, 0.56)
-	ceu.ground_horizon_color = Color(0.74, 0.66, 0.56)
-	ceu.ground_bottom_color = Color(0.25, 0.22, 0.2)
-	ceu.sky_curve = 0.14
-	ceu.sun_angle_max = 25.0
 	var sky := Sky.new()
-	sky.sky_material = ceu
+	if m.bioma == "padrao":
+		var ceu := ProceduralSkyMaterial.new()
+		# um céu de planeta estranho, mas simples: alto cinza-azulado, horizonte de poeira quente
+		ceu.sky_top_color = m.ceu_topo
+		ceu.sky_horizon_color = m.ceu_horizonte
+		ceu.ground_horizon_color = m.chao_horizonte
+		ceu.ground_bottom_color = m.chao_fundo
+		ceu.sky_curve = 0.14
+		ceu.sun_angle_max = 25.0
+		sky.sky_material = ceu
+	else:
+		sky.sky_material = m.material_ceu()  # o céu do planeta (doc §30): luas, anel, o tom do ar
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.8
+	env.ambient_light_energy = m.ambiente
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.fog_enabled = true  # névoa leve: some o fim do chão
-	env.fog_light_color = Color(0.72, 0.65, 0.57)
-	env.fog_density = 0.0025
+	env.fog_light_color = m.nevoa
+	env.fog_density = m.nevoa_densidade
 	env.fog_aerial_perspective = 0.5
 	env.fog_sky_affect = 0.25
 	env.glow_enabled = true
@@ -87,9 +91,9 @@ func _ambiente() -> void:
 	add_child(we)
 	sol = DirectionalLight3D.new()
 	sol.name = "Sol"
-	sol.rotation_degrees = Vector3(-38.0, 35.0, 0.0)  # por trás e à direita de quem olha para -Z
-	sol.light_color = Color(1.0, 0.92, 0.8)
-	sol.light_energy = 1.6
+	sol.rotation_degrees = m.sol_rotacao  # no relevo de sempre: por trás e à direita de quem olha para -Z
+	sol.light_color = m.sol_cor
+	sol.light_energy = m.sol_energia
 	sol.shadow_enabled = true
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sol.directional_shadow_max_distance = 250.0

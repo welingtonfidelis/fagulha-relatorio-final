@@ -12,6 +12,8 @@ extends CenaRobo
 ##   godot --path . -- --foto-jogo                a horda no muro e a visão do drone: tools/capturas/jogo_*.png
 ##   godot --headless --path . -- --teste-etapa2  bateria da Etapa 2 (`TesteEtapa2`): "ETAPA2 OK"
 ##   godot --path . -- --foto-etapa2              os prédios novos, o cilindro por dentro e as armas: etapa2_*.png
+##   godot --path . -- --foto-mundo --bioma=gelo  quatro vistas do planeta (`FotoMundo`): mundo_<bioma>_*.png
+##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
 ## para ela (`teste.tscn`).
 
@@ -36,6 +38,10 @@ var mortes := 0  # testes
 var tentativas := 0  # testes: quantas vezes voltou da derrota
 var _sem_mordida := 0.0
 var _retrato := {}
+var _salvo := {}  # o save lido no começo (Continuar), até a partida voltar a ele
+var tempo_jogo := 0.0  # segundos jogados nesta partida (vai para o save)
+var paisagem: Paisagem
+var pausa: Pausa
 var _sirene: AudioStreamPlayer
 var _sirene_meio := false
 var _espera_ok := true
@@ -49,8 +55,9 @@ func _ready() -> void:
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
 	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args
 	_espera_ok = not (_bateria or fotografar)
+	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
 	_comeco_do_robo()
 	_ambiente()
@@ -104,7 +111,22 @@ func _ready() -> void:
 	partida.estagio_subiu.connect(_ao_subir_estagio)
 	partida.onda_mudou.connect(_ao_mudar_onda)
 	partida.comecar_calma()
-	if "--teste-etapa2" in args:
+	if not _salvo.is_empty():
+		_restaurar(_salvo["retrato"])
+		tempo_jogo = float(_salvo.get("tempo", 0.0))
+	_salvo = {}
+	paisagem = Paisagem.new()
+	paisagem.name = "Paisagem"
+	add_child(paisagem)
+	paisagem.montar(TerrenoTeste.mundo(), camera.cam, enxame.sim if enxame else null, base)
+	pausa = Pausa.new()
+	pausa.jogo = self
+	add_child(pausa)
+	if "--foto-mundo" in args:
+		var fm := FotoMundo.new()
+		add_child(fm)
+		fm.fotografar(self)
+	elif "--teste-etapa2" in args:
 		var t2 := TesteEtapa2.new()
 		add_child(t2)
 		t2.rodar(self)
@@ -122,7 +144,38 @@ func _ready() -> void:
 		t.fotografar(self)
 	elif not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		hud_jogo.noticia("o módulo pousou", "construa antes da primeira sirene: {drone} abre a visão do drone".format({"drone": "Create" if Botoes.controle else "M"}))
+		var m := TerrenoTeste.mundo()
+		if partida.ciclo > 0:
+			hud_jogo.noticia("de volta a %s" % m.nome, "começo da calma depois da horda %d" % partida.ciclo)
+		else:
+			hud_jogo.noticia("o módulo pousou em %s" % m.nome, "construa antes da primeira sirene: {drone} abre a visão do drone".format({"drone": "Create" if Botoes.controle else "M"}))
+
+
+## O planeta da partida (doc §30): o do save, o que o menu sorteou, o de `--bioma=` ou, nas baterias e fotos, o
+## relevo de sempre. O save só grava fora delas.
+func _escolher_mundo(args: PackedStringArray, teste: bool) -> void:
+	# só grava o jogo que desceu da órbita: abrir direto (--direto, --bioma=) não mexe no save de verdade
+	var da_orbita := Mundo.atual != null
+	Salvo.ligado = da_orbita and not teste and not ("--sem-save" in args) and not ("--foto-orbita" in args)
+	var bioma := ""
+	var semente := -1
+	for a in args:
+		if a.begins_with("--bioma="):
+			bioma = a.get_slice("=", 1)
+		elif a.begins_with("--semente="):
+			semente = int(a.get_slice("=", 1))
+	if Salvo.continuar:
+		Salvo.continuar = false
+		_salvo = Salvo.ler()
+		if not _salvo.is_empty():
+			Mundo.atual = Mundo.de_retrato(_salvo["mundo"])
+			return
+	if bioma != "":
+		if semente < 0:
+			semente = randi() & 0x7fffffff
+		Mundo.atual = Mundo.novo(semente, bioma)
+	elif teste or Mundo.atual == null:
+		Mundo.atual = Mundo.padrao()
 
 
 ## O robô do começo da partida (doc §6.2 e §6.3): a pistola e a rajada na roda (dois encaixes), três granadas no
@@ -155,6 +208,8 @@ func _chao() -> void:
 	mapa = Mapa.new()
 	mapa.name = "Mapa"
 	mapa.funcao_altura = TerrenoTeste.altura
+	if TerrenoTeste.mundo().agua_nivel > -INF and not TerrenoTeste.mundo().lagos_de_gelo:
+		mapa.funcao_agua = TerrenoTeste.mundo().agua
 	mapa.spawn = Vector3(0.0, TerrenoTeste.altura(0.0, 7.0) + 0.1, 7.0)
 	mapa.spawn_yaw = PI  # olhando para +Z, para fora da porta
 	add_child(mapa)
@@ -178,6 +233,7 @@ func _montar_enxame() -> void:
 func _process(delta: float) -> void:
 	if partida == null or enxame == null:
 		return
+	tempo_jogo += delta
 	enxame.presas.assign(base.coletores)
 	_vida_do_robo(delta)
 	perto_uso = null
@@ -274,6 +330,8 @@ func _ao_mudar(fase: int) -> void:
 		Partida.Fase.CALMA:
 			# o começo de cada calma é o ponto de volta da derrota (doc §16; sem save em disco na Etapa 1)
 			_retrato = {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato()}
+			if _salvo.is_empty():  # (com Continuar, a primeira calma ainda é a da partida nova; ela grava ao voltar)
+				Salvo.gravar(TerrenoTeste.mundo(), _retrato, partida.ciclo, partida.estagio, tempo_jogo)
 			if partida.ciclo > 0 and partida.horda_total > 0:
 				hud_jogo.noticia("a horda %d acabou" % partida.ciclo, "%d insetos mortos" % partida.horda_mortos)
 		Partida.Fase.AVISO:
@@ -324,14 +382,21 @@ func tentar_de_novo() -> void:
 	if _retrato.is_empty():
 		return
 	tentativas += 1
+	_restaurar(_retrato)
+
+
+## Volta a partida a um retrato (o da última calma, ou o do save): os prédios, o metal, os coletores, o sorteio dos
+## lados, o cilindro e as armas. O robô sai de novo pela porta do módulo.
+func _restaurar(r: Dictionary) -> void:
+	_retrato = r
 	drone.fechar()
 	terminal.fechar()
 	enxame.sim.limpar()
 	enxame.dano_robo = 0.0
-	Montagem.restaurar(_retrato["montagem"])
-	Arsenal.restaurar(_retrato["arsenal"])
-	base.restaurar(_retrato["base"])
-	partida.restaurar(_retrato["partida"])  # chama a calma: guarda o retrato de novo
+	Montagem.restaurar(r["montagem"])
+	Arsenal.restaurar(r["arsenal"])
+	base.restaurar(r["base"])
+	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)
 	planeta.atualizar(partida.pesquisa.lugares)
 	morto = true
 	morto_t = 0.0
@@ -340,8 +405,28 @@ func tentar_de_novo() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Pela pausa: de volta ao menu na órbita. O save fica como a última calma deixou.
+func voltar_a_orbita() -> void:
+	for tipo in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for p in get_tree().root.find_children("*", tipo, true, false):
+			p.call("stop")
+	Engine.time_scale = 1.0
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://scenes/inicio.tscn")
+
+
+func _exit_tree() -> void:
+	if EnxameNo.atual == enxame:
+		EnxameNo.atual = null
+	TerrenoTeste.terreno = null
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if partida == null:
+		return
+	if event.is_action_pressed("menu") and not drone.ativa and not terminal.aberto and not _sem_janela and not _bateria:
+		pausa.abrir()
+		get_viewport().set_input_as_handled()
 		return
 	if partida.fase == Partida.Fase.FIM:
 		if event.is_action_pressed("pular") or event.is_action_pressed("ui_accept"):

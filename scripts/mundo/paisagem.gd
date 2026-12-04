@@ -1,0 +1,241 @@
+class_name Paisagem
+extends Node3D
+## O que o planeta põe em volta do chão (doc §30): os lagos (água, ou gelo no planeta gelado), o clima que segue a
+## câmera (chuva, neve, poeira, esporos) e a vegetação e as pedras do bioma (`Flora`). Os lagos de água fecham o
+## chão para o enxame.
+
+var mundo: Mundo
+var cam: Camera3D
+var _clima: Array[GPUParticles3D] = []
+var flora: Flora
+
+
+func montar(m: Mundo, camera: Camera3D, sim: Object, base: Object = null) -> void:
+	mundo = m
+	cam = camera
+	if m.bioma == "padrao":
+		return
+	var t0 := Time.get_ticks_msec()
+	if m.agua_nivel > -INF:
+		_lagos(sim, base)
+	if m.chuva > 0.0:
+		_chuva(m.chuva)
+	if m.neve > 0.0:
+		_neve(m.neve)
+	if m.poeira > 0.0:
+		_poeira(m.poeira)
+	if m.esporos > 0.0:
+		_esporos(m.esporos)
+	flora = Flora.new()
+	flora.name = "Flora"
+	add_child(flora)
+	flora.montar(m, sim, base)
+	print("PAISAGEM: %s (%s) montada em %d ms, %d plantas e pedras" % [m.nome, m.bioma, Time.get_ticks_msec() - t0, flora.instancias])
+
+
+func _process(_delta: float) -> void:
+	if cam == null:
+		return
+	var p := cam.global_position
+	for c in _clima:
+		c.global_position = Vector3(p.x, p.y + float(c.get_meta("alto", 0.0)), p.z)
+
+
+# ---------------------------------------------------------------- os lagos
+
+func _lagos(sim: Object, base: Object) -> void:
+	var nivel := mundo.agua_nivel
+	var plano := MeshInstance3D.new()
+	plano.name = "Lagos"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(TerrenoTeste.LADO, TerrenoTeste.LADO)
+	pm.subdivide_width = 8
+	pm.subdivide_depth = 8
+	plano.mesh = pm
+	plano.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plano.material_override = material_lago(mundo)
+	if mundo.lagos_de_gelo:
+		plano.position = Vector3(0, nivel + 0.03, 0)  # gelo liso por cima do chão plano dos lagos
+	else:
+		plano.position = Vector3(0, nivel, 0)
+		_fechar_lagos(sim, base, nivel)
+	add_child(plano)
+
+
+## O material dos lagos: gelo liso, ou a água (`agua.gdshader`). A descida usa o mesmo.
+static func material_lago(m: Mundo) -> Material:
+	if m.lagos_de_gelo:
+		var gelo := StandardMaterial3D.new()
+		gelo.albedo_color = Color(0.62, 0.78, 0.9)
+		gelo.roughness = 0.12
+		gelo.metallic_specular = 0.7
+		gelo.clearcoat_enabled = true
+		gelo.clearcoat = 0.8
+		return gelo
+	var agua := ShaderMaterial.new()
+	agua.shader = load("res://scripts/mundo/agua.gdshader")
+	agua.set_shader_parameter("cor_raso", m.cor_plano.lerp(Color(0.3, 0.45, 0.42), 0.5))
+	agua.set_shader_parameter("cor_fundo", Color(0.03, 0.07, 0.08))
+	agua.set_shader_parameter("chuva", m.chuva)
+	return agua
+
+
+## Fecha para o enxame as células de 2 m debaixo d'água (a grade do enxame é a de `Jogo._montar_enxame`).
+func _fechar_lagos(sim: Object, base: Object, nivel: float) -> void:
+	var passo := 2.0
+	var n := int(TerrenoTeste.LADO / passo)
+	var fechadas := 0
+	for j in n:
+		for i in n:
+			var x := TerrenoTeste.ORIGEM + (i + 0.5) * passo
+			var z := TerrenoTeste.ORIGEM + (j + 0.5) * passo
+			if mundo.altura(x, z) < nivel - 0.25:
+				if sim:
+					sim.call("bloquear", x - 0.9, z - 0.9, x + 0.9, z + 0.9, true)
+				if base:
+					base.call("fechar_chao", x - 0.9, z - 0.9, x + 0.9, z + 0.9)
+				fechadas += 1
+	print("PAISAGEM: %d células de lago fechadas ao enxame" % fechadas)
+
+
+# ---------------------------------------------------------------- o clima
+
+func _particulas(qtd: int, vida: float, caixa: Vector3, alto: float) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = qtd
+	p.lifetime = vida
+	p.preprocess = vida
+	p.local_coords = false
+	p.visibility_aabb = AABB(-caixa - Vector3(0, 30, 0), caixa * 2.0 + Vector3(0, 60, 0))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.set_meta("alto", alto)
+	add_child(p)
+	_clima.append(p)
+	return p
+
+
+func _mat_particula(cor: Color, brilho := 0.0, textura: Texture2D = null) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = cor
+	mat.vertex_color_use_as_albedo = true
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.disable_receive_shadows = true
+	if textura:
+		mat.albedo_texture = textura
+	if brilho > 0.0:
+		mat.emission_enabled = true
+		mat.emission = Color(cor.r, cor.g, cor.b)
+		mat.emission_energy_multiplier = brilho
+	return mat
+
+
+func _chuva(forca: float) -> void:
+	var caixa := Vector3(28, 1, 28)
+	var p := _particulas(int(5000 * forca), 1.0, caixa, 14.0)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = caixa
+	pm.direction = Vector3(0.12, -1, 0.06)
+	pm.spread = 2.0
+	pm.initial_velocity_min = 24.0
+	pm.initial_velocity_max = 28.0
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.particle_flag_align_y = true
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.012, 0.55)
+	var mat := _mat_particula(Color(0.78, 0.84, 0.9, 0.18))
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	mat.billboard_keep_scale = true
+	q.material = mat
+	p.draw_pass_1 = q
+
+
+func _neve(forca: float) -> void:
+	var caixa := Vector3(30, 2, 30)
+	var p := _particulas(int(3500 * forca), 7.0, caixa, 12.0)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = caixa
+	pm.direction = Vector3(0.6, -1, 0.2)
+	pm.spread = 15.0
+	pm.initial_velocity_min = 1.5
+	pm.initial_velocity_max = 3.0
+	pm.gravity = Vector3(0.8, -0.6, 0.3)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.6
+	pm.turbulence_noise_scale = 3.0
+	pm.scale_min = 0.6
+	pm.scale_max = 1.4
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.1, 0.1)
+	q.material = _mat_particula(Color(0.95, 0.97, 1.0, 0.9), 0.0, load("res://assets/fx/kenney/circle_05.png"))
+	p.draw_pass_1 = q
+
+
+func _poeira(forca: float) -> void:
+	var caixa := Vector3(60, 4, 60)
+	var p := _particulas(int(50 * forca), 12.0, caixa, 2.0)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = caixa
+	var vento := Vector3(cos(mundo._vento), 0, sin(mundo._vento))
+	pm.direction = vento
+	pm.spread = 10.0
+	pm.initial_velocity_min = 2.5
+	pm.initial_velocity_max = 5.0
+	pm.gravity = Vector3.ZERO
+	pm.angle_min = 0.0
+	pm.angle_max = 360.0
+	pm.scale_min = 0.7
+	pm.scale_max = 1.6
+	var alfa := Gradient.new()
+	alfa.set_color(0, Color(1, 1, 1, 0))
+	alfa.set_color(1, Color(1, 1, 1, 0))
+	alfa.add_point(0.3, Color(1, 1, 1, 1))
+	alfa.add_point(0.7, Color(1, 1, 1, 1))
+	var rampa := GradientTexture1D.new()
+	rampa.gradient = alfa
+	pm.color_ramp = rampa
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(14, 7)
+	var cor := mundo.nevoa
+	q.material = _mat_particula(Color(cor.r, cor.g, cor.b, 0.13), 0.0, load("res://assets/fx/kenney/smoke_04.png"))
+	p.draw_pass_1 = q
+
+
+func _esporos(forca: float) -> void:
+	var caixa := Vector3(35, 6, 35)
+	var p := _particulas(int(700 * forca), 9.0, caixa, 3.0)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = caixa
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 60.0
+	pm.initial_velocity_min = 0.1
+	pm.initial_velocity_max = 0.5
+	pm.gravity = Vector3(0, 0.05, 0)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.4
+	pm.turbulence_noise_scale = 4.0
+	pm.hue_variation_min = -0.12
+	pm.hue_variation_max = 0.12
+	pm.scale_min = 0.5
+	pm.scale_max = 1.3
+	var alfa := Gradient.new()
+	alfa.set_color(0, Color(1, 1, 1, 0))
+	alfa.set_color(1, Color(1, 1, 1, 0))
+	alfa.add_point(0.2, Color(1, 1, 1, 1))
+	alfa.add_point(0.8, Color(1, 1, 1, 1))
+	var rampa := GradientTexture1D.new()
+	rampa.gradient = alfa
+	pm.color_ramp = rampa
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.12, 0.12)
+	q.material = _mat_particula(Color(0.5, 1.0, 0.85, 0.9), 3.0, load("res://assets/fx/kenney/circle_05.png"))
+	p.draw_pass_1 = q

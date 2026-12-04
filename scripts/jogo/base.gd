@@ -53,6 +53,7 @@ var campos: Array[Dictionary] = []  # onde há carcaças juntas: {pos, n}
 var _ocupado := {}  # Vector2i -> Predio
 var _por_estr := {}  # id no enxame -> Predio
 var _astar := AStarGrid2D.new()
+var _chao_fechado := {}  # Vector2i -> true: o chão que o planeta fechou (pedra grande, lago)
 var _drone: Node3D
 var _feixe: MeshInstance3D
 var _coletor_t := 0.0
@@ -327,6 +328,8 @@ func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
 				return "fora do mapa"
 			if _ocupado.has(c):
 				return "já tem algo aqui"
+			if _chao_fechado.has(c):
+				return "o chão aqui não dá (pedra, planta ou água)"
 			if c == porta or c == porta + Vector2i(0, 1):
 				return "na frente da porta do módulo"
 			if tipo != "extrator":
@@ -689,11 +692,24 @@ func _tirar(p: Predio) -> void:
 	_rede_suja = true
 
 
+## Fecha para os coletores e para as obras o chão de um retângulo (as pedras e plantas grandes e os lagos do
+## planeta, doc §30).
+func fechar_chao(x0: float, z0: float, x1: float, z1: float) -> void:
+	var a := cel(Vector3(minf(x0, x1), 0, minf(z0, z1)))
+	var b := cel(Vector3(maxf(x0, x1), 0, maxf(z0, z1)))
+	for j in range(a.y, b.y + 1):
+		for i in range(a.x, b.x + 1):
+			var c := Vector2i(i, j)
+			if _astar.is_in_boundsv(c):
+				_astar.set_point_solid(c, true)
+				_chao_fechado[c] = true
+
+
 func _solido(p: Predio, sim_: bool) -> void:
 	for j in range(p.cel.y, p.cel.y + p.tam.y):
 		for i in range(p.cel.x, p.cel.x + p.tam.x):
 			if _astar.is_in_boundsv(Vector2i(i, j)):
-				_astar.set_point_solid(Vector2i(i, j), sim_)
+				_astar.set_point_solid(Vector2i(i, j), sim_ or _chao_fechado.has(Vector2i(i, j)))
 
 
 func _novo_coletor() -> void:

@@ -17,12 +17,24 @@ Depois os corpos foram refeitos (doc §29): patas em lâmina serrilhadas e mais 
 couraçado, o saco de artilharia do cuspidor. Vieram também dois comuns para variar a mesma horda: o rastejador,
 em matilha, e o ferrão, que pica de longe com a cauda.
 
-As etapas esperam o PC.
+Depois o usuário mudou a ordem (doc §30): antes da tropa, o acabamento. A Etapa A, a abertura e os planetas, está
+feita e falta jogar:
+- o jogo abre com a nave na órbita do planeta e o menu (Continuar, Novo jogo, Sair);
+- a tela de carga é a descida pela atmosfera;
+- cada jogo novo cai num planeta diferente: deserto, floresta, alagado ou gelo;
+- o save grava sozinho no começo de cada calma, e a pausa volta à órbita.
+
+Depois vêm o ambiente (B) e a base bonita (C).
 
 ## Rodar
 
 ```bash
-godot --path .                                # joga (teclado e mouse ou DualSense)
+godot --path .                                # abre na órbita, com o menu (teclado e mouse ou DualSense)
+godot --path . -- --direto                    # pula a órbita e joga no relevo de sempre
+godot --path . -- --bioma=floresta            # pula a órbita e joga num bioma (deserto, floresta, alagado, gelo)
+godot --headless --path . -- --teste-inicio   # o menu, o save e o Continuar: "INICIO OK"
+godot --path . -- --foto-orbita               # fotos da abertura e da descida em tools/capturas/
+godot --path . -- --foto-mundo --bioma=gelo   # fotos de um bioma em tools/capturas/
 godot --path . -- --rapido                    # calmas e avisos curtos
 godot --headless --path . -- --teste-jogo     # bateria de 5 ciclos: "JOGO OK"
 godot --headless --path . -- --teste-etapa2   # bateria da Etapa 2: "ETAPA2 OK"

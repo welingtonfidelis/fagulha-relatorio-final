@@ -10,7 +10,8 @@ O projeto nasceu como "Sonda" (nome provisório). O nome é do usuário, de 2026
 usuário jogando no Mac (§26). Etapa 2, o progresso, feita no Mac (§27). Depois de jogar a Etapa 2, o usuário pediu
 a virada da §28: poucos insetos e fortes, corpos novos feitos no Blender, a horda em ondas que cercam, e um começo
 mais apertado. Na §29 os corpos foram refeitos (patas em lâmina, serrilhadas) e vieram dois comuns para variar a
-mesma horda: o rastejador e o ferrão. As etapas esperam o PC. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
+mesma horda: o rastejador e o ferrão, aprovados no PC. Na §30 o usuário mudou a ordem: antes da tropa vêm a
+abertura com os planetas (Etapa A), o ambiente (B) e a base bonita (C). A Etapa A está feita no Mac (§30.2) e falta jogar. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
 aprovadas pelo usuário ("Sim, escreva o GDD") e as respostas dele às perguntas da primeira versão; o que ainda
 pede resposta está na §24.
 
@@ -45,6 +46,7 @@ pede resposta está na §24.
 27. Etapa 2: o progresso
 28. A horda nova: poucos e fortes
 29. Os corpos refeitos e dois comuns novos
+30. A nova ordem: acabamento antes da tropa
 
 ---
 
@@ -1358,3 +1360,142 @@ ferrões].
   próximo passo, se o usuário gostar dele.
 - **O peso no PC:** são de 6 a 9 mil triângulos por bicho vivo, e as carcaças pesam o mesmo. Com centenas na
   tela, talvez precise de uma malha mais simples de longe.
+
+---
+
+## 30. A nova ordem: acabamento antes da tropa (2026-12-03)
+
+Depois de jogar a §29 no PC, o usuário aprovou os desenhos ("o design dos inimigos está legal") e o peso ("no pc
+bazzite parece não pesar jogar com muitos inimigos"). Em vez da tropa, pediu um jogo "mais bem acabado, bonito e
+divertido pra jogar", nesta ordem:
+
+> o jogo carrega e abre com a pequena nave do robô na órbita do planeta, aí o menu mostra continuar, novo jogo
+> (depois vamos ter mais opções). Ao escolher continuar carrega o jogo salvo ou se escolher novo carrega do zero,
+> a tela de loading seria a nave descendo pela atmosfera (enquanto carrega as coisas pro jogo rodar de fundo).
+> Cada descida de novo jogo o planeta seria diferente, deserto, floresta, chuvoso com lagos, etc, tudo com pegada
+> alienígena. Depois dessa etapa queria trabalhar mais nos detalhes do ambiente, o mapa está muito simples e
+> pequeno. As montanhas cercando o mapa quadrado está feio, mal acabado. Depois disso queria construções,
+> minerais, robôs de extração mais trabalhados visualmente.
+
+**Esta seção vale sobre a ordem da §22.** As etapas 3 a 6 continuam as mesmas, depois destas três:
+
+| # | Etapa | Pronto quando |
+|---|---|---|
+| A | **A abertura e os planetas.** A nave na órbita com o menu, o save em disco, a descida pela atmosfera enquanto o jogo carrega, um planeta diferente a cada jogo novo | O usuário abre o jogo, começa, sai, continua, e cada jogo novo cai num planeta que parece outro |
+| B | **O ambiente.** O mapa maior, a borda sem o quadrado de montanhas, mais detalhe no chão, nas pedras e nas plantas | O mapa dá vontade de andar por ele |
+| C | **A base bonita.** Os prédios, as jazidas de minério e os coletores mais bem desenhados | A base parece de verdade |
+| 3… | A tropa e o resto da §22 | |
+
+### 30.1 A Etapa A: as escolhas (para o usuário confirmar jogando)
+
+- **A nave da órbita é o módulo de pouso** preso a um estágio de órbita, com painéis e o motor grande. Na
+  descida, o módulo se solta e desce sozinho; é o mesmo módulo que fica no meio da base.
+- **O menu** fica na órbita, ao lado do planeta: **Continuar** (só com save; mostra o planeta e o ciclo),
+  **Novo jogo** e **Sair**. As outras opções vêm depois. Funciona com o controle e com o mouse.
+- **O save:** um só, gravado sozinho no começo de cada calma, o mesmo ponto da volta da derrota (§16). No meio
+  da horda não grava. Continuar volta ao começo da última calma. Novo jogo com um save pede confirmação, porque o
+  apaga. O save manual fora da horda (§16) fica para depois.
+- **A pausa** (Options, ou Esc no teclado): voltar ao jogo, voltar à órbita, sair. Voltar à órbita não grava
+  nada além do que a calma já gravou, e a tela avisa isso no meio da horda.
+- **A descida** é a tela de carga: o módulo se solta, entra na atmosfera com o escudo em brasa, atravessa as
+  nuvens do planeta e vê o chão. Enquanto isso, o jogo carrega por trás. No fim, uma nuvem cobre a tela, o jogo
+  entra embaixo dela e ela se abre com o módulo já pousado.
+- **O planeta** sai de uma semente: o bioma, o nome, o relevo, as cores, o céu, o clima e as plantas. A órbita
+  mostra o planeta do save; sem save, o próximo. Novo jogo sorteia outro e não repete o bioma do anterior.
+- **Os biomas**, todos estranhos:
+  - **deserto:** dunas e mesas de pedra cor de ferrugem, arcos e agulhas de rocha, céu de poeira;
+  - **floresta:** caules altos como tubos, chapéus de fungo, bulbos que brilham, chão de musgo roxo e névoa;
+  - **alagado:** chuva quase sempre, lagos rasos entre morros baixos, juncos, céu fechado;
+  - **gelo:** campos claros, agulhas de cristal que brilham por dentro, vento com neve.
+- **Por enquanto o bioma só muda o desenho e o relevo,** não as regras. Os lagos fecham o chão para o enxame
+  e o robô atravessa como no Fagulha.
+- **As baterias** (`--teste-jogo` e as outras) seguem no relevo de sempre, para os números não mudarem;
+  `--bioma=<nome>` escolhe outro.
+
+### 30.2 A Etapa A feita (falta jogar)
+
+- **A cena de entrada** agora é `scenes/inicio.tscn` (`Inicio`):
+  - o planeta da vez fica embaixo e à direita, com continentes, mares, gelo nos polos, nuvens e o halo do ar,
+    tudo na cor do bioma;
+  - a nave (`Nave`) é o módulo de pouso preso ao estágio de órbita: casco dourado, painéis solares, antena grande
+    e uma luz que pisca;
+  - o menu fica à esquerda: FAGULHA / RELATÓRIO FINAL e o nome do planeta, depois **Continuar** (com a horda,
+    o estágio e quando gravou), **Novo jogo** e **Sair**. A borda laranja marca o botão escolhido, e funciona
+    com o controle e com o mouse;
+  - Novo jogo com um save pergunta "Começar em outro planeta?". Se sim, a tela escurece, o planeta da órbita
+    troca e aparece "NOVO DESTINO" antes da descida.
+- **O save** (`Salvo`) é um arquivo só, `user://relatorio.save`:
+  - guarda o planeta (a semente e o bioma) e o retrato da partida (§16) do começo da calma;
+  - grava num arquivo novo e depois troca o velho, para nunca ficar pela metade;
+  - Continuar desce no mesmo planeta e volta a base, o metal, o ciclo e o estágio.
+- **A pausa** (`Pausa`: Options no controle, Esc no teclado) tem Voltar ao jogo, Voltar à órbita e Sair do jogo.
+  Fora da calma, a primeira escolha só avisa que se perde a horda; a segunda confirma.
+- **A descida** (`Descida`) dura uns 12 s e é a tela de carga:
+  - o módulo se solta com os jatinhos de manobra, vira o escudo para o planeta e mergulha. O escudo esquenta, o
+    plasma corre pelo casco e a borda da tela pega fogo;
+  - num clarão, a cena passa para dentro do ar: o céu do planeta (com as luas e o anel), as nuvens, e o chão do
+    bioma até o horizonte. A malha é fina no meio e vai até 9 km, por isso não tem borda;
+  - o chão (`chao_descida.gdshader`) tem grão em três escalas e as plantas e pedras do lugar do pouso (a
+    `Flora`, só de enfeite);
+  - perto do chão os retrofoguetes acendem (chama e faísca), a poeira levanta e cobre a tela. O jogo entra embaixo
+    dela e ela se abre com o módulo já pousado;
+  - enquanto isso o jogo carrega:
+    - os scripts, um por quadro, na linha principal (a lição do Fagulha);
+    - os modelos, numa thread;
+    - o relevo do Terrain3D (`TerrenoTeste.preparar`), numa thread;
+    - a malha do chão da descida;
+  - qualquer botão pula para a poeira; o jogo entra quando terminar de carregar.
+- **O planeta** (`Mundo`) sai de uma semente: o bioma (sem repetir o do jogo anterior), um nome de catálogo
+  ("Erythus III", "Zyrae c"), o relevo, as cores do chão, o céu (cores, sol, de uma a três luas, às vezes um
+  gigante gasoso com anel), a névoa, o clima e as cores vistas da órbita.
+- **Os quatro biomas** (`Mundo`, `Paisagem`, `Flora`, `ceu.gdshader`, `agua.gdshader`):
+  - **deserto:** dunas compridas na direção do vento, mesas de topo chato, agulhas e arcos de rocha em faixas,
+    costelas de bichos gigantes, bulbos espinhosos e uma tempestade de poeira leve;
+  - **floresta:** chão roxo de musgo, árvores-tubo com a boca acesa e fios pendurados, fungos acesos por baixo,
+    bulbos que brilham e esporos no ar;
+  - **alagado:** lagos rasos entre morros baixos, com a água funda escura e anéis da chuva, juncos na beira,
+    vitórias-régias de flor acesa, árvores de raiz em arco e chuva fina;
+  - **gelo:** cristas afiadas, lagos congelados lisos, tufos de cristal acesos por dentro, agulhas de gelo e
+    neve caindo.
+- **O que fecha o chão:** as plantas e as pedras grandes têm colisão e fecham o chão para o enxame e para a grade
+  da base. A água dos lagos fecha só para o enxame, e o robô atravessa como no Fagulha. O lugar do pouso, as
+  jazidas, as fissuras e os lugares do planeta ficam sempre limpos e planos.
+- **As baterias** seguem no relevo de sempre (`padrao`) e não gravam save. `--bioma=<nome>` e `--semente=<n>`
+  escolhem o planeta; `--foto-mundo` fotografa um bioma, `--foto-orbita` a abertura inteira, e `--teste-inicio`
+  testa o menu, o save e o Continuar.
+
+### 30.3 Como foi conferido
+
+- **`--teste-inicio` (`INICIO OK`)**, com um save de teste:
+  1. sem save, o menu não mostra Continuar;
+  2. Novo jogo desce e o jogo abre num planeta sorteado;
+  3. a primeira calma grava o save com a semente;
+  4. o metal muda e a calma grava de novo;
+  5. Voltar à órbita mostra Continuar e o mesmo planeta;
+  6. Continuar desce no mesmo planeta, com o metal do save e a base montada;
+  7. a pausa pausa e solta.
+- **As outras baterias, no relevo de sempre, seguem passando:**
+  - `JOGO OK (5 ciclos em 583 s de jogo, 266 de metal entregue, 450 tiros das torres)`;
+  - `ETAPA2 OK (10 dados, 4 relatórios, estágio 2, chassi 1, 3 armas na roda)`;
+  - `ENXAME OK` e `ROBO OK (58 pontos)`.
+- **As fotos:**
+  - `--foto-mundo` dos quatro biomas, de quatro lados cada;
+  - `--foto-orbita` da abertura inteira: o menu, a soltura, o mergulho, a brasa, o ar, as nuvens, o chão, os
+    retrofoguetes e o pouso.
+- **As fotos acharam e corrigiram:**
+  - cores das plantas lavadas (a cor dos vértices agora é sRGB);
+  - esporos e neve quadrados;
+  - chuva grossa demais;
+  - o chão da descida, que era um quadrado de 2,4 km solto no ar. Agora vai até o horizonte, com grão e com as
+    plantas.
+- **Um risco achado na revisão:** abrir o jogo direto (`--direto`, `--bioma=`) gravaria por cima do save de
+  verdade. Agora só grava o jogo que desceu da órbita.
+
+### 30.4 Falta
+
+- **Jogar e aprovar** as escolhas da §30.1: a nave, o menu, a descida, os quatro biomas e o save.
+- **O chão do jogo ainda é liso.** O Terrain3D usa só a cor, sem textura, e o chão da descida (com grão) ficou mais
+  bonito que o do jogo. As texturas do chão são da Etapa B.
+- **A borda quadrada** de paredões continua no jogo. Também é da Etapa B, com o mapa maior.
+- **Mais opções no menu** (o usuário disse "depois vamos ter mais opções"): volume, sensibilidade, controles.
+- **Medir no PC** se a descida carrega a tempo e quanto pesam a chuva e as plantas.
