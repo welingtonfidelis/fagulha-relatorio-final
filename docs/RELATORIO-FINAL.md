@@ -11,7 +11,8 @@ usuário jogando no Mac (§26). Etapa 2, o progresso, feita no Mac (§27). Depoi
 a virada da §28: poucos insetos e fortes, corpos novos feitos no Blender, a horda em ondas que cercam, e um começo
 mais apertado. Na §29 os corpos foram refeitos (patas em lâmina, serrilhadas) e vieram dois comuns para variar a
 mesma horda: o rastejador e o ferrão, aprovados no PC. Na §30 o usuário mudou a ordem: antes da tropa vêm a
-abertura com os planetas (Etapa A), o ambiente (B) e a base bonita (C). As Etapas A (§30.2) e B (§31.2) estão feitas no Mac e falta jogar. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
+abertura com os planetas (Etapa A), o ambiente (B) e a base bonita (C). As Etapas A (§30.2), B (§31.2) e C (§32.2), o menu do drone com a reciclagem (§33) e a correção dos focos de luz
+(§34) estão feitos no Mac e falta jogar. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
 aprovadas pelo usuário ("Sim, escreva o GDD") e as respostas dele às perguntas da primeira versão; o que ainda
 pede resposta está na §24.
 
@@ -48,6 +49,11 @@ pede resposta está na §24.
 29. Os corpos refeitos e dois comuns novos
 30. A nova ordem: acabamento antes da tropa
 31. Etapa B: o ambiente
+32. Etapa C: a base bonita
+33. O menu do drone e a reciclagem
+34. Os focos de luz no planeta de chuva
+35. Ideias para depois: o mapa maior e os ninhos
+36. A bússola, as colisões e o menu em tela pequena
 
 ---
 
@@ -617,7 +623,7 @@ Cada etapa termina com o usuário jogando no PC e aprovando.
 | 2 | **Progresso.** Cilindro de montagem, os quatro recursos, dados e relatórios, estágios 1 e 2, couraçado e cuspidor, Forja e as armas da massa. | Uma partida de 2 h tem escolhas de verdade |
 | 3 | **Tropa.** Fábrica de combate, os tipos de robô, as ordens. | A tropa ajuda sem pedir controle miúdo |
 | 4 | **A primeira armadura.** Hangar, andador pesado, entrar, ejetar, sucata e conserto. | Vestir a armadura muda a luta |
-| 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. | O mapa pede expansão |
+| 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. As ideias do usuário da §35 entram aqui. | O mapa pede expansão |
 | 6 | **O fim.** Sondas antigas e a história, colosso, estágio 5, transmissão final, os dois finais, modo sem fim, balanceador. | Dá para zerar |
 | 7 | **Acabamento.** Arte nossa dos insetos, som, tom adulto, desempenho, builds e créditos. | Versão 1.0 |
 
@@ -1607,3 +1613,374 @@ está muito simples e pequeno. As montanhas cercando o mapa quadrado está feio,
 - **Texturas de verdade:** as feitas por código servem. Se o usuário quiser, texturas CC0 baixadas (pedir
   antes de baixar).
 - **A Etapa C:** construções, minerais e robôs de extração mais trabalhados.
+
+---
+
+## 32. Etapa C: a base bonita (2026-12-03)
+
+Depois do commit da Etapa B, o usuário pediu "começa a C". O pedido da §30 para esta etapa: "construções,
+minerais, robôs de extração mais trabalhados visualmente".
+
+### 32.1 As escolhas (para o usuário confirmar jogando)
+
+- **Só o desenho muda.** Cada prédio ocupa as mesmas células, tem a mesma colisão e os mesmos números. As baterias
+  não mudam.
+- **O jeito da base é de posto avançado de sonda:**
+  - placas claras e cinzentas aparafusadas, vigas, canos e cabos;
+  - o laranja do módulo como cor de aviso, com listras nas bordas que importam;
+  - tudo sujo de baixo para cima com a poeira do planeta, na cor do chão do bioma.
+- **Um material só para os corpos dos prédios** (um shader), em vez de cor chapada:
+  - juntas de placa e um tom diferente em cada placa;
+  - a sujeira subindo do chão e escorrendo;
+  - o estrago, que antes só escurecia, agora queima o prédio em manchas.
+- **Os prédios redesenhados** com mais peças, cada um com o que faz à mostra:
+  - o módulo com pernas de pouso, escotilhas, tanques e luzes;
+  - o muro de placas blindadas com base e topo;
+  - a torre numa base blindada, com dois canos;
+  - o extrator vira uma sonda de perfuração: torre de treliça, a broca girando e batendo, a caçamba enchendo de
+    minério, poeira enquanto trabalha;
+  - os outros com o mesmo cuidado, sem mudar o que eles são.
+- **Os postes ligados por cabos,** do módulo até o último poste da rede.
+- **As jazidas viram afloramentos:**
+  - rocha escura com veios e cristais de metal; o tamanho mostra a riqueza;
+  - elas encolhem conforme o metal sai;
+  - com extrator em cima, a rocha continua à mostra em volta da sonda.
+- **Os coletores viram robôs de extração:**
+  - seis rodas com suspensão, inclinando com o chão;
+  - a caçamba mostrando os pedaços de minério (ou a biomassa) conforme a carga;
+  - um braço que carrega na doca do extrator;
+  - o mastro com luz e poeira atrás das rodas.
+- **Desempenho:** o muro é a peça que mais se repete, então cada célula fica com poucas malhas.
+
+### 32.2 Feito (falta jogar)
+
+- **O material dos corpos** (`scripts/jogo/chapa.gdshader`, montado por `Acabamento.chapa`):
+  - as juntas seguem os eixos do mundo (os prédios só giram de 90 em 90 graus). Cada placa tem um tom e parafusos
+    nos cantos; as peças redondas não têm juntas;
+  - a poeira tem a cor do chão do planeta em volta da base (`Acabamento.poeira`, que a `Base` acerta ao montar).
+    Ela sobe uns 0,9 a 2 m do chão, escorre em faixas pelas paredes e assenta no alto;
+  - o estrago abre manchas queimadas que crescem com a vida perdida, com fuligem em volta e brasa em pedaços na
+    borda quando o prédio está quase caindo. O prédio caído fica todo carvão;
+  - as listras de aviso (laranja e preto) usam o mesmo shader.
+- **As peças** (`scripts/jogo/acabamento.gd`): caixas com as quinas chanfradas, que pegam luz na borda, e cilindros.
+  As malhas iguais são feitas uma vez e repartidas.
+- **Os prédios** (`scripts/jogo/predio.gd`), com as mesmas células, colisões e números:
+  - **o módulo:** quatro pernas de pouso com sapata, o corpo com placas e a faixa laranja, a fileira de janelas
+    acesas, tanques, blocos de manobra, a porta com a rampa listrada e luzes;
+  - **o muro:** a sapata de concreto meio enterrada. No trecho reto vai o painel blindado com nervura e trilho
+    (quatro malhas por célula). Nas pontas, nas quinas e a cada quatro células vai um pilar com lâmpada, com braços
+    que encostam nos vizinhos. O desenho é refeito quando um vizinho chega ou cai;
+  - **o portão:** pilares, a viga de cima listrada e a folha blindada com faixas. A lâmpada fica verde aberto,
+    vermelha fechado e pisca laranja mexendo;
+  - **a torre:** base blindada, a cabeça girando e dois canos que recuam um de cada vez a cada tiro;
+  - **o extrator,** agora uma sonda de perfuração:
+    - plataforma com macacos e a torre de treliça amarela, com a coroa e o farol;
+    - a cabeça da broca desce girando e bate enquanto extrai;
+    - o motor solta fumaça e a esteira leva o minério para a caçamba, onde os cristais sobem com o depósito;
+    - poeira na boca do furo;
+  - **o painel, o poste, o geotérmico, o digestor, a antena, a forja e o cilindro de montagem:** o mesmo cuidado,
+    com vigas, canos, escadas, luzes e sapatas de concreto, sem mudar o que cada um é.
+- **Os cabos** (`Base._ligar_cabos`):
+  - cada poste pronto é ligado ao nó já ligado mais perto que o cobre (o módulo ou outro poste);
+  - são dois cabos por ligação, caídos no meio conforme o vão;
+  - são refeitos quando a rede muda.
+- **As jazidas** (`Base._jazida`):
+  - a borda é um anel de pedras facetadas a uns 2 a 2,7 m do meio, com cristais. Ela deixa uma folga de 110° do
+    lado do módulo, onde o coletor encosta;
+  - o núcleo é um morro com três pedras e os cristais grandes;
+  - a rocha tem veios azuis acesos só em algumas zonas (`rocha_jazida.gdshader`) e os cristais brilham na borda
+    (`cristal.gdshader`). Uma luz azul fraca fica em cima;
+  - a jazida rica é maior, com mais pedras e cristais;
+  - conforme o metal sai, os cristais encolhem até 30% e os veios e a luz apagam (`Base.ajustar_jazida`, também
+    ao carregar o save);
+  - debaixo do extrator, o núcleo some e a borda fica à mostra em volta da sonda.
+- **Os coletores** (`scripts/jogo/coletor.gd`):
+  - o robô de extração tem seis rodas em balancins que giram com o chão andado, o chassi amarelo e a cabeça com
+    lentes;
+  - ele inclina com o terreno debaixo e balança um pouco andando;
+  - a caçamba mostra os pedaços de minério, ou as bolas de biomassa, subindo com a carga;
+  - o braço de dois segmentos carrega na doca;
+  - o mastro tem uma luz que fica vermelha quando ele é mordido. Ele levanta poeira atrás das rodas.
+- **O drone** da base também foi refeito: corpo chanfrado com a faixa laranja, quatro braços com hélices girando,
+  o olho aceso e o facho.
+- **O peso** (`Acabamento.juntar`):
+  - depois de montar, as peças paradas de cada prédio viram uma malha por material, com a posição assada nos
+    vértices;
+  - as que mexem (a cabeça da torre, a folha do portão, a broca, o prato da antena, o minério da caçamba) ficam
+    soltas e juntam só o que mexe com elas;
+  - cada punhado de cristais vira uma malha;
+  - o muro usa um material só por célula, com a cor de cada peça nos vértices. O trecho reto fica com uma malha
+    e o pilar com duas.
+- **As fotos da base:** `godot --path . -- --foto-base` monta a base das baterias com os prédios da Etapa 2, uma
+  fila de postes até um extrator longe e o geotérmico. Ela põe os coletores para trabalhar, morde um trecho do
+  muro e grava 18 vistas em `tools/capturas/base_<n>_<nome>.png`. Ela também conta as chamadas de desenho da vista
+  geral, com e sem a base, e as malhas de cada tipo.
+
+### 32.3 Como foi conferido
+
+- **As baterias seguem passando:**
+  - `JOGO OK (5 ciclos em 583 s de jogo, 267 de metal entregue, 450 tiros das torres)`. Numa rodada com as fotos
+    rodando junto deu 266: a bateria usa o tempo real de cada quadro;
+  - `ETAPA2 OK (10 dados, 4 relatórios, estágio 2, chassi 1, 3 armas na roda)`;
+  - `ENXAME OK`, `INICIO OK` e `ROBO OK (58 pontos)`.
+- **As fotos** (`--foto-base`, comparadas com fotos tiradas antes da etapa). Elas acharam e corrigiram:
+  - as pedras das jazidas saindo como lascas pretas (a ordem dos triângulos estava invertida para o material
+    novo);
+  - pedras redondas como bolhas: ficaram facetadas, com o alto cortado;
+  - veios acesos numa teia igual pela pedra toda: ficaram só em algumas zonas;
+  - o estrago preto demais e a nervura do muro parecendo uma barra preta. A queima ficou mais leve e a brasa ficou
+    em pedaços, não em contorno.
+- **O peso na vista geral da base das fotos** (93 muros, 13 jazidas, 6 coletores), no Mac:
+  - o mapa sem a base: 1.137 chamadas de desenho e 1.244 objetos;
+  - a base na primeira versão da etapa: mais 3.327 chamadas e 5.013 objetos;
+  - com as peças juntadas: mais 1.559 chamadas e 1.755 objetos;
+  - o que mais pesa agora é o interior do cilindro de montagem (321 malhas), que já era assim antes da etapa.
+
+### 32.4 Falta
+
+- **Jogar e aprovar** as escolhas da §32.1: o jeito de posto avançado, o estrago queimando, a sonda de perfuração, as
+  jazidas e os coletores.
+- **Medir no PC** o tempo do quadro com uma base grande. Se pesar:
+  - o interior do cilindro pode sumir quando o robô está fora;
+  - as luzes das jazidas podem apagar de longe.
+- **A build no PC foi mandada em 2026-12-04,** com as Etapas A, B e C juntas:
+  - a extensão do enxame foi compilada de novo lá, com o campo de fluxo na thread (§31.2);
+  - no PC deram `INICIO OK`, `JOGO OK (5 ciclos em 583 s de jogo, 267 de metal entregue, 450 tiros das torres)` e
+    `ETAPA2 OK`, com os mesmos números do Mac;
+  - falta jogar lá.
+- **O robô-sonda e os insetos** ficaram como estavam. Se o usuário quiser o mesmo cuidado neles, é outra etapa.
+- **A tropa** (Etapa 3) e o resto da §22.
+
+---
+
+## 33. O menu do drone e a reciclagem (2026-12-04)
+
+Depois da build das Etapas A, B e C no PC, o usuário pediu: "precisa de uma forma de deletar e reciclar
+construções. vamos melhorar esse menu de construção pra ser mais visual".
+
+### 33.1 As escolhas (para o usuário confirmar jogando)
+
+- **Desmontar já existia,** mas escondido. Era X (ou quadrado) no prédio sob o cursor, citado só na linha de dicas, sem
+  mostrar o que voltava e um prédio por vez. Agora é uma ferramenta: a carta **Reciclar**, no fim do menu.
+- **A regra do metal não muda:**
+  - volta metade do custo, menos o estrago (um prédio com metade da vida devolve um quarto);
+  - a obra que nem começou volta inteira e a obra começada, metade;
+  - o módulo não se recicla.
+- **Reciclar:**
+  - o que está sob o cursor fica laranja, e o cursor diz quanto metal volta;
+  - um clique (ou ✕) recicla um prédio. Arrastar (ou segurar ✕ e mover) pega todos os prédios de um retângulo
+    de até 40 células de lado;
+  - X (ou quadrado) entra na reciclagem e volta ao prédio de antes. O botão direito (ou O) também volta;
+  - o prédio reciclado fica laranja, solta faíscas e afunda em menos de um segundo. O metal sobe dele em "+N".
+- **O menu visual:**
+  - uma fileira de cartas embaixo, em grupos:
+    - Defesa: muro, portão e torre;
+    - Metal e biomassa: extrator, coletor e digestor;
+    - Energia: painel, poste e geotérmico;
+    - Pesquisa e oficina: antena, cilindro e forja;
+    - por último, Reciclar;
+  - cada carta tem a miniatura do prédio de verdade, o preço e a energia. Ela mostra também a tecla, o cadeado
+    quando pede pesquisa e o preço em vermelho quando falta metal;
+  - a carta sob o mouse (ou a escolhida) abre um quadro com o que o prédio faz e os números: vida, tamanho, obra
+    e barulho;
+  - as cartas se clicam com o mouse.
+- **As teclas seguem a ordem nova:** 1 muro, 2 portão, 3 torre, 4 extrator, 5 coletor, 6 digestor, 7 painel,
+  8 poste, 9 geotérmico, 0 antena, "-" cilindro, "=" forja e X reciclar.
+- **As dicas e o título da visão do drone** subiram para o alto da tela. A linha de energia do drone saiu: o
+  HUD já mostra a energia.
+
+### 33.2 Feito (falta jogar)
+
+- **As miniaturas** (`scripts/jogo/miniaturas.gd`):
+  - quando o jogo monta, cada prédio e o coletor são montados com o mesmo código do jogo, num mundo à parte com
+    luz própria, e fotografados uma vez de três quartos;
+  - a poeira é a do planeta da partida;
+  - o muro sai como um trecho de três células (o pilar e dois painéis);
+  - a miniatura do cilindro não monta o interior. Nas baterias, sem tela, não há miniatura e as cartas ficam
+    sem foto.
+- **A visão do drone** (`scripts/jogo/vista_drone.gd`):
+  - a carta Reciclar e a seleção: o prédio sob o cursor, ou o retângulo arrastado (uma camada laranja fraca no
+    chão);
+  - os prédios marcados ficam laranja, mesmo atrás de outro;
+  - o botão de pôr agora conta o soltar: na reciclagem, apertar começa o retângulo e soltar recicla;
+  - o mouse no menu não aponta o chão nem marca nada.
+- **O painel** (`VistaDrone.PainelDrone`) desenha as cartas, os grupos, o quadro e os ícones (o metal, o raio da
+  energia, o cadeado e as setas da reciclagem). Desenha também o "+N" subindo.
+- **A base:** `Base.volta_de` diz quanto um prédio devolve e `Base.demolir` devolve o metal que voltou.
+- **O prédio:** `Predio.desmontar` faz a animação (o laranja, as faíscas e o afundar, no tempo de verdade mesmo com
+  o tempo lento do drone). `Predio.realcar` põe a marca.
+- **As fotos:** `--foto-base` tirou três vistas novas: o menu com a torre escolhida, um retângulo marcado num canto
+  do muro e o momento em que ele desmonta.
+- **A bateria da Etapa 2** confere a reciclagem:
+  - o módulo não entra;
+  - o retângulo de dois painéis, um mordido, marca só os dois;
+  - o metal que volta é o mostrado;
+  - os dois saem da base na hora e da cena em pouco mais de um segundo.
+
+### 33.3 Como foi conferido
+
+- **As baterias seguem passando:**
+  - `JOGO OK (5 ciclos em 583 s de jogo, 267 de metal entregue, 450 tiros das torres)`;
+  - `ETAPA2 OK (10 dados, 4 relatórios, estágio 2, chassi 1, 3 armas na roda)`, agora com a reciclagem;
+  - `ENXAME OK`, `INICIO OK` e `ROBO OK (58 pontos)`.
+- **As fotos** (`--foto-base`, agora 24 vistas): o menu com a torre escolhida (22), o retângulo marcado num canto do
+  muro (23) e o desmonte (24). A foto do retângulo achou um defeito: a caixa da área cobria o laranja dos muros
+  marcados. Ela virou uma camada fraca, um pouco acima do chão.
+
+### 33.4 Falta
+
+- **Jogar e aprovar** as escolhas da §33.1: as cartas, os grupos, as teclas novas e a reciclagem com o retângulo.
+- **Uma build nova no PC:** a de 2026-12-04 só tem as Etapas A, B e C, sem esta seção nem a §34.
+- **O commit** das Etapas C, desta seção e da §34.
+
+---
+
+## 34. Os focos de luz no planeta de chuva (2026-12-04)
+
+O usuário contou: "tem um bug que já vi no jogo fagulha mas aqui no novo jogo no planeta de chuva vi muito mais
+que é um monte de focos de luzes aparecendo, focos de brilho ou algo assim por exemplo nas torres de extração.
+acho que aparecem quando voamos."
+
+### 34.1 A causa
+
+- **A poeira, a fumaça e o vapor da base** saem todos de `Base.vapor`:
+  - a poeira da broca do extrator e a fumaça do motor dele;
+  - a poeira dos coletores;
+  - o vapor do geotérmico e das fissuras;
+  - a fumaça da forja.
+- **As bolhas eram sem sombreamento** (`SHADING_MODE_UNSHADED`): saíam sempre com a cor cheia, sem olhar a luz da
+  cena.
+- **No deserto de dia** a cor cheia passa por poeira. **No alagado**, escuro e de chão escuro, a mesma poeira clara
+  brilha sozinha, e o brilho da tela (glow) espalha esse brilho.
+- **Por que mais voando:** de cima, o fundo das bolhas é o chão escuro. Do chão, o fundo é o céu, mais claro.
+- **No Fagulha** o motivo é o mesmo: ele tem 87 materiais sem sombreamento (faíscas, poeira, rastros). A cena dele é
+  mais clara, por isso aparecia menos. O Fagulha não foi mexido (só leitura).
+
+### 34.2 A correção
+
+- **O material das bolhas recebe a luz da cena,** com o sombreamento por vértice e aspereza 1. No escuro a poeira
+  fica cinza escuro; no sol ela fica clara como antes.
+- **O `--foto-base` ganhou três vistas de voo** (11 a 13) em volta de um extrator, de cima, e aceita `--bioma=alagado`.
+  Recortes delas, antes e depois, mostram a poeira da broca e do coletor passando de branca a cinza. No deserto
+  nada mudou à vista.
+- **As baterias** passaram de novo, com os números da §33.3.
+
+### 34.3 O que ficou aceso de propósito
+
+Se os focos que o usuário viu forem algum destes, dá para baixar:
+
+- **O farol do extrator:** pisca laranja no alto da torre enquanto ele trabalha (força 3, meio segundo aceso e meio
+  apagado). De cima, no escuro, é um ponto que aparece e some.
+- **O pisca do mastro dos coletores:** laranja, força 3 por um quarto de segundo a cada 1,2 s (vermelho fixo quando
+  mordido).
+- **A flora do alagado:** as flores das vitórias-régias (rosa) e os bulbos das árvores (ciano) brilham.
+- **Outros brilhos fixos:** os veios das jazidas, o olho dos coletores e o sinal verde do portão.
+- **Os clarões das explosões e dos tiros,** que somam luz de propósito.
+
+---
+
+## 35. Ideias para depois: o mapa maior e os ninhos (anotadas em 2026-12-04)
+
+O usuário pediu para anotar, sem fazer agora. Entram com a Etapa 5, "o mapa inteiro" (§22):
+
+- **O mapa maior.** O de 1 km (§31) ainda parece pequeno.
+- **Os lugares de pesquisa mais espalhados.** O brilho azul de cada um só aparece com o robô a uns 500 m. Hoje os
+  faróis azuis se veem de qualquer ponto.
+- **Os insetos nascem perto da base.** Com o mapa maior, a horda não pode vir de tão longe que leve minutos
+  andando. Ela sai de buracos e colmeias no chão, ou de ninhos em plantas gigantes, a uma distância curta da
+  base.
+  - Isso conversa com os ninhos que a §22 já previa para a Etapa 5.
+  - Se o jogador puder destruir um ninho para mudar de onde a horda vem, é uma escolha a fazer na hora.
+
+---
+
+## 36. A bússola, as colisões e o menu em tela pequena (2026-12-04)
+
+O usuário perguntou se o menu do drone ficou "responsivo" em telas menores que Full HD. Pediu a bússola no alto da
+tela "igual temos no jogo fagulha, mostrando a base como casa e a direção das hordas e também pontos de interesse
+que aparecem". Pediu também para "consertar a colisão entre o robô e a base, robôs de coleta e chão do portão".
+
+### 36.1 O menu em tela pequena
+
+- **Já se ajustava:**
+  - o jogo desenha a tela em 1600×900 e estica para a janela (`canvas_items`, `expand`);
+  - as cartas repartem a largura;
+  - em 4:3 ou 16:10 a tela ganha altura; em 21:9, largura (as cartas param em 124 px e ficam no meio);
+  - em 1280×720 tudo cabe e nada se sobrepõe, mas a letra encolhe junto: o nome da carta ficava com uns 10 px.
+- **O que mudou:**
+  - abaixo de 900 linhas na tela, a letra e a altura das cartas, o quadro, as dicas e o texto do cursor crescem
+    de volta 75% do que a tela encolheu (até 30%). Em 1280×720 o fator fica em 1,19;
+  - as linhas são contadas em pontos, não em pixels: a tela retina do Mac não engana a conta;
+  - um nome ou uma linha que não caiba desce a letra em até 2 pontos.
+
+### 36.2 A bússola
+
+- **No alto, como a do Fagulha:** uma faixa com 120° do horizonte em volta da câmera, as letras N, L, S, O e o
+  triângulo de para onde se olha. O título da fase e a barra da antena descem para baixo dela. Na visão do drone
+  ela some e o título volta para cima.
+- **Os marcadores:**
+  - **a casa:** o módulo, sempre, menos com o robô ao lado dele;
+  - **as hordas:** na sirene, o lado de onde a horda vem, piscando. Depois, cada bando de insetos a até 320 m
+    do robô, com quantos são. Os insetos são contados a cada 0,3 s e juntados pelo rumo em fatias de 10°; os
+    que já estão em volta do robô (menos de 18 m) ficam de fora;
+  - **os lugares de pesquisa** ainda não lidos a até 200 m, em losangos azuis, com a distância do mais perto.
+    Com os sensores 2, todos, de qualquer distância;
+  - **os coletores apanhando:** o coletor que levou mordida há menos de 4 s pisca vermelho.
+- **Fora dos 120°,** o marcador vira uma setinha na ponta do lado em que está.
+- **A seta azul dos lugares em volta da mira saiu:** a bússola faz o papel dela. Os sensores 2 agora dizem
+  "escâner até 60 m e todos os lugares na bússola". A seta da horda em volta da mira ficou.
+
+### 36.3 As colisões
+
+Medidas antes, comparando a caixa do desenho com a da colisão de cada prédio:
+
+- **O coletor não tinha colisão:** o robô passava por dentro.
+- **O portão:** a laje do chão (30 cm acima do chão) não tinha colisão e o robô afundava nela. A viga de cima também
+  não tinha, e os pilares eram mais baixos e mais finos que o desenho.
+- **O módulo** era um cilindro de 3,6 m de raio e 6,6 m de altura:
+  - a rampa da porta, as pernas e os tanques ficavam de fora;
+  - em cima, o robô pisava no ar, porque o teto afunila e o cilindro não.
+- **O extrator** era uma caixa de 1,4 m de altura: o robô flutuava 80 cm acima do piso e atravessava a torre.
+- **O muro:** o pilar tem 3,45 m e a colisão 3 m; o robô afundava no alto dele.
+- **A torre, o geotérmico, o digestor e a forja:** as chaminés, a cúpula e a cabeça da torre não tinham
+  colisão.
+
+Os consertos:
+
+- **A colisão vem das peças** (`Predio._solido`): a casca convexa de cada peça que o robô toca, no mesmo lugar, com
+  a forma de cada malha guardada para as repetidas. São o corpo, as sapatas, as pernas, a rampa e as chaminés.
+  As miudezas (parafusos, luzes, canos finos) ficam sem, para o robô não enganchar nelas. A torre do extrator e a
+  treliça da antena são uma casca só por fora. A cabeça da torre e o prato da antena giram: a colisão é a volta
+  deles. O muro refaz a colisão junto com o desenho quando um vizinho chega ou sai.
+- **O portão ganhou duas rampas de concreto,** uma de cada lado da laje (60 cm, uns 34°). O robô sobe por elas sem
+  pulo, e o degrau do robô (48 cm) já subia a laje antes.
+- **Os coletores:**
+  - um corpo que anda com eles, na camada 4 da física ("coletores"), ligado só quando estão à vista;
+  - o robô colide com eles; os tiros e a câmera não;
+  - eles andam por cima da laje e das rampas do portão (`Base.altura_piso`), em vez de atravessá-las.
+
+### 36.4 Como foi conferido
+
+- **A caixa do desenho contra a da colisão,** prédio por prédio (um script à parte). Agora batem a poucos
+  centímetros. O que sobra é a antena acesa, o cano do escape e as hastes do poste.
+- **Uma cápsula do tamanho do robô** (0,5 m de raio, 2,5 m de altura), com a física do jogo (Jolt):
+  - caindo na laje do portão, para a 0,27 m;
+  - atravessando o portão aberto, sobe a rampa até a laje e desce do outro lado;
+  - para na rampa do módulo (0,53 m), no teto dele (6,87 m), no alto do pilar do muro (3,42 m), no piso do
+    extrator (0,56 m) e no alto da torre dele (7,2 m);
+  - andando contra um coletor, para encostada nele.
+- **As baterias** passaram com os mesmos números de antes: `JOGO OK (5 ciclos em 583 s de jogo, 267 de metal
+  entregue, 450 tiros das torres)`, `ETAPA2 OK`, `ENXAME OK`, `INICIO OK` e `ROBO OK (58 pontos)`.
+- **As fotos:**
+  - `--foto-jogo` ganhou a vista `jogo_bussola`: o robô a 16 m do módulo, olhando para sudoeste com a horda
+    esperando. Na faixa aparecem a casa, o bando com quantos são e os lugares com a distância. Ela achou a
+    distância do lugar mais perto em cima do título da fase; a distância foi para dentro da faixa, ao lado do
+    losango;
+  - `--foto-base` com `--resolution 1280x720` mostra o menu com a letra maior.
+
+### 36.5 Falta
+
+- **Jogar e aprovar:** a bússola (o que ela mostra e até onde), as rampas do portão, o robô batendo nos coletores
+  e a letra do menu em tela pequena.
+- **As jazidas** continuam sem colisão: o robô passa por dentro das pedras. Não foi pedido; fica anotado.
+- **A build nova no PC** e o commit, com as §33 a §36.

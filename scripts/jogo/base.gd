@@ -64,11 +64,25 @@ var _rede_suja := true
 var _nos_vivos: Array = []  # [centro, raio] dos nós da rede prontos (o módulo e os postes ligados)
 var _nos_plano: Array = []  # os mesmos, contando os postes em obra (para pôr prédio adiante)
 var _campos_t := 0.0
+var _cabos: MeshInstance3D  # os cabos da rede (doc §32)
+var _cabos_chave := ""
 var _bio_resto := 0.0
 
 
 func altura(x: float, z: float) -> float:
 	return float(funcao_altura.call(x, z)) if funcao_altura.is_valid() else 0.0
+
+
+## Onde um coletor pisa (doc §36): o chão, ou o piso de um portão (a laje e as rampas) por cima dele.
+func altura_piso(x: float, z: float) -> float:
+	var h := altura(x, z)
+	var c := cel(Vector3(x, 0.0, z))
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			var p := predio_em(c + Vector2i(i, j))
+			if p and p.tipo == "portao":
+				h = maxf(h, p.piso(x, z))
+	return h
 
 
 ## A célula de um ponto do mundo.
@@ -93,6 +107,8 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.update()
+	var mundo := TerrenoTeste.mundo()
+	Acabamento.poeira = mundo.cor(0.0, 30.0, altura(0.0, 30.0), 1.0).darkened(0.12)
 	modulo = _novo("modulo", cel(Vector3(-4, 0, -4)), Vector2i(4, 4), true)
 	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
 	for j in JAZIDAS:
@@ -384,13 +400,24 @@ static func linha(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 
 
 ## Tira um prédio (o jogador desmontou): devolve o metal (todo, se ainda nem começou; metade, se pronto).
-func demolir(p: Predio) -> void:
+func demolir(p: Predio) -> int:
 	if p == null or p == modulo or p.caido:
-		return
-	var volta := p.custo if p.obra <= 0.0 else roundi(p.custo * Num.DEMOLIR_VOLTA * (p.vida / p.vida_max if p.pronto else 1.0))
+		return 0
+	var volta := volta_de(p)
 	partida.metal += volta
 	_tirar(p)
 	p.desmontar()
+	return volta
+
+
+## Quanto metal volta ao reciclar `p` (doc §33): tudo se a obra nem começou, metade numa obra começada, e
+## metade do que sobra de vida num prédio pronto.
+func volta_de(p: Predio) -> int:
+	if p == null or p == modulo or p.caido:
+		return 0
+	if p.obra <= 0.0:
+		return p.custo
+	return roundi(p.custo * Num.DEMOLIR_VOLTA * (p.vida / p.vida_max if p.pronto else 1.0))
 
 
 func custo_conserto() -> int:
@@ -436,7 +463,7 @@ func ao_concluir(p: Predio) -> void:
 			if j["cel"] == p.cel:
 				j["extrator"] = p
 				p.jazida = j
-				(j["visual"] as Node3D).visible = false
+				(j["nucleo"] as Node3D).visible = false
 	if p.tipo == "geotermico":
 		for f in fissuras:
 			if f["cel"] == p.cel:
@@ -454,6 +481,8 @@ func _process(delta: float) -> void:
 		if p and is_instance_valid(p):
 			_ao_cair(p)
 	_obras(delta)
+	for k in _helices.size():
+		_helices[k].rotation.y += delta * (40.0 if k % 2 == 0 else -40.0)
 	_imprimir_coletores(delta)
 	_rede_t -= delta
 	if _rede_suja or _rede_t <= 0.0:
@@ -521,6 +550,7 @@ func _rede() -> void:
 	if f < Num.ENERGIA_PARA:
 		f = 0.0
 	fator_rede = f
+	_ligar_cabos()
 	var antena := 0.0
 	for p in predios:
 		if not is_instance_valid(p) or p.caido:
@@ -554,6 +584,99 @@ func _ligar(so_prontos: bool) -> Array:
 				soltos.erase(p)
 				mudou = true
 	return nos
+
+
+## Os cabos da rede (doc §32): do módulo a cada poste pronto, pelo nó já ligado mais perto que o cobre, numa
+## malha só, caindo em curva entre um e outro. Só refaz quando muda quem está ligado.
+func _ligar_cabos() -> void:
+	var postes: Array[Predio] = []
+	if is_instance_valid(modulo) and not modulo.caido:
+		for p in predios:
+			if p.tipo == "poste" and p.pronto and not p.caido:
+				postes.append(p)
+	var chave := ""
+	for p in postes:
+		chave += "%d,%d;" % [p.cel.x, p.cel.y]
+	if chave == _cabos_chave and _cabos != null:
+		return
+	_cabos_chave = chave
+	if _cabos == null:
+		_cabos = MeshInstance3D.new()
+		_cabos.name = "Cabos"
+		_cabos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.06, 0.06, 0.065)
+		m.roughness = 0.5
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_cabos.material_override = m
+		add_child(_cabos)
+	var ligados: Array = []  # [centro, raio, é o módulo]
+	if postes.is_empty():
+		_cabos.mesh = null
+		return
+	ligados.append([modulo.centro(), float(Num.PREDIOS["modulo"]["rede"]), true])
+	var pares: Array = []
+	var soltos := postes.duplicate()
+	var mudou := true
+	while mudou and not soltos.is_empty():
+		mudou = false
+		for p: Predio in soltos.duplicate():
+			var melhor := -1
+			var md := INF
+			for k in ligados.size():
+				var d := Vector2(p.centro().x - ligados[k][0].x, p.centro().z - ligados[k][0].z).length()
+				if d <= float(ligados[k][1]) and d < md:
+					md = d
+					melhor = k
+			if melhor < 0:
+				continue
+			var de: Vector3 = ligados[melhor][0]
+			var ate := p.centro() + Vector3(0, Predio.POSTE_CABO, 0)
+			if ligados[melhor][2]:
+				var dir := Vector3(ate.x - de.x, 0, ate.z - de.z).normalized()
+				de = de + dir * 3.05 + Vector3(0, 5.0, 0)
+			else:
+				de = de + Vector3(0, Predio.POSTE_CABO, 0)
+			pares.append([de, ate])
+			ligados.append([p.centro(), float(Num.PREDIOS["poste"]["rede"]), false])
+			soltos.erase(p)
+			mudou = true
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for par in pares:
+		for lado in [-0.6, 0.6]:
+			_cabo(st, par[0], par[1], lado)
+	_cabos.mesh = st.commit() if not pares.is_empty() else null
+
+
+## Um cabo de `a` a `b`, deslocado `lado` metros para o lado (dois por ligação), caindo em curva.
+func _cabo(st: SurfaceTool, a: Vector3, b: Vector3, lado: float) -> void:
+	var dir := Vector3(b.x - a.x, 0, b.z - a.z)
+	var comp := dir.length()
+	if comp < 0.5:
+		return
+	var desvio := Vector3(-dir.z, 0, dir.x).normalized() * lado
+	var cai := 0.25 + comp * 0.035
+	var n := 12
+	var r := 0.025
+	var anel_ant: Array[Vector3] = []
+	for i in n + 1:
+		var t := float(i) / n
+		var p := a.lerp(b, t) + desvio - Vector3(0, cai * 4.0 * t * (1.0 - t), 0)
+		var u := Vector3(0, r, 0)
+		var w := (b - a).normalized().cross(Vector3.UP).normalized() * r
+		var anel: Array[Vector3] = [p + u, p + w, p - u, p - w]
+		if i > 0:
+			for k in 4:
+				var q0 := anel_ant[k]
+				var q1 := anel_ant[(k + 1) % 4]
+				var q2 := anel[(k + 1) % 4]
+				var q3 := anel[k]
+				var nm := ((q0 + q1 + q2 + q3) * 0.25 - p).normalized()
+				for q in [q0, q1, q2, q0, q2, q3]:
+					st.set_normal(nm)
+					st.add_vertex(q)
+		anel_ant = anel
 
 
 static func _cobre(nos: Array, p: Vector3) -> bool:
@@ -668,7 +791,21 @@ func _novo(tipo: String, c0: Vector2i, tam: Vector2i, pronto: bool) -> Predio:
 			_ocupado[Vector2i(i, j)] = p
 	predios.append(p)
 	p.montar(tipo, c0, tam, self, pronto)
+	_refazer_muros(c0, tam)
 	return p
+
+
+## Os muros em volta de um retângulo refazem o desenho (um vizinho chegou ou saiu: doc §32).
+func _refazer_muros(c0: Vector2i, tam: Vector2i) -> void:
+	for j in range(c0.y - 1, c0.y + tam.y + 1):
+		for i in range(c0.x - 1, c0.x + tam.x + 1):
+			var dentro := i >= c0.x and i < c0.x + tam.x and j >= c0.y and j < c0.y + tam.y
+			var quina := (i < c0.x or i >= c0.x + tam.x) and (j < c0.y or j >= c0.y + tam.y)
+			if dentro or quina:
+				continue
+			var v := predio_em(Vector2i(i, j))
+			if v and v.tipo == "muro":
+				v.refazer_muro()
 
 
 ## Tira o prédio da grade, do enxame e das listas (ele mesmo some depois).
@@ -678,6 +815,7 @@ func _tirar(p: Predio) -> void:
 			if _ocupado.get(Vector2i(i, j)) == p:
 				_ocupado.erase(Vector2i(i, j))
 	_solido(p, false)
+	_refazer_muros(p.cel, p.tam)
 	if p.estr_id >= 0:
 		sim.remover_estrutura(p.estr_id)
 		_por_estr.erase(p.estr_id)
@@ -685,7 +823,7 @@ func _tirar(p: Predio) -> void:
 	obras.erase(p)
 	if p.tipo == "extrator" and not p.jazida.is_empty():
 		p.jazida["extrator"] = null
-		(p.jazida["visual"] as Node3D).visible = true
+		(p.jazida["nucleo"] as Node3D).visible = true
 	if p.tipo == "geotermico":
 		for f in fissuras:
 			if f["gerador"] == p:
@@ -730,40 +868,90 @@ func _novo_coletor() -> void:
 	coletores.append(c)
 
 
-## Uma jazida: um punhado de cristais de metal azulado, saindo do chão, na célula de canto `cel` (2 × 2).
+## Uma jazida (doc §32): um afloramento de rocha escura com veios de metal e cristais saindo, na célula de canto
+## `cel` (2 × 2). O núcleo (o morro e os cristais do meio) some debaixo do extrator; a borda (as pedras em volta,
+## com cristais menores) fica à mostra, com uma folga do lado do módulo, onde o coletor encosta. Quanto mais rica,
+## maior; os cristais encolhem e os veios apagam conforme o metal sai (`ajustar_jazida`).
 func _jazida(p: Vector3, estoque: int) -> void:
 	var c0 := cel(p)
 	var centro := meio(c0, Vector2i(2, 2))
 	var v := Node3D.new()
 	add_child(v)
 	v.global_position = centro
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.42, 0.55, 0.66)
-	mat.metallic = 0.9
-	mat.roughness = 0.25
-	mat.emission_enabled = true
-	mat.emission = Color(0.25, 0.55, 0.9)
-	mat.emission_energy_multiplier = 0.5
 	var rng := RandomNumberGenerator.new()
 	rng.seed = c0.x * 1000 + c0.y
-	var n := 5 + estoque / 500
-	for k in n:
-		var cristal := MeshInstance3D.new()
-		var pm := PrismMesh.new()
-		var h := rng.randf_range(0.6, 1.6) * (1.0 + estoque / 2000.0)
-		pm.size = Vector3(rng.randf_range(0.3, 0.6), h, rng.randf_range(0.3, 0.6))
-		cristal.mesh = pm
-		cristal.material_override = mat
-		cristal.position = Vector3(rng.randf_range(-1.3, 1.3), h * 0.4, rng.randf_range(-1.3, 1.3))
-		cristal.rotation = Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))
-		v.add_child(cristal)
+	var rica := clampf((estoque - 400.0) / 2600.0, 0.0, 1.0)
+	var esc := 0.8 + 0.5 * rica
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scripts/jogo/rocha_jazida.gdshader")
+	mat.set_shader_parameter("poeira", Acabamento.poeira)
+	mat.set_shader_parameter("ruido", Acabamento.ruido())
+	var cor_rocha := Color(0.2, 0.19, 0.185).lerp(Acabamento.poeira.darkened(0.5), 0.35)
+	var ruido := FastNoiseLite.new()
+	ruido.seed = rng.randi()
+	ruido.frequency = 1.0
+	var cristais: Array[Node3D] = []
+	# a borda: pedras em volta, menos do lado do módulo
+	var para_modulo := 0.0
+	if modulo:
+		para_modulo = Vector2(modulo.centro().x - centro.x, modulo.centro().z - centro.z).angle()
+	var borda := Node3D.new()
+	v.add_child(borda)
+	var sb := SurfaceTool.new()
+	sb.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nb := 7 + int(rica * 4)
+	var folga := deg_to_rad(55.0)
+	for k in nb:
+		var a := para_modulo + folga + (TAU - 2.0 * folga) * (k + rng.randf_range(0.15, 0.85)) / nb
+		var r := rng.randf_range(2.0, 2.7) * (0.9 + 0.15 * rica)
+		var pp := Vector3(cos(a) * r, 0.0, sin(a) * r)
+		pp.y = altura(centro.x + pp.x, centro.z + pp.z) - centro.y
+		var tam := rng.randf_range(0.4, 0.8) * esc
+		var achata := rng.randf_range(0.6, 0.9)
+		Acabamento.pedra(sb, pp, tam, achata, ruido, cor_rocha.darkened(rng.randf() * 0.2), Acabamento.poeira)
+		if rng.randf() < 0.45 + 0.4 * rica:
+			cristais.append(Acabamento.cristais(borda, pp + Vector3(0, tam * achata * 0.6, 0), rng, 2 + rng.randi() % 3, 0.32 * esc))
+	sb.generate_normals()
+	var mi_b := MeshInstance3D.new()
+	mi_b.mesh = sb.commit()
+	mi_b.material_override = mat
+	borda.add_child(mi_b)
+	# o núcleo: o morro do meio e os cristais grandes
+	var nucleo := Node3D.new()
+	v.add_child(nucleo)
+	var sn := SurfaceTool.new()
+	sn.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Acabamento.pedra(sn, Vector3(0, -0.1, 0), 1.4 * esc, 0.62, ruido, cor_rocha, Acabamento.poeira)
+	for k in 3:
+		var a := rng.randf() * TAU
+		Acabamento.pedra(sn, Vector3(cos(a) * 0.95 * esc, 0.0, sin(a) * 0.95 * esc), rng.randf_range(0.5, 0.75) * esc, 0.8, ruido, cor_rocha.darkened(0.1), Acabamento.poeira)
+	sn.generate_normals()
+	var mi_n := MeshInstance3D.new()
+	mi_n.mesh = sn.commit()
+	mi_n.material_override = mat
+	nucleo.add_child(mi_n)
+	for k in 2 + int(rica * 3):
+		var a := rng.randf() * TAU
+		var pp := Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(0.0, 0.8) * esc + Vector3(0, 0.55 * esc, 0)
+		cristais.append(Acabamento.cristais(nucleo, pp, rng, 3 + rng.randi() % 4, 0.6 * esc))
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(0.4, 0.65, 1.0)
-	luz.light_energy = 0.6
-	luz.omni_range = 6.0
-	luz.position.y = 1.0
+	luz.light_energy = 0.5 + 0.4 * rica
+	luz.omni_range = 6.0 + 4.0 * rica
+	luz.position.y = 1.2
 	v.add_child(luz)
-	jazidas.append({"pos": centro, "cel": c0, "estoque": estoque, "max": estoque, "extrator": null, "visual": v})
+	jazidas.append({"pos": centro, "cel": c0, "estoque": estoque, "max": estoque, "extrator": null, "visual": v,
+		"nucleo": nucleo, "cristais": cristais, "mat": mat, "luz": luz, "luz_max": luz.light_energy})
+
+
+## A jazida mostra o que resta: os cristais encolhem, os veios e a luz apagam.
+func ajustar_jazida(j: Dictionary) -> void:
+	var f := clampf(float(j["estoque"]) / maxf(1.0, float(j["max"])), 0.0, 1.0)
+	var e := lerpf(0.3, 1.0, sqrt(f))
+	for c: Node3D in j["cristais"]:
+		c.scale = Vector3.ONE * e
+	(j["mat"] as ShaderMaterial).set_shader_parameter("veios", f)
+	(j["luz"] as OmniLight3D).light_energy = float(j["luz_max"]) * f
 
 
 ## Uma fissura: uma rachadura escura no chão, acesa por dentro, soltando vapor. O gerador geotérmico vai em cima
@@ -839,7 +1027,10 @@ static func vapor(quantos: int, caixa: Vector3, alfa: float, cor := Color(0.85, 
 	var mv := StandardMaterial3D.new()
 	mv.albedo_color = Color(cor.r, cor.g, cor.b, alfa)
 	mv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mv.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# com a luz da cena (doc §34): sem ela o vapor brilhava sozinho e, visto de cima contra o chão escuro do
+	# planeta de chuva, virava um foco de luz
+	mv.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	mv.roughness = 1.0
 	mv.vertex_color_use_as_albedo = true
 	mv.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	esfera.material = mv
@@ -851,32 +1042,45 @@ static func vapor(quantos: int, caixa: Vector3, alfa: float, cor := Color(0.85, 
 	return vp
 
 
-## O drone construtor: um corpo pequeno com quatro rotores e uma luz azul, e o feixe com que ele monta.
+## O drone construtor (doc §32): o corpo branco chanfrado com a faixa laranja, quatro braços com os motores e as
+## hélices girando, o olho embaixo com a luz azul, e o feixe com que ele monta.
+var _helices: Array[Node3D] = []
+
 func _montar_drone() -> void:
 	_drone = Node3D.new()
 	_drone.name = "DroneConstrutor"
 	add_child(_drone)
 	_drone.global_position = modulo.centro() + Vector3(0, 10.0, 0)
-	var corpo := StandardMaterial3D.new()
-	corpo.albedo_color = Color(0.85, 0.86, 0.88)
-	corpo.metallic = 0.5
-	corpo.roughness = 0.35
-	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3(0.7, 0.25, 0.7)
-	mi.mesh = b
-	mi.material_override = corpo
-	_drone.add_child(mi)
+	var corpo := Acabamento.chapa(Color(0.85, 0.86, 0.88), 0.5, 0.35, 0.0, 0.0, 0.0)
+	var escuro := Acabamento.chapa(Color(0.16, 0.16, 0.17), 0.6, 0.45, 0.0, 0.0, 0.0)
+	var pa := StandardMaterial3D.new()
+	pa.albedo_color = Color(0.1, 0.1, 0.11, 0.55)
+	pa.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pa.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var peca := func(malha: Mesh, mat: Material, pos: Vector3, pai: Node3D, rot := Vector3.ZERO) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.mesh = malha
+		mi.material_override = mat
+		mi.position = pos
+		mi.rotation = rot
+		pai.add_child(mi)
+		return mi
+	peca.call(Acabamento.caixa(Vector3(0.62, 0.22, 0.75), 0.07), corpo, Vector3.ZERO, _drone)
+	peca.call(Acabamento.caixa(Vector3(0.64, 0.05, 0.77), 0.01), Acabamento.luz(Acabamento.LARANJA, 0.4, Acabamento.LARANJA), Vector3(0, 0.02, 0), _drone)
+	peca.call(Acabamento.caixa(Vector3(0.3, 0.12, 0.3), 0.04), escuro, Vector3(0, -0.15, 0.05), _drone)
+	peca.call(Acabamento.cilindro(0.06, 0.06, 0.04, 10), Acabamento.luz(Color(0.4, 0.85, 1.0), 2.5), Vector3(0, -0.22, 0.1), _drone)
+	_helices.clear()
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var r := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.28
-		cm.bottom_radius = 0.28
-		cm.height = 0.04
-		r.mesh = cm
-		r.material_override = corpo
-		r.position = Vector3(s.x * 0.5, 0.12, s.y * 0.5)
-		_drone.add_child(r)
+		var ponta := Vector3(s.x * 0.62, 0.06, s.y * 0.62)
+		var braco := peca.call(Acabamento.caixa(Vector3(0.07, 0.05, 0.6), 0.01), escuro, ponta * 0.55, _drone) as MeshInstance3D
+		braco.rotation.y = atan2(s.x, s.y)
+		peca.call(Acabamento.cilindro(0.06, 0.07, 0.12, 10), escuro, ponta, _drone)
+		var helice := Node3D.new()
+		helice.position = ponta + Vector3(0, 0.08, 0)
+		_drone.add_child(helice)
+		peca.call(Acabamento.caixa(Vector3(0.56, 0.01, 0.06), 0.004), pa, Vector3.ZERO, helice)
+		peca.call(Acabamento.caixa(Vector3(0.06, 0.01, 0.56), 0.004), pa, Vector3.ZERO, helice)
+		_helices.append(helice)
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(0.4, 0.85, 1.0)
 	luz.omni_range = 5.0
@@ -938,6 +1142,7 @@ func restaurar(r: Dictionary) -> void:
 	var jz: Array = r["jazidas"]
 	for k in mini(jazidas.size(), jz.size()):
 		jazidas[k]["estoque"] = int(jz[k])
+		ajustar_jazida(jazidas[k])
 	for d: Array in r["predios"]:
 		var p := _novo(String(d[0]), Vector2i(int(d[1]), int(d[2])), Vector2i(int(d[3]), int(d[4])), true)
 		p.deposito = float(d[6])

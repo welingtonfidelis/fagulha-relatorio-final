@@ -30,7 +30,17 @@ A Etapa B, o ambiente (doc §31), também está feita e falta jogar:
 - o chão tem textura;
 - há lugares e jazidas novos perto da serra.
 
-Depois vem a base bonita (C).
+A Etapa C, a base bonita (doc §32), também está feita e falta jogar:
+- os prédios foram redesenhados, com placas, poeira do planeta e estrago que queima;
+- o extrator virou uma sonda de perfuração e os postes têm cabos;
+- as jazidas são afloramentos com cristais, que encolhem conforme o metal sai;
+- os coletores são robôs de extração de seis rodas, com braço e caçamba.
+
+Depois veio o menu do drone com cartas e miniaturas dos prédios, e a reciclagem (doc §33). A poeira e o vapor da
+base passaram a receber a luz da cena: no planeta de chuva eles brilhavam como focos de luz (doc §34). Na §36
+veio a bússola no alto da tela (a casa da base, as hordas, os lugares de pesquisa e os coletores apanhando), a
+colisão dos prédios e dos coletores feita pelo desenho e a letra do menu maior em tela pequena. Depois vem a
+tropa (Etapa 3).
 
 ## Rodar
 
@@ -46,6 +56,8 @@ godot --path . -- --rapido                    # calmas e avisos curtos
 godot --headless --path . -- --teste-jogo     # bateria de 5 ciclos: "JOGO OK"
 godot --headless --path . -- --teste-etapa2   # bateria da Etapa 2: "ETAPA2 OK"
 godot --path . -- --foto-etapa2               # fotos da Etapa 2 em tools/capturas/
+godot --path . -- --foto-base                 # fotos de perto dos prédios, jazidas e coletores
+godot --path . -- --foto-base --bioma=alagado # as mesmas no planeta de chuva
 godot --path . -- --foto-jogo                 # a onda parada, a investida e a visão do drone
 godot --path . -- --teste                     # a cena de teste do enxame (Etapa 0)
 godot --headless --path . -s tools/teste_enxame.gd   # bateria do enxame: "ENXAME OK"
@@ -65,7 +77,10 @@ cd enxame && ../.venv/bin/scons platform=macos arch=arm64 target=template_debug
 ```
 
 Na partida:
-- M (Create ou touchpad no controle) abre a visão do drone, onde se constrói;
+- M (Create ou touchpad no controle) abre a visão do drone, onde se constrói pelas cartas de baixo (clique na
+  carta, 1-0, - e =, ou L1/R1);
+- na visão do drone, X (quadrado) liga a reciclagem: um clique recicla um prédio e arrastar pega uma área (volta
+  metade do metal, menos o estrago);
 - E (triângulo) usa o prédio perto: a antena, o cilindro de montagem ou a Forja;
 - T (seta para a direita) escaneia.
 

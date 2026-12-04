@@ -25,22 +25,43 @@ var viagens_bio := 0  # testes
 var campo := Vector3.INF  # o monte de carcaça para onde está indo (INF: vai a um extrator)
 var raio_presa := 0.4
 var presa_ativa := false  # fora do módulo e vivo: o enxame o vê
+var perigo := 0.0  # segundos desde a última mordida contados para trás: a bússola mostra quem está apanhando
 var alvo: Predio  # o extrator
 var _caminho: PackedVector3Array = []
 var _passo := 0
 var _espera := 0.0
 var _morto_t := 0.0
 var _visual: Node3D
-var _caixa: MeshInstance3D
+var _corpo: Node3D  # o que balança em cima das rodas
 var _luz: OmniLight3D
 var _rodas: Array[Node3D] = []
 var _mordido := 0.0
-var _mat_minerio: StandardMaterial3D
-var _mat_bio: StandardMaterial3D
+var _carga_metal: Node3D
+var _carga_bio: Node3D
+var _braco: Node3D
+var _antebraco: Node3D
+var _mastro: StandardMaterial3D
+var _poeira: CPUParticles3D
+var _t := 0.0
+var _andando := false
+var _incl := Vector2.ZERO  # o chão embaixo: inclinação para a frente e para o lado
+var _corpo_fisico: AnimatableBody3D  # o robô bate nele (doc §36); ligado só quando o coletor está à vista
+
+const CAMADA := 8  # a camada 4 da física, "coletores": o robô colide com ela, os tiros não
 
 
 func _ready() -> void:
 	_desenhar()
+	_corpo_fisico = AnimatableBody3D.new()
+	_corpo_fisico.collision_layer = 0
+	_corpo_fisico.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var caixa := BoxShape3D.new()
+	caixa.size = Vector3(1.05, 0.85, 1.25)
+	cs.shape = caixa
+	cs.position.y = 0.48
+	_corpo_fisico.add_child(cs)
+	add_child(_corpo_fisico)
 	visible = false
 	_espera = 1.0 + numero * 1.3  # não saem todos juntos
 
@@ -65,12 +86,17 @@ func levar_mordida(dano: float) -> void:
 		return
 	vida -= dano
 	_mordido = 0.3
+	perigo = 4.0
 	if vida <= 0.0:
 		_morrer()
 
 
 func _process(delta: float) -> void:
 	_mordido = maxf(0.0, _mordido - delta)
+	perigo = maxf(0.0, perigo - delta)
+	_t += delta
+	_corpo_fisico.collision_layer = CAMADA if visible else 0
+	_andando = false
 	match estado:
 		Estado.EM_CASA:
 			_espera -= delta
@@ -102,11 +128,33 @@ func _process(delta: float) -> void:
 			_morto_t += delta
 			if _morto_t > 25.0:
 				queue_free()
-	if _caixa:
-		_caixa.visible = carga > 0 or carga_bio > 0
-		_caixa.material_override = _mat_bio if carga_bio > 0 else _mat_minerio
-	if _luz:
-		_luz.light_color = Color(1, 0.15, 0.1) if _mordido > 0.0 else Color(1.0, 0.7, 0.3)
+	_animar(delta)
+
+
+## A carga na caçamba, o braço na doca, o balanço, a poeira e as luzes (doc §32).
+func _animar(delta: float) -> void:
+	if _carga_metal == null or estado == Estado.MORTO:
+		return
+	_carga_metal.visible = carga > 0
+	_carga_metal.position.y = lerpf(0.58, 0.68, clampf(float(carga) / Num.COLETOR_CARGA, 0.0, 1.0))
+	_carga_bio.visible = carga_bio > 0
+	# o braço: dobrado em cima da caçamba; carregando, vai à doca e volta despejando
+	var alvo_giro := PI
+	var alvo_dobra := 0.9
+	if estado == Estado.CARREGANDO:
+		var ida := 0.5 + 0.5 * sin(_t * 2.6)
+		alvo_giro = lerpf(PI, PI * 0.5, ida)
+		alvo_dobra = lerpf(1.2, 0.25, ida)
+	_braco.rotation.y = lerp_angle(_braco.rotation.y, alvo_giro, minf(1.0, delta * 5.0))
+	_antebraco.rotation.x = lerpf(_antebraco.rotation.x, alvo_dobra, minf(1.0, delta * 5.0))
+	_corpo.position.y = 0.0 + (0.012 * sin(_t * 19.0) if _andando else 0.0)
+	_visual.rotation.x = lerpf(_visual.rotation.x, -atan(_incl.x), minf(1.0, delta * 8.0))
+	_visual.rotation.z = lerpf(_visual.rotation.z, atan(_incl.y), minf(1.0, delta * 8.0))
+	_poeira.emitting = _andando
+	var mordido := _mordido > 0.0
+	_luz.light_color = Color(1, 0.15, 0.1) if mordido else Color(1.0, 0.7, 0.3)
+	_mastro.emission = Color(1, 0.15, 0.1) if mordido else Color(1.0, 0.6, 0.15)
+	_mastro.emission_energy_multiplier = 3.0 if (mordido or fmod(_t, 1.2) < 0.25) else 0.3
 
 
 ## Escolhe o extrator com mais metal esperando (sem outro coletor indo) e sai, se houver caminho.
@@ -208,9 +256,16 @@ func _andar(delta: float, vel: float) -> bool:
 		global_position += Vector3(u.x, 0, u.y) * anda
 		var rumo := atan2(u.x, u.y)
 		rotation.y = lerp_angle(rotation.y, rumo, minf(1.0, delta * 8.0))
-	global_position.y = base.altura(global_position.x, global_position.z)
+	global_position.y = base.altura_piso(global_position.x, global_position.z)
+	_andando = true
+	# o chão embaixo (ou o piso do portão): o corpo inclina com ele
+	var f := global_transform.basis.z * 0.55
+	var l := global_transform.basis.x * 0.45
+	var p := global_position
+	_incl.x = (base.altura_piso(p.x + f.x, p.z + f.z) - base.altura_piso(p.x - f.x, p.z - f.z)) / 1.1
+	_incl.y = (base.altura_piso(p.x + l.x, p.z + l.z) - base.altura_piso(p.x - l.x, p.z - l.z)) / 0.9
 	for r in _rodas:
-		r.rotation.x += anda / 0.25
+		r.rotation.x += anda / 0.17
 	return _passo >= _caminho.size()
 
 
@@ -229,67 +284,104 @@ func _morrer() -> void:
 	morreu.emit(self)
 
 
-## Um carrinho de 1 m: chassi, quatro rodas, a caçamba e um farol.
+## O robô de extração (doc §32): 1,2 m, seis rodas em balancins, o chassi amarelo, a cabeça com as duas lentes,
+## o mastro com a luz que pisca, a caçamba atrás (com o minério ou a biomassa à mostra), o braço de carga dobrado
+## em cima dela e a poeira que sobe atrás das rodas. Anda para +Z.
 func _desenhar() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	var corpo := StandardMaterial3D.new()
-	corpo.albedo_color = Color(0.85, 0.62, 0.2)
-	corpo.metallic = 0.4
-	corpo.roughness = 0.5
-	var escuro := StandardMaterial3D.new()
-	escuro.albedo_color = Color(0.12, 0.12, 0.13)
-	escuro.roughness = 0.8
-	var chassi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3(0.7, 0.35, 1.0)
-	chassi.mesh = b
-	chassi.material_override = corpo
-	chassi.position.y = 0.42
-	_visual.add_child(chassi)
-	var cab := MeshInstance3D.new()
-	var bc := BoxMesh.new()
-	bc.size = Vector3(0.5, 0.3, 0.35)
-	cab.mesh = bc
-	cab.material_override = corpo
-	cab.position = Vector3(0, 0.72, 0.3)
-	_visual.add_child(cab)
-	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var r := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.2
-		cm.bottom_radius = 0.2
-		cm.height = 0.14
-		cm.radial_segments = 10
-		r.mesh = cm
-		r.material_override = escuro
-		var eixo := Node3D.new()
-		eixo.position = Vector3(s.x * 0.4, 0.2, s.y * 0.33)
-		r.rotation.z = PI * 0.5
-		eixo.add_child(r)
-		_visual.add_child(eixo)
-		_rodas.append(eixo)
-	_caixa = MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.5, 0.25, 0.45)
-	_caixa.mesh = bm
-	var minerio := StandardMaterial3D.new()
-	minerio.albedo_color = Color(0.5, 0.7, 0.85)
-	minerio.metallic = 0.9
-	minerio.roughness = 0.2
-	minerio.emission_enabled = true
-	minerio.emission = Color(0.3, 0.6, 0.9) * 0.4
-	_caixa.material_override = minerio
-	_mat_minerio = minerio
-	_mat_bio = StandardMaterial3D.new()
-	_mat_bio.albedo_color = Color(0.2, 0.17, 0.1)
-	_mat_bio.roughness = 0.4
-	_mat_bio.emission_enabled = true
-	_mat_bio.emission = Color(0.4, 0.7, 0.15) * 0.25
-	_caixa.position = Vector3(0, 0.72, -0.2)
-	_visual.add_child(_caixa)
+	var amarelo := Acabamento.chapa(Color(0.86, 0.6, 0.18), 0.4, 0.5, 0.5, 0.0, 0.0)
+	var escuro := Acabamento.chapa(Color(0.17, 0.17, 0.18), 0.5, 0.6, 0.0, 0.0, 0.0)
+	var cinza := Acabamento.chapa(Color(0.5, 0.5, 0.51), 0.6, 0.4, 0.0, 0.0, 0.0)
+	var pneu := StandardMaterial3D.new()
+	pneu.albedo_color = Color(0.09, 0.09, 0.1)
+	pneu.roughness = 0.9
+	# as rodas e os balancins
+	for sx in [-1.0, 1.0]:
+		_peca(Acabamento.caixa(Vector3(0.06, 0.07, 0.95), 0.015), escuro, Vector3(sx * 0.38, 0.27, 0.0))
+		_peca(Acabamento.caixa(Vector3(0.06, 0.18, 0.06), 0.015), escuro, Vector3(sx * 0.38, 0.34, 0.0))
+		for z in [-0.42, 0.0, 0.42]:
+			var eixo := Node3D.new()
+			eixo.position = Vector3(sx * 0.46, 0.17, z)
+			_visual.add_child(eixo)
+			_peca(Acabamento.cilindro(0.17, 0.17, 0.13, 14), pneu, Vector3.ZERO, eixo, Vector3(0, 0, PI * 0.5))
+			_peca(Acabamento.cilindro(0.08, 0.08, 0.15, 8), cinza, Vector3.ZERO, eixo, Vector3(0, 0, PI * 0.5))
+			for k in 3:
+				_peca(Acabamento.caixa(Vector3(0.14, 0.04, 0.3), 0.01), pneu, Vector3(0, 0, 0), eixo, Vector3(k * PI / 3.0, 0, 0))
+			_rodas.append(eixo)
+	_corpo = Node3D.new()
+	_visual.add_child(_corpo)
+	_peca(Acabamento.caixa(Vector3(0.6, 0.1, 1.0), 0.02), escuro, Vector3(0, 0.33, 0), _corpo)
+	_peca(Acabamento.caixa(Vector3(0.72, 0.24, 1.12), 0.05), amarelo, Vector3(0, 0.48, 0.02), _corpo)
+	# a cabeça com as lentes, na frente
+	_peca(Acabamento.caixa(Vector3(0.1, 0.12, 0.1), 0.02), escuro, Vector3(0, 0.65, 0.42), _corpo)
+	_peca(Acabamento.caixa(Vector3(0.42, 0.2, 0.22), 0.04), escuro, Vector3(0, 0.79, 0.44), _corpo)
+	var lente := Acabamento.luz(Color(0.4, 0.85, 1.0), 1.8, Color(0.05, 0.1, 0.12))
+	for sx in [-1.0, 1.0]:
+		_peca(Acabamento.cilindro(0.045, 0.045, 0.05, 10), lente, Vector3(sx * 0.11, 0.8, 0.56), _corpo, Vector3(PI * 0.5, 0, 0))
+	# o mastro com a luz
+	_peca(Acabamento.cilindro(0.018, 0.022, 0.5, 6), escuro, Vector3(-0.27, 0.85, 0.3), _corpo)
+	_mastro = Acabamento.luz(Color(1.0, 0.6, 0.15), 0.3, Color(0.3, 0.15, 0.05))
+	_peca(Acabamento.cilindro(0.04, 0.04, 0.07, 8), _mastro, Vector3(-0.27, 1.12, 0.3), _corpo)
+	# a caçamba e a carga
+	_peca(Acabamento.caixa(Vector3(0.62, 0.05, 0.56), 0.01), cinza, Vector3(0, 0.62, -0.26), _corpo)
+	for k in 4:
+		var a := k * PI * 0.5
+		var w := 0.62 if k % 2 == 0 else 0.56
+		var lado := _peca(Acabamento.caixa(Vector3(w, 0.26, 0.04), 0.01), escuro, Vector3(0, 0.75, -0.26) + Vector3(sin(a) * 0.3, 0, cos(a) * 0.27), _corpo)
+		lado.rotation.y = a
+	_carga_metal = Node3D.new()
+	_carga_metal.position = Vector3(0, 0.6, -0.26)
+	_corpo.add_child(_carga_metal)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = numero * 17
+	for k in 4:
+		Acabamento.cristais(_carga_metal, Vector3(rng.randf_range(-0.16, 0.16), 0.0, rng.randf_range(-0.14, 0.14)), rng, 2, 0.17)
+	_carga_bio = Node3D.new()
+	_carga_bio.position = Vector3(0, 0.66, -0.26)
+	_corpo.add_child(_carga_bio)
+	var bio := StandardMaterial3D.new()
+	bio.albedo_color = Color(0.2, 0.17, 0.1)
+	bio.roughness = 0.4
+	bio.emission_enabled = true
+	bio.emission = Color(0.4, 0.7, 0.15) * 0.3
+	for k in 5:
+		var bola := SphereMesh.new()
+		bola.radius = 0.11
+		bola.height = 0.18
+		_peca(bola, bio, Vector3(rng.randf_range(-0.18, 0.18), 0.12, rng.randf_range(-0.15, 0.15)), _carga_bio)
+	# o braço de carga: gira no ombro, dobra no cotovelo
+	_braco = Node3D.new()
+	_braco.position = Vector3(0.2, 0.66, 0.12)
+	_corpo.add_child(_braco)
+	_peca(Acabamento.cilindro(0.07, 0.08, 0.1, 10), cinza, Vector3.ZERO, _braco)
+	_peca(Acabamento.caixa(Vector3(0.06, 0.06, 0.42), 0.01), amarelo, Vector3(0, 0.06, 0.2), _braco)
+	_antebraco = Node3D.new()
+	_antebraco.position = Vector3(0, 0.06, 0.4)
+	_antebraco.rotation.x = 0.9
+	_braco.add_child(_antebraco)
+	_peca(Acabamento.caixa(Vector3(0.05, 0.05, 0.36), 0.01), amarelo, Vector3(0, 0, 0.18), _antebraco)
+	_peca(Acabamento.caixa(Vector3(0.16, 0.08, 0.1), 0.02), escuro, Vector3(0, -0.02, 0.38), _antebraco)
+	_braco.rotation.y = PI
 	_luz = OmniLight3D.new()
 	_luz.omni_range = 4.0
 	_luz.light_energy = 0.8
-	_luz.position = Vector3(0, 0.95, 0.4)
+	_luz.position = Vector3(0, 0.95, 0.5)
 	_visual.add_child(_luz)
+	_poeira = Base.vapor(12, Vector3(0.35, 0.03, 0.05), 0.3, Acabamento.poeira.lightened(0.15))
+	_poeira.position = Vector3(0, 0.08, -0.6)
+	_poeira.initial_velocity_min = 0.4
+	_poeira.initial_velocity_max = 0.9
+	_poeira.lifetime = 1.4
+	_poeira.emitting = false
+	_visual.add_child(_poeira)
+
+
+func _peca(malha: Mesh, mat: Material, pos: Vector3, pai: Node3D = null, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = malha
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	(pai if pai else _visual).add_child(mi)
+	return mi

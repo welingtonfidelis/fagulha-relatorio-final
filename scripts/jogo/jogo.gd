@@ -13,6 +13,7 @@ extends CenaRobo
 ##   godot --headless --path . -- --teste-etapa2  bateria da Etapa 2 (`TesteEtapa2`): "ETAPA2 OK"
 ##   godot --path . -- --foto-etapa2              os prédios novos, o cilindro por dentro e as armas: etapa2_*.png
 ##   godot --path . -- --foto-mundo --bioma=gelo  quatro vistas do planeta (`FotoMundo`): mundo_<bioma>_*.png
+##   godot --path . -- --foto-base                os prédios, as jazidas e os coletores de perto (`FotoBase`): base_*.png
 ##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
 ## para ela (`teste.tscn`).
@@ -56,7 +57,7 @@ func _ready() -> void:
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
 	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -130,6 +131,10 @@ func _ready() -> void:
 		var fm := FotoMundo.new()
 		add_child(fm)
 		fm.fotografar(self)
+	elif "--foto-base" in args:
+		var fb := FotoBase.new()
+		add_child(fb)
+		fb.fotografar(self)
 	elif "--teste-etapa2" in args:
 		var t2 := TesteEtapa2.new()
 		add_child(t2)

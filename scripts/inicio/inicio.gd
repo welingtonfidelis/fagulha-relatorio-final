@@ -11,7 +11,7 @@ extends Node3D
 
 const JOGO := "res://scenes/jogo.tscn"
 const PARA_JOGO := ["--teste", "--medir", "--foto", "--teste-robo", "--caixas", "--teste-jogo", "--teste-etapa2",
-	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--direto"]
+	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--direto"]
 const RAIO := 100.0  # o planeta
 const CENTRO := Vector3(62.0, -92.0, -150.0)  # embaixo e à direita de quem olha
 const SOL := Vector3(-0.55, 0.45, 0.55)  # para onde está o sol

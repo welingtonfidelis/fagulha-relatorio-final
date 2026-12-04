@@ -155,7 +155,7 @@ const LINHA_TEXTO := {
 	"motor": ["bocais largos: arrancada mais rápida", "molas: pula mais alto", "asas: no voo, segure para planar"],
 	"dissipador": ["radiador de aletas: voa mais tempo", "células: esfria mais depressa no chão", "radiador duplo: voa três vezes mais"],
 	"encaixes": ["3 armas na roda", "4 armas na roda", "6 armas na roda"],
-	"sensores": ["escâner até 40 m", "escâner até 60 m e a bússola dos lugares", "escâner até 90 m e leitura fina (+25% de dados)"],
+	"sensores": ["escâner até 40 m", "escâner até 60 m e todos os lugares na bússola", "escâner até 90 m e leitura fina (+25% de dados)"],
 	"copia": ["corpo novo: 40 de metal, 12 s", "corpo novo: 30 de metal, 9 s", "corpo novo: 20 de metal, 7 s"],
 }
 

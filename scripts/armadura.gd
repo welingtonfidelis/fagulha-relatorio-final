@@ -196,7 +196,7 @@ var _pico_y := 0.0  # ponto mais alto desde que saiu do chão ou do voo (mede a 
 
 func _ready() -> void:
 	collision_layer = 4
-	collision_mask = 1 | 2
+	collision_mask = 1 | 2 | 8  # o chão e os prédios, as árvores, os coletores (doc §36)
 	floor_max_angle = deg_to_rad(46.0)
 	floor_snap_length = 0.5
 	var forma := CapsuleShape3D.new()

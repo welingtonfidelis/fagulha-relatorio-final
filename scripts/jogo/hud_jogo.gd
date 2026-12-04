@@ -1,22 +1,30 @@
 class_name HudJogo
 extends Control
-## A tela da partida (doc §17 e §18): a fase, o relógio e o estágio no alto; os recursos (metal, biomassa,
-## dados e a rede de energia), os coletores e as obras à esquerda; a vida do módulo à direita; a vida e a
-## blindagem do robô embaixo à esquerda; a seta para o lado da horda, a bússola dos lugares (sensores 2), o
-## convite para usar um prédio ou escanear, a transmissão da antena, as notícias da base, o vermelho da mordida
-## e a tela da derrota. A mira, o calor e a arma continuam com o `HudTeste`.
+## A tela da partida (doc §17 e §18): a bússola no alto (doc §36) e, embaixo dela, a fase, o relógio e o
+## estágio; os recursos (metal, biomassa, dados e a rede de energia), os coletores e as obras à esquerda; a vida
+## do módulo à direita; a vida e a blindagem do robô embaixo à esquerda; a seta para o lado da horda, o convite
+## para usar um prédio ou escanear, a transmissão da antena, as notícias da base, o vermelho da mordida e a tela
+## da derrota. A mira, o calor e a arma continuam com o `HudTeste`.
 
 const LARANJA := Color(1.0, 0.62, 0.3)
 const AZUL := Color(0.5, 0.9, 1.0)
 const VERMELHO := Color(1.0, 0.28, 0.2)
 const VERDE := Color(0.55, 1.0, 0.6)
 const SOMBRA := Color(0, 0, 0, 0.55)
+const CASA := Color(1.0, 0.82, 0.5)
+const BUSSOLA_Y := 34.0  # a linha das letras da bússola
+const BUSSOLA_MEIA := PI / 3.0  # a faixa mostra 120° de horizonte
+const BUSSOLA_LADO := 260.0  # metade da largura da faixa, em pixels
+const LUGARES_PERTO := 200.0  # sem os sensores 2, os lugares entram na bússola a essa distância
+const DESCE := 54.0  # quanto o título da fase desce com a bússola em cima
 
 var jogo: Node  # o Jogo
 var _fonte: Font
 var _noticias: Array = []  # [título, linha de baixo, tempo que falta]
 var _flash := 0.0
 var _t := 0.0
+var _hordas: Array = []  # [rumo, quantos]: os bandos de insetos em volta do robô, contados de tempos em tempos
+var _hordas_t := 0.0
 
 
 func _ready() -> void:
@@ -44,6 +52,10 @@ func _process(delta: float) -> void:
 	for n: Array in _noticias:
 		n[2] = float(n[2]) - d
 	_noticias = _noticias.filter(func(n: Array) -> bool: return float(n[2]) > 0.0)
+	_hordas_t -= d
+	if _hordas_t <= 0.0:
+		_hordas_t = 0.3
+		_contar_hordas()
 	queue_redraw()
 
 
@@ -77,7 +89,12 @@ func _draw() -> void:
 	_mordida_borda()
 	if partida.fase == Partida.Fase.AVISO:
 		_borda_aviso()
-	_topo(partida)
+	var com_bussola := not no_drone and partida.fase != Partida.Fase.FIM
+	var dy := DESCE if com_bussola else 0.0
+	HudTeste.aviso_y = 90.0 + dy + (48.0 if com_bussola else 0.0)
+	if com_bussola:
+		_bussola(partida)
+	_topo(partida, dy)
 	_esquerda(partida)
 	_modulo()
 	if not no_drone:
@@ -86,9 +103,8 @@ func _draw() -> void:
 	if partida.fase == Partida.Fase.AVISO or partida.fase == Partida.Fase.HORDA:
 		_seta(partida)
 	if not no_drone and not bool(jogo.get("morto")):
-		_bussola()
 		_convites()
-	_transmissao(partida)
+	_transmissao(partida, dy)
 	_lista_noticias()
 	if bool(jogo.get("morto")) and partida.fase != Partida.Fase.FIM:
 		_corpo_novo()
@@ -98,7 +114,7 @@ func _draw() -> void:
 
 # ---------------------------------------------------------------- o alto
 
-func _topo(partida: Partida) -> void:
+func _topo(partida: Partida, dy: float) -> void:
 	var x := size.x * 0.5
 	var titulo := ""
 	var sub := ""
@@ -124,8 +140,8 @@ func _topo(partida: Partida) -> void:
 			cor = VERMELHO
 		Partida.Fase.FIM:
 			return
-	_texto(Vector2(x, 38.0), titulo, 26, cor, true)
-	_texto(Vector2(x, 62.0), sub, 15, Color(1, 1, 1, 0.8), true)
+	_texto(Vector2(x, 38.0 + dy), titulo, 26, cor, true)
+	_texto(Vector2(x, 62.0 + dy), sub, 15, Color(1, 1, 1, 0.8), true)
 
 
 func _proxima(partida: Partida) -> int:
@@ -260,17 +276,194 @@ func _seta(partida: Partida) -> void:
 	_texto(ponta - dir * 22.0 + Vector2(0, 5), "horda", 13, cor, true)
 
 
-## A bússola dos lugares (o segundo nível dos sensores): uma seta azul na roda em volta da mira, para o lugar não
-## lido mais perto, com a distância.
-func _bussola() -> void:
-	if not Montagem.bussola():
-		return
+# ---------------------------------------------------------------- a bússola (doc §36)
+
+## A bússola no alto, como a do Fagulha: 120° de horizonte em volta da câmera (norte = -Z, leste = +X). Na faixa:
+## - a casa: o módulo, sempre (some com o robô ao lado dele);
+## - as hordas: na sirene, o lado de onde a horda vem, piscando; depois, cada bando de insetos em volta do robô,
+##   com quantos são;
+## - os lugares de pesquisa ainda não lidos a até 200 m (com os sensores 2, todos), o mais perto com a distância;
+## - os coletores sendo mordidos.
+## O que está fora dos 120° vira uma setinha na ponta do lado em que está.
+func _bussola(partida: Partida) -> void:
+	var cam := get_viewport().get_camera_3d()
 	var j := jogo as Jogo
-	var l := j.planeta.mais_perto(j.armadura.global_position, j.partida.pesquisa.lugares)
-	if l.is_empty():
+	if cam == null:
 		return
-	var d := roundi(Vector2(l["pos"].x - j.armadura.global_position.x, l["pos"].z - j.armadura.global_position.z).length())
-	_seta_para(l["pos"], AZUL, "%d m" % d, 0.3)
+	var frente := -cam.global_basis.z
+	frente.y = 0.0
+	if frente.length() < 0.001:
+		frente = -cam.global_basis.y  # a câmera olhando reto para baixo
+		frente.y = 0.0
+		if frente.length() < 0.001:
+			return
+	var rumo := atan2(frente.x, -frente.z)
+	var eu := j.armadura.global_position if j.armadura and is_instance_valid(j.armadura) else cam.global_position
+	var cx := size.x * 0.5
+	var y0 := BUSSOLA_Y
+	var escala := BUSSOLA_LADO / BUSSOLA_MEIA  # pixels por radiano
+	draw_rect(Rect2(cx - BUSSOLA_LADO, y0 - 20.0, BUSSOLA_LADO * 2.0, 48.0), Color(0, 0.03, 0.05, 0.46))
+	var letras := ["N", "L", "S", "O"]
+	for k in 24:
+		var graus := k * 15
+		var off := wrapf(deg_to_rad(float(graus)) - rumo, -PI, PI)
+		if absf(off) > BUSSOLA_MEIA:
+			continue
+		var f := smoothstep(0.0, 1.0, clampf((BUSSOLA_MEIA - absf(off)) / deg_to_rad(15.0), 0.0, 1.0))  # some nas pontas
+		var x := cx + off * escala
+		var comp := 10.0 if graus % 45 == 0 else 5.0
+		draw_line(Vector2(x, y0 + 4.0), Vector2(x, y0 + 4.0 + comp), Color(1, 1, 1, 0.8 * f), 1.5, true)
+		if graus % 90 == 0:
+			var letra: String = letras[graus / 90]
+			var w := _fonte.get_string_size(letra, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			draw_string(_fonte, Vector2(x - w * 0.5, y0 - 4.0), letra, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, (1.0 if letra == "N" else 0.8) * f))
+	var ym := y0 + 12.0  # a linha dos marcadores
+	# os lugares de pesquisa
+	var todos := Montagem.bussola()
+	var lidos := partida.pesquisa.lugares
+	var perto := INF
+	var x_perto := 0.0
+	var lugares: Array[Dictionary] = j.planeta.lugares if j.planeta else ([] as Array[Dictionary])
+	for l in lugares:
+		if lidos.has(int(l["id"])):
+			continue
+		var p: Vector3 = l["pos"]
+		var dist := Vector2(p.x - eu.x, p.z - eu.z).length()
+		if dist < 6.0 or (dist > LUGARES_PERTO and not todos):
+			continue
+		var off := _rumo_de(p, eu, rumo)
+		if absf(off) > BUSSOLA_MEIA:
+			_seta_da_ponta(cx, ym, signf(off), AZUL)
+			continue
+		var pl := Vector2(cx + off * escala, ym)
+		draw_colored_polygon(PackedVector2Array([pl + Vector2(0, -8), pl + Vector2(5.5, 0), pl + Vector2(0, 8), pl + Vector2(-5.5, 0)]), AZUL)
+		draw_colored_polygon(PackedVector2Array([pl + Vector2(0, -3.5), pl + Vector2(2.4, 0), pl + Vector2(0, 3.5), pl + Vector2(-2.4, 0)]), Color(0.9, 1.0, 1.0))
+		if dist < perto:
+			perto = dist
+			x_perto = pl.x
+	if perto < INF:
+		_texto(Vector2(x_perto + 8.0, ym - 2.0), "%d m" % roundi(perto), 11, Color(AZUL, 0.95))
+	# os coletores apanhando
+	var base: Base = j.base
+	if base:
+		for c in base.coletores_fora():
+			if c.perigo <= 0.0:
+				continue
+			var off := _rumo_de(c.global_position, eu, rumo)
+			var cor_c := VERMELHO if fmod(_t, 0.5) < 0.25 else LARANJA
+			if absf(off) > BUSSOLA_MEIA:
+				_seta_da_ponta(cx, ym, signf(off), cor_c)
+			else:
+				_icone_coletor(Vector2(cx + off * escala, ym), cor_c)
+	# as hordas
+	if partida.fase == Partida.Fase.AVISO:
+		var off := _rumo_de(partida.saida(), eu, rumo)
+		var cor_a := Color(VERMELHO, 0.55 + 0.45 * sin(_t * TAU * 1.5))
+		if absf(off) > BUSSOLA_MEIA:
+			_seta_da_ponta(cx, ym, signf(off), cor_a)
+		else:
+			_icone_inseto(Vector2(cx + off * escala, ym), 1.2, cor_a)
+	for h: Array in _hordas:
+		var off := wrapf(float(h[0]) - rumo, -PI, PI)
+		var n := int(h[1])
+		if absf(off) > BUSSOLA_MEIA:
+			_seta_da_ponta(cx, ym, signf(off), VERMELHO)
+			continue
+		var ph := Vector2(cx + off * escala, ym)
+		_icone_inseto(ph, clampf(0.8 + log(float(n)) * 0.12, 0.8, 1.4), VERMELHO)
+		_texto(ph + Vector2(10.0, -2.0), str(n), 11, Color(1.0, 0.6, 0.5, 0.95))
+	# a base: a casinha (por cima dos outros)
+	if base and is_instance_valid(base.modulo) and not base.modulo.caido:
+		var pm := base.modulo.global_position
+		if Vector2(pm.x - eu.x, pm.z - eu.z).length() > 12.0:
+			var off := _rumo_de(pm, eu, rumo)
+			if absf(off) > BUSSOLA_MEIA:
+				_seta_da_ponta(cx, y0, signf(off), CASA)
+			else:
+				var xb := cx + off * escala
+				var yb := y0 + 13.0
+				draw_colored_polygon(PackedVector2Array([Vector2(xb, yb - 9.0), Vector2(xb + 8.5, yb - 1.0), Vector2(xb - 8.5, yb - 1.0)]), CASA)
+				draw_rect(Rect2(xb - 5.5, yb - 1.0, 11.0, 8.0), CASA)
+				draw_rect(Rect2(xb - 1.5, yb + 2.0, 3.0, 5.0), Color(0, 0, 0, 0.55))
+	# para onde a câmera olha: o triângulo fixo embaixo da faixa
+	draw_colored_polygon(PackedVector2Array([Vector2(cx, y0 + 16.0), Vector2(cx - 6.0, y0 + 25.0), Vector2(cx + 6.0, y0 + 25.0)]), Color(1, 1, 1, 0.9))
+
+
+## O ângulo de `p` na faixa (0 no meio, positivo à direita), visto de `eu`.
+static func _rumo_de(p: Vector3, eu: Vector3, rumo: float) -> float:
+	return wrapf(atan2(p.x - eu.x, -(p.z - eu.z)) - rumo, -PI, PI)
+
+
+## Fora dos 120°, o marcador vira uma setinha na ponta do lado em que está.
+func _seta_da_ponta(cx: float, y: float, lado: float, cor: Color) -> void:
+	var x := cx + lado * (BUSSOLA_LADO - 8.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(x + lado * 6.0, y + 4.0), Vector2(x - lado * 3.0, y - 2.0), Vector2(x - lado * 3.0, y + 10.0)]), Color(cor, 0.9 * cor.a))
+
+
+## O inseto da bússola: o corpo em dois gomos e três patas de cada lado.
+func _icone_inseto(c: Vector2, k: float, cor: Color) -> void:
+	for s in [-1.0, 1.0]:
+		for i in 3:
+			var y := (i - 1) * 3.6 * k
+			draw_line(c + Vector2(s * 2.0 * k, y), c + Vector2(s * 7.0 * k, y + (i - 1) * 2.4 * k - 1.5 * k), cor, 1.6, true)
+	draw_circle(c + Vector2(0, -3.2 * k), 2.6 * k, cor)
+	draw_circle(c + Vector2(0, 2.0 * k), 3.6 * k, cor)
+
+
+## O coletor da bússola: a caixa amarela com as rodas.
+func _icone_coletor(c: Vector2, cor: Color) -> void:
+	draw_rect(Rect2(c + Vector2(-7, -6), Vector2(14, 8)), Color(0.95, 0.68, 0.22))
+	draw_rect(Rect2(c + Vector2(-7, -6), Vector2(14, 8)), cor, false, 2.0)
+	for x in [-4.5, 0.0, 4.5]:
+		draw_circle(c + Vector2(x, 4.0), 2.3, Color(0.1, 0.1, 0.1))
+
+
+## Os bandos em volta do robô: os insetos vivos a até 320 m (menos os que já estão nele, que a tela mostra),
+## juntados pelo rumo em fatias de 10°. Fatias vizinhas com gente viram um bando só; bandos de menos de 3 ficam
+## de fora.
+func _contar_hordas() -> void:
+	_hordas.clear()
+	var j := jogo as Jogo
+	if j == null or j.enxame == null or j.enxame.sim == null or j.armadura == null or not is_instance_valid(j.armadura):
+		return
+	var eu := j.armadura.global_position
+	var sim = j.enxame.sim
+	var ids: PackedInt32Array = sim.perto(eu, 320.0, 900)
+	if ids.size() < 3:
+		return
+	const FATIAS := 36
+	var conta: Array[int] = []
+	conta.resize(FATIAS)
+	conta.fill(0)
+	for i in ids:
+		var p: Vector3 = sim.posicao(i)
+		var dx := p.x - eu.x
+		var dz := p.z - eu.z
+		if dx * dx + dz * dz < 18.0 * 18.0:
+			continue
+		var k := int(wrapf(atan2(dx, -dz), 0.0, TAU) / TAU * FATIAS) % FATIAS
+		conta[k] += 1
+	# começa numa fatia vazia, para não cortar um bando no meio da volta
+	var ini := conta.find(0)
+	if ini < 0:
+		ini = 0
+	var soma := 0
+	var vx := 0.0
+	var vy := 0.0
+	for passo in FATIAS + 1:
+		var k := (ini + passo) % FATIAS
+		var n := conta[k] if passo < FATIAS else 0
+		if n > 0:
+			var a := (k + 0.5) / FATIAS * TAU
+			soma += n
+			vx += sin(a) * n
+			vy += cos(a) * n
+		elif soma > 0:
+			if soma >= 3:
+				_hordas.append([atan2(vx, vy), soma])
+			soma = 0
+			vx = 0.0
+			vy = 0.0
 
 
 ## Embaixo, no meio: o que dá para fazer aqui (usar o prédio perto; escanear um lugar no alcance).
@@ -293,12 +486,12 @@ func _convites() -> void:
 
 
 ## A antena transmitindo: a barra embaixo do título.
-func _transmissao(partida: Partida) -> void:
+func _transmissao(partida: Partida, dy: float) -> void:
 	var pq := partida.pesquisa
 	if pq.transmitindo == "":
 		return
 	var larg := 300.0
-	var r := Rect2(Vector2(size.x * 0.5 - larg * 0.5, 78.0), Vector2(larg, 6.0))
+	var r := Rect2(Vector2(size.x * 0.5 - larg * 0.5, 78.0 + dy), Vector2(larg, 6.0))
 	var marco := pq.transmitindo == "marco"
 	var parada := partida.antena_fator <= 0.0
 	var t := ("TRANSMITINDO O MARCO 1" if marco else "TRANSMITINDO O RELATÓRIO %d" % (pq.enviados + 1)) + " · %d%%" % roundi(pq.transmissao * 100.0)

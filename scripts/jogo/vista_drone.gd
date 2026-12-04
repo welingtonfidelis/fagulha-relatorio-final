@@ -4,14 +4,39 @@ extends Node3D
 ## 25%, o robô fica parado onde estava (e ainda pode ser mordido). Daqui se constrói e se dão as ordens.
 ##
 ## Teclado e mouse: WASD move, Q/E giram, roda do mouse aproxima, o mouse aponta; clique põe, botão direito
-## cancela, 1 a 9 e 0 (ou Tab / Shift+Tab) escolhem, R gira, X desmonta o que está sob o cursor; F conserta tudo,
-## H chama a horda agora (na calma), C troca o recolher dos coletores; M (ou o touchpad, ou o Create) volta.
+## cancela, 1 a 9, 0, - e = (ou Tab / Shift+Tab, ou clicar na carta) escolhem, R gira, X liga a reciclagem;
+## F conserta tudo, H chama a horda agora (na calma), C troca o recolher dos coletores; M (ou o touchpad, ou o
+## Create) volta.
+## O menu (doc §33) é uma fileira de cartas com a miniatura de cada prédio (`Miniaturas`), em grupos, com o
+## preço, a energia e o que falta; a carta sob o mouse (ou a escolhida) abre um quadro com o que o prédio faz.
+## A última carta é Reciclar: o que está sob o cursor fica laranja e mostra o metal que volta; um clique recicla
+## um prédio, arrastar pega todos os do retângulo.
 ## Na Etapa 2 a vista mostra a rede de energia: um anel em volta do módulo e de cada poste (o que está fora não
 ## liga), e os prédios parados por falta de energia.
-## Controle: analógico esquerdo move, direito gira e aproxima, L1/R1 escolhem, X põe, O cancela, triângulo
-## gira, quadrado desmonta; setas: cima conserta, direita chama a horda, esquerda troca o recolher.
+## Controle: analógico esquerdo move, direito gira e aproxima, L1/R1 escolhem, X põe (segurar e mover pega uma
+## área na reciclagem), O cancela, triângulo gira, quadrado liga a reciclagem; setas: cima conserta, direita
+## chama a horda, esquerda troca o recolher.
 
-const OPCOES := ["muro", "portao", "torre", "extrator", "painel", "poste", "antena", "cilindro", "geotermico", "digestor", "forja", "coletor"]
+const OPCOES := ["muro", "portao", "torre", "extrator", "coletor", "digestor", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "reciclar"]
+## Os grupos da fileira de cartas: o título, a primeira e a depois da última.
+const GRUPOS := [["DEFESA", 0, 3], ["METAL E BIOMASSA", 3, 6], ["ENERGIA", 6, 9], ["PESQUISA E OFICINA", 9, 12], ["", 12, 13]]
+const TECLAS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "X"]
+const DESCRICOES := {
+	"muro": "Segura a horda: os insetos mordem até abrir passagem. Em linha: clique no começo e no fim.",
+	"portao": "A passagem no muro. Abre na calma e quando um coletor passa; fecha para a horda.",
+	"torre": "Atira sozinha nos insetos até 22 m. Precisa de energia.",
+	"extrator": "Fura uma jazida (os cristais azuis) e junta metal; os coletores levam ao módulo.",
+	"coletor": "O robô de carga: leva o metal dos extratores e as carcaças da horda. O módulo imprime.",
+	"digestor": "Transforma as carcaças que os coletores trazem em biomassa, para a Forja.",
+	"painel": "Energia do sol, sem barulho.",
+	"poste": "Leva a rede de energia 20 m adiante, para os prédios longe do módulo.",
+	"geotermico": "Muita energia, em cima de uma fissura (as rachaduras acesas). O barulho puxa a horda.",
+	"antena": "Transmite os dados à colônia: cada relatório abre um projeto de pesquisa.",
+	"cilindro": "O robô entra para montar um corpo novo e as melhorias.",
+	"forja": "Faz as armas e a munição do robô, com metal e biomassa.",
+	"reciclar": "Desmonta o que já foi posto. Volta metade do metal (menos o estrago); obra que nem começou volta inteira. Arraste para pegar uma área.",
+}
+const RECICLA_LADO := 40  # o maior lado do retângulo da reciclagem, em células
 const DIST_MIN := 16.0
 const DIST_MAX := 160.0
 
@@ -35,6 +60,15 @@ var em_cima: Predio = null
 var confirmar_t := 0.0  # a segunda vez confirma gastar abaixo da reserva (doc §16)
 var mensagem := ""
 var mensagem_t := 0.0
+var recicla_de := Vector2i(-1, -1)  # o começo do retângulo da reciclagem (-1: só o que está sob o cursor)
+var selecao: Array[Predio] = []  # o que a reciclagem leva agora
+var volta := 0  # o metal que a seleção devolve
+var flutuantes: Array[Dictionary] = []  # os "+N de metal" subindo de onde o prédio estava
+var sobre_cartas := false  # o mouse está na fileira de cartas (não aponta o chão)
+var _antes := 0  # a carta de antes da reciclagem (X volta a ela)
+var _mat_recicla: StandardMaterial3D
+var _mat_area: StandardMaterial3D  # o retângulo arrastado da reciclagem, rente ao chão
+var _realcados: Array[Predio] = []
 
 var _celulas: Array[Vector2i] = []
 var _boas: Array[bool] = []
@@ -46,7 +80,7 @@ var _anel: MeshInstance3D
 var _aneis: Array[MeshInstance3D] = []  # a rede: um por nó
 var _mat_rede: StandardMaterial3D
 var _mat_rede_plano: StandardMaterial3D
-var _painel: Control
+var _painel: PainelDrone
 
 
 func _ready() -> void:
@@ -68,6 +102,9 @@ func _ready() -> void:
 	add_child(_anel)
 	_mat_rede = _mat_fantasma(Color(0.45, 0.9, 1.0, 0.35))
 	_mat_rede_plano = _mat_fantasma(Color(0.45, 0.9, 1.0, 0.14))
+	_mat_recicla = _mat_fantasma(Color(1.0, 0.5, 0.12, 0.45))
+	_mat_recicla.no_depth_test = true  # a marca aparece mesmo atrás de outro prédio
+	_mat_area = _mat_fantasma(Color(1.0, 0.5, 0.12, 0.07))
 	visible = false
 
 
@@ -76,6 +113,12 @@ func montar_painel(camada: CanvasLayer) -> void:
 	_painel.vista = self
 	_painel.visible = false
 	camada.add_child(_painel)
+	# as miniaturas das cartas, com a poeira deste planeta
+	Miniaturas.texturas.clear()
+	var mini := Miniaturas.new()
+	mini.name = "Miniaturas"
+	add_child(mini)
+	mini.gerar(OPCOES.filter(func(t: String) -> bool: return t != "reciclar"))
 
 
 func _mat_fantasma(cor: Color) -> StandardMaterial3D:
@@ -116,6 +159,8 @@ func fechar() -> void:
 		return
 	ativa = false
 	muro_de = Vector2i(-1, -1)
+	recicla_de = Vector2i(-1, -1)
+	_realcar([])
 	Engine.time_scale = 1.0
 	var cam_robo := jogo.get("camera").get("cam") as Camera3D
 	cam_robo.current = true
@@ -155,8 +200,13 @@ func _process(delta: float) -> void:
 	var d := delta / maxf(Engine.time_scale, 0.01)  # a vista anda no tempo de verdade
 	confirmar_t = maxf(0.0, confirmar_t - d)
 	mensagem_t = maxf(0.0, mensagem_t - d)
+	for f in flutuantes:
+		f["t"] = float(f["t"]) + d
+	flutuantes = flutuantes.filter(func(f: Dictionary) -> bool: return float(f["t"]) < 1.8)
 	_mover(d)
-	_cursor()
+	sobre_cartas = usando_mouse and DisplayServer.get_name() != "headless" and _painel.carta_em(get_viewport().get_mouse_position()) >= 0
+	if not sobre_cartas:
+		_cursor()
 	_previa()
 	_rede()
 
@@ -253,6 +303,21 @@ func tipo() -> String:
 	return OPCOES[escolha]
 
 
+## Uma carta do menu está fechada (o prédio pede um projeto que ainda não saiu).
+func fechada(i: int) -> bool:
+	var t: String = OPCOES[i]
+	if t == "coletor" or t == "reciclar":
+		return false
+	return Num.PREDIOS[t].has("projeto") and not partida.pesquisa.aberto(String(Num.PREDIOS[t]["projeto"]))
+
+
+## O preço de uma carta (a reciclagem não custa).
+static func preco(t: String) -> int:
+	if t == "reciclar":
+		return 0
+	return Num.COLETOR_CUSTO if t == "coletor" else int(Num.PREDIOS[t]["custo"])
+
+
 ## Calcula o que o clique poria agora (células, se cabem, custo, motivo) e desenha os fantasmas.
 func _previa() -> void:
 	var c := base.cel(cursor)
@@ -263,6 +328,10 @@ func _previa() -> void:
 	custo = 0
 	quantos = 0
 	var t := tipo()
+	if t == "reciclar":
+		_previa_reciclar(c)
+		return
+	_realcar([])
 	match t:
 		"muro":
 			_tam = Vector2i.ONE
@@ -317,6 +386,58 @@ func _previa() -> void:
 	_fantasmas_desenhar()
 
 
+## Um texto que sobe de um ponto do mundo e some (o metal que voltou).
+func flutuar(onde: Vector3, texto: String) -> void:
+	flutuantes.append({"pos": onde, "texto": texto, "t": 0.0})
+
+
+## A reciclagem: o prédio sob o cursor, ou todos os do retângulo que se arrasta, ficam laranja; `volta` é o metal
+## que eles devolvem.
+func _previa_reciclar(c: Vector2i) -> void:
+	_tam = Vector2i.ONE
+	var a := recicla_de if recicla_de.x >= 0 else c
+	var b := c
+	b.x = clampi(b.x, a.x - RECICLA_LADO + 1, a.x + RECICLA_LADO - 1)
+	b.y = clampi(b.y, a.y - RECICLA_LADO + 1, a.y + RECICLA_LADO - 1)
+	var lista: Array[Predio] = []
+	var tocou_modulo := false
+	var no_menu := sobre_cartas and recicla_de.x < 0  # o mouse está nas cartas: nada marcado
+	for j in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
+		if no_menu:
+			break
+		for i in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
+			var p := base.predio_em(Vector2i(i, j))
+			if p == null or p.caido:
+				continue
+			if p == base.modulo:
+				tocou_modulo = true
+			elif not lista.has(p):
+				lista.append(p)
+	selecao = lista
+	volta = 0
+	for p in lista:
+		volta += base.volta_de(p)
+	if lista.is_empty():
+		motivo = "o módulo não se recicla" if tocou_modulo else "aponte um prédio (ou arraste uma área)"
+	_realcar(lista)
+	# o retângulo arrastado, rente ao chão
+	if recicla_de.x >= 0 and a != b:
+		_celulas.append(Vector2i(mini(a.x, b.x), mini(a.y, b.y)))
+		_boas.append(true)
+		_tam = Vector2i(absi(a.x - b.x) + 1, absi(a.y - b.y) + 1)
+	_fantasmas_desenhar()
+
+
+## Marca os prédios de `lista` com o laranja da reciclagem e tira a marca dos outros.
+func _realcar(lista: Array[Predio]) -> void:
+	for p in _realcados:
+		if is_instance_valid(p) and not lista.has(p):
+			p.realcar(null)
+	for p in lista:
+		p.realcar(_mat_recicla)  # todo quadro: o muro vizinho que se refaz perde a marca
+	_realcados = lista.duplicate()
+
+
 func _fantasmas_desenhar() -> void:
 	while _fantasmas.size() < maxi(_celulas.size(), 1):
 		var mi := MeshInstance3D.new()
@@ -329,11 +450,16 @@ func _fantasmas_desenhar() -> void:
 		if k >= _celulas.size():
 			f.visible = false
 			continue
-		f.visible = true
+		f.visible = not sobre_cartas
 		var alto := 3.0 if tipo() == "muro" else (3.6 if tipo() != "extrator" and tipo() != "geotermico" else 2.0)
+		if tipo() == "reciclar":
+			alto = 0.12
 		(f.mesh as BoxMesh).size = Vector3(_tam.x * Num.CELULA - 0.1, alto, _tam.y * Num.CELULA - 0.1)
-		f.global_position = base.meio(_celulas[k], _tam) + Vector3(0, alto * 0.5, 0)
-		f.material_override = _mat_ok if (_boas[k] and motivo == "") else _mat_nao
+		f.global_position = base.meio(_celulas[k], _tam) + Vector3(0, alto * 0.5 + (0.25 if tipo() == "reciclar" else 0.0), 0)
+		if tipo() == "reciclar":
+			f.material_override = _mat_area
+		else:
+			f.material_override = _mat_ok if (_boas[k] and motivo == "") else _mat_nao
 
 
 func avisar(texto: String) -> void:
@@ -354,31 +480,43 @@ func _unhandled_input(ev: InputEvent) -> void:
 		usando_mouse = true
 		return
 	var mb := ev as InputEventMouseButton
-	if mb and mb.pressed:
-		match mb.button_index:
-			MOUSE_BUTTON_LEFT:
-				usando_mouse = true
-				_por()
-			MOUSE_BUTTON_RIGHT:
-				_cancelar()
-			MOUSE_BUTTON_WHEEL_UP:
-				dist = clampf(dist * 0.88, DIST_MIN, DIST_MAX)
-			MOUSE_BUTTON_WHEEL_DOWN:
-				dist = clampf(dist * 1.14, DIST_MIN, DIST_MAX)
+	if mb:
+		if mb.pressed:
+			match mb.button_index:
+				MOUSE_BUTTON_LEFT:
+					usando_mouse = true
+					var carta := _painel.carta_em(mb.position)
+					if carta >= 0:
+						_escolher(carta)
+					else:
+						_apertar()
+				MOUSE_BUTTON_RIGHT:
+					_cancelar()
+				MOUSE_BUTTON_WHEEL_UP:
+					dist = clampf(dist * 0.88, DIST_MIN, DIST_MAX)
+				MOUSE_BUTTON_WHEEL_DOWN:
+					dist = clampf(dist * 1.14, DIST_MIN, DIST_MAX)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_soltar()
 		get_viewport().set_input_as_handled()
 		return
 	var jb := ev as InputEventJoypadButton
-	if jb and jb.pressed:
+	if jb:
 		usando_mouse = false
+		if not jb.pressed:
+			if jb.button_index == JOY_BUTTON_A:
+				_soltar()
+			get_viewport().set_input_as_handled()
+			return
 		match jb.button_index:
 			JOY_BUTTON_A:
-				_por()
+				_apertar()
 			JOY_BUTTON_B:
 				_cancelar()
 			JOY_BUTTON_Y:
 				girado = not girado
 			JOY_BUTTON_X:
-				_desmontar()
+				_alternar_reciclar()
 			JOY_BUTTON_LEFT_SHOULDER:
 				_escolher(escolha - 1)
 			JOY_BUTTON_RIGHT_SHOULDER:
@@ -398,12 +536,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_escolher(k.physical_keycode - KEY_1)
 			KEY_0:
 				_escolher(9)
+			KEY_MINUS:
+				_escolher(10)
+			KEY_EQUAL:
+				_escolher(11)
 			KEY_TAB:
 				_escolher(escolha + (-1 if k.shift_pressed else 1))
 			KEY_R:
 				girado = not girado
 			KEY_X, KEY_DELETE, KEY_BACKSPACE:
-				_desmontar()
+				_alternar_reciclar()
 			KEY_F:
 				_consertar()
 			KEY_H:
@@ -411,20 +553,53 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_C:
 				_recolher()
 			KEY_ENTER, KEY_SPACE:
-				_por()
+				_apertar()
+				_soltar()
 			_:
 				return
 		get_viewport().set_input_as_handled()
 
 
+## O botão de pôr apertado: põe o prédio, ou, na reciclagem, começa o retângulo.
+func _apertar() -> void:
+	if tipo() == "reciclar":
+		recicla_de = base.cel(cursor)
+		return
+	_por()
+
+
+## O botão de pôr solto: na reciclagem, recicla o que está marcado.
+func _soltar() -> void:
+	if tipo() != "reciclar" or recicla_de.x < 0:
+		return
+	_previa()
+	_reciclar()
+	recicla_de = Vector2i(-1, -1)
+
+
 func _escolher(i: int) -> void:
 	escolha = posmod(i, OPCOES.size())
 	muro_de = Vector2i(-1, -1)
+	recicla_de = Vector2i(-1, -1)
+	if tipo() != "reciclar":
+		_antes = escolha
+
+
+## X (ou quadrado) entra na reciclagem e, de novo, volta ao prédio de antes.
+func _alternar_reciclar() -> void:
+	if tipo() == "reciclar":
+		_escolher(_antes)
+	else:
+		_escolher(OPCOES.find("reciclar"))
 
 
 func _cancelar() -> void:
 	if muro_de.x >= 0:
 		muro_de = Vector2i(-1, -1)
+	elif recicla_de.x >= 0:
+		recicla_de = Vector2i(-1, -1)
+	elif tipo() == "reciclar":
+		_escolher(_antes)
 
 
 ## Gastar a ponto de não sobrar metal para um corpo novo pede um segundo aperto (doc §16).
@@ -462,12 +637,30 @@ func _por() -> void:
 			base.colocar(t, _celulas[0], _tam)
 
 
-func _desmontar() -> void:
-	if em_cima == null or em_cima == base.modulo:
+## Recicla a seleção: cada prédio sai da base, desmonta na hora e o metal volta (doc §33).
+func _reciclar() -> void:
+	if selecao.is_empty():
+		if motivo != "":
+			avisar(motivo)
 		return
-	avisar("%s desmontado" % em_cima.nome().to_lower())
-	base.demolir(em_cima)
+	var total := 0
+	var n := 0
+	var nome := ""
+	for p in selecao:
+		if not is_instance_valid(p) or p.caido:
+			continue
+		var v := base.demolir(p)
+		total += v
+		n += 1
+		nome = p.nome().to_lower()
+		flutuar(p.centro() + Vector3(0, 3.0 + p.tam.x * 0.5, 0), "+%d" % v)
+	selecao.clear()
+	_realcados.clear()
 	em_cima = null
+	if n == 1:
+		avisar("%s reciclado: +%d de metal" % [nome, total])
+	elif n > 1:
+		avisar("%d prédios reciclados: +%d de metal" % [n, total])
 
 
 func _consertar() -> void:
@@ -490,13 +683,20 @@ func _recolher() -> void:
 	avisar("coletores voltam na sirene" if base.recolher_na_sirene else "coletores trabalham até a horda sair (a aposta)")
 
 
-## O painel da visão do drone: a barra de prédios embaixo, as dicas, o custo junto do cursor e as barras de vida
-## dos prédios feridos e das obras.
+## O painel da visão do drone: a fileira de cartas embaixo (doc §33), o quadro da carta apontada, as dicas, o
+## custo junto do cursor, o metal que volta da reciclagem e as barras de vida dos prédios feridos e das obras.
 class PainelDrone:
 	extends Control
 
+	const AZUL := Color(0.4, 0.85, 1.0)
+	const LARANJA := Color(1.0, 0.55, 0.18)
+	const VERDE := Color(0.55, 1.0, 0.6)
+	const ERGUE := 7.0  # quanto a carta escolhida sobe
+
 	var vista: VistaDrone
 	var _fonte: Font
+	var _cartas: Array[Rect2] = []  # onde cada carta foi desenhada no último quadro
+	var _z := 1.0  # o tamanho da letra e das cartas: cresce em tela pequena (doc §35)
 
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -507,15 +707,57 @@ class PainelDrone:
 		if visible:
 			queue_redraw()
 
+	## A carta no ponto `p` da tela (-1: nenhuma).
+	func carta_em(p: Vector2) -> int:
+		for k in _cartas.size():
+			if _cartas[k].grow(3.0).has_point(p):
+				return k
+		return -1
+
 	func _texto(p: Vector2, t: String, tam: int, cor: Color, meio := false) -> void:
 		if meio:
 			p.x -= _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x * 0.5
 		draw_string_outline(_fonte, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 4, Color(0, 0, 0, 0.7 * cor.a))
 		draw_string(_fonte, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor)
 
+	func _largura(t: String, tam: int) -> float:
+		return _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+
+	## O maior tamanho de letra (até `tam` vezes o fator) em que `t` cabe em `w`, sem descer de `tam` - 2.
+	func _cabe_em(t: String, w: float, tam: int) -> int:
+		var n := _px(tam)
+		while n > tam - 2 and _largura(t, n) > w:
+			n -= 1
+		return n
+
+	## Na largura da tela, com margem.
+	func _cabe(t: String, tam: int) -> int:
+		return _cabe_em(t, size.x - 40.0, tam)
+
+	func _caixa(r: Rect2, fundo: Color, borda := Color(0, 0, 0, 0), grossa := 0, raio := 6) -> void:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = fundo
+		sb.set_corner_radius_all(raio)
+		if grossa > 0:
+			sb.border_color = borda
+			sb.set_border_width_all(grossa)
+		draw_style_box(sb, r)
+
+	## Em tela pequena (menos de 900 linhas, contadas em pontos, não em pixels de tela retina) o jogo encolhe o
+	## desenho todo; a letra e as cartas crescem de volta uma parte, para não ficarem miúdas (doc §35).
+	func _letra() -> float:
+		var linhas := float(get_window().size.y) / maxf(DisplayServer.screen_get_scale(), 1.0)
+		if linhas <= 0.0 or size.y <= 0.0:
+			return 1.0
+		return clampf(lerpf(1.0, size.y / linhas, 0.75), 1.0, 1.3)
+
+	func _px(n: float) -> int:
+		return roundi(n * _z)
+
 	func _draw() -> void:
 		if vista == null or not vista.ativa:
 			return
+		_z = _letra()
 		var b := vista.base
 		var cam := vista.cam
 		# as barras dos prédios feridos e das obras
@@ -531,7 +773,7 @@ class PainelDrone:
 			var s := cam.unproject_position(onde)
 			var w := 26.0 + p.tam.x * 6.0
 			var f := p.obra if not p.pronto else p.vida / p.vida_max
-			var cor := Color(0.4, 0.85, 1.0) if not p.pronto else Color(1, 0.25, 0.2).lerp(Color(0.4, 1.0, 0.5), f)
+			var cor := AZUL if not p.pronto else Color(1, 0.25, 0.2).lerp(Color(0.4, 1.0, 0.5), f)
 			draw_rect(Rect2(s - Vector2(w * 0.5, 3), Vector2(w, 6)), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(s - Vector2(w * 0.5, 3), Vector2(w * f, 6)), cor)
 		# os prédios parados (fora da rede ou sem energia)
@@ -552,13 +794,52 @@ class PainelDrone:
 			var s := cam.unproject_position(onde)
 			if Rect2(Vector2.ZERO, size).has_point(s):
 				_texto(s, "%d" % int(j["estoque"]), 13, Color(0.6, 0.85, 1.0, 0.9), true)
-		# junto do cursor: o que vai sair e quanto custa, ou por que não dá
-		if cam.is_position_behind(vista.cursor):
-			return  # o primeiro quadro, antes de a câmera ir para o lugar
+		# o metal que voltou da reciclagem, subindo
+		for f in vista.flutuantes:
+			var t := float(f["t"])
+			var onde: Vector3 = f["pos"] + Vector3(0, t * 1.8, 0)
+			if cam.is_position_behind(onde):
+				continue
+			var a := 1.0 - smoothstep(1.0, 1.8, t)
+			_texto(cam.unproject_position(onde), String(f["texto"]), 20, Color(1.0, 0.78, 0.35, a), true)
+		_cursor_texto()
+		_menu()
+		# as dicas em cima
+		var partida := vista.partida
+		var cole := "voltam na sirene" if b.recolher_na_sirene else "trabalham até a horda sair"
+		var dicas := ""
+		if Botoes.controle:
+			dicas = "✕ põe · ○ cancela · △ gira · □ recicla · L1/R1 escolhem · ↑ conserta tudo (%d) · ← coletores: %s" % [b.custo_conserto(), cole]
+			if partida.fase == Partida.Fase.CALMA:
+				dicas += " · → chama a horda agora"
+		else:
+			dicas = "clique põe · botão direito cancela · 1-0, Tab ou a carta escolhem · R gira · X recicla · F conserta tudo (%d) · C coletores: %s" % [b.custo_conserto(), cole]
+			if partida.fase == Partida.Fase.CALMA:
+				dicas += " · H chama a horda agora"
+		var volta := "Create" if Botoes.controle else "M"
+		_texto(Vector2(size.x * 0.5, 98.0), "VISÃO DO DRONE · o tempo corre a 25%% · %s volta para o robô" % volta, _px(15), Color(0.5, 0.9, 1.0, 0.9), true)
+		_texto(Vector2(size.x * 0.5, 98.0 + 22.0 * _z), dicas, mini(_px(14), _cabe(dicas, 14)), Color(1, 1, 1, 0.75), true)
+		if vista.mensagem_t > 0.0:
+			_texto(Vector2(size.x * 0.5, size.y * 0.3), vista.mensagem, 20, Color(1.0, 0.8, 0.5, minf(1.0, vista.mensagem_t)), true)
+
+	## Junto do cursor: o que vai sair e quanto custa (ou o que volta, na reciclagem), ou por que não dá.
+	func _cursor_texto() -> void:
+		var cam := vista.cam
+		if vista.sobre_cartas or cam.is_position_behind(vista.cursor):
+			return  # o mouse no menu, ou o primeiro quadro, antes de a câmera ir para o lugar
 		var sc := cam.unproject_position(vista.cursor)
 		var t := vista.tipo()
 		var linha := ""
-		if t == "muro":
+		var cor := Color(1, 1, 1, 0.95)
+		if t == "reciclar":
+			cor = Color(1.0, 0.75, 0.45)
+			if vista.selecao.size() == 1:
+				linha = "reciclar %s · volta %d de metal" % [vista.selecao[0].nome().to_lower(), vista.volta]
+			elif vista.selecao.size() > 1:
+				linha = "reciclar %d prédios · volta %d de metal" % [vista.selecao.size(), vista.volta]
+			else:
+				linha = "reciclar: aponte um prédio ou arraste uma área"
+		elif t == "muro":
 			if vista.muro_de.x < 0:
 				linha = "muro: clique no começo da linha"
 			else:
@@ -568,14 +849,14 @@ class PainelDrone:
 		else:
 			linha = "%s · %d de metal" % [String(Num.PREDIOS[t]["nome"]).to_lower(), vista.custo]
 		if vista.usando_mouse or t != "coletor":
-			_texto(sc + Vector2(18, -10), linha, 15, Color(1, 1, 1, 0.95))
-			if vista.motivo != "":
-				_texto(sc + Vector2(18, 10), vista.motivo, 14, Color(1.0, 0.45, 0.35))
+			_texto(sc + Vector2(18, -10), linha, _px(15), cor)
+			if vista.motivo != "" and not (t == "reciclar" and vista.selecao.is_empty() and vista.motivo.begins_with("aponte")):
+				_texto(sc + Vector2(18, 10 * _z), vista.motivo, _px(14), Color(1.0, 0.45, 0.35))
 		if not vista.usando_mouse:
 			draw_circle(size * 0.5, 4.0, Color(1, 1, 1, 0.9))
 		# o que está sob o cursor
 		var p := vista.em_cima
-		if p and is_instance_valid(p):
+		if p and is_instance_valid(p) and not p.caido:
 			var info := "%s · vida %d/%d" % [p.nome(), roundi(p.vida), roundi(p.vida_max)]
 			if p.tipo == "extrator":
 				info += " · depósito %d/%d · jazida %d" % [floori(p.deposito), Num.EXTRATOR_DEPOSITO, int(p.jazida.get("estoque", 0))]
@@ -586,45 +867,175 @@ class PainelDrone:
 				info += " · gasta %d de energia" % -e + ("" if p.na_rede else " · FORA DA REDE")
 			if not p.pronto:
 				info = "%s em obra (%d%%)" % [p.nome(), roundi(p.obra * 100.0)]
-			_texto(sc + Vector2(18, 30), info, 13, Color(0.8, 0.95, 1.0, 0.9))
-		# a barra de baixo: os prédios
+			_texto(sc + Vector2(18, 30 * _z), info, _px(13), Color(0.8, 0.95, 1.0, 0.9))
+
+	## A fileira de cartas, com os grupos em cima, e o quadro da carta apontada (ou da escolhida).
+	func _menu() -> void:
 		var n := VistaDrone.OPCOES.size()
-		var larg := minf(170.0, (size.x - 40.0) / n)
-		var x0 := size.x * 0.5 - n * larg * 0.5
-		var y0 := size.y - 96.0
-		for k in n:
-			var tk: String = VistaDrone.OPCOES[k]
-			var r := Rect2(Vector2(x0 + k * larg + 3, y0), Vector2(larg - 6, 52))
-			var sel := k == vista.escolha
-			var fechado: bool = tk != "coletor" and Num.PREDIOS[tk].has("projeto") and not vista.partida.pesquisa.aberto(String(Num.PREDIOS[tk]["projeto"]))
-			draw_rect(r, Color(0.08, 0.1, 0.12, 0.85) if not sel else Color(0.15, 0.35, 0.45, 0.92))
-			if sel:
-				draw_rect(r, Color(0.4, 0.85, 1.0), false, 2.0)
-			var nome := "Coletor" if tk == "coletor" else String(Num.PREDIOS[tk]["nome"])
-			nome = nome.replace("Gerador geotérmico", "Geotérmico").replace("Cilindro de montagem", "Cilindro")
-			var c := Num.COLETOR_CUSTO if tk == "coletor" else int(Num.PREDIOS[tk]["custo"])
-			var tecla := str((k + 1) % 10) + "  " if k < 10 else ""
-			_texto(r.position + Vector2(8, 22), tecla + nome, 15, Color(1, 1, 1, 0.45 if fechado else 0.95))
-			var baixo := "pede pesquisa" if fechado else "%d de metal" % c + (" (célula)" if tk == "muro" else "")
-			var e := 0 if tk == "coletor" else int(Num.PREDIOS[tk].get("energia", 0))
-			if not fechado and e != 0:
-				baixo += " · %s%d" % ["+" if e > 0 else "", e]
-			_texto(r.position + Vector2(8, 42), baixo, 12, Color(1.0, 0.55, 0.4, 0.7) if fechado else Color(0.75, 0.9, 1.0, 0.8))
-		var partida := vista.partida
-		_texto(Vector2(24, y0 - 60), "energia %d/%d" % [b.energia_prod, b.energia_cons] + ("" if b.fator_rede >= 1.0 else " · tudo a %d%%" % roundi(b.fator_rede * 100.0)), 15,
-			Color(0.55, 1.0, 0.6) if b.fator_rede >= 1.0 else Color(1.0, 0.5, 0.3))
-		var cole := "voltam na sirene" if b.recolher_na_sirene else "trabalham até a horda sair"
-		var dicas := ""
-		if Botoes.controle:
-			dicas = "✕ põe · ○ cancela · △ gira · □ desmonta · L1/R1 escolhe · ↑ conserta tudo (%d) · ← coletores: %s" % [b.custo_conserto(), cole]
-			if partida.fase == Partida.Fase.CALMA:
-				dicas += " · → chama a horda agora"
+		var grupos := VistaDrone.GRUPOS.size()
+		var sep := 6.0
+		var vao := 16.0
+		var larg := clampf((size.x - 48.0 - (n - 1) * sep - (grupos - 1) * (vao - sep)) / n, 64.0, 124.0 * _z)
+		var foto := Vector2(larg - 8.0, (larg - 8.0) * 0.75)
+		var alt := foto.y + 46.0 * _z
+		var total := n * larg + (n - 1) * sep + (grupos - 1) * (vao - sep)
+		var x := size.x * 0.5 - total * 0.5
+		var y0 := size.y - alt - 14.0
+		_cartas.resize(n)
+		var apontada := carta_em(get_local_mouse_position()) if vista.usando_mouse else -1
+		for g: Array in VistaDrone.GRUPOS:
+			var x_ini := x
+			for k in range(int(g[1]), int(g[2])):
+				var r := Rect2(Vector2(x, y0), Vector2(larg, alt))
+				if k == vista.escolha:
+					r.position.y -= ERGUE
+				_cartas[k] = r
+				_carta(k, r, foto, k == apontada)
+				x += larg + sep
+			var titulo := String(g[0])
+			if titulo != "":
+				var fim := x - sep
+				_texto(Vector2(x_ini + 2.0, y0 - ERGUE - 8.0), titulo, _px(11), Color(0.6, 0.85, 1.0, 0.75))
+				var yl := y0 - ERGUE - 8.0 - _px(11) * 0.36
+				draw_line(Vector2(x_ini + 2.0 + _largura(titulo, _px(11)) + 6.0, yl), Vector2(fim, yl), Color(0.6, 0.85, 1.0, 0.25), 1.0)
+			x += vao - sep
+		var qual := apontada if apontada >= 0 else vista.escolha
+		_quadro(qual, _cartas[qual])
+
+	func _carta(k: int, r: Rect2, foto: Vector2, apontada: bool) -> void:
+		var t: String = VistaDrone.OPCOES[k]
+		var sel := k == vista.escolha
+		var recicla := t == "reciclar"
+		var fechada := vista.fechada(k)
+		var preco := VistaDrone.preco(t)
+		var falta := not recicla and preco > vista.partida.metal
+		var fundo := Color(0.07, 0.09, 0.11, 0.88)
+		var borda := Color(0, 0, 0, 0)
+		var grossa := 0
+		if sel:
+			fundo = Color(0.3, 0.14, 0.05, 0.95) if recicla else Color(0.1, 0.26, 0.34, 0.95)
+			borda = LARANJA if recicla else AZUL
+			grossa = 2
+		elif apontada:
+			fundo = Color(0.12, 0.15, 0.18, 0.92)
+			borda = Color(1, 1, 1, 0.55)
+			grossa = 1
+		_caixa(r, fundo, borda, grossa)
+		var fr := Rect2(r.position + Vector2(4, 4), foto)
+		_caixa(fr, Color(0.16, 0.19, 0.22, 0.9) if not recicla else Color(0.2, 0.1, 0.04, 0.9), Color(0, 0, 0, 0), 0, 4)
+		if recicla:
+			_icone_reciclar(fr.get_center(), foto.y * 0.3, LARANJA if sel or apontada else Color(LARANJA, 0.8))
 		else:
-			dicas = "clique põe · botão direito cancela · 1-0 / Tab escolhem · R gira · X desmonta · F conserta tudo (%d) · C coletores: %s" % [b.custo_conserto(), cole]
-			if partida.fase == Partida.Fase.CALMA:
-				dicas += " · H chama a horda agora"
-		_texto(Vector2(size.x * 0.5, y0 - 14), dicas, 14, Color(1, 1, 1, 0.75), true)
-		var volta := "Create" if Botoes.controle else "M"
-		_texto(Vector2(size.x * 0.5, y0 - 36), "VISÃO DO DRONE · o tempo corre a 25%% · %s volta para o robô" % volta, 15, Color(0.5, 0.9, 1.0, 0.9), true)
-		if vista.mensagem_t > 0.0:
-			_texto(Vector2(size.x * 0.5, size.y * 0.3), vista.mensagem, 20, Color(1.0, 0.8, 0.5, minf(1.0, vista.mensagem_t)), true)
+			var tex: Texture2D = Miniaturas.texturas.get(t)
+			if tex:
+				var mod := Color(1, 1, 1)
+				if fechada:
+					mod = Color(0.3, 0.3, 0.32)
+				elif falta:
+					mod = Color(0.7, 0.62, 0.6)
+				draw_texture_rect(tex, fr, false, mod)
+		if fechada:
+			_cadeado(fr.get_center() + Vector2(0, -4), foto.y * 0.16)
+			_texto(fr.get_center() + Vector2(0, foto.y * 0.32), "pesquisa", _px(11), Color(1.0, 0.6, 0.45, 0.9), true)
+		# a tecla, no canto da foto
+		var tecla: String = VistaDrone.TECLAS[k] if not Botoes.controle else ""
+		if tecla != "":
+			var tr := Rect2(fr.position + Vector2(3, 3), Vector2(maxf(16.0 * _z, _largura(tecla, _px(11)) + 8.0), 16.0 * _z))
+			_caixa(tr, Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), 0, 3)
+			draw_string(_fonte, tr.position + Vector2(4, 12.0 * _z), tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(11), Color(1, 1, 1, 0.85))
+		# o nome e, embaixo, o preço e a energia
+		var nome := "Reciclar" if recicla else ("Coletor" if t == "coletor" else String(Num.PREDIOS[t]["nome"]))
+		nome = nome.replace("Gerador geotérmico", "Geotérmico").replace("Cilindro de montagem", "Cilindro").replace("Painel solar", "Painel")
+		var tam_nome := mini(_px(13 if larg_ok(r.size.x) else 11), _cabe_em(nome, r.size.x - 10.0, 13))
+		draw_string(_fonte, Vector2(r.position.x + 6, fr.end.y + 4.0 + 13.0 * _z), nome, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, tam_nome,
+			Color(1, 1, 1, 0.5 if fechada else 0.95))
+		var yb := r.end.y - 9.0
+		if recicla:
+			draw_string(_fonte, Vector2(r.position.x + 6, yb), "volta ½", HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12), Color(1.0, 0.75, 0.45, 0.85))
+			return
+		_metal(Vector2(r.position.x + 6.0 + 5.0 * _z, yb - 4.0 * _z), 4.5 * _z)
+		draw_string(_fonte, Vector2(r.position.x + 8.0 + 11.0 * _z, yb), str(preco), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12),
+			Color(1.0, 0.45, 0.35) if falta else Color(0.78, 0.9, 1.0, 0.9))
+		var e := 0 if t == "coletor" else int(Num.PREDIOS[t].get("energia", 0))
+		if e != 0:
+			var te := "%s%d" % ["+" if e > 0 else "", e]
+			var w := _largura(te, _px(12))
+			var xe := r.end.x - 6.0 - w
+			_raio(Vector2(xe - 7.0 * _z, yb - 5.0 * _z), 5.5 * _z, VERDE if e > 0 else Color(1.0, 0.7, 0.3))
+			draw_string(_fonte, Vector2(xe, yb), te, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12), VERDE if e > 0 else Color(1.0, 0.7, 0.3))
+
+	static func larg_ok(w: float) -> bool:
+		return w >= 96.0
+
+	## O quadro da carta: o nome, o que o prédio faz e os números.
+	func _quadro(k: int, carta: Rect2) -> void:
+		var t: String = VistaDrone.OPCOES[k]
+		var recicla := t == "reciclar"
+		var titulo := "Reciclar" if recicla else ("Coletor" if t == "coletor" else String(Num.PREDIOS[t]["nome"]))
+		var texto: String = VistaDrone.DESCRICOES.get(t, "")
+		var numeros := ""
+		var aviso := ""
+		if recicla:
+			if not vista.selecao.is_empty():
+				numeros = "marcado: %d prédio%s · volta %d de metal" % [vista.selecao.size(), "" if vista.selecao.size() == 1 else "s", vista.volta]
+		elif t == "coletor":
+			numeros = "%d de metal · o módulo imprime em %d s · até %d coletores" % [Num.COLETOR_CUSTO, int(Num.COLETOR_OBRA), Num.COLETORES_MAX]
+		else:
+			var d: Dictionary = Num.PREDIOS[t]
+			numeros = "%d de metal" % int(d["custo"])
+			var e := int(d.get("energia", 0))
+			if e != 0:
+				numeros += " · energia %s%d" % ["+" if e > 0 else "", e]
+			numeros += " · vida %d · %d×%d · obra %d s" % [int(d["vida"]), d["tam"].x, d["tam"].y, int(d["obra"])]
+			if int(d.get("ruido", 0)) >= 2:
+				numeros += " · barulho"
+			if vista.fechada(k):
+				aviso = "pede o projeto %s na pesquisa" % String(Num.PROJETOS[String(d["projeto"])]["titulo"])
+			elif int(d["custo"]) > vista.partida.metal:
+				aviso = "falta metal"
+		var w := 360.0 * _z
+		var alto_texto := _fonte.get_multiline_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(13)).y
+		var h := (34.0 + (22.0 if numeros != "" else 0.0) + (20.0 if aviso != "" else 0.0)) * _z + alto_texto + 8.0
+		var x := clampf(carta.get_center().x - w * 0.5, 16.0, size.x - w - 16.0)
+		var r := Rect2(Vector2(x, carta.position.y - 30.0 - h), Vector2(w, h))
+		_caixa(r, Color(0.05, 0.07, 0.09, 0.9), LARANJA if recicla else Color(AZUL, 0.6), 1)
+		var y := r.position.y + 24.0 * _z
+		draw_string(_fonte, Vector2(r.position.x + 12, y), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(18), Color(1, 1, 1, 0.97))
+		y += 8.0 * _z
+		draw_multiline_string(_fonte, Vector2(r.position.x + 12, y + 13.0 * _z), texto, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(13), -1, Color(0.85, 0.92, 1.0, 0.85))
+		y += alto_texto
+		if numeros != "":
+			y += 20.0 * _z
+			draw_string(_fonte, Vector2(r.position.x + 12, y), numeros, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, mini(_px(12), _cabe_em(numeros, w - 24.0, 12)),
+				Color(1.0, 0.78, 0.45) if recicla else Color(0.7, 0.88, 1.0, 0.9))
+		if aviso != "":
+			y += 20.0 * _z
+			draw_string(_fonte, Vector2(r.position.x + 12, y), aviso, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(12), Color(1.0, 0.5, 0.38))
+
+	## Os ícones, desenhados: o hexágono do metal, o raio da energia, o cadeado e as setas da reciclagem.
+	func _metal(c: Vector2, r: float) -> void:
+		var pts := PackedVector2Array()
+		for i in 6:
+			var a := TAU * i / 6.0 + PI / 6.0
+			pts.append(c + Vector2(cos(a), sin(a)) * r)
+		draw_colored_polygon(pts, Color(0.55, 0.75, 0.95, 0.95))
+
+	func _raio(c: Vector2, r: float, cor: Color) -> void:
+		var pts := PackedVector2Array([c + Vector2(0.25, -1.0) * r, c + Vector2(-0.55, 0.15) * r, c + Vector2(-0.05, 0.15) * r,
+			c + Vector2(-0.3, 1.0) * r, c + Vector2(0.55, -0.2) * r, c + Vector2(0.05, -0.2) * r])
+		draw_colored_polygon(pts, cor)
+
+	func _cadeado(c: Vector2, r: float) -> void:
+		var cor := Color(1.0, 0.75, 0.6, 0.9)
+		draw_arc(c + Vector2(0, -r * 0.35), r * 0.6, PI, TAU, 12, cor, maxf(2.0, r * 0.22))
+		draw_rect(Rect2(c + Vector2(-r, -r * 0.35), Vector2(r * 2.0, r * 1.5)), cor)
+
+	func _icone_reciclar(c: Vector2, r: float, cor: Color) -> void:
+		for lado in [0.0, PI]:
+			var a0: float = lado + 0.35
+			var a1: float = lado + PI - 0.35
+			draw_arc(c, r, a0, a1, 18, cor, maxf(3.0, r * 0.16), true)
+			var ponta := c + Vector2(cos(a1), sin(a1)) * r
+			var tangente := Vector2(-sin(a1), cos(a1))
+			var fora := Vector2(cos(a1), sin(a1))
+			draw_colored_polygon(PackedVector2Array([ponta + tangente * r * 0.32, ponta - fora * r * 0.26, ponta + fora * r * 0.26]), cor)

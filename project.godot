@@ -26,6 +26,7 @@ window/stretch/aspect="expand"
 3d_physics/layer_1="terreno"
 3d_physics/layer_2="arvores"
 3d_physics/layer_3="armadura"
+3d_physics/layer_4="coletores"
 
 [physics]
 

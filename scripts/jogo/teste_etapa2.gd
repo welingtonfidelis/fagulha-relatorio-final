@@ -110,6 +110,7 @@ func rodar(jogo: Jogo) -> void:
 	await _segundos(1.0)
 	print("TESTE ETAPA 2")
 	await _energia()
+	await _reciclar()
 	await _escaner()
 	await _relatorios()
 	await _geotermico()
@@ -177,6 +178,52 @@ func _energia() -> void:
 	_ok(t3.tiros > tiros0, "a torre que voltou à rede não atirou")
 	sim.limpar()
 	print("  energia: %d/%d; a torre de longe parada sem o poste, %d tiros com ele" % [b.energia_prod, b.energia_cons, t3.tiros - tiros0])
+
+
+# ---------------------------------------------------------------- a reciclagem (doc §33)
+
+## A reciclagem pela visão do drone: o módulo não entra; um retângulo pega dois painéis, um deles mordido; o metal
+## volta pela regra (metade, menos o estrago) e eles saem da base na hora, e da cena logo depois.
+func _reciclar() -> void:
+	var b := j.base
+	var d := j.drone
+	var p1 := _por("painel", m + Vector2i(-14, 12))
+	var p2 := _por("painel", m + Vector2i(-11, 12))
+	if p1 == null or p2 == null:
+		return
+	j.enxame.sim.definir_vida_estrutura(p2.estr_id, p2.vida_max * 0.5)
+	await _segundos(0.3)
+	_ok(b.volta_de(p1) == roundi(p1.custo * Num.DEMOLIR_VOLTA), "o painel inteiro não devolve a metade: %d" % b.volta_de(p1))
+	_ok(b.volta_de(p2) < b.volta_de(p1), "o painel mordido devolve como novo: %d" % b.volta_de(p2))
+	d.abrir()
+	d.usando_mouse = false
+	d.escolha = VistaDrone.OPCOES.find("reciclar")
+	# o módulo sob o cursor: nada marcado
+	d.foco = b.modulo.centro()
+	d._cursor()
+	d._previa()
+	_ok(d.selecao.is_empty() and d.motivo == "o módulo não se recicla", "o módulo entrou na reciclagem (%d, '%s')" % [d.selecao.size(), d.motivo])
+	# o retângulo dos dois painéis
+	var de := Vector2i(mini(p1.cel.x, p2.cel.x), mini(p1.cel.y, p2.cel.y))
+	var ate := Vector2i(maxi(p1.cel.x + p1.tam.x, p2.cel.x + p2.tam.x) - 1, maxi(p1.cel.y + p1.tam.y, p2.cel.y + p2.tam.y) - 1)
+	d.recicla_de = de
+	d.foco = b.meio(ate, Vector2i.ONE)
+	d._cursor()
+	d._previa()
+	var tipos := d.selecao.map(func(p: Predio) -> String: return p.tipo)
+	_ok(d.selecao.size() == 2 and d.selecao.has(p1) and d.selecao.has(p2), "o retângulo marcou %s" % [tipos])
+	var esperado := b.volta_de(p1) + b.volta_de(p2)
+	_ok(d.volta == esperado, "a reciclagem mostra %d de volta, e devolve %d" % [d.volta, esperado])
+	var metal0 := j.partida.metal
+	d._soltar()
+	_ok(j.partida.metal == metal0 + esperado, "o metal foi de %d a %d (esperava +%d)" % [metal0, j.partida.metal, esperado])
+	_ok(not b.predios.has(p1) and not b.predios.has(p2) and b.predio_em(p1.cel) == null, "os painéis reciclados continuam na base")
+	_ok(d.flutuantes.size() == 2, "o metal que volta não subiu dos dois painéis (%d)" % d.flutuantes.size())
+	d.fechar()
+	Engine.time_scale = ACELERA
+	await _real(1.3)
+	_ok(not is_instance_valid(p1) and not is_instance_valid(p2), "os painéis reciclados não saíram da cena")
+	print("  reciclagem: 2 painéis, um mordido, +%d de metal; o módulo fica" % esperado)
 
 
 # ---------------------------------------------------------------- o escâner

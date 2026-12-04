@@ -38,7 +38,7 @@ static func escaner_alcance() -> float:
 	return float(Num.ESCANER_ALCANCE[nivel("sensores")])
 
 
-## A bússola dos lugares (o segundo nível dos sensores).
+## Os sensores 2: todos os lugares não lidos na bússola do alto, não só os de perto (doc §36).
 static func bussola() -> bool:
 	return nivel("sensores") >= 2
 

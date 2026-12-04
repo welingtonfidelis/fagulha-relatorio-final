@@ -14,6 +14,7 @@ static var canto := true  # o fps, o estado e o bloco livre no alto à esquerda 
 var alvo: Armadura
 var tiro: Tiro  # para o colchete da mira assistida, os losangos dos mísseis, a carga e a rajada
 var _fonte: Font
+static var aviso_y := 90.0  # a altura do aviso no alto (a partida o desce para baixo da bússola)
 var _aviso := ""
 var _aviso_sub := ""
 var _aviso_t := 0.0
@@ -196,7 +197,7 @@ func _desenhar_aviso() -> void:
 		return
 	var a := clampf(_aviso_t / 0.5, 0.0, 1.0)
 	var w := _fonte.get_string_size(_aviso, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-	_texto(Vector2(size.x * 0.5 - w * 0.5, 90.0), _aviso, 24, Color(LARANJA, a))
+	_texto(Vector2(size.x * 0.5 - w * 0.5, aviso_y), _aviso, 24, Color(LARANJA, a))
 	if _aviso_sub != "":
 		var ws := _fonte.get_string_size(_aviso_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		_texto(Vector2(size.x * 0.5 - ws * 0.5, 114.0), _aviso_sub, 15, Color(1, 1, 1, 0.8 * a))
+		_texto(Vector2(size.x * 0.5 - ws * 0.5, aviso_y + 24.0), _aviso_sub, 15, Color(1, 1, 1, 0.8 * a))

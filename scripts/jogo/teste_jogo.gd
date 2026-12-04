@@ -5,7 +5,7 @@ extends Node
 ## sozinha. Confere que os ciclos fecham, o módulo aguenta, o metal chega, as torres atiram, as três espécies
 ## aparecem, o robô cai e volta, a visão do drone abre e fecha, e que a derrota volta ao começo da última calma.
 ## No fim: "JOGO OK" (código 0) ou a lista do que falhou (código 1).
-## `fotografar` (`--foto-jogo`, com janela) usa a mesma base: a horda no muro e a visão do drone.
+## `fotografar` (`--foto-jogo`, com janela) usa a mesma base: a horda no muro, a bússola e a visão do drone.
 
 const CICLOS := 5
 const LIMITE := 2400.0  # segundos de jogo: passou disso, travou em algum lugar
@@ -224,6 +224,14 @@ func fotografar(jogo: Jogo) -> void:
 		await get_tree().process_frame
 	await j.foto("jogo_espera")
 	j.drone.fechar()
+	# a bússola (doc §36): o robô a 16 m do módulo, olhando para sudoeste; a casa fica à direita, a horda à esquerda
+	var ao_lado := j.base.modulo.centro() + Vector3(16, 0, 0)
+	ao_lado.y = j.base.altura(ao_lado.x, ao_lado.z) + 0.2
+	j.armadura.teleportar(ao_lado, Armadura.Estado.CHAO)
+	j.camera.yaw = PI * 0.75
+	for i in 40:
+		await get_tree().process_frame
+	await j.foto("jogo_bussola")
 	Engine.time_scale = ACELERA
 	var muro := j.base.modulo.centro() + Vector3(0, 0, ANEL * Num.CELULA)
 	t0 = Time.get_ticks_msec()

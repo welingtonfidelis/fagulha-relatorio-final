@@ -2,8 +2,9 @@ class_name Predio
 extends Node3D
 ## Um prédio da base (doc §8.2): o módulo, o muro (uma célula de 2 m), o portão, a torre leve e o extrator
 ## (Etapa 1); o painel solar, o poste, o gerador geotérmico, o digestor, a antena, o cilindro de montagem e a
-## Forja (Etapa 2). O desenho é provisório, feito de peças simples por código (a arte é da Etapa 7). A vida mora
-## no enxame (C++), que morde: aqui ela só é lida para mostrar o estrago. O `fator` é o da rede de energia (a
+## Forja (Etapa 2). O desenho é feito de peças por código, com o acabamento da §32 (`Acabamento`: placas, poeira
+## do planeta, estrago queimando). A vida mora no enxame (C++), que morde: aqui ela só é lida para mostrar o
+## estrago. O `fator` é o da rede de energia (a
 ## `Base` dá): a torre atira e o extrator tira metal nesse ritmo; sem rede, param.
 ##
 ## Em obra, o prédio aparece como um holograma que sobe; o drone construtor (`Base`) chama `avancar`. Pronto,
@@ -12,6 +13,12 @@ extends Node3D
 signal caiu(p: Predio)
 
 const COR_TORRE := Color(1.0, 0.62, 0.28)
+# as cores da base (doc §32)
+const BRANCO := Color(0.8, 0.81, 0.82)
+const CINZA := Color(0.5, 0.51, 0.52)
+const GRAFITE := Color(0.2, 0.205, 0.215)
+const CONCRETO := Color(0.42, 0.41, 0.39)
+const LAMPADA := Color(1.0, 0.86, 0.62)
 
 var tipo := ""
 var cel := Vector2i.ZERO  # a célula do canto (menor x, menor z)
@@ -50,10 +57,17 @@ var _corpo: StaticBody3D
 var _porta: Node3D
 var _porta_corpo: StaticBody3D
 var _broca: Node3D
-var _minerio: MeshInstance3D
+var _minerio: Node3D
+var _cabecote: Node3D  # o extrator: a cabeça da broca, que desce furando e sobe
+var _ciclo := 0.0
+var _farol_ext: StandardMaterial3D
+var _poeira_ext: CPUParticles3D
+var _fumaca_ext: CPUParticles3D
+var _estoque_visto := -1
 var _farol: OmniLight3D
-var _mats: Array[StandardMaterial3D] = []  # os do corpo, que escurecem com o estrago
-var _cores: Array[Color] = []
+var _mats: Array[ShaderMaterial] = []  # os do corpo, que queimam com o estrago
+var _canos: Array[Node3D] = []  # a torre: os dois canos, que recuam no tiro
+var _sinal: StandardMaterial3D  # o portão: verde aberto, vermelho fechado
 var _holo: StandardMaterial3D
 var _caido_t := 0.0
 var _t := 0.0
@@ -63,6 +77,8 @@ var _lampada: StandardMaterial3D  # o poste
 var _janela: StandardMaterial3D  # o digestor
 var _boca_forja: StandardMaterial3D
 var _sem_energia: OmniLight3D  # pisca vermelho no prédio parado por falta de rede
+var miniatura := false  # a miniatura do menu do drone (doc §33): sem base, sem interior, o muro em linha
+var _reciclado := 0.0  # o drone desmontando (doc §33): o tempo da animação, em segundos de verdade
 
 
 ## Monta o prédio parado, em obra (ou pronto, com `pronto_ja`). `cel` e `tam` já vêm girados.
@@ -107,6 +123,7 @@ func montar(tipo_: String, cel_: Vector2i, tam_: Vector2i, base_: Base, pronto_j
 			_cilindro_montagem()
 		"forja":
 			_forja()
+	_juntar_pecas()
 	if int(d.get("energia", 0)) < 0:
 		_sem_energia = OmniLight3D.new()
 		_sem_energia.light_color = Color(1.0, 0.15, 0.1)
@@ -166,6 +183,13 @@ func concluir() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _reciclado > 0.0:
+		_reciclado += delta / maxf(Engine.time_scale, 0.05)
+		var k := clampf(_reciclado / 0.7, 0.0, 1.0)
+		_visual.scale = Vector3(1.0 - 0.2 * k, lerpf(1.0, 0.02, k * k), 1.0 - 0.2 * k)
+		if _reciclado >= 1.0:
+			queue_free()
+		return
 	if caido:
 		_caido_t += delta
 		_visual.position.y = -minf(_caido_t * 0.4, 1.2)
@@ -184,6 +208,8 @@ func _process(delta: float) -> void:
 	match tipo:
 		"torre":
 			_atirar(delta)
+			for c in _canos:
+				c.position.z = move_toward(c.position.z, 0.0, delta * 1.4)
 		"extrator":
 			_extrair(delta)
 		"digestor":
@@ -206,6 +232,10 @@ func _process(delta: float) -> void:
 		"portao":
 			_porta.position.y = move_toward(_porta.position.y, -2.9 if aberto else 0.0, delta * 3.0)
 			_porta_corpo.collision_layer = 0 if aberto else 1
+			var cor_sinal := Color(0.3, 1.0, 0.45) if aberto else Color(1.0, 0.2, 0.12)
+			if fmod(_t, 1.0) < 0.5 and absf(_porta.position.y + (2.9 if aberto else 0.0)) > 0.05:
+				cor_sinal = Color(1.0, 0.6, 0.1)  # mexendo: pisca laranja
+			_sinal.emission = cor_sinal
 		"modulo":
 			_farol.light_energy = 2.0 if fmod(_t, 1.6) < 0.2 else 0.0
 
@@ -233,7 +263,7 @@ func cair() -> void:
 	if _porta_corpo:
 		_porta_corpo.collision_layer = 0
 	for m in _mats:
-		m.albedo_color = Color(0.12, 0.11, 0.1)
+		m.set_shader_parameter("queimado", 1.0)
 	_visual.rotation = Vector3(randf_range(-0.12, 0.12), 0.0, randf_range(-0.12, 0.12))
 	_visual.scale.y = 0.35
 	EfeitosTiro.estouro(get_parent(), global_position + Vector3(0, 1.0, 0), 1.5 + tam.x * 0.5)
@@ -242,17 +272,60 @@ func cair() -> void:
 
 
 ## Desmontado pelo jogador: some sem entulho.
+## Reciclado (doc §33): o prédio já saiu da grade, da rede e do enxame; aqui o corpo fica laranja, solta faíscas e
+## afunda em menos de um segundo (de verdade, mesmo com o tempo lento da visão do drone).
 func desmontar() -> void:
 	caido = true
-	queue_free()
+	_reciclado = 0.001
+	_corpo.collision_layer = 0
+	_corpo.process_mode = Node.PROCESS_MODE_DISABLED
+	if _sem_energia:
+		_sem_energia.visible = false
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.55, 0.15, 0.4)
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.5, 0.12)
+	m.emission_energy_multiplier = 1.2
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_sobre(_visual, m)
+	var f := CPUParticles3D.new()
+	f.amount = 24 + 12 * tam.x * tam.y
+	f.one_shot = true
+	f.explosiveness = 0.7
+	f.lifetime = 0.9
+	f.speed_scale = 1.0 / maxf(Engine.time_scale, 0.05)
+	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	f.emission_box_extents = Vector3(tam.x * Num.CELULA * 0.45, 1.2, tam.y * Num.CELULA * 0.45)
+	f.position.y = 1.4
+	f.direction = Vector3.UP
+	f.spread = 35.0
+	f.initial_velocity_min = 2.5
+	f.initial_velocity_max = 6.0
+	f.gravity = Vector3(0, -9.0, 0)
+	f.scale_amount_min = 0.6
+	f.scale_amount_max = 1.3
+	var faisca := BoxMesh.new()
+	faisca.size = Vector3(0.07, 0.07, 0.07)
+	faisca.material = Acabamento.luz(Color(1.0, 0.62, 0.2), 3.0)
+	f.mesh = faisca
+	add_child(f)
+	f.emitting = true
 
 
-## Com o estrago o corpo escurece e treme um pouco.
+## A marca da reciclagem na visão do drone (doc §33): um material por cima do corpo todo (null tira).
+func realcar(mat: Material) -> void:
+	if caido or _visual == null:
+		return
+	_sobre(_visual, mat if mat else _holo)
+
+
+## Com o estrago o corpo queima em manchas e entorta um pouco.
 func _estrago() -> void:
 	var f := clampf(vida / vida_max, 0.0, 1.0)
-	var escuro := 1.0 - 0.55 * smoothstep(0.8, 0.1, f)
-	for k in _mats.size():
-		_mats[k].albedo_color = _cores[k] * escuro
+	var e := smoothstep(0.97, 0.08, f)
+	for m in _mats:
+		m.set_shader_parameter("estrago", e)
 	_visual.rotation.z = (1.0 - f) * 0.04 * sin(float(cel.x * 7 + cel.y * 3))
 
 
@@ -274,6 +347,8 @@ func _atirar(delta: float) -> void:
 	var r: Dictionary = sim.segmento(boca, alvo + dir * 1.5, 0.2, Num.TORRE_DANO)
 	var fim: Vector3 = r.get("ponto", alvo)
 	EfeitosTiro.risco(get_parent(), boca, fim, COR_TORRE, 0.6)
+	if not _canos.is_empty():
+		_canos[tiros % _canos.size()].position.z = -0.14
 	if r.has("ponto") and tiros % 2 == 0:
 		EfeitosTiro.impacto_laser(get_parent(), fim, COR_TORRE, 0.5)
 	tiros += 1
@@ -287,12 +362,26 @@ func _atirar(delta: float) -> void:
 func _extrair(delta: float) -> void:
 	var estoque := int(jazida.get("estoque", 0))
 	var cheio := deposito >= Num.EXTRATOR_DEPOSITO
-	if estoque > 0 and not cheio and fator > 0.0:
+	var trabalha := estoque > 0 and not cheio and fator > 0.0
+	if trabalha:
 		var antes := floori(deposito)
 		deposito = minf(Num.EXTRATOR_DEPOSITO, deposito + Num.EXTRATOR_RITMO * fator * delta)
 		jazida["estoque"] = maxi(0, estoque - (floori(deposito) - antes))
-		_broca.rotation.y += delta * 6.0 * fator
-	_minerio.scale = Vector3.ONE * lerpf(0.2, 1.0, deposito / Num.EXTRATOR_DEPOSITO)
+		_broca.rotation.y += delta * 7.0 * fator
+		_ciclo = fmod(_ciclo + delta * fator / 16.0, 1.0)
+	# a cabeça desce furando em 90% do ciclo e sobe depressa no resto; trabalhando, bate
+	var desce := smoothstep(0.0, 0.9, _ciclo) if _ciclo < 0.9 else 1.0 - (_ciclo - 0.9) / 0.1
+	_cabecote.position.y = lerpf(5.1, 1.75, desce) + (0.045 * sin(_t * 38.0) if trabalha else 0.0)
+	_poeira_ext.emitting = trabalha
+	_fumaca_ext.emitting = trabalha
+	_farol_ext.emission_energy_multiplier = 3.0 if (trabalha and fmod(_t, 0.9) < 0.45) else (0.25 if trabalha else 0.0)
+	var f := deposito / Num.EXTRATOR_DEPOSITO
+	_minerio.visible = deposito >= 1.0
+	_minerio.position.y = lerpf(0.62, 1.12, f)
+	var e := int(jazida.get("estoque", 0))
+	if e != _estoque_visto and base:
+		_estoque_visto = e
+		base.ajustar_jazida(jazida)
 
 
 # ---------------------------------------------------------------- desenho
@@ -309,11 +398,18 @@ func _mat(cor: Color, metal := 0.3, aspero := 0.6, brilho := Color(0, 0, 0)) -> 
 	return m
 
 
-## Um material do corpo: escurece com o estrago.
-func _mat_corpo(cor: Color, metal := 0.3, aspero := 0.6) -> StandardMaterial3D:
-	var m := _mat(cor, metal, aspero)
+## Um material do corpo (doc §32): placas de `placa` metros (0 nas peças redondas), poeira do planeta embaixo, e
+## queima com o estrago.
+func _mat_corpo(cor: Color, metal := 0.3, aspero := 0.6, placa := 1.0) -> ShaderMaterial:
+	var m := Acabamento.chapa(cor, metal, aspero, placa, global_position.y if is_inside_tree() else 0.0)
 	_mats.append(m)
-	_cores.append(cor)
+	return m
+
+
+## As listras de aviso, que também queimam.
+func _mat_listras() -> ShaderMaterial:
+	var m := Acabamento.listras(global_position.y if is_inside_tree() else 0.0)
+	_mats.append(m)
 	return m
 
 
@@ -327,19 +423,36 @@ func _peca(malha: Mesh, mat: Material, pos: Vector3, pai: Node3D = null, rot := 
 	return mi
 
 
-func _caixa(t: Vector3) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = t
-	return b
+## Uma caixa com as quinas chanfradas (`k` metros), repartida entre os prédios iguais.
+func _caixa(t: Vector3, k := 0.05) -> Mesh:
+	return Acabamento.caixa(t, k)
 
 
 func _cilindro(r_cima: float, r_baixo: float, h: float, lados := 16) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = r_cima
-	c.bottom_radius = r_baixo
-	c.height = h
-	c.radial_segments = lados
-	return c
+	return Acabamento.cilindro(r_cima, r_baixo, h, lados)
+
+
+## Uma viga de `de` até `ate`, de grossura `g`.
+func _viga(de: Vector3, ate: Vector3, g: float, mat: Material, pai: Node3D = null) -> MeshInstance3D:
+	var d := ate - de
+	var mi := _peca(_caixa(Vector3(g, d.length(), g), g * 0.2), mat, (de + ate) * 0.5, pai)
+	mi.basis = Basis(Quaternion(Vector3.UP, d.normalized()))
+	return mi
+
+
+## Um cano redondo de `de` até `ate`.
+func _cano(de: Vector3, ate: Vector3, r: float, mat: Material, pai: Node3D = null) -> MeshInstance3D:
+	var d := ate - de
+	var mi := _peca(_cilindro(r, r, d.length(), 10), mat, (de + ate) * 0.5, pai)
+	mi.basis = Basis(Quaternion(Vector3.UP, d.normalized()))
+	return mi
+
+
+## Uma luzinha acesa (sem luz de verdade: só brilha).
+func _luzinha(pos: Vector3, cor: Color, tam := 0.14, pai: Node3D = null) -> StandardMaterial3D:
+	var m := Acabamento.luz(cor, 2.2, cor * 0.4)
+	_peca(_caixa(Vector3(tam, tam * 0.6, tam), tam * 0.2), m, pos, pai)
+	return m
 
 
 func _colisao(forma: Shape3D, pos: Vector3, corpo: StaticBody3D = null) -> void:
@@ -355,6 +468,62 @@ func _caixa_colisao(t: Vector3, pos: Vector3, corpo: StaticBody3D = null) -> voi
 	_colisao(b, pos, corpo)
 
 
+static var _formas := {}  # a casca convexa de cada malha: as peças repetem muito as mesmas malhas
+
+## A colisão do jeito da peça `mi` (doc §36): a casca convexa da malha dela, no mesmo lugar. Vai nas partes que o
+## robô toca (o corpo, as sapatas, as pernas, a rampa, as chaminés); as miudezas (parafusos, luzes, canos finos)
+## ficam sem, para o robô não enganchar nelas.
+func _solido(mi: MeshInstance3D) -> MeshInstance3D:
+	var chave := mi.mesh.get_instance_id()
+	var forma: Shape3D = _formas.get(chave)
+	if forma == null:
+		forma = mi.mesh.create_convex_shape(true, mi.mesh is SphereMesh)
+		_formas[chave] = forma
+	var t := mi.transform
+	var n := mi.get_parent()
+	while n != null and n != _visual:
+		t = (n as Node3D).transform * t
+		n = n.get_parent()
+	var cs := CollisionShape3D.new()
+	cs.shape = forma
+	cs.transform = t
+	_corpo.add_child(cs)
+	return mi
+
+
+## O piso do portão (doc §36): a laje e as duas rampas. A altura dele no ponto (x, z) do mundo, ou -INF fora.
+## Os coletores andam por ela (o robô tem a colisão).
+const PISO_TOPO := 0.3  # o alto da laje
+const RAMPA := 0.6  # o comprimento de cada rampa
+const RAMPA_PE := -0.1  # onde a rampa encontra o chão (um pouco enterrada)
+
+func piso(x: float, z: float) -> float:
+	if tipo != "portao" or caido:
+		return -INF
+	var largo := tam.x > tam.y
+	var comp := float(maxi(tam.x, tam.y)) * Num.CELULA
+	var dx := x - global_position.x
+	var dz := z - global_position.z
+	var ao_longo := dx if largo else dz
+	var atravessa := absf(dz if largo else dx)
+	if absf(ao_longo) > comp * 0.5 or atravessa > 1.0 + RAMPA:
+		return -INF
+	var y := PISO_TOPO if atravessa <= 1.0 else lerpf(PISO_TOPO, RAMPA_PE, (atravessa - 1.0) / RAMPA)
+	return global_position.y + y
+
+
+## Junta as peças paradas (doc §32): as do corpo numa malha por material, e dentro de cada parte que mexe (a
+## cabeça da torre, a folha do portão, a broca, o prato da antena...) as que mexem junto com ela.
+func _juntar_pecas() -> void:
+	var mexem: Array = [_cabeca, _boca, _porta, _broca, _minerio, _cabecote, _prato, _feixe]
+	mexem.append_array(_canos)
+	mexem = mexem.filter(func(n: Node) -> bool: return n != null)
+	Acabamento.juntar(_visual, mexem)
+	for m: Node in mexem:
+		if m.get_class() == "Node3D":
+			Acabamento.juntar(m as Node3D, mexem)
+
+
 ## Põe (ou tira, com null) um material por cima de todas as malhas.
 func _sobre(no: Node, mat: Material) -> void:
 	for f in no.get_children():
@@ -363,29 +532,67 @@ func _sobre(no: Node, mat: Material) -> void:
 		_sobre(f, mat)
 
 
-## O módulo de pouso: 8 m de lado, com pernas, o corpo branco com uma faixa laranja, a antena e a porta para o
-## sul (+Z), de onde saem o robô e os coletores.
+## O módulo de pouso: 8 m de lado. O corpo branco em placas sobre a saia escura, a faixa laranja, a fileira de
+## janelas, a cúpula com a escotilha, quatro pernas de pouso com amortecedor, dois tanques, os blocos de manobra,
+## o mastro com o prato e o farol, e a porta com a rampa para o sul (+Z), de onde saem o robô e os coletores.
 func _modulo() -> void:
-	var branco := _mat_corpo(Color(0.78, 0.79, 0.8), 0.55, 0.35)
-	var escuro := _mat_corpo(Color(0.2, 0.21, 0.23), 0.6, 0.45)
-	var laranja := _mat(Color(0.95, 0.45, 0.12), 0.2, 0.5, Color(0.9, 0.35, 0.05))
-	_peca(_cilindro(3.7, 3.9, 0.6), escuro, Vector3(0, 0.3, 0))
-	_peca(_cilindro(2.9, 3.5, 4.4), branco, Vector3(0, 2.8, 0))
-	_peca(_cilindro(3.52, 3.52, 0.28, 24), laranja, Vector3(0, 1.4, 0))
-	_peca(_cilindro(0.9, 2.9, 1.6), branco, Vector3(0, 5.8, 0))
-	_peca(_cilindro(0.05, 0.05, 3.2, 6), escuro, Vector3(0.5, 8.0, 0))
-	var prato := SphereMesh.new()
-	prato.radius = 0.5
-	prato.height = 0.35
-	_peca(prato, branco, Vector3(-0.6, 7.0, 0.3), null, Vector3(0.6, 0, 0.3))
+	var branco := _mat_corpo(BRANCO, 0.5, 0.38, 1.4)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.45, 0.0)
+	var cinza := _mat_corpo(CINZA, 0.6, 0.4, 0.0)
+	var laranja := _mat(Acabamento.LARANJA, 0.2, 0.5, Color(0.9, 0.35, 0.05))
+	_solido(_peca(_cilindro(3.7, 3.95, 1.0, 24), escuro, Vector3(0, 0.2, 0)))
+	_solido(_peca(_cilindro(3.0, 3.45, 4.4, 28), branco, Vector3(0, 2.9, 0)))
+	_peca(_cilindro(3.47, 3.47, 0.3, 32), laranja, Vector3(0, 1.4, 0))
+	_peca(_cilindro(3.19, 3.21, 0.2, 32), Acabamento.luz(Color(0.45, 0.85, 1.0), 1.2, Color(0.05, 0.07, 0.09)), Vector3(0, 3.55, 0))
+	_peca(_cilindro(3.08, 3.08, 0.12, 32), escuro, Vector3(0, 5.05, 0))
+	_solido(_peca(_cilindro(1.0, 3.0, 1.6, 28), branco, Vector3(0, 5.9, 0)))
+	_solido(_peca(_cilindro(1.08, 1.08, 0.3, 20), escuro, Vector3(0, 6.75, 0)))
+	_peca(_cilindro(0.6, 0.7, 0.18, 16), cinza, Vector3(0, 6.98, 0))
+	# os blocos de manobra, com dois bocais cada
+	for k in 4:
+		var a := k * PI * 0.5
+		var fora := Vector3(sin(a), 0, cos(a))
+		var bloco := _peca(_caixa(Vector3(0.6, 0.5, 0.4), 0.06), cinza, fora * 3.05 + Vector3(0, 4.7, 0))
+		bloco.rotation.y = a
+		for s in [-1.0, 1.0]:
+			_peca(_cilindro(0.05, 0.09, 0.16, 8), escuro, Vector3(s * 0.18, 0, 0.26), bloco, Vector3(PI * 0.5, 0, 0))
+	# as pernas: o suporte no corpo, a perna com o amortecedor, a escora e o pé
 	for k in 4:
 		var a := PI * 0.25 + k * PI * 0.5
-		var dir := Vector3(sin(a), 0, cos(a))
-		_peca(_caixa(Vector3(0.35, 3.2, 0.35)), escuro, dir * 3.4 + Vector3(0, 1.3, 0), null, Vector3(0, a, 0) + Vector3(-0.35, 0, 0).rotated(Vector3.UP, a))
-		_peca(_cilindro(0.5, 0.6, 0.2), escuro, dir * 3.8 + Vector3(0, 0.1, 0))
-	# a porta e a rampa, para o sul
-	_peca(_caixa(Vector3(1.8, 2.4, 0.3)), _mat(Color(0.1, 0.1, 0.12), 0.5, 0.4, Color(0.9, 0.5, 0.15) * 0.25), Vector3(0, 1.9, 3.45))
-	_peca(_caixa(Vector3(1.8, 0.15, 2.4)), escuro, Vector3(0, 0.45, 4.3), null, Vector3(0.35, 0, 0))
+		var fora := Vector3(sin(a), 0, cos(a))
+		var lado := Vector3(cos(a), 0, -sin(a))
+		var topo := fora * 3.25 + Vector3(0, 2.6, 0)
+		var pe := fora * 4.15 + Vector3(0, 0.2, 0)
+		_peca(_caixa(Vector3(0.7, 0.6, 0.5), 0.06), escuro, fora * 3.2 + Vector3(0, 2.6, 0), null, Vector3(0, a, 0))
+		_solido(_viga(topo, topo.lerp(pe, 0.55), 0.26, escuro))
+		_solido(_cano(topo.lerp(pe, 0.5), pe + Vector3(0, 0.15, 0), 0.08, cinza))
+		for s in [-1.0, 1.0]:
+			_viga(fora * 3.35 + lado * s * 0.5 + Vector3(0, 0.9, 0), pe + Vector3(0, 0.3, 0), 0.1, escuro)
+		_solido(_peca(_cilindro(0.45, 0.6, 0.18, 14), escuro, pe))
+	# os tanques, entre as pernas de trás
+	for s in [-1.0, 1.0]:
+		var p := Vector3(s * 2.45, 1.75, -2.45)
+		_solido(_peca(_cilindro(0.48, 0.48, 1.7, 14), _mat_corpo(Color(0.86, 0.84, 0.78), 0.3, 0.45, 0.0), p))
+		var tampa := SphereMesh.new()
+		tampa.radius = 0.48
+		tampa.height = 0.5
+		tampa.is_hemisphere = true
+		_peca(tampa, cinza, p + Vector3(0, 0.85, 0))
+		_peca(_cilindro(0.5, 0.5, 0.12, 14), laranja, p + Vector3(0, 0.3, 0))
+	# o mastro, o prato e o farol
+	_solido(_peca(_cilindro(0.05, 0.07, 3.2, 8), escuro, Vector3(0.5, 8.4, 0)))
+	var prato := SphereMesh.new()
+	prato.radius = 0.55
+	prato.height = 0.38
+	prato.is_hemisphere = true
+	_peca(prato, branco, Vector3(-0.55, 7.55, 0.3), null, Vector3(2.4, 0, 0.3))
+	_cano(Vector3(-0.55, 7.25, 0.3), Vector3(0.0, 7.05, 0.0), 0.04, escuro)
+	# a porta com o batente, as luzes dos lados e a rampa listrada
+	_solido(_peca(_caixa(Vector3(2.3, 2.9, 0.4), 0.08), escuro, Vector3(0, 2.0, 3.35)))
+	_peca(_caixa(Vector3(1.7, 2.4, 0.2), 0.04), _mat(Color(0.12, 0.12, 0.14), 0.5, 0.4, Color(0.9, 0.5, 0.15) * 0.25), Vector3(0, 1.9, 3.52))
+	for s in [-1.0, 1.0]:
+		_luzinha(Vector3(s * 1.0, 3.3, 3.58), LAMPADA, 0.16)
+	_solido(_peca(_caixa(Vector3(1.8, 0.15, 2.4), 0.03), _mat_listras(), Vector3(0, 0.45, 4.3), null, Vector3(0.35, 0, 0)))
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(1.0, 0.72, 0.4)
 	luz.light_energy = 1.4
@@ -395,186 +602,416 @@ func _modulo() -> void:
 	_farol = OmniLight3D.new()
 	_farol.light_color = Color(1.0, 0.2, 0.1)
 	_farol.omni_range = 10.0
-	_farol.position = Vector3(0.5, 9.7, 0)
+	_farol.position = Vector3(0.5, 10.1, 0)
 	_visual.add_child(_farol)
-	var cf := CylinderShape3D.new()
-	cf.radius = 3.6
-	cf.height = 6.6
-	_colisao(cf, Vector3(0, 3.3, 0))
+	_luzinha(Vector3(0.5, 10.05, 0), Color(1.0, 0.25, 0.15), 0.12)
 
 
-## Uma célula de muro: um bloco de 2 × 3 × 2 m com tampa. Lado a lado, viram um muro contínuo.
+## O muro que liga com o vizinho (muro, portão ou torre) daquele lado.
+func _liga(d: Vector2i) -> bool:
+	if miniatura:
+		return d.y == 0  # a miniatura do muro: um trecho em linha
+	if base == null:
+		return false
+	var p := base.predio_em(cel + d)
+	return p != null and p != self and not p.caido and (p.tipo == "muro" or p.tipo == "portao" or p.tipo == "torre")
+
+
+## Uma célula de muro (doc §32): a sapata de concreto meio enterrada e, em cima, o painel blindado do trecho reto
+## (com a nervura e o trilho) ou, nas pontas, quinas e a cada quatro células, o pilar com a lâmpada e os braços
+## que encostam nos vizinhos. Lado a lado vira um muro contínuo; `refazer_muro` refaz quando um vizinho chega
+## ou cai.
 func _muro() -> void:
-	var tom := 0.04 * sin(float(cel.x * 13 + cel.y * 7))
-	_peca(_caixa(Vector3(2.0, 2.8, 2.0)), _mat_corpo(Color(0.33 + tom, 0.32 + tom, 0.31 + tom), 0.1, 0.85), Vector3(0, 1.4, 0))
-	_peca(_caixa(Vector3(2.04, 0.22, 2.04)), _mat_corpo(Color(0.5, 0.49, 0.46), 0.3, 0.6), Vector3(0, 2.9, 0))
-	_caixa_colisao(Vector3(2.0, 3.0, 2.0), Vector3(0, 1.5, 0))
+	# um material só por célula, com a cor de cada peça nos vértices (o alfa é a aspereza): juntado, o trecho reto
+	# vira uma malha
+	var corpo := _mat_corpo(Color.WHITE)
+	corpo.set_shader_parameter("cor_vertice", 1.0)
+	var tom := 0.03 * snappedf(sin(float(cel.x * 13 + cel.y * 7)), 0.5)
+	var concreto := Color(CONCRETO.r + tom, CONCRETO.g + tom, CONCRETO.b + tom, 0.92)
+	var placa := Color(0.56, 0.56, 0.54, 0.5)
+	var escuro := Color(GRAFITE.r, GRAFITE.g, GRAFITE.b, 0.45)
+	var nervura := Color(0.42, 0.42, 0.41, 0.52)
+	_solido(_peca(Acabamento.caixa(Vector3(2.0, 1.0, 2.0), 0.04, concreto), corpo, Vector3(0, -0.2, 0)))
+	var l := _liga(Vector2i(1, 0))
+	var o := _liga(Vector2i(-1, 0))
+	var n := _liga(Vector2i(0, -1))
+	var s := _liga(Vector2i(0, 1))
+	var em_x := l and o and not n and not s
+	var em_z := n and s and not l and not o
+	if (em_x or em_z) and posmod(cel.x + cel.y, 4) != 0:
+		var t := Vector3(2.0, 2.5, 1.5) if em_x else Vector3(1.5, 2.5, 2.0)
+		_solido(_peca(Acabamento.caixa(t, 0.05, placa), corpo, Vector3(0, 1.55, 0)))
+		_peca(Acabamento.caixa(Vector3(0.16, 2.3, 1.58) if em_x else Vector3(1.58, 2.3, 0.16), 0.03, nervura), corpo, Vector3(0, 1.45, 0))
+		_solido(_peca(Acabamento.caixa(Vector3(2.0, 0.18, 1.7) if em_x else Vector3(1.7, 0.18, 2.0), 0.03, escuro), corpo, Vector3(0, 2.86, 0)))
+		return
+	_solido(_peca(Acabamento.caixa(Vector3(1.8, 3.0, 1.8), 0.09, placa), corpo, Vector3(0, 1.8, 0)))
+	_solido(_peca(Acabamento.caixa(Vector3(1.95, 0.2, 1.95), 0.05, escuro), corpo, Vector3(0, 3.35, 0)))
+	_peca(Acabamento.caixa(Vector3(1.86, 0.3, 1.86), 0.03, escuro), corpo, Vector3(0, 0.55, 0))
+	_luzinha(Vector3(0, 3.5, 0), LAMPADA, 0.32)
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if not _liga(d):
+			continue
+		var x := d.x != 0
+		_solido(_peca(Acabamento.caixa(Vector3(0.12, 2.5, 1.5) if x else Vector3(1.5, 2.5, 0.12), 0.01, placa), corpo, Vector3(d.x, 0, d.y) * 0.95 + Vector3(0, 1.55, 0)))
+		_peca(Acabamento.caixa(Vector3(0.12, 0.18, 1.7) if x else Vector3(1.7, 0.18, 0.12), 0.01, escuro), corpo, Vector3(d.x, 0, d.y) * 0.95 + Vector3(0, 2.86, 0))
 
 
-## O portão: dois pilares e uma folha que desce no chão para abrir. 6 m de largura.
+## Refaz o desenho do muro com os vizinhos de agora (um vizinho chegou ou caiu).
+func refazer_muro() -> void:
+	if tipo != "muro" or caido:
+		return
+	for f in _visual.get_children():
+		f.free()
+	for f in _corpo.get_children():
+		f.free()
+	_mats.clear()
+	_muro()
+	_juntar_pecas()
+	if _holo:
+		_sobre(_visual, _holo)
+	if pronto:
+		_estrago()
+
+
+## O portão: dois pilares com a lâmpada de sinal (verde aberto, vermelho fechado, laranja mexendo), a viga de
+## cima listrada, os trilhos e a folha blindada que desce no chão para abrir. 6 m de largura.
 func _portao() -> void:
 	var largo := tam.x > tam.y
 	var comp := float(maxi(tam.x, tam.y)) * Num.CELULA
 	var ao_longo := Vector3(1, 0, 0) if largo else Vector3(0, 0, 1)
-	var pilar := _mat_corpo(Color(0.3, 0.31, 0.33), 0.4, 0.6)
-	var t_pilar := Vector3(0.8, 3.6, 2.0) if largo else Vector3(2.0, 3.6, 0.8)
+	var pilar := _mat_corpo(Color(0.52, 0.52, 0.5), 0.45, 0.5, 1.0)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.45, 0.0)
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	var gira := Vector3(0, 0, 0) if largo else Vector3(0, PI * 0.5, 0)
+	_solido(_peca(_caixa(Vector3(comp, 1.0, 2.0), 0.04), concreto, Vector3(0, -0.2, 0), null, gira))
+	# as rampas dos dois lados da laje (doc §36): o robô e os coletores sobem nela sem bater no degrau
 	for s in [-1.0, 1.0]:
-		var p: Vector3 = ao_longo * (comp * 0.5 - 0.4) * s + Vector3(0, 1.8, 0)
-		_peca(_caixa(t_pilar), pilar, p)
-		_peca(_caixa(t_pilar * Vector3(1.1, 0.06, 1.1)), _mat(Color(0.95, 0.45, 0.12), 0.2, 0.5, Color(0.9, 0.35, 0.05)), p + Vector3(0, 1.85, 0))
-		_caixa_colisao(t_pilar, p)
+		var rampa := PrismMesh.new()
+		rampa.size = Vector3(RAMPA, PISO_TOPO - RAMPA_PE, comp)
+		rampa.left_to_right = 0.0 if s > 0.0 else 1.0  # o lado em pé encosta na laje
+		var onde := Basis(Vector3.UP, gira.y) * Vector3(0, (PISO_TOPO + RAMPA_PE) * 0.5, s * (1.0 + RAMPA * 0.5))
+		_solido(_peca(rampa, concreto, onde, null, Vector3(0, gira.y - PI * 0.5, 0)))
+	_sinal = Acabamento.luz(Color(0.3, 1.0, 0.45), 2.4, Color(0.1, 0.1, 0.1))
+	for s in [-1.0, 1.0]:
+		var p: Vector3 = ao_longo * (comp * 0.5 - 0.5) * s
+		_solido(_peca(_caixa(Vector3(1.0, 3.8, 1.9), 0.09), pilar, p + Vector3(0, 2.2, 0), null, gira))
+		_solido(_peca(_caixa(Vector3(1.1, 0.22, 2.0), 0.05), escuro, p + Vector3(0, 4.2, 0), null, gira))
+		_peca(_caixa(Vector3(0.12, 3.0, 0.5), 0.02), escuro, p - ao_longo * s * 0.52 + Vector3(0, 1.7, 0), null, gira)
+		_peca(_caixa(Vector3(0.3, 0.3, 0.3), 0.05), _sinal, p + Vector3(0, 4.45, 0))
+	_solido(_peca(_caixa(Vector3(comp - 2.0, 0.45, 1.3), 0.04), _mat_listras(), Vector3(0, 3.95, 0), null, gira))
 	_porta = Node3D.new()
 	_visual.add_child(_porta)
-	var t_folha := Vector3(comp - 1.6, 2.8, 0.4) if largo else Vector3(0.4, 2.8, comp - 1.6)
-	_peca(_caixa(t_folha), _mat_corpo(Color(0.45, 0.42, 0.36), 0.5, 0.5), Vector3(0, 1.4, 0), _porta)
-	var faixa := t_folha * Vector3(1.0, 0.1, 1.05) if largo else t_folha * Vector3(1.05, 0.1, 1.0)
-	_peca(_caixa(faixa), _mat(Color(0.95, 0.45, 0.12), 0.2, 0.5, Color(0.9, 0.35, 0.05) * 0.5), Vector3(0, 2.2, 0), _porta)
+	var folha := comp - 1.9
+	_peca(_caixa(Vector3(folha, 2.8, 0.4), 0.05), _mat_corpo(Color(0.46, 0.44, 0.4), 0.5, 0.5, 1.0), Vector3(0, 1.4, 0), _porta, gira)
+	for h in [0.95, 1.9]:
+		_peca(_caixa(Vector3(folha, 0.14, 0.5), 0.03), escuro, Vector3(0, h, 0), _porta, gira)
+	_peca(_caixa(Vector3(folha, 0.35, 0.46), 0.03), _mat_listras(), Vector3(0, 2.55, 0), _porta, gira)
 	_porta_corpo = StaticBody3D.new()
 	_porta_corpo.collision_layer = 0
 	_porta_corpo.collision_mask = 0
 	add_child(_porta_corpo)
+	var t_folha := Vector3(comp - 1.6, 2.8, 0.4) if largo else Vector3(0.4, 2.8, comp - 1.6)
 	_caixa_colisao(t_folha, Vector3(0, 1.4, 0), _porta_corpo)
 
 
-## A torre leve: um pé de 3,2 m e a cabeça que gira com o cano, acima do muro.
+## A torre leve: a base de concreto com a saia blindada, a coluna, o anel listrado e a cabeça que gira, com a
+## blindagem dos lados, o olho, a caixa de munição e dois canos que se revezam (e recuam no tiro).
 func _torre() -> void:
-	var pe := _mat_corpo(Color(0.36, 0.37, 0.4), 0.5, 0.5)
-	_peca(_cilindro(0.55, 0.85, 3.2, 10), pe, Vector3(0, 1.6, 0))
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	var placa := _mat_corpo(Color(0.55, 0.55, 0.53), 0.5, 0.45, 0.6)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.45, 0.0)
+	_solido(_peca(_caixa(Vector3(1.9, 0.9, 1.9), 0.05), concreto, Vector3(0, -0.05, 0)))
+	_solido(_peca(_caixa(Vector3(1.5, 0.55, 1.5), 0.12), placa, Vector3(0, 0.65, 0)))
+	_solido(_peca(_cilindro(0.4, 0.52, 2.4, 12), escuro, Vector3(0, 2.1, 0)))
+	_peca(_cilindro(0.62, 0.62, 0.18, 18), _mat_listras(), Vector3(0, 3.28, 0))
 	_cabeca = Node3D.new()
-	_cabeca.position = Vector3(0, 3.5, 0)
+	_cabeca.position = Vector3(0, 3.62, 0)
 	_visual.add_child(_cabeca)
-	_peca(_caixa(Vector3(0.9, 0.6, 1.1)), _mat_corpo(Color(0.62, 0.6, 0.56), 0.5, 0.4), Vector3.ZERO, _cabeca)
-	_peca(_cilindro(0.07, 0.07, 1.3, 8), _mat(Color(0.15, 0.15, 0.16), 0.7, 0.3), Vector3(0, 0.05, 0.9), _cabeca, Vector3(PI * 0.5, 0, 0))
-	_peca(_caixa(Vector3(0.25, 0.1, 0.1)), _mat(Color(1, 0.5, 0.2), 0, 0.5, Color(1.0, 0.45, 0.1)), Vector3(0, 0.33, 0.3), _cabeca)
+	_peca(_caixa(Vector3(0.95, 0.62, 1.15), 0.12), placa, Vector3.ZERO, _cabeca)
+	for s in [-1.0, 1.0]:
+		_peca(_caixa(Vector3(0.12, 0.5, 0.95), 0.03), escuro, Vector3(s * 0.54, 0.0, -0.05), _cabeca)
+	_peca(_caixa(Vector3(0.3, 0.36, 0.52), 0.04), _mat_corpo(Color(0.34, 0.36, 0.26), 0.3, 0.6, 0.0), Vector3(-0.72, -0.05, -0.1), _cabeca)
+	_peca(_caixa(Vector3(0.34, 0.16, 0.22), 0.03), escuro, Vector3(0.18, 0.39, 0.32), _cabeca)
+	_luzinha(Vector3(0.18, 0.39, 0.44), Color(1.0, 0.45, 0.1), 0.1, _cabeca)
+	_canos.clear()
+	for s in [-1.0, 1.0]:
+		var cano := Node3D.new()
+		cano.position = Vector3(s * 0.17, 0.02, 0)
+		_cabeca.add_child(cano)
+		_peca(_cilindro(0.065, 0.065, 1.2, 8), _mat(Color(0.14, 0.14, 0.15), 0.8, 0.3), Vector3(0, 0, 0.95), cano, Vector3(PI * 0.5, 0, 0))
+		_peca(_cilindro(0.1, 0.1, 0.18, 8), escuro, Vector3(0, 0, 1.5), cano, Vector3(PI * 0.5, 0, 0))
+		_canos.append(cano)
 	_boca = Node3D.new()
 	_boca.position = Vector3(0, 0.05, 1.6)
 	_cabeca.add_child(_boca)
-	var cf := CylinderShape3D.new()
-	cf.radius = 0.8
-	cf.height = 3.8
-	_colisao(cf, Vector3(0, 1.9, 0))
+	var cf := CylinderShape3D.new()  # a cabeça gira: a colisão é a volta dela
+	cf.radius = 0.75
+	cf.height = 0.8
+	_colisao(cf, Vector3(0, 3.62, 0))
 
 
-## O extrator: plataforma, armação, a broca girando e a caçamba com o minério que brilha conforme enche.
+## O extrator (doc §32): uma sonda de perfuração sobre a jazida. A plataforma com os macacos e a faixa listrada, a
+## torre de treliça amarela com a polia e o farol, a cabeça da broca (desce furando, batendo, e sobe), o motor com o
+## escape, a esteira e a caçamba que enche de minério. Trabalhando, solta poeira na boca do furo.
+const AMARELO := Color(0.86, 0.6, 0.18)
+
 func _extrator() -> void:
-	var estrut := _mat_corpo(Color(0.55, 0.5, 0.4), 0.5, 0.55)
-	var escuro := _mat_corpo(Color(0.18, 0.18, 0.2), 0.6, 0.5)
-	_peca(_caixa(Vector3(3.6, 0.5, 3.6)), escuro, Vector3(0, 0.25, 0))
-	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		_peca(_caixa(Vector3(0.22, 4.4, 0.22)), estrut, Vector3(s.x * 1.4, 2.4, s.y * 1.4))
-	_peca(_caixa(Vector3(3.2, 0.3, 3.2)), estrut, Vector3(0, 4.6, 0))
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.45, 0.0)
+	var amarelo := _mat_corpo(AMARELO, 0.4, 0.5, 0.0)
+	var deck := _mat_corpo(Color(0.5, 0.5, 0.49), 0.5, 0.5, 0.8)
+	var cinza := _mat_corpo(CINZA, 0.6, 0.4, 0.0)
+	_solido(_peca(_caixa(Vector3(3.8, 0.42, 3.8), 0.06), escuro, Vector3(0, 0.3, 0)))
+	_peca(_caixa(Vector3(3.9, 0.12, 3.9), 0.02), _mat_listras(), Vector3(0, 0.18, 0))
+	_solido(_peca(_caixa(Vector3(3.5, 0.08, 3.5), 0.02), deck, Vector3(0, 0.55, 0)))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_peca(_cilindro(0.13, 0.13, 0.8, 10), cinza, Vector3(sx * 1.9, 0.2, sz * 1.9))
+			_peca(_caixa(Vector3(0.55, 0.1, 0.55), 0.02), escuro, Vector3(sx * 1.9, -0.15, sz * 1.9))
+	# a torre de treliça
+	var topo := 6.2
+	var cantos: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	var em := func(c: Vector2, h: float) -> Vector3:
+		var w := lerpf(1.3, 0.38, h / topo)
+		return Vector3(c.x * w, h + 0.55, c.y * w)
+	for k in 4:
+		var c := cantos[k]
+		var c2 := cantos[(k + 1) % 4]
+		_viga(em.call(c, 0.0), em.call(c, topo), 0.15, amarelo)
+		for h in [1.6, 3.2, 4.8]:
+			_viga(em.call(c, h), em.call(c2, h), 0.08, amarelo)
+		for faixa in 2:
+			var h0 := faixa * 1.6
+			_viga(em.call(c, h0), em.call(c2, h0 + 1.6), 0.06, amarelo)
+	# a torre de treliça é sólida por fora (a casca dos quatro cantos até a caixa da polia)
+	var casca := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
+	for c in cantos:
+		pts.append(em.call(c, 0.0) + Vector3(c.x, 0, c.y) * 0.08)
+		pts.append(Vector3(c.x * 0.55, topo + 1.03, c.y * 0.55))
+	casca.points = pts
+	_colisao(casca, Vector3.ZERO)
+	_peca(_caixa(Vector3(1.1, 0.45, 1.1), 0.06), amarelo, Vector3(0, topo + 0.8, 0))
+	_peca(_cilindro(0.34, 0.34, 0.14, 16), escuro, Vector3(0, topo + 1.2, 0), null, Vector3(PI * 0.5, 0, 0))
+	_farol_ext = Acabamento.luz(Color(1.0, 0.55, 0.1), 0.0, Color(0.35, 0.18, 0.05))
+	_peca(_cilindro(0.1, 0.12, 0.18, 10), _farol_ext, Vector3(0.38, topo + 1.12, 0.38))
+	# a mesa da broca e a broca, que entra no chão
+	_peca(_caixa(Vector3(0.9, 0.3, 0.9), 0.05), escuro, Vector3(0, 0.74, 0))
+	_cabecote = Node3D.new()
+	_cabecote.position.y = 5.1
+	_visual.add_child(_cabecote)
+	_peca(_caixa(Vector3(0.8, 0.6, 0.8), 0.08), amarelo, Vector3.ZERO, _cabecote)
+	_peca(_cilindro(0.2, 0.2, 0.55, 12), cinza, Vector3(0.52, 0.05, 0), _cabecote, Vector3(0, 0, PI * 0.5))
+	_cano(Vector3(-0.3, 0.3, 0.2), Vector3(-0.9, 0.9, 0.5), 0.05, escuro, _cabecote)
 	_broca = Node3D.new()
-	_broca.position = Vector3(0, 2.4, 0)
-	_visual.add_child(_broca)
-	_peca(_cilindro(0.08, 0.45, 3.4, 8), _mat(Color(0.3, 0.3, 0.32), 0.8, 0.3), Vector3.ZERO, _broca)
-	_peca(_caixa(Vector3(1.2, 1.0, 1.2)), escuro, Vector3(1.0, 1.0, 1.0))
-	_minerio = _peca(_caixa(Vector3(1.0, 0.5, 1.0)), _mat(Color(0.5, 0.7, 0.85), 0.9, 0.2, Color(0.3, 0.6, 0.9) * 0.6), Vector3(1.0, 1.55, 1.0))
-	_caixa_colisao(Vector3(3.6, 1.4, 3.6), Vector3(0, 0.7, 0))
+	_cabecote.add_child(_broca)
+	_peca(_cilindro(0.1, 0.1, 7.0, 8), _mat(Color(0.3, 0.3, 0.32), 0.85, 0.3), Vector3(0, -3.8, 0), _broca)
+	for k in 3:
+		var a := k * TAU / 3.0
+		_peca(_caixa(Vector3(0.1, 0.32, 0.2), 0.02), escuro, Vector3(cos(a) * 0.16, -0.45, sin(a) * 0.16), _broca, Vector3(0, -a, 0))
+	# o motor, com o escape soltando fumaça
+	_solido(_peca(_caixa(Vector3(1.0, 0.8, 0.75), 0.08), cinza, Vector3(-1.15, 1.0, 1.15)))
+	for k in 5:
+		_peca(_caixa(Vector3(0.85, 0.08, 0.04), 0.01), escuro, Vector3(-1.15, 1.44, 0.93 + 0.11 * k))
+	_cano(Vector3(-1.3, 1.4, 0.95), Vector3(-1.3, 2.4, 0.95), 0.07, escuro)
+	_fumaca_ext = Base.vapor(14, Vector3(0.05, 0.05, 0.05), 0.22, Color(0.3, 0.28, 0.26))
+	_fumaca_ext.position = Vector3(-1.3, 2.5, 0.95)
+	_fumaca_ext.emitting = false
+	_visual.add_child(_fumaca_ext)
+	# a esteira e a caçamba, com o minério que sobe conforme enche
+	_viga(Vector3(0.35, 0.8, 0.35), Vector3(1.05, 1.35, 1.05), 0.12, escuro)
+	var cacamba := Node3D.new()
+	cacamba.position = Vector3(1.2, 0.6, -1.2)
+	_visual.add_child(cacamba)
+	_peca(_caixa(Vector3(1.1, 0.08, 1.1), 0.02), cinza, Vector3(0, 0.62, 0), cacamba)
+	for k in 4:
+		var a := k * PI * 0.5
+		var lado := _peca(_caixa(Vector3(1.1, 0.75, 0.06), 0.02), amarelo, Vector3(sin(a), 0, cos(a)) * 0.53 + Vector3(0, 0.98, 0), cacamba)
+		lado.rotation.y = a
+	_minerio = Node3D.new()
+	cacamba.add_child(_minerio)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = cel.x * 31 + cel.y
+	for k in 5:
+		Acabamento.cristais(_minerio, Vector3(rng.randf_range(-0.3, 0.3), 0.0, rng.randf_range(-0.3, 0.3)), rng, 2, 0.28)
+	_poeira_ext = _particulas_poeira(10)
+	_poeira_ext.position = Vector3(0, 0.75, 0)
+	_visual.add_child(_poeira_ext)
+	_caixa_colisao(Vector3(1.16, 1.37, 1.16), Vector3(1.2, 1.27, -1.2))  # a caçamba, do piso até a borda
+
+
+## A poeira do planeta levantando (a boca da broca).
+func _particulas_poeira(quantos: int) -> CPUParticles3D:
+	var pp := Base.vapor(quantos, Vector3(0.35, 0.05, 0.35), 0.35, Acabamento.poeira.lightened(0.15))
+	pp.initial_velocity_min = 0.6
+	pp.initial_velocity_max = 1.4
+	pp.spread = 70.0
+	pp.lifetime = 1.6
+	pp.emitting = false
+	return pp
 
 
 # ---------------------------------------------------------------- os prédios da Etapa 2
 
-## O painel solar: duas placas azul-escuras inclinadas para o sol, numa armação baixa (4 × 4 m).
+## O painel solar (doc §32): duas placas de células (a grade das juntas é a das células) inclinadas para o sol,
+## com moldura, em cima de uma armação com escoras, e a caixa do inversor com a luz verde (4 × 4 m).
 func _painel() -> void:
-	var armacao := _mat_corpo(Color(0.5, 0.52, 0.55), 0.6, 0.45)
-	var placa := _mat_corpo(Color(0.07, 0.11, 0.22), 0.7, 0.2)
+	var armacao := _mat_corpo(Color(0.55, 0.56, 0.58), 0.6, 0.45, 0.0)
+	var celulas := _mat_corpo(Color(0.1, 0.16, 0.32), 0.75, 0.18, 0.42)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.45, 0.0)
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
 	for s in [-1.0, 1.0]:
 		var z: float = s * 0.95
-		_peca(_caixa(Vector3(3.6, 0.08, 1.7)), placa, Vector3(0, 1.15, z), null, Vector3(-0.42, 0, 0))
-		_peca(_caixa(Vector3(3.7, 0.05, 0.06)), armacao, Vector3(0, 1.5, z - 0.72), null, Vector3(-0.42, 0, 0))
-		for x in [-1.6, 1.6]:
-			_peca(_caixa(Vector3(0.1, 1.2, 0.1)), armacao, Vector3(x, 0.6, z))
-	var mat_linha := _mat(Color(0.3, 0.45, 0.7), 0.5, 0.3)
-	for x in [-0.9, 0.0, 0.9]:
-		for s in [-1.0, 1.0]:
-			_peca(_caixa(Vector3(0.03, 0.09, 1.65)), mat_linha, Vector3(x, 1.16, s * 0.95), null, Vector3(-0.42, 0, 0))
+		var placa := Node3D.new()
+		placa.position = Vector3(0, 1.25, z)
+		placa.rotation.x = -0.42
+		_visual.add_child(placa)
+		_peca(_caixa(Vector3(3.6, 0.06, 1.7), 0.01), celulas, Vector3.ZERO, placa)
+		_peca(_caixa(Vector3(3.7, 0.1, 0.06), 0.01), armacao, Vector3(0, 0.0, -0.86), placa)
+		_peca(_caixa(Vector3(3.7, 0.1, 0.06), 0.01), armacao, Vector3(0, 0.0, 0.86), placa)
+		for x in [-1.83, 1.83]:
+			_peca(_caixa(Vector3(0.06, 0.1, 1.76), 0.01), armacao, Vector3(x, 0.0, 0), placa)
+		_peca(_caixa(Vector3(3.5, 0.08, 0.1), 0.01), escuro, Vector3(0, -0.08, 0), placa)
+		for x in [-1.5, 1.5]:
+			_peca(_caixa(Vector3(0.36, 0.3, 0.36), 0.03), concreto, Vector3(x, 0.05, z))
+			_peca(_caixa(Vector3(0.1, 1.15, 0.1), 0.02), armacao, Vector3(x, 0.72, z))
+			_viga(Vector3(x, 0.2, z + 0.5 * s), Vector3(x, 1.05, z), 0.06, armacao)
+	_peca(_caixa(Vector3(0.5, 0.6, 0.3), 0.04), escuro, Vector3(-1.9, 0.5, 0))
+	_luzinha(Vector3(-1.9, 0.72, 0.16), Color(0.35, 1.0, 0.45), 0.06)
 	_caixa_colisao(Vector3(3.6, 1.6, 3.6), Vector3(0, 0.8, 0))
 
 
-## O poste: um mastro de 4,5 m com a travessa, os isoladores e a lâmpada no alto (azul na rede, vermelha fora).
+## O poste (doc §32): a sapata, o mastro com a faixa listrada, a caixa de ligação com a luz, a travessa com os
+## isoladores (onde chegam os cabos da rede) e a lâmpada (azul na rede, vermelha fora).
+const POSTE_CABO := 4.42  # a altura onde o cabo encosta
+
 func _poste() -> void:
-	var ferro := _mat_corpo(Color(0.32, 0.33, 0.35), 0.6, 0.5)
-	_peca(_cilindro(0.09, 0.14, 4.5, 8), ferro, Vector3(0, 2.25, 0))
-	_peca(_caixa(Vector3(1.4, 0.1, 0.1)), ferro, Vector3(0, 4.1, 0))
-	var isol := _mat(Color(0.85, 0.8, 0.7), 0.0, 0.4)
+	var ferro := _mat_corpo(Color(0.36, 0.37, 0.39), 0.6, 0.5, 0.0)
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	_peca(_caixa(Vector3(0.8, 0.5, 0.8), 0.05), concreto, Vector3(0, 0.0, 0))
+	_peca(_cilindro(0.09, 0.15, 4.5, 10), ferro, Vector3(0, 2.45, 0))
+	_peca(_cilindro(0.16, 0.16, 0.4, 12), _mat_listras(), Vector3(0, 0.6, 0))
+	_peca(_caixa(Vector3(0.3, 0.4, 0.2), 0.03), _mat_corpo(GRAFITE, 0.5, 0.5, 0.0), Vector3(0, 1.7, 0.18))
+	_luzinha(Vector3(0.08, 1.82, 0.29), Color(0.35, 1.0, 0.45), 0.05)
+	_peca(_caixa(Vector3(1.5, 0.12, 0.12), 0.02), ferro, Vector3(0, 4.1, 0))
+	var isol := _mat(Color(0.88, 0.85, 0.78), 0.0, 0.35)
 	for x in [-0.6, 0.6]:
-		_peca(_cilindro(0.06, 0.08, 0.25, 8), isol, Vector3(x, 4.28, 0))
+		for k in 3:
+			_peca(_cilindro(0.08, 0.08, 0.05, 10), isol, Vector3(x, 4.2 + k * 0.08, 0))
+	_peca(_caixa(Vector3(0.12, 0.12, 0.55), 0.02), ferro, Vector3(0, 4.62, 0.22))
 	_lampada = _mat(Color(0.4, 0.9, 1.0), 0.0, 0.3, Color(0.4, 0.9, 1.0))
-	var bola := SphereMesh.new()
-	bola.radius = 0.16
-	bola.height = 0.32
-	_peca(bola, _lampada, Vector3(0, 4.65, 0))
-	_peca(_cilindro(0.35, 0.45, 0.25, 10), ferro, Vector3(0, 0.12, 0))
+	_peca(_caixa(Vector3(0.26, 0.1, 0.36), 0.03), _lampada, Vector3(0, 4.55, 0.48))
 	var cf := CylinderShape3D.new()
 	cf.radius = 0.35
 	cf.height = 4.6
 	_colisao(cf, Vector3(0, 2.3, 0))
 
 
-## O gerador geotérmico: um tambor baixo sobre a fissura, a faixa acesa e a chaminé soltando vapor.
+## Uma escada de mão de `alto` metros, encostada em `pos` e virada para `dir` (doc §32).
+func _escada(pos: Vector3, alto: float, dir: float, mat: Material) -> void:
+	var e := Node3D.new()
+	e.position = pos
+	e.rotation.y = dir
+	_visual.add_child(e)
+	for x in [-0.2, 0.2]:
+		_peca(_caixa(Vector3(0.04, alto, 0.04), 0.008), mat, Vector3(x, alto * 0.5, 0), e)
+	var degraus := int(alto / 0.3)
+	for k in degraus:
+		_peca(_caixa(Vector3(0.4, 0.03, 0.03), 0.005), mat, Vector3(0, 0.25 + k * 0.3, 0), e)
+
+
+## O gerador geotérmico: a sapata de concreto listrada sobre a fissura, o tambor com a faixa acesa, as escoras,
+## os canos que descem para o chão com o volante, o painel dos mostradores, a escada e a chaminé soltando vapor.
 func _geotermico() -> void:
-	var corpo := _mat_corpo(Color(0.42, 0.4, 0.37), 0.5, 0.55)
-	var escuro := _mat_corpo(Color(0.16, 0.16, 0.17), 0.6, 0.5)
-	_peca(_cilindro(1.75, 1.85, 0.5, 20), escuro, Vector3(0, 0.25, 0))
-	_peca(_cilindro(1.45, 1.6, 2.2, 20), corpo, Vector3(0, 1.6, 0))
-	_peca(_cilindro(1.62, 1.62, 0.22, 24), _mat(Color(1.0, 0.45, 0.12), 0.2, 0.5, Color(1.0, 0.4, 0.1)), Vector3(0, 1.2, 0))
-	_peca(_cilindro(1.0, 1.45, 0.5, 20), corpo, Vector3(0, 2.95, 0))
-	_peca(_cilindro(0.35, 0.42, 2.0, 12), escuro, Vector3(0.6, 3.9, 0.3))
+	var corpo := _mat_corpo(Color(0.46, 0.44, 0.41), 0.5, 0.55, 0.0)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.5, 0.0)
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	_solido(_peca(_caixa(Vector3(3.8, 0.6, 3.8), 0.05), concreto, Vector3(0, -0.05, 0)))
+	_peca(_caixa(Vector3(3.9, 0.12, 3.9), 0.02), _mat_listras(), Vector3(0, 0.1, 0))
+	_solido(_peca(_cilindro(1.75, 1.85, 0.5, 24), escuro, Vector3(0, 0.45, 0)))
+	_solido(_peca(_cilindro(1.45, 1.6, 2.2, 24), corpo, Vector3(0, 1.8, 0)))
+	for h in [1.0, 2.6]:
+		_peca(_cilindro(1.62 - (h - 1.0) * 0.06, 1.62 - (h - 1.0) * 0.06, 0.1, 24), escuro, Vector3(0, h, 0))
+	_peca(_cilindro(1.6, 1.6, 0.22, 28), _mat(Color(1.0, 0.45, 0.12), 0.2, 0.5, Color(1.0, 0.4, 0.1)), Vector3(0, 1.4, 0))
+	_solido(_peca(_cilindro(1.0, 1.45, 0.5, 24), corpo, Vector3(0, 3.15, 0)))
+	_solido(_peca(_cilindro(0.35, 0.42, 2.0, 12), escuro, Vector3(0.6, 4.1, 0.3)))
+	_peca(_cilindro(0.44, 0.44, 0.14, 12), _mat(Color(1.0, 0.45, 0.12), 0.2, 0.5, Color(0.9, 0.35, 0.05) * 0.4), Vector3(0.6, 4.6, 0.3))
 	for k in 6:
 		var a := k * TAU / 6.0
-		_peca(_caixa(Vector3(0.2, 2.0, 0.2)), escuro, Vector3(cos(a) * 1.55, 1.4, sin(a) * 1.55))
+		_peca(_caixa(Vector3(0.2, 2.0, 0.2), 0.03), escuro, Vector3(cos(a) * 1.55, 1.6, sin(a) * 1.55))
+	# os canos para o chão, com o volante
+	for s in [-1.0, 1.0]:
+		_cano(Vector3(s * 1.2, 2.2, -1.0), Vector3(s * 1.75, 2.2, -1.5), 0.12, escuro)
+		_cano(Vector3(s * 1.75, 2.25, -1.5), Vector3(s * 1.75, -0.2, -1.5), 0.12, escuro)
+	var volante := TorusMesh.new()
+	volante.inner_radius = 0.16
+	volante.outer_radius = 0.22
+	volante.rings = 12
+	volante.ring_segments = 6
+	_peca(volante, _mat(Color(0.8, 0.15, 0.1), 0.3, 0.5), Vector3(1.75, 1.3, -1.32), null, Vector3(PI * 0.5, 0, 0))
+	# os mostradores
+	_peca(_caixa(Vector3(0.7, 0.5, 0.12), 0.02), escuro, Vector3(-0.6, 1.4, 1.62))
+	for x in [-0.75, -0.45]:
+		_luzinha(Vector3(x, 1.45, 1.69), Color(1.0, 0.75, 0.2), 0.12)
+	_escada(Vector3(0.9, 0.3, 1.38), 3.2, 0.55, escuro)
 	var vp := Base.vapor(30, Vector3(0.2, 0.1, 0.2), 0.18)
-	vp.position = Vector3(0.6, 4.9, 0.3)
+	vp.position = Vector3(0.6, 5.1, 0.3)
 	vp.initial_velocity_min = 3.0
 	vp.initial_velocity_max = 4.5
 	_visual.add_child(vp)
-	var cf := CylinderShape3D.new()
-	cf.radius = 1.7
-	cf.height = 3.3
-	_colisao(cf, Vector3(0, 1.65, 0))
 
 
-## O digestor: um tanque redondo com cúpula, a faixa de vidro verde que acende com o tanque cheio e os canos.
+## O digestor: a sapata, o tanque com as cintas e a cúpula, a faixa de vidro verde que acende com o tanque cheio,
+## os canos de entrada, o respiro, a escada e a portinhola.
 func _digestor() -> void:
-	var corpo := _mat_corpo(Color(0.5, 0.48, 0.42), 0.4, 0.6)
-	var escuro := _mat_corpo(Color(0.18, 0.19, 0.17), 0.6, 0.5)
-	_peca(_cilindro(1.7, 1.8, 0.4, 20), escuro, Vector3(0, 0.2, 0))
-	_peca(_cilindro(1.5, 1.55, 2.4, 20), corpo, Vector3(0, 1.6, 0))
+	var corpo := _mat_corpo(Color(0.52, 0.5, 0.44), 0.4, 0.6, 0.0)
+	var escuro := _mat_corpo(Color(0.18, 0.19, 0.17), 0.6, 0.5, 0.0)
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	_solido(_peca(_caixa(Vector3(3.7, 0.6, 3.7), 0.05), concreto, Vector3(0, -0.05, 0)))
+	_solido(_peca(_cilindro(1.7, 1.8, 0.4, 24), escuro, Vector3(0, 0.4, 0)))
+	_solido(_peca(_cilindro(1.5, 1.55, 2.4, 24), corpo, Vector3(0, 1.8, 0)))
+	for h in [1.0, 2.75]:
+		_peca(_cilindro(1.58, 1.58, 0.1, 24), escuro, Vector3(0, h, 0))
 	var cupula := SphereMesh.new()
 	cupula.radius = 1.5
 	cupula.height = 1.6
 	cupula.is_hemisphere = true
-	_peca(cupula, corpo, Vector3(0, 2.8, 0))
+	_solido(_peca(cupula, corpo, Vector3(0, 3.0, 0)))
 	_janela = _mat(Color(0.2, 0.45, 0.1), 0.0, 0.2, Color(0.45, 0.95, 0.2))
-	_peca(_cilindro(1.57, 1.57, 0.35, 24), _janela, Vector3(0, 1.9, 0))
+	_peca(_cilindro(1.57, 1.57, 0.35, 28), _janela, Vector3(0, 2.1, 0))
 	for k in 3:
 		var a := k * TAU / 3.0 + 0.4
-		_peca(_cilindro(0.16, 0.16, 2.6, 8), escuro, Vector3(cos(a) * 1.75, 1.4, sin(a) * 1.75))
-	_peca(_cilindro(0.22, 0.22, 1.0, 10), escuro, Vector3(0, 3.6, 0))
-	var cf := CylinderShape3D.new()
-	cf.radius = 1.7
-	cf.height = 3.6
-	_colisao(cf, Vector3(0, 1.8, 0))
+		_solido(_peca(_cilindro(0.16, 0.16, 2.6, 8), escuro, Vector3(cos(a) * 1.75, 1.6, sin(a) * 1.75)))
+	_solido(_peca(_cilindro(0.22, 0.22, 1.0, 10), escuro, Vector3(0, 3.8, 0)))
+	_peca(_cilindro(0.3, 0.3, 0.12, 10), escuro, Vector3(0, 4.3, 0))
+	# a boca de entrada da biomassa, com a portinhola listrada
+	_peca(_caixa(Vector3(0.9, 0.7, 0.5), 0.05), escuro, Vector3(0, 1.0, 1.62))
+	_peca(_caixa(Vector3(0.7, 0.5, 0.06), 0.02), _mat_listras(), Vector3(0, 1.0, 1.89))
+	_cano(Vector3(-1.1, 2.6, -1.1), Vector3(-1.75, 2.6, -1.75), 0.1, escuro)
+	_cano(Vector3(-1.75, 2.65, -1.75), Vector3(-1.75, -0.2, -1.75), 0.1, escuro)
+	_escada(Vector3(1.2, 0.3, -1.0), 3.0, PI * 0.7, escuro)
 
 
-## A antena: o mastro de treliça, o prato que gira devagar, a luz no alto e o feixe quando transmite.
+## A antena: a sapata, a casinha do rádio com a porta e a luz, o mastro de treliça, o prato com a corneta e as
+## hastes, que gira devagar, a luz no alto e o feixe quando transmite.
 func _antena() -> void:
-	var ferro := _mat_corpo(Color(0.62, 0.63, 0.65), 0.6, 0.4)
-	var escuro := _mat_corpo(Color(0.2, 0.2, 0.22), 0.6, 0.5)
-	_peca(_caixa(Vector3(3.4, 0.4, 3.4)), escuro, Vector3(0, 0.2, 0))
+	var ferro := _mat_corpo(Color(0.66, 0.67, 0.69), 0.6, 0.4, 0.0)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.5, 0.0)
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	var casa := _mat_corpo(BRANCO, 0.4, 0.45, 0.6)
+	_solido(_peca(_caixa(Vector3(3.6, 0.5, 3.6), 0.05), concreto, Vector3(0, 0.0, 0)))
+	_solido(_peca(_caixa(Vector3(1.5, 1.2, 1.1), 0.08), casa, Vector3(0, 0.85, 0)))
+	_peca(_caixa(Vector3(1.6, 0.1, 1.2), 0.02), escuro, Vector3(0, 1.5, 0))
+	_peca(_caixa(Vector3(0.5, 0.85, 0.06), 0.02), escuro, Vector3(0.3, 0.7, 0.56))
+	_luzinha(Vector3(-0.45, 1.15, 0.57), Color(0.4, 0.85, 1.0), 0.08)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var de := Vector3(s.x * 1.1, 0.4, s.y * 1.1)
-		var ate := Vector3(s.x * 0.25, 7.2, s.y * 0.25)
-		var meio_ := (de + ate) * 0.5
-		var mi := _peca(_caixa(Vector3(0.12, de.distance_to(ate), 0.12)), ferro, meio_)
-		mi.look_at_from_position(meio_, ate, Vector3.FORWARD)
-		mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+		_viga(Vector3(s.x * 1.1, 0.25, s.y * 1.1), Vector3(s.x * 0.25, 7.2, s.y * 0.25), 0.12, ferro)
 	for h in [2.0, 3.8, 5.6]:
 		var w := lerpf(2.2, 0.6, (h - 0.4) / 6.8)
-		_peca(_caixa(Vector3(w, 0.08, 0.08)), ferro, Vector3(0, h, w * 0.5))
-		_peca(_caixa(Vector3(w, 0.08, 0.08)), ferro, Vector3(0, h, -w * 0.5))
-		_peca(_caixa(Vector3(0.08, 0.08, w)), ferro, Vector3(w * 0.5, h, 0))
-		_peca(_caixa(Vector3(0.08, 0.08, w)), ferro, Vector3(-w * 0.5, h, 0))
+		_peca(_caixa(Vector3(w, 0.08, 0.08), 0.01), ferro, Vector3(0, h, w * 0.5))
+		_peca(_caixa(Vector3(w, 0.08, 0.08), 0.01), ferro, Vector3(0, h, -w * 0.5))
+		_peca(_caixa(Vector3(0.08, 0.08, w), 0.01), ferro, Vector3(w * 0.5, h, 0))
+		_peca(_caixa(Vector3(0.08, 0.08, w), 0.01), ferro, Vector3(-w * 0.5, h, 0))
+	_cano(Vector3(0.4, 1.5, 0.0), Vector3(0.2, 7.0, 0.0), 0.04, escuro)
 	_prato = Node3D.new()
 	_prato.position = Vector3(0, 7.4, 0)
 	_visual.add_child(_prato)
@@ -582,9 +1019,15 @@ func _antena() -> void:
 	prato.radius = 1.3
 	prato.height = 0.7
 	prato.is_hemisphere = true
-	var pm := _peca(prato, ferro, Vector3(0, 0.3, 0.2), _prato, Vector3(-2.3, 0, 0))
+	var pm := _peca(prato, _mat_corpo(BRANCO, 0.4, 0.4, 0.0), Vector3(0, 0.3, 0.2), _prato, Vector3(-2.3, 0, 0))
 	pm.scale = Vector3(1, 0.5, 1)
-	_peca(_cilindro(0.03, 0.03, 1.2, 6), escuro, Vector3(0, 0.9, -0.3), _prato, Vector3(0.7, 0, 0))
+	_peca(_cilindro(0.16, 0.16, 0.12, 12), escuro, Vector3(0, 0.3, 0.2), _prato, Vector3(-2.3, 0, 0))
+	var foco := Vector3(0, 1.05, -0.55)
+	_peca(_cilindro(0.06, 0.1, 0.25, 8), escuro, foco, _prato, Vector3(0.75, 0, 0))
+	for k in 3:
+		var a := k * TAU / 3.0
+		var borda := Vector3(cos(a) * 1.0, 0.3 + sin(a) * 0.3, 0.2 + sin(a) * 0.9)
+		_cano(borda, foco, 0.02, escuro, _prato)
 	var topo := _mat(Color(1, 0.3, 0.2), 0.0, 0.4, Color(1.0, 0.25, 0.15))
 	var bola := SphereMesh.new()
 	bola.radius = 0.1
@@ -610,7 +1053,17 @@ func _antena() -> void:
 	_feixe.position = Vector3(0, 8.4 + 60.0, 0)
 	_feixe.visible = false
 	_visual.add_child(_feixe)
-	_caixa_colisao(Vector3(2.4, 7.0, 2.4), Vector3(0, 3.5, 0))
+	var casca := ConvexPolygonShape3D.new()  # a treliça, sólida por fora
+	var pts := PackedVector3Array()
+	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		pts.append(Vector3(c.x * 1.16, 0.25, c.y * 1.16))
+		pts.append(Vector3(c.x * 0.31, 7.26, c.y * 0.31))
+	casca.points = pts
+	_colisao(casca, Vector3.ZERO)
+	var volta := CylinderShape3D.new()  # o prato gira: a colisão é a volta dele
+	volta.radius = 1.25
+	volta.height = 1.5
+	_colisao(volta, Vector3(0, 7.75, 0))
 
 
 ## O cilindro de montagem: o tubo deitado, enferrujado por fora, com a boca para +X; por dentro, a sala do
@@ -618,8 +1071,8 @@ func _antena() -> void:
 const CILINDRO_ALTO := 2.5  # o meio do tubo, acima do chão (mais, se o chão embaixo sobe)
 
 func _cilindro_montagem() -> void:
-	var ferrugem := _mat_corpo(Color(0.46, 0.27, 0.16), 0.35, 0.85)
-	var escuro := _mat_corpo(Color(0.16, 0.15, 0.15), 0.6, 0.5)
+	var ferrugem := _mat_corpo(Color(0.46, 0.27, 0.16), 0.35, 0.85, 1.2)
+	var escuro := _mat_corpo(Color(0.16, 0.15, 0.15), 0.6, 0.5, 0.0)
 	var largo := tam.x >= tam.y  # o eixo do tubo vai no lado comprido
 	var giro := 0.0 if largo else PI * 0.5
 	var eixo := Node3D.new()
@@ -652,9 +1105,16 @@ func _cilindro_montagem() -> void:
 	_peca(boca, _mat(Color(0.05, 0.05, 0.06), 0.3, 0.6), Vector3(3.02, alto, 0), eixo, Vector3(0, 0, PI * 0.5))
 	_peca(_caixa(Vector3(0.6, 0.3, 4.6)), _mat(Color(0.95, 0.45, 0.12), 0.2, 0.5, Color(0.9, 0.35, 0.05) * 0.4), Vector3(3.3, alto - 2.15, 0), eixo)
 	var pe := alto - 1.7  # os pés do tubo (0,8 m na altura de sempre)
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
 	for x in [-2.2, 2.2]:
 		_peca(_caixa(Vector3(0.5, pe, 4.2)), escuro, Vector3(x, pe * 0.5, 0), eixo)
-	interior = InteriorCilindro.montar(eixo, eixo.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, alto, 0)))  # pede o transform global
+		_peca(_caixa(Vector3(0.9, 0.6, 4.6), 0.04), concreto, Vector3(x, 0.0, 0), eixo)
+	_cano(Vector3(-2.0, alto + 2.1, 0.6), Vector3(2.0, alto + 2.1, 0.6), 0.1, escuro, eixo)
+	_cano(Vector3(-2.0, alto + 2.0, -0.6), Vector3(2.0, alto + 2.0, -0.6), 0.08, escuro, eixo)
+	for k in 3:
+		_luzinha(Vector3(3.08, alto + 1.0 - k * 0.5, 2.0), LAMPADA if k > 0 else Color(0.3, 1.0, 0.45), 0.1, eixo)
+	if not miniatura:
+		interior = InteriorCilindro.montar(eixo, eixo.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, alto, 0)))  # pede o transform global
 	var alto_col := alto + 2.1
 	_caixa_colisao(Vector3(6.0, alto_col, 4.0) if largo else Vector3(4.0, alto_col, 6.0), Vector3(0, alto_col * 0.5, 0))
 
@@ -675,15 +1135,27 @@ func frente_boca() -> Vector3:
 	return p
 
 
-## A Forja: o bloco escuro, a boca acesa na frente, a chaminé soltando faíscas e fumaça.
+## A Forja: a sapata listrada, o bloco escuro em placas com o teto de ferro, a boca acesa na frente com a luz,
+## os dois tanques do lado, a calha de entrada atrás e a chaminé com a cinta soltando fumaça.
 func _forja() -> void:
-	var corpo := _mat_corpo(Color(0.24, 0.22, 0.21), 0.5, 0.6)
-	var ferro := _mat_corpo(Color(0.45, 0.44, 0.42), 0.7, 0.4)
-	_peca(_caixa(Vector3(3.6, 2.4, 3.4)), corpo, Vector3(0, 1.2, 0))
-	_peca(_caixa(Vector3(3.8, 0.25, 3.6)), ferro, Vector3(0, 2.5, 0))
+	var corpo := _mat_corpo(Color(0.27, 0.25, 0.24), 0.5, 0.6, 0.9)
+	var ferro := _mat_corpo(Color(0.47, 0.46, 0.44), 0.7, 0.4, 0.0)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.5, 0.0)
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	_solido(_peca(_caixa(Vector3(3.9, 0.6, 3.7), 0.05), concreto, Vector3(0, -0.05, 0)))
+	_peca(_caixa(Vector3(4.0, 0.12, 3.8), 0.02), _mat_listras(), Vector3(0, 0.1, 0))
+	_solido(_peca(_caixa(Vector3(3.6, 2.4, 3.4), 0.1), corpo, Vector3(0, 1.45, 0)))
+	_solido(_peca(_caixa(Vector3(3.8, 0.25, 3.6), 0.05), ferro, Vector3(0, 2.75, 0)))
+	_peca(_caixa(Vector3(2.0, 1.3, 0.2), 0.04), escuro, Vector3(0, 1.25, 1.72))
 	_boca_forja = _mat(Color(0.3, 0.1, 0.02), 0.0, 0.5, Color(1.0, 0.45, 0.1))
-	_peca(_caixa(Vector3(1.6, 1.0, 0.1)), _boca_forja, Vector3(0, 1.0, 1.72))
-	_peca(_cilindro(0.4, 0.5, 2.6, 12), corpo, Vector3(-1.0, 3.6, -0.9))
+	_peca(_caixa(Vector3(1.6, 1.0, 0.1), 0.02), _boca_forja, Vector3(0, 1.25, 1.8))
+	for s in [-1.0, 1.0]:
+		_solido(_peca(_cilindro(0.38, 0.38, 1.6, 14), ferro, Vector3(s * 2.0, 1.1, -0.7)))
+		_peca(_cilindro(0.4, 0.4, 0.1, 14), _mat(Acabamento.LARANJA, 0.2, 0.5), Vector3(s * 2.0, 1.5, -0.7))
+		_cano(Vector3(s * 2.0, 1.7, -0.7), Vector3(s * 1.8, 1.7, -0.7), 0.06, escuro)
+	_solido(_viga(Vector3(0.6, 0.4, -3.0), Vector3(0.6, 2.2, -1.75), 0.45, escuro))
+	_solido(_peca(_cilindro(0.4, 0.5, 2.6, 12), corpo, Vector3(-1.0, 3.95, -0.9)))
+	_peca(_cilindro(0.52, 0.52, 0.16, 12), escuro, Vector3(-1.0, 4.7, -0.9))
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(1.0, 0.5, 0.18)
 	luz.light_energy = 1.2
@@ -691,6 +1163,5 @@ func _forja() -> void:
 	luz.position = Vector3(0, 1.0, 2.6)
 	_visual.add_child(luz)
 	var fumo := Base.vapor(18, Vector3(0.2, 0.1, 0.2), 0.22, Color(0.25, 0.23, 0.22))
-	fumo.position = Vector3(-1.0, 5.0, -0.9)
+	fumo.position = Vector3(-1.0, 5.3, -0.9)
 	_visual.add_child(fumo)
-	_caixa_colisao(Vector3(3.6, 2.6, 3.4), Vector3(0, 1.3, 0))
