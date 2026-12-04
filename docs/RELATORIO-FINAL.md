@@ -11,7 +11,7 @@ usuário jogando no Mac (§26). Etapa 2, o progresso, feita no Mac (§27). Depoi
 a virada da §28: poucos insetos e fortes, corpos novos feitos no Blender, a horda em ondas que cercam, e um começo
 mais apertado. Na §29 os corpos foram refeitos (patas em lâmina, serrilhadas) e vieram dois comuns para variar a
 mesma horda: o rastejador e o ferrão, aprovados no PC. Na §30 o usuário mudou a ordem: antes da tropa vêm a
-abertura com os planetas (Etapa A), o ambiente (B) e a base bonita (C). A Etapa A está feita no Mac (§30.2) e falta jogar. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
+abertura com os planetas (Etapa A), o ambiente (B) e a base bonita (C). As Etapas A (§30.2) e B (§31.2) estão feitas no Mac e falta jogar. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
 aprovadas pelo usuário ("Sim, escreva o GDD") e as respostas dele às perguntas da primeira versão; o que ainda
 pede resposta está na §24.
 
@@ -47,6 +47,7 @@ pede resposta está na §24.
 28. A horda nova: poucos e fortes
 29. Os corpos refeitos e dois comuns novos
 30. A nova ordem: acabamento antes da tropa
+31. Etapa B: o ambiente
 
 ---
 
@@ -1499,3 +1500,110 @@ divertido pra jogar", nesta ordem:
 - **A borda quadrada** de paredões continua no jogo. Também é da Etapa B, com o mapa maior.
 - **Mais opções no menu** (o usuário disse "depois vamos ter mais opções"): volume, sensibilidade, controles.
 - **Medir no PC** se a descida carrega a tempo e quanto pesam a chuva e as plantas.
+
+---
+
+## 31. Etapa B: o ambiente (2026-12-03)
+
+Depois do commit da Etapa A, o usuário pediu para seguir para a próxima. O pedido da §30 para esta etapa: "o mapa
+está muito simples e pequeno. As montanhas cercando o mapa quadrado está feio, mal acabado."
+
+### 31.1 As escolhas (para o usuário confirmar jogando)
+
+- **O mapa dobra de lado:** 1 km (era 512 m), com o chão a cada metro como antes. A área onde se anda fica umas
+  três vezes maior.
+- **A borda é uma serra,** não um quadrado:
+  - um anel de montanhas de 60 a 130 m em volta da base, a uns 360 a 450 m dela, torto como uma serra de verdade;
+  - o jeito da serra é o do bioma: paredões em degraus no deserto, morros redondos na floresta, cristas no
+    alagado e picos com neve no gelo.
+- **O mundo não acaba na serra:**
+  - atrás dela vem a paisagem ao longe, outra malha que vai até 8 km, com vales e outras serras sumindo na névoa;
+  - a descida mostra o mesmo chão.
+- **O limite é o sinal do módulo.** O robô não passa do pé da serra nem voando, e a tela avisa por quê. Os
+  insetos também não sobem a serra.
+- **O chão ganha textura:**
+  - duas texturas feitas por código aqui mesmo (`tools/texturas_chao.gd`), sem baixar nada: grão com pedrinhas
+    no plano e rocha em camadas nas encostas. O Terrain3D mistura as duas pela inclinação;
+  - por cima vão a cor do bioma e manchas grandes de variação.
+- **Mais coisa para achar longe:** lugares novos para escanear e jazidas ricas entre a base e a serra, valendo
+  mais. Isso dá motivo para andar pelo mapa maior.
+- **As plantas e as pedras** cobrem o mapa maior com a mesma densidade. Ficam em blocos, e as pequenas só aparecem
+  perto da câmera, para não pesar.
+- **As baterias** seguem no relevo de sempre perto da base. A serra fica longe de onde elas jogam.
+
+### 31.2 Feito (falta jogar)
+
+- **O mapa de 1 km.** O Terrain3D, a grade da base e a do enxame (512 × 512 células de 2 m) cobrem 1024 m. O relevo
+  de sempre fica perto da base; os paredões quadrados saíram.
+- **A serra** (`Mundo.serra`):
+  - o raio muda com o ângulo, de 360 a 450 m, numa tabela de 720 direções;
+  - ela sobe em uns 80 m de encosta;
+  - o jeito é o do bioma: degraus de 16 m no deserto, morros na floresta, cristas no alagado e picos de 130 m no
+    gelo;
+  - a cor vira rocha nas encostas e neve no alto (gelo e padrão).
+- **A paisagem ao longe** (`scripts/mundo/longe.gd`):
+  - uma malha em anéis de 470 m a 8 km, com os mesmos relevo e cor do planeta;
+  - atrás da serra vêm vales e outras serras;
+  - por dentro do quadrado do Terrain3D ela afunda, então a emenda não aparece;
+  - é calculada numa thread durante a descida e a descida mostra o mesmo chão.
+- **O limite:**
+  - o robô para no pé da serra e a velocidade para fora some. A tela avisa "o sinal do módulo não passa da
+    serra", no máximo a cada 8 s;
+  - para o enxame e para a base, o que fica além do pé da serra é chão fechado (`Jogo._fechar_serra`);
+  - a câmera do drone também não passa.
+- **As texturas do chão** (`tools/texturas_chao.gd`, gravadas em `assets/chao/`):
+  - grão com pedrinhas no plano e rocha em camadas, com rachaduras, nas encostas;
+  - o autoshader do Terrain3D mistura as duas pela inclinação, com manchas grandes de variação, e a cor do bioma
+    vai por cima.
+- **Mais para achar:** seis lugares novos (ninho, cristal, sonda, ossada, resina e pedra) entre 230 e 310 m da base,
+  e três jazidas ricas, de 3000.
+- **O save** passou para a versão 2. Um save do mapa de 512 m não serve no de 1 km e é ignorado.
+- **As plantas:**
+  - a quantidade cresce com a área: 2,2 vezes, e 3,3 vezes as miúdas;
+  - ficam em blocos de 128 m, cada bloco com a sua distância de corte;
+  - no pé da serra há pedregulhos de até 5 m. A floresta ganha árvores-tubo nas encostas e o gelo, cristais grandes.
+- **A névoa** de cada bioma foi acertada para a serra aparecer e a paisagem sumir antes de acabar. A água do
+  alagado vai até a serra.
+- **O campo de fluxo do enxame numa thread:**
+  - com a grade quatro vezes maior, o Dijkstra que leva os insetos à base subiu de 6,8 ms para 15,6 ms no Mac,
+    contando a serra fechada;
+  - ele é refeito a cada 3 s enquanto as estruturas apanham e a cada muro que cai. Na thread principal, isso
+    engasgaria o jogo numa brecha;
+  - agora ele roda numa thread do pool, a partir de cópias do chão fechado, das estruturas e dos alvos. O
+    resultado entra no começo do passo seguinte, 50 ms depois, então o jogo continua igual de um teste para
+    outro;
+  - só o primeiro campo de cada grade sai na hora;
+  - a extensão do Linux precisa ser compilada de novo no PC.
+
+### 31.3 Como foi conferido
+
+- **As baterias, com o mapa de 1 km e o campo na thread, seguem passando:**
+  - `JOGO OK (5 ciclos em 583 s de jogo, 267 de metal entregue, 450 tiros das torres)`;
+  - `ETAPA2 OK (10 dados, 4 relatórios, estágio 2, chassi 1, 3 armas na roda)`;
+  - `ENXAME OK`, `INICIO OK` e `ROBO OK (58 pontos)`.
+- **O campo de fluxo no bench do enxame** (`tools/bench_enxame.gd` com 1200 insetos):
+  - na grade de 256 o campo leva 6,8 ms; na de 512 aberta, 29,6 ms; na de 512 com a serra fechada, como no jogo,
+    15,6 ms;
+  - com um anel de 16 muros de verdade sendo mordido e 30 ms entre um passo e outro, o código antigo teve 22 passos
+    acima de 5 ms e um pior de 40,7 ms;
+  - o novo teve 5 passos acima de 5 ms, o pior de 7,9 ms. Esses são o passo esperando a thread, porque com o Mac
+    folgando entre os passos o campo leva 37 ms. No jogo a folga é de 50 ms.
+- **Os tempos de montar no Mac:**
+  - o Terrain3D de 1 km leva 2,7 s direto e 250 ms vindo da descida, que adianta o cálculo;
+  - a paisagem ao longe leva 260 ms direto e 2 a 5 ms vindo da descida;
+  - as plantas são 5.759 no deserto e 12.468 no alagado, montadas em 60 a 260 ms.
+- **As fotos** (`--foto-mundo`, agora com sete vistas: a serra do alto, o pé da serra e o mapa de lado a lado).
+  Elas acharam e corrigiram:
+  - a paisagem ao longe mais clara que o Terrain3D (a cor dos vértices é sRGB e o shader agora converte);
+  - pedrinhas do chão como bolinhas grandes (ficaram menores, mais raras e tortas);
+  - rachaduras da rocha grandes e escuras demais (ficaram mais finas e leves).
+
+### 31.4 Falta
+
+- **Jogar e aprovar** as escolhas da §31.1: o tamanho do mapa, a serra, o aviso do limite e as texturas.
+- **Compilar a extensão do enxame no PC** e mandar a build. O PC estava desligado nesta sessão, então nem a Etapa A
+  chegou lá. Medir lá o Terrain3D de 1 km, a paisagem ao longe e as plantas.
+- **Capim e folhas balançando ao vento**, e mais detalhe de perto no chão.
+- **Texturas de verdade:** as feitas por código servem. Se o usuário quiser, texturas CC0 baixadas (pedir
+  antes de baixar).
+- **A Etapa C:** construções, minerais e robôs de extração mais trabalhados.

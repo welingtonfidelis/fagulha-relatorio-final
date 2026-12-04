@@ -39,7 +39,7 @@ var _nuvens: Array[MeshInstance3D] = []
 var _ruido: AudioStreamPlayer
 var _vento: AudioStreamPlayer
 var _jatos: AudioStreamPlayer
-var _grao: NoiseTexture2D
+var _mat_chao: ShaderMaterial
 var _poeira: GPUParticles3D
 var _pulou := false
 # a carga
@@ -65,16 +65,7 @@ func comecar(fotografar := false) -> void:
 	_comecar_carga()
 	# a malha do chão visto do alto, numa thread; o grão dele também se faz sozinho, numa thread da Godot
 	var m := Mundo.atual
-	_grao = NoiseTexture2D.new()
-	_grao.width = 256
-	_grao.height = 256
-	_grao.seamless = true
-	var fn := FastNoiseLite.new()
-	fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	fn.frequency = 0.02
-	fn.fractal_octaves = 4
-	fn.seed = m.semente
-	_grao.noise = fn
+	_mat_chao = Longe.material_chao(m)
 	_chao_tarefa = WorkerThreadPool.add_task(func() -> void: _chao_dados = _calcular_chao(m), false, "chao da descida")
 
 
@@ -257,7 +248,7 @@ static func _chao_x(i: int) -> float:
 	return CHAO_LONGE * (0.05 * s + 0.95 * s * s * s)
 
 
-## As alturas, as normais e as cores do chão visto do alto, sem os paredões da borda do mapa.
+## As alturas, as normais e as cores do chão visto do alto, com a serra e a paisagem ao longe (doc §31).
 static func _calcular_chao(m: Mundo) -> Array:
 	var n := CHAO_N
 	var xs := PackedFloat32Array()
@@ -270,7 +261,7 @@ static func _calcular_chao(m: Mundo) -> Array:
 		for i in n:
 			var x := xs[i]
 			var z := xs[j]
-			hs[j * n + i] = m.relevo(x, z) * smoothstep(Mundo.BASE_RAIO, Mundo.BASE_RAIO + 60.0, sqrt(x * x + z * z))
+			hs[j * n + i] = m.altura(x, z)
 	var vs := PackedVector3Array()
 	var ns := PackedVector3Array()
 	var cs := PackedColorArray()
@@ -319,10 +310,7 @@ func _montar_chao(m: Mundo) -> void:
 	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = malha
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://scripts/inicio/chao_descida.gdshader")
-	mat.set_shader_parameter("ruido", _grao)
-	mi.material_override = mat
+	mi.material_override = _mat_chao
 	_ar_raiz.add_child(mi)
 	# o chão além, embaixo da névoa, até o horizonte
 	var fora := MeshInstance3D.new()

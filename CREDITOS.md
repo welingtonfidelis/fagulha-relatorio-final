@@ -1,6 +1,6 @@
 # Créditos
 
-O que é do próprio projeto (código, insetos, robô e textos) está sob a licença MIT: veja `LICENSE`. O material
+O que é do próprio projeto (código, insetos, robô, as texturas do chão feitas por `tools/texturas_chao.gd` e textos) está sob a licença MIT: veja `LICENSE`. O material
 de terceiros segue a licença dele.
 
 ## Código e ferramentas

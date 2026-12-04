@@ -48,9 +48,9 @@ func _lagos(sim: Object, base: Object) -> void:
 	var plano := MeshInstance3D.new()
 	plano.name = "Lagos"
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(TerrenoTeste.LADO, TerrenoTeste.LADO)
-	pm.subdivide_width = 8
-	pm.subdivide_depth = 8
+	pm.size = Vector2(Longe.ATE * 2.0, Longe.ATE * 2.0)  # também os lagos da paisagem ao longe
+	pm.subdivide_width = 16
+	pm.subdivide_depth = 16
 	plano.mesh = pm
 	plano.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plano.material_override = material_lago(mundo)
@@ -80,6 +80,9 @@ static func material_lago(m: Mundo) -> Material:
 	return agua
 
 
+const LONGE_LAGO := Mundo.SERRA_R + Mundo.SERRA_VAR + 10.0
+
+
 ## Fecha para o enxame as células de 2 m debaixo d'água (a grade do enxame é a de `Jogo._montar_enxame`).
 func _fechar_lagos(sim: Object, base: Object, nivel: float) -> void:
 	var passo := 2.0
@@ -89,7 +92,9 @@ func _fechar_lagos(sim: Object, base: Object, nivel: float) -> void:
 		for i in n:
 			var x := TerrenoTeste.ORIGEM + (i + 0.5) * passo
 			var z := TerrenoTeste.ORIGEM + (j + 0.5) * passo
-			if mundo.altura(x, z) < nivel - 0.25:
+			if x * x + z * z > LONGE_LAGO * LONGE_LAGO:
+				continue  # depois do pé da serra o chão já está fechado
+			if TerrenoTeste.altura_rapida(x, z) < nivel - 0.25:
 				if sim:
 					sim.call("bloquear", x - 0.9, z - 0.9, x + 0.9, z + 0.9, true)
 				if base:

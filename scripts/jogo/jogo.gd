@@ -42,6 +42,7 @@ var _salvo := {}  # o save lido no começo (Continuar), até a partida voltar a 
 var tempo_jogo := 0.0  # segundos jogados nesta partida (vai para o save)
 var paisagem: Paisagem
 var pausa: Pausa
+var _aviso_serra_t := -100.0
 var _sirene: AudioStreamPlayer
 var _sirene_meio := false
 var _espera_ok := true
@@ -65,6 +66,8 @@ func _ready() -> void:
 	_montar_robo()
 	HudTeste.canto = false  # o fps e o estado do robô só com o F3
 	TerrenoTeste.montar(self, camera.cam)
+	if not _bateria:
+		Longe.montar(self, TerrenoTeste.mundo())  # a paisagem atrás da serra (doc §31)
 	_montar_enxame()
 	partida = Partida.new()
 	partida.name = "Partida"
@@ -74,7 +77,8 @@ func _ready() -> void:
 	base = Base.new()
 	base.name = "Base"
 	add_child(base)
-	base.montar(enxame.sim, partida, TerrenoTeste.altura)
+	base.montar(enxame.sim, partida, TerrenoTeste.altura_rapida)
+	_fechar_serra()
 	partida.centro = base.modulo.centro()
 	planeta = Planeta.new()
 	planeta.name = "Planeta"
@@ -221,11 +225,58 @@ func _montar_enxame() -> void:
 	add_child(enxame)
 	var passo := 2.0
 	var n := int(TerrenoTeste.LADO / passo)
-	if not enxame.montar(Vector2(TerrenoTeste.ORIGEM, TerrenoTeste.ORIGEM), passo, n, n, TerrenoTeste.altura):
+	if not enxame.montar(Vector2(TerrenoTeste.ORIGEM, TerrenoTeste.ORIGEM), passo, n, n, TerrenoTeste.altura_rapida):
 		return
 	enxame.robo = armadura
 	EnxameNo.atual = enxame
 	enxame.sim.definir_raio_robo(0.45)  # o robô de 1,2 m tem uns 0,9 m de largura
+
+
+## A serra (doc §31) fecha o chão de fora dela: os insetos não sobem e a base não constrói lá. Fecha por linha da
+## grade, em trechos seguidos, para não chamar o enxame célula por célula.
+func _fechar_serra() -> void:
+	if enxame == null or enxame.sim == null:
+		return
+	var m := TerrenoTeste.mundo()
+	var passo := Num.CELULA
+	var n := int(TerrenoTeste.LADO / passo)
+	var o := TerrenoTeste.ORIGEM
+	for j in n:
+		var z := o + (j + 0.5) * passo
+		var de := -1
+		for i in n + 1:
+			var fora := false
+			if i < n:
+				var x := o + (i + 0.5) * passo
+				fora = sqrt(x * x + z * z) > m.raio_serra(x, z) + 2.0
+			if fora and de < 0:
+				de = i
+			elif not fora and de >= 0:
+				var x0 := o + de * passo + 0.01
+				var x1 := o + i * passo - 0.01
+				enxame.sim.bloquear(x0, z - passo * 0.49, x1, z + passo * 0.49, true)
+				base.fechar_chao(x0, z - passo * 0.49, x1, z + passo * 0.49)
+				de = -1
+
+
+## O sinal do módulo não passa da serra (doc §31): o robô fica do lado de dentro, andando ou voando.
+func _segurar_na_serra() -> void:
+	var p := armadura.global_position
+	var r := Vector2(p.x, p.z).length()
+	if r < 300.0:
+		return
+	var lim := TerrenoTeste.mundo().limite(p.x, p.z)
+	if r <= lim:
+		return
+	var dir := Vector2(p.x, p.z) / r
+	armadura.global_position = Vector3(dir.x * lim, p.y, dir.y * lim)
+	var v := armadura.velocity
+	var sai := v.x * dir.x + v.z * dir.y
+	if sai > 0.0:
+		armadura.velocity = Vector3(v.x - dir.x * sai, v.y, v.z - dir.y * sai)
+	if tempo_jogo - _aviso_serra_t > 8.0:
+		_aviso_serra_t = tempo_jogo
+		hud_jogo.noticia("o sinal do módulo não passa da serra", "o robô para aqui")
 
 
 # ---------------------------------------------------------------- o laço
@@ -234,6 +285,7 @@ func _process(delta: float) -> void:
 	if partida == null or enxame == null:
 		return
 	tempo_jogo += delta
+	_segurar_na_serra()
 	enxame.presas.assign(base.coletores)
 	_vida_do_robo(delta)
 	perto_uso = null

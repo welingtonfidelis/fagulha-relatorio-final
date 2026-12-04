@@ -204,8 +204,12 @@ func _mover(d: float) -> void:
 	var frente := Vector3(-sin(yaw), 0, -cos(yaw))
 	var lado := Vector3(cos(yaw), 0, -sin(yaw))
 	foco += (lado * mov.x - frente * mov.y) * dist * 1.1 * d
-	foco.x = clampf(foco.x, -240.0, 240.0)
-	foco.z = clampf(foco.z, -240.0, 240.0)
+	# a visão do drone não passa da serra (doc §31)
+	var r := Vector2(foco.x, foco.z).length()
+	var lim := Mundo.SERRA_R - Mundo.SERRA_VAR
+	if r > lim:
+		foco.x *= lim / r
+		foco.z *= lim / r
 	foco.y = lerpf(foco.y, base.altura(foco.x, foco.z), minf(1.0, d * 4.0))
 	var atras := Vector3(sin(yaw), 0, cos(yaw))
 	cam.global_position = foco + atras * dist * 0.55 + Vector3.UP * dist * 0.85

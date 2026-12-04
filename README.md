@@ -24,7 +24,13 @@ feita e falta jogar:
 - cada jogo novo cai num planeta diferente: deserto, floresta, alagado ou gelo;
 - o save grava sozinho no começo de cada calma, e a pausa volta à órbita.
 
-Depois vêm o ambiente (B) e a base bonita (C).
+A Etapa B, o ambiente (doc §31), também está feita e falta jogar:
+- o mapa tem 1 km de lado;
+- a borda virou uma serra em volta da base, com a paisagem continuando até o horizonte;
+- o chão tem textura;
+- há lugares e jazidas novos perto da serra.
+
+Depois vem a base bonita (C).
 
 ## Rodar
 
@@ -34,7 +40,8 @@ godot --path . -- --direto                    # pula a órbita e joga no relevo 
 godot --path . -- --bioma=floresta            # pula a órbita e joga num bioma (deserto, floresta, alagado, gelo)
 godot --headless --path . -- --teste-inicio   # o menu, o save e o Continuar: "INICIO OK"
 godot --path . -- --foto-orbita               # fotos da abertura e da descida em tools/capturas/
-godot --path . -- --foto-mundo --bioma=gelo   # fotos de um bioma em tools/capturas/
+godot --path . -- --foto-mundo --bioma=gelo   # fotos de um bioma em tools/capturas/ (com a serra)
+godot --headless --path . -s tools/texturas_chao.gd  # refaz as texturas do chão em assets/chao/
 godot --path . -- --rapido                    # calmas e avisos curtos
 godot --headless --path . -- --teste-jogo     # bateria de 5 ciclos: "JOGO OK"
 godot --headless --path . -- --teste-etapa2   # bateria da Etapa 2: "ETAPA2 OK"

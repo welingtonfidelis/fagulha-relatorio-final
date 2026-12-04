@@ -1,5 +1,5 @@
 shader_type spatial;
-// O chão visto na descida (doc §30.1): a cor de cada vértice (`Mundo.cor`) com grão em três escalas, do mesmo
+// O chão visto na descida (doc §30.1) e a paisagem ao longe (doc §31): a cor de cada vértice (`Mundo.cor`) com grão em três escalas, do mesmo
 // ruído, no espaço do mundo (manchas de ~100 m, de ~12 m e de ~1,5 m), e a escala fina mexendo a normal, para o
 // chão não ficar liso quando o módulo chega perto.
 render_mode cull_back, diffuse_burley;
@@ -24,7 +24,9 @@ void fragment() {
 	float b = texture(ruido, p * 0.017 + vec2(0.37, 0.11)).r;
 	float c = texture(ruido, p * 0.13 + vec2(0.71, 0.53)).r;
 	float v = 1.0 + forca * (0.34 * (a - 0.5) + 0.22 * (b - 0.5) + 0.1 * (c - 0.5));
-	ALBEDO = COLOR.rgb * v;
+	// a cor do vértice é sRGB, como o mapa de cor do Terrain3D: assim os dois chãos batem
+	vec3 c_lin = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
+	ALBEDO = c_lin * v;
 	ROUGHNESS = 0.95;
 	// a normal: as diferenças do ruído fino e do médio em x e em z
 	float e = 0.25;

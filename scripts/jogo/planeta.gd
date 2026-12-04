@@ -11,6 +11,9 @@ const LUGARES := [
 	[100.0, 10.0, "ninho", 20], [-100.0, -40.0, "resina", 20], [-60.0, 100.0, "sonda", 22], [90.0, 90.0, "cristal", 25],
 	[10.0, -140.0, "ossada", 25], [150.0, 40.0, "pedra", 30], [-160.0, 50.0, "ninho", 30], [-110.0, -170.0, "cristal", 35],
 	[130.0, -140.0, "sonda", 40], [-30.0, 200.0, "pedra", 40], [200.0, 160.0, "ossada", 40],
+	# o mapa de 1 km (doc §31): mais longe, perto do pé da serra, valendo mais
+	[-280.0, 120.0, "ninho", 50], [240.0, -200.0, "cristal", 50], [60.0, 300.0, "sonda", 55],
+	[-200.0, -230.0, "ossada", 55], [300.0, 40.0, "resina", 45], [-90.0, -290.0, "pedra", 45],
 ]
 const NOMES := {
 	"sonda": "uma sonda antiga", "ossada": "uma ossada grande", "cristal": "um cristal de veio",

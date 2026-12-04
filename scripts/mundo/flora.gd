@@ -10,6 +10,11 @@ extends Node3D
 
 const LIVRE_BASE := 58.0  # raio sem nada em volta do módulo
 const LIVRE_PONTO := 9.0  # em volta de cada jazida, fissura e lugar
+## O mapa de 1 km (doc §31) tem umas 2,2 vezes a área de antes até o pé da serra: as quantidades abaixo são as do
+## mapa de 512 m e crescem por isto, para a densidade ficar a mesma. As miúdas (com `longe`) crescem mais.
+const ESCALA := 2.2
+const ESCALA_MIUDAS := 3.3
+const BLOCO := 128.0  # as cópias vão em blocos deste lado (as miúdas, na metade), para a câmera cortar o que não vê
 
 var mundo: Mundo
 var instancias := 0  # testes e medidas
@@ -57,6 +62,7 @@ func _deserto() -> void:
 		_espalhar(_pedra(mundo.cor_encosta.lerp(mundo.cor_plano, 0.4), 1.0, 0.25 + 0.1 * k), 60, {"raio_min": 60.0, "esc": Vector2(0.5, 2.6), "afunda": 0.3, "colide": 1.2, "plano": 0.6})
 	_espalhar(_bulbos(Color(0.55, 0.6, 0.45), Color(1.0, 0.55, 0.25)), 160, {"raio_min": 52.0, "esc": Vector2(0.6, 1.4), "afunda": 0.05, "plano": 0.8})
 	_espalhar(_seixos(mundo.cor_encosta.lerp(mundo.cor_plano, 0.5)), 1400, {"raio_min": 47.0, "esc": Vector2(0.6, 1.5), "afunda": 0.03, "longe": 120.0})
+	_pe_da_serra(mundo.cor_serra.lerp(mundo.cor_encosta, 0.3), false)
 
 
 func _floresta() -> void:
@@ -71,6 +77,9 @@ func _floresta() -> void:
 	_espalhar(_bulbos(Color(0.25, 0.2, 0.3), luz_b), 250, {"raio_min": 50.0, "esc": Vector2(0.7, 1.6), "afunda": 0.05, "plano": 0.75})
 	_espalhar(_folhas(Color(0.2, 0.36, 0.34), Color(0.45, 0.25, 0.5)), 1600, {"raio_min": 47.0, "esc": Vector2(0.6, 1.5), "afunda": 0.05, "plano": 0.7, "longe": 140.0})
 	_espalhar(_pedra(Color(0.22, 0.24, 0.22), 1.0, 0.3), 90, {"raio_min": 60.0, "esc": Vector2(0.5, 2.2), "afunda": 0.4, "colide": 1.3, "plano": 0.6})
+	_pe_da_serra(mundo.cor_serra, false)
+	# as árvores-tubo sobem a encosta da serra, sem colisão (o robô não chega lá)
+	_espalhar(_arvore_tubo(casca, luz_a, 0), 160, {"serra": true, "esc": Vector2(0.8, 1.5), "afunda": 0.4, "plano": 0.55})
 
 
 func _alagado() -> void:
@@ -80,6 +89,7 @@ func _alagado() -> void:
 	_espalhar(_lirio(Color(0.18, 0.32, 0.2), Color(1.0, 0.6, 0.85)), 700, {"raio_min": 50.0, "esc": Vector2(0.6, 1.6), "agua": true})
 	_espalhar(_pedra(Color(0.17, 0.18, 0.18), 1.0, 0.3), 120, {"raio_min": 58.0, "esc": Vector2(0.5, 2.4), "afunda": 0.4, "colide": 1.3, "plano": 0.6})
 	_espalhar(_folhas(Color(0.22, 0.3, 0.18), Color(0.3, 0.32, 0.16)), 900, {"raio_min": 47.0, "esc": Vector2(0.6, 1.3), "afunda": 0.05, "plano": 0.75, "longe": 120.0})
+	_pe_da_serra(mundo.cor_serra, false)
 
 
 func _gelo() -> void:
@@ -90,6 +100,14 @@ func _gelo() -> void:
 	for k in 2:
 		_espalhar(_pedra(Color(0.2, 0.21, 0.26), 1.0, 0.3 + 0.1 * k, true), 110, {"raio_min": 58.0, "esc": Vector2(0.5, 2.4), "afunda": 0.35, "colide": 1.2})
 	_espalhar(_seixos(Color(0.7, 0.82, 0.95), true), 1200, {"raio_min": 47.0, "esc": Vector2(0.6, 1.5), "afunda": 0.03, "longe": 120.0})
+	_pe_da_serra(mundo.cor_serra, true)
+	_espalhar(_cristais(Color(0.55, 0.75, 0.95), luz, 1), 60, {"serra": true, "esc": Vector2(1.2, 2.4), "afunda": 0.5})
+
+
+## Pedras grandes no pé da serra e subindo a encosta: o chão não termina liso na montanha.
+func _pe_da_serra(cor: Color, neve: bool) -> void:
+	for k in 2:
+		_espalhar(_pedra(cor.lerp(mundo.cor_plano, 0.15 * k), 1.0, 0.35 + 0.15 * k, neve), 140, {"serra": true, "esc": Vector2(1.5, 5.0), "afunda": 0.5})
 
 
 # ---------------------------------------------------------------- o espalhar
@@ -102,13 +120,21 @@ func _espalhar(malha: Mesh, qtd: int, o: Dictionary) -> void:
 	var raio_min: float = o.get("raio_min", 60.0)
 	var esc: Vector2 = o.get("esc", Vector2.ONE)
 	var plano: float = o.get("plano", 0.0)
-	var meia := TerrenoTeste.LADO * 0.5 - 14.0
+	var na_serra: bool = o.get("serra", false)
+	if not na_serra:
+		qtd = int(qtd * (ESCALA_MIUDAS if o.has("longe") else ESCALA))
+	var meia := Mundo.SERRA_R + Mundo.SERRA_VAR + (60.0 if na_serra else 0.0)
 	var tentativas := qtd * 12
 	while xs.size() < qtd and tentativas > 0:
 		tentativas -= 1
 		var x := _rng.randf_range(-meia, meia)
 		var z := _rng.randf_range(-meia, meia)
-		if Vector2(x, z).length() < raio_min or _perto_de_ponto(x, z):
+		var r := Vector2(x, z).length()
+		var pe := mundo.raio_serra(x, z)
+		if na_serra:
+			if r < pe - 6.0 or r > pe + 45.0:  # do pé até o meio da encosta
+				continue
+		elif r < raio_min or r > pe - 3.0 or _perto_de_ponto(x, z):
 			continue
 		var h := mundo.altura(x, z)
 		var agua := mundo.agua_nivel
@@ -140,19 +166,30 @@ func _espalhar(malha: Mesh, qtd: int, o: Dictionary) -> void:
 			_fechar(x - lado.x, z - lado.z, 2.2 * s)
 	if xs.is_empty():
 		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = malha
-	mm.instance_count = xs.size()
-	for k in xs.size():
-		mm.set_instance_transform(k, xs[k])
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	if o.has("longe"):
-		mi.visibility_range_end = float(o["longe"])
-		mi.visibility_range_end_margin = 20.0
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	# em blocos: a câmera corta os que não vê, e as miúdas somem longe bloco a bloco
+	var lado := BLOCO * (0.5 if o.has("longe") else 1.0)
+	var blocos := {}
+	for t in xs:
+		var k := Vector2i(floori(t.origin.x / lado), floori(t.origin.z / lado))
+		if not blocos.has(k):
+			blocos[k] = []
+		(blocos[k] as Array).append(t)
+	for k: Vector2i in blocos:
+		var lista: Array = blocos[k]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = malha
+		mm.instance_count = lista.size()
+		for i in lista.size():
+			mm.set_instance_transform(i, lista[i])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		if o.has("longe"):
+			mi.visibility_range_end = float(o["longe"]) + lado * 0.5
+			mi.visibility_range_end_margin = 20.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 	instancias += xs.size()
 
 

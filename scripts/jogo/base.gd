@@ -15,14 +15,15 @@ extends Node3D
 signal noticia(titulo: String, sub: String)
 signal modulo_caiu
 
-const ORIGEM := -256.0  # o canto da grade (o mesmo do Terrain3D e do enxame)
-const N := 256  # células de lado
+const ORIGEM := -512.0  # o canto da grade (o mesmo do Terrain3D e do enxame)
+const N := 512  # células de lado
 
 ## As jazidas de metal (doc §14): perto e pobres, longe e ricas. [x, z, estoque]
 const JAZIDAS := [
 	[28.0, -22.0, 400], [-34.0, 10.0, 400], [12.0, 36.0, 400],
 	[86.0, 40.0, 900], [-70.0, -76.0, 900], [-96.0, 60.0, 900], [40.0, -100.0, 900],
 	[160.0, -60.0, 2000], [-150.0, -120.0, 2000], [20.0, 176.0, 2000],
+	[260.0, 120.0, 3000], [-240.0, 60.0, 3000], [-30.0, -270.0, 3000],  # o mapa de 1 km (doc §31)
 ]
 
 ## As fissuras (só nelas vai o gerador geotérmico): [x, z]. Perto do módulo, mas fora do alcance dele.
@@ -935,7 +936,7 @@ func restaurar(r: Dictionary) -> void:
 	coletores.clear()
 	fila_coletores = 0
 	var jz: Array = r["jazidas"]
-	for k in jazidas.size():
+	for k in mini(jazidas.size(), jz.size()):
 		jazidas[k]["estoque"] = int(jz[k])
 	for d: Array in r["predios"]:
 		var p := _novo(String(d[0]), Vector2i(int(d[1]), int(d[2])), Vector2i(int(d[3]), int(d[4])), true)

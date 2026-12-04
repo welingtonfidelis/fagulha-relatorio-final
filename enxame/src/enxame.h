@@ -48,6 +48,7 @@ public:
 	static constexpr int PREDIO = 2;
 
 	Enxame();
+	~Enxame();
 
 	// ---- montagem ----
 	void configurar(int max_insetos, int max_carcacas);
@@ -282,6 +283,17 @@ private:
 	std::vector<Vector3> alvos_;
 	bool campo_sujo_ = true;
 
+	// O campo refeito ao lado (doc §31): o Dijkstra roda numa thread do pool a partir de cópias do chão fechado, das
+	// estruturas e dos alvos, enquanto o resto do quadro segue; o resultado entra no começo do passo seguinte. No
+	// mapa de 1 km ele custa uns 15 ms, e na thread principal engasgava a cada muro derrubado.
+	std::vector<uint8_t> bloq_b_;
+	std::vector<int> estr_b_;
+	std::vector<float> mult_b_, dist_b_, fdx_b_, fdz_b_;
+	std::vector<Vector3> alvos_b_;
+	int64_t campo_tarefa_ = -1;
+	float ms_campo_b_ = 0.0f;
+	bool campo_ok_ = false; // já existe um campo nesta grade (o primeiro sai na hora)
+
 	float raio_base_ = 10.0f; // até onde vão as estruturas, a partir do módulo
 	float espera_dist_ = 30.0f; // o arco de espera fica a isso além do raio da base
 	float espera_max_ = 25.0f; // depois que o primeiro chega, a onda espera no máximo isso
@@ -365,6 +377,12 @@ private:
 	int estrutura_em(float x, float z) const; // a célula de estrutura em (x, z), ou -1
 	void amostrar_campo(float x, float z, float &dx, float &dz) const;
 	void calcular_campo();
+	void campo_em(const std::vector<uint8_t> &bloq, const std::vector<int> &estr, const std::vector<float> &mult,
+			const std::vector<Vector3> &alvos, std::vector<float> &dist, std::vector<float> &fdx, std::vector<float> &fdz) const;
+	void multiplicadores(std::vector<float> &mult) const;
+	void campo_ao_lado();
+	void lancar_campo();
+	void esperar_campo(bool usar);
 	void ponto_espera(int i, float &x, float &z) const;
 	void mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, int &saltos, std::vector<Cuspe> &pedidos);
 	void mover_voo(int i, float dt, float *dano_presa, float &dano_alvo);

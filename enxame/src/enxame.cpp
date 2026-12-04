@@ -141,6 +141,12 @@ Enxame::Enxame() {
 	}
 }
 
+Enxame::~Enxame() {
+	if (WorkerThreadPool::get_singleton() != nullptr) {
+		esperar_campo(false);
+	}
+}
+
 // ------------------------------------------------------------------ montagem
 
 void Enxame::configurar(int max_insetos, int max_carcacas) {
@@ -175,6 +181,8 @@ void Enxame::configurar(int max_insetos, int max_carcacas) {
 void Enxame::definir_chao(float origem_x, float origem_z, float passo, int nx, int nz, const PackedFloat32Array &alturas) {
 	ERR_FAIL_COND_MSG(nx <= 1 || nz <= 1 || passo <= 0.0f, "Enxame: grade do chão inválida");
 	ERR_FAIL_COND_MSG(alturas.size() != nx * nz, "Enxame: alturas precisam ter nx * nz valores");
+	esperar_campo(false); // a thread do campo lê a grade
+	campo_ok_ = false;
 	gx0_ = origem_x;
 	gz0_ = origem_z;
 	gp_ = passo;
@@ -565,31 +573,81 @@ void Enxame::amostrar_campo(float x, float z, float &dx, float &dz) const {
 // célula aponta para o vizinho de menor distância.
 void Enxame::calcular_campo() {
 	const double t0 = agora_ms();
-	const int total = gnx_ * gnz_;
-	std::fill(dist_.begin(), dist_.end(), SEM_CAMINHO);
-	using Par = std::pair<float, int>;
-	std::priority_queue<Par, std::vector<Par>, std::greater<Par>> fila;
-	for (const Vector3 &a : alvos_) {
-		const int c = celula(a.x, a.z);
-		if (c >= 0 && !bloq_[c]) {
-			dist_[c] = 0.0f;
-			fila.push({ 0.0f, c });
-		}
-	}
-	std::vector<float> mult(estruturas_.size(), 1.0f);
+	multiplicadores(mult_b_);
+	campo_em(bloq_, estr_, mult_b_, alvos_, dist_, fdx_, fdz_);
+	campo_sujo_ = false;
+	campo_ok_ = true;
+	ms_campo_ = float(agora_ms() - t0);
+}
+
+// Copia o que o Dijkstra lê e manda refazer o campo numa thread; ele entra no começo do próximo passo.
+void Enxame::lancar_campo() {
+	bloq_b_ = bloq_;
+	estr_b_ = estr_;
+	alvos_b_ = alvos_;
+	multiplicadores(mult_b_);
+	campo_sujo_ = false;
+	vida_mudou_ = false;
+	campo_t_ = 0.0f;
+	campo_tarefa_ = WorkerThreadPool::get_singleton()->add_task(callable_mp(this, &Enxame::campo_ao_lado), true, "enxame: campo");
+}
+
+// O custo de atravessar cada estrutura, pela vida dela.
+void Enxame::multiplicadores(std::vector<float> &mult) const {
+	mult.assign(estruturas_.size(), 1.0f);
 	for (size_t e = 0; e < estruturas_.size(); e++) {
 		if (estruturas_[e].viva) {
 			mult[e] = std::min(250.0f, 1.0f + estruturas_[e].vida / CUSTO_VIDA);
 		}
 	}
-	auto quina = [&](int c) { return bloq_[c] != 0 || estr_[c] >= 0; };
+}
+
+// Roda numa thread do pool (doc §31): só lê as cópias `_b_` e a grade, só escreve nas saídas `_b_`.
+void Enxame::campo_ao_lado() {
+	const double t0 = agora_ms();
+	campo_em(bloq_b_, estr_b_, mult_b_, alvos_b_, dist_b_, fdx_b_, fdz_b_);
+	ms_campo_b_ = float(agora_ms() - t0);
+}
+
+// Espera o campo da thread, se houver; com `usar`, ele passa a valer.
+void Enxame::esperar_campo(bool usar) {
+	if (campo_tarefa_ < 0) {
+		return;
+	}
+	WorkerThreadPool::get_singleton()->wait_for_task_completion(campo_tarefa_);
+	campo_tarefa_ = -1;
+	if (usar) {
+		dist_.swap(dist_b_);
+		fdx_.swap(fdx_b_);
+		fdz_.swap(fdz_b_);
+		ms_campo_ = ms_campo_b_;
+		campo_ok_ = true;
+	}
+}
+
+void Enxame::campo_em(const std::vector<uint8_t> &bloq, const std::vector<int> &estr, const std::vector<float> &mult,
+		const std::vector<Vector3> &alvos, std::vector<float> &dist, std::vector<float> &fdx, std::vector<float> &fdz) const {
+	const int total = gnx_ * gnz_;
+	dist.assign(total, SEM_CAMINHO);
+	fdx.resize(total);
+	fdz.resize(total);
+	using Par = std::pair<float, int>;
+	std::priority_queue<Par, std::vector<Par>, std::greater<Par>> fila;
+	for (const Vector3 &a : alvos) {
+		const int c = celula(a.x, a.z);
+		if (c >= 0 && !bloq[c]) {
+			dist[c] = 0.0f;
+			fila.push({ 0.0f, c });
+		}
+	}
+	auto quina = [&](int c) { return bloq[c] != 0 || estr[c] >= 0; };
 	static const int DX[8] = { 1, -1, 0, 0, 1, 1, -1, -1 };
 	static const int DZ[8] = { 0, 0, 1, -1, 1, -1, 1, -1 };
 	static const float DC[8] = { 1, 1, 1, 1, 1.41421356f, 1.41421356f, 1.41421356f, 1.41421356f };
 	while (!fila.empty()) {
 		const auto [d, c] = fila.top();
 		fila.pop();
-		if (d > dist_[c]) {
+		if (d > dist[c]) {
 			continue;
 		}
 		const int cx = c % gnx_, cz = c / gnx_;
@@ -599,28 +657,28 @@ void Enxame::calcular_campo() {
 				continue;
 			}
 			const int n = nz * gnx_ + nx;
-			if (bloq_[n]) {
+			if (bloq[n]) {
 				continue;
 			}
 			if (k >= 4 && (quina(cz * gnx_ + nx) || quina(nz * gnx_ + cx))) {
 				continue;
 			}
 			const float ladeira = std::fabs(alt_[n] - alt_[c]) / gp_;
-			const float m = estr_[n] >= 0 ? mult[estr_[n]] : 1.0f;
+			const float m = estr[n] >= 0 ? mult[estr[n]] : 1.0f;
 			const float nd = d + DC[k] * (1.0f + 3.0f * ladeira) * m;
-			if (nd < dist_[n]) {
-				dist_[n] = nd;
+			if (nd < dist[n]) {
+				dist[n] = nd;
 				fila.push({ nd, n });
 			}
 		}
 	}
 	for (int c = 0; c < total; c++) {
-		fdx_[c] = fdz_[c] = 0.0f;
-		if (bloq_[c] || dist_[c] == SEM_CAMINHO || dist_[c] == 0.0f) {
+		fdx[c] = fdz[c] = 0.0f;
+		if (bloq[c] || dist[c] == SEM_CAMINHO || dist[c] == 0.0f) {
 			continue;
 		}
 		const int cx = c % gnx_, cz = c / gnx_;
-		float melhor = dist_[c];
+		float melhor = dist[c];
 		int mk = -1;
 		for (int k = 0; k < 8; k++) {
 			const int nx = cx + DX[k], nz = cz + DZ[k];
@@ -628,22 +686,20 @@ void Enxame::calcular_campo() {
 				continue;
 			}
 			const int n = nz * gnx_ + nx;
-			if (bloq_[n] || (k >= 4 && (quina(cz * gnx_ + nx) || quina(nz * gnx_ + cx)))) {
+			if (bloq[n] || (k >= 4 && (quina(cz * gnx_ + nx) || quina(nz * gnx_ + cx)))) {
 				continue;
 			}
-			if (dist_[n] < melhor) {
-				melhor = dist_[n];
+			if (dist[n] < melhor) {
+				melhor = dist[n];
 				mk = k;
 			}
 		}
 		if (mk >= 0) {
 			const float l = DC[mk];
-			fdx_[c] = DX[mk] / l;
-			fdz_[c] = DZ[mk] / l;
+			fdx[c] = DX[mk] / l;
+			fdz[c] = DZ[mk] / l;
 		}
 	}
-	campo_sujo_ = false;
-	ms_campo_ = float(agora_ms() - t0);
 }
 
 int Enxame::hcelula(float x, float z) const {
@@ -821,13 +877,21 @@ void Enxame::passo(float dt) {
 	}
 	const double t0 = agora_ms();
 	campo_t_ += dt;
-	if (campo_sujo_ || (vida_mudou_ && campo_t_ >= CAMPO_INTERVALO)) {
-		const bool mudou = campo_sujo_;
-		calcular_campo();
-		campo_t_ = 0.0f;
-		vida_mudou_ = false;
-		if (mudou) {
-			medir_base();
+	if (campo_tarefa_ >= 0) {
+		// o campo refeito ao lado desde o passo anterior entra agora. Se algo abriu ou fechou nesse meio tempo, ele
+		// já nasce um pouco velho, mas é mais novo que o de agora, e o de baixo manda outro
+		esperar_campo(true);
+	}
+	if (campo_sujo_) {
+		// algo abriu ou fechou: a base se mede na hora; o campo, o primeiro na hora (sem ele ninguém sabe para onde
+		// ir), os outros numa thread
+		medir_base();
+		if (campo_ok_) {
+			lancar_campo();
+		} else {
+			calcular_campo();
+			campo_t_ = 0.0f;
+			vida_mudou_ = false;
 		}
 	}
 	compactar();
@@ -984,6 +1048,11 @@ void Enxame::passo(float dt) {
 				carc_ativas_--;
 			}
 		}
+	}
+	// Com a vida das estruturas mudando, o campo se refaz numa thread enquanto o resto do quadro roda, e entra no
+	// começo do próximo passo, na mesma hora em que seria refeito aqui (doc §31).
+	if (!campo_sujo_ && vida_mudou_ && campo_tarefa_ < 0 && campo_t_ + dt >= CAMPO_INTERVALO) {
+		lancar_campo();
 	}
 	ms_passo_ = float(agora_ms() - t0);
 }
