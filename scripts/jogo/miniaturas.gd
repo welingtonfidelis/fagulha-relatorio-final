@@ -5,6 +5,9 @@ extends Node
 ## vai sair no chão. Sem tela (as baterias), não há o que fotografar e o menu desenha só os nomes.
 
 const TAM := Vector2i(224, 168)
+const RETRATO := Vector2i(200, 200)  # o robô da tropa sozinho ("tropa_<tipo>"), para a tela da fábrica
+const DE_LADO := Vector3(0.95, 0.72, 1.25)  # de onde a câmera olha os prédios: de três quartos, do alto
+const DE_FRENTE := Vector3(0.42, 0.3, 1.0)  # e os robôs: quase de frente, um pouco de cima
 
 static var texturas := {}  # tipo -> Texture2D
 
@@ -33,8 +36,9 @@ func gerar(tipos: Array) -> void:
 
 
 func _vista(tipo: String) -> SubViewport:
+	var robo := tipo.begins_with("tropa_")
 	var v := SubViewport.new()
-	v.size = TAM
+	v.size = RETRATO if robo else TAM
 	v.own_world_3d = true
 	v.transparent_bg = true
 	v.msaa_3d = Viewport.MSAA_4X
@@ -64,21 +68,39 @@ func _vista(tipo: String) -> SubViewport:
 	raiz.add_child(contra)
 	var modelo := Node3D.new()
 	raiz.add_child(modelo)
-	_montar(modelo, tipo)
+	_montar(modelo, tipo, (DE_FRENTE if robo else DE_LADO).normalized())
 	var cam := Camera3D.new()
 	cam.fov = 30.0
 	raiz.add_child(cam)
 	var caixa := _caixa(modelo)
 	var meio := caixa.get_center()
 	var raio := maxf(caixa.size.length() * 0.5, 0.5)
-	var de := Vector3(0.95, 0.72, 1.25).normalized()
-	cam.position = meio + de * raio / sin(deg_to_rad(cam.fov * 0.5)) * 0.92
+	var de := (DE_FRENTE if robo else DE_LADO).normalized()
+	cam.position = meio + de * raio / sin(deg_to_rad(cam.fov * 0.5)) * (0.8 if robo else 0.92)
 	cam.look_at(meio, Vector3.UP)
 	cam.current = true
 	return v
 
 
-func _montar(pai: Node3D, tipo: String) -> void:
+func _montar(pai: Node3D, tipo: String, de: Vector3) -> void:
+	if tipo.begins_with("tropa_"):  # um robô da tropa, em pé e mirando, virado um pouco para o lado da câmera
+		var r := TropaVisual.new(tipo.substr(6))
+		r.process_mode = Node.PROCESS_MODE_DISABLED
+		pai.add_child(r)
+		r.rumo = atan2(-de.x, -de.z) - 0.4
+		r.mira_pitch = 0.05
+		r.mirando = true
+		for i in 24:  # as juntas chegam na pose (o _process está parado)
+			r._process(0.1)
+		return
+	if tipo == "tropa":  # a carta Tropa (doc §41): o pesado, o atirador e o chama, lado a lado
+		for k in 3:
+			var t := TropaVisual.new(["atirador", "pesado", "chama"][k])
+			t.process_mode = Node.PROCESS_MODE_DISABLED
+			pai.add_child(t)
+			t.position = Vector3((k - 1) * 1.15, 0, -0.5 if k == 1 else 0.0)
+			t.rotation.y = PI + 0.55  # de frente para a câmera da miniatura
+		return
 	if tipo == "coletor":
 		var c := Coletor.new()
 		c.process_mode = Node.PROCESS_MODE_DISABLED

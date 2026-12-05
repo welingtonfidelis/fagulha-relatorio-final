@@ -11,10 +11,13 @@ extends CenaRobo
 ##   godot --headless --path . -- --teste-jogo    bateria de 5 ciclos com uma base pronta (`TesteJogo`): "JOGO OK"
 ##   godot --path . -- --foto-jogo                a horda no muro e a visão do drone: tools/capturas/jogo_*.png
 ##   godot --headless --path . -- --teste-etapa2  bateria da Etapa 2 (`TesteEtapa2`): "ETAPA2 OK"
+##   godot --headless --path . -- --teste-tropa   bateria da Etapa 3, a tropa (`TesteTropa`): "TROPA OK"
+##   godot --path . -- --foto-etapa3               fotos da Etapa 3 (`TesteTropa.fotografar`): etapa3_*.png
 ##   godot --path . -- --foto-etapa2              os prédios novos, o cilindro por dentro e as armas: etapa2_*.png
 ##   godot --path . -- --foto-mundo --bioma=gelo  quatro vistas do planeta (`FotoMundo`): mundo_<bioma>_*.png
 ##   godot --path . -- --foto-base                os prédios, as jazidas e os coletores de perto (`FotoBase`): base_*.png
 ##   godot --path . -- --foto-ninhos              os ninhos de perto, acordados e caídos (`FotoNinhos`): ninho_*.png
+##   godot --path . -- --foto-tropa               os cinco robôs da tropa em fila e de perto (`FotoTropa`): tropa_*.png
 ##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
 ## para ela (`teste.tscn`).
@@ -30,6 +33,7 @@ var planeta: Planeta
 var ninhos: Ninhos
 var escaner: Escaner
 var terminal: Terminal
+var tropa: Tropa
 var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
 var vida := Num.ROBO_VIDA
 var blindagem := 0.0
@@ -58,8 +62,8 @@ func _ready() -> void:
 		if a in PARA_TESTE or a.begins_with("--horda="):
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
-	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args
+	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -82,6 +86,10 @@ func _ready() -> void:
 	add_child(base)
 	base.montar(enxame.sim, partida, TerrenoTeste.altura_rapida)
 	_fechar_serra()
+	tropa = Tropa.new()
+	tropa.name = "Tropa"
+	add_child(tropa)
+	tropa.montar(self, base)
 	partida.centro = base.modulo.centro()
 	planeta = Planeta.new()
 	planeta.name = "Planeta"
@@ -119,6 +127,7 @@ func _ready() -> void:
 	partida.acabou.connect(_ao_acabar)
 	base.modulo_caiu.connect(func() -> void: partida.perder("O módulo caiu."))
 	base.noticia.connect(hud_jogo.noticia)
+	tropa.noticia.connect(hud_jogo.noticia)
 	partida.ganhou_dados.connect(func(n: int, de_onde: String) -> void: hud_jogo.noticia("+%d dados" % n, de_onde))
 	partida.transmitiu.connect(_ao_transmitir)
 	partida.estagio_subiu.connect(_ao_subir_estagio)
@@ -150,6 +159,18 @@ func _ready() -> void:
 		var fn := FotoNinhos.new()
 		add_child(fn)
 		fn.fotografar(self)
+	elif "--foto-tropa" in args:
+		var ft := FotoTropa.new()
+		add_child(ft)
+		ft.fotografar(self)
+	elif "--foto-etapa3" in args:
+		var ft3 := TesteTropa.new()
+		add_child(ft3)
+		ft3.fotografar(self)
+	elif "--teste-tropa" in args:
+		var tt := TesteTropa.new()
+		add_child(tt)
+		tt.rodar(self)
 	elif "--teste-etapa2" in args:
 		var t2 := TesteEtapa2.new()
 		add_child(t2)
@@ -307,11 +328,14 @@ func _process(delta: float) -> void:
 		return
 	tempo_jogo += delta
 	_segurar_na_serra()
-	enxame.presas.assign(base.coletores)
+	var presas: Array[Node3D] = []
+	presas.append_array(base.coletores)
+	presas.append_array(tropa.soldados)
+	enxame.presas = presas
 	_vida_do_robo(delta)
 	perto_uso = null
 	if not morto and not drone.ativa and not terminal.aberto and armadura.estado == Armadura.Estado.CHAO:
-		perto_uso = base.predio_perto(armadura.global_position, ["antena", "forja", "cilindro"])
+		perto_uso = base.predio_perto(armadura.global_position, ["antena", "forja", "cilindro", "fabrica"])
 	if partida.fase == Partida.Fase.AVISO and not _sirene_meio and partida.tempo <= partida.aviso_total() * 0.4:
 		_sirene_meio = true
 		_tocar_sirene()
@@ -403,7 +427,7 @@ func _ao_mudar(fase: int) -> void:
 		Partida.Fase.CALMA:
 			# o começo de cada calma é o ponto de volta da derrota (doc §16; sem save em disco na Etapa 1)
 			_retrato = {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato(),
-				"ninhos": ninhos.retrato()}
+				"ninhos": ninhos.retrato(), "tropa": tropa.retrato()}
 			if _salvo.is_empty():  # (com Continuar, a primeira calma ainda é a da partida nova; ela grava ao voltar)
 				Salvo.gravar(TerrenoTeste.mundo(), _retrato, partida.ciclo, partida.estagio, tempo_jogo)
 			if partida.ciclo > 0 and partida.horda_total > 0:
@@ -488,6 +512,7 @@ func _restaurar(r: Dictionary) -> void:
 	Montagem.restaurar(r["montagem"])
 	Arsenal.restaurar(r["arsenal"])
 	base.restaurar(r["base"])
+	tropa.restaurar(r.get("tropa", {}))
 	ninhos.restaurar(r.get("ninhos", []))
 	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)
 	planeta.atualizar(partida.pesquisa.lugares)
@@ -496,6 +521,19 @@ func _restaurar(r: Dictionary) -> void:
 	_corpo_novo()
 	if not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## A ordem rápida, a pé (doc §41): seguir o robô, ou segurar onde ele está.
+func ordem_rapida(o: int) -> void:
+	var n := tropa.vivos().size()
+	if n == 0:
+		hud_jogo.noticia("sem tropa", "a fábrica de combate faz os robôs (△ / E perto dela)" if Botoes.controle else "a fábrica de combate faz os robôs (E perto dela)")
+		return
+	var onde := armadura.global_position
+	onde.y = base.altura(onde.x, onde.z)
+	tropa.mandar(o, onde)
+	Som.toque3d(self, "marcar", armadura.global_position, -8.0)
+	hud_jogo.noticia("tropa: " + ("segue o robô" if o == Tropa.Ordem.SEGUIR else "segura aqui"), "%d robô%s" % [n, "" if n == 1 else "s"])
 
 
 ## Pela pausa: de volta ao menu na órbita. O save fica como a última calma deixou.
@@ -542,6 +580,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		drone.abrir()
 		get_viewport().set_input_as_handled()
 		return
+	if not drone.ativa and not morto:
+		if event.is_action_pressed("ordem_seguir"):
+			ordem_rapida(Tropa.Ordem.SEGUIR)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("ordem_segurar"):
+			ordem_rapida(Tropa.Ordem.SEGURAR)
+			get_viewport().set_input_as_handled()
+			return
 	if _sem_janela or _bateria:
 		return
 	_prender_mouse(event)

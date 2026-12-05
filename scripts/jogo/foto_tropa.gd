@@ -1,0 +1,144 @@
+class_name FotoTropa
+extends Node
+## Fotos da tropa (doc §41): `godot --path . -- --foto-tropa [--bioma=<nome> --semente=N]` põe os cinco robôs da
+## tropa (`TropaVisual`, os robôs do Fagulha) em fila no chão perto do módulo, com o robô do jogador na ponta para a escala, e tira a
+## fila de frente, de costas e de cima (a altura do drone), mais cada um de perto pela frente e por trás, em
+## tools/capturas/tropa_<n>_<nome>.png, e junta tudo numa folha (tropa_folha.png). Depois fecha.
+
+const PASSO := 1.9  # metros entre um robô e o outro na fila
+
+var j: Jogo
+var cam: Camera3D
+var _n := 0
+var _fotos: Array[String] = []
+var _nomes: Array[Label3D] = []
+
+
+func fotografar(jogo: Jogo) -> void:
+	j = jogo
+	j.partida.tempo = 99999.0
+	cam = Camera3D.new()
+	cam.far = 14000.0
+	cam.fov = 50.0
+	j.add_child(cam)
+	cam.make_current()
+	j.hud.visible = false
+	j.hud_jogo.visible = false
+	var c := j.base.modulo.centro()
+	# o lugar da fila: a volta do módulo onde o chão é mais plano
+	var melhor := INF
+	var fora := Vector3.FORWARD
+	for k in 16:
+		var d := Vector3(sin(k * TAU / 16.0), 0, cos(k * TAU / 16.0))
+		var lado := d.cross(Vector3.UP)
+		var hs: Array[float] = []
+		for i in 6:
+			var p := c + d * 24.0 + lado * (i - 2.5) * PASSO
+			hs.append(TerrenoTeste.altura(p.x, p.z))
+		var faixa: float = hs.max() - hs.min()
+		if faixa < melhor:
+			melhor = faixa
+			fora = d
+	var lado := fora.cross(Vector3.UP)
+	var meio := c + fora * 24.0
+	meio.y = TerrenoTeste.altura(meio.x, meio.z)
+	var giro := atan2(-fora.x, -fora.z)  # a tropa olha para -Z, como o robô; virada para fora da base
+	var postos: Array[Vector3] = []
+	for i in 6:
+		var p := meio + lado * (i - 2.5) * PASSO
+		p.y = TerrenoTeste.altura(p.x, p.z)
+		postos.append(p)
+	print("TROPA fila em %s, desnível %.2f m" % [meio, melhor])
+	# o robô do jogador na ponta, de frente para o mesmo lado
+	j.armadura.teleportar(postos[0] + Vector3(0, 0.05, 0), Armadura.Estado.CHAO)
+	j.armadura.visual.yaw_forcado = atan2(-fora.x, -fora.z)
+	_nome("Você", postos[0] + Vector3(0, 1.55, 0))
+	var tropa: Array[TropaVisual] = []
+	for i in TropaVisual.TIPOS.size():
+		var t := TropaVisual.new(TropaVisual.TIPOS[i])
+		j.add_child(t)
+		t.global_position = postos[i + 1]
+		t.rotation.y = giro
+		tropa.append(t)
+		_nome(TropaVisual.NOMES[t.tipo], postos[i + 1] + Vector3(0, 1.95, 0))
+	await _esperar(60)
+
+	var alvo := meio + Vector3(0, 0.6, 0)
+	await _vista("fila_frente", meio + fora * 8.0 + lado * 1.2 + Vector3(0, 2.0, 0), alvo)
+	await _vista("fila_costas", meio - fora * 8.0 - lado * 1.2 + Vector3(0, 2.2, 0), alvo)
+	await _vista("fila_drone", meio + fora * 9.0 + Vector3(0, 13.0, 0), meio)
+	# de perto, um de cada vez
+	for r in _nomes:
+		r.visible = false
+	j.armadura.visible = false
+	cam.fov = 34.0
+	for t in tropa:
+		for u in tropa:
+			u.visible = u == t
+		t.mirando = t.tipo != "antiaereo"  # de perto, com a arma apontada (os mísseis do antiaéreo são das costas)
+		var q := t.global_position
+		var alto: float = t.altura * 0.5
+		var longe: float = t.altura / 1.2
+		var foco := q + Vector3(0, alto, 0)
+		await _vista("%s_frente" % t.tipo, q + (fora * 2.3 + lado * 1.4) * longe + Vector3(0, alto + 0.6, 0), foco)
+		await _vista("%s_costas" % t.tipo, q - (fora * 2.3 + lado * 1.5) * longe + Vector3(0, alto + 0.8, 0), foco)
+	_folha()
+	print("FOTO TROPA OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+func _nome(texto: String, pos: Vector3) -> void:
+	var l := Label3D.new()
+	l.text = texto
+	l.font_size = 72
+	l.pixel_size = 0.0035
+	l.outline_size = 14
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	j.add_child(l)
+	l.global_position = pos
+	_nomes.append(l)
+
+
+func _vista(nome: String, de: Vector3, para: Vector3) -> void:
+	_n += 1
+	var chao := TerrenoTeste.altura(de.x, de.z) + 0.6
+	de.y = maxf(de.y, chao)
+	cam.make_current()
+	cam.global_position = de
+	cam.look_at(para, Vector3.UP)
+	await _esperar(12)
+	var caminho := await j.foto("tropa_%d_%s" % [_n, nome])
+	if caminho != "":
+		_fotos.append(caminho)
+
+
+## Junta as fotos de perto numa folha só: duas colunas (frente e costas), um robô por linha, e a fila em cima.
+func _folha() -> void:
+	if _fotos.size() < 4:
+		return
+	var larg := 640
+	var imgs: Array[Image] = []
+	for f in _fotos:
+		var img := Image.load_from_file(f)
+		if img == null:
+			return
+		img.resize(larg, int(img.get_height() * float(larg) / img.get_width()), Image.INTERPOLATE_LANCZOS)
+		imgs.append(img)
+	var alt := imgs[0].get_height()
+	var linhas := 1 + (imgs.size() - 3 + 1) / 2
+	var folha := Image.create(larg * 3, alt * linhas, false, imgs[0].get_format())
+	folha.fill(Color(0.08, 0.08, 0.09))
+	for k in 3:
+		folha.blit_rect(imgs[k], Rect2i(Vector2i.ZERO, imgs[k].get_size()), Vector2i(k * larg, 0))
+	for k in range(3, imgs.size()):
+		var i := k - 3
+		folha.blit_rect(imgs[k], Rect2i(Vector2i.ZERO, imgs[k].get_size()), Vector2i((i % 2) * larg + larg / 2, (1 + i / 2) * alt))
+	var caminho := _fotos[0].get_base_dir().path_join("tropa_folha.png")
+	folha.save_png(caminho)
+	print("FOLHA %s" % caminho)
+
+
+func _esperar(quadros: int) -> void:
+	for i in quadros:
+		await get_tree().process_frame

@@ -61,6 +61,8 @@ pede resposta está na §24.
 38. As bombas nos ninhos, a base sem saída, o brilho e o conserto
 39. O coletor sem pulo, a tremonha e a garagem
 40. As bolas brancas e a escolha do planeta
+41. Etapa 3: a tropa
+42. A tela da fábrica, mais visual
 
 ---
 
@@ -2373,3 +2375,156 @@ fagulha". E pediu: "adiciona opcao do jogador escolher o tipo de bioma do novo p
 - Jogar no PC: voar perto das jazidas no gelo e ver se nenhuma bola volta; escolher um bioma no menu.
 - No Fagulha, a correção do capim saiu na versão 1.3.2 (2026-12-04), que chega pelo próprio jogo.
 - **Se o robô também deve ter um conserto pago** (além de sarar sozinho): segue perguntado (§38.6).
+
+## 41. Etapa 3: a tropa (2026-12-04)
+
+O usuário aprovou a Etapa 3 depois de ver os robôs: "aprovado". A tropa usa os robôs do Fagulha (pedido dele, no
+lugar dos rascunhos de caixas): três robôs de combate de lá e dois com um conjunto de armadura do nosso robô
+(`TropaVisual`, folha em `tools/capturas/tropa_folha.png`). Pronto quando (§22): "a tropa ajuda sem pedir controle
+miúdo".
+
+### 41.1 As escolhas (para o usuário confirmar jogando)
+
+- **A fábrica de combate:** um prédio novo, 3×2, 140 de metal, gasta 5 de energia, faz barulho (2). Vem desde o
+  começo, sem pesquisa. O robô chega perto e aperta △ / E: a tela mostra os tipos, o preço, o tempo e a fila.
+  - Paga ao pôr na fila; tirar da fila devolve tudo.
+  - Até 5 na fila. Sem energia, a fila para.
+  - O robô sai pela porta da fábrica e vai para a ordem da tropa.
+  - Fábrica caída perde a fila (sem devolver).
+- **Os tipos** (números de partida, para ajustar jogando):
+
+  | Tipo | Robô | Preço | Tempo | Vida | Arma | Abre |
+  |---|---|---|---|---|---|---|
+  | Atirador | Sentinela | 35 de metal | 12 s | 50 | fuzil: 1,1 de dano, 2,5 tiros/s, 20 m | desde o começo |
+  | Chama | nosso robô de Caldeira | 55 de metal e 10 de biomassa | 16 s | 75 | cone de fogo de 7 m, 0,9 de dano, 8 lufadas/s | projeto Lança-chamas |
+  | Antiaéreo | Artilheiro | 60 de metal | 16 s | 45 | mísseis só nos voadores: 3 de dano em 1,5 m, 1 a cada 0,6 s, 32 m | projeto Antiaéreo (novo) |
+  | Pesado | Couraça | 90 de metal e 20 de biomassa | 24 s | 180 | canhão: 6 de dano e estouro de 2,5 m, 1 a cada 1,6 s, 18 m; leva metade da mordida | desde o começo |
+  | Reparador | nosso robô de Enfermeira | 50 de metal | 16 s | 45 | sem arma: solda prédios (15 de vida/s, ao preço do conserto, §38.4) e a tropa (6/s, de graça) | desde o começo |
+
+  Para comparar: a torre leve faz 1,6 de dano a 2,5 tiros/s em 22 m; o corredor tem 8 de vida.
+- **O teto:** 8 robôs, contando a fila. O projeto **Comando** (novo, na antena) sobe para 16. A §9.2 fala em
+  "até uns 40": passar de 16 pede mexer no C++ do enxame (hoje ele persegue até 32 presas: o robô, 12 coletores e
+  a tropa); fica para depois.
+- **As ordens** valem para a tropa toda (sem escolher robô por robô):
+  - **seguir o robô:** em arco atrás dele, a uns 5 m;
+  - **segurar um ponto:** em roda em volta do ponto;
+  - **defender um prédio:** em roda em volta dele; o reparador cuida dele primeiro. Se o prédio cai, a tropa segura
+    o lugar;
+  - **voltar à base:** em roda na frente do módulo. No caminho não para para lutar.
+  - A ordem do começo é "voltar à base".
+- **Onde se dá a ordem:**
+  - **rápida, a pé:** seta para cima / Z segue o robô; seta para a esquerda / B segura onde o robô está. A luz e o
+    "apreciar a vista" saíram dessas setas no controle (a §17 já previa; no teclado ficam L e Ctrl). As teclas 1 e 2
+    da §17 não deram: 1 a 6 trocam as armas.
+  - **marcar** (seta para baixo / Q, mirando) com a tropa a até 40 m: "ataquem aqui", a tropa segura a marca.
+  - **na visão do drone:** a carta Tropa. O clique no chão segura ali, no prédio defende ele; △ / R manda seguir o
+    robô; seta para baixo / V manda voltar à base. A vista mostra cada robô (a vida em cor) e a bandeira da ordem.
+- **Sem controle miúdo:** cada robô se vira sozinho.
+  - Vai para o lugar dele na roda pelo caminho da grade (passa pelos portões, que abrem para ele).
+  - Luta com o que entrar no alcance, desde que não se afaste mais de 14 m do ponto da ordem (seguindo, do robô).
+  - Para para atirar. O chama chega perto; o antiaéreo só olha para cima.
+  - Fora da briga por 6 s, sara 2 de vida por segundo.
+- **No enxame:** a tropa é presa, como o coletor. Os insetos vêm nela e mordem; ela segura a horda longe do robô e do
+  muro.
+- **Caído:** o robô da tropa desaba (a pose de pane do Fagulha), afunda e some em 20 s. A notícia avisa.
+- **Na tela:** embaixo dos recursos, "tropa 3/8 · segue o robô" e quantos estão na fila.
+- **O save** (cada calma) guarda os robôs (tipo, lugar e vida), a ordem e a fila de cada fábrica.
+
+### 41.2 Feito
+
+- **A fábrica** (`Predio._fabrica`): um hangar de arco, com a porta de enrolar virada para a frente, a rampa, a
+  grua laranja, os tanques e as luzes da fila (verde fazendo, vermelho sem energia, cinza vazia). Enquanto faz, a
+  solda pisca lá dentro; quando o robô fica pronto, a porta sobe, ele sai e ela desce.
+  - A fila mora no prédio (`fila`, `fila_t`); a tela do terminal (`Terminal._fabrica`) lista os tipos, o que está
+    na fila com o tempo que falta e o botão de tirar. O save guarda a fila de cada fábrica.
+  - Os números ficam em `Num.TROPA` (a tabela da §41.1) e `Num.PREDIOS["fabrica"]`; os projetos Antiaéreo e
+    Comando entraram em `Num.PROJETOS`.
+- **Cada robô** (`Soldado`) pensa a cada 0,15 s: escolhe o alvo (ou o ferido, no reparador), anda até o lugar dele
+  pela grade da base (`Base.caminho`, ou reto quando dá) e atira parado. Corre quando está longe ou voltando à base.
+  Os vizinhos se afastam um do outro, para não virar um bolo.
+  - Atirador: o risco do tiro. Pesado: o clarão e o estouro. Chama: o cone de fogo. Reparador: as faíscas da solda.
+  - Antiaéreo: o míssil sobe das costas, curva e persegue o voador mais perto. Estoura ao passar a menos de um
+    passo de qualquer voador (no começo só estourava no fim do caminho, e o zumbidor, a 11 m/s, já tinha saído).
+  - O robô do Fagulha anda e mira como o nosso (`TropaVisual` com o `PoseTropa`); caído, faz a pose de pane.
+- **A tropa** (`Tropa`): a ordem, o teto, a fila contada no teto, o nascimento na porta da fábrica e as notícias.
+  Distribui os lugares: em arco atrás do robô (fileiras de 5) ou em roda em volta do ponto ou do prédio, sempre numa
+  célula livre da grade (`Base.livre_perto`), para ninguém ficar dentro de um prédio.
+  - O portão abre também para a tropa.
+  - "Marcar" com a tropa a até 40 m vira "segurem a marca".
+  - Prédio defendido que cai vira "segurar o lugar", com notícia.
+- **A vista do drone:** a carta Tropa (com a miniatura de três robôs), as teclas `[` (fábrica) e T (tropa), os
+  pontos de cada robô com a vida em cor, a bandeira da ordem e a roda em volta do prédio defendido.
+- **Na tela:** a linha "tropa 9/16 · defende painel solar", com quantos estão na fábrica e quantos feridos.
+- **Controles:** `ordem_seguir` (seta para cima / Z) e `ordem_segurar` (seta para a esquerda / B), com os ícones
+  das teclas Z e B do pacote de ícones da Kenney que já estava em `bibliotecas`.
+
+### 41.3 Como foi conferido
+
+- **Bateria nova:** `godot --headless --path . -- --teste-tropa` (`TesteTropa`), numa base com muro, portão, torres
+  e painéis. A última rodada deu:
+  - fábrica: fila de 5 mais 3 na outra fábrica, teto 8 contando a fila; a pesquisa trava o chama e o antiaéreo;
+    tirar da fila devolve o metal;
+  - produção: 8 robôs; o primeiro andou 10 m e todos chegaram a até 5 m da frente do módulo;
+  - ordens: seguir (todos a até 10 m do robô), segurar, marcar, defender uma torre pelo drone (todos a até 9 m dela,
+    nenhum dentro de prédio), voltar à base;
+  - luta no chão: 14 corredores mortos pela tropa, nenhum robô mordido;
+  - voadores: 8 zumbidores mortos pela tropa, 3 deles por 3 mísseis do antiaéreo;
+  - reparador: um painel de 60 para 135 de vida, pagando o metal do conserto; sara a tropa de graça;
+  - um robô caído some; o save volta com os 10 robôs, a ordem e a fila;
+  - uma horda de verdade (18 insetos, do norte), com a tropa segurando aquele lado: 13 mortos pela tropa, 1 robô
+    caído.
+  - Saída: `TROPA OK (12 feitos, 1 caídos, 13 insetos mortos pela tropa, 2 ordens)`.
+- **As outras baterias:** `JOGO OK (5 ciclos em 605 s de jogo, 194 de metal entregue, 438 tiros das torres)`,
+  `ETAPA2 OK (10 dados, 4 relatórios, estágio 2, chassi 1, 3 armas na roda)`, `ENXAME OK`, `ROBO OK (58 pontos)`,
+  `INICIO OK`.
+- **No PC:** a build de Linux (o `enxame` não mudou, o `.so` é o da §40) rodou a bateria numa pasta à parte, com o
+  `user://` separado: `TROPA OK (12 feitos, 1 caídos, 14 insetos mortos pela tropa, 2 ordens)`. O jogo estava
+  aberto lá; a build nova ficou como `.novo` e troca sozinha quando ele fechar (`relatorio-troca`).
+- **Fotos:** `godot --path . -- --foto-etapa3` salva oito vistas em `tools/capturas/etapa3_*.png`: a fábrica, a tela
+  dela, a tropa seguindo o robô, a luta, o chama, o antiaéreo com o míssil no ar, o reparador soldando e a vista do
+  drone com a tropa defendendo um painel.
+  - A primeira foto da fábrica mostrou a porta subindo acima do teto, como uma placa. Agora ela enrola para cima.
+  - A primeira foto do antiaéreo saiu depois da briga, com os zumbidores já no chão. Agora ela espera o segundo
+    míssil.
+- **Erros achados no caminho:**
+  - um erro de leitura do script (`weakref` sem tipo) travou a bateria sem fechar o jogo; agora a primeira coisa a
+    olhar no registro é "SCRIPT ERROR";
+  - o pesado voltava do save com 50 de vida (o padrão do atirador);
+  - o lugar livre na roda comparava a altura junto e achava "longe" o que estava perto.
+
+### 41.4 Falta
+
+- **Jogar no PC** e ver se a tropa ajuda sem pedir controle miúdo: as ordens rápidas a pé, a carta Tropa no drone e
+  a tropa no meio de uma horda grande.
+- **Ajustar os números jogando** (a tabela da §41.1). Ainda não se sabe se 8 robôs pesam muito ou pouco contra as
+  hordas do estágio 2.
+- **Coisas vistas e deixadas para depois:**
+  - a tropa atravessa os lagos andando (o caminho da grade só olha os prédios);
+  - com a fila cheia, as notícias "pronto" vêm uma atrás da outra; talvez juntar;
+  - mais de 16 robôs pede mexer no C++ do enxame (o máximo de presas é 32: o robô, os coletores e a tropa).
+- **Se o robô também deve ter um conserto pago** (além de sarar sozinho): segue perguntado (§38.6).
+
+
+## 42. A tela da fábrica, mais visual (2026-12-04)
+
+O usuário viu a tela da fábrica (uma lista de texto) e pediu: "melhora esse menu dos robos, deixa mais visual".
+Feito em `TelaFabrica`, no mesmo jeito das cartas do drone (§33):
+
+- **As vagas da tropa:** um quadradinho por vaga do teto. Verde: de pé. Amarelo: ferido. Laranja vazado: na fila.
+  Escuro: livre.
+- **Cinco cartas lado a lado,** cada uma com a foto do robô (`Miniaturas`, "tropa_<tipo>": o robô sozinho, quase de
+  frente, mirando), uma faixa na cor do tipo, o nome, o preço em ícones (o hexágono do metal, a gota da biomassa) e
+  o tempo. O preço que falta fica vermelho. A carta que pede pesquisa sai escura, com o cadeado e o nome do
+  projeto.
+- **O quadro do robô escolhido:** o papel em etiquetas ("CHÃO", "SÓ NO AR", "CONSERTA PRÉDIOS"...), o texto e
+  quatro barras em gomos: vida, fogo (dano por segundo; no reparador, a solda), alcance e rapidez. Embaixo, em
+  verde, "põe na fila", ou em vermelho o motivo de não dar.
+- **A fila desta fábrica:** o retrato de cada robô. O primeiro escurece de cima para baixo conforme fica pronto,
+  com a barra embaixo (vermelha sem energia). Ao lado, quanto falta e o botão de tirar da fila.
+- A tela se refaz sozinha quando um robô nasce, cai ou a pesquisa abre.
+- O painel do terminal fica mais largo só na fábrica (1.120 px). Os botões das cartas entram na mesma lista do
+  terminal (setas, mouse, ✕), e os testes acham a carta pelo nome.
+
+Conferido: `TROPA OK` e `ETAPA2 OK` (as duas usam o terminal); fotos `etapa3_terminal` e
+`etapa3_terminal_comeco` (o começo do jogo: chama e antiaéreo trancados, teto 8, o pesado sem biomassa). A build
+foi para o PC com o jogo fechado (o usuário autorizou fechar).

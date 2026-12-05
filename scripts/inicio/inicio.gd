@@ -16,8 +16,8 @@ const DESTINOS := {
 	"": "Sortear um planeta", "deserto": "Deserto · areia, poeira no vento", "floresta": "Floresta · plantas altas, esporos acesos",
 	"alagado": "Alagado · chuva e lagos", "gelo": "Gelo · neve e lagos congelados",
 }
-const PARA_JOGO := ["--teste", "--medir", "--foto", "--teste-robo", "--caixas", "--teste-jogo", "--teste-etapa2",
-	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--foto-ninhos", "--direto"]
+const PARA_JOGO := ["--teste", "--medir", "--foto", "--teste-robo", "--caixas", "--teste-jogo", "--teste-etapa2", "--teste-tropa",
+	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--foto-ninhos", "--foto-tropa", "--foto-etapa3", "--direto"]
 const RAIO := 100.0  # o planeta
 const CENTRO := Vector3(62.0, -92.0, -150.0)  # embaixo e à direita de quem olha
 const SOL := Vector3(-0.55, 0.45, 0.55)  # para onde está o sol

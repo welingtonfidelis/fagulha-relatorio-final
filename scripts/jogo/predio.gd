@@ -83,6 +83,14 @@ var _lampada: StandardMaterial3D  # o poste
 var _janela: StandardMaterial3D  # o digestor
 var _boca_forja: StandardMaterial3D
 var _sem_energia: OmniLight3D  # pisca vermelho no prédio parado por falta de rede
+# a fábrica de combate (doc §41): a fila de robôs da tropa e quanto do primeiro já saiu
+var fila: Array[String] = []
+var fila_t := 0.0
+var feitos := 0  # testes
+var _porta_fabrica: Node3D
+var _porta_t := 0.0  # quanto falta com a porta aberta (um robô saindo)
+var _solda_fabrica: OmniLight3D
+var _luz_fila: StandardMaterial3D
 var miniatura := false  # a miniatura do menu do drone (doc §33): sem base, sem interior, o muro em linha
 var _reciclado := 0.0  # o drone desmontando (doc §33): o tempo da animação, em segundos de verdade
 
@@ -129,6 +137,8 @@ func montar(tipo_: String, cel_: Vector2i, tam_: Vector2i, base_: Base, pronto_j
 			_cilindro_montagem()
 		"forja":
 			_forja()
+		"fabrica":
+			_fabrica()
 	_juntar_pecas()
 	if int(d.get("energia", 0)) < 0:
 		_sem_energia = OmniLight3D.new()
@@ -235,6 +245,8 @@ func _process(delta: float) -> void:
 			_lampada.albedo_color = cor
 		"forja":
 			_boca_forja.emission_energy_multiplier = (1.2 + 0.4 * sin(_t * 7.0) + 0.3 * sin(_t * 13.0)) * maxf(fator, 0.15)
+		"fabrica":
+			_produzir(delta)
 		"portao":
 			_porta.position.y = move_toward(_porta.position.y, -2.9 if aberto else 0.0, delta * 3.0)
 			_porta_corpo.collision_layer = 0 if aberto else 1
@@ -536,7 +548,7 @@ func piso(x: float, z: float) -> float:
 ## Junta as peças paradas (doc §32): as do corpo numa malha por material, e dentro de cada parte que mexe (a
 ## cabeça da torre, a folha do portão, a broca, o prato da antena...) as que mexem junto com ela.
 func _juntar_pecas() -> void:
-	var mexem: Array = [_cabeca, _boca, _porta, _broca, _minerio, _cabecote, _prato, _feixe, _porta_garagem]
+	var mexem: Array = [_cabeca, _boca, _porta, _broca, _minerio, _cabecote, _prato, _feixe, _porta_garagem, _porta_fabrica]
 	mexem.append_array(_canos)
 	mexem = mexem.filter(func(n: Node) -> bool: return n != null)
 	Acabamento.juntar(_visual, mexem)
@@ -1279,3 +1291,136 @@ func _forja() -> void:
 	var fumo := Base.vapor(18, Vector3(0.2, 0.1, 0.2), 0.22, Color(0.25, 0.23, 0.22))
 	fumo.position = Vector3(-1.0, 5.3, -0.9)
 	_visual.add_child(fumo)
+
+
+# ---------------------------------------------------------------- a fábrica de combate (doc §41)
+
+## A fábrica de combate: a sapata listrada, o galpão em arco (placas em leque sobre as paredes baixas), a porta de
+## enrolar listrada no lado comprido com a luz laranja em cima, as janelas altas do lado, os dois tanques e o
+## guindaste atrás. Produzindo, a solda pisca lá dentro; quando um robô sai, a porta sobe.
+func _fabrica() -> void:
+	var corpo := _mat_corpo(Color(0.36, 0.38, 0.36), 0.5, 0.55, 1.1)
+	var arco := _mat_corpo(Color(0.62, 0.63, 0.6), 0.6, 0.45, 1.3)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.5, 0.0)
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	var laranja := _mat(Acabamento.LARANJA, 0.2, 0.5, Color(0.9, 0.35, 0.05) * 0.5)
+	var largo := tam.x >= tam.y  # a porta vai no lado comprido
+	var eixo := Node3D.new()
+	eixo.rotation.y = 0.0 if largo else PI * 0.5
+	_visual.add_child(eixo)
+	_solido(_peca(_caixa(Vector3(5.9, 0.6, 3.9), 0.05), concreto, Vector3(0, -0.05, 0), eixo))
+	_peca(_caixa(Vector3(6.0, 0.12, 4.0), 0.02), _mat_listras(), Vector3(0, 0.1, 0), eixo)
+	# as paredes baixas e o arco do teto, em placas
+	_solido(_peca(_caixa(Vector3(5.6, 1.5, 3.5), 0.08), corpo, Vector3(0, 1.0, 0), eixo))
+	var r := 1.75
+	for k in 7:
+		var a := lerpf(-PI * 0.5, PI * 0.5, (k + 0.5) / 7.0)
+		var placa := _peca(_caixa(Vector3(5.5, 0.14, r * PI / 7.0 + 0.04), 0.03), arco, Vector3(0, 1.75 + cos(a) * r, sin(a) * r), eixo)
+		placa.rotation.x = a
+	_caixa_colisao(Vector3(5.5, 1.7, 3.0) if largo else Vector3(3.0, 1.7, 5.5), Vector3(0, 2.5, 0))  # o arco, por dentro
+	for x in [-2.8, 2.8]:  # as tampas do arco
+		_peca(_cilindro(r + 0.05, r + 0.05, 0.16, 16), escuro, Vector3(x, 1.75, 0), eixo, Vector3(0, 0, PI * 0.5))
+	for x in [-1.4, 0.0, 1.4]:  # as nervuras
+		var nervura := TorusMesh.new()
+		nervura.inner_radius = r - 0.02
+		nervura.outer_radius = r + 0.12
+		nervura.rings = 24
+		nervura.ring_segments = 6
+		_peca(nervura, escuro, Vector3(x, 1.75, 0), eixo, Vector3(0, 0, PI * 0.5))
+	# a porta de enrolar, na frente (+Z), com a moldura, a luz laranja e as listras
+	_peca(_caixa(Vector3(2.9, 2.45, 0.3), 0.04), escuro, Vector3(0, 1.32, 1.68), eixo)
+	_peca(_caixa(Vector3(2.4, 2.1, 0.1), 0.0), _mat(Color(0.03, 0.03, 0.035), 0.0, 0.9), Vector3(0, 1.2, 1.78), eixo)
+	_porta_fabrica = Node3D.new()  # presa em cima: abrindo, enrola para dentro da moldura (a escala em y encolhe)
+	_porta_fabrica.position = Vector3(0, 2.24, 1.86)
+	eixo.add_child(_porta_fabrica)
+	_peca(_caixa(Vector3(2.36, 2.08, 0.08), 0.02), _mat_corpo(Color(0.55, 0.56, 0.55), 0.6, 0.45, 2.2), Vector3(0, 1.2 - 2.24, 0), _porta_fabrica)
+	for k in 4:
+		_peca(_caixa(Vector3(2.38, 0.05, 0.1), 0.0), escuro, Vector3(0, 0.45 + k * 0.5 - 2.24, 0.01), _porta_fabrica)
+	_peca(_caixa(Vector3(2.38, 0.22, 0.1), 0.02), _mat_listras(), Vector3(0, 0.27 - 2.24, 0.02), _porta_fabrica)
+	_peca(_cilindro(0.16, 0.16, 2.5, 12), escuro, Vector3(0, 2.36, 1.9), eixo, Vector3(0, 0, PI * 0.5))  # o rolo
+	_peca(_caixa(Vector3(2.6, 0.16, 0.2), 0.03), laranja, Vector3(0, 2.62, 1.82), eixo)
+	_luz_fila = _luzinha(Vector3(1.6, 2.2, 1.86), Color(0.3, 1.0, 0.45), 0.16, eixo)
+	_luzinha(Vector3(-1.6, 2.2, 1.86), LAMPADA, 0.16, eixo)
+	# a rampa da porta
+	_solido(_peca(_caixa(Vector3(2.6, 0.12, 1.0), 0.03), escuro, Vector3(0, 0.12, 2.35), eixo, Vector3(-0.12, 0, 0)))
+	# as janelas altas do lado de trás e dos lados
+	var vidro := Acabamento.luz(Color(0.55, 0.85, 1.0), 0.9, Color(0.05, 0.07, 0.09))
+	for x in [-1.9, -0.65, 0.65, 1.9]:
+		_peca(_caixa(Vector3(0.7, 0.3, 0.06), 0.0), vidro, Vector3(x, 1.45, -1.77), eixo)
+	# os tanques e o guindaste, no lado de trás
+	for x in [-2.2, -1.5]:
+		_solido(_peca(_cilindro(0.3, 0.3, 1.3, 12), _mat_corpo(Color(0.75, 0.2, 0.12), 0.3, 0.5, 0.0), Vector3(x, 0.9, -2.15), eixo))
+		_peca(_cilindro(0.32, 0.32, 0.08, 12), escuro, Vector3(x, 1.2, -2.15), eixo)
+	_solido(_viga(Vector3(2.2, 0.2, -2.1), Vector3(2.2, 3.9, -2.1), 0.22, laranja, eixo))
+	_viga(Vector3(2.2, 3.8, -2.1), Vector3(0.6, 3.9, -0.6), 0.16, laranja, eixo)
+	_cano(Vector3(0.6, 3.9, -0.6), Vector3(0.6, 3.1, -0.6), 0.02, escuro, eixo)
+	_peca(_caixa(Vector3(0.22, 0.14, 0.22), 0.03), escuro, Vector3(0.6, 3.05, -0.6), eixo)
+	_cano(Vector3(-2.8, 0.7, 0.8), Vector3(-2.8, 2.2, 0.8), 0.07, escuro, eixo)
+	_cano(Vector3(-2.8, 2.2, 0.8), Vector3(-2.2, 2.9, 0.8), 0.07, escuro, eixo)
+	# a solda lá dentro: pisca azul quando produz (passa pela porta aberta e pelas janelas)
+	_solda_fabrica = OmniLight3D.new()
+	_solda_fabrica.light_color = Color(0.6, 0.8, 1.0)
+	_solda_fabrica.light_energy = 0.0
+	_solda_fabrica.omni_range = 4.5
+	_solda_fabrica.position = Vector3(0.3, 1.4, 0.2)
+	eixo.add_child(_solda_fabrica)
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(1.0, 0.6, 0.25)
+	luz.light_energy = 0.8
+	luz.omni_range = 5.0
+	luz.position = Vector3(0, 2.5, 2.6)
+	eixo.add_child(luz)
+
+
+## Na frente da porta da fábrica, do lado de fora (onde o robô da tropa aparece andando).
+func porta_fabrica(fora := 1.4) -> Vector3:
+	var frente := Vector3(0, 0, 1) if tam.x >= tam.y else Vector3(1, 0, 0)
+	var p := global_position + frente * (tam.y if tam.x >= tam.y else tam.x) * Num.CELULA * 0.5 + frente * fora
+	p.y = base.altura_piso(p.x, p.z) if base else p.y
+	return p
+
+
+## Põe um robô na fila (já pago). Devolve "" ou o motivo.
+func pedir_tropa(t: String) -> String:
+	if fila.size() >= Num.TROPA_FILA:
+		return "a fila está cheia (%d)" % Num.TROPA_FILA
+	fila.append(t)
+	return ""
+
+
+## Tira o último da fila; devolve o tipo (vazio se não havia).
+func tirar_da_fila() -> String:
+	if fila.is_empty():
+		return ""
+	if fila.size() == 1:
+		fila_t = 0.0
+	return fila.pop_back()
+
+
+## Quanto falta (0 a 1) do robô que está saindo agora.
+func progresso() -> float:
+	if fila.is_empty():
+		return 0.0
+	return clampf(fila_t / float(Num.TROPA[fila[0]]["tempo"]), 0.0, 1.0)
+
+
+func _produzir(delta: float) -> void:
+	_porta_t = maxf(0.0, _porta_t - delta)
+	_porta_fabrica.scale.y = move_toward(_porta_fabrica.scale.y, 0.05 if _porta_t > 0.0 else 1.0, delta * (1.4 if _porta_t > 0.0 else 0.7))
+	var faz := not fila.is_empty() and fator > 0.0
+	_solda_fabrica.light_energy = (1.4 if fmod(_t * 7.3, 1.0) < 0.35 else 0.15) if faz else 0.0
+	_luz_fila.emission = Color(0.3, 1.0, 0.45) if faz else (Color(1.0, 0.25, 0.15) if not fila.is_empty() else Color(0.25, 0.3, 0.3))
+	if not faz:
+		return
+	fila_t += delta * fator
+	var tempo := float(Num.TROPA[fila[0]]["tempo"])
+	if fila_t < tempo:
+		return
+	var t := fila[0]
+	if base and base.tropa and base.tropa.nascer(t, self):
+		fila.pop_front()
+		fila_t = 0.0
+		feitos += 1
+		_porta_t = 3.0
+	else:
+		fila_t = tempo  # não coube agora: tenta de novo no próximo quadro

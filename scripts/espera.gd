@@ -35,7 +35,7 @@ const MOLHADO := 40.0  # s depois de sair da água (ou da chuva acabar) em que a
 const DURA := {"arma": 6.6, "olhar": 7.0, "jato_pe": 6.4, "espreguicar": 4.8, "sacudir": 3.4, "frio": 6.4,
 	"chuva": 6.8, "cochilo": 1.0e9, "rabo": 6.4}
 const ACOES := ["frente", "tras", "esquerda", "direita", "pular", "voar", "soltar", "atirar", "mirar", "pairar",
-	"golpe", "espada", "correr", "agir", "sentar", "granada", "roda", "luz", "marcar", "scanner"]
+	"golpe", "espada", "correr", "agir", "sentar", "granada", "roda", "luz", "marcar", "scanner", "ordem_seguir", "ordem_segurar"]
 const PERNA := 1.23  # comprimento da perna em portes (coxa e canela iguais), para o corpo descer ao dobrar
 
 var atual := ""

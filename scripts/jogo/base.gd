@@ -74,6 +74,7 @@ var raspa_ate := 0  # o metal até onde o módulo está raspando sucata (0: não
 var _sucata := 0.0
 var garagem_ocupante: Coletor  # quem está passando pela porta da garagem (doc §39): um de cada vez
 var tremonha_ocupante: Coletor  # quem está de ré na tremonha, despejando
+var tropa: Tropa  # os robôs de combate (doc §41); a fábrica pede a ela para pôr um robô no mundo
 
 
 func altura(x: float, z: float) -> float:
@@ -349,6 +350,33 @@ func _reta_livre(a: Vector3, b: Vector3) -> bool:
 	return true
 
 
+## O meio da célula livre mais perto de `p` (até 4 células em volta); o próprio `p` se a célula dele é livre ou se
+## nada perto é. A tropa usa para não pôr o posto dentro de muro ou prédio.
+func livre_perto(p: Vector3) -> Vector3:
+	var c := cel(p)
+	if not _astar.is_in_boundsv(c) or not _astar.is_point_solid(c):
+		return p
+	for r in range(1, 5):
+		var melhor := Vector2i(-1, -1)
+		var md := INF
+		for j in range(c.y - r, c.y + r + 1):
+			for i in range(c.x - r, c.x + r + 1):
+				if maxi(absi(i - c.x), absi(j - c.y)) != r:
+					continue
+				var k := Vector2i(i, j)
+				if not _astar.is_in_boundsv(k) or _astar.is_point_solid(k):
+					continue
+				var m := meio(k, Vector2i.ONE)
+				var d := Vector2(m.x - p.x, m.z - p.z).length_squared()
+				if d < md:
+					md = d
+					melhor = k
+		if melhor.x >= 0:
+			var q := meio(melhor, Vector2i.ONE)
+			return Vector3(q.x, p.y, q.z)
+	return p
+
+
 func predio_em(c: Vector2i) -> Predio:
 	var p: Predio = _ocupado.get(c)
 	return p if p and is_instance_valid(p) else null
@@ -550,6 +578,11 @@ func demolir(p: Predio) -> int:
 		return 0
 	var volta := volta_de(p)
 	partida.metal += volta
+	if p.tipo == "fabrica":  # a fila da fábrica reciclada volta inteira (ela foi paga ao pôr na fila)
+		for t in p.fila:
+			partida.metal += int(Num.TROPA[t]["metal"])
+			partida.biomassa += int(Num.TROPA[t]["bio"])
+		p.fila.clear()
 	_tirar(p)
 	p.desmontar()
 	return volta
@@ -640,11 +673,11 @@ func _process(delta: float) -> void:
 	if _campos_t <= 0.0:
 		_campos_t = 3.0
 		_achar_campos()
-	# os portões abrem para os coletores (o enxame não passa por eles de jeito nenhum)
+	# os portões abrem para os coletores (o enxame não passa por eles de jeito nenhum) e para a tropa que chega perto
 	var aberto := partida.fase == Partida.Fase.CALMA or not coletores_fora().is_empty()
 	for p in predios:
 		if p.tipo == "portao":
-			p.aberto = aberto
+			p.aberto = aberto or (tropa != null and tropa.perto_de(p.centro(), 5.5))
 
 
 func _ao_cair(p: Predio) -> void:
@@ -1263,7 +1296,7 @@ func retrato() -> Dictionary:
 	for p in predios:
 		if p == modulo or p.caido or not p.pronto:
 			continue
-		lista.append([p.tipo, p.cel.x, p.cel.y, p.tam.x, p.tam.y, p.vida, p.deposito])
+		lista.append([p.tipo, p.cel.x, p.cel.y, p.tam.x, p.tam.y, p.vida, p.deposito, p.fila.duplicate(), p.fila_t])
 	var jz := []
 	for j in jazidas:
 		jz.append(int(j["estoque"]))
@@ -1295,6 +1328,9 @@ func restaurar(r: Dictionary) -> void:
 	for d: Array in r["predios"]:
 		var p := _novo(String(d[0]), Vector2i(int(d[1]), int(d[2])), Vector2i(int(d[3]), int(d[4])), true)
 		p.deposito = float(d[6])
+		if d.size() > 8:
+			p.fila.assign(d[7])
+			p.fila_t = float(d[8])
 		sim.definir_vida_estrutura(p.estr_id, float(d[5]))
 	sim.definir_vida_estrutura(modulo.estr_id, float(r["modulo"]))
 	coletores_feitos = int(r["feitos"]) - int(r["coletores"])

@@ -101,8 +101,9 @@ func abrir(p: Predio) -> void:
 	var no_berco := p.tipo == "cilindro" and p.interior != null
 	_painel.anchor_left = 1.0 if no_berco else 0.5
 	_painel.anchor_right = _painel.anchor_left
-	_painel.offset_left = -620.0 if no_berco else -360.0
-	_painel.offset_right = -40.0 if no_berco else 360.0
+	var meia := 560.0 if p.tipo == "fabrica" else 360.0  # a fábrica tem as cinco cartas lado a lado
+	_painel.offset_left = -620.0 if no_berco else -meia
+	_painel.offset_right = -40.0 if no_berco else meia
 	if no_berco:
 		_entrar_cilindro(p)
 	else:
@@ -245,16 +246,33 @@ func refazer() -> void:
 		"cilindro":
 			_titulo.text = "CILINDRO DE MONTAGEM"
 			_cilindro()
+		"fabrica":
+			_titulo.text = "FÁBRICA DE COMBATE"
+			_fabrica()
 	_recursos.text = _texto_recursos()
+	_info.visible = predio.tipo != "fabrica"  # na fábrica o motivo sai no quadro do robô escolhido
 	_dica.text = ("✕ faz · ○ sai · setas escolhem" if Botoes.controle else "Enter faz · Esc sai · setas (ou o mouse) escolhem") + " · o mundo segue a 25%"
 	_focar.call_deferred()
 
 
 func _focar() -> void:
-	var botoes := _lista.get_children().filter(func(n: Node) -> bool: return n is Button and not n.is_queued_for_deletion())
+	var botoes := _botoes()
 	if botoes.is_empty():
 		return
-	(botoes[clampi(_foco, 0, botoes.size() - 1)] as Button).grab_focus()
+	botoes[clampi(_foco, 0, botoes.size() - 1)].grab_focus()
+
+
+## Os botões da lista, na ordem da tela (também os de dentro das cartas da fábrica), sem os que estão saindo.
+func _botoes() -> Array[Button]:
+	var r: Array[Button] = []
+	for f in _lista.get_children():
+		if f.is_queued_for_deletion():
+			continue
+		if f is Button:
+			r.append(f)
+		for b: Node in f.find_children("*", "Button", true, false):
+			r.append(b as Button)
+	return r
 
 
 func _secao(t: String) -> void:
@@ -264,7 +282,8 @@ func _secao(t: String) -> void:
 
 
 ## Um item: o texto, a explicação (aparece embaixo com o foco) e o que ele faz (devolve "" ou o motivo de não dar).
-func _item(texto: String, info: String, acao: Callable, apagado := false) -> void:
+## Vai na lista, ou em `pai`.
+func _item(texto: String, info: String, acao: Callable, apagado := false, pai: Node = null) -> Button:
 	var b := Button.new()
 	b.text = texto
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -283,6 +302,14 @@ func _item(texto: String, info: String, acao: Callable, apagado := false) -> voi
 	b.add_theme_stylebox_override("hover", foco)
 	b.add_theme_stylebox_override("focus", foco)
 	b.add_theme_stylebox_override("pressed", foco)
+	_registrar(b, info, acao)
+	(pai if pai else _lista).add_child(b)
+	return b
+
+
+## Liga um botão à lista: o foco mostra `info` embaixo, e o clique (ou ✕ / Enter) faz `acao`. Os botões têm de ser
+## registrados na ordem em que aparecem na tela.
+func _registrar(b: Button, info: String, acao: Callable) -> void:
 	var i := _acoes.size()
 	_acoes.append(acao)
 	_textos.append(info)
@@ -291,7 +318,6 @@ func _item(texto: String, info: String, acao: Callable, apagado := false) -> voi
 		_info.text = info)
 	b.mouse_entered.connect(func() -> void: b.grab_focus())
 	b.pressed.connect(func() -> void: fazer(i))
-	_lista.add_child(b)
 
 
 ## Faz o item `i` (os testes chamam direto). Devolve "" ou o motivo de não dar.
@@ -309,12 +335,10 @@ func fazer(i: int) -> String:
 
 ## O índice do item cujo texto começa com `inicio` (os testes procuram assim), ou -1.
 func achar(inicio: String) -> int:
-	var k := 0
-	for f in _lista.get_children():
-		if f is Button and not f.is_queued_for_deletion():
-			if (f as Button).text.begins_with(inicio):
-				return k
-			k += 1
+	var botoes := _botoes()
+	for k in botoes.size():
+		if String(botoes[k].get_meta("chave", botoes[k].text)).begins_with(inicio):
+			return k
 	return -1
 
 
@@ -342,7 +366,7 @@ func _antena() -> void:
 	_secao("PROJETOS · %d crédito%s" % [pq.creditos, "" if pq.creditos == 1 else "s"])
 	for nome: String in Num.PROJETOS_ORDEM:
 		var pr: Dictionary = Num.PROJETOS[nome]
-		var tipo := {"predio": "prédio", "linha": "linha do cilindro", "arma": "arma da Forja"}[pr["tipo"]] as String
+		var tipo := {"predio": "prédio", "linha": "linha do cilindro", "arma": "arma da Forja", "tropa": "tropa"}[pr["tipo"]] as String
 		if pq.aberto(nome):
 			continue
 		_item("Abrir: %s · %s" % [pr["titulo"], tipo], String(pr["texto"]).capitalize().left(1) + String(pr["texto"]).substr(1) + ".",
@@ -447,6 +471,14 @@ func _municao(qual: String) -> String:
 	Arsenal.por_municao(qual, mini(int(m["max"]), Arsenal.municao(qual) + int(m["leva"])))
 	Som.toque3d(self, "forja", predio.centro(), -8.0)
 	return ""
+
+
+# ---------------------------------------------------------------- a fábrica de combate (doc §41)
+
+func _fabrica() -> void:
+	var tela := TelaFabrica.new()
+	_lista.add_child(tela)
+	tela.montar(self, predio, jogo.tropa, jogo.partida)
 
 
 # ---------------------------------------------------------------- o cilindro

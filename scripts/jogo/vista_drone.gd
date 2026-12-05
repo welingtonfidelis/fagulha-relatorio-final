@@ -16,11 +16,14 @@ extends Node3D
 ## Controle: analógico esquerdo move, direito gira e aproxima, L1/R1 escolhem, X põe (segurar e mover pega uma
 ## área na reciclagem), O cancela, triângulo gira, quadrado liga a reciclagem; setas: cima conserta, direita
 ## chama a horda, esquerda troca o recolher.
+## Na Etapa 3 (doc §41) vêm a fábrica de combate e a carta Tropa (T): com ela, o clique (✕) no chão manda a tropa
+## segurar ali e num prédio manda defender ele; R (△) manda seguir o robô e V (seta para baixo), voltar à base. A
+## vista mostra cada robô da tropa (a vida em cor) e a bandeira da ordem.
 
-const OPCOES := ["muro", "portao", "torre", "extrator", "coletor", "digestor", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "reciclar"]
+const OPCOES := ["muro", "portao", "torre", "extrator", "coletor", "digestor", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "reciclar"]
 ## Os grupos da fileira de cartas: o título, a primeira e a depois da última.
-const GRUPOS := [["DEFESA", 0, 3], ["METAL E BIOMASSA", 3, 6], ["ENERGIA", 6, 9], ["PESQUISA E OFICINA", 9, 12], ["", 12, 13]]
-const TECLAS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "X"]
+const GRUPOS := [["DEFESA", 0, 3], ["METAL E BIOMASSA", 3, 6], ["ENERGIA", 6, 9], ["PESQUISA E OFICINA", 9, 13], ["TROPA", 13, 14], ["", 14, 15]]
+const TECLAS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "[", "T", "X"]
 const DESCRICOES := {
 	"muro": "Segura a horda: os insetos mordem até abrir passagem. Em linha: clique no começo e no fim.",
 	"portao": "A passagem no muro. Abre na calma e quando um coletor passa; fecha para a horda.",
@@ -34,6 +37,8 @@ const DESCRICOES := {
 	"antena": "Transmite os dados à colônia: cada relatório abre um projeto de pesquisa.",
 	"cilindro": "O robô entra para montar um corpo novo e as melhorias.",
 	"forja": "Faz as armas e a munição do robô, com metal e biomassa.",
+	"fabrica": "Faz os robôs da tropa: atirador, chama, antiaéreo, pesado e reparador. △ / E perto dela abre a fila.",
+	"tropa": "As ordens da tropa toda. Clique no chão: segura ali; num prédio: defende ele. R segue o robô; V volta à base.",
 	"reciclar": "Desmonta o que já foi posto. Volta metade do metal (menos o estrago); obra que nem começou volta inteira. Arraste para pegar uma área.",
 }
 const RECICLA_LADO := 40  # o maior lado do retângulo da reciclagem, em células
@@ -118,7 +123,8 @@ func montar_painel(camada: CanvasLayer) -> void:
 	var mini := Miniaturas.new()
 	mini.name = "Miniaturas"
 	add_child(mini)
-	mini.gerar(OPCOES.filter(func(t: String) -> bool: return t != "reciclar"))
+	# (a "tropa" é a foto de três robôs; os "tropa_<tipo>", cada robô sozinho, são da tela da fábrica)
+	mini.gerar(OPCOES.filter(func(t: String) -> bool: return t != "reciclar") + TelaFabrica.retratos())
 
 
 func _mat_fantasma(cor: Color) -> StandardMaterial3D:
@@ -306,14 +312,14 @@ func tipo() -> String:
 ## Uma carta do menu está fechada (o prédio pede um projeto que ainda não saiu).
 func fechada(i: int) -> bool:
 	var t: String = OPCOES[i]
-	if t == "coletor" or t == "reciclar":
+	if t == "coletor" or t == "reciclar" or t == "tropa":
 		return false
 	return Num.PREDIOS[t].has("projeto") and not partida.pesquisa.aberto(String(Num.PREDIOS[t]["projeto"]))
 
 
 ## O preço de uma carta (a reciclagem não custa).
 static func preco(t: String) -> int:
-	if t == "reciclar":
+	if t == "reciclar" or t == "tropa":
 		return 0
 	return Num.COLETOR_CUSTO if t == "coletor" else int(Num.PREDIOS[t]["custo"])
 
@@ -332,6 +338,11 @@ func _previa() -> void:
 		_previa_reciclar(c)
 		return
 	_realcar([])
+	if t == "tropa":
+		if em_cima and (em_cima.caido or not em_cima.pronto):
+			em_cima = null
+		_fantasmas_desenhar()
+		return
 	match t:
 		"muro":
 			_tam = Vector2i.ONE
@@ -514,7 +525,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			JOY_BUTTON_B:
 				_cancelar()
 			JOY_BUTTON_Y:
-				girado = not girado
+				if tipo() == "tropa":
+					_ordem(Tropa.Ordem.SEGUIR)
+				else:
+					girado = not girado
 			JOY_BUTTON_X:
 				_alternar_reciclar()
 			JOY_BUTTON_LEFT_SHOULDER:
@@ -527,6 +541,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_antecipar()
 			JOY_BUTTON_DPAD_LEFT:
 				_recolher()
+			JOY_BUTTON_DPAD_DOWN:
+				if tipo() == "tropa":
+					_ordem(Tropa.Ordem.BASE)
+				else:
+					_escolher(OPCOES.find("tropa"))
 		get_viewport().set_input_as_handled()
 		return
 	var k := ev as InputEventKey
@@ -540,10 +559,20 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_escolher(10)
 			KEY_EQUAL:
 				_escolher(11)
+			KEY_BRACKETLEFT:
+				_escolher(12)
+			KEY_T:
+				_escolher(OPCOES.find("tropa"))
+			KEY_V:
+				if tipo() == "tropa":
+					_ordem(Tropa.Ordem.BASE)
 			KEY_TAB:
 				_escolher(escolha + (-1 if k.shift_pressed else 1))
 			KEY_R:
-				girado = not girado
+				if tipo() == "tropa":
+					_ordem(Tropa.Ordem.SEGUIR)
+				else:
+					girado = not girado
 			KEY_X, KEY_DELETE, KEY_BACKSPACE:
 				_alternar_reciclar()
 			KEY_F:
@@ -560,8 +589,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## O botão de pôr apertado: põe o prédio, ou, na reciclagem, começa o retângulo.
+## O botão de pôr apertado: põe o prédio, ou, na reciclagem, começa o retângulo; na carta Tropa, dá a ordem.
 func _apertar() -> void:
+	if tipo() == "tropa":
+		_ordem_aqui()
+		return
 	if tipo() == "reciclar":
 		recicla_de = base.cel(cursor)
 		return
@@ -661,6 +693,33 @@ func _reciclar() -> void:
 		avisar("%s reciclado: +%d de metal" % [nome, total])
 	elif n > 1:
 		avisar("%d prédios reciclados: +%d de metal" % [n, total])
+
+
+## A carta Tropa: o clique num prédio pronto manda defender ele; no chão, segurar ali.
+func _ordem_aqui() -> void:
+	var tropa: Tropa = base.tropa
+	if tropa == null or tropa.vivos().is_empty():
+		avisar("sem tropa: a fábrica de combate faz os robôs")
+		return
+	if em_cima and is_instance_valid(em_cima) and em_cima.pronto and not em_cima.caido:
+		tropa.mandar(Tropa.Ordem.DEFENDER, em_cima.centro(), em_cima)
+		avisar("a tropa vai defender %s" % em_cima.nome().to_lower())
+	else:
+		var onde := cursor
+		onde.y = base.altura(onde.x, onde.z)
+		tropa.mandar(Tropa.Ordem.SEGURAR, onde)
+		avisar("a tropa vai segurar ali")
+	Som.toque3d(self, "marcar", cursor, -8.0, 20.0, 400.0)
+
+
+func _ordem(o: int) -> void:
+	var tropa: Tropa = base.tropa
+	if tropa == null or tropa.vivos().is_empty():
+		avisar("sem tropa: a fábrica de combate faz os robôs")
+		return
+	var robo: Node3D = jogo.get("armadura")
+	tropa.mandar(o, robo.global_position if robo else Vector3.ZERO)
+	avisar("a tropa vai seguir o robô" if o == Tropa.Ordem.SEGUIR else "a tropa volta para a base (sem parar para lutar)")
 
 
 func _consertar() -> void:
@@ -807,13 +866,19 @@ class PainelDrone:
 				continue
 			var a := 1.0 - smoothstep(1.0, 1.8, t)
 			_texto(cam.unproject_position(onde), String(f["texto"]), 20, Color(1.0, 0.78, 0.35, a), true)
+		_tropa()
 		_cursor_texto()
 		_menu()
 		# as dicas em cima
 		var partida := vista.partida
 		var cole := "voltam na sirene" if b.recolher_na_sirene else "trabalham até a horda sair"
 		var dicas := ""
-		if Botoes.controle:
+		if vista.tipo() == "tropa":
+			if Botoes.controle:
+				dicas = "✕ no chão: segura ali · ✕ num prédio: defende · △ segue o robô · ↓ volta à base · L1/R1 escolhem"
+			else:
+				dicas = "clique no chão: segura ali · clique num prédio: defende · R segue o robô · V volta à base · T, Tab ou a carta escolhem"
+		elif Botoes.controle:
 			dicas = "✕ põe · ○ cancela · △ gira · □ recicla · L1/R1 escolhem · ↑ conserta tudo (%d) · ← coletores: %s" % [b.custo_conserto(), cole]
 			if partida.fase == Partida.Fase.CALMA:
 				dicas += " · → chama a horda agora"
@@ -851,6 +916,13 @@ class PainelDrone:
 				linha = "muro × %d · %d de metal" % [vista.quantos, vista.custo]
 		elif t == "coletor":
 			linha = "coletor · %d de metal (o módulo imprime)" % vista.custo
+		elif t == "tropa":
+			cor = Color(0.6, 1.0, 0.65)
+			var p0 := vista.em_cima
+			if p0 and is_instance_valid(p0) and not p0.caido and p0.pronto:
+				linha = "tropa: defender %s" % p0.nome().to_lower()
+			else:
+				linha = "tropa: segurar aqui"
 		else:
 			linha = "%s · %d de metal" % [String(Num.PREDIOS[t]["nome"]).to_lower(), vista.custo]
 		if vista.usando_mouse or t != "coletor":
@@ -911,9 +983,10 @@ class PainelDrone:
 		var t: String = VistaDrone.OPCOES[k]
 		var sel := k == vista.escolha
 		var recicla := t == "reciclar"
+		var e_tropa := t == "tropa"
 		var fechada := vista.fechada(k)
 		var preco := VistaDrone.preco(t)
-		var falta := not recicla and preco > vista.partida.metal
+		var falta := not recicla and not e_tropa and preco > vista.partida.metal
 		var fundo := Color(0.07, 0.09, 0.11, 0.88)
 		var borda := Color(0, 0, 0, 0)
 		var grossa := 0
@@ -930,6 +1003,8 @@ class PainelDrone:
 		_caixa(fr, Color(0.16, 0.19, 0.22, 0.9) if not recicla else Color(0.2, 0.1, 0.04, 0.9), Color(0, 0, 0, 0), 0, 4)
 		if recicla:
 			_icone_reciclar(fr.get_center(), foto.y * 0.3, LARANJA if sel or apontada else Color(LARANJA, 0.8))
+		elif e_tropa and not Miniaturas.texturas.has("tropa"):
+			_icone_bandeira(fr.get_center(), foto.y * 0.3, VERDE)
 		else:
 			var tex: Texture2D = Miniaturas.texturas.get(t)
 			if tex:
@@ -949,14 +1024,19 @@ class PainelDrone:
 			_caixa(tr, Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), 0, 3)
 			draw_string(_fonte, tr.position + Vector2(4, 12.0 * _z), tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(11), Color(1, 1, 1, 0.85))
 		# o nome e, embaixo, o preço e a energia
-		var nome := "Reciclar" if recicla else ("Coletor" if t == "coletor" else String(Num.PREDIOS[t]["nome"]))
-		nome = nome.replace("Gerador geotérmico", "Geotérmico").replace("Cilindro de montagem", "Cilindro").replace("Painel solar", "Painel")
+		var nome := "Reciclar" if recicla else ("Coletor" if t == "coletor" else ("Tropa" if e_tropa else String(Num.PREDIOS[t]["nome"])))
+		nome = nome.replace("Gerador geotérmico", "Geotérmico").replace("Cilindro de montagem", "Cilindro").replace("Painel solar", "Painel").replace("Fábrica de combate", "Fábrica")
 		var tam_nome := mini(_px(13 if larg_ok(r.size.x) else 11), _cabe_em(nome, r.size.x - 10.0, 13))
 		draw_string(_fonte, Vector2(r.position.x + 6, fr.end.y + 4.0 + 13.0 * _z), nome, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, tam_nome,
 			Color(1, 1, 1, 0.5 if fechada else 0.95))
 		var yb := r.end.y - 9.0
 		if recicla:
 			draw_string(_fonte, Vector2(r.position.x + 6, yb), "volta ½", HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12), Color(1.0, 0.75, 0.45, 0.85))
+			return
+		if e_tropa:
+			var tr := vista.base.tropa
+			var conta := "%d/%d" % [tr.vivos().size(), tr.teto()] if tr else "0"
+			draw_string(_fonte, Vector2(r.position.x + 6, yb), conta, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12), Color(0.6, 1.0, 0.65, 0.9))
 			return
 		_metal(Vector2(r.position.x + 6.0 + 5.0 * _z, yb - 4.0 * _z), 4.5 * _z)
 		draw_string(_fonte, Vector2(r.position.x + 8.0 + 11.0 * _z, yb), str(preco), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12),
@@ -976,7 +1056,7 @@ class PainelDrone:
 	func _quadro(k: int, carta: Rect2) -> void:
 		var t: String = VistaDrone.OPCOES[k]
 		var recicla := t == "reciclar"
-		var titulo := "Reciclar" if recicla else ("Coletor" if t == "coletor" else String(Num.PREDIOS[t]["nome"]))
+		var titulo := "Reciclar" if recicla else ("Coletor" if t == "coletor" else ("Tropa" if t == "tropa" else String(Num.PREDIOS[t]["nome"])))
 		var texto: String = VistaDrone.DESCRICOES.get(t, "")
 		var numeros := ""
 		var aviso := ""
@@ -985,6 +1065,12 @@ class PainelDrone:
 				numeros = "marcado: %d prédio%s · volta %d de metal" % [vista.selecao.size(), "" if vista.selecao.size() == 1 else "s", vista.volta]
 		elif t == "coletor":
 			numeros = "%d de metal · o módulo imprime em %d s · até %d coletores" % [Num.COLETOR_CUSTO, int(Num.COLETOR_OBRA), Num.COLETORES_MAX]
+		elif t == "tropa":
+			var tr := vista.base.tropa
+			if tr:
+				numeros = "%d de %d robôs · agora: %s" % [tr.vivos().size(), tr.teto(), tr.texto_ordem()]
+				if tr.vivos().is_empty():
+					aviso = "sem tropa: faça robôs na fábrica de combate"
 		else:
 			var d: Dictionary = Num.PREDIOS[t]
 			numeros = "%d de metal" % int(d["custo"])
@@ -1034,6 +1120,63 @@ class PainelDrone:
 		var cor := Color(1.0, 0.75, 0.6, 0.9)
 		draw_arc(c + Vector2(0, -r * 0.35), r * 0.6, PI, TAU, 12, cor, maxf(2.0, r * 0.22))
 		draw_rect(Rect2(c + Vector2(-r, -r * 0.35), Vector2(r * 2.0, r * 1.5)), cor)
+
+	## A bandeira da ordem: o mastro e o pano.
+	func _icone_bandeira(c: Vector2, r: float, cor: Color) -> void:
+		var pe := c + Vector2(-r * 0.45, r)
+		var topo := c + Vector2(-r * 0.45, -r)
+		draw_line(pe, topo, cor, maxf(2.0, r * 0.12))
+		draw_colored_polygon(PackedVector2Array([topo, topo + Vector2(r * 1.2, r * 0.35), topo + Vector2(0, r * 0.75)]), cor)
+		draw_circle(pe, r * 0.12, cor)
+
+	## A tropa na vista: um ponto por robô (a cor da vida; caído, um x cinza), a bandeira da ordem (ou o anel em volta
+	## do prédio defendido) e uma linha fina de cada robô até o posto dele.
+	func _tropa() -> void:
+		var tr := vista.base.tropa
+		if tr == null:
+			return
+		var cam := vista.cam
+		var cor_o := VERDE
+		match tr.ordem:
+			Tropa.Ordem.DEFENDER:
+				if tr.predio and is_instance_valid(tr.predio):
+					var c := tr.predio.centro()
+					var meia := maxf(tr.predio.tam.x, tr.predio.tam.y) * Num.CELULA * 0.5 + 1.6
+					var pts := PackedVector2Array()
+					for i in 25:
+						var a := TAU * i / 24.0
+						var w := c + Vector3(sin(a), 0.2, cos(a)) * meia
+						if cam.is_position_behind(w):
+							pts.clear()
+							break
+						pts.append(cam.unproject_position(w))
+					if pts.size() > 2:
+						draw_polyline(pts, Color(cor_o, 0.8), 2.0)
+			Tropa.Ordem.SEGUIR:
+				pass
+			_:
+				var onde := tr.ponto
+				if not cam.is_position_behind(onde):
+					var sc := cam.unproject_position(onde)
+					_icone_bandeira(sc + Vector2(6, -14), 12.0 * _z, Color(cor_o, 0.95) if tr.ordem == Tropa.Ordem.SEGURAR else Color(AZUL, 0.95))
+		for s in tr.soldados:
+			if not is_instance_valid(s):
+				continue
+			var w := s.global_position + Vector3(0, 2.2, 0)
+			if cam.is_position_behind(w):
+				continue
+			var sc := cam.unproject_position(w)
+			if s.morto:
+				var k := 4.0 * _z
+				draw_line(sc - Vector2(k, k), sc + Vector2(k, k), Color(0.6, 0.6, 0.6, 0.7), 2.0)
+				draw_line(sc + Vector2(-k, k), sc + Vector2(k, -k), Color(0.6, 0.6, 0.6, 0.7), 2.0)
+				continue
+			var f := s.vida / s.vida_max
+			var cor := Color(1, 0.25, 0.2).lerp(Color(0.4, 1.0, 0.5), f)
+			if not cam.is_position_behind(s.posto) and s.global_position.distance_to(s.posto) > 2.0:
+				draw_line(sc, cam.unproject_position(s.posto + Vector3(0, 0.3, 0)), Color(cor_o, 0.25), 1.0)
+			draw_circle(sc, 5.5 * _z, Color(0, 0, 0, 0.6))
+			draw_circle(sc, 4.0 * _z, cor)
 
 	func _icone_reciclar(c: Vector2, r: float, cor: Color) -> void:
 		for lado in [0.0, PI]:

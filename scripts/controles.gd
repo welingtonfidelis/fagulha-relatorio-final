@@ -66,8 +66,7 @@ static func configurar() -> void:
 	_tecla("golpe", [KEY_V])
 	_botao("golpe", JOY_BUTTON_Y)
 	# Apreciar a vista e sentar nos móveis: seta para a esquerda / Ctrl. Espada de laser: quadrado / X.
-	_tecla("sentar", [KEY_CTRL])
-	_botao("sentar", JOY_BUTTON_DPAD_LEFT)
+	_tecla("sentar", [KEY_CTRL])  # (no controle, a seta para a esquerda virou ordem da tropa, doc §41)
 	_tecla("espada", [KEY_X])
 	_botao("espada", JOY_BUTTON_X)  # quadrado (era o R3 no chão, que mexia a câmera na hora do golpe)
 	# No voo, freia e desliga o motor; no chão, no ar e pairando, esquiva.
@@ -90,9 +89,14 @@ static func configurar() -> void:
 	_botao("roda", JOY_BUTTON_LEFT_SHOULDER)
 	_tecla("granada", [KEY_G])
 	_botao("granada", JOY_BUTTON_RIGHT_SHOULDER)
-	# A luz do peito (melhoria): seta para cima / L.
+	# A luz do peito (melhoria): L (no controle, a seta para cima virou ordem da tropa, doc §41).
 	_tecla("luz", [KEY_L])
-	_botao("luz", JOY_BUTTON_DPAD_UP)
+	# As ordens rápidas da tropa (doc §41): seguir o robô / segurar aqui. Seta para cima / Z e seta para a
+	# esquerda / B (as teclas 1 a 6 trocam as armas).
+	_tecla("ordem_seguir", [KEY_Z])
+	_botao("ordem_seguir", JOY_BUTTON_DPAD_UP)
+	_tecla("ordem_segurar", [KEY_B])
+	_botao("ordem_segurar", JOY_BUTTON_DPAD_LEFT)
 	# Entrar na oficina da base e acordar robôs: triângulo no chão / E. Scanner (melhoria): seta para a direita / T.
 	_tecla("agir", [KEY_E])
 	_botao("agir", JOY_BUTTON_Y)  # triângulo no chão (no ar o triângulo é o mergulho com impacto)

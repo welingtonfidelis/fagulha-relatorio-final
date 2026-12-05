@@ -1,0 +1,354 @@
+class_name Tropa
+extends Node3D
+## A tropa (doc §41): os robôs de combate que a fábrica faz e a ordem que vale para todos. Sem controle miúdo: a
+## tropa toda recebe uma ordem (seguir o robô, segurar um ponto, defender um prédio, voltar à base) e cada robô
+## (`Soldado`) ganha um posto numa roda em volta do ponto (ou num arco atrás do robô) e se vira sozinho dali.
+## Aqui também ficam o teto (8, ou 16 com o projeto Comando, contando a fila das fábricas), o pedido de um robô
+## numa fábrica (paga ao pôr na fila) e o save.
+
+signal noticia(titulo: String, sub: String)
+
+enum Ordem { BASE, SEGUIR, SEGURAR, DEFENDER }
+const NOMES_ORDEM := {Ordem.BASE: "na base", Ordem.SEGUIR: "segue o robô", Ordem.SEGURAR: "segura um ponto", Ordem.DEFENDER: "defende"}
+
+var jogo: Node  # o Jogo (o robô, a câmera e se ele caiu)
+var base: Base
+var soldados: Array[Soldado] = []
+var ordem: int = Ordem.BASE
+var ponto := Vector3.ZERO  # segurar: o ponto; base: na frente do módulo
+var predio: Predio  # defender
+var feitos := 0  # testes
+var caidos := 0  # testes
+var ordens := 0  # testes: quantas ordens foram dadas
+var _ancora := Vector3.INF  # seguindo: onde o robô estava quando os postos foram feitos
+var _ancora_yaw := 0.0
+var _sujo := true
+var _marca_antes := false
+var _caiu_t := 0.0
+var _caiu_n := 0
+
+
+func montar(jogo_: Node, base_: Base) -> void:
+	jogo = jogo_
+	base = base_
+	base.tropa = self
+	ponto = _ponto_base()
+
+
+# ---------------------------------------------------------------- contas
+
+func teto() -> int:
+	var com := base.partida != null and base.partida.pesquisa.aberto("comando")
+	return int(Num.TROPA_TETO[1 if com else 0])
+
+
+func vivos() -> Array[Soldado]:
+	var r: Array[Soldado] = []
+	for s in soldados:
+		if is_instance_valid(s) and not s.morto:
+			r.append(s)
+	return r
+
+
+func fabricas() -> Array[Predio]:
+	return base.prontos("fabrica")
+
+
+func na_fila() -> int:
+	var n := 0
+	for f in fabricas():
+		n += f.fila.size()
+	return n
+
+
+## O tipo está aberto (a pesquisa dele saiu)?
+func aberto(t: String) -> bool:
+	var projeto := String(Num.TROPA[t].get("projeto", ""))
+	return projeto == "" or (base.partida != null and base.partida.pesquisa.aberto(projeto))
+
+
+## Dá para pôr mais um robô na fila? "" ou o motivo.
+func cabe(t: String) -> String:
+	if not aberto(t):
+		return "pede a pesquisa: abra o projeto %s na antena" % String(Num.PROJETOS[String(Num.TROPA[t]["projeto"])]["titulo"])
+	if vivos().size() + na_fila() >= teto():
+		var mais := "" if teto() >= int(Num.TROPA_TETO[1]) else " (o projeto Comando sobe para %d)" % int(Num.TROPA_TETO[1])
+		return "a tropa está cheia: %d de %d, contando a fila%s" % [vivos().size() + na_fila(), teto(), mais]
+	return ""
+
+
+## Põe um robô do tipo `t` na fila da `fabrica`, pagando agora. "" ou o motivo de não dar.
+func pedir(fabrica: Predio, t: String) -> String:
+	var motivo := cabe(t)
+	if motivo != "":
+		return motivo
+	if fabrica.fila.size() >= Num.TROPA_FILA:
+		return "a fila desta fábrica está cheia (%d)" % Num.TROPA_FILA
+	var p := base.partida
+	var metal := int(Num.TROPA[t]["metal"])
+	var bio := int(Num.TROPA[t]["bio"])
+	if not p.pagar(metal, bio):
+		return "falta " + ("metal" if p.metal < metal else "biomassa")
+	fabrica.pedir_tropa(t)
+	return ""
+
+
+## Tira o último da fila da `fabrica` e devolve o que custou. "" ou o motivo.
+func tirar(fabrica: Predio) -> String:
+	var t := fabrica.tirar_da_fila()
+	if t == "":
+		return "a fila está vazia"
+	base.partida.metal += int(Num.TROPA[t]["metal"])
+	base.partida.biomassa += int(Num.TROPA[t]["bio"])
+	return ""
+
+
+## A fábrica terminou um robô: ele aparece na porta, por dentro, e anda para o posto. False se não coube.
+func nascer(t: String, fabrica: Predio) -> bool:
+	var s := _novo(t)
+	s.colocar(fabrica.porta_fabrica(-1.0))
+	s.posto = fabrica.porta_fabrica(2.5)
+	feitos += 1
+	_sujo = true
+	var sub := "tropa %d/%d · %s" % [vivos().size(), teto(), texto_ordem()]
+	if feitos == 1:
+		sub += " · %s segue o robô, %s segura aqui" % (["↑", "←"] if Botoes.controle else ["Z", "B"])
+	noticia.emit("%s pronto" % s.nome().to_lower(), sub)
+	return true
+
+
+func _novo(t: String) -> Soldado:
+	var s := Soldado.new(t)
+	s.base = base
+	add_child(s)
+	soldados.append(s)
+	s.morreu.connect(_ao_cair)
+	s.tree_exited.connect(func() -> void: soldados.erase(s))
+	s.centro = ponto
+	return s
+
+
+func _ao_cair(s: Soldado) -> void:
+	caidos += 1
+	_sujo = true
+	_caiu_n += 1
+	if _caiu_t <= 0.0:
+		_caiu_t = 3.0
+		var resto := vivos().size()
+		noticia.emit("%s caiu" % s.nome().to_lower() if _caiu_n == 1 else "%d da tropa caíram" % _caiu_n,
+			"sobram %d" % resto if resto > 0 else "a tropa acabou: a fábrica faz mais")
+		_caiu_n = 0
+
+
+# ---------------------------------------------------------------- as ordens
+
+## Dá uma ordem à tropa toda. `onde`: o ponto (segurar); `p`: o prédio (defender).
+func mandar(o: int, onde := Vector3.ZERO, p: Predio = null) -> void:
+	ordem = o
+	ordens += 1
+	predio = p if o == Ordem.DEFENDER else null
+	match o:
+		Ordem.BASE:
+			ponto = _ponto_base()
+		Ordem.SEGURAR:
+			ponto = onde
+		Ordem.DEFENDER:
+			ponto = p.centro() if p else onde
+		Ordem.SEGUIR:
+			ponto = _robo().global_position
+	for s in vivos():
+		s.recuando = o == Ordem.BASE
+	_ancora = Vector3.INF
+	_sujo = true
+
+
+## O texto da ordem de agora, para a tela.
+func texto_ordem() -> String:
+	if ordem == Ordem.DEFENDER:
+		return "defende " + _nome_predio()
+	return String(NOMES_ORDEM[ordem])
+
+
+func _nome_predio() -> String:
+	return predio.nome().to_lower() if predio and is_instance_valid(predio) else "o prédio"
+
+
+## Há um robô da tropa (vivo) a até `r` de `p` (no plano)?
+func perto_de(p: Vector3, r: float) -> bool:
+	for s in soldados:
+		if is_instance_valid(s) and not s.morto and Vector2(s.global_position.x - p.x, s.global_position.z - p.z).length() < r:
+			return true
+	return false
+
+
+func _robo() -> Node3D:
+	return jogo.get("armadura") as Node3D
+
+
+## O ponto da ordem "voltar à base": 9 m na frente da porta do módulo.
+func _ponto_base() -> Vector3:
+	var porta := base.porta_modulo()
+	var fora := porta - base.modulo.centro()
+	fora.y = 0.0
+	var p := porta + fora.normalized() * 9.0
+	p.y = base.altura(p.x, p.z)
+	return p
+
+
+func _process(delta: float) -> void:
+	if base == null or jogo == null:
+		return
+	_caiu_t -= delta
+	var robo := _robo()
+	var robo_vivo := robo != null and not bool(jogo.get("morto"))
+	# marcar com a tropa perto: "ataquem aqui" (doc §17)
+	var marca := robo_vivo and bool(robo.get("tem_marcador"))
+	if marca and not _marca_antes and not vivos().is_empty():
+		var perto := false
+		for s in vivos():
+			if s.global_position.distance_to(robo.global_position) < Num.TROPA_MARCA:
+				perto = true
+				break
+		if perto:
+			mandar(Ordem.SEGURAR, robo.get("marcador"))
+			noticia.emit("a tropa vai para a marca", "segura lá e luta com o que chegar")
+	_marca_antes = marca
+	# o prédio defendido caiu: a tropa segura o lugar
+	if ordem == Ordem.DEFENDER and (predio == null or not is_instance_valid(predio) or predio.caido):
+		var onde := ponto
+		mandar(Ordem.SEGURAR, onde)
+		noticia.emit("o prédio defendido caiu", "a tropa segura o lugar")
+	if ordem == Ordem.SEGUIR and robo_vivo:
+		ponto = robo.global_position
+		var yaw := _yaw_robo()
+		if not _ancora.is_finite() or Vector2(ponto.x - _ancora.x, ponto.z - _ancora.z).length() > 3.0 or absf(angle_difference(yaw, _ancora_yaw)) > 1.0:
+			_sujo = true
+	if _sujo:
+		_sujo = false
+		_distribuir()
+	# os vizinhos de cada um (para se afastarem um pouco) e o centro da ordem
+	var lista := vivos()
+	var posicoes: Array = []
+	for s in lista:
+		posicoes.append(s.global_position)
+	if robo_vivo:
+		posicoes.append(robo.global_position)
+	for k in lista.size():
+		var s := lista[k]
+		s.centro = ponto
+		var v: Array = []
+		for q in posicoes.size():
+			if q != k and (posicoes[q] as Vector3).distance_squared_to(s.global_position) < 4.0:
+				v.append(posicoes[q])
+		s._vizinhos = v
+
+
+func _yaw_robo() -> float:
+	var cam: Variant = jogo.get("camera")
+	return float(cam.get("yaw")) if cam else 0.0
+
+
+## Os postos: em arco atrás do robô (seguir) ou em roda em volta do ponto (os outros). Cada robô fica com o posto
+## livre mais perto dele.
+func _distribuir() -> void:
+	var lista := vivos()
+	if lista.is_empty():
+		return
+	var postos: Array[Vector3] = []
+	var n := lista.size()
+	match ordem:
+		Ordem.SEGUIR:
+			var robo := _robo()
+			var yaw := _yaw_robo()
+			_ancora = robo.global_position
+			_ancora_yaw = yaw
+			var tras := Vector3(sin(yaw), 0, cos(yaw))  # a câmera olha para -Z: atrás é +Z girado
+			var lado := Vector3(tras.z, 0, -tras.x)
+			for k in n:
+				var fileira := k / 5
+				var na := mini(5, n - fileira * 5)
+				var i := k % 5
+				var abre := (i - (na - 1) * 0.5) * 1.9
+				var p := _ancora + tras * (4.5 + fileira * 2.2) + lado * abre
+				postos.append(base.livre_perto(p))
+		_:
+			var r0 := 2.6
+			if ordem == Ordem.DEFENDER and predio and is_instance_valid(predio):
+				r0 = maxf(predio.tam.x, predio.tam.y) * Num.CELULA * 0.5 + 2.0
+			var na_roda := maxi(5, int(TAU * r0 / 2.0))
+			var k := 0
+			var anel := 0
+			while k < n:
+				var r := r0 + anel * 2.2
+				var cabe_aqui := maxi(na_roda, int(TAU * r / 2.0)) if anel > 0 else na_roda
+				var neste := mini(cabe_aqui, n - k)
+				for i in neste:
+					var a := TAU * (i + 0.5 * anel) / neste
+					postos.append(base.livre_perto(ponto + Vector3(sin(a), 0, cos(a)) * r))
+				k += neste
+				anel += 1
+	# cada um com o posto livre mais perto (guloso: n é pequeno)
+	var livres := postos.duplicate()
+	var ordem_lista := lista.duplicate()
+	ordem_lista.sort_custom(func(a: Soldado, b: Soldado) -> bool: return a.global_position.distance_squared_to(ponto) > b.global_position.distance_squared_to(ponto))
+	for s: Soldado in ordem_lista:
+		var melhor := 0
+		var md := INF
+		for i in livres.size():
+			var d := (livres[i] as Vector3).distance_squared_to(s.global_position)
+			if d < md:
+				md = d
+				melhor = i
+		var p: Vector3 = livres[melhor]
+		p.y = base.altura_piso(p.x, p.z)
+		s.posto = p
+		livres.remove_at(melhor)
+
+
+# ---------------------------------------------------------------- o save
+
+func retrato() -> Dictionary:
+	var lista := []
+	for s in vivos():
+		lista.append([s.tipo, s.global_position.x, s.global_position.z, s.vida])
+	var pr := []
+	if predio and is_instance_valid(predio):
+		pr = [predio.cel.x, predio.cel.y]
+	return {"ordem": int(ordem), "ponto": [ponto.x, ponto.y, ponto.z], "predio": pr, "soldados": lista, "feitos": feitos}
+
+
+func limpar() -> void:
+	for s in soldados.duplicate():
+		if is_instance_valid(s):
+			s.queue_free()
+	soldados.clear()
+	ordem = Ordem.BASE
+	predio = null
+	ponto = _ponto_base()
+	_sujo = true
+
+
+func restaurar(r: Dictionary) -> void:
+	limpar()
+	if r.is_empty():
+		return
+	feitos = int(r.get("feitos", 0))
+	for d: Array in r.get("soldados", []):
+		var t := String(d[0])
+		if not Num.TROPA.has(t):
+			continue
+		var s := _novo(t)
+		s.vida = float(d[3])
+		var p := Vector3(float(d[1]), 0.0, float(d[2]))
+		s.colocar(base.livre_perto(p))
+	var o := int(r.get("ordem", 0))
+	var pt: Array = r.get("ponto", [])
+	var onde := Vector3(float(pt[0]), float(pt[1]), float(pt[2])) if pt.size() == 3 else _ponto_base()
+	var pr: Array = r.get("predio", [])
+	var alvo: Predio = base.predio_em(Vector2i(int(pr[0]), int(pr[1]))) if pr.size() == 2 else null
+	if o == Ordem.DEFENDER and alvo == null:
+		o = Ordem.SEGURAR
+	mandar(o, onde, alvo)
+	ordens = 0
+	for s in vivos():
+		s.recuando = false

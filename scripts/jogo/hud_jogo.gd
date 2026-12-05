@@ -195,6 +195,21 @@ func _esquerda(partida: Partida) -> void:
 	_texto(Vector2(24, y), t, 16, Color(1, 1, 1, 0.9))
 	y += 18.0
 	_texto(Vector2(24, y), "voltam na sirene" if base.recolher_na_sirene else "a aposta: trabalham até a horda sair", 13, Color(1, 1, 1, 0.55) if base.recolher_na_sirene else LARANJA)
+	var tropa: Tropa = base.tropa
+	if tropa and (not tropa.soldados.is_empty() or tropa.na_fila() > 0 or not tropa.fabricas().is_empty()):
+		y += 24.0
+		var vivos_t := tropa.vivos()
+		var feridos := 0
+		for s in vivos_t:
+			if s.ferido_demais():
+				feridos += 1
+		var tt := "tropa %d/%d · %s" % [vivos_t.size(), tropa.teto(), tropa.texto_ordem()]
+		if tropa.na_fila() > 0:
+			tt += " · %d na fábrica" % tropa.na_fila()
+		_texto(Vector2(24, y), tt, 16, Color(1, 1, 1, 0.9))
+		if feridos > 0:
+			y += 18.0
+			_texto(Vector2(24, y), "%d ferido%s" % [feridos, "" if feridos == 1 else "s"], 13, LARANJA)
 	var obras := 0
 	for p in base.obras:
 		if is_instance_valid(p) and not p.pronto:
