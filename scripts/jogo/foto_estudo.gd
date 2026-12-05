@@ -5,7 +5,8 @@ extends Node
 ## - o convite "△ / E estudar" e o robô estudando (o braço, o raio quadriculado e a grade no objeto), de lado, de
 ##   trás e de perto, e a tela com a barra;
 ## - a pergunta depois da horda, o drone soldando um prédio e a linha "drone consertando" embaixo do módulo;
-## - a carta Consertar na visão do drone (a qualquer hora), escolhida e com o drone consertando.
+## - a carta Consertar na visão do drone (a qualquer hora), escolhida e com o drone consertando;
+## - o módulo repondo as granadas do robô (doc §52).
 
 var j: Jogo
 var cam: Camera3D
@@ -19,6 +20,7 @@ func fotografar(jogo: Jogo, camera: Camera3D) -> void:
 	j.partida.tempo = 99999.0
 	await _estudo()
 	await _conserto()
+	await _municao()
 	_folha()
 	print("FOTO ESTUDO OK (%d fotos)" % _n)
 
@@ -142,6 +144,25 @@ func _conserto() -> void:
 	await _segundos(2.5)
 	await _foto("carta_consertando")
 	d.fechar()
+
+
+# ---------------------------------------------------------------- a munição pelo módulo (doc §52)
+
+func _municao() -> void:
+	var mc := j.base.modulo.centro()
+	var robo := mc + Vector3(-7, 0, 8)
+	robo.y = TerrenoTeste.altura(robo.x, robo.z) + 0.3
+	j.armadura.teleportar(robo, Armadura.Estado.CHAO)
+	var para := (mc - robo).normalized()
+	j.camera.yaw = atan2(-para.x, -para.z)
+	j.camera.pitch = -0.1
+	Arsenal.granadas = 1
+	j.partida.metal = 400
+	j.camera.cam.make_current()
+	j.hud.visible = true
+	j.hud_jogo.visible = true
+	await _segundos(1.6)
+	await _foto("municao")
 
 
 # ---------------------------------------------------------------- fotos

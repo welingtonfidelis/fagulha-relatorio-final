@@ -42,6 +42,13 @@ var terminal: Terminal
 var tropa: Tropa
 var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
 var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
+var repondo := ""  # o lançador que o módulo está enchendo agora ("" nenhum; a tela mostra, doc §52)
+var repondo_sem_metal := false
+var repondo_reserva := false  # parou para não gastar o metal de um corpo novo (doc §16)
+var repor_municao := true  # as baterias que contam o metal desligam
+var repostos := 0  # testes: quantas unidades o módulo repôs
+var municao_gasta := 0  # testes: o metal que a munição pelo módulo custou
+var _municao_t := 0.0
 var pergunta_conserto := 0.0  # s que faltam da pergunta "mandar o drone consertar?" depois da horda (doc §51)
 var vida := Num.ROBO_VIDA
 var blindagem := 0.0
@@ -66,6 +73,7 @@ var _bateria := false
 
 
 func _ready() -> void:
+	Som.limitador()
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		if a in PARA_TESTE or a.begins_with("--horda="):
@@ -376,6 +384,7 @@ func _process(delta: float) -> void:
 		presas.append(pilotagem.andador)  # pilotado, o andador é a presa (o robô fica escondido dentro dele)
 	enxame.presas = presas
 	_vida_do_robo(delta)
+	_repor_municao(delta)
 	if pergunta_conserto > 0.0:
 		pergunta_conserto -= delta / maxf(Engine.time_scale, 0.01)
 		if base.consertando or base.custo_conserto() <= 0 or drone.ativa:
@@ -579,6 +588,45 @@ func _restaurar(r: Dictionary) -> void:
 	_corpo_novo()
 	if not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## A munição pelo módulo (doc §52): o robô perto do módulo (a pé, fora do andador) repõe as granadas, os mísseis e
+## os morteiros sozinho, um por vez, pagando metal. Sem metal (ou só com o de um corpo novo), a tela avisa e ele espera.
+func _repor_municao(delta: float) -> void:
+	repondo = ""
+	repondo_sem_metal = false
+	repondo_reserva = false
+	var m := base.modulo if base else null
+	if not repor_municao or morto or pilotando() or drone.ativa or terminal.aberto or partida.fase == Partida.Fase.FIM or m == null or m.caido:
+		_municao_t = 0.0
+		return
+	var c := m.centro()
+	if Vector2(armadura.global_position.x - c.x, armadura.global_position.z - c.z).length() > Num.MUNICAO_RAIO:
+		_municao_t = 0.0
+		return
+	for q: String in ["granadas", "misseis", "morteiros"]:
+		if Arsenal.municao(q) < Arsenal.municao_max(q):
+			repondo = q
+			break
+	if repondo == "":
+		_municao_t = 0.0
+		return
+	var preco := int(Num.MUNICAO_PRECO[repondo])
+	# sozinho, ele não gasta o metal de um corpo novo (a mesma reserva da visão do drone, doc §16)
+	if partida.metal < preco or partida.metal - preco < Montagem.corpo_custo():
+		repondo_sem_metal = true
+		repondo_reserva = partida.metal >= preco
+		_municao_t = 0.0
+		return
+	_municao_t += delta
+	if _municao_t < Num.MUNICAO_PASSO:
+		return
+	_municao_t = 0.0
+	if partida.gastar(preco):
+		Arsenal.por_municao(repondo, Arsenal.municao(repondo) + 1)
+		repostos += 1
+		municao_gasta += preco
+		Som.toque3d(self, "municao_repor", armadura.global_position + Vector3(0, 1.2, 0), -4.0, 6.0, 40.0)
 
 
 ## Sim na pergunta depois da horda (doc §51): o drone sai consertando tudo.

@@ -105,6 +105,7 @@ func rodar(jogo: Jogo) -> void:
 	j = jogo
 	m = j.base.cel(j.base.modulo.centro())
 	j.partida.metal = 5000
+	j.repor_municao = false  # esta bateria conta o metal e o arsenal; a munição pelo módulo só no `_municao`
 	j.partida.tempo = 99999.0  # a calma fica até a bateria chamar a horda
 	Engine.time_scale = ACELERA
 	await _segundos(1.0)
@@ -112,6 +113,8 @@ func rodar(jogo: Jogo) -> void:
 	await _sucata()
 	await _energia()
 	await _conserto_drone()
+	await _drone_pousa()
+	await _municao()
 	await _reciclar()
 	await _escaner()
 	await _relatorios()
@@ -195,7 +198,6 @@ func _conserto_drone() -> void:
 	pt.ciclo = ciclo0
 	_ok(j.pergunta_conserto > 0.0, "a base ferida não perguntou do conserto")
 	_ok(not b.consertando, "o drone saiu sem o sim")
-	var metal0 := pt.metal
 	j.aceitar_conserto()
 	_ok(b.consertando and j.pergunta_conserto <= 0.0, "o sim não mandou o drone")
 	var ok := await _ate(func() -> bool: return mod.vida >= mod.vida_max - 0.01, 40.0)
@@ -203,7 +205,7 @@ func _conserto_drone() -> void:
 	_ok(outro.vida < outro.vida_max, "o drone soldou %s antes do módulo" % outro.nome())
 	ok = await _ate(func() -> bool: return not b.consertando, 30.0)
 	_ok(ok and outro.vida >= outro.vida_max - 0.01, "o drone não terminou %s: %.0f/%.0f" % [outro.nome(), outro.vida, outro.vida_max])
-	var gasto := metal0 - pt.metal
+	var gasto := b.conserto_gasto  # o que o drone pagou (o metal da partida também recebe dos coletores no meio)
 	_ok(absi(gasto - falta) <= 2, "o conserto custou %d, devia custar %d" % [gasto, falta])
 	var tempo_modulo := 1000.0 / Num.DRONE_CONSERTA
 	# obra no meio do conserto: o drone vai construir e volta
@@ -275,6 +277,109 @@ func _conserto_drone() -> void:
 	b.consertar_tudo()
 	print("  conserto pelo drone: a pergunta, o módulo em %.1f s e %s depois, %d de metal; a obra passou na frente e ele voltou; a carta Consertar manda e para; sem metal, parou" % [
 		tempo_modulo, outro.nome().to_lower(), gasto])
+
+
+# ---------------------------------------------------------------- o drone que pousa
+
+## Doc §53: sem obra nem conserto o drone desce na plataforma do módulo e as hélices param; com obra, sobe reto
+## (sem atravessar o módulo), monta e volta a pousar.
+func _drone_pousa() -> void:
+	var b := j.base
+	var ok := await _ate(func() -> bool: return b.pousado, 20.0)
+	_ok(ok, "o drone sem trabalho não pousou")
+	_ok(b._drone.global_position.distance_to(b.modulo.pouso()) < 0.5, "o drone pousou longe da plataforma: %.1f m" % b._drone.global_position.distance_to(b.modulo.pouso()))
+	await _segundos(2.5)
+	_ok(b._giro < 0.01, "as hélices do drone pousado não pararam: %.2f" % b._giro)
+	var pad := b.modulo.pouso()
+	var c := _lugar("poste", Vector2i(1, 1), b.cel(b.modulo.centro()) + Vector2i(6, 6))
+	var obra := b.colocar("poste", c, Vector2i(1, 1))
+	_ok(obra != null, "não deu para pôr o poste do teste do drone")
+	if obra == null:
+		return
+	# a lambda copia as variáveis locais: o que ela mede vai num dicionário
+	var m := {"torto": 0.0, "alto": 0.0, "volta": 0.0}  # torto: quanto saiu de lado ainda baixo (atravessaria o módulo)
+	var saiu := await _ate(func() -> bool:
+		var d := b._drone.global_position
+		m["alto"] = maxf(m["alto"], d.y - pad.y)
+		if d.y < pad.y + Num.DRONE_SOBE - 0.5:
+			m["torto"] = maxf(m["torto"], Vector2(d.x - pad.x, d.z - pad.z).length())
+		return Vector2(d.x - pad.x, d.z - pad.z).length() > 3.0, 8.0)
+	_ok(saiu and not b.pousado, "o drone não decolou para a obra")
+	_ok(m["torto"] < 0.4 and m["alto"] > Num.DRONE_SOBE - 0.5, "o drone saiu do pad de lado, baixo: %.1f m de lado, %.1f m de altura" % [m["torto"], m["alto"]])
+	ok = await _ate(func() -> bool: return obra.pronto, 20.0)
+	_ok(ok, "o drone não montou a obra depois de decolar")
+	ok = await _ate(func() -> bool:
+		m["volta"] += get_process_delta_time()
+		return b.pousado, 20.0)
+	_ok(ok, "o drone não voltou a pousar depois da obra")
+	print("  drone: pousado na plataforma, hélices paradas; decolou reto (subiu %.1f m antes, %.1f m de lado), montou o poste e pousou de novo em %.1f s" % [m["alto"], m["torto"], m["volta"]])
+
+
+# ---------------------------------------------------------------- a munição pelo módulo e o ○ que fecha a tela
+
+## Doc §52: perto do módulo o robô repõe os lançadores, uma unidade por vez, pagando metal; longe, nada; sem metal,
+## espera. E o ○ que fecha uma tela (a antena, a fábrica) não vira esquiva.
+func _municao() -> void:
+	var pt := j.partida
+	var a := j.armadura
+	var mc := j.base.modulo.centro()
+	var metal0 := pt.metal
+	var gran0 := Arsenal.granadas
+	j.repor_municao = true
+	_ok(Arsenal.granadas_max() > 0, "o robô do começo não tem lançador de granadas")
+	var longe := mc + Vector3(0, 0, Num.MUNICAO_RAIO + 10.0)
+	longe.y = TerrenoTeste.altura(longe.x, longe.z) + 0.2
+	a.teleportar(longe, Armadura.Estado.CHAO)
+	Arsenal.granadas = 1
+	pt.metal = 200
+	await _segundos(1.0)
+	_ok(Arsenal.granadas == 1 and j.repondo == "" and pt.metal == 200, "longe do módulo, a munição foi reposta")
+	var perto := mc + Vector3(0, 0, Num.MUNICAO_RAIO - 4.0)
+	perto.y = TerrenoTeste.altura(perto.x, perto.z) + 0.2
+	a.teleportar(perto, Armadura.Estado.CHAO)
+	var cheio := Arsenal.granadas_max()
+	var ok := await _ate(func() -> bool: return Arsenal.granadas >= cheio, 3.0 + Num.MUNICAO_PASSO * cheio)
+	var pago := 200 - pt.metal
+	_ok(ok and pago == (cheio - 1) * int(Num.MUNICAO_PRECO["granadas"]),
+		"perto do módulo: granadas %d/%d, pagou %d (devia %d)" % [Arsenal.granadas, cheio, pago, (cheio - 1) * int(Num.MUNICAO_PRECO["granadas"])])
+	await _segundos(0.6)
+	_ok(j.repondo == "" and Arsenal.granadas == cheio, "cheio, o módulo seguiu repondo")
+	Arsenal.granadas = 0
+	pt.metal = 3
+	await _segundos(1.2)
+	_ok(Arsenal.granadas == 0 and pt.metal == 3 and j.repondo_sem_metal, "sem metal, o módulo repôs (ou não avisou)")
+	pt.metal = Montagem.corpo_custo() + 2
+	await _segundos(1.2)
+	_ok(Arsenal.granadas == 0 and j.repondo_reserva, "o módulo gastou o metal de um corpo novo na munição")
+	print("  munição: perto do módulo, %d granadas em %.1f s por %d de metal; longe e sem metal, nada" % [
+		cheio - 1, Num.MUNICAO_PASSO * (cheio - 1), pago])
+	# o ○ (o botão B) que fecha a antena não vira esquiva; solto e apertado de novo, esquiva
+	pt.metal = 5000
+	a.teleportar(longe, Armadura.Estado.CHAO)
+	await _segundos(0.8)
+	if antena and is_instance_valid(antena):
+		j.terminal.abrir(antena)
+		await _segundos(0.3)
+		_ok(j.terminal.aberto, "a antena não abriu")
+		# como no jogo: o ○ chega entre dois passos de física e fecha a tela; o passo seguinte do robô vê o aperto
+		await get_tree().process_frame
+		Input.action_press("soltar")
+		j.terminal.fechar()
+		var esquivou_ao_fechar := await _ate(func() -> bool: return a.esquivando > 0.0, 0.5)  # a esquiva é curta: vigia
+		_ok(not j.terminal.aberto, "a antena não fechou")
+		_ok(not esquivou_ao_fechar, "o ○ que fechou a antena virou esquiva")
+		Input.action_release("soltar")
+		await _segundos(0.6)
+		await get_tree().physics_frame
+		Input.action_press("soltar")
+		var esquivou := await _ate(func() -> bool: return a.esquivando > 0.0, 0.5)
+		Input.action_release("soltar")
+		_ok(esquivou, "solto e apertado de novo, o ○ não deu a esquiva")
+		print("  ○: fechou a antena sem esquivar; o aperto seguinte esquivou")
+	j.repor_municao = false
+	pt.metal = metal0
+	Arsenal.granadas = gran0
+	await _segundos(0.6)
 
 
 # ---------------------------------------------------------------- a energia

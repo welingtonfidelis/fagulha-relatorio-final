@@ -7,7 +7,8 @@ extends Node3D
 ##   o analógico esquerdo / WASD anda (`Andador.comando`, como um tanque);
 ##   a mira (mouse / analógico direito) gira a torre e as armas, à parte do casco;
 ##   R2 / botão esquerdo é a metralhadora dupla (os canos giram antes da primeira bala);
-##   L2 / botão direito solta os foguetes, um de cada caixa por vez; vazias, as caixas recarregam;
+##   L2 / botão direito solta os foguetes, um de cada caixa por vez; vazias, as caixas recarregam, e sem atirar
+##   por um instante elas voltam a encher um foguete por vez (doc §52);
 ##   os pés esmagam os insetos embaixo deles (o sinal `pisou`).
 ## O enxame morde o andador enquanto ele é pilotado (ele entra nas presas, com o raio dele) e a vida é dele. △ / E
 ## de novo sai pela escotilha; sem vida, o robô ejeta sozinho e o andador fica destruído, parado (a sucata e o
@@ -38,6 +39,8 @@ var vida := Num.ANDADOR_VIDA
 var destruido := false
 var foguetes := Num.ANDADOR_FOGUETES
 var recarga := 0.0  # s até as caixas encherem de novo
+var _sem_foguete := 0.0  # s desde o último foguete (parado de atirar, as caixas enchem aos poucos)
+var _repoe_t := 0.0
 var mira := Vector3.INF  # o ponto mirado agora, no mundo
 
 ## Os testes pilotam por aqui (`auto`), no lugar do controle.
@@ -212,6 +215,15 @@ func _physics_process(delta: float) -> void:
 		if recarga <= 0.0:
 			recarga = 0.0
 			foguetes = Num.ANDADOR_FOGUETES
+	# sem atirar por um instante, as caixas pela metade enchem um foguete por vez (antes só enchiam vazias)
+	_sem_foguete += delta
+	if recarga <= 0.0 and foguetes < Num.ANDADOR_FOGUETES and _sem_foguete >= Num.ANDADOR_REPOE_APOS:
+		_repoe_t += delta
+		if _repoe_t >= Num.ANDADOR_REPOE:
+			_repoe_t = 0.0
+			foguetes += 1
+	else:
+		_repoe_t = 0.0
 
 
 func _entrando(delta: float) -> void:
@@ -434,7 +446,7 @@ func _bala() -> void:
 		Visceral.bateu(self, fim, dir)  # no chão ou no muro: a terra, as faíscas e a marca (doc §49)
 	SonsJogo.acerto(self, r, de)  # na carne: a gosma sai de dentro dela (doc §49)
 	_capsula(k)
-	Som.toque3d(self, Som.variacao("metralha", 3), de, -1.0, 16.0, 180.0)
+	Som.toque3d(self, Som.variacao("metralha", 3), de, -2.0, 16.0, 180.0)
 	balas += 1
 	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.05)
 
@@ -468,6 +480,7 @@ func _lancar() -> void:
 	var n := ((Num.ANDADOR_FOGUETES - foguetes) / 2) % 6
 	foguetes -= 1
 	foguetes_soltos += 1
+	_sem_foguete = 0.0
 	var de := andador.boca_foguete(k, n)
 	var frente := -andador.foguetes[k].global_basis.z.normalized()
 	var alvo := mira if mira.is_finite() else de + frente * 60.0

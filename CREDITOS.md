@@ -79,7 +79,8 @@ Os sons e a música do doc §48 também são do projeto, sintetizados por `tools
 gravação de terceiros): o estampido da metralhadora das torres (`metralha_*`), o tilintar das cápsulas
 (`capsula_*`), os insetos (`enxame_loop`, `zumbido_loop`, `inseto_morre_*`, `inseto_grito_*`, `mordida_*`), a
 bala na carne (`carne_*`) e as duas músicas (`musica_calma` e `musica_horda`). Do doc §51, no mesmo arquivo: o
-raio do escâner estudando um lugar (`estudo_loop`) e o estudo que se perdeu (`estudo_perdido`).
+raio do escâner estudando um lugar (`estudo_loop`), o estudo que se perdeu (`estudo_perdido`) e a munição que o
+módulo repõe (`municao_repor`).
 
 As imagens do impacto visceral (doc §49) também são do projeto, feitas por código em `tools/texturas_visceral.py`:
 as manchas de gosma (`assets/fx/visceral/gosma.png`), as marcas de bala (`marca.png`) e a gota (`gota.png`).

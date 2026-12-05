@@ -48,6 +48,8 @@ var aberto := true
 # torre
 var tiros := 0  # testes
 var _cabeca: Node3D
+var _alvo_torre := Vector3.INF  # o inseto que a torre segue agora (doc §53)
+var _busca_t := 0.0
 var _boca: Node3D
 var _espera := 0.0
 
@@ -385,18 +387,39 @@ func _estrago() -> void:
 
 # ---------------------------------------------------------------- torre e extrator
 
+## A torre (doc §53): segue um alvo, girando a cabeça com velocidade (antes ela pulava para o inseto mais perto a
+## cada tiro e trocava de lado o tempo todo); só atira com o cano apontado. O alvo de agora fica enquanto existir,
+## a não ser que outro chegue bem mais perto.
 func _atirar(delta: float) -> void:
 	_espera -= delta
-	if _espera > 0.0 or fator <= 0.0:
+	if fator <= 0.0:
 		return
 	var sim: Object = base.sim
 	var boca := _boca.global_position
-	var alvo: Vector3 = sim.mais_perto(boca, Num.TORRE_ALCANCE)
-	if not alvo.is_finite():
-		_espera = 0.2
+	_busca_t -= delta
+	if _busca_t <= 0.0:
+		_busca_t = 0.05
+		var perto: Vector3 = sim.mais_perto(boca, Num.TORRE_ALCANCE)
+		if not perto.is_finite():
+			_alvo_torre = Vector3.INF
+		elif not _alvo_torre.is_finite():
+			_alvo_torre = perto
+		else:
+			# o de agora (ele andou: o mais perto do ponto onde estava) ou um bem mais perto da torre
+			var segue: Vector3 = sim.mais_perto(_alvo_torre, 1.5)
+			if not segue.is_finite() or segue.distance_to(boca) > Num.TORRE_ALCANCE or perto.distance_to(boca) < segue.distance_to(boca) - Num.TORRE_TROCA:
+				_alvo_torre = perto
+			else:
+				_alvo_torre = segue
+	if not _alvo_torre.is_finite():
 		return
+	var alvo := _alvo_torre
 	var plano := Vector2(alvo.x - global_position.x, alvo.z - global_position.z)
-	_cabeca.rotation.y = atan2(plano.x, plano.y)
+	var falta := wrapf(atan2(plano.x, plano.y) - _cabeca.rotation.y, -PI, PI)
+	var passo := Num.TORRE_GIRO * delta * maxf(fator, 0.4)
+	_cabeca.rotation.y = wrapf(_cabeca.rotation.y + clampf(falta, -passo, passo), -PI, PI)
+	if _espera > 0.0 or absf(falta) > deg_to_rad(Num.TORRE_FOLGA):
+		return
 	# os canos se revezam: o tiro sai da ponta do da vez (doc §48), com clarão, fumaça, estampido e cápsula
 	var lado := 0.0
 	var cano: Node3D = null
@@ -416,7 +439,7 @@ func _atirar(delta: float) -> void:
 	SonsJogo.acerto(self, r, ponta)  # o som e a gosma (na couraça, a faísca), doc §49
 	_cuspir_capsula(lado)
 	tiros += 1
-	Som.toque3d(self, Som.variacao("metralha", 3), ponta, -3.0, 14.0, 160.0)
+	Som.toque3d(self, Som.variacao("metralha", 3), ponta, -5.0, 14.0, 160.0)
 	_espera = 1.0 / (Num.TORRE_CADENCIA * fator)
 
 
@@ -675,6 +698,7 @@ func _modulo() -> void:
 	_visual.add_child(luz)
 	_garagem_coletores(escuro, cinza, branco, laranja)
 	_tremonha(escuro, cinza)
+	_plataforma_drone(escuro, cinza, laranja)
 	_farol = OmniLight3D.new()
 	_farol.light_color = Color(1.0, 0.2, 0.1)
 	_farol.omni_range = 10.0
@@ -715,6 +739,29 @@ func _garagem_coletores(escuro: Material, cinza: Material, branco: Material, lar
 ## A tremonha (doc §39), no lado leste: um funil quadrado baixo (a borda listrada a 0,57 m, abaixo da dobradiça da
 ## caçamba do coletor que encosta de ré em `Base.tremonha_doca`), o escuro do fundo, o pé, o cano que leva o
 ## minério para dentro do módulo e o poste com a lâmpada e a luz do jorro.
+## Onde o drone pousa quando não tem obra nem conserto (doc §53): em cima da plataforma nas costas do módulo.
+const POUSO := Vector3(0, 3.2, -4.05)
+
+func pouso() -> Vector3:
+	return global_position + POUSO + Vector3(0, 0.07, 0)
+
+
+## A plataforma do drone (doc §53): o disco escuro com a borda laranja e a cruz clara, preso ao casco por duas
+## escoras, por cima do vão entre os tanques.
+func _plataforma_drone(escuro: Material, cinza: Material, laranja: Material) -> void:
+	_peca(_cilindro(0.98, 0.98, 0.1, 28), laranja, POUSO + Vector3(0, -0.01, 0))
+	_solido(_peca(_cilindro(0.86, 0.9, 0.13, 28), escuro, POUSO))
+	var risco := _mat(Color(0.82, 0.83, 0.84), 0.3, 0.5)
+	_peca(_caixa(Vector3(0.12, 0.01, 1.1), 0.0), risco, POUSO + Vector3(0, 0.07, 0))
+	_peca(_caixa(Vector3(1.1, 0.01, 0.12), 0.0), risco, POUSO + Vector3(0, 0.07, 0))
+	for s in [-1.0, 1.0]:
+		_viga(POUSO + Vector3(s * 0.55, -0.05, -0.35), Vector3(s * 0.55, 1.75, -3.2), 0.14, escuro)
+		_viga(POUSO + Vector3(s * 0.55, -0.05, 0.5), Vector3(s * 0.55, 3.15, -3.05), 0.12, cinza)
+	for k in 4:
+		var a := PI * 0.25 + k * PI * 0.5
+		_luzinha(POUSO + Vector3(sin(a) * 0.78, 0.08, cos(a) * 0.78), Color(0.4, 0.85, 1.0), 0.08)
+
+
 func _tremonha(escuro: Material, cinza: Material) -> void:
 	var tz := 1.0
 	var tx := 4.5

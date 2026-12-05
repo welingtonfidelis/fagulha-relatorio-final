@@ -73,6 +73,11 @@ func fotografar(jogo: Jogo) -> void:
 		await fl.fotografar(j, cam)
 		j.fechar(0)
 		return
+	if "--pouso" in OS.get_cmdline_user_args():  # o drone pousado nas costas do módulo e decolando (doc §53)
+		await _pouso()
+		print("FOTO POUSO OK (%d fotos)" % _n)
+		j.fechar(0)
+		return
 	if "--estudo" in OS.get_cmdline_user_args():  # o robô estudando um lugar e o conserto pelo drone (doc §51)
 		var fe := FotoEstudo.new()
 		add_child(fe)
@@ -108,7 +113,8 @@ func fotografar(jogo: Jogo) -> void:
 		cont[chave] = cont.get(chave, 0) + 1
 	print("FOTO BASE: malhas por tipo ", cont)
 	print("FOTO BASE: a vista geral com %d chamadas de desenho e %d objetos; sem a base, %d e %d" % [com.x, com.y, sem.x, sem.y])
-	await _vista("drone", b._drone.global_position + Vector3(2.5, 0.8, 3.0), b._drone.global_position)
+	var olho := Vector3(2.2, 1.4, -3.4) if b.pousado else Vector3(2.5, 0.8, 3.0)  # pousado, ele fica nas costas do módulo
+	await _vista("drone", b._drone.global_position + olho, b._drone.global_position)
 	await _vista("modulo", mc + Vector3(9, 3.5, 13), mc + Vector3(0, 3, 0))
 	# o portão e o muro, de fora, com a torre atrás
 	var portao := _primeiro("portao")
@@ -468,6 +474,30 @@ func _esperar_coletor(cond: Callable) -> bool:
 				return true
 	Engine.time_scale = 1.0
 	return false
+
+
+## Doc §53: o drone pousado na plataforma (de perto e com o módulo inteiro) e subindo reto para uma obra.
+func _pouso() -> void:
+	var b := j.base
+	var t := 0.0
+	while t < 20.0 and not (b.pousado and b._giro < 0.01):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	var pad := b.modulo.pouso()
+	var mc := b.modulo.centro()
+	await _vista("pousado", pad + Vector3(2.6, 1.5, -3.2), pad + Vector3(0, 0.2, 0))
+	await _vista("pousado_modulo", mc + Vector3(-9, 5.5, -13), mc + Vector3(0, 3.0, -2.0))
+	var c := b.cel(mc) + Vector2i(-8, -8)
+	for r in 6:
+		if b.cabe("poste", c, Vector2i(1, 1)) == "":
+			break
+		c += Vector2i(-1, 0)
+	b.colocar("poste", c, Vector2i(1, 1))
+	t = 0.0
+	while t < 5.0 and b._drone.global_position.y < pad.y + Num.DRONE_SOBE * 0.6:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	await _vista("decolando", mc + Vector3(-9, 5.5, -13), b._drone.global_position + Vector3(0, -1.5, 0))
 
 
 func _vista(nome: String, de: Vector3, para: Vector3) -> void:

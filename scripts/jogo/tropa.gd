@@ -25,6 +25,7 @@ var ordens := 0  # testes: quantas ordens foram dadas
 var mutirao := false
 var _ancora := Vector3.INF  # seguindo: onde o robô estava quando os postos foram feitos
 var _ancora_yaw := 0.0
+var distribuicoes := 0  # testes: quantas vezes os postos foram refeitos
 var _sujo := true
 var _marca_antes := false
 var _caiu_t := 0.0
@@ -235,9 +236,10 @@ func _process(delta: float) -> void:
 		mandar(Ordem.SEGURAR, onde)
 		noticia.emit("o prédio defendido caiu", "a tropa segura o lugar")
 	if ordem == Ordem.SEGUIR and robo_vivo:
+		# os postos só se refazem quando o robô se afasta; girar a câmera parado não mexe neles (doc §53: antes o
+		# arco ia atrás da câmera, e a tropa dava a volta no robô a cada giro)
 		ponto = robo.global_position
-		var yaw := _yaw_robo()
-		if not _ancora.is_finite() or Vector2(ponto.x - _ancora.x, ponto.z - _ancora.z).length() > 3.0 or absf(angle_difference(yaw, _ancora_yaw)) > 1.0:
+		if not _ancora.is_finite() or Vector2(ponto.x - _ancora.x, ponto.z - _ancora.z).length() > Num.TROPA_SEGUE_REFAZ:
 			_sujo = true
 	if _sujo:
 		_sujo = false
@@ -265,20 +267,33 @@ func _yaw_robo() -> float:
 
 
 ## Os postos: em arco atrás do robô (seguir) ou em roda em volta do ponto (os outros). Cada robô fica com o posto
-## livre mais perto dele.
+## livre mais perto dele. "Atrás" (doc §53) é de onde o robô veio; na ordem nova, o lado onde a tropa já está.
 func _distribuir() -> void:
 	var lista := vivos()
 	if lista.is_empty():
 		return
+	distribuicoes += 1
 	var postos: Array[Vector3] = []
 	var n := lista.size()
 	match ordem:
 		Ordem.SEGUIR:
 			var robo := _robo()
-			var yaw := _yaw_robo()
-			_ancora = robo.global_position
-			_ancora_yaw = yaw
-			var tras := Vector3(sin(yaw), 0, cos(yaw))  # a câmera olha para -Z: atrás é +Z girado
+			var agora := robo.global_position
+			var tras := Vector3.ZERO
+			if _ancora.is_finite():
+				tras = _ancora - agora  # de onde ele veio
+			if Vector2(tras.x, tras.z).length() < 1.0:
+				var meio := Vector3.ZERO
+				for s in lista:
+					meio += s.global_position
+				tras = meio / n - agora  # a ordem nova: o lado da tropa, para ninguém cruzar em volta do robô
+			tras.y = 0.0
+			if tras.length() < 0.5:
+				var yaw := _yaw_robo()
+				tras = Vector3(sin(yaw), 0, cos(yaw))  # a câmera olha para -Z: atrás é +Z girado
+			tras = tras.normalized()
+			_ancora = agora
+			_ancora_yaw = atan2(tras.x, tras.z)
 			var lado := Vector3(tras.z, 0, -tras.x)
 			for k in n:
 				var fileira := k / 5

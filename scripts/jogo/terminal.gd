@@ -123,6 +123,7 @@ func fechar() -> void:
 	visible = false
 	Engine.time_scale = 1.0
 	var a := jogo.armadura
+	a.engolir_soltar()  # o ○ que fechou a tela não é esquiva
 	if predio and is_instance_valid(predio) and predio.tipo == "cilindro" and predio.interior:
 		_sair_cilindro(predio)
 	a.process_mode = Node.PROCESS_MODE_INHERIT

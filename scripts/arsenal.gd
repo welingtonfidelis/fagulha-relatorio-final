@@ -89,6 +89,18 @@ static func municao(qual: String) -> int:
 	return 0
 
 
+## O máximo de um lançador (`qual`: "granadas", "misseis" ou "morteiros").
+static func municao_max(qual: String) -> int:
+	match qual:
+		"granadas":
+			return granadas_max()
+		"misseis":
+			return misseis_max()
+		"morteiros":
+			return morteiros_max()
+	return 0
+
+
 static func por_municao(qual: String, n: int) -> void:
 	match qual:
 		"granadas":

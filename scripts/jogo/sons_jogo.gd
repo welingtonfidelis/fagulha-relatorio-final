@@ -4,7 +4,7 @@ extends Node
 ## ouve, o zumbido dos voadores e as mordidas. E os atalhos dos acertos (estáticos, para quem atira chamar):
 ## a bala na carne e o inseto que morre. Os WAV são sintetizados por tools/sons_etapa4.py.
 
-const MUSICA_DB := -11.0  # a música por baixo de tudo: tiros, sirene e transmissões ficam por cima
+const MUSICA_DB := -5.0  # a música por baixo dos tiros, da sirene e das transmissões; a -11 sumia junto do motor (doc §53)
 const TROCA := 4.0  # segundos para uma música dar lugar à outra
 const OUVE := 32.0  # raio (m) em que o enxame é ouvido
 const OLHA_A_CADA := 0.12  # segundos entre as olhadas no enxame (perto e posicao custam)

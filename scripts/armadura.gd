@@ -189,6 +189,7 @@ var _yaw_ultimo := 0.0
 var _duplo_usado := false
 var _origem_chao := false  # o pulo segurado veio do chão (decola) ou do ar (liga o voo)
 var _esquiva_espera := 0.0
+var _soltar_preso := false  # o ○ que fechou uma tela (a fábrica, a pausa) não vira esquiva até ser solto
 var _esquiva_ar_usada := false
 var _graca := 0.0  # tempo restante em que o voo recém-decolado não desce
 var _religa_rapido := false  # caiu por superaquecer e já esfriou: X religa na hora
@@ -489,6 +490,9 @@ func _physics_process(delta: float) -> void:
 func _passo(delta: float) -> void:
 	_tempo_estado += delta
 	convite_assento = ""
+	tremor = maxf(0.0, tremor - delta * 1.5)  # aqui em cima: travado (pilotando o andador), a câmera parava tremendo
+	if _soltar_preso and not Input.is_action_pressed("soltar"):
+		_soltar_preso = false
 	if _pane(delta):
 		return
 	if escudo_t > 0.0:
@@ -564,7 +568,6 @@ func _passo(delta: float) -> void:
 	velocity -= _manobra_vel
 	_depois_de_mover(antes)
 	_agua_e_calor(delta)
-	tremor = maxf(0.0, tremor - delta * 1.5)
 	# giro do nariz no plano, para inclinar nas curvas
 	var yaw_agora := atan2(-dir_voo.x, -dir_voo.z)
 	giro_lateral = lerpf(giro_lateral, wrapf(yaw_agora - _yaw_ultimo, -PI, PI) / delta, 1.0 - exp(-6.0 * delta))
@@ -632,7 +635,7 @@ func _chao(delta: float, mov: Vector2) -> void:
 		_pulo_seg = 0.0
 		_mudar(Estado.AR)
 		_pulo_vivo = true
-	elif estado == Estado.CHAO and Input.is_action_just_pressed("soltar"):
+	elif estado == Estado.CHAO and _soltar_agora():
 		postura = 0
 		_tentar_esquiva(mov)
 	# levantar de sentado leva um instante (o visual encolhe as pernas, apoia e sobe)
@@ -869,7 +872,7 @@ func _ar(delta: float, mov: Vector2, mira: Vector3) -> void:
 		calor = minf(100.0, calor + Ajustes.CALOR_PULO_DUPLO)
 		impulso = 1.0
 		_pulo_vivo = false
-	if Input.is_action_just_pressed("soltar"):
+	if _soltar_agora():
 		_tentar_esquiva(mov)
 	elif Input.is_action_just_pressed("golpe") and not caido:
 		_mergulhar()
@@ -1041,7 +1044,7 @@ func _voo(delta: float, mov: Vector2, mira: Vector3) -> void:
 	elif Input.is_action_just_pressed("pular") and not superaquecido:
 		_frear_e_pairar()
 		return
-	if Input.is_action_just_pressed("soltar"):
+	if _soltar_agora():
 		# o círculo no voo é a manobra (a freada ficou com o X e o L2, que param no ar, e o Shift, que corta)
 		_manobrar(mov)
 	elif Input.is_action_just_pressed("golpe"):
@@ -1170,7 +1173,7 @@ func _nado(delta: float, mov: Vector2) -> void:
 	var b := Basis.from_euler(Vector3(camera.pitch, camera.yaw, 0.0)) if camera else Basis.IDENTITY
 	var dir := (b * Vector3(mov.x, 0.0, mov.y)).limit_length(1.0)
 	var alvo := dir * ((Ajustes.NADO_RAPIDO if Melhorias.nado_rapido() else Ajustes.NADO_RAPIDO * 0.78) if nado_rapido else Ajustes.NADO_VEL)
-	var vert := (1.0 if Input.is_action_pressed("pular") else 0.0) - (1.0 if Input.is_action_pressed("soltar") else 0.0)
+	var vert := (1.0 if Input.is_action_pressed("pular") else 0.0) - (1.0 if Input.is_action_pressed("soltar") and not _soltar_preso else 0.0)
 	alvo.y += vert * Ajustes.NADO_SOBE
 	velocity = velocity.move_toward(alvo, Ajustes.NADO_ACEL * delta)
 	if velocity.length() > 1.0:
@@ -1227,7 +1230,7 @@ func _pairar(delta: float, mov: Vector2, mira: Vector3) -> void:
 		# F de novo cancela o voo parado: cai com a gravidade comum
 		_pairar_travado = mirando
 		_mudar(Estado.AR)
-	elif Input.is_action_just_pressed("soltar"):
+	elif _soltar_agora():
 		# pairando, o círculo é um tranco de lado (ou para trás, sem direção); segurar o X cancela o voo parado
 		_manobrar(mov)
 
@@ -1260,6 +1263,16 @@ func _manobrar(mov: Vector2) -> void:
 		var direita := Vector3(dir_voo.x, 0.0, dir_voo.z).normalized().cross(Vector3.UP)
 		_manobra_vel = direita * lado * MANOBRA_VEL
 		_manobra_pico = MANOBRA_PICO
+
+
+## O ○ apertado agora, menos o que fechou uma tela (`engolir_soltar`).
+func _soltar_agora() -> bool:
+	return Input.is_action_just_pressed("soltar") and not _soltar_preso
+
+
+## Uma tela fechou com o ○ (ou pode ter fechado): o robô ignora o botão até ele ser solto.
+func engolir_soltar() -> void:
+	_soltar_preso = true
 
 
 func _tentar_esquiva(mov: Vector2) -> void:

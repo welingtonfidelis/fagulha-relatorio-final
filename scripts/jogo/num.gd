@@ -74,6 +74,8 @@ const CONSERTO := 0.02  # metal por ponto de vida consertado
 # ---- o drone construtor
 const DRONE_VEL := 16.0
 const DRONE_ALTURA := 6.0
+const DRONE_SOBE := 4.5  # o drone sai do pad subindo reto até 4,5 m acima dele, e desce por ali (doc §53)
+const DRONE_POUSA := 3.0  # a velocidade de subir e descer do pad
 const DRONE_CONSERTA := 160.0  # vida por segundo que o drone devolve soldando (o módulo inteiro em 25 s; doc §51)
 const PERGUNTA_CONSERTO := 15.0  # s que a pergunta "consertar a base?" fica na tela depois da horda
 
@@ -81,6 +83,9 @@ const PERGUNTA_CONSERTO := 15.0  # s que a pergunta "consertar a base?" fica na 
 const TORRE_ALCANCE := 22.0
 const TORRE_CADENCIA := 2.5  # tiros por segundo
 const TORRE_DANO := 1.6  # o corredor tem 8 de vida: cinco tiros
+const TORRE_GIRO := 5.0  # rad/s: a cabeça gira até o alvo (doc §53; antes ela pulava para ele a cada tiro)
+const TORRE_FOLGA := 9.0  # graus: só atira com o cano até tanto fora do alvo
+const TORRE_TROCA := 2.0  # m: o alvo de agora fica, a não ser que outro esteja tanto mais perto
 const ESPERA_DIST := TORRE_ALCANCE + 8.0  # a onda para a isso além da borda da base, fora do alcance das torres
 
 # ---- o extrator e as jazidas
@@ -189,6 +194,11 @@ const FORJA_ARMAS := {
 	"morteiro": {"metal": 100, "bio": 25, "projeto": "morteiro"},
 }
 const FORJA_ORDEM := ["duplo", "precisao", "canhao", "misseis", "lanca_chamas", "arco", "morteiro"]
+## A munição pelo módulo (doc §52): perto dele (do meio, no plano), o robô repõe os lançadores sozinho, uma
+## unidade por vez, pagando só metal (a Forja vende em pacote, com biomassa).
+const MUNICAO_RAIO := 14.0
+const MUNICAO_PASSO := 0.45  # s por unidade
+const MUNICAO_PRECO := {"granadas": 4, "misseis": 2, "morteiros": 3}  # metal por unidade
 const FORJA_MUNICAO := {
 	"granadas": {"titulo": "Granadas", "leva": 3, "metal": 10, "bio": 6, "max": 9},
 	"misseis": {"titulo": "Mísseis", "leva": 8, "metal": 15, "bio": 10, "max": 24},
@@ -217,6 +227,7 @@ const TROPA_FILA := 5  # por fábrica
 const TROPA_COLEIRA := 14.0  # o quanto um robô da tropa se afasta do ponto da ordem para lutar
 const TROPA_SARA := 2.0  # vida por segundo, depois de TROPA_SARA_ESPERA s sem mordida
 const TROPA_SARA_ESPERA := 6.0
+const TROPA_SEGUE_REFAZ := 4.5  # m que o robô anda antes de a tropa que o segue refazer os postos (doc §53)
 const TROPA_MARCA := 40.0  # marcar com a tropa a até isso do robô manda ela para a marca
 const TROPA_SOME := 20.0  # o robô caído afunda e some
 
@@ -234,6 +245,8 @@ const ANDADOR_FOGUETE_AREA := 4.0
 const ANDADOR_FOGUETE_VEL := 42.0  # m/s
 const ANDADOR_FOGUETE_ESPERA := 0.45  # s entre um foguete e o próximo
 const ANDADOR_RECARGA := 6.0  # s para as duas caixas encherem de novo, depois de esvaziar
+const ANDADOR_REPOE_APOS := 2.0  # s sem soltar foguete para as caixas pela metade começarem a encher (doc §52)
+const ANDADOR_REPOE := 0.5  # s por foguete, enchendo aos poucos (as 12 em 6 s, como a recarga das vazias)
 const ANDADOR_PISAO_RAIO := 1.1
 const ANDADOR_PISAO_DANO := 40.0  # o couraçado tem 40
 const ANDADOR_TORRE_GIRO := 2.4  # rad/s: a torre segue a mira

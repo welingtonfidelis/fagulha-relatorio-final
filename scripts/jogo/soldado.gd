@@ -385,14 +385,16 @@ func _agir(delta: float, parado: bool) -> void:
 			var r: Dictionary = sim.segmento(boca, alvo + dir * 1.5, 0.25, float(ficha["dano"]))
 			var fim: Vector3 = r.get("ponto", alvo)
 			SonsJogo.acerto(self, r, boca)
-			EfeitosTiro.risco(get_parent(), boca, fim, COR_TIRO, 0.45)
-			if r.has("ponto") and tiros % 3 == 0:
-				EfeitosTiro.impacto_laser(get_parent(), fim, COR_TIRO, 0.35)
+			# o clarão na boca, o risco mais grosso e o brilho no acerto (doc §52: o tiro da tropa quase não se via)
+			EfeitosTiro.clarao(get_parent(), boca, dir, 0.38, "muzzle_03", COR_TIRO)
+			EfeitosTiro.risco(get_parent(), boca, fim, COR_TIRO, 0.65)
+			if r.has("ponto") and tiros % 2 == 0:
+				EfeitosTiro.impacto_laser(get_parent(), fim, COR_TIRO, 0.4)
 			if bool(r.get("morreu", false)):
 				mortos += 1
 			if _som_t <= 0.0:
-				_som_t = 0.5
-				Som.toque3d(self, "laser_rajada", boca, -5.0, 12.0, 130.0)
+				_som_t = 0.25
+				Som.toque3d(self, "laser_rajada", boca, 0.0, 12.0, 130.0)
 			_espera = float(ficha["cadencia"]) * randf_range(0.9, 1.15)
 		"pesado":
 			if not parado:
@@ -422,11 +424,14 @@ func _agir(delta: float, parado: bool) -> void:
 			_chamas(boca, dir)
 			if _som_t <= 0.0:
 				_som_t = 0.32
-				Som.toque3d(self, "chama", boca, -4.0, 10.0, 90.0)
+				Som.toque3d(self, "chama", boca, -2.0, 10.0, 90.0)
 			_espera = float(ficha["cadencia"])
 		"antiaereo":
-			_missil(visual.costas(), alvo)
-			Som.toque3d(self, "missil_sai", global_position, -4.0, 11.0, 140.0)
+			var costas := visual.costas()
+			_missil(costas, alvo)
+			EfeitosTiro.clarao(get_parent(), costas, Vector3.UP, 0.5, "muzzle_01", Color(1.0, 0.7, 0.35))
+			EfeitosTiro.fumaca_boca(get_parent(), costas, Vector3.UP, 0.8)
+			Som.toque3d(self, "missil_sai", global_position, -2.0, 11.0, 140.0)
 			_espera = float(ficha["cadencia"]) * randf_range(0.9, 1.2)
 	tiros += 1
 

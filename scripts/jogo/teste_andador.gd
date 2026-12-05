@@ -224,6 +224,17 @@ func _pilotagem() -> void:
 	print("    foguetes: %d soltos, %d mortos; sobram %d" % [pl.foguetes_soltos, pl.mortos_foguete, pl.foguetes])
 	_ok(pl.foguetes_soltos >= 5, "soltou só %d foguetes em 3 s" % pl.foguetes_soltos)
 	_ok(pl.mortos_foguete > 0, "os foguetes não mataram nenhum inseto")
+	# parado de atirar (doc §52): a câmera para de tremer (o tremor ficava no último valor com o robô travado) e as
+	# caixas pela metade enchem aos poucos
+	var arm_t: Armadura = j.armadura
+	_ok(arm_t.tremor < 0.05, "parado de atirar, a câmera segue tremendo: %.2f" % arm_t.tremor)
+	if pl.recarga <= 0.0 and pl.foguetes < Num.ANDADOR_FOGUETES - 2:
+		var antes_f := pl.foguetes
+		await _segundos(Num.ANDADOR_REPOE_APOS + Num.ANDADOR_REPOE * 3.0 + 0.3)
+		_ok(pl.foguetes >= antes_f + 2, "as caixas pela metade não encheram: %d → %d" % [antes_f, pl.foguetes])
+		print("    foguetes: parado de atirar, as caixas foram de %d para %d" % [antes_f, pl.foguetes])
+	await _segundos(Num.ANDADOR_RECARGA + 1.0)
+	_ok(pl.foguetes == Num.ANDADOR_FOGUETES, "as caixas não encheram de todo: %d" % pl.foguetes)
 	# cercado: os insetos mordem o andador (não o robô) e os pés esmagam quem está embaixo
 	sim.soltar(36, _no_chao(an.global_position), 7.0, 0)
 	await _segundos(1.5)

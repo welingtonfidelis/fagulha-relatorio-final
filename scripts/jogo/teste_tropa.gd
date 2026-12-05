@@ -232,6 +232,28 @@ func _ordens() -> void:
 	for p in j.base.prontos("portao"):
 		_ok(tropa.perto_de(p.centro(), 40.0), "a tropa não passou perto do portão")
 	print("  seguir: todos a até %.1f m do robô" % _longe_max(robo))
+	# parado, a câmera girando: a tropa fica onde está (doc §53: antes ela dava a volta no robô a cada giro).
+	# Antes de girar, cada um chega ao posto (os 10 m de cima ainda são o caminho).
+	ok = await _ate(func() -> bool:
+		for s in tropa.vivos():
+			if Vector2(s.global_position.x - s.posto.x, s.global_position.z - s.posto.z).length() > 1.2:
+				return false
+		return true, 20.0)
+	_ok(ok, "a tropa seguindo não parou nos postos atrás do robô")
+	await _segundos(1.0)
+	var onde_antes: Array[Vector3] = []
+	for s in tropa.vivos():
+		onde_antes.append(s.global_position)
+	var refeitos := tropa.distribuicoes
+	for k in 6:
+		j.camera.yaw = wrapf(j.camera.yaw + 1.4, -PI, PI)
+		await _segundos(0.5)
+	var andou := 0.0
+	var vivos_agora := tropa.vivos()
+	for k in mini(onde_antes.size(), vivos_agora.size()):
+		andou = maxf(andou, Vector2(vivos_agora[k].global_position.x - onde_antes[k].x, vivos_agora[k].global_position.z - onde_antes[k].z).length())
+	_ok(tropa.distribuicoes == refeitos and andou < 1.5, "girando a câmera parado, a tropa se mexeu (%.1f m, %d postos refeitos)" % [andou, tropa.distribuicoes - refeitos])
+	print("  seguir: a câmera girou 6 vezes com o robô parado e a tropa andou no máximo %.1f m" % andou)
 	# o robô anda mais 20 m e ela vai atrás
 	_robo_em(c + Vector3(18, 0, 46), PI)
 	robo = j.armadura.global_position

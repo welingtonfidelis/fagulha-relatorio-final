@@ -15,7 +15,12 @@ const PASSO_DB := -9.0
 const PASSO_ANDANDO := 0.75  # metros entre pisadas, andando
 const PASSO_CORRENDO := 1.25
 const PASSO_CORRE_VEL := 5.0
-const TIRO_DB := -8.0
+const TIRO_DB := -8.0  # o que não está em TIRO_ARMA_DB
+## O volume de cada arma do robô (doc §52): o tiro do jogador tocava 10 a 30 dB abaixo do andador e das torres (a
+## rajada, -35 dB de RMS). Ajustado pelo RMS do ataque de cada som: a arma grande soa mais alto, e o andador continua
+## acima de todas.
+const TIRO_ARMA_DB := {"laser_pistola": 1.0, "laser_rajada": 2.0, "laser_precisao": -1.0, "laser_duplo": 1.0,
+	"canhao_tiro": 0.0, "missil_sai": -1.0, "chama": -5.0, "arco": -2.0, "morteiro": -1.0}
 const GOLPE_DB := -2.0
 
 ## Para os testes: anota o nome de cada toque (os laços não entram aqui).
@@ -95,7 +100,8 @@ func _toques_por_variavel() -> void:
 func ao_atirar(_origem: Vector3, _alvo: Vector3) -> void:
 	# cada arma tem o seu som (síntese, tools/sons_arena.py)
 	var modo: Dictionary = Arsenal.MODOS.get(Arsenal.modo, Arsenal.MODOS["pistola"])
-	_toque(String(modo.get("som", "laser_pistola")), TIRO_DB - (4.0 if Arsenal.modo == "rajada" else 0.0), 0.05)
+	var som := String(modo.get("som", "laser_pistola"))
+	_toque(som, float(TIRO_ARMA_DB.get(som, TIRO_DB)), 0.05)
 
 
 # (cortado: `ao_atravessar_copa`, as folhas ao voar por uma copa da mata)

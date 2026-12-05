@@ -601,6 +601,17 @@ func _convites() -> void:
 		y += 28.0
 	if j.estudo and not j.estudo.perto.is_empty():
 		_botoes(size.x * 0.5, y, "{agir} estudar %s" % String(j.estudo.perto["nome"]), 19, AZUL)
+		y += 28.0
+	if j.repondo != "":
+		# a munição pelo módulo (doc §52)
+		var nome := {"granadas": "granadas", "misseis": "mísseis", "morteiros": "morteiros"}[j.repondo] as String
+		var conta := "%d/%d" % [Arsenal.municao(j.repondo), Arsenal.municao_max(j.repondo)]
+		if j.repondo_reserva:
+			_texto(Vector2(size.x * 0.5, y), "o módulo repõe %s %s · parado: guarda %d de metal para um corpo novo" % [nome, conta, Montagem.corpo_custo()], 15, LARANJA, true)
+		elif j.repondo_sem_metal:
+			_texto(Vector2(size.x * 0.5, y), "o módulo repõe %s %s · falta metal (%d cada)" % [nome, conta, int(Num.MUNICAO_PRECO[j.repondo])], 15, LARANJA, true)
+		else:
+			_texto(Vector2(size.x * 0.5, y), "o módulo repõe %s %s · %d de metal cada" % [nome, conta, int(Num.MUNICAO_PRECO[j.repondo])], 15, VERDE, true)
 
 
 ## O estudo em curso: o nome do lugar, a barra e o lembrete de ficar parado.

@@ -72,6 +72,8 @@ pede resposta está na §24.
 49. O impacto visceral dos tiros
 50. O andador pilotável
 51. O estudo com △, o conserto pelo drone e os lugares novos
+52. O primeiro retorno do andador: o tremor, a escada, o ○, a munição, a tropa e o volume
+53. O segundo retorno: o golpe sem cor, o giro das torres, a tropa que segue, o drone pousado e a música
 
 ---
 
@@ -3301,3 +3303,181 @@ Um .glb por tipo em `assets/lugares/`, com a origem no chão, no meio do lugar. 
 - Jogar e aprovar o estudo, a pergunta e o drone consertando, e ver os faróis de longe.
 - O que falta nos lugares está na §51.4, no fim.
 - §38.6 ainda em aberto: se o robô deve ter conserto pago, além de sarar sozinho.
+
+
+## 52. O primeiro retorno do andador: o tremor, a escada, o ○, a munição, a tropa e o volume (2026-12-05)
+
+Ele jogou a build da §51 e começou pelos elogios: "adorei o robo mecha, movimentação, visual, a forma que o robo
+entra nele, as armas, tudo ficou incrivel". Depois pediu:
+
+- "depois que eu atirei usando o mecha, a camera fica tremendo mesmo quando paro de atirar."
+- "acho que pode remover a escada atras do mecha, ja que ele abaixa pro robo entrar e sair."
+- "quando aperto bolinha pra sair do menu da fabrica o robo usa evasão também."
+- "precisamos de uma forma de repor munição do robo e mecha (granadas e misseis)."
+- "acho que falta efeito de tiro nas armas dos robos aliados."
+- "confere a altura do som das armas do mecha, robo, aliados e torres. eu concordo que o som de armas maiores
+  devem ser mais altos, mas parece que os tiros do robo do jogador estao baixos."
+- "os insetos mortos vao sumir em algum momento?"
+
+### 52.1 O que mudou
+
+- **A câmera tremendo:** o tremor da câmera é do robô (`Armadura.tremor`) e caía no passo dele, depois da trava.
+  Pilotando, o robô fica travado, então o tremor parava no último valor e a câmera tremia para sempre. Agora ele
+  cai no começo do passo (vale também no berço do cilindro).
+- **A escada:** saiu do modelo (`tools/andador.py`, e o `assets/armaduras/andador.glb` exportado de novo). O andador
+  se agacha para o robô entrar e sair.
+- **O ○ que fecha a tela virava esquiva:**
+  - o ○ é ao mesmo tempo o `ui_cancel` (fecha) e o `soltar` (esquiva). O robô lê o botão pelo estado, no passo de
+    física, então o aperto que fechou a tela chegava a ele no passo seguinte;
+  - agora o terminal (a antena, a Forja, o cilindro, a fábrica) e a pausa chamam `Armadura.engolir_soltar()` ao
+    fechar: o robô ignora o ○ até ele ser solto.
+- **A munição do robô, pelo módulo:**
+  - a pé, a até 14 m do meio do módulo, o módulo repõe sozinho as granadas, os mísseis e os morteiros, um de cada
+    vez (0,45 s cada), pagando só metal: granada 4, míssil 2, morteiro 3;
+  - ele não gasta a reserva de um corpo novo (a mesma da visão do drone, §16);
+  - a tela mostra, embaixo, "o módulo repõe granadas 5/9 · 4 de metal cada", em verde. Parado pela reserva ou sem
+    metal, a linha fica laranja e diz por quê;
+  - cada unidade faz um clique de engate (`municao_repor`, em `tools/sons_etapa4.py`);
+  - a Forja continua vendendo os pacotes (com biomassa), e só ela faz os lançadores novos.
+- **Os foguetes do andador:** as caixas só enchiam depois de vazias. Agora, 2 s sem soltar foguete, elas enchem um
+  de cada vez (0,5 s cada: as 12 em 6 s). Vazias, a recarga de 6 s continua igual.
+- **O tiro da tropa:**
+  - o atirador ganhou o clarão na boca a cada tiro, um risco mais grosso, o brilho do acerto a cada dois tiros (era
+    a cada três) e o som a cada 0,25 s (era 0,5 s), mais alto;
+  - o antiaéreo ganhou o clarão e a fumaça na saída do míssil.
+- **O volume:**
+  - medi o RMS do começo de cada som e somei o volume no jogo. Perto da câmera, antes: a rajada do robô a -35 dB, a
+    pistola a -25, o atirador da tropa a -25, a torre a -8 e a metralhadora do andador a -6;
+  - agora cada arma do robô tem o seu volume (`Sons.TIRO_ARMA_DB`): a pistola fica em -16, a precisão em -14, o
+    canhão em -13 e a rajada em -21 (mas são 12 tiros por segundo);
+  - o andador baixou 1 dB (uns -7), a torre 2 dB (uns -10 perto) e o atirador da tropa subiu 5 dB (uns -20). A
+    ordem ficou: o andador, a torre, a arma do robô, a tropa;
+  - um limitador no Master (`Som.limitador`, teto de -0,5 dB) impede que a soma de muitos tiros estoure.
+- **Os insetos mortos:** eles somem. A carcaça fica 10 min no chão (`CARCACA_VIDA`) e some; os coletores levam as
+  que estão a até 70 m do módulo para o digestor (viram biomassa); e o chão guarda no máximo 1.500 (a mais velha dá
+  lugar à nova). A gosma no chão fica 45 s, as marcas de bala 40 s e os pedaços de casca 18 s.
+
+### 52.2 Onde está no código
+
+- **O tremor:** `Armadura._passo`, logo no começo.
+- **O ○:** `Armadura._soltar_preso`, `_soltar_agora()` (no lugar dos quatro `is_action_just_pressed("soltar")` e
+  do ○ que desce no voo) e `engolir_soltar()`; chamado em `Terminal.fechar()` e `Pausa.fechar()`.
+- **A munição:** `Jogo._repor_municao` (e `repondo`, `repondo_sem_metal`, `repondo_reserva`, `repor_municao`, que
+  as baterias que contam o metal desligam); `Arsenal.municao_max()`; `Num.MUNICAO_RAIO`, `MUNICAO_PASSO` e
+  `MUNICAO_PRECO`; a linha na tela em `HudJogo._convites`.
+- **Os foguetes:** `Pilotagem._physics_process` e `Num.ANDADOR_REPOE_APOS` e `ANDADOR_REPOE`.
+- **A tropa:** `Soldado`, nos ramos do atirador e do antiaéreo.
+- **O volume:** `Sons.TIRO_ARMA_DB`, `Som.limitador()` (chamado no `Jogo` e no `Inicio`), e os toques do
+  `Pilotagem`, do `Predio` (a torre) e do `Soldado`.
+
+### 52.3 Os testes
+
+- **`--teste-andador`** (ANDADOR OK): parado de atirar, o tremor da câmera cai; as caixas pela metade enchem (de 5
+  para 10 em 3,8 s); e depois enchem de todo.
+- **`--teste-etapa2`** (ETAPA2 OK) ganhou o `_municao`:
+  - longe do módulo, nada; perto, as 8 granadas que faltavam em 3,6 s por 32 de metal; cheio, para;
+  - sem metal, nada; só com o metal de um corpo novo, também nada (e a tela sabe por quê);
+  - o ○ que fecha a antena não vira esquiva; solto e apertado de novo, esquiva. Esse caso falha sem a correção
+    (conferi tirando a chamada do `Terminal.fechar`).
+- O conserto pelo drone agora confere o preço pelo que o drone pagou (`Base.conserto_gasto`): um coletor entregando
+  metal no meio já tinha feito a conta falhar uma vez.
+- **`--teste-jogo`** (JOGO OK): o corpo novo sai no módulo e, perto dele, o robô repõe as granadas; a conta do preço
+  do corpo agora desconta a munição (`Jogo.municao_gasta`).
+- **`--teste-tropa`** e **`--teste-robo`** continuam passando.
+- **`godot --path . -- --foto-base --estudo`** ganhou a 13ª foto: o módulo repondo as granadas, com a linha na tela.
+
+### 52.4 Escolhas minhas, para ele confirmar jogando
+
+- **A munição é automática perto do módulo**, sem botão: o △ perto do módulo já é do andador (a vaga é ao lado). O
+  preço (granada 4, míssil 2, morteiro 3) e o raio de 14 m.
+- **O andador não precisa voltar à base:** as caixas enchem sozinhas, devagar. Se ele quiser foguetes contados,
+  repostos só na base, dá para trocar.
+- **O volume** foi pela medida; o ouvido dele decide.
+- **As carcaças ficam 10 min.** Dá para encurtar, ou fazer elas afundarem no chão no fim em vez de sumir de uma
+  vez (isso pede mexer no C++ e recompilar o enxame).
+
+### 52.5 Falta
+
+- Jogar e ouvir: o volume novo, o tiro da tropa e a munição no módulo.
+- Do andador (§50.5): o hangar, a sucata e o conserto, o som do motor e a colisão das patas.
+
+## 53. O segundo retorno: o golpe sem cor, o giro das torres, a tropa que segue, o drone pousado e a música (2026-12-05)
+
+Jogando a build da §51 de novo, ele pediu:
+
+- "tira esse efeito do inseto mudar de cor quando é atingido pelo tiro."
+- "melhora o giro das torres, está estranho quando ela gira pra atirar em inimgos em posição diferente."
+- "quando aperto o botao pros robos aliados me seguirem eles ficam girando em volta do meu robo ao inves de se
+  posicionarem proximos."
+- "o drone pode ficar pousado enquanto nao esta trabalh."
+- "não ouvi musica ambiente, nem efeitos sonoros do planeta. ainda vamos fazer isso?"
+- E dois para a lista (53.4).
+
+### 53.1 O que mudou
+
+- **O golpe sem cor:** o inseto atingido não acende mais de laranja (o brilho da §28). Quem mostra o acerto agora é
+  a gosma da §49. O shader segue recebendo o `v_golpe`, sem usar.
+- **O giro das torres.** Antes a cabeça pulava de uma vez para o inseto mais perto a cada tiro. Com dois bichos em
+  lados diferentes, ela piscava de um para o outro. Agora:
+  - a cabeça gira com velocidade (`TORRE_GIRO`, 5 rad/s, mais devagar com pouca energia) e só atira com o cano a
+    menos de 9° do alvo (`TORRE_FOLGA`);
+  - ela segue o mesmo inseto enquanto ele vive e está no alcance. Só troca se outro chegar 2 m mais perto da torre
+    (`TORRE_TROCA`).
+- **A tropa que segue:**
+  - Antes, a formação "seguir" se refazia atrás de onde a câmera olhava. Girar a câmera girava o círculo de postos,
+    e os soldados corriam em volta do robô.
+  - Agora a fila fica atrás de onde o robô veio. Ela só se refaz quando o robô anda 4,5 m (`TROPA_SEGUE_REFAZ`).
+    Parado, girando a câmera, ninguém se mexe.
+  - Com o robô parado desde o começo, a fila fica do lado onde a tropa já está.
+- **O drone pousado:**
+  - O módulo ganhou uma plataforma nas costas, por cima do vão entre os tanques: o disco escuro com a borda
+    laranja, a cruz clara, quatro luzinhas azuis e duas escoras.
+  - Sem obra nem conserto, o drone vai para cima dela, desce devagar e as hélices param aos poucos.
+  - Com trabalho, ele sobe reto 4,5 m (`DRONE_SOBE`, sem atravessar o módulo) e só então vai.
+  - A partida já começa com ele pousado.
+- **A música:** ela tocava, mas baixa demais. Medi no motor de som:
+  - a calma a -11 dB dava picos de -15 dB, o mesmo nível do motor do robô e do vento, e sumia;
+  - subi para -5 dB (a da horda vai junto): agora fica uns 6 dB acima do motor e ainda abaixo dos tiros.
+- **Os sons do planeta:** ainda não existem. Do mundo, hoje só há o vento do voo, o chiado e o zumbido do enxame
+  perto e as mordidas. Ficou na lista (53.4).
+
+### 53.2 Onde está
+
+- **O golpe:** `scripts/enxame/inseto_corpo.gdshader`.
+- **A torre:** `Predio._atirar`, com `_alvo_torre` e `_busca_t`, e `Num.TORRE_GIRO`, `TORRE_FOLGA` e `TORRE_TROCA`.
+- **A tropa:** em `Tropa._process`, o "seguir" só refaz com o robô a mais de `Num.TROPA_SEGUE_REFAZ` da âncora.
+  `Tropa._distribuir` põe a fila atrás de onde o robô veio. `Tropa.distribuicoes` conta as vezes, para o teste.
+- **O drone:**
+  - a plataforma: `Predio._plataforma_drone`, `Predio.POUSO` e `Predio.pouso()`;
+  - o voo: `Base._obras`, com `pousado` e `_giro`, que roda as hélices;
+  - os números: `Num.DRONE_SOBE` e `DRONE_POUSA`.
+- **A música:** `SonsJogo.MUSICA_DB`.
+
+### 53.3 Os testes
+
+- **`--teste-tropa`:** com a tropa seguindo e o robô parado, a câmera gira 6 vezes. A formação não se refaz e
+  ninguém anda mais de 1,5 m.
+- **`--teste-etapa2`** ganhou o `_drone_pousa`:
+  - sem trabalho, o drone pousa na plataforma e as hélices param;
+  - com um poste na fila, ele decola reto (sem sair de lado enquanto está baixo), monta e pousa de novo.
+- **`--teste-jogo`**, **`--teste-andador`** e **`--teste-robo`** continuam passando (53.5).
+- A medida da música foi feita à parte, num script de sonda que não fica no projeto.
+- **`godot --path . -- --foto-base --pouso`** tira 3 fotos: o drone pousado de perto, o módulo de costas com ele na
+  plataforma e ele subindo para uma obra. A primeira foto mostrou uma hélice raspando no casco, então a plataforma
+  foi 30 cm para fora (`POUSO.z` de -3,75 para -4,05).
+
+### 53.4 A lista (pedidos para depois)
+
+- **Posições da tropa pelo modo de construção:** "atraves do modo de construcao selecionar um ou mais robos pra
+  definir onde devem ficar". Na visão do drone, escolher um ou vários soldados e marcar no chão onde cada um fica
+  de guarda.
+- **A tropa com as armas do robô:** "os robos aliados devem usar armas como o nosso robo, quando miram ou atiram a
+  mao entra no antibraco e a arma sai, mesmo funcionamento pro robo que faz conserto". O mesmo mecanismo do robô do
+  jogador: a mão recolhe no antebraço e a arma sai ao mirar ou atirar. O que conserta faz igual com a ferramenta.
+- **Os sons do planeta:** o ambiente parado no chão (vento rasteiro, bichos ao longe, estalos das pedras), um por
+  bioma, mais forte longe da base. Ele perguntou se ainda vamos fazer: sim, está aqui.
+- O que já estava: o hangar, a sucata e o conserto do andador, o som do motor dele e a colisão das patas (§50.5).
+
+### 53.5 Falta
+
+- Jogar e conferir: o giro das torres, a tropa seguindo, o drone pousando e a música mais alta.

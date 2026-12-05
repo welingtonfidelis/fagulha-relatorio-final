@@ -46,8 +46,8 @@ void fragment() {
 		SPECULAR = 0.8;
 		EMISSION = acido * (1.0 + 0.25 * sin(TIME * 3.0 + v_tom * 20.0)) * (1.0 - 0.85 * v_morto);
 	}
-	// o golpe levado acende o bicho por um instante
-	EMISSION += vec3(1.0, 0.55, 0.25) * v_golpe * 0.6;
+	// (o golpe levado acendia o bicho de laranja por um instante, doc §28; tirado a pedido, doc §53: o acerto se
+	// vê pela gosma da §49. O `v_golpe` segue chegando, sem uso.)
 	if (v_morto > 0.5) {
 		ALBEDO *= 0.5;
 		ROUGHNESS = 0.7;

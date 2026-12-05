@@ -252,11 +252,7 @@ def fazer_casco(pc):
         caixa(pc, c + V(s * w * 0.36, h * 0.18, 0.016), V(0.08, 0.12, 0.01), ESCURO, 0.004)
         caixa(pc, c + V(s * w * 0.36, h * 0.19, 0.022), V(0.06, 0.07, 0.006), AZUL, 0.002)
         caixa(pc, c + V(s * w * 0.36, h * 0.07, 0.022), V(0.06, 0.02, 0.006), FOGO, 0.002)
-    # a escadinha embaixo da escotilha
-    for s in (-1, 1):
-        cilindro(pc, V(s * 0.22, 0.99, 1.17), V(s * 0.22, 0.5, 1.28), 0.02, METAL, 8)
-    for y, z in ((0.86, 1.2), (0.7, 1.24), (0.56, 1.27)):
-        cilindro(pc, V(-0.22, y, z), V(0.22, y, z), 0.016, METAL, 8)
+    # (sem escada embaixo da escotilha: o andador se agacha para o robô entrar e sair, doc §52)
 
 
 def fazer_porta(pp):

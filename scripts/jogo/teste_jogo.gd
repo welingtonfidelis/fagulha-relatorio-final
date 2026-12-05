@@ -93,13 +93,15 @@ func rodar(jogo: Jogo) -> void:
 	# o robô cai e o módulo imprime outro corpo
 	var metal_antes := j.partida.metal
 	var entregue_antes := b.metal_entregue
+	var municao_antes := j.municao_gasta
 	j.vida = 0.0
 	await _segundos(1.0)
 	_ok(j.morto and j.armadura.morto, "o robô não caiu com a vida a zero")
 	await _segundos(Num.CORPO_TEMPO + 1.0)
 	_ok(not j.morto and not j.armadura.morto, "o corpo novo não saiu do módulo")
 	_ok(j.vida >= Num.ROBO_VIDA - 1.0, "o corpo novo não veio com a vida cheia")
-	var esperado := metal_antes + (b.metal_entregue - entregue_antes) - Num.CORPO_CUSTO
+	# (o corpo novo sai no módulo, e perto dele o robô repõe as granadas: doc §52)
+	var esperado := metal_antes + (b.metal_entregue - entregue_antes) - Num.CORPO_CUSTO - (j.municao_gasta - municao_antes)
 	_ok(j.partida.metal == esperado, "o corpo novo custou errado: metal %d, esperado %d" % [j.partida.metal, esperado])
 	_ok(j.armadura.global_position.distance_to(b.porta_modulo()) < 3.0, "o corpo novo não saiu pela porta do módulo")
 

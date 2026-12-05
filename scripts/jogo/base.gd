@@ -727,7 +727,7 @@ func _process(delta: float) -> void:
 			_ao_cair(p)
 	_obras(delta)
 	for k in _helices.size():
-		_helices[k].rotation.y += delta * (40.0 if k % 2 == 0 else -40.0)
+		_helices[k].rotation.y += delta * (40.0 if k % 2 == 0 else -40.0) * _giro
 	_imprimir_coletores(delta)
 	_raspar(delta)
 	_rede_t -= delta
@@ -982,11 +982,17 @@ func _direcao(p: Vector3) -> String:
 
 
 ## O drone voa até a primeira obra da fila e monta; sem obra, conserta o que foi pedido (doc §51); sem nada,
-## para em cima do módulo.
+## pousa na plataforma nas costas do módulo e desliga as hélices (doc §53).
+var pousado := false
+var _giro := 1.0  # as hélices: 1 girando, 0 paradas
+
 func _obras(delta: float) -> void:
 	while not obras.is_empty() and (not is_instance_valid(obras[0]) or obras[0].pronto or obras[0].caido):
 		obras.pop_front()
-	var alvo := modulo.centro() + Vector3(0, 10.0, 0)
+	var pad := modulo.pouso() + Vector3(0, 0.25, 0)
+	var acima := pad + Vector3(0, Num.DRONE_SOBE, 0)
+	var no_pad := Vector2(_drone.global_position.x - pad.x, _drone.global_position.z - pad.z).length() < 0.3
+	var alvo := pad if no_pad else acima
 	var obra: Predio = obras[0] if not obras.is_empty() else null
 	if obra:
 		alvo = obra.centro() + Vector3(0, Num.DRONE_ALTURA, 0)
@@ -1001,14 +1007,25 @@ func _obras(delta: float) -> void:
 		else:
 			_obra_interrompeu = false
 			alvo = _sobre_o_conserto(conserto_alvo)
+	var para_o_pad := alvo == pad or alvo == acima
+	# saindo do pad para trabalhar: sobe reto antes, para não atravessar o módulo
+	if not para_o_pad and no_pad and _drone.global_position.y < acima.y - 0.2:
+		alvo = Vector3(pad.x, acima.y, pad.z)
 	var falta := alvo - _drone.global_position
-	var passo := Num.DRONE_VEL * delta
+	var passo := (Num.DRONE_POUSA if (alvo == pad or (no_pad and alvo.y > pad.y)) else Num.DRONE_VEL) * delta
 	if falta.length() > passo:
 		_drone.global_position += falta.normalized() * passo
 	else:
 		_drone.global_position = alvo
-	_drone.rotation.y = lerp_angle(_drone.rotation.y, atan2(falta.x, falta.z), minf(1.0, delta * 4.0)) if falta.length() > 0.5 else _drone.rotation.y
-	_drone.position.y += sin(Time.get_ticks_msec() * 0.003) * 0.004
+	pousado = alvo == pad and _drone.global_position.distance_to(pad) < 0.02
+	var plano := Vector2(falta.x, falta.z)
+	if plano.length() > 0.5:
+		_drone.rotation.y = lerp_angle(_drone.rotation.y, atan2(falta.x, falta.z), minf(1.0, delta * 4.0))
+	elif no_pad and para_o_pad:
+		_drone.rotation.y = lerp_angle(_drone.rotation.y, PI, minf(1.0, delta * 3.0))
+	_giro = move_toward(_giro, 0.0 if pousado else 1.0, delta * (0.6 if pousado else 2.5))
+	if not pousado and not (alvo == pad and falta.length() < 0.6):
+		_drone.position.y += sin(Time.get_ticks_msec() * 0.003) * 0.004
 	var montando := obra != null and falta.length() < 1.0
 	var soldando := obra == null and consertando and conserto_alvo != null and falta.length() < 1.0
 	_feixe.visible = montando or soldando
@@ -1347,7 +1364,10 @@ func _montar_drone() -> void:
 	_drone = Node3D.new()
 	_drone.name = "DroneConstrutor"
 	add_child(_drone)
-	_drone.global_position = modulo.centro() + Vector3(0, 10.0, 0)
+	_drone.global_position = modulo.pouso() + Vector3(0, 0.25, 0)
+	_drone.rotation.y = PI
+	pousado = true
+	_giro = 0.0
 	var corpo := Acabamento.chapa(Color(0.85, 0.86, 0.88), 0.5, 0.35, 0.0, 0.0, 0.0)
 	var escuro := Acabamento.chapa(Color(0.16, 0.16, 0.17), 0.6, 0.45, 0.0, 0.0, 0.0)
 	var pa := StandardMaterial3D.new()

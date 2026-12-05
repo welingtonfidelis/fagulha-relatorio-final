@@ -52,6 +52,7 @@ var _args: PackedStringArray
 
 
 func _ready() -> void:
+	Som.limitador()
 	_args = OS.get_cmdline_user_args()
 	for a in _args:
 		if a in PARA_JOGO or a.begins_with("--horda=") or a.begins_with("--bioma="):

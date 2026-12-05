@@ -7,7 +7,9 @@
   bala entrando no corpo (`carne_1` a `_4`);
 - a música: a da calma (`musica_calma`, 64 s, um laço) e a da horda (`musica_horda`, 32 s, um laço), em 22 kHz;
 - e, do pedido seguinte (doc §51), o estudo de um lugar: o raio do escâner (`estudo_loop`, 2 s, um laço) e o
-  estudo que se perdeu (`estudo_perdido`).
+  estudo que se perdeu (`estudo_perdido`);
+- e, do pedido seguinte (doc §52), a munição que o módulo repõe (`municao_repor`): uma granada entrando no
+  lançador, o clique do engate e um tranco de metal.
 
 Grava em assets/sons/ (WAV mono, 16 bits). Os laços fecham sem emenda: o rabo do fim volta somado no começo.
 
@@ -553,6 +555,25 @@ def estudo_perdido():
     return s
 
 
+def municao_repor():
+    """Uma unidade entrando no lançador: o deslizar curto, o clique do engate e o tranco grave do metal."""
+    rnd = random.Random(53)
+    s = vazio(0.32)
+    # o deslizar: chiado filtrado que sobe
+    desliza = ressoa(ruido(int(0.07 * TAXA), rnd), 2600.0, 3.0)
+    somar(s, [c * math.sin(math.pi * i / len(desliza)) for i, c in enumerate(desliza)], 0, 0.35)
+    # o clique do engate: dois tiques de latão bem juntos
+    for t, f, g in ((0.075, 3100.0, 0.55), (0.092, 2300.0, 0.4)):
+        somar(s, ping(f, 0.05, 0.006), int(t * TAXA), g)
+        somar(s, passa_alta(ruido(int(0.006 * TAXA), rnd), 2500.0), int(t * TAXA), 0.5 * g)
+    # o tranco: um baque grave e curto, com a ressonância da caixa
+    tranco = passa_baixa(ruido(int(0.12 * TAXA), rnd), 500.0)
+    somar(s, [c * math.exp(-i / TAXA / 0.03) for i, c in enumerate(tranco)], int(0.1 * TAXA), 1.6)
+    somar(s, ping(170.0, 0.18, 0.05), int(0.1 * TAXA), 0.5)
+    somar(s, ping(620.0, 0.12, 0.03), int(0.1 * TAXA), 0.18)
+    return saturar(s, 1.4)
+
+
 SONS = {
     "metralha_1": lambda: metralha(1), "metralha_2": lambda: metralha(2), "metralha_3": lambda: metralha(3),
     "capsula_1": lambda: capsula(11), "capsula_2": lambda: capsula(12), "capsula_3": lambda: capsula(13),
@@ -563,7 +584,7 @@ SONS = {
     "mordida_1": lambda: mordida(41), "mordida_2": lambda: mordida(42), "mordida_3": lambda: mordida(43),
     "carne_1": lambda: carne(51), "carne_2": lambda: carne(52), "carne_3": lambda: carne(53), "carne_4": lambda: carne(54),
     "enxame_loop": enxame_loop, "zumbido_loop": zumbido_loop,
-    "estudo_loop": estudo_loop, "estudo_perdido": estudo_perdido,
+    "estudo_loop": estudo_loop, "estudo_perdido": estudo_perdido, "municao_repor": municao_repor,
 }
 MUSICAS = {"musica_calma": musica_calma, "musica_horda": musica_horda}
 

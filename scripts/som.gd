@@ -6,6 +6,17 @@ extends RefCounted
 const PASTA := "res://assets/sons/%s.wav"
 
 static var _cache := {}
+
+
+## Um limitador no Master (doc §52): com os tiros mais altos, a soma de muitos sons juntos não estoura. Uma vez só.
+static func limitador() -> void:
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+			return
+	var l := AudioEffectHardLimiter.new()
+	l.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, l)
+
 ## Para os testes: quantas vezes cada toque saiu.
 static var contagem := {}
 ## Quantos de um grupo (o nome sem o "_N" da variação) podem soar juntos: numa horda, dezenas de torres e de
