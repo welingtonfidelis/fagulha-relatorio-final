@@ -310,6 +310,9 @@ func _andador() -> void:
 	if p.tipo == "cerco":
 		_cerco(p)
 		return
+	if p.tipo == "leve":
+		_leve(p)
+		return
 	# os foguetes: um tracinho por foguete; recarregando, a barra enche
 	var fx := 24.0
 	var fy := size.y - 46.0
@@ -338,6 +341,21 @@ func _pancada(p: Pilotagem, em: Vector2) -> void:
 		Botoes.desenhar(self, _fonte, em + Vector2(w + 7.0, 12.0), "{espada} pancada", 14, Color(1, 1, 1, 0.8))
 	else:
 		_texto(em + Vector2(w + 7.0, 12.0), "pancada", 14, Color(1, 1, 1, 0.45))
+
+
+## O motor do leve (doc §69): a barra da potência (laranja no máximo) e os botões dele. O máximo é o mesmo gesto
+## do robô correr: o analógico até o fim, ou o Shift.
+func _leve(p: Pilotagem) -> void:
+	var fx := 24.0
+	var fy := size.y - 46.0
+	var w := 120.0
+	var r := Rect2(Vector2(fx, fy + 2.0), Vector2(w, 6.0))
+	draw_rect(r.grow(1.0), SOMBRA)
+	var k := clampf(p.andador.potencia, 0.0, 1.0)
+	var corre := clampf(p.andador.vel.length() / p.andador.vel_potencia, 0.0, 1.0)
+	draw_rect(Rect2(r.position, Vector2(w * maxf(corre, k * 0.15), r.size.y)), LARANJA if k > 0.5 else Color(0.95, 0.85, 0.6))
+	_texto(Vector2(fx + w + 7.0, fy + 10.0), "potência máxima" if k > 0.5 else "motor", 14, Color(1, 1, 1, 0.75 if k > 0.5 else 0.5))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} arma leve   {correr} potência máxima   {agir} sair", 14, Color(1, 1, 1, 0.75))
 
 
 ## As armas do cerco (doc §61): o canhão (a barra enche até o próximo tiro) e os seis morteiros, que só saem
@@ -370,7 +388,7 @@ func _cerco(p: Pilotagem) -> void:
 		t = "ancorando…" if p.andador.ancora > 0.5 else "ancore para os morteiros"
 	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75) if ancorado or p.andador.ancora > 0.5 else Color(1, 0.85, 0.6, 0.8))
 	var ancora := "desancorar" if p.andador.ancora > 0.5 else "ancorar"
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} canhão   {mirar} metralhadora   {granada} morteiros   {pular} %s   {agir} sair" % ancora, 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} metralhadora   {mirar} canhão   {granada} morteiros   {pular} %s   {agir} sair" % ancora, 14, Color(1, 1, 1, 0.75))
 
 
 ## Saltadores grudados no robô: o aviso de que a esquiva os joga longe (doc §12.1).
@@ -454,7 +472,10 @@ func _bussola(partida: Partida) -> void:
 			draw_string(_fonte, Vector2(x - w * 0.5, y0 - 4.0), letra, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, (1.0 if letra == "N" else 0.8) * f))
 	var ym := y0 + 12.0  # a linha dos marcadores
 	# os lugares de pesquisa
-	var todos := Montagem.bussola()
+	# o sensor do teto do leve (doc §68): pilotando ele, todos os lugares e os ninhos ao dobro da distância
+	var pil: Pilotagem = j.pilotada()
+	var sensor := pil != null and pil.tipo == "leve" and pil.estado == Pilotagem.Estado.DENTRO
+	var todos := Montagem.bussola() or sensor
 	var lidos := partida.pesquisa.lugares
 	var perto := INF
 	var x_perto := 0.0
@@ -495,7 +516,7 @@ func _bussola(partida: Partida) -> void:
 	if ns:
 		for k in ns.vivos():
 			var p := ns.pos(k)
-			if Vector2(p.x - eu.x, p.z - eu.z).length() > NINHOS_PERTO:
+			if Vector2(p.x - eu.x, p.z - eu.z).length() > NINHOS_PERTO * (Num.LEVE_SENSOR if sensor else 1.0):
 				continue
 			var ativo := k == partida.ninho and (partida.fase == Partida.Fase.AVISO or partida.fase == Partida.Fase.HORDA)
 			var cor_n := Color(VERMELHO, 0.6 + 0.4 * sin(_t * TAU * 1.5)) if ativo else NINHO

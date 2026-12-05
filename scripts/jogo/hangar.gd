@@ -1,8 +1,8 @@
 class_name Hangar
 extends Node3D
-## O hangar (doc §7 e §66): as duas vagas ao lado do módulo, o andador a sudeste e o cerco a sudoeste. Cada vaga
-## tem a placa de concreto no chão, com a borda laranja e as luzinhas nos cantos, e um guindaste preso no costado do
-## módulo, virado para ela.
+## O hangar (doc §7, §66 e §68): as três vagas ao lado do módulo, o andador a sudeste, o cerco a sudoeste e o leve ao
+## norte. Cada vaga tem a placa de concreto no chão, com a borda laranja e as luzinhas nos cantos, e um guindaste
+## preso no costado do módulo, virado para ela.
 ##
 ## Parado, o guindaste fica em pé, com a lança recolhida para o céu. Com a máquina ferida parada vazia na vaga (e
 ## metal para pagar), ele baixa a lança até ela ficar deitada sobre a vaga, desce a cabeça de solda pelo cabo e

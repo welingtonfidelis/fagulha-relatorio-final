@@ -273,6 +273,19 @@ const CERCO_MORTEIRO_REPOE_APOS := 3.0  # s sem atirar para os tubos pela metade
 const CERCO_MORTEIRO_REPOE := 1.3  # s por morteiro, enchendo aos poucos
 const CERCO_CADENCIA := 7.0  # balas por segundo da metralhadora do cerco (doc §67): uma só, a metade do andador
 
+# ---- o leve aracnídeo (doc §69; a ordem de compra no §68): o primeiro mecha que o jogador compra (§67.1). Rápido e
+# frágil, seis patas de aranha, a arma leve na torre do teto (360°, doc §70) e o sensor na cabeça; o motor no máximo e as luzes da potência
+# são do `Andador` (`vel_potencia`). Escolhas para o usuário confirmar jogando.
+const LEVE_VIDA := 350.0  # menos da metade do andador (800); o robô tem 120
+const LEVE_RAIO := 1.3  # como presa do enxame (o casco vai a 1 m do meio)
+const LEVE_PERTO := 2.9  # a essa distância do meio dele o robô pode entrar
+const LEVE_TORRE_GIRO := 4.5  # rad/s: a arma do teto segue a mira depressa, os 360° (doc §70)
+const LEVE_CADENCIA := 9.0  # balas por segundo da arma leve: um cano, quase sem esperar
+const LEVE_GIRA := 0.06  # s até a primeira bala
+const LEVE_PISAO_RAIO := 0.6
+const LEVE_PISAO_DANO := 12.0  # as garras pequenas: o corredor (8) morre, o couraçado (40) não
+const LEVE_SENSOR := 2.0  # pilotando o leve, a bússola vê os ninhos ao dobro e todos os lugares de pesquisa
+
 # ---- o hangar, a sucata e o conserto das máquinas (doc §66). Escolhas para o usuário confirmar jogando.
 const HANGAR_RAIO := 2.0  # m da vaga: a máquina parada ali está no hangar (o guindaste conserta e a munição enche)
 const HANGAR_CONSERTA := 80.0  # vida por segundo que o guindaste devolve (o andador inteiro em 10 s)

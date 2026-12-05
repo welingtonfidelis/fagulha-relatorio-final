@@ -175,8 +175,10 @@ func rodar(jogo: Jogo) -> void:
 	_ok(a.patas.size() == 6, "o andador tem %d patas (esperado 6)" % a.patas.size())
 	a.queue_free()
 	await _cerco()
+	await _leve()
 	await _pilotagem()
 	await _pilotagem_cerco()
+	await _pilotagem_leve()
 	await _ninho()
 	await _pes_no_muro()
 	await _conserto()
@@ -251,6 +253,91 @@ func _cerco() -> void:
 	var de_novo := Vector2(c.global_position.x - p1.x, c.global_position.z - p1.z).length()
 	_ok(de_novo > 2.5, "desancorado, o cerco não voltou a andar (%.1f m)" % de_novo)
 	print("  cerco: desancorado, casco a %.2f m de cima, pés a %.2f m do descanso, andou de novo %.1f m" % [subiu, volta, de_novo])
+	c.queue_free()
+	await get_tree().physics_frame
+
+
+## O leve aracnídeo (doc §69), sozinho fora da base: seis patas de aranha em tripé (os grupos se revezam, três por
+## vez), bem mais rápido que o andador; com o motor no máximo, mais rápido ainda e as luzes da potência acesas, com
+## a IK chegando aos pés e os pés cravados sem escorregar. Os tempos são do jogo (o Mac carregado atrasa o relógio).
+func _leve() -> void:
+	print("  leve")
+	var c := Andador.new("leve")
+	j.add_child(c)
+	c.global_transform = _lugar()
+	c.cravar()
+	var passos := [0]
+	c.pisou.connect(func(_p: String, _onde: Vector3) -> void: passos[0] += 1)
+	var erro := 0.0
+	var escorrega := 0.0
+	var grupos: Array[int] = []
+	var antes := {}
+	var vmax := [0.0]  # (em array: a função de dentro não muda as variáveis de fora)
+	var medir := func() -> void:
+		for p in c.patas:
+			var real := p.pe.global_position
+			erro = maxf(erro, real.distance_to(p.pe_mundo))
+			if p.t < 0.0:
+				if antes.has(p.nome):
+					escorrega = maxf(escorrega, real.distance_to(antes[p.nome]))
+				antes[p.nome] = real
+			else:
+				if antes.has(p.nome):
+					grupos.append(p.grupo)
+				antes.erase(p.nome)
+	var correr := func(s: float, cada: Callable = Callable()) -> void:
+		var t := 0.0
+		while t < s:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			medir.call()
+			if cada.is_valid():
+				cada.call()
+	var p0 := c.global_position
+	var luz_parada := c.brilho_potencia()
+	c.comando = Vector2(0, 1)
+	await correr.call(4.0)
+	var andou := Vector2(c.global_position.x - p0.x, c.global_position.z - p0.z).length()
+	var vel := c.vel.length()
+	# o motor no máximo
+	var p1 := c.global_position
+	c.potencia = 1.0
+	var luz_max := [0.0]
+	await correr.call(2.0, func() -> void:
+		vmax[0] = maxf(vmax[0], c.vel.length())
+		luz_max[0] = maxf(luz_max[0], c.brilho_potencia()))
+	var correu := Vector2(c.global_position.x - p1.x, c.global_position.z - p1.z).length()
+	c.potencia = 0.0
+	# vira e para
+	var r0 := c.global_rotation.y
+	c.comando = Vector2(-1, 0)
+	await correr.call(1.0)
+	var virou := absf(wrapf(c.global_rotation.y - r0, -PI, PI))
+	c.comando = Vector2.ZERO
+	await correr.call(2.5)
+	var luz_volta := c.brilho_potencia()
+	var repetidos := 0
+	for i in range(3, grupos.size(), 3):
+		if grupos[i] == grupos[i - 3]:
+			repetidos += 1
+	var no_lugar := 0.0
+	for p in c.patas:
+		var q := c.global_transform * p.casa
+		no_lugar = maxf(no_lugar, Vector2(p.pe_mundo.x - q.x, p.pe_mundo.z - q.z).length())
+	print("  leve: %.1f m em 4 s (%.1f m/s); no máximo %.1f m em 2 s (até %.1f m/s); virou %.2f rad em 1 s; %d passos (%d repetidos); IK %.3f m, escorrega %.3f m; parado, pés a %.2f m do descanso" % [andou, vel, correu, vmax[0], virou, passos[0], repetidos, erro, escorrega, no_lugar])
+	print("  leve: as luzes da potência %.2f parado, %.2f no máximo, %.2f depois" % [luz_parada, luz_max[0], luz_volta])
+	_ok(c.patas.size() == 6 and c.metralhas.size() == 1 and c.canos.size() == 1, "o leve não tem as seis patas e a arma leve")
+	_ok(c.patas.all(func(p: Andador.Pata) -> bool: return p.pe.find_children("*", "MeshInstance3D", true, false).size() > 0 or p.pe is MeshInstance3D), "uma pata do leve está sem o tarso")
+	_ok(andou > 22.0, "o leve andou só %.1f m em 4 s" % andou)
+	_ok(absf(vel - c.vel_frente) < 0.2, "o leve não chegou à velocidade (%.2f m/s)" % vel)
+	_ok(vmax[0] > c.vel_potencia - 1.0, "no máximo, o leve chegou só a %.1f m/s" % vmax[0])
+	_ok(luz_parada > 0.0 and luz_parada < 1.0 and luz_max[0] > 3.0 and luz_volta < 1.0, "as luzes da potência não acenderam no máximo (%.2f, %.2f, %.2f)" % [luz_parada, luz_max[0], luz_volta])
+	_ok(virou > 1.2, "o leve virou só %.2f rad em 1 s" % virou)
+	_ok(repetidos <= 3, "os tripés do leve não se revezam (%d repetidos)" % repetidos)
+	_ok(erro < 0.03, "a IK do leve não chega ao pé (erro %.3f m)" % erro)
+	_ok(escorrega < 0.01, "pé cravado do leve escorregando (%.3f m)" % escorrega)
+	_ok(c.vel.length() < 0.05 and c.patas.all(func(p: Andador.Pata) -> bool: return p.t < 0.0), "o leve não parou ou ficou com pé no ar")
+	_ok(no_lugar < Andador.ACERTO + 0.04, "parado, um pé do leve ficou a %.2f m do descanso" % no_lugar)
 	c.queue_free()
 	await get_tree().physics_frame
 
@@ -481,11 +568,19 @@ func _pilotagem_cerco() -> void:
 	_ok(pl.mortos_bala > 0, "a metralhadora do cerco não matou nenhum inseto")
 	_ok(_capsulas() > capsulas0, "a metralhadora do cerco não soltou cápsulas")
 	_ok(pl.tiros_canhao == tiros_m, "a metralhadora disparou o canhão")
-	# os botões: L2 é a metralhadora; o R1 andando não solta morteiros
+	# os botões (doc §70): R2 é a metralhadora, L2 o canhão; o R1 andando não solta morteiros
 	var b0 := pl.balas
-	await _botao(pl, "mirar", 1.2)
-	print("    botões: L2 deu %d balas" % (pl.balas - b0))
-	_ok(pl.balas > b0 and pl.tiros_canhao == tiros_m, "no cerco, o L2 não atirou a metralhadora (ou disparou o canhão)")
+	await _botao(pl, "atirar", 1.2)
+	var balas_r2 := pl.balas - b0
+	var canhao_r2 := pl.tiros_canhao - tiros_m
+	await _segundos(Num.CERCO_CANHAO_ESPERA)
+	b0 = pl.balas
+	var t0 := pl.tiros_canhao
+	await _botao(pl, "mirar", 0.3)
+	await _segundos(0.3)
+	print("    botões: R2 deu %d balas e %d tiros de canhão; L2 deu %d tiros de canhão e %d balas" % [balas_r2, canhao_r2, pl.tiros_canhao - t0, pl.balas - b0])
+	_ok(balas_r2 > 0 and canhao_r2 == 0, "no cerco, o R2 não atirou a metralhadora (ou disparou o canhão)")
+	_ok(pl.tiros_canhao == t0 + 1 and pl.balas == b0, "no cerco, o L2 não disparou o canhão (ou atirou a metralhadora)")
 	await _botao(pl, "granada", 0.6)
 	_ok(pl.morteiros_soltos == 0, "andando, o R1 soltou morteiros")
 	# os morteiros não saem sem ancorar
@@ -541,11 +636,12 @@ func _pilotagem_cerco() -> void:
 	_ok(pl.tiros_canhao > tiros, "ancorado, o canhão não atirou")
 	# ancorado, mirando para trás: a torre para no limite e o cano não entra nos morteiros de pé
 	var atras_mira := an.global_position + an.global_basis.z * 40.0
-	var fim_t := Time.get_ticks_msec() + int(3.0 * 1000.0 / Engine.time_scale)
+	var jogado := 0.0  # 3 s do jogo (não do relógio: com o Mac ocupado, a física atrasa e a torre gira menos)
 	var mais := 0.0
-	while Time.get_ticks_msec() < fim_t:
+	while jogado < 3.0:
 		pl.auto_mira = _no_chao(atras_mira)
 		await get_tree().physics_frame
+		jogado += get_physics_process_delta_time()
 		mais = maxf(mais, absf(wrapf(an.torre.rotation.y, -PI, PI)))
 	print("    ancorado, mirando para trás: a torre parou a %.0f°" % rad_to_deg(mais))
 	_ok(mais <= Pilotagem.CERCO_TORRE_LIMITE + 0.01 and mais > Pilotagem.CERCO_TORRE_LIMITE - 0.05, "ancorado, a torre virou %.2f rad para trás (limite %.2f)" % [mais, Pilotagem.CERCO_TORRE_LIMITE])
@@ -577,6 +673,148 @@ func _pilotagem_cerco() -> void:
 	await _segundos(0.3)
 	_ok(not pl.destruido and pl.vida == Num.CERCO_VIDA and an.ancora < 0.5 and an.global_position.distance_to(vaga.origin) < 0.5, "tentar de novo não devolveu o cerco inteiro e desancorado à vaga")
 	print("    cerco: entradas %d, saídas %d, ejeções %d, ancoragens %d" % [pl.entradas, pl.saidas, pl.ejecoes, pl.ancoragens])
+
+
+## O leve pilotado (doc §69): entra por trás (a traseira sobe), corre, vai ao máximo (o analógico até o fim, ou o
+## Shift andando para a frente: mais rápido e as luzes acesas; sem andar para a frente, nada), a arma leve do queixo
+## mata e não passa do limite para os lados, os pés pisam leve, sai por trás e, sem vida, ejeta.
+func _pilotagem_leve() -> void:
+	print("  leve pilotado")
+	var pl := j.leve
+	var an := pl.andador
+	var arm := j.armadura
+	var sim: Object = j.enxame.sim
+	var vaga := j.base.vaga_leve()
+	sim.limpar()
+	_ok(pl.tipo == "leve" and an.tipo == "leve" and j.maquinas()[0] == pl, "a primeira máquina não é o leve")
+	_ok(an.global_position.distance_to(vaga.origin) < 0.5, "o leve não está na vaga (%.1f m dela)" % an.global_position.distance_to(vaga.origin))
+	_na_porta(pl)
+	await _segundos(0.4)
+	_ok(j.maquina_perto() == pl, "atrás do leve, a máquina oferecida não é o leve")
+	_ok(j._agir_maquina(), "△ / E não entrou no leve")
+	var fim := Time.get_ticks_msec() + int(7.0 * 1000.0 / Engine.time_scale)
+	var abriu := 0.0
+	while Time.get_ticks_msec() < fim and pl.estado != Pilotagem.Estado.DENTRO:
+		await get_tree().physics_frame
+		abriu = maxf(abriu, absf(an.porta.rotation.x))
+	await _segundos(0.4)
+	_ok(pl.estado == Pilotagem.Estado.DENTRO and j.pilotada() == pl, "não terminou de entrar no leve (estado %d)" % pl.estado)
+	_ok(abriu > 1.3 and absf(an.porta.rotation.x) < 0.05, "a traseira do leve não abriu e fechou (%.2f rad)" % abriu)
+	_ok(arm.travado and not arm.visible and an.presa_ativa and not j.enxame.robo_ativo, "dentro do leve, o robô não ficou escondido ou o enxame não passou para o leve")
+	# corre
+	pl.auto = true
+	var p0 := an.global_position
+	pl.auto_comando = Vector2(0, 1)
+	await _segundos(3.0)
+	var andou := Vector2(an.global_position.x - p0.x, an.global_position.z - p0.z).length()
+	var vel := an.vel.length()
+	# o motor no máximo: mais rápido, as luzes acesas; soltou, volta
+	var vmax := 0.0
+	var luz := 0.0
+	var luz0 := an.brilho_potencia()
+	pl.auto_potencia = true
+	await _segundos(0.05)
+	var fim_m := Time.get_ticks_msec() + int(1.5 * 1000.0 / Engine.time_scale)
+	while Time.get_ticks_msec() < fim_m:
+		await get_tree().physics_frame
+		vmax = maxf(vmax, an.vel.length())
+		luz = maxf(luz, an.brilho_potencia())
+	pl.auto_potencia = false
+	await _segundos(1.2)
+	var voltou := an.vel.length()
+	var apagou := an.potencia < 0.05 and an.brilho_potencia() < 1.0
+	print("    correu %.1f m em 3 s (%.1f m/s); no máximo: até %.1f m/s, luzes %.2f → %.2f; soltou: %.1f m/s; %d pisões" % [andou, vel, vmax, luz0, luz, voltou, pl.pisoes])
+	_ok(andou > 15.0 and absf(vel - an.vel_frente) < 0.3, "pilotado, o leve correu só %.1f m em 3 s (%.1f m/s)" % [andou, vel])
+	_ok(vmax > an.vel_potencia - 1.5 and pl.potencias == 1, "o motor no máximo não acelerou o leve (%.1f m/s, %d vezes)" % [vmax, pl.potencias])
+	_ok(luz > 3.0 and luz0 < 1.0, "as luzes da potência não acenderam (%.2f → %.2f)" % [luz0, luz])
+	_ok(apagou and absf(voltou - an.vel_frente) < 0.6, "soltando, o motor não voltou ao normal (potência %.2f, %.1f m/s)" % [an.potencia, voltou])
+	_ok(pl.pisoes > 10, "o leve correu sem pisar (%d pisões)" % pl.pisoes)
+	# vira de lado (para não voltar contra o módulo); parado, o máximo não empurra nem acende
+	pl.auto_comando = Vector2(1, 0)
+	await _segundos(0.7)
+	pl.auto_comando = Vector2.ZERO
+	pl.auto_potencia = true
+	await _segundos(1.0)
+	var parado := an.potencia < 0.05 and an.vel.length() < 0.3
+	pl.auto_potencia = false
+	_ok(parado, "sem andar para a frente, o máximo ligou (potência %.2f, %.1f m/s)" % [an.potencia, an.vel.length()])
+	# pelos botões de verdade: W + Shift
+	pl.auto = false
+	Input.action_press("frente")
+	Input.action_press("correr")
+	await _segundos(0.6)
+	var pelo_shift := an.potencia
+	Input.action_release("correr")
+	Input.action_release("frente")
+	pl.auto = true
+	pl.auto_comando = Vector2.ZERO
+	_ok(pelo_shift > 0.6 and pl.potencias == 2, "W + Shift não levou o leve ao máximo (potência %.2f)" % pelo_shift)
+	await _segundos(2.0)
+	# a arma leve num bando a 22 m
+	var fr := -an.global_basis.z
+	fr.y = 0.0
+	fr = fr.normalized()
+	sim.soltar(16, _no_chao(an.global_position + fr * 22.0), 3.0, 0)
+	var capsulas0 := _capsulas()
+	pl.auto_metralha = true
+	await _mirando(2.5, an.global_position + fr * 22.0, pl)
+	pl.auto_metralha = false
+	var esperadas := (2.5 - Num.LEVE_GIRA) * Num.LEVE_CADENCIA
+	print("    arma leve: %d balas (esperadas %.0f), %d acertos, %d mortos; %d cápsulas" % [pl.balas, esperadas, pl.acertos, pl.mortos_bala, _capsulas() - capsulas0])
+	_ok(pl.balas > esperadas * 0.75 and pl.balas < esperadas * 1.25, "a arma leve deu %d balas em 2,5 s (esperadas %.0f)" % [pl.balas, esperadas])
+	_ok(pl.mortos_bala > 0, "a arma leve não matou nenhum inseto")
+	_ok(_capsulas() > capsulas0, "a arma leve não soltou cápsulas")
+	# a arma do teto gira os 360° (doc §70): mirando para trás, ela vira até as costas, sem virar o leve
+	sim.limpar()
+	var rumo0 := an.global_rotation.y
+	var costas := an.global_position + an.global_basis.z * 30.0 + an.global_basis.x * 0.5
+	var jogado := 0.0  # tempo do jogo (com o Mac ocupado, o relógio corre mais que a física)
+	var mais := 0.0
+	while jogado < 1.5:
+		pl.auto_mira = _no_chao(costas)
+		await get_tree().physics_frame
+		jogado += get_physics_process_delta_time()
+		mais = maxf(mais, absf(wrapf(an.torre.rotation.y, -PI, PI)))
+	var virou_leve := absf(wrapf(an.global_rotation.y - rumo0, -PI, PI))
+	# atirando para trás, as balas acertam
+	sim.soltar(12, _no_chao(an.global_position + an.global_basis.z * 20.0), 3.0, 0)
+	var mortos_atras := pl.mortos_bala
+	pl.auto_metralha = true
+	await _mirando(2.0, an.global_position + an.global_basis.z * 20.0, pl)
+	pl.auto_metralha = false
+	mortos_atras = pl.mortos_bala - mortos_atras
+	print("    mirando para trás: a arma do teto virou %.0f° (o leve %.0f°); atirando para trás, %d mortos" % [rad_to_deg(mais), rad_to_deg(virou_leve), mortos_atras])
+	_ok(mais > PI - 0.15, "a arma do teto não chegou às costas (%.0f°)" % rad_to_deg(mais))
+	_ok(virou_leve < 0.05, "mirando para trás, o leve virou junto (%.2f rad)" % virou_leve)
+	_ok(mortos_atras > 0, "a arma do teto não matou nada atrás do leve")
+	sim.limpar()
+	# saindo com a arma para trás, ela volta para a frente antes de a traseira subir
+	pl.auto_mira = _no_chao(costas)
+	await _segundos(0.8)
+	# sai por trás
+	pl.auto_mira = Vector3.INF
+	pl.auto = false
+	_ok(j._agir_maquina(), "△ / E não saiu do leve")
+	await _segundos(2.6)
+	_ok(absf(wrapf(an.torre.rotation.y, -PI, PI)) < 0.05, "saindo do leve, a arma do teto não voltou para a frente (%.2f rad)" % an.torre.rotation.y)
+	_ok(pl.estado == Pilotagem.Estado.FORA and arm.visible and not arm.travado, "não saiu do leve: o robô ficou preso ou escondido")
+	var atras := (an.global_transform.affine_inverse() * arm.global_position).z
+	_ok(atras > 1.2, "o robô não saiu por trás do leve (%.1f m atrás)" % atras)
+	_ok(j.enxame.robo_ativo and not an.presa_ativa, "saindo do leve, o enxame não voltou para o robô")
+	# entra de novo e, sem vida, ejeta; tentar de novo devolve o leve à vaga
+	await _segundos(0.4)
+	_ok(j.maquina_perto() == pl and j._agir_maquina(), "não entrou de novo no leve")
+	fim = Time.get_ticks_msec() + int(7.0 * 1000.0 / Engine.time_scale)
+	while Time.get_ticks_msec() < fim and pl.estado != Pilotagem.Estado.DENTRO:
+		await get_tree().physics_frame
+	pl.vida = 5.0
+	an.levar_mordida(10.0)
+	_ok(pl.destruido and pl.estado == Pilotagem.Estado.FORA and arm.visible and not arm.travado, "sem vida, o robô não ejetou do leve")
+	await _segundos(2.5)
+	pl.restaurar()
+	await _segundos(0.3)
+	_ok(not pl.destruido and pl.vida == Num.LEVE_VIDA and an.potencia == 0.0 and an.global_position.distance_to(vaga.origin) < 0.5, "tentar de novo não devolveu o leve inteiro à vaga")
+	print("    leve: entradas %d, saídas %d, ejeções %d, no máximo %d" % [pl.entradas, pl.saidas, pl.ejecoes, pl.potencias])
 
 
 ## As armas das máquinas ferem os ninhos (doc §66): o foguete do andador, o canhão e o morteiro do cerco tiram a

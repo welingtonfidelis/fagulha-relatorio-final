@@ -47,6 +47,7 @@ var terminal: Terminal
 var tropa: Tropa
 var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
 var cerco: Pilotagem  # o tanque de cerco, na vaga do outro lado do módulo (doc §61)
+var leve: Pilotagem  # o leve de quatro patas, na vaga ao norte do módulo (doc §68)
 var hangar: Hangar  # os guindastes do módulo sobre as duas vagas (doc §66)
 var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
 var repondo := ""  # o lançador que o módulo está enchendo agora ("" nenhum; a tela mostra, doc §52)
@@ -155,6 +156,10 @@ func _ready() -> void:
 	cerco.name = "PilotagemCerco"
 	add_child(cerco)
 	cerco.montar(self, "cerco")
+	leve = Pilotagem.new()
+	leve.name = "PilotagemLeve"
+	add_child(leve)
+	leve.montar(self, "leve")
 	base.maquinas = maquinas()
 	hangar = Hangar.new()
 	hangar.name = "Hangar"
@@ -681,10 +686,10 @@ func aceitar_conserto() -> void:
 		hud_jogo.noticia("o drone saiu consertando", "uns %d de metal; obra nova passa na frente" % falta)
 
 
-## As máquinas pilotáveis: o andador e o cerco (doc §50, §61).
+## As máquinas pilotáveis, na ordem de compra (doc §68): o leve, o andador (o médio) e o cerco.
 func maquinas() -> Array[Pilotagem]:
 	var l: Array[Pilotagem] = []
-	for m in [pilotagem, cerco]:
+	for m in [leve, pilotagem, cerco]:
 		if m != null:
 			l.append(m)
 	return l

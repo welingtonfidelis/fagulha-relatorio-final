@@ -138,6 +138,8 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	fechar_chao(vaga.x - 2.4, vaga.z - 2.4, vaga.x + 2.4, vaga.z + 2.4)  # o andador de seis patas (doc §57)
 	vaga = vaga_cerco().origin
 	fechar_chao(vaga.x - 2.6, vaga.z - 2.6, vaga.x + 2.6, vaga.z + 2.6)  # o cerco, mais comprido (doc §61)
+	vaga = vaga_leve().origin
+	fechar_chao(vaga.x - 2.4, vaga.z - 2.4, vaga.x + 2.4, vaga.z + 2.4)  # o leve (doc §68)
 	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
 	for j in JAZIDAS:
 		_jazida(Vector3(j[0], 0, j[1]), int(j[2]))
@@ -241,6 +243,12 @@ func vaga_andador() -> Transform3D:
 ## (atrás) virada para a porta. O chão dela também fica fechado.
 func vaga_cerco() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, PI * 0.5), _no_modulo(Vector3(-7.5, 0, 9.0)))
+
+
+## A vaga do leve (doc §68): ao norte do módulo, de frente para o norte (sai correndo para fora da base). A porta
+## dele é a viseira da frente: o robô que vem do módulo contorna o leve até ela. O chão dela também fica fechado.
+func vaga_leve() -> Transform3D:
+	return Transform3D(Basis(), _no_modulo(Vector3(0.0, 0, -9.5)))
 
 
 ## A garagem dos coletores (doc §39), no lado oeste do módulo: o fundo, onde o coletor some (atrás da porta de

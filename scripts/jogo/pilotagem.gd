@@ -1,7 +1,9 @@
 class_name Pilotagem
 extends Node3D
-## Uma máquina pilotável: o andador pesado (doc §50) ou o cerco (doc §57, §61), conforme o `tipo` de `montar`.
-## Cada uma fica estacionada na vaga dela ao lado do módulo desde o começo, de graça (o `Jogo` monta as duas).
+## Uma máquina pilotável: o andador pesado (doc §50), o cerco (doc §57, §61) ou o leve (doc §69), conforme o `tipo`
+## de `montar`.
+## Cada uma fica estacionada na vaga dela ao lado do módulo desde o começo, de graça (o `Jogo` monta as três; a
+## compra, na ordem leve, andador e cerco, é a Etapa 4.1, doc §67.1 e §68.4).
 ##
 ## Perto dele (`Num.ANDADOR_PERTO`), △ / E entra: ele agacha e abre a porta (a capota da cápsula, na frente, doc
 ## §59), o robô vai até ela (contornando por fora dos pés, se estava do outro lado), abaixa e entra (sentado, doc
@@ -9,15 +11,22 @@ extends Node3D
 ##   o analógico esquerdo / WASD anda (`Andador.comando`, como um tanque);
 ##   a mira (mouse / analógico direito) gira a torre e as armas, à parte do casco;
 ##   R2 / botão esquerdo é a metralhadora dupla (os canos giram antes da primeira bala);
-##   L2 / botão direito solta os foguetes, um de cada caixa por vez; vazias, as caixas recarregam, e sem atirar
+##   R1 / G solta os foguetes (doc §67), um de cada caixa por vez; vazias, as caixas recarregam, e sem atirar
 ##   por um instante elas voltam a encher um foguete por vez (doc §52);
 ##   os pés esmagam os insetos embaixo deles (o sinal `pisou`).
 ## O cerco entra pela escotilha de trás e anda igual, com a torre mais lenta. Nele:
 ##   X / espaço ancora (as patas abrem, os pés cravam, o casco desce e os morteiros levantam) e desancora;
-##   R2 / botão esquerdo é o canhão: devagar e forte, de longe, andando ou ancorado (quase não desce: perto do
+##   R2 / botão esquerdo é a metralhadora do lado da torre (doc §67; trocada com o canhão a pedido, doc §70);
+##   L2 / botão direito é o canhão: devagar e forte, de longe, andando ou ancorado (quase não desce: perto do
 ##   pé, ele passa por cima);
-##   L2 / botão direito solta os morteiros, só ancorado: um tubo por vez, em arco até a mira, espalhando um pouco;
+##   R1 / G solta os morteiros, só ancorado: um tubo por vez, em arco até a mira, espalhando um pouco;
 ##   vazios, os seis tubos recarregam, e sem atirar por um instante eles voltam a encher um por vez.
+## O leve aracnídeo (doc §69) entra por trás (a traseira sobe) e corre nas seis patas de aranha, bem mais rápido. Nele:
+##   R2 / botão esquerdo é a arma leve da torre do teto (um cano, quase sem esperar; gira os 360°, doc §70; antes
+##   de a traseira abrir, ela volta para a frente);
+##   o motor no máximo: analógico todo para a frente, ou Shift / espaço com o W, e ele corre até `vel_potencia`,
+##   com as luzes da potência acesas (`_potencia`);
+##   o sensor da cabeça: pilotando, a bússola vê os ninhos ao dobro da distância e todos os lugares de pesquisa.
 ## O enxame morde o andador enquanto ele é pilotado (ele entra nas presas, com o raio dele) e a vida é dele. △ / E
 ## de novo sai pela porta; sem vida, o robô ejeta sozinho e a máquina vira sucata onde caiu (doc §66): agachada,
 ## queimada, soltando fumaça e faísca. O drone conserta a sucata ali mesmo (mais caro e mais devagar que um
@@ -49,7 +58,7 @@ const CERCO_TORRE_LIMITE := 2.7
 
 var jogo: Jogo
 var andador: Andador  # a máquina (o `Andador` também faz o cerco)
-var tipo := "andador"  # "andador" ou "cerco"
+var tipo := "andador"  # "andador", "cerco" ou "leve"
 var nome := "andador"  # na tela
 var vida_max := Num.ANDADOR_VIDA
 var estado := Estado.FORA
@@ -134,6 +143,10 @@ var _motor: AudioStreamPlayer3D  # o ronco da máquina pilotada (doc §66)
 var _servo: AudioStreamPlayer3D  # a torre girando
 var _rumo_antes := 0.0
 var _sons_feitos := false
+## O leve: o motor no máximo (doc §69).
+var potencias := 0  # testes: as vezes que foi ao máximo
+var auto_potencia := false  # testes: segura o Shift
+var _no_maximo := false
 var pancada_espera := 0.0  # s até a próxima pancada (□ / X, doc §67)
 var pancadas := 0  # testes
 var mortos_pancada := 0  # testes
@@ -152,7 +165,7 @@ func montar(j: Jogo, qual := "andador") -> void:
 	process_priority = -1  # antes da câmera: a `afasta` daqui vale no mesmo quadro
 	process_physics_priority = -1  # antes do robô (ele guarda a posição que a câmera segue)
 	andador = Andador.new(tipo)
-	andador.name = "Andador" if tipo == "andador" else "Cerco"
+	andador.name = {"andador": "Andador", "cerco": "Cerco", "leve": "Leve"}[tipo]
 	andador.process_physics_priority = -2  # anda primeiro; depois a pilotagem lê onde ele ficou
 	_esfera = SphereShape3D.new()
 	_esfera.radius = COLISAO
@@ -165,6 +178,15 @@ func montar(j: Jogo, qual := "andador") -> void:
 		_pontas = 0.9  # o casco do cerco tem 3,7 m
 		_alto = 1.6  # e é mais baixo
 		_esfera.radius = 1.05
+	elif tipo == "leve":
+		nome = "leve"
+		vida_max = Num.LEVE_VIDA
+		andador.raio_presa = Num.LEVE_RAIO
+		_perto = Num.LEVE_PERTO
+		_torre_giro = Num.LEVE_TORRE_GIRO
+		_pontas = 0.5  # o casco do leve tem 2 m
+		_alto = 1.4
+		_esfera.radius = 0.7
 	else:
 		andador.raio_presa = Num.ANDADOR_RAIO
 	vida = vida_max
@@ -178,8 +200,9 @@ func montar(j: Jogo, qual := "andador") -> void:
 
 ## Na vaga, inteiro e parado.
 func estacionar() -> void:
-	andador.global_transform = jogo.base.vaga_andador() if tipo == "andador" else jogo.base.vaga_cerco()
+	andador.global_transform = vaga()
 	andador.ancora = 0.0
+	andador.potencia = 0.0
 	andador.comando = Vector2.ZERO
 	andador.vel = Vector3.ZERO
 	andador.giro = 0.0
@@ -207,6 +230,8 @@ func restaurar(r: Dictionary = {}) -> void:
 	morteiros = Num.CERCO_MORTEIROS
 	recarga_morteiros = 0.0
 	canhao_espera = 0.0
+	_no_maximo = false
+	andador.potencia = 0.0
 	pancada_espera = 0.0
 	_pancada_t = -1.0
 	_estrago_visto = 0.0
@@ -324,8 +349,14 @@ func _physics_process(delta: float) -> void:
 		_:
 			andador.comando = Vector2.ZERO
 			andador.girar_canos(0.0, delta)
+	if tipo == "leve" and (estado == Estado.ENTRANDO or estado == Estado.SAINDO):
+		# a arma do teto volta para a frente: a traseira sobe por baixo dela (doc §70)
+		_rumo = rotate_toward(_rumo, 0.0, _torre_giro * delta)
+		_pitch = move_toward(_pitch, 0.0, delta)
+		andador.mirar(_rumo, _pitch)
 	canhao_espera = maxf(0.0, canhao_espera - delta)
 	_pancada(delta)
+	_potencia(delta)
 	_sons(delta)
 	_hangar(delta)
 	_sucata(delta)
@@ -396,7 +427,7 @@ func _pilotando(delta: float) -> void:
 			ancorar(andador.ancora < 0.5)
 		_canhao()
 		_morteiros(delta)
-	else:
+	elif tipo != "leve":
 		_foguetes(delta)
 	_metralha(delta)
 	a.global_position = _ancora()
@@ -551,10 +582,19 @@ func _mirar(delta: float) -> void:
 	if not mira.is_finite():
 		return
 	var l := andador.casco.global_transform.affine_inverse() * mira - andador.torre.position
+	var limite := INF
 	if tipo == "cerco" and (andador.ancora > 0.5 or andador.morteiros.rotation.x > 0.05):
+		limite = CERCO_TORRE_LIMITE
+	if limite < INF:
 		# sem passar pelas costas: vai pelo lado de dentro do limite até o rumo mais perto que ele deixa
 		var quer := wrapf(atan2(-l.x, -l.z), -PI, PI) if Vector2(l.x, l.z).length() > 0.5 else wrapf(_rumo, -PI, PI)
-		_rumo = move_toward(wrapf(_rumo, -PI, PI), clampf(quer, -CERCO_TORRE_LIMITE, CERCO_TORRE_LIMITE), _torre_giro * delta)
+		var alvo := clampf(quer, -limite, limite)
+		var agora := wrapf(_rumo, -PI, PI)
+		if absf(quer) > limite and absf(agora) > 0.3 and signf(agora) != signf(quer):
+			# a mira no ponto cego de trás: fica no lado em que já está. Bem nas costas o rumo pula de +π para -π a
+			# cada balanço, e a torre ia trocar de lado atravessando a frente
+			alvo = signf(agora) * limite
+		_rumo = move_toward(agora, alvo, _torre_giro * delta)
 	elif Vector2(l.x, l.z).length() > 0.5:
 		_rumo = rotate_toward(_rumo, atan2(-l.x, -l.z), _torre_giro * delta)
 	var g := Vector3.ZERO
@@ -565,10 +605,11 @@ func _mirar(delta: float) -> void:
 	andador.mirar(_rumo, _pitch)
 
 
-## A metralhadora: no andador, as duas no R2 / clique; no cerco, a uma só no L2 / botão direito (doc §67).
+## A metralhadora, no R2 / clique nas três (doc §70): no andador as duas; no cerco a uma só do lado da torre (doc
+## §67; o canhão foi para o L2); no leve a arma do teto.
 func _metralha(delta: float) -> void:
-	var quer := auto_metralha if auto else Input.is_action_pressed("mirar" if tipo == "cerco" else "atirar")
-	_gira = move_toward(_gira, 1.0 if quer else 0.0, delta / Num.ANDADOR_GIRA)
+	var quer := auto_metralha if auto else Input.is_action_pressed("atirar")  # o R2 nas três (doc §70)
+	_gira = move_toward(_gira, 1.0 if quer else 0.0, delta / (Num.LEVE_GIRA if tipo == "leve" else Num.ANDADOR_GIRA))
 	andador.girar_canos(30.0 if quer else 0.0, delta)
 	_espera_bala -= delta
 	if not quer or _gira < 1.0:
@@ -576,7 +617,7 @@ func _metralha(delta: float) -> void:
 		return
 	while _espera_bala <= 0.0:
 		_bala()
-		_espera_bala += 1.0 / (Num.CERCO_CADENCIA if tipo == "cerco" else Num.ANDADOR_CADENCIA)
+		_espera_bala += 1.0 / {"cerco": Num.CERCO_CADENCIA, "leve": Num.LEVE_CADENCIA}.get(tipo, Num.ANDADOR_CADENCIA)
 
 
 ## Uma bala de um dos canos (eles se revezam): vai da boca para a mira (ou reto pelo cano, se a mira está fora do
@@ -599,7 +640,7 @@ func _bala() -> void:
 	var r: Dictionary = sim.segmento(de, fim + dir * 0.3, 0.22, Num.ANDADOR_DANO) if sim != null else {}
 	var ponto: Vector3 = r.get("ponto", fim)
 	EfeitosTiro.risco(self, de, ponto, COR_BALA, 0.5)
-	EfeitosTiro.clarao_metralha(self, de, dir, 1.35)
+	EfeitosTiro.clarao_metralha(self, de, dir, 0.9 if tipo == "leve" else 1.35)
 	if balas % 2 == 0:
 		EfeitosTiro.fumaca_boca(self, de, dir, 0.8)
 	if r.has("ponto"):
@@ -673,11 +714,11 @@ func ancorar(sim: bool) -> void:
 	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.08)
 
 
-## O canhão do cerco: um tiro a cada `CERCO_CANHAO_ESPERA` s. A granada vai reta da boca para a mira (ou reto pelo
+## O canhão do cerco, no L2 / botão direito (doc §70): um tiro a cada `CERCO_CANHAO_ESPERA` s. A granada vai reta da boca para a mira (ou reto pelo
 ## cano, se a mira está fora do que ele alcança: perto do pé, mais baixo do que ele desce) e estoura no primeiro
 ## inseto ou no que for sólido.
 func _canhao() -> void:
-	var quer := auto_canhao if auto else Input.is_action_pressed("atirar")
+	var quer := auto_canhao if auto else Input.is_action_pressed("mirar")  # o L2 (doc §70: era o R2)
 	if not quer or canhao_espera > 0.0:
 		return
 	canhao_espera = Num.CERCO_CANHAO_ESPERA
@@ -832,17 +873,42 @@ func _pisou(_pata: String, onde: Vector3) -> void:
 	pisoes += 1
 	var chao := Vector3(onde.x, TerrenoTeste.altura_rapida(onde.x, onde.z), onde.z)
 	var sim := _sim()
+	var leve := tipo == "leve"  # as garras pequenas do leve pisam leve (doc §68)
 	if sim != null:
-		var n := int(sim.area(chao, Num.ANDADOR_PISAO_RAIO, Num.ANDADOR_PISAO_DANO))
+		var n := int(sim.area(chao, Num.LEVE_PISAO_RAIO if leve else Num.ANDADOR_PISAO_RAIO, Num.LEVE_PISAO_DANO if leve else Num.ANDADOR_PISAO_DANO))
 		if n > 0:
 			mortos_pisao += n
 			SonsJogo.mortes(self, chao, n)
-	var s := Som.toque3d(self, "pouso_pesado", chao, -8.0, 9.0, 80.0)
+	var s := Som.toque3d(self, "pouso_leve" if leve else "pouso_pesado", chao, -13.0 if leve else -8.0, 9.0, 60.0 if leve else 80.0)
 	if s:
-		s.pitch_scale = randf_range(0.55, 0.68)
-	EfeitosTiro.fumaca_boca(self, chao + Vector3.UP * 0.05, Vector3.UP, 1.5)
+		s.pitch_scale = randf_range(0.85, 1.05) if leve else randf_range(0.55, 0.68)
+	EfeitosTiro.fumaca_boca(self, chao + Vector3.UP * 0.05, Vector3.UP, 0.7 if leve else 1.5)
 	if estado == Estado.DENTRO:
-		jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.06)
+		jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.025 if leve else 0.06)
+
+
+## O motor no máximo do leve (doc §69): com o analógico todo para a frente (o mesmo do robô correr), ou com o
+## Shift / espaço segurado andando para a frente, a `potencia` sobe e ele corre até `vel_potencia`, com as luzes
+## da potência acesas e o motor mais agudo. Não gasta nada: é só a marcha alta. Soltou, ela desce.
+func _potencia(delta: float) -> void:
+	if tipo != "leve":
+		return
+	var quer := false
+	if estado == Estado.DENTRO and not destruido and andador.comando.y > 0.5:
+		if auto:
+			quer = auto_potencia
+		else:
+			quer = Input.is_action_pressed("correr") or Input.is_action_pressed("pular") \
+					or jogo.armadura.analogico().length() > Armadura.ANALOGICO_CHEIO
+	if quer and not _no_maximo:
+		potencias += 1
+		var s := Som.toque3d(self, "religar", andador.global_position, -10.0, 6.0, 50.0)
+		if s:
+			s.pitch_scale = 1.4
+	_no_maximo = quer
+	andador.potencia = move_toward(andador.potencia, 1.0 if quer else 0.0, delta * (2.5 if quer else 1.6))
+	if quer:
+		jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.03 * andador.potencia)
 
 
 ## A pancada (□ / X, doc §67): para quem cerca a máquina de perto. O casco sobe e desce batendo as patas no
@@ -943,7 +1009,12 @@ func _virar_sucata() -> void:
 # ---------------------------------------------------------------- o hangar, a sucata e o conserto (doc §66)
 
 func vaga() -> Transform3D:
-	return jogo.base.vaga_andador() if tipo == "andador" else jogo.base.vaga_cerco()
+	match tipo:
+		"cerco":
+			return jogo.base.vaga_cerco()
+		"leve":
+			return jogo.base.vaga_leve()
+	return jogo.base.vaga_andador()
 
 
 ## Parada e vazia na vaga dela: está no hangar (o guindaste do módulo conserta e a munição enche).
@@ -1052,9 +1123,10 @@ func _sons(delta: float) -> void:
 	if not is_instance_valid(_motor) or not is_instance_valid(_servo):
 		return  # (o `fechar` dos testes solta todos os sons antes de sair)
 	var ligado := estado != Estado.FORA and not destruido
-	var corre := clampf(andador.vel.length() / Andador.VEL_FRENTE + absf(andador.giro) / Andador.GIRO * 0.5, 0.0, 1.0)
-	var grave := 0.8 if tipo == "cerco" else 1.0
-	_ajustar(_motor, ligado, lerpf(-15.0, -5.0, corre), grave * lerpf(0.85, 1.15, corre), delta)
+	var corre := clampf(andador.vel.length() / andador.vel_frente + absf(andador.giro) / andador.giro_max * 0.5, 0.0, 1.0)
+	var grave: float = {"cerco": 0.8, "leve": 1.3}.get(tipo, 1.0)
+	var pot := andador.potencia  # o leve no máximo: o motor sobe (doc §69)
+	_ajustar(_motor, ligado, lerpf(-15.0, -5.0, corre) + 3.0 * pot, grave * (lerpf(0.85, 1.15, corre) + 0.3 * pot), delta)
 	var gira := absf(wrapf(_rumo - _rumo_antes, -PI, PI)) / maxf(delta, 0.001) / _torre_giro
 	_rumo_antes = _rumo
 	_ajustar(_servo, ligado and gira > 0.08, lerpf(-22.0, -9.0, clampf(gira, 0.0, 1.0)), grave * lerpf(0.8, 1.1, clampf(gira, 0.0, 1.0)), delta)

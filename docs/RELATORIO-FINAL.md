@@ -656,7 +656,7 @@ Cada etapa termina com o usuário jogando no PC e aprovando.
 | 2 | **Progresso.** Cilindro de montagem, os quatro recursos, dados e relatórios, estágios 1 e 2, couraçado e cuspidor, Forja e as armas da massa. | Uma partida de 2 h tem escolhas de verdade |
 | 3 | **Tropa.** Fábrica de combate, os tipos de robô, as ordens. | A tropa ajuda sem pedir controle miúdo |
 | 4 | **A primeira armadura.** Hangar, andador pesado, entrar, ejetar, sucata e conserto. | Vestir a armadura muda a luta |
-| 4.1 | **As máquinas construídas** (§67.1). O andador e o cerco deixam de vir prontos. A pesquisa destrava cada um, e o drone o constrói na vaga, com o guindaste. Uma de cada, bem mais cara que o conserto da sucata. | Construir a primeira máquina é uma escolha de verdade na partida |
+| 4.1 | **As máquinas compradas** (§67.1, §68.4). O leve, o andador e o cerco deixam de vir prontos. O jogador compra nessa ordem: o leve primeiro, depois o andador (o médio) e por fim o cerco. A pesquisa destrava cada um, e o drone o constrói na vaga, com o guindaste. Uma de cada, bem mais cara que o conserto da sucata. | Comprar a primeira máquina é uma escolha de verdade na partida |
 | 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. As ideias do usuário da §35 entram aqui. | O mapa pede expansão |
 | 6 | **O fim.** Sondas antigas e a história, colosso, estágio 5, transmissão final, os dois finais, modo sem fim, balanceador. | Dá para zerar |
 | 7 | **Acabamento.** Arte nossa dos insetos, som, tom adulto, desempenho, builds e créditos. | Versão 1.0 |
@@ -4379,11 +4379,15 @@ pro botao r1 (mesmo que lança granadas do robo)".
 
 ### 67.1 As máquinas construídas (Etapa 4.1)
 
-Hoje o andador e o cerco já vêm prontos na vaga. Na Etapa 4.1 (linha nova na tabela da §22), eles passam a ser
-construídos na partida.
+Hoje as máquinas já vêm prontas na vaga. Na Etapa 4.1 (linha nova na tabela da §22), elas passam a ser
+construídas na partida.
 
-- **A pesquisa destrava cada máquina,** como destrava o Digestor: uma carta na estação de pesquisa.
+- **A ordem de compra (§68.4):** o leve é o primeiro mecha que o jogador pode comprar, depois o andador (o médio) e
+  por fim o cerco.
+- **A pesquisa destrava cada máquina,** como destrava o Digestor: uma carta na estação de pesquisa. A carta do
+  andador só aparece depois do leve comprado, e a do cerco depois do andador.
 - **O drone constrói na vaga, com o guindaste,** como conserta a sucata (§66.2), só que mais caro e mais demorado.
+  - Leve: uns 150 de metal e 20 de biomassa.
   - Andador: uns 300 de metal e 40 de biomassa.
   - Cerco: uns 450 de metal e 60 de biomassa.
   - Cerca de 1 minuto cada, com o drone soldando.
@@ -4409,6 +4413,8 @@ Pilotando o andador ou o cerco, o □ (X no teclado) bate a máquina no chão.
   - A biblioteca do Mac foi refeita. A do Linux precisa ser refeita no PC antes da próxima build.
 
 ### 67.3 A metralhadora do cerco (L2) e os botões novos
+
+> **Mudou na §70:** no cerco, a metralhadora passou para o R2 e o canhão para o L2.
 
 - **O modelo:** uma metralhadora de seis canos, a mesma peça do andador, num suporte no lado direito da torre,
   ao lado do canhão. Ela sobe e desce com a mira, como a do andador.
@@ -4455,3 +4461,334 @@ Ele jogou no Mac: "testei no mac, ficou bom". Pediu o commit e o push.
 
 - **A próxima build no PC:** refazer antes a biblioteca do enxame para Linux no PC, porque o C++ mudou (§67.2).
 - A Etapa 4.1 (§67.1) e o resto da §66.11.
+
+## 68. O leve: o mecha rápido e ágil, o primeiro a comprar (2026-12-05)
+
+> **Substituído pela §69.** Ele não gostou deste desenho, e o leve foi refeito como aracnídeo: seis patas em três
+> partes, a entrada por trás e as luzes da potência no lugar dos propulsores. A ordem de compra (§68.4) segue
+> valendo.
+
+Ele mandou uma folha de desenhos, "MODELO LEVE & RÁPIDO", e pediu: "analisa esse modelo de robo rapido e agil, cria
+uma versao dele no nosso jogo, e anota que ele vai ser o primeiro mecha acessivel pro jogador comprar, depois o
+médio e por fim o cerco".
+
+### 68.1 A leitura da folha
+
+São quatro vistas do mesmo mecha, com notas. Cada nota virou uma coisa no jogo:
+
+| Na folha | No jogo |
+|---|---|
+| Chassi ultracompacto, em cunha | Casco de 2 m: a frente baixa, o teto subindo para trás |
+| Blindagem e peso mínimos | 350 de vida (o andador tem 800 e o cerco 1200) |
+| Pernas longas e ágeis, alta mobilidade | Quatro patas finas, com o joelho acima do casco. Elas trotam: uma diagonal no ar enquanto a outra pisa |
+| Garras menores para velocidade | Três garras e um esporão em cada pé. O pisão é leve: mata o corredor, não o couraçado |
+| Propulsores de alta velocidade na traseira | Quatro bocas atrás, dois por dois. Segurando o X, ele dispara para a frente |
+| Sensor de reconhecimento | O sensor gira no teto. Pilotando o leve, a bússola mostra todos os lugares de pesquisa e os ninhos ao dobro da distância |
+| Arma leve | Um cano só, num anel embaixo do nariz |
+| Estudo de corrida | Nos propulsores, ele corre de nariz baixo e levanta poeira atrás |
+
+- **A viseira da frente,** escura na moldura laranja, é a porta. Ela sobe para a frente, como a capota do
+  andador, e o robô entra por ela.
+- **As cores** são as da base e das outras máquinas: chapa clara, faixas laranja e juntas escuras.
+- **Fui direto ao 3D.** A regra dos três caminhos em 2D (§55) é para as formas que nós inventamos. Aqui o desenho
+  já era dele.
+
+### 68.2 O modelo
+
+`tools/andador.py` ganhou o tipo `leve`, e saiu `assets/armaduras/leve.glb`, com 22 peças e 11 mil faces.
+
+- **O tamanho:** o casco tem 2 m de comprimento e 1,2 m de largura. O teto fica a 1,8 m do chão e o joelho a 2,15
+  m. Os pés ficam a 2,5 m do meio (os do andador, a 2,9 m).
+- **As peças que mexem:**
+  - a viseira (a porta);
+  - o anel do queixo (a torre), que vira a arma;
+  - a arma, que sobe e desce;
+  - o sensor, que gira devagar;
+  - as quatro patas.
+- A prévia do Blender, com o robô ao lado para a escala, sai com
+  `blender -b --factory-startup -P tools/andador.py -- previa <png> leve`.
+
+### 68.3 No jogo
+
+- **A vaga:** ao norte do módulo, de frente para o norte. O terceiro guindaste do hangar fica virado para ela. O
+  leve conserta, rearma e vira sucata como as outras máquinas (§66).
+- **A ordem das máquinas no código** passou a ser a da compra: o leve, o andador e o cerco (`Jogo.maquinas`).
+
+| Número | Leve | Andador | Cerco |
+|---|---|---|---|
+| Vida | 350 | 800 | 1200 |
+| Velocidade | 8 m/s (o robô corre a 7,5) | 3,4 m/s | a mesma do andador |
+| Giro | 2,4 rad/s | 0,95 rad/s | 0,95 rad/s |
+| Propulsores | 15 m/s; a carga dura 2,5 s | — | — |
+
+- **Os propulsores:**
+  - Segurando o X, a carga gasta em 2,5 s.
+  - Solto, ela começa a voltar depois de 1 s e enche em 5 s.
+  - Se esvaziar segurando, só religa soltando e apertando de novo, com pelo menos um quarto da carga.
+  - Ligados, mostram as chamas, a luz, a poeira atrás e o som da arrancada do robô, e a câmera treme um pouco.
+- **A arma leve:** 9 balas por segundo, quase sem esperar o giro. O dano e o alcance são os da metralhadora do
+  andador. Ela vira até 54° para cada lado; mais que isso, o cano bateria nas patas, e quem mira vira o leve.
+- **A pancada** (□) é a mesma das outras máquinas (§67.2).
+- **Os passos** soam leves e levantam menos poeira.
+
+Os botões do leve:
+
+| Botão | Leve |
+|---|---|
+| R2 / clique | arma leve |
+| X / espaço | propulsores (segurar) |
+| □ / X | pancada |
+| △ / E | sair |
+
+A tela mostra a barra da carga ao lado da vida. Ela fica laranja com os propulsores queimando.
+
+### 68.4 A ordem de compra
+
+Ele pediu para anotar que o leve vai ser o primeiro mecha que o jogador pode comprar, depois o médio (o andador) e
+por fim o cerco. A §67.1 e a linha da Etapa 4.1 na tabela da §22 agora dizem isso.
+
+- O leve fica uns 150 de metal e 20 de biomassa, a metade do andador.
+- A pesquisa destrava nessa ordem.
+- Até a Etapa 4.1, as três seguem prontas nas vagas desde o começo, para jogar e acertar os números.
+
+### 68.5 Os testes
+
+`--teste-andador` ganhou duas partes e dá ANDADOR OK. `--teste-jogo` e `--teste-etapa2` seguem OK, com o leve no
+mundo.
+
+- **O leve sozinho, fora da base:**
+  - andou 28,6 m em 4 s, a 8 m/s;
+  - nos propulsores, 29,4 m em 2 s, chegando a 15 m/s;
+  - virou 2,17 rad em 1 s;
+  - em 54 passos, as diagonais sempre se revezaram;
+  - a IK chegou aos pés, e os pés cravados não escorregaram;
+  - parado, os quatro pés voltaram ao descanso.
+- **O leve pilotado:**
+  - entrou pela viseira, que abriu e fechou;
+  - correu 20,2 m em 3 s;
+  - nos propulsores chegou a 15 m/s; a carga foi a 0,40 e voltou sozinha;
+  - esvaziado segurando, apagou e só religou soltando;
+  - a arma leve deu 22 balas em 2,5 s (as contas davam 22) e matou 4 a 5 insetos;
+  - mirando de lado, a arma parou a 54°;
+  - saiu pela viseira, ejetou sem vida, e "tentar de novo" o devolveu inteiro à vaga.
+- **Um teste antigo do cerco ficou mais firme.** A torre girando para trás era medida pelo relógio do Mac. Com o
+  Mac ocupado, a física atrasou e a torre girou só 2,30 rad. Agora ela é medida pelo tempo do jogo e para nos 155°
+  de sempre.
+
+### 68.6 Escolhas minhas, para confirmar jogando
+
+- O X segura os propulsores: é o pulo e o voo do robô, e o X do cerco ancora.
+- O sensor não tem botão: pilotando o leve, a bússola já vê mais longe.
+- Os números da §68.3: a vida, a velocidade e a carga.
+- A vaga ao norte do módulo, de frente para o norte.
+- A arma leve só vira 54° para cada lado.
+
+### 68.7 Falta
+
+- **Jogar o leve.** Fotos no jogo não saíram: a tela do Mac estava bloqueada.
+- **Comprar as máquinas** (a Etapa 4.1).
+- **A próxima build no PC:** refazer antes a biblioteca do enxame para Linux, porque o C++ mudou na §67.2.
+
+## 69. O leve refeito: aracnídeo, com as luzes da potência (2026-12-05)
+
+Ele não gostou do leve da §68 e mandou outra folha, "MODELO LEVE ARACNÍDEO": "nao gostei do design, se inspira
+nesse modelo aqui. Mais aracnideo, com as pernas em 3 partes articuladas como um inseto mesmo. Pode ter um tipo de
+propulsao mas nao foguete, talvez acenda algumas luzes pra sinalizar potencia alta de motor quando o jogador colocar
+maximo de velociada (analogico todo pra frente ou shift no teclado/espaço). O robo do jogador deve entrar por trás
+do mecha".
+
+### 69.1 A leitura da folha
+
+| Na folha | No jogo |
+|---|---|
+| Seis patas ágeis de aranha, multiarticuladas | Seis patas finas, cada uma em três partes: o fêmur sobe do quadril até o joelho alto, a tíbia desce e o tarso termina num espinho laranja no chão. Elas andam em tripé, três no ar e três no chão |
+| Chassi ultracompacto e segmentado | O corpo em três gomos, com anéis escuros entre eles: a cabeça (a viseira escura na moldura laranja e o olho), o tórax e a traseira afinando |
+| Traseira compacta, sem propulsores | A traseira é a porta. Ela sobe por cima, e o robô entra por trás, como ele pediu |
+| Sensor frontal | A caixa do sensor no alto da cabeça, com a janela acesa e a antena. Pilotando o leve, a bússola segue vendo mais (§68.1) |
+| Arma leve | O mesmo cano só, no anel embaixo da cabeça (na §70 ela foi para o teto, girando 360°) |
+| Estudo de movimento rápido e escalada | No máximo, ele corre de nariz baixo, com passadas curtas. Escalar não entrou (§69.6) |
+
+- **O que ficou da §68:** a arma leve, a vida, o sensor, a vaga ao norte do módulo e a ordem de compra.
+- **O que saiu:** as quatro patas em trote, os quatro propulsores, as chamas, a carga e a viseira como porta.
+- **Fui direto ao 3D,** como na §68: o desenho é dele.
+
+### 69.2 O modelo
+
+`tools/andador.py` refez o tipo `leve`, e `assets/armaduras/leve.glb` saiu com 29 peças e 12 mil faces.
+
+- **O tamanho:** o corpo tem 2,5 m da cara à ponta da traseira e 1,1 m de largura. O teto fica a 1,7 m do chão e
+  os joelhos a 1,95 m, acima dele, como na folha.
+- **As peças que mexem:**
+  - a traseira (a porta);
+  - o anel do queixo (a torre), que vira a arma;
+  - a arma, que sobe e desce;
+  - as seis patas, cada uma com quadril, fêmur, tíbia e tarso.
+- **O tarso** é a terceira parte da pata. Ele fica reto com o plano da pata enquanto o fêmur e a tíbia dobram.
+  Assim a ponta desce até o chão em qualquer passada.
+- **As luzes da potência** são um material novo, `luz_potencia`: duas faixas dos lados do tórax, duas pequenas na
+  cabeça e um ponto dos dois lados de cada joelho.
+- A prévia sai com `blender -b --factory-startup -P tools/andador.py -- previa <png> leve`.
+
+### 69.3 No jogo
+
+**A potência máxima** substitui os propulsores.
+
+- **Como liga:** é o mesmo gesto do robô correr. No controle, o analógico até o fim. No teclado, o Shift (ou o
+  espaço) segurado andando para a frente.
+- **O que faz:** a frente vai de 7 m/s a 13 m/s. As passadas encurtam, o casco baixa o nariz, o motor ronca mais
+  agudo e a câmera treme um pouco. Ao ligar, toca o som de religar, mais agudo.
+- **As luzes:** apagadas (um brilho fraco) com o motor normal, acesas e pulsando no máximo. Elas voltam a apagar
+  quando ele solta.
+- **Não gasta nada,** e por isso não tem barra de carga. É só a marcha alta: sem andar para a frente, nada acontece.
+
+**A entrada é por trás.** O robô para atrás do leve, a traseira sobe e ele some lá dentro. Para sair, ela sobe de
+novo e ele desce atrás.
+
+| Número | Leve (§69) | Leve (§68) | Andador |
+|---|---|---|---|
+| Vida | 350 | 350 | 800 |
+| Velocidade | 7 m/s; 13 no máximo | 8 m/s; 15 nos propulsores | 3,4 m/s |
+| Giro | 2,2 rad/s | 2,4 rad/s | 0,95 rad/s |
+| Patas | 6, em tripé | 4, em trote | 6, em tripé |
+
+Os botões do leve:
+
+| Botão | Leve |
+|---|---|
+| R2 / clique | arma leve |
+| Analógico até o fim / Shift / espaço | potência máxima (andando para a frente) |
+| □ / X | pancada |
+| △ / E | sair (por trás) |
+
+A tela mostra a barra do motor ao lado da vida: ela enche com a velocidade e fica laranja escrito "potência
+máxima" quando ele está no máximo.
+
+### 69.4 Os testes
+
+
+`--teste-andador` dá ANDADOR OK. As duas partes do leve foram refeitas, e os tempos delas agora são os do jogo, não
+os do relógio do Mac.
+
+- **O leve sozinho, fora da base:**
+  - andou 25,5 m em 4 s, a 7 m/s;
+  - no máximo, 24,5 m em 2 s, chegando a 13 m/s;
+  - as luzes da potência foram de 0,35 a 5,75 e voltaram a 0,35 quando ele soltou;
+  - virou 1,85 rad em 1 s;
+  - em 81 passos, os tripés sempre se revezaram;
+  - a IK chegou aos pés, e os pés cravados não escorregaram;
+  - parado, as seis patas voltaram ao descanso.
+- **O leve pilotado:**
+  - entrou por trás, e a traseira abriu e fechou;
+  - correu 17,8 m em 3 s;
+  - no máximo chegou a 13 m/s, com as luzes acesas, e voltou a 7 m/s quando ele soltou;
+  - parado, segurar o máximo não fez nada;
+  - pelos botões de verdade, W + Shift levou ao máximo;
+  - a arma leve deu 22 balas em 2,5 s (as contas davam 22) e matou 5 insetos;
+  - mirando de lado, a arma parou a 54°;
+  - mirando nas costas, um pouco do outro lado, ela ficou onde estava (a correção abaixo);
+  - saiu por trás, ejetou sem vida, e "tentar de novo" o devolveu inteiro à vaga.
+
+**Uma correção na torre,** que vale para o cerco ancorado e para o leve.
+
+- **O problema:** com a mira bem nas costas, o rumo pedido pulava de +180° para −180° a cada balanço. A torre
+  então trocava de lado no meio do caminho.
+- **Como apareceu:** numa rodada, a torre do cerco parou a 151° em vez de 155°.
+- **No leve seria pior:** o ponto cego dele é quase toda a traseira.
+- **A correção:** com a mira no ponto cego de trás, a arma fica no lado em que já está. Para ir ao outro lado, quem
+  mira passa pela frente.
+
+### 69.5 A build no PC
+
+Ele pediu "envia build pro pc. pode fechar e reabrir o jogo".
+
+- **O enxame:** a biblioteca Linux foi refeita no PC, porque o C++ ganhou o `empurrar` na §67.2. A nova tem o
+  `empurrar`.
+- **A build:** exportei a versão Linux no Mac e copiei para `~/Builds/relatorio-final/jogo-novo/`.
+- **A troca:**
+  - o jogo já estava fechado;
+  - o save foi copiado para `~/Builds/relatorio-final/save-20261205-202955`;
+  - a build foi para `~/Games/RelatorioFinal/`, e o md5 bate com o do Mac;
+  - reabri o jogo pela Steam.
+- **O que ela leva:** a §67 (a pancada, a metralhadora do cerco, o R1), a §68 (a ordem de compra) e esta §69 (o
+  leve aracnídeo).
+- **O teste no PC:** com o jogo aberto, `--teste-andador` rodou sem janela, com `nice -n 19` e `bwrap`, e deu
+  ANDADOR OK, com os mesmos números do leve no Mac. A pancada jogou 2 insetos para fora, então o `empurrar` da
+  biblioteca nova funciona no Linux.
+
+### 69.6 Escolhas minhas, para confirmar jogando
+
+- **O espaço também liga o máximo.** Ele escreveu "shift no teclado/espaço". No controle, isso põe o X no máximo
+  também, além do analógico até o fim.
+- **O máximo não gasta nada,** não tem carga e não empurra sem o analógico. Se ele quiser um limite, dá para voltar
+  com uma carga como a dos propulsores.
+- **Os números:** 7 m/s no normal e 13 no máximo, e o giro de 2,2 rad/s.
+- **As luzes** são laranja, da cor das faixas.
+- **A escalada** da folha não entrou: subir em muros e prédios é um trabalho à parte.
+
+### 69.7 Falta
+
+- **Jogar o leve no PC.** Fotos no Mac não saíram: a tela estava bloqueada.
+- **Comprar as máquinas** (a Etapa 4.1).
+
+## 70. A arma do leve no teto e os gatilhos do cerco trocados (2026-12-05)
+
+Ele pediu: "no mecha leve, coloca a arma na parte de cima e com giro 360 graus. no mecha cerco inverte os botoes que
+acionam a metralhadora e canhao (l2 e r2)".
+
+### 70.1 A arma do leve no teto
+
+- **O modelo:** a torre saiu do queixo e foi para o teto do tórax.
+  - Ela é um tambor claro com a faixa laranja, girando num anel escuro.
+  - Em cima dele fica o garfo que segura a arma, a 2 m do chão.
+  - A essa altura, o cano passa por cima das patas, da cabeça e da traseira em qualquer direção.
+  - `leve.glb` saiu com 29 peças e 13 mil faces.
+- **O que saiu do caminho:**
+  - A caixa do sensor do teto saiu. O sensor agora são o olho e duas lentes pequenas na cara.
+  - A antena foi para a ponta da traseira, longe do cano.
+- **No jogo:**
+  - A arma gira os 360°, a 4,5 rad/s: 180° em 0,7 s. O limite de 54° para cada lado acabou.
+  - Para os lados ela desce os mesmos 26° das outras máquinas. Para a frente e para trás desce só 17°, senão o
+    cano entraria na cabeça e na traseira. Entre os dois, o limite muda aos poucos.
+  - Ao entrar e ao sair, a arma volta para a frente, porque a traseira sobe por baixo dela.
+
+### 70.2 Os gatilhos do cerco
+
+No cerco, a metralhadora passou para o R2 e o canhão para o L2. Agora o R2 é a metralhadora nas três máquinas.
+
+| Botão | Leve | Andador | Cerco |
+|---|---|---|---|
+| R2 / clique | arma leve | metralhadoras (as duas) | metralhadora |
+| L2 / botão direito | — | — | canhão |
+| R1 / G | — | foguetes | morteiros (ancorado) |
+| X / espaço | potência máxima (com o W) | — | ancorar |
+| □ / X | pancada | pancada | pancada |
+| △ / E | sair | sair | sair |
+
+A dica dos botões na tela do cerco mudou junto.
+
+### 70.3 Os testes
+
+
+`--teste-andador` dá ANDADOR OK, e `--teste-jogo` e `--teste-etapa2` seguem OK.
+
+- **O leve:**
+  - mirando para trás, a arma do teto virou 179° em menos de 1,5 s, e o leve não virou junto;
+  - atirando para trás, ela matou 4 insetos;
+  - saindo com a arma virada para trás, ela voltou para a frente antes de a traseira subir;
+  - o resto segue igual: a arma leve deu 23 balas em 2,5 s (as contas davam 22), e no máximo ele chegou a 13 m/s,
+    com as luzes acesas.
+- **O cerco:** pelos botões de verdade, o R2 deu 9 balas sem disparar o canhão, e o L2 disparou o canhão sem dar
+  balas.
+- **A §69 tinha** um teste da arma do queixo no ponto cego de trás. Ele saiu: com 360° não há mais ponto cego. A
+  correção da torre na §69.4 segue valendo para o cerco ancorado.
+
+### 70.4 Escolhas minhas, para confirmar jogando
+
+- **A altura da arma,** a 2 m do chão. Mais baixa, o cano bateria nos joelhos e na traseira.
+- **Para a frente e para trás, ela desce menos (17°).** Insetos a menos de uns 6 m bem na frente ou bem atrás
+  ficam por baixo do tiro. Para isso há os pisões e a pancada.
+- **O sensor do teto saiu.** O sensor agora são as lentes da cara, e a bússola segue vendo mais.
+
+### 70.5 Falta
+
+- Jogar o leve e o cerco com os gatilhos novos. Esta mudança ainda não foi ao PC.

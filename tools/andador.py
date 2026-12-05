@@ -5,21 +5,25 @@
 # teve na §59 saiu na §60. O desenho é nosso: chapa clara com chanfro e painéis rebaixados, juntas escuras, faixas
 # laranja, listras de aviso e luzes azuis, como a base.
 #
-#   blender -b --factory-startup -P tools/andador.py -- exportar assets/armaduras [andador|cerco]
-#   blender -b --factory-startup -P tools/andador.py -- previa /caminho/folha.png [andador|cerco]
+# O leve (doc §69) é o "modelo leve aracnídeo" da segunda folha que ele mandou: o chassi em três segmentos, seis
+# patas de aranha em três partes (fêmur, tíbia e tarso com o espinho), a arma leve embaixo da cabeça e a traseira
+# (a porta) afilada, sem propulsores.
+#
+#   blender -b --factory-startup -P tools/andador.py -- exportar assets/armaduras [andador|cerco|leve]
+#   blender -b --factory-startup -P tools/andador.py -- previa /caminho/folha.png [andador|cerco|leve]
 #
 # Sai um .glb com uma malha por peça, cada uma com a origem na própria junta (o pivô), já na hierarquia em que o
 # jogo mexe:
 #   Casco                  o corpo (o chassi do andador; o casco de tanque do cerco)
 #     Porta                a dobradiça em cima: no andador, a capota da cápsula (abre para a frente); no cerco, a
-#                          escotilha de trás (abre para trás)
+#                          escotilha de trás (abre para trás); no leve, a traseira inteira (sobe por cima)
 #     Torre                gira em volta do anel (no andador, em cima do mastro)
 #       Arma_E, Arma_D     o andador: as metralhadoras (sobem e descem)
 #         Canos_E, Canos_D os seis canos, que giram no eixo
 #       Foguetes_E, _D     as caixas de foguetes
 #       Canhao             o cerco: o canhão (sobe e desce em volta do munhão)
-#       Arma_D             o cerco: a metralhadora do lado direito (sobe e desce; doc §67)
-#         Canos_D          os seis canos dela
+#       Arma_D             o cerco: a metralhadora do lado direito (sobe e desce; doc §67); o leve: a arma leve
+#         Canos_D          os seis canos dela (no leve, o cano só)
 #     Morteiros            o cerco: o caixote dos seis morteiros (levanta em volta da dobradiça de trás)
 #     Quadril_XX           gira a pata em volta do eixo vertical (XX: FE, FD, ME, MD, TE, TD: frente/meio/trás,
 #                          esquerda/direita)
@@ -27,7 +31,8 @@
 #         Canela_XX        o joelho
 #           Pe_XX          o tornozelo
 # Coordenadas da Godot (y para cima, a frente em -Z, a direita em +X). Materiais por nome (o jogo troca pelos dele):
-# casco, escuro, laranja, metal, listras, luz_azul, luz_fogo, dentro, borracha.
+# casco, escuro, laranja, metal, listras, luz_azul, luz_fogo, dentro, borracha, luz_potencia (as luzes que o jogo
+# acende com o motor do leve no máximo).
 import math
 import os
 import sys
@@ -50,8 +55,8 @@ R = math.radians
 
 # Godot (x, y, z) -> Blender (x, -z, y)
 G2B = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
-MATS = ["casco", "escuro", "laranja", "metal", "listras", "luz_azul", "luz_fogo", "dentro", "borracha"]
-CASCO, ESCURO, LARANJA, METAL, LISTRAS, AZUL, FOGO, DENTRO, BORRACHA = range(9)
+MATS = ["casco", "escuro", "laranja", "metal", "listras", "luz_azul", "luz_fogo", "dentro", "borracha", "luz_potencia"]
+CASCO, ESCURO, LARANJA, METAL, LISTRAS, AZUL, FOGO, DENTRO, BORRACHA, POTENCIA = range(10)
 CORES = {
     "casco": ((0.8, 0.79, 0.75), 0.35, 0.55, 0.0),
     "escuro": ((0.2, 0.2, 0.21), 0.6, 0.45, 0.0),
@@ -62,6 +67,7 @@ CORES = {
     "luz_fogo": ((1.0, 0.45, 0.15), 0.0, 0.4, 4.0),
     "dentro": ((0.04, 0.05, 0.06), 0.2, 0.9, 0.0),
     "borracha": ((0.08, 0.08, 0.08), 0.0, 0.95, 0.0),
+    "luz_potencia": ((1.0, 0.55, 0.15), 0.0, 0.4, 2.0),
 }
 
 UP = Vector((0, 1, 0))
@@ -215,6 +221,11 @@ TIPOS = {
         hull_y=1.4, esc_c=(0.0, 1.42, 1.85), esc=(0.8, 0.9),
         quadril=(1.03, 1.45), patas=(("F", -1.25, 45.0), ("M", 0.0, 0.0), ("T", 1.25, 45.0)),
         joelho=(0.95, 2.08), tornozelo=(1.48, 0.42), grossa=1.15),
+    # o leve aracnídeo (doc §69): seis patas finas de aranha, o joelho acima do casco e o tarso até o chão
+    "leve": dict(
+        hull_y=1.3,
+        quadril=(0.42, 1.0), patas=(("F", -0.6, 38.0), ("M", 0.0, 0.0), ("T", 0.6, 38.0)),
+        joelho=(0.8, 1.95), tornozelo=(1.5, 0.55), grossa=0.55),
 }
 CFG = TIPOS[TIPO]
 G = CFG["grossa"]
@@ -226,6 +237,8 @@ if TIPO == "cerco":
     ESC_C = V(*CFG["esc_c"])  # o meio da escotilha, na face de trás
     ESC = CFG["esc"]
     TORRE = V(0, YT + 0.08, -0.25)  # a torre baixa
+elif TIPO == "leve":
+    TORRE = V(0, 1.7, -0.1)  # a torre do teto, em cima do tórax: a arma leve gira nela os 360° (doc §70)
 else:
     TORRE = V(0, 2.25, -0.15)  # a torre do C, desenhada onde era (sobe para o mastro com `TORRE_SOBE`)
 TORRE_SOBE = V(0, 0.15, 0.15)
@@ -721,6 +734,159 @@ def fazer_foguetes(pf, s):
 
 
 
+# ---------------------------------------------------------------- o leve aracnídeo (doc §69)
+# A segunda folha dele: o chassi ultracompacto em três segmentos com as juntas escuras entre eles (a cabeça com a cara
+# na moldura laranja e o olho do sensor; o tórax com a torre da arma leve no teto, que gira os 360° (doc §70); a
+# traseira afilada, sem propulsores, com a antena), em cima de seis patas de aranha. Cada pata tem três partes, como a de um inseto: o fêmur sobe até o
+# joelho alto, a tíbia desce e o tarso termina num espinho laranja no chão. A traseira é a porta: sobe por cima, e o
+# robô entra por trás. As luzes da potência (`luz_potencia`: as faixas dos lados e os joelhos) o jogo acende com o
+# motor no máximo.
+LEVE_SECAO = ((0.3, 0.95), (0.52, 1.1), (0.52, 1.5), (0.3, 1.68))  # (meia largura, altura) de cada quina, de baixo para cima
+LEVE_Y = 1.3  # o meio da seção: a cabeça e a traseira afinam em volta dele
+LEVE_DOBRA = V(0, 1.69, 0.48)  # a dobradiça da traseira (a porta), em cima, na frente dela
+LEVE_ARMA = V(0, 1.97, -0.1)  # o munhão da arma leve, no garfo da torre do teto (alto: o cano passa por cima de tudo)
+LEVE_CANO = V(0, 1.97, -0.32)  # o pivô do cano (a boca fica 0,58 m à frente)
+LEVE_TARSO = 0.22  # o espinho fica isto além do tornozelo, para fora, no chão
+
+
+def _secao(z, k=1.0, dy=0.0):
+    """Os oito pontos da seção do leve em `z`, encolhida `k` em volta do meio e erguida `dy`."""
+    pts = []
+    for x, y in LEVE_SECAO:
+        for s in (-1, 1):
+            pts.append(V(s * x * k, LEVE_Y + (y - LEVE_Y) * k + dy, z))
+    return pts
+
+
+def fazer_casco_leve(pc):
+    # a cabeça, afinando para a cara
+    casca(pc, _secao(-0.62) + _secao(-1.0, 0.9) + _secao(-1.2, 0.64, -0.03), CASCO, 0.025, 0.025, area=0.03)
+    # a cara: a moldura laranja, o visor escuro e o olho do sensor embaixo
+    casca(pc, _secao(-1.15, 0.72, -0.025) + _secao(-1.212, 0.62, -0.03), LARANJA, 0.012)
+    casca(pc, _secao(-1.205, 0.5, -0.01) + _secao(-1.22, 0.47, -0.01), ESCURO, 0.008)
+    cilindro(pc, V(0, 1.14, -1.2), V(0, 1.14, -1.235), 0.07, ESCURO, 18, 0.006)
+    cilindro(pc, V(0, 1.14, -1.23), V(0, 1.14, -1.242), 0.05, FOGO, 18)
+    for s in (-1, 1):  # as quinas laranja da cara, como na folha
+        caixa(pc, V(s * 0.3, 1.13, -1.1), V(0.04, 0.04, 0.2), LARANJA, 0.008, (0, -s * 0.5, 0))
+    # as juntas escuras entre os segmentos
+    casca(pc, _secao(-0.64, 0.93) + _secao(-0.54, 0.93), ESCURO, 0.015)
+    casca(pc, _secao(0.4, 0.93) + _secao(0.48, 0.93), ESCURO, 0.015)
+    # o tórax
+    casca(pc, _secao(-0.55) + _secao(-0.3, 1.04) + _secao(0.18, 1.04) + _secao(0.41), CASCO, 0.025, 0.03, area=0.04)
+    for s in (-1, 1):
+        caixa(pc, V(s * 0.545, 1.4, -0.06), V(0.02, 0.05, 0.78), LARANJA, 0.006)  # a faixa laranja
+        caixa(pc, V(s * 0.545, 1.2, -0.06), V(0.02, 0.028, 0.7), POTENCIA, 0.004)  # a luz da potência
+        caixa(pc, V(s * 0.47, 1.2, -1.0), V(0.02, 0.024, 0.22), POTENCIA, 0.004, (0, -s * 0.33, 0))  # e na cabeça
+        for k in range(3):  # as frestas de cima, na frente do tórax
+            caixa(pc, V(s * 0.4, 1.66, -0.42 + k * 0.08), V(0.1, 0.02, 0.035), ESCURO, 0.005, (0, 0, s * 0.68))
+    # o sensor da cabeça: as duas lentes pequenas dos lados do olho, na cara
+    for s in (-1, 1):
+        cilindro(pc, V(s * 0.15, 1.18, -1.2), V(s * 0.15, 1.18, -1.232), 0.035, ESCURO, 14, 0.004)
+        cilindro(pc, V(s * 0.15, 1.18, -1.228), V(s * 0.15, 1.18, -1.238), 0.024, FOGO, 12)
+    # o escuro de dentro, atrás da traseira (aparece com ela aberta)
+    caixa(pc, V(0, 1.3, 0.485), V(0.62, 0.44, 0.01), DENTRO, 0.004)
+    # a barriga escura, as casas dos seis quadris e o anel do queixo
+    caixa(pc, V(0, 0.93, -0.05), V(0.62, 0.08, 1.05), ESCURO, 0.02)
+    qx, qy = CFG["quadril"]
+    for s in (-1, 1):
+        for _, z, _ in CFG["patas"]:
+            cilindro(pc, V(s * qx, qy - 0.1, z), V(s * qx, qy + 0.1, z), 0.1, ESCURO, 20, 0.012)
+            cilindro(pc, V(s * qx, qy - 0.12, z), V(s * qx, qy - 0.1, z), 0.065, LARANJA, 16, 0.005)
+    # o anel da torre no teto do tórax
+    cilindro(pc, TORRE + V(0, -0.02, 0), TORRE + V(0, 0.03, 0), 0.24, ESCURO, 28, 0.01)
+
+
+def fazer_porta_leve(pp):
+    """A traseira afilada, com a ponta escura e a fresta: sobe por cima na dobradiça da frente dela."""
+    casca(pp, _secao(0.49, 0.98) + _secao(0.88, 0.84, 0.03) + _secao(1.26, 0.42, 0.08), CASCO, 0.025, 0.025, area=0.03)
+    casca(pp, _secao(1.2, 0.48, 0.075) + _secao(1.31, 0.34, 0.08), ESCURO, 0.012)
+    caixa(pp, V(0, 1.4, 1.315), V(0.16, 0.03, 0.01), DENTRO, 0.003)
+    # a faixa laranja dos lados, acompanhando o afilado
+    for s in (-1, 1):
+        a = V(s * 0.505, 1.42, 0.52)
+        b = V(s * 0.25, 1.46, 1.2)
+        d = b - a
+        caixa(pp, (a + b) * 0.5 + V(s * 0.012, 0, 0), V(0.02, 0.045, d.length), LARANJA, 0.006, (0, math.atan2(d.x, d.z), 0))
+    cilindro(pp, LEVE_DOBRA + V(-0.26, 0, 0), LEVE_DOBRA + V(0.26, 0, 0), 0.026, ESCURO, 12, 0.004)
+    # a antena, na ponta da traseira (longe do cano, que gira por cima)
+    cilindro(pp, V(0.16, 1.56, 1.08), V(0.16, 1.62, 1.08), 0.028, ESCURO, 10, 0.004)
+    cilindro(pp, V(0.16, 1.62, 1.08), V(0.19, 2.1, 1.18), 0.009, METAL, 8)
+    esfera(pp, V(0.19, 2.11, 1.18), 0.02, FOGO, 10)
+
+
+def fazer_torre_leve(pt):
+    """A torre do teto: o tambor que gira no anel, a faixa laranja e o garfo que segura a arma leve pelo munhão."""
+    t = TORRE
+    cilindro(pt, t + V(0, 0.03, 0), t + V(0, 0.1, 0), 0.21, CASCO, 28, 0.015)
+    cilindro(pt, t + V(0, 0.055, 0), t + V(0, 0.075, 0), 0.215, LARANJA, 28, 0.004)
+    cilindro(pt, t + V(0, 0.1, 0), t + V(0, 0.12, 0), 0.15, ESCURO, 24, 0.008)
+    for s in (-1, 1):
+        caixa(pt, V(s * 0.105, (t.y + 0.1 + LEVE_ARMA.y + 0.05) * 0.5, LEVE_ARMA.z), V(0.03, LEVE_ARMA.y + 0.05 - t.y - 0.1, 0.17), ESCURO, 0.01)
+
+
+def fazer_arma_leve(pa):
+    c = LEVE_ARMA
+    cilindro(pa, c + V(-0.12, 0, 0), c + V(0.12, 0, 0), 0.032, METAL, 12)  # o munhão
+    caixa(pa, c + V(0, 0, -0.06), V(0.13, 0.13, 0.38), ESCURO, 0.018)
+    caixa(pa, c + V(0, 0, -0.12), V(0.135, 0.135, 0.05), LARANJA, 0.008)
+    caixa(pa, c + V(0, 0.09, -0.08), V(0.05, 0.05, 0.2), METAL, 0.01)  # a luneta
+    cilindro(pa, c + V(0, 0.09, -0.185), c + V(0, 0.09, -0.19), 0.02, FOGO, 10)
+    caixa(pa, c + V(0, -0.11, 0.0), V(0.07, 0.12, 0.1), METAL, 0.01, (0.25, 0, 0))  # o carregador
+
+
+def fazer_cano_leve(pc):
+    c = LEVE_CANO
+    cilindro(pc, c, c + V(0, 0, -0.58), 0.024, METAL, 12)
+    cilindro(pc, c, c + V(0, 0, -0.22), 0.04, ESCURO, 14, 0.004)  # a capa
+    cilindro(pc, c + V(0, 0, -0.5), c + V(0, 0, -0.58), 0.04, ESCURO, 14, 0.004)  # o freio de boca
+
+
+# as patas de aranha: o toco da coxa (no quadril), o fêmur, a tíbia e o tarso com o espinho
+def fazer_quadril_leve(pq, sx, zq, ang):
+    H, J, K, A, d, lado = pata(sx, zq, ang)
+    viga(pq, H, J + d * 0.02, (0.12, 0.14), (0.11, 0.13), ESCURO, lado, 0.02)
+    cilindro(pq, J - lado * 0.1, J + lado * 0.1, 0.095, METAL, 22, 0.012)
+    cilindro(pq, J - lado * 0.115, J + lado * 0.115, 0.05, LARANJA, 16, 0.006)
+
+
+def fazer_coxa_leve(pc, sx, zq, ang):
+    """O fêmur: sobe do quadril até o joelho alto."""
+    H, J, K, A, d, lado = pata(sx, zq, ang)
+    u = (K - J).normalized()
+    n = _cima(J, K, lado)
+    viga(pc, J + u * 0.07, K - u * 0.07, (0.14, 0.19), (0.12, 0.16), CASCO, lado, 0.02, 0.015)
+    viga(pc, J.lerp(K, 0.52), J.lerp(K, 0.64), (0.145, 0.18), (0.14, 0.17), LARANJA, lado, 0.008)
+    viga(pc, J.lerp(K, 0.14) - n * 0.085, J.lerp(K, 0.86) - n * 0.07, (0.08, 0.03), (0.07, 0.03), ESCURO, lado, 0.008)
+
+
+def fazer_canela_leve(pc, sx, zq, ang):
+    """A tíbia: o joelho redondo (com a luz da potência dos dois lados) e a perna descendo, com os dentes por
+    dentro, como na folha."""
+    H, J, K, A, d, lado = pata(sx, zq, ang)
+    u = (A - K).normalized()
+    fora = (d - u * d.dot(u)).normalized()
+    cilindro(pc, K - lado * 0.1, K + lado * 0.1, 0.125, METAL, 26, 0.015)
+    cilindro(pc, K - lado * 0.112, K + lado * 0.112, 0.075, ESCURO, 20, 0.008)
+    for s in (-1, 1):
+        cilindro(pc, K + lado * s * 0.11, K + lado * s * 0.122, 0.038, POTENCIA, 14)
+    viga(pc, K + u * 0.1, A - u * 0.06, (0.14, 0.19), (0.1, 0.13), CASCO, lado, 0.02, 0.015)
+    viga(pc, K.lerp(A, 0.2), K.lerp(A, 0.3), (0.145, 0.18), (0.14, 0.17), LARANJA, lado, 0.008)
+    for k in range(5):  # os dentes por dentro
+        c = K.lerp(A, 0.45 + k * 0.1) - fora * 0.075
+        caixa(pc, c, V(0.05, 0.04, 0.04), ESCURO, 0.006)
+
+
+def fazer_pe_leve(pp, sx, zq, ang):
+    """O tarso: a junta do tornozelo e a ponta descendo para fora até o espinho laranja no chão."""
+    H, J, K, A, d, lado = pata(sx, zq, ang)
+    T = V(A.x + d.x * LEVE_TARSO, 0.0, A.z + d.z * LEVE_TARSO)
+    u = (T - A).normalized()
+    cilindro(pp, A - lado * 0.08, A + lado * 0.08, 0.075, METAL, 20, 0.01)
+    cilindro(pp, A - lado * 0.092, A + lado * 0.092, 0.042, ESCURO, 14)
+    viga(pp, A + u * 0.05, T - u * 0.17, (0.1, 0.12), (0.07, 0.085), CASCO, lado, 0.015)
+    cilindro(pp, T - u * 0.19, T, 0.045, LARANJA, 12, r2=0.0)
+
+
 # ---------------------------------------------------------------- montar e exportar
 _mats = {}
 
@@ -781,6 +947,16 @@ def construir():
         for pc in alto:
             pc.mover(TORRE_SOBE)
         pecas += [porta] + alto[1:]
+    elif TIPO == "leve":
+        fazer_casco_leve(casco)
+        porta = Peca("Porta", LEVE_DOBRA, casco)
+        fazer_porta_leve(porta)
+        fazer_torre_leve(torre)
+        arma = Peca("Arma_D", LEVE_ARMA, torre)
+        fazer_arma_leve(arma)
+        cano = Peca("Canos_D", LEVE_CANO, arma)
+        fazer_cano_leve(cano)
+        pecas += [porta, arma, cano]
     else:
         fazer_casco(casco)
         porta = Peca("Porta", V(0, ESC_C.y + ESC[1] * 0.5 + 0.04, ESC_C.z + 0.05), casco)
@@ -799,14 +975,15 @@ def construir():
         pecas += [porta, canhao, mort, arma, canos]
     for nome, sx, zq, ang in quadris():
         H, J, K, A, d, lado = pata(sx, zq, ang)
+        leve = TIPO == "leve"
         q = Peca("Quadril_" + nome, H, casco)
-        fazer_quadril(q, sx, zq, ang)
+        (fazer_quadril_leve if leve else fazer_quadril)(q, sx, zq, ang)
         c = Peca("Coxa_" + nome, J, q)
-        fazer_coxa(c, sx, zq, ang)
+        (fazer_coxa_leve if leve else fazer_coxa)(c, sx, zq, ang)
         k = Peca("Canela_" + nome, K, c)
-        fazer_canela(k, sx, zq, ang)
+        (fazer_canela_leve if leve else fazer_canela)(k, sx, zq, ang)
         p = Peca("Pe_" + nome, A, k)
-        fazer_pe(p, sx, zq, ang)
+        (fazer_pe_leve if leve else fazer_pe)(p, sx, zq, ang)
         pecas += [q, c, k, p]
     obs = {}
     for pc in pecas:
@@ -902,6 +1079,8 @@ def previa():
               ("costas", V(6.0, 3.6, 8.5), V(0, 1.4, 0), 40),
               ("lado", V(-11.5, 1.6, 0.4), V(0, 1.6, 0), 40),
               ("perto", V(-2.6, 3.4, -4.2), V(0, 2.4, -0.6), 30)]
+    if TIPO == "leve":
+        vistas[3] = ("perto", V(-2.3, 2.2, -3.4), V(0, 1.2, -0.6), 32)
     linhas = []
     for nome, de, para, lente in vistas:
         cam.location = G2B @ de
