@@ -8,6 +8,11 @@ const PASTA := "res://assets/sons/%s.wav"
 static var _cache := {}
 ## Para os testes: quantas vezes cada toque saiu.
 static var contagem := {}
+## Quantos de um grupo (o nome sem o "_N" da variação) podem soar juntos: numa horda, dezenas de torres e de
+## mortes por segundo; acima disso o toque novo não sai (a mistura não fica um chiado só).
+const LIMITE := {"metralha": 7, "capsula": 6, "carne": 6, "inseto_morre": 7, "inseto_grito": 2, "mordida": 6,
+		"laser_rajada": 5, "canhao_tiro": 4, "chama": 4, "missil_sai": 4}
+static var _soando := {}
 
 
 static func stream(nome: String) -> AudioStream:
@@ -36,6 +41,12 @@ static func toque3d(pai: Node, nome: String, onde: Vector3, db := 0.0, cheio := 
 	contagem[nome] = int(contagem.get(nome, 0)) + 1
 	if pai == null or not pai.is_inside_tree() or not onde.is_finite():
 		return null
+	var g := grupo(nome)
+	var n := int(_soando.get(g, 0))
+	if LIMITE.has(g):
+		if n >= int(LIMITE[g]):
+			return null
+		_soando[g] = n + 1
 	var p := AudioStreamPlayer3D.new()
 	p.stream = stream(nome)
 	p.volume_db = db
@@ -47,7 +58,15 @@ static func toque3d(pai: Node, nome: String, onde: Vector3, db := 0.0, cheio := 
 	p.global_position = onde
 	p.play()
 	p.finished.connect(p.queue_free)
+	if LIMITE.has(g):
+		p.tree_exiting.connect(func() -> void: _soando[g] = maxi(0, int(_soando.get(g, 1)) - 1))
 	return p
+
+
+## O grupo de um som: "metralha_2" é "metralha".
+static func grupo(nome: String) -> String:
+	var k := nome.rfind("_")
+	return nome.substr(0, k) if k > 0 and nome.substr(k + 1).is_valid_int() else nome
 
 
 ## Laço preso a um nó (anda com ele). Começa num ponto sorteado, para duas máquinas iguais não soarem coladas.

@@ -63,6 +63,14 @@ pede resposta está na §24.
 40. As bolas brancas e a escolha do planeta
 41. Etapa 3: a tropa
 42. A tela da fábrica, mais visual
+43. Etapa 4: os rascunhos do andador pesado
+44. O andador escolhido: o C, com 3 m
+45. O C trabalhado: o andador no Blender
+46. Como o robô cabe no andador: sentado ou deitado
+47. O andar das quatro patas
+48. Os sons, a música e as cápsulas das torres
+49. O impacto visceral dos tiros
+50. O andador pilotável
 
 ---
 
@@ -2528,3 +2536,501 @@ Feito em `TelaFabrica`, no mesmo jeito das cartas do drone (§33):
 Conferido: `TROPA OK` e `ETAPA2 OK` (as duas usam o terminal); fotos `etapa3_terminal` e
 `etapa3_terminal_comeco` (o começo do jogo: chama e antiaéreo trancados, teto 8, o pesado sem biomassa). A build
 foi para o PC com o jogo fechado (o usuário autorizou fechar).
+
+
+## 43. Etapa 4: os rascunhos do andador pesado (2026-12-04)
+
+O usuário pediu: "commit, push e faz rascunho da armadura da proxima etapa". A Etapa 3 foi para o commit 0d57fe3.
+Os rascunhos ficam em `RascunhoArmadura`, com as fotos de `godot --path . -- --foto-armadura` (`FotoArmadura`) em
+`tools/capturas/armadura_*.png` e a folha `armadura_folha.png`.
+
+- **De onde vem o modelo:** feito por nós, como o GDD previa (§7). Os modelos da pasta `bibliotecas` ficaram de fora:
+  - o pack da Quaternius (CC0) tem mechs magros e de outro jeito, nada de "pesado";
+  - o `Mech_00` deixa usar em jogo, mas proíbe redistribuir o arquivo, e o repositório é público.
+- **O que as três formas têm em comum:**
+  - uns 6 m de altura, contra os 1,2 m do robô;
+  - a metralhadora giratória e a caixa de foguetes (§7);
+  - a escotilha nas costas, aberta para cima, com o berço do robô dentro;
+  - a pintura da base: chapa clara com juntas, juntas escuras, laranja, listras de aviso e luzes azuis.
+  - São peças paradas (caixas chanfradas e cilindros, como os prédios), sem esqueleto nem animação.
+- **As três formas:**
+  - **A · Bípede:** pernas de joelho invertido, a cabine em caixa com a frente em cunha. A metralhadora fica embaixo
+    do lado direito, e os foguetes no ombro esquerdo. É a mais alta e a mais estreita.
+  - **B · Gorila:** curvado para a frente, com pernas curtas e grossas e pés redondos de pisar. O braço direito é a
+    metralhadora e o esquerdo é um punho quase no chão (para um golpe). Os foguetes vão em cima do ombro.
+  - **C · Quatro patas:** um tanque que anda. O casco é baixo, com quatro patas abertas, e a torre em cima leva duas
+    metralhadoras e duas caixas de foguetes. É a mais larga e a mais estável, uma "torre que anda".
+- **Como o robô entra:** pelas costas, como diz a §7. No rascunho a escotilha fica a 3 a 4 m do chão e o robô sobe
+  voando. A outra saída é a armadura se abaixar para ele entrar.
+
+### 43.1 Falta
+
+- O usuário escolher a forma (ou misturar). Depois vêm o esqueleto, o andar, entrar e ejetar, a luta, a sucata e
+  o conserto.
+
+
+## 44. O andador escolhido: o C, com 3 m (2026-12-04)
+
+O usuário viu a folha da §43: "gostei do c. mas parece que o tamanho está muito desproporcional em comparação com o
+nosso robo e os inimigos. acho que 3m estaria bom".
+
+- **O C com 3 m** (`RascunhoArmadura` "quatro3"): não é o de 6 m encolhido pela metade, porque aí o robô não
+  caberia. O casco tem 1,25 m de alto e a escotilha de trás tem 0,82 × 1,05 m: o robô de 1,2 m entra um pouco
+  agachado, e a soleira fica a 1 m do chão.
+  - A barriga fica a 0,65 m do chão, e as patas abrem até uns 4 × 3,4 m.
+  - A torre leva as duas metralhadoras e as duas caixas de foguetes, em 55% do tamanho de antes.
+  - A torre vai até 2,9 m, e a antena até 3,35 m.
+- **A escala, nas fotos** (`--foto-armadura`, agora só o C): o robô, um corredor, um couraçado e um saltador ficam
+  em linha com ele. A foto de frente usa lente fechada, para a perspectiva não enganar. Os insetos são de verdade,
+  do enxame, parados no lugar (o tempo quase parado; o tempo zero gerava conta inválida na física).
+  - O corredor, com as patas, passa de 2 m. O couraçado é tão comprido quanto o C. O robô bate na metade do casco.
+  - A primeira foto põe o C de 6 m ao lado, para comparar.
+
+### 44.1 Falta
+
+- O usuário aprovar o tamanho. Depois vêm o hangar, o esqueleto e o andar das quatro patas, entrar e ejetar, as
+  armas, a sucata e o conserto.
+
+
+## 45. O C trabalhado: o andador no Blender (2026-12-04)
+
+O usuário pediu: "cria uma versao mais trabalhada do robo c". O tamanho de 3 m da §44 ficou valendo.
+
+- **Feito no Blender, como os insetos:** `tools/andador.py` monta o andador em código e exporta
+  `assets/armaduras/andador.glb`, com 25 peças e uns 16,5 mil triângulos.
+  - Para o jogo: `blender -b --factory-startup -P tools/andador.py -- exportar assets/armaduras`.
+  - Para ver a forma antes, em quatro vistas com o robô ao lado: `... -- previa /caminho/folha.png`.
+  - As medidas são as do rascunho "quatro3" (casco, escotilha, torre, quadris, joelhos e pés no mesmo lugar). Assim
+    a escala que o usuário aprovou não muda.
+- **O que ganhou de detalhe:**
+  - **O casco:** a frente inclinada, o para-choque de empurrar com listras, as saias dos lados com a faixa laranja e
+    os rebites, dois faróis azuis no peito, as luzes de trás, alças, duas chaminés com escudo de calor e a grade do
+    motor. As caixas dos quadris ficam nos cantos, com a tampa laranja.
+  - **A escotilha de trás:** a moldura listrada, a escadinha embaixo e, lá dentro, o encosto do berço e duas
+    telinhas. A porta tem janelinha e alça, e abre para cima como uma asa: o robô entra embaixo dela.
+  - **A torre:** é chanfrada, com a viseira azul, o escudo entre as armas, o olho de cima, a escotilha de cima, a
+    antena, três lança-fumaça de cada lado e um baú atrás.
+  - **As armas:** cada metralhadora tem seis canos com anéis, e cada caixa de foguetes tem seis bocas com as pontas
+    laranja.
+  - **As patas:** o quadril gira, a coxa tem um pistão embaixo, e a canela leva o amortecedor de mola. O pé é largo,
+    de borracha, com três garras.
+- **Pronto para mexer:** cada peça tem a origem na própria junta e vem na hierarquia certa:
+  - o casco leva a porta, a torre e os quatro quadris;
+  - a torre leva as armas (cada uma com os canos, que giram) e as caixas de foguetes;
+  - cada pata desce do quadril para a coxa, a canela e o pé.
+
+  O `Andador` (`scripts/jogo/andador.gd`) acha essas juntas pelo nome (`quadris`, `coxas`, `canelas`, `pes`,
+  `armas`, `canos`) e já tem `abrir(quanto)` para a escotilha e `mirar(rumo, pitch)` para a torre. O andar das
+  patas vem depois.
+- **O acabamento é o da base:** o jogo troca os materiais do Blender pelos dele, pelo nome (casco, escuro, laranja,
+  metal, listras, luzes, dentro, borracha).
+  - A chapa da base desenha as juntas e a poeira no espaço do mundo. Numa peça que gira, elas escorregariam. Por
+    isso o corpo da chapa foi para `chapa.gdshaderinc`: `chapa.gdshader` (os prédios, igual a antes) e
+    `chapa_maquina.gdshader` (o andador) usam o mesmo código.
+  - Na máquina, as juntas e a poeira ficam onde a peça está com a máquina parada, porque cada peça manda a sua
+    posição (`repouso`). Assim elas grudam na peça quando a pata anda.
+  - As coxas e canelas vão sem juntas de placa, porque as linhas cortariam essas vigas tortas de viés. O casco leva
+    pouca poeira, porque as manchas do ruído são do tamanho de um prédio e, num casco de 2 m, pareceriam
+    camuflagem.
+- **As fotos** (`--foto-armadura`):
+  - a versão nova ao lado do rascunho;
+  - de frente, com o robô e os insetos parados em linha;
+  - de trás, com a escotilha aberta e outro robô entrando;
+  - de perto, a escotilha e a torre;
+  - do alto.
+
+  As manchas escuras no teto do casco são a sombra da torre e das metralhadoras. Sem as sombras do sol, elas somem.
+
+### 45.1 Falta
+
+- O usuário aprovar o visual. Depois vêm:
+  - o hangar;
+  - o andar das quatro patas (o pé fica no chão enquanto o corpo passa, uma pata de cada vez ou em diagonal);
+  - entrar e ejetar;
+  - as armas atirando (os canos girando);
+  - a sucata e o conserto.
+
+
+## 46. Como o robô cabe no andador: sentado ou deitado (2026-12-04)
+
+O usuário viu a escotilha da §45, com o robô de pé batendo a cabeça na porta, e disse: "o nosso robo pode se
+encolher pra caber no robo, ou deitar". O andador não muda de tamanho. Quem se ajeita é o robô.
+
+- **Para entrar:** o robô tem 1,2 m e a escotilha tem 1,05 m. Ele entra abaixado (a postura "abaixado" do
+  jogador) e passa por baixo da porta aberta.
+- **As posturas novas** (`TropaVisual.posar`, com as juntas em `POSTURAS` pelo `sobrepor` do `ArmaduraVisual`):
+  - **"sentado":** as pernas esticadas à frente, como nos móveis do Fagulha, e as mãos nos comandos. Fica com uns
+    0,8 m de altura.
+  - **"deitado":** reto, com os braços ao longo do corpo. Quem deita é o nó: de costas, a cabeça para a frente.
+  - `assentar(y)` põe o ponto mais baixo do corpo na altura `y`, para ele sentar ou deitar em cima de alguma
+    coisa.
+  - A primeira tentativa foi "encolhido", com os joelhos no peito e os braços nas canelas. Com a cabeça grande do
+    robô, parecia ajoelhado e curvado para a frente, então saiu.
+- **As duas cabines, nas fotos em corte** (`--foto-armadura`, as duas últimas): o lado esquerdo do casco some
+  (`Andador.cortar`, um plano no `chapa_maquina.gdshader`), e dá para ver a cabine por dentro.
+  - **Sentado:** um berço com assento comprido e encosto inclinado. Na frente ficam o painel com duas telas e o
+    manche.
+  - **Deitado:** um catre de comprido com apoio para a cabeça na frente, e a tela no teto, em cima do rosto.
+- **O que muda conforme a escolha:**
+  - Sentado, a cabine precisa da altura que o casco já tem, que é 1,05 m por dentro.
+  - Deitado, o robô ocupa só uns 0,4 m de altura. O casco poderia ficar mais baixo e mais comprido, mais
+    parecido com um tanque. Essa mudança ainda não foi feita.
+- As luzes do andador passaram a usar a chapa com brilho, no lugar do material simples. Assim elas também somem
+  no corte.
+
+### 46.1 A escolha: sentado (2026-12-05)
+
+O usuário escolheu **sentado**. O casco fica como está, com 1,05 m por dentro. O robô entra abaixado, senta no
+berço com as pernas esticadas à frente e pega o manche, de frente para as duas telas. A parte de dentro da
+escotilha (o encosto do berço e as telinhas dos lados) já combina com isso.
+
+Falta: o hangar, o andar das quatro patas, entrar e ejetar (a animação de abaixar, entrar e sentar), as armas, a
+sucata e o conserto.
+
+
+## 47. O andar das quatro patas (2026-12-05)
+
+Com a cabine escolhida (§46.1), o andador ganhou o andar. Ele ainda não tem piloto: quem anda com ele são a
+bateria e o vídeo.
+
+- **Como um tanque, pesado** (`Andador.comando`: x vira, y vai para a frente ou para trás):
+  - anda até 3,4 m/s para a frente e 1,6 m/s de ré. O robô anda a 3 m/s e corre a 9 m/s;
+  - vira a 0,95 rad/s, parado ou andando;
+  - acelera e vira devagar, como coisa pesada.
+- **As patas andam em diagonal, duas de cada vez** (FE com TD, FD com TE):
+  - cada pé fica cravado no chão enquanto o corpo passa;
+  - quando fica 18 cm para trás de onde deveria estar, sobe num arco de 32 cm e cai adiante, no lugar de
+    descanso mais meio passo (pelo andar e pelo giro);
+  - a passada é mais curta quando ele anda depressa (0,42 s a toda, 0,62 s devagar);
+  - parado, ainda acerta os pés que ficaram a mais de 6 cm do descanso;
+  - cada pé que chega ao chão avisa (`pisou`), para a poeira, o som e o pisão nos insetos que vêm depois.
+- **Cada pata se dobra até o pé:** a IK tem duas juntas. O quadril gira para o lado do pé, e a coxa e a canela
+  dobram no plano da pata, com o joelho para cima. O pé fica nivelado com o casco.
+  - Para isso, o tornozelo do modelo foi para o mesmo plano do quadril e do joelho (`tools/andador.py`). Ele mexeu
+    uns 9 cm e ninguém nota.
+  - Virando parado, a reta entre a saída e a chegada do pé cortava a curva por dentro, e a pata não dobrava
+    tanto. No ar, o pé não chega mais perto que 1,15 m do quadril.
+- **O casco acompanha o chão:**
+  - a altura vem da média dos quatro pés, e a inclinação vem da frente contra trás e da esquerda contra a direita;
+  - ele afunda 5 cm a cada passada e abaixa o nariz um pouco quando anda para a frente.
+- **A bateria** (`--teste-andador`, sem janela): um caminho reto, virando andando, virando parado, de ré e
+  parando. Ela confere, a cada quadro:
+  - a IK fecha. O erro deu 0,000 m;
+  - o pé cravado não escorrega e nenhum pé afunda no chão;
+  - as diagonais se revezam, sem nenhuma repetida;
+  - ele anda 25 m em 8 s;
+  - parado, os quatro pés voltam ao descanso.
+- **As fotos e o vídeo:**
+  - `--foto-andador`: seis quadros de uma passada de lado, de frente, virando e de cima, na folha
+    andador_folha.png.
+  - `--video-andador`, com o Movie Maker da Godot: uns 12 s com a câmera seguindo. Os quadros viram uma WebP
+    animada com o `img2webp`. O comando está no começo de `teste_andador.gd`.
+- As fotos dele parado e em corte (`--foto-armadura`) continuam iguais: ele crava os pés no primeiro quadro e
+  fica parado.
+
+### 47.1 Falta
+
+- o hangar;
+- entrar e ejetar (abaixar, entrar, sentar; o tranco e o alarme quando ele cai);
+- pilotar, com as teclas e a câmera de longe, e a torre mirando à parte do casco;
+- as armas atirando, com os canos girando;
+- o pisão nos insetos;
+- a sucata e o conserto.
+
+
+---
+
+## 48. Os sons, a música e as cápsulas das torres (2026-12-05)
+
+Ele mandou dois links e pediu: os sons dos insetos e dos tiros (as torres e os robôs da tropa "estão sem som"),
+uma música de fundo, as cápsulas caindo das torres e o clarão na boca do cano.
+
+### 48.1 Os dois links
+
+- **Envato** ("Desert Canyon Fly Through", Rajibcou): é um vídeo de 8 s (ProRes 1080p, 380 MB), um voo sobre um
+  cânion. Pede a assinatura do Envato. No jogo 3D não entra: o máximo seria um fundo de menu, e o nosso menu já
+  é a nave na órbita (§30).
+- **Sketchfab** ("Shooting Effect", ZenthosStudio): é um efeito pago, uma chama de tiro em malha, com 4,7 mil
+  triângulos e texturas 4K. Não precisamos dele: o clarão sai das partículas da Kenney que já temos (CC0).
+
+### 48.2 Por que estavam "sem som"
+
+- **A torre:** tocava um "zap" de laser a -10 dB, um a cada dois tiros, cheio só até 8 m.
+- **A tropa:** tocava a -16 dB, cheia só até 6 m. A 30 m a conta dá uns -30 dB, ou seja, nada.
+- Os tiros do nosso robô sempre tiveram som (`Sons.ao_atirar`). Ficaram como estavam.
+
+### 48.3 O que mudou
+
+- **Os sons novos:** todos sintetizados por `tools/sons_etapa4.py`, só com Python, sem gravação de terceiros.
+  - **Os tiros:** o estampido da metralhadora (`metralha_1` a `_3`) e o tilintar do latão (`capsula_1` a `_4`).
+  - **Os insetos:** o chiado do enxame em laço (`enxame_loop`), as asas do zumbidor (`zumbido_loop`), a morte
+    (`inseto_morre_1` a `_4`), o grito (`inseto_grito_1` e `_2`), a mordida (`mordida_1` a `_3`) e a bala na
+    carne (`carne_1` a `_4`).
+  - **A música:** `musica_calma` (64 s, ré menor, cordas, baixo, sinos com eco e vento) e `musica_horda` (32 s,
+    120 bpm, bumbo, caixa, baixo frígio e acordes curtos, mais tensa na segunda metade).
+  - Os laços fecham com uma emenda cruzada (`emendar`), sem estalo na volta.
+- **A torre virou metralhadora:**
+  - os dois canos se revezam, e o tiro sai da ponta do cano da vez;
+  - cada tiro tem estampido, cheio até 14 m e ouvido até 160 m;
+  - o clarão é novo (`EfeitosTiro.clarao_metralha`): a língua de fogo para a frente, uma estrela que encara a
+    câmera (vista de qualquer lado), um miolo branco e uma luz curta;
+  - a cada dois tiros sai uma fumacinha (`fumaca_boca`) e o impacto de bala, com faíscas, no lugar do anel de
+    laser;
+  - o risco laranja do tiro continua, mais fino.
+- **As cápsulas** (`Capsulas`, um MultiMesh só por cena, até 400):
+  - sai uma por tiro, pela janelinha nova do lado direito da cabeça (a caixa de munição fica à esquerda);
+  - elas giram no ar, quicam até três vezes com o tilintar, deitam de lado e ficam 24 s antes de afundar;
+  - quando enche, a mais velha dá lugar à nova.
+- **A tropa** subiu de volume, e o som chega mais longe:
+
+  | Robô | Antes | Agora | Cheio até | Ouvido até |
+  |---|---|---|---|---|
+  | Atirador (laser) | -16 dB | -5 dB | 12 m | 130 m |
+  | Pesado (canhão) | -9 dB | -1 dB | 15 m | 190 m |
+  | Chama | -11 dB | -4 dB | 10 m | 90 m |
+  | Antiaéreo (míssil) | -12 dB | -4 dB | 11 m | 140 m |
+
+- **Os insetos** (`SonsJogo`, um nó na cena do jogo):
+  - **O chiado:** nasce do meio dos insetos que estão no chão a até 32 m da câmera. Fica mais alto quanto mais
+    insetos houver e, cercado, vem de todo lado.
+  - **O zumbido:** sai do voador mais perto (o enxame só vê quem está a mais de 1,5 m do chão).
+  - **A mordida:** toca quando alguém é mordido (o robô, um coletor ou a tropa), no máximo umas 8 por segundo.
+    O enxame passou a contar as mordidas (`EnxameNo.mordidas`).
+  - **O acerto:** `SonsJogo.acerto` vem depois de cada tiro que pega num inseto (o nosso robô, as torres, o
+    atirador da tropa). Se o tiro pega, toca a bala na carne; se mata, o estalo da morte e às vezes um grito. Na
+    couraça do tanque a bala não entra, então a carne não toca.
+  - **As mortes de área** (granada, canhão, chama, espada e míssil, em `SonsJogo.mortes`) dão uma morte só, mais
+    alta quanto mais insetos morreram de uma vez.
+- **A música:** fica por baixo de tudo, a -11 dB. Toca a calma, e quando a sirene começa a horda entra em 4 s,
+  sempre do começo. Ela fica até a horda acabar e depois volta à calma.
+- **O limite de vozes** (`Som.LIMITE`): no máximo 7 estampidos, 7 mortes, 6 cápsulas e assim por diante soando
+  juntos. Acima disso, o toque novo não sai. Numa horda grande a mistura não vira um chiado só.
+
+### 48.4 Os testes e as fotos
+
+- **`--teste-jogo`** (JOGO OK), agora com o som e as cápsulas. Em 5 ciclos no Mac:
+  - 438 tiros das torres, com 438 estampidos e 438 cápsulas;
+  - 870 quiques no chão;
+  - 215 balas na carne, 98 mortes com som e 7 gritos;
+  - a música da horda entrou nas 5 hordas;
+  - nenhuma mordida, porque ninguém foi mordido na bateria.
+- **`--teste-tropa`:** TROPA OK.
+- **`--foto-base --torre`** (uma opção da foto da base, sem bandeira nova): a torre atirando de perto. São
+  quatro fotos: o clarão, as cápsulas saindo, a torre de trás e as cápsulas no chão.
+
+### 48.5 Escolhas minhas, para ele confirmar jogando
+
+- Os volumes, que só se acertam ouvindo. Com a câmera perto do robô, a música pode ficar baixa demais ou alta
+  demais.
+- A torre virou metralhadora com cápsula, mas o risco do tiro continua laranja, como antes.
+- O chiado do enxame só cobre 32 m em volta da câmera.
+
+### 48.6 Ideia: um impacto mais visceral (ele perguntou se dá; falta ele decidir)
+
+Dá, e usando o mesmo gancho do `SonsJogo.acerto`, que já sabe onde a bala pegou e se o inseto morreu:
+
+- **Na carne:**
+  - um esguicho de gosma na cor da espécie, saindo para trás e para os lados do tiro;
+  - gotas que caem com a gravidade;
+  - na morte, pedaços de casca que voam e ficam no chão um tempo, como as cápsulas.
+- **No chão:**
+  - uma mancha de gosma (um decalque) que fica e some devagar;
+  - a bala que erra levanta um tufo de terra na cor do bioma.
+- **No muro e nos prédios:** faíscas e uma marca escura de bala.
+- **No corpo:** um tranco no inseto acertado, que recua um passo e pisca. Isso fica no C++.
+- **O custo:** tudo isso no mesmo esquema das cápsulas (MultiMesh com limite), para não pesar com centenas de
+  insetos.
+
+
+---
+
+## 49. O impacto visceral dos tiros (2026-12-05)
+
+Ele pediu a ideia da §48.6 inteira, "exceto a parte do inseto piscar de branco e ser empurrado". Então o
+tranco e o pisca não foram feitos. O brilho laranja curto do golpe, que já existia desde a §28 (some em 0,25 s),
+continua como estava.
+
+### 49.1 O que entrou
+
+- **A bala na carne** (`Visceral.acerto`, chamada de dentro do `SonsJogo.acerto`, então vale para o robô, as
+  torres, o atirador da tropa e as armas do andador):
+  - um esguicho de gotas na cor da espécie sai pelo outro lado do corpo, na direção do tiro;
+  - umas gotas voltam pela entrada, e sobe uma névoa fina;
+  - em quase metade dos acertos fica uma mancha no chão, adiante do inseto.
+- **A couraça do tanque:** a bala não entra, e sai faísca em vez de gosma.
+- **A morte**, de qualquer jeito (bala, granada, canhão, chama, míssil, pisão):
+  - o C++ ganhou uma fila de mortes (`tirar_mortes`: onde e de que espécie), e o `EnxameNo` a lê a cada quadro;
+  - sai um esguicho de gotas para cima com uma névoa;
+  - voam de 3 a 6 pedaços de casca, que quicam e ficam no chão 18 s antes de afundar;
+  - fica uma mancha grande embaixo, com de 1 a 3 respingos em volta.
+- **A gosma de cada espécie:**
+  - amarelo-esverdeada no corredor, no saltador e no rastejador;
+  - âmbar no zumbidor;
+  - oliva escura no couraçado;
+  - verde ácido no cuspidor;
+  - ferrugem no ferrão.
+- **A bala que não pega em inseto** (`Visceral.bateu`, no fim do tiro do robô e das armas do andador): um raio
+  curto descobre onde ela bateu.
+  - **No chão:** um tufo de terra na cor do planeta, uns torrões e uma marca de bala.
+  - **No muro e nos prédios:** faíscas e uma marca escura com trincas, virada para a parede.
+- **As explosões perto do chão** (`Visceral.cratera`): granada, canhão do robô e da tropa e foguetes deixam a
+  terra queimada.
+- **A torre:** a faísca que ela fazia na carne saiu, porque agora a gosma faz esse papel.
+- **As imagens:** a gosma (quatro manchas), as marcas de bala (quatro, duas com trincas) e a gota são feitas por
+  código (`tools/texturas_visceral.py`, em assets/fx/visceral/), sem download.
+- **O custo:**
+  - manchas (até 360), marcas (até 240) e pedaços (até 300) ficam num MultiMesh cada; quando enche, o mais velho
+    dá lugar ao novo;
+  - as manchas apagam nos últimos 6 s de vida (45 s; as marcas, 40 s);
+  - as partículas são nós, então têm teto: 6 levas por quadro, e nada a mais de 110 m da câmera;
+  - manchas e pedaços têm teto de 60 por quadro, para uma granada no meio de uma horda não travar.
+
+### 49.2 Os testes e as fotos
+
+- **`--teste-jogo`** (JOGO OK) confere que:
+  - a fila de mortes chega inteira, com o mesmo número do enxame;
+  - cada morte vira gosma;
+  - houve acertos, pedaços e manchas no chão.
+- **Os números:** em 5 ciclos, 120 mortes, 458 acertos na carne e 536 pedaços.
+- **As fotos:** `--foto-base --gosma` tira nove fotos:
+  - um tiro nosso entrando num corredor sozinho;
+  - outro morrendo, e o depois;
+  - o chão depois de uma leva grande;
+  - as marcas de bala no chão e no muro.
+- **O C++ mudou:** a biblioteca do Linux precisa ser compilada de novo no PC antes da build.
+
+### 49.3 Escolhas minhas, para ele confirmar jogando
+
+- As cores da gosma por espécie.
+- O tamanho das manchas: até 2,8 m na morte, porque os insetos de pernas abertas passam de 1,5 m.
+- O tempo que tudo fica no chão.
+
+### 49.4 A build do PC e do Mac (com a §50)
+
+Ele pediu: "builda uma versao nova no pc e no mac com tudo disponível pra eu testar", e depois "ao terminar manda
+build pro pc bazzite, pode fechar o jogo e reabrir".
+
+- **Antes:** `--teste-andador`, `--teste-jogo`, `--teste-tropa` e `--teste-etapa2` passaram no Mac.
+- **Mac:** `build/mac/RelatorioFinal.app`, com CREDITOS.md e LICENSE ao lado.
+  - Ganhou a biblioteca de lançamento do enxame (`libenxame.macos.template_release.framework`, só arm64).
+  - O app exportado rodou `--teste-jogo` sozinho: JOGO OK.
+  - A assinatura é ad hoc. O `codesign --verify --deep --strict` reclama das duas bibliotecas, que estão no
+    formato raso, sem `Versions/`. Isso só pesa numa cópia baixada: a feita aqui abre normalmente.
+- **PC:**
+  - Estava dormindo. Um pacote de Wake-on-LAN não o acordou, e ele voltou à rede quando foi ligado.
+  - O enxame foi compilado de novo lá, por causa do `tirar_mortes`.
+  - A build foi testada numa pasta à parte (`~/Builds/relatorio-final/novo`), com JOGO OK.
+  - Depois, com o jogo fechado (estava aberto havia 54 min, e ele autorizou), ela foi copiada para
+    `~/Games/RelatorioFinal`, e o jogo foi reaberto pelo atalho da Steam (`steam://rungameid/17401957420309151744`).
+  - O save ficou com cópia em `relatorio.save.antes-20261205`. A versão do save continua 3, então ele abre.
+
+## 50. O andador pilotável (2026-12-05)
+
+Ele pediu: "coloca o robo mecha no jogo, depois builda uma versao nova no pc e no mac com tudo disponível pra eu
+testar". O andador das §45 a §47 entrou na partida, pilotável e de graça desde o começo: não precisa destravar
+nada. A build é da sessão principal; esta seção é só o andador.
+
+### 50.1 Como fica no jogo
+
+- **A vaga:** ele fica estacionado a sudeste da porta do módulo, de frente para o leste, com a escotilha (atrás)
+  virada para a porta (`Base.vaga_andador`). O chão da vaga fica fechado para as obras e os coletores.
+- **Entrar:** a até 3,2 m do meio dele aparece "△ / E entrar no andador". Em uns 2,4 s:
+  - ele agacha (o casco desce 55 cm) e a escotilha de trás abre;
+  - o robô vai até atrás dela, abaixa, sobe na soleira e some lá dentro (sentado, §46.1);
+  - a escotilha fecha e o andador levanta.
+- **A câmera:** continua seguindo o robô, que fica escondido dentro do andador e vai junto com ele. Com
+  `CameraVoo.afasta` em 2, ela sobe e recua (a granada usa 1).
+- **Pilotar:**
+  - WASD / analógico esquerdo: frente, ré e virar, como um tanque (`Andador.comando`, §47);
+  - a mira (mouse / analógico direito) gira a torre (2,4 rad/s) e sobe e desce as armas (de -26° a +34°), à
+    parte do casco.
+- **A metralhadora dupla** (R2 / botão esquerdo):
+  - os canos giram 0,35 s antes da primeira bala;
+  - depois saem 14 balas por segundo, revezando os canos, com 2 de dano cada (o corredor morre com 4), até 70 m;
+  - cada bala faz `sim.segmento`, o risco, o clarão (`EfeitosTiro.clarao_metralha`), a fumacinha, o estampido
+    (`metralha`) e uma cápsula para o lado de fora de cada arma (`Capsulas`);
+  - na carne, `SonsJogo.acerto(self, r, de)` com a ponta do cano, e a gosma da §49 sai de lá;
+  - a bala que não pega em inseto deixa a marca no chão ou no muro (`Visceral.bateu`).
+- **Os foguetes** (L2 / botão direito):
+  - sai um a cada 0,45 s, revezando as caixas, 12 no total; vazias, as duas enchem em 6 s;
+  - cada um sai para a frente e um pouco para cima e faz a curva até a mira, a 42 m/s, deixando fumaça;
+  - estoura no primeiro inseto, no chão ou no que for sólido: `sim.area` (16 de dano em 4 m),
+    `EfeitosTiro.explosao`, `Visceral.cratera` e `SonsJogo.mortes`.
+- **O pisão:** cada pé que crava (o sinal `pisou`) mata os insetos a até 1,1 m dele (40 de dano, um couraçado
+  inteiro), com um baque grave e poeira.
+- **O enxame:** pilotado, o andador vira a presa, com raio de 1,7 m. O robô sai do enxame (como quando está morto)
+  e os grudados caem.
+- **A vida:** o andador tem 800 (o robô tem 120). A tela troca a barra do robô pela do andador, com os foguetes e
+  os botões, e o HUD do robô fica só com a mira.
+- **Sair:** △ / E de novo. Ele para, agacha e abre; o robô sai pela escotilha e fica atrás dela, e a escotilha
+  fecha.
+- **Sem vida:**
+  - há um estouro no casco, a escotilha fica aberta e o robô é jogado para trás e para cima;
+  - o andador fica onde está, agachado, queimado e soltando fumaça, e não dá mais para entrar;
+  - tentar de novo (depois da derrota) devolve ele inteiro à vaga.
+- **Esbarrar:** o andador não passa da serra e não atravessa prédios, muros, ninhos e pedras. Quem esbarra é uma
+  esfera de 0,95 m no casco; esbarrando, ele para.
+- **O que fica desligado enquanto pilota:**
+  - as armas do robô: todas já conferem `armadura.travado`, e o tiro.gd ficou como estava;
+  - o andar do robô, o escâner, o drone e o uso dos prédios (o △ / E é do andador).
+  - A ordem rápida da tropa continua valendo, e a tropa segue o andador.
+
+### 50.2 Onde está no código
+
+- **`scripts/jogo/pilotagem.gd`** (novo, `Pilotagem`): entrar, pilotar, as armas, o pisão, a vida, ejetar e
+  esbarrar.
+- **`andador.gd`:**
+  - o agachar;
+  - a ponta dos canos e a boca dos foguetes, e o giro dos canos;
+  - o estrago: cópias dos materiais, só deste andador;
+  - a interface de presa: `raio_presa`, `presa_ativa` e `levar_mordida`, que sai pelo sinal `mordido`.
+- **`jogo.gd`:** cria a `Pilotagem`, põe o andador nas presas, liga o △ / E, trava o escâner e o drone e cuida do
+  tentar de novo.
+- **A tela:** a barra do andador e os convites em `hud_jogo.gd`; `HudTeste.so_mira` em `hud_teste.gd`.
+- **O resto:** `vaga_andador()` em `base.gd` e as constantes `ANDADOR_*` em `num.gd`.
+- **Por que ele não é a presa 0:** a ideia era trocar `enxame.robo` pelo andador. Mas o `EnxameNo` manda o raio
+  0,45 para a presa 0 a cada quadro, e o `definir_raio_robo` não segura o raio maior.
+  - Então o andador entrou como as outras presas (os coletores, a tropa), com o raio dele, e o robô escondido sai
+    do enxame com `robo_ativo` falso.
+  - Para os insetos dá no mesmo, porque o C++ trata todas as presas igual, e não precisou mexer no enxame.
+
+### 50.3 Os testes e as fotos
+
+- **`--teste-andador`** (ANDADOR OK): depois do andar (§47), ele pilota no jogo e confere:
+  - o andador está na vaga, e o robô entra por trás;
+  - dentro, o robô fica travado e escondido, o enxame passa para o andador, a câmera vai para longe e a
+    escotilha fecha;
+  - apertando o tiro dentro do andador, o robô não atira;
+  - ele anda: 8,1 m em 3 s, com o robô junto;
+  - a metralhadora num bando de frente: 57 balas, 49 acertos, 12 mortos e 52 cápsulas em 4 s, com a torre
+    seguindo a mira;
+  - os foguetes: 6 soltos, de 19 a 25 mortos (varia de uma rodada para outra);
+  - cercado, ele é mordido e o robô não, e os pés esmagaram de 4 a 5 em 32 pisões;
+  - ele sai (e fora o robô atira), e sem vida ejeta: o robô cai de pé e o andador destruído fica parado;
+  - tentar de novo devolve ele inteiro à vaga.
+- **`--teste-jogo`** (JOGO OK, 5 ciclos) e **`--teste-tropa`** (TROPA OK) continuam passando.
+- **`--foto-pilotado`** tira oito fotos e a folha (`tools/capturas/pilotado_*.png`):
+  - o robô entrando;
+  - a metralhadora pela câmera do jogo (com a tela), de lado e de trás;
+  - os foguetes no ar e estourando;
+  - o robô ejetando e o andador destruído.
+
+### 50.4 Escolhas minhas, para ele confirmar jogando
+
+- De graça, desde o começo, e a vaga a sudeste da porta.
+- Os foguetes no L2 / botão direito, e não no R1 / G da granada (no robô, sem granadas, ele avisa "sem
+  granadas").
+- A vida (800) e o dano das armas. O enxame só deixa três corredores morderem a mesma presa de cada vez, então,
+  cercado, ele aguenta uns 50 s.
+- A câmera mais longe (afasta 2).
+- A metralhadora não esquenta e não acaba a munição.
+- Sem conserto: a vida não volta sozinha e o estrago fica até tentar de novo.
+- O andador não vai para o save: carregar a partida volta ele inteiro para a vaga.
+
+### 50.5 Falta
+
+- O hangar, a sucata e o conserto.
+- O som do andador: o passo é o `pouso_pesado` mais grave, mas o motor e o giro da torre não têm som.
+- A colisão das patas: só o casco esbarra, e os pés atravessam os muros. Num portão estreito ele passa raspando.
+- O robô sentado lá dentro: ele some ao entrar, porque a escotilha fechada não deixa ver.
+- Talvez mais vagas de ataque para ele no C++, se ficar forte demais.

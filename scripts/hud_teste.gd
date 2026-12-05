@@ -10,6 +10,7 @@ extends Control
 static var linhas := {}  # nome -> texto
 static var limpa := false  # apreciando a vista (a câmera avisa): a tela some
 static var canto := true  # o fps, o estado e o bloco livre no alto à esquerda (no jogo, só com o F3)
+static var so_mira := false  # pilotando o andador (doc §50): só a mira e o aviso; a arma e o motor são do robô
 
 var alvo: Armadura
 var tiro: Tiro  # para o colchete da mira assistida, os losangos dos mísseis, a carga e a rajada
@@ -62,6 +63,9 @@ func _draw() -> void:
 	var c := size * 0.5
 	var cam := get_viewport().get_camera_3d()
 	_desenhar_mira(c)
+	if so_mira:
+		_desenhar_aviso()
+		return
 	_desenhar_travas(cam)
 	_desenhar_municao(c)
 	_desenhar_calor()

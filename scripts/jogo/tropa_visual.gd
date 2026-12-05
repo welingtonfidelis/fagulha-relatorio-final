@@ -23,6 +23,7 @@ const FICHAS := {
 	"antiaereo": {"modelo": "artilheiro", "altura": 1.45},
 	"pesado": {"modelo": "couraca", "altura": 1.55},
 	"reparador": {"corpo": "enfermeira", "altura": 0.0},
+	"robo": {"altura": 0.0},  # o nosso robô sem nada (as fotos de escala, como a dos rascunhos da armadura)
 }
 const ROBO := "res://assets/vale/robo_v2.glb"
 const COMBATE := "res://assets/vale/robos_inimigos/%s.glb"
@@ -40,6 +41,23 @@ var vel := Vector3.ZERO
 var rumo := 0.0
 var mira_pitch := 0.0
 var caido := false
+## Posturas que ele não usa andando (doc §46: caber no andador): "" (a de sempre), "abaixado" (a do jogador),
+## "sentado" e "deitado". Muda com `posar`.
+var postura := ""
+
+## As juntas de cada postura, em graus (como o `sobrepor` do ArmaduraVisual). Nas juntas dos dois lados vai o
+## esquerdo e o direito espelha o z.
+const POSTURAS := {
+	# sentado com as pernas esticadas à frente (como nos móveis do Fagulha) e as mãos nos comandos: uns 0,8 m
+	"sentado": {"quadril": Vector3(-97, 0, 4), "joelho": Vector3(8, 0, 0), "tornozelo": Vector3(8, 0, 0),
+		"tronco": Vector3(-4, 0, 0), "cabeca": Vector3(-6, 0, 0), "ombro": Vector3(-46, 0, 10),
+		"cotovelo": Vector3(-44, 0, 0)},
+	# reto, os braços ao longo do corpo (quem deita é o nó, de costas)
+	"deitado": {"quadril": Vector3(0, 0, 2), "joelho": Vector3(4, 0, 0), "tornozelo": Vector3(0, 0, 0),
+		"tronco": Vector3(0, 0, 0), "cabeca": Vector3(-8, 0, 0), "ombro": Vector3(4, 0, 5),
+		"cotovelo": Vector3(-10, 0, 0)},
+}
+const SEM_LADO := ["raiz", "tronco", "cabeca"]
 
 
 func _init(t := "atirador") -> void:
@@ -84,8 +102,38 @@ func _process(delta: float) -> void:
 	pose.camera.yaw = rumo
 	pose.camera.pitch = mira_pitch
 	pose.em_pane = caido
+	pose.postura = 1 if postura == "abaixado" else 0
 	corpo.yaw_forcado = rumo
 	corpo.atualizar(minf(delta, 0.1), pose)
+
+
+## Muda a postura (veja `POSTURAS`) e já chega nela, sem esperar as juntas (as fotos param o tempo).
+func posar(p: String) -> void:
+	postura = p
+	corpo.sobrepor.clear()
+	var juntas: Dictionary = POSTURAS.get(p, {})
+	for k: String in juntas:
+		var g: Vector3 = juntas[k]
+		if k in SEM_LADO:
+			corpo.sobrepor[k] = g
+		else:
+			corpo.sobrepor[k + "E"] = g
+			corpo.sobrepor[k + "D"] = Vector3(g.x, -g.y, -g.z)
+	for i in 16:
+		_process(0.1)
+
+
+## Põe o ponto mais baixo do corpo (as malhas visíveis) na altura `y` do mundo: para sentar ou deitar em cima de
+## alguma coisa.
+func assentar(y: float) -> void:
+	var baixo := INF
+	for mi: MeshInstance3D in corpo.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		var c := mi.global_transform * mi.mesh.get_aabb()
+		baixo = minf(baixo, c.position.y)
+	if baixo < INF:
+		global_position.y += y - baixo
 
 
 ## De onde sai o tiro: um pouco além do punho direito, na linha do antebraço (no chama, a boca do lança-chamas).

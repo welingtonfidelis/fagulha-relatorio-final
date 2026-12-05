@@ -19,7 +19,8 @@ static func mat(imagem: String, cor: Color, soma := true, virado := true) -> Sta
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if soma else BaseMaterial3D.BLEND_MODE_MIX
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.albedo_texture = load(PASTA % imagem)
+		# "visceral/gota" vem de assets/fx/visceral (feitas por código, doc §49); o resto é da Kenney
+		m.albedo_texture = load(("res://assets/fx/%s.png" % imagem) if "/" in imagem else (PASTA % imagem))
 		m.albedo_color = cor
 		m.vertex_color_use_as_albedo = true
 		if virado:
@@ -74,6 +75,49 @@ static func clarao(pai: Node, onde: Vector3, dir: Vector3, tam := 1.0, imagem :=
 	var tw := no.create_tween()
 	tw.tween_property(no, "scale", Vector3(0.5, 0.5, 1.25), 0.09)
 	tw.tween_callback(no.queue_free)
+
+
+## O clarão da metralhadora (as torres, doc §48): a língua de fogo para a frente, colada na ponta do cano, uma
+## estrela que encara a câmera (vista de qualquer lado, até de frente), um miolo branco e uma luz forte e curta.
+static func clarao_metralha(pai: Node, onde: Vector3, dir: Vector3, tam := 1.0) -> void:
+	if pai == null or not pai.is_inside_tree() or not onde.is_finite() or dir.length() < 0.01:
+		return
+	_contar("clarao")
+	var quente := Color(1.0, 0.62, 0.22)
+	var no := cruzado("muzzle_04", quente, 0.42 * tam, 1.0 * tam, -0.42 * tam, true)
+	no.top_level = true
+	pai.add_child(no)
+	no.look_at_from_position(onde, onde + dir, Vector3.UP if absf(dir.normalized().y) < 0.98 else Vector3.RIGHT)
+	no.rotate_object_local(Vector3.FORWARD, randf() * TAU)
+	for d: Array in [["star_06", Color(1.0, 0.72, 0.35), 0.95, -0.12], ["light_01", Color(1.0, 0.95, 0.8), 0.42, -0.05]]:
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE * float(d[2]) * tam
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.material_override = mat(String(d[0]), d[1], true, true)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position.z = float(d[3]) * tam
+		no.add_child(mi)
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(1.0, 0.7, 0.35)
+	luz.light_energy = 2.6 * tam
+	luz.omni_range = 3.2 * tam
+	luz.position.z = -0.5 * tam
+	luz.shadow_enabled = false
+	no.add_child(luz)
+	no.scale = Vector3.ONE * randf_range(0.85, 1.15)
+	var tw := no.create_tween()
+	tw.tween_property(no, "scale", Vector3(0.35, 0.35, 0.7), 0.07)
+	tw.tween_callback(no.queue_free)
+
+
+## A fumacinha que sai da boca do cano depois do tiro, adianta um palmo e sobe devagar.
+static func fumaca_boca(pai: Node, onde: Vector3, dir: Vector3, tam := 1.0) -> void:
+	if pai == null or not pai.is_inside_tree() or not onde.is_finite() or dir.length() < 0.01:
+		return
+	_contar("fumaca_boca")
+	_leva(pai, onde + dir.normalized() * 0.12, "smoke_07", Color(0.66, 0.64, 0.6, 0.32), false, 3, 1.0, 0.42 * tam,
+			Vector2(0.5, 1.6), Vector3(0, 0.7, 0), 14.0, 2.6, dir.normalized())
 
 
 ## O risco de luz que o tiro deixa no ar, da boca da arma até onde vai bater: aparece e some num instante.

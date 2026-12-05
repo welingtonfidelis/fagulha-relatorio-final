@@ -17,6 +17,11 @@ extends CenaRobo
 ##   godot --path . -- --foto-mundo --bioma=gelo  quatro vistas do planeta (`FotoMundo`): mundo_<bioma>_*.png
 ##   godot --path . -- --foto-base                os prédios, as jazidas e os coletores de perto (`FotoBase`): base_*.png
 ##   godot --path . -- --foto-ninhos              os ninhos de perto, acordados e caídos (`FotoNinhos`): ninho_*.png
+##   godot --path . -- --foto-armadura            os rascunhos do andador pesado (`FotoArmadura`): armadura_*.png
+##   godot --headless --path . -- --teste-andador o andar do andador pesado (`TesteAndador`): "ANDADOR OK"
+##   godot --path . -- --foto-andador             a passada do andador (`TesteAndador.fotografar`): andador_*.png
+##   godot --path . --write-movie q.png -- --video-andador   o andador andando, quadro a quadro (`TesteAndador.filmar`)
+##   godot --path . -- --foto-pilotado            o andador pilotado, atirando e ejetando (doc §50): pilotado_*.png
 ##   godot --path . -- --foto-tropa               os cinco robôs da tropa em fila e de perto (`FotoTropa`): tropa_*.png
 ##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
@@ -34,6 +39,7 @@ var ninhos: Ninhos
 var escaner: Escaner
 var terminal: Terminal
 var tropa: Tropa
+var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
 var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
 var vida := Num.ROBO_VIDA
 var blindagem := 0.0
@@ -52,6 +58,7 @@ var pausa: Pausa
 var _aviso_serra_t := -100.0
 var _sirene: AudioStreamPlayer
 var _sirene_meio := false
+var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
 var _espera_ok := true
 var _bateria := false
 
@@ -62,8 +69,8 @@ func _ready() -> void:
 		if a in PARA_TESTE or a.begins_with("--horda="):
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
-	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args
+	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -119,10 +126,18 @@ func _ready() -> void:
 	terminal.name = "Terminal"
 	terminal.jogo = self
 	add_child(terminal)
+	pilotagem = Pilotagem.new()
+	pilotagem.name = "Pilotagem"
+	add_child(pilotagem)
+	pilotagem.montar(self)
 	_sirene = AudioStreamPlayer.new()
 	_sirene.stream = Som.stream("sirene")
 	_sirene.volume_db = -4.0
 	add_child(_sirene)
+	sons_jogo = SonsJogo.new()
+	sons_jogo.name = "SonsJogo"
+	add_child(sons_jogo)
+	sons_jogo.montar(partida, enxame)
 	partida.mudou.connect(_ao_mudar)
 	partida.acabou.connect(_ao_acabar)
 	base.modulo_caiu.connect(func() -> void: partida.perder("O módulo caiu."))
@@ -163,6 +178,26 @@ func _ready() -> void:
 		var ft := FotoTropa.new()
 		add_child(ft)
 		ft.fotografar(self)
+	elif "--foto-armadura" in args:
+		var fa := FotoArmadura.new()
+		add_child(fa)
+		fa.fotografar(self)
+	elif "--teste-andador" in args:
+		var ta := TesteAndador.new()
+		add_child(ta)
+		ta.rodar(self)
+	elif "--foto-andador" in args:
+		var fa2 := TesteAndador.new()
+		add_child(fa2)
+		fa2.fotografar(self)
+	elif "--video-andador" in args:
+		var va := TesteAndador.new()
+		add_child(va)
+		va.filmar(self)
+	elif "--foto-pilotado" in args:
+		var fp := TesteAndador.new()
+		add_child(fp)
+		fp.fotografar_pilotado(self)
 	elif "--foto-etapa3" in args:
 		var ft3 := TesteTropa.new()
 		add_child(ft3)
@@ -331,10 +366,12 @@ func _process(delta: float) -> void:
 	var presas: Array[Node3D] = []
 	presas.append_array(base.coletores)
 	presas.append_array(tropa.soldados)
+	if pilotagem.andador.presa_ativa:
+		presas.append(pilotagem.andador)  # pilotado, o andador é a presa (o robô fica escondido dentro dele)
 	enxame.presas = presas
 	_vida_do_robo(delta)
 	perto_uso = null
-	if not morto and not drone.ativa and not terminal.aberto and armadura.estado == Armadura.Estado.CHAO:
+	if not morto and not drone.ativa and not terminal.aberto and not pilotando() and armadura.estado == Armadura.Estado.CHAO:
 		perto_uso = base.predio_perto(armadura.global_position, ["antena", "forja", "cilindro", "fabrica"])
 	if partida.fase == Partida.Fase.AVISO and not _sirene_meio and partida.tempo <= partida.aviso_total() * 0.4:
 		_sirene_meio = true
@@ -516,11 +553,17 @@ func _restaurar(r: Dictionary) -> void:
 	ninhos.restaurar(r.get("ninhos", []))
 	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)
 	planeta.atualizar(partida.pesquisa.lugares)
+	pilotagem.restaurar()
 	morto = true
 	morto_t = 0.0
 	_corpo_novo()
 	if not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## O robô está no andador (entrando, pilotando ou saindo)?
+func pilotando() -> bool:
+	return pilotagem != null and pilotagem.dentro()
 
 
 ## A ordem rápida, a pé (doc §41): seguir o robô, ou segurar onde ele está.
@@ -568,7 +611,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("medidor"):
 		HudTeste.canto = not HudTeste.canto
-	if event.is_action_pressed("scanner") and not drone.ativa and not morto:
+	if event.is_action_pressed("agir") and not drone.ativa and not morto and pilotagem.agir():
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("scanner") and not drone.ativa and not morto and not pilotando():
 		escaner.comecar()
 		get_viewport().set_input_as_handled()
 		return
@@ -576,7 +622,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		terminal.abrir(perto_uso)
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("drone") and not drone.ativa and not morto:
+	if event.is_action_pressed("drone") and not drone.ativa and not morto and not pilotando():
 		drone.abrir()
 		get_viewport().set_input_as_handled()
 		return

@@ -1,0 +1,206 @@
+class_name SonsJogo
+extends Node
+## O som do mundo em volta (doc §48): a música que troca da calma para a horda, o chiado do enxame perto de quem
+## ouve, o zumbido dos voadores e as mordidas. E os atalhos dos acertos (estáticos, para quem atira chamar):
+## a bala na carne e o inseto que morre. Os WAV são sintetizados por tools/sons_etapa4.py.
+
+const MUSICA_DB := -11.0  # a música por baixo de tudo: tiros, sirene e transmissões ficam por cima
+const TROCA := 4.0  # segundos para uma música dar lugar à outra
+const OUVE := 32.0  # raio (m) em que o enxame é ouvido
+const OLHA_A_CADA := 0.12  # segundos entre as olhadas no enxame (perto e posicao custam)
+const SILENCIO := -60.0
+
+var partida: Partida
+var enxame: EnxameNo
+
+var _calma: AudioStreamPlayer
+var _horda: AudioStreamPlayer
+var _mistura := 0.0  # 0 calma, 1 horda
+var _chiado: AudioStreamPlayer3D
+var _zumbido: AudioStreamPlayer3D
+var _chiado_db := SILENCIO
+var _zumbido_db := SILENCIO
+var _olhar_t := 0.0
+var _mordidas_vistas := 0
+var _mordida_t := 0.0
+## Para os testes e o painel: quantos o chiado e o zumbido ouviram na última olhada.
+var no_chao := 0
+var no_ar := 0
+var hordas_tocadas := 0  # quantas vezes a música da horda entrou
+var mais_no_chao := 0  # o máximo que o chiado já ouviu de uma vez
+var mais_no_ar := 0
+
+static var _ultimo := {}  # grupo -> Time.get_ticks_msec() do último toque
+
+
+func montar(p: Partida, e: EnxameNo) -> void:
+	partida = p
+	enxame = e
+	_calma = _musica("musica_calma")
+	_horda = _musica("musica_horda")
+	_calma.volume_db = MUSICA_DB
+	_calma.play()
+	_chiado = _laco("enxame_loop")
+	_zumbido = _laco("zumbido_loop")
+
+
+func _musica(nome: String) -> AudioStreamPlayer:
+	var m := AudioStreamPlayer.new()
+	m.name = nome
+	m.stream = Som.laco_stream(nome)
+	m.volume_db = SILENCIO
+	add_child(m)
+	return m
+
+
+func _laco(nome: String) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.name = nome
+	p.stream = Som.laco_stream(nome)
+	p.volume_db = SILENCIO
+	p.unit_size = 10.0
+	p.max_distance = OUVE + 25.0
+	p.top_level = true
+	add_child(p)
+	return p
+
+
+func _process(delta: float) -> void:
+	if partida == null:
+		return
+	if not (is_instance_valid(_calma) and is_instance_valid(_horda) and is_instance_valid(_chiado) and is_instance_valid(_zumbido)):
+		set_process(false)  # o `fechar` das baterias solta todos os tocadores antes de sair
+		return
+	_tocar_musica(delta)
+	if enxame == null or enxame.sim == null:
+		return
+	_olhar_t -= delta
+	if _olhar_t <= 0.0:
+		_olhar_t = OLHA_A_CADA
+		_olhar_enxame()
+	_chiado.volume_db = move_toward(_chiado.volume_db, _chiado_db, delta * 30.0)
+	_zumbido.volume_db = move_toward(_zumbido.volume_db, _zumbido_db, delta * 40.0)
+	_ligar(_chiado)
+	_ligar(_zumbido)
+	_mordidas(delta)
+
+
+## Na calma (e no fim) a calma; do aviso da horda até ela acabar, a da horda, que começa do início a cada vez.
+func _tocar_musica(delta: float) -> void:
+	var quer := 1.0 if partida.fase == Partida.Fase.AVISO or partida.fase == Partida.Fase.HORDA else 0.0
+	if quer > 0.5 and _mistura <= 0.0:
+		_horda.play(0.0)
+		hordas_tocadas += 1
+	if quer < 0.5 and _mistura >= 1.0:
+		_calma.play(0.0)
+	_mistura = move_toward(_mistura, quer, delta / TROCA)
+	_calma.volume_db = MUSICA_DB + linear_to_db(maxf(1.0 - _mistura, 0.001))
+	_horda.volume_db = MUSICA_DB + 1.5 + linear_to_db(maxf(_mistura, 0.001))
+	if _mistura >= 1.0 and _calma.playing:
+		_calma.stop()
+	if _mistura <= 0.0 and _horda.playing:
+		_horda.stop()
+
+
+## Quem está perto de quem ouve: os do chão fazem o chiado (no meio deles), os que voam o zumbido (no mais perto).
+func _olhar_enxame() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var ouvido := cam.global_position
+	var sim: Object = enxame.sim
+	var chao := ouvido
+	chao.y = float(sim.altura(ouvido.x, ouvido.z))
+	var ids: PackedInt32Array = sim.perto(chao, OUVE, 80)
+	var soma := Vector3.ZERO
+	var voa_perto := Vector3.INF
+	var voa_d := INF
+	no_chao = 0
+	no_ar = 0
+	for i in ids:
+		var p: Vector3 = sim.posicao(i)
+		if p.y - float(sim.altura(p.x, p.z)) > 1.5:
+			no_ar += 1
+			var d := p.distance_squared_to(ouvido)
+			if d < voa_d:
+				voa_d = d
+				voa_perto = p
+		else:
+			no_chao += 1
+			soma += p
+	mais_no_chao = maxi(mais_no_chao, no_chao)
+	mais_no_ar = maxi(mais_no_ar, no_ar)
+	if no_chao > 0:
+		var meio := soma / float(no_chao)
+		# o meio da massa, puxado um pouco para quem ouve (cercado, o som vem de todo lado)
+		_chiado.global_position = meio.lerp(chao, clampf(float(no_chao) / 60.0, 0.0, 0.6))
+		_chiado_db = -14.0 + 11.0 * clampf(log(float(no_chao)) / log(60.0), 0.0, 1.0)
+	else:
+		_chiado_db = SILENCIO
+	if no_ar > 0:
+		_zumbido.global_position = voa_perto
+		_zumbido_db = -10.0 + 8.0 * clampf(float(no_ar) / 12.0, 0.0, 1.0)
+	else:
+		_zumbido_db = SILENCIO
+
+
+## O laço só roda enquanto se ouve (parado, não gasta), e volta de um ponto sorteado.
+func _ligar(p: AudioStreamPlayer3D) -> void:
+	if p.volume_db > SILENCIO + 1.0 and not p.playing:
+		p.play(randf() * p.stream.get_length())
+	elif p.volume_db <= SILENCIO + 1.0 and p.playing:
+		p.stop()
+
+
+## Uma mordida a cada leva de dentes nas presas (o robô, os coletores, a tropa), no máximo umas 8 por segundo.
+func _mordidas(delta: float) -> void:
+	_mordida_t -= delta
+	if enxame.mordidas == _mordidas_vistas:
+		return
+	var novas := enxame.mordidas - _mordidas_vistas
+	_mordidas_vistas = enxame.mordidas
+	if _mordida_t > 0.0 or novas <= 0:
+		return
+	_mordida_t = 0.12
+	var db := -9.0 + minf(6.0, float(novas))
+	Som.toque3d(self, Som.variacao("mordida", 3), enxame.mordida_onde, db, 6.0, 60.0)
+
+
+# ---------------------------------------------------------------- os acertos (estáticos)
+
+## Depois de um `segmento`: pegou num inseto, a bala na carne; matou, o estalo da morte (às vezes um grito).
+## Na couraça (o tanque de frente) a bala bate e não entra: só a carne quando ela fura. `de` é de onde o tiro
+## veio (a ponta do cano): o esguicho de gosma (`Visceral`, doc §49) sai na direção dele.
+static func acerto(pai: Node, r: Dictionary, de := Vector3.INF) -> void:
+	if not r.has("ponto"):
+		return
+	Visceral.acerto(pai, r, de)
+	var onde: Vector3 = r["ponto"]
+	if bool(r.get("morreu", false)):
+		morte(pai, onde)
+	elif not bool(r.get("blindado", false)) and _pode("carne", 45):
+		Som.toque3d(pai, Som.variacao("carne", 4), onde, -7.0, 7.0, 70.0)
+
+
+## Os que morreram de uma vez num tiro de área (granada, canhão, chama, espada): uma morte, mais alta se foram
+## muitos, e a chance de um grito.
+static func mortes(pai: Node, onde: Vector3, quantos: int) -> void:
+	if quantos <= 0:
+		return
+	morte(pai, onde, minf(6.0, 2.0 * log(float(quantos))), 0.12 + 0.04 * minf(float(quantos), 8.0))
+
+
+static func morte(pai: Node, onde: Vector3, mais_db := 0.0, chance_grito := 0.12) -> void:
+	if _pode("morte", 55):
+		Som.toque3d(pai, Som.variacao("inseto_morre", 4), onde, -6.0 + mais_db, 7.0, 80.0)
+	if randf() < chance_grito and _pode("grito", 900):
+		Som.toque3d(pai, Som.variacao("inseto_grito", 2), onde, -8.0, 8.0, 110.0)
+
+
+## No máximo um toque do grupo a cada `ms` milissegundos (tirando os testes, que contam todos).
+static func _pode(grupo: String, ms: int) -> bool:
+	var agora := Time.get_ticks_msec()
+	if agora - int(_ultimo.get(grupo, -100000)) < ms:
+		return false
+	_ultimo[grupo] = agora
+	return true

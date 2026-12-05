@@ -117,6 +117,7 @@ public:
 	int tirar_saltos_muro();
 	PackedFloat32Array tirar_acido_presas();
 	PackedVector3Array tirar_respingos();
+	PackedFloat32Array tirar_mortes();
 	PackedVector3Array cuspes() const;
 
 	// ---- corpos e desenho ----
@@ -333,6 +334,7 @@ private:
 	float acido_presa_[PRESAS_MAX] = {}; // a parte do dano que veio do ácido (corrói a blindagem)
 	std::vector<Cuspe> cuspes_; // o ácido no ar
 	std::vector<Vector3> respingos_; // onde o ácido caiu (o GDScript desenha e zera)
+	std::vector<float> mortes_; // quem morreu desde a última leitura: x, y (o meio do corpo), z, espécie (doc §49)
 	std::vector<Cuspe> pedidos_lote_[LOTES]; // os cuspes pedidos por cada lote de threads
 	int presos_n_[PRESAS_MAX] = {};
 

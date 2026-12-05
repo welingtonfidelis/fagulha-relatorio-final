@@ -20,6 +20,15 @@ var _tiros_soma := 0  # os prédios da volta da derrota são novos: a conta das 
 var _muro_min := 1.0  # a menor vida de muro ou portão vista numa horda (a pressão no muro)
 
 
+## Quantos toques de um grupo de som saíram (todas as variações: "metralha" soma metralha_1 a metralha_3).
+func _soou(grupo: String) -> int:
+	var n := 0
+	for nome in Som.contagem:
+		if Som.grupo(nome) == grupo:
+			n += int(Som.contagem[nome])
+	return n
+
+
 func _ok(cond: bool, falha: String) -> void:
 	if not cond:
 		_falhas.append(falha)
@@ -102,6 +111,22 @@ func rodar(jogo: Jogo) -> void:
 	_ok(j.armadura.process_mode == Node.PROCESS_MODE_INHERIT, "a visão do drone não soltou o robô")
 	Engine.time_scale = ACELERA
 
+	# a mordida soa (doc §48): uns corredores soltos do lado do robô, que depois some com eles
+	var mordidas0 := j.enxame.mordidas
+	var som0 := _soou("mordida")
+	var perto := j.armadura.global_position + Vector3(4, 0, 0)
+	sim.soltar(5, perto, 1.0, 0)
+	var t_mordida := _t
+	while j.enxame.mordidas == mordidas0 and _t - t_mordida < 15.0:
+		await get_tree().process_frame
+		_t += get_process_delta_time()
+	await _segundos(0.3)
+	_ok(j.enxame.mordidas > mordidas0, "os corredores soltos do lado do robô não morderam")
+	_ok(_soou("mordida") > som0, "a mordida no robô não soou")
+	sim.area(j.armadura.global_position, 12.0, 99999.0)
+	j.vida = Num.ROBO_VIDA
+	await _segundos(1.0)
+
 	# cinco ciclos
 	var ciclo := j.partida.ciclo
 	var fase := j.partida.fase
@@ -143,6 +168,30 @@ func rodar(jogo: Jogo) -> void:
 	_ok(_max_esp[6] > 0, "nenhum ferrão apareceu")
 	print("  espécies (máximo vivo ao mesmo tempo): corredor %d, saltador %d, zumbidor %d, rastejador %d, ferrão %d" % [
 		_max_esp[0], _max_esp[1], _max_esp[2], _max_esp[5], _max_esp[6]])
+	# o som e as cápsulas (doc §48)
+	var caps := get_tree().current_scene.get_node_or_null("Capsulas") as Capsulas
+	var sj := j.sons_jogo
+	_ok(_soou("metralha") >= _tiros_soma, "as torres deram %d tiros e só %d estampidos" % [_tiros_soma, _soou("metralha")])
+	_ok(_soou("inseto_morre") > 0, "nenhum inseto morreu com som")
+	_ok(caps != null and caps.soltas >= _tiros_soma, "as torres não cuspiram uma cápsula por tiro")
+	_ok(caps != null and caps.tilins > 0, "nenhuma cápsula quicou no chão")
+	_ok(sj != null and sj.hordas_tocadas >= CICLOS, "a música da horda não entrou a cada horda")
+	# o impacto visceral (doc §49): a fila de mortes do C++ chega inteira, e cada morte e acerto deixa gosma
+	var vis := get_tree().current_scene.get_node_or_null("Visceral") as Visceral
+	var vn := vis.numeros() if vis else {}
+	_ok(j.enxame.mortos_vistos > 0 and abs(j.enxame.mortos_vistos - int(sim.mortos())) <= 1,
+			"a fila de mortes deu %d, o enxame contou %d" % [j.enxame.mortos_vistos, int(sim.mortos())])
+	_ok(int(Visceral.contagem.get("morte", 0)) == j.enxame.mortos_vistos, "nem toda morte virou gosma")
+	_ok(int(Visceral.contagem.get("acerto", 0)) > 0, "nenhum acerto esguichou")
+	_ok(int(Visceral.contagem.get("pedaco", 0)) > 0, "nenhum pedaço de casca voou")
+	_ok(int(vn.get("manchas", 0)) > 0, "nenhuma mancha de gosma no chão")
+	print("  gosma: %d mortes, %d acertos na carne, %d na couraça, %d pedaços (%d no chão agora), %d manchas" % [
+		int(Visceral.contagem.get("morte", 0)), int(Visceral.contagem.get("acerto", 0)), int(Visceral.contagem.get("couraca", 0)),
+		int(Visceral.contagem.get("pedaco", 0)), int(vn.get("pedacos_no_chao", 0)), int(vn.get("manchas", 0))])
+	print("  som: %d estampidos, %d balas na carne, %d mortes, %d gritos, %d mordidas (%d levas), música da horda %d vezes, enxame ouvido até %d no chão e %d no ar; cápsulas %d soltas, %d quiques, %d no chão agora" % [
+		_soou("metralha"), _soou("carne"), _soou("inseto_morre"), _soou("inseto_grito"), _soou("mordida"), j.enxame.mordidas,
+		sj.hordas_tocadas if sj else 0, sj.mais_no_chao if sj else 0, sj.mais_no_ar if sj else 0,
+		caps.soltas if caps else 0, caps.tilins if caps else 0, caps.no_chao() if caps else 0])
 
 	# a derrota: insetos dentro do muro, o módulo quase sem vida
 	var predios_antes := b.predios.size()

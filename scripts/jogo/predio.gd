@@ -50,7 +50,6 @@ var tiros := 0  # testes
 var _cabeca: Node3D
 var _boca: Node3D
 var _espera := 0.0
-var _som := 0
 
 var _visual: Node3D
 var _corpo: StaticBody3D
@@ -376,20 +375,39 @@ func _atirar(delta: float) -> void:
 		return
 	var plano := Vector2(alvo.x - global_position.x, alvo.z - global_position.z)
 	_cabeca.rotation.y = atan2(plano.x, plano.y)
-	var dir := (alvo - boca).normalized()
-	var r: Dictionary = sim.segmento(boca, alvo + dir * 1.5, 0.2, Num.TORRE_DANO)
-	var fim: Vector3 = r.get("ponto", alvo)
-	EfeitosTiro.risco(get_parent(), boca, fim, COR_TORRE, 0.6)
+	# os canos se revezam: o tiro sai da ponta do da vez (doc §48), com clarão, fumaça, estampido e cápsula
+	var lado := 0.0
+	var cano: Node3D = null
 	if not _canos.is_empty():
-		_canos[tiros % _canos.size()].position.z = -0.14
-	if r.has("ponto") and tiros % 2 == 0:
-		EfeitosTiro.impacto_laser(get_parent(), fim, COR_TORRE, 0.5)
+		cano = _canos[tiros % _canos.size()]
+		lado = signf(cano.position.x)
+	var ponta := _cabeca.to_global(Vector3(lado * 0.17, 0.02, 1.5)) if cano else boca  # a ponta do cano já recuado
+	var dir := (alvo - ponta).normalized()
+	var r: Dictionary = sim.segmento(ponta, alvo + dir * 1.5, 0.2, Num.TORRE_DANO)
+	var fim: Vector3 = r.get("ponto", alvo)
+	EfeitosTiro.risco(get_parent(), ponta, fim, COR_TORRE, 0.42)
+	EfeitosTiro.clarao_metralha(get_parent(), ponta, dir, 1.05)
+	if tiros % 2 == 0:
+		EfeitosTiro.fumaca_boca(get_parent(), ponta, dir, 0.7)
+	if cano:
+		cano.position.z = -0.14
+	SonsJogo.acerto(self, r, ponta)  # o som e a gosma (na couraça, a faísca), doc §49
+	_cuspir_capsula(lado)
 	tiros += 1
-	_som += 1
-	if _som >= 2:
-		_som = 0
-		Som.toque3d(self, "torre_tiro", boca, -10.0, 8.0, 90.0)
+	Som.toque3d(self, Som.variacao("metralha", 3), ponta, -3.0, 14.0, 160.0)
 	_espera = 1.0 / (Num.TORRE_CADENCIA * fator)
+
+
+## A cápsula do tiro sai pela janelinha do lado direito da cabeça (a munição entra pela esquerda), para o lado
+## e um pouco para cima e para trás, girando.
+func _cuspir_capsula(lado: float) -> void:
+	var c := Capsulas.da_cena(self, base.altura if base else Callable())
+	if c == null:
+		return
+	var b := _cabeca.global_transform.basis
+	var sai := _cabeca.to_global(Vector3(0.64, 0.08, 0.12 + 0.1 * lado))
+	var vel := b * Vector3(randf_range(2.2, 3.3), randf_range(1.6, 2.6), randf_range(-0.9, 0.1))
+	c.lancar(sai, vel)
 
 
 func _extrair(delta: float) -> void:
@@ -859,6 +877,7 @@ func _torre() -> void:
 	_peca(_caixa(Vector3(0.3, 0.36, 0.52), 0.04), _mat_corpo(Color(0.34, 0.36, 0.26), 0.3, 0.6, 0.0), Vector3(-0.72, -0.05, -0.1), _cabeca)
 	_peca(_caixa(Vector3(0.34, 0.16, 0.22), 0.03), escuro, Vector3(0.18, 0.39, 0.32), _cabeca)
 	_luzinha(Vector3(0.18, 0.39, 0.44), Color(1.0, 0.45, 0.1), 0.1, _cabeca)
+	_peca(_caixa(Vector3(0.05, 0.12, 0.3), 0.01), _mat(Color(0.05, 0.05, 0.05), 0.2, 0.7), Vector3(0.6, 0.08, 0.12), _cabeca)
 	_canos.clear()
 	for s in [-1.0, 1.0]:
 		var cano := Node3D.new()

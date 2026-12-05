@@ -45,6 +45,9 @@ var altura_voo := 1.5  # o robô tem 1,2 m
 var presas: Array[Node3D] = []
 var dano_robo := 0.0
 var acido_robo := 0.0  # a parte de `dano_robo` que veio do ácido do cuspidor (come a blindagem)
+var mordidas := 0  # quantas levas de mordida as presas levaram até agora (o som, `SonsJogo`)
+var mordida_onde := Vector3.ZERO  # onde foi a última
+var mortos_vistos := 0  # as mortes que a fila do C++ entregou (a gosma, `Visceral`)
 var respingos := 0  # testes
 var dano_alvo := 0.0
 var saltos_muro := 0
@@ -169,6 +172,9 @@ func _process(delta: float) -> void:
 		for k in danos.size():
 			if danos[k] <= 0.0 or k >= _vistas.size():
 				continue
+			if is_instance_valid(_vistas[k]):
+				mordidas += 1
+				mordida_onde = _vistas[k].global_position + Vector3(0, 0.6, 0)
 			if k == 0:
 				dano_robo += danos[k]
 			elif is_instance_valid(_vistas[k]):
@@ -182,6 +188,12 @@ func _process(delta: float) -> void:
 		passos += 1
 	if _acc > TICK:
 		_acc = 0.0
+	# quem morreu neste quadro, de qualquer jeito: a gosma, os pedaços e a mancha (doc §49)
+	if sim.has_method("tirar_mortes"):
+		var mortes: PackedFloat32Array = sim.tirar_mortes()
+		if mortes.size() > 0:
+			mortos_vistos += mortes.size() / 4
+			Visceral.mortes(self, mortes)
 	# de novo, com as posições deste quadro: quem está grudado é desenhado em cima delas
 	_mandar_presas()
 	var cam := get_viewport().get_camera_3d()

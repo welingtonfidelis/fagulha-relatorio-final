@@ -516,6 +516,7 @@ void Enxame::limpar() {
 	}
 	cuspes_.clear();
 	respingos_.clear();
+	mortes_.clear();
 	dano_alvo_ = 0.0f;
 	saltos_muro_ = 0;
 	ondas_.clear();
@@ -818,6 +819,11 @@ void Enxame::ferir(int i, float dano) {
 	vivo_[i] = 0;
 	vivos_--;
 	mortos_++;
+	// para a gosma (doc §49): onde e de que espécie; se ninguém lê, a fila não passa de 512 mortes
+	if (mortes_.size() < 512 * 4) {
+		const float cy = py_[i] + especies_[esp_[i]].centro * esc_[i];
+		mortes_.insert(mortes_.end(), { px_[i], cy, pz_[i], float(esp_[i]) });
+	}
 	if (cap_carc_ > 0) {
 		Carcaca &c = carc_[carc_prox_];
 		if (c.idade >= carc_vida_) {
@@ -1965,6 +1971,7 @@ Dictionary Enxame::segmento(const Vector3 &a, const Vector3 &b, float grossura, 
 	r["blindado"] = f < 1.0f;
 	r["morreu"] = !vivo_[i];
 	r["indice"] = i;
+	r["especie"] = int(esp_[i]);
 	return r;
 }
 
@@ -2275,6 +2282,17 @@ PackedVector3Array Enxame::tirar_respingos() {
 	return r;
 }
 
+// As mortes desde a última leitura, de quatro em quatro: x, y (o meio do corpo), z e a espécie.
+PackedFloat32Array Enxame::tirar_mortes() {
+	PackedFloat32Array r;
+	r.resize(int64_t(mortes_.size()));
+	for (size_t k = 0; k < mortes_.size(); k++) {
+		r.set(int64_t(k), mortes_[k]);
+	}
+	mortes_.clear();
+	return r;
+}
+
 PackedVector3Array Enxame::cuspes() const {
 	PackedVector3Array r;
 	for (const Cuspe &c : cuspes_) {
@@ -2369,6 +2387,7 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("cadeia", "a", "b", "salto", "saltos", "dano"), &Enxame::cadeia);
 	ClassDB::bind_method(D_METHOD("tirar_acido_presas"), &Enxame::tirar_acido_presas);
 	ClassDB::bind_method(D_METHOD("tirar_respingos"), &Enxame::tirar_respingos);
+	ClassDB::bind_method(D_METHOD("tirar_mortes"), &Enxame::tirar_mortes);
 	ClassDB::bind_method(D_METHOD("cuspes"), &Enxame::cuspes);
 	ClassDB::bind_method(D_METHOD("soltar", "quantidade", "centro", "raio", "especie"), &Enxame::soltar);
 	ClassDB::bind_method(D_METHOD("nova_onda", "de"), &Enxame::nova_onda);

@@ -212,6 +212,24 @@ const TROPA_SARA_ESPERA := 6.0
 const TROPA_MARCA := 40.0  # marcar com a tropa a até isso do robô manda ela para a marca
 const TROPA_SOME := 20.0  # o robô caído afunda e some
 
+# ---- o andador pesado pilotável (doc §50). Escolhas para o usuário confirmar jogando.
+const ANDADOR_VIDA := 800.0  # o robô tem 120; o corredor morde 6
+const ANDADOR_RAIO := 1.7  # o raio dele como presa do enxame (os pés vão a uns 1,7 m do meio)
+const ANDADOR_PERTO := 3.2  # a essa distância do meio dele o robô pode entrar
+const ANDADOR_ALCANCE := 70.0  # m: a metralhadora dupla
+const ANDADOR_DANO := 2.0  # por bala (o corredor tem 8: quatro balas)
+const ANDADOR_CADENCIA := 14.0  # balas por segundo, somando os dois canos
+const ANDADOR_GIRA := 0.35  # s para os canos pegarem velocidade antes da primeira bala
+const ANDADOR_FOGUETES := 12  # seis em cada caixa
+const ANDADOR_FOGUETE_DANO := 16.0
+const ANDADOR_FOGUETE_AREA := 4.0
+const ANDADOR_FOGUETE_VEL := 42.0  # m/s
+const ANDADOR_FOGUETE_ESPERA := 0.45  # s entre um foguete e o próximo
+const ANDADOR_RECARGA := 6.0  # s para as duas caixas encherem de novo, depois de esvaziar
+const ANDADOR_PISAO_RAIO := 1.1
+const ANDADOR_PISAO_DANO := 40.0  # o couraçado tem 40
+const ANDADOR_TORRE_GIRO := 2.4  # rad/s: a torre segue a mira
+
 
 ## O tamanho da horda no ciclo `c` (0 é a primeira) no `estagio` (1 ou 2), com a `pressao` do barulho da
 ## base (1 é neutro; de 0,85 a 1,3, §13).

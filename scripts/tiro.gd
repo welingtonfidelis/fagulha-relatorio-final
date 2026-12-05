@@ -266,6 +266,7 @@ func _chamas(delta: float, modo: Dictionary) -> void:
 		var n := int(sim.cone(origem, dir, deg_to_rad(float(modo["abre"])), float(modo["alcance"]), float(modo["dano"])))
 		insetos_mortos += n
 		chamas_mortos += n
+		SonsJogo.mortes(self, origem + dir * float(modo["alcance"]) * 0.6, n)
 	_chama_som -= float(modo["cadencia"])
 	if _chama_som <= 0.0:
 		_chama_som = 0.32
@@ -811,6 +812,7 @@ func _espada(delta: float) -> void:
 	if sim != null:
 		var mortos := int(sim.cone(meio, frente, deg_to_rad(float(e["abre"])), float(e["alcance"]) + 0.6, float(e["dano"])))
 		insetos_mortos += mortos
+		SonsJogo.mortes(self, meio + frente * 1.2, mortos)
 		acertou = acertou or mortos > 0
 	if acertou:
 		armadura.tremor = maxf(armadura.tremor, 0.35)
@@ -949,8 +951,11 @@ func _estouro(ponto: Vector3, dano: float, area: float, _forte := 1.0) -> void:
 	get_tree().call_group("maquinas", "levar_tiro", ponto, dano, area)
 	var sim := _enxame()
 	if sim != null:
-		insetos_mortos += int(sim.area(ponto, area, dano))
+		var n := int(sim.area(ponto, area, dano))
+		insetos_mortos += n
+		SonsJogo.mortes(self, ponto, n)
 	EfeitosTiro.estouro(self, ponto, area)
+	Visceral.cratera(self, ponto, area)
 	Som.toque3d(self, Som.variacao("explosao", 2), ponto, 3.0, 20.0, 220.0)
 	armadura.tremor = maxf(armadura.tremor, clampf(1.2 - armadura.global_position.distance_to(ponto) * 0.05, 0.0, 0.8))
 
@@ -1115,6 +1120,7 @@ func _tiro_no_enxame(de: Vector3, ate: Vector3, grossura: float, dano: float, ar
 		return false
 	insetos_acertados += 1
 	EfeitosTiro.impacto_laser(self, r["ponto"], cor, 0.7 + 0.3 * dano)
+	SonsJogo.acerto(self, r, de)
 	return true
 
 
@@ -1209,7 +1215,7 @@ func _projetil(origem: Vector3, impacto: Vector3, guia: Node3D = null, dano := 1
 		tw.tween_method(anda, 0.0, 1.0, tempo)
 		# apagou no ar (passou do alcance da arma): some sem bater em nada
 		if not apaga:
-			tw.tween_callback(_impacto.bind(impacto, dano * fator_dano(cheio, some, total), area, cor, tipo))
+			tw.tween_callback(_impacto.bind(impacto, dano * fator_dano(cheio, some, total), area, cor, tipo, origem))
 	else:
 		# tiro travado: o destino acompanha a máquina até chegar
 		var destino := [impacto]
@@ -1230,7 +1236,8 @@ func _projetil(origem: Vector3, impacto: Vector3, guia: Node3D = null, dano := 1
 
 
 ## `tipo` é o som da arma ("laser_rajada", "canhao_tiro"...). No Fagulha cada arma tinha o seu respingo na água.
-func _impacto(ponto: Vector3, dano := 1.0, area := 0.0, cor := Color(1.0, 0.55, 0.2), tipo := "") -> void:
+## `de` (de onde o tiro veio) diz a direção para a marca no chão ou no muro (`Visceral.bateu`, doc §49).
+func _impacto(ponto: Vector3, dano := 1.0, area := 0.0, cor := Color(1.0, 0.55, 0.2), tipo := "", de := Vector3.INF) -> void:
 	if area > 0.0:
 		_estouro(ponto, dano, area, 0.0 if tipo == "canhao_tiro" else 1.0)
 		return
@@ -1238,6 +1245,8 @@ func _impacto(ponto: Vector3, dano := 1.0, area := 0.0, cor := Color(1.0, 0.55, 
 	get_tree().call_group("maquinas", "levar_tiro", ponto, dano, 0.0)
 	EfeitosTiro.impacto_laser(self, ponto, cor, 0.7 + 0.3 * dano)
 	_clarao_impacto(ponto)
+	if de.is_finite():
+		Visceral.bateu(self, ponto, ponto - de)
 
 
 func _faisca(ponto: Vector3) -> void:

@@ -99,9 +99,13 @@ func _draw() -> void:
 	_topo(partida, dy)
 	_esquerda(partida)
 	_modulo()
+	var pilotando := (jogo as Jogo).pilotando()
 	if not no_drone:
-		_robo()
-		_grudados()
+		if pilotando:
+			_andador()
+		else:
+			_robo()
+			_grudados()
 	if partida.fase == Partida.Fase.AVISO or partida.fase == Partida.Fase.HORDA:
 		_seta(partida)
 	if not no_drone and not bool(jogo.get("morto")):
@@ -257,6 +261,34 @@ func _robo() -> void:
 		draw_rect(rb.grow(1.5), SOMBRA)
 		draw_rect(Rect2(rb.position, Vector2(larg * clampf(bl / bmax, 0.0, 1.0), rb.size.y)), Color(0.95, 0.8, 0.45))
 	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{drone} visão do drone", 14, Color(1, 1, 1, 0.75))
+
+
+## Pilotando (doc §50), embaixo à esquerda: a vida do andador, os foguetes e os botões dele.
+func _andador() -> void:
+	var p: Pilotagem = (jogo as Jogo).pilotagem
+	var q := clampf(p.vida / Num.ANDADOR_VIDA, 0.0, 1.0)
+	var larg := 260.0
+	var r := Rect2(Vector2(24.0, size.y - 64.0), Vector2(larg, 12.0))
+	_texto(Vector2(24.0, size.y - 72.0), "ANDADOR %d" % ceili(p.vida), 17, Color(1, 1, 1, 0.92))
+	draw_rect(r.grow(2.0), SOMBRA)
+	var cor := Color(0.95, 0.85, 0.6).lerp(LARANJA, smoothstep(0.6, 0.35, q)).lerp(VERMELHO, smoothstep(0.35, 0.15, q))
+	if q < 0.3 and fmod(_t, 0.6) < 0.3:
+		cor = cor.darkened(0.4)
+	draw_rect(Rect2(r.position, Vector2(larg * q, r.size.y)), cor)
+	# os foguetes: um tracinho por foguete; recarregando, a barra enche
+	var fx := 24.0
+	var fy := size.y - 46.0
+	var cheio := Num.ANDADOR_FOGUETES
+	for k in cheio:
+		var ret := Rect2(Vector2(fx + k * 11.0, fy), Vector2(7.0, 10.0))
+		draw_rect(ret.grow(1.0), SOMBRA)
+		var tem := k < p.foguetes
+		if p.recarga > 0.0:
+			tem = float(k) < float(cheio) * (1.0 - p.recarga / Num.ANDADOR_RECARGA)
+		draw_rect(ret, LARANJA if tem else Color(1, 1, 1, 0.12))
+	var t := "recarregando" if p.recarga > 0.0 else "foguetes"
+	_texto(Vector2(fx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} metralhadora   {mirar} foguetes   {agir} sair", 14, Color(1, 1, 1, 0.75))
 
 
 ## Saltadores grudados no robô: o aviso de que a esquiva os joga longe (doc §12.1).
@@ -518,6 +550,11 @@ func _convites() -> void:
 	var y := size.y * 0.74
 	if j.escaner and j.escaner.t > 0.0:
 		_texto(Vector2(size.x * 0.5, y), "escaneando…", 18, AZUL, true)
+		return
+	if j.pilotagem and j.pilotagem.pode_entrar():
+		_botoes(size.x * 0.5, y, "{agir} entrar no andador", 19, Color(1, 1, 1, 0.95))
+		y += 28.0
+	if j.pilotando():
 		return
 	if j.perto_uso:
 		var nomes := {"antena": "usar a antena", "forja": "usar a Forja", "cilindro": "entrar no cilindro"}

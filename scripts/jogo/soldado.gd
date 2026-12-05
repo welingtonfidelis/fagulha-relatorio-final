@@ -353,6 +353,7 @@ func _agir(delta: float, parado: bool) -> void:
 			var dir := (alvo - boca).normalized()
 			var r: Dictionary = sim.segmento(boca, alvo + dir * 1.5, 0.25, float(ficha["dano"]))
 			var fim: Vector3 = r.get("ponto", alvo)
+			SonsJogo.acerto(self, r, boca)
 			EfeitosTiro.risco(get_parent(), boca, fim, COR_TIRO, 0.45)
 			if r.has("ponto") and tiros % 3 == 0:
 				EfeitosTiro.impacto_laser(get_parent(), fim, COR_TIRO, 0.35)
@@ -360,7 +361,7 @@ func _agir(delta: float, parado: bool) -> void:
 				mortos += 1
 			if _som_t <= 0.0:
 				_som_t = 0.5
-				Som.toque3d(self, "laser_rajada", boca, -16.0, 6.0, 70.0)
+				Som.toque3d(self, "laser_rajada", boca, -5.0, 12.0, 130.0)
 			_espera = float(ficha["cadencia"]) * randf_range(0.9, 1.15)
 		"pesado":
 			if not parado:
@@ -368,28 +369,33 @@ func _agir(delta: float, parado: bool) -> void:
 			var dir := (alvo - boca).normalized()
 			var r: Dictionary = sim.segmento(boca, alvo + dir * 1.5, 0.35, float(ficha["dano"]))
 			var fim: Vector3 = r.get("ponto", alvo)
-			mortos += int(sim.area(fim, float(ficha["area"]), float(ficha["dano"]) * 0.5))
+			var n := int(sim.area(fim, float(ficha["area"]), float(ficha["dano"]) * 0.5))
 			if bool(r.get("morreu", false)):
-				mortos += 1
+				n += 1
+			mortos += n
+			SonsJogo.mortes(self, fim, n)
 			EfeitosTiro.risco(get_parent(), boca, fim, COR_CANHAO, 1.6)
 			EfeitosTiro.clarao(get_parent(), boca, dir, 0.7, "muzzle_05", COR_CANHAO)
 			EfeitosTiro.explosao(get_parent(), fim, float(ficha["area"]) * 0.7)
-			Som.toque3d(self, "canhao_tiro", boca, -9.0, 8.0, 110.0)
+			Visceral.cratera(self, fim, float(ficha["area"]) * 0.7)
+			Som.toque3d(self, "canhao_tiro", boca, -1.0, 15.0, 190.0)
 			_espera = float(ficha["cadencia"]) * randf_range(0.95, 1.1)
 		"chama":
 			var dist := global_position.distance_to(alvo)
 			if dist > float(ficha["alcance"]) + 0.5:
 				return
 			var dir := (alvo + Vector3(0, 0.3, 0) - boca).normalized()
-			mortos += int(sim.cone(boca, dir, deg_to_rad(float(ficha["abre"])), float(ficha["alcance"]), float(ficha["dano"])))
+			var queimou := int(sim.cone(boca, dir, deg_to_rad(float(ficha["abre"])), float(ficha["alcance"]), float(ficha["dano"])))
+			mortos += queimou
+			SonsJogo.mortes(self, boca + dir * float(ficha["alcance"]) * 0.6, queimou)
 			_chamas(boca, dir)
 			if _som_t <= 0.0:
 				_som_t = 0.32
-				Som.toque3d(self, "chama", boca, -11.0, 6.0, 60.0)
+				Som.toque3d(self, "chama", boca, -4.0, 10.0, 90.0)
 			_espera = float(ficha["cadencia"])
 		"antiaereo":
 			_missil(visual.costas(), alvo)
-			Som.toque3d(self, "missil_sai", global_position, -12.0, 6.0, 80.0)
+			Som.toque3d(self, "missil_sai", global_position, -4.0, 11.0, 140.0)
 			_espera = float(ficha["cadencia"]) * randf_range(0.9, 1.2)
 	tiros += 1
 
@@ -461,7 +467,9 @@ func _missil(de: Vector3, para: Vector3) -> void:
 			return
 		tw.kill()
 		if is_instance_valid(self) and sim:
-			mortos += int(sim.area(onde, area, dano))
+			var n := int(sim.area(onde, area, dano))
+			mortos += n
+			SonsJogo.mortes(m.get_parent(), onde, n)
 		EfeitosTiro.impacto(m.get_parent(), onde, 0.7)
 		m.queue_free()
 	var passo := func(k: float) -> void:

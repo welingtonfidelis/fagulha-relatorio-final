@@ -122,6 +122,8 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	# a rampa da porta e a tremonha: o coletor não passa por cima (na tremonha ele entra reto, de ré)
 	for c in [m + Vector2i(-1, 2), m + Vector2i(0, 2), m + Vector2i(2, 0)]:
 		_astar.set_point_solid(c, true)
+	var vaga := vaga_andador().origin
+	fechar_chao(vaga.x - 1.8, vaga.z - 1.8, vaga.x + 1.8, vaga.z + 1.8)
 	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
 	for j in JAZIDAS:
 		_jazida(Vector3(j[0], 0, j[1]), int(j[2]))
@@ -212,6 +214,12 @@ func porta_modulo() -> Vector3:
 	var p := modulo.centro() + Vector3(0, 0, 6.0)
 	p.y = altura(p.x, p.z)
 	return p
+
+
+## A vaga do andador pesado (doc §50): a sudeste da porta do módulo, de frente para o leste, com a escotilha
+## (atrás) virada para a porta. O chão dela fica fechado para as obras e os coletores (`montar`).
+func vaga_andador() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, -PI * 0.5), _no_modulo(Vector3(7.5, 0, 8.5)))
 
 
 ## A garagem dos coletores (doc §39), no lado oeste do módulo: o fundo, onde o coletor some (atrás da porta de

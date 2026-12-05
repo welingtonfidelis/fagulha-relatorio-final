@@ -1,0 +1,416 @@
+class_name Andador
+extends Node3D
+## O andador pesado (Etapa 4, doc §45): o C com 3 m, feito no Blender (`tools/andador.py`) com uma peça por junta,
+## cada uma com a origem no próprio pivô. Aqui ele ganha o acabamento da base (a chapa no espaço da máquina, que
+## não escorrega quando as patas mexem) e as juntas com nome, para andar, mirar e abrir a escotilha.
+##
+## A origem é o chão embaixo do meio do casco, e a frente é -Z, como o robô.
+##
+## O andar (doc §47): quem pilota enche `comando` (x: virar, y: frente) e ele anda como um tanque, pesado (acelera
+## e vira devagar). As patas andam em diagonal, duas de cada vez (FE com TD, FD com TE): cada pé fica cravado no
+## chão enquanto o corpo passa e, quando fica para trás, sobe num arco e cai adiante, no lugar de descanso mais
+## o caminho de meio passo. Cada pata se dobra até o pé (IK de duas juntas no plano dela, mais o giro do quadril),
+## e o casco acompanha o chão (a altura e a inclinação pela média dos pés) e afunda um pouco a cada passada.
+
+const CENA := preload("res://assets/armaduras/andador.glb")
+const PATAS: Array[String] = ["FE", "FD", "TE", "TD"]  # frente/trás, esquerda/direita
+
+## onde o robô entra, no espaço do andador: a soleira da escotilha de trás
+var soleira := Vector3(0, 1.0, 1.27)
+
+const VEL_FRENTE := 3.4  # m/s: o robô corre bem mais; o andador é para segurar a brecha
+const VEL_RE := 1.6
+const GIRO := 0.95  # rad/s
+const ACELERA := 2.6  # m/s²
+const GIRO_ACELERA := 2.2  # rad/s²
+const PASSO_ALTO := 0.32  # quanto o pé sobe no meio da passada
+const LIMIAR := 0.18  # o pé sai do lugar quando está mais longe que isto de onde deveria estar
+const ACERTO := 0.06  # parado, ainda acerta os pés que ficaram a mais que isto do descanso
+const CASCO_Y := 1.55  # a altura do pivô do casco, parado
+const RAIO_MIN := 1.15  # no ar, o pé não chega mais perto que isto do quadril (a pata não dobra tanto)
+
+const AGACHA := 0.55  # m que o casco desce agachado (para o robô alcançar a escotilha)
+const PONTA_CANO := 0.58  # do pivô dos canos até a boca, para a frente
+const ARMA_BAIXO := -0.45  # rad: o quanto as armas descem (os insetos chegam perto dos pés)
+const ARMA_CIMA := 0.6
+
+signal pisou(pata: String, onde: Vector3)  # um pé chegou ao chão (a poeira, o som, o pisão nos insetos)
+signal mordido(dano: float)  # o enxame mordeu (quem pilota tira da vida)
+
+var comando := Vector2.ZERO  # x: virar (+ para a direita), y: frente (+) ou ré (-); entre -1 e 1
+var andando := true  # falso: as patas ficam como estão (as fotos paradas)
+var agacha := 0.0  # 0 de pé, 1 agachado (o casco desce `AGACHA`, as patas dobram)
+var vel := Vector3.ZERO  # no mundo
+var giro := 0.0  # rad/s, + para a esquerda (o giro da Godot em y)
+var patas: Array[Pata] = []
+var _vez := 0  # o grupo diagonal que pode dar o próximo passo
+var _iniciado := false
+var _agacha := 0.0
+var _giro_canos := 0.0  # rad/s dos canos (a metralhadora gira antes de atirar)
+var _mats_meus := {}  # o material de todos -> a cópia deste andador (o estrago é só dele)
+
+## Presa do enxame (doc §50): quem pilota liga `presa_ativa`; o enxame persegue e morde num raio maior que o do
+## robô, e a mordida sai pelo sinal `mordido`.
+var raio_presa := 1.7
+var presa_ativa := false
+
+
+## Uma pata: as quatro peças, a geometria de descanso (no espaço do casco) e onde o pé está no mundo.
+class Pata:
+	var nome := ""
+	var grupo := 0
+	var quadril: Node3D
+	var coxa: Node3D
+	var canela: Node3D
+	var pe: Node3D
+	var h := Vector3.ZERO  # o quadril, no casco
+	var j := Vector3.ZERO  # a coxa, no quadril
+	var d0 := Vector3.ZERO  # para fora, no chão
+	var lado := Vector3.ZERO  # o eixo das juntas
+	var l1 := 0.0  # coxa: do pivô da coxa ao joelho
+	var l2 := 0.0  # canela: do joelho ao tornozelo
+	var a1 := 0.0  # o ângulo da coxa parada, no plano da pata (para cima de fora)
+	var a2 := 0.0  # o da canela
+	var casa := Vector3.ZERO  # o tornozelo parado, no espaço do andador
+	var pe_mundo := Vector3.ZERO  # o tornozelo agora (cravado ou no ar)
+	var de := Vector3.ZERO
+	var para := Vector3.ZERO
+	var t := -1.0  # no ar: de 0 a 1; cravado: -1
+
+var casco: Node3D
+var porta: Node3D
+var torre: Node3D
+var armas: Array[Node3D] = []  # E, D: sobem e descem (giram em x)
+var canos: Array[Node3D] = []  # os seis canos de cada uma, giram em z
+var foguetes: Array[Node3D] = []
+var quadris := {}  # "FE" -> o quadril (gira em y)
+var coxas := {}  # a junta do quadril
+var canelas := {}  # o joelho
+var pes := {}  # o tornozelo
+
+static var _mats := {}
+
+
+func _init() -> void:
+	var modelo: Node3D = CENA.instantiate()
+	add_child(modelo)
+	casco = modelo.find_child("Casco", true, false)
+	porta = casco.find_child("Porta", true, false)
+	torre = casco.find_child("Torre", true, false)
+	for l in ["E", "D"]:
+		armas.append(torre.find_child("Arma_" + l, true, false))
+		canos.append(torre.find_child("Canos_" + l, true, false))
+		foguetes.append(torre.find_child("Foguetes_" + l, true, false))
+	for p in PATAS:
+		quadris[p] = casco.find_child("Quadril_" + p, true, false)
+		coxas[p] = casco.find_child("Coxa_" + p, true, false)
+		canelas[p] = casco.find_child("Canela_" + p, true, false)
+		pes[p] = casco.find_child("Pe_" + p, true, false)
+	_vestir(modelo, Transform3D.IDENTITY)
+	var cy := casco.position.y
+	for nome in PATAS:
+		var p := Pata.new()
+		p.nome = nome
+		p.grupo = 0 if nome in ["FE", "TD"] else 1
+		p.quadril = quadris[nome]
+		p.coxa = coxas[nome]
+		p.canela = canelas[nome]
+		p.pe = pes[nome]
+		p.h = p.quadril.position
+		p.j = p.coxa.position
+		p.d0 = Vector3(p.j.x, 0, p.j.z).normalized()
+		p.lado = Vector3(p.d0.z, 0, -p.d0.x)
+		var k := p.canela.position
+		var a := p.pe.position
+		p.l1 = Vector2(k.dot(p.d0), k.y).length()
+		p.l2 = Vector2(a.dot(p.d0), a.y).length()
+		p.a1 = atan2(k.y, k.dot(p.d0))
+		p.a2 = atan2(a.y, a.dot(p.d0))
+		p.casa = p.h + p.j + k + a + Vector3(0, cy, 0)
+		patas.append(p)
+
+
+## Troca os materiais do Blender (pelo nome) pelos do jogo e diz a cada peça onde ela fica na máquina parada.
+func _vestir(no: Node, xf: Transform3D) -> void:
+	for f in no.get_children():
+		if not f is Node3D:
+			continue
+		var x: Transform3D = xf * (f as Node3D).transform
+		if f is MeshInstance3D:
+			var mi := f as MeshInstance3D
+			# as patas são vigas tortas: as juntas de placa (alinhadas com a máquina) cortariam elas de viés
+			var liso := mi.name.begins_with("Coxa") or mi.name.begins_with("Canela")
+			for s in mi.mesh.get_surface_count():
+				var m := mi.mesh.surface_get_material(s)
+				var nome: String = m.resource_name if m != null else mi.mesh.surface_get_name(s)
+				mi.set_surface_override_material(s, _material(nome, liso))
+			mi.set_instance_shader_parameter("repouso", x.origin)
+		_vestir(f, x)
+
+
+static func _material(nome: String, liso: bool) -> ShaderMaterial:
+	var chave := nome + ("_liso" if liso else "")
+	if _mats.has(chave):
+		return _mats[chave]
+	var m: ShaderMaterial
+	match nome:
+		"casco":
+			# pouca poeira: as manchas do ruído são do tamanho de um prédio e, num casco de 2 m, virariam camuflagem
+			m = Acabamento.chapa(Color(0.8, 0.79, 0.75), 0.35, 0.55, 0.0 if liso else 0.5, 0.0, 0.4)
+		"escuro":
+			m = Acabamento.chapa(Color(0.2, 0.2, 0.21), 0.6, 0.45, 0.0, 0.0, 0.7)
+		"laranja":
+			m = Acabamento.chapa(Color(0.92, 0.45, 0.14), 0.25, 0.5, 0.0, 0.0, 0.6)
+		"metal":
+			m = Acabamento.chapa(Color(0.4, 0.4, 0.42), 0.8, 0.3, 0.0, 0.0, 0.4)
+		"listras":
+			m = Acabamento.listras(0.0)
+		"borracha":
+			m = Acabamento.chapa(Color(0.08, 0.08, 0.08), 0.0, 0.95, 0.0, 0.0, 1.3)
+		# as luzes também na chapa (com brilho), para sumirem junto nas fotos em corte
+		"luz_azul":
+			m = _luz(Color(0.1, 0.1, 0.1), Color(0.35, 0.8, 1.0), 2.6)
+		"luz_fogo":
+			m = _luz(Color(0.1, 0.1, 0.1), Color(1.0, 0.45, 0.15), 2.2)
+		_:  # "dentro": o escuro lá dentro, com um resto de luz das telas
+			m = _luz(Color(0.02, 0.025, 0.03), Color(0.05, 0.12, 0.16), 0.25)
+	Acabamento.maquina(m)
+	_mats[chave] = m
+	return m
+
+
+static func _luz(base: Color, cor: Color, forca: float) -> ShaderMaterial:
+	var m := Acabamento.chapa(base, 0.0, 0.4, 0.0, 0.0, 0.0)
+	m.set_shader_parameter("brilho", cor)
+	m.set_shader_parameter("brilho_forca", forca)
+	return m
+
+
+## A foto em corte (doc §46): o casco e a porta somem do lado esquerdo do plano x (no espaço do andador), e dá para
+## ver quem está lá dentro. `x` grande (100) desliga.
+func cortar(x := 0.0) -> void:
+	for mi in [casco, porta]:
+		(mi as MeshInstance3D).set_instance_shader_parameter("corte", x if x < 99.0 else -100.0)
+
+
+# ---------------------------------------------------------------- o andar
+
+func _physics_process(delta: float) -> void:
+	if not andando or delta <= 0.0:
+		return
+	if not _iniciado:
+		cravar()
+	# o corpo: acelera devagar até o que o comando pede, e anda como um tanque (só para a frente e para trás)
+	var c := comando.limit_length(1.0)
+	var frente := -global_basis.z
+	frente.y = 0.0
+	frente = frente.normalized()
+	var quer := frente * (c.y * (VEL_FRENTE if c.y > 0.0 else VEL_RE))
+	vel = vel.move_toward(quer, ACELERA * delta)
+	giro = move_toward(giro, -c.x * GIRO, GIRO_ACELERA * delta)
+	global_position += vel * delta
+	rotate_y(giro * delta)
+	_passadas(delta)
+	_corpo(delta)
+	for p in patas:
+		_dobrar(p)
+
+
+## Crava os quatro pés no chão onde estão agora (no descanso). Chame depois de pôr o andador no lugar.
+func cravar() -> void:
+	_iniciado = true
+	for p in patas:
+		p.pe_mundo = _no_chao(global_transform * p.casa)
+		p.t = -1.0
+	global_position.y = _altura_media()
+	for p in patas:
+		_dobrar(p)
+
+
+## A altura do chão no mundo (o relevo do planeta; 0 fora dele).
+func _chao(x: float, z: float) -> float:
+	return TerrenoTeste.altura_rapida(x, z)
+
+
+func _no_chao(q: Vector3) -> Vector3:
+	return Vector3(q.x, _chao(q.x, q.z) + (patas[0].casa.y if not patas.is_empty() else 0.42), q.z)
+
+
+func _altura_media() -> float:
+	var y := 0.0
+	for p in patas:
+		y += p.pe_mundo.y - p.casa.y
+	return y / maxf(1.0, patas.size())
+
+
+## O tempo de uma passada: mais curta quando ele anda depressa.
+func _tempo_passo() -> float:
+	return lerpf(0.62, 0.42, clampf(vel.length() / VEL_FRENTE, 0.0, 1.0))
+
+
+## Onde o pé de `p` deve cair agora: o descanso, levado adiante meio passo pelo andar e pelo giro.
+func _alvo(p: Pata) -> Vector3:
+	var meio := _tempo_passo() * 0.5
+	var xf := Transform3D(global_basis, global_position)
+	# o giro em volta do meio do andador, não da origem do mundo
+	return _no_chao(xf.origin + vel * meio + Basis(Vector3.UP, giro * meio) * (xf * p.casa - xf.origin))
+
+
+func _passadas(delta: float) -> void:
+	var tp := _tempo_passo()
+	var no_ar := false
+	for p in patas:
+		if p.t < 0.0:
+			continue
+		no_ar = true
+		p.t = minf(1.0, p.t + delta / tp)
+		p.para = _alvo(p)
+		var k := smoothstep(0.0, 1.0, p.t)
+		p.pe_mundo = p.de.lerp(p.para, k) + Vector3.UP * PASSO_ALTO * sin(PI * p.t)
+		# virando, a reta entre a saída e a chegada corta a curva por dentro: empurra o pé para fora
+		var hq := casco.global_transform * p.h
+		var fora := Vector2(p.pe_mundo.x - hq.x, p.pe_mundo.z - hq.z)
+		if fora.length() < RAIO_MIN and fora.length() > 0.001:
+			fora = fora.normalized() * RAIO_MIN
+			p.pe_mundo.x = hq.x + fora.x
+			p.pe_mundo.z = hq.z + fora.y
+		if p.t >= 1.0:
+			p.t = -1.0
+			p.pe_mundo = p.para
+			pisou.emit(p.nome, p.para)
+	if no_ar:
+		return
+	# todos cravados: o grupo da vez sobe se algum pé dele ficou para trás; se não, tenta o outro
+	var parado := vel.length() < 0.05 and absf(giro) < 0.02
+	var limiar := ACERTO if parado else LIMIAR
+	for tentativa in 2:
+		var g := (_vez + tentativa) % 2
+		var precisa := false
+		for p in patas:
+			if p.grupo == g and p.pe_mundo.distance_to(_alvo(p)) > limiar:
+				precisa = true
+		if precisa:
+			for p in patas:
+				if p.grupo == g:
+					p.t = 0.0
+					p.de = p.pe_mundo
+					p.para = _alvo(p)
+			_vez = 1 - g
+			return
+
+
+## O casco: a altura e a inclinação pela média dos pés, e um afundar leve a cada passada.
+func _corpo(delta: float) -> void:
+	var y := 0.0
+	var frente := 0.0
+	var tras := 0.0
+	var esq := 0.0
+	var dir := 0.0
+	var afunda := 0.0
+	for p in patas:
+		var chao := (p.de.y if p.t >= 0.0 else p.pe_mundo.y) - p.casa.y  # o pé no ar conta de onde saiu
+		y += chao * 0.25
+		if p.nome[0] == "F":
+			frente += chao * 0.5
+		else:
+			tras += chao * 0.5
+		if p.nome[1] == "E":
+			esq += chao * 0.5
+		else:
+			dir += chao * 0.5
+		if p.t >= 0.0:
+			afunda = maxf(afunda, sin(PI * p.t))
+	var k := 1.0 - exp(-8.0 * delta)
+	_agacha = move_toward(_agacha, clampf(agacha, 0.0, 1.0), delta * 1.6)
+	global_position.y = lerpf(global_position.y, y, k)
+	var vao_z := absf(patas[0].casa.z) * 2.0
+	var vao_x := absf(patas[0].casa.x) * 2.0
+	var pitch := atan2(frente - tras, vao_z)  # a frente mais alta: o nariz sobe
+	var roll := atan2(dir - esq, vao_x)
+	var acel := clampf(vel.length() / VEL_FRENTE, 0.0, 1.0) * 0.03 * signf(comando.y)
+	var alvo := Basis.from_euler(Vector3(pitch - acel, 0.0, roll))
+	casco.basis = casco.basis.slerp(alvo, k).orthonormalized()
+	casco.position.y = lerpf(casco.position.y, CASCO_Y - 0.05 * afunda - AGACHA * smoothstep(0.0, 1.0, _agacha), k)
+
+
+## A IK de uma pata: gira o quadril para o lado do pé e dobra a coxa e a canela no plano dela até o tornozelo
+## chegar em `pe_mundo`. O pé fica reto com o casco.
+func _dobrar(p: Pata) -> void:
+	var alvo := casco.global_transform.affine_inverse() * p.pe_mundo
+	var r := alvo - p.h
+	var rh := Vector2(r.x, r.z)
+	var psi := wrapf(atan2(r.x, r.z) - atan2(p.d0.x, p.d0.z), -PI, PI)
+	p.quadril.basis = Basis(Vector3.UP, psi)
+	var jh := Vector2(p.j.x, p.j.z).length()
+	var du := rh.length() - jh
+	var dy := r.y - p.j.y
+	var dist := clampf(Vector2(du, dy).length(), absf(p.l1 - p.l2) + 0.01, p.l1 + p.l2 - 0.01)
+	var base := atan2(dy, du)
+	var abre := acos(clampf((p.l1 * p.l1 + dist * dist - p.l2 * p.l2) / (2.0 * p.l1 * dist), -1.0, 1.0))
+	var t1 := base + abre  # o joelho para cima
+	var joelho := Vector2(cos(t1), sin(t1)) * p.l1
+	var t2 := atan2(dy - joelho.y, du - joelho.x)
+	p.coxa.basis = Basis(p.lado, -(t1 - p.a1))
+	p.canela.basis = Basis(p.lado, -((t2 - p.a2) - (t1 - p.a1)))
+	p.pe.basis = Basis(p.lado, t2 - p.a2)
+
+
+## A escotilha de trás: 0 fechada, 1 aberta (sobe por cima, como uma asa, e o robô entra embaixo).
+func abrir(quanto: float) -> void:
+	porta.rotation.x = -1.45 * clampf(quanto, 0.0, 1.0)
+
+
+## A torre (gira em volta do anel) e as armas (sobem e descem), em radianos.
+func mirar(rumo: float, pitch: float) -> void:
+	torre.rotation.y = rumo
+	for a in armas:
+		a.rotation.x = clampf(pitch, ARMA_BAIXO, ARMA_CIMA)
+
+
+# ---------------------------------------------------------------- as armas e o estrago (doc §50)
+
+## A boca do cano `k` (0 a esquerda, 1 a direita), no mundo: no eixo dos seis canos, que giram em volta dele.
+func ponta(k: int) -> Vector3:
+	return canos[k].to_global(Vector3(0, 0, -PONTA_CANO))
+
+
+## Para onde o cano `k` aponta, no mundo.
+func rumo_cano(k: int) -> Vector3:
+	return -canos[k].global_basis.z.normalized()
+
+
+## A boca do foguete `n` (0 a 5) da caixa `k`: três linhas de dois tubos na frente da caixa.
+func boca_foguete(k: int, n: int) -> Vector3:
+	var s := -1.0 if k == 0 else 1.0
+	var i := n / 2
+	var j := n % 2
+	return foguetes[k].to_global(Vector3(s * 0.1 + (j - 0.5) * 0.16, 0.02 + (i - 1) * 0.16, -0.5))
+
+
+## Os canos giram até `quer` rad/s (a metralhadora roda antes de atirar e para devagar).
+func girar_canos(quer: float, delta: float) -> void:
+	_giro_canos = move_toward(_giro_canos, quer, delta * (30.0 if quer > _giro_canos else 12.0))
+	for c in canos:
+		c.rotation.z = wrapf(c.rotation.z + _giro_canos * delta, -PI, PI)
+
+
+## O casco queimando: 0 inteiro, 1 caído (o mesmo `estrago` e `queimado` da chapa dos prédios). Na primeira vez
+## os materiais viram cópias deste andador, para o estrago não passar para outro.
+func estragar(e: float, queimado := 0.0) -> void:
+	if _mats_meus.is_empty():
+		for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+			for s in mi.get_surface_override_material_count():
+				var m := mi.get_surface_override_material(s)
+				if m == null:
+					continue
+				if not _mats_meus.has(m):
+					_mats_meus[m] = m.duplicate()
+				mi.set_surface_override_material(s, _mats_meus[m])
+	for m: ShaderMaterial in _mats_meus.values():
+		m.set_shader_parameter("estrago", clampf(e, 0.0, 1.0))
+		m.set_shader_parameter("queimado", clampf(queimado, 0.0, 1.0))
+
+
+## O enxame mordeu (só quando `presa_ativa`).
+func levar_mordida(dano: float) -> void:
+	mordido.emit(dano)

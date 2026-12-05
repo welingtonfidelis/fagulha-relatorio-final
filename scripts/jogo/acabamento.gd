@@ -7,6 +7,7 @@ const LARANJA := Color(0.95, 0.45, 0.12)
 
 static var poeira := Color(0.5, 0.38, 0.3)  # a cor do chão do planeta em volta da base (a `Base` acerta)
 static var _shader: Shader
+static var _shader_maquina: Shader
 static var _ruido: NoiseTexture2D
 static var _malhas := {}
 
@@ -40,6 +41,20 @@ static func chapa(cor: Color, metal := 0.3, aspero := 0.6, placa := 1.0, chao_y 
 	m.set_shader_parameter("sujeira", sujeira)
 	m.set_shader_parameter("poeira", poeira)
 	m.set_shader_parameter("ruido", ruido())
+	return m
+
+
+## A mesma chapa para uma máquina que mexe (o andador, doc §45): as placas e a poeira ficam no espaço da máquina
+## parada (`chapa_maquina.gdshader`), e cada peça diz onde fica nela com o parâmetro de instância `repouso`.
+static func maquina(m: ShaderMaterial) -> ShaderMaterial:
+	if _shader_maquina == null:
+		_shader_maquina = load("res://scripts/jogo/chapa_maquina.gdshader")
+	var params := {}
+	for u in m.shader.get_shader_uniform_list():
+		params[u.name] = m.get_shader_parameter(u.name)
+	m.shader = _shader_maquina
+	for k in params:
+		m.set_shader_parameter(k, params[k])
 	return m
 
 
