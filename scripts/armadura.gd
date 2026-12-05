@@ -101,6 +101,7 @@ var _pulo_seg := -1.0  # há quanto tempo o pulo está segurado desde o aperto (
 var _decola_y := 0.0  # de onde a decolagem começou
 var travado := false  # a oficina da base conduz o robô (não anda, não cai, não esquenta)
 var escaneando := false  # scanner aberto: primeira pessoa, sem tiro
+var estudo_alvo := Vector3.INF  # estudando um lugar (doc §51): o robô olha para ele e aponta o braço direito
 var _planar_seg := -1.0  # há quanto tempo o botão de planar está segurado (-1: não está)
 var _planar_botao := "voar"
 var escudo_t := 0.0  # tempo que falta para o escudo de energia recarregar (0: pronto)

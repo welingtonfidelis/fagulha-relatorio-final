@@ -40,6 +40,14 @@ var predios: Array[Predio] = []
 var coletores: Array[Coletor] = []
 var jazidas: Array[Dictionary] = []
 var obras: Array[Predio] = []
+## O drone consertando (doc §51): pedido depois da horda (ou na visão do drone), ele voa de prédio ferido em
+## prédio ferido e solda, pagando o conserto aos poucos. Obra nova passa na frente; acabada, ele volta aos consertos.
+var consertando := false
+var conserto_alvo: Predio = null
+var conserto_gasto := 0  # o metal desta rodada de consertos
+var conserto_feito := 0.0  # testes: a vida devolvida pelo drone
+var _conserto_resto := 0.0
+var _obra_interrompeu := false
 var recolher_na_sirene := true  # os coletores voltam na sirene (ou só quando a horda sai)
 var fila_coletores := 0
 var coletores_feitos := 0
@@ -629,6 +637,54 @@ func consertar_tudo() -> int:
 	return gasto
 
 
+## Manda o drone consertar tudo o que está ferido (doc §51). "" se ele saiu; senão, o motivo.
+func pedir_conserto() -> String:
+	if custo_conserto() <= 0:
+		return "nada para consertar"
+	if partida.metal <= 0:
+		return "sem metal para consertar (%d)" % custo_conserto()
+	if not consertando:
+		conserto_gasto = 0
+	consertando = true
+	return ""
+
+
+## O jogador mandou parar (a carta Consertar da visão do drone, doc §51): o drone larga o conserto e volta ao
+## módulo; o metal já gasto fica no que foi consertado.
+func parar_conserto() -> void:
+	if not consertando:
+		return
+	_feixe.visible = false
+	_fim_dos_consertos("o drone parou o conserto", "%d de metal gastos; faltam %d" % [conserto_gasto, custo_conserto()])
+
+
+## O próximo prédio a consertar: o módulo primeiro; depois o ferido mais perto do drone.
+func _proximo_conserto() -> Predio:
+	if is_instance_valid(conserto_alvo) and _ferido(conserto_alvo):
+		return conserto_alvo
+	if _ferido(modulo):
+		return modulo
+	var melhor: Predio = null
+	var md := INF
+	for p in predios:
+		if not _ferido(p):
+			continue
+		var d := _drone.global_position.distance_squared_to(p.centro())
+		if d < md:
+			md = d
+			melhor = p
+	return melhor
+
+
+## Onde o drone para para soldar: por cima do prédio, a uns 2,5 m do topo dele (o módulo é alto).
+func _sobre_o_conserto(p: Predio) -> Vector3:
+	return p.centro() + Vector3(0, maxf(Num.DRONE_ALTURA * 0.8, p.topo() + 2.5), 0)
+
+
+func _ferido(p: Predio) -> bool:
+	return is_instance_valid(p) and p.pronto and not p.caido and p.estr_id >= 0 and p.vida < p.vida_max - 0.01
+
+
 func pedir_coletor() -> String:
 	if coletores_vivos() + fila_coletores >= Num.COLETORES_MAX:
 		return "o módulo já cuida de %d coletores" % Num.COLETORES_MAX
@@ -925,7 +981,8 @@ func _direcao(p: Vector3) -> String:
 	return "a %d m, %s do módulo" % [roundi(Vector2(d.x, d.z).length()), "ao " + nomes[roundi(graus / 45.0) % 8]]
 
 
-## O drone voa até a primeira obra da fila e monta; sem obra, para em cima do módulo.
+## O drone voa até a primeira obra da fila e monta; sem obra, conserta o que foi pedido (doc §51); sem nada,
+## para em cima do módulo.
 func _obras(delta: float) -> void:
 	while not obras.is_empty() and (not is_instance_valid(obras[0]) or obras[0].pronto or obras[0].caido):
 		obras.pop_front()
@@ -933,6 +990,17 @@ func _obras(delta: float) -> void:
 	var obra: Predio = obras[0] if not obras.is_empty() else null
 	if obra:
 		alvo = obra.centro() + Vector3(0, Num.DRONE_ALTURA, 0)
+		if consertando and is_instance_valid(conserto_alvo) and not _obra_interrompeu:
+			_obra_interrompeu = true
+			noticia.emit("o drone foi construir", "depois volta aos consertos")
+		conserto_alvo = null
+	elif consertando:
+		conserto_alvo = _proximo_conserto()
+		if conserto_alvo == null:
+			_fim_dos_consertos("o drone consertou tudo", "%d de metal" % conserto_gasto)
+		else:
+			_obra_interrompeu = false
+			alvo = _sobre_o_conserto(conserto_alvo)
 	var falta := alvo - _drone.global_position
 	var passo := Num.DRONE_VEL * delta
 	if falta.length() > passo:
@@ -942,7 +1010,10 @@ func _obras(delta: float) -> void:
 	_drone.rotation.y = lerp_angle(_drone.rotation.y, atan2(falta.x, falta.z), minf(1.0, delta * 4.0)) if falta.length() > 0.5 else _drone.rotation.y
 	_drone.position.y += sin(Time.get_ticks_msec() * 0.003) * 0.004
 	var montando := obra != null and falta.length() < 1.0
-	_feixe.visible = montando
+	var soldando := obra == null and consertando and conserto_alvo != null and falta.length() < 1.0
+	_feixe.visible = montando or soldando
+	if soldando:
+		_soldar(conserto_alvo, delta)
 	if montando:
 		obra.avancar(delta)
 		var topo := obra.centro() + Vector3(0, 0.5, 0)
@@ -956,6 +1027,42 @@ func _obras(delta: float) -> void:
 			EfeitosTiro.impacto_laser(self, topo + Vector3(randf_range(-0.6, 0.6), 0.0, randf_range(-0.6, 0.6)), Color(0.4, 0.85, 1.0), 0.4)
 		if obra.pronto:
 			Som.toque3d(self, "obra_pronta", obra.centro(), -12.0, 10.0, 80.0)
+
+
+## O drone em cima de um prédio ferido: devolve `DRONE_CONSERTA` de vida por segundo e paga o conserto aos poucos
+## (o mesmo preço da §38.4). Sem metal, para.
+func _soldar(p: Predio, delta: float) -> void:
+	var q := minf(Num.DRONE_CONSERTA * delta, p.vida_max - p.vida)
+	_conserto_resto += q * Num.CONSERTO
+	var paga := floori(_conserto_resto)
+	if paga > 0:
+		if not partida.gastar(paga):
+			_fim_dos_consertos("o drone parou de consertar", "sem metal: faltam %d" % custo_conserto())
+			return
+		_conserto_resto -= paga
+		conserto_gasto += paga
+	p.vida = minf(p.vida_max, p.vida + q)
+	sim.definir_vida_estrutura(p.estr_id, p.vida)
+	p.atualizar_estrago()
+	conserto_feito += q
+	var topo := p.centro() + Vector3(0, p.topo() * 0.85, 0)
+	var meio_feixe := (_drone.global_position + topo) * 0.5
+	_feixe.global_transform = Transform3D(Basis(), meio_feixe)
+	(_feixe.mesh as CylinderMesh).height = _drone.global_position.distance_to(topo)
+	_faisca_t -= delta
+	if _faisca_t <= 0.0:
+		_faisca_t = 0.25
+		var meia := Vector2(p.tam.x, p.tam.y) * Num.CELULA * 0.4
+		EfeitosTiro.impacto(self, topo + Vector3(randf_range(-meia.x, meia.x) * 0.5, randf_range(-0.4, 0.3), randf_range(-meia.y, meia.y) * 0.5), 0.6)
+		Som.toque3d(self, "solda", topo, -14.0, 6.0, 50.0)
+
+
+func _fim_dos_consertos(titulo: String, sub: String) -> void:
+	consertando = false
+	conserto_alvo = null
+	_conserto_resto = 0.0
+	_obra_interrompeu = false
+	noticia.emit(titulo, sub)
 
 
 func _imprimir_coletores(delta: float) -> void:
@@ -1319,6 +1426,9 @@ func restaurar(r: Dictionary) -> void:
 			_tirar(p)
 			p.desmontar()
 	obras.clear()
+	consertando = false
+	conserto_alvo = null
+	_conserto_resto = 0.0
 	if not is_instance_valid(modulo) or modulo.caido:
 		if is_instance_valid(modulo):
 			_tirar(modulo)

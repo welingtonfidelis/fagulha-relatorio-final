@@ -198,6 +198,8 @@ func _comecar(nome: String) -> void:
 func _quieto(a) -> bool:
 	if a.estado != Armadura.Estado.CHAO or a.em_pane or a.travado or a.escaneando or a.no_assento or a.postura != 0:
 		return false
+	if a is Armadura and (a as Armadura).estudo_alvo.is_finite():
+		return false
 	if a.erguendo > 0.0 or a.mirando_agora() or a.atirando > 0.0 or a.atirando_e > 0.0 or a.lancando > 0.0:
 		return false
 	if a.espada_t > 0.0 or a.esquivando > 0.0 or a._desde_golpe < 8.0 or a.graca_pane > 0.0 or _perigo:

@@ -494,7 +494,10 @@ func atualizar(delta: float, a) -> void:
 	var roll_alvo := 0.0
 	var torcao_alvo := 0.0
 	_re = re_forcado
-	if (a.estado == Armadura.Estado.PAIRAR or a.mirando_agora() or (maxf(maxf(a.atirando, a.atirando_e), a.lancando) > 0.0 and not a.em_voo())) and a.camera:
+	var estudo := _estudo(a)
+	if estudo.is_finite() and a.estado == Armadura.Estado.CHAO and hv <= 0.5:
+		yaw_alvo = atan2(-(estudo.x - a.global_position.x), -(estudo.z - a.global_position.z))  # estudando: de frente para o lugar
+	elif (a.estado == Armadura.Estado.PAIRAR or a.mirando_agora() or (maxf(maxf(a.atirando, a.atirando_e), a.lancando) > 0.0 and not a.em_voo())) and a.camera:
 		yaw_alvo = a.camera.yaw
 		if a.estado == Armadura.Estado.CHAO and hv > 0.5:
 			# andando e mirando: as pernas viram para onde ele anda e o tronco torce para a mira;
@@ -752,8 +755,14 @@ func atualizar(delta: float, a) -> void:
 	var no_chao_baixo: bool = a.estado == Armadura.Estado.CHAO and not a.em_pane and not a.no_assento and (_abaixa > 0.01 or _senta > 0.01 or a.erguendo > 0.0)
 	if not no_chao_baixo:
 		_levanta = 0.0
+	# estudando (doc §51): o braço direito aponta para o lugar, e o raio do escâner sai do cano da luva
+	if estudo.is_finite() and not a.em_pane:
+		var el := _elevacao_ate(estudo)
+		_alvo("ombroD", -88.0 - el, 0.0, -4.0)
+		_alvo("cotoveloD", -4.0)
+		_alvo("cabeca", -el * 0.6)
 	# mirando: o braço direito aponta para onde a câmera olha (sem arma ainda)
-	if (_mira_braco(a) or (a.atirando > 0.0 and a.atirando > a.atirando_e - 10.0 and not a.em_voo() and not a.em_pane)) and a.camera and not (a.atirando <= 0.0 and a.atirando_e > 0.0):
+	elif (_mira_braco(a) or (a.atirando > 0.0 and a.atirando > a.atirando_e - 10.0 and not a.em_voo() and not a.em_pane)) and a.camera and not (a.atirando <= 0.0 and a.atirando_e > 0.0):
 		var p: float = rad_to_deg(a.camera.pitch)
 		_alvo("ombroD", -88.0 - p, 0.0, -4.0)
 		_alvo("cotoveloD", -4.0)
@@ -928,7 +937,7 @@ func _olhos(delta: float, a) -> void:
 		olhar = "pane"
 	elif a.superaquecido:
 		olhar = "tonto"
-	elif a.mirando_agora() or a.atirando > 0.0 or a.lancando > 0.0 or a.espada_t > 0.0:
+	elif a.mirando_agora() or a.atirando > 0.0 or a.lancando > 0.0 or a.espada_t > 0.0 or _estudo(a).is_finite():
 		olhar = "foco"
 	if espera and espera.olhar != "" and olhar == "normal":
 		olhar = espera.olhar
@@ -983,7 +992,7 @@ func _torcer_luvas(delta: float, a) -> void:
 		_luvas[lado] = no
 		if no == null:
 			continue
-		var reta: bool = (a.atirando > 0.0 or _mira_braco(a) or a.espada_t > 0.0) if lado == "D" else a.atirando_e > 0.0
+		var reta: bool = (a.atirando > 0.0 or _mira_braco(a) or a.espada_t > 0.0 or _estudo(a).is_finite()) if lado == "D" else a.atirando_e > 0.0
 		var esp: bool = lado == "D" and espera != null
 		if esp and espera.reta:
 			reta = true
@@ -995,7 +1004,23 @@ func _torcer_luvas(delta: float, a) -> void:
 			_dedos[lado] = modelo.find_child("dedos" + lado, true, false)
 		if _dedos[lado] is Node3D:
 			var fecha := (1.0 - k) if not (esp and espera.dedos >= 0.0) else espera.dedos
+			if lado == "D" and _estudo(a).is_finite():
+				fecha = 0.25 * (1.0 - k)  # estudando: a mão fica meio aberta em volta do raio
 			(_dedos[lado] as Node3D).rotation = Vector3(deg_to_rad(100.0) * fecha, 0.0, 0.0)
+
+
+## O ponto do lugar que o robô está estudando (doc §51), ou INF. Os inimigos (PoseInimigo) não estudam.
+func _estudo(a) -> Vector3:
+	var e = a.get("estudo_alvo")
+	return e if e is Vector3 else Vector3.INF
+
+
+## Quantos graus o ombro direito sobe (negativo: desce) para apontar o braço para `p`.
+func _elevacao_ate(p: Vector3) -> float:
+	var om = j.get("ombroD")
+	var de: Vector3 = (om as Node3D).global_position if om is Node3D else global_position + Vector3(0, 0.9 * Armadura.porte, 0)
+	var d := p - de
+	return clampf(rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length())), -60.0, 55.0)
 
 
 ## Mirando com o braço direito: no modo de mísseis a mira é a do lançador do ombro, e o braço fica parado.

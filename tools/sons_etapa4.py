@@ -5,7 +5,9 @@
 - os insetos: o enxame chiando perto (`enxame_loop`), as asas do zumbidor (`zumbido_loop`), a morte
   (`inseto_morre_1` a `_4`), o grito dos grandes (`inseto_grito_1` e `_2`), a mordida (`mordida_1` a `_3`) e a
   bala entrando no corpo (`carne_1` a `_4`);
-- a música: a da calma (`musica_calma`, 64 s, um laço) e a da horda (`musica_horda`, 32 s, um laço), em 22 kHz.
+- a música: a da calma (`musica_calma`, 64 s, um laço) e a da horda (`musica_horda`, 32 s, um laço), em 22 kHz;
+- e, do pedido seguinte (doc §51), o estudo de um lugar: o raio do escâner (`estudo_loop`, 2 s, um laço) e o
+  estudo que se perdeu (`estudo_perdido`).
 
 Grava em assets/sons/ (WAV mono, 16 bits). Os laços fecham sem emenda: o rabo do fim volta somado no começo.
 
@@ -502,6 +504,55 @@ def musica_horda():
     return m
 
 
+# ---------------------------------------------------------------- o estudo de um lugar (doc §51)
+
+def estudo_loop():
+    """O raio do escâner estudando um lugar: um zumbido elétrico limpo, com uma varredura que sobe e desce a cada
+    meio segundo (a grade passando no objeto) e uns bipes miúdos de leitura."""
+    rnd = random.Random(51)
+    dur = 2.0
+    laco = int(dur * TAXA)
+    n = laco + int(0.2 * TAXA)
+    s = [0.0] * n
+    fase = 0.0
+    fase2 = 0.0
+    for i in range(n):
+        t = i / TAXA
+        f = 220.0 * (1.0 + 0.004 * math.sin(TAU * 0.5 * t))
+        fase += TAU * f / TAXA
+        fase2 += TAU * (f * 1.5 + 0.7) / TAXA
+        zumbe = math.sin(fase) * 0.5 + math.sin(2 * fase) * 0.22 + math.sin(3 * fase) * 0.1 + math.sin(fase2) * 0.16
+        s[i] += zumbe * 0.55
+    fv = 0.0  # a varredura: um tom que sobe e desce (900 a 1600 Hz) duas vezes por ciclo
+    for i in range(n):
+        t = i / TAXA
+        vai = 0.5 - 0.5 * math.cos(TAU * 2.0 / dur * t)
+        fv += TAU * (900.0 + 700.0 * vai) / TAXA
+        s[i] += math.sin(fv) * 0.09 * (0.6 + 0.4 * math.sin(TAU * 13.0 * t) ** 2)
+    for k in range(10):  # os bipes de leitura, em notas altas soltas
+        t0 = rnd.uniform(0.0, dur)
+        somar(s, ping(rnd.choice((2093.0, 2349.0, 2637.0, 3136.0)), 0.07, 40.0), int(t0 * TAXA), 0.12)
+    s = passa_baixa(s, 5200.0)
+    return emendar(s, laco)
+
+
+def estudo_perdido():
+    """O estudo se perdeu (o robô se mexeu): dois bipes que descem e um chiado curto, como um sinal que cai."""
+    rnd = random.Random(52)
+    s = vazio(0.55)
+    for k, (f0, f1) in enumerate(((1400.0, 900.0), (900.0, 420.0))):
+        t0 = int(k * 0.16 * TAXA)
+        fase = 0.0
+        m = int(0.18 * TAXA)
+        for i in range(m):
+            x = i / m
+            fase += TAU * (f0 + (f1 - f0) * x) / TAXA
+            s[t0 + i] += (math.sin(fase) + 0.3 * math.sin(3 * fase)) * (1.0 - x) ** 1.5 * 0.5
+    chiado = passa_alta(ruido(int(0.25 * TAXA), rnd), 1500.0)
+    somar(s, [c * (1.0 - i / len(chiado)) ** 2 for i, c in enumerate(chiado)], int(0.3 * TAXA), 0.12)
+    return s
+
+
 SONS = {
     "metralha_1": lambda: metralha(1), "metralha_2": lambda: metralha(2), "metralha_3": lambda: metralha(3),
     "capsula_1": lambda: capsula(11), "capsula_2": lambda: capsula(12), "capsula_3": lambda: capsula(13),
@@ -512,6 +563,7 @@ SONS = {
     "mordida_1": lambda: mordida(41), "mordida_2": lambda: mordida(42), "mordida_3": lambda: mordida(43),
     "carne_1": lambda: carne(51), "carne_2": lambda: carne(52), "carne_3": lambda: carne(53), "carne_4": lambda: carne(54),
     "enxame_loop": enxame_loop, "zumbido_loop": zumbido_loop,
+    "estudo_loop": estudo_loop, "estudo_perdido": estudo_perdido,
 }
 MUSICAS = {"musica_calma": musica_calma, "musica_horda": musica_horda}
 

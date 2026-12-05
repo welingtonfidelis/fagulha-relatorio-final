@@ -111,6 +111,7 @@ func rodar(jogo: Jogo) -> void:
 	print("TESTE ETAPA 2")
 	await _sucata()
 	await _energia()
+	await _conserto_drone()
 	await _reciclar()
 	await _escaner()
 	await _relatorios()
@@ -164,6 +165,116 @@ func _sucata() -> void:
 	_ok(is_equal_approx(mod.vida, mod.vida_max), "o conserto inteiro não fechou o módulo: %.0f" % mod.vida)
 	print("  conserto: 10 de metal deram +%.0f ao módulo; com metal, ele fechou" % (10.0 / Num.CONSERTO))
 	pt.metal = 5000
+
+
+# ---------------------------------------------------------------- o drone consertando (doc §51)
+
+## Depois da horda, com a base ferida e sem reparador, a tela pergunta; o sim manda o drone, que solda o módulo
+## primeiro e depois o resto, pagando aos poucos. Obra nova passa na frente; acabada, ele volta aos consertos.
+func _conserto_drone() -> void:
+	var b := j.base
+	var pt := j.partida
+	var mod := b.modulo
+	var outro: Predio = null
+	for p in b.predios:
+		if p != mod and p.pronto and not p.caido and p.estr_id >= 0:
+			outro = p
+			break
+	_ok(outro != null, "não há prédio pronto para ferir")
+	if outro == null:
+		return
+	var sim: Object = j.enxame.sim
+	sim.definir_vida_estrutura(mod.estr_id, mod.vida_max - 1000.0)
+	sim.definir_vida_estrutura(outro.estr_id, outro.vida_max * 0.5)
+	await _segundos(0.3)
+	var falta := b.custo_conserto()
+	# o fim da horda: a pergunta
+	var ciclo0 := pt.ciclo
+	pt.ciclo = 1
+	j._ao_mudar(Partida.Fase.CALMA)
+	pt.ciclo = ciclo0
+	_ok(j.pergunta_conserto > 0.0, "a base ferida não perguntou do conserto")
+	_ok(not b.consertando, "o drone saiu sem o sim")
+	var metal0 := pt.metal
+	j.aceitar_conserto()
+	_ok(b.consertando and j.pergunta_conserto <= 0.0, "o sim não mandou o drone")
+	var ok := await _ate(func() -> bool: return mod.vida >= mod.vida_max - 0.01, 40.0)
+	_ok(ok, "o drone não fechou o módulo: %.0f/%.0f" % [mod.vida, mod.vida_max])
+	_ok(outro.vida < outro.vida_max, "o drone soldou %s antes do módulo" % outro.nome())
+	ok = await _ate(func() -> bool: return not b.consertando, 30.0)
+	_ok(ok and outro.vida >= outro.vida_max - 0.01, "o drone não terminou %s: %.0f/%.0f" % [outro.nome(), outro.vida, outro.vida_max])
+	var gasto := metal0 - pt.metal
+	_ok(absi(gasto - falta) <= 2, "o conserto custou %d, devia custar %d" % [gasto, falta])
+	var tempo_modulo := 1000.0 / Num.DRONE_CONSERTA
+	# obra no meio do conserto: o drone vai construir e volta
+	sim.definir_vida_estrutura(mod.estr_id, mod.vida_max - 3000.0)
+	await _segundos(0.3)
+	_ok(b.pedir_conserto() == "", "o drone não aceitou o segundo conserto")
+	ok = await _ate(func() -> bool: return b.conserto_alvo == mod and mod.vida > mod.vida_max - 2900.0, 15.0)
+	_ok(ok, "o drone não começou a soldar o módulo de novo")
+	var tam_p: Vector2i = Num.PREDIOS["painel"]["tam"]
+	var c_p := _lugar("painel", tam_p, m + Vector2i(8, 9))
+	var painel: Predio = b.colocar("painel", c_p, tam_p) if c_p.x >= 0 else null
+	_ok(painel != null, "não deu para pôr a obra do meio do conserto")
+	await _segundos(0.5)
+	_ok(b.consertando and b.conserto_alvo == null, "com a obra nova, o drone não largou o conserto")
+	var vida_na_obra := mod.vida
+	if painel:
+		ok = await _ate(func() -> bool: return painel.pronto, 30.0)
+		_ok(ok, "o drone não terminou a obra do meio do conserto")
+		_ok(mod.vida - vida_na_obra < 1.0 or b.conserto_alvo == mod, "o módulo sarou sem o drone")
+	ok = await _ate(func() -> bool: return mod.vida >= mod.vida_max - 0.01 and not b.consertando, 40.0)
+	_ok(ok, "depois da obra, o drone não voltou a consertar o módulo: %.0f/%.0f" % [mod.vida, mod.vida_max])
+	# o "não" (a pergunta some sozinha) avisa onde consertar depois
+	sim.definir_vida_estrutura(mod.estr_id, mod.vida_max - 2000.0)
+	await _segundos(0.3)
+	j.pergunta_conserto = 0.05
+	await _segundos(0.3)
+	var avisou := false
+	for n: Array in j.hud_jogo._noticias:
+		avisou = avisou or String(n[0]).begins_with("a base ficou com estragos")
+	_ok(avisou and not b.consertando, "o fim da pergunta não avisou da carta Consertar")
+	# a carta Consertar da visão do drone: manda, para e manda de novo
+	var d := j.drone
+	d.abrir()
+	d._escolher(VistaDrone.OPCOES.find("consertar"))
+	_ok(d.tipo() == "consertar" and not d.fechada(d.escolha), "a carta Consertar não está no menu")
+	await _segundos(0.2)
+	_ok(d.motivo == "" and d.custo == b.custo_conserto(), "a carta Consertar mostra %d de metal e '%s'" % [d.custo, d.motivo])
+	var metal_c := pt.metal
+	d._apertar()
+	_ok(b.consertando, "a carta Consertar não mandou o drone")
+	d.fechar()
+	ok = await _ate(func() -> bool: return mod.vida > mod.vida_max - 1500.0, 15.0)
+	_ok(ok, "com a carta, o drone não soldou o módulo")
+	d.abrir()
+	d._escolher(VistaDrone.OPCOES.find("consertar"))
+	d._apertar()
+	_ok(not b.consertando and b.conserto_alvo == null, "o segundo clique na carta não parou o conserto")
+	var vida_parou := mod.vida
+	d.fechar()
+	await _segundos(1.0)
+	_ok(absf(mod.vida - vida_parou) < 1.0 and pt.metal < metal_c, "parado, o drone continuou soldando (ou não cobrou)")
+	d.abrir()
+	sim.definir_vida_estrutura(mod.estr_id, mod.vida_max)
+	await _segundos(0.3)
+	d._escolher(VistaDrone.OPCOES.find("consertar"))
+	await _segundos(0.2)
+	_ok(d.motivo == "a base não tem estragos", "sem estrago, a carta devia dizer: '%s'" % d.motivo)
+	d._apertar()
+	_ok(not b.consertando, "sem estrago, a carta mandou o drone")
+	d.fechar()
+		# sem metal, ele para e avisa
+	sim.definir_vida_estrutura(mod.estr_id, mod.vida_max - 1000.0)
+	await _segundos(0.3)
+	pt.metal = 5
+	b.pedir_conserto()
+	ok = await _ate(func() -> bool: return not b.consertando, 20.0)
+	_ok(ok and pt.metal == 0 and mod.vida < mod.vida_max, "sem metal, o drone devia parar: metal %d, módulo %.0f" % [pt.metal, mod.vida])
+	pt.metal = 5000
+	b.consertar_tudo()
+	print("  conserto pelo drone: a pergunta, o módulo em %.1f s e %s depois, %d de metal; a obra passou na frente e ele voltou; a carta Consertar manda e para; sem metal, parou" % [
+		tempo_modulo, outro.nome().to_lower(), gasto])
 
 
 # ---------------------------------------------------------------- a energia
@@ -265,23 +376,48 @@ func _escaner() -> void:
 	var pt := j.partida
 	var sim: Object = j.enxame.sim
 	var lugar: Dictionary = j.planeta.lugares[0]
-	var perto: Vector3 = (lugar["pos"] as Vector3) + Vector3(8, 0, 0)
+	var caixa := j.estudo.medida(lugar)
+	var perto := Vector3(caixa.end.x + 2.5, 0.0, caixa.get_center().z)
 	perto.y = TerrenoTeste.altura(perto.x, perto.z) + 0.2
 	j.armadura.teleportar(perto, Armadura.Estado.CHAO)
 	await _segundos(0.5)
+	# a onda não lê mais o lugar (doc §51): só aponta
 	var dados0 := pt.dados
 	_ok(j.escaner.comecar(), "o escâner não começou")
 	_ok(j.armadura.escaneando, "o robô não parou para escanear")
 	await _segundos(Num.ESCANER_TEMPO + 0.4)
 	_ok(not j.armadura.escaneando, "o robô ficou preso escaneando")
-	_ok(pt.pesquisa.lugares.has(0), "o escâner não leu %s" % lugar["nome"])
+	_ok(not pt.pesquisa.lugares.has(0) and pt.dados == dados0, "a onda do escâner leu %s (agora é de perto)" % lugar["nome"])
+	# o estudo: perto, ele convida; mexendo, perde
+	await _segundos(0.3)
+	_ok(j.estudo.perto.get("id", -1) == 0, "a %.1f m, o estudo não convidou para %s" % [j.estudo.distancia(lugar, j.armadura.global_position), lugar["nome"]])
+	_ok(j.estudo.comecar(), "o estudo não começou")
+	_ok(j.armadura.estudo_alvo.is_finite(), "o robô não apontou para o lugar")
+	await _segundos(j.estudo.total * 0.5)
+	_ok(j.estudo.ativo() and j.estudo.t > 0.0, "o estudo parou sozinho no meio")
+	j.armadura.teleportar(perto + Vector3(1.5, 0, 0), Armadura.Estado.CHAO)
+	await _segundos(0.2)
+	_ok(not j.estudo.ativo() and j.estudo.perdidos == 1, "mexendo o robô, o estudo não se perdeu")
+	_ok(not pt.pesquisa.lugares.has(0) and pt.dados == dados0, "o estudo perdido rendeu dados")
+	_ok(not j.armadura.estudo_alvo.is_finite(), "o braço ficou apontando depois de perder o estudo")
+	# de novo, parado até o fim
+	await _segundos(0.3)
+	_ok(j.estudo.comecar(), "o estudo não começou de novo")
+	var demora := j.estudo.total
+	await _segundos(demora + 0.4)
+	_ok(j.estudo.feitos == 1 and pt.pesquisa.lugares.has(0), "o estudo de %s não terminou" % lugar["nome"])
 	_ok(pt.dados - dados0 == int(lugar["dados"]), "o lugar rendeu %d dados, devia render %d" % [pt.dados - dados0, int(lugar["dados"])])
 	_ok(not (lugar["farol"] as Node3D).visible, "o farol do lugar lido continuou aceso")
+	var com_grade := 0
+	for g in (lugar["visual"] as Node3D).find_children("*", "GeometryInstance3D", true, false):
+		if (g as GeometryInstance3D).material_overlay != null:
+			com_grade += 1
+	_ok(com_grade == 0, "a grade do escâner ficou em %d malhas" % com_grade)
 	var lugar_dados := pt.dados - dados0
 	dados0 = pt.dados
-	j.escaner.comecar()
-	await _segundos(Num.ESCANER_TEMPO + 0.4)
-	_ok(pt.dados == dados0, "escanear o mesmo lugar de novo rendeu %d dados" % (pt.dados - dados0))
+	await _segundos(0.3)
+	_ok(j.estudo.perto.is_empty() and not j.estudo.comecar(), "deu para estudar o mesmo lugar de novo")
+	_ok(pt.dados == dados0, "o lugar lido rendeu de novo")
 	for esp in 3:
 		sim.soltar(3, perto + Vector3(10, 0, 4 * (esp - 1)), 1.5, esp)
 	await _segundos(0.3)
@@ -291,7 +427,7 @@ func _escaner() -> void:
 	_ok(pt.pesquisa.especies.size() == 3, "o escâner leu %d espécies, eram 3" % pt.pesquisa.especies.size())
 	_ok(pt.dados - dados0 == 3 * Num.DADOS_ESPECIE, "as três espécies renderam %d dados, deviam render %d" % [pt.dados - dados0, 3 * Num.DADOS_ESPECIE])
 	sim.limpar()
-	print("  escâner: %s rendeu %d dados; as três espécies, %d" % [lugar["nome"], lugar_dados, pt.dados - dados0])
+	print("  estudo: %s rendeu %d dados em %.1f s (um perdido ao mexer); as três espécies, %d" % [lugar["nome"], lugar_dados, demora, pt.dados - dados0])
 
 
 # ---------------------------------------------------------------- relatórios e projetos

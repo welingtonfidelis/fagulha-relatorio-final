@@ -2,8 +2,8 @@ class_name Escaner
 extends Node3D
 ## O escâner do robô (doc §10 e §17: seta para a direita / T). Um aperto e o robô para de atirar por um instante
 ## (`Armadura.escaneando`), uma onda sai dele até o alcance dos sensores (`Montagem.escaner_alcance`) e, no fim,
-## tudo o que ela pegou vira dados: os lugares não lidos do `Planeta` e a primeira leitura de cada espécie de
-## inseto (vivo ou carcaça, pelo `Enxame.especies_perto`).
+## a primeira leitura de cada espécie de inseto que ela pegou (vivo ou carcaça, pelo `Enxame.especies_perto`) vira
+## dados. Os lugares do `Planeta` ela só aponta: desde a §51 eles se estudam de perto, com o △ / E (`Estudo`).
 
 const NOMES_ESPECIE := ["corredor", "saltador", "zumbidor", "couraçado", "cuspidor", "rastejador", "ferrão"]
 
@@ -63,19 +63,19 @@ func _process(delta: float) -> void:
 		ler(_de)
 
 
-## O que a onda pegou: dados de lugares e de espécies novas. Devolve quantos dados rendeu.
+## O que a onda pegou: dados das espécies novas, e o aviso dos lugares não lidos no alcance (eles se estudam de
+## perto, doc §51). Devolve quantos dados rendeu.
 func ler(de: Vector3) -> int:
 	leituras += 1
 	var partida := jogo.partida
 	var pesq := partida.pesquisa
 	var alcance := Montagem.escaner_alcance()
 	var rendeu := 0
-	for l in jogo.planeta.perto(de, alcance, pesq.lugares):
-		pesq.lugares.append(int(l["id"]))
-		var n := roundi(int(l["dados"]) * Montagem.leitura())
-		partida.ganhar_dados(n, String(l["nome"]))
-		rendeu += n
-	jogo.planeta.atualizar(pesq.lugares)
+	var achou := jogo.planeta.perto(de, alcance, pesq.lugares)
+	if not achou.is_empty() and jogo.hud_jogo:
+		var l: Dictionary = achou[0]
+		var d := roundi(Vector2((l["pos"] as Vector3).x - de.x, (l["pos"] as Vector3).z - de.z).length())
+		jogo.hud_jogo.noticia("%s a %d m" % [String(l["nome"]), d], "chegue perto e estude: {agir}".format({"agir": "△" if Botoes.controle else "E"}))
 	var sim: Object = jogo.enxame.sim if jogo.enxame else null
 	if sim:
 		var esp: PackedInt32Array = sim.especies_perto(de, alcance)
@@ -86,6 +86,6 @@ func ler(de: Vector3) -> int:
 				rendeu += Num.DADOS_ESPECIE
 	if rendeu > 0:
 		Som.toque3d(self, "escaneado", de, -4.0)
-	elif jogo.hud_jogo:
+	elif jogo.hud_jogo and achou.is_empty():
 		jogo.hud_jogo.noticia("nada novo no alcance", "o escâner chega a %d m" % roundi(alcance))
 	return rendeu

@@ -172,6 +172,22 @@ func centro() -> Vector3:
 	return global_position
 
 
+var _topo := -1.0
+
+
+## Quantos metros o desenho do prédio sobe acima do chão (o drone conserta por cima dele, doc §51). Medido uma vez.
+func topo() -> float:
+	if _topo >= 0.0 or _visual == null:
+		return maxf(_topo, 2.0)
+	var alto := 0.0
+	for n in _visual.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var a: AABB = mi.global_transform * mi.get_aabb()
+		alto = maxf(alto, a.end.y - global_position.y)
+	_topo = clampf(alto, 1.0, 14.0)
+	return _topo
+
+
 ## O drone constrói: `segundos` de obra.
 func avancar(segundos: float) -> void:
 	if pronto or caido:
@@ -350,6 +366,12 @@ func realcar(mat: Material) -> void:
 	if caido or _visual == null:
 		return
 	_sobre(_visual, mat if mat else _holo)
+
+
+## O drone soldando (doc §51): o desenho do estrago acompanha a vida que volta.
+func atualizar_estrago() -> void:
+	if not caido and _visual:
+		_estrago()
 
 
 ## Com o estrago o corpo queima em manchas e entorta um pouco.

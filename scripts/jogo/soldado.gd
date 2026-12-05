@@ -135,6 +135,13 @@ func _pensar() -> void:
 	if recuando:
 		return
 	var coleira := Num.TROPA_COLEIRA
+	var tropa := get_parent() as Tropa
+	if tipo == "reparador" and tropa and tropa.mutirao:
+		# o mutirão depois da horda (doc §51): o prédio ferido mais perto, na base inteira
+		ferido = _ferido_na_base()
+		if ferido:
+			_destino = _perto_do_ferido(ferido)
+		return
 	var longe_da_ordem := aqui.distance_to(Vector2(centro.x, centro.z))
 	if longe_da_ordem > coleira + 2.0:
 		return  # longe demais da ordem: primeiro volta para perto
@@ -221,6 +228,30 @@ func _achar_ferido(coleira: float) -> Node:
 			menor = f
 			pior = p
 	return pior
+
+
+## O mutirão: o prédio ferido mais perto dele em toda a base (o módulo primeiro). Sem nenhum, ou sem metal, o
+## mutirão acaba para a tropa toda.
+func _ferido_na_base() -> Predio:
+	var tropa := get_parent() as Tropa
+	if base.partida and base.partida.metal <= 0:
+		tropa.mutirao = false
+		return null
+	var m := base.modulo
+	if is_instance_valid(m) and m.pronto and not m.caido and m.estr_id >= 0 and m.vida < m.vida_max - 0.01:
+		return m
+	var melhor: Predio = null
+	var md := INF
+	for p in base.predios:
+		if not is_instance_valid(p) or not p.pronto or p.caido or p.estr_id < 0 or p.vida >= p.vida_max - 0.01:
+			continue
+		var d := global_position.distance_squared_to(p.centro())
+		if d < md:
+			md = d
+			melhor = p
+	if melhor == null:
+		tropa.mutirao = false
+	return melhor
 
 
 ## Onde o reparador para para soldar: do lado do ferido, a 1,5 m da borda (do prédio) ou do corpo (do robô).

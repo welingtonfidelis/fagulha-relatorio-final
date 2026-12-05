@@ -74,6 +74,8 @@ const CONSERTO := 0.02  # metal por ponto de vida consertado
 # ---- o drone construtor
 const DRONE_VEL := 16.0
 const DRONE_ALTURA := 6.0
+const DRONE_CONSERTA := 160.0  # vida por segundo que o drone devolve soldando (o módulo inteiro em 25 s; doc §51)
+const PERGUNTA_CONSERTO := 15.0  # s que a pergunta "consertar a base?" fica na tela depois da horda
 
 # ---- a torre leve
 const TORRE_ALCANCE := 22.0
@@ -119,6 +121,12 @@ const DADOS_HORDA := 10  # cada horda vencida: 10 + 3 por ciclo
 const DADOS_HORDA_CICLO := 3
 const ESCANER_ALCANCE := [25.0, 40.0, 60.0, 90.0]  # pelo nível dos sensores
 const ESCANER_TEMPO := 1.2
+# o estudo de perto de um lugar (doc §51): △ / E a até ESTUDO_ALCANCE m da borda dele; leva ESTUDO_TEMPO s mais
+# ESTUDO_TEMPO_DADO por dado que ele rende (3,6 s num de 12, 6,5 s num de 70); andar mais que ESTUDO_FOLGA perde
+const ESTUDO_ALCANCE := 5.0
+const ESTUDO_TEMPO := 3.0
+const ESTUDO_TEMPO_DADO := 0.05
+const ESTUDO_FOLGA := 0.45
 const RELATORIO_CUSTO := 50
 const RELATORIO_SOBE := 25  # cada relatório enviado encarece o próximo
 const RELATORIO_TEMPO := 20.0  # transmitindo na antena (com a rede cheia)
@@ -281,5 +289,10 @@ static func pressao(ruido: float) -> float:
 
 
 ## O custo do próximo relatório, com `enviados` já enviados.
+## Quanto tempo leva o estudo de um lugar que rende `dados` (doc §51).
+static func estudo_tempo(dados: int) -> float:
+	return ESTUDO_TEMPO + ESTUDO_TEMPO_DADO * dados
+
+
 static func custo_relatorio(enviados: int) -> int:
 	return RELATORIO_CUSTO + RELATORIO_SOBE * enviados

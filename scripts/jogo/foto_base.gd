@@ -67,6 +67,18 @@ func fotografar(jogo: Jogo) -> void:
 		print("FOTO GOSMA OK (%d fotos)" % _n)
 		j.fechar(0)
 		return
+	if "--lugares" in OS.get_cmdline_user_args():  # os lugares de pesquisa de perto e de longe (doc §51)
+		var fl := FotoLugares.new()
+		add_child(fl)
+		await fl.fotografar(j, cam)
+		j.fechar(0)
+		return
+	if "--estudo" in OS.get_cmdline_user_args():  # o robô estudando um lugar e o conserto pelo drone (doc §51)
+		var fe := FotoEstudo.new()
+		add_child(fe)
+		await fe.fotografar(j, cam)
+		j.fechar(0)
+		return
 
 	var mc := b.modulo.centro()
 	await _vista("geral", mc + Vector3(34, 40, 52), mc + Vector3(0, 0, 2))

@@ -71,6 +71,7 @@ pede resposta está na §24.
 48. Os sons, a música e as cápsulas das torres
 49. O impacto visceral dos tiros
 50. O andador pilotável
+51. O estudo com △, o conserto pelo drone e os lugares novos
 
 ---
 
@@ -3034,3 +3035,269 @@ nada. A build é da sessão principal; esta seção é só o andador.
 - A colisão das patas: só o casco esbarra, e os pés atravessam os muros. Num portão estreito ele passa raspando.
 - O robô sentado lá dentro: ele some ao entrar, porque a escotilha fechada não deixa ver.
 - Talvez mais vagas de ataque para ele no C++, se ficar forte demais.
+
+
+## 51. O estudo com △, o conserto pelo drone e os lugares novos (2026-12-05)
+
+Depois do commit das §43 a §50 (35facf7, enviado ao GitHub), ele pediu três mudanças:
+
+- "os itens de pesquisa, ao se aproximar mostrar botao triangulo pra iniciar a pesquisa (o robo estica o braço
+  direito estilo tiro, mas ao inves de arma sai um raio de scanner quadriculado que fica se movendo enquanto
+  estuda o objeto). isso custa alguns segundos e se o jogador mover o robo para a acao e perde o estudo."
+- "consertar a base está dificil de entender como fazer, ao terminar uma hora e houver danos, perguntar ao
+  jogador se quer pedir ao drone sair e consertar todos os danos. se houver robo consertador ele ja sai
+  consertando automaticamente. pedir construção enquanto o drone estava consertando faz ele parar o conserto e
+  construir e depois voltar a lista de consertos."
+- "os modelos dos itens pesquisaveis precisa ser melhor trabalhado e ser visto de alguma forma ao longe pra
+  chamar atencao do jogador, o brilho azul some."
+
+Li "uma hora" como "uma horda".
+
+### 51.1 O estudo de um lugar
+
+- **O convite:** a até 5 m da borda de um lugar não lido (a caixa do modelo), com o robô de pé no chão, aparece
+  embaixo, em azul, "△ / E estudar uma ossada grande".
+- **O estudo:**
+  - o robô vira de frente para o lugar e estica o braço direito como no tiro. A luva fica reta, a mão meio
+    aberta, e a arma não sai;
+  - do cano da luva (a junta `bocaD`) sai o raio: uma pirâmide aberta, quadriculada, com as arestas mais acesas.
+    A grade corre da mão para o objeto, e a boca do raio passeia pelo objeto, de lado e de cima a baixo;
+  - por cima do objeto, uma grade em quadrados de uns 40 cm, fraca no objeto todo e forte numa faixa que sobe e
+    desce com o raio. Ela acende um pouco mais conforme o estudo avança;
+  - uma luz azul na mão e outra onde o raio bate; um zumbido de escâner com bipes (`estudo_loop`);
+  - os olhos do robô ficam em "foco".
+- **A tela:** "ESTUDANDO UMA OSSADA GRANDE", a barra e "mexer o robô perde o estudo".
+- **O tempo:** 3 s mais 0,05 s por dado. O de 12 dados leva 3,6 s; o de 70, 6,5 s.
+- **O estudo se perde se:**
+  - o robô andar mais de 45 cm, ou o analógico/WASD for mexido;
+  - o jogador mirar, atirar, pular, voar, usar a espada, a granada ou sentar;
+  - o robô sair do chão, cair, entrar no andador, abrir o drone ou o terminal.
+  - Aí toca um bipe que cai (`estudo_perdido`) e a notícia diz "estudo perdido: o robô se mexeu". Os dados não
+    entram e o estudo tem de começar do zero.
+- **Mordida não interrompe:** o jogador decide se larga o estudo para lutar, e qualquer tiro já larga.
+- **No fim:** os dados do lugar entram (vezes a leitura fina dos sensores 3), o farol apaga e toca o
+  `escaneado`.
+- **A onda do escâner** (seta para a direita / T) não lê mais os lugares: ela só cataloga as espécies e, se achar
+  um lugar no alcance, avisa "uma sonda antiga a 34 m · chegue perto e estude: △".
+
+### 51.2 O conserto depois da horda
+
+- **A pergunta:**
+  - no começo da calma, depois de uma horda, com a base ferida e sem reparador vivo, aparece no meio da tela um
+    quadro: "A BASE TEM ESTRAGOS", o módulo em %, quantos prédios feridos e o metal do conserto, e "△ / E mandar
+    o drone consertar tudo";
+  - o quadro some sozinho em 15 s (é o "não"). Ele também some se o jogador abrir o drone ou se a base já estiver
+    sendo consertada;
+  - embaixo, uma linha lembra: "ou depois, a qualquer hora: visão do drone, carta Consertar". Quando o tempo acaba,
+    a notícia repete: "a base ficou com estragos · conserte quando quiser: visão do drone, carta Consertar".
+  - O ○ / C não serve de "não": no chão ele é a esquiva.
+- **O drone consertando:**
+  - ele voa de prédio ferido em prédio ferido: o módulo primeiro, depois o ferido mais perto dele;
+  - para a uns 2,5 m acima do topo de cada prédio (o módulo é alto) e solda com o feixe azul, faíscas e o som
+    da solda. Devolve 160 de vida por segundo, e o módulo inteiro leva 25 s;
+  - paga o conserto aos poucos, ao mesmo preço de antes (0,02 de metal por ponto de vida, §38.4);
+  - o desenho do estrago (as manchas queimadas) vai sumindo junto.
+- **Obra no meio:** pondo um prédio enquanto ele conserta, ele larga o conserto, vai montar a obra e, acabada a
+  fila, volta aos consertos. A notícia diz "o drone foi construir · depois volta aos consertos".
+- **Sem metal:** ele para e avisa "o drone parou de consertar · sem metal: faltam X". Com tudo pronto, "o drone
+  consertou tudo · X de metal".
+- **Na tela:** embaixo da barra do módulo, "drone consertando: módulo · faltam 34 de metal".
+- **A carta Consertar** (pedida depois: "se o jogador recusar o conserto da base apos horda, ter opção pelo menu
+  de construção pra ele pedir pro drone sair e consertar a qualquer momento se houver danos"):
+  - fica no menu de cartas da visão do drone, entre Tropa e Reciclar, com uma chave de boca verde e a tecla F;
+  - embaixo do nome, o metal do conserto, "consertando" (com um ponto verde piscando) ou "sem estrago";
+  - o quadro dela diz quantos prédios estão feridos, o módulo em %, o metal (e quanto há) e o que o clique faz;
+  - com ela escolhida, o clique no chão (✕), ou clicar de novo na carta, manda o drone. Com ele já consertando, o
+    mesmo clique faz ele parar ("o drone parou o conserto · gastou X; faltam Y"): o metal gasto fica no que foi
+    consertado;
+  - funciona a qualquer hora, na calma ou na horda. Sem estrago, ela diz "a base não tem estragos"; sem metal,
+    "sem metal".
+  - O atalho F / ↑ da visão do drone continua mandando o drone de qualquer carta (ele não para o conserto). A dica
+    diz "F drone conserta (34)".
+- **Com reparador na tropa:**
+  - não há pergunta: os reparadores saem consertando a base inteira (o "mutirão"), sem a coleira da ordem;
+  - eles vão ao módulo primeiro, depois ao ferido mais perto, e pagam como antes;
+  - sem estrago ou sem metal, voltam aos postos. Na sirene da horda seguinte, voltam também;
+  - a notícia diz "o reparador saiu consertando a base", e a linha embaixo do módulo diz "reparadores consertando
+    a base".
+
+### 51.3 Os lugares: os modelos
+
+Um .glb por tipo em `assets/lugares/`, com a origem no chão, no meio do lugar. Cada lugar gira ao acaso
+(semente fixa por lugar, então o mapa sai sempre igual).
+
+- **A sonda antiga** (9,7 × 11,0 m, 5 m de altura, 14 mil triângulos): uma cápsula caída e tombada, com:
+  - o escudo de calor queimado, o casco de 12 lados em painéis com a faixa laranja e os anéis de metal;
+  - a escotilha com alça, os propulsores, as pernas e a luz vermelha que ainda pisca;
+  - o mastro torto com a antena prato e uma asa solar quebrada caída de lado.
+  - Fora dela: a outra asa solta, 11 placas espalhadas, o sulco que ela abriu na queda (dois barrancos com
+    torrões) e o monte de terra na frente.
+- **A ossada grande** (12,6 × 9,1 m, 4,9 m, 11 mil): 18 vértebras, 7 pares de costelas (algumas quebradas, com
+  o pedaço caído), o crânio com as órbitas, as narinas, os chifres, as presas e os dentes, e ossos soltos.
+- **O cristal de veio** (7,3 × 6,6 m, 6,4 m, 2,6 mil): uma base de rocha, o prisma grande e mais 11 em leque, 9
+  lascas e 5 pedras. O cristal brilha roxo, mais na borda, num pulso lento, e tem uma luz roxa fraca no pé.
+- **O ninho abandonado** (10,3 × 11,6 m, 4,3 m, 8 mil): um monte de terra cheio de calombos, com:
+  - 6 bocas e o topo aberto, fundas e escuras;
+  - um lado desabado, com 7 pedaços da crosta no chão;
+  - 9 ovos quebrados (a casca tem lado de dentro) e 4 placas de carapaça.
+- **A pedra marcada** (5,3 × 5,7 m, 7 m, 4,5 mil): um monólito lascado com 7 sinais que brilham em verde-água
+  na frente (arcos, barras, pontos e anéis) e um traço comprido do lado, mais um pedaço caído com um sinal e um
+  círculo de 10 pedras.
+- **A poça de resina** (8,1 × 8,3 m, 1,9 m, 6,7 mil): uma poça de âmbar meio transparente, com:
+  - uma rocha rachada de onde a resina escorre, e 6 pingos;
+  - 16 bolhas, algumas estouradas;
+  - 6 insetos presos e um grande afundando de patas para cima.
+
+**Como foram feitos:**
+
+- Cada material tem um nome no Blender (casco, metal, queimado, painel, laranja, luz_pisca, osso, cristal,
+  rocha, terra, furo, casca, inseto, pedra, glifo, resina). O jogo troca pelo dele pelo nome.
+- A sombra das dobras (a oclusão) vai pintada na cor dos vértices, e por isso eles não ficam chapados mesmo
+  sem textura.
+- O shader `lugar.gdshader` põe:
+  - um ruído do mundo em três planos (a mesma textura do `Acabamento`);
+  - a poeira do planeta, que sobe do chão e assenta no que olha para cima;
+  - o brilho, o pulso, o pisca e a borda.
+- A resina tem o shader dela, `lugar_resina.gdshader`: transparente, lisa, mais fechada de lado, com um brilho
+  lento por dentro.
+
+### 51.4 O farol
+
+- **A faixa:** uma coluna de luz azul fina que sobe do lugar até `70 + 1,5 × dados` metros (a sonda de 32 dados
+  fica com 118 m). Por ela sobem pulsos devagar, cada lugar num tempo.
+  - Ela não some na névoa e tem uma largura mínima na tela (1,4 m de perto; de longe nunca fica mais fina que uns
+    poucos pixels). Por isso se vê do outro lado do mapa, a 900 m ou mais.
+  - O relevo tampa: atrás de um morro ela some.
+- **A marca:** um losango que flutua 1,8 m acima do modelo, sempre virado para a câmera, balançando devagar. Ele
+  também tem um tamanho mínimo na tela, então de longe é um pontinho no topo da coluna.
+- **A luz:** uma luz azul fraca no pé, que só acende a menos de 200 m.
+- **Com o robô perto:**
+  - a faixa vai sumindo de 32 m até 18 m, para não tampar o modelo nem o estudo;
+  - a marca fica: começa a baixar a 16 m e chega a um quarto da força a 6 m.
+- **Lido:** o farol inteiro apaga (faixa, marca e luz) e o modelo fica. A volta da derrota acende de novo os que
+  voltaram a não lidos (`Planeta.atualizar`, como antes).
+
+#### Onde estão os lugares no código
+
+- **`tools/lugares.py`** (novo): os seis modelos, feitos com bmesh, e a oclusão nos vértices. Para refazer os
+  .glb:
+  `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/lugares.py -- exportar assets/lugares`.
+  Com `-- previa <pasta>` sai uma folha dos seis no Blender, sem o jogo.
+- **`scripts/jogo/lugares_visual.gd`** (novo, `LugaresVisual`):
+  - `montar(tipo, v)`: o modelo e os materiais;
+  - `farol(dados, alto, semente)`: o nó "Farol", com "Faixa", "Marca" e "Luz";
+  - `acender(farol, lido, distância)`;
+  - `preparar()`: a poeira do planeta nos materiais.
+- **Os shaders** (novos), em `scripts/jogo/`: `lugar`, `lugar_resina`, `farol_lugar` e `marca_lugar`
+  (`.gdshader`).
+- **`planeta.gd`:**
+  - monta cada lugar com a `LugaresVisual`;
+  - mede a distância do robô a cada 0,2 s;
+  - saíram o desenho antigo (as caixas, os cilindros e o farol azul de 500 m) e as constantes `FAROL_ATE` e
+    `FAROL_SUMINDO`;
+  - as chaves de cada lugar e as funções que o resto do jogo usa ficaram iguais.
+- **`foto_lugares.gd`** (`--foto-base --lugares`): as fotos.
+
+#### As fotos dos lugares
+
+- **`godot --path . -- --foto-base --lugares`** tira 12 fotos e a folha (`tools/capturas/lugares_*.png`):
+  - cada tipo de perto, com o robô a uns 13 m (a faixa já apagada, só a marca);
+  - um lugar a 60 m (a faixa e a marca inteiras) e outro a 15 m, por trás do robô;
+  - os faróis vistos da porta do módulo, em dois rumos, e do alto, a 260 m;
+  - de longe: um ninho abandonado a 900 m, com a coluna dele e as dos outros no horizonte.
+
+#### Escolhas dos lugares, para confirmar jogando
+
+- **A mesma cor (azul) para todos os tipos.** Daria para pintar cada tipo de uma cor, mas aí precisa de uma
+  legenda.
+- **A altura da faixa conta quantos dados o lugar rende:** o mais alto vale mais.
+- **De onde a faixa some (de 32 a 18 m) e a marca fica.**
+- **Os 24 faróis acesos de uma vez.** Do alto o céu fica cheio de colunas. Se incomodar, dá para acender só os
+  mais perto, ou só os de um rumo marcado.
+- **O ninho abandonado lembra os ninhos de verdade da horda?** Ele é um monte de terra com bocas, os da horda
+  são a "planta". Se confundir, dá para trocar a cor.
+- **A luz vermelha da sonda pisca:** chama atenção de perto.
+
+#### O que falta nos lugares
+
+- Ver no PC, no Bazzite, o custo dos 24 modelos com luz própria. São uns 190 mil triângulos no total, e o Godot
+  faz os níveis de detalhe sozinho ao importar.
+- O lugar lido não muda de cara: o farol apaga e o modelo fica igual. Um sinal de "já lido" perto do modelo
+  ainda falta.
+- Um som para o farol (um zumbido baixo chegando perto) e algo na bússola ligado a ele.
+- A história de cada tipo (§24) continua em aberto. Os modelos sugerem uma (a sonda que caiu, o bicho grande
+  morto, os sinais na pedra), mas nada no texto amarra.
+
+### 51.5 Onde está o estudo e o conserto no código
+
+- **`scripts/jogo/estudo.gd`** (novo, `Estudo`):
+  - o convite (`perto`) e o lugar mais perto pela caixa do modelo (`medida`, `distancia`);
+  - `comecar`, `concluir`, `perder` e `cancelar`;
+  - o raio (uma pirâmide de 4 lados em faixas, `_piramide`), a grade como `material_overlay` nas malhas do
+    lugar, as luzes e o som.
+- **Os shaders** (novos): `estudo_raio.gdshader` (a pirâmide) e `estudo_grade.gdshader` (a grade no espaço do
+  mundo, projetada pelo lado de cada face, com a faixa).
+- **O robô:**
+  - `Armadura.estudo_alvo` (INF quando não estuda);
+  - `ArmaduraVisual`: o corpo vira para o alvo, o ombro sobe ou desce até ele (`_elevacao_ate`), a luva fica
+    reta e a mão meio aberta, os olhos em foco;
+  - `Espera`: sem animação de espera no meio do estudo.
+- **`jogo.gd`:**
+  - cria o `Estudo`;
+  - o △ / E primeiro responde a pergunta, depois o andador, depois o estudo, depois os prédios;
+  - a pergunta no começo da calma (`pergunta_conserto`, `aceitar_conserto`) e o fim dela na sirene.
+- **`escaner.gd`:** a onda só cataloga as espécies e aponta os lugares.
+- **`base.gd`:**
+  - `pedir_conserto`, `consertando`, `conserto_alvo`, `_proximo_conserto`, `_soldar` e `_fim_dos_consertos`;
+  - no `_obras`, a obra vem primeiro e o conserto depois.
+- **`predio.gd`:** `topo()` (a altura do desenho, para o drone) e `atualizar_estrago()`.
+- **`tropa.gd` e `soldado.gd`:** `mutirao`, `comecar_mutirao` e `_ferido_na_base`.
+- **A tela (`hud_jogo.gd`):** o convite e a barra do estudo, o quadro da pergunta e as linhas de quem conserta.
+- **`vista_drone.gd`:** a carta "consertar" (`OPCOES`, `titulo()`, `_previa`, `_apertar`, o desenho em `_carta`,
+  `_quadro` e `_icone_chave`); o F / ↑ chama o `pedir_conserto`. O `Base.parar_conserto()` para o drone.
+- **`num.gd`:** `ESTUDO_ALCANCE` (5), `ESTUDO_TEMPO` (3), `ESTUDO_TEMPO_DADO` (0,05), `ESTUDO_FOLGA` (0,45),
+  `estudo_tempo()`, `DRONE_CONSERTA` (160) e `PERGUNTA_CONSERTO` (15).
+- **Os sons:** `estudo_loop` e `estudo_perdido`, em `tools/sons_etapa4.py`.
+
+### 51.6 Os testes e as fotos
+
+- **`--teste-etapa2`** (ETAPA2 OK) ganhou dois casos:
+  - **o estudo:** a onda não lê o lugar; perto, o convite aparece; o estudo começa, e mexendo o robô no meio
+    ele se perde, sem dados. De novo, parado, termina: os dados certos, o farol apagado, nenhuma grade esquecida
+    nas malhas, e o mesmo lugar não estuda de novo. "estudo: um cristal de veio rendeu 18 dados em 3,9 s (um
+    perdido ao mexer)";
+  - **o conserto pelo drone:**
+    - o fim da horda pergunta, e o sim manda o drone;
+    - ele fecha o módulo antes do outro prédio e cobra o preço certo;
+    - uma obra no meio faz ele largar o conserto e voltar depois;
+    - o fim da pergunta sem resposta avisa da carta Consertar;
+    - a carta manda o drone, o segundo clique para (e ele não solda mais), e sem estrago ela não manda;
+    - sem metal, ele para.
+- **`--teste-tropa`** (TROPA OK): o mutirão. Com reparador, a base ferida não pergunta. "mutirão: o reparador foi
+  a extrator, a 46 m da ordem, e soldou 150".
+- **`--teste-jogo`** (JOGO OK): confere que a base ferida perguntou depois de cada horda (a bateria ainda conserta
+  na hora, para não depender do voo).
+- **`--teste-andador`** e **`--teste-robo`** continuam passando.
+- **`godot --path . -- --foto-base --estudo`** tira 12 fotos e a folha (`tools/capturas/estudo_*.png`): o convite,
+  a tela estudando, o robô estudando de lado, de trás, de frente e o objeto com a grade, a pergunta, a tela com o
+  drone consertando, o drone soldando o módulo e uma torre, e a carta Consertar escolhida e com o drone
+  consertando.
+
+### 51.7 Escolhas minhas, para ele confirmar jogando
+
+- **O estudo:**
+  - o alcance de 5 m da borda e o tempo (3 s mais 0,05 por dado);
+  - a mordida não interrompe;
+  - a onda do escâner não lê mais lugares, só aponta.
+- **O conserto:**
+  - a pergunta sem um botão de "não": ela some em 15 s;
+  - a carta Consertar também para o conserto (o F / ↑ só manda);
+  - a velocidade do drone (160 de vida por segundo);
+  - o mutirão dos reparadores acaba na sirene;
+  - o drone conserta também durante a horda, se pedido pela visão do drone.
+
+### 51.8 Falta
+
+- Jogar e aprovar o estudo, a pergunta e o drone consertando, e ver os faróis de longe.
+- O que falta nos lugares está na §51.4, no fim.
+- §38.6 ainda em aberto: se o robô deve ter conserto pago, além de sarar sozinho.

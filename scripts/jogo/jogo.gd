@@ -37,10 +37,12 @@ var hud_jogo: HudJogo
 var planeta: Planeta
 var ninhos: Ninhos
 var escaner: Escaner
+var estudo: Estudo  # estudar um lugar de pesquisa de perto, com o △ / E (doc §51)
 var terminal: Terminal
 var tropa: Tropa
 var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
 var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
+var pergunta_conserto := 0.0  # s que faltam da pergunta "mandar o drone consertar?" depois da horda (doc §51)
 var vida := Num.ROBO_VIDA
 var blindagem := 0.0
 var _sem_dano := 0.0  # para a blindagem voltar
@@ -112,6 +114,10 @@ func _ready() -> void:
 	escaner.name = "Escaner"
 	escaner.jogo = self
 	add_child(escaner)
+	estudo = Estudo.new()
+	estudo.name = "Estudo"
+	estudo.jogo = self
+	add_child(estudo)
 	drone = VistaDrone.new()
 	drone.name = "Drone"
 	drone.jogo = self
@@ -370,6 +376,12 @@ func _process(delta: float) -> void:
 		presas.append(pilotagem.andador)  # pilotado, o andador é a presa (o robô fica escondido dentro dele)
 	enxame.presas = presas
 	_vida_do_robo(delta)
+	if pergunta_conserto > 0.0:
+		pergunta_conserto -= delta / maxf(Engine.time_scale, 0.01)
+		if base.consertando or base.custo_conserto() <= 0 or drone.ativa:
+			pergunta_conserto = 0.0
+		elif pergunta_conserto <= 0.0:  # o tempo acabou: é o "não"
+			hud_jogo.noticia("a base ficou com estragos", "conserte quando quiser: visão do drone, carta Consertar")
 	perto_uso = null
 	if not morto and not drone.ativa and not terminal.aberto and not pilotando() and armadura.estado == Armadura.Estado.CHAO:
 		perto_uso = base.predio_perto(armadura.global_position, ["antena", "forja", "cilindro", "fabrica"])
@@ -469,14 +481,19 @@ func _ao_mudar(fase: int) -> void:
 				Salvo.gravar(TerrenoTeste.mundo(), _retrato, partida.ciclo, partida.estagio, tempo_jogo)
 			if partida.ciclo > 0 and partida.horda_total > 0:
 				hud_jogo.noticia("a horda %d acabou" % partida.ciclo, "%d insetos mortos" % partida.horda_mortos)
-			# o módulo ferido: lembra como consertar (doc §38.4); o robô sara sozinho fora da briga
-			var m := base.modulo
-			if m and m.vida < m.vida_max * 0.98:
-				var tecla := "↑ no direcional" if Botoes.controle else "F"
-				hud_jogo.noticia("o módulo está a %d%%" % roundi(m.vida / m.vida_max * 100.0),
-					"na visão do drone, %s conserta (%d de metal)" % [tecla, m.custo_conserto()])
+			# a base ferida (doc §51): com reparador na tropa, ele sai consertando sozinho; sem, a tela pergunta se o
+			# drone deve sair consertando tudo. O robô sara sozinho fora da briga.
+			if partida.ciclo > 0 and base.custo_conserto() > 0:
+				var n := tropa.comecar_mutirao()
+				if n > 0:
+					hud_jogo.noticia("%s saiu consertando a base" % ("o reparador" if n == 1 else "%d reparadores" % n),
+						"uns %d de metal" % base.custo_conserto())
+				elif not base.consertando:
+					pergunta_conserto = Num.PERGUNTA_CONSERTO
 		Partida.Fase.AVISO:
 			_sirene_meio = false
+			pergunta_conserto = 0.0
+			tropa.mutirao = false  # na sirene, os reparadores voltam aos postos
 			_tocar_sirene()
 			if partida.ninho >= 0:
 				hud.avisar("SIRENE", "a horda sai do ninho do %s" % partida.nome_lado())
@@ -522,6 +539,7 @@ func _ao_subir_estagio(estagio: int) -> void:
 
 
 func _ao_acabar(motivo: String) -> void:
+	estudo.cancelar()
 	drone.fechar()
 	terminal.fechar()
 	Som.toque3d(self, "sinal_perdido", camera.cam.global_position, -6.0, 20.0, 200.0)
@@ -542,6 +560,8 @@ func tentar_de_novo() -> void:
 ## lados, o cilindro e as armas. O robô sai de novo pela porta do módulo.
 func _restaurar(r: Dictionary) -> void:
 	_retrato = r
+	estudo.cancelar()
+	pergunta_conserto = 0.0
 	drone.fechar()
 	terminal.fechar()
 	enxame.sim.limpar()
@@ -559,6 +579,17 @@ func _restaurar(r: Dictionary) -> void:
 	_corpo_novo()
 	if not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Sim na pergunta depois da horda (doc §51): o drone sai consertando tudo.
+func aceitar_conserto() -> void:
+	pergunta_conserto = 0.0
+	var falta := base.custo_conserto()
+	var motivo := base.pedir_conserto()
+	if motivo != "":
+		hud_jogo.noticia(motivo)
+	else:
+		hud_jogo.noticia("o drone saiu consertando", "uns %d de metal; obra nova passa na frente" % falta)
 
 
 ## O robô está no andador (entrando, pilotando ou saindo)?
@@ -611,10 +642,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("medidor"):
 		HudTeste.canto = not HudTeste.canto
+	if event.is_action_pressed("agir") and pergunta_conserto > 0.0 and not drone.ativa and not morto:
+		aceitar_conserto()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("agir") and not drone.ativa and not morto and pilotagem.agir():
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("scanner") and not drone.ativa and not morto and not pilotando():
+	if event.is_action_pressed("agir") and not drone.ativa and not morto and not estudo.ativo() and estudo.comecar():
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("scanner") and not drone.ativa and not morto and not pilotando() and not estudo.ativo():
 		escaner.comecar()
 		get_viewport().set_input_as_handled()
 		return

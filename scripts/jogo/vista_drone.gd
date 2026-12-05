@@ -5,10 +5,12 @@ extends Node3D
 ##
 ## Teclado e mouse: WASD move, Q/E giram, roda do mouse aproxima, o mouse aponta; clique põe, botão direito
 ## cancela, 1 a 9, 0, - e = (ou Tab / Shift+Tab, ou clicar na carta) escolhem, R gira, X liga a reciclagem;
-## F conserta tudo, H chama a horda agora (na calma), C troca o recolher dos coletores; M (ou o touchpad, ou o
-## Create) volta.
+## F manda o drone consertar tudo (doc §51), H chama a horda agora (na calma), C troca o recolher dos coletores;
+## M (ou o touchpad, ou o Create) volta.
 ## O menu (doc §33) é uma fileira de cartas com a miniatura de cada prédio (`Miniaturas`), em grupos, com o
 ## preço, a energia e o que falta; a carta sob o mouse (ou a escolhida) abre um quadro com o que o prédio faz.
+## A penúltima carta é Consertar (doc §51): com ela, o clique (ou clicar de novo na carta) manda o drone sair
+## consertando a base, a qualquer hora; com ele já consertando, o mesmo clique faz ele parar.
 ## A última carta é Reciclar: o que está sob o cursor fica laranja e mostra o metal que volta; um clique recicla
 ## um prédio, arrastar pega todos os do retângulo.
 ## Na Etapa 2 a vista mostra a rede de energia: um anel em volta do módulo e de cada poste (o que está fora não
@@ -20,10 +22,10 @@ extends Node3D
 ## segurar ali e num prédio manda defender ele; R (△) manda seguir o robô e V (seta para baixo), voltar à base. A
 ## vista mostra cada robô da tropa (a vida em cor) e a bandeira da ordem.
 
-const OPCOES := ["muro", "portao", "torre", "extrator", "coletor", "digestor", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "reciclar"]
+const OPCOES := ["muro", "portao", "torre", "extrator", "coletor", "digestor", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "consertar", "reciclar"]
 ## Os grupos da fileira de cartas: o título, a primeira e a depois da última.
-const GRUPOS := [["DEFESA", 0, 3], ["METAL E BIOMASSA", 3, 6], ["ENERGIA", 6, 9], ["PESQUISA E OFICINA", 9, 13], ["TROPA", 13, 14], ["", 14, 15]]
-const TECLAS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "[", "T", "X"]
+const GRUPOS := [["DEFESA", 0, 3], ["METAL E BIOMASSA", 3, 6], ["ENERGIA", 6, 9], ["PESQUISA E OFICINA", 9, 13], ["TROPA", 13, 14], ["", 14, 16]]
+const TECLAS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "[", "T", "F", "X"]
 const DESCRICOES := {
 	"muro": "Segura a horda: os insetos mordem até abrir passagem. Em linha: clique no começo e no fim.",
 	"portao": "A passagem no muro. Abre na calma e quando um coletor passa; fecha para a horda.",
@@ -39,6 +41,7 @@ const DESCRICOES := {
 	"forja": "Faz as armas e a munição do robô, com metal e biomassa.",
 	"fabrica": "Faz os robôs da tropa: atirador, chama, antiaéreo, pesado e reparador. △ / E perto dela abre a fila.",
 	"tropa": "As ordens da tropa toda. Clique no chão: segura ali; num prédio: defende ele. R segue o robô; V volta à base.",
+	"consertar": "O drone sai consertando a base: o módulo primeiro, depois o prédio ferido mais perto dele. Paga o conserto aos poucos; uma obra nova passa na frente e depois ele volta.",
 	"reciclar": "Desmonta o que já foi posto. Volta metade do metal (menos o estrago); obra que nem começou volta inteira. Arraste para pegar uma área.",
 }
 const RECICLA_LADO := 40  # o maior lado do retângulo da reciclagem, em células
@@ -124,7 +127,7 @@ func montar_painel(camada: CanvasLayer) -> void:
 	mini.name = "Miniaturas"
 	add_child(mini)
 	# (a "tropa" é a foto de três robôs; os "tropa_<tipo>", cada robô sozinho, são da tela da fábrica)
-	mini.gerar(OPCOES.filter(func(t: String) -> bool: return t != "reciclar") + TelaFabrica.retratos())
+	mini.gerar(OPCOES.filter(func(t: String) -> bool: return t != "reciclar" and t != "consertar") + TelaFabrica.retratos())
 
 
 func _mat_fantasma(cor: Color) -> StandardMaterial3D:
@@ -309,17 +312,31 @@ func tipo() -> String:
 	return OPCOES[escolha]
 
 
+## O nome de uma carta.
+static func titulo(t: String) -> String:
+	match t:
+		"reciclar":
+			return "Reciclar"
+		"consertar":
+			return "Consertar"
+		"coletor":
+			return "Coletor"
+		"tropa":
+			return "Tropa"
+	return String(Num.PREDIOS[t]["nome"])
+
+
 ## Uma carta do menu está fechada (o prédio pede um projeto que ainda não saiu).
 func fechada(i: int) -> bool:
 	var t: String = OPCOES[i]
-	if t == "coletor" or t == "reciclar" or t == "tropa":
+	if t == "coletor" or t == "reciclar" or t == "tropa" or t == "consertar":
 		return false
 	return Num.PREDIOS[t].has("projeto") and not partida.pesquisa.aberto(String(Num.PREDIOS[t]["projeto"]))
 
 
-## O preço de uma carta (a reciclagem não custa).
+## O preço de uma carta (a reciclagem não custa; o conserto depende do estrago).
 static func preco(t: String) -> int:
-	if t == "reciclar" or t == "tropa":
+	if t == "reciclar" or t == "tropa" or t == "consertar":
 		return 0
 	return Num.COLETOR_CUSTO if t == "coletor" else int(Num.PREDIOS[t]["custo"])
 
@@ -341,6 +358,15 @@ func _previa() -> void:
 	if t == "tropa":
 		if em_cima and (em_cima.caido or not em_cima.pronto):
 			em_cima = null
+		_fantasmas_desenhar()
+		return
+	if t == "consertar":
+		custo = base.custo_conserto()
+		if not base.consertando:
+			if custo <= 0:
+				motivo = "a base não tem estragos"
+			elif partida.metal <= 0:
+				motivo = "sem metal para consertar"
 		_fantasmas_desenhar()
 		return
 	match t:
@@ -497,7 +523,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 				MOUSE_BUTTON_LEFT:
 					usando_mouse = true
 					var carta := _painel.carta_em(mb.position)
-					if carta >= 0:
+					if carta >= 0 and carta == escolha and tipo() == "consertar":
+						_apertar()  # a carta Consertar já escolhida funciona como botão
+					elif carta >= 0:
 						_escolher(carta)
 					else:
 						_apertar()
@@ -589,10 +617,19 @@ func _unhandled_input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## O botão de pôr apertado: põe o prédio, ou, na reciclagem, começa o retângulo; na carta Tropa, dá a ordem.
+## O botão de pôr apertado: põe o prédio, ou, na reciclagem, começa o retângulo; na carta Tropa, dá a ordem; na
+## carta Consertar, manda o drone consertar (ou, se ele já está consertando, faz ele parar).
 func _apertar() -> void:
 	if tipo() == "tropa":
 		_ordem_aqui()
+		return
+	if tipo() == "consertar":
+		if base.consertando:
+			var gasto := base.conserto_gasto
+			base.parar_conserto()
+			avisar("o drone parou o conserto (gastou %d de metal; faltam %d)" % [gasto, base.custo_conserto()])
+		else:
+			_consertar()
 		return
 	if tipo() == "reciclar":
 		recicla_de = base.cel(cursor)
@@ -722,18 +759,18 @@ func _ordem(o: int) -> void:
 	avisar("a tropa vai seguir o robô" if o == Tropa.Ordem.SEGUIR else "a tropa volta para a base (sem parar para lutar)")
 
 
+## O drone sai consertando tudo (doc §51): voa de prédio em prédio e paga o conserto aos poucos. Obra nova passa
+## na frente; depois ele volta aos consertos.
 func _consertar() -> void:
-	var falta := base.custo_conserto()
-	if falta <= 0:
-		avisar("nada para consertar")
+	if base.consertando:
+		avisar("o drone já está consertando (faltam %d de metal) · a carta Consertar faz ele parar" % base.custo_conserto())
 		return
-	var gasto := base.consertar_tudo()
-	if gasto >= falta:
-		avisar("consertado: %d de metal" % gasto)
-	elif gasto > 0:
-		avisar("consertado em parte: %d de metal (faltam %d)" % [gasto, falta - gasto])
+	var falta := base.custo_conserto()
+	var motivo := base.pedir_conserto()
+	if motivo != "":
+		avisar(motivo)
 	else:
-		avisar("sem metal para consertar (%d)" % falta)
+		avisar("o drone saiu consertando (uns %d de metal)" % falta)
 
 
 func _antecipar() -> void:
@@ -879,11 +916,11 @@ class PainelDrone:
 			else:
 				dicas = "clique no chão: segura ali · clique num prédio: defende · R segue o robô · V volta à base · T, Tab ou a carta escolhem"
 		elif Botoes.controle:
-			dicas = "✕ põe · ○ cancela · △ gira · □ recicla · L1/R1 escolhem · ↑ conserta tudo (%d) · ← coletores: %s" % [b.custo_conserto(), cole]
+			dicas = "✕ põe · ○ cancela · △ gira · □ recicla · L1/R1 escolhem · ↑ drone conserta (%d) · ← coletores: %s" % [b.custo_conserto(), cole]
 			if partida.fase == Partida.Fase.CALMA:
 				dicas += " · → chama a horda agora"
 		else:
-			dicas = "clique põe · botão direito cancela · 1-0, Tab ou a carta escolhem · R gira · X recicla · F conserta tudo (%d) · C coletores: %s" % [b.custo_conserto(), cole]
+			dicas = "clique põe · botão direito cancela · 1-0, Tab ou a carta escolhem · R gira · X recicla · F drone conserta (%d) · C coletores: %s" % [b.custo_conserto(), cole]
 			if partida.fase == Partida.Fase.CALMA:
 				dicas += " · H chama a horda agora"
 		var volta := "Create" if Botoes.controle else "M"
@@ -916,6 +953,14 @@ class PainelDrone:
 				linha = "muro × %d · %d de metal" % [vista.quantos, vista.custo]
 		elif t == "coletor":
 			linha = "coletor · %d de metal (o módulo imprime)" % vista.custo
+		elif t == "consertar":
+			cor = VERDE
+			if vista.base.consertando:
+				linha = "clique para o conserto · faltam %d de metal" % vista.custo if vista.usando_mouse else "✕ para o conserto · faltam %d de metal" % vista.custo
+			elif vista.custo > 0:
+				linha = "clique manda o drone consertar · uns %d de metal" % vista.custo if vista.usando_mouse else "✕ manda o drone consertar · uns %d de metal" % vista.custo
+			else:
+				linha = "consertar"
 		elif t == "tropa":
 			cor = Color(0.6, 1.0, 0.65)
 			var p0 := vista.em_cima
@@ -984,15 +1029,16 @@ class PainelDrone:
 		var sel := k == vista.escolha
 		var recicla := t == "reciclar"
 		var e_tropa := t == "tropa"
+		var conserta := t == "consertar"
 		var fechada := vista.fechada(k)
 		var preco := VistaDrone.preco(t)
-		var falta := not recicla and not e_tropa and preco > vista.partida.metal
+		var falta := not recicla and not e_tropa and not conserta and preco > vista.partida.metal
 		var fundo := Color(0.07, 0.09, 0.11, 0.88)
 		var borda := Color(0, 0, 0, 0)
 		var grossa := 0
 		if sel:
-			fundo = Color(0.3, 0.14, 0.05, 0.95) if recicla else Color(0.1, 0.26, 0.34, 0.95)
-			borda = LARANJA if recicla else AZUL
+			fundo = Color(0.3, 0.14, 0.05, 0.95) if recicla else (Color(0.07, 0.24, 0.12, 0.95) if conserta else Color(0.1, 0.26, 0.34, 0.95))
+			borda = LARANJA if recicla else (VERDE if conserta else AZUL)
 			grossa = 2
 		elif apontada:
 			fundo = Color(0.12, 0.15, 0.18, 0.92)
@@ -1000,9 +1046,16 @@ class PainelDrone:
 			grossa = 1
 		_caixa(r, fundo, borda, grossa)
 		var fr := Rect2(r.position + Vector2(4, 4), foto)
-		_caixa(fr, Color(0.16, 0.19, 0.22, 0.9) if not recicla else Color(0.2, 0.1, 0.04, 0.9), Color(0, 0, 0, 0), 0, 4)
+		var fundo_foto := Color(0.2, 0.1, 0.04, 0.9) if recicla else (Color(0.06, 0.15, 0.09, 0.95) if conserta else Color(0.16, 0.19, 0.22, 0.9))
+		_caixa(fr, fundo_foto, Color(0, 0, 0, 0), 0, 4)
 		if recicla:
 			_icone_reciclar(fr.get_center(), foto.y * 0.3, LARANJA if sel or apontada else Color(LARANJA, 0.8))
+		elif conserta:
+			var ferida := vista.base.custo_conserto() > 0
+			var cor_c := VERDE if ferida else Color(0.55, 0.62, 0.58, 0.7)
+			_icone_chave(fr.get_center(), foto.y * 0.34, cor_c if sel or apontada or not ferida else Color(cor_c, 0.8), fundo_foto)
+			if vista.base.consertando and fmod(Time.get_ticks_msec() * 0.001, 0.8) < 0.5:
+				draw_circle(fr.position + Vector2(fr.size.x - 9.0 * _z, 9.0 * _z), 4.0 * _z, VERDE)  # pisca: o drone está consertando
 		elif e_tropa and not Miniaturas.texturas.has("tropa"):
 			_icone_bandeira(fr.get_center(), foto.y * 0.3, VERDE)
 		else:
@@ -1024,7 +1077,7 @@ class PainelDrone:
 			_caixa(tr, Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), 0, 3)
 			draw_string(_fonte, tr.position + Vector2(4, 12.0 * _z), tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(11), Color(1, 1, 1, 0.85))
 		# o nome e, embaixo, o preço e a energia
-		var nome := "Reciclar" if recicla else ("Coletor" if t == "coletor" else ("Tropa" if e_tropa else String(Num.PREDIOS[t]["nome"])))
+		var nome := VistaDrone.titulo(t)
 		nome = nome.replace("Gerador geotérmico", "Geotérmico").replace("Cilindro de montagem", "Cilindro").replace("Painel solar", "Painel").replace("Fábrica de combate", "Fábrica")
 		var tam_nome := mini(_px(13 if larg_ok(r.size.x) else 11), _cabe_em(nome, r.size.x - 10.0, 13))
 		draw_string(_fonte, Vector2(r.position.x + 6, fr.end.y + 4.0 + 13.0 * _z), nome, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, tam_nome,
@@ -1037,6 +1090,17 @@ class PainelDrone:
 			var tr := vista.base.tropa
 			var conta := "%d/%d" % [tr.vivos().size(), tr.teto()] if tr else "0"
 			draw_string(_fonte, Vector2(r.position.x + 6, yb), conta, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12), Color(0.6, 1.0, 0.65, 0.9))
+			return
+		if conserta:
+			var falta_c := vista.base.custo_conserto()
+			if vista.base.consertando:
+				draw_string(_fonte, Vector2(r.position.x + 6, yb), "consertando", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, mini(_px(12), _cabe_em("consertando", r.size.x - 10.0, 12)), VERDE)
+			elif falta_c > 0:
+				_metal(Vector2(r.position.x + 6.0 + 5.0 * _z, yb - 4.0 * _z), 4.5 * _z)
+				draw_string(_fonte, Vector2(r.position.x + 8.0 + 11.0 * _z, yb), str(falta_c), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12),
+					Color(1.0, 0.45, 0.35) if vista.partida.metal <= 0 else Color(0.78, 0.9, 1.0, 0.9))
+			else:
+				draw_string(_fonte, Vector2(r.position.x + 6, yb), "sem estrago", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, mini(_px(12), _cabe_em("sem estrago", r.size.x - 10.0, 12)), Color(0.7, 0.75, 0.72, 0.7))
 			return
 		_metal(Vector2(r.position.x + 6.0 + 5.0 * _z, yb - 4.0 * _z), 4.5 * _z)
 		draw_string(_fonte, Vector2(r.position.x + 8.0 + 11.0 * _z, yb), str(preco), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12),
@@ -1056,11 +1120,37 @@ class PainelDrone:
 	func _quadro(k: int, carta: Rect2) -> void:
 		var t: String = VistaDrone.OPCOES[k]
 		var recicla := t == "reciclar"
-		var titulo := "Reciclar" if recicla else ("Coletor" if t == "coletor" else ("Tropa" if t == "tropa" else String(Num.PREDIOS[t]["nome"])))
+		var conserta := t == "consertar"
+		var titulo := VistaDrone.titulo(t)
 		var texto: String = VistaDrone.DESCRICOES.get(t, "")
 		var numeros := ""
 		var aviso := ""
-		if recicla:
+		var acao := ""  # o que o clique (✕) faz, em verde
+		if conserta:
+			var b := vista.base
+			var falta_c := b.custo_conserto()
+			var feridos := 0
+			for p in b.predios:
+				if is_instance_valid(p) and p.custo_conserto() > 0:
+					feridos += 1
+			var clique := "clique (ou F)" if vista.usando_mouse and not Botoes.controle else "✕ (ou ↑)"
+			if b.consertando:
+				var onde := b.conserto_alvo.nome().to_lower() if is_instance_valid(b.conserto_alvo) else "indo ao próximo"
+				numeros = "consertando: %s · gastou %d · faltam %d de metal" % [onde, b.conserto_gasto, falta_c]
+				acao = "%s: o drone para o conserto" % clique.replace(" (ou F)", "").replace(" (ou ↑)", "")
+			elif falta_c > 0:
+				var m := b.modulo
+				var mod := "módulo %d%% · " % roundi(m.vida / m.vida_max * 100.0) if is_instance_valid(m) and m.custo_conserto() > 0 else ""
+				numeros = "%s%d prédio%s ferido%s · uns %d de metal (há %d)" % [mod, feridos, "" if feridos == 1 else "s", "" if feridos == 1 else "s", falta_c, vista.partida.metal]
+				if vista.partida.metal <= 0:
+					aviso = "sem metal"
+				else:
+					acao = "%s: o drone sai consertando" % clique
+					if vista.partida.metal < falta_c:
+						aviso = "o metal dá para parte: ele conserta até acabar"
+			else:
+				aviso = "a base não tem estragos"
+		elif recicla:
 			if not vista.selecao.is_empty():
 				numeros = "marcado: %d prédio%s · volta %d de metal" % [vista.selecao.size(), "" if vista.selecao.size() == 1 else "s", vista.volta]
 		elif t == "coletor":
@@ -1086,10 +1176,10 @@ class PainelDrone:
 				aviso = "falta metal"
 		var w := 360.0 * _z
 		var alto_texto := _fonte.get_multiline_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(13)).y
-		var h := (34.0 + (22.0 if numeros != "" else 0.0) + (20.0 if aviso != "" else 0.0)) * _z + alto_texto + 8.0
+		var h := (34.0 + (22.0 if numeros != "" else 0.0) + (20.0 if aviso != "" else 0.0) + (20.0 if acao != "" else 0.0)) * _z + alto_texto + 8.0
 		var x := clampf(carta.get_center().x - w * 0.5, 16.0, size.x - w - 16.0)
 		var r := Rect2(Vector2(x, carta.position.y - 30.0 - h), Vector2(w, h))
-		_caixa(r, Color(0.05, 0.07, 0.09, 0.9), LARANJA if recicla else Color(AZUL, 0.6), 1)
+		_caixa(r, Color(0.05, 0.07, 0.09, 0.9), LARANJA if recicla else (Color(VERDE, 0.6) if conserta else Color(AZUL, 0.6)), 1)
 		var y := r.position.y + 24.0 * _z
 		draw_string(_fonte, Vector2(r.position.x + 12, y), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(18), Color(1, 1, 1, 0.97))
 		y += 8.0 * _z
@@ -1102,6 +1192,9 @@ class PainelDrone:
 		if aviso != "":
 			y += 20.0 * _z
 			draw_string(_fonte, Vector2(r.position.x + 12, y), aviso, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(12), Color(1.0, 0.5, 0.38))
+		if acao != "":
+			y += 20.0 * _z
+			draw_string(_fonte, Vector2(r.position.x + 12, y), acao, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(13), VERDE)
 
 	## Os ícones, desenhados: o hexágono do metal, o raio da energia, o cadeado e as setas da reciclagem.
 	func _metal(c: Vector2, r: float) -> void:
@@ -1177,6 +1270,20 @@ class PainelDrone:
 				draw_line(sc, cam.unproject_position(s.posto + Vector3(0, 0.3, 0)), Color(cor_o, 0.25), 1.0)
 			draw_circle(sc, 5.5 * _z, Color(0, 0, 0, 0.6))
 			draw_circle(sc, 4.0 * _z, cor)
+
+	## A chave de boca do conserto: o cabo na diagonal e a cabeça aberta (o furo na cor do fundo).
+	func _icone_chave(c: Vector2, r: float, cor: Color, fundo: Color) -> void:
+		var dir := Vector2(1, -1).normalized()
+		var cabeca := c + dir * r * 0.55
+		var pe := c - dir * r * 0.95
+		draw_line(pe, cabeca, cor, maxf(3.0, r * 0.3), true)
+		draw_circle(pe, r * 0.17, cor)
+		draw_circle(cabeca, r * 0.48, cor)
+		var boca := cabeca + dir * r * 0.3
+		draw_circle(boca, r * 0.24, fundo)
+		var lado := Vector2(-dir.y, dir.x)
+		draw_colored_polygon(PackedVector2Array([boca - lado * r * 0.2, boca + lado * r * 0.2, boca + lado * r * 0.2 + dir * r * 0.5,
+			boca - lado * r * 0.2 + dir * r * 0.5]), fundo)
 
 	func _icone_reciclar(c: Vector2, r: float, cor: Color) -> void:
 		for lado in [0.0, PI]:

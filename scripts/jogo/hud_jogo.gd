@@ -110,6 +110,7 @@ func _draw() -> void:
 		_seta(partida)
 	if not no_drone and not bool(jogo.get("morto")):
 		_convites()
+		_pergunta_conserto()
 	_transmissao(partida, dy)
 	_lista_noticias()
 	if bool(jogo.get("morto")) and partida.fase != Partida.Fase.FIM:
@@ -239,6 +240,41 @@ func _modulo() -> void:
 	if q < 0.3 and fmod(_t, 0.6) < 0.3:
 		cor = cor.darkened(0.4)
 	draw_rect(Rect2(r.position, Vector2(larg * q, r.size.y)), cor)
+	# quem está consertando a base (doc §51)
+	var y := 78.0
+	if base.consertando:
+		var onde := base.conserto_alvo.nome().to_lower() if is_instance_valid(base.conserto_alvo) else "a caminho"
+		_texto(Vector2(size.x - 24.0, y), "drone consertando: %s · faltam %d de metal" % [onde, base.custo_conserto()], 13, AZUL, false, true)
+		y += 17.0
+	var tropa: Tropa = jogo.get("tropa")
+	if tropa and tropa.mutirao:
+		_texto(Vector2(size.x - 24.0, y), "reparadores consertando a base", 13, AZUL, false, true)
+
+
+## Depois da horda, com a base ferida e sem reparador (doc §51): mandar o drone consertar tudo? Some sozinha.
+func _pergunta_conserto() -> void:
+	var j := jogo as Jogo
+	if j.pergunta_conserto <= 0.0 or j.pilotando():
+		return
+	var b := j.base
+	var feridos := 0
+	for p in b.predios:
+		if is_instance_valid(p) and p.custo_conserto() > 0:
+			feridos += 1
+	var c := Vector2(size.x * 0.5, size.y * 0.58)
+	var r := Rect2(c - Vector2(250, 44), Vector2(500, 118))
+	var a := clampf(j.pergunta_conserto / 0.6, 0.0, 1.0)
+	draw_rect(r, Color(0.02, 0.04, 0.06, 0.72 * a))
+	draw_rect(r, Color(AZUL, 0.5 * a), false, 1.5)
+	_texto(c + Vector2(0, -18), "A BASE TEM ESTRAGOS", 18, Color(LARANJA, a), true)
+	var m := b.modulo
+	var mod := "módulo %d%% · " % roundi(m.vida / m.vida_max * 100.0) if is_instance_valid(m) and m.custo_conserto() > 0 else ""
+	_texto(c + Vector2(0, 2), "%s%d prédio%s ferido%s · uns %d de metal (há %d)" % [mod, feridos, "" if feridos == 1 else "s", "" if feridos == 1 else "s",
+		b.custo_conserto(), j.partida.metal], 14, Color(1, 1, 1, 0.85 * a), true)
+	_botoes(c.x, c.y + 30.0, "{agir} mandar o drone consertar tudo", 17, Color(1, 1, 1, 0.95 * a))
+	_botoes(c.x, c.y + 54.0, "ou depois, a qualquer hora: {drone} visão do drone, carta Consertar", 13, Color(0.75, 0.9, 1.0, 0.8 * a))
+	var f := clampf(j.pergunta_conserto / Num.PERGUNTA_CONSERTO, 0.0, 1.0)
+	draw_rect(Rect2(Vector2(r.position.x, r.end.y - 3.0), Vector2(r.size.x * f, 3.0)), Color(AZUL, 0.8 * a))
 
 
 ## Embaixo, à esquerda: a vida do robô e o botão da visão do drone.
@@ -544,12 +580,15 @@ func _contar_hordas() -> void:
 			vy = 0.0
 
 
-## Embaixo, no meio: o que dá para fazer aqui (usar o prédio perto; escanear um lugar no alcance).
+## Embaixo, no meio: o que dá para fazer aqui (usar o prédio perto; estudar um lugar de pesquisa, doc §51).
 func _convites() -> void:
 	var j := jogo as Jogo
 	var y := size.y * 0.74
 	if j.escaner and j.escaner.t > 0.0:
 		_texto(Vector2(size.x * 0.5, y), "escaneando…", 18, AZUL, true)
+		return
+	if j.estudo and j.estudo.ativo():
+		_estudando(j.estudo, y)
 		return
 	if j.pilotagem and j.pilotagem.pode_entrar():
 		_botoes(size.x * 0.5, y, "{agir} entrar no andador", 19, Color(1, 1, 1, 0.95))
@@ -560,12 +599,19 @@ func _convites() -> void:
 		var nomes := {"antena": "usar a antena", "forja": "usar a Forja", "cilindro": "entrar no cilindro"}
 		_botoes(size.x * 0.5, y, "{agir} " + String(nomes.get(j.perto_uso.tipo, "usar")), 19, Color(1, 1, 1, 0.95))
 		y += 28.0
-	var r := Montagem.escaner_alcance()
-	var lugares := j.planeta.perto(j.armadura.global_position, r, j.partida.pesquisa.lugares)
-	if not lugares.is_empty():
-		var l: Dictionary = lugares[0]
-		var d := roundi((l["pos"] as Vector3).distance_to(j.armadura.global_position))
-		_botoes(size.x * 0.5, y, "{scanner} escanear: %s (%d m)" % [String(l["nome"]), d], 17, AZUL)
+	if j.estudo and not j.estudo.perto.is_empty():
+		_botoes(size.x * 0.5, y, "{agir} estudar %s" % String(j.estudo.perto["nome"]), 19, AZUL)
+
+
+## O estudo em curso: o nome do lugar, a barra e o lembrete de ficar parado.
+func _estudando(e: Estudo, y: float) -> void:
+	var f := clampf(e.t / maxf(e.total, 0.01), 0.0, 1.0)
+	_texto(Vector2(size.x * 0.5, y), "ESTUDANDO %s" % String(e.lugar["nome"]).to_upper(), 18, AZUL, true)
+	var larg := 260.0
+	var r := Rect2(Vector2(size.x * 0.5 - larg * 0.5, y + 10.0), Vector2(larg, 6.0))
+	draw_rect(r.grow(1.5), SOMBRA)
+	draw_rect(Rect2(r.position, Vector2(larg * f, r.size.y)), AZUL)
+	_texto(Vector2(size.x * 0.5, y + 36.0), "%d%% · mexer o robô perde o estudo" % roundi(f * 100.0), 13, Color(1, 1, 1, 0.8), true)
 
 
 ## A antena transmitindo: a barra embaixo do título.

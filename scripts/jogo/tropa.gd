@@ -20,6 +20,9 @@ var predio: Predio  # defender
 var feitos := 0  # testes
 var caidos := 0  # testes
 var ordens := 0  # testes: quantas ordens foram dadas
+## O mutirão (doc §51): acabada a horda, os reparadores saem soldando os prédios feridos da base inteira (sem a
+## coleira da ordem), até não sobrar estrago ou acabar o metal; depois voltam aos postos.
+var mutirao := false
 var _ancora := Vector3.INF  # seguindo: onde o robô estava quando os postos foram feitos
 var _ancora_yaw := 0.0
 var _sujo := true
@@ -40,6 +43,19 @@ func montar(jogo_: Node, base_: Base) -> void:
 func teto() -> int:
 	var com := base.partida != null and base.partida.pesquisa.aberto("comando")
 	return int(Num.TROPA_TETO[1 if com else 0])
+
+
+func reparadores() -> Array[Soldado]:
+	return vivos().filter(func(s: Soldado) -> bool: return s.tipo == "reparador")
+
+
+## Começa o mutirão dos reparadores. Devolve quantos saíram (0: nenhum reparador vivo, ou nada a soldar).
+func comecar_mutirao() -> int:
+	var r := reparadores()
+	if r.is_empty() or base.custo_conserto() <= 0 or base.partida.metal <= 0:
+		return 0
+	mutirao = true
+	return r.size()
 
 
 func vivos() -> Array[Soldado]:
@@ -322,6 +338,7 @@ func limpar() -> void:
 		if is_instance_valid(s):
 			s.queue_free()
 	soldados.clear()
+	mutirao = false
 	ordem = Ordem.BASE
 	predio = null
 	ponto = _ponto_base()

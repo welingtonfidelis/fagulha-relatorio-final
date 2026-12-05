@@ -383,6 +383,32 @@ func _reparador() -> void:
 	j.base.demolir(alvo)
 	await _segundos(0.3)
 	_ok(tropa.ordem == Tropa.Ordem.SEGURAR, "o prédio defendido sumiu e a tropa não passou a segurar o lugar")
+	# o mutirão depois da horda (doc §51): com reparador, ninguém pergunta; ele sai soldando um prédio longe da ordem
+	j.base.consertar_tudo()
+	var longe: Predio = null
+	var dl := 0.0
+	for p in j.base.predios:
+		if p == j.base.modulo or not p.pronto or p.caido or p.estr_id < 0:
+			continue
+		var d := Vector2(p.centro().x - rep.centro.x, p.centro().z - rep.centro.z).length()
+		if d > dl:
+			dl = d
+			longe = p
+	_ok(longe != null and dl > Num.TROPA_COLEIRA + 6.0, "não há prédio longe da ordem para o mutirão (%.0f m)" % dl)
+	if longe:
+		j.base.sim.definir_vida_estrutura(longe.estr_id, longe.vida_max * 0.5)
+		await _segundos(0.3)
+		var ciclo0 := j.partida.ciclo
+		j.partida.ciclo = maxi(ciclo0, 1)
+		j._ao_mudar(Partida.Fase.CALMA)
+		j.partida.ciclo = ciclo0
+		_ok(tropa.mutirao and j.pergunta_conserto <= 0.0, "com reparador, a base ferida devia mandar ele (mutirão %s, pergunta %.1f)" % [tropa.mutirao, j.pergunta_conserto])
+		var s0 := rep.soldou
+		ok = await _ate(func() -> bool: return longe.vida >= longe.vida_max - 0.01, 90.0)
+		_ok(ok, "o mutirão não soldou %s a %.0f m da ordem (vida %.0f/%.0f)" % [longe.nome(), dl, longe.vida, longe.vida_max])
+		await _segundos(0.6)
+		_ok(not tropa.mutirao, "o mutirão não acabou com a base inteira")
+		print("  mutirão: o reparador foi a %s, a %.0f m da ordem, e soldou %.0f" % [longe.nome().to_lower(), dl, rep.soldou - s0])
 	_robo_em(c + Vector3(0, 0, 8), PI)
 
 

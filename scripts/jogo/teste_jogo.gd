@@ -18,6 +18,7 @@ var _max_esp := [0, 0, 0, 0, 0, 0, 0]
 var _t := 0.0
 var _tiros_soma := 0  # os prédios da volta da derrota são novos: a conta das torres recomeça neles
 var _muro_min := 1.0  # a menor vida de muro ou portão vista numa horda (a pressão no muro)
+var perguntas := 0  # as vezes que a base ferida perguntou do conserto (doc §51)
 
 
 ## Quantos toques de um grupo de som saíram (todas as variações: "metralha" soma metralha_1 a metralha_3).
@@ -156,7 +157,11 @@ func rodar(jogo: Jogo) -> void:
 			caidos_antes = b.caidos
 			tiros_antes = tiros
 			_muro_min = 1.0
-			b.consertar_tudo()  # como o jogador faria no rescaldo
+			# a base ferida pergunta se o drone conserta (doc §51); a bateria conserta na hora, para não depender do voo
+			if b.custo_conserto() > 0:
+				_ok(j.pergunta_conserto > 0.0 or b.consertando or j.tropa.mutirao, "a base ferida não perguntou do conserto no ciclo %d" % ciclo)
+				perguntas += 1
+			b.consertar_tudo()
 	_ok(j.partida.ciclo >= CICLOS, "só %d ciclos em %d s de jogo (fase %d)" % [j.partida.ciclo, roundi(_t), j.partida.fase])
 	_ok(j.partida.fase != Partida.Fase.FIM, "a partida acabou: " + j.partida.motivo)
 	_ok(is_instance_valid(b.modulo) and not b.modulo.caido, "o módulo caiu")
@@ -185,6 +190,7 @@ func rodar(jogo: Jogo) -> void:
 	_ok(int(Visceral.contagem.get("acerto", 0)) > 0, "nenhum acerto esguichou")
 	_ok(int(Visceral.contagem.get("pedaco", 0)) > 0, "nenhum pedaço de casca voou")
 	_ok(int(vn.get("manchas", 0)) > 0, "nenhuma mancha de gosma no chão")
+	print("  conserto: a base ferida perguntou %d vezes depois da horda" % perguntas)
 	print("  gosma: %d mortes, %d acertos na carne, %d na couraça, %d pedaços (%d no chão agora), %d manchas" % [
 		int(Visceral.contagem.get("morte", 0)), int(Visceral.contagem.get("acerto", 0)), int(Visceral.contagem.get("couraca", 0)),
 		int(Visceral.contagem.get("pedaco", 0)), int(vn.get("pedacos_no_chao", 0)), int(vn.get("manchas", 0))])

@@ -49,6 +49,10 @@ Os outros sons são do próprio Fagulha, feitos por síntese, sem gravação de 
 
 - O robô (`assets/vale/robo_v2.glb`) e as armas (`assets/vale/armas.glb`) são do próprio Fagulha, modelados
   por script no Blender.
+- O andador pesado (`assets/armaduras/andador.glb`) é do próprio projeto, modelado por script no Blender
+  (`tools/andador.py`).
+- Os lugares de pesquisa (`assets/lugares/sonda.glb`, `ossada.glb`, `cristal.glb`, `ninho.glb`, `pedra.glb` e
+  `resina.glb`) são do próprio projeto, modelados por script no Blender (`tools/lugares.py`), sem nada baixado.
 - Partículas de explosão, clarão e laser (`assets/fx/kenney/`): Kenney Particle Pack, de Kenney
   (www.kenney.nl), licença Creative Commons Zero (CC0).
 - Imagens dos botões do controle, do teclado e do mouse (`assets/ui/botoes/`): Input Prompts 1.5a, de Kenney
@@ -68,12 +72,14 @@ Os sons da Etapa 2 também são do projeto, sintetizados por `tools/sons_etapa2.
 (`acido.wav`), o lança-chamas (`chama.wav`), o arco elétrico (`arco.wav`), o morteiro (`morteiro.wav`), o
 escâner (`escaner.wav` e `escaneado.wav`), a transmissão da antena (`transmissao.wav`), a Forja (`forja.wav`) e
 a solda do cilindro (`solda.wav`). O interior do cilindro de montagem (`scripts/jogo/interior_cilindro.gd`)
-veio do Fagulha; os prédios novos e os lugares do planeta são formas simples montadas por código.
+veio do Fagulha; os prédios novos são formas simples montadas por código (os lugares do planeta também eram, até
+a §51 do doc).
 
 Os sons e a música do doc §48 também são do projeto, sintetizados por `tools/sons_etapa4.py` (só Python, sem
 gravação de terceiros): o estampido da metralhadora das torres (`metralha_*`), o tilintar das cápsulas
 (`capsula_*`), os insetos (`enxame_loop`, `zumbido_loop`, `inseto_morre_*`, `inseto_grito_*`, `mordida_*`), a
-bala na carne (`carne_*`) e as duas músicas (`musica_calma` e `musica_horda`).
+bala na carne (`carne_*`) e as duas músicas (`musica_calma` e `musica_horda`). Do doc §51, no mesmo arquivo: o
+raio do escâner estudando um lugar (`estudo_loop`) e o estudo que se perdeu (`estudo_perdido`).
 
 As imagens do impacto visceral (doc §49) também são do projeto, feitas por código em `tools/texturas_visceral.py`:
 as manchas de gosma (`assets/fx/visceral/gosma.png`), as marcas de bala (`marca.png`) e a gota (`gota.png`).
