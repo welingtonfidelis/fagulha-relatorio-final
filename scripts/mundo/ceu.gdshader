@@ -83,7 +83,8 @@ void sky() {
 	vec3 sol_dir = LIGHT0_ENABLED ? LIGHT0_DIRECTION : vec3(0.0, 1.0, 0.0);
 	if (!AT_CUBEMAP_PASS) {
 		float vis = max(estrelas, espaco) * (1.0 - ar);
-		if (vis > 0.001 && d.y > -0.05) {
+		// no chão, abaixo do horizonte não há céu; no espaço (a órbita) há estrelas para todo lado (doc §37)
+		if (vis > 0.001 && (d.y > -0.05 || espaco > 0.5)) {
 			cor += estrelas_em(d) * vis;
 		}
 	}

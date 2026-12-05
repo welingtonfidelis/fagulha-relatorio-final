@@ -65,6 +65,12 @@ var _poeira_ext: CPUParticles3D
 var _fumaca_ext: CPUParticles3D
 var _estoque_visto := -1
 var _farol: OmniLight3D
+var garagem := 0.0  # a porta da garagem dos coletores (doc §39): 0 fechada, 1 aberta
+var _porta_garagem: Node3D
+var _luz_garagem: StandardMaterial3D
+var _brilho_garagem: OmniLight3D
+var _luz_tremonha: StandardMaterial3D
+var _brilho_tremonha: OmniLight3D
 var _mats: Array[ShaderMaterial] = []  # os do corpo, que queimam com o estrago
 var _canos: Array[Node3D] = []  # a torre: os dois canos, que recuam no tiro
 var _sinal: StandardMaterial3D  # o portão: verde aberto, vermelho fechado
@@ -238,6 +244,7 @@ func _process(delta: float) -> void:
 			_sinal.emission = cor_sinal
 		"modulo":
 			_farol.light_energy = 2.0 if fmod(_t, 1.6) < 0.2 else 0.0
+			_garagem_e_tremonha(delta)
 
 
 ## Quanto falta de vida, em metal, para o drone consertar.
@@ -252,6 +259,20 @@ func consertar() -> void:
 		base.sim.definir_vida_estrutura(estr_id, vida_max)
 		vida = vida_max
 		_estrago()
+
+
+## Conserta o quanto der com `metal` (inteiro, se der; senão, a parte que o metal paga). Devolve o que gastou (doc §38.4).
+func consertar_com(metal: int) -> int:
+	var custo := custo_conserto()
+	if custo <= 0 or metal <= 0 or estr_id < 0 or base == null:
+		return 0
+	if metal >= custo:
+		consertar()
+		return custo
+	vida = minf(vida_max, vida + metal / Num.CONSERTO)
+	base.sim.definir_vida_estrutura(estr_id, vida)
+	_estrago()
+	return metal
 
 
 ## O enxame derrubou: vira entulho, afunda e some.
@@ -515,7 +536,7 @@ func piso(x: float, z: float) -> float:
 ## Junta as peças paradas (doc §32): as do corpo numa malha por material, e dentro de cada parte que mexe (a
 ## cabeça da torre, a folha do portão, a broca, o prato da antena...) as que mexem junto com ela.
 func _juntar_pecas() -> void:
-	var mexem: Array = [_cabeca, _boca, _porta, _broca, _minerio, _cabecote, _prato, _feixe]
+	var mexem: Array = [_cabeca, _boca, _porta, _broca, _minerio, _cabecote, _prato, _feixe, _porta_garagem]
 	mexem.append_array(_canos)
 	mexem = mexem.filter(func(n: Node) -> bool: return n != null)
 	Acabamento.juntar(_visual, mexem)
@@ -534,7 +555,8 @@ func _sobre(no: Node, mat: Material) -> void:
 
 ## O módulo de pouso: 8 m de lado. O corpo branco em placas sobre a saia escura, a faixa laranja, a fileira de
 ## janelas, a cúpula com a escotilha, quatro pernas de pouso com amortecedor, dois tanques, os blocos de manobra,
-## o mastro com o prato e o farol, e a porta com a rampa para o sul (+Z), de onde saem o robô e os coletores.
+## o mastro com o prato e o farol, a porta com a rampa para o sul (+Z), de onde sai o robô, a garagem dos
+## coletores a oeste e a tremonha a leste (doc §39).
 func _modulo() -> void:
 	var branco := _mat_corpo(BRANCO, 0.5, 0.38, 1.4)
 	var escuro := _mat_corpo(GRAFITE, 0.6, 0.45, 0.0)
@@ -599,12 +621,104 @@ func _modulo() -> void:
 	luz.omni_range = 14.0
 	luz.position = Vector3(0, 3.6, 4.2)
 	_visual.add_child(luz)
+	_garagem_coletores(escuro, cinza, branco, laranja)
+	_tremonha(escuro, cinza)
 	_farol = OmniLight3D.new()
 	_farol.light_color = Color(1.0, 0.2, 0.1)
 	_farol.omni_range = 10.0
 	_farol.position = Vector3(0.5, 10.1, 0)
 	_visual.add_child(_farol)
 	_luzinha(Vector3(0.5, 10.05, 0), Color(1.0, 0.25, 0.15), 0.12)
+
+
+## A garagem dos coletores (doc §39), colada no lado oeste do módulo (a soleira em `Base.garagem_porta`): o escuro
+## lá dentro, os batentes, a caixa da porta de enrolar em cima com a faixa laranja, a lâmpada, a luz que acende
+## lá dentro com a porta aberta e a soleira listrada no chão. O coletor entra no escuro e some.
+func _garagem_coletores(escuro: Material, cinza: Material, branco: Material, laranja: Material) -> void:
+	var gz := 1.0
+	var breu := _mat(Color(0.025, 0.025, 0.03), 0.0, 1.0, Color(0.035, 0.022, 0.01))
+	_solido(_peca(_caixa(Vector3(1.15, 1.5, 1.52), 0.02), breu, Vector3(-3.43, 0.72, gz)))
+	for s in [-1.0, 1.0]:
+		_solido(_peca(_caixa(Vector3(0.36, 1.62, 0.24), 0.04), escuro, Vector3(-4.02, 0.8, gz + s * 0.87)))
+	_solido(_peca(_caixa(Vector3(0.44, 0.38, 2.0), 0.05), cinza, Vector3(-4.0, 1.69, gz)))
+	_peca(_caixa(Vector3(0.02, 0.09, 1.72), 0.0), laranja, Vector3(-4.225, 1.69, gz))
+	_solido(_peca(_caixa(Vector3(0.9, 0.12, 2.12), 0.03), branco, Vector3(-3.6, 1.93, gz)))
+	_peca(_caixa(Vector3(0.75, 0.05, 1.5), 0.02), _mat_listras(), Vector3(-4.5, 0.04, gz))
+	_porta_garagem = Node3D.new()
+	_porta_garagem.position = Vector3(-4.06, 1.5, gz)
+	_visual.add_child(_porta_garagem)
+	var ripa := _caixa(Vector3(0.05, 0.155, 1.48), 0.015)
+	for k in 10:
+		_peca(ripa, cinza, Vector3(0, -0.075 - k * 0.15, 0), _porta_garagem)
+	_peca(_caixa(Vector3(0.07, 0.06, 1.5), 0.01), escuro, Vector3(0, -1.48, 0), _porta_garagem)  # a barra de baixo
+	_luz_garagem = _luzinha(Vector3(-4.24, 1.69, gz - 0.72), Color(0.3, 1.0, 0.45), 0.12)
+	_brilho_garagem = OmniLight3D.new()
+	_brilho_garagem.light_color = Color(1.0, 0.68, 0.35)
+	_brilho_garagem.omni_range = 4.5
+	_brilho_garagem.light_energy = 0.0
+	_brilho_garagem.position = Vector3(-4.6, 1.3, gz)
+	_visual.add_child(_brilho_garagem)
+
+
+## A tremonha (doc §39), no lado leste: um funil quadrado baixo (a borda listrada a 0,57 m, abaixo da dobradiça da
+## caçamba do coletor que encosta de ré em `Base.tremonha_doca`), o escuro do fundo, o pé, o cano que leva o
+## minério para dentro do módulo e o poste com a lâmpada e a luz do jorro.
+func _tremonha(escuro: Material, cinza: Material) -> void:
+	var tz := 1.0
+	var tx := 4.5
+	_solido(_peca(_caixa(Vector3(0.5, 0.18, 0.5), 0.03), escuro, Vector3(tx, 0.07, tz)))
+	var funil := CylinderMesh.new()
+	funil.top_radius = 0.45 * sqrt(2.0)
+	funil.bottom_radius = 0.2 * sqrt(2.0)
+	funil.height = 0.42
+	funil.radial_segments = 4
+	funil.rings = 1
+	funil.cap_top = false
+	funil.cap_bottom = false
+	var aco := _mat(Color(0.46, 0.46, 0.47), 0.6, 0.45)
+	aco.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := _peca(funil, aco, Vector3(tx, 0.36, tz), null, Vector3(0, PI * 0.25, 0))
+	_solido(mi)
+	_peca(_caixa(Vector3(0.4, 0.02, 0.4), 0.0), _mat(Color(0.02, 0.02, 0.02), 0.0, 1.0), Vector3(tx, 0.16, tz))
+	var listras := _mat_listras()
+	for k in 4:
+		var a := k * PI * 0.5
+		var borda := _peca(_caixa(Vector3(0.96, 0.05, 0.05), 0.01), listras, Vector3(tx, 0.585, tz) + Vector3(sin(a), 0, cos(a)) * 0.455)
+		borda.rotation.y = a
+	_solido(_peca(_caixa(Vector3(0.7, 0.34, 0.4), 0.04), cinza, Vector3(3.85, 0.25, tz)))  # a caixa da esteira
+	_cano(Vector3(tx - 0.1, 0.2, tz), Vector3(3.6, 0.32, tz), 0.1, escuro)
+	_cano(Vector3(tx - 0.12, 0.0, tz - 0.66), Vector3(tx - 0.12, 1.15, tz - 0.66), 0.035, escuro)
+	_luz_tremonha = _luzinha(Vector3(tx - 0.12, 1.2, tz - 0.66), Color(0.3, 1.0, 0.45), 0.14)
+	_brilho_tremonha = OmniLight3D.new()
+	_brilho_tremonha.light_color = Color(1.0, 0.72, 0.35)
+	_brilho_tremonha.omni_range = 4.0
+	_brilho_tremonha.light_energy = 0.0
+	_brilho_tremonha.position = Vector3(tx + 0.3, 1.2, tz)
+	_visual.add_child(_brilho_tremonha)
+
+
+## A porta de enrolar da garagem sobe enquanto um coletor passa por ela; a lâmpada dela fica verde fechada, pisca
+## laranja mexendo e fica laranja aberta. A da tremonha: verde livre, laranja com um coletor encostando, e acende
+## a luz em cima dela no jorro (doc §39).
+func _garagem_e_tremonha(delta: float) -> void:
+	var quer := 0.0 if base.livre_garagem(null) else 1.0
+	garagem = move_toward(garagem, quer, delta * 2.2)
+	_porta_garagem.scale.y = lerpf(1.0, 0.05, garagem)
+	var mexendo := garagem > 0.0 and garagem < 1.0
+	var cor := Color(0.3, 1.0, 0.45)
+	if garagem >= 1.0 or (mexendo and fmod(_t, 0.5) < 0.25):
+		cor = Color(1.0, 0.6, 0.1)
+	_luz_garagem.emission = cor
+	_luz_garagem.albedo_color = cor
+	_brilho_garagem.light_energy = 1.2 * garagem
+	var despeja := false
+	var cor_t := Color(0.3, 1.0, 0.45)
+	if not base.livre_tremonha(null):
+		despeja = base.tremonha_ocupante.despejando()
+		cor_t = Color(1.0, 0.6, 0.1) if (not despeja or fmod(_t, 0.4) < 0.2) else Color(1.0, 0.85, 0.3)
+	_luz_tremonha.emission = cor_t
+	_luz_tremonha.albedo_color = cor_t
+	_brilho_tremonha.light_energy = move_toward(_brilho_tremonha.light_energy, 1.8 if despeja else 0.0, delta * 5.0)
 
 
 ## O muro que liga com o vizinho (muro, portão ou torre) daquele lado.

@@ -80,20 +80,20 @@ static func material_lago(m: Mundo) -> Material:
 	return agua
 
 
-const LONGE_LAGO := Mundo.SERRA_R + Mundo.SERRA_VAR + 10.0
+const LONGE_LAGO := Num.TERRITORIO + 4.0  # fora disso o chão do enxame já está fechado
 
 
 ## Fecha para o enxame as células de 2 m debaixo d'água (a grade do enxame é a de `Jogo._montar_enxame`).
 func _fechar_lagos(sim: Object, base: Object, nivel: float) -> void:
 	var passo := 2.0
-	var n := int(TerrenoTeste.LADO / passo)
+	var n := int(Base.LADO / passo)
 	var fechadas := 0
 	for j in n:
 		for i in n:
-			var x := TerrenoTeste.ORIGEM + (i + 0.5) * passo
-			var z := TerrenoTeste.ORIGEM + (j + 0.5) * passo
+			var x := Base.ORIGEM + (i + 0.5) * passo
+			var z := Base.ORIGEM + (j + 0.5) * passo
 			if x * x + z * z > LONGE_LAGO * LONGE_LAGO:
-				continue  # depois do pé da serra o chão já está fechado
+				continue  # fora do território o chão já está fechado
 			if TerrenoTeste.altura_rapida(x, z) < nivel - 0.25:
 				if sim:
 					sim.call("bloquear", x - 0.9, z - 0.9, x + 0.9, z + 0.9, true)
@@ -119,8 +119,15 @@ func _particulas(qtd: int, vida: float, caixa: Vector3, alto: float) -> GPUParti
 	return p
 
 
-func _mat_particula(cor: Color, brilho := 0.0, textura: Texture2D = null) -> StandardMaterial3D:
+## `some_ate`: perto da câmera a partícula some (até lá invisível, inteira ao dobro mais 1 m). O clima nasce numa caixa
+## em volta da câmera, e um esporo aceso que passava colado nela virava uma bola branca enorme por um instante, ainda
+## mais com o robô voando (doc §38.3).
+func _mat_particula(cor: Color, brilho := 0.0, textura: Texture2D = null, some_ate := 0.0) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
+	if some_ate > 0.0:
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		mat.distance_fade_min_distance = some_ate
+		mat.distance_fade_max_distance = some_ate * 2.0 + 1.0
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = cor
@@ -177,7 +184,7 @@ func _neve(forca: float) -> void:
 	p.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2(0.1, 0.1)
-	q.material = _mat_particula(Color(0.95, 0.97, 1.0, 0.9), 0.0, load("res://assets/fx/kenney/circle_05.png"))
+	q.material = _mat_particula(Color(0.95, 0.97, 1.0, 0.9), 0.0, load("res://assets/fx/kenney/circle_05.png"), 0.8)
 	p.draw_pass_1 = q
 
 
@@ -209,7 +216,7 @@ func _poeira(forca: float) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(14, 7)
 	var cor := mundo.nevoa
-	q.material = _mat_particula(Color(cor.r, cor.g, cor.b, 0.13), 0.0, load("res://assets/fx/kenney/smoke_04.png"))
+	q.material = _mat_particula(Color(cor.r, cor.g, cor.b, 0.13), 0.0, load("res://assets/fx/kenney/smoke_04.png"), 4.0)
 	p.draw_pass_1 = q
 
 
@@ -242,5 +249,5 @@ func _esporos(forca: float) -> void:
 	p.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2(0.12, 0.12)
-	q.material = _mat_particula(Color(0.5, 1.0, 0.85, 0.9), 3.0, load("res://assets/fx/kenney/circle_05.png"))
+	q.material = _mat_particula(Color(0.5, 1.0, 0.85, 0.9), 3.0, load("res://assets/fx/kenney/circle_05.png"), 2.5)
 	p.draw_pass_1 = q

@@ -15,7 +15,10 @@ extends Node3D
 signal noticia(titulo: String, sub: String)
 signal modulo_caiu
 
-const ORIGEM := -512.0  # o canto da grade (o mesmo do Terrain3D e do enxame)
+## A grade da base e a do enxame: 1 km em volta do módulo. O Terrain3D vai além, até a serra (doc §37), mas lá o
+## enxame não entra e não se constrói (`Num.TERRITORIO`).
+const LADO := 1024.0
+const ORIGEM := -512.0  # o canto da grade (o mesmo do enxame)
 const N := 512  # células de lado
 
 ## As jazidas de metal (doc §14): perto e pobres, longe e ricas. [x, z, estoque]
@@ -67,6 +70,10 @@ var _campos_t := 0.0
 var _cabos: MeshInstance3D  # os cabos da rede (doc §32)
 var _cabos_chave := ""
 var _bio_resto := 0.0
+var raspa_ate := 0  # o metal até onde o módulo está raspando sucata (0: não está), doc §37
+var _sucata := 0.0
+var garagem_ocupante: Coletor  # quem está passando pela porta da garagem (doc §39): um de cada vez
+var tremonha_ocupante: Coletor  # quem está de ré na tremonha, despejando
 
 
 func altura(x: float, z: float) -> float:
@@ -110,6 +117,10 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	var mundo := TerrenoTeste.mundo()
 	Acabamento.poeira = mundo.cor(0.0, 30.0, altura(0.0, 30.0), 1.0).darkened(0.12)
 	modulo = _novo("modulo", cel(Vector3(-4, 0, -4)), Vector2i(4, 4), true)
+	var m := cel(modulo.centro())
+	# a rampa da porta e a tremonha: o coletor não passa por cima (na tremonha ele entra reto, de ré)
+	for c in [m + Vector2i(-1, 2), m + Vector2i(0, 2), m + Vector2i(2, 0)]:
+		_astar.set_point_solid(c, true)
 	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
 	for j in JAZIDAS:
 		_jazida(Vector3(j[0], 0, j[1]), int(j[2]))
@@ -128,6 +139,43 @@ func extratores() -> Array[Predio]:
 		if p.tipo == "extrator" and p.pronto and not p.caido:
 			r.append(p)
 	return r
+
+
+## O metal que falta para a base voltar a ganhar metal: um extrator, se nenhum ainda tira metal (pronto com estoque
+## ou depósito, ou em obra), e um coletor, se não há nenhum para trazer. 0 se ela já ganha (doc §37).
+func falta_para_sair() -> int:
+	var falta := 0
+	var tem := false
+	for p in predios:
+		if p.tipo == "extrator" and not p.caido and (not p.pronto or int(p.jazida.get("estoque", 0)) > 0 or p.deposito >= 1.0):
+			tem = true
+			break
+	if not tem:
+		falta += int(Num.PREDIOS["extrator"]["custo"])
+	if coletores_vivos() + fila_coletores == 0:
+		falta += Num.COLETOR_CUSTO
+	return falta
+
+
+## Se o jogador gastou o metal todo sem extrator, a base travava (só o extrator dá metal): o módulo raspa sucata,
+## `Num.SUCATA_RITMO` por segundo, até dar para o que falta, e para.
+func _raspar(delta: float) -> void:
+	var falta := falta_para_sair()
+	if falta <= 0 or partida.metal >= falta:
+		raspa_ate = 0
+		_sucata = 0.0
+		return
+	if raspa_ate == 0:
+		noticia.emit("o módulo raspa sucata", "sem extrator não entra metal: %.1f por segundo até %d" % [Num.SUCATA_RITMO, falta])
+	raspa_ate = falta
+	_sucata += Num.SUCATA_RITMO * delta
+	var m := floori(_sucata)
+	if m <= 0:
+		return
+	_sucata -= m
+	partida.metal = mini(partida.metal + m, falta)
+	if partida.metal >= falta:
+		noticia.emit("o módulo juntou %d de metal" % falta, "dá para um extrator" if falta == int(Num.PREDIOS["extrator"]["custo"]) else "dá para o que falta")
 
 
 func coletores_vivos() -> int:
@@ -158,11 +206,67 @@ func pode_sair() -> bool:
 	return false
 
 
-## A porta do módulo, para o sul: de onde saem o robô e os coletores.
+## A porta do módulo, para o sul: de onde sai o robô.
 func porta_modulo() -> Vector3:
 	var p := modulo.centro() + Vector3(0, 0, 6.0)
 	p.y = altura(p.x, p.z)
 	return p
+
+
+## A garagem dos coletores (doc §39), no lado oeste do módulo: o fundo, onde o coletor some (atrás da porta de
+## enrolar), a soleira lá fora e a célula de espera, de onde ele entra reto.
+func garagem_dentro() -> Vector3:
+	return _no_modulo(Vector3(-3.0, 0, 1.0))
+
+
+func garagem_porta() -> Vector3:
+	return _no_modulo(Vector3(-5.0, 0, 1.0))
+
+
+func garagem_espera() -> Vector3:
+	return _no_modulo(Vector3(-7.0, 0, 1.0))
+
+
+## A tremonha (doc §39), no lado leste: onde o coletor para de ré para virar a caçamba e de onde ele começa a ré.
+func tremonha_doca() -> Vector3:
+	return _no_modulo(Vector3(5.6, 0, 1.0))
+
+
+func tremonha_espera() -> Vector3:
+	return _no_modulo(Vector3(7.0, 0, 1.0))
+
+
+func _no_modulo(d: Vector3) -> Vector3:
+	var p := modulo.centro() + d
+	p.y = altura(p.x, p.z)
+	return p
+
+
+## A porta da garagem (ou a tremonha) está livre para `quem`? Quem morreu ou sumiu solta.
+func livre_garagem(quem: Coletor) -> bool:
+	if garagem_ocupante == null or not is_instance_valid(garagem_ocupante) or garagem_ocupante.estado == Coletor.Estado.MORTO:
+		garagem_ocupante = null
+	return garagem_ocupante == null or garagem_ocupante == quem
+
+
+func livre_tremonha(quem: Coletor) -> bool:
+	if tremonha_ocupante == null or not is_instance_valid(tremonha_ocupante) or tremonha_ocupante.estado == Coletor.Estado.MORTO:
+		tremonha_ocupante = null
+	return tremonha_ocupante == null or tremonha_ocupante == quem
+
+
+## As células que ficam livres em volta do módulo (o motivo, ou ""): a porta e a rampa, a frente da garagem e
+## a da tremonha.
+func _reservada(c: Vector2i) -> String:
+	var m := cel(modulo.centro())
+	var porta := celula_porta()
+	if c == porta or c == porta + Vector2i(0, 1) or c == m + Vector2i(-1, 2) or c == m + Vector2i(0, 2):
+		return "na frente da porta do módulo"
+	if c == m + Vector2i(-4, 0) or c == m + Vector2i(-3, 0):
+		return "na frente da garagem dos coletores"
+	if c == m + Vector2i(2, 0) or c == m + Vector2i(3, 0):
+		return "na frente da tremonha do módulo"
+	return ""
 
 
 func celula_porta() -> Vector2i:
@@ -189,6 +293,8 @@ func doca(p: Predio) -> Vector3:
 
 
 ## O caminho pela grade de `de` até `ate` (desvia de muro e prédio, passa por portão). Vazio se não há.
+## Começa em `de` e acaba em `ate`; no meio, o A* da grade puxado em retas (doc §39): de cada ponto vai direto ao
+## mais longe que se vê com a largura do coletor, menos através de portão, que se passa reto, pelo meio.
 func caminho(de: Vector3, ate: Vector3) -> PackedVector3Array:
 	var a := cel(de)
 	var b := cel(ate)
@@ -198,10 +304,49 @@ func caminho(de: Vector3, ate: Vector3) -> PackedVector3Array:
 	var ids := _astar.get_id_path(a, b, true)
 	if ids.is_empty() or ids[ids.size() - 1] != b:
 		return r
-	for c in ids:
-		r.append(meio(c, Vector2i.ONE))
-	r.append(ate)
+	var pts := PackedVector3Array([de])
+	var fixo: Array[bool] = [true]
+	for k in range(1, ids.size() - 1):
+		pts.append(meio(ids[k], Vector2i.ONE))
+		var junto := false  # o portão e as células antes e depois dele ficam no caminho
+		for q in range(maxi(0, k - 1), mini(ids.size(), k + 2)):
+			var p := predio_em(ids[q])
+			if p and p.tipo == "portao":
+				junto = true
+		fixo.append(junto)
+	pts.append(ate)
+	fixo.append(true)
+	var i := 0
+	r.append(pts[0])
+	while i < pts.size() - 1:
+		var prox := i + 1
+		var limite := mini(i + 16, pts.size() - 1)
+		for k in range(i + 2, limite + 1):
+			if fixo[k - 1]:
+				break
+			if _reta_livre(pts[i], pts[k]):
+				prox = k
+		r.append(pts[prox])
+		i = prox
 	return r
+
+
+## Dá para ir em linha reta de `a` até `b` com a largura de um coletor (0,6 m para cada lado), sem pisar em
+## célula fechada?
+func _reta_livre(a: Vector3, b: Vector3) -> bool:
+	var d := Vector2(b.x - a.x, b.z - a.z)
+	var l := d.length()
+	if l < 0.01:
+		return true
+	var n := Vector2(-d.y, d.x) / l * 0.6
+	var passos := ceili(l / 0.4)
+	for k in passos + 1:
+		var p := Vector2(a.x, a.z) + d * (float(k) / passos)
+		for o in [Vector2.ZERO, n, -n]:
+			var c := cel(Vector3(p.x + o.x, 0.0, p.y + o.y))
+			if not _astar.is_in_boundsv(c) or _astar.is_point_solid(c):
+				return false
+	return true
 
 
 func predio_em(c: Vector2i) -> Predio:
@@ -335,7 +480,6 @@ func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
 			return "longe demais do módulo"
 	if not Num.SEM_REDE.has(tipo) and not na_rede(meio(c0, tam), true):
 		return "fora da rede de energia: ponha um poste perto"
-	var porta := celula_porta()
 	var hmin := INF
 	var hmax := -INF
 	for j in range(c0.y, c0.y + tam.y):
@@ -347,8 +491,9 @@ func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
 				return "já tem algo aqui"
 			if _chao_fechado.has(c):
 				return "o chão aqui não dá (pedra, planta ou água)"
-			if c == porta or c == porta + Vector2i(0, 1):
-				return "na frente da porta do módulo"
+			var reservada := _reservada(c)
+			if reservada != "":
+				return reservada
 			if tipo != "extrator":
 				for jj in jazidas:
 					var jc: Vector2i = jj["cel"]
@@ -427,16 +572,19 @@ func custo_conserto() -> int:
 	return t
 
 
-## Conserta tudo o que der com o metal que há (do mais barato ao mais caro). Devolve o que gastou.
+## Conserta tudo o que der com o metal que há: o módulo primeiro (sem ele a partida acaba), depois do mais barato ao
+## mais caro; o último que o metal não paga inteiro fica consertado em parte (doc §38.4). Devolve o que gastou.
 func consertar_tudo() -> int:
 	var lista := predios.filter(func(p: Predio) -> bool: return p.custo_conserto() > 0)
-	lista.sort_custom(func(a: Predio, b: Predio) -> bool: return a.custo_conserto() < b.custo_conserto())
+	lista.sort_custom(func(a: Predio, b: Predio) -> bool:
+		if a == modulo or b == modulo:
+			return a == modulo and b != modulo
+		return a.custo_conserto() < b.custo_conserto())
 	var gasto := 0
 	for p: Predio in lista:
-		var c := p.custo_conserto()
-		if partida.gastar(c):
-			p.consertar()
-			gasto += c
+		var g := p.consertar_com(partida.metal)
+		partida.metal -= g
+		gasto += g
 	return gasto
 
 
@@ -484,6 +632,7 @@ func _process(delta: float) -> void:
 	for k in _helices.size():
 		_helices[k].rotation.y += delta * (40.0 if k % 2 == 0 else -40.0)
 	_imprimir_coletores(delta)
+	_raspar(delta)
 	_rede_t -= delta
 	if _rede_suja or _rede_t <= 0.0:
 		_rede()
@@ -858,7 +1007,7 @@ func _novo_coletor() -> void:
 	c.numero = coletores_feitos
 	c.name = "Coletor%d" % c.numero
 	add_child(c)
-	c.global_position = porta_modulo()
+	c.global_position = garagem_dentro()
 	c.entregou.connect(func(m: int) -> void:
 		partida.metal += m
 		metal_entregue += m)

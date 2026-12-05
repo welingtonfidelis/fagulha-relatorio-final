@@ -24,7 +24,7 @@ void fragment() {
 	float t = v_tom - 0.5;
 	if (tipo == 0) {
 		// a cor dos vértices chega em sRGB (o importador converte a do Blender); o ALBEDO quer linear
-		vec3 c = COLOR.rgb;
+		vec3 c = clamp(COLOR.rgb, 0.0, 1.0);
 		c = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
 		c *= 1.0 + t * 0.35;
 		c = mix(c, c.gbr, abs(t) * 0.08);

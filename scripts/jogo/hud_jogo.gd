@@ -15,6 +15,8 @@ const CASA := Color(1.0, 0.82, 0.5)
 const BUSSOLA_Y := 34.0  # a linha das letras da bússola
 const BUSSOLA_MEIA := PI / 3.0  # a faixa mostra 120° de horizonte
 const BUSSOLA_LADO := 260.0  # metade da largura da faixa, em pixels
+const NINHO := Color(0.78, 0.45, 0.3)  # os ninhos na bússola (doc §37)
+const NINHOS_PERTO := 450.0
 const LUGARES_PERTO := 200.0  # sem os sensores 2, os lugares entram na bússola a essa distância
 const DESCE := 54.0  # quanto o título da fase desce com a bússola em cima
 
@@ -164,6 +166,9 @@ func _esquerda(partida: Partida) -> void:
 		_texto(Vector2(24, y), "abaixo de %d: sem metal para um corpo novo" % corpo, 13, LARANJA)
 	else:
 		_texto(Vector2(24, y), "um corpo novo custa %d" % corpo, 13, Color(1, 1, 1, 0.55))
+	if base and base.raspa_ate > 0:
+		y += 17.0
+		_texto(Vector2(24, y), "o módulo raspa sucata até %d (sem extrator)" % base.raspa_ate, 13, LARANJA)
 	y += 24.0
 	var linha := "BIOMASSA %d   DADOS %d" % [partida.biomassa, partida.dados]
 	if partida.pesquisa.creditos > 0:
@@ -283,7 +288,8 @@ func _seta(partida: Partida) -> void:
 ## - as hordas: na sirene, o lado de onde a horda vem, piscando; depois, cada bando de insetos em volta do robô,
 ##   com quantos são;
 ## - os lugares de pesquisa ainda não lidos a até 200 m (com os sensores 2, todos), o mais perto com a distância;
-## - os coletores sendo mordidos.
+## - os coletores sendo mordidos;
+## - os ninhos vivos a até 450 m (doc §37); o da sirene pisca.
 ## O que está fora dos 120° vira uma setinha na ponta do lado em que está.
 func _bussola(partida: Partida) -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -355,6 +361,21 @@ func _bussola(partida: Partida) -> void:
 				_seta_da_ponta(cx, ym, signf(off), cor_c)
 			else:
 				_icone_coletor(Vector2(cx + off * escala, ym), cor_c)
+	# os ninhos
+	var ns: Ninhos = j.ninhos
+	if ns:
+		for k in ns.vivos():
+			var p := ns.pos(k)
+			if Vector2(p.x - eu.x, p.z - eu.z).length() > NINHOS_PERTO:
+				continue
+			var ativo := k == partida.ninho and (partida.fase == Partida.Fase.AVISO or partida.fase == Partida.Fase.HORDA)
+			var cor_n := Color(VERMELHO, 0.6 + 0.4 * sin(_t * TAU * 1.5)) if ativo else NINHO
+			var off := _rumo_de(p, eu, rumo)
+			if absf(off) > BUSSOLA_MEIA:
+				if ativo:
+					_seta_da_ponta(cx, ym, signf(off), cor_n)
+				continue
+			_icone_ninho(Vector2(cx + off * escala, ym + 1.0), cor_n)
 	# as hordas
 	if partida.fase == Partida.Fase.AVISO:
 		var off := _rumo_de(partida.saida(), eu, rumo)
@@ -408,6 +429,16 @@ func _icone_inseto(c: Vector2, k: float, cor: Color) -> void:
 			draw_line(c + Vector2(s * 2.0 * k, y), c + Vector2(s * 7.0 * k, y + (i - 1) * 2.4 * k - 1.5 * k), cor, 1.6, true)
 	draw_circle(c + Vector2(0, -3.2 * k), 2.6 * k, cor)
 	draw_circle(c + Vector2(0, 2.0 * k), 3.6 * k, cor)
+
+
+## O ninho da bússola: um monte com a boca escura.
+func _icone_ninho(c: Vector2, cor: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 9:
+		var a := PI + PI * i / 8.0
+		pts.append(c + Vector2(cos(a) * 9.0, sin(a) * 7.0 + 3.0))
+	draw_colored_polygon(pts, cor)
+	draw_circle(c + Vector2(0, 0.5), 2.8, Color(0.06, 0.02, 0.02))
 
 
 ## O coletor da bússola: a caixa amarela com as rodas.

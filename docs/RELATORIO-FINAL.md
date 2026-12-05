@@ -6,13 +6,16 @@ seção por assunto agora e, depois, uma seção nova por data. **A seção mais
 
 O projeto nasceu como "Sonda" (nome provisório). O nome é do usuário, de 2026-12-02.
 
-**Estado (2026-12-03):** Etapa 0 feita no Mac (§25). Etapa 1, o ciclo mínimo, feita no Mac e aprovada pelo
+**Estado (2026-12-04):** Etapa 0 feita no Mac (§25). Etapa 1, o ciclo mínimo, feita no Mac e aprovada pelo
 usuário jogando no Mac (§26). Etapa 2, o progresso, feita no Mac (§27). Depois de jogar a Etapa 2, o usuário pediu
 a virada da §28: poucos insetos e fortes, corpos novos feitos no Blender, a horda em ondas que cercam, e um começo
 mais apertado. Na §29 os corpos foram refeitos (patas em lâmina, serrilhadas) e vieram dois comuns para variar a
 mesma horda: o rastejador e o ferrão, aprovados no PC. Na §30 o usuário mudou a ordem: antes da tropa vêm a
 abertura com os planetas (Etapa A), o ambiente (B) e a base bonita (C). As Etapas A (§30.2), B (§31.2) e C (§32.2), o menu do drone com a reciclagem (§33) e a correção dos focos de luz
-(§34) estão feitos no Mac e falta jogar. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
+(§34) estão feitos no Mac e falta jogar. Na §37 o mapa foi para 2 km, os lugares de pesquisa se espalharam e a horda
+passou a sair de cinco ninhos em volta da base, que o jogador pode destruir (feito no Mac, falta jogar). Na §39 o
+coletor parou de dar pulos ao andar e passou a entregar o minério numa tremonha e a dormir numa garagem do módulo. Na
+§40 sumiram as bolas brancas que piscavam no PC (um NaN nos shaders) e o jogo novo deixa escolher o bioma. Antes: GDD escrito; a Etapa 0 (§22) começou. As decisões da §2 seguem as recomendações
 aprovadas pelo usuário ("Sim, escreva o GDD") e as respostas dele às perguntas da primeira versão; o que ainda
 pede resposta está na §24.
 
@@ -54,6 +57,10 @@ pede resposta está na §24.
 34. Os focos de luz no planeta de chuva
 35. Ideias para depois: o mapa maior e os ninhos
 36. A bússola, as colisões e o menu em tela pequena
+37. O mapa de 2 km e os ninhos
+38. As bombas nos ninhos, a base sem saída, o brilho e o conserto
+39. O coletor sem pulo, a tremonha e a garagem
+40. As bolas brancas e a escolha do planeta
 
 ---
 
@@ -1984,3 +1991,385 @@ Os consertos:
   e a letra do menu em tela pequena.
 - **As jazidas** continuam sem colisão: o robô passa por dentro das pedras. Não foi pedido; fica anotado.
 - **A build nova no PC** e o commit, com as §33 a §36.
+
+---
+
+## 37. O mapa de 2 km e os ninhos (2026-12-04)
+
+O usuário aprovou as §33 a §36 ("ficou bom") e, entre a tropa (Etapa 3) e as ideias da §35, escolheu as ideias:
+"Ninhos antes (§35)". Esta seção faz a §35 e anota um bug que ele achou no meio.
+
+### 37.1 O que foi pedido
+
+- **O mapa maior,** com os lugares de pesquisa mais espalhados. O farol azul de cada um só aparece com o robô a uns
+  500 m.
+- **A horda sai de perto da base:** de buracos e colmeias no chão, ou de ninhos em plantas gigantes.
+- **A escolha da §35, feita aqui:** o jogador pode destruir um ninho. Ele solta guardas quando é ferido e cresce de
+  novo depois de três hordas. Assim destruir um ninho muda de onde a horda vem por um tempo, mas não para sempre.
+- **O bug** (palavras do usuário): "na tela de abertura, onde mostra o planeta de fundo e o menu de novo jogo ou
+  sair, tem uma faixa preta ao fundo do planeta que deveria mostrar o restante do espaço de fundo."
+
+### 37.2 O mapa de 2 km
+
+| O quê | Antes (§31) | Agora |
+|---|---|---|
+| O relevo (Terrain3D) | 1024 m | 2048 m |
+| O pé da serra | ~400 m do centro | 860 m (±55) |
+| A paisagem de longe (§31) | depois da serra | a partir de 970 m |
+| O território (onde o enxame anda, a base constrói e o drone voa) | até a serra | 470 m (`Num.TERRITORIO`); o robô anda até a serra |
+| A grade da base e do enxame | 1024 m | igual: 512 casas de 2 m |
+
+- **O relevo de 2 km custava o dobro.** Ele é feito numa linha só, em segundo plano, enquanto o módulo desce.
+  - Em volta da base (±320 m) cada ponto é calculado a cada 1 m. Mais longe, a cada 2 m, e os do meio são a média
+    dos vizinhos.
+  - Fica em 5,0 a 5,4 s, escondido nos 12,4 s da descida.
+  - Fazer em várias linhas não adiantou: o GDScript ficou mais lento em paralelo.
+- **A flora cresce com a área** (a mesma densidade de antes) e não nasce em cima dos ninhos. Fora do território,
+  as plantas só ganham a colisão do robô (a grade ali já está fechada).
+- **O save mudou para a versão 3:** um save antigo é ignorado (o mapa é outro).
+
+### 37.3 Os lugares de pesquisa
+
+- **São 24, sorteados pela semente do planeta,** em três faixas e espalhados por área:
+
+  | Faixa | Quantos | Distância da base | Dados | Afastados entre si |
+  |---|---|---|---|---|
+  | Perto | 6 | 60–170 m | 12–20 | 45 m |
+  | No meio | 8 | 170–420 m | 22–40 | 80 m |
+  | Longe | 10 | 420 m até 60 m da serra | 45–70 | 110 m |
+
+  - Nenhum fica a menos de 35 m de uma jazida, fissura ou ninho.
+  - O tipo não repete o do lugar anterior.
+- **O farol azul** só aparece com o robô a menos de 500 m. Ele vai sumindo entre 430 e 500 m, e apaga de vez
+  quando o lugar é lido.
+
+### 37.4 Os ninhos
+
+- **São cinco por planeta,** a 165–225 m da base, um em cada quinto da volta (com folga de ±17°). Ficam a pelo
+  menos 40 m das jazidas e fissuras, e a base não constrói em volta deles (±15 m).
+- **Os tipos dependem do bioma:** no deserto e no gelo, tocas e colmeias; na floresta, plantas e colmeias; no
+  alagado, plantas e tocas.
+  - **A toca:** uma cratera no relevo (9,5 m de raio, 4,6 m de fundo) com uma boca escura no fundo e nove espinhos
+    de quitina que se curvam por cima.
+  - **A colmeia:** um cupinzeiro de torres de barro com caneluras (a do meio com 13,5 m), três bocas em arco no pé,
+    entre as torres, e respiros nas torres.
+  - **A planta:** um tronco torcido de 22 m, com raízes em arco e duas tocas entre elas. No alto, uma copa com
+    sacos de ovos e folhas caídas.
+- **Eles brilham por dentro, em laranja.** Dormindo, as bocas têm só uma brasa. No aviso da horda, o ninho de onde
+  ela vai sair acorda. Quando as ondas saem, ele acende de vez, as bocas iluminam o chão e sobem esporos.
+- **A horda sai do ninho.**
+  - O lado da horda é escolhido como antes (§28), e a horda vem do ninho vivo mais perto desse lado.
+  - Cada onda sai pelas bocas aos poucos: em uns 12 s, com no mínimo 3 insetos por segundo.
+  - As ondas de flanco saem do ninho mais perto do flanco.
+  - O aviso diz "a horda sai do ninho do <lado>".
+  - Sem ninho vivo, o que caiu primeiro cresce de novo na hora: a horda tem de sair de algum lugar.
+- **Os guardas.**
+  - Na primeira vez que o ninho é ferido, saem 5 guardas, mais 1 por horda já vencida (até 14). Sai outra leva
+    quando o ninho passa da metade da vida.
+  - Os guardas são corredores e, depois das primeiras hordas, também rastejadores e ferrões.
+  - Eles perseguem o robô até 55 m e, sem presa, rondam o ninho.
+  - Quando a horda começa, os guardas que sobraram vão junto atacar a base.
+  - Na horda, ferir o ninho não solta guardas.
+- **Destruir um ninho.**
+  - Ele tem 180 de vida e toma dano de todas as armas (o grupo "maquinas", como os prédios).
+  - Quando cai: explode, queima, afunda (a planta tomba um pouco) e dá +25 de biomassa e +12 dados.
+  - Cresce de novo no começo da calma, três hordas depois.
+- **A bússola** mostra os ninhos vivos a até 450 m, com um monte pequeno. No aviso e na horda, o ninho ativo pisca
+  em vermelho e, se estiver fora da faixa, ganha uma seta na borda.
+- **No enxame (C++)** entraram quatro chamadas:
+  - `soltar_ninho`: a onda que sai das bocas aos poucos;
+  - `soltar_guarda`: os guardas, presos a uma casa;
+  - `guardas_investem`: os guardas vão para a horda;
+  - `guardas`: quantos guardas uma casa tem.
+
+  A biblioteca do Linux foi compilada de novo no PC (§37.6).
+
+### 37.5 O bug da faixa preta na abertura
+
+- **A causa:** o céu só desenhava estrelas acima do horizonte (`d.y > -0.05`). Na órbita não há chão, e a parte de
+  baixo do céu, atrás do planeta, ficava preta.
+- **A correção:** no espaço (`espaco > 0,5`), as estrelas vão para todo lado (`scripts/mundo/ceu.gdshader`). No chão
+  continua igual.
+
+### 37.6 Como foi conferido
+
+- **As fotos novas, `--foto-ninhos`:** o mapa de cima e, de cada tipo de ninho, a vista de longe, a boca, o ninho
+  acordado soltando uma onda e o ninho caído. Por último, a bússola com o robô olhando para um ninho.
+  - Na primeira volta, a colmeia (blocos escuros empilhados em espiral) parecia um monte de cocô. Ela foi refeita
+    como cupinzeiro.
+  - Os esporos apareciam como quadradinhos e viraram bolinhas.
+  - As bocas brilhavam chapadas mesmo dormindo. Agora acende só o meio, e forte só no aviso e na horda.
+  - A abertura não mandava `--foto-ninhos` para o jogo e caía no menu. Corrigido.
+- **As baterias:**
+  - `JOGO OK (5 ciclos em 605 s de jogo, 237 de metal entregue, 438 tiros das torres)`. Antes (§36): 583 s, 267 e 450.
+    As hordas saíram dos ninhos do norte, do leste e do oeste.
+  - `ETAPA2 OK (10 dados, 4 relatórios, estágio 2, chassi 1, 3 armas na roda)`.
+    - Antes, ela falhou: olhava só os 3 primeiros segundos da horda atrás de couraçado e cuspidor.
+    - Agora a onda leva 12 s para sair das bocas, e o couraçado único sai no meio disso.
+    - O teste passou a esperar a saída toda (`Num.SAIDA_TEMPO + 4`). A mistura do estágio 2 continua certa.
+  - `ENXAME OK`, `INICIO OK` e `ROBO OK (58 pontos)`.
+  - A `--teste-inicio` sai avisando de 6 objetos vazados: são 3 sons ainda tocando na saída, nada do mapa.
+    - Às vezes ela também mostra erros de RID: a descida carrega coisas em segundo plano e o renderizador falso do
+      modo sem janela não aguenta isso. Não acontece no jogo com janela.
+    - A thread do relevo agora é esperada na saída (`TerrenoTeste.esperar`).
+- **O relevo de 2 km** ficou pronto em 5,0 a 5,5 s, sempre dentro da descida.
+  - No pouso, o Terrain3D monta em 0,8 s (a thread já acabou) e a flora em 1,3 s, atrás da cortina.
+- **A build no PC** (pedida pelo usuário: "envia build pro pc bazzite quando terminar"):
+  - o `enxame` foi compilado lá para Linux e a build exportada no Mac;
+  - o jogo, que estava aberto, foi fechado antes da troca;
+  - lá, `--teste-jogo` deu `JOGO OK (5 ciclos em 603 s de jogo, 237 de metal entregue, 438 tiros das torres)`;
+  - o relevo de 2 km levou 7,3 s no PC. Na descida ele roda em segundo plano, e a descida dura 12,4 s.
+- **`--foto-orbita`:** com o bug corrigido, as estrelas aparecem também abaixo do planeta.
+- **`--foto-mundo --bioma=floresta`:**
+  - A vista do alto do anel desceu para 300 m.
+  - Na floresta a névoa é densa: de cima se vê o chão aceso, mas a serra a 860 m some.
+
+### 37.7 Falta
+
+- **Jogar e aprovar:**
+  - o tamanho do mapa e a caminhada até os lugares longe;
+  - os ninhos (a cara, a distância da base, os guardas, a vida);
+  - a horda saindo das bocas.
+- **Os guardas e a vida do ninho não têm bateria.** As fotos só mostram a onda saindo e o ninho caído. Atirar
+  num ninho, ver os guardas saírem e derrubá-lo fica para jogar.
+- **A planta gigante** lembra um coqueiro de longe. Se incomodar, a copa pode virar um bulbo.
+- **O commit** das §33 a §37.
+- **As jazidas** continuam sem colisão (§36.5).
+
+---
+
+## 38. As bombas nos ninhos, a base sem saída, o brilho e o conserto (2026-12-04)
+
+Depois da build da §37 no PC, o usuário perguntou o que acontece quando ele joga uma bomba num ninho. Achei um
+problema de equilíbrio e ele aprovou a correção ("pode fazer"). Jogando, ele achou uma falha: "se o jogador gastar
+todo minério inicial ele nao consegue construir nenhum extrator e precisa recomeçar outro jogo."
+
+### 38.1 As bombas nos ninhos
+
+- **O problema:** com 180 de vida, um ninho precisava de 26 granadas (o robô leva no máximo 9), 24 mísseis, 20
+  morteiros, 18 tiros de canhão ou uns 180 de pistola.
+- **A correção:** o que estoura fere o ninho 3× (`Ninhos.EXPLOSAO`): granada, míssil, morteiro, canhão e a pancada
+  no chão. Ficam 9 granadas, 8 mísseis, 7 morteiros ou 6 tiros de canhão. Os tiros sem estouro não mudaram.
+
+### 38.2 A base sem saída
+
+- **A causa:** metal só entra pelos extratores (os coletores trazem) e pela reciclagem. Com menos de 70 de metal e
+  nenhum extrator, não havia volta. O mesmo valia sem coletor nenhum e com menos de 40.
+- **A correção:** o módulo raspa sucata.
+  - Ele começa quando nenhum extrator tira metal e não há metal para o que falta. Conta como extrator um pronto com
+    estoque ou com metal guardado, ou um em obra. Sem coletor vivo nem na fila, o coletor também entra na conta.
+  - Ele tira 0,3 de metal por segundo (`Num.SUCATA_RITMO`) até dar para o que falta, e para. Para 70, são uns 4
+    minutos.
+  - É mais devagar que um extrator (0,35 por segundo) e só vai até o que falta, para não valer a pena ficar sem.
+  - Avisa ao começar e ao juntar o metal. Embaixo do METAL aparece "o módulo raspa sucata até 70 (sem extrator)".
+- **A bateria `--teste-etapa2`** ganhou o caso: sem extrator e com 66 de metal, o módulo raspa até 70 e para.
+
+### 38.3 O bug do brilho
+
+- **O pedido:** o usuário pediu para gravar a tela do PC enquanto ele mostrava o bug.
+  - A gravação foi feita pelo SSH, da fonte de vídeo que o gamescope publica no PipeWire (`pipewiresrc`), com o
+    codificador da NVIDIA. Ficou em pedaços de 20 s em `~/Gravacoes/` no PC.
+  - O último pedaço (7 s) não fechou quando a gravação parou. Os outros bastaram.
+- **O que o vídeo mostrou:** na floresta, com o robô voando, uma bola de luz branca piscava em volta dele. Cada vez
+  ela durava 1 ou 2 quadros e aparecia num lugar diferente da tela, várias vezes por segundo.
+- **A causa:** eram os esporos da floresta.
+  - São pontinhos acesos (0,12 m, brilho 3) que nascem numa caixa de 70 m em volta da câmera.
+  - Quando um passava colado na câmera, ocupava muitos pixels e o brilho estourava em branco.
+  - Com o robô voando, a câmera atravessa a nuvem de esporos depressa, e daí o pisca.
+- **A correção** (`Paisagem._mat_particula`): o clima some perto da câmera.
+  - Os esporos ficam invisíveis até 2,5 m e aparecem inteiros a 6 m.
+  - A neve, até 0,8 m; a poeira, até 4 m.
+  - De longe, continuam iguais (conferido com `--foto-mundo --bioma=floresta`).
+  - Pode ser também o que o usuário viu como "focos de luz" na §34. Ali a causa achada foi outra (o vapor da base),
+    e o planeta era o de chuva, que não tem esporos.
+
+### 38.4 O conserto entre as hordas
+
+- **O pedido:** "precisamos tambem de uma forma de consertar o modulo e o proprio robo entre as hordas."
+- **O que já havia:**
+  - o robô sara sozinho: 6 de vida por segundo depois de 5 s sem mordida, e a blindagem volta 10 por segundo;
+  - a visão do drone conserta tudo com F (no controle, ↑ no direcional), a 0,02 de metal por ponto de vida. O
+    módulo inteiro custa 80.
+- **O que estava ruim:**
+  - o conserto era tudo ou nada por prédio, do mais barato ao mais caro. Com pouco metal, o módulo (o mais caro)
+    nunca era consertado;
+  - nada lembrava que dava para consertar.
+- **A correção:**
+  - o módulo vem primeiro. O último prédio que o metal não paga inteiro é consertado em parte: 10 de metal dão 500
+    de vida;
+  - a mensagem diz "consertado em parte: X de metal (faltam Y)";
+  - no começo de cada calma, com o módulo ferido, aparece "o módulo está a 77%" e como consertar.
+- **A bateria `--teste-etapa2`** ganhou o caso: o módulo com 1000 de vida a menos e 10 de metal volta 500, e o
+  enxame fica com a mesma vida.
+
+### 38.5 Como foi conferido
+
+- `JOGO OK (5 ciclos em 604 s de jogo, 237 de metal entregue, 438 tiros das torres)`.
+- `ETAPA2 OK (10 dados, 4 relatórios, estágio 2, chassi 1, 3 armas na roda)`, com a sucata e o conserto.
+- `ENXAME OK`, `INICIO OK` e `ROBO OK (58 pontos)`.
+
+### 38.6 Falta
+
+- **Jogar e aprovar:**
+  - as bombas nos ninhos;
+  - a sucata do módulo;
+  - o conserto em parte;
+  - na floresta, voar e ver se o pisca sumiu.
+- **Se o robô também deve ter um conserto pago** (além de sarar sozinho): o usuário pode ter pedido isso por não
+  ter visto que ele sara. Fica perguntado.
+
+
+## 39. O coletor sem pulo, a tremonha e a garagem (2026-12-04)
+
+Jogando a build da §38 no PC, o usuário viu duas coisas nos coletores:
+
+- "a cada alguns movimentos se desloca piscando como se pulasse 2 ou 3 passos";
+- "eles poderiam ter uma construção melhor na forma de entrega os mineiros do que apenas sumir dentro do modulo e
+  reaparecer".
+
+### 39.1 O pulo
+
+- **A causa** (`Coletor._andar`): o caminho era o centro de cada célula de 2 m do A*. A 30 cm de cada ponto, o
+  coletor ia direto para ele num quadro e não andava mais naquele quadro. A 4,5 m/s ele anda 7,5 cm por quadro, então
+  a cada 2 m dava um salto de até quatro passos. O caminho em escada (reto, diagonal, reto) piorava, com mais pontos
+  e mais viradas.
+- **A correção:**
+  - o passo que sobra ao chegar num ponto continua até o próximo, no mesmo quadro: nenhum salto;
+  - o caminho é puxado em retas (`Base.caminho`). De cada ponto, vai direto ao mais longe que se vê com a largura do
+    coletor (0,6 m para cada lado, até 16 células adiante). Ele começa onde o coletor está, e não no meio da célula,
+    então não volta para trás ao sair;
+  - o portão se atravessa reto, pelo meio: o portão e as células antes e depois dele ficam no caminho;
+  - numa curva fechada ele freia enquanto vira (até a um quarto da velocidade), em vez de andar de lado.
+
+### 39.2 A entrega
+
+- **A tremonha**, no lado leste do módulo: um funil quadrado baixo, de borda listrada, com o cano que leva o minério
+  para dentro e um poste com lâmpada. A lâmpada fica verde quando a tremonha está livre e laranja quando um coletor
+  está encostando. No jorro, ela pisca e acende uma luz em cima do funil.
+- **A garagem**, no lado oeste: o escuro lá dentro, os batentes, a caixa da porta de enrolar com a faixa laranja, a
+  lâmpada (verde fechada, laranja aberta, piscando enquanto mexe), uma luz que acende com a porta aberta e a soleira
+  listrada no chão.
+- **A volta com carga:**
+  1. o coletor vai até a célula em frente à tremonha e espera a vez;
+  2. vira no lugar, de costas para o módulo (as rodas de um lado giram para a frente e as do outro para trás);
+  3. dá ré até encostar;
+  4. tira o braço de cima da caçamba e vira a caçamba na dobradiça de trás. A tampa fica pendurada e abre sozinha,
+     e o minério (ou a biomassa) escorrega e cai no funil. O metal entra na conta no meio do jorro;
+  5. desvira a caçamba e sai reto para a frente;
+  6. se pode sair e um extrator está esperando (ou um monte de carcaça), vai direto para lá. Senão, vai à garagem.
+- **A garagem:** o coletor espera a porta livre na célula de espera, vira para ela e vai até a soleira enquanto a
+  porta sobe. Ele entra no escuro e some lá dentro, e a porta desce. Para sair, a porta sobe, ele aparece lá dentro e
+  vem até a soleira, e a porta desce quando ele passa. Passa um de cada vez.
+- **Na sirene:** quem ainda está atrás da porta nem sai. Quem está saindo dá ré e entra de novo. Quem está no campo
+  volta: com carga, pela tremonha; vazio, direto para a garagem.
+- **O que ficou reservado na grade:** não se constrói na frente da garagem nem da tremonha, nem na rampa da porta.
+  A rampa e a tremonha também ficam fechadas para o caminho dos coletores, que passavam por cima da rampa.
+- **O robô** continua saindo pela porta da frente, como antes.
+
+### 39.3 O ritmo
+
+Com a manobra, um coletor leva uns 4 s a mais por viagem, e a bateria `--teste-jogo` caiu de 237 para 194 de metal
+entregue. A ré, o giro e o jorro ficaram mais rápidos e as curvas freiam menos, mas o número ficou em 194.
+
+Um rastro dos coletores a cada 15 s (temporário, já tirado) mostrou por quê:
+
+- cada extrator aceita um coletor por vez, e as calmas da bateria (no modo rápido) duram uns 45 s;
+- com 2 ou 3 extratores, os outros coletores ficam em casa até o primeiro carregar, e cada um faz uma viagem por
+  calma. Os extratores passam a horda cheios (60);
+- os 4 s a mais pesam muito numa calma de 45 s. Numa calma de verdade (uns 4 min) ficam perto de 10%.
+
+Se faltar metal no jogo, dá para deixar dois coletores dividirem um extrator cheio.
+
+### 39.4 Como foi conferido
+
+- `--foto-base` ganhou cinco vistas: `coletor_tremonha` (a caçamba virada e as pedrinhas caindo),
+  `tremonha_de_cima`, `coletor_garagem` (um coletor entrando no escuro, com a porta aberta e a luz acesa),
+  `garagem_fechada` e `tremonha_vazia` (as lâmpadas verdes).
+- A primeira foto da garagem mostrou a porta parada. As peças paradas de cada prédio são juntadas numa malha só
+  (`Predio._juntar_pecas`), e a porta tinha sido juntada também. Agora ela entra na lista das peças que mexem.
+- `ETAPA2 OK (10 dados, 4 relatórios, estágio 2, chassi 1, 3 armas na roda)`, com a biomassa passando pela
+  tremonha. `ENXAME OK`, `INICIO OK`, `ROBO OK (58 pontos)`.
+
+### 39.5 Falta
+
+- Jogar no PC e ver os coletores andando, a ré na tremonha e a garagem.
+
+
+## 40. As bolas brancas e a escolha do planeta (2026-12-04)
+
+O usuário mandou um vídeo do PC: "aqui o bug que falei, bolas brancas piscam. tem essa falha também no jogo do
+fagulha". E pediu: "adiciona opcao do jogador escolher o tipo de bioma do novo planeta ou aleatorio".
+
+### 40.1 As bolas brancas
+
+- **O que o vídeo mostrou:** no gelo, com o robô voando perto de uma jazida, bolas brancas acendiam e apagavam de
+  um quadro para o outro. Tinham sempre o mesmo tamanho na tela (uns 5% da largura) e ficavam em volta da jazida.
+- **Os palpites que não bateram** (cada um conferido com fotos no Mac):
+  - a neve perto da câmera;
+  - o clarão do tiro e a faísca da solda do drone (somados à cor do chão, mas do alto saem pequenos e laranja);
+  - o reflexo do sol nos cristais lisos da jazida.
+- **Como foi achado:** no Mac nada aparecia.
+  - Uma build de teste rodou no próprio PC (RTX 3060 Ti, Vulkan), numa pasta separada, sem mexer no jogo aberto.
+  - Ela dava voltas do alto em volta da jazida (`ORBITA=1` com `--foto-mundo`).
+  - Lá as bolas apareceram, cada uma com um pixel preto no meio, em cima das pedras da borda.
+  - Com o glow desligado, elas sumiam. Sem os cristais ou sem a luz da jazida, continuavam.
+- **A causa:** o shader da rocha fazia `pow(COLOR.rgb, 2.2)`.
+  - Com MSAA (4x), num triângulo fino a cor do vértice é lida no meio do pixel, fora do triângulo, e pode sair
+    negativa.
+  - `pow` de negativo dá NaN. O pixel sai preto, e o glow espalha o NaN numa bola branca.
+  - A placa da NVIDIA mostra; a do Mac não.
+- **A correção:** a cor fica presa entre 0 e 1 antes do `pow`, em cinco shaders:
+  - a rocha da jazida;
+  - a chapa dos prédios;
+  - o ninho (também o alfa, que diz quanto a boca acende: muito negativo, acendia um ponto forte demais);
+  - o chão da descida;
+  - o corpo dos insetos.
+- **Conferido no PC,** na mesma jazida e nos mesmos 72 ângulos:
+
+  | Shader | Jazida 1 | Jazida 2 | Pixels pretos |
+  |---|---|---|---|
+  | antigo | bola em 26 de 72 | bola em 22 de 72 | 69 |
+  | novo | 0 de 72 | 0 de 72 | 0 |
+
+- **Do chão também** (o usuário via as bolas com o robô parado: na jazida, que brilhava sempre, e no pé da torre
+  de extração). A volta ganhou vistas rentes ao chão, de 1,5 m para cima, e um extrator montado na jazida mais
+  perto do módulo. São 96 vistas por alvo, na mesma build, só trocando o shader:
+
+  | Shader | Jazida com extrator | Jazida | Módulo |
+  |---|---|---|---|
+  | antigo | bola em 15 de 96 | bola em 29 de 96 | bola em 7 de 96 |
+  | novo | 0 de 96 | 0 de 96 | 0 de 96 |
+
+  O que o usuário via do chão era a build de antes (a nova só entra quando o jogo fecha).
+- **A volta ficou no jogo** (`ORBITA=1`, só conta os pixels pretos) para conferir de novo no PC.
+- **O brilho da §38.3 e os focos da §34** tinham a mesma cara (bola de tamanho fixo, perto do módulo e das torres,
+  que usam a chapa). A correção dos esporos fica, mas a causa ali deve ter sido esta também.
+- **No Fagulha** (o usuário pediu para consertar lá também; doc §178 do `docs/JOGO-VOO.md` de lá): a mesma
+  leitura fora do triângulo, no capim. Lá ela dava cor negativa, um pontinho preto piscando, e não NaN. No PC, de
+  116 pixels pretos em 34 de 144 vistas caiu para 3, longe. NaN ou infinito, nenhum, nem de noite nem na Terra Nova.
+- **A foto do clima:** em `--foto-mundo`, a neve e os esporos seguiam a câmera do robô e não apareciam. Agora seguem
+  a câmera da foto.
+
+### 40.2 A escolha do planeta
+
+- **Como ficou:** "Novo jogo" pergunta "Para qual planeta?":
+  - Sortear um planeta;
+  - Deserto · areia, poeira no vento;
+  - Floresta · plantas altas, esporos acesos;
+  - Alagado · chuva e lagos;
+  - Gelo · neve e lagos congelados;
+  - Voltar.
+- **O sorteio** evita o bioma do planeta da tela, como antes. Um bioma escolhido pode repetir. A semente é sempre
+  nova.
+- **Com jogo salvo,** o aviso laranja de que ele se perde aparece em cima das opções. Esc ou ○ volta.
+- **Conferido:**
+  - `--foto-orbita` ganhou a vista `inicio_1_destino`, com o sorteio focado;
+  - a bateria `--teste-inicio` abre a escolha, aperta Gelo e confere que o jogo novo caiu num planeta de gelo
+    (`INICIO OK`);
+  - as outras baterias passaram: `JOGO OK` (194 de metal, como na §39.3), `ETAPA2 OK`, `ENXAME OK`, `ROBO OK`.
+
+### 40.3 Falta
+
+- Jogar no PC: voar perto das jazidas no gelo e ver se nenhuma bola volta; escolher um bioma no menu.
+- No Fagulha, a correção do capim saiu na versão 1.3.2 (2026-12-04), que chega pelo próprio jogo.
+- **Se o robô também deve ter um conserto pago** (além de sarar sozinho): segue perguntado (§38.6).

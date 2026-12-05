@@ -14,6 +14,7 @@ extends CenaRobo
 ##   godot --path . -- --foto-etapa2              os prédios novos, o cilindro por dentro e as armas: etapa2_*.png
 ##   godot --path . -- --foto-mundo --bioma=gelo  quatro vistas do planeta (`FotoMundo`): mundo_<bioma>_*.png
 ##   godot --path . -- --foto-base                os prédios, as jazidas e os coletores de perto (`FotoBase`): base_*.png
+##   godot --path . -- --foto-ninhos              os ninhos de perto, acordados e caídos (`FotoNinhos`): ninho_*.png
 ##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
 ## para ela (`teste.tscn`).
@@ -26,6 +27,7 @@ var base: Base
 var drone: VistaDrone
 var hud_jogo: HudJogo
 var planeta: Planeta
+var ninhos: Ninhos
 var escaner: Escaner
 var terminal: Terminal
 var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
@@ -57,7 +59,7 @@ func _ready() -> void:
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
 	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -84,7 +86,13 @@ func _ready() -> void:
 	planeta = Planeta.new()
 	planeta.name = "Planeta"
 	add_child(planeta)
-	planeta.montar(TerrenoTeste.altura)
+	planeta.robo = armadura
+	planeta.montar(TerrenoTeste.altura, TerrenoTeste.mundo())
+	ninhos = Ninhos.new()
+	ninhos.name = "Ninhos"
+	add_child(ninhos)
+	ninhos.montar(TerrenoTeste.mundo(), enxame.sim if enxame else null, partida, base)
+	partida.ninhos = ninhos
 	escaner = Escaner.new()
 	escaner.name = "Escaner"
 	escaner.jogo = self
@@ -115,6 +123,9 @@ func _ready() -> void:
 	partida.transmitiu.connect(_ao_transmitir)
 	partida.estagio_subiu.connect(_ao_subir_estagio)
 	partida.onda_mudou.connect(_ao_mudar_onda)
+	ninhos.caiu.connect(_ao_cair_ninho)
+	ninhos.voltou.connect(func(k: int) -> void:
+		hud_jogo.noticia("um ninho cresceu de novo", "ao %s da base" % partida.nome_lado(partida.angulo_ninho(k))))
 	partida.comecar_calma()
 	if not _salvo.is_empty():
 		_restaurar(_salvo["retrato"])
@@ -135,6 +146,10 @@ func _ready() -> void:
 		var fb := FotoBase.new()
 		add_child(fb)
 		fb.fotografar(self)
+	elif "--foto-ninhos" in args:
+		var fn := FotoNinhos.new()
+		add_child(fn)
+		fn.fotografar(self)
 	elif "--teste-etapa2" in args:
 		var t2 := TesteEtapa2.new()
 		add_child(t2)
@@ -229,23 +244,24 @@ func _montar_enxame() -> void:
 	enxame.name = "Enxame"
 	add_child(enxame)
 	var passo := 2.0
-	var n := int(TerrenoTeste.LADO / passo)
-	if not enxame.montar(Vector2(TerrenoTeste.ORIGEM, TerrenoTeste.ORIGEM), passo, n, n, TerrenoTeste.altura_rapida):
+	var n := int(Base.LADO / passo)
+	if not enxame.montar(Vector2(Base.ORIGEM, Base.ORIGEM), passo, n, n, TerrenoTeste.altura_rapida):
 		return
 	enxame.robo = armadura
 	EnxameNo.atual = enxame
 	enxame.sim.definir_raio_robo(0.45)  # o robô de 1,2 m tem uns 0,9 m de largura
 
 
-## A serra (doc §31) fecha o chão de fora dela: os insetos não sobem e a base não constrói lá. Fecha por linha da
-## grade, em trechos seguidos, para não chamar o enxame célula por célula.
+## O território do enxame (doc §37) fecha o chão de fora dele: os insetos não passam e a base não constrói lá (antes
+## era o pé da serra, doc §31). Fecha por linha da grade, em trechos seguidos, para não chamar o enxame célula por
+## célula.
 func _fechar_serra() -> void:
 	if enxame == null or enxame.sim == null:
 		return
 	var m := TerrenoTeste.mundo()
 	var passo := Num.CELULA
-	var n := int(TerrenoTeste.LADO / passo)
-	var o := TerrenoTeste.ORIGEM
+	var n := int(Base.LADO / passo)
+	var o := Base.ORIGEM
 	for j in n:
 		var z := o + (j + 0.5) * passo
 		var de := -1
@@ -253,7 +269,7 @@ func _fechar_serra() -> void:
 			var fora := false
 			if i < n:
 				var x := o + (i + 0.5) * passo
-				fora = sqrt(x * x + z * z) > m.raio_serra(x, z) + 2.0
+				fora = sqrt(x * x + z * z) > minf(m.raio_serra(x, z) + 2.0, Num.TERRITORIO)
 			if fora and de < 0:
 				de = i
 			elif not fora and de >= 0:
@@ -268,7 +284,7 @@ func _fechar_serra() -> void:
 func _segurar_na_serra() -> void:
 	var p := armadura.global_position
 	var r := Vector2(p.x, p.z).length()
-	if r < 300.0:
+	if r < Mundo.SERRA_R - Mundo.SERRA_VAR - 20.0:
 		return
 	var lim := TerrenoTeste.mundo().limite(p.x, p.z)
 	if r <= lim:
@@ -386,15 +402,25 @@ func _ao_mudar(fase: int) -> void:
 	match fase:
 		Partida.Fase.CALMA:
 			# o começo de cada calma é o ponto de volta da derrota (doc §16; sem save em disco na Etapa 1)
-			_retrato = {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato()}
+			_retrato = {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato(),
+				"ninhos": ninhos.retrato()}
 			if _salvo.is_empty():  # (com Continuar, a primeira calma ainda é a da partida nova; ela grava ao voltar)
 				Salvo.gravar(TerrenoTeste.mundo(), _retrato, partida.ciclo, partida.estagio, tempo_jogo)
 			if partida.ciclo > 0 and partida.horda_total > 0:
 				hud_jogo.noticia("a horda %d acabou" % partida.ciclo, "%d insetos mortos" % partida.horda_mortos)
+			# o módulo ferido: lembra como consertar (doc §38.4); o robô sara sozinho fora da briga
+			var m := base.modulo
+			if m and m.vida < m.vida_max * 0.98:
+				var tecla := "↑ no direcional" if Botoes.controle else "F"
+				hud_jogo.noticia("o módulo está a %d%%" % roundi(m.vida / m.vida_max * 100.0),
+					"na visão do drone, %s conserta (%d de metal)" % [tecla, m.custo_conserto()])
 		Partida.Fase.AVISO:
 			_sirene_meio = false
 			_tocar_sirene()
-			hud.avisar("SIRENE", "a horda vem do %s" % partida.nome_lado())
+			if partida.ninho >= 0:
+				hud.avisar("SIRENE", "a horda sai do ninho do %s" % partida.nome_lado())
+			else:
+				hud.avisar("SIRENE", "a horda vem do %s" % partida.nome_lado())
 			if base.recolher_na_sirene:
 				for c in base.coletores_fora():
 					c.recolher()
@@ -409,6 +435,15 @@ func _ao_mudar_onda(_qual: int, estado: int, de_onde: String) -> void:
 		hud.avisar("A HORDA PAROU", "esperam ao %s, fora do alcance das torres" % de_onde)
 	elif estado == 2:
 		hud.avisar("INVESTEM", "a horda do %s vem para a base" % de_onde)
+
+
+## Um ninho caiu (doc §37): a horda vem dos outros até ele crescer de novo.
+func _ao_cair_ninho(k: int) -> void:
+	var de := partida.nome_lado(partida.angulo_ninho(k))
+	if partida.fase == Partida.Fase.AVISO and k == partida.ninho:
+		hud.avisar("NINHO DESTRUÍDO", "a horda vai sair de outro ninho")
+	else:
+		hud.avisar("NINHO DESTRUÍDO", "o do %s: a horda vem dos outros até ele crescer de novo" % de)
 
 
 ## A antena acabou de mandar um relatório (um crédito) ou o marco (o estágio sobe: `_ao_subir_estagio`).
@@ -453,6 +488,7 @@ func _restaurar(r: Dictionary) -> void:
 	Montagem.restaurar(r["montagem"])
 	Arsenal.restaurar(r["arsenal"])
 	base.restaurar(r["base"])
+	ninhos.restaurar(r.get("ninhos", []))
 	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)
 	planeta.atualizar(partida.pesquisa.lugares)
 	morto = true

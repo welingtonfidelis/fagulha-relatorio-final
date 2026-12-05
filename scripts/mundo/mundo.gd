@@ -8,10 +8,11 @@ extends RefCounted
 const BIOMAS := ["deserto", "floresta", "alagado", "gelo"]
 const NOMES_BIOMA := {"deserto": "deserto", "floresta": "floresta", "alagado": "alagado", "gelo": "gelo", "padrao": "poeira"}
 const BASE_RAIO := 45.0  # a clareira plana da base (igual à do TerrenoTeste)
-const LADO := 1024.0  # o Terrain3D (doc §31)
-# a serra em volta (doc §31): o pé dela fica a SERRA_R metros da base, mais ou menos SERRA_VAR conforme a direção
-const SERRA_R := 400.0
-const SERRA_VAR := 42.0
+const LADO := 2048.0  # o Terrain3D (doc §37)
+# a serra em volta (doc §31): o pé dela fica a SERRA_R metros da base, mais ou menos SERRA_VAR conforme a direção.
+# No mapa de 2 km (doc §37) ela foi de 400 para 860 m, e o alto dela ainda cabe no Terrain3D.
+const SERRA_R := 860.0
+const SERRA_VAR := 55.0
 const SERRA_SUBIDA := 80.0  # do pé ao alto
 const DIRECOES := 720  # o pé da serra guardado em tantas direções
 
@@ -25,11 +26,25 @@ var nome := "Poeira"
 var agua_nivel := -INF
 var lagos_de_gelo := false
 
-# os pontos do jogo (jazidas, fissuras, lugares): em volta deles o relevo amansa, sem água, mesa nem crista
+# os pontos do jogo (jazidas, fissuras, lugares, ninhos): em volta deles o relevo amansa, sem água, mesa nem crista
 const BALDE := 64.0
 const PERTO_R0 := 12.0
 const PERTO_R1 := 30.0
 var _baldes := {}
+
+## Os lugares que rendem dados ao escâner (doc §37): sorteados pelo mapa todo a cada planeta, mais longe valendo mais.
+## [x, z, tipo, dados]. O `Planeta` desenha.
+var lugares: Array = []
+## Os ninhos de onde a horda sai (doc §37), perto da base: {pos: Vector2, tipo, ang, bocas: Array[Vector2]}. O tipo
+## é "toca" (um buraco fundo), "colmeia" (um monte com bocas no pé) ou "planta" (uma planta gigante com tocas entre
+## as raízes). O `Ninhos` desenha; aqui fica a cratera das bocas no relevo.
+var ninhos: Array[Dictionary] = []
+const NINHOS := 5
+const NINHO_R := Vector2(165.0, 225.0)  # a distância do módulo
+const TIPOS_NINHO := {"deserto": ["toca", "colmeia"], "floresta": ["planta", "colmeia"], "alagado": ["planta", "toca"],
+	"gelo": ["toca", "colmeia"], "padrao": ["toca", "colmeia", "planta"]}
+const TIPOS_LUGAR := ["sonda", "ossada", "cristal", "ninho", "pedra", "resina"]
+var _bocas: Array = []  # [x, z, fundo, raio] de cada boca com cratera
 
 # o relevo
 var _n1: FastNoiseLite
@@ -117,7 +132,47 @@ func nome_bioma() -> String:
 func altura(x: float, z: float) -> float:
 	var d := sqrt(x * x + z * z)
 	var sobe := _suave(BASE_RAIO, BASE_RAIO + 60.0, d)
-	return relevo(x, z) * sobe + serra(x, z, d)
+	var h := relevo(x, z) * sobe + serra(x, z, d)
+	if d > NINHO_R.x - 20.0 and d < NINHO_R.y + 20.0:
+		h += cratera(x, z)
+	return h
+
+
+## A cratera das bocas dos ninhos (doc §37): fundo no meio, uma borda de terra cavada em volta. 0 longe delas.
+func cratera(x: float, z: float) -> float:
+	var h := 0.0
+	for b: Array in _bocas:
+		var dx := x - float(b[0])
+		var dz := z - float(b[1])
+		var r: float = b[3]
+		var d2 := dx * dx + dz * dz
+		if d2 > r * r * 2.6:
+			continue
+		var d := sqrt(d2)
+		var fundo: float = b[2]
+		h += -fundo * (1.0 - _suave(r * 0.06, r * 0.72, d)) + fundo * 0.3 * exp(-pow((d - r * 0.8) / (r * 0.24), 2.0))
+	return h
+
+
+## O quanto (x, z) é chão de ninho (0 longe, 1 na boca): a terra cavada e escura em volta, na cor do chão.
+func chao_de_ninho(x: float, z: float) -> float:
+	var t := 0.0
+	for n: Dictionary in ninhos:
+		var p: Vector2 = n["pos"]
+		var dx := x - p.x
+		var dz := z - p.y
+		var r := 16.0 if n["tipo"] == "colmeia" else 14.0
+		if dx * dx + dz * dz > r * r:
+			continue
+		t = maxf(t, 1.0 - _suave(r * 0.25, r, sqrt(dx * dx + dz * dz)) * 0.85)
+	for b: Array in _bocas:
+		var dx := x - float(b[0])
+		var dz := z - float(b[1])
+		var r: float = b[3]
+		if dx * dx + dz * dz > r * r:
+			continue
+		t = maxf(t, 1.0 - _suave(r * 0.1, r * 0.6, sqrt(dx * dx + dz * dz)) * 0.4)
+	return t
 
 
 ## O pé da serra na direção de (x, z): até ali o chão é o do bioma; dali a serra sobe.
@@ -208,21 +263,23 @@ func _perto(x: float, z: float) -> float:
 	return 1.0 - _suave(PERTO_R0, PERTO_R1, sqrt(dmin))
 
 
-## Os pontos que o relevo precisa respeitar: as jazidas e as fissuras da `Base` e os lugares do `Planeta`.
-static func pontos_do_jogo() -> Array[Vector2]:
+## Os pontos que o relevo precisa respeitar: as jazidas e as fissuras da `Base`, os lugares e os ninhos.
+func pontos() -> Array[Vector2]:
 	var r: Array[Vector2] = []
 	for j in Base.JAZIDAS:
 		r.append(Vector2(j[0], j[1]))
 	for f in Base.FISSURAS:
 		r.append(Vector2(f[0], f[1]))
-	for l in Planeta.LUGARES:
+	for l in lugares:
 		r.append(Vector2(l[0], l[1]))
+	for n in ninhos:
+		r.append(n["pos"])
 	return r
 
 
 func _preparar_pontos() -> void:
 	_baldes.clear()
-	for p in pontos_do_jogo():
+	for p in pontos():
 		for bj in range(floori((p.y - PERTO_R1) / BALDE), floori((p.y + PERTO_R1) / BALDE) + 1):
 			for bi in range(floori((p.x - PERTO_R1) / BALDE), floori((p.x + PERTO_R1) / BALDE) + 1):
 				var k := Vector2i(bi, bj)
@@ -242,6 +299,13 @@ func agua(x: float, z: float) -> float:
 ## serra; no gelo e no relevo de sempre, neve nos picos.
 func cor(x: float, z: float, h: float, ny: float) -> Color:
 	var c := _cor_chao(x, z, h, ny)
+	var dd := x * x + z * z
+	if dd > (NINHO_R.x - 25.0) * (NINHO_R.x - 25.0) and dd < (NINHO_R.y + 25.0) * (NINHO_R.y + 25.0):
+		var t := chao_de_ninho(x, z)
+		if t > 0.0:
+			# a terra revirada: mais escura e mais quente, quase preta na boca
+			c = c.lerp(c.darkened(0.45).lerp(Color(0.16, 0.09, 0.06), 0.35), _suave(0.0, 0.5, t))
+			c = c.lerp(Color(0.03, 0.02, 0.02), _suave(0.7, 1.0, t))
 	var s := _suave(18.0, 42.0, h)
 	if s > 0.0:
 		var rocha := cor_serra.lerp(cor_encosta, _suave(0.8, 0.45, ny) * 0.7)
@@ -339,9 +403,11 @@ func _montar() -> void:
 		_nm.seed = 17
 		cor_serra = Color(0.34, 0.27, 0.22)
 		neve_no_alto = true
+		_sortear_ninhos_e_lugares()
 		_preparar_serra()
 		orbita = _orbita_padrao()
 		return
+	_sortear_ninhos_e_lugares()
 	_preparar_pontos()
 	_n1.seed = rng.randi()
 	_n2.seed = rng.randi()
@@ -462,6 +528,87 @@ func _montar() -> void:
 			luas.append({"dir": _dir_ceu(rng, 25.0, 55.0), "raio": 0.07, "cor": Color(0.95, 0.75, 0.65), "faixas": 0.0})
 	_preparar_serra()
 	orbita = _orbita(rng)
+
+
+## Os ninhos e os lugares deste planeta (doc §37), de um sorteio só deles (o resto do planeta não muda).
+## Os ninhos: cinco em volta da base, a 165 a 225 m, um em cada quinto do círculo. Os lugares: seis perto, oito no
+## meio e dez longe, até perto do pé da serra, valendo mais quanto mais longe.
+func _sortear_ninhos_e_lugares() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = semente * 977 + 41
+	var ocupado: Array[Vector2] = []
+	for j in Base.JAZIDAS:
+		ocupado.append(Vector2(j[0], j[1]))
+	for f in Base.FISSURAS:
+		ocupado.append(Vector2(f[0], f[1]))
+	ninhos.clear()
+	_bocas.clear()
+	var tipos: Array = TIPOS_NINHO.get(bioma, TIPOS_NINHO["padrao"])
+	var a0 := r.randf() * TAU
+	var t0 := r.randi() % tipos.size()
+	for k in NINHOS:
+		var p := Vector2.ZERO
+		for tenta in 30:
+			var a := a0 + k * TAU / NINHOS + r.randf_range(-0.3, 0.3)
+			p = Vector2(cos(a), sin(a)) * r.randf_range(NINHO_R.x, NINHO_R.y)
+			if _livre(p, ocupado, 40.0):
+				break
+		var tipo: String = tipos[(t0 + k) % tipos.size()]
+		var ang := r.randf() * TAU
+		var bocas: Array[Vector2] = []
+		match tipo:
+			"toca":
+				bocas.append(p)
+				_bocas.append([p.x, p.y, 4.6, 9.5])
+			"colmeia":
+				for b in 3:
+					var ab := ang + b * TAU / 3.0
+					bocas.append(p + Vector2(cos(ab), sin(ab)) * 5.4)
+			"planta":
+				for b in 2:
+					var ab := ang + 0.6 + b * PI
+					var q := p + Vector2(cos(ab), sin(ab)) * 4.4
+					bocas.append(q)
+					_bocas.append([q.x, q.y, 2.4, 4.6])
+		ninhos.append({"pos": p, "tipo": tipo, "ang": ang, "bocas": bocas})
+		ocupado.append(p)
+	lugares.clear()
+	var faixas := [[6, 60.0, 170.0, 12, 20, 45.0], [8, 170.0, 420.0, 22, 40, 80.0],
+		[10, 420.0, SERRA_R - SERRA_VAR - 60.0, 45, 70, 110.0]]
+	var ultimo := ""
+	for f: Array in faixas:
+		var feitos := 0
+		var tentativas := 400
+		while feitos < int(f[0]) and tentativas > 0:
+			tentativas -= 1
+			var a := r.randf() * TAU
+			var d := sqrt(r.randf_range(float(f[1]) * float(f[1]), float(f[2]) * float(f[2])))  # por área
+			var p := Vector2(cos(a), sin(a)) * d
+			if not _livre(p, ocupado, 35.0):
+				continue
+			var longe_dos_lugares := true
+			for l: Array in lugares:
+				if Vector2(l[0], l[1]).distance_to(p) < float(f[5]):
+					longe_dos_lugares = false
+					break
+			if not longe_dos_lugares:
+				continue
+			var tipo: String = TIPOS_LUGAR[r.randi() % TIPOS_LUGAR.size()]
+			if tipo == ultimo:
+				tipo = TIPOS_LUGAR[(TIPOS_LUGAR.find(tipo) + 1 + r.randi() % 5) % TIPOS_LUGAR.size()]
+			ultimo = tipo
+			var dados := int(lerpf(float(f[3]), float(f[4]), (d - float(f[1])) / (float(f[2]) - float(f[1]))))
+			lugares.append([p.x, p.y, tipo, dados])
+			feitos += 1
+	for l: Array in lugares:
+		ocupado.append(Vector2(l[0], l[1]))
+
+
+func _livre(p: Vector2, ocupado: Array[Vector2], dist: float) -> bool:
+	for o in ocupado:
+		if o.distance_to(p) < dist:
+			return false
+	return true
 
 
 func _preparar_serra() -> void:

@@ -200,10 +200,10 @@ func _tiros() -> int:
 func fotografar(jogo: Jogo) -> void:
 	montar_base(jogo)
 	var sim: Object = j.enxame.sim
-	# a horda vem do sul (+Z), de frente para o robô
+	# a horda vem do sul (+Z), de frente para o robô: do ninho mais perto de lá
 	j.partida.mudou.connect(func(f: int) -> void:
 		if f == Partida.Fase.AVISO:
-			j.partida.lado = PI * 0.5)
+			j.partida.forcar_lado(PI * 0.5))
 	Engine.time_scale = ACELERA
 	await _segundos(1.0)
 	j.partida.ciclo = 6  # com as três espécies e a horda em três ondas

@@ -109,6 +109,7 @@ func rodar(jogo: Jogo) -> void:
 	Engine.time_scale = ACELERA
 	await _segundos(1.0)
 	print("TESTE ETAPA 2")
+	await _sucata()
 	await _energia()
 	await _reciclar()
 	await _escaner()
@@ -131,6 +132,38 @@ func rodar(jogo: Jogo) -> void:
 		for f in _falhas:
 			print("  - " + f)
 		j.fechar(1)
+
+
+# ---------------------------------------------------------------- a sucata (doc §37)
+
+## Sem extrator e sem metal, o módulo raspa até dar um extrator e para.
+func _sucata() -> void:
+	var b := j.base
+	var pt := j.partida
+	var custo := int(Num.PREDIOS["extrator"]["custo"])
+	_ok(b.falta_para_sair() == custo, "sem extrator, devia faltar %d: %d" % [custo, b.falta_para_sair()])
+	pt.metal = custo - 4
+	var ok := await _ate(func() -> bool: return pt.metal >= custo, 4.0 / Num.SUCATA_RITMO + 3.0)
+	_ok(ok, "o módulo não raspou até %d: metal %d" % [custo, pt.metal])
+	await _segundos(4.0)
+	_ok(pt.metal == custo and b.raspa_ate == 0, "o módulo devia parar em %d: metal %d, raspando até %d" % [custo, pt.metal, b.raspa_ate])
+	print("  sucata: o módulo raspou até %d e parou" % pt.metal)
+	# o conserto com pouco metal: o módulo primeiro, em parte (doc §38.4)
+	var mod := b.modulo
+	j.enxame.sim.definir_vida_estrutura(mod.estr_id, mod.vida_max - 1000.0)
+	await _segundos(0.2)
+	pt.metal = 10
+	var gasto := b.consertar_tudo()
+	var esperada := mod.vida_max - 1000.0 + 10.0 / Num.CONSERTO
+	_ok(gasto == 10 and pt.metal == 0 and absf(mod.vida - esperada) < 1.0,
+		"o conserto em parte devia pôr o módulo em %.0f com 10 de metal: %.0f, gastou %d" % [esperada, mod.vida, gasto])
+	await _segundos(0.2)
+	_ok(absf(mod.vida - esperada) < 1.0, "o enxame não ficou com a vida do conserto em parte: %.0f" % mod.vida)
+	pt.metal = 5000
+	b.consertar_tudo()
+	_ok(is_equal_approx(mod.vida, mod.vida_max), "o conserto inteiro não fechou o módulo: %.0f" % mod.vida)
+	print("  conserto: 10 de metal deram +%.0f ao módulo; com metal, ele fechou" % (10.0 / Num.CONSERTO))
+	pt.metal = 5000
 
 
 # ---------------------------------------------------------------- a energia
@@ -579,7 +612,8 @@ func _marco() -> void:
 	ok = await _ate(func() -> bool: return pt.fase == Partida.Fase.HORDA, 60.0)
 	_ok(ok, "a horda não veio depois da sirene")
 	var maior := [0, 0, 0, 0, 0, 0, 0]
-	while pt.fase == Partida.Fase.HORDA and pt.tempo < 3.0:  # a primeira onda leva todas as espécies
+	# a primeira onda leva todas as espécies; ela sai das bocas do ninho aos poucos (doc §37), então espera a saída toda
+	while pt.fase == Partida.Fase.HORDA and pt.tempo < Num.SAIDA_TEMPO + 4.0:
 		for e in 7:
 			maior[e] = maxi(maior[e], int(sim.vivos_especie(e)))
 		await get_tree().process_frame

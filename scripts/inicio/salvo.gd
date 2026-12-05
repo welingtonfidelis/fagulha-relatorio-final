@@ -4,7 +4,7 @@ extends RefCounted
 ## derrota (§16). Guarda o planeta (`Mundo.retrato`) e o retrato da partida (base, partida, montagem, arsenal).
 ## As baterias e as fotos nunca gravam.
 
-const VERSAO := 2  # 2: o mapa de 1 km (doc §31); o de 512 m não abre
+const VERSAO := 3  # 2: o mapa de 1 km (doc §31); 3: o de 2 km, com ninhos (doc §37). Os antigos não abrem
 
 ## Onde fica o save (a bateria da abertura troca por um de teste).
 static var arquivo := "user://relatorio.save"

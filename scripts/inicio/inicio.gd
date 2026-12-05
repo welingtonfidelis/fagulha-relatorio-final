@@ -1,8 +1,9 @@
 class_name Inicio
 extends Node3D
 ## A primeira cena (doc §30): a nave na órbita do planeta e o menu ao lado. Continuar (só com save) desce no
-## planeta do save e volta à calma guardada; Novo jogo sorteia outro planeta (pede confirmação se há save), salta
-## até ele e desce. A descida (`Descida`) é a tela de carga: o jogo carrega por trás dela.
+## planeta do save e volta à calma guardada; Novo jogo pergunta para qual planeta (sorteado ou de um bioma escolhido,
+## doc §40.2; com save, avisa que ele se perde), salta até ele e desce. A descida (`Descida`) é a tela de carga: o jogo
+## carrega por trás dela.
 ##
 ##   godot --path .                               abre aqui
 ##   godot --path . -- --foto-orbita              fotos do menu, da descida e do pouso (tools/capturas/inicio_*)
@@ -10,8 +11,13 @@ extends Node3D
 ## As opções das baterias e fotos do jogo (e `--bioma=`) vão direto para o jogo, sem passar pela órbita.
 
 const JOGO := "res://scenes/jogo.tscn"
+## O que cada escolha do jogo novo diz ("" é o sorteio).
+const DESTINOS := {
+	"": "Sortear um planeta", "deserto": "Deserto · areia, poeira no vento", "floresta": "Floresta · plantas altas, esporos acesos",
+	"alagado": "Alagado · chuva e lagos", "gelo": "Gelo · neve e lagos congelados",
+}
 const PARA_JOGO := ["--teste", "--medir", "--foto", "--teste-robo", "--caixas", "--teste-jogo", "--teste-etapa2",
-	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--direto"]
+	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--foto-ninhos", "--direto"]
 const RAIO := 100.0  # o planeta
 const CENTRO := Vector3(62.0, -92.0, -150.0)  # embaixo e à direita de quem olha
 const SOL := Vector3(-0.55, 0.45, 0.55)  # para onde está o sol
@@ -252,24 +258,28 @@ func _montar_menu() -> void:
 	sair.pressed.connect(func() -> void: get_tree().quit())
 	_lista.add_child(sair)
 	_botoes = [continuar, novo, sair]
-	# a confirmação do jogo novo, no lugar da lista
+	# o jogo novo, no lugar da lista: para qual planeta (sorteado ou de um bioma escolhido) e o aviso do save
 	_confirma = VBoxContainer.new()
 	_confirma.visible = false
 	_confirma.add_theme_constant_override("separation", 4)
 	caixa.add_child(_confirma)
-	_confirma.add_child(Estilo.rotulo("Começar em outro planeta?", 26))
+	_confirma.add_child(Estilo.rotulo("Para qual planeta?", 26))
 	_confirma_texto = Estilo.rotulo("", 17, Estilo.LARANJA)
 	_confirma.add_child(_confirma_texto)
 	var vao2 := Control.new()
 	vao2.custom_minimum_size = Vector2(0, 14)
 	_confirma.add_child(vao2)
-	var sim := Estilo.botao("Sim, outro planeta")
-	sim.pressed.connect(func() -> void: _comecar_novo())
-	_confirma.add_child(sim)
-	var nao := Estilo.botao("Não")
+	var escolhas: Array[Button] = []
+	for b: String in [""] + Mundo.BIOMAS:
+		var bt := Estilo.botao(DESTINOS[b])
+		bt.pressed.connect(func() -> void: _comecar_novo(b))
+		_confirma.add_child(bt)
+		escolhas.append(bt)
+	var nao := Estilo.botao("Voltar")
 	nao.pressed.connect(_fechar_confirma)
 	_confirma.add_child(nao)
-	_confirma.set_meta("botoes", [sim, nao])
+	escolhas.append(nao)
+	_confirma.set_meta("botoes", escolhas)
 	# o rodapé
 	var dica := Estilo.rotulo("", 15, Estilo.APAGADO)
 	dica.anchor_top = 1.0
@@ -327,12 +337,11 @@ func _continuar() -> void:
 func _novo() -> void:
 	if descida:
 		return
-	if salvo.is_empty():
-		_comecar_novo()
-		return
 	_lista.visible = false
 	_confirma.visible = true
-	_confirma_texto.text = "O jogo salvo em %s (horda %d) será perdido." % [String(salvo.get("nome", mundo.nome)), int(salvo.get("ciclo", 0)) + 1]
+	_confirma_texto.visible = not salvo.is_empty()
+	if not salvo.is_empty():
+		_confirma_texto.text = "O jogo salvo em %s (horda %d) será perdido." % [String(salvo.get("nome", mundo.nome)), int(salvo.get("ciclo", 0)) + 1]
 	Estilo.encadear(_confirma.get_meta("botoes"))
 
 
@@ -342,12 +351,13 @@ func _fechar_confirma() -> void:
 	Estilo.encadear(_botoes)
 
 
-## Sorteia outro planeta (nunca o mesmo bioma do que está na tela), salta até ele e desce.
-func _comecar_novo() -> void:
+## Salta até um planeta novo e desce: do `bioma` escolhido, ou, sem bioma, sorteado (nunca o mesmo bioma do que está
+## na tela).
+func _comecar_novo(bioma := "") -> void:
 	if descida:
 		return
 	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
-	var novo := Mundo.sortear(mundo.bioma)
+	var novo := Mundo.sortear(mundo.bioma) if bioma == "" else Mundo.novo(randi() & 0x7fffffff, bioma)
 	var tw := create_tween()
 	tw.tween_property(_menu, "modulate:a", 0.0, 0.35)
 	tw.tween_property(_preto, "modulate:a", 1.0, 0.45)
@@ -391,6 +401,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _fotografar() -> void:
 	await _esperar(60)
 	await foto("inicio_1_orbita")
+	_novo()
+	await _esperar(20)
+	await foto("inicio_1_destino")
+	_fechar_confirma()
 	if not salvo.is_empty():
 		_descer(mundo, true)
 	else:

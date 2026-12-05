@@ -1,37 +1,32 @@
 class_name Planeta
 extends Node3D
 ## Os lugares do planeta que rendem dados ao escâner (doc §10: "os dados só vêm de ir lá"). Cada um tem um farol
-## fraco, uma coluna de luz que se vê de longe, até ser escaneado. Perto rendem pouco; longe, mais. Os tipos são
-## só desenho por enquanto: a sonda antiga, a ossada, o cristal de veio, o ninho abandonado, a pedra marcada e
-## a poça de resina (a história de cada um é da §24, em aberto).
+## fraco, uma coluna de luz, até ser escaneado; ela só se vê com o robô a uns 500 m (doc §37). Perto rendem pouco;
+## longe, mais. Os tipos são só desenho por enquanto: a sonda antiga, a ossada, o cristal de veio, o ninho
+## abandonado, a pedra marcada e a poça de resina (a história de cada um é da §24, em aberto). Onde ficam é do
+## planeta (`Mundo.lugares`, sorteados pelo mapa todo).
 
-## [x, z, tipo, dados]
-const LUGARES := [
-	[-52.0, 22.0, "sonda", 12], [36.0, 54.0, "ossada", 12], [60.0, -50.0, "cristal", 15], [-20.0, -80.0, "pedra", 15],
-	[100.0, 10.0, "ninho", 20], [-100.0, -40.0, "resina", 20], [-60.0, 100.0, "sonda", 22], [90.0, 90.0, "cristal", 25],
-	[10.0, -140.0, "ossada", 25], [150.0, 40.0, "pedra", 30], [-160.0, 50.0, "ninho", 30], [-110.0, -170.0, "cristal", 35],
-	[130.0, -140.0, "sonda", 40], [-30.0, 200.0, "pedra", 40], [200.0, 160.0, "ossada", 40],
-	# o mapa de 1 km (doc §31): mais longe, perto do pé da serra, valendo mais
-	[-280.0, 120.0, "ninho", 50], [240.0, -200.0, "cristal", 50], [60.0, 300.0, "sonda", 55],
-	[-200.0, -230.0, "ossada", 55], [300.0, 40.0, "resina", 45], [-90.0, -290.0, "pedra", 45],
-]
+const FAROL_ATE := 500.0  # o farol some com o robô mais longe que isso
+const FAROL_SUMINDO := 70.0  # e vai sumindo nesse tanto antes
 const NOMES := {
 	"sonda": "uma sonda antiga", "ossada": "uma ossada grande", "cristal": "um cristal de veio",
 	"ninho": "um ninho abandonado", "pedra": "uma pedra marcada", "resina": "uma poça de resina",
 }
 
-var lugares: Array[Dictionary] = []  # {id, pos, tipo, dados, nome, visual, farol}
+var lugares: Array[Dictionary] = []  # {id, pos, tipo, dados, nome, visual, farol, lido}
 var funcao_altura := Callable()
+var robo: Node3D  # de onde se mede a distância dos faróis
+var _farois_t := 0.0
 
 
 func altura(x: float, z: float) -> float:
 	return float(funcao_altura.call(x, z)) if funcao_altura.is_valid() else 0.0
 
 
-func montar(altura_: Callable) -> void:
+func montar(altura_: Callable, m: Mundo) -> void:
 	funcao_altura = altura_
-	for k in LUGARES.size():
-		var l: Array = LUGARES[k]
+	for k in m.lugares.size():
+		var l: Array = m.lugares[k]
 		var p := Vector3(l[0], 0.0, l[1])
 		p.y = altura(p.x, p.z)
 		var v := Node3D.new()
@@ -56,7 +51,8 @@ func montar(altura_: Callable) -> void:
 				_resina(v, rng)
 		var farol := _farol()
 		v.add_child(farol)
-		lugares.append({"id": k, "pos": p, "tipo": String(l[2]), "dados": int(l[3]), "nome": NOMES[String(l[2])], "visual": v, "farol": farol})
+		lugares.append({"id": k, "pos": p, "tipo": String(l[2]), "dados": int(l[3]), "nome": NOMES[String(l[2])], "visual": v,
+			"farol": farol, "lido": false})
 
 
 ## Os lugares não lidos a até `raio` de `p`, do mais perto ao mais longe.
@@ -80,7 +76,33 @@ func mais_perto(p: Vector3, lidos: Array[int]) -> Dictionary:
 ## Acende ou apaga os faróis pelo que já foi lido (a volta da derrota também chama).
 func atualizar(lidos: Array[int]) -> void:
 	for l in lugares:
-		(l["farol"] as Node3D).visible = not lidos.has(int(l["id"]))
+		l["lido"] = lidos.has(int(l["id"]))
+	_acender()
+
+
+func _process(delta: float) -> void:
+	_farois_t -= delta
+	if _farois_t <= 0.0:
+		_farois_t = 0.2
+		_acender()
+
+
+## O farol de cada lugar não lido, mais forte quanto mais perto do robô, e apagado a mais de `FAROL_ATE` (doc §37).
+func _acender() -> void:
+	var de := robo.global_position if robo else Vector3.ZERO
+	for l in lugares:
+		var f: Node3D = l["farol"]
+		var p: Vector3 = l["pos"]
+		var d := Vector2(p.x - de.x, p.z - de.z).length()
+		var forca := 0.0 if l["lido"] else 1.0 - smoothstep(FAROL_ATE - FAROL_SUMINDO, FAROL_ATE, d)
+		f.visible = forca > 0.01
+		if not f.visible:
+			continue
+		var coluna: MeshInstance3D = f.get_child(0)
+		var mat: StandardMaterial3D = coluna.material_override
+		mat.albedo_color.a = 0.09 * forca
+		mat.emission_energy_multiplier = 0.6 * forca
+		(f.get_child(1) as OmniLight3D).light_energy = 0.8 * forca
 
 
 # ---------------------------------------------------------------- desenho

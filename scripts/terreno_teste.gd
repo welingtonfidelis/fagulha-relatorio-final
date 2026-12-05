@@ -5,15 +5,15 @@ extends RefCounted
 ## Terrain3D (desenho e colisão), para o `Mapa` (altura do robô, pela função `altura`) e para o enxame e a base
 ## (pela `altura_rapida`, que lê a grade já calculada).
 
-const LADO := 1024.0
-const ORIGEM := -512.0
+const LADO := 2048.0  # o mapa de 2 km (doc §37); a grade da base e a do enxame ficam em 1 km (`Base.LADO`)
+const ORIGEM := -1024.0
 const PASSO := 1.0  # metros entre vértices do Terrain3D
 const BASE_RAIO := 45.0  # a clareira plana da base
 
 static var terreno: Node3D
 ## O relevo e as cores calculados antes (`preparar`, numa thread, durante a descida): [mundo, alt, cor].
 static var _pronto: Array = []
-static var _tarefa := -1
+static var _tarefa: Thread
 ## As alturas do Terrain3D (um ponto por metro) do mundo em `_hs_mundo`, para a `altura_rapida`.
 static var _hs := PackedFloat32Array()
 static var _hs_mundo: Mundo
@@ -48,35 +48,134 @@ static func altura_rapida(x: float, z: float) -> float:
 	return lerpf(a, b, tz)
 
 
+## Na saída (um teste que acaba na descida, antes do pouso): espera a thread do relevo, para ela não vazar.
+static func esperar() -> void:
+	if _tarefa != null:
+		_tarefa.wait_to_finish()
+		_tarefa = null
+
+
 ## Calcula as imagens de altura e de cor do `Mundo.atual` numa thread (a descida chama). `montar` espera por ela.
 static func preparar() -> void:
 	var m := mundo()
-	if _tarefa >= 0 or (not _pronto.is_empty() and _pronto[0] == m):
+	if _tarefa != null or (not _pronto.is_empty() and _pronto[0] == m):
 		return
 	_pronto = []
-	_tarefa = WorkerThreadPool.add_task(func() -> void: _pronto = _calcular(m), false, "relevo")
+	# uma thread só, de prioridade baixa: o GDScript não ganhou nada repartindo as linhas pelo pool (doc §37)
+	_tarefa = Thread.new()
+	_tarefa.start(func() -> void: _pronto = _calcular(m), Thread.PRIORITY_LOW)
 	Longe.preparar(m)
 
 
+## O relevo e as cores do mapa todo (doc §37). Com 2 km de lado são 4 milhões de pontos, e o GDScript não fica mais
+## rápido em várias threads. Então perto da base (a `FINO` metros) cada metro é calculado; fora, um ponto a cada 2 m
+## e os do meio pela média dos vizinhos. São 1,4 milhão de cálculos em vez de 4.
+const FINO := 320.0
+
 static func _calcular(m: Mundo) -> Array:
 	var n := int(LADO / PASSO)
-	var alt := Image.create_empty(n, n, false, Image.FORMAT_RF)
-	var cor := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	var f0 := int((-FINO - ORIGEM) / PASSO)
+	var f1 := int((FINO - ORIGEM) / PASSO)
 	var hs := PackedFloat32Array()
 	hs.resize(n * n)
 	for j in n:
-		for i in n:
-			hs[j * n + i] = m.altura(ORIGEM + i * PASSO, ORIGEM + j * PASSO)
+		var z := ORIGEM + j * PASSO
+		for i: int in _colunas(j, n, f0, f1):
+			hs[j * n + i] = m.altura(ORIGEM + i * PASSO, z)
 	for j in n:
-		for i in n:
+		_preencher(hs, n, j, f0, f1)
+	var bc := PackedByteArray()
+	bc.resize(n * n * 4)
+	for j in n:
+		var z := ORIGEM + j * PASSO
+		var j0 := maxi(j - 1, 0) * n
+		var j1 := mini(j + 1, n - 1) * n
+		for i: int in _colunas(j, n, f0, f1):
 			var h := hs[j * n + i]
-			alt.set_pixel(i, j, Color(h, 0, 0, 1))
 			var e := hs[j * n + mini(i + 1, n - 1)] - hs[j * n + maxi(i - 1, 0)]
-			var s := hs[mini(j + 1, n - 1) * n + i] - hs[maxi(j - 1, 0) * n + i]
+			var s := hs[j1 + i] - hs[j0 + i]
 			var ny := 1.0 / sqrt(1.0 + (e * e + s * s) / (4.0 * PASSO * PASSO))
-			var c := m.cor(ORIGEM + i * PASSO, ORIGEM + j * PASSO, h, ny)
-			cor.set_pixel(i, j, Color(c.r, c.g, c.b, 0.85))
+			var c := m.cor(ORIGEM + i * PASSO, z, h, ny)
+			var k := (j * n + i) * 4
+			bc[k] = clampi(roundi(c.r * 255.0), 0, 255)
+			bc[k + 1] = clampi(roundi(c.g * 255.0), 0, 255)
+			bc[k + 2] = clampi(roundi(c.b * 255.0), 0, 255)
+			bc[k + 3] = 217  # 0,85
+	for j in n:
+		_preencher_cor(bc, n, j, f0, f1)
+	var alt := Image.create_from_data(n, n, false, Image.FORMAT_RF, hs.to_byte_array())
+	var cor := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, bc)
 	return [m, alt, cor, hs]
+
+
+## As colunas calculadas na linha `j`: na parte fina todas; fora dela, as pares das linhas pares.
+static func _colunas(j: int, n: int, f0: int, f1: int) -> PackedInt32Array:
+	var r := PackedInt32Array()
+	if j % 2 == 1 and (j < f0 or j >= f1):
+		return r
+	if j >= f0 and j < f1:
+		var par := j % 2 == 0  # nas ímpares, as de fora vêm da média
+		if par:
+			for i in range(0, f0, 2):
+				r.append(i)
+		for i in range(f0, f1):
+			r.append(i)
+		if par:
+			for i in range(f1 + (f1 % 2), n, 2):
+				r.append(i)
+		return r
+	for i in range(0, n, 2):
+		r.append(i)
+	return r
+
+
+## Os pontos de fora da parte fina que não foram calculados: a média dos vizinhos calculados (a cada 2 m). Numa linha
+## par faltam os ímpares (esquerda e direita); numa ímpar, os pares vêm de cima e de baixo e os ímpares das diagonais.
+static func _preencher(hs: PackedFloat32Array, n: int, j: int, f0: int, f1: int) -> void:
+	var fina := j >= f0 and j < f1
+	var o := j * n
+	if j % 2 == 0:
+		for i in range(1, n, 2):
+			if fina and i >= f0 and i < f1:
+				continue
+			hs[o + i] = (hs[o + i - 1] + hs[o + i + 1]) * 0.5 if i + 1 < n else hs[o + i - 1]
+		return
+	var a := o - n
+	var b := o + n if j + 1 < n else o - n
+	for i in n:
+		if fina and i >= f0 and i < f1:
+			continue
+		if i % 2 == 0:
+			hs[o + i] = (hs[a + i] + hs[b + i]) * 0.5
+		else:
+			var i1 := i + 1 if i + 1 < n else i - 1
+			hs[o + i] = (hs[a + i - 1] + hs[a + i1] + hs[b + i - 1] + hs[b + i1]) * 0.25
+
+
+static func _preencher_cor(bc: PackedByteArray, n: int, j: int, f0: int, f1: int) -> void:
+	var fina := j >= f0 and j < f1
+	var o := j * n * 4
+	if j % 2 == 0:
+		for i in range(1, n, 2):
+			if fina and i >= f0 and i < f1:
+				continue
+			var k := o + i * 4
+			for c in 4:
+				bc[k + c] = (bc[k - 4 + c] + bc[k + 4 + c] + 1) / 2 if i + 1 < n else bc[k - 4 + c]
+		return
+	var a := o - n * 4
+	var b := o + n * 4 if j + 1 < n else o - n * 4
+	for i in n:
+		if fina and i >= f0 and i < f1:
+			continue
+		var k := i * 4
+		if i % 2 == 0:
+			for c in 4:
+				bc[o + k + c] = (bc[a + k + c] + bc[b + k + c] + 1) / 2
+		else:
+			var k1 := (i + 1) * 4 if i + 1 < n else (i - 1) * 4
+			for c in 4:
+				bc[o + k + c] = (bc[a + k - 4 + c] + bc[a + k1 + c] + bc[b + k - 4 + c] + bc[b + k1 + c] + 2) / 4
 
 
 ## Monta o Terrain3D com colisão própria (camada 1, "terreno"). Devolve o nó, ou null se a extensão faltar.
@@ -85,9 +184,9 @@ static func montar(pai: Node3D, camera: Camera3D) -> Node3D:
 		push_error("TerrenoTeste: o Terrain3D não carregou (addons/terrain_3d)")
 		return null
 	var t0 := Time.get_ticks_msec()
-	if _tarefa >= 0:
-		WorkerThreadPool.wait_for_task_completion(_tarefa)
-		_tarefa = -1
+	if _tarefa != null:
+		_tarefa.wait_to_finish()
+		_tarefa = null
 	if _pronto.is_empty() or _pronto[0] != mundo():
 		_pronto = _calcular(mundo())
 	var alt: Image = _pronto[1]

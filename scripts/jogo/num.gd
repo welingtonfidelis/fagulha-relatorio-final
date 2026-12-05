@@ -21,7 +21,12 @@ const MATILHA := 2  # rastejadores por vaga
 const FERRAO_PARTE := 0.08  # desde a segunda
 const FERRAO_MAX := 0.15
 const CORREDOR_MIN := 0.25
-const SAIDA_RAIO := 150.0  # de onde a horda sai, a partir do módulo
+const SAIDA_RAIO := 150.0  # de onde a horda sai, a partir do módulo (sem ninhos: as cenas de teste)
+## O território do enxame (doc §37): os insetos não passam disto, a partir do módulo, e a base não constrói além. O
+## mapa vai até a serra, a uns 860 m; o resto é para andar e achar coisas.
+const TERRITORIO := 470.0
+const SAIDA_TEMPO := 12.0  # a onda leva isso para sair das bocas do ninho (doc §37)
+const SAIDA_RITMO_MIN := 3.0  # insetos por segundo, no mínimo
 # A horda da §28: poucos e fortes. Dezenas no começo, algumas centenas no fim.
 const HORDA_INICIAL := 12
 const HORDA_CRESCE := 1.2  # por ciclo (§13)
@@ -78,6 +83,9 @@ const ESPERA_DIST := TORRE_ALCANCE + 8.0  # a onda para a isso além da borda da
 # ---- o extrator e as jazidas
 const EXTRATOR_RITMO := 0.35  # metal por segundo, com a rede cheia
 const EXTRATOR_DEPOSITO := 60
+## Sem extrator (ou sem coletor) e sem metal para fazer um, o módulo raspa sucata até dar (doc §37): mais devagar que
+## um extrator, para não valer a pena ficar sem.
+const SUCATA_RITMO := 0.3
 
 # ---- os coletores (doc §9.1)
 const COLETOR_CUSTO := 40

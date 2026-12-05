@@ -54,8 +54,8 @@ func montar(cena: Node3D, robo_: Node3D, camera: Camera3D) -> void:
 	enxame.name = "Enxame"
 	cena.add_child(enxame)
 	var passo := 2.0
-	var n := int(TerrenoTeste.LADO / passo)
-	if not enxame.montar(Vector2(TerrenoTeste.ORIGEM, TerrenoTeste.ORIGEM), passo, n, n, TerrenoTeste.altura):
+	var n := int(Base.LADO / passo)
+	if not enxame.montar(Vector2(Base.ORIGEM, Base.ORIGEM), passo, n, n, TerrenoTeste.altura):
 		return
 	enxame.robo = robo
 	EnxameNo.atual = enxame

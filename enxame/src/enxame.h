@@ -80,6 +80,10 @@ public:
 	void soltar(int quantidade, const Vector3 &centro, float raio, int especie);
 	int nova_onda(const Vector3 &de);
 	void soltar_frente(int quantidade, const Vector3 &centro, const Vector3 &lateral, float largura, float fundo, int especie);
+	void soltar_ninho(int quantidade, const Vector3 &centro, float raio, int especie, float por_segundo);
+	void soltar_guarda(int quantidade, const Vector3 &centro, float raio, int especie, int casa, float por_segundo);
+	void guardas_investem();
+	int guardas(int casa) const;
 	int onda_estado(int onda) const; // 0 chegando, 1 esperando, 2 investindo, -1 não existe
 	void investir(int onda);
 	void definir_espera(float distancia, float tempo_max);
@@ -228,6 +232,8 @@ private:
 		int onda = -1;
 		Vector3 lateral; // a frente: de -largura/2 a +largura/2 nesta direção, e `fundo` para trás
 		float largura = 0.0f, fundo = 0.0f;
+		float ritmo = 0.0f, acum = 0.0f; // os que saem de um ninho saem aos poucos: tantos por segundo (0: todos)
+		int casa = -1; // os guardas de um ninho (doc §37): o índice da casa deles
 	};
 	struct Carcaca {
 		float x, y, z, head, esc, tom, idade;
@@ -271,6 +277,8 @@ private:
 	std::vector<float> recuo_; // depois da vez, recua um pouco antes de voltar à roda
 	std::vector<float> bate_; // 1 quando começa um golpe (o desenho consome)
 	std::vector<uint8_t> voo_; // o zumbidor: 0 rodeia, 1 mergulha, 2 sobe
+	std::vector<int16_t> casa_; // o guarda de um ninho (doc §37): o índice em `casas_`; -1, não é guarda
+	std::vector<Vector3> casas_;
 
 	Especie especies_[ESPECIES];
 

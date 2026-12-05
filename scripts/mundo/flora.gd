@@ -10,10 +10,11 @@ extends Node3D
 
 const LIVRE_BASE := 58.0  # raio sem nada em volta do módulo
 const LIVRE_PONTO := 9.0  # em volta de cada jazida, fissura e lugar
-## O mapa de 1 km (doc §31) tem umas 2,2 vezes a área de antes até o pé da serra: as quantidades abaixo são as do
-## mapa de 512 m e crescem por isto, para a densidade ficar a mesma. As miúdas (com `longe`) crescem mais.
-const ESCALA := 2.2
-const ESCALA_MIUDAS := 3.3
+const LIVRE_NINHO := 17.0  # em volta de cada ninho (doc §37)
+## As quantidades abaixo são as do mapa de 512 m e crescem com a área até o pé da serra, para a densidade ficar a
+## mesma: 2,2 vezes no mapa de 1 km (doc §31; as miúdas, com `longe`, 3,3) e mais 4,6 vezes no de 2 km (doc §37).
+const ESCALA := 2.2 * (Mundo.SERRA_R * Mundo.SERRA_R) / (400.0 * 400.0)
+const ESCALA_MIUDAS := 3.3 * (Mundo.SERRA_R * Mundo.SERRA_R) / (400.0 * 400.0)
 const BLOCO := 128.0  # as cópias vão em blocos deste lado (as miúdas, na metade), para a câmera cortar o que não vê
 
 var mundo: Mundo
@@ -32,7 +33,7 @@ func montar(m: Mundo, sim: Object, base: Object = null) -> void:
 	_sim = sim
 	_base = base
 	_rng.seed = m.semente * 7 + 3
-	_pontos = Mundo.pontos_do_jogo()
+	_pontos = m.pontos()
 	_colisao = StaticBody3D.new()
 	_colisao.name = "Colisao"
 	_colisao.collision_layer = 2
@@ -123,6 +124,8 @@ func _espalhar(malha: Mesh, qtd: int, o: Dictionary) -> void:
 	var na_serra: bool = o.get("serra", false)
 	if not na_serra:
 		qtd = int(qtd * (ESCALA_MIUDAS if o.has("longe") else ESCALA))
+	else:
+		qtd = int(qtd * Mundo.SERRA_R / 400.0)  # a volta da serra cresce com o raio
 	var meia := Mundo.SERRA_R + Mundo.SERRA_VAR + (60.0 if na_serra else 0.0)
 	var tentativas := qtd * 12
 	while xs.size() < qtd and tentativas > 0:
@@ -197,6 +200,10 @@ func _perto_de_ponto(x: float, z: float) -> bool:
 	for p in _pontos:
 		if absf(p.x - x) < LIVRE_PONTO and absf(p.y - z) < LIVRE_PONTO:
 			return true
+	for n: Dictionary in mundo.ninhos:
+		var p: Vector2 = n["pos"]
+		if absf(p.x - x) < LIVRE_NINHO and absf(p.y - z) < LIVRE_NINHO:
+			return true
 	return false
 
 
@@ -217,6 +224,8 @@ func _fechar(x: float, z: float, r: float) -> void:
 	c.shape = cil
 	_colisao.add_child(c)
 	c.position = Vector3(x, mundo.altura(x, z) + 5.0, z)
+	if x * x + z * z > (Num.TERRITORIO + 8.0) * (Num.TERRITORIO + 8.0):
+		return  # fora do território o chão do enxame e o da base já estão fechados (doc §37)
 	if _sim:
 		_sim.call("bloquear", x - r, z - r, x + r, z + r, true)
 	if _base and _base.has_method("fechar_chao"):

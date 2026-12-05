@@ -1,8 +1,9 @@
 class_name TesteInicio
 extends Node
 ## A bateria da abertura (doc §30): `godot --headless --path . -- --teste-inicio`. Usa um save de teste
-## (`user://teste_inicio.save`, apagado no começo) e passa por: o menu sem save (sem Continuar) → Novo jogo →
-## descida → o jogo num planeta sorteado, com o save gravado na primeira calma → muda o metal e grava de novo →
+## (`user://teste_inicio.save`, apagado no começo) e passa por: o menu sem save (sem Continuar) → Novo jogo → a
+## escolha do planeta (doc §40.2), apertando Gelo → descida → o jogo num planeta de gelo, com o save gravado na
+## primeira calma → muda o metal e grava de novo →
 ## volta à órbita → o menu com Continuar e o mesmo planeta → Continuar → o jogo no mesmo planeta, com o metal
 ## do save. Imprime "INICIO OK" ou a lista do que falhou. Fica na raiz: atravessa as trocas de cena.
 
@@ -21,11 +22,16 @@ func rodar(primeiro: Inicio) -> void:
 	var inicio := primeiro
 	_ok(not inicio._botoes[0].visible, "sem save, o menu mostrou Continuar")
 	inicio._novo()
+	var escolhas: Array = inicio._confirma.get_meta("botoes")
+	_ok(inicio._confirma.visible and not inicio._lista.visible, "Novo jogo não abriu a escolha do planeta")
+	_ok(escolhas.size() == Mundo.BIOMAS.size() + 2, "a escolha não tem o sorteio, os %d biomas e o Voltar" % Mundo.BIOMAS.size())
+	_ok(not inicio._confirma_texto.visible, "sem save, a escolha avisou que um save se perde")
+	(escolhas[1 + Mundo.BIOMAS.find("gelo")] as Button).pressed.emit()
 	var jogo := await _esperar_jogo()
 	if jogo == null:
 		return _fim()
 	var m := Mundo.atual
-	_ok(m != null and m.bioma in Mundo.BIOMAS, "o jogo novo não caiu num planeta sorteado (%s)" % (m.bioma if m else "nenhum"))
+	_ok(m != null and m.bioma == "gelo", "escolhendo Gelo, o jogo novo caiu em %s" % (m.bioma if m else "nenhum"))
 	_ok(Salvo.existe(), "a primeira calma não gravou o save")
 	var s := Salvo.ler()
 	_ok(int(s.get("mundo", {}).get("semente", -1)) == m.semente, "o save não guardou a semente do planeta")
@@ -88,6 +94,7 @@ func _ok(cond: bool, erro: String) -> void:
 func _fim() -> void:
 	Engine.time_scale = 1.0
 	Salvo.apagar()
+	TerrenoTeste.esperar()
 	if _erros.is_empty():
 		print("INICIO OK")
 		get_tree().quit(0)

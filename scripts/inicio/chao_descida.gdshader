@@ -25,7 +25,8 @@ void fragment() {
 	float c = texture(ruido, p * 0.13 + vec2(0.71, 0.53)).r;
 	float v = 1.0 + forca * (0.34 * (a - 0.5) + 0.22 * (b - 0.5) + 0.1 * (c - 0.5));
 	// a cor do vértice é sRGB, como o mapa de cor do Terrain3D: assim os dois chãos batem
-	vec3 c_lin = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
+	vec3 s = clamp(COLOR.rgb, 0.0, 1.0); // presa: negativo daria NaN no pow (doc §40.1)
+	vec3 c_lin = mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(0.04045, s));
 	ALBEDO = c_lin * v;
 	ROUGHNESS = 0.95;
 	// a normal: as diferenças do ruído fino e do médio em x e em z

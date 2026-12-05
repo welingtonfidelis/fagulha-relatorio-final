@@ -254,9 +254,9 @@ func _mover(d: float) -> void:
 	var frente := Vector3(-sin(yaw), 0, -cos(yaw))
 	var lado := Vector3(cos(yaw), 0, -sin(yaw))
 	foco += (lado * mov.x - frente * mov.y) * dist * 1.1 * d
-	# a visão do drone não passa da serra (doc §31)
+	# a visão do drone fica no território da base (doc §37): além dele não se constrói
 	var r := Vector2(foco.x, foco.z).length()
-	var lim := Mundo.SERRA_R - Mundo.SERRA_VAR
+	var lim := Num.TERRITORIO - 10.0
 	if r > lim:
 		foco.x *= lim / r
 		foco.z *= lim / r
@@ -669,7 +669,12 @@ func _consertar() -> void:
 		avisar("nada para consertar")
 		return
 	var gasto := base.consertar_tudo()
-	avisar("consertado: %d de metal" % gasto if gasto > 0 else "falta metal para consertar (%d)" % falta)
+	if gasto >= falta:
+		avisar("consertado: %d de metal" % gasto)
+	elif gasto > 0:
+		avisar("consertado em parte: %d de metal (faltam %d)" % [gasto, falta - gasto])
+	else:
+		avisar("sem metal para consertar (%d)" % falta)
 
 
 func _antecipar() -> void:

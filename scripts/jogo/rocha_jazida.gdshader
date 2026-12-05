@@ -21,7 +21,9 @@ void fragment() {
 	vec2 uv = an.y > max(an.x, an.z) ? pm.xz : (an.x > an.z ? pm.zy : pm.xy);
 	float n = texture(ruido, uv * 0.45).r;
 	float n2 = texture(ruido, uv * 1.6 + vec2(0.5, 0.2)).r;
-	vec3 c = pow(COLOR.rgb, vec3(2.2)) * (0.75 + 0.4 * n2); // a cor dos vértices vem como na tela
+	// a cor dos vértices vem como na tela. Presa entre 0 e 1: com MSAA, num triângulo fino a cor é lida fora dele e
+	// pode sair negativa; pow de negativo dá NaN, e o glow espalha o pixel NaN numa bola branca (doc §40.1)
+	vec3 c = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2)) * (0.75 + 0.4 * n2);
 	c = mix(c, poeira.rgb * 0.9, smoothstep(0.55, 0.95, nm.y) * smoothstep(0.35, 0.65, n2) * 0.7);
 	// os veios: onde o ruído cruza o meio, só em algumas zonas da pedra
 	float zona = smoothstep(0.48, 0.66, texture(ruido, uv * 0.16 + vec2(0.31, 0.77)).r);

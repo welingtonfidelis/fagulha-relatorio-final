@@ -70,6 +70,8 @@ constexpr float CUSPE_DANO_ESTR = 30.0f; // em cada estrutura no respingo
 constexpr float CUSPE_G = 14.0f;
 constexpr float CUSPE_RESPINGO = 1.4f;
 constexpr float RECUO_TEMPO = 40.0f; // recuando, some depois disso mesmo sem chegar
+constexpr float GUARDA_CACA = 55.0f; // os guardas de um ninho caçam até essa distância (doc §37)
+constexpr float GUARDA_RODA = 6.0f; // e, sem ninguém, rondam a boca a esse tanto
 
 double agora_ms() {
 	using namespace std::chrono;
@@ -159,6 +161,7 @@ void Enxame::configurar(int max_insetos, int max_carcacas) {
 		v->assign(max_, 0);
 	}
 	onda_.assign(max_, -1);
+	casa_.assign(max_, -1);
 	mord_cel_.assign(max_, -1);
 	hord_.assign(max_, 0);
 	hcel_.assign(max_, 0);
@@ -405,6 +408,58 @@ void Enxame::soltar_frente(int quantidade, const Vector3 &centro, const Vector3 
 	fila_.push_back(o);
 }
 
+// A onda saindo de um ninho (doc §37): de um ponto (a boca), `por_segundo` de cada vez, como quem sai de um buraco.
+// O lado de cada um no arco de espera é sorteado: a onda abre em leque depois de sair.
+void Enxame::soltar_ninho(int quantidade, const Vector3 &centro, float raio, int especie, float por_segundo) {
+	if (quantidade <= 0) {
+		return;
+	}
+	Ordem o{ quantidade, centro, std::max(0.0f, raio), std::clamp(especie, 0, ESPECIES - 1) };
+	o.onda = onda_atual_;
+	o.ritmo = std::max(0.0f, por_segundo);
+	fila_.push_back(o);
+}
+
+// Os guardas de um ninho mexido (doc §37): saem da boca, caçam quem estiver perto (bem mais longe que os outros) e,
+// sem ninguém, voltam para perto da casa. Na horda, investem com ela (`guardas_investem`).
+void Enxame::soltar_guarda(int quantidade, const Vector3 &centro, float raio, int especie, int casa, float por_segundo) {
+	if (quantidade <= 0 || casa < 0 || casa > 30000) {
+		return;
+	}
+	if (int(casas_.size()) <= casa) {
+		casas_.resize(casa + 1, centro);
+	}
+	casas_[casa] = centro;
+	Ordem o{ quantidade, centro, std::max(0.0f, raio), std::clamp(especie, 0, ESPECIES - 1) };
+	o.casa = casa;
+	o.ritmo = std::max(0.0f, por_segundo);
+	fila_.push_back(o);
+}
+
+void Enxame::guardas_investem() {
+	for (int i = 0; i < n_; i++) {
+		casa_[i] = -1;
+	}
+	for (auto &o : fila_) {
+		o.casa = -1;
+	}
+}
+
+int Enxame::guardas(int casa) const {
+	int t = 0;
+	for (int i = 0; i < n_; i++) {
+		if (vivo_[i] && casa_[i] == casa) {
+			t++;
+		}
+	}
+	for (const auto &o : fila_) {
+		if (o.casa == casa) {
+			t += o.resta;
+		}
+	}
+	return t;
+}
+
 int Enxame::onda_estado(int onda) const {
 	if (onda < 0 || onda >= int(ondas_.size())) {
 		return -1;
@@ -465,6 +520,7 @@ void Enxame::limpar() {
 	saltos_muro_ = 0;
 	ondas_.clear();
 	onda_atual_ = -1;
+	casas_.clear();
 	for (int p = 0; p < PRESAS_MAX; p++) {
 		atac_n_[p] = 0;
 	}
@@ -795,6 +851,7 @@ void Enxame::compactar() {
 				(*v)[w] = (*v)[r];
 			}
 			onda_[w] = onda_[r];
+			casa_[w] = casa_[r];
 			const size_t k3 = size_t(PERNAS_MAX) * 3;
 			std::memcpy(&pe_[w * k3], &pe_[r * k3], sizeof(float) * k3);
 			std::memcpy(&pde_[w * k3], &pde_[r * k3], sizeof(float) * k3);
@@ -901,7 +958,13 @@ void Enxame::passo(float dt) {
 	int cota = por_passo_;
 	const Vector3 base = alvos_.empty() ? Vector3() : alvos_[0];
 	for (auto &o : fila_) {
-		while (o.resta > 0 && cota > 0 && n_ < max_) {
+		int pode = cota;
+		if (o.ritmo > 0.0f) {
+			o.acum = std::min(o.acum + o.ritmo * dt, float(o.resta) + 1.0f);
+			pode = std::min(cota, int(o.acum));
+		}
+		const int cota0 = cota;
+		while (o.resta > 0 && cota > 0 && cota0 - cota < pode && n_ < max_) {
 			float x = o.centro.x, z = o.centro.z, lado = 0.0f;
 			for (int tenta = 0; tenta < 6; tenta++) {
 				if (o.largura <= 0.0f) {
@@ -956,6 +1019,7 @@ void Enxame::passo(float dt) {
 			mord_cel_[i] = -1;
 			lado_[i] = lado;
 			onda_[i] = int16_t(o.onda);
+			casa_[i] = int16_t(o.casa);
 			modo_[i] = o.onda >= 0 ? CHEGA : INVESTE;
 			atac_[i] = golpes_[i] = voo_[i] = 0;
 			pend_[i] = recuo_[i] = bate_[i] = 0.0f;
@@ -965,6 +1029,9 @@ void Enxame::passo(float dt) {
 			vivos_++;
 			o.resta--;
 			cota--;
+		}
+		if (o.ritmo > 0.0f) {
+			o.acum -= float(cota0 - cota);
 		}
 	}
 	fila_.erase(std::remove_if(fila_.begin(), fila_.end(), [](const Ordem &o) { return o.resta <= 0; }), fila_.end());
@@ -1345,7 +1412,7 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 		}
 	} else {
 		// ---- uma presa ao alcance ----
-		const float caca = persegue_ * e.caca;
+		const float caca = casa_[i] >= 0 ? std::max(persegue_ * e.caca, GUARDA_CACA) : persegue_ * e.caca;
 		float melhor = caca * caca;
 		for (int p = 0; p < n_presas_; p++) {
 			const float rx = presas_[p].pos.x - x, rz = presas_[p].pos.z - z;
@@ -1434,7 +1501,21 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 				}
 			}
 		}
-		if (alvo_p < 0) {
+		if (alvo_p < 0 && casa_[i] >= 0 && casa_[i] < int(casas_.size())) {
+			// ---- o guarda sem ninguém por perto: volta para a casa e fica rondando a boca ----
+			const Vector3 &h = casas_[casa_[i]];
+			const float tx = h.x + std::sin(t_est_[i] * 0.3f + tom_[i] * 6.28f) * GUARDA_RODA;
+			const float tz = h.z + std::cos(t_est_[i] * 0.23f + tom_[i] * 9.0f) * GUARDA_RODA;
+			const float ex = tx - x, ez = tz - z;
+			const float el = std::sqrt(ex * ex + ez * ez);
+			if (el > 0.6f) {
+				dx = ex / el;
+				dz = ez / el;
+				quer = el > GUARDA_RODA * 2.0f ? vel * 0.7f : std::min(vel * 0.25f, el);
+			} else {
+				parado = true;
+			}
+		} else if (alvo_p < 0) {
 			if (modo_[i] == CHEGA || modo_[i] == ESPERA) {
 				// ---- a onda: vai ao ponto dele no arco e espera ali, de frente para a base ----
 				float tx, tz;
@@ -2292,6 +2373,10 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("soltar", "quantidade", "centro", "raio", "especie"), &Enxame::soltar);
 	ClassDB::bind_method(D_METHOD("nova_onda", "de"), &Enxame::nova_onda);
 	ClassDB::bind_method(D_METHOD("soltar_frente", "quantidade", "centro", "lateral", "largura", "fundo", "especie"), &Enxame::soltar_frente);
+	ClassDB::bind_method(D_METHOD("soltar_ninho", "quantidade", "centro", "raio", "especie", "por_segundo"), &Enxame::soltar_ninho);
+	ClassDB::bind_method(D_METHOD("soltar_guarda", "quantidade", "centro", "raio", "especie", "casa", "por_segundo"), &Enxame::soltar_guarda);
+	ClassDB::bind_method(D_METHOD("guardas_investem"), &Enxame::guardas_investem);
+	ClassDB::bind_method(D_METHOD("guardas", "casa"), &Enxame::guardas);
 	ClassDB::bind_method(D_METHOD("onda_estado", "onda"), &Enxame::onda_estado);
 	ClassDB::bind_method(D_METHOD("investir", "onda"), &Enxame::investir);
 	ClassDB::bind_method(D_METHOD("definir_espera", "distancia", "tempo_max"), &Enxame::definir_espera);

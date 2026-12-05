@@ -25,7 +25,7 @@ feita e falta jogar:
 - o save grava sozinho no começo de cada calma, e a pausa volta à órbita.
 
 A Etapa B, o ambiente (doc §31), também está feita e falta jogar:
-- o mapa tem 1 km de lado;
+- o mapa tinha 1 km de lado (na §37 foi para 2 km);
 - a borda virou uma serra em volta da base, com a paisagem continuando até o horizonte;
 - o chão tem textura;
 - há lugares e jazidas novos perto da serra.
@@ -39,8 +39,22 @@ A Etapa C, a base bonita (doc §32), também está feita e falta jogar:
 Depois veio o menu do drone com cartas e miniaturas dos prédios, e a reciclagem (doc §33). A poeira e o vapor da
 base passaram a receber a luz da cena: no planeta de chuva eles brilhavam como focos de luz (doc §34). Na §36
 veio a bússola no alto da tela (a casa da base, as hordas, os lugares de pesquisa e os coletores apanhando), a
-colisão dos prédios e dos coletores feita pelo desenho e a letra do menu maior em tela pequena. Depois vem a
-tropa (Etapa 3).
+colisão dos prédios e dos coletores feita pelo desenho e a letra do menu maior em tela pequena.
+
+Na §37 o mapa foi para 2 km, com a serra a 860 m. Os 24 lugares de pesquisa se espalharam e o farol azul só aparece
+a menos de 500 m. A horda passou a sair de cinco ninhos a uns 200 m da base: tocas, colmeias e plantas gigantes,
+conforme o bioma. O jogador pode destruir um ninho: ele solta guardas e cresce de novo três hordas depois. O save
+foi para a versão 3 (os antigos são ignorados). A biblioteca do `enxame` mudou: no Linux, compilar de novo. Falta
+jogar. Depois vem a tropa (Etapa 3).
+
+Na §39 o coletor parou de dar pulos ao andar: o passo que sobra continua até o ponto seguinte, e o caminho do A* é
+puxado em retas. Ele agora entrega o minério numa tremonha no lado leste do módulo (encosta de ré e vira a
+caçamba) e guarda-se numa garagem com porta de enrolar no lado oeste. Falta jogar.
+
+Na §40 sumiram as bolas brancas que piscavam no PC. Com MSAA, a cor de vértice lida fora de um triângulo fino saía
+negativa, `pow` dava NaN, e o glow espalhava o NaN numa bola. Cinco shaders prendem a cor agora. No PC, com a placa
+da NVIDIA, as bolas apareciam em 22 a 26 de 72 vistas de uma jazida; depois da correção, em nenhuma. O "Novo jogo"
+passou a perguntar para qual planeta: sorteado ou um dos quatro biomas.
 
 ## Rodar
 
@@ -58,6 +72,7 @@ godot --headless --path . -- --teste-etapa2   # bateria da Etapa 2: "ETAPA2 OK"
 godot --path . -- --foto-etapa2               # fotos da Etapa 2 em tools/capturas/
 godot --path . -- --foto-base                 # fotos de perto dos prédios, jazidas e coletores
 godot --path . -- --foto-base --bioma=alagado # as mesmas no planeta de chuva
+godot --path . -- --foto-ninhos               # os ninhos de perto, acordados e caídos, e a bússola
 godot --path . -- --foto-jogo                 # a onda parada, a investida e a visão do drone
 godot --path . -- --teste                     # a cena de teste do enxame (Etapa 0)
 godot --headless --path . -s tools/teste_enxame.gd   # bateria do enxame: "ENXAME OK"

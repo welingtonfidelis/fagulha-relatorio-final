@@ -155,6 +155,46 @@ func fotografar(jogo: Jogo) -> void:
 		await _vista("coletor_andando", cp + lado * 2.6 + achou.global_transform.basis.z * 1.5 + Vector3(0, 1.0, 0), cp + Vector3(0, 0.5, 0))
 	else:
 		print("FOTO BASE: nenhum coletor carregou")
+	# a entrega (doc §39): a caçamba virada na tremonha, e um coletor passando pela porta da garagem
+	var tm := b.tremonha_doca()
+	if await _esperar_coletor(func(c: Coletor) -> bool: return c.despejando() and c._fase_t > 1.0):
+		await _vista("coletor_tremonha", tm + Vector3(2.2, 1.9, 3.6), tm + Vector3(-0.8, 0.5, 0))
+		await _vista("tremonha_de_cima", tm + Vector3(0.4, 3.2, 1.6), tm + Vector3(-1.0, 0.3, 0))
+	else:
+		print("FOTO BASE: nenhum coletor despejou")
+	# sem metal nos extratores, quem despeja volta para a garagem
+	for p in b.extratores():
+		p.deposito = 0.0
+	var gp := b.garagem_porta()
+	var na_porta := func(c: Coletor) -> bool:
+		var p := c.global_position
+		return c.visible and p.x > gp.x + 0.15 and p.x < gp.x + 1.4 and absf(p.z - gp.z) < 0.4 and b.modulo.garagem > 0.9
+	if await _esperar_coletor(na_porta):
+		await _vista("coletor_garagem", gp + Vector3(-3.2, 1.7, 3.4), gp + Vector3(0.8, 0.6, 0))
+	else:
+		print("FOTO BASE: nenhum coletor passou pela garagem")
+	await _esperar_coletor(func(_c: Coletor) -> bool: return b.modulo.garagem <= 0.0 and b.livre_tremonha(null))
+	await _vista("garagem_fechada", gp + Vector3(-4.0, 2.0, 3.0), gp + Vector3(0.9, 0.7, 0))
+	await _vista("tremonha_vazia", tm + Vector3(1.6, 2.4, 2.6), tm + Vector3(-1.1, 0.3, 0))
+
+	# a solda do drone numa obra, vista de onde fica a câmera do robô: três quadros seguidos
+	j.partida.metal = 5000
+	var obra: Predio = null
+	for d in [Vector2i(5, 4), Vector2i(-6, 5), Vector2i(4, -6), Vector2i(-5, -6)]:
+		obra = b.colocar("torre", b.cel(mc) + d, Vector2i.ONE)
+		if obra:
+			break
+	if obra:
+		for i in 600:
+			await get_tree().process_frame
+			if b._drone.global_position.distance_to(obra.centro() + Vector3(0, Num.DRONE_ALTURA, 0)) < 0.5:
+				break
+		var oc := obra.centro()
+		var de_robo := (oc - mc).normalized()
+		for k in 3:
+			await _vista("solda_%d" % (k + 1), oc + de_robo * 6.0 + Vector3(1.5, 3.6, 0), oc + Vector3(0, 0.6, 0))
+	else:
+		print("FOTO BASE: não deu para pôr a obra da solda")
 
 	# o estrago: um trecho do muro e uma torre mordidos
 	var muros := b.prontos("muro")
@@ -204,6 +244,20 @@ func _peso() -> Vector2i:
 func _primeiro(tipo: String) -> Predio:
 	var l := j.base.prontos(tipo)
 	return l[0] if not l.is_empty() else null
+
+
+## Acelera o tempo até um coletor cumprir `cond` (no máximo uns 90 s de jogo); true se achou.
+func _esperar_coletor(cond: Callable) -> bool:
+	var b: Base = j.base
+	Engine.time_scale = 2.0
+	for i in 2700:
+		await get_tree().process_frame
+		for c in b.coletores:
+			if is_instance_valid(c) and c.estado != Coletor.Estado.MORTO and cond.call(c):
+				Engine.time_scale = 1.0
+				return true
+	Engine.time_scale = 1.0
+	return false
 
 
 func _vista(nome: String, de: Vector3, para: Vector3) -> void:

@@ -8,7 +8,7 @@ extends MeshInstance3D
 ## O cálculo vai numa thread durante a descida (`preparar`, chamado pelo `TerrenoTeste.preparar`); `montar` espera
 ## por ele, ou calcula na hora.
 
-const DE := 470.0  # o primeiro anel, já por baixo do Terrain3D
+const DE := 970.0  # o primeiro anel, já por baixo do Terrain3D (de 2 km, doc §37)
 const ATE := 8000.0
 const VOLTAS := 384  # pontos em cada anel
 const AFUNDA := 8.0  # quanto ela desce por dentro do quadrado do Terrain3D

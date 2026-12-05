@@ -3,7 +3,9 @@ extends Node
 ## O ciclo da partida (doc §5.2): calma → aviso → horda → rescaldo (o começo da calma seguinte). Guarda os
 ## recursos (metal, biomassa e dados; a energia é da rede, na `Base`), a pesquisa e o estágio do planeta, conta
 ## os ciclos, escolhe o lado de cada horda (puxado pelo barulho da base, §13) e a solta em ondas (§28): cada onda
-## chega numa frente larga, para fora do alcance das torres e investe junta; as seguintes vêm por outros lados.
+## para fora do alcance das torres e investe junta; as seguintes vêm por outros lados. Desde a §37 a horda sai dos
+## ninhos (`Ninhos`): a sirene escolhe um ninho vivo, e cada onda sai das bocas de um deles, aos poucos. Sem ninhos
+## (as cenas de teste), ela aparece numa frente larga a `SAIDA_RAIO` do módulo, como antes.
 ## A partida acaba quando o módulo cai ou quando o robô morre sem metal para um corpo novo (§16).
 
 enum Fase { CALMA, AVISO, HORDA, FIM }
@@ -36,8 +38,10 @@ var rapido := false  # testes: calmas e avisos curtos
 var ultima_calma := 0.0  # quanto durou a calma em curso, para a tela mostrar o rescaldo
 
 var sim: Object  # o Enxame
+var ninhos: Ninhos  # de onde a horda sai (doc §37)
+var ninho := -1  # o ninho da sirene (o da primeira onda); -1 sem ninhos
 var centro := Vector3.ZERO  # o módulo
-var _ondas: Array = []  # as que ainda vão sair: [quando, ângulo, [quantos de cada espécie]]
+var _ondas: Array = []  # as que ainda vão sair: [quando, ângulo, [quantos de cada espécie], ninho]
 var _soltas: Array = []  # as que saíram: [id no Enxame, ângulo, último estado]
 var _recuou := false
 var _mortos_antes := 0
@@ -67,6 +71,9 @@ func comecar_calma() -> void:
 	motivo = ""
 	_ondas.clear()
 	_soltas.clear()
+	if ninhos:
+		ninhos.dormir()
+		ninhos.crescer()
 	mudou.emit(fase)
 
 
@@ -137,7 +144,42 @@ func nome_lado(a := INF) -> String:
 
 
 func saida() -> Vector3:
+	if ninhos and ninho >= 0:
+		return ninhos.pos(ninho)
 	return centro + Vector3(cos(lado), 0.0, sin(lado)) * Num.SAIDA_RAIO
+
+
+## O ângulo de um ninho visto do módulo.
+func angulo_ninho(k: int) -> float:
+	var p := ninhos.pos(k)
+	return atan2(p.z - centro.z, p.x - centro.x)
+
+
+## O ninho vivo mais perto do ângulo `a` (fora `menos`, se houver outro), ou -1.
+func ninho_no_angulo(a: float, menos := -1) -> int:
+	if ninhos == null:
+		return -1
+	var melhor := -1
+	var dmin := INF
+	var vivos := ninhos.vivos()
+	for k in vivos:
+		if k == menos and vivos.size() > 1:
+			continue
+		var d := absf(angle_difference(a, angulo_ninho(k)))
+		if d < dmin:
+			dmin = d
+			melhor = k
+	return melhor
+
+
+## Para os testes e as fotos: a horda sai do ninho mais perto do ângulo `a`.
+func forcar_lado(a: float) -> void:
+	lado = a
+	ninho = ninho_no_angulo(a)
+	if ninho >= 0:
+		lado = angulo_ninho(ninho)
+		ninhos.dormir()
+		ninhos.acordar(ninho, 0.6)
 
 
 func _sortear_lado() -> void:
@@ -185,6 +227,14 @@ func _aviso() -> void:
 		var d := ruido_centro - centro
 		if Vector2(d.x, d.z).length() > 4.0:
 			lado = atan2(d.z, d.x) + _sorteio.randf_range(-0.5, 0.5)
+	# com ninhos, a horda sai do ninho vivo mais perto desse lado (sem nenhum vivo, um cresce de novo já)
+	ninho = -1
+	if ninhos:
+		ninhos.garantir_um()
+		ninho = ninho_no_angulo(lado)
+		if ninho >= 0:
+			lado = angulo_ninho(ninho)
+			ninhos.acordar(ninho, 0.6)
 	mudou.emit(fase)
 
 
@@ -198,20 +248,34 @@ func _horda() -> void:
 	horda_total = 0
 	for n in m:
 		horda_total += n
-	# A horda em ondas (§28): a primeira do lado sorteado; as outras, uns segundos depois, de um flanco.
+	# A horda em ondas (§28): a primeira do lado sorteado; as outras, uns segundos depois, de um flanco. Com ninhos,
+	# cada onda sai do ninho vivo mais perto do lado dela (o da sirene, se caiu no aviso, passa a outro).
 	_ondas.clear()
 	_soltas.clear()
+	if ninhos:
+		ninhos.garantir_um()
+		if ninho < 0 or ninhos.morto(ninho):
+			ninho = ninho_no_angulo(lado)
+			if ninho >= 0:
+				lado = angulo_ninho(ninho)
 	var n := Num.ondas(ciclo)
+	var antes := ninho
 	for k in n:
 		var a := lado
+		var kn := ninho
 		if k > 0:
 			a += (1.0 if k % 2 == 1 else -1.0) * _sorteio.randf_range(1.0, 1.9)
+			kn = ninho_no_angulo(a, antes)
+			if kn >= 0:
+				a = angulo_ninho(kn)
+				antes = kn
 		var parte: Array[int] = []
 		for esp in m.size():
 			parte.append(floori(m[esp] / float(n)) + (m[esp] % n if k == 0 else 0))
-		_ondas.append([k * Num.ONDA_INTERVALO, a, parte])
+		_ondas.append([k * Num.ONDA_INTERVALO, a, parte, kn])
 	if sim:
 		sim.definir_espera(Num.ESPERA_DIST, Num.ESPERA_MAX)
+		sim.guardas_investem()  # os guardas dos ninhos mexidos vão junto
 	mudou.emit(fase)
 	_soltar_ondas()
 
@@ -226,14 +290,22 @@ func _soltar_ondas() -> void:
 			fica.append(o)
 			continue
 		var a := float(o[1])
-		var dir := Vector3(cos(a), 0.0, sin(a))
-		var onde := centro + dir * Num.SAIDA_RAIO
-		var id: int = sim.nova_onda(onde)
-		var lateral := Vector3(-dir.z, 0.0, dir.x)
 		var parte: Array = o[2]
-		for esp in parte.size():
-			if int(parte[esp]) > 0:
-				sim.soltar_frente(int(parte[esp]), onde, lateral, Num.FRENTE_LARGURA, Num.FRENTE_FUNDO, esp)
+		var kn: int = o[3]
+		if ninhos and (kn < 0 or ninhos.morto(kn)):
+			kn = ninho_no_angulo(a)  # o ninho desta onda caiu antes dela sair
+		var id := -1
+		if ninhos and kn >= 0:
+			a = angulo_ninho(kn)
+			id = _soltar_do_ninho(kn, parte)
+		else:
+			var dir := Vector3(cos(a), 0.0, sin(a))
+			var onde := centro + dir * Num.SAIDA_RAIO
+			id = sim.nova_onda(onde)
+			var lateral := Vector3(-dir.z, 0.0, dir.x)
+			for esp in parte.size():
+				if int(parte[esp]) > 0:
+					sim.soltar_frente(int(parte[esp]), onde, lateral, Num.FRENTE_LARGURA, Num.FRENTE_FUNDO, esp)
 		_soltas.append([id, a, 0])
 	_ondas = fica
 	# avisa quando uma onda para e quando investe
@@ -242,6 +314,27 @@ func _soltar_ondas() -> void:
 		if e > int(s[2]):
 			s[2] = e
 			onda_mudou.emit(int(s[0]), e, nome_lado(float(s[1])))
+
+
+## Uma onda saindo das bocas do ninho `k`, aos poucos: a onda toda leva uns `SAIDA_TEMPO` segundos para sair, com
+## as bocas repartindo os insetos (doc §37).
+func _soltar_do_ninho(k: int, parte: Array) -> int:
+	var id: int = sim.nova_onda(ninhos.pos(k))
+	var bs := ninhos.bocas(k)
+	var total := 0
+	for q in parte:
+		total += int(q)
+	var ritmo := maxf(Num.SAIDA_RITMO_MIN, total / Num.SAIDA_TEMPO)
+	for esp in parte.size():
+		var quantos := int(parte[esp])
+		if quantos <= 0:
+			continue
+		for b in bs.size():
+			var aqui := quantos / bs.size() + (1 if b < quantos % bs.size() else 0)
+			if aqui > 0:
+				sim.soltar_ninho(aqui, bs[b], ninhos.raio_boca(k), esp, ritmo * aqui / float(total))
+	ninhos.acordar(k, 1.0, Num.SAIDA_TEMPO + 6.0)
+	return id
 
 
 func _fim_da_horda() -> void:

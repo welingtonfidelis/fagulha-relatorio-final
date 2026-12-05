@@ -42,5 +42,6 @@ func abrir(quadros: int, segundos: float, fotografar := false) -> void:
 		var img := get_viewport().get_texture().get_image()
 		var caminho := ProjectSettings.globalize_path("res://tools/capturas/inicio_9_pouso.png")
 		print("FOTO %s %s" % [caminho, "ok" if img.save_png(caminho) == OK else "erro"])
+		TerrenoTeste.esperar()
 		get_tree().quit()
 	queue_free()

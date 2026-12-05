@@ -40,9 +40,12 @@ void fragment() {
 	float r = aspero;
 	float m = metal;
 	if (cor_vertice > 0.5) {
-		c = pow(COLOR.rgb, vec3(2.2));
-		r = COLOR.a;
-		m = clamp(1.05 - COLOR.a, 0.0, 1.0); // o concreto áspero quase sem metal, a chapa lisa mais metálica
+		// presa entre 0 e 1: com MSAA a cor de um triângulo fino é lida fora dele e pode sair negativa, e pow de
+		// negativo dá NaN, que o glow espalha numa bola branca (doc §40.1)
+		vec4 cv = clamp(COLOR, 0.0, 1.0);
+		c = pow(cv.rgb, vec3(2.2));
+		r = cv.a;
+		m = clamp(1.05 - cv.a, 0.0, 1.0); // o concreto áspero quase sem metal, a chapa lisa mais metálica
 	}
 	if (listras > 0.5) {
 		c = mix(vec3(0.03), c, step(0.5, fract((uv.x + uv.y) * 1.4)));
