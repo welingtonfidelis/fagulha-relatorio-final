@@ -86,6 +86,7 @@ pede resposta está na §24.
 63. Os rascunhos 2D de um robô de rodas
 64. Os rascunhos 2D de um buggy de três rodas
 65. Os rascunhos 2D de um buggy de seis rodas
+66. A Etapa 4 fechada: o hangar, a sucata, o conserto, os sons e os pés
 
 ---
 
@@ -655,6 +656,7 @@ Cada etapa termina com o usuário jogando no PC e aprovando.
 | 2 | **Progresso.** Cilindro de montagem, os quatro recursos, dados e relatórios, estágios 1 e 2, couraçado e cuspidor, Forja e as armas da massa. | Uma partida de 2 h tem escolhas de verdade |
 | 3 | **Tropa.** Fábrica de combate, os tipos de robô, as ordens. | A tropa ajuda sem pedir controle miúdo |
 | 4 | **A primeira armadura.** Hangar, andador pesado, entrar, ejetar, sucata e conserto. | Vestir a armadura muda a luta |
+| 4.1 | **As máquinas construídas** (§67.1). O andador e o cerco deixam de vir prontos. A pesquisa destrava cada um, e o drone o constrói na vaga, com o guindaste. Uma de cada, bem mais cara que o conserto da sucata. | Construir a primeira máquina é uma escolha de verdade na partida |
 | 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. As ideias do usuário da §35 entram aqui. | O mapa pede expansão |
 | 6 | **O fim.** Sondas antigas e a história, colosso, estágio 5, transmissão final, os dois finais, modo sem fim, balanceador. | Dá para zerar |
 | 7 | **Acabamento.** Arte nossa dos insetos, som, tom adulto, desempenho, builds e créditos. | Versão 1.0 |
@@ -3044,9 +3046,11 @@ nada. A build é da sessão principal; esta seção é só o andador.
 
 ### 50.5 Falta
 
-- O hangar, a sucata e o conserto.
-- O som do andador: o passo é o `pouso_pesado` mais grave, mas o motor e o giro da torre não têm som.
+- O hangar, a sucata e o conserto. (Feito na §66.)
+- O som do andador: o passo é o `pouso_pesado` mais grave, mas o motor e o giro da torre não têm som. (Feito na
+  §66.)
 - A colisão das patas: só o casco esbarra, e os pés atravessam os muros. Num portão estreito ele passa raspando.
+  (Os pés desviam desde a §66; o casco segue esbarrando como antes.)
 - O robô sentado lá dentro: ele some ao entrar, porque a escotilha fechada não deixa ver.
 - Talvez mais vagas de ataque para ele no C++, se ficar forte demais.
 
@@ -3519,7 +3523,27 @@ Jogando a build da §51 de novo, ele pediu:
     o polígono falhar.
   - Para achar: rodar o jogo no Mac com o log aberto e ver em que tela ele aparece; depois, pular o polígono com
     menos de 3 pontos distintos ou com área zero.
+- **O som da metralhadora do andador** (anotado em 2026-12-05, na §66, a pedido): "o som da metralhadora no mecha
+  soa estranho, porque uma arma desse tipo com tiro continuo deveria fazer som continuo tambem".
+  - Hoje cada bala toca um estampido solto (`metralha_1` a `_3`), 14 por segundo, e o resultado soa picado.
+  - A ideia: um laço contínuo enquanto o gatilho está apertado, com um começo (os canos girando), o miolo em laço e
+    uma cauda ao soltar (os canos parando). Os estampidos soltos ficam só para os tiros vistos de longe.
+- **O calor da metralhadora do andador** (anotado junto, a pedido): "coloca um marcador de calor nessa arma como
+  temos na rajada do robo, mas com um limite de temperatura maior pra condizer com o equipamento no mecha".
+  - Uma barra de calor na tela da máquina, como a da rajada do robô (`Armadura.calor`, de 0 a 100, que trava a
+    arma ao superaquecer).
+  - O limite maior: a metralhadora do andador aguenta atirar bem mais tempo que a rajada antes de travar, e esfria
+    sozinha. Os números ficam para acertar jogando.
+- **A tela branca depois do pouso** (anotado em 2026-12-05, na §66, a pedido): "depois que o modulo desce no
+  planeta fica uma tela branca por alguns segundos, melhorar isso".
+  - A suspeita, ainda não conferida: no pouso, a descida fecha uma cortina da cor da névoa do planeta, clareada
+    (`descida.gd`, `Mundo.atual.nevoa.lightened(0.35)`), que fica quase branca. Debaixo dela o jogo monta a cena.
+    Só o terreno de 2 km leva uns 5 s no Mac ("TERRENO: Terrain3D de 2048 m montado em 5273 ms"), e os shaders
+    compilam nos primeiros quadros. A cortina só abre depois (`Cortina.abrir`).
+  - Caminhos: uma cortina escura com a poeira do pouso e um aviso de que está montando; ou montar o terreno
+    durante a descida, para a troca ficar curta. Medir no PC quanto tempo a tela fica parada.
 - O que já estava: o hangar, a sucata e o conserto do andador, o som do motor dele e a colisão das patas (§50.5).
+  Feitos na §66.
 
 ### 53.5 Falta
 
@@ -3746,7 +3770,7 @@ o F1. O F2 foi feito com as mesmas peças, no mesmo script, e anda e ancora no j
 
 - **Pôr o cerco na partida:** a vaga, entrar e sair, o botão de ancorar e a tela.
 - **As armas do cerco:** o tiro do canhão (de longe, forte, devagar) e os morteiros em arco, só ancorado.
-- O F1 e o cerco ainda não têm hangar, sucata nem conserto.
+- O F1 e o cerco ainda não têm hangar, sucata nem conserto. (Feito na §66.)
 - A build no PC.
 
 
@@ -4001,8 +4025,8 @@ Embaixo à esquerda ficam:
 ### 61.8 Falta
 
 - **Jogar com as duas máquinas** e acertar os números: a vida, o tempo do canhão e o voo dos morteiros.
-- O hangar, a sucata e o conserto das duas (§57.5).
-- Os sons do cerco ainda são os do andador e da torre: o tiro do canhão, o morteiro e a trava.
+- O hangar, a sucata e o conserto das duas (§57.5). (Feito na §66.)
+- Os sons do cerco ainda são os do andador e da torre: o tiro do canhão, o morteiro e a trava. (Feitos na §66.)
 - O F3 fica guardado (§56.2).
 
 ### 61.9 A build no PC
@@ -4180,3 +4204,254 @@ A resposta à folha da §64: "6 rodas". Na mesma mensagem veio o pedido de anota
 - A escolha de um caminho, para o 3D. A resposta foi "vamos deixar isso pra depois": o robô de rodas (§63 a §65)
   fica guardado, e entra com as outras armaduras da Etapa 5 (§22).
 - A velocidade, a vida e o dano da metralhadora ficam para acertar jogando.
+
+## 66. A Etapa 4 fechada: o hangar, a sucata, o conserto, os sons e os pés (2026-12-05)
+
+O pedido: "vai pro conserto da etapa 4 e vamos finalizar ela". A Etapa 4 (§22) pede "hangar, andador pesado,
+entrar, ejetar, sucata e conserto". O andador, o entrar e o ejetar já estavam (§50, §57, §61); faltavam o hangar,
+a sucata e o conserto, mais o som do motor e a colisão das patas (§50.5, §57.5, §61.8). Agora está tudo feito.
+
+### 66.1 A sucata
+
+- Sem vida, a máquina vira sucata onde caiu, e o robô é ejetado como antes. A sucata não some nem volta à vaga.
+  - Ela fica agachada, com a porta aberta, o casco queimado e soltando fumaça, e de vez em quando solta uma faísca,
+    para ser vista de longe. O enxame não a ataca mais. Não dá para entrar nela.
+  - A notícia diz: "virou sucata: o drone conserta (visão do drone, carta Consertar)".
+- **Quem conserta é o drone, no lugar.** A pergunta depois da horda e a carta Consertar (§51) agora incluem as
+  máquinas feridas fora da vaga, depois dos prédios.
+  - O texto mostra o estado de cada uma, por exemplo "módulo 80% · 2 prédios feridos · andador: sucata".
+  - O drone voa até a máquina, solda com o feixe azul e paga aos poucos, como nos prédios.
+- **A sucata custa mais e demora mais:** 5 vezes o preço do conserto comum e 4 vezes mais devagar.
+  - Andador: 80 de metal e uns 20 s de solda. Cerco: 120 de metal e uns 30 s.
+  - Uma máquina só ferida (não sucata) custa o preço comum: o andador inteiro, 16 de metal.
+- Inteira de novo, ela se levanta onde está: o casco limpa, a porta fecha, toca o som de religar e a notícia diz
+  "andador de pé de novo", com a direção.
+
+### 66.2 O hangar
+
+- As duas vagas ao lado do módulo viraram o hangar. Cada uma ganhou uma placa de concreto com a borda listrada e
+  luzinhas nos cantos, e um **guindaste** preso no costado do módulo, virado para ela.
+- Parado, o guindaste fica em pé, com a lança recolhida para o céu. Ele não tem colisão: a lança passa a 4,6 m
+  do chão, por cima das máquinas.
+- **A máquina parada vazia na vaga (a até 2 m do meio dela):**
+  - a munição enche na hora (os foguetes do andador, os morteiros do cerco), com o som de repor;
+  - se está ferida, o guindaste baixa a lança, desce a cabeça de solda pelo cabo e solda o casco com o feixe azul
+    e as faíscas, a 80 de vida por segundo (a sucata, a 20). Acabado, a cabeça sobe e a lança volta a ficar em pé;
+  - ele paga aos poucos e **não gasta o metal de um corpo novo**, como a munição do robô (§52). Sem metal, a tela
+    avisa: "hangar: falta metal para consertar o andador (guarda 50 para um corpo novo)".
+- A sucata que cair na própria vaga o guindaste também conserta. O drone só vai às máquinas fora da vaga.
+- Os reparadores da tropa (§51) seguem consertando só prédios.
+
+### 66.3 Tentar de novo
+
+- O retrato da calma (o ponto de volta da derrota, §16, e o save) agora guarda as máquinas: onde estão, para onde
+  olham, a vida, se são sucata e, no cerco, se está ancorado.
+- Tentar de novo as devolve como estavam no começo da calma. Antes, as duas voltavam sempre inteiras à vaga.
+  Um save antigo, sem esse retrato, devolve as duas inteiras na vaga.
+- **Um erro achado no caminho:** ao tentar de novo, a partida voltava à calma antes das máquinas e tirava o
+  retrato de novo com elas ainda quebradas. Uma segunda derrota as devolveria quebradas. Agora as máquinas voltam
+  antes; o teste confere isso.
+
+### 66.4 A tela
+
+- **Perto de uma máquina (a 9 m), a pé:**
+  - na vaga, consertando: "hangar: o guindaste conserta o cerco · 52%";
+  - na vaga, sem metal: o aviso da reserva;
+  - sucata: "andador: sucata · o drone conserta: visão do drone, carta Consertar (uns 80 de metal)", com o botão
+    da visão do drone.
+- **Na bússola:** a máquina fora da vaga tem um marcador (um casco com três patas). A sucata pisca em laranja e,
+  fora da faixa, vira a seta da ponta. A máquina dentro da vaga, ou a menos de 12 m do robô, não aparece.
+- "drone consertando: andador" mostra o nome da máquina que o drone solda.
+
+### 66.5 Os sons
+
+Cinco sons novos, feitos em `tools/sons_etapa4.py`, como os da §48:
+
+- `maquina_motor_loop`: o ronco da máquina com alguém dentro. Parado, baixo; andando, mais alto e mais agudo. O do
+  cerco é mais grave. Ele cala devagar quando o robô sai, e a sucata não ronca.
+- `torre_giro_loop`: o servo da torre girando, mais alto quanto mais depressa ela gira. O guindaste usa o mesmo
+  som, mais grave, enquanto a lança ou a cabeça se mexem.
+- `cerco_canhao`, `morteiro_tubo` e `ancora`: o tiro do canhão, o morteiro saindo do tubo e as patas cravando ao
+  ancorar. Antes eram o tiro do andador, o morteiro do robô e a trava. Desancorar segue com a trava.
+
+### 66.6 Os pés
+
+- Os pés não pisam mais dentro de muros, prédios, ninhos e pedras.
+  - Antes de cair, o pé confere o lugar com uma esfera de 32 cm. O chão não conta. O robô escondido dentro da
+    máquina também não conta.
+  - Se o lugar está ocupado, o pé procura chão livre em volta do quadril: primeiro encolhe a pata e depois gira o
+    pé para a frente ou para trás, de 15° em 15°, até 60°. Fica no primeiro lugar livre.
+  - Se nada estiver livre, ele pisa como antes.
+- Encolher só não bastava: a pata do andador alcança 1,3 m além do quadril e não dobra a menos de 1,15 m. Por
+  isso, rente a um muro, o pé só conseguia recuar 17 cm.
+
+### 66.7 Os foguetes no ninho
+
+Ele contou, jogando a build da §61: "eu atirei alguns misseis do mecha em um ninho no chao e parece nao ter
+acontecido nada, nem danos nem inimigos sairam".
+
+- **A causa:** as armas do robô avisam o grupo `maquinas`, que é por onde o ninho sabe que levou um tiro (§37). As
+  das máquinas só feriam o enxame e nunca avisavam. Os foguetes estouravam no ninho sem tirar vida e sem acordar os
+  guardas.
+- **O conserto:** o estouro do foguete, do canhão e do morteiro, e a bala da metralhadora que bate num sólido,
+  agora avisam o grupo, como as armas do robô.
+  - O ninho tem 180 de vida, e o que estoura fere 3 vezes (§37).
+  - Assim, um foguete do andador tira 48, e são quatro foguetes por ninho. A bala tira 2.
+  - O primeiro golpe solta os guardas, e a metade da vida solta a segunda leva, como com o robô.
+- **Um golpe só tira até metade da vida do ninho.** Sem esse limite, o canhão do cerco (60 × 3 = 180) derrubaria
+  um ninho inteiro num tiro, e os guardas nem sairiam. Com ele, o canhão e o morteiro do cerco precisam de dois
+  tiros. As armas do robô não chegam a esse limite: a mais forte tira 30.
+
+### 66.8 Os testes
+
+`--teste-andador` ganhou três partes. A bateria inteira dá ANDADOR OK, e `--teste-jogo` e `--teste-etapa2`
+seguem OK.
+
+- **O ninho:** o foguete do andador tirou 48 do ninho, e o canhão e o morteiro do cerco tiraram 90 cada (o limite
+  de metade da vida). Em 3 s, 10 guardas saíram (as duas levas).
+- **Os pés no muro:** o andador anda 13 m rente a um muro que pegaria os pés de um lado 30 cm por dentro.
+  - 126 pés desviaram.
+  - Nenhum pé ficou cravado dentro do muro; o mais perto ficou a 0,32 m da cara dele.
+  - A IK segue com erro 0.
+- **O conserto:**
+  - **A sucata longe (23 m do módulo):** o drone a consertou em 23 s, com 79 de metal (o preço era 80; a fração
+    fica). Ela levantou.
+  - **Ferido na vaga (50%):**
+    - os foguetes encheram;
+    - só com o metal de um corpo novo, o guindaste não consertou;
+    - com metal, ele baixou antes de soldar e consertou em 8 s, com 7 de metal (o preço era 8);
+    - depois recolheu.
+  - **A sucata na vaga** levantou em 44 s.
+  - **Tentar de novo:** o andador voltou ao lugar da calma (a 0,00 m), com 300 de vida. O cerco voltou sucata e
+    ancorado na vaga. O retrato regravado na volta já tinha as máquinas como estavam.
+- O `fechar` dos testes solta todos os sons antes de sair. O guindaste e o motor agora conferem se o som ainda
+  existe; antes, isso dava 88 erros no fim de cada bateria.
+
+### 66.9 Escolhas minhas, para confirmar jogando
+
+- **O drone conserta a sucata no lugar.** A §7 dizia que um coletor a levaria ao hangar, mas o coletor tem 1 m e a
+  máquina, 3. Se preferir, dá para fazer um reboque depois.
+- **O hangar são as duas vagas**, com um guindaste para cada. Não há prédio de hangar para construir.
+- **Fabricar armadura nova e o limite de três prontas (§7) ficam para a Etapa 5**, junto das outras armaduras.
+  Hoje há uma de cada, e a sucata volta pelo conserto.
+- Os números: sucata 5 vezes mais cara e 4 vezes mais lenta; guindaste a 80 de vida por segundo; vaga com 2 m de
+  raio.
+- A vaga rearma de graça: a munição da máquina não custa metal. A do robô custa (§52).
+- Um golpe só tira até metade da vida de um ninho (§66.7).
+
+### 66.10 Fotos
+
+`godot --path . -- --foto-hangar` tira as fotos em `tools/capturas/hangar_*.png`, mais a folha
+`hangar_folha.png`: as vagas, a sucata na bússola e de perto, o drone soldando, o guindaste baixando e soldando o
+cerco, e a tela na vaga.
+
+- Ainda não foram tiradas. A tela do Mac estava bloqueada, e com a tela bloqueada a janela do jogo não desenha.
+  Duas tentativas pararam antes da primeira foto.
+
+### 66.11 Falta
+
+- **Jogar a Etapa 4:** a etapa só fica pronta quando "vestir a armadura muda a luta" (§22), e isso só se vê
+  jogando. É a hora de acertar a vida das máquinas, os preços do conserto e o tempo do guindaste.
+- As fotos do hangar (§66.10), com a tela do Mac desbloqueada.
+- Da lista da §53.4: o som contínuo e a barra de calor da metralhadora do andador.
+- O robô sentado dentro da máquina (§50.5) segue escondido.
+
+### 66.12 A build no PC
+
+Ele respondeu "manda" à build e, com o jogo aberto no PC, "pode reabrir o jogo".
+
+- **A build:** o enxame em C++ não mudou, e a biblioteca Linux é a mesma do PC (o md5 bate).
+  - Exportei a versão Linux no Mac e copiei para `~/Builds/relatorio-final/jogo-novo/`.
+  - O jogo aberto foi fechado com `kill -TERM` (saiu na hora), e a build foi para `~/Games/RelatorioFinal/`.
+  - Reabri o jogo pela Steam. O md5 do executável aberto bate com o da build nova.
+  - Ela leva a §62 (a horda presa no alagado) e esta §66 (a Etapa 4 e os foguetes no ninho).
+- **O teste no PC:** `--teste-andador` rodou sem janela, com `nice -n 19` e `bwrap`, sem ler o controle, e deu
+  ANDADOR OK, com os mesmos números do Mac.
+
+## 67. A Etapa 4.1 no plano, a pancada das máquinas e a metralhadora do cerco (2026-12-05)
+
+Ele perguntou: "como os mechas vao ser construídos numa jogada normal?". Respondeu ao plano: "concodo com seu
+plano, coloca ele comp etapa pra fazermos daqui a pouco". Na mesma mensagem pediu a pancada: "adiciona uma acao do
+mecha no botão quadrado, atack meelee igual tem no robo, pra afastar ou matar os inimigos que cercarem o mecha muito
+próximo, mas com um tempo de carregamento entre os usos". Depois, a metralhadora do cerco: "adiciona uma
+metralhadora ao mecha de cerco, igual do outro mecha, mas apenas 1. Acionada no botao l2. Muda o foguete e morteiro
+pro botao r1 (mesmo que lança granadas do robo)".
+
+### 67.1 As máquinas construídas (Etapa 4.1)
+
+Hoje o andador e o cerco já vêm prontos na vaga. Na Etapa 4.1 (linha nova na tabela da §22), eles passam a ser
+construídos na partida.
+
+- **A pesquisa destrava cada máquina,** como destrava o Digestor: uma carta na estação de pesquisa.
+- **O drone constrói na vaga, com o guindaste,** como conserta a sucata (§66.2), só que mais caro e mais demorado.
+  - Andador: uns 300 de metal e 40 de biomassa.
+  - Cerco: uns 450 de metal e 60 de biomassa.
+  - Cerca de 1 minuto cada, com o drone soldando.
+- **Uma de cada.** Fabricar mais e o limite de três prontas (§7) ficam para a Etapa 5, com as outras armaduras.
+- Assim, construir a primeira máquina é uma escolha de verdade: o metal que vai para ela não vai para as torres.
+
+### 67.2 A pancada (□)
+
+Pilotando o andador ou o cerco, o □ (X no teclado) bate a máquina no chão.
+
+- **O movimento:** o casco sobe 0,32 m, desce com força 0,14 m abaixo do normal e volta. A batida é aos 0,29 s, e
+  tudo termina em 0,7 s. Ancorado, o cerco não afunda: as patas abertas seguram.
+- **A onda:** pega quem estiver até 1,3 m além dos pés.
+  - Tira 12 de vida. O corredor tem 8: os pequenos morrem.
+  - Quem sobra voa para fora e fica tonto. Perto do meio, vai a 12 m/s; na beira, a 60% disso.
+  - Um ninho perto também leva o golpe.
+- **A espera:** 8 s entre uma pancada e outra. A tela mostra uma barra que enche, ao lado da vida da máquina, e
+  "□ pancada" quando está pronta.
+- **O efeito:** poeira, torrões, um anel que se abre no chão e uma marca queimada. O som é o do golpe no chão do
+  robô, mais grave, com o de um pouso pesado. A câmera treme e o controle dá um tranco.
+- **No enxame, em C++:** a função nova `Enxame.empurrar` joga para fora, tontos, os insetos que andam no chão dentro
+  do raio. Antes, só os saltadores agarrados podiam ser soltos assim.
+  - A biblioteca do Mac foi refeita. A do Linux precisa ser refeita no PC antes da próxima build.
+
+### 67.3 A metralhadora do cerco (L2) e os botões novos
+
+- **O modelo:** uma metralhadora de seis canos, a mesma peça do andador, num suporte no lado direito da torre,
+  ao lado do canhão. Ela sobe e desce com a mira, como a do andador.
+- **O tiro:** 7 balas por segundo, metade do andador, que tem duas. O dano, o alcance, as cápsulas e o giro dos
+  canos antes da primeira bala são os mesmos.
+- **Os botões, nas duas máquinas:**
+
+| Botão | Andador | Cerco |
+|---|---|---|
+| R2 / clique | metralhadoras (as duas) | canhão |
+| L2 / botão direito | — | metralhadora |
+| R1 / G | foguetes | morteiros (só ancorado) |
+| □ / X | pancada | pancada |
+| X / espaço | — | ancorar e desancorar |
+| △ / E | sair | sair |
+
+- O R1 é o mesmo botão da granada do robô. Pilotando, o robô não lança granada. Ele também não avisa mais "sem
+  granadas" quando o R1 vai para a máquina.
+- O L1 com o R1 (o medidor) segue sem mudar.
+- A linha de botões embaixo da tela mostra os botões novos.
+
+### 67.4 Os testes
+
+`--teste-andador` ganhou a pancada, a metralhadora do cerco e os botões, e dá ANDADOR OK. `--teste-jogo` e
+`--teste-etapa2` seguem OK.
+
+- **A pancada:** 12 corredores e 6 couraçados soltos colados no andador.
+  - Antes, 5 estavam em volta dos pés; depois, 1.
+  - 6 morreram e 2 voaram para fora, tontos. Dos 10 vivos perto, sobraram 4.
+  - Uma segunda pancada não sai antes de 8 s, e sai depois deles.
+- **A metralhadora do cerco:** um bando a 25 m, 3 s atirando.
+  - 19 balas (as contas davam 18), 19 acertos, 4 mortos, 19 cápsulas.
+  - O canhão não disparou junto. A boca fica à direita da torre.
+- **Os botões, apertados como pela mão do jogador:**
+  - Andador: o L2 não atirou nada; o R1 soltou 2 foguetes em 0,5 s.
+  - Cerco: o L2 deu 9 balas em 1,2 s, sem disparar o canhão. O R1 andando não soltou morteiros; ancorado,
+    soltou 3 em 0,6 s.
+
+### 67.5 Ele testou
+
+Ele jogou no Mac: "testei no mac, ficou bom". Pediu o commit e o push.
+
+### 67.6 Falta
+
+- **A próxima build no PC:** refazer antes a biblioteca do enxame para Linux no PC, porque o C++ mudou (§67.2).
+- A Etapa 4.1 (§67.1) e o resto da §66.11.

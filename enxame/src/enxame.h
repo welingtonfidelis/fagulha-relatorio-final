@@ -107,6 +107,7 @@ public:
 	int contar(const Vector3 &ponto, float raio) const;
 	PackedInt32Array especies_perto(const Vector3 &ponto, float raio) const;
 	int sacudir(int presa, float forca, float dano);
+	int empurrar(const Vector3 &centro, float raio, float forca, float dano);
 	int presos(int presa) const;
 	Vector3 posicao(int i) const;
 

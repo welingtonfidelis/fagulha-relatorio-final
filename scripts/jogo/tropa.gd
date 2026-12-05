@@ -53,7 +53,7 @@ func reparadores() -> Array[Soldado]:
 ## Começa o mutirão dos reparadores. Devolve quantos saíram (0: nenhum reparador vivo, ou nada a soldar).
 func comecar_mutirao() -> int:
 	var r := reparadores()
-	if r.is_empty() or base.custo_conserto() <= 0 or base.partida.metal <= 0:
+	if r.is_empty() or base.custo_predios() <= 0 or base.partida.metal <= 0:
 		return 0
 	mutirao = true
 	return r.size()

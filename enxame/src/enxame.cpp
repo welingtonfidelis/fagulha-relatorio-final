@@ -2223,6 +2223,40 @@ int Enxame::sacudir(int presa, float forca, float dano) {
 	return t;
 }
 
+// A pancada de uma máquina (doc §67): quem anda no chão a até `raio` de `centro` (e até 4 m acima ou abaixo dele)
+// voa para fora com `forca` m/s, mais forte perto do meio, cai tonto e leva `dano`. Quem estava grudado numa
+// presa se solta. Quem voa não sente. Devolve quantos foram jogados.
+int Enxame::empurrar(const Vector3 &centro, float raio, float forca, float dano) {
+	int t = 0;
+	const float m = raio + 2.0f;
+	na_caixa(centro.x - m, centro.z - m, centro.x + m, centro.z + m, [&](int i) {
+		if (!vivo_[i] || especies_[esp_[i]].voa) {
+			return;
+		}
+		const float r = especies_[esp_[i]].raio * esc_[i];
+		const float dx = px_[i] - centro.x, dz = pz_[i] - centro.z;
+		const float d2 = dx * dx + dz * dz;
+		if (d2 > (raio + r) * (raio + r) || std::abs(py_[i] - centro.y) > 4.0f) {
+			return;
+		}
+		const float l = std::sqrt(d2);
+		float ux = 1.0f, uz = 0.0f;
+		if (l > 1e-3f) {
+			ux = dx / l;
+			uz = dz / l;
+		}
+		const float f = forca * (1.0f - 0.4f * std::min(1.0f, l / std::max(raio, 0.1f)));
+		est_[i] = ATORDOADO;
+		t_est_[i] = 0.0f;
+		vx_[i] = ux * f;
+		vz_[i] = uz * f;
+		vy_[i] = 3.0f + f * 0.3f;
+		t++;
+		ferir(i, dano);
+	});
+	return t;
+}
+
 int Enxame::presos(int presa) const {
 	if (presa < 0 || presa >= PRESAS_MAX) {
 		return 0;
@@ -2414,6 +2448,7 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("contar", "ponto", "raio"), &Enxame::contar);
 	ClassDB::bind_method(D_METHOD("especies_perto", "ponto", "raio"), &Enxame::especies_perto);
 	ClassDB::bind_method(D_METHOD("sacudir", "presa", "forca", "dano"), &Enxame::sacudir);
+	ClassDB::bind_method(D_METHOD("empurrar", "centro", "raio", "forca", "dano"), &Enxame::empurrar);
 	ClassDB::bind_method(D_METHOD("presos", "presa"), &Enxame::presos);
 	ClassDB::bind_method(D_METHOD("posicao", "i"), &Enxame::posicao);
 	ClassDB::bind_method(D_METHOD("tirar_dano_robo"), &Enxame::tirar_dano_robo);

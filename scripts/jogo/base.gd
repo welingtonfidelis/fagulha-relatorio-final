@@ -44,6 +44,10 @@ var obras: Array[Predio] = []
 ## prédio ferido e solda, pagando o conserto aos poucos. Obra nova passa na frente; acabada, ele volta aos consertos.
 var consertando := false
 var conserto_alvo: Predio = null
+## As máquinas (o `Jogo` põe as duas, doc §66): o drone também conserta a máquina ferida ou a sucata, onde ela
+## estiver, depois dos prédios. Na vaga dela, quem conserta é o guindaste do hangar (`Pilotagem._hangar`).
+var maquinas: Array[Pilotagem] = []
+var conserto_maquina: Pilotagem = null
 var conserto_gasto := 0  # o metal desta rodada de consertos
 var conserto_feito := 0.0  # testes: a vida devolvida pelo drone
 var _conserto_resto := 0.0
@@ -627,7 +631,47 @@ func custo_conserto() -> int:
 	var t := 0
 	for p in predios:
 		t += p.custo_conserto()
+	for m in maquinas_feridas():
+		t += m.custo_conserto()
 	return t
+
+
+## Só os prédios (os reparadores da tropa soldam prédios; as máquinas ficam com o drone e o hangar).
+func custo_predios() -> int:
+	var t := 0
+	for p in predios:
+		t += p.custo_conserto()
+	return t
+
+
+## As máquinas que o drone conserta: feridas (ou sucata), vazias e fora da vaga (na vaga, o hangar cuida, doc §66).
+func maquinas_feridas() -> Array[Pilotagem]:
+	var l: Array[Pilotagem] = []
+	for m in maquinas:
+		if is_instance_valid(m) and m.ferida() and m.estado == Pilotagem.Estado.FORA and not m.na_vaga():
+			l.append(m)
+	return l
+
+
+## "módulo 62% · 3 prédios feridos · andador: sucata" (a pergunta depois da horda e a carta Consertar).
+func resumo_estragos() -> String:
+	var partes: Array[String] = []
+	if is_instance_valid(modulo) and modulo.custo_conserto() > 0:
+		partes.append("módulo %d%%" % roundi(modulo.vida / modulo.vida_max * 100.0))
+	var feridos := 0
+	for p in predios:
+		if is_instance_valid(p) and p.custo_conserto() > 0:
+			feridos += 1
+	if feridos > 0:
+		partes.append("%d prédio%s ferido%s" % [feridos, "" if feridos == 1 else "s", "" if feridos == 1 else "s"])
+	for m in maquinas_feridas():
+		partes.append(m.estado_texto())
+	return " · ".join(partes)
+
+
+## "a 34 m, ao norte do módulo"
+func direcao(p: Vector3) -> String:
+	return _direcao(p)
 
 
 ## Conserta tudo o que der com o metal que há: o módulo primeiro (sem ele a partida acaba), depois do mais barato ao
@@ -665,6 +709,26 @@ func parar_conserto() -> void:
 		return
 	_feixe.visible = false
 	_fim_dos_consertos("o drone parou o conserto", "%d de metal gastos; faltam %d" % [conserto_gasto, custo_conserto()])
+
+
+## A próxima máquina a consertar (depois dos prédios, doc §66): a que já estava, ou a mais perto do drone.
+func _proxima_maquina() -> Pilotagem:
+	var l := maquinas_feridas()
+	if conserto_maquina in l:
+		return conserto_maquina
+	var melhor: Pilotagem = null
+	var md := INF
+	for m in l:
+		var d := _drone.global_position.distance_squared_to(m.andador.global_position)
+		if d < md:
+			md = d
+			melhor = m
+	return melhor
+
+
+## Onde o drone para para soldar uma máquina: por cima do casco.
+func _sobre_a_maquina(m: Pilotagem) -> Vector3:
+	return m.andador.casco.global_position + Vector3(0, 3.0, 0)
 
 
 ## O próximo prédio a consertar: o módulo primeiro; depois o ferido mais perto do drone.
@@ -1005,17 +1069,19 @@ func _obras(delta: float) -> void:
 	var obra: Predio = obras[0] if not obras.is_empty() else null
 	if obra:
 		alvo = obra.centro() + Vector3(0, Num.DRONE_ALTURA, 0)
-		if consertando and is_instance_valid(conserto_alvo) and not _obra_interrompeu:
+		if consertando and (is_instance_valid(conserto_alvo) or is_instance_valid(conserto_maquina)) and not _obra_interrompeu:
 			_obra_interrompeu = true
 			noticia.emit("o drone foi construir", "depois volta aos consertos")
 		conserto_alvo = null
+		conserto_maquina = null
 	elif consertando:
 		conserto_alvo = _proximo_conserto()
-		if conserto_alvo == null:
+		conserto_maquina = _proxima_maquina() if conserto_alvo == null else null
+		if conserto_alvo == null and conserto_maquina == null:
 			_fim_dos_consertos("o drone consertou tudo", "%d de metal" % conserto_gasto)
 		else:
 			_obra_interrompeu = false
-			alvo = _sobre_o_conserto(conserto_alvo)
+			alvo = _sobre_o_conserto(conserto_alvo) if conserto_alvo else _sobre_a_maquina(conserto_maquina)
 	var para_o_pad := alvo == pad or alvo == acima
 	# saindo do pad para trabalhar: sobe reto antes, para não atravessar o módulo
 	if not para_o_pad and no_pad and _drone.global_position.y < acima.y - 0.2:
@@ -1036,10 +1102,13 @@ func _obras(delta: float) -> void:
 	if not pousado and not (alvo == pad and falta.length() < 0.6):
 		_drone.position.y += sin(Time.get_ticks_msec() * 0.003) * 0.004
 	var montando := obra != null and falta.length() < 1.0
-	var soldando := obra == null and consertando and conserto_alvo != null and falta.length() < 1.0
+	var soldando := obra == null and consertando and (conserto_alvo != null or conserto_maquina != null) and falta.length() < 1.0
 	_feixe.visible = montando or soldando
 	if soldando:
-		_soldar(conserto_alvo, delta)
+		if conserto_alvo:
+			_soldar(conserto_alvo, delta)
+		else:
+			_soldar_maquina(conserto_maquina, delta)
 	if montando:
 		obra.avancar(delta)
 		var topo := obra.centro() + Vector3(0, 0.5, 0)
@@ -1083,9 +1152,34 @@ func _soldar(p: Predio, delta: float) -> void:
 		Som.toque3d(self, "solda", topo, -14.0, 6.0, 50.0)
 
 
+## O drone em cima de uma máquina ferida (ou da sucata, mais devagar e mais cara, doc §66).
+func _soldar_maquina(m: Pilotagem, delta: float) -> void:
+	var q := minf(Num.DRONE_CONSERTA * (Num.SUCATA_SOLDA if m.destruido else 1.0) * delta, m.vida_max - m.vida)
+	_conserto_resto += q * m.preco_vida()
+	var paga := floori(_conserto_resto)
+	if paga > 0:
+		if not partida.gastar(paga):
+			_fim_dos_consertos("o drone parou de consertar", "sem metal: faltam %d" % custo_conserto())
+			return
+		_conserto_resto -= paga
+		conserto_gasto += paga
+	m.consertar(q)
+	conserto_feito += q
+	var topo := m.andador.casco.global_position + Vector3(0, 0.7, 0)
+	var meio_feixe := (_drone.global_position + topo) * 0.5
+	_feixe.global_transform = Transform3D(Basis(), meio_feixe)
+	(_feixe.mesh as CylinderMesh).height = _drone.global_position.distance_to(topo)
+	_faisca_t -= delta
+	if _faisca_t <= 0.0:
+		_faisca_t = 0.25
+		EfeitosTiro.impacto(self, topo + Vector3(randf_range(-0.8, 0.8), randf_range(-0.4, 0.2), randf_range(-0.8, 0.8)), 0.6)
+		Som.toque3d(self, "solda", topo, -14.0, 6.0, 50.0)
+
+
 func _fim_dos_consertos(titulo: String, sub: String) -> void:
 	consertando = false
 	conserto_alvo = null
+	conserto_maquina = null
 	_conserto_resto = 0.0
 	_obra_interrompeu = false
 	noticia.emit(titulo, sub)
@@ -1457,6 +1551,7 @@ func restaurar(r: Dictionary) -> void:
 	obras.clear()
 	consertando = false
 	conserto_alvo = null
+	conserto_maquina = null
 	_conserto_resto = 0.0
 	if not is_instance_valid(modulo) or modulo.caido:
 		if is_instance_valid(modulo):

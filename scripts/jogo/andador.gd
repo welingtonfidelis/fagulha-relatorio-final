@@ -59,6 +59,12 @@ const CANHAO_CIMA := 0.42
 const ANCORA_ABRE := 2.15
 const ANCORA_CRAVA := 0.12
 const ANCORA_DESCE := 0.8
+# a pancada (doc §67): o casco sobe, desce batendo (as patas cravadas seguram) e volta
+const PANCADA_SOBE := 0.2  # s subindo
+const PANCADA_BATE := 0.29  # s: o casco no fundo, a hora da onda
+const PANCADA_FIM := 0.7
+const PANCADA_ALTO := 0.32  # m que o casco sobe
+const PANCADA_FUNDO := 0.14  # m que ele passa do normal na batida
 const ANCORA_TEMPO := 1.6  # s para o casco descer (ou subir) inteiro
 const MORTEIRO_SOBE := 1.42
 
@@ -76,6 +82,8 @@ var _vez := 0  # o grupo diagonal que pode dar o próximo passo
 var _iniciado := false
 var _agacha := 0.0
 var _ancora := 0.0  # o quanto o casco já desceu (vai atrás de `ancora` quando os pés estão no lugar)
+var _pancada_t := -1.0  # s desde o começo da pancada (< 0: nenhuma)
+var _pancada_y := 0.0  # o quanto a pancada pôs no casco no quadro anterior
 var _giro_canos := 0.0  # rad/s dos canos (a metralhadora gira antes de atirar)
 var _mats_meus := {}  # o material de todos -> a cópia deste andador (o estrago é só dele)
 
@@ -83,6 +91,16 @@ var _mats_meus := {}  # o material de todos -> a cópia deste andador (o estrago
 ## robô, e a mordida sai pelo sinal `mordido`.
 var raio_presa := 1.7
 var presa_ativa := false
+
+## Os pés não pisam dentro do que é sólido (doc §66): o lugar de cair que cai num muro, prédio, ninho ou pedra
+## encolhe para perto do quadril ou gira em volta dele (até 60°) até achar chão livre. `excluir`: o robô
+## (escondido dentro dela). Desligado nas fotos e rascunhos sem mundo.
+var pes_desviam := true
+var excluir: Array[RID] = []
+var desvios := 0  # testes: os pés que encolheram ou giraram para não pisar num sólido
+var _livres := {}  # o lugar (arredondado a 10 cm) -> livre?, neste quadro de física
+var _livres_quadro := -1
+var _consulta: PhysicsShapeQueryParameters3D
 
 
 ## Uma pata: as quatro peças, a geometria de descanso (no espaço do casco) e onde o pé está no mundo.
@@ -111,8 +129,9 @@ class Pata:
 var casco: Node3D
 var porta: Node3D
 var torre: Node3D
-var armas: Array[Node3D] = []  # E, D: sobem e descem (giram em x)
-var canos: Array[Node3D] = []  # os seis canos de cada uma, giram em z
+var armas: Array[Node3D] = []  # E, D: sobem e descem (giram em x); no cerco, o canhão e a metralhadora
+var metralhas: Array[Node3D] = []  # as metralhadoras: E e D no andador, só a D no cerco (doc §67)
+var canos: Array[Node3D] = []  # os seis canos de cada metralhadora, giram em z
 var foguetes: Array[Node3D] = []
 var canhao: Node3D  # o cerco: o canhão (está também em `armas`, para o `mirar`)
 var morteiros: Node3D  # o cerco: o caixote dos morteiros
@@ -141,9 +160,13 @@ func _init(qual := "andador") -> void:
 		armas.append(canhao)
 	else:
 		for l in ["E", "D"]:
-			armas.append(torre.find_child("Arma_" + l, true, false))
-			canos.append(torre.find_child("Canos_" + l, true, false))
 			foguetes.append(torre.find_child("Foguetes_" + l, true, false))
+	for l in ["E", "D"]:
+		var arma: Node3D = torre.find_child("Arma_" + l, true, false)
+		if arma:
+			armas.append(arma)
+			metralhas.append(arma)
+			canos.append(torre.find_child("Canos_" + l, true, false))
 	for p in PATAS:
 		quadris[p] = casco.find_child("Quadril_" + p, true, false)
 		coxas[p] = casco.find_child("Coxa_" + p, true, false)
@@ -313,7 +336,61 @@ func _alvo(p: Pata) -> Vector3:
 	var xf := Transform3D(global_basis, global_position)
 	# o giro em volta do meio do andador, não da origem do mundo
 	var casa := _casa(p)
-	return _no_chao(xf.origin + vel * meio + Basis(Vector3.UP, giro * meio) * (xf * casa - xf.origin), casa.y)
+	var q := _no_chao(xf.origin + vel * meio + Basis(Vector3.UP, giro * meio) * (xf * casa - xf.origin), casa.y)
+	if not pes_desviam or _livre(q):
+		return q
+	# dentro de um sólido: procura chão livre em volta do quadril, primeiro encolhendo a pata, depois girando o pé
+	# para a frente ou para trás (15° por vez, até 60°), sempre ao alcance dela; o primeiro livre é o mais perto
+	var hq := casco.global_transform * p.h
+	var v := Vector2(q.x - hq.x, q.z - hq.z)
+	var r := v.length()
+	if r < 0.01:
+		return q
+	v /= r
+	var raios: Array[float] = [r]
+	if r > RAIO_MIN + 0.05:
+		raios.append_array([lerpf(r, RAIO_MIN, 0.5), RAIO_MIN])
+	for k in range(0, 5):
+		for raio in raios:
+			for lado in ([1.0] if k == 0 else [1.0, -1.0]):
+				if k == 0 and raio == r:
+					continue  # o próprio q
+				var w := v.rotated(lado * deg_to_rad(15.0 * k)) * raio
+				var q2 := _no_chao(Vector3(hq.x + w.x, 0.0, hq.z + w.y), casa.y)
+				if _livre(q2):
+					desvios += 1
+					return q2
+	return q
+
+
+## O pé cabe em `q` (o tornozelo) sem entrar num sólido? Só os corpos do mundo (prédios, muros, ninhos e pedras);
+## o chão não conta.
+func _livre(q: Vector3) -> bool:
+	if not is_inside_tree():
+		return true
+	var quadro := Engine.get_physics_frames()
+	if quadro != _livres_quadro:
+		_livres.clear()
+		_livres_quadro = quadro
+	var chave := Vector3i(roundi(q.x * 10.0), roundi(q.y * 10.0), roundi(q.z * 10.0))
+	if _livres.has(chave):
+		return _livres[chave]
+	if _consulta == null:
+		_consulta = PhysicsShapeQueryParameters3D.new()
+		var esfera := SphereShape3D.new()
+		esfera.radius = 0.32
+		_consulta.shape = esfera
+		_consulta.collision_mask = 1 | 2
+	_consulta.exclude = excluir
+	_consulta.transform = Transform3D(Basis(), q + Vector3.UP * 0.15)
+	var livre := true
+	for h in get_world_3d().direct_space_state.intersect_shape(_consulta, 6):
+		var c: Object = h.get("collider")
+		if c != null and not c.is_class("Terrain3D"):
+			livre = false
+			break
+	_livres[chave] = livre
+	return livre
 
 
 func _passadas(delta: float) -> void:
@@ -402,7 +479,37 @@ func _corpo(delta: float) -> void:
 	casco.basis = casco.basis.slerp(alvo, k).orthonormalized()
 	# ancorado, o cerco já está embaixo: agachar (para o robô entrar ou sair) não desce mais nada
 	var desce := maxf(AGACHA * smoothstep(0.0, 1.0, _agacha), ANCORA_DESCE * smoothstep(0.0, 1.0, _ancora))
-	casco.position.y = lerpf(casco.position.y, casco_y - 0.05 * afunda - desce, k)
+	# a pancada vai por cima, sem o amortecido (que comeria a batida)
+	var py := _altura_pancada(delta)
+	casco.position.y = lerpf(casco.position.y - _pancada_y, casco_y - 0.05 * afunda - desce, k) + py
+	_pancada_y = py
+
+
+## A pancada (doc §67): o casco sobe `PANCADA_ALTO`, desce batendo até `PANCADA_FUNDO` abaixo do normal em
+## `PANCADA_BATE` s e volta. Quem dá o dano é a `Pilotagem`, na hora da batida.
+func pancada() -> void:
+	_pancada_t = 0.0
+
+
+## O quanto a pancada põe no casco agora. Ancorado (a barriga já no chão), ela não desce do normal.
+func _altura_pancada(delta: float) -> float:
+	if _pancada_t < 0.0:
+		return 0.0
+	_pancada_t += delta
+	var t := _pancada_t
+	var y := 0.0
+	if t < PANCADA_SOBE:
+		y = PANCADA_ALTO * smoothstep(0.0, 1.0, t / PANCADA_SOBE)
+	elif t < PANCADA_BATE:
+		var f := (t - PANCADA_SOBE) / (PANCADA_BATE - PANCADA_SOBE)
+		y = lerpf(PANCADA_ALTO, -PANCADA_FUNDO, f * f)  # cai acelerando
+	elif t < PANCADA_FIM:
+		y = lerpf(-PANCADA_FUNDO, 0.0, smoothstep(0.0, 1.0, (t - PANCADA_BATE) / (PANCADA_FIM - PANCADA_BATE)))
+	else:
+		_pancada_t = -1.0
+	if _ancora > 0.01:
+		y = maxf(y, 0.0)
+	return y
 
 
 ## Os pés já estão onde o descanso de agora (de pé ou ancorado) manda?
@@ -458,7 +565,8 @@ func mirar(rumo: float, pitch: float) -> void:
 
 # ---------------------------------------------------------------- as armas e o estrago (doc §50)
 
-## A boca do cano `k` (0 a esquerda, 1 a direita), no mundo: no eixo dos seis canos, que giram em volta dele.
+## A boca da metralhadora `k` (no andador, 0 a esquerda e 1 a direita; no cerco, só a 0), no mundo: no eixo dos
+## seis canos, que giram em volta dele.
 func ponta(k: int) -> Vector3:
 	return canos[k].to_global(Vector3(0, 0, -PONTA_CANO))
 

@@ -277,6 +277,39 @@ static func estouro(pai: Node, onde: Vector3, raio: float) -> void:
 	tl.tween_callback(luz.queue_free)
 
 
+## A pancada de uma máquina no chão (doc §67): a poeira que corre em roda rente ao chão, os torrões que saltam,
+## o anel de choque que abre até `raio` e a marca no chão. Sem fogo: é a batida das patas.
+static func onda_poeira(pai: Node, onde: Vector3, raio: float) -> void:
+	if pai == null or not pai.is_inside_tree() or not onde.is_finite():
+		return
+	_contar("onda_poeira")
+	_leva(pai, onde + Vector3(0, 0.35, 0), "smoke_10", Color(0.62, 0.57, 0.5, 0.75), false, 22, 1.5, raio * 0.5, Vector2(raio * 1.8, raio * 3.0), Vector3(0, 0.4, 0), 86.0, 2.2)
+	_leva(pai, onde + Vector3(0, 0.6, 0), "smoke_02", Color(0.55, 0.5, 0.45, 0.6), false, 8, 2.2, raio * 0.6, Vector2(0.5, 1.6), Vector3(0, 0.8, 0), 70.0, 2.4)
+	_leva(pai, onde + Vector3(0, 0.2, 0), "dirt_02", Color(0.34, 0.27, 0.19), false, 18, 1.0, 0.35, Vector2(4.0, 9.0), Vector3(0, -20.0, 0), 70.0, 0.8)
+	for dados in [["circle_02", Color(0.9, 0.85, 0.75, 0.8), true, 0.35, raio * 2.2], ["scorch_01", Color(0.1, 0.09, 0.07, 0.45), false, 0.7, raio * 1.6]]:
+		var chao := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		q.orientation = PlaneMesh.FACE_Y
+		chao.mesh = q
+		var m := mat(dados[0], dados[1], dados[2], false).duplicate() as StandardMaterial3D
+		chao.material_override = m
+		chao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chao.top_level = true
+		chao.position = onde + Vector3(0, 0.12 if dados[2] else 0.06, 0)
+		chao.scale = Vector3.ONE * float(dados[4]) * (0.2 if dados[2] else 1.0)
+		pai.add_child(chao)
+		var tw := chao.create_tween()
+		tw.set_parallel(true)
+		if dados[2]:
+			tw.tween_property(chao, "scale", Vector3.ONE * float(dados[4]), float(dados[3])).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			tw.tween_property(m, "albedo_color:a", 0.0, float(dados[3]))
+		else:
+			tw.tween_property(m, "albedo_color:a", 0.0, 5.0).set_delay(1.5)
+		tw.set_parallel(false)
+		tw.tween_callback(chao.queue_free)
+
+
 ## O rastro do golpe de espada: um arco de luz deitado na frente do robô, que varre de um lado ao outro e some.
 static func arco_espada(pai: Node, onde: Vector3, frente: Vector3, lado: float, raio: float, cor: Color) -> void:
 	if pai == null or not pai.is_inside_tree() or frente.length() < 0.01:

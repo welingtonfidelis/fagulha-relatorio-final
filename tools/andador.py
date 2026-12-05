@@ -18,6 +18,8 @@
 #         Canos_E, Canos_D os seis canos, que giram no eixo
 #       Foguetes_E, _D     as caixas de foguetes
 #       Canhao             o cerco: o canhão (sobe e desce em volta do munhão)
+#       Arma_D             o cerco: a metralhadora do lado direito (sobe e desce; doc §67)
+#         Canos_D          os seis canos dela
 #     Morteiros            o cerco: o caixote dos seis morteiros (levanta em volta da dobradiça de trás)
 #     Quadril_XX           gira a pata em volta do eixo vertical (XX: FE, FD, ME, MD, TE, TD: frente/meio/trás,
 #                          esquerda/direita)
@@ -379,6 +381,7 @@ def fazer_porta_r1(pp):
 # munhão) e o caixote dos seis morteiros no teto de trás (levanta ancorado).
 CANHAO_P = TORRE + V(0, 0.27, -0.78)  # o munhão do canhão (sobe e desce em volta dele)
 MORT_P = V(0, YT + 0.06, 1.62) if TIPO == "cerco" else None  # a dobradiça dos morteiros (levantam em volta dela)
+METRALHA_P = TORRE + V(0.82, 0.36, -0.37)  # o cerco: o pivô da metralhadora, no lado direito da torre (doc §67)
 
 
 def fazer_casco(pc):
@@ -671,24 +674,36 @@ def fazer_torre(pt):
         caixa(pt, V(x, 2.5, 0.785), V(0.05, 0.34, 0.27), METAL, 0.008)
 
 
-def fazer_arma(pa, s):
-    x = s * 0.3
-    cilindro(pa, V(x, 2.5, -0.78), V(x, 2.5, -1.06), 0.15, ESCURO, 24, 0.015)
-    cilindro(pa, V(x, 2.5, -0.99), V(x, 2.5, -1.03), 0.158, LARANJA, 24)
-    caixa(pa, V(s * 0.47, 2.46, -0.88), V(0.12, 0.18, 0.28), METAL, 0.02)
-    cilindro(pa, V(x, 2.5, -1.06), V(x, 2.5, -1.08), 0.11, METAL, 20)
+def fazer_arma(pa, s, c=None):
+    """O corpo da metralhadora de seis canos em volta do pivô `c` (no andador, V(s * 0.3, 2.5, -0.9)); `s` diz o
+    lado de fora, onde fica a caixa da fita."""
+    c = V(s * 0.3, 2.5, -0.9) if c is None else c
+    cilindro(pa, c + V(0, 0, 0.12), c + V(0, 0, -0.16), 0.15, ESCURO, 24, 0.015)
+    cilindro(pa, c + V(0, 0, -0.09), c + V(0, 0, -0.13), 0.158, LARANJA, 24)
+    caixa(pa, c + V(s * 0.17, -0.04, 0.02), V(0.12, 0.18, 0.28), METAL, 0.02)
+    cilindro(pa, c + V(0, 0, -0.16), c + V(0, 0, -0.18), 0.11, METAL, 20)
 
 
-def fazer_canos(pc, s):
-    x = s * 0.3
+def fazer_canos(pc, s, c=None):
+    """Os seis canos, a partir do pivô `c` deles (no andador, V(s * 0.3, 2.5, -1.07)), girando no eixo z."""
+    c = V(s * 0.3, 2.5, -1.07) if c is None else c
     for i in range(6):
         a = R(60 * i)
-        o = V(x + math.cos(a) * 0.085, 2.5 + math.sin(a) * 0.085, 0)
-        cilindro(pc, o + V(0, 0, -1.07), o + V(0, 0, -1.62), 0.028, METAL, 10)
-    cilindro(pc, V(x, 2.5, -1.07), V(x, 2.5, -1.6), 0.03, ESCURO, 10)
-    for z in (-1.22, -1.5):
-        cilindro(pc, V(x, 2.5, z), V(x, 2.5, z - 0.04), 0.125, ESCURO, 20, 0.006)
-    cilindro(pc, V(x, 2.5, -1.58), V(x, 2.5, -1.63), 0.12, ESCURO, 20, 0.006)
+        o = c + V(math.cos(a) * 0.085, math.sin(a) * 0.085, 0)
+        cilindro(pc, o, o + V(0, 0, -0.55), 0.028, METAL, 10)
+    cilindro(pc, c, c + V(0, 0, -0.53), 0.03, ESCURO, 10)
+    for z in (-0.15, -0.43):
+        cilindro(pc, c + V(0, 0, z), c + V(0, 0, z - 0.04), 0.125, ESCURO, 20, 0.006)
+    cilindro(pc, c + V(0, 0, -0.51), c + V(0, 0, -0.56), 0.12, ESCURO, 20, 0.006)
+
+
+def fazer_suporte_metralha(pt, c):
+    """O cerco (doc §67): o suporte da metralhadora no lado direito da torre, com o munhão em que ela sobe e desce
+    e a caixa da fita encostada atrás."""
+    caixa(pt, V(0.6, c.y, c.z + 0.02), V(0.08, 0.26, 0.34), ESCURO, 0.02)
+    cilindro(pt, V(0.56, c.y, c.z), V(0.66, c.y, c.z), 0.075, METAL, 16, 0.008)
+    caixa(pt, V(0.7, c.y - 0.1, c.z + 0.36), V(0.16, 0.2, 0.32), METAL, 0.02, painel=0.015, area=0.02)
+    caixa(pt, V(0.7, c.y - 0.1, c.z + 0.36), V(0.165, 0.04, 0.33), LARANJA, 0.01)
 
 
 def fazer_foguetes(pf, s):
@@ -775,7 +790,13 @@ def construir():
         fazer_canhao(canhao)
         mort = Peca("Morteiros", MORT_P, casco)
         fazer_morteiros(mort)
-        pecas += [porta, canhao, mort]
+        # a metralhadora (doc §67): uma só, igual às do andador, no lado direito da torre
+        fazer_suporte_metralha(torre, METRALHA_P)
+        arma = Peca("Arma_D", METRALHA_P, torre)
+        fazer_arma(arma, 1, METRALHA_P)
+        canos = Peca("Canos_D", METRALHA_P + V(0, 0, -0.17), arma)
+        fazer_canos(canos, 1, METRALHA_P + V(0, 0, -0.17))
+        pecas += [porta, canhao, mort, arma, canos]
     for nome, sx, zq, ang in quadris():
         H, J, K, A, d, lado = pata(sx, zq, ang)
         q = Peca("Quadril_" + nome, H, casco)

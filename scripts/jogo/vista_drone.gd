@@ -1129,19 +1129,13 @@ class PainelDrone:
 		if conserta:
 			var b := vista.base
 			var falta_c := b.custo_conserto()
-			var feridos := 0
-			for p in b.predios:
-				if is_instance_valid(p) and p.custo_conserto() > 0:
-					feridos += 1
 			var clique := "clique (ou F)" if vista.usando_mouse and not Botoes.controle else "✕ (ou ↑)"
 			if b.consertando:
-				var onde := b.conserto_alvo.nome().to_lower() if is_instance_valid(b.conserto_alvo) else "indo ao próximo"
+				var onde := b.conserto_alvo.nome().to_lower() if is_instance_valid(b.conserto_alvo) else (b.conserto_maquina.nome if is_instance_valid(b.conserto_maquina) else "indo ao próximo")
 				numeros = "consertando: %s · gastou %d · faltam %d de metal" % [onde, b.conserto_gasto, falta_c]
 				acao = "%s: o drone para o conserto" % clique.replace(" (ou F)", "").replace(" (ou ↑)", "")
 			elif falta_c > 0:
-				var m := b.modulo
-				var mod := "módulo %d%% · " % roundi(m.vida / m.vida_max * 100.0) if is_instance_valid(m) and m.custo_conserto() > 0 else ""
-				numeros = "%s%d prédio%s ferido%s · uns %d de metal (há %d)" % [mod, feridos, "" if feridos == 1 else "s", "" if feridos == 1 else "s", falta_c, vista.partida.metal]
+				numeros = "%s · uns %d de metal (há %d)" % [b.resumo_estragos(), falta_c, vista.partida.metal]
 				if vista.partida.metal <= 0:
 					aviso = "sem metal"
 				else:

@@ -10,6 +10,9 @@
   estudo que se perdeu (`estudo_perdido`);
 - e, do pedido seguinte (doc §52), a munição que o módulo repõe (`municao_repor`): uma granada entrando no
   lançador, o clique do engate e um tranco de metal.
+- e, da Etapa 4 fechada (doc §66), as máquinas: o motor (`maquina_motor_loop`, 2 s, um laço), o giro da torre
+  (`torre_giro_loop`, 1 s, um laço; também o guindaste do hangar, mais grave), o canhão do cerco (`cerco_canhao`),
+  o morteiro saindo do tubo (`morteiro_tubo`) e a âncora (`ancora`: o chiado hidráulico e as garras cravando).
 
 Grava em assets/sons/ (WAV mono, 16 bits). Os laços fecham sem emenda: o rabo do fim volta somado no começo.
 
@@ -574,6 +577,109 @@ def municao_repor():
     return saturar(s, 1.4)
 
 
+# ---------------------------------------------------------------- as máquinas (doc §66)
+
+def maquina_motor_loop():
+    """O motor de uma máquina de seis patas: um ronco elétrico grave (o 55 Hz e os harmônicos num passa-baixa que
+    respira), o assobio fino dos servos e um rumor de ruído embaixo."""
+    rnd = random.Random(661)
+    dur = 2.0
+    laco = int(dur * TAXA)
+    n = laco + int(0.25 * TAXA)
+    s = [0.0] * n
+    fase = 0.0
+    for i in range(n):
+        t = i / TAXA
+        f = 55.0 * (1.0 + 0.01 * math.sin(TAU * 0.5 * t))
+        fase += TAU * f / TAXA
+        serra = sum(math.sin(k * fase) / k for k in range(1, 9))
+        s[i] = serra * (0.75 + 0.25 * math.sin(TAU * 2.0 * t) ** 2)
+    s = passa_baixa(s, 420.0)
+    fs = 0.0
+    for i in range(n):
+        t = i / TAXA
+        fs += TAU * (760.0 + 18.0 * math.sin(TAU * 1.0 * t)) / TAXA
+        s[i] += math.sin(fs) * 0.05 + math.sin(2.0 * fs) * 0.015
+    rumor = passa_baixa(ruido(n, rnd), 160.0)
+    for i in range(n):
+        s[i] += rumor[i] * 2.2
+    return emendar(saturar(s, 1.3), laco)
+
+
+def torre_giro_loop():
+    """A torre girando: o assobio do servo (um tom com o terceiro harmônico) e o tique miúdo das engrenagens."""
+    rnd = random.Random(662)
+    dur = 1.0
+    laco = int(dur * TAXA)
+    n = laco + int(0.15 * TAXA)
+    s = [0.0] * n
+    fase = 0.0
+    for i in range(n):
+        t = i / TAXA
+        fase += TAU * (520.0 + 6.0 * math.sin(TAU * 3.0 * t)) / TAXA
+        s[i] = math.sin(fase) * 0.4 + math.sin(3.0 * fase) * 0.12 + math.sin(0.5 * fase) * 0.18
+    dente = 1.0 / 48.0  # os dentes da engrenagem passando
+    k = 0
+    while k * dente < dur + 0.15:
+        somar(s, ressoa(ruido(int(0.004 * TAXA), rnd), 2400.0, 4.0), int(k * dente * TAXA), 0.35)
+        k += 1
+    return emendar(passa_baixa(s, 3800.0), laco)
+
+
+def cerco_canhao():
+    """O canhão do cerco: o estalo seco da boca, o estrondo grave que empurra o ar, o coice do cano voltando com
+    um tranco de metal e o eco longo lá fora."""
+    rnd = random.Random(663)
+    s = vazio(1.9)
+    estalo = passa_alta(ruido(int(0.03 * TAXA), rnd), 1200.0)
+    somar(s, [c * math.exp(-i / TAXA / 0.006) for i, c in enumerate(estalo)], 0, 1.2)
+    estrondo = passa_baixa(ruido(int(0.9 * TAXA), rnd), 220.0)
+    somar(s, [c * math.exp(-i / TAXA / 0.22) for i, c in enumerate(estrondo)], 0, 6.0)
+    fase = 0.0
+    m = int(0.8 * TAXA)
+    grave = []
+    for i in range(m):
+        t = i / TAXA
+        fase += TAU * (62.0 - 24.0 * min(1.0, t / 0.4)) / TAXA
+        grave.append(math.sin(fase) * math.exp(-t / 0.28))
+    somar(s, grave, 0, 1.3)
+    somar(s, ping(230.0, 0.3, 0.06), int(0.12 * TAXA), 0.45)  # o coice: o cano batendo no fim do curso
+    somar(s, ping(910.0, 0.15, 0.025), int(0.12 * TAXA), 0.22)
+    s = eco(s, 0.21, 0.32, 3)
+    return saturar(s, 1.6)
+
+
+def morteiro_tubo():
+    """Um morteiro saindo do tubo: o estampido oco (o tubo ressoando) e o sopro que sobe."""
+    rnd = random.Random(664)
+    s = vazio(0.75)
+    oco = ressoa(ruido(int(0.12 * TAXA), rnd), 170.0, 5.0)
+    somar(s, [c * math.exp(-i / TAXA / 0.05) for i, c in enumerate(oco)], 0, 3.0)
+    somar(s, ping(120.0, 0.25, 0.07), 0, 0.6)
+    sopro = ruido(int(0.6 * TAXA), rnd)
+    sobe = []
+    for i, c in enumerate(sopro):
+        x = i / len(sopro)
+        sobe.append(c * math.sin(math.pi * x) ** 2 * 0.5)
+    somar(s, ressoa(sobe, 1100.0, 1.2), int(0.04 * TAXA), 0.6)
+    return saturar(s, 1.3)
+
+
+def ancora():
+    """O cerco ancorando: o chiado da hidráulica descendo, as seis garras cravando no chão (dois baques graves) e o
+    tranco do casco assentando."""
+    rnd = random.Random(665)
+    s = vazio(1.6)
+    chiado = passa_alta(ruido(int(0.9 * TAXA), rnd), 2200.0)
+    somar(s, [c * min(1.0, i / (0.05 * TAXA)) * (1.0 - i / len(chiado)) ** 1.5 for i, c in enumerate(chiado)], 0, 0.22)
+    for t0, g in ((0.62, 1.0), (0.78, 0.8), (1.2, 1.2)):
+        baque = passa_baixa(ruido(int(0.2 * TAXA), rnd), 300.0)
+        somar(s, [c * math.exp(-i / TAXA / 0.05) for i, c in enumerate(baque)], int(t0 * TAXA), 2.2 * g)
+        somar(s, ping(85.0, 0.3, 0.08), int(t0 * TAXA), 0.5 * g)
+        somar(s, ping(410.0, 0.12, 0.03), int(t0 * TAXA), 0.15 * g)
+    return saturar(s, 1.5)
+
+
 SONS = {
     "metralha_1": lambda: metralha(1), "metralha_2": lambda: metralha(2), "metralha_3": lambda: metralha(3),
     "capsula_1": lambda: capsula(11), "capsula_2": lambda: capsula(12), "capsula_3": lambda: capsula(13),
@@ -585,6 +691,8 @@ SONS = {
     "carne_1": lambda: carne(51), "carne_2": lambda: carne(52), "carne_3": lambda: carne(53), "carne_4": lambda: carne(54),
     "enxame_loop": enxame_loop, "zumbido_loop": zumbido_loop,
     "estudo_loop": estudo_loop, "estudo_perdido": estudo_perdido, "municao_repor": municao_repor,
+    "maquina_motor_loop": maquina_motor_loop, "torre_giro_loop": torre_giro_loop, "cerco_canhao": cerco_canhao,
+    "morteiro_tubo": morteiro_tubo, "ancora": ancora,
 }
 MUSICAS = {"musica_calma": musica_calma, "musica_horda": musica_horda}
 

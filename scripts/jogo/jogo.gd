@@ -26,6 +26,7 @@ extends CenaRobo
 ##   godot --path . -- --foto-pilotado            o andador pilotado, atirando e ejetando (doc §50): pilotado_*.png
 ##   godot --headless --path . -- --sonda-horda --bioma=… --semente=…   quem para atrás da horda (lista da §53.4)
 ##   godot --path . -- --foto-cerco               o cerco pilotado: canhão, ancorado e morteiros (doc §61): cerco_*.png
+##   godot --path . -- --foto-hangar              os guindastes, a sucata e o drone soldando (doc §66): hangar_*.png
 ##   godot --path . -- --foto-tropa               os cinco robôs da tropa em fila e de perto (`FotoTropa`): tropa_*.png
 ##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
@@ -46,6 +47,7 @@ var terminal: Terminal
 var tropa: Tropa
 var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
 var cerco: Pilotagem  # o tanque de cerco, na vaga do outro lado do módulo (doc §61)
+var hangar: Hangar  # os guindastes do módulo sobre as duas vagas (doc §66)
 var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
 var repondo := ""  # o lançador que o módulo está enchendo agora ("" nenhum; a tela mostra, doc §52)
 var repondo_sem_metal := false
@@ -85,7 +87,7 @@ func _ready() -> void:
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
 	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -153,6 +155,11 @@ func _ready() -> void:
 	cerco.name = "PilotagemCerco"
 	add_child(cerco)
 	cerco.montar(self, "cerco")
+	base.maquinas = maquinas()
+	hangar = Hangar.new()
+	hangar.name = "Hangar"
+	add_child(hangar)
+	hangar.montar(self)
 	_sirene = AudioStreamPlayer.new()
 	_sirene.stream = Som.stream("sirene")
 	_sirene.volume_db = -4.0
@@ -234,6 +241,10 @@ func _ready() -> void:
 		var fc := TesteAndador.new()
 		add_child(fc)
 		fc.fotografar_cerco(self)
+	elif "--foto-hangar" in args:
+		var fh := TesteAndador.new()
+		add_child(fh)
+		fh.fotografar_hangar(self)
 	elif "--foto-etapa3" in args:
 		var ft3 := TesteTropa.new()
 		add_child(ft3)
@@ -507,8 +518,11 @@ func _ao_mudar(fase: int) -> void:
 	match fase:
 		Partida.Fase.CALMA:
 			# o começo de cada calma é o ponto de volta da derrota (doc §16; sem save em disco na Etapa 1)
+			var maqs := {}
+			for m in maquinas():
+				maqs[m.tipo] = m.retrato()
 			_retrato = {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato(),
-				"ninhos": ninhos.retrato(), "tropa": tropa.retrato()}
+				"ninhos": ninhos.retrato(), "tropa": tropa.retrato(), "maquinas": maqs}
 			if _salvo.is_empty():  # (com Continuar, a primeira calma ainda é a da partida nova; ela grava ao voltar)
 				Salvo.gravar(TerrenoTeste.mundo(), _retrato, partida.ciclo, partida.estagio, tempo_jogo)
 			if partida.ciclo > 0 and partida.horda_total > 0:
@@ -519,8 +533,9 @@ func _ao_mudar(fase: int) -> void:
 				var n := tropa.comecar_mutirao()
 				if n > 0:
 					hud_jogo.noticia("%s saiu consertando a base" % ("o reparador" if n == 1 else "%d reparadores" % n),
-						"uns %d de metal" % base.custo_conserto())
-				elif not base.consertando:
+						"uns %d de metal" % base.custo_predios())
+				# as máquinas feridas fora da vaga (e a sucata) ficam com o drone (doc §66)
+				if not base.consertando and (n == 0 or not base.maquinas_feridas().is_empty()):
 					pergunta_conserto = Num.PERGUNTA_CONSERTO
 		Partida.Fase.AVISO:
 			_sirene_meio = false
@@ -603,10 +618,12 @@ func _restaurar(r: Dictionary) -> void:
 	base.restaurar(r["base"])
 	tropa.restaurar(r.get("tropa", {}))
 	ninhos.restaurar(r.get("ninhos", []))
+	# as máquinas antes da partida: a calma que ela chama tira o retrato de novo, com elas já como eram
+	var maqs: Dictionary = r.get("maquinas", {})
+	for m in maquinas():
+		m.restaurar(maqs.get(m.tipo, {}))
 	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)
 	planeta.atualizar(partida.pesquisa.lugares)
-	for m in maquinas():
-		m.restaurar()
 	morto = true
 	morto_t = 0.0
 	_corpo_novo()

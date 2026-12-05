@@ -271,6 +271,19 @@ const CERCO_MORTEIRO_ESPERA := 0.25  # s entre um tubo e o próximo
 const CERCO_MORTEIRO_RECARGA := 8.0  # s para os seis tubos encherem de novo, depois de esvaziar
 const CERCO_MORTEIRO_REPOE_APOS := 3.0  # s sem atirar para os tubos pela metade começarem a encher
 const CERCO_MORTEIRO_REPOE := 1.3  # s por morteiro, enchendo aos poucos
+const CERCO_CADENCIA := 7.0  # balas por segundo da metralhadora do cerco (doc §67): uma só, a metade do andador
+
+# ---- o hangar, a sucata e o conserto das máquinas (doc §66). Escolhas para o usuário confirmar jogando.
+const HANGAR_RAIO := 2.0  # m da vaga: a máquina parada ali está no hangar (o guindaste conserta e a munição enche)
+const HANGAR_CONSERTA := 80.0  # vida por segundo que o guindaste devolve (o andador inteiro em 10 s)
+const SUCATA_CONSERTO := 5.0  # a sucata custa 5 vezes o conserto por ponto de vida (o andador 80 de metal, o cerco 120)
+const SUCATA_SOLDA := 0.25  # e solda a um quarto do ritmo (pelo drone, o andador leva 20 s e o cerco 30 s)
+
+# ---- a pancada das máquinas (□ / X, doc §67): o casco sobe e bate as patas no chão, em roda
+const MAQUINA_PANCADA_ESPERA := 8.0  # s entre uma e outra
+const MAQUINA_PANCADA_DANO := 12.0  # o corredor tem 8: os pequenos morrem; os grandes voam para fora, tontos
+const MAQUINA_PANCADA_FOLGA := 1.3  # m além dos pés que a onda ainda pega
+const MAQUINA_PANCADA_FORCA := 12.0  # m/s com que joga para fora quem sobrou (mais forte perto do meio)
 
 
 ## O tamanho da horda no ciclo `c` (0 é a primeira) no `estagio` (1 ou 2), com a `pressao` do barulho da

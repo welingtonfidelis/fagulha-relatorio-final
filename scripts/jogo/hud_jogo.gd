@@ -243,7 +243,7 @@ func _modulo() -> void:
 	# quem está consertando a base (doc §51)
 	var y := 78.0
 	if base.consertando:
-		var onde := base.conserto_alvo.nome().to_lower() if is_instance_valid(base.conserto_alvo) else "a caminho"
+		var onde := base.conserto_alvo.nome().to_lower() if is_instance_valid(base.conserto_alvo) else (base.conserto_maquina.nome if is_instance_valid(base.conserto_maquina) else "a caminho")
 		_texto(Vector2(size.x - 24.0, y), "drone consertando: %s · faltam %d de metal" % [onde, base.custo_conserto()], 13, AZUL, false, true)
 		y += 17.0
 	var tropa: Tropa = jogo.get("tropa")
@@ -257,20 +257,13 @@ func _pergunta_conserto() -> void:
 	if j.pergunta_conserto <= 0.0 or j.pilotando():
 		return
 	var b := j.base
-	var feridos := 0
-	for p in b.predios:
-		if is_instance_valid(p) and p.custo_conserto() > 0:
-			feridos += 1
 	var c := Vector2(size.x * 0.5, size.y * 0.58)
-	var r := Rect2(c - Vector2(250, 44), Vector2(500, 118))
+	var r := Rect2(c - Vector2(290, 44), Vector2(580, 118))
 	var a := clampf(j.pergunta_conserto / 0.6, 0.0, 1.0)
 	draw_rect(r, Color(0.02, 0.04, 0.06, 0.72 * a))
 	draw_rect(r, Color(AZUL, 0.5 * a), false, 1.5)
 	_texto(c + Vector2(0, -18), "A BASE TEM ESTRAGOS", 18, Color(LARANJA, a), true)
-	var m := b.modulo
-	var mod := "módulo %d%% · " % roundi(m.vida / m.vida_max * 100.0) if is_instance_valid(m) and m.custo_conserto() > 0 else ""
-	_texto(c + Vector2(0, 2), "%s%d prédio%s ferido%s · uns %d de metal (há %d)" % [mod, feridos, "" if feridos == 1 else "s", "" if feridos == 1 else "s",
-		b.custo_conserto(), j.partida.metal], 14, Color(1, 1, 1, 0.85 * a), true)
+	_texto(c + Vector2(0, 2), "%s · uns %d de metal (há %d)" % [b.resumo_estragos(), b.custo_conserto(), j.partida.metal], 14, Color(1, 1, 1, 0.85 * a), true)
 	_botoes(c.x, c.y + 30.0, "{agir} mandar o drone consertar tudo", 17, Color(1, 1, 1, 0.95 * a))
 	_botoes(c.x, c.y + 54.0, "ou depois, a qualquer hora: {drone} visão do drone, carta Consertar", 13, Color(0.75, 0.9, 1.0, 0.8 * a))
 	var f := clampf(j.pergunta_conserto / Num.PERGUNTA_CONSERTO, 0.0, 1.0)
@@ -313,6 +306,7 @@ func _andador() -> void:
 	if q < 0.3 and fmod(_t, 0.6) < 0.3:
 		cor = cor.darkened(0.4)
 	draw_rect(Rect2(r.position, Vector2(larg * q, r.size.y)), cor)
+	_pancada(p, Vector2(24.0 + larg + 18.0, size.y - 66.0))
 	if p.tipo == "cerco":
 		_cerco(p)
 		return
@@ -329,7 +323,21 @@ func _andador() -> void:
 		draw_rect(ret, LARANJA if tem else Color(1, 1, 1, 0.12))
 	var t := "recarregando" if p.recarga > 0.0 else "foguetes"
 	_texto(Vector2(fx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} metralhadora   {mirar} foguetes   {agir} sair", 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} metralhadora   {granada} foguetes   {agir} sair", 14, Color(1, 1, 1, 0.75))
+
+
+## A pancada (doc §67), ao lado da vida: a barra enche até a próxima; cheia, o botão aparece.
+func _pancada(p: Pilotagem, em: Vector2) -> void:
+	var w := 56.0
+	var rp := Rect2(em + Vector2(0, 5.0), Vector2(w, 6.0))
+	draw_rect(rp.grow(1.0), SOMBRA)
+	var pronta := p.pancada_espera <= 0.0
+	var qp := 1.0 - clampf(p.pancada_espera / Num.MAQUINA_PANCADA_ESPERA, 0.0, 1.0)
+	draw_rect(Rect2(rp.position, Vector2(w * qp, rp.size.y)), Color(0.95, 0.85, 0.6) if pronta else Color(1, 1, 1, 0.35))
+	if pronta:
+		Botoes.desenhar(self, _fonte, em + Vector2(w + 7.0, 12.0), "{espada} pancada", 14, Color(1, 1, 1, 0.8))
+	else:
+		_texto(em + Vector2(w + 7.0, 12.0), "pancada", 14, Color(1, 1, 1, 0.45))
 
 
 ## As armas do cerco (doc §61): o canhão (a barra enche até o próximo tiro) e os seis morteiros, que só saem
@@ -362,7 +370,7 @@ func _cerco(p: Pilotagem) -> void:
 		t = "ancorando…" if p.andador.ancora > 0.5 else "ancore para os morteiros"
 	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75) if ancorado or p.andador.ancora > 0.5 else Color(1, 0.85, 0.6, 0.8))
 	var ancora := "desancorar" if p.andador.ancora > 0.5 else "ancorar"
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} canhão   {mirar} morteiros   {pular} %s   {agir} sair" % ancora, 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} canhão   {mirar} metralhadora   {granada} morteiros   {pular} %s   {agir} sair" % ancora, 14, Color(1, 1, 1, 0.75))
 
 
 ## Saltadores grudados no robô: o aviso de que a esquiva os joga longe (doc §12.1).
@@ -497,6 +505,20 @@ func _bussola(partida: Partida) -> void:
 					_seta_da_ponta(cx, ym, signf(off), cor_n)
 				continue
 			_icone_ninho(Vector2(cx + off * escala, ym + 1.0), cor_n)
+	# as máquinas fora da vaga, e a sucata (doc §66)
+	for mq: Pilotagem in j.maquinas():
+		if mq.dentro() or (mq.na_vaga() and not mq.destruido):
+			continue
+		var pq := mq.andador.global_position
+		if Vector2(pq.x - eu.x, pq.z - eu.z).length() < 12.0:
+			continue
+		var cor_q := Color(LARANJA, 0.55 + 0.45 * sin(_t * TAU)) if mq.destruido else CASA
+		var off_q := _rumo_de(pq, eu, rumo)
+		if absf(off_q) > BUSSOLA_MEIA:
+			if mq.destruido:
+				_seta_da_ponta(cx, ym, signf(off_q), cor_q)
+			continue
+		_icone_maquina(Vector2(cx + off_q * escala, ym), cor_q)
 	# as hordas
 	if partida.fase == Partida.Fase.AVISO:
 		var off := _rumo_de(partida.saida(), eu, rumo)
@@ -550,6 +572,14 @@ func _icone_inseto(c: Vector2, k: float, cor: Color) -> void:
 			draw_line(c + Vector2(s * 2.0 * k, y), c + Vector2(s * 7.0 * k, y + (i - 1) * 2.4 * k - 1.5 * k), cor, 1.6, true)
 	draw_circle(c + Vector2(0, -3.2 * k), 2.6 * k, cor)
 	draw_circle(c + Vector2(0, 2.0 * k), 3.6 * k, cor)
+
+
+## A máquina da bússola: o casco e três patas embaixo.
+func _icone_maquina(c: Vector2, cor: Color) -> void:
+	draw_rect(Rect2(c + Vector2(-7.0, -6.0), Vector2(14.0, 6.0)), cor)
+	for i in 3:
+		var x := c.x - 5.0 + i * 5.0
+		draw_line(Vector2(x, c.y), Vector2(x + (i - 1) * 2.0, c.y + 7.0), cor, 1.6, true)
 
 
 ## O ninho da bússola: um monte com a boca escura.
@@ -634,6 +664,19 @@ func _convites() -> void:
 		y += 28.0
 	if j.pilotando():
 		return
+	# as máquinas perto: o conserto no hangar e a sucata (doc §66)
+	for mq: Pilotagem in j.maquinas():
+		if mq.distancia_robo() > 9.0:
+			continue
+		if mq.pede_guindaste:
+			_texto(Vector2(size.x * 0.5, y), "hangar: o guindaste conserta o %s · %d%%" % [mq.nome, roundi(mq.vida / mq.vida_max * 100.0)], 15, VERDE, true)
+		elif mq.hangar_sem_metal:
+			_texto(Vector2(size.x * 0.5, y), "hangar: falta metal para consertar o %s (guarda %d para um corpo novo)" % [mq.nome, Montagem.corpo_custo()], 15, LARANJA, true)
+		elif mq.destruido:
+			_botoes(size.x * 0.5, y, "%s: sucata · o drone conserta: {drone} visão do drone, carta Consertar (uns %d de metal)" % [mq.nome, mq.custo_conserto()], 15, LARANJA)
+		else:
+			continue
+		y += 24.0
 	if j.perto_uso:
 		var nomes := {"antena": "usar a antena", "forja": "usar a Forja", "cilindro": "entrar no cilindro"}
 		_botoes(size.x * 0.5, y, "{agir} " + String(nomes.get(j.perto_uso.tipo, "usar")), 19, Color(1, 1, 1, 0.95))

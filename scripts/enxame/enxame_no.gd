@@ -256,6 +256,12 @@ func _sacudir() -> void:
 	_esquiva_antes = agora
 
 
+## O índice de `n` entre as presas mandadas ao C++ neste quadro (-1 se ele não é presa agora): o que o
+## `sacudir` e o `presos` do enxame pedem.
+func indice_presa(n: Node) -> int:
+	return _vistas.find(n)
+
+
 ## Larga todos os grudados no robô (ele morreu ou foi teleportado).
 func soltar_grudados() -> void:
 	if sim:

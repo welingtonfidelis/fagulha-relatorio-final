@@ -20,6 +20,7 @@ const GUARDAS_CICLO := 1  # mais por horda já vencida
 const GUARDAS_MAX := 14
 const GUARDA_RITMO := 3.0  # por segundo
 const EXPLOSAO := 3.0  # o que estoura (granada, míssil, morteiro, canhão, a pancada no chão) fere o ninho 3× (doc §37)
+const GOLPE_MAX := 0.5  # um golpe só tira até metade da vida: o canhão do cerco não derruba um ninho inteiro (doc §66)
 const BIOMASSA := 25
 const DADOS := 12
 const COR_BRILHO := Color(1.0, 0.38, 0.12)
@@ -180,7 +181,7 @@ func ferir(k: int, ponto: Vector3, dano: float, area: float) -> void:
 		return
 	if ponto.y < p.y - 7.0 or ponto.y > p.y + float(ALTO[n["tipo"]]) + 2.0:
 		return
-	n["vida"] = float(n["vida"]) - dano * (EXPLOSAO if area > 0.0 else 1.0)
+	n["vida"] = float(n["vida"]) - minf(dano * (EXPLOSAO if area > 0.0 else 1.0), VIDA * GOLPE_MAX)
 	n["dano_t"] = 0.25
 	if _som_t <= 0.0:
 		_som_t = 0.35

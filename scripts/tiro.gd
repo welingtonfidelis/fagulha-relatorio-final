@@ -864,7 +864,8 @@ func _granada(delta: float) -> void:
 		_esconder_arco()
 		return
 	var pode := not RodaArmas.aberta and _pode_atirar() and Arsenal.granadas > 0
-	if Input.is_action_just_pressed("granada") and not RodaArmas.aberta and Arsenal.granadas <= 0:
+	# pilotando, o R1 é dos foguetes e morteiros da máquina (doc §67): o robô não reclama da granada
+	if Input.is_action_just_pressed("granada") and not RodaArmas.aberta and Arsenal.granadas <= 0 and not armadura.travado:
 		Som.toque3d(self, "sem_municao", armadura.global_position, -4.0)
 		if hud and _aviso_amigo <= 0.0:
 			hud.avisar("Sem granadas", "sem lança-granadas" if Arsenal.granadas_max() == 0 else "o lançador está vazio")

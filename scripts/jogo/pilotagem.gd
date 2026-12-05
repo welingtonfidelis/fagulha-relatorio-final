@@ -19,9 +19,11 @@ extends Node3D
 ##   L2 / botão direito solta os morteiros, só ancorado: um tubo por vez, em arco até a mira, espalhando um pouco;
 ##   vazios, os seis tubos recarregam, e sem atirar por um instante eles voltam a encher um por vez.
 ## O enxame morde o andador enquanto ele é pilotado (ele entra nas presas, com o raio dele) e a vida é dele. △ / E
-## de novo sai pela porta; sem vida, o robô ejeta sozinho e o andador fica destruído, parado (a sucata e o
-## conserto ficam para depois). Enquanto pilota, o robô fica travado e escondido dentro dele: as armas dele não
-## atiram (todas checam `travado`) e a câmera continua seguindo ele, que vai junto com o andador.
+## de novo sai pela porta; sem vida, o robô ejeta sozinho e a máquina vira sucata onde caiu (doc §66): agachada,
+## queimada, soltando fumaça e faísca. O drone conserta a sucata ali mesmo (mais caro e mais devagar que um
+## conserto comum), e ela levanta inteira. Parada vazia na vaga dela (o hangar), o guindaste do módulo conserta o
+## que estiver ferido e a munição enche. Enquanto pilota, o robô fica travado e escondido dentro dele: as armas
+## dele não atiram (todas checam `travado`) e a câmera continua seguindo ele, que vai junto com o andador.
 
 enum Estado { FORA, ENTRANDO, DENTRO, SAINDO }
 
@@ -118,6 +120,26 @@ var _perto := Num.ANDADOR_PERTO
 var _torre_giro := Num.ANDADOR_TORRE_GIRO
 var _pontas := CASCO_PONTAS
 var _alto := CASCO_ALTO
+var consertando_hangar := false  # neste quadro, o guindaste do hangar está soldando esta máquina (doc §66)
+var pede_guindaste := false  # na vaga, ferida e com metal: o guindaste baixa (`Hangar`)
+var guindaste_pronto := false  # o `Hangar` diz quando a cabeça de solda chegou ao casco
+var hangar_sem_metal := false  # na vaga, ferida, e o metal não dá (sem gastar o de um corpo novo)
+var hangar_gasto := 0  # testes: o metal que o guindaste gastou
+var consertado_hangar := 0.0  # testes: a vida que o guindaste devolveu
+var recarregadas := 0  # testes: as vezes que a vaga encheu a munição
+var reerguidas := 0  # testes: as vezes que a sucata levantou consertada
+var _hangar_resto := 0.0
+var _faisca_t := 0.0
+var _motor: AudioStreamPlayer3D  # o ronco da máquina pilotada (doc §66)
+var _servo: AudioStreamPlayer3D  # a torre girando
+var _rumo_antes := 0.0
+var _sons_feitos := false
+var pancada_espera := 0.0  # s até a próxima pancada (□ / X, doc §67)
+var pancadas := 0  # testes
+var mortos_pancada := 0  # testes
+var jogados_pancada := 0  # testes: os que estavam em volta e voaram para fora
+var auto_pancada := false  # testes: pede uma pancada (fica pedindo até sair)
+var _pancada_t := -1.0  # s desde o começo da pancada (< 0: nenhuma)
 
 static var _malha_foguete: Mesh
 static var _malha_chama: Mesh
@@ -147,6 +169,8 @@ func montar(j: Jogo, qual := "andador") -> void:
 		andador.raio_presa = Num.ANDADOR_RAIO
 	vida = vida_max
 	add_child(andador)
+	if jogo.armadura:
+		andador.excluir = [jogo.armadura.get_rid()]
 	andador.mordido.connect(_mordido)
 	andador.pisou.connect(_pisou)
 	estacionar()
@@ -167,8 +191,9 @@ func estacionar() -> void:
 	andador.cravar()
 
 
-## Tentar de novo (`Jogo._restaurar`): o robô sai na hora, e o andador volta inteiro para a vaga.
-func restaurar() -> void:
+## Tentar de novo (`Jogo._restaurar`): o robô sai na hora, e a máquina volta como estava no retrato `r` (o da
+## calma, doc §66): onde estava, com a vida de então, ou sucata. Sem retrato (um save antigo), inteira na vaga.
+func restaurar(r: Dictionary = {}) -> void:
 	for f in _voando:
 		(f["no"] as Node3D).queue_free()
 	_voando.clear()
@@ -182,10 +207,35 @@ func restaurar() -> void:
 	morteiros = Num.CERCO_MORTEIROS
 	recarga_morteiros = 0.0
 	canhao_espera = 0.0
+	pancada_espera = 0.0
+	_pancada_t = -1.0
 	_estrago_visto = 0.0
+	_hangar_resto = 0.0
 	andador.estragar(0.0, 0.0)
+	andador.agacha = 0.0
 	_fumegar(false)
 	estacionar()
+	if r.is_empty():
+		return
+	var pos: Vector3 = r.get("pos", andador.global_position)
+	andador.global_transform = Transform3D(Basis(Vector3.UP, float(r.get("rumo", andador.rotation.y))), pos)
+	if tipo == "cerco":
+		andador.ancora = float(r.get("ancora", 0.0))
+	andador.cravar()
+	vida = clampf(float(r.get("vida", vida_max)), 0.0, vida_max)
+	if bool(r.get("destruido", false)):
+		vida = minf(vida, vida_max - 1.0)
+		_virar_sucata()
+	elif ferida():
+		_estrago_visto = 0.85 * (1.0 - vida / vida_max)
+		andador.estragar(_estrago_visto)
+		_fumegar(vida < vida_max * 0.3)
+
+
+## A máquina para o retrato da calma (doc §66): onde está, para onde olha, a vida e se é sucata.
+func retrato() -> Dictionary:
+	return {"pos": andador.global_position, "rumo": andador.rotation.y, "vida": vida, "destruido": destruido,
+		"ancora": andador.ancora}
 
 
 func dentro() -> bool:
@@ -275,6 +325,10 @@ func _physics_process(delta: float) -> void:
 			andador.comando = Vector2.ZERO
 			andador.girar_canos(0.0, delta)
 	canhao_espera = maxf(0.0, canhao_espera - delta)
+	_pancada(delta)
+	_sons(delta)
+	_hangar(delta)
+	_sucata(delta)
 	_recarregar_morteiros(delta)
 	if recarga > 0.0:
 		recarga -= delta
@@ -343,8 +397,8 @@ func _pilotando(delta: float) -> void:
 		_canhao()
 		_morteiros(delta)
 	else:
-		_metralha(delta)
 		_foguetes(delta)
+	_metralha(delta)
 	a.global_position = _ancora()
 	a.velocity = andador.vel
 
@@ -511,8 +565,9 @@ func _mirar(delta: float) -> void:
 	andador.mirar(_rumo, _pitch)
 
 
+## A metralhadora: no andador, as duas no R2 / clique; no cerco, a uma só no L2 / botão direito (doc §67).
 func _metralha(delta: float) -> void:
-	var quer := auto_metralha if auto else Input.is_action_pressed("atirar")
+	var quer := auto_metralha if auto else Input.is_action_pressed("mirar" if tipo == "cerco" else "atirar")
 	_gira = move_toward(_gira, 1.0 if quer else 0.0, delta / Num.ANDADOR_GIRA)
 	andador.girar_canos(30.0 if quer else 0.0, delta)
 	_espera_bala -= delta
@@ -521,14 +576,14 @@ func _metralha(delta: float) -> void:
 		return
 	while _espera_bala <= 0.0:
 		_bala()
-		_espera_bala += 1.0 / Num.ANDADOR_CADENCIA
+		_espera_bala += 1.0 / (Num.CERCO_CADENCIA if tipo == "cerco" else Num.ANDADOR_CADENCIA)
 
 
 ## Uma bala de um dos canos (eles se revezam): vai da boca para a mira (ou reto pelo cano, se a mira está fora do
 ## que a torre já alcançou), para no primeiro inseto ou no que for sólido.
 func _bala() -> void:
-	var k := _cano
-	_cano = 1 - _cano
+	var k := _cano % andador.canos.size()
+	_cano = (k + 1) % andador.canos.size()
 	var de := andador.ponta(k)
 	var cano := andador.rumo_cano(k)
 	var dir := (mira - de).normalized() if mira.is_finite() else cano
@@ -553,6 +608,7 @@ func _bala() -> void:
 			mortos_bala += 1
 	elif not hit.is_empty():
 		Visceral.bateu(self, fim, dir)  # no chão ou no muro: a terra, as faíscas e a marca (doc §49)
+		get_tree().call_group("maquinas", "levar_tiro", fim, Num.ANDADOR_DANO, 0.0)  # o ninho (doc §66)
 	SonsJogo.acerto(self, r, de)  # na carne: a gosma sai de dentro dela (doc §49)
 	_capsula(k)
 	Som.toque3d(self, Som.variacao("metralha", 3), de, -2.0, 16.0, 180.0)
@@ -565,15 +621,15 @@ func _capsula(k: int) -> void:
 	var c := Capsulas.da_cena(self, jogo.base.altura)
 	if c == null:
 		return
-	var s := -1.0 if k == 0 else 1.0
-	var arma := andador.armas[k]
+	var arma := andador.metralhas[k]
+	var s := -1.0 if arma.position.x < 0.0 else 1.0
 	var b := arma.global_basis
 	c.lancar(arma.to_global(Vector3(s * 0.16, 0.06, -0.12)), b * Vector3(s * randf_range(2.0, 3.2), randf_range(1.4, 2.4), randf_range(-0.4, 0.6)))
 
 
 func _foguetes(delta: float) -> void:
 	_espera_foguete -= delta
-	var quer := auto_foguete if auto else Input.is_action_pressed("mirar")
+	var quer := auto_foguete if auto else Input.is_action_pressed("granada")  # R1 / G (doc §67)
 	if not quer or foguetes <= 0 or recarga > 0.0 or _espera_foguete > 0.0:
 		return
 	_lancar()
@@ -613,7 +669,7 @@ func ancorar(sim: bool) -> void:
 	andador.ancora = 1.0 if sim else 0.0
 	if sim:
 		ancoragens += 1
-	Som.toque3d(self, "trava", andador.casco.global_position, -2.0, 10.0, 90.0)
+	Som.toque3d(self, "ancora" if sim else "trava", andador.casco.global_position, -2.0, 10.0, 90.0)
 	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.08)
 
 
@@ -642,7 +698,7 @@ func _canhao() -> void:
 	EfeitosTiro.clarao(self, de, dir, 1.6, "muzzle_01", Color(1.0, 0.75, 0.4))
 	EfeitosTiro.fumaca_boca(self, de, dir, 2.6)
 	EfeitosTiro.fumaca_boca(self, de - dir * 1.2, Vector3.UP, 1.4)
-	Som.toque3d(self, "canhao_tiro", de, 4.0, 24.0, 260.0)
+	Som.toque3d(self, "cerco_canhao", de, 4.0, 24.0, 300.0)
 	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.35)
 
 
@@ -650,7 +706,7 @@ func _canhao() -> void:
 ## a mira (entre o mínimo e o máximo do alcance), espalhando em volta dela.
 func _morteiros(delta: float) -> void:
 	_espera_morteiro -= delta
-	var quer := auto_morteiro if auto else Input.is_action_pressed("mirar")
+	var quer := auto_morteiro if auto else Input.is_action_pressed("granada")  # R1 / G (doc §67)
 	if not quer or not andador.ancorado() or morteiros <= 0 or recarga_morteiros > 0.0 or _espera_morteiro > 0.0:
 		return
 	_espera_morteiro = Num.CERCO_MORTEIRO_ESPERA
@@ -681,7 +737,7 @@ func _morteiros(delta: float) -> void:
 	var sai := andador.rumo_morteiros()
 	EfeitosTiro.clarao(self, de, sai, 0.9, "muzzle_01", Color(1.0, 0.7, 0.35))
 	EfeitosTiro.fumaca_boca(self, de, sai, 1.8)
-	Som.toque3d(self, "morteiro", de, 0.0, 16.0, 200.0)
+	Som.toque3d(self, "morteiro_tubo", de, 0.0, 16.0, 200.0)
 	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.15)
 
 
@@ -753,6 +809,8 @@ func _estourar(p: Vector3, qual := "foguete") -> void:
 	var sim := _sim()
 	if sim != null:
 		n = int(sim.area(p, area, dano))
+	# os ninhos e o que mais estiver no grupo, como nas armas do robô (`Tiro._estouro`; doc §66)
+	get_tree().call_group("maquinas", "levar_tiro", p, dano, area)
 	match qual:
 		"canhao":
 			mortos_canhao += n
@@ -787,6 +845,56 @@ func _pisou(_pata: String, onde: Vector3) -> void:
 		jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.06)
 
 
+## A pancada (□ / X, doc §67): para quem cerca a máquina de perto. O casco sobe e desce batendo as patas no
+## chão; na batida, a onda fere tudo em volta até um pouco além dos pés (os pequenos morrem), joga para fora,
+## tontos, os que sobraram (`Enxame.empurrar`) e fere um ninho perto. Depois, `MAQUINA_PANCADA_ESPERA` s.
+func _pancada(delta: float) -> void:
+	pancada_espera = maxf(0.0, pancada_espera - delta)
+	if _pancada_t >= 0.0:
+		_pancada_t += delta
+		if _pancada_t >= Andador.PANCADA_BATE:
+			_pancada_t = -1.0
+			_bater()
+		return
+	if estado != Estado.DENTRO or destruido or pancada_espera > 0.0:
+		return
+	var quer := auto_pancada if auto else Input.is_action_just_pressed("espada")
+	if not quer:
+		return
+	auto_pancada = false
+	pancadas += 1
+	pancada_espera = Num.MAQUINA_PANCADA_ESPERA
+	_pancada_t = 0.0
+	andador.pancada()
+	var s := Som.toque3d(self, "trava", andador.casco.global_position, -4.0, 10.0, 80.0)
+	if s:
+		s.pitch_scale = 0.6
+
+
+## A batida da pancada: o dano em roda, quem sobrou voa para fora, a poeira, o som e o tranco.
+func _bater() -> void:
+	var c := andador.global_position
+	c.y = TerrenoTeste.altura_rapida(c.x, c.z)
+	var raio := andador.raio_pes + Num.MAQUINA_PANCADA_FOLGA
+	var sim := _sim()
+	if sim != null:
+		var n := int(sim.area(c + Vector3(0, 0.6, 0), raio, Num.MAQUINA_PANCADA_DANO))
+		mortos_pancada += n
+		SonsJogo.mortes(self, c, n)
+		jogados_pancada += int(sim.empurrar(c, raio, Num.MAQUINA_PANCADA_FORCA, 0.0))  # os que sobraram voam para fora
+	get_tree().call_group("maquinas", "levar_tiro", c, Num.MAQUINA_PANCADA_DANO, raio)  # um ninho perto
+	get_tree().call_group("bichos", "assustar", c)
+	EfeitosTiro.onda_poeira(self, c, raio)
+	for som in [["golpe_chao", 4.0, 0.62], ["pouso_pesado", 2.0, 0.5]]:
+		var s := Som.toque3d(self, som[0], c, som[1], 22.0, 220.0)
+		if s:
+			s.pitch_scale = som[2]
+	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.55)
+	var vibra: Variant = jogo.get("vibra")
+	if vibra != null:
+		vibra.call("tranco", "golpe_chao")
+
+
 # ---------------------------------------------------------------- a vida
 
 func _mordido(dano: float) -> void:
@@ -808,14 +916,8 @@ func _mordido(dano: float) -> void:
 ## onde está, agachado, queimado e soltando fumaça.
 func _destruir() -> void:
 	vida = 0.0
-	destruido = true
 	ejecoes += 1
-	andador.comando = Vector2.ZERO
-	andador.agacha = 1.0
-	andador.abrir(1.0)
-	andador.estragar(0.95, 0.6)
-	andador.presa_ativa = false
-	_fumegar(true)
+	_virar_sucata()
 	var meio := andador.casco.global_position
 	EfeitosTiro.explosao(self, meio, 2.2)
 	Som.toque3d(self, Som.variacao("explosao", 2), meio, 4.0, 20.0, 240.0)
@@ -823,7 +925,175 @@ func _destruir() -> void:
 	var de := _soleira() + fora * 0.7 + Vector3.UP * 0.4
 	estado = Estado.FORA
 	_soltar_robo(de, Armadura.Estado.AR, fora * 5.5 + Vector3.UP * 6.5)
-	jogo.hud_jogo.noticia(nome + " destruído", "o robô ejetou pela " + ("capota" if tipo == "andador" else "escotilha"))
+	jogo.hud_jogo.noticia(nome + " destruído", "virou sucata: o drone conserta (visão do drone, carta Consertar)")
+
+
+## Agachada, aberta, queimada e soltando fumaça: a sucata (doc §66). O enxame não a vê mais.
+func _virar_sucata() -> void:
+	destruido = true
+	andador.comando = Vector2.ZERO
+	andador.vel = Vector3.ZERO
+	andador.agacha = 1.0
+	andador.abrir(1.0)
+	andador.estragar(0.95, 0.6)
+	andador.presa_ativa = false
+	_fumegar(true)
+
+
+# ---------------------------------------------------------------- o hangar, a sucata e o conserto (doc §66)
+
+func vaga() -> Transform3D:
+	return jogo.base.vaga_andador() if tipo == "andador" else jogo.base.vaga_cerco()
+
+
+## Parada e vazia na vaga dela: está no hangar (o guindaste do módulo conserta e a munição enche).
+func na_vaga() -> bool:
+	if estado != Estado.FORA or jogo == null or jogo.base == null or andador == null:
+		return false
+	var v := vaga().origin
+	var p := andador.global_position
+	return Vector2(p.x - v.x, p.z - v.z).length() <= Num.HANGAR_RAIO
+
+
+func ferida() -> bool:
+	return vida < vida_max - 0.01
+
+
+## O metal de um ponto de vida: a sucata custa `SUCATA_CONSERTO` vezes o de um conserto comum.
+func preco_vida() -> float:
+	return Num.CONSERTO * (Num.SUCATA_CONSERTO if destruido else 1.0)
+
+
+## O metal que falta para ela ficar inteira.
+func custo_conserto() -> int:
+	return ceili((vida_max - vida) * preco_vida() - 0.001) if ferida() else 0
+
+
+## "andador 62%" ou "andador: sucata" (a pergunta depois da horda e a carta Consertar).
+func estado_texto() -> String:
+	return nome + (": sucata" if destruido else " %d%%" % roundi(vida / vida_max * 100.0))
+
+
+## Quem solda (o drone ou o guindaste) devolve `q` de vida. A sucata clareia aos poucos e, inteira, levanta.
+func consertar(q: float) -> void:
+	if not ferida() or q <= 0.0:
+		return
+	vida = minf(vida_max, vida + q)
+	var falta := 1.0 - clampf(vida / vida_max, 0.0, 1.0)
+	if destruido:
+		andador.estragar(0.3 + 0.65 * falta, 0.6 * falta)
+		if not ferida():
+			_reerguer()
+		return
+	var e := 0.85 * falta
+	if absf(e - _estrago_visto) > 0.04 or not ferida():
+		_estrago_visto = e
+		andador.estragar(e)
+	_fumegar(vida < vida_max * 0.3)
+
+
+## A sucata consertada: o casco limpa, a porta fecha e ela levanta, de pé onde estava.
+func _reerguer() -> void:
+	destruido = false
+	reerguidas += 1
+	_estrago_visto = 0.0
+	andador.estragar(0.0, 0.0)
+	andador.agacha = 0.0
+	andador.abrir(0.0)
+	_fumegar(false)
+	Som.toque3d(self, "religar", andador.casco.global_position, -2.0, 10.0, 90.0)
+	jogo.hud_jogo.noticia(nome + " de pé de novo", "consertado " + jogo.base.direcao(andador.global_position))
+
+
+## Na vaga (o hangar): a munição enche na hora e o guindaste do módulo solda o que estiver ferido, pagando o
+## conserto aos poucos, sem gastar o metal de um corpo novo (como a munição do robô, doc §52).
+func _hangar(delta: float) -> void:
+	consertando_hangar = false
+	hangar_sem_metal = false
+	pede_guindaste = false
+	if not na_vaga():
+		_hangar_resto = 0.0
+		return
+	if not destruido and (foguetes < Num.ANDADOR_FOGUETES or recarga > 0.0 or morteiros < Num.CERCO_MORTEIROS or recarga_morteiros > 0.0):
+		foguetes = Num.ANDADOR_FOGUETES
+		recarga = 0.0
+		morteiros = Num.CERCO_MORTEIROS
+		recarga_morteiros = 0.0
+		recarregadas += 1
+		Som.toque3d(self, "municao_repor", andador.casco.global_position, -2.0, 8.0, 50.0)
+	if not ferida() or jogo.partida == null:
+		return
+	if jogo.partida.metal <= 0 or jogo.partida.metal - 1 < Montagem.corpo_custo():
+		hangar_sem_metal = true
+		return
+	pede_guindaste = true
+	if jogo.hangar != null and not guindaste_pronto:
+		return  # o guindaste ainda está baixando
+	var q := minf(Num.HANGAR_CONSERTA * (Num.SUCATA_SOLDA if destruido else 1.0) * delta, vida_max - vida)
+	var custo := q * preco_vida()
+	var paga := floori(_hangar_resto + custo)
+	if paga > 0:
+		if jogo.partida.metal - paga < Montagem.corpo_custo() or not jogo.partida.gastar(paga):
+			hangar_sem_metal = true
+			return
+		hangar_gasto += paga
+	_hangar_resto += custo - paga
+	consertado_hangar += q
+	consertando_hangar = true
+	consertar(q)
+
+
+## O motor ronca com alguém dentro (mais alto e mais agudo andando) e a torre assobia girando (doc §66).
+func _sons(delta: float) -> void:
+	if not _sons_feitos:
+		_sons_feitos = true
+		_motor = _laco("maquina_motor_loop")
+		_servo = _laco("torre_giro_loop")
+	if not is_instance_valid(_motor) or not is_instance_valid(_servo):
+		return  # (o `fechar` dos testes solta todos os sons antes de sair)
+	var ligado := estado != Estado.FORA and not destruido
+	var corre := clampf(andador.vel.length() / Andador.VEL_FRENTE + absf(andador.giro) / Andador.GIRO * 0.5, 0.0, 1.0)
+	var grave := 0.8 if tipo == "cerco" else 1.0
+	_ajustar(_motor, ligado, lerpf(-15.0, -5.0, corre), grave * lerpf(0.85, 1.15, corre), delta)
+	var gira := absf(wrapf(_rumo - _rumo_antes, -PI, PI)) / maxf(delta, 0.001) / _torre_giro
+	_rumo_antes = _rumo
+	_ajustar(_servo, ligado and gira > 0.08, lerpf(-22.0, -9.0, clampf(gira, 0.0, 1.0)), grave * lerpf(0.8, 1.1, clampf(gira, 0.0, 1.0)), delta)
+
+
+func _laco(nome_som: String) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = Som.laco_stream(nome_som)
+	p.unit_size = 10.0
+	p.max_distance = 120.0
+	p.volume_db = -60.0
+	andador.casco.add_child(p)
+	return p
+
+
+## Liga, desliga (devagar) e acerta o volume e o tom de um laço.
+func _ajustar(p: AudioStreamPlayer3D, ligado: bool, db: float, tom: float, delta: float) -> void:
+	if ligado and not p.playing:
+		p.volume_db = -40.0
+		p.play()
+	if not p.playing:
+		return
+	var alvo := db if ligado else -60.0
+	p.volume_db = move_toward(p.volume_db, alvo, 40.0 * delta)
+	p.pitch_scale = lerpf(p.pitch_scale, maxf(0.3, tom), minf(1.0, 6.0 * delta))
+	if not ligado and p.volume_db <= -59.0:
+		p.stop()
+
+
+## A sucata solta uma faísca de vez em quando, para ser vista de longe.
+func _sucata(delta: float) -> void:
+	if not destruido:
+		return
+	_faisca_t -= delta
+	if _faisca_t > 0.0:
+		return
+	_faisca_t = randf_range(1.0, 2.6)
+	var p := andador.casco.global_position + Vector3(randf_range(-0.9, 0.9), randf_range(0.3, 0.9), randf_range(-0.9, 0.9))
+	EfeitosTiro.impacto(self, p, 0.45)
 
 
 func _fumegar(liga: bool) -> void:
