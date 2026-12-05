@@ -6,11 +6,16 @@ extends Node
 ## andando, virando parado, de ré e parando), conferindo a cada quadro de física:
 ##   a IK fecha: cada tornozelo chega onde a passada manda (erro menor que 3 cm);
 ##   o pé cravado não escorrega e nenhum pé afunda no chão;
-##   ele anda o que devia, vira e para, com as patas se revezando em diagonal;
-##   parado, os quatro pés voltam ao descanso.
+##   ele anda o que devia, vira e para, com as patas se revezando em tripé (três de cada vez, doc §57);
+##   parado, os seis pés voltam ao descanso.
+## Depois, o cerco de seis patas (doc §57): anda, ancora (os pés abrem e cravam, a barriga desce ao chão, os
+## morteiros levantam e ele não anda), mira o canhão e desancora.
 ## Depois, a pilotagem no jogo (doc §50): o andador na vaga ao lado do módulo, o robô entra por trás, pilota, a
 ## metralhadora e os foguetes matam, os pés esmagam, o enxame morde o andador (e não o robô escondido), as armas do
 ## robô ficam desligadas, ele sai, e sem vida ejeta; tentar de novo devolve o andador inteiro à vaga.
+## Depois, o cerco pilotado (doc §61): na vaga dele, do outro lado do módulo; o robô entra pela escotilha de trás,
+## anda, o canhão mata andando, os morteiros não saem sem ancorar, ancorado ele não anda e os seis morteiros caem em
+## arco num bando longe (e os tubos recarregam), sai ancorado, e sem vida ejeta; tentar de novo o devolve à vaga.
 ## No fim "ANDADOR OK" (código 0) ou a lista do que falhou (código 1).
 ##
 ## `--foto-andador` (com janela): seis quadros de uma passada, de lado, e mais três (de frente andando, virando
@@ -19,12 +24,17 @@ extends Node
 ## `--foto-pilotado` (com janela): o robô entrando, o andador atirando com a metralhadora e com os foguetes (pela
 ## câmera do jogo, com a tela, e de lado) e destruído: tools/capturas/pilotado_<n>_<nome>.png e pilotado_folha.png.
 ##
+## `--foto-cerco` (com janela): as duas vagas ao lado do módulo, o robô entrando no cerco pela escotilha, o canhão
+## (pela câmera do jogo, com a tela, e de lado), ancorado e os morteiros em arco (doc §61):
+## tools/capturas/cerco_<n>_<nome>.png e cerco_folha.png.
+##
 ## `--video-andador` (com janela, junto do Movie Maker da Godot): uns 11 s com a câmera seguindo, o robô andando
 ## ao lado (a escala), reto, virando andando, virando parado e parando. Por exemplo:
 ##   godot --path . --write-movie /tmp/andar/q.png --fixed-fps 20 --resolution 960x540 -- --video-andador
 ##   img2webp -loop 0 -lossy -q 70 -d 50 /tmp/andar/q*.png -o andador.webp
 
 const ACELERA := 3.0
+const BARRIGA_CERCO := 0.85  # a barriga do cerco (o tanque F2, doc §57 e §60), parado: a `y` de baixo em tools/andador.py
 
 var j: Jogo
 var a: Andador
@@ -39,6 +49,7 @@ var _antes := {}  # pata -> onde o pé cravado estava no quadro anterior
 var _n := 0
 var _fotos: Array[String] = []
 var _prefixo := "andador"
+var _maq: Pilotagem  # a máquina das fotos de fora (o andador, se nenhuma)
 
 
 func _ok(cond: bool, falha: String) -> void:
@@ -137,17 +148,22 @@ func rodar(jogo: Jogo) -> void:
 	_ok(a.vel.length() < 0.02, "não parou (%.2f m/s)" % a.vel.length())
 	_ok(a.patas.all(func(p: Andador.Pata) -> bool: return p.t < 0.0), "parado com pé no ar")
 	_ok(no_lugar < Andador.ACERTO + 0.03, "parado, um pé a %.2f m do descanso" % no_lugar)
-	# os grupos se revezam (o mesmo grupo duas vezes seguidas só no acerto de parar)
+	# os tripés se revezam (o mesmo duas vezes seguidas só no acerto de parar): cada passada são três pés
 	var repetidos := 0
-	for i in range(2, _grupos.size(), 2):
-		if _grupos[i] == _grupos[i - 2]:
+	var por_vez := a.patas.size() / 2
+	for i in range(por_vez, _grupos.size(), por_vez):
+		if _grupos[i] == _grupos[i - por_vez]:
 			repetidos += 1
 	print("  IK: erro máx %.3f m; pé cravado escorrega até %.3f m; afunda até %.3f m; %d passos (%d repetidos)" % [_erro_ik, _escorrega, _afunda, _passos, repetidos])
 	_ok(_erro_ik < 0.03, "a IK não chega ao pé (erro %.3f m)" % _erro_ik)
 	_ok(_escorrega < 0.01, "pé cravado escorregando (%.3f m)" % _escorrega)
 	_ok(_afunda < 0.06, "pé afundando no chão (%.3f m)" % _afunda)
-	_ok(repetidos <= 3, "as diagonais não se revezam (%d repetidos)" % repetidos)
+	_ok(repetidos <= 3, "os tripés não se revezam (%d repetidos)" % repetidos)
+	_ok(a.patas.size() == 6, "o andador tem %d patas (esperado 6)" % a.patas.size())
+	a.queue_free()
+	await _cerco()
 	await _pilotagem()
+	await _pilotagem_cerco()
 	Engine.time_scale = 1.0
 	if _falhas.is_empty():
 		print("ANDADOR OK (%d passos, IK %.3f m)" % [_passos, _erro_ik])
@@ -161,6 +177,68 @@ func rodar(jogo: Jogo) -> void:
 
 # ---------------------------------------------------------------- a pilotagem no jogo (doc §50)
 
+## O cerco de seis patas (doc §57): anda, ancora (mesmo mandando andar, fica no lugar), mira o canhão e desancora.
+func _cerco() -> void:
+	print("  cerco")
+	var c := Andador.new("cerco")
+	j.add_child(c)
+	c.global_transform = _lugar()
+	c.cravar()
+	var p0 := c.global_position
+	c.comando = Vector2(0, 1)
+	await _segundos(4.0)
+	var andou := Vector2(c.global_position.x - p0.x, c.global_position.z - p0.z).length()
+	c.comando = Vector2.ZERO
+	await _segundos(2.5)
+	var antes := c.global_position
+	c.ancora = 1.0
+	c.comando = Vector2(0, 1)
+	var erro := 0.0
+	var fim := Time.get_ticks_msec() + int(4.5 * 1000.0 / Engine.time_scale)
+	while Time.get_ticks_msec() < fim:
+		await get_tree().physics_frame
+		for p in c.patas:
+			erro = maxf(erro, p.pe.global_position.distance_to(p.pe_mundo))
+	var mexeu := Vector2(c.global_position.x - antes.x, c.global_position.z - antes.z).length()
+	var fora := 0.0  # o pé mais longe do lugar ancorado
+	for p in c.patas:
+		var q := c.global_transform * p.casa_ancora
+		fora = maxf(fora, Vector2(p.pe_mundo.x - q.x, p.pe_mundo.z - q.z).length())
+	var desceu := c.casco_y - c.casco.position.y
+	var barriga := c.casco.global_position.y - (c.casco_y - BARRIGA_CERCO) - TerrenoTeste.altura_rapida(c.global_position.x, c.global_position.z)
+	print("  cerco: andou %.1f m em 4 s; ancorado: mexeu %.2f m, pés a %.2f m do lugar, casco desceu %.2f m (barriga a %.2f m do chão), morteiros %.2f rad, IK %.3f m" % [andou, mexeu, fora, desceu, barriga, c.morteiros.rotation.x, erro])
+	_ok(c.patas.size() == 6 and c.canhao != null and c.morteiros != null, "o cerco não tem as seis patas, o canhão e os morteiros")
+	_ok(andou > 7.0, "o cerco andou só %.1f m em 4 s" % andou)
+	_ok(c.ancorado(), "o cerco não terminou de ancorar")
+	_ok(mexeu < 0.3, "ancorando, o cerco andou %.2f m" % mexeu)
+	_ok(fora < 0.1, "ancorado, um pé ficou a %.2f m do lugar" % fora)
+	_ok(desceu > Andador.ANCORA_DESCE - 0.1, "ancorado, o casco desceu só %.2f m" % desceu)
+	_ok(absf(barriga) < 0.2, "ancorado, a barriga ficou a %.2f m do chão" % barriga)
+	_ok(c.morteiros.rotation.x > 1.3, "ancorado, os morteiros não levantaram (%.2f rad)" % c.morteiros.rotation.x)
+	_ok(erro < 0.03, "ancorando, a IK não chega ao pé (erro %.3f m)" % erro)
+	c.mirar(0.8, 0.3)
+	_ok(is_equal_approx(c.torre.rotation.y, 0.8) and is_equal_approx(c.canhao.rotation.x, 0.3), "o canhão não mira")
+	c.mirar(0.0, 0.0)
+	c.ancora = 0.0
+	c.comando = Vector2.ZERO
+	await _segundos(4.5)
+	var subiu := c.casco_y - c.casco.position.y
+	var volta := 0.0
+	for p in c.patas:
+		var q := c.global_transform * p.casa
+		volta = maxf(volta, Vector2(p.pe_mundo.x - q.x, p.pe_mundo.z - q.z).length())
+	_ok(subiu < 0.12 and c.morteiros.rotation.x < 0.05, "desancorado, o casco não subiu (%.2f m abaixo) ou os morteiros não deitaram" % subiu)
+	_ok(volta < Andador.ACERTO + 0.04, "desancorado, um pé ficou a %.2f m do descanso" % volta)
+	var p1 := c.global_position
+	c.comando = Vector2(0, 1)
+	await _segundos(2.0)
+	var de_novo := Vector2(c.global_position.x - p1.x, c.global_position.z - p1.z).length()
+	_ok(de_novo > 2.5, "desancorado, o cerco não voltou a andar (%.1f m)" % de_novo)
+	print("  cerco: desancorado, casco a %.2f m de cima, pés a %.2f m do descanso, andou de novo %.1f m" % [subiu, volta, de_novo])
+	c.queue_free()
+	await get_tree().physics_frame
+
+
 func _pilotagem() -> void:
 	print("  pilotagem")
 	var pl := j.pilotagem
@@ -170,20 +248,20 @@ func _pilotagem() -> void:
 	var vaga := j.base.vaga_andador()
 	_ok(an.global_position.distance_to(vaga.origin) < 0.5, "o andador não está na vaga (%.1f m dela)" % an.global_position.distance_to(vaga.origin))
 	_ok(not an.presa_ativa and not pl.dentro(), "estacionado, ele já era presa ou estava pilotado")
-	# o robô chega por trás e entra
-	_atras_do_andador()
+	# o robô chega pela frente (a capota) e entra
+	_na_porta_do_andador()
 	await _segundos(0.4)
 	_ok(pl.pode_entrar(), "perto dele (%.1f m), o robô não pode entrar" % arm.global_position.distance_to(an.global_position))
 	var vida_robo := j.vida
 	_ok(pl.agir(), "△ / E não entrou")
 	await _segundos(0.9)
-	_ok(pl.estado == Pilotagem.Estado.ENTRANDO and arm.visible and an._agacha > 0.5, "entrando: o robô não está indo até a escotilha aberta")
+	_ok(pl.estado == Pilotagem.Estado.ENTRANDO and arm.visible and an._agacha > 0.5, "entrando: o robô não está indo até a porta aberta")
 	await _segundos(2.6)
 	_ok(pl.estado == Pilotagem.Estado.DENTRO, "não terminou de entrar (estado %d)" % pl.estado)
 	_ok(arm.travado and not arm.visible, "dentro, o robô não ficou travado e escondido")
 	_ok(not j.enxame.robo_ativo and an.presa_ativa, "o enxame não passou do robô para o andador")
 	_ok(pl._camera_longe, "a câmera não foi para longe")
-	_ok(an.porta.rotation.x > -0.05, "a escotilha não fechou")
+	_ok(absf(an.porta.rotation.x) < 0.05, "a capota não fechou")
 	# as armas do robô ficam desligadas
 	var tiros_robo := j.tiro.disparos
 	Input.action_press("atirar")
@@ -245,7 +323,7 @@ func _pilotagem() -> void:
 	_ok(pl.mortos_pisao > 0, "os pés não esmagaram nenhum inseto (%d pisões)" % pl.pisoes)
 	_ok(pl.mordido > 0.0 and pl.vida < Num.ANDADOR_VIDA, "o enxame não mordeu o andador")
 	_ok(j.vida >= vida_robo, "o robô levou mordida escondido no andador")
-	# sai pela escotilha
+	# sai pela capota
 	sim.limpar()
 	pl.auto = false
 	_ok(pl.agir(), "△ / E não saiu")
@@ -258,12 +336,20 @@ func _pilotagem() -> void:
 	await _segundos(0.6)
 	Input.action_release("atirar")
 	_ok(j.tiro.disparos > tiros_fora, "fora do andador o robô não atira")
-	# sem vida: ejeta, e o andador fica destruído e parado
-	_atras_do_andador()
+	# de novo, mas vindo de trás: ele contorna o andador por fora dos pés até a capota (não atravessa o corpo)
+	_na_porta_do_andador(true)
 	await _segundos(0.4)
 	pl.agir()
-	await _segundos(3.6)
-	_ok(pl.estado == Pilotagem.Estado.DENTRO, "não entrou de novo")
+	var perto := INF  # o mais perto do meio do andador que o robô passou, indo até a porta
+	var fim := Time.get_ticks_msec() + int(6.6 * 1000.0 / Engine.time_scale)
+	while Time.get_ticks_msec() < fim:
+		await get_tree().physics_frame
+		if pl.estado == Pilotagem.Estado.ENTRANDO and pl._t < pl._chega:
+			perto = minf(perto, Vector2(arm.global_position.x - an.global_position.x, arm.global_position.z - an.global_position.z).length())
+	print("    vindo de trás: contornou a %.1f m do meio (os pés a %.1f m), caminho de %.1f m em %.1f s" % [perto, an.raio_pes, pl._rota_m, pl._chega])
+	_ok(perto > 2.0, "vindo de trás, o robô passou a %.1f m do meio do andador" % perto)
+	_ok(pl.estado == Pilotagem.Estado.DENTRO, "não entrou de novo (vindo de trás)")
+	# sem vida: ejeta, e o andador fica destruído e parado
 	pl.vida = 5.0
 	an.levar_mordida(10.0)
 	_ok(pl.destruido and pl.estado == Pilotagem.Estado.FORA and arm.visible and not arm.travado, "sem vida, o robô não ejetou")
@@ -280,21 +366,163 @@ func _pilotagem() -> void:
 	print("    entradas %d, saídas %d, ejeções %d, esbarrões %d" % [pl.entradas, pl.saidas, pl.ejecoes, pl.esbarroes])
 
 
-## O robô no chão, de pé, a 2,5 m atrás da escotilha.
-func _atras_do_andador() -> void:
-	var an := j.pilotagem.andador
-	var p := an.global_transform * Vector3(0, 0, 2.5)
+## O cerco pilotado (doc §61).
+func _pilotagem_cerco() -> void:
+	print("  cerco pilotado")
+	var pl := j.cerco
+	var an := pl.andador
+	var arm := j.armadura
+	var sim: Object = j.enxame.sim
+	var vaga := j.base.vaga_cerco()
+	_ok(pl.tipo == "cerco" and an.tipo == "cerco", "a segunda máquina não é o cerco")
+	_ok(an.global_position.distance_to(vaga.origin) < 0.5, "o cerco não está na vaga (%.1f m dela)" % an.global_position.distance_to(vaga.origin))
+	_ok(not an.presa_ativa and not pl.dentro() and an.ancora < 0.5, "estacionado, o cerco já era presa, pilotado ou ancorado")
+	# o robô chega por trás (a escotilha) e entra pelo △ / E do jogo (a máquina mais perto)
+	_na_porta(pl)
+	await _segundos(0.4)
+	_ok(j.maquina_perto() == pl, "perto da escotilha, a máquina oferecida não é o cerco")
+	_ok(j._agir_maquina(), "△ / E não entrou no cerco")
+	var fim := Time.get_ticks_msec() + int(7.0 * 1000.0 / Engine.time_scale)
+	var abriu := 0.0
+	while Time.get_ticks_msec() < fim and pl.estado != Pilotagem.Estado.DENTRO:
+		await get_tree().physics_frame
+		abriu = maxf(abriu, absf(an.porta.rotation.x))
+	await _segundos(0.6)
+	_ok(pl.estado == Pilotagem.Estado.DENTRO and j.pilotada() == pl, "não terminou de entrar no cerco (estado %d)" % pl.estado)
+	_ok(abriu > 1.2, "a escotilha não abriu (%.2f rad)" % abriu)
+	_ok(absf(an.porta.rotation.x) < 0.05, "a escotilha não fechou")
+	_ok(arm.travado and not arm.visible and an.presa_ativa and not j.enxame.robo_ativo, "dentro do cerco, o robô não ficou escondido ou o enxame não passou para o cerco")
+	_ok(j.pilotagem.estado == Pilotagem.Estado.FORA and not j.pilotagem.andador.presa_ativa, "entrar no cerco mexeu no andador")
+	# anda
+	pl.auto = true
+	var p0 := an.global_position
+	pl.auto_comando = Vector2(0, 1)
+	await _segundos(3.0)
+	pl.auto_comando = Vector2.ZERO
+	var andou := Vector2(an.global_position.x - p0.x, an.global_position.z - p0.z).length()
+	_ok(andou > 4.0, "pilotado, o cerco andou só %.1f m em 3 s" % andou)
+	await _segundos(1.2)
+	var fr := -an.global_basis.z
+	fr.y = 0.0
+	fr = fr.normalized()
+	# o canhão, andando, num bando a 40 m
+	sim.soltar(24, _no_chao(an.global_position + fr * 40.0), 3.0, 0)
+	pl.auto_canhao = true
+	await _mirando(5.5, an.global_position + fr * 40.0, pl)
+	pl.auto_canhao = false
+	await _segundos(0.8)
+	print("    canhão andando: %d tiros, %d mortos" % [pl.tiros_canhao, pl.mortos_canhao])
+	_ok(pl.tiros_canhao >= 2 and pl.tiros_canhao <= 4, "o canhão deu %d tiros em 5,5 s (espera %.1f s)" % [pl.tiros_canhao, Num.CERCO_CANHAO_ESPERA])
+	_ok(pl.mortos_canhao > 0, "o canhão não matou nenhum inseto")
+	# os morteiros não saem sem ancorar
+	pl.auto_morteiro = true
+	await _mirando(1.0, an.global_position + fr * 50.0, pl)
+	pl.auto_morteiro = false
+	_ok(pl.morteiros_soltos == 0, "sem ancorar, saíram %d morteiros" % pl.morteiros_soltos)
+	# ancora: mandando andar, fica no lugar
+	pl.ancorar(true)
+	var fim_a := Time.get_ticks_msec() + int(6.0 * 1000.0 / Engine.time_scale)
+	while Time.get_ticks_msec() < fim_a and not an.ancorado():
+		await get_tree().physics_frame
+	_ok(an.ancorado() and pl.ancoragens == 1, "o cerco não ancorou")
+	var pa := an.global_position
+	pl.auto_comando = Vector2(0, 1)
+	await _segundos(1.5)
+	pl.auto_comando = Vector2.ZERO
+	var mexeu := Vector2(an.global_position.x - pa.x, an.global_position.z - pa.z).length()
+	_ok(mexeu < 0.3, "ancorado, o cerco andou %.2f m" % mexeu)
+	# os seis morteiros em arco num bando a 55 m
+	sim.limpar()
+	var alvo := _no_chao(an.global_position + fr * 55.0)
+	sim.soltar(30, alvo, 4.0, 0)
+	pl.auto_morteiro = true
+	await _mirando(2.2, alvo, pl)
+	pl.auto_morteiro = false
+	var soltos := pl.morteiros_soltos
+	var recarregando := pl.recarga_morteiros > 0.0 and pl.morteiros == 0
+	var mais_alto := -INF
+	var fim_v := Time.get_ticks_msec() + int(4.5 * 1000.0 / Engine.time_scale)
+	while Time.get_ticks_msec() < fim_v:
+		await get_tree().physics_frame
+		for f in pl._voando:
+			mais_alto = maxf(mais_alto, Vector3(f["pos"]).y - an.global_position.y)
+	print("    morteiros ancorado: %d soltos, %d mortos; o arco subiu %.0f m; recarregando %s" % [soltos, pl.mortos_morteiro, mais_alto, recarregando])
+	_ok(soltos == Num.CERCO_MORTEIROS, "ancorado, saíram %d morteiros (esperado %d, um tubo por vez)" % [soltos, Num.CERCO_MORTEIROS])
+	_ok(pl.mortos_morteiro > 0, "os morteiros não mataram nenhum inseto")
+	_ok(recarregando, "vazios, os tubos não começaram a recarregar")
+	_ok(mais_alto > 10.0 or soltos == 0, "os morteiros não subiram em arco (%.1f m)" % mais_alto)
+	await _segundos(Num.CERCO_MORTEIRO_RECARGA + 0.5)
+	_ok(pl.morteiros == Num.CERCO_MORTEIROS and pl.recarga_morteiros == 0.0, "os tubos não recarregaram: %d" % pl.morteiros)
+	# o canhão também atira ancorado
+	var tiros := pl.tiros_canhao
+	sim.soltar(12, _no_chao(an.global_position + fr * 45.0), 3.0, 0)
+	pl.auto_canhao = true
+	await _mirando(2.6, an.global_position + fr * 45.0, pl)
+	pl.auto_canhao = false
+	_ok(pl.tiros_canhao > tiros, "ancorado, o canhão não atirou")
+	# ancorado, mirando para trás: a torre para no limite e o cano não entra nos morteiros de pé
+	var atras_mira := an.global_position + an.global_basis.z * 40.0
+	var fim_t := Time.get_ticks_msec() + int(3.0 * 1000.0 / Engine.time_scale)
+	var mais := 0.0
+	while Time.get_ticks_msec() < fim_t:
+		pl.auto_mira = _no_chao(atras_mira)
+		await get_tree().physics_frame
+		mais = maxf(mais, absf(wrapf(an.torre.rotation.y, -PI, PI)))
+	print("    ancorado, mirando para trás: a torre parou a %.0f°" % rad_to_deg(mais))
+	_ok(mais <= Pilotagem.CERCO_TORRE_LIMITE + 0.01 and mais > Pilotagem.CERCO_TORRE_LIMITE - 0.05, "ancorado, a torre virou %.2f rad para trás (limite %.2f)" % [mais, Pilotagem.CERCO_TORRE_LIMITE])
+	# sai ancorado (pela escotilha de trás, por cima das patas abertas)
+	sim.limpar()
+	pl.auto = false
+	_ok(j._agir_maquina(), "△ / E não saiu do cerco")
+	await _segundos(2.8)
+	_ok(pl.estado == Pilotagem.Estado.FORA and arm.visible and not arm.travado, "não saiu do cerco: o robô ficou preso ou escondido")
+	_ok(j.enxame.robo_ativo and not an.presa_ativa, "saindo do cerco, o enxame não voltou para o robô")
+	var longe := Vector2(arm.global_position.x - an.global_position.x, arm.global_position.z - an.global_position.z).length()
+	var atras := (an.global_transform.affine_inverse() * arm.global_position).z
+	print("    saiu ancorado a %.1f m do meio (%.1f m atrás); o cerco segue ancorado: %s" % [longe, atras, an.ancorado()])
+	_ok(longe < 4.5 and atras > 1.5, "o robô saiu do cerco fora da escotilha de trás (%.1f m do meio, %.1f m atrás)" % [longe, atras])
+	_ok(an.ancorado(), "o cerco desancorou sozinho com o robô saindo")
+	# entra de novo, ancorado, e sem vida ejeta
+	await _segundos(0.4)
+	_ok(j.maquina_perto() == pl and j._agir_maquina(), "não entrou de novo no cerco ancorado")
+	var fim_b := Time.get_ticks_msec() + int(7.0 * 1000.0 / Engine.time_scale)
+	while Time.get_ticks_msec() < fim_b and pl.estado != Pilotagem.Estado.DENTRO:
+		await get_tree().physics_frame
+	_ok(pl.estado == Pilotagem.Estado.DENTRO, "não terminou de entrar no cerco ancorado")
+	pl.vida = 5.0
+	an.levar_mordida(10.0)
+	_ok(pl.destruido and pl.estado == Pilotagem.Estado.FORA and arm.visible and not arm.travado, "sem vida, o robô não ejetou do cerco")
+	await _segundos(2.5)
+	_ok(arm.estado == Armadura.Estado.CHAO and j.maquina_perto() != pl, "ejetado do cerco, o robô não chegou ao chão ou dá para entrar no cerco destruído")
+	pl.restaurar()
+	await _segundos(0.3)
+	_ok(not pl.destruido and pl.vida == Num.CERCO_VIDA and an.ancora < 0.5 and an.global_position.distance_to(vaga.origin) < 0.5, "tentar de novo não devolveu o cerco inteiro e desancorado à vaga")
+	print("    cerco: entradas %d, saídas %d, ejeções %d, ancoragens %d" % [pl.entradas, pl.saidas, pl.ejecoes, pl.ancoragens])
+
+
+## O robô no chão, de pé, 0,85 m para fora da soleira da porta da máquina (a capota da frente do andador, doc §59;
+## a escotilha de trás do cerco, §61); `do_outro_lado`, a mesma distância do meio, mas do lado oposto (ele contorna
+## a máquina para entrar).
+func _na_porta_do_andador(do_outro_lado := false) -> void:
+	_na_porta(j.pilotagem, do_outro_lado)
+
+
+func _na_porta(pl: Pilotagem, do_outro_lado := false) -> void:
+	var an := pl.andador
+	var z := an.soleira.z + an.entrada * 0.85
+	var p := an.global_transform * Vector3(0, 0, -z if do_outro_lado else z)
 	p.y = TerrenoTeste.altura(p.x, p.z) + 0.1
 	j.armadura.teleportar(p, Armadura.Estado.CHAO)
 
 
-## Por `s` segundos, mira no inseto mais perto de `onde` (ou em `onde`).
-func _mirando(s: float, onde: Vector3) -> void:
+## Por `s` segundos, a máquina (o andador, se nenhuma) mira no inseto mais perto de `onde` (ou em `onde`).
+func _mirando(s: float, onde: Vector3, maquina: Pilotagem = null) -> void:
+	var pl := maquina if maquina else j.pilotagem
 	var sim: Object = j.enxame.sim
 	var fim := Time.get_ticks_msec() + int(s * 1000.0 / Engine.time_scale)
 	while Time.get_ticks_msec() < fim:
-		var alvo: Vector3 = sim.mais_perto(j.pilotagem.andador.global_position, 60.0)
-		j.pilotagem.auto_mira = alvo + Vector3(0, 0.3, 0) if alvo.is_finite() else _no_chao(onde)
+		var alvo: Vector3 = sim.mais_perto(pl.andador.global_position, maxf(60.0, pl.andador.global_position.distance_to(onde) + 15.0))
+		pl.auto_mira = alvo + Vector3(0, 0.3, 0) if alvo.is_finite() else _no_chao(onde)
 		await get_tree().physics_frame
 
 
@@ -363,7 +591,7 @@ func fotografar(jogo: Jogo) -> void:
 	j.fechar(0)
 
 
-## Pilotado (doc §50): o robô entrando pela escotilha, a metralhadora e os foguetes num bando (pela câmera do jogo,
+## Pilotado (doc §50): o robô entrando pela capota, a metralhadora e os foguetes num bando (pela câmera do jogo,
 ## com a tela, e de lado) e o andador destruído, com o robô ejetado.
 func fotografar_pilotado(jogo: Jogo) -> void:
 	j = jogo
@@ -377,13 +605,13 @@ func fotografar_pilotado(jogo: Jogo) -> void:
 	var an := pl.andador
 	var sim: Object = j.enxame.sim
 	await _esperar(5)
-	# entrando: o robô abaixado na soleira, a escotilha aberta
-	_atras_do_andador()
+	# entrando: o robô abaixado na soleira, a capota aberta
+	_na_porta_do_andador()
 	await _segundos(0.5)
 	pl.agir()
 	while pl.estado == Pilotagem.Estado.ENTRANDO and pl._t < pl._chega + Pilotagem.ENTRA * 0.3:
 		await get_tree().physics_frame
-	await _externa(Vector3(-3.6, 2.0, 5.2), Vector3(0, 1.0, 1.0), "entrando")
+	await _externa(Vector3(-3.6, 2.0, -5.2), Vector3(0, 1.0, -1.4), "entrando")
 	while pl.estado != Pilotagem.Estado.DENTRO:
 		await get_tree().physics_frame
 	# sai um pouco da base e para; um bando vem de frente
@@ -439,6 +667,120 @@ func fotografar_pilotado(jogo: Jogo) -> void:
 	j.fechar(0)
 
 
+## O cerco pilotado (doc §61): as vagas, a entrada por trás, o canhão e os morteiros.
+func fotografar_cerco(jogo: Jogo) -> void:
+	j = jogo
+	_prefixo = "cerco"
+	j.partida.tempo = 99999.0
+	cam = Camera3D.new()
+	cam.far = 14000.0
+	cam.fov = 40.0
+	j.add_child(cam)
+	var pl := j.cerco
+	_maq = pl
+	var an := pl.andador
+	var sim: Object = j.enxame.sim
+	await _esperar(5)
+	# as duas vagas, de cima: o cerco a oeste do módulo, o andador a leste
+	var c := j.base.modulo.centro()
+	_na_porta(pl)
+	await _segundos(0.6)
+	Engine.time_scale = 0.0005
+	cam.global_position = c + Vector3(-2.0, 15.0, 30.0)
+	cam.look_at(c + Vector3(0, 1.0, 7.0), Vector3.UP)
+	cam.make_current()
+	j.hud.visible = false
+	j.hud_jogo.visible = false
+	await _foto("vagas")
+	j.camera.cam.make_current()
+	Engine.time_scale = 1.0
+	# o convite e a entrada pela escotilha de trás
+	j.camera.yaw = an.global_rotation.y
+	j.camera.pitch = -0.2
+	await _segundos(0.4)
+	await _do_jogo("convite")
+	j._agir_maquina()
+	while pl.estado == Pilotagem.Estado.ENTRANDO and pl._t < pl._chega + Pilotagem.ENTRA * 0.3:
+		await get_tree().physics_frame
+	await _externa(Vector3(4.2, 2.2, 6.0), Vector3(0, 1.0, 1.6), "entrando")
+	while pl.estado != Pilotagem.Estado.DENTRO:
+		await get_tree().physics_frame
+	# sai da vaga e para; um bando vem de frente
+	pl.auto = true
+	pl.auto_comando = Vector2(0, 1)
+	await _segundos(3.0)
+	pl.auto_comando = Vector2.ZERO
+	await _segundos(1.5)
+	var fr := -an.global_basis.z
+	fr.y = 0.0
+	fr = fr.normalized()
+	j.camera.yaw = an.global_rotation.y + 0.08
+	j.camera.pitch = -0.12
+	sim.soltar(50, _no_chao(an.global_position + fr * 42.0), 6.0, 0)
+	pl.auto_canhao = true
+	await _mirando(2.4, an.global_position + fr * 42.0, pl)
+	await _depois_do_canhao(pl)
+	await _do_jogo("canhao")
+	await _mirando(0.3, an.global_position + fr * 42.0, pl)
+	await _depois_do_canhao(pl)
+	await _externa(Vector3(-7.5, 2.0, -2.5), Vector3(0, 2.0, -4.0), "canhao_de_lado")
+	pl.auto_canhao = false
+	# ancorado: as patas abertas, a barriga no chão, os morteiros de pé
+	pl.ancorar(true)
+	while not an.ancorado():
+		await get_tree().physics_frame
+	await _segundos(0.5)
+	await _externa(Vector3(-6.0, 3.2, 6.5), Vector3(0, 0.9, 0.3), "ancorado")
+	# os morteiros: saindo, no ar (pela câmera do jogo) e caindo no bando
+	# (o bando entra quando os seis já estão no ar, para a foto pegar os estouros nele: no jogo, ele anda uns 15 m
+	# enquanto o morteiro voa e a mira vai na frente dele)
+	sim.limpar()
+	var alvo := _no_chao(an.global_position + fr * 60.0)
+	pl.auto_morteiro = true
+	var soltos := pl.morteiros_soltos
+	while pl.morteiros_soltos < soltos + 2:
+		pl.auto_mira = alvo
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	await _externa(Vector3(5.5, 2.6, 7.0), Vector3(0, 3.0, 0.5), "morteiro_saindo")
+	while pl.morteiros_soltos < soltos + Num.CERCO_MORTEIROS:
+		pl.auto_mira = alvo
+		await get_tree().physics_frame
+	pl.auto_morteiro = false
+	sim.soltar(60, alvo, 7.0, 0)
+	await _segundos(0.25)
+	await _externa(Vector3(-7.0, 1.6, 8.5), Vector3(0, 9.0, -12.0), "morteiros_no_ar")
+	var estouros := int(EfeitosTiro.contagem.get("explosao", 0))
+	while int(EfeitosTiro.contagem.get("explosao", 0)) < estouros + 2:
+		await get_tree().physics_frame
+	await _segundos(0.1)
+	var meio := (an.global_position + alvo) * 0.5
+	Engine.time_scale = 0.0005
+	cam.global_position = meio + Vector3(0, 26.0, 0) - fr.cross(Vector3.UP) * 34.0
+	cam.look_at(meio + fr * 12.0, Vector3.UP)
+	cam.make_current()
+	j.hud.visible = false
+	j.hud_jogo.visible = false
+	await _foto("morteiros_caindo")
+	j.camera.cam.make_current()
+	Engine.time_scale = 1.0
+	await _segundos(0.5)
+	j.camera.pitch = -0.12
+	await _do_jogo("recarregando")
+	_folha()
+	print("FOTO CERCO OK (%d fotos; %d tiros do canhão, %d morteiros, %d + %d mortos)" % [_n, pl.tiros_canhao, pl.morteiros_soltos, pl.mortos_canhao, pl.mortos_morteiro])
+	j.fechar(0)
+
+
+## Congela logo depois de um tiro do canhão (o clarão e a fumaça na boca).
+func _depois_do_canhao(pl: Pilotagem) -> void:
+	var n := pl.tiros_canhao
+	while pl.tiros_canhao == n:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
 ## Congela logo depois de uma bala (o clarão na boca e o risco no ar).
 func _depois_da_bala() -> void:
 	var b := j.pilotagem.balas
@@ -460,7 +802,7 @@ func _do_jogo(nome: String) -> void:
 ## Uma foto de fora, sem a tela: a câmera em `de` e olhando para `para`, os dois no espaço do andador.
 func _externa(de: Vector3, para: Vector3, nome: String) -> void:
 	Engine.time_scale = 0.0005
-	var xf := j.pilotagem.andador.global_transform
+	var xf := (_maq if _maq else j.pilotagem).andador.global_transform
 	cam.global_position = xf * de
 	cam.look_at(xf * para, Vector3.UP)
 	cam.make_current()

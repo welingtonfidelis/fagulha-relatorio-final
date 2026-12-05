@@ -41,6 +41,10 @@ var lugares: Array = []
 var ninhos: Array[Dictionary] = []
 const NINHOS := 5
 const NINHO_R := Vector2(165.0, 225.0)  # a distância do módulo
+## No alagado, a faixa de chão seco de cada ninho até a base (doc §62): o meio fica seco até `TRILHA_R0` m (mais ou
+## menos 2 m, pelo ruído) e a borda desce até a água em `TRILHA_R1` m.
+const TRILHA_R0 := 5.0
+const TRILHA_R1 := 10.0
 const TIPOS_NINHO := {"deserto": ["toca", "colmeia"], "floresta": ["planta", "colmeia"], "alagado": ["planta", "toca"],
 	"gelo": ["toca", "colmeia"], "padrao": ["toca", "colmeia", "planta"]}
 const TIPOS_LUGAR := ["sonda", "ossada", "cristal", "ninho", "pedra", "resina"]
@@ -237,6 +241,8 @@ func relevo(x: float, z: float) -> float:
 			# morros baixos e bacias abaixo da água
 			h = _n1.get_noise_2d(x, z) * 9.0 + _n2.get_noise_2d(x, z) * 2.5 + 0.5
 			h = lerpf(h, maxf(h, agua_nivel + 1.0), perto)
+			# de cada ninho sai uma faixa de chão seco até a base: o ninho não fica numa ilha (doc §62)
+			h = lerpf(h, maxf(h, agua_nivel + 0.6), _trilha(x, z))
 			if h < agua_nivel:
 				h = agua_nivel - (agua_nivel - h) * 0.45  # fundo raso
 		"gelo":
@@ -250,6 +256,22 @@ func relevo(x: float, z: float) -> float:
 			# o relevo de sempre (Etapa 0 em diante)
 			return (_n1.get_noise_2d(x, z) * 0.5 + 0.5) * 16.0 + 3.0 * sin(x * 0.021) * cos(z * 0.017)
 	return h
+
+
+## No alagado: 1 no meio da faixa de chão seco que vai de cada ninho até a base, 0 a `TRILHA_R1` m dela (doc §62).
+## Sem ela, um ninho podia ficar numa ilha cercada de água funda: a água funda é fechada ao enxame, e a horda ficava
+## parada em volta do ninho, sem caminho até a base.
+func _trilha(x: float, z: float) -> float:
+	var q := Vector2(x, z)
+	var dmin := INF
+	for n: Dictionary in ninhos:
+		var a: Vector2 = n["pos"]
+		var t := clampf(q.dot(a) / maxf(a.length_squared(), 1.0), 0.0, 1.0)  # o trecho do módulo (0, 0) ao ninho
+		dmin = minf(dmin, q.distance_squared_to(a * t))
+	if dmin > TRILHA_R1 * TRILHA_R1:
+		return 0.0
+	var meio := TRILHA_R0 + 2.0 * _n3.get_noise_2d(x * 0.8, z * 0.8)
+	return 1.0 - _suave(meio, TRILHA_R1, sqrt(dmin))
 
 
 ## 1 em cima de um ponto do jogo, 0 a `PERTO_R1` metros dele.

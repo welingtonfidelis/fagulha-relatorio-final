@@ -131,7 +131,9 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	for c in [m + Vector2i(-1, 2), m + Vector2i(0, 2), m + Vector2i(2, 0)]:
 		_astar.set_point_solid(c, true)
 	var vaga := vaga_andador().origin
-	fechar_chao(vaga.x - 1.8, vaga.z - 1.8, vaga.x + 1.8, vaga.z + 1.8)
+	fechar_chao(vaga.x - 2.4, vaga.z - 2.4, vaga.x + 2.4, vaga.z + 2.4)  # o andador de seis patas (doc §57)
+	vaga = vaga_cerco().origin
+	fechar_chao(vaga.x - 2.6, vaga.z - 2.6, vaga.x + 2.6, vaga.z + 2.6)  # o cerco, mais comprido (doc §61)
 	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
 	for j in JAZIDAS:
 		_jazida(Vector3(j[0], 0, j[1]), int(j[2]))
@@ -224,10 +226,17 @@ func porta_modulo() -> Vector3:
 	return p
 
 
-## A vaga do andador pesado (doc §50): a sudeste da porta do módulo, de frente para o leste, com a escotilha
-## (atrás) virada para a porta. O chão dela fica fechado para as obras e os coletores (`montar`).
+## A vaga do andador pesado (doc §50): a sudeste da porta do módulo, de frente para o leste. A porta dele é a
+## capota da frente (doc §59): o robô que vem do módulo contorna o andador até ela. O chão da vaga fica fechado para
+## as obras e os coletores (`montar`).
 func vaga_andador() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -PI * 0.5), _no_modulo(Vector3(7.5, 0, 8.5)))
+
+
+## A vaga do cerco (doc §61): do outro lado da porta do módulo, a sudoeste, de frente para o oeste, com a escotilha
+## (atrás) virada para a porta. O chão dela também fica fechado.
+func vaga_cerco() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI * 0.5), _no_modulo(Vector3(-7.5, 0, 9.0)))
 
 
 ## A garagem dos coletores (doc §39), no lado oeste do módulo: o fundo, onde o coletor some (atrás da porta de

@@ -18,10 +18,14 @@ extends CenaRobo
 ##   godot --path . -- --foto-base                os prédios, as jazidas e os coletores de perto (`FotoBase`): base_*.png
 ##   godot --path . -- --foto-ninhos              os ninhos de perto, acordados e caídos (`FotoNinhos`): ninho_*.png
 ##   godot --path . -- --foto-armadura            os rascunhos do andador pesado (`FotoArmadura`): armadura_*.png
+##   godot --path . -- --foto-armadura --novas    os rascunhos do assalto e do cerco (doc §54): mechas_*.png
+##   godot --path . -- --foto-armadura --seis     o andador e o cerco de seis patas (doc §57): seis_*.png
 ##   godot --headless --path . -- --teste-andador o andar do andador pesado (`TesteAndador`): "ANDADOR OK"
 ##   godot --path . -- --foto-andador             a passada do andador (`TesteAndador.fotografar`): andador_*.png
 ##   godot --path . --write-movie q.png -- --video-andador   o andador andando, quadro a quadro (`TesteAndador.filmar`)
 ##   godot --path . -- --foto-pilotado            o andador pilotado, atirando e ejetando (doc §50): pilotado_*.png
+##   godot --headless --path . -- --sonda-horda --bioma=… --semente=…   quem para atrás da horda (lista da §53.4)
+##   godot --path . -- --foto-cerco               o cerco pilotado: canhão, ancorado e morteiros (doc §61): cerco_*.png
 ##   godot --path . -- --foto-tropa               os cinco robôs da tropa em fila e de perto (`FotoTropa`): tropa_*.png
 ##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
@@ -41,6 +45,7 @@ var estudo: Estudo  # estudar um lugar de pesquisa de perto, com o △ / E (doc 
 var terminal: Terminal
 var tropa: Tropa
 var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
+var cerco: Pilotagem  # o tanque de cerco, na vaga do outro lado do módulo (doc §61)
 var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
 var repondo := ""  # o lançador que o módulo está enchendo agora ("" nenhum; a tela mostra, doc §52)
 var repondo_sem_metal := false
@@ -79,8 +84,8 @@ func _ready() -> void:
 		if a in PARA_TESTE or a.begins_with("--horda="):
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
-	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args
+	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -144,6 +149,10 @@ func _ready() -> void:
 	pilotagem.name = "Pilotagem"
 	add_child(pilotagem)
 	pilotagem.montar(self)
+	cerco = Pilotagem.new()
+	cerco.name = "PilotagemCerco"
+	add_child(cerco)
+	cerco.montar(self, "cerco")
 	_sirene = AudioStreamPlayer.new()
 	_sirene.stream = Som.stream("sirene")
 	_sirene.volume_db = -4.0
@@ -195,11 +204,20 @@ func _ready() -> void:
 	elif "--foto-armadura" in args:
 		var fa := FotoArmadura.new()
 		add_child(fa)
-		fa.fotografar(self)
+		if "--seis" in args:
+			fa.fotografar_seis(self)  # o andador e o cerco de seis patas (doc §57)
+		elif "--novas" in args:
+			fa.fotografar_novas(self)  # o assalto e o cerco (doc §54)
+		else:
+			fa.fotografar(self)
 	elif "--teste-andador" in args:
 		var ta := TesteAndador.new()
 		add_child(ta)
 		ta.rodar(self)
+	elif "--sonda-horda" in args:
+		var sh := SondaHorda.new()
+		add_child(sh)
+		sh.rodar(self)
 	elif "--foto-andador" in args:
 		var fa2 := TesteAndador.new()
 		add_child(fa2)
@@ -212,6 +230,10 @@ func _ready() -> void:
 		var fp := TesteAndador.new()
 		add_child(fp)
 		fp.fotografar_pilotado(self)
+	elif "--foto-cerco" in args:
+		var fc := TesteAndador.new()
+		add_child(fc)
+		fc.fotografar_cerco(self)
 	elif "--foto-etapa3" in args:
 		var ft3 := TesteTropa.new()
 		add_child(ft3)
@@ -380,8 +402,9 @@ func _process(delta: float) -> void:
 	var presas: Array[Node3D] = []
 	presas.append_array(base.coletores)
 	presas.append_array(tropa.soldados)
-	if pilotagem.andador.presa_ativa:
-		presas.append(pilotagem.andador)  # pilotado, o andador é a presa (o robô fica escondido dentro dele)
+	for m in maquinas():
+		if m.andador.presa_ativa:
+			presas.append(m.andador)  # pilotada, a máquina é a presa (o robô fica escondido dentro dela)
 	enxame.presas = presas
 	_vida_do_robo(delta)
 	_repor_municao(delta)
@@ -582,7 +605,8 @@ func _restaurar(r: Dictionary) -> void:
 	ninhos.restaurar(r.get("ninhos", []))
 	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)
 	planeta.atualizar(partida.pesquisa.lugares)
-	pilotagem.restaurar()
+	for m in maquinas():
+		m.restaurar()
 	morto = true
 	morto_t = 0.0
 	_corpo_novo()
@@ -640,9 +664,43 @@ func aceitar_conserto() -> void:
 		hud_jogo.noticia("o drone saiu consertando", "uns %d de metal; obra nova passa na frente" % falta)
 
 
-## O robô está no andador (entrando, pilotando ou saindo)?
+## As máquinas pilotáveis: o andador e o cerco (doc §50, §61).
+func maquinas() -> Array[Pilotagem]:
+	var l: Array[Pilotagem] = []
+	for m in [pilotagem, cerco]:
+		if m != null:
+			l.append(m)
+	return l
+
+
+## A máquina com o robô dentro (entrando, pilotando ou saindo), ou null.
+func pilotada() -> Pilotagem:
+	for m in maquinas():
+		if m.dentro():
+			return m
+	return null
+
+
+## A máquina mais perto em que o robô pode entrar agora, ou null (a tela convida).
+func maquina_perto() -> Pilotagem:
+	var melhor: Pilotagem = null
+	for m in maquinas():
+		if m.pode_entrar() and (melhor == null or m.distancia_robo() < melhor.distancia_robo()):
+			melhor = m
+	return melhor
+
+
+## O robô está numa máquina (entrando, pilotando ou saindo)?
 func pilotando() -> bool:
-	return pilotagem != null and pilotagem.dentro()
+	return pilotada() != null
+
+
+## △ / E com as máquinas: sai da pilotada, ou entra na mais perto. Devolve se fez alguma coisa.
+func _agir_maquina() -> bool:
+	var m := pilotada()
+	if m == null:
+		m = maquina_perto()
+	return m != null and m.agir()
 
 
 ## A ordem rápida, a pé (doc §41): seguir o robô, ou segurar onde ele está.
@@ -694,7 +752,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		aceitar_conserto()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("agir") and not drone.ativa and not morto and pilotagem.agir():
+	if event.is_action_pressed("agir") and not drone.ativa and not morto and _agir_maquina():
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("agir") and not drone.ativa and not morto and not estudo.ativo() and estudo.comecar():

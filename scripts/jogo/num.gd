@@ -233,7 +233,7 @@ const TROPA_SOME := 20.0  # o robô caído afunda e some
 
 # ---- o andador pesado pilotável (doc §50). Escolhas para o usuário confirmar jogando.
 const ANDADOR_VIDA := 800.0  # o robô tem 120; o corredor morde 6
-const ANDADOR_RAIO := 1.7  # o raio dele como presa do enxame (os pés vão a uns 1,7 m do meio)
+const ANDADOR_RAIO := 1.9  # o raio dele como presa do enxame (o casco de seis patas vai a 1,6 m do meio)
 const ANDADOR_PERTO := 3.2  # a essa distância do meio dele o robô pode entrar
 const ANDADOR_ALCANCE := 70.0  # m: a metralhadora dupla
 const ANDADOR_DANO := 2.0  # por bala (o corredor tem 8: quatro balas)
@@ -250,6 +250,27 @@ const ANDADOR_REPOE := 0.5  # s por foguete, enchendo aos poucos (as 12 em 6 s, 
 const ANDADOR_PISAO_RAIO := 1.1
 const ANDADOR_PISAO_DANO := 40.0  # o couraçado tem 40
 const ANDADOR_TORRE_GIRO := 2.4  # rad/s: a torre segue a mira
+## O cerco (doc §57, §61): mais vida e mais lento para mirar. O canhão atira devagar e forte, de longe, em qualquer
+## hora; os morteiros sobem em arco e só ancorado.
+const CERCO_VIDA := 1200.0
+const CERCO_RAIO := 2.1  # como presa do enxame (o casco vai a 1,85 m do meio)
+const CERCO_PERTO := 3.6
+const CERCO_TORRE_GIRO := 1.4  # rad/s
+const CERCO_CANHAO_ALCANCE := 160.0  # m
+const CERCO_CANHAO_DANO := 60.0  # o couraçado tem 40
+const CERCO_CANHAO_AREA := 3.0
+const CERCO_CANHAO_ESPERA := 2.2  # s entre um tiro e o próximo
+const CERCO_CANHAO_VEL := 140.0  # m/s, a granada
+const CERCO_MORTEIROS := 6  # um em cada tubo
+const CERCO_MORTEIRO_DANO := 35.0
+const CERCO_MORTEIRO_AREA := 5.0
+const CERCO_MORTEIRO_MIN := 18.0  # m: mais perto que isto, cai em 18 m
+const CERCO_MORTEIRO_MAX := 140.0
+const CERCO_MORTEIRO_ESPALHA := 4.0  # m em volta da mira
+const CERCO_MORTEIRO_ESPERA := 0.25  # s entre um tubo e o próximo
+const CERCO_MORTEIRO_RECARGA := 8.0  # s para os seis tubos encherem de novo, depois de esvaziar
+const CERCO_MORTEIRO_REPOE_APOS := 3.0  # s sem atirar para os tubos pela metade começarem a encher
+const CERCO_MORTEIRO_REPOE := 1.3  # s por morteiro, enchendo aos poucos
 
 
 ## O tamanho da horda no ciclo `c` (0 é a primeira) no `estagio` (1 ou 2), com a `pressao` do barulho da

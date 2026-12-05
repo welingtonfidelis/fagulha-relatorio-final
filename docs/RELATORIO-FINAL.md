@@ -74,6 +74,18 @@ pede resposta está na §24.
 51. O estudo com △, o conserto pelo drone e os lugares novos
 52. O primeiro retorno do andador: o tremor, a escada, o ○, a munição, a tropa e o volume
 53. O segundo retorno: o golpe sem cor, o giro das torres, a tropa que segue, o drone pousado e a música
+54. Os rascunhos de mais duas armaduras: o assalto e o cerco
+55. Os rascunhos 2D: três caminhos para o assalto e três para o cerco
+56. O aracnídeo de seis patas: o andador C com seis patas mecânicas
+57. O andador de seis patas (F1) e o cerco de seis patas (F2)
+58. Os rascunhos 2D de um corpo mais robótico para o seis patas
+59. Os corpos novos: o R1 no andador e o R3 no cerco
+60. O cerco volta a ser tanque
+61. O cerco na partida: a vaga, a escotilha, o canhão e os morteiros
+62. A horda presa nas ilhas do alagado
+63. Os rascunhos 2D de um robô de rodas
+64. Os rascunhos 2D de um buggy de três rodas
+65. Os rascunhos 2D de um buggy de seis rodas
 
 ---
 
@@ -3476,8 +3488,695 @@ Jogando a build da §51 de novo, ele pediu:
   jogador: a mão recolhe no antebraço e a arma sai ao mirar ou atirar. O que conserta faz igual com a ferramenta.
 - **Os sons do planeta:** o ambiente parado no chão (vento rasteiro, bichos ao longe, estalos das pedras), um por
   bioma, mais forte longe da base. Ele perguntou se ainda vamos fazer: sim, está aqui.
+- **As mortes animadas** (pedido depois da build da §53): "criar animacoes melhoras pros insetos morrendo ao inves
+  de apenas virarem corpos no chao de hma vez. pros robos aliados e do jogador tambem."
+  - Hoje o inseto que morre vira carcaça no mesmo quadro, já no chão. Até o que voava aparece deitado de uma vez.
+  - O pedido é um morrer que se vê: o bicho tomba (o que voa cai rodando), se debate um instante, as patas se
+    encolhem, e só então ele vira carcaça.
+  - Os soldados da tropa hoje caem direto na pose de pane, e o robô do jogador entra em pane e desaba. Os dois
+    ganham uma queda de verdade: o tranco do golpe, os joelhos cedendo, as faíscas e a luz dos olhos apagando.
+  - A morte do inseto mexe no enxame em C++ (a carcaça é dele) e pede recompilar.
+- **Bug para checar: insetos presos atrás da horda** (anotado em 2026-12-05, depois da §61): "nao sei se em outros
+  mundos acontece, mas no mundo de gelo vi frequentemente alguns insetos ficarem presos ou parados pra tras da
+  horda e não conseguem ir ate a base pra atacar. o jogador precisa sair atrás deles pra finalizar a horda".
+  - Visto no mundo de gelo, com frequência. Nos outros biomas, ainda não se sabe.
+  - Uns poucos insetos param ou ficam presos atrás do resto e nunca chegam à base. Como a horda só termina com
+    eles, o jogador tem que ir atrás deles.
+  - A conferir: onde eles param (pedra, rampa, gelo, a borda do caminho até a base), se o mesmo acontece nos
+    outros biomas, e se o enxame percebe quem ficou parado e o faz andar de novo.
+  - **Visto de novo no alagado e consertado na §62:** lá os ninhos ficavam em ilhas sem caminho seco até a base. No
+    gelo, as duas sementes testadas (111 e 222) não prenderam ninguém; o caso do gelo segue aberto.
+- **Erro nos logs: polígono inválido** (anotado em 2026-12-05, na §62.4, a pedido: "anota esse erro nos logs que
+  citou pra concertar depois com a lista").
+  - O log do jogo no PC (`~/.local/share/godot/app_userdata/Fagulha- Relatório Final/logs/`, a partida de
+    2026-12-05 às 17:03) se repete com "Invalid polygon data, triangulation failed", vindo de
+    `canvas_item_add_polygon`.
+  - É um polígono 2D que o Godot não consegue dividir em triângulos: pontos repetidos, todos numa linha, ou um
+    contorno que se cruza. Como se repete, deve ser desenhado a cada quadro.
+  - Na tela não se vê nada errado; o desenho que falha só não aparece.
+  - Os suspeitos são os `draw_colored_polygon` de `hud_jogo.gd` (as setas, os marcadores e a casa da bússola),
+    `vista_drone.gd`, `tela_fabrica.gd` e `roda_armas.gd`. Uma conta que dá NaN na posição dos pontos também faz
+    o polígono falhar.
+  - Para achar: rodar o jogo no Mac com o log aberto e ver em que tela ele aparece; depois, pular o polígono com
+    menos de 3 pontos distintos ou com área zero.
 - O que já estava: o hangar, a sucata e o conserto do andador, o som do motor dele e a colisão das patas (§50.5).
 
 ### 53.5 Falta
 
 - Jogar e conferir: o giro das torres, a tropa seguindo, o drone pousando e a música mais alta.
+
+
+## 54. Os rascunhos de mais duas armaduras: o assalto e o cerco (2026-12-05)
+
+Depois de jogar a build da §53 ("ficou bom"), ele pediu: "cria rascunho de mais 2 tipos de mecha". Pediu também as
+mortes animadas para a lista (§53.4).
+
+- **Quais:** as duas classes seguintes da §7, na ordem de chegada: o **assalto** (furar a horda) e o **cerco**
+  (virar torre). A caça, a última, fica para depois.
+- **Na escala do andador:** a §7 pede 5 e 7 m, mas na §44 o andador de 6 m ficou grande demais perto do robô e dos
+  insetos e desceu para 3 m. Os dois novos já nascem nessa escala, com a cabine onde o robô senta (§46) e a escotilha
+  nas costas.
+- **O jeito é o da §43:** peças simples (caixas chanfradas e cilindros, a pintura da base) em `RascunhoArmadura`,
+  paradas, sem esqueleto nem animação. Depois da escolha, a versão trabalhada vai para o Blender, como o andador
+  (§45).
+
+### 54.1 D · Assalto
+
+- **A forma:** um bípede leve de joelho invertido (o joelho para a frente, a canela para trás, o pé de três dedos),
+  inclinado para a frente como quem corre. Tem uns 2,5 m até o sensor (a antena chega a 2,9 m), e é o mais estreito
+  dos três.
+- **A cabine:** a cápsula do tronco, com o para-brisa e o visor azul na frente e o sensor com o olho em cima.
+- **As armas:**
+  - no braço esquerdo, a lâmina: 1,2 m de aço claro com o fio aceso (aquecida), aberta para fora e com a ponta para
+    baixo;
+  - no direito, o lança-chamas embaixo do antebraço, com a chama piloto e uma lâmina curta recolhida em cima;
+  - o tanque fica atravessado embaixo das costas, e a mangueira passa pelo costado.
+- **O salto:** dois jatos grandes nos ombros, de bocal para baixo e para trás, e um pequeno em cada panturrilha.
+
+### 54.2 E · Cerco
+
+- **A forma:** um casco largo (1,85 × 1,2 × 2,2 m) em duas pernas grossas de joelho para a frente, com o pé redondo
+  de pisar. A torre fica em cima e vai até uns 2,9 m (a antena, 3,4 m).
+- **As armas:**
+  - o canhão comprido, saindo 2,6 m da frente da torre;
+  - quatro tubos de morteiro atrás, deitados para trás enquanto ele anda.
+- **Ancorado** (a segunda forma, `cerco_ancorado`), é aqui que ele vira torre:
+  - as quatro escoras dos cantos, que andando ficam recolhidas no costado, abrem até o chão (1,85 m para fora) e
+    cravam a ponta;
+  - o casco desce 28 cm;
+  - o canhão sobe uns 11°, e os morteiros viram para a frente, apontados para o alto.
+
+### 54.3 As fotos
+
+`godot --path . -- --foto-armadura --novas` (`FotoArmadura.fotografar_novas`) tira 9 fotos em
+`tools/capturas/mechas_*.png` e a folha `mechas_folha.png`:
+
+1. a fila com os nomes: o andador (a versão do Blender, para comparar), o assalto, o cerco e o cerco ancorado, com
+   dois robôs, um corredor e um couraçado para a escala;
+2. o assalto de frente, de lado (a lâmina e a inclinação) e de costas (a escotilha, os jatos e o tanque);
+3. o cerco andando, o cerco ancorado, o cerco de lado e o cerco de costas (a escotilha e os morteiros deitados);
+4. os quatro vistos do alto.
+
+Na primeira rodada a lâmina do assalto, escura e reta para a frente, parecia um cano de arma, e a mangueira
+atravessava as costas. Na segunda, a lâmina ficou de aço claro com o fio aceso, aberta para fora e para baixo, e a
+mangueira passou para o costado.
+
+### 54.4 Falta
+
+- ~~Ele escolher~~: ele viu as fotos e respondeu "nao gostei". Os dois ficaram de lado (o código segue em
+  `RascunhoArmadura`, só para as fotos), e a escolha passou para os rascunhos 2D da §55.
+- Depois, como no andador: a versão trabalhada no Blender, o esqueleto e o andar, entrar e sair, as armas de
+  verdade (a lâmina, o lança-chamas, o salto com jatos; o canhão, os morteiros e o ancorar), e o hangar.
+
+
+## 55. Os rascunhos 2D: três caminhos para o assalto e três para o cerco (2026-12-05)
+
+Ele viu os rascunhos 3D da §54 e respondeu: "nao gostei. faz rascunho 2d pra discutirmos antes de criar o rascunho 3d
+pra agilizar". Daqui para a frente, uma armadura nova passa primeiro por um desenho plano, que se refaz em minutos;
+o 3D só vem depois da forma escolhida.
+
+- **Como:** `tools/rascunhos_2d.py` desenha em SVG, com a pintura da base, o robô de 1,2 m e uma régua de meio em
+  meio metro do lado de cada opção. O PNG sai pelo Chrome sem janela (nada baixado). Rodar
+  `python3 tools/rascunhos_2d.py`; as folhas ficam em `tools/capturas/rascunho2d_assalto.png` e
+  `rascunho2d_cerco.png`.
+- **Três caminhos por classe**, bem diferentes entre si (e dos da §54), para ele apontar o que gosta. O assalto
+  aparece de frente e de lado; o cerco, de lado, andando e ancorado (ancorar é o que ele tem de próprio).
+
+### 55.1 Assalto (furar a horda: lâminas, lança-chamas, rápido, salto longo)
+
+- **D1 · Raptor:** corpo deitado em duas pernas de ave, como um pássaro correndo; o robô vai deitado dentro. Duas
+  foices de lâmina na frente, com o fio aceso, e as chamas no queixo. O rabo é o jato do salto e o contrapeso. Entra
+  por uma escotilha em cima, nas costas.
+- **D2 · Cavaleiro:** humanoide em pé, uns 2,9 m, o robô sentado no peito. Espada longa no braço esquerdo, manopla de
+  chamas no direito, mochila com dois jatos. A mochila abre e o robô entra pelas costas.
+- **D3 · Patinador:** agachado, com três rodas em cada pé: desliza em vez de andar, o mais rápido no plano. Uma
+  lâmina em cada antebraço, dois bicos de chama no peito, dois jatos nas costas para pular muro e buraco.
+
+### 55.2 Cerco (virar torre: canhão e morteiro, ancora no chão)
+
+- **E1 · Tartaruga:** casco em cúpula em quatro pernas curtas, o canhão saindo da frente. Ancorado, recolhe as pernas,
+  assenta no chão, crava as garras e ergue a torre num mastro: o canhão no alto e os morteiros atrás. Vira uma
+  casamata.
+- **E2 · Escorpião:** corpo baixo em seis pernas curtas; o rabo, em gomos, leva o canhão por cima das costas.
+  Ancorado, abre as pernas, baixa o corpo, crava as pontas e arqueia o rabo para a frente; os morteiros ficam na base
+  do rabo. Lembra os insetos, o que pode ser bom (o robô usa a arma do inimigo) ou ruim (confunde na horda).
+- **E3 · Esteiras:** lagartas embaixo e um tronco de robô em cima, um centauro de lagarta: não anda, rola. O braço
+  direito é o canhão e a bateria de morteiros vai nas costas. Ancorado, baixa as pás na frente e atrás, inclina o
+  tronco e abre os morteiros.
+
+### 55.3 Falta
+
+- ~~Ele escolher um caminho de cada classe~~: ele respondeu com outro rumo, o aracnídeo de seis patas (§56).
+
+
+## 56. O aracnídeo de seis patas: o andador C com seis patas mecânicas (2026-12-05)
+
+Ele viu as folhas da §55 e pediu: "faz um design baseado no aracnídeo que ja temos, mas 6 patas mecanicas". O
+aracnídeo que já temos foi lido como o andador C (§44 a §47), a "torre que anda" de quatro patas. Ele não disse
+para qual classe; por isso os três caminhos cobrem o andador de seis puro, o cerco e o assalto.
+
+- **A folha:** `python3 tools/rascunhos_2d.py seis` gera `tools/capturas/rascunho2d_seis_patas.png`. Cada
+  caminho aparece de lado (com o robô de 1,2 m), de cima e numa terceira vista: a de frente, a ancorada ou a do golpe.
+- **O que vem do C, nos três:** a chapa clara com a saia laranja, as juntas escuras com o miolo laranja, a coxa com
+  o pistão, a canela com a faixa laranja e a mola, e o pé de borracha com três garras. Também os faróis azuis e as
+  listras de aviso.
+- **O desenho é em 3D simples:** cada pata é um quadril, um joelho e um tornozelo no espaço. A folha projeta esses
+  pontos nas três vistas, então as vistas batem entre si.
+
+### 56.1 Os três caminhos
+
+- **F1 · O C de seis:** o andador que já temos, 0,8 m mais comprido (3,2 m de casco), com um par de patas no meio.
+  As patas, os pés e a torre (duas metralhadoras e duas caixas de foguetes) são os do C.
+  - Anda em tripé: a pata da frente e a de trás de um lado vão com a do meio do outro, e há sempre três pés no chão.
+    De cima, os dois tripés aparecem tracejados.
+  - Entra sentado pela escotilha de trás, como no C.
+- **F2 · O cerco de seis:** o casco do C, mais comprido (3,7 m) e mais baixo, com a frente de aríete. As patas são
+  15% mais grossas.
+  - Leva um canhão longo na torre e seis morteiros atrás, deitados para andar.
+  - Ancorado: deita a barriga no chão, abre as seis patas bem para fora, crava os pés e levanta os morteiros. De
+    cima, o lugar onde os pés pisam ancorado aparece tracejado.
+- **F3 · A saltadora:** o lado aracnídeo dos insetos com as peças do C.
+  - O casco é curto (2,5 m) e baixo, e os joelhos ficam bem acima dele.
+  - As duas patas da frente terminam em lâmina de aço com o fio aceso. Ela anda nelas e, no golpe, ergue as duas.
+  - Leva um lança-chamas embaixo do nariz, dois jatos atrás para o salto longo e quatro olhos azuis na frente.
+  - O robô entra por cima, pela escotilha do dorso.
+
+### 56.2 A escolha
+
+Ele respondeu: "faz a mudança f1 no nosso mecha atual e cria o f2" (§57). O F3 ficou de lado.
+
+Depois da §60 ele perguntou: "o mecha f2 e f3 sao muito parecidos, sera que precisamos dos dois?". O F3 era só a
+folha 2D, sem 3D. A sugestão foi não fazer o F3 agora, e ele respondeu: "pode guardar". **O F3 fica guardado:** a
+folha da §56 é o registro, e ele volta só se for pedido.
+
+
+## 57. O andador de seis patas (F1) e o cerco de seis patas (F2) (2026-12-05)
+
+Ele escolheu na folha da §56: "faz a mudança f1 no nosso mecha atual e cria o f2". O andador pilotável da §50 virou
+o F1. O F2 foi feito com as mesmas peças, no mesmo script, e anda e ancora no jogo. Ainda não é pilotável.
+
+### 57.1 O F1 no andador de hoje
+
+- **O modelo** (`tools/andador.py`, agora com o tipo no fim:
+  `blender -b --factory-startup -P tools/andador.py -- exportar assets/armaduras andador`):
+  - o casco ficou 0,8 m mais comprido (3,24 m), com a mesma altura, a mesma frente e a mesma torre;
+  - ganhou um par de patas no meio, que sai reto para o lado. As da frente e as de trás abrem 40° (eram 33°), para
+    os pés vizinhos não se baterem na passada;
+  - as saias de lado foram divididas entre os quadris. A escotilha, a grade do motor, as chaminés e as alças foram
+    para trás junto com a traseira;
+  - são 33 peças (eram 25). As patas novas se chamam `ME` e `MD` (meio, esquerda e direita).
+- **O andar em tripé** (`Andador`): a pata da frente e a de trás de um lado andam junto com a do meio do outro lado
+  (FE, MD e TE; depois FD, ME e TD). Há sempre três pés no chão. A altura do casco vem da média dos seis pés; a
+  inclinação vem da frente contra trás e da esquerda contra a direita.
+- **No jogo:**
+  - quem esbarra são duas esferas, 0,7 m à frente e atrás do meio. Antes era uma só, e o casco comprido passaria
+    pelos cantos;
+  - o chão fechado da vaga cresceu de 3,6 m para 4,8 m de lado. A base continua com 104 prédios;
+  - o raio de presa foi de 1,7 m para 1,9 m, porque o casco vai a 1,6 m do meio;
+  - a soleira da escotilha foi 0,4 m para trás. O robô entra e sai igual.
+
+### 57.2 O F2: o cerco de seis patas
+
+- **O modelo** (`... -- exportar assets/armaduras cerco` gera `assets/armaduras/cerco.glb`, com 29 peças):
+  - o casco do C, mais comprido (3,7 m) e mais baixo: a barriga fica a 0,85 m do chão, e o teto a 1,95 m;
+  - a frente tem um aríete escuro em cunha, com a faixa de aviso e três dentes de empurrar;
+  - as patas são 15% mais grossas, e as garras dos pés são mais compridas, para cravar;
+  - a torre é baixa, com dois blocos de visão azuis, os lança-fumaça, o olho de cima e a antena;
+  - **o canhão** (`Canhao`) sobe e desce em volta do munhão. Ele tem mantelete, camisa, evacuador, a faixa laranja
+    e o freio de boca, e passa 1,2 m da frente do casco;
+  - **os morteiros** (`Morteiros`): seis tubos num caixote deitado no teto de trás, de boca para a frente. A
+    dobradiça fica atrás e embaixo do caixote.
+- **No jogo:** `Andador.new("cerco")` usa tudo do andador (o andar em tripé, a IK, o casco seguindo o chão, a
+  chapa e o estrago), e mais:
+  - **ancorar** (`ancora = 1`): os pés dão os passos para fora, até 2,15 m do quadril, e cravam 12 cm. Com os seis
+    no lugar, o casco desce 0,8 m em 1,6 s, até a barriga encostar no chão. Os morteiros levantam 81° e ficam de
+    boca para cima;
+  - ancorado, ou ancorando, ele não anda, mesmo mandando;
+  - **desancorar** (`ancora = 0`): primeiro o casco sobe e os morteiros deitam; depois as patas voltam;
+  - `mirar(rumo, pitch)` gira a torre e sobe o canhão de -5° a +24°.
+
+### 57.3 Os testes e as fotos
+
+- **`--teste-andador`** (ANDADOR OK):
+  - **o F1:** andou reto 25,2 m em 8 s, com 99 passos e nenhum tripé repetido. A IK, o pé escorregando e o pé
+    afundando ficaram em 0,000 m;
+  - **o cerco (novo):** andou 11,6 m em 4 s. Ancorando, mandado andar, mexeu 0,00 m. Os pés ficaram a 0,00 m do
+    lugar, o casco desceu 0,80 m (a barriga a 0,08 m do chão), os morteiros subiram a 1,42 rad e a IK ficou em
+    0,000 m. O canhão mira. Desancorado, o casco subiu inteiro, os pés voltaram ao descanso e ele andou de novo;
+  - **a pilotagem da §50**, toda com o F1: 8,1 m em 3 s; a metralhadora com 57 balas, 49 acertos e 12 mortos; 7
+    foguetes com 30 mortos; 48 pisões com 5 mortos; mordido 120; entrar, sair e ejetar.
+- **As outras baterias continuam passando:** `--teste-jogo` (JOGO OK, 5 ciclos, a base com 104 prédios),
+  `--teste-tropa` (TROPA OK) e `--teste-etapa2` (ETAPA2 OK).
+- **`--foto-armadura --seis`** tira 11 fotos e a folha `tools/capturas/seis_folha.png`:
+  - a fila (o F1, o cerco andando com o robô e o cerco ancorado, com um corredor e um couraçado);
+  - o F1 de frente, de lado e de trás;
+  - o cerco de frente, de lado e de trás;
+  - o cerco ancorado de frente e de lado;
+  - do alto;
+  - o F1 andando, com um tripé no ar.
+
+### 57.4 Escolhas minhas, para ele confirmar
+
+- O cerco anda tão rápido quanto o andador (3,4 m/s). Pesado como é, talvez devesse ser mais lento.
+- As armas do F1 não mudaram (as duas metralhadoras e os foguetes), nem a vida (800).
+- O canhão do cerco passa por cima do caixote dos morteiros se a torre virar para trás. Quando ele atirar, a torre
+  ancorada vai precisar de um limite de giro.
+
+### 57.5 Falta
+
+- **Pôr o cerco na partida:** a vaga, entrar e sair, o botão de ancorar e a tela.
+- **As armas do cerco:** o tiro do canhão (de longe, forte, devagar) e os morteiros em arco, só ancorado.
+- O F1 e o cerco ainda não têm hangar, sucata nem conserto.
+- A build no PC.
+
+
+## 58. Os rascunhos 2D de um corpo mais robótico para o seis patas (2026-12-05)
+
+Ele viu o F1 e o F2 no jogo (§57) e pediu: "depois cria um rascunho 2d de um corpo mais robotico". O corpo de hoje é
+uma caixa de tanque em cima das patas. Os três caminhos mantêm as patas, os pés, as armas e a pintura do andador e
+do cerco, e trocam só o corpo.
+
+- **A folha:** `python3 tools/rascunhos_2d.py robotico` gera `tools/capturas/rascunho2d_robotico.png`. Cada
+  caminho aparece como andador (de lado, com o robô de 1,2 m, e de cima) e como cerco (de lado).
+- **R1 · O chassi à mostra:**
+  - uma espinha de viga liga os seis quadris, e o motor vai pendurado embaixo, com aletas e cabos;
+  - na frente fica a cápsula da cabine, com o vidro azul. O robô entra pela escotilha de trás dela;
+  - a torre vai num mastro, por cima da cápsula, e a bateria com as chaminés fica atrás;
+  - no cerco, o canhão vai no mastro e os morteiros atrás.
+- **R2 · A aranha mecânica:** cabeça, tórax e abdome, ligados por juntas.
+  - A cabeça de sensores tem olhos azuis, e as metralhadoras ficam embaixo dela, como presas;
+  - as seis patas saem do tórax, mais juntas, como numa aranha. O robô entra por cima;
+  - atrás fica o abdome erguido, em gomos, com o motor e a munição. Os foguetes vão no dorso;
+  - no cerco, o canhão sai da cabeça e os morteiros vão no abdome.
+- **R3 · O torso de robô:** uma base baixa de seis patas (o quadril e o joelho 0,3 m mais baixos) e, em cima, um
+  peito com cabeça e ombros.
+  - Um braço é a metralhadora, e o ombro do outro lado leva os foguetes;
+  - o robô senta no peito e entra pela escotilha das costas;
+  - no cerco, o braço vira o canhão e os morteiros vão no pacote de trás.
+  - É o mais alto dos três: a cabeça chega a uns 3,1 m, e a antena a 3,6 m.
+
+### 58.1 A escolha
+
+Ele escolheu "r1 e r3": o R1 no andador e o R3 no cerco (§59).
+
+
+## 59. Os corpos novos: o R1 no andador e o R3 no cerco (2026-12-05)
+
+Ele escolheu na folha da §58: "r1 e r3", e na pergunta, "R1 no andador, R3 no cerco". Os dois corpos foram feitos no
+Blender, no mesmo `tools/andador.py`. As patas, os pés, o andar em tripé e a ancoragem são os da §57.
+
+### 59.1 O andador: o R1, o chassi à mostra
+
+- **O modelo** (`assets/armaduras/andador.glb`, 33 peças, como antes):
+  - **o chassi:** duas longarinas escuras com rebites ligam a cápsula à traseira. Duas travessas vão até os
+    quadris do meio e de trás, e um braço de cada lado liga a cápsula aos quadris da frente. As casas dos quadris
+    são as mesmas;
+  - **o motor** vai pendurado embaixo das longarinas, com aletas, a faixa laranja, o coletor embaixo e cabos até os
+    quadris;
+  - **a cápsula da cabine** fica na frente, entre as patas da frente, a 1,0 m do chão. Ela tem 1,3 m por dentro.
+    Na frente fica o para-choque com dois faróis azuis e a faixa de aviso; dos lados, a faixa laranja e uma
+    janelinha;
+  - **a torre do C** (as duas metralhadoras e as caixas de foguetes, as mesmas) foi 15 cm para cima e 15 cm para
+    trás, num mastro com anel e dois pistões. Ela passa por cima da cápsula;
+  - **a bateria** fica atrás, com as duas chaminés, o escudo de calor, as luzes vermelhas e o para-choque de trás.
+- **A porta é a capota de vidro da cápsula.** A dobradiça fica em cima, e ela abre 75° para a frente e para cima,
+  como uma asa. A soleira é o para-choque da frente. Na folha da §58 o robô entrava "por trás" da cápsula. No 3D
+  isso não deu: as costas da cápsula ficam coladas no mastro, e não sobra lugar para o robô.
+- **Entrar** (`Pilotagem`): o andador agacha e abre a capota, o robô vai até a frente dela, abaixa e entra. Se ele
+  estava do outro lado (a vaga fica de frente para o leste, então quem vem do módulo chega por trás), ele contorna o
+  andador por um círculo 0,6 m por fora dos pés, pelo lado mais curto, e não atravessa o corpo. **Sair** é pela
+  frente, e ejetado ele voa para a frente.
+- **Por dentro** (a foto em corte da §46): o berço, o manche e as telas cabem na cápsula, com o robô sentado de
+  pernas esticadas. A forma deitada da §46 (que não foi a escolhida) não cabe mais e saiu da foto.
+
+### 59.2 O cerco: o R3, o torso de robô (saiu na §60)
+
+- **O modelo** (`assets/armaduras/cerco.glb`, 29 peças, como antes):
+  - **a base** é o casco convexo, mais baixo: a barriga fica a 0,75 m do chão, e o teto a 1,4 m (era 0,85 m e
+    1,95 m). Os quadris e os joelhos desceram 0,3 m. Na frente fica um para-choque com faixa de aviso (o aríete
+    saiu), e atrás, a grade e um degrau;
+  - **o torso** (`Torre`) gira na cintura. Ele tem o peito com a faixa laranja, as grades e uma telinha azul, os
+    ombros com ombreiras, e a cabeça com a viseira azul e a antena. Em cima da ombreira esquerda fica o olho;
+  - **o braço direito é o canhão** (`Canhao`): o braço, o cotovelo e o antebraço blindado com o cano e o freio de
+    boca. Ele sobe e desce em volta do ombro e passa 1,2 m da frente da base;
+  - **o braço esquerdo** é parado, com uma garra de três dedos;
+  - **os morteiros** (`Morteiros`) ficam num caixote em cima do pacote de trás. Ancorado, o caixote levanta em volta
+    da dobradiça de trás, como antes;
+  - **a escotilha** (`Porta`) fica nas costas do peito e gira com o torso. A dobradiça fica em cima, e ela abre
+    para trás.
+- **No jogo:** ancorado, a base desce 0,62 m (eram 0,8 m), porque a barriga já está mais baixa. A soleira e o banco
+  dele valem com o torso virado para a frente. A soleira fica alta (1,8 m): para ele ser pilotável, ainda falta o
+  jeito de o robô subir.
+
+### 59.3 Os testes e as fotos
+
+- **`--teste-andador`** (ANDADOR OK):
+  - o andar: 25,2 m em 8 s, 99 passos, nenhum tripé repetido, a IK em 0,000 m;
+  - o cerco: andou 11,5 m em 4 s. Ancorado, mexeu 0,00 m, os pés ficaram a 0,00 m do lugar, a base desceu 0,62 m
+    (a barriga a 0,16 m do chão) e os morteiros subiram a 1,42 rad. Desancorado, ele andou de novo 4,8 m;
+  - a pilotagem: 8,1 m em 3 s, a metralhadora, os foguetes, os pisões, entrar, sair e ejetar;
+  - **novo:** o robô vem de trás e contorna o andador até a capota. O mais perto que ele passou do meio foi 2,5 m (o
+    começo e o fim do caminho; os pés vão até 2,9 m). O caminho tem 13,0 m e leva 4,1 s.
+- **As outras baterias continuam passando:** `--teste-jogo` (JOGO OK, 5 ciclos), `--teste-tropa` (TROPA OK) e
+  `--teste-etapa2` (ETAPA2 OK).
+- **As fotos:**
+  - `--foto-armadura --seis`: `tools/capturas/seis_folha.png`, os dois no jogo;
+  - `--foto-armadura`: `tools/capturas/armadura_folha.png`, com o robô entrando pela capota e a foto em corte da
+    cápsula;
+  - as prévias do Blender: `tools/capturas/andador_r1_previa.png` e `cerco_r3_previa.png`.
+
+### 59.4 Escolhas minhas, para ele confirmar
+
+- **A entrada do andador mudou de lado:** pela capota da frente, e não por trás da cápsula como na folha 2D.
+- **O caminho em volta** leva uns 4 s quando o robô vem de trás. A vaga podia ficar de frente para o módulo, mas
+  aí, para sair, o andador teria que virar.
+- **A torre do R1** é a torre do C inteira, não a menor da folha 2D.
+- **O cerco perdeu o aríete:** a frente da base agora é um para-choque, como no rascunho.
+- **O torso do cerco gira inteiro:** virado para trás, o canhão passa perto dos morteiros, e a garra passa perto
+  do pacote de trás. Quando ele atirar, vai precisar de um limite de giro, como já dizia a §57.4.
+
+### 59.5 Falta
+
+- **O cerco pilotável:** o robô subir até a escotilha das costas (o degrau atrás, a base agachada ou uma escada),
+  a vaga, o botão de ancorar e a tela.
+- **As armas do cerco:** o canhão do braço e os morteiros em arco, só ancorado.
+- A build no PC.
+
+
+## 60. O cerco volta a ser tanque (2026-12-05)
+
+Ele viu o R3 no cerco e pediu: "muda o modelo do robo de cerco, remove esse corpo de robo e monta estilo os outros
+que temos, de tanque". O torso de robô saiu, e o cerco voltou a ser o tanque F2 da §57. O andador fica com o R1.
+
+- **O modelo** (`tools/andador.py`, `... -- exportar assets/armaduras cerco`): o casco de tanque, 3,7 m, com a
+  barriga a 0,85 m do chão e o teto a 1,95 m. Na frente fica o aríete, atrás a escotilha, em cima a torre baixa com
+  o canhão longo e, no teto de trás, o caixote dos seis morteiros. As patas são as mais grossas da §57. Cada peça
+  tem os mesmos vértices de antes da §59.
+- **No jogo** (`Andador`): a soleira e o banco do cerco voltaram para a escotilha de trás, e ancorado o casco
+  desce 0,8 m de novo. O andador não mudou: o R1 e a entrada pela capota da §59 ficam.
+- **`--teste-andador`** (ANDADOR OK): o cerco andou 11,6 m em 4 s. Ancorado, mexeu 0,00 m, os pés ficaram a
+  0,00 m do lugar, o casco desceu 0,80 m (a barriga a 0,08 m do chão) e os morteiros subiram a 1,42 rad.
+  Desancorado, ele andou de novo 4,7 m. São os números da §57. O andador e a pilotagem passaram como na §59.
+- **As fotos:** `--foto-armadura --seis` (`tools/capturas/seis_folha.png`) e a prévia do Blender
+  (`tools/capturas/cerco_previa.png`). A prévia do R3 (`cerco_r3_previa.png`) fica, como registro.
+
+### 60.1 Falta
+
+- O mesmo da §57.5: pôr o cerco na partida (a vaga, entrar e sair pela escotilha de trás, o botão de ancorar e a
+  tela) e as armas dele (o canhão e os morteiros em arco, só ancorado).
+- A build no PC.
+
+
+## 61. O cerco na partida: a vaga, a escotilha, o canhão e os morteiros (2026-12-05)
+
+Ele pediu: "pode seguir com a implementação dos mechas". O cerco (o tanque F2 da §57 e da §60) agora está na
+partida, ao lado do andador, e é pilotável com as armas dele.
+
+### 61.1 A vaga e a entrada
+
+- **A vaga** (`Base.vaga_cerco()`): 7,5 m a oeste do meio do módulo e 9 m ao sul, com o nariz para oeste e a
+  escotilha de trás virada para o módulo. O andador continua na vaga dele, 7,5 m a leste. O chão em volta do cerco
+  fica livre num quadrado de 5,2 m, porque ele é mais comprido.
+- **Entrar:** perto do cerco (até 3,6 m do meio), a tela convida "△ entrar no cerco". Com as duas máquinas perto, o
+  convite e o △ / E vão para a mais perto.
+- **O robô entra e sai pela escotilha de trás.** Ela abre para fora e para cima, como um toldo. O robô entra
+  abaixado, a escotilha fecha e o casco levanta. Vindo pela frente, ele contorna o cerco por fora dos pés, no mesmo
+  caminho do andador (no cerco, o teste só cobre a entrada vindo por trás).
+- **Sem vida**, o robô ejeta pela escotilha. A tela avisa "cerco destruído · o robô ejetou pela escotilha", e o
+  cerco fica parado e queimando. Tentar de novo o devolve à vaga, inteiro e desancorado.
+
+### 61.2 Os botões
+
+| | Controle | Teclado e mouse |
+|---|---|---|
+| Andar e mirar | os dois analógicos | WASD e o mouse |
+| O canhão | R2 | clique esquerdo |
+| Os morteiros (só ancorado) | L2 | clique direito |
+| Ancorar e desancorar | X | espaço |
+| Sair | △ | E |
+
+### 61.3 As armas
+
+- **O canhão** (na torre, gira a 1,4 rad/s):
+  - um tiro a cada 2,2 s, andando ou ancorado;
+  - a granada voa reta a 140 m/s, até 160 m, e estoura no primeiro inseto ou no que for sólido. O estouro tem 3 m
+    de raio e dá 60 de dano;
+  - cada tiro tem o clarão, a fumaça na boca e em volta da torre, e um tranco forte na câmera;
+  - o cano não desce mais que 0,08 rad. No plano, ele alcança o chão a partir de uns 30 m andando e 20 m
+    ancorado. Mais perto, a granada passa por cima, a não ser que bata num inseto no caminho.
+- **Os morteiros** (seis tubos no caixote de trás):
+  - só ancorado. Desancorado, o L2 não faz nada, e a tela diz "ancore para os morteiros";
+  - segurando o L2, sai um tubo a cada 0,25 s, os seis em 1,5 s;
+  - cada um cai em arco alto (sobe 28 m num alvo a 55 m) perto da mira, espalhando até 4 m. O alcance vai de 18 m a
+    140 m;
+  - o voo leva 1,6 s mais 1 s a cada 45 m (2,8 s a 55 m). O estouro tem 5 m de raio e dá 35 de dano;
+  - vazios, os tubos recarregam juntos em 8 s. Pela metade, sem atirar por 3 s, enchem um a cada 1,3 s.
+- **A ancoragem** (X / espaço): é a mesma da §57. As patas abrem e cravam, o casco desce 0,8 m e os morteiros
+  levantam. Ancorado, ele não anda. O robô pode sair e entrar com o cerco ancorado, e ele continua ancorado.
+- **O limite da torre:** com os morteiros de pé, a torre vira só até 155° para cada lado. Assim o cano não passa
+  pelos tubos (de cima, fica a mais de 0,8 m do meio do caixote). Ela não passa pelas costas: vai pelo lado de
+  dentro até o limite. Com os morteiros deitados, ela dá a volta inteira. Era a pendência da §57.4.
+- **A vida** é 1200 (a do andador é 800). O enxame morde o cerco pilotado, e não o robô escondido.
+
+### 61.4 A tela
+
+Embaixo à esquerda ficam:
+
+- "CERCO 1200" e a barra de vida;
+- a barra do canhão, que enche até o próximo tiro;
+- os seis tracinhos dos morteiros: laranja ancorado, apagados sem ancorar, enchendo na recarga;
+- o estado: "ancorado", "ancorando…", "ancore para os morteiros" ou "recarregando";
+- os botões: "R2 canhão · L2 morteiros · X ancorar (ou desancorar) · △ sair".
+
+### 61.5 O código
+
+- **`Jogo`** tem duas `Pilotagem`: a `pilotagem` (o andador) e a `cerco`.
+  - `maquinas()` devolve as duas, e `pilotada()` a que tem o robô dentro;
+  - `maquina_perto()` devolve a mais perto em que dá para entrar;
+  - `pilotando()` vale para as duas;
+  - o △ / E sai da pilotada ou entra na mais perto.
+- **`Pilotagem.montar(jogo, "cerco")`** monta o cerco. Ficam por tipo a vida, o raio de presa, a distância do
+  convite, o giro da torre e as esferas que esbarram.
+  - As armas: `ancorar()`, `_canhao()`, `_morteiros()` e `_recarregar_morteiros()`.
+  - A granada e o morteiro voam na mesma lista dos foguetes, e cada um estoura com a área e o dano dele.
+- **`Andador`** ganhou `boca_canhao()`, `rumo_canhao()`, `boca_morteiro(n)` e `rumo_morteiros()`.
+- **Os números** ficam em `Num`, todos começando com `CERCO_`.
+
+### 61.6 Os testes e as fotos
+
+- **`--teste-andador`** (ANDADOR OK) tem uma parte nova, "cerco pilotado":
+  - na vaga; entra pela escotilha com o △ / E do jogo, sem mexer no andador;
+  - anda; o canhão, andando, num bando a 40 m: 3 tiros em 5,5 s, 9 mortos;
+  - sem ancorar, nenhum morteiro sai. Ancorado, mandando andar, mexeu menos de 0,3 m;
+  - os seis morteiros num bando a 55 m: 12 mortos, o arco subiu 28 m e os tubos recarregaram;
+  - o canhão também atira ancorado;
+  - mirando para trás, ancorado, a torre parou a 155°;
+  - saiu ancorado 2,8 m atrás do meio, e o cerco seguiu ancorado. Entrou de novo e, sem vida, ejetou;
+  - tentar de novo o devolveu à vaga.
+  O andador e a pilotagem dele passaram como antes.
+- **As outras baterias continuam passando:** `--teste-jogo` (JOGO OK, 5 ciclos, com a vaga nova fechando o chão),
+  `--teste-tropa` (TROPA OK) e `--teste-etapa2` (ETAPA2 OK).
+- **As fotos** (`--foto-cerco`), em `tools/capturas/cerco_folha.png`:
+  1. as duas vagas;
+  2. o convite;
+  3. o robô entrando pela escotilha;
+  4. o canhão pela câmera do jogo;
+  5. o canhão de lado;
+  6. ancorado;
+  7. o morteiro saindo;
+  8. os morteiros no ar;
+  9. os morteiros caindo no bando;
+  10. recarregando.
+
+### 61.7 Escolhas minhas, para ele confirmar
+
+- **As duas máquinas estão lá desde o começo,** uma de cada lado do módulo, sem custo nem desbloqueio.
+- **O cerco anda tão rápido quanto o andador** (3,4 m/s), como ficou na §57.4.
+- **Bem de perto, o canhão não acerta.** Com o cano sem descer mais que 0,08 rad, a granada passa por cima do que
+  está a menos de uns 20 a 30 m. É o ponto fraco de uma máquina de cerco: quem defende de perto é o andador.
+- **O morteiro cai onde a mira estava** quando ele saiu. Contra um bando correndo para o cerco, ele chega quase 3 s
+  depois, e o bando já andou uns 15 m. É preciso mirar na frente. Se ficar difícil demais, o voo pode encurtar.
+- **Segurar o L2 solta os seis seguidos,** sem precisar apertar um por um.
+
+### 61.8 Falta
+
+- **Jogar com as duas máquinas** e acertar os números: a vida, o tempo do canhão e o voo dos morteiros.
+- O hangar, a sucata e o conserto das duas (§57.5).
+- Os sons do cerco ainda são os do andador e da torre: o tiro do canhão, o morteiro e a trava.
+- O F3 fica guardado (§56.2).
+
+### 61.9 A build no PC
+
+Ele respondeu "sim" à build e, com o jogo aberto no PC, "pode fechar e reabrir o jogo no pc".
+
+- **A build:** o enxame em C++ não mudou desde a §53, e a biblioteca Linux é a mesma (o md5 bate com a do PC).
+  - Exportei a versão Linux no Mac e copiei para `~/Builds/relatorio-final/jogo-novo/`.
+  - O jogo foi fechado com `kill -TERM` (saiu em 2 s), e a build foi para `~/Games/RelatorioFinal/`.
+  - Ele abriu o jogo pela Steam logo depois, já com a build nova (o md5 do executável aberto bate).
+- **O teste no PC:**
+  - O primeiro `--teste-andador` falhou no fim do cerco pilotado, já com ele jogando.
+  - A causa provável: o jogo em modo headless também lê o controle no Linux. O robô saiu do cerco antes de o teste
+    mandar (um △ dele) e acabou a 1,3 m do meio do casco (o analógico).
+  - Rodado de novo sem acesso aos controles, com `nice -n 19 bwrap --dev-bind / / --dev /dev --proc /proc ...`,
+    deu ANDADOR OK, com os mesmos números do Mac.
+- **A pergunta dele, jogando:** "nao vi nenhum robô buscando biomassa nas carcaças de insetos que matei perto da
+  base, preciaa de um prédio específico?". Sim, o **Digestor** (§27):
+  - ele é um projeto da pesquisa: na antena, envia um relatório (30 dados) e com o crédito abre o Digestor;
+  - depois o Digestor é construído pelo drone: 90 de metal, −4 de energia, dentro da rede;
+  - os coletores só buscam carcaças com um Digestor pronto e com espaço no tanque, na calma, com nenhum extrator
+    esperando para ser esvaziado, em montes de 3 ou mais e a até 70 m do módulo. Cada carcaça dura 10 min.
+
+## 62. A horda presa nas ilhas do alagado (2026-12-05)
+
+Jogando a build da §61.9 no PC, a mensagem foi "os insetos ficaram parados, olha minha tela do jogo agora" e, depois,
+"não foram ate a bade". O planeta do save era um alagado, Moudradrae V (semente 1290896978). Na tela, a horda
+estava parada longe, e a partida só andava com o robô indo atrás dela. É o mesmo sintoma do bug anotado na §53.4,
+lá visto no gelo.
+
+### 62.1 A sonda
+
+- `--sonda-horda` (`scripts/jogo/sonda_horda.gd`) não é bateria: não dá OK nem falha. Pula a calma e roda a
+  primeira horda a 4× sem torres. A cada 15 s escreve, de cada inseto, a distância ao módulo, o rumo, o quanto andou
+  e a água embaixo.
+- `--ninhos` (com `--sonda-horda`) solta 10 insetos na boca de cada ninho, com o módulo sem cair. Depois de 120 s
+  conta quantos de cada ninho chegaram a 40 m do módulo e escreve `SONDA NINHOS OK` ou `SONDA NINHOS PRESOS`.
+- `--bioma=` e `--semente=` escolhem o planeta, como no jogo:
+  `godot --headless --path . -- --sonda-horda --bioma=alagado --semente=1290896978`.
+
+### 62.2 A causa
+
+- **Antes:** os 13 insetos da horda saíram do ninho e ficaram a uns 165 m do módulo, rodando na beira da ilha
+  (andando de 0,3 a 3 m a cada 15 s, a água de 0 a 0,3 m abaixo deles). Nenhum chegou ao arco de espera. Aos 300 s
+  a horda recuou pelo limite (HORDA_MAX), e só então a partida seguiu.
+- **Por quê:**
+  - no alagado, o relevo sobe o chão perto de cada ponto do jogo (§37), e cada ninho vira uma ilha;
+  - a água mais funda que 0,25 m é fechada para o enxame (`_fechar_lagos`, umas 37 mil células de 2 m nesse
+    planeta);
+  - sem caminho, o campo de rumo do enxame não tem direção para dar, e o inseto fica parado onde está.
+- No gelo os lagos são planos e congelados, e não fecham nada. Por isso o gelo não tem esse problema.
+
+### 62.3 O conserto: uma trilha seca de cada ninho até a base
+
+- Em `scripts/mundo/mundo.gd`, `_trilha(x, z)` mede a distância até a reta de cada ninho ao centro da base.
+  - No alagado, o chão dessa faixa sobe até, no mínimo, 0,6 m acima da água.
+  - O meio da faixa tem 5 m de largura (mais ou menos 2 m, pelo ruído, para não sair reta de régua), e a borda desce
+    até a água em 10 m (`TRILHA_R0` e `TRILHA_R1`).
+- No mapa aparece como uma trilha de lama atravessando o brejo de cada ninho até a base. Ela também mostra de onde a
+  horda vem.
+- O terreno sai da semente, então o save que já está no PC ganha as trilhas ao abrir, sem perder nada.
+- **Depois**, no mesmo planeta: a horda chegou ao módulo em 67 s (sem torres, o módulo caiu, como esperado).
+- **Todos os ninhos,** com `--ninhos`, em seis planetas (10 de 10 de cada ninho chegaram, o mais longe a no máximo
+  7 m do módulo):
+  - alagado 1290896978, 333 e 444: OK;
+  - floresta 555: OK;
+  - deserto 666: OK;
+  - gelo 111: OK.
+
+### 62.4 O gelo e o que ficou
+
+- No gelo, as sementes 111 e 222 levaram a horda até o módulo em 72 e 76 s, sem ninguém para trás. O caso da §53.4
+  no gelo não se repetiu: pode ser outra coisa (uma pedra, um bicho no arco de espera) e fica aberto.
+- **O log do jogo no PC** está cheio de "Invalid polygon data, triangulation failed". É um polígono 2D inválido
+  desenhado a cada quadro: os candidatos são os `draw_colored_polygon` de `hud_jogo.gd`, `vista_drone.gd` e
+  `tela_fabrica.gd`. Não se vê nada errado na tela e ainda não foi investigado; anotado na lista da §53.4 para
+  consertar depois.
+- **Falta:** levar o conserto ao PC (estava desligado), jogar uma horda no alagado e ver a trilha.
+
+## 63. Os rascunhos 2D de um robô de rodas (2026-12-05)
+
+O pedido: "cria um rascunho 2d de um robo com rodas, modelo rapido e leve pro jogador cruzar o mata. arma leve
+também com coerencia ao modelo". O mapa tem 2 km (§37), e a pé o robô demora a ir de um ninho a outro. Pela regra da
+§55, primeiro a folha 2D com três caminhos e o 3D só depois da escolha.
+
+- **A folha:** `python3 tools/rascunhos_2d.py rodas` gera `tools/capturas/rascunho2d_rodas.png`. Cada caminho
+  aparece de lado e numa segunda vista, com o robô de 1,2 m e a régua do lado. A pintura é a do andador.
+
+### 63.1 Os três caminhos
+
+- **W1 · A moto:** duas rodas em linha e o robô montado por cima.
+  - A mais rápida e a mais estreita: passa entre as pedras e vira curto.
+  - O robô vai à mostra, e parar no meio do enxame é perigoso.
+  - A arma: duas metralhadoras leves na carenagem, atirando para a frente. Mira-se virando a moto, e o tiro sai com
+    ela correndo.
+- **W2 · O buggy:** quatro rodas em braços longos e uma gaiola aberta.
+  - Estável no chão ruim: as quatro rodas sobem e descem sozinhas.
+  - O robô senta no meio, dentro da gaiola, e entra pelo lado.
+  - A arma: uma metralhadora leve numa torreta no teto da gaiola, que gira sozinha para a mira enquanto o robô
+    dirige.
+- **W3 · As rodas-patas:** uma cápsula leve em quatro patas com roda na ponta.
+  - Agachada, corre baixa; em pé, passa por cima de pedra e de água rasa. As patas dão um salto curto.
+  - O robô vai numa cápsula, como no R1 (§59).
+  - A arma: um fuzil de rajada num braço curto, embaixo do bico. É a rajada do robô, maior, e mira junto com a
+    cápsula.
+
+### 63.2 Falta
+
+- ~~A escolha de um caminho, para o 3D~~: a resposta foi um buggy de três rodas (§64).
+- O quanto cada um corre e o dano das armas ficam para acertar jogando.
+
+## 64. Os rascunhos 2D de um buggy de três rodas (2026-12-05)
+
+A resposta à folha da §63: "faz um novo rascunho de um buggy 3 rodas com metralhadora leve". É o W2 com uma roda a
+menos, de novo em três caminhos.
+
+- **A folha:** `python3 tools/rascunhos_2d.py tres_rodas` gera `tools/capturas/rascunho2d_tres_rodas.png`. O T1 e
+  o T2 aparecem de lado e de cima, para mostrar onde ficam as três rodas. O T3 aparece de lado e de frente, deitado
+  numa curva.
+
+### 64.1 Os três caminhos
+
+- **T1 · O delta:** uma roda na frente, num garfo comprido, e duas atrás.
+  - A roda da frente vira curto, e as duas de trás dão o apoio e a tração.
+  - O mais leve dos três: o robô senta aberto, só com um arco nas costas, e o motor vai sobre as rodas de trás.
+  - A arma: uma metralhadora leve presa no bico, ao lado do garfo. Ela gira sozinha uns 30° para cada lado; para
+    o resto, vira-se o triciclo.
+- **T2 · A flecha:** duas rodas na frente, em braços longos, e uma atrás.
+  - As duas rodas da frente seguram a curva rápida sem tombar.
+  - O robô senta na gaiola, como no W2, e o motor vai sobre a roda de trás.
+  - A arma: uma metralhadora leve numa torreta no teto da gaiola, que gira a volta toda, sozinha, para a mira
+    enquanto o robô dirige.
+- **T3 · O inclinável:** duas rodas na frente que deitam na curva, como uma moto, e uma atrás.
+  - Os dois braços da frente ficam paralelos ao chão, e as rodas e o corpo deitam juntos.
+  - O robô senta mais baixo, numa concha com para-brisa: é o mais protegido.
+  - A arma: uma metralhadora leve baixa no bico, entre as rodas da frente. Ela gira sozinha num arco de 120° à
+    frente; para trás, não atira.
+
+### 64.2 Falta
+
+- ~~A escolha de um caminho, para o 3D~~: a resposta foi "6 rodas" (§65).
+- A velocidade, a vida e o dano da metralhadora ficam para acertar jogando.
+
+## 65. Os rascunhos 2D de um buggy de seis rodas (2026-12-05)
+
+A resposta à folha da §64: "6 rodas". Na mesma mensagem veio o pedido de anotar o erro dos logs (§62.4) na lista da
+§53.4, o que está feito lá.
+
+- **A folha:** `python3 tools/rascunhos_2d.py seis_rodas` gera `tools/capturas/rascunho2d_seis_rodas.png`. O S1 e o
+  S2 aparecem de lado e de cima (o S2 dobrado numa curva). O S3 aparece de lado, no plano e subindo numa pedra.
+- A ferramenta ganhou `VistaGirada`, que gira e desloca um desenho inteiro: serve para a metade que dobra do S2 e
+  para o corpo do S3, que inclina pouco na pedra. A pose do S3 na pedra é calculada: o balancim grande gira em volta
+  da roda de trás e o pequeno em volta da sua junta, até a roda da frente ficar em cima da pedra e as outras no chão.
+
+### 65.1 Os três caminhos
+
+- **S1 · O seis por seis:** três eixos iguais, cada roda no seu braço com mola, e a gaiola do W2.
+  - Sempre há rodas no chão, mesmo numa vala ou num degrau.
+  - Vira derrapando, como um tanque, e pode girar no lugar.
+  - A arma: uma metralhadora leve numa torreta no teto da gaiola, que gira a volta toda, sozinha, enquanto o robô
+    dirige.
+- **S2 · O articulado:** duas metades presas por uma junta que dobra para virar.
+  - Na frente, a cabine com o robô e duas rodas; atrás, o motor e um bagageiro em quatro rodas num balancim.
+  - Ao virar, a metade de trás segue a trilha da frente.
+  - A arma: uma metralhadora leve no bico da cabine. Ela aponta para onde a frente dobra e gira sozinha uns 45°
+    para cada lado.
+- **S3 · O jipe-sonda:** seis rodas em balancins, como um jipe de sonda espacial.
+  - Cada roda sobe e desce sozinha, e o corpo fica quase reto em cima de uma pedra.
+  - Não é o mais rápido, mas passa onde os outros param.
+  - A arma: uma metralhadora leve num mastro na frente do robô. O mastro sobe para atirar por cima das pedras e
+    gira a volta toda.
+
+### 65.2 Falta
+
+- A escolha de um caminho, para o 3D. A resposta foi "vamos deixar isso pra depois": o robô de rodas (§63 a §65)
+  fica guardado, e entra com as outras armaduras da Etapa 5 (§22).
+- A velocidade, a vida e o dano da metralhadora ficam para acertar jogando.

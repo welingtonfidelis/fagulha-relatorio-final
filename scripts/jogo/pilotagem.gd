@@ -1,39 +1,55 @@
 class_name Pilotagem
 extends Node3D
-## O andador pesado pilotável (doc §50). Fica estacionado na vaga ao lado do módulo desde o começo, de graça.
+## Uma máquina pilotável: o andador pesado (doc §50) ou o cerco (doc §57, §61), conforme o `tipo` de `montar`.
+## Cada uma fica estacionada na vaga dela ao lado do módulo desde o começo, de graça (o `Jogo` monta as duas).
 ##
-## Perto dele (`Num.ANDADOR_PERTO`), △ / E entra: ele agacha e abre a escotilha de trás, o robô vai até ela, abaixa e
-## entra (sentado, doc §46.1), a escotilha fecha e a câmera vai para mais longe e mais alto. Pilotando:
+## Perto dele (`Num.ANDADOR_PERTO`), △ / E entra: ele agacha e abre a porta (a capota da cápsula, na frente, doc
+## §59), o robô vai até ela (contornando por fora dos pés, se estava do outro lado), abaixa e entra (sentado, doc
+## §46.1), a porta fecha e a câmera vai para mais longe e mais alto. Pilotando:
 ##   o analógico esquerdo / WASD anda (`Andador.comando`, como um tanque);
 ##   a mira (mouse / analógico direito) gira a torre e as armas, à parte do casco;
 ##   R2 / botão esquerdo é a metralhadora dupla (os canos giram antes da primeira bala);
 ##   L2 / botão direito solta os foguetes, um de cada caixa por vez; vazias, as caixas recarregam, e sem atirar
 ##   por um instante elas voltam a encher um foguete por vez (doc §52);
 ##   os pés esmagam os insetos embaixo deles (o sinal `pisou`).
+## O cerco entra pela escotilha de trás e anda igual, com a torre mais lenta. Nele:
+##   X / espaço ancora (as patas abrem, os pés cravam, o casco desce e os morteiros levantam) e desancora;
+##   R2 / botão esquerdo é o canhão: devagar e forte, de longe, andando ou ancorado (quase não desce: perto do
+##   pé, ele passa por cima);
+##   L2 / botão direito solta os morteiros, só ancorado: um tubo por vez, em arco até a mira, espalhando um pouco;
+##   vazios, os seis tubos recarregam, e sem atirar por um instante eles voltam a encher um por vez.
 ## O enxame morde o andador enquanto ele é pilotado (ele entra nas presas, com o raio dele) e a vida é dele. △ / E
-## de novo sai pela escotilha; sem vida, o robô ejeta sozinho e o andador fica destruído, parado (a sucata e o
+## de novo sai pela porta; sem vida, o robô ejeta sozinho e o andador fica destruído, parado (a sucata e o
 ## conserto ficam para depois). Enquanto pilota, o robô fica travado e escondido dentro dele: as armas dele não
 ## atiram (todas checam `travado`) e a câmera continua seguindo ele, que vai junto com o andador.
 
 enum Estado { FORA, ENTRANDO, DENTRO, SAINDO }
 
-const CHEGA_MIN := 0.7  # s: o robô vai até atrás da escotilha (enquanto o andador agacha e abre)
+const CHEGA_MIN := 0.7  # s: o robô vai até a frente da porta (enquanto o andador agacha e abre)
 const CHEGA_VEL := 3.2  # m/s, indo até lá
 const ENTRA := 0.8  # s: abaixado, da soleira até o banco
-const FECHA := 0.9  # s: a escotilha fecha e o andador levanta
+const FECHA := 0.9  # s: a porta fecha e o andador levanta
 const SAI_ABRE := 0.7
 const SAI_ROBO := 0.7
 const SAI_FECHA := 0.7
-const ATRAS := 0.9  # m atrás da escotilha: onde o robô para antes de entrar e onde ele sai
+const ATRAS := 0.9  # m para fora da soleira: onde o robô para antes de entrar e onde ele sai
+const RODEIA := 0.6  # m além dos pés: o círculo por onde o robô contorna o andador até a porta
 const AFASTA := 2.0  # `CameraVoo.afasta` pilotando: a câmera sobe e recua (1 é a da granada)
 const ANCORA := Vector3(0, 0.75, 0.2)  # o robô escondido, no espaço do andador (a câmera segue ele)
-const BANCO := Vector3(0, -0.5, 0.35)  # onde ele some, no espaço do casco
 const COR_BALA := Color(1.0, 0.72, 0.35)
 const COLISAO := 0.95  # o raio do casco que esbarra nos prédios, muros, ninhos e pedras
-const CASCO_ALTO := 1.9  # o meio dessa esfera, acima da origem
+const CASCO_ALTO := 1.9  # o meio dessas esferas, acima da origem
+const CASCO_PONTAS := 0.7  # m à frente e atrás do meio: o casco de seis patas é comprido (doc §57), são duas
+const COR_CANHAO := Color(1.0, 0.82, 0.5)
+## O cerco com os morteiros de pé (ancorando ou ancorado): a torre vira até 155° para cada lado, e o cano não entra
+## nos tubos atrás dela (de cima, ele passa a mais de 0,8 m do meio do caixote; doc §61). Deitados, ela dá a volta.
+const CERCO_TORRE_LIMITE := 2.7
 
 var jogo: Jogo
-var andador: Andador
+var andador: Andador  # a máquina (o `Andador` também faz o cerco)
+var tipo := "andador"  # "andador" ou "cerco"
+var nome := "andador"  # na tela
+var vida_max := Num.ANDADOR_VIDA
 var estado := Estado.FORA
 var vida := Num.ANDADOR_VIDA
 var destruido := false
@@ -42,6 +58,14 @@ var recarga := 0.0  # s até as caixas encherem de novo
 var _sem_foguete := 0.0  # s desde o último foguete (parado de atirar, as caixas enchem aos poucos)
 var _repoe_t := 0.0
 var mira := Vector3.INF  # o ponto mirado agora, no mundo
+## O cerco: o canhão e os morteiros.
+var canhao_espera := 0.0  # s até o canhão atirar de novo
+var morteiros := Num.CERCO_MORTEIROS
+var recarga_morteiros := 0.0  # s até os tubos encherem de novo
+var _sem_morteiro := 0.0
+var _repoe_morteiro_t := 0.0
+var _espera_morteiro := 0.0
+var _tubo := 0
 
 ## Os testes pilotam por aqui (`auto`), no lugar do controle.
 var auto := false
@@ -49,6 +73,8 @@ var auto_comando := Vector2.ZERO
 var auto_mira := Vector3.INF
 var auto_metralha := false
 var auto_foguete := false
+var auto_canhao := false
+var auto_morteiro := false
 
 ## As contagens (testes e doc).
 var balas := 0
@@ -57,6 +83,11 @@ var mortos_bala := 0
 var foguetes_soltos := 0
 var mortos_foguete := 0
 var pisoes := 0
+var tiros_canhao := 0
+var mortos_canhao := 0
+var morteiros_soltos := 0
+var mortos_morteiro := 0
+var ancoragens := 0
 var mortos_pisao := 0
 var mordido := 0.0
 var entradas := 0
@@ -67,6 +98,8 @@ var esbarroes := 0
 var _t := 0.0
 var _de := Vector3.ZERO  # onde o robô estava quando começou a entrar
 var _chega := CHEGA_MIN
+var _rota := PackedVector3Array()  # o caminho até a porta, no espaço do andador (`_rota_ate_porta`)
+var _rota_m := 0.0  # o comprimento dele
 var _camera_longe := false
 var _gira := 0.0  # 0 a 1: a metralhadora pegando velocidade
 var _espera_bala := 0.0
@@ -81,30 +114,48 @@ var _fumaca: CPUParticles3D
 var _livre := Vector3.INF  # a última posição sem esbarrar
 var _comecou_preso := false
 var _esfera: SphereShape3D
+var _perto := Num.ANDADOR_PERTO
+var _torre_giro := Num.ANDADOR_TORRE_GIRO
+var _pontas := CASCO_PONTAS
+var _alto := CASCO_ALTO
 
 static var _malha_foguete: Mesh
 static var _malha_chama: Mesh
+static var _malha_obus: Mesh
 
 
-func montar(j: Jogo) -> void:
+func montar(j: Jogo, qual := "andador") -> void:
 	jogo = j
+	tipo = qual
 	process_priority = -1  # antes da câmera: a `afasta` daqui vale no mesmo quadro
 	process_physics_priority = -1  # antes do robô (ele guarda a posição que a câmera segue)
-	andador = Andador.new()
-	andador.name = "Andador"
+	andador = Andador.new(tipo)
+	andador.name = "Andador" if tipo == "andador" else "Cerco"
 	andador.process_physics_priority = -2  # anda primeiro; depois a pilotagem lê onde ele ficou
-	andador.raio_presa = Num.ANDADOR_RAIO
+	_esfera = SphereShape3D.new()
+	_esfera.radius = COLISAO
+	if tipo == "cerco":
+		nome = "cerco"
+		vida_max = Num.CERCO_VIDA
+		andador.raio_presa = Num.CERCO_RAIO
+		_perto = Num.CERCO_PERTO
+		_torre_giro = Num.CERCO_TORRE_GIRO
+		_pontas = 0.9  # o casco do cerco tem 3,7 m
+		_alto = 1.6  # e é mais baixo
+		_esfera.radius = 1.05
+	else:
+		andador.raio_presa = Num.ANDADOR_RAIO
+	vida = vida_max
 	add_child(andador)
 	andador.mordido.connect(_mordido)
 	andador.pisou.connect(_pisou)
-	_esfera = SphereShape3D.new()
-	_esfera.radius = COLISAO
 	estacionar()
 
 
 ## Na vaga, inteiro e parado.
 func estacionar() -> void:
-	andador.global_transform = jogo.base.vaga_andador()
+	andador.global_transform = jogo.base.vaga_andador() if tipo == "andador" else jogo.base.vaga_cerco()
+	andador.ancora = 0.0
 	andador.comando = Vector2.ZERO
 	andador.vel = Vector3.ZERO
 	andador.giro = 0.0
@@ -125,9 +176,12 @@ func restaurar() -> void:
 		_soltar_robo(jogo.armadura.global_position, Armadura.Estado.CHAO, Vector3.ZERO)
 	estado = Estado.FORA
 	destruido = false
-	vida = Num.ANDADOR_VIDA
+	vida = vida_max
 	foguetes = Num.ANDADOR_FOGUETES
 	recarga = 0.0
+	morteiros = Num.CERCO_MORTEIROS
+	recarga_morteiros = 0.0
+	canhao_espera = 0.0
 	_estrago_visto = 0.0
 	andador.estragar(0.0, 0.0)
 	_fumegar(false)
@@ -145,8 +199,13 @@ func pode_entrar() -> bool:
 	var a := jogo.armadura
 	if a.estado != Armadura.Estado.CHAO or a.em_pane or a.travado or a.escaneando:
 		return false
-	var d := Vector2(a.global_position.x - andador.global_position.x, a.global_position.z - andador.global_position.z)
-	return d.length() <= Num.ANDADOR_PERTO
+	return distancia_robo() <= _perto
+
+
+## O robô até o meio da máquina, no chão.
+func distancia_robo() -> float:
+	var a := jogo.armadura
+	return Vector2(a.global_position.x - andador.global_position.x, a.global_position.z - andador.global_position.z).length()
 
 
 ## △ / E: entra, ou sai. Devolve se fez alguma coisa.
@@ -165,7 +224,11 @@ func entrar() -> void:
 	estado = Estado.ENTRANDO
 	_t = 0.0
 	_de = a.global_position
-	_chega = maxf(CHEGA_MIN, Vector2(_de.x - _fora().x, _de.z - _fora().z).length() / CHEGA_VEL)
+	_rota = _rota_ate_porta(andador.global_transform.affine_inverse() * _de)
+	_rota_m = 0.0
+	for i in _rota.size() - 1:
+		_rota_m += _rota[i].distance_to(_rota[i + 1])
+	_chega = maxf(CHEGA_MIN, _rota_m / CHEGA_VEL)
 	entradas += 1
 	a.travado = true
 	a.mirando = false
@@ -183,15 +246,16 @@ func sair() -> void:
 # ---------------------------------------------------------------- o quadro
 
 func _process(_delta: float) -> void:
+	# só quem está sendo pilotada mexe na câmera e na tela (a outra máquina não desliga o que esta ligou)
 	if _camera_longe:
 		CameraVoo.afasta = AFASTA  # o tiro do robô zera a cada quadro de física; aqui é depois dele
-	HudTeste.so_mira = _camera_longe
+		HudTeste.so_mira = true
 
 
 func _exit_tree() -> void:
 	# os dois são estáticos: saindo da partida pilotando, o próximo jogo não pode começar com eles
-	HudTeste.so_mira = false
 	if _camera_longe:
+		HudTeste.so_mira = false
 		CameraVoo.afasta = 0.0
 
 
@@ -210,6 +274,8 @@ func _physics_process(delta: float) -> void:
 		_:
 			andador.comando = Vector2.ZERO
 			andador.girar_canos(0.0, delta)
+	canhao_espera = maxf(0.0, canhao_espera - delta)
+	_recarregar_morteiros(delta)
 	if recarga > 0.0:
 		recarga -= delta
 		if recarga <= 0.0:
@@ -246,15 +312,15 @@ func _entrando(delta: float) -> void:
 		andador.abrir(smoothstep(0.0, CHEGA_MIN, _t))
 	if _t < t1:
 		var k := clampf(_t / t1, 0.0, 1.0)
-		p = _de.lerp(_fora(), k * k * (3.0 - 2.0 * k))
+		p = andador.global_transform * _na_rota(k * k * (3.0 - 2.0 * k) * _rota_m)
 		p.y = TerrenoTeste.altura_rapida(p.x, p.z)
 		a.postura = 0
-		_virar_robo(_frente_andador() if p.distance_to(_fora()) < 0.3 else _fora() - p)
+		_virar_robo(_para_dentro() if p.distance_to(_fora()) < 0.3 else p - antes)
 	elif _t < t2:
 		var k := (_t - t1) / ENTRA
 		a.postura = 1
 		p = _fora().lerp(_soleira(), smoothstep(0.0, 1.0, k / 0.45)) if k < 0.45 else _soleira().lerp(_banco(), smoothstep(0.0, 1.0, (k - 0.45) / 0.55))
-		_virar_robo(_frente_andador())
+		_virar_robo(_para_dentro())
 	else:
 		if a.visible:
 			_esconder_robo()
@@ -271,8 +337,14 @@ func _pilotando(delta: float) -> void:
 	var a := jogo.armadura
 	andador.comando = auto_comando if auto else Input.get_vector("esquerda", "direita", "tras", "frente")
 	_mirar(delta)
-	_metralha(delta)
-	_foguetes(delta)
+	if tipo == "cerco":
+		if not auto and Input.is_action_just_pressed("pular"):
+			ancorar(andador.ancora < 0.5)
+		_canhao()
+		_morteiros(delta)
+	else:
+		_metralha(delta)
+		_foguetes(delta)
 	a.global_position = _ancora()
 	a.velocity = andador.vel
 
@@ -300,7 +372,7 @@ func _saindo(delta: float) -> void:
 		var p := _banco().lerp(_soleira(), smoothstep(0.0, 1.0, k / 0.5)) if k < 0.5 else _soleira().lerp(_fora(), smoothstep(0.0, 1.0, (k - 0.5) / 0.5))
 		a.global_position = p
 		a.velocity = (p - antes) / delta
-		_virar_robo(-_frente_andador())
+		_virar_robo(-_para_dentro())
 	else:
 		if a.travado:
 			_soltar_robo(_fora(), Armadura.Estado.CHAO, Vector3.ZERO)
@@ -313,28 +385,57 @@ func _saindo(delta: float) -> void:
 
 # ---------------------------------------------------------------- o robô entrando e saindo
 
-## Atrás da escotilha, no chão (no mundo).
+## Na frente da porta, por fora, no chão (no mundo).
 func _fora() -> Vector3:
-	var p := andador.global_transform * Vector3(0, 0, andador.soleira.z + ATRAS)
+	var p := andador.global_transform * Vector3(0, 0, andador.soleira.z + andador.entrada * ATRAS)
 	p.y = TerrenoTeste.altura_rapida(p.x, p.z)
 	return p
 
 
-## A soleira da escotilha, onde ela estiver (o casco agacha, inclina e sobe com os pés).
+## A soleira da porta, onde ela estiver (o casco agacha, inclina e sobe com os pés).
 func _soleira() -> Vector3:
-	return andador.casco.global_transform * (andador.soleira - Vector3(0, Andador.CASCO_Y, 0))
+	return andador.casco.global_transform * (andador.soleira - Vector3(0, andador.casco_y, 0))
 
 
 func _banco() -> Vector3:
-	return andador.casco.global_transform * BANCO
+	return andador.casco.global_transform * andador.banco
 
 
 func _ancora() -> Vector3:
 	return andador.global_transform * ANCORA
 
 
-func _frente_andador() -> Vector3:
-	return -andador.global_basis.z
+## Para onde o robô olha entrando: de fora da porta para dentro do andador.
+func _para_dentro() -> Vector3:
+	return -andador.global_basis.z * andador.entrada
+
+
+## O caminho do robô até a frente da porta, no espaço do andador (no chão): reto se ele já está do lado dela; se
+## não, ele vai até um círculo por fora dos pés (abertos, se o cerco está ancorado), contorna por ele (pelo lado
+## mais curto) e chega.
+func _rota_ate_porta(de: Vector3) -> PackedVector3Array:
+	var fora := Vector3(0, 0, andador.soleira.z + andador.entrada * ATRAS)
+	var r := PackedVector3Array([Vector3(de.x, 0, de.z)])
+	var a0 := atan2(de.x, de.z)
+	var da := wrapf(atan2(fora.x, fora.z) - a0, -PI, PI)
+	if absf(da) > 0.7:
+		var raio := andador.raio_pes_agora() + RODEIA
+		var n := ceili(absf(da) / 0.25)
+		for i in n + 1:
+			var ang := a0 + da * i / n
+			r.append(Vector3(sin(ang), 0, cos(ang)) * raio)
+	r.append(fora)
+	return r
+
+
+## O ponto a `s` m do começo do caminho (no espaço do andador).
+func _na_rota(s: float) -> Vector3:
+	for i in _rota.size() - 1:
+		var l := _rota[i].distance_to(_rota[i + 1])
+		if s <= l or i == _rota.size() - 2:
+			return _rota[i].lerp(_rota[i + 1], clampf(s / maxf(l, 0.001), 0.0, 1.0))
+		s -= l
+	return _rota[_rota.size() - 1]
 
 
 func _virar_robo(dir: Vector3) -> void:
@@ -363,8 +464,10 @@ func _soltar_robo(onde: Vector3, como: int, vel: Vector3) -> void:
 	a.teleportar(onde + Vector3(0, 0.05, 0), como, vel)
 	jogo.enxame.robo_ativo = not jogo.morto
 	andador.presa_ativa = false
+	if _camera_longe:
+		HudTeste.so_mira = false
+		CameraVoo.afasta = 0.0
 	_camera_longe = false
-	CameraVoo.afasta = 0.0
 
 
 # ---------------------------------------------------------------- a mira e as armas
@@ -394,9 +497,15 @@ func _mirar(delta: float) -> void:
 	if not mira.is_finite():
 		return
 	var l := andador.casco.global_transform.affine_inverse() * mira - andador.torre.position
-	if Vector2(l.x, l.z).length() > 0.5:
-		_rumo = rotate_toward(_rumo, atan2(-l.x, -l.z), Num.ANDADOR_TORRE_GIRO * delta)
-	var g := (andador.armas[0].global_position + andador.armas[1].global_position) * 0.5
+	if tipo == "cerco" and (andador.ancora > 0.5 or andador.morteiros.rotation.x > 0.05):
+		# sem passar pelas costas: vai pelo lado de dentro do limite até o rumo mais perto que ele deixa
+		var quer := wrapf(atan2(-l.x, -l.z), -PI, PI) if Vector2(l.x, l.z).length() > 0.5 else wrapf(_rumo, -PI, PI)
+		_rumo = move_toward(wrapf(_rumo, -PI, PI), clampf(quer, -CERCO_TORRE_LIMITE, CERCO_TORRE_LIMITE), _torre_giro * delta)
+	elif Vector2(l.x, l.z).length() > 0.5:
+		_rumo = rotate_toward(_rumo, atan2(-l.x, -l.z), _torre_giro * delta)
+	var g := Vector3.ZERO
+	for arma in andador.armas:
+		g += arma.global_position / andador.armas.size()
 	var d := mira - g
 	_pitch = move_toward(_pitch, atan2(d.y, Vector2(d.x, d.z).length()), 1.8 * delta)
 	andador.mirar(_rumo, _pitch)
@@ -497,6 +606,105 @@ func _lancar() -> void:
 	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.12)
 
 
+## O cerco: ancora (as patas abrem, o casco desce e os morteiros levantam) ou desancora.
+func ancorar(sim: bool) -> void:
+	if tipo != "cerco" or (andador.ancora > 0.5) == sim:
+		return
+	andador.ancora = 1.0 if sim else 0.0
+	if sim:
+		ancoragens += 1
+	Som.toque3d(self, "trava", andador.casco.global_position, -2.0, 10.0, 90.0)
+	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.08)
+
+
+## O canhão do cerco: um tiro a cada `CERCO_CANHAO_ESPERA` s. A granada vai reta da boca para a mira (ou reto pelo
+## cano, se a mira está fora do que ele alcança: perto do pé, mais baixo do que ele desce) e estoura no primeiro
+## inseto ou no que for sólido.
+func _canhao() -> void:
+	var quer := auto_canhao if auto else Input.is_action_pressed("atirar")
+	if not quer or canhao_espera > 0.0:
+		return
+	canhao_espera = Num.CERCO_CANHAO_ESPERA
+	tiros_canhao += 1
+	var de := andador.boca_canhao()
+	var cano := andador.rumo_canhao()
+	var dir := (mira - de).normalized() if mira.is_finite() else cano
+	if dir.dot(cano) < 0.97:
+		dir = cano
+	var dist := Num.CERCO_CANHAO_ALCANCE
+	if mira.is_finite() and dir != cano:
+		dist = minf(dist, de.distance_to(mira) + 2.0)  # passa um pouco da mira: o que estiver lá é atingido
+	var fim := de + dir * dist
+	var corpo := _corpo_obus(1.0)
+	add_child(corpo)
+	corpo.global_position = de
+	_voando.append({"no": corpo, "de": de, "meio": de.lerp(fim, 0.5), "fim": fim, "t": 0.0, "dur": maxf(0.05, dist / Num.CERCO_CANHAO_VEL), "pos": de, "tipo": "canhao"})
+	EfeitosTiro.clarao(self, de, dir, 1.6, "muzzle_01", Color(1.0, 0.75, 0.4))
+	EfeitosTiro.fumaca_boca(self, de, dir, 2.6)
+	EfeitosTiro.fumaca_boca(self, de - dir * 1.2, Vector3.UP, 1.4)
+	Som.toque3d(self, "canhao_tiro", de, 4.0, 24.0, 260.0)
+	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.35)
+
+
+## Os morteiros do cerco, só ancorado: segurando, sai um tubo a cada `CERCO_MORTEIRO_ESPERA` s, em arco alto até
+## a mira (entre o mínimo e o máximo do alcance), espalhando em volta dela.
+func _morteiros(delta: float) -> void:
+	_espera_morteiro -= delta
+	var quer := auto_morteiro if auto else Input.is_action_pressed("mirar")
+	if not quer or not andador.ancorado() or morteiros <= 0 or recarga_morteiros > 0.0 or _espera_morteiro > 0.0:
+		return
+	_espera_morteiro = Num.CERCO_MORTEIRO_ESPERA
+	var n := _tubo
+	_tubo = (_tubo + 1) % Num.CERCO_MORTEIROS
+	morteiros -= 1
+	morteiros_soltos += 1
+	_sem_morteiro = 0.0
+	if morteiros <= 0:
+		recarga_morteiros = Num.CERCO_MORTEIRO_RECARGA
+	var de := andador.boca_morteiro(n)
+	var meio_c := andador.global_position
+	var alvo := mira if mira.is_finite() else meio_c - andador.global_basis.z * 60.0
+	var plano := Vector2(alvo.x - meio_c.x, alvo.z - meio_c.z)
+	var longe := clampf(plano.length(), Num.CERCO_MORTEIRO_MIN, Num.CERCO_MORTEIRO_MAX)
+	plano = (plano.normalized() if plano.length() > 0.01 else Vector2(-andador.global_basis.z.x, -andador.global_basis.z.z).normalized()) * longe
+	var ang := randf() * TAU
+	plano += Vector2(cos(ang), sin(ang)) * sqrt(randf()) * Num.CERCO_MORTEIRO_ESPALHA
+	var fim := Vector3(meio_c.x + plano.x, 0.0, meio_c.z + plano.y)
+	fim.y = TerrenoTeste.altura_rapida(fim.x, fim.z)
+	var dist := Vector2(fim.x - de.x, fim.z - de.z).length()
+	var topo := clampf(dist * 0.55, 14.0, 55.0)  # quanto o arco sobe acima da linha (o dobro do controle da curva)
+	var meio := de.lerp(fim, 0.5) + Vector3.UP * topo * 2.0
+	var corpo := _corpo_obus(0.85)
+	add_child(corpo)
+	corpo.global_position = de
+	_voando.append({"no": corpo, "de": de, "meio": meio, "fim": fim, "t": 0.0, "dur": 1.6 + dist / 45.0, "pos": de, "tipo": "morteiro"})
+	var sai := andador.rumo_morteiros()
+	EfeitosTiro.clarao(self, de, sai, 0.9, "muzzle_01", Color(1.0, 0.7, 0.35))
+	EfeitosTiro.fumaca_boca(self, de, sai, 1.8)
+	Som.toque3d(self, "morteiro", de, 0.0, 16.0, 200.0)
+	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.15)
+
+
+## Vazios, os tubos recarregam inteiros; pela metade e sem atirar por um instante, enchem um por vez.
+func _recarregar_morteiros(delta: float) -> void:
+	if tipo != "cerco":
+		return
+	if recarga_morteiros > 0.0:
+		recarga_morteiros -= delta
+		if recarga_morteiros <= 0.0:
+			recarga_morteiros = 0.0
+			morteiros = Num.CERCO_MORTEIROS
+		return
+	_sem_morteiro += delta
+	if morteiros < Num.CERCO_MORTEIROS and _sem_morteiro >= Num.CERCO_MORTEIRO_REPOE_APOS:
+		_repoe_morteiro_t += delta
+		if _repoe_morteiro_t >= Num.CERCO_MORTEIRO_REPOE:
+			_repoe_morteiro_t = 0.0
+			morteiros += 1
+	else:
+		_repoe_morteiro_t = 0.0
+
+
 func _voar(delta: float) -> void:
 	if _voando.is_empty():
 		return
@@ -521,7 +729,7 @@ func _voar(delta: float) -> void:
 		if bate.is_finite() or k >= 1.0:
 			_voando.erase(f)
 			no.queue_free()
-			_estourar(bate if bate.is_finite() else p)
+			_estourar(bate if bate.is_finite() else p, String(f.get("tipo", "foguete")))
 			continue
 		var para := p - antes
 		if para.length() > 0.001 and absf(para.normalized().y) < 0.995:
@@ -531,16 +739,31 @@ func _voar(delta: float) -> void:
 		f["pos"] = p
 
 
-func _estourar(p: Vector3) -> void:
+## O estouro de um foguete, de uma granada do canhão ou de um morteiro (cada um com a área e o dano dele).
+func _estourar(p: Vector3, qual := "foguete") -> void:
+	var area := Num.ANDADOR_FOGUETE_AREA
+	var dano := Num.ANDADOR_FOGUETE_DANO
+	if qual == "canhao":
+		area = Num.CERCO_CANHAO_AREA
+		dano = Num.CERCO_CANHAO_DANO
+	elif qual == "morteiro":
+		area = Num.CERCO_MORTEIRO_AREA
+		dano = Num.CERCO_MORTEIRO_DANO
 	var n := 0
 	var sim := _sim()
 	if sim != null:
-		n = int(sim.area(p, Num.ANDADOR_FOGUETE_AREA, Num.ANDADOR_FOGUETE_DANO))
-	mortos_foguete += n
+		n = int(sim.area(p, area, dano))
+	match qual:
+		"canhao":
+			mortos_canhao += n
+		"morteiro":
+			mortos_morteiro += n
+		_:
+			mortos_foguete += n
 	SonsJogo.mortes(self, p, n)
-	EfeitosTiro.explosao(self, p, Num.ANDADOR_FOGUETE_AREA * 0.75)
-	Visceral.cratera(self, p, Num.ANDADOR_FOGUETE_AREA)
-	Som.toque3d(self, Som.variacao("explosao", 2), p, 3.0, 20.0, 220.0)
+	EfeitosTiro.explosao(self, p, area * 0.75)
+	Visceral.cratera(self, p, area)
+	Som.toque3d(self, Som.variacao("explosao", 2), p, 3.0 if qual == "foguete" else 5.0, 20.0, 240.0)
 	get_tree().call_group("bichos", "assustar", p)
 	var a := jogo.armadura
 	a.tremor = maxf(a.tremor, clampf(0.9 - a.global_position.distance_to(p) * 0.03, 0.0, 0.6))
@@ -572,16 +795,16 @@ func _mordido(dano: float) -> void:
 	vida -= dano
 	mordido += dano
 	jogo.hud_jogo.mordida(dano * 0.5)
-	var e := 0.85 * (1.0 - clampf(vida / Num.ANDADOR_VIDA, 0.0, 1.0))
+	var e := 0.85 * (1.0 - clampf(vida / vida_max, 0.0, 1.0))
 	if e - _estrago_visto > 0.04:
 		_estrago_visto = e
 		andador.estragar(e)
-	_fumegar(vida < Num.ANDADOR_VIDA * 0.3)
+	_fumegar(vida < vida_max * 0.3)
 	if vida <= 0.0:
 		_destruir()
 
 
-## Sem vida: um estouro no casco, a escotilha voa aberta e o robô é jogado para trás e para cima. O andador fica
+## Sem vida: um estouro no casco, a porta voa aberta e o robô é jogado para fora dela e para cima. O andador fica
 ## onde está, agachado, queimado e soltando fumaça.
 func _destruir() -> void:
 	vida = 0.0
@@ -596,11 +819,11 @@ func _destruir() -> void:
 	var meio := andador.casco.global_position
 	EfeitosTiro.explosao(self, meio, 2.2)
 	Som.toque3d(self, Som.variacao("explosao", 2), meio, 4.0, 20.0, 240.0)
-	var tras := andador.global_basis.z.normalized()
-	var de := _soleira() + tras * 0.7 + Vector3.UP * 0.4
+	var fora := andador.global_basis.z.normalized() * andador.entrada
+	var de := _soleira() + fora * 0.7 + Vector3.UP * 0.4
 	estado = Estado.FORA
-	_soltar_robo(de, Armadura.Estado.AR, tras * 5.5 + Vector3.UP * 6.5)
-	jogo.hud_jogo.noticia("andador destruído", "o robô ejetou pela escotilha")
+	_soltar_robo(de, Armadura.Estado.AR, fora * 5.5 + Vector3.UP * 6.5)
+	jogo.hud_jogo.noticia(nome + " destruído", "o robô ejetou pela " + ("capota" if tipo == "andador" else "escotilha"))
 
 
 func _fumegar(liga: bool) -> void:
@@ -673,14 +896,16 @@ func _esbarrar() -> void:
 func _bate(p: Vector3) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _esfera
-	q.transform = Transform3D(Basis(), p + Vector3.UP * CASCO_ALTO)
 	q.collision_mask = 1 | 2
 	q.exclude = [jogo.armadura.get_rid()]
-	for h in get_world_3d().direct_space_state.intersect_shape(q, 8):
-		var c: Object = h.get("collider")
-		if c == null or c.is_class("Terrain3D"):
-			continue  # o chão
-		return true
+	var frente := -andador.global_basis.z
+	for ponta in [-_pontas, _pontas]:
+		q.transform = Transform3D(Basis(), p + Vector3.UP * _alto + frente * ponta)
+		for h in get_world_3d().direct_space_state.intersect_shape(q, 8):
+			var c: Object = h.get("collider")
+			if c == null or c.is_class("Terrain3D"):
+				continue  # o chão
+			return true
 	return false
 
 
@@ -688,6 +913,38 @@ func _sim() -> Object:
 	if jogo.enxame == null or jogo.enxame.sim == null:
 		return null
 	return jogo.enxame.sim
+
+
+## A granada do canhão e o morteiro do cerco: uma ogiva escura com o brilho atrás, deixando fumaça.
+func _corpo_obus(escala: float) -> Node3D:
+	if _malha_obus == null:
+		var c := CapsuleMesh.new()
+		c.radius = 0.08
+		c.height = 0.42
+		c.radial_segments = 10
+		c.rings = 2
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.22, 0.22, 0.23)
+		m.metallic = 0.7
+		m.roughness = 0.35
+		c.material = m
+		_malha_obus = c
+	if _malha_chama == null:
+		_corpo_foguete().free()  # monta a chama (e o foguete) uma vez
+	var no := Node3D.new()
+	var ogiva := MeshInstance3D.new()
+	ogiva.mesh = _malha_obus
+	ogiva.rotation.x = -PI * 0.5
+	no.add_child(ogiva)
+	var brilho := MeshInstance3D.new()
+	brilho.mesh = _malha_chama
+	brilho.position = Vector3(0, 0, 0.24)
+	brilho.scale = Vector3.ONE * 0.7
+	brilho.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	no.add_child(brilho)
+	no.scale = Vector3.ONE * escala
+	EfeitosTiro.rastro_fumaca(no)
+	return no
 
 
 ## O foguete: um tubo cinza com a ponta laranja e o fogo atrás, deixando fumaça.

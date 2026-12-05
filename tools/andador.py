@@ -1,18 +1,26 @@
-# O andador pesado (Etapa 4, doc §7, §43 a §45): o C, quatro patas, com 3 m, que o usuário escolheu nos rascunhos
-# e pediu "mais trabalhado". O desenho é nosso: um tanque pequeno que anda, de chapa clara com chanfro e painéis
-# rebaixados, juntas escuras, faixas laranja, listras de aviso e luzes azuis, como a base.
+# O andador pesado (Etapa 4, doc §7, §43 a §45, §57, §59, §60) e o cerco, os dois de seis patas (o F1 e o F2 da
+# §56). O andador tem o corpo R1 da §59, escolhido no rascunho 2D da §58 (o chassi à mostra: longarinas, o motor
+# pendurado, a cápsula da cabine na frente, a torre do C num mastro e a bateria atrás). O cerco é o tanque F2 da §57
+# (o casco de tanque com aríete, a torre baixa com o canhão longo e os morteiros atrás): o torso de robô R3 que ele
+# teve na §59 saiu na §60. O desenho é nosso: chapa clara com chanfro e painéis rebaixados, juntas escuras, faixas
+# laranja, listras de aviso e luzes azuis, como a base.
 #
-#   blender -b --factory-startup -P tools/andador.py -- exportar assets/armaduras
+#   blender -b --factory-startup -P tools/andador.py -- exportar assets/armaduras [andador|cerco]
+#   blender -b --factory-startup -P tools/andador.py -- previa /caminho/folha.png [andador|cerco]
 #
 # Sai um .glb com uma malha por peça, cada uma com a origem na própria junta (o pivô), já na hierarquia em que o
 # jogo mexe:
-#   Casco                  o corpo (o centro do casco)
-#     Porta                a escotilha de trás (a dobradiça em cima)
-#     Torre                gira em volta do anel
-#       Arma_E, Arma_D     as metralhadoras (sobem e descem)
+#   Casco                  o corpo (o chassi do andador; o casco de tanque do cerco)
+#     Porta                a dobradiça em cima: no andador, a capota da cápsula (abre para a frente); no cerco, a
+#                          escotilha de trás (abre para trás)
+#     Torre                gira em volta do anel (no andador, em cima do mastro)
+#       Arma_E, Arma_D     o andador: as metralhadoras (sobem e descem)
 #         Canos_E, Canos_D os seis canos, que giram no eixo
 #       Foguetes_E, _D     as caixas de foguetes
-#     Quadril_XX           gira a pata em volta do eixo vertical (XX: FE, FD, TE, TD: frente/trás, esquerda/direita)
+#       Canhao             o cerco: o canhão (sobe e desce em volta do munhão)
+#     Morteiros            o cerco: o caixote dos seis morteiros (levanta em volta da dobradiça de trás)
+#     Quadril_XX           gira a pata em volta do eixo vertical (XX: FE, FD, ME, MD, TE, TD: frente/meio/trás,
+#                          esquerda/direita)
 #       Coxa_XX            a junta do quadril
 #         Canela_XX        o joelho
 #           Pe_XX          o tornozelo
@@ -29,6 +37,7 @@ from mathutils import Euler, Matrix, Vector
 argv = sys.argv[sys.argv.index("--") + 1:]
 MODO = argv[0]
 SAIDA = os.path.abspath(argv[1])
+TIPO = argv[2] if len(argv) > 2 else "andador"
 
 for ob in list(bpy.data.objects):
     bpy.data.objects.remove(ob)
@@ -74,6 +83,11 @@ class Peca:
         t.free()
         self.bm.from_mesh(me)
         bpy.data.meshes.remove(me)
+
+    def mover(self, d):
+        """Leva a peça inteira (a malha e o pivô) por `d`."""
+        bmesh.ops.translate(self.bm, vec=Vector(d), verts=self.bm.verts)
+        self.pivo = self.pivo + Vector(d)
 
 
 def _mat(t, mat, liso=False):
@@ -185,57 +199,237 @@ def mola(p, a, b, r, voltas, mat):
         cilindro(p, c - d, c + d, r, ESCURO, 14)
 
 
-# ---------------------------------------------------------------- o casco
-HULL_Y = 1.55
-ESC_C = V(0, 1.52, 1.22)  # o meio da escotilha, na face de trás
-ESC = (0.82, 1.05)
+# ---------------------------------------------------------------- as medidas de cada tipo
+# As patas são as da §57 (o F1 e o F2). O andador tem o corpo R1 da §59 (o chassi à mostra). O cerco é o tanque
+# F2 da §57 (o R3 da §59, o torso de robô, saiu na §60): o casco é o convexo de quatro "andares" (barriga, quina de
+# baixo, quina de cima, teto): x é a meia largura de cada um, y a altura; z dá a frente de cada andar e o fundo.
+TIPOS = {
+    "andador": dict(
+        hull_y=1.55,
+        quadril=(0.93, 1.6), patas=(("F", -1.3, 40.0), ("M", 0.0, 0.0), ("T", 1.3, 40.0)),
+        joelho=(0.89, 2.25), tornozelo=(1.32, 0.42), grossa=1.0),
+    "cerco": dict(
+        x=(0.88, 1.02, 1.05, 0.9), y=(0.85, 1.1, 1.7, 1.95), z=(-1.55, -1.85, -1.62, -1.25, 1.85),
+        hull_y=1.4, esc_c=(0.0, 1.42, 1.85), esc=(0.8, 0.9),
+        quadril=(1.03, 1.45), patas=(("F", -1.25, 45.0), ("M", 0.0, 0.0), ("T", 1.25, 45.0)),
+        joelho=(0.95, 2.08), tornozelo=(1.48, 0.42), grossa=1.15),
+}
+CFG = TIPOS[TIPO]
+G = CFG["grossa"]
+HULL_Y = CFG["hull_y"]
+if TIPO == "cerco":
+    XB, XL, XM, XT = CFG["x"]
+    YB, YL, YM, YT = CFG["y"]
+    ZFB, ZFL, ZFM, ZFT, ZB = CFG["z"]
+    ESC_C = V(*CFG["esc_c"])  # o meio da escotilha, na face de trás
+    ESC = CFG["esc"]
+    TORRE = V(0, YT + 0.08, -0.25)  # a torre baixa
+else:
+    TORRE = V(0, 2.25, -0.15)  # a torre do C, desenhada onde era (sobe para o mastro com `TORRE_SOBE`)
+TORRE_SOBE = V(0, 0.15, 0.15)
+
+
+def quadris():
+    """Onde ficam os seis quadris: (frente/meio/trás, lado, z)."""
+    r = []
+    for fr, z, ang in CFG["patas"]:
+        for sx, ld in ((-1, "E"), (1, "D")):
+            r.append((fr + ld, sx, z, ang))
+    return r
+
+
+def _linha(y0, y1, z0, z1, y):
+    """O z da frente inclinada na altura `y`, entre duas quinas."""
+    return z0 + (z1 - z0) * (y - y0) / (y1 - y0)
+
+
+def _perfil(perfil, y):
+    """O z de um perfil [(y, z), ...] (de baixo para cima) na altura `y`."""
+    for (y0, z0), (y1, z1) in zip(perfil[:-1], perfil[1:]):
+        if y <= y1:
+            return _linha(y0, y1, z0, z1, y)
+    return perfil[-1][1]
+
+
+def casas_quadris(pc):
+    """As casas escuras dos seis quadris, com a tampa laranja e a luzinha azul."""
+    qx, qy = CFG["quadril"]
+    for s in (-1, 1):
+        for _, z, _ in CFG["patas"]:
+            cilindro(pc, V(s * qx, qy - 0.3, z), V(s * qx, qy + 0.32, z), 0.25 * G, ESCURO, 24, 0.02)
+            cilindro(pc, V(s * qx, qy + 0.32, z), V(s * qx, qy + 0.37, z), 0.17 * G, LARANJA, 20, 0.01)
+            caixa(pc, V(s * (qx + 0.24 * G), qy + 0.15, z), V(0.03, 0.05, 0.05), AZUL, 0.005)
+
+
+# ---------------------------------------------------------------- o R1 (o andador): o chassi à mostra
+# Duas longarinas ligam os seis quadris; o motor vai pendurado embaixo delas. Na frente, a cápsula da cabine, com a
+# capota de vidro: ela é a porta (a dobradiça em cima, abre para a frente e para cima) e o robô entra pela frente.
+# A torre do C num mastro, no meio; atrás, a bateria com as chaminés.
+CAPSULA = [(1.0, -1.48), (1.3, -1.74), (1.7, -1.57), (1.95, -1.17)]  # o perfil da cápsula (y, z da frente)
+CAPSULA_W = (0.5, 0.62, 0.62, 0.46)  # a meia largura em cada altura
+CAPSULA_FIM = -0.3  # o fundo da cápsula (1,3 m por dentro: o robô sentado, doc §46, cabe)
+PORTA_R1 = [(1.08, -1.6), (1.3, -1.82), (1.7, -1.65), (1.97, -1.22)]  # o perfil de fora da capota
+PORTA_R1_W = (0.42, 0.5, 0.5, 0.38)
+DOBRA_R1 = V(0, 1.97, -1.22)  # a dobradiça da capota
+
+
+def fazer_chassi_r1(pc):
+    # as longarinas (com os rebites), os braços da cápsula e as travessas dos quadris do meio e de trás
+    for s in (-1, 1):
+        caixa(pc, V(s * 0.42, 1.62, (CAPSULA_FIM + 1.62) * 0.5 - 0.02), V(0.16, 0.22, 1.62 - CAPSULA_FIM + 0.04), ESCURO, 0.03)
+        for k in range(7):
+            z = CAPSULA_FIM + 0.2 + k * 0.3
+            cilindro(pc, V(s * 0.5, 1.62, z), V(s * 0.515, 1.62, z), 0.025, METAL, 8)
+        caixa(pc, V(s * 0.77, 1.6, -1.3), V(0.36, 0.2, 0.22), ESCURO, 0.03)
+    for z in (0.0, 1.3):
+        caixa(pc, V(0, 1.6, z), V(1.86, 0.2, 0.22), ESCURO, 0.03)
+        caixa(pc, V(0, 1.71, z), V(1.2, 0.03, 0.08), LARANJA, 0.008)
+    casas_quadris(pc)
+    # a cápsula da cabine
+    pts = []
+    for s in (-1, 1):
+        for (y, z), w in zip(CAPSULA, CAPSULA_W):
+            pts += [V(s * w, y, z), V(s * w, y, CAPSULA_FIM)]
+    casca(pc, pts, CASCO, 0.05, 0.04, area=0.1)
+    # o escuro de dentro, atrás da capota (aparece com ela aberta), e as duas telinhas
+    abre = []
+    for s in (-1, 1):
+        for (y, z), w in zip(PORTA_R1, (0.36, 0.42, 0.42, 0.3)):
+            abre += [V(s * w, y + 0.01, z + 0.075), V(s * w, y + 0.01, z + 0.1)]
+    casca(pc, abre, DENTRO, 0.004)
+    for s in (-1, 1):
+        y = 1.6
+        caixa(pc, V(s * 0.22, y, _perfil(PORTA_R1, y) + 0.068), V(0.14, 0.1, 0.012), AZUL, 0.003, (0.4, 0, 0))
+    for s in (-1, 1):
+        # a faixa laranja e a janelinha de lado
+        caixa(pc, V(s * 0.625, 1.38, -1.05), V(0.02, 0.07, 1.1), LARANJA, 0.006)
+        caixa(pc, V(s * 0.62, 1.62, -0.85), V(0.02, 0.12, 0.3), AZUL, 0.004)
+        caixa(pc, V(s * 0.62, 1.62, -0.85), V(0.012, 0.16, 0.34), ESCURO, 0.004)
+    # o para-choque embaixo da cápsula, com os faróis, e o esqui da barriga
+    caixa(pc, V(0, 0.98, -1.45), V(1.1, 0.16, 0.2), ESCURO, 0.03)
+    caixa(pc, V(0, 0.98, -1.552), V(0.42, 0.06, 0.012), LISTRAS, 0.004)
+    for s in (-1, 1):
+        caixa(pc, V(s * 0.38, 0.98, -1.555), V(0.2, 0.09, 0.02), ESCURO, 0.006)
+        caixa(pc, V(s * 0.38, 0.98, -1.567), V(0.16, 0.05, 0.01), AZUL, 0.003)
+    caixa(pc, V(0, 0.96, -0.95), V(0.7, 0.06, 0.9), ESCURO, 0.02)
+    # o motor pendurado, com as aletas, as alças e os cabos
+    caixa(pc, V(0, 1.23, 0.33), V(1.0, 0.44, 1.05), CASCO, 0.05, painel=0.03, area=0.08)
+    caixa(pc, V(0, 1.42, 0.33), V(1.02, 0.05, 1.07), LARANJA, 0.01)
+    for s in (-1, 1):
+        for k in range(7):
+            caixa(pc, V(s * 0.52, 1.2, -0.1 + k * 0.145), V(0.05, 0.32, 0.025), METAL, 0.006)
+        for z in (-0.1, 0.75):
+            caixa(pc, V(s * 0.42, 1.48, z), V(0.06, 0.16, 0.05), METAL, 0.01)
+        cilindro(pc, V(s * 0.3, 1.02, -0.15), V(s * 0.3, 1.02, 0.85), 0.045, ESCURO, 10)  # o coletor de baixo
+        # os cabos do motor aos quadris do meio e de trás
+        cilindro(pc, V(s * 0.5, 1.3, 0.3), V(s * 0.72, 1.45, 0.05), 0.03, ESCURO, 8)
+        cilindro(pc, V(s * 0.5, 1.35, 0.7), V(s * 0.75, 1.48, 1.2), 0.03, ESCURO, 8)
+        cilindro(pc, V(s * 0.45, 1.15, 0.8), V(s * 0.6, 1.4, 1.25), 0.022, LARANJA, 8)
+    # o mastro da torre, com dois pistões, e o anel
+    t = TORRE + TORRE_SOBE
+    cilindro(pc, V(0, 1.7, t.z), V(0, t.y - 0.06, t.z), 0.22, ESCURO, 24, 0.02)
+    cilindro(pc, V(0, 1.95, t.z), V(0, 2.0, t.z), 0.235, LARANJA, 24)
+    for s in (-1, 1):
+        cilindro(pc, V(s * 0.38, 1.74, t.z + 0.25), V(s * 0.17, t.y - 0.15, t.z + 0.12), 0.04, METAL, 10)
+        cilindro(pc, V(s * 0.38, 1.74, t.z + 0.25), V(s * 0.3, 1.95, t.z + 0.2), 0.06, ESCURO, 12)
+    cilindro(pc, V(0, t.y - 0.08, t.z), V(0, t.y + 0.02, t.z), 0.56, ESCURO, 32, 0.015)
+    # a bateria de trás, com as chaminés e as luzes
+    pts = []
+    for s in (-1, 1):
+        pts += [V(s * 0.55, 1.73, 0.95), V(s * 0.55, 1.73, 1.62), V(s * 0.55, 2.1, 0.95), V(s * 0.55, 2.1, 1.62),
+                V(s * 0.45, 2.22, 1.05), V(s * 0.45, 2.22, 1.55)]
+    casca(pc, pts, CASCO, 0.03, 0.035, area=0.06)
+    caixa(pc, V(0, 2.16, 1.63), V(0.94, 0.05, 0.03), LISTRAS, 0.006)
+    for s in (-1, 1):
+        cilindro(pc, V(s * 0.3, 2.2, 1.38), V(s * 0.3, 2.62, 1.38), 0.07, METAL, 16, 0.01)
+        cilindro(pc, V(s * 0.3, 2.62, 1.38), V(s * 0.3, 2.66, 1.38), 0.085, ESCURO, 16, 0.008)
+        cilindro(pc, V(s * 0.3, 2.64, 1.38), V(s * 0.3, 2.665, 1.38), 0.055, FOGO, 14)
+        caixa(pc, V(s * 0.3, 2.4, 1.47), V(0.18, 0.3, 0.03), ESCURO, 0.01)  # o escudo de calor
+        caixa(pc, V(s * 0.4, 1.92, 1.628), V(0.14, 0.06, 0.02), FOGO, 0.005)
+    caixa(pc, V(0, 1.45, 1.66), V(1.0, 0.14, 0.12), ESCURO, 0.03)  # o para-choque de trás
+    caixa(pc, V(0, 1.45, 1.722), V(0.96, 0.05, 0.02), LISTRAS, 0.006)
+
+
+def fazer_porta_r1(pp):
+    """A capota da frente: chapa clara com o vidro azul grande; a dobradiça em cima."""
+    pts = []
+    for s in (-1, 1):
+        for (y, z), w in zip(PORTA_R1, PORTA_R1_W):
+            pts += [V(s * w, y, z), V(s * w, y + 0.012, z + 0.06)]
+    casca(pp, pts, CASCO, 0.02)
+    vidro = []
+    for s in (-1, 1):
+        for y, w in ((1.36, 0.4), (1.7, 0.4), (1.88, 0.3)):
+            z = _perfil(PORTA_R1, y)
+            vidro += [V(s * w, y, z - 0.012), V(s * w, y, z + 0.01)]
+    casca(pp, vidro, AZUL, 0.006)
+    y = 1.14
+    caixa(pp, V(0, y, _perfil(PORTA_R1, y) - 0.012), V(0.78, 0.06, 0.03), LISTRAS, 0.008, (-0.785, 0, 0))
+    y = 1.25
+    z = _perfil(PORTA_R1, y)
+    cilindro(pp, V(-0.16, y, z - 0.04), V(0.16, y, z - 0.04), 0.016, METAL, 8)  # a alça
+    for s in (-1, 1):
+        cilindro(pp, V(s * 0.14, y, z - 0.045), V(s * 0.14, y, z + 0.01), 0.018, METAL, 8)
+    d = DOBRA_R1
+    cilindro(pp, d + V(-0.34, 0, 0), d + V(0.34, 0, 0), 0.035, ESCURO, 12, 0.006)
+
+
+# ---------------------------------------------------------------- o cerco: o tanque F2 (§57; de volta na §60)
+# O casco de tanque com o aríete na frente e a escotilha atrás, a torre baixa com o canhão longo (sobe e desce no
+# munhão) e o caixote dos seis morteiros no teto de trás (levanta ancorado).
+CANHAO_P = TORRE + V(0, 0.27, -0.78)  # o munhão do canhão (sobe e desce em volta dele)
+MORT_P = V(0, YT + 0.06, 1.62) if TIPO == "cerco" else None  # a dobradiça dos morteiros (levantam em volta dela)
 
 
 def fazer_casco(pc):
+    """O casco de tanque do cerco (o F2 da §57)."""
     pts = []
     for s in (-1, 1):
-        pts += [V(s * 0.78, 0.98, -0.95), V(s * 0.78, 0.98, 1.22),
-                V(s * 0.92, 1.25, -1.22), V(s * 0.92, 1.25, 1.22),
-                V(s * 0.95, 1.85, -1.0), V(s * 0.95, 1.85, 1.22),
-                V(s * 0.8, 2.15, -0.62), V(s * 0.8, 2.15, 1.22)]
+        pts += [V(s * XB, YB, ZFB), V(s * XB, YB, ZB),
+                V(s * XL, YL, ZFL), V(s * XL, YL, ZB),
+                V(s * XM, YM, ZFM), V(s * XM, YM, ZB),
+                V(s * XT, YT, ZFT), V(s * XT, YT, ZB)]
     casca(pc, pts, CASCO, 0.035, 0.045, area=0.12)
-    # a barriga escura e o para-choque de empurrar (e pisar)
-    caixa(pc, V(0, 0.93, 0.12), V(1.3, 0.1, 1.9), ESCURO, 0.03)
-    caixa(pc, V(0, 1.1, -1.22), V(1.44, 0.2, 0.24), ESCURO, 0.04)
-    caixa(pc, V(0, 1.17, -1.35), V(1.46, 0.07, 0.04), LISTRAS, 0.01)
-    # as saias de lado, com a faixa laranja e os rebites
+    # a barriga escura
+    z0, z1 = ZFB + 0.12, ZB - 0.15
+    caixa(pc, V(0, YB - 0.05, (z0 + z1) * 0.5), V(XB * 1.67, 0.1, z1 - z0), ESCURO, 0.03)
+    fazer_ariete(pc)
+    zs = sorted(z for _, z, _ in CFG["patas"])
     for s in (-1, 1):
-        caixa(pc, V(s * 0.985, 1.56, 0.0), V(0.07, 0.62, 1.12), CASCO, 0.02, (0, 0, s * 0.06), 0.035, 0.05)
-        caixa(pc, V(s * 0.975, 1.31, 0.0), V(0.08, 0.07, 1.13), LARANJA, 0.015, (0, 0, s * 0.06))
-        for z in (-0.48, -0.16, 0.16, 0.48):
-            for y in (1.81, 1.4):
-                cilindro(pc, V(s * 1.005 + s * (1.56 - y) * 0.06, y, z), V(s * 1.035 + s * (1.56 - y) * 0.06, y, z), 0.018, METAL, 8)
+        # as saias de lado, entre os quadris, com a faixa laranja e os rebites
+        yc = (YL + YM) * 0.5 + 0.01
+        for a, b in zip(zs[:-1], zs[1:]):
+            z0, z1 = a + 0.28 * G, b - 0.28 * G
+            zc, lz = (z0 + z1) * 0.5, z1 - z0
+            caixa(pc, V(s * (XM + 0.035), yc, zc), V(0.07, YM - YL + 0.02, lz), CASCO, 0.02, (0, 0, s * 0.06), 0.035, 0.05)
+            caixa(pc, V(s * (XM + 0.025), YL + 0.06, zc), V(0.08, 0.07, lz + 0.01), LARANJA, 0.015, (0, 0, s * 0.06))
+            n = max(2, int(lz / 0.3))
+            for i in range(n):
+                z = z0 + 0.1 + (lz - 0.2) * i / (n - 1)
+                for y in (YM - 0.04, YL + 0.15):
+                    x0 = XM + 0.055 + (yc - y) * 0.06
+                    cilindro(pc, V(s * x0, y, z), V(s * (x0 + 0.03), y, z), 0.018, METAL, 8)
         # os faróis no peito
-        caixa(pc, V(s * 0.6, 1.62, -1.12), V(0.26, 0.16, 0.1), ESCURO, 0.025, (0.35, 0, 0))
-        caixa(pc, V(s * 0.6, 1.637, -1.167), V(0.19, 0.085, 0.02), AZUL, 0.006, (0.35, 0, 0))
-        # as casas dos quadris, nos cantos
-        for sz in (-1, 1):
-            cilindro(pc, V(s * 0.93, 1.3, sz * 0.9), V(s * 0.93, 1.92, sz * 0.9), 0.25, ESCURO, 24, 0.02)
-            cilindro(pc, V(s * 0.93, 1.92, sz * 0.9), V(s * 0.93, 1.97, sz * 0.9), 0.17, LARANJA, 20, 0.01)
-            caixa(pc, V(s * 1.17, 1.75, sz * 0.9), V(0.03, 0.05, 0.05), AZUL, 0.005)
-        # as chaminés atrás, com o escudo de calor
-        cilindro(pc, V(s * 0.6, 2.1, 1.0), V(s * 0.6, 2.58, 1.0), 0.075, METAL, 16, 0.01)
-        cilindro(pc, V(s * 0.6, 2.58, 1.0), V(s * 0.6, 2.62, 1.0), 0.09, ESCURO, 16, 0.008)
-        cilindro(pc, V(s * 0.6, 2.6, 1.0), V(s * 0.6, 2.625, 1.0), 0.06, FOGO, 14)
-        caixa(pc, V(s * 0.6, 2.3, 1.09), V(0.2, 0.32, 0.03), ESCURO, 0.01)
+        yf = (YL + YM) * 0.5 + 0.07
+        zf = _linha(YL, YM, ZFL, ZFM, yf) - 0.035
+        inc = math.atan2(ZFM - ZFL, YM - YL)
+        caixa(pc, V(s * 0.6, yf, zf), V(0.26, 0.16, 0.1), ESCURO, 0.025, (inc, 0, 0))
+        caixa(pc, V(s * 0.6, yf + 0.017, zf - 0.047), V(0.19, 0.085, 0.02), AZUL, 0.006, (inc, 0, 0))
+        # as casas dos quadris
+        qx, qy = CFG["quadril"]
+        for z in zs:
+            cilindro(pc, V(s * qx, qy - 0.3, z), V(s * qx, qy + 0.32, z), 0.25 * G, ESCURO, 24, 0.02)
+            cilindro(pc, V(s * qx, qy + 0.32, z), V(s * qx, qy + 0.37, z), 0.17 * G, LARANJA, 20, 0.01)
+            caixa(pc, V(s * (qx + 0.24 * G), qy + 0.15, z), V(0.03, 0.05, 0.05), AZUL, 0.005)
         # as luzes de trás
-        caixa(pc, V(s * 0.72, 1.98, 1.228), V(0.12, 0.06, 0.02), FOGO, 0.005)
-        # as alças em cima
-        a = V(s * 0.66, 2.15, 0.2)
-        b = V(s * 0.66, 2.15, 0.75)
-        cilindro(pc, a, a + V(0, 0.09, 0), 0.016, METAL, 8)
-        cilindro(pc, b, b + V(0, 0.09, 0), 0.016, METAL, 8)
-        cilindro(pc, a + V(0, 0.09, 0), b + V(0, 0.09, 0), 0.016, METAL, 8)
-    # o anel da torre e a grade do motor
-    cilindro(pc, V(0, 2.12, -0.15), V(0, 2.25, -0.15), 0.64, ESCURO, 32, 0.015)
-    caixa(pc, V(0, 2.155, 0.78), V(0.9, 0.03, 0.48), DENTRO, 0.005)
-    for i in range(6):
-        caixa(pc, V(0, 2.175, 0.58 + i * 0.08), V(0.86, 0.03, 0.035), METAL, 0.006)
+        caixa(pc, V(s * 0.72, YM + 0.13, ZB + 0.008), V(0.12, 0.06, 0.02), FOGO, 0.005)
+    # o anel da torre
+    cilindro(pc, V(0, YT - 0.03, TORRE.z), V(0, YT + 0.1, TORRE.z), 0.6, ESCURO, 32, 0.015)
+    # o berço dos morteiros no teto de trás e as dobradiças
+    caixa(pc, V(0, YT + 0.02, 1.22), V(1.02, 0.04, 0.84), ESCURO, 0.01)
+    for s in (-1, 1):
+        caixa(pc, V(s * 0.5, YT + 0.09, MORT_P.z), V(0.08, 0.16, 0.16), ESCURO, 0.02)
+        caixa(pc, V(s * 0.56, YT + 0.04, 1.2), V(0.04, 0.06, 0.7), LISTRAS, 0.006)
     # a moldura da escotilha, o escuro de dentro, a luz
     c = ESC_C
     w, h = ESC
@@ -255,6 +449,20 @@ def fazer_casco(pc):
     # (sem escada embaixo da escotilha: o andador se agacha para o robô entrar e sair, doc §52)
 
 
+def fazer_ariete(pc):
+    """A frente do cerco: um aríete escuro em cunha embaixo do peito, com a faixa de aviso na ponta."""
+    pts = []
+    for s in (-1, 1):
+        pts += [V(s * (XB + 0.04), YB + 0.02, ZFB + 0.2), V(s * (XL - 0.02), YL + 0.16, ZFL + 0.14),
+                V(s * 0.8, YB + 0.1, ZFL - 0.3), V(s * 0.86, YL + 0.02, ZFL - 0.28)]
+    casca(pc, pts, ESCURO, 0.03)
+    caixa(pc, V(0, (YB + YL) * 0.5 + 0.06, ZFL - 0.31), V(1.5, 0.07, 0.03), LISTRAS, 0.008)
+    for s in (-0.5, 0.0, 0.5):  # três dentes de empurrar
+        casca(pc, [V(s - 0.08, YB + 0.12, ZFL - 0.29), V(s + 0.08, YB + 0.12, ZFL - 0.29),
+                   V(s - 0.08, YB + 0.26, ZFL - 0.3), V(s + 0.08, YB + 0.26, ZFL - 0.3),
+                   V(s, YB + 0.19, ZFL - 0.46)], METAL, 0.01)
+
+
 def fazer_porta(pp):
     c = ESC_C + V(0, 0, 0.05)
     w, h = ESC
@@ -267,8 +475,158 @@ def fazer_porta(pp):
     cilindro(pp, V(-w * 0.45, c.y + h * 0.5 + 0.04, c.z), V(w * 0.45, c.y + h * 0.5 + 0.04, c.z), 0.035, ESCURO, 12, 0.006)
 
 
-# ---------------------------------------------------------------- a torre
-TORRE = V(0, 2.25, -0.15)
+def fazer_torre_cerco(pt):
+    y0, tz = TORRE.y, TORRE.z
+    pts = []
+    for s in (-1, 1):
+        pts += [V(s * 0.62, y0, tz - 0.6), V(s * 0.62, y0, tz + 0.75), V(s * 0.48, y0, tz + 0.9),
+                V(s * 0.55, y0 + 0.2, tz - 0.86),
+                V(s * 0.6, y0 + 0.38, tz - 0.64), V(s * 0.6, y0 + 0.38, tz + 0.78), V(s * 0.46, y0 + 0.38, tz + 0.92),
+                V(s * 0.45, y0 + 0.55, tz - 0.4), V(s * 0.45, y0 + 0.55, tz + 0.7)]
+    casca(pt, pts, CASCO, 0.03, 0.035, area=0.08)
+    for s in (-1, 1):
+        # os blocos de visão, com a luz azul, nos dois lados do canhão
+        caixa(pt, V(s * 0.34, y0 + 0.47, tz - 0.52), V(0.18, 0.1, 0.12), ESCURO, 0.02, (0.6, 0, 0))
+        caixa(pt, V(s * 0.34, y0 + 0.47, tz - 0.585), V(0.13, 0.05, 0.02), AZUL, 0.004, (0.6, 0, 0))
+        # a faixa laranja e os lança-fumaça
+        caixa(pt, V(s * 0.615, y0 + 0.22, tz + 0.05), V(0.03, 0.07, 1.1), LARANJA, 0.01, (0, 0, -s * 0.05))
+        for k in range(3):
+            base = V(s * 0.45, y0 + 0.5, tz - 0.1 + k * 0.1)
+            cilindro(pt, base, base + V(s * 0.07, 0.08, -0.06), 0.028, METAL, 10, 0.004)
+    # a escotilha de cima, o olho e a antena
+    cilindro(pt, V(0.2, y0 + 0.54, tz + 0.25), V(0.2, y0 + 0.59, tz + 0.25), 0.17, CASCO, 24, 0.012)
+    cilindro(pt, V(0.2, y0 + 0.59, tz + 0.25), V(0.2, y0 + 0.6, tz + 0.25), 0.11, ESCURO, 20)
+    caixa(pt, V(-0.24, y0 + 0.63, tz - 0.05), V(0.24, 0.16, 0.24), ESCURO, 0.03)
+    cilindro(pt, V(-0.24, y0 + 0.63, tz - 0.17), V(-0.24, y0 + 0.63, tz - 0.2), 0.055, METAL, 16, 0.005)
+    cilindro(pt, V(-0.24, y0 + 0.63, tz - 0.195), V(-0.24, y0 + 0.63, tz - 0.21), 0.04, AZUL, 16)
+    cilindro(pt, V(0.36, y0 + 0.54, tz + 0.6), V(0.36, y0 + 0.62, tz + 0.6), 0.045, ESCURO, 12, 0.006)
+    cilindro(pt, V(0.36, y0 + 0.62, tz + 0.6), V(0.38, y0 + 1.1, tz + 0.66), 0.012, METAL, 8)
+    esfera(pt, V(0.38, y0 + 1.11, tz + 0.66), 0.025, FOGO, 10)
+    # o baú de trás
+    caixa(pt, V(0, y0 + 0.24, tz + 0.95), V(0.76, 0.28, 0.2), ESCURO, 0.03, painel=0.025, area=0.05)
+
+
+def fazer_canhao(pc):
+    c = CANHAO_P
+    # o mantelete (a blindagem que sobe e desce com o cano), a camisa, o evacuador e o freio de boca
+    caixa(pc, c + V(0, 0, -0.06), V(0.5, 0.38, 0.32), ESCURO, 0.04, painel=0.02, area=0.04)
+    cilindro(pc, c + V(-0.27, 0, 0), c + V(0.27, 0, 0), 0.1, METAL, 16, 0.01)
+    cilindro(pc, c + V(0, 0, -0.2), c + V(0, 0, -0.62), 0.14, ESCURO, 24, 0.012)
+    cilindro(pc, c + V(0, 0, -0.62), c + V(0, 0, -1.95), 0.075, METAL, 20, 0.006)
+    cilindro(pc, c + V(0, 0, -1.0), c + V(0, 0, -1.22), 0.105, ESCURO, 20, 0.012)
+    cilindro(pc, c + V(0, 0, -1.4), c + V(0, 0, -1.44), 0.085, LARANJA, 20)
+    caixa(pc, c + V(0, 0, -2.04), V(0.26, 0.2, 0.22), ESCURO, 0.03)
+    for s in (-1, 1):
+        for k in range(3):
+            caixa(pc, c + V(s * 0.131, 0, -1.97 - k * 0.06), V(0.01, 0.13, 0.03), DENTRO, 0.002)
+    cilindro(pc, c + V(0, 0, -2.15), c + V(0, 0, -2.16), 0.06, DENTRO, 16)
+    # o cabo de cima, da torre para o cano
+    cilindro(pc, c + V(0, 0.19, -0.1), c + V(0, 0.12, -0.6), 0.02, ESCURO, 8)
+
+
+def fazer_morteiros(pm):
+    """Seis tubos num caixote deitado no teto de trás, a boca para a frente; ancorado, levanta em volta da
+    dobradiça de trás e fica de boca para cima."""
+    p = MORT_P
+    z0, z1 = p.z - 0.8, p.z  # o caixote, da frente até a dobradiça
+    y0, y1 = p.y, p.y + 0.34
+    caixa(pm, V(0, (y0 + y1) * 0.5, (z0 + z1) * 0.5), V(0.98, y1 - y0, z1 - z0), CASCO, 0.03, painel=0.03, area=0.06)
+    for s in (-1, 1):
+        caixa(pm, V(s * 0.495, (y0 + y1) * 0.5, (z0 + z1) * 0.5), V(0.02, 0.08, z1 - z0 - 0.12), LISTRAS, 0.005)
+    caixa(pm, V(0, y0 + 0.02, z1 - 0.02), V(0.9, 0.06, 0.06), ESCURO, 0.01)
+    cilindro(pm, V(-0.44, y0, z1), V(0.44, y0, z1), 0.05, ESCURO, 14, 0.008)
+    for i in range(3):
+        for k in range(2):
+            o = V((i - 1) * 0.3, y0 + 0.09 + k * 0.16, 0)
+            cilindro(pm, o + V(0, 0, z0 - 0.06), o + V(0, 0, z0 + 0.02), 0.075, ESCURO, 16, 0.006)
+            cilindro(pm, o + V(0, 0, z0 - 0.061), o + V(0, 0, z0 - 0.05), 0.058, DENTRO, 14)
+            cilindro(pm, o + V(0, 0, z0 - 0.04), o + V(0, 0, z0 - 0.02), 0.079, LARANJA, 16)
+
+
+# ---------------------------------------------------------------- as patas
+def pata(sx, zq, ang):
+    """As quatro peças de uma pata e os pivôs: o quadril (gira em volta do eixo vertical), a coxa, a canela e o pé.
+    A pata abre `ang` graus para a frente (zq < 0) ou para trás (zq > 0) a partir do lado."""
+    qx, qy = CFG["quadril"]
+    rk, yk = CFG["joelho"]
+    ra, ya = CFG["tornozelo"]
+    t = R(ang)
+    d = Vector((sx * math.cos(t), 0, math.copysign(math.sin(t), zq) if zq != 0.0 else 0.0)).normalized()
+    H = V(sx * qx, qy, zq)
+    K = V(H.x + d.x * rk, yk, H.z + d.z * rk)
+    # o tornozelo no mesmo plano do quadril e do joelho (o jogo dobra a pata nesse plano)
+    A = V(H.x + d.x * ra, ya, H.z + d.z * ra)
+    lado = Vector((d.z, 0, -d.x))  # o eixo das juntas
+    J = H + d * 0.3
+    return H, J, K, A, d, lado
+
+
+def fazer_quadril(pq, sx, zq, ang):
+    H, J, K, A, d, lado = pata(sx, zq, ang)
+    viga(pq, H, J + d * 0.02, (0.3 * G, 0.32 * G), (0.26 * G, 0.3 * G), ESCURO, lado, 0.03)
+    cilindro(pq, J - lado * 0.19 * G, J + lado * 0.19 * G, 0.14 * G, ESCURO, 24, 0.015)
+    cilindro(pq, J - lado * 0.21 * G, J + lado * 0.21 * G, 0.08 * G, LARANJA, 18, 0.008)
+
+
+def _cima(a, b, lado):
+    n = (b - a).normalized().cross(lado).normalized()
+    return n if n.y > 0 else -n
+
+
+def fazer_coxa(pc, sx, zq, ang):
+    H, J, K, A, d, lado = pata(sx, zq, ang)
+    u = (K - J).normalized()
+    n = _cima(J, K, lado)
+    viga(pc, J + u * 0.05, K - u * 0.04, (0.26 * G, 0.36 * G), (0.22 * G, 0.28 * G), CASCO, lado, 0.03, 0.025)
+    viga(pc, J.lerp(K, 0.42), J.lerp(K, 0.58), (0.27 * G, 0.35 * G), (0.25 * G, 0.32 * G), LARANJA, lado, 0.012)
+    viga(pc, J.lerp(K, 0.12) + n * 0.17 * G, J.lerp(K, 0.82) + n * 0.14 * G, (0.28 * G, 0.05), (0.24 * G, 0.05), CASCO, lado, 0.015)
+    # o pistão embaixo
+    p0 = J + u * 0.1 - n * 0.2 * G
+    p1 = J.lerp(K, 0.78) - n * 0.17 * G
+    cilindro(pc, p0, p0.lerp(p1, 0.6), 0.055 * G, ESCURO, 14, 0.008)
+    cilindro(pc, p0.lerp(p1, 0.55), p1, 0.03 * G, METAL, 10)
+    esfera(pc, p0, 0.05 * G, METAL, 10)
+    esfera(pc, p1, 0.045 * G, METAL, 10)
+    cilindro(pc, p0, J + u * 0.05 - n * 0.08, 0.025, ESCURO, 8)
+
+
+def fazer_canela(pc, sx, zq, ang):
+    H, J, K, A, d, lado = pata(sx, zq, ang)
+    u = (A - K).normalized()
+    fora = (d - u * d.dot(u)).normalized()  # o lado de fora da canela, no plano da pata
+    cilindro(pc, K - lado * 0.17 * G, K + lado * 0.17 * G, 0.17 * G, ESCURO, 28, 0.02)
+    cilindro(pc, K - lado * 0.19 * G, K + lado * 0.19 * G, 0.1 * G, LARANJA, 20, 0.01)
+    viga(pc, K + u * 0.08, A - u * 0.05, (0.28 * G, 0.34 * G), (0.2 * G, 0.24 * G), CASCO, lado, 0.03, 0.025)
+    viga(pc, K.lerp(A, 0.3), K.lerp(A, 0.42), (0.29 * G, 0.35 * G), (0.27 * G, 0.33 * G), LARANJA, lado, 0.012)
+    viga(pc, K.lerp(A, 0.12) + fora * 0.18 * G, K.lerp(A, 0.6) + fora * 0.14 * G, (0.3 * G, 0.05), (0.24 * G, 0.05), CASCO, lado, 0.015)
+    mola(pc, K.lerp(A, 0.66) - fora * 0.16 * G, A + u * 0.04 - fora * 0.12 * G, 0.05 * G, 5, ESCURO)
+    cilindro(pc, K.lerp(A, 0.2) - fora * 0.15 * G, K.lerp(A, 0.62) - fora * 0.15 * G, 0.02, ESCURO, 8)  # o cabo
+
+
+def fazer_pe(pp, sx, zq, ang):
+    H, J, K, A, d, lado = pata(sx, zq, ang)
+    chao = V(A.x, 0.0, A.z)
+    esfera(pp, A, 0.11 * G, ESCURO, 18)
+    cilindro(pp, A, chao + V(0, 0.2, 0), 0.075 * G, METAL, 14)
+    cilindro(pp, chao + V(0, 0.18, 0), chao + V(0, 0.23, 0), 0.2 * G, ESCURO, 24, 0.012)
+    cilindro(pp, chao + V(0, 0.03, 0), chao + V(0, 0.18, 0), 0.27 * G, BORRACHA, 28, 0.03)
+    # as três garras, abertas para fora (as do cerco, mais compridas, cravam no chão ancorado)
+    comp = 0.46 if TIPO == "andador" else 0.56
+    for ang_g in (-50, 0, 50):
+        g = Matrix.Rotation(R(ang_g), 3, "Y") @ d
+        pp_ = Vector((g.z, 0, -g.x))
+        b = chao + g * 0.2 * G
+        t = chao + g * comp * G
+        pts = [b + pp_ * 0.075 + V(0, 0.03, 0), b - pp_ * 0.075 + V(0, 0.03, 0),
+               b + pp_ * 0.06 + V(0, 0.17, 0), b - pp_ * 0.06 + V(0, 0.17, 0),
+               t + pp_ * 0.02 + V(0, 0.01, 0), t - pp_ * 0.02 + V(0, 0.01, 0), t + V(0, 0.06, 0)]
+        casca(pp, pts, METAL, 0.012)
+        pts2 = [t + pp_ * 0.024 + V(0, 0.005, 0), t - pp_ * 0.024 + V(0, 0.005, 0), t + V(0, 0.065, 0),
+                t + g * 0.06 + V(0, 0.005, 0)]
+        casca(pp, pts2, LARANJA, 0.006)
+
+
+# ---------------------------------------------------------------- a torre do andador (as armas do C)
 
 
 def fazer_torre(pt):
@@ -347,82 +705,6 @@ def fazer_foguetes(pf, s):
             cilindro(pf, c + V(0, 0, -0.01), c + V(0, 0, -0.085), 0.038, LARANJA, 12, r2=0.0)
 
 
-# ---------------------------------------------------------------- as patas
-def pata(sx, sz):
-    """As quatro peças de uma pata e os pivôs: o quadril (gira em volta do eixo vertical), a coxa, a canela e o pé."""
-    H = V(sx * 0.93, 1.6, sz * 0.9)
-    K = V(sx * 1.68, 2.25, sz * 1.38)
-    d = Vector((K.x - H.x, 0, K.z - H.z)).normalized()  # para fora, no chão
-    # o tornozelo no mesmo plano do quadril e do joelho (o jogo dobra a pata nesse plano), a 1,32 m do quadril
-    A = V(H.x + d.x * 1.32, 0.42, H.z + d.z * 1.32)
-    lado = Vector((d.z, 0, -d.x))  # o eixo das juntas
-    J = H + d * 0.3
-    return H, J, K, A, d, lado
-
-
-def fazer_quadril(pq, sx, sz):
-    H, J, K, A, d, lado = pata(sx, sz)
-    viga(pq, H, J + d * 0.02, (0.3, 0.32), (0.26, 0.3), ESCURO, lado, 0.03)
-    cilindro(pq, J - lado * 0.19, J + lado * 0.19, 0.14, ESCURO, 24, 0.015)
-    cilindro(pq, J - lado * 0.21, J + lado * 0.21, 0.08, LARANJA, 18, 0.008)
-
-
-def _cima(a, b, lado):
-    n = (b - a).normalized().cross(lado).normalized()
-    return n if n.y > 0 else -n
-
-
-def fazer_coxa(pc, sx, sz):
-    H, J, K, A, d, lado = pata(sx, sz)
-    u = (K - J).normalized()
-    n = _cima(J, K, lado)
-    viga(pc, J + u * 0.05, K - u * 0.04, (0.26, 0.36), (0.22, 0.28), CASCO, lado, 0.03, 0.025)
-    viga(pc, J.lerp(K, 0.42), J.lerp(K, 0.58), (0.27, 0.35), (0.25, 0.32), LARANJA, lado, 0.012)
-    viga(pc, J.lerp(K, 0.12) + n * 0.17, J.lerp(K, 0.82) + n * 0.14, (0.28, 0.05), (0.24, 0.05), CASCO, lado, 0.015)
-    # o pistão embaixo
-    p0 = J + u * 0.1 - n * 0.2
-    p1 = J.lerp(K, 0.78) - n * 0.17
-    cilindro(pc, p0, p0.lerp(p1, 0.6), 0.055, ESCURO, 14, 0.008)
-    cilindro(pc, p0.lerp(p1, 0.55), p1, 0.03, METAL, 10)
-    esfera(pc, p0, 0.05, METAL, 10)
-    esfera(pc, p1, 0.045, METAL, 10)
-    cilindro(pc, p0 + n * 0.0, J + u * 0.05 - n * 0.08, 0.025, ESCURO, 8)
-
-
-def fazer_canela(pc, sx, sz):
-    H, J, K, A, d, lado = pata(sx, sz)
-    u = (A - K).normalized()
-    fora = (d - u * d.dot(u)).normalized()  # o lado de fora da canela, no plano da pata
-    cilindro(pc, K - lado * 0.17, K + lado * 0.17, 0.17, ESCURO, 28, 0.02)
-    cilindro(pc, K - lado * 0.19, K + lado * 0.19, 0.1, LARANJA, 20, 0.01)
-    viga(pc, K + u * 0.08, A - u * 0.05, (0.28, 0.34), (0.2, 0.24), CASCO, lado, 0.03, 0.025)
-    viga(pc, K.lerp(A, 0.3), K.lerp(A, 0.42), (0.29, 0.35), (0.27, 0.33), LARANJA, lado, 0.012)
-    viga(pc, K.lerp(A, 0.12) + fora * 0.18, K.lerp(A, 0.6) + fora * 0.14, (0.3, 0.05), (0.24, 0.05), CASCO, lado, 0.015)
-    mola(pc, K.lerp(A, 0.66) - fora * 0.16, A + u * 0.04 - fora * 0.12, 0.05, 5, ESCURO)
-    cilindro(pc, K.lerp(A, 0.2) - fora * 0.15, K.lerp(A, 0.62) - fora * 0.15, 0.02, ESCURO, 8)  # o cabo
-
-
-def fazer_pe(pp, sx, sz):
-    H, J, K, A, d, lado = pata(sx, sz)
-    chao = V(A.x, 0.0, A.z)
-    esfera(pp, A, 0.11, ESCURO, 18)
-    cilindro(pp, A, chao + V(0, 0.2, 0), 0.075, METAL, 14)
-    cilindro(pp, chao + V(0, 0.18, 0), chao + V(0, 0.23, 0), 0.2, ESCURO, 24, 0.012)
-    cilindro(pp, chao + V(0, 0.03, 0), chao + V(0, 0.18, 0), 0.27, BORRACHA, 28, 0.03)
-    # as três garras, abertas para fora
-    for ang in (-50, 0, 50):
-        g = Matrix.Rotation(R(ang), 3, "Y") @ d
-        pp_ = Vector((g.z, 0, -g.x))
-        b = chao + g * 0.2
-        t = chao + g * 0.46
-        pts = [b + pp_ * 0.075 + V(0, 0.03, 0), b - pp_ * 0.075 + V(0, 0.03, 0),
-               b + pp_ * 0.06 + V(0, 0.17, 0), b - pp_ * 0.06 + V(0, 0.17, 0),
-               t + pp_ * 0.02 + V(0, 0.01, 0), t - pp_ * 0.02 + V(0, 0.01, 0), t + V(0, 0.06, 0)]
-        casca(pp, pts, METAL, 0.012)
-        pts2 = [t + pp_ * 0.024 + V(0, 0.005, 0), t - pp_ * 0.024 + V(0, 0.005, 0), t + V(0, 0.065, 0),
-                t + g * 0.06 + V(0, 0.005, 0)]
-        casca(pp, pts2, LARANJA, 0.006)
-
 
 # ---------------------------------------------------------------- montar e exportar
 _mats = {}
@@ -465,34 +747,46 @@ def objeto(pc):
 def construir():
     pecas = []
     casco = Peca("Casco", V(0, HULL_Y, 0))
-    fazer_casco(casco)
-    pecas.append(casco)
-    porta = Peca("Porta", V(0, ESC_C.y + ESC[1] * 0.5 + 0.04, ESC_C.z + 0.05), casco)
-    fazer_porta(porta)
-    pecas.append(porta)
     torre = Peca("Torre", TORRE, casco)
-    fazer_torre(torre)
-    pecas.append(torre)
-    for s, lado in ((-1, "E"), (1, "D")):
-        arma = Peca("Arma_" + lado, V(s * 0.3, 2.5, -0.9), torre)
-        fazer_arma(arma, s)
-        canos = Peca("Canos_" + lado, V(s * 0.3, 2.5, -1.07), arma)
-        fazer_canos(canos, s)
-        fog = Peca("Foguetes_" + lado, V(s * 0.8, 2.6, -0.15), torre)
-        fazer_foguetes(fog, s)
-        pecas += [arma, canos, fog]
-    for sz, fr in ((-1, "F"), (1, "T")):
-        for sx, ld in ((-1, "E"), (1, "D")):
-            H, J, K, A, d, lado = pata(sx, sz)
-            q = Peca("Quadril_" + fr + ld, H, casco)
-            fazer_quadril(q, sx, sz)
-            c = Peca("Coxa_" + fr + ld, J, q)
-            fazer_coxa(c, sx, sz)
-            k = Peca("Canela_" + fr + ld, K, c)
-            fazer_canela(k, sx, sz)
-            p = Peca("Pe_" + fr + ld, A, k)
-            fazer_pe(p, sx, sz)
-            pecas += [q, c, k, p]
+    pecas += [casco, torre]
+    if TIPO == "andador":
+        fazer_chassi_r1(casco)
+        porta = Peca("Porta", DOBRA_R1, casco)
+        fazer_porta_r1(porta)
+        fazer_torre(torre)
+        alto = [torre]  # a torre do C e as armas, levadas para o alto do mastro
+        for s, lado in ((-1, "E"), (1, "D")):
+            arma = Peca("Arma_" + lado, V(s * 0.3, 2.5, -0.9), torre)
+            fazer_arma(arma, s)
+            canos = Peca("Canos_" + lado, V(s * 0.3, 2.5, -1.07), arma)
+            fazer_canos(canos, s)
+            fog = Peca("Foguetes_" + lado, V(s * 0.8, 2.6, -0.15), torre)
+            fazer_foguetes(fog, s)
+            alto += [arma, canos, fog]
+        for pc in alto:
+            pc.mover(TORRE_SOBE)
+        pecas += [porta] + alto[1:]
+    else:
+        fazer_casco(casco)
+        porta = Peca("Porta", V(0, ESC_C.y + ESC[1] * 0.5 + 0.04, ESC_C.z + 0.05), casco)
+        fazer_porta(porta)
+        fazer_torre_cerco(torre)
+        canhao = Peca("Canhao", CANHAO_P, torre)
+        fazer_canhao(canhao)
+        mort = Peca("Morteiros", MORT_P, casco)
+        fazer_morteiros(mort)
+        pecas += [porta, canhao, mort]
+    for nome, sx, zq, ang in quadris():
+        H, J, K, A, d, lado = pata(sx, zq, ang)
+        q = Peca("Quadril_" + nome, H, casco)
+        fazer_quadril(q, sx, zq, ang)
+        c = Peca("Coxa_" + nome, J, q)
+        fazer_coxa(c, sx, zq, ang)
+        k = Peca("Canela_" + nome, K, c)
+        fazer_canela(k, sx, zq, ang)
+        p = Peca("Pe_" + nome, A, k)
+        fazer_pe(p, sx, zq, ang)
+        pecas += [q, c, k, p]
     obs = {}
     for pc in pecas:
         obs[pc.nome] = objeto(pc)
@@ -513,7 +807,7 @@ def exportar():
     for ob in obs.values():
         ob.select_set(True)
     bpy.context.view_layer.objects.active = obs["Casco"]
-    caminho = os.path.join(SAIDA, "andador.glb")
+    caminho = os.path.join(SAIDA, TIPO + ".glb")
     bpy.ops.export_scene.gltf(filepath=caminho, export_format="GLB", use_selection=True, export_apply=True,
                               export_yup=True, export_image_format="NONE")
     tris = sum(len(ob.data.polygons) for ob in obs.values())

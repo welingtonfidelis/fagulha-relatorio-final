@@ -299,18 +299,23 @@ func _robo() -> void:
 	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{drone} visão do drone", 14, Color(1, 1, 1, 0.75))
 
 
-## Pilotando (doc §50), embaixo à esquerda: a vida do andador, os foguetes e os botões dele.
+## Pilotando (doc §50, §61), embaixo à esquerda: a vida da máquina, as armas e os botões dela.
 func _andador() -> void:
-	var p: Pilotagem = (jogo as Jogo).pilotagem
-	var q := clampf(p.vida / Num.ANDADOR_VIDA, 0.0, 1.0)
+	var p: Pilotagem = (jogo as Jogo).pilotada()
+	if p == null:
+		return
+	var q := clampf(p.vida / p.vida_max, 0.0, 1.0)
 	var larg := 260.0
 	var r := Rect2(Vector2(24.0, size.y - 64.0), Vector2(larg, 12.0))
-	_texto(Vector2(24.0, size.y - 72.0), "ANDADOR %d" % ceili(p.vida), 17, Color(1, 1, 1, 0.92))
+	_texto(Vector2(24.0, size.y - 72.0), "%s %d" % [p.nome.to_upper(), ceili(p.vida)], 17, Color(1, 1, 1, 0.92))
 	draw_rect(r.grow(2.0), SOMBRA)
 	var cor := Color(0.95, 0.85, 0.6).lerp(LARANJA, smoothstep(0.6, 0.35, q)).lerp(VERMELHO, smoothstep(0.35, 0.15, q))
 	if q < 0.3 and fmod(_t, 0.6) < 0.3:
 		cor = cor.darkened(0.4)
 	draw_rect(Rect2(r.position, Vector2(larg * q, r.size.y)), cor)
+	if p.tipo == "cerco":
+		_cerco(p)
+		return
 	# os foguetes: um tracinho por foguete; recarregando, a barra enche
 	var fx := 24.0
 	var fy := size.y - 46.0
@@ -325,6 +330,39 @@ func _andador() -> void:
 	var t := "recarregando" if p.recarga > 0.0 else "foguetes"
 	_texto(Vector2(fx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75))
 	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} metralhadora   {mirar} foguetes   {agir} sair", 14, Color(1, 1, 1, 0.75))
+
+
+## As armas do cerco (doc §61): o canhão (a barra enche até o próximo tiro) e os seis morteiros, que só saem
+## ancorado.
+func _cerco(p: Pilotagem) -> void:
+	var fx := 24.0
+	var fy := size.y - 46.0
+	var cw := 56.0
+	var rc := Rect2(Vector2(fx, fy + 2.0), Vector2(cw, 6.0))
+	draw_rect(rc.grow(1.0), SOMBRA)
+	var pronto := p.canhao_espera <= 0.0
+	var qc := 1.0 - clampf(p.canhao_espera / Num.CERCO_CANHAO_ESPERA, 0.0, 1.0)
+	draw_rect(Rect2(rc.position, Vector2(cw * qc, rc.size.y)), Color(0.95, 0.85, 0.6) if pronto else Color(1, 1, 1, 0.35))
+	_texto(Vector2(fx + cw + 7.0, fy + 10.0), "canhão", 14, Color(1, 1, 1, 0.75 if pronto else 0.45))
+	var mx := fx + cw + 7.0 + _fonte.get_string_size("canhão", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
+	var cheio := Num.CERCO_MORTEIROS
+	var ancorado := p.andador.ancorado()
+	for k in cheio:
+		var ret := Rect2(Vector2(mx + k * 11.0, fy), Vector2(7.0, 10.0))
+		draw_rect(ret.grow(1.0), SOMBRA)
+		var tem := k < p.morteiros
+		if p.recarga_morteiros > 0.0:
+			tem = float(k) < float(cheio) * (1.0 - p.recarga_morteiros / Num.CERCO_MORTEIRO_RECARGA)
+		var c := LARANJA if ancorado else Color(0.75, 0.6, 0.4)
+		draw_rect(ret, c if tem else Color(1, 1, 1, 0.12))
+	var t := "ancorado"
+	if p.recarga_morteiros > 0.0:
+		t = "recarregando"
+	elif not ancorado:
+		t = "ancorando…" if p.andador.ancora > 0.5 else "ancore para os morteiros"
+	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75) if ancorado or p.andador.ancora > 0.5 else Color(1, 0.85, 0.6, 0.8))
+	var ancora := "desancorar" if p.andador.ancora > 0.5 else "ancorar"
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} canhão   {mirar} morteiros   {pular} %s   {agir} sair" % ancora, 14, Color(1, 1, 1, 0.75))
 
 
 ## Saltadores grudados no robô: o aviso de que a esquiva os joga longe (doc §12.1).
@@ -590,8 +628,9 @@ func _convites() -> void:
 	if j.estudo and j.estudo.ativo():
 		_estudando(j.estudo, y)
 		return
-	if j.pilotagem and j.pilotagem.pode_entrar():
-		_botoes(size.x * 0.5, y, "{agir} entrar no andador", 19, Color(1, 1, 1, 0.95))
+	var m := j.maquina_perto()
+	if m != null:
+		_botoes(size.x * 0.5, y, "{agir} entrar no " + m.nome, 19, Color(1, 1, 1, 0.95))
 		y += 28.0
 	if j.pilotando():
 		return

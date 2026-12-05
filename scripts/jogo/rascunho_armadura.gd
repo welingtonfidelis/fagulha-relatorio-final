@@ -10,10 +10,18 @@ extends Node3D
 ## O usuário escolheu o C, mas achou 6 m grande demais perto do robô e dos insetos ("acho que 3m estaria bom"):
 ## - "quatro3": o C com 3 m. O casco cresce por dentro para o robô caber (entra agachado pela escotilha de trás) e a
 ##   barriga fica a 0,65 m do chão (o corredor passa embaixo e é pisado).
+## Doc §54: as duas classes seguintes da §7, na escala do andador (uns 3 m, o robô sentado dentro):
+## - "assalto": furar a horda. Bípede leve de joelho invertido, inclinado para a frente como quem corre, a lâmina
+##   no braço esquerdo, o lança-chamas no direito (o tanque nas costas) e dois jatos de salto nos ombros;
+## - "cerco": virar torre. Casco largo em duas pernas grossas, o canhão comprido e os quatro tubos de morteiro na
+##   torre, e quatro escoras nos cantos. "cerco_ancorado" é ele firmado: escoras no chão, casco mais baixo, canhão
+##   erguido e morteiros apontados para o alto.
 ## Parado, só a forma: sem esqueleto nem animação (isso vem depois da escolha). A frente é -Z, como o robô.
 
 const VARIANTES := ["bipede", "gorila", "quatro"]
-const NOMES := {"bipede": "A · Bípede", "gorila": "B · Gorila", "quatro": "C · Quatro patas", "quatro3": "C · 3 m"}
+const NOMES := {"bipede": "A · Bípede", "gorila": "B · Gorila", "quatro": "C · Quatro patas", "quatro3": "C · 3 m",
+	"assalto": "D · Assalto", "cerco": "E · Cerco", "cerco_ancorado": "E · Cerco ancorado"}
+const PEQUENAS := ["quatro3", "assalto", "cerco", "cerco_ancorado"]  # as de 3 m: juntas da chapa mais miúdas
 const ESCOTILHA := Vector2(1.05, 1.45)  # a abertura: o robô de 1,2 m cabe em pé
 
 var variante := "bipede"
@@ -23,6 +31,7 @@ var _casco: ShaderMaterial
 var _escuro: ShaderMaterial
 var _laranja: ShaderMaterial
 var _metal: ShaderMaterial
+var _aco: ShaderMaterial  # o aço claro da lâmina do assalto
 var _listras: ShaderMaterial
 var _azul: StandardMaterial3D
 var _fogo: StandardMaterial3D
@@ -36,10 +45,11 @@ func _init(v := "bipede") -> void:
 
 ## Monta a armadura; `chao_y` é a altura do chão embaixo dela (a poeira sobe dali).
 func montar(chao_y: float) -> void:
-	_casco = Acabamento.chapa(Color(0.8, 0.79, 0.75), 0.35, 0.55, 0.5 if variante == "quatro3" else 0.9, chao_y, 0.9)
+	_casco = Acabamento.chapa(Color(0.8, 0.79, 0.75), 0.35, 0.55, 0.5 if variante in PEQUENAS else 0.9, chao_y, 0.9)
 	_escuro = Acabamento.chapa(Color(0.2, 0.2, 0.21), 0.6, 0.45, 0.0, chao_y, 0.7)
 	_laranja = Acabamento.chapa(Color(0.92, 0.45, 0.14), 0.25, 0.5, 0.0, chao_y, 0.6)
 	_metal = Acabamento.chapa(Color(0.32, 0.32, 0.34), 0.8, 0.32, 0.0, chao_y, 0.4)
+	_aco = Acabamento.chapa(Color(0.74, 0.76, 0.79), 0.85, 0.22, 0.0, chao_y, 0.2)
 	_listras = Acabamento.listras(chao_y)
 	_azul = Acabamento.luz(Color(0.35, 0.8, 1.0), 2.6)
 	_fogo = Acabamento.luz(Color(1.0, 0.45, 0.15), 2.2)
@@ -58,6 +68,12 @@ func montar(chao_y: float) -> void:
 			_quatro()
 		"quatro3":
 			_quatro3()
+		"assalto":
+			_assalto()
+		"cerco":
+			_cerco(false)
+		"cerco_ancorado":
+			_cerco(true)
 
 
 # ---------------------------------------------------------------- A: o bípede
@@ -236,6 +252,213 @@ func _quatro3() -> void:
 			_barra(self, joelho.lerp(pe, 0.18), joelho.lerp(pe, 0.42), Vector2(0.31, 0.34), _laranja)
 			_cano(self, quadril + Vector3(0, 0.36, 0), joelho.lerp(pe, 0.3), 0.045, _metal)
 			_cil(self, 0.3, 0.18, pe + Vector3(0, -0.03, 0), _escuro, "y")
+
+
+# ---------------------------------------------------------------- D: o assalto (doc §54)
+
+func _assalto() -> void:
+	# o tronco: a cápsula do robô, inclinada para a frente como quem corre
+	var tronco := Node3D.new()
+	tronco.name = "Tronco"
+	add_child(tronco)
+	tronco.position = Vector3(0, 1.74, 0.05)
+	tronco.rotation.x = -0.16
+	_caixa(tronco, Vector3(1.1, 1.15, 1.3), Vector3.ZERO, _casco, Vector3.ZERO, 0.06)
+	_caixa(tronco, Vector3(1.0, 0.62, 0.14), Vector3(0, 0.2, -0.68), _casco, Vector3(0.45, 0, 0), 0.04)  # o para-brisa
+	_caixa(tronco, Vector3(0.72, 0.08, 0.03), Vector3(0, 0.32, -0.71), _azul, Vector3(0.45, 0, 0), 0.01)  # o visor
+	_caixa(tronco, Vector3(0.9, 0.36, 0.14), Vector3(0, -0.36, -0.66), _escuro, Vector3(-0.4, 0, 0), 0.04)  # o queixo
+	_caixa(tronco, Vector3(0.85, 0.22, 1.0), Vector3(0, -0.66, 0.05), _escuro, Vector3.ZERO, 0.04)  # a barriga
+	_caixa(tronco, Vector3(1.14, 0.08, 1.34), Vector3(0, -0.18, 0), _laranja, Vector3.ZERO, 0.02)
+	for s in [-1.0, 1.0]:
+		_caixa(tronco, Vector3(0.14, 0.08, 0.04), Vector3(s * 0.36, -0.08, -0.67), _azul, Vector3.ZERO, 0.01)
+	# o sensor em cima, com o olho, e a antena
+	_caixa(tronco, Vector3(0.46, 0.22, 0.4), Vector3(0, 0.68, -0.2), _escuro, Vector3.ZERO, 0.04)
+	_caixa(tronco, Vector3(0.3, 0.05, 0.03), Vector3(0, 0.69, -0.41), _azul, Vector3.ZERO, 0.01)
+	_cano(tronco, Vector3(0.36, 0.58, 0.4), Vector3(0.4, 1.05, 0.5), 0.015, _metal)
+	_cil(tronco, 0.03, 0.05, Vector3(0.4, 1.07, 0.5), _fogo, "y")
+	# a escotilha nas costas, entre os jatos de salto
+	_escotilha(Vector3(0, 0.0, 0.66), tronco, Vector2(0.74, 0.95))
+	for s in [-1.0, 1.0]:
+		var jato := Node3D.new()
+		tronco.add_child(jato)
+		jato.position = Vector3(s * 0.66, 0.3, 0.72)
+		jato.rotation.x = -0.45  # o bocal para baixo e para trás
+		_cil(jato, 0.17, 0.62, Vector3.ZERO, _casco, "y")
+		_cil(jato, 0.175, 0.07, Vector3(0, 0.14, 0), _laranja, "y")
+		var bocal := MeshInstance3D.new()
+		bocal.mesh = Acabamento.cilindro(0.1, 0.16, 0.2, 14)
+		bocal.material_override = _escuro
+		jato.add_child(bocal)
+		bocal.position = Vector3(0, -0.4, 0)
+		_cil(jato, 0.09, 0.02, Vector3(0, -0.5, 0), _fogo, "y")
+		_caixa(tronco, Vector3(0.16, 0.3, 0.36), Vector3(s * 0.6, 0.3, 0.52), _escuro, Vector3.ZERO, 0.03)  # o suporte
+	# o tanque do lança-chamas, embaixo das costas
+	_cil(tronco, 0.13, 0.85, Vector3(0, -0.7, 0.5), _metal, "x")
+	for s in [-1.0, 1.0]:
+		_cil(tronco, 0.135, 0.06, Vector3(s * 0.28, -0.7, 0.5), _laranja, "x")
+	var tanque: Vector3 = tronco.transform * Vector3(0.44, -0.7, 0.5)
+	# os braços: ombreiras largas; o esquerdo com a lâmina aberta para fora e para baixo, o direito com o
+	# lança-chamas (a mangueira vem do tanque pelo costado, por baixo do braço)
+	for s in [-1.0, 1.0]:
+		var ombro: Vector3 = tronco.transform * Vector3(s * 0.68, 0.3, -0.1)
+		_junta(ombro, 0.18, 0.26)
+		_caixa(self, Vector3(0.42, 0.2, 0.56), ombro + Vector3(s * 0.08, 0.19, 0.0), _casco, Vector3(0, 0, s * -0.3), 0.04)
+		_caixa(self, Vector3(0.43, 0.05, 0.3), ombro + Vector3(s * 0.08, 0.27, -0.06), _laranja, Vector3(0, 0, s * -0.3), 0.02)
+		var cotovelo := ombro + Vector3(s * 0.14, -0.48, -0.08)
+		_barra(self, ombro, cotovelo, Vector2(0.2, 0.24), _casco)
+		_junta(cotovelo, 0.12, 0.24)
+		var punho := cotovelo + (Vector3(s * 0.1, -0.16, -0.5) if s < 0.0 else Vector3(s * -0.04, -0.04, -0.55))
+		_barra(self, cotovelo, punho, Vector2(0.24, 0.26), _casco)
+		_barra(self, cotovelo + Vector3(0, 0.135, -0.05), punho + Vector3(0, 0.135, 0.05), Vector2(0.16, 0.03), _laranja)
+		_caixa(self, Vector3(0.2, 0.2, 0.18), punho + Vector3(0, 0, -0.06), _escuro, Vector3.ZERO, 0.03)
+		if s < 0.0:  # a lâmina: aço claro com o fio aceso (aquecido), aberta para fora e com a ponta para baixo
+			_caixa(self, Vector3(0.13, 0.27, 0.46), cotovelo.lerp(punho, 0.5) + Vector3(s * 0.15, 0.02, 0), _escuro, Vector3.ZERO, 0.03)
+			var lamina := Node3D.new()
+			add_child(lamina)
+			lamina.position = punho + Vector3(0, -0.02, -0.12)
+			lamina.rotation = Vector3(-0.32, 0.32, 0)
+			_caixa(lamina, Vector3(0.045, 0.26, 1.2), Vector3(0, 0, -0.6), _aco, Vector3.ZERO, 0.012)
+			_caixa(lamina, Vector3(0.05, 0.04, 1.14), Vector3(0, -0.14, -0.6), _fogo, Vector3.ZERO, 0.008)  # o fio
+			_caixa(lamina, Vector3(0.045, 0.2, 0.34), Vector3(0, -0.02, -1.28), _aco, Vector3(0.62, 0, 0), 0.012)  # a ponta
+			_caixa(lamina, Vector3(0.1, 0.34, 0.1), Vector3(0, 0, -0.02), _escuro, Vector3.ZERO, 0.02)  # a guarda
+		else:  # o lança-chamas embaixo do antebraço, com a boca larga e a chama piloto; a lâmina curta recolhida
+			_cil(self, 0.075, 0.5, punho + Vector3(0, -0.15, -0.16), _escuro, "z")
+			var boca := MeshInstance3D.new()
+			boca.mesh = Acabamento.cilindro(0.11, 0.075, 0.14, 14)
+			boca.material_override = _metal
+			add_child(boca)
+			boca.position = punho + Vector3(0, -0.15, -0.46)
+			boca.rotation.x = -PI * 0.5
+			_cil(self, 0.115, 0.05, punho + Vector3(0, -0.15, -0.4), _laranja, "z")
+			_luzinha(punho + Vector3(0, -0.15, -0.55), _fogo, 0.05)
+			_caixa(self, Vector3(0.04, 0.12, 0.6), cotovelo.lerp(punho, 0.5) + Vector3(0, 0.19, 0), _aco, Vector3.ZERO, 0.01)
+			var flanco: Vector3 = tronco.transform * Vector3(0.58, -0.45, 0.1)
+			_cano(self, tanque, flanco, 0.03, _escuro)  # a mangueira: do tanque, pelo costado, até o bico
+			_cano(self, flanco, cotovelo + Vector3(0.05, -0.14, 0.04), 0.03, _escuro)
+			_cano(self, cotovelo + Vector3(0.05, -0.14, 0.04), punho + Vector3(0, -0.15, 0.09), 0.03, _escuro)
+	# as pernas: joelho para a frente, canela para trás, o pé de três dedos; um jato pequeno na panturrilha
+	for s in [-1.0, 1.0]:
+		var quadril := Vector3(s * 0.5, 1.2, 0.12)
+		var joelho := Vector3(s * 0.56, 0.8, -0.36)
+		var tornozelo := Vector3(s * 0.56, 0.4, 0.3)
+		var pe := Vector3(s * 0.56, 0.145, 0.04)
+		_junta(quadril, 0.17, 0.28)
+		_barra(self, quadril, joelho, Vector2(0.24, 0.3), _casco)
+		_barra(self, quadril + Vector3(s * 0.13, -0.03, -0.03), joelho + Vector3(s * 0.13, 0.05, 0), Vector2(0.04, 0.22), _laranja)
+		_junta(joelho, 0.14, 0.3)
+		_barra(self, joelho, tornozelo, Vector2(0.2, 0.24), _casco)
+		_cil(self, 0.065, 0.24, joelho.lerp(tornozelo, 0.55) + Vector3(0, 0, 0.17), _escuro, "y")
+		_cil(self, 0.05, 0.02, joelho.lerp(tornozelo, 0.55) + Vector3(0, -0.13, 0.17), _fogo, "y")
+		_cano(self, quadril + Vector3(0, -0.15, 0.2), tornozelo + Vector3(0, 0.14, 0.14), 0.035, _metal)  # o pistão
+		_junta(tornozelo, 0.1, 0.22)
+		_barra(self, tornozelo, pe + Vector3(0, 0.05, 0), Vector2(0.15, 0.18), _escuro)
+		_pe(pe, 0.42)
+
+
+# ---------------------------------------------------------------- E: o cerco (doc §54)
+
+## `ancorado`: as escoras no chão, o casco 28 cm mais baixo, o canhão erguido e os morteiros para o alto.
+func _cerco(ancorado: bool) -> void:
+	var baixa := 0.28 if ancorado else 0.0
+	var h := 1.62 - baixa  # o meio do casco
+	_caixa(self, Vector3(1.85, 1.2, 2.2), Vector3(0, h, 0), _casco, Vector3.ZERO, 0.06)
+	_caixa(self, Vector3(1.5, 0.28, 1.8), Vector3(0, h - 0.72, 0), _escuro, Vector3.ZERO, 0.05)
+	_caixa(self, Vector3(1.75, 0.7, 0.18), Vector3(0, h - 0.08, -1.17), _casco, Vector3(0.55, 0, 0), 0.04)
+	_caixa(self, Vector3(1.89, 0.09, 2.24), Vector3(0, h - 0.3, 0), _laranja, Vector3.ZERO, 0.03)
+	for s in [-1.0, 1.0]:
+		_caixa(self, Vector3(0.16, 0.09, 0.04), Vector3(s * 0.62, h + 0.42, -1.11), _azul, Vector3.ZERO, 0.02)
+		_cil(self, 0.08, 0.45, Vector3(s * 0.7, h + 0.82, 0.92), _metal, "y")  # as chaminés
+		_cil(self, 0.065, 0.04, Vector3(s * 0.7, h + 1.05, 0.92), _fogo, "y")
+	_escotilha(Vector3(0, h - 0.02, 1.1), self, Vector2(0.82, 0.98))
+	# as pernas: duas, grossas, de joelho para a frente, e o pé redondo de pisar
+	for s in [-1.0, 1.0]:
+		var quadril := Vector3(s * 1.08, h - 0.1, 0.05)
+		var tornozelo := Vector3(s * 1.2, 0.34, 0.02)
+		var joelho := _dobra(quadril, tornozelo, 0.68, 0.72, Vector3.FORWARD)
+		_junta(quadril, 0.27, 0.36)
+		_caixa(self, Vector3(0.2, 0.62, 0.74), quadril + Vector3(s * 0.22, 0.02, 0), _casco, Vector3.ZERO, 0.04)
+		_barra(self, quadril, joelho, Vector2(0.38, 0.46), _casco)
+		_junta(joelho, 0.22, 0.42)
+		_caixa(self, Vector3(0.4, 0.32, 0.1), joelho + Vector3(0, 0.03, -0.25), _laranja, Vector3(-0.3, 0, 0), 0.03)
+		_barra(self, joelho, tornozelo, Vector2(0.36, 0.4), _casco)
+		_cano(self, quadril + Vector3(s * 0.24, -0.15, 0.26), tornozelo + Vector3(s * 0.22, 0.2, 0.2), 0.05, _metal)
+		_junta(tornozelo, 0.17, 0.34)
+		_cil(self, 0.42, 0.2, Vector3(s * 1.2, 0.1, -0.02), _escuro, "y")
+		_cil(self, 0.44, 0.05, Vector3(s * 1.2, 0.2, -0.02), _laranja, "y")
+		for k in 3:
+			_caixa(self, Vector3(0.18, 0.14, 0.26), Vector3(s * 1.2 + (k - 1) * 0.22, 0.07, -0.44), _metal, Vector3.ZERO, 0.03)
+	# as escoras dos cantos: recolhidas, deitadas no costado; ancoradas, abertas até o chão com a ponta cravada
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var piv := Vector3(sx * 0.86, h - 0.3, sz * 0.92)
+			_cil(self, 0.12, 0.2, piv, _escuro, "x")
+			if ancorado:
+				var cot := Vector3(sx * 1.45, h + 0.1, sz * 1.42)
+				var pe := Vector3(sx * 1.85, 0.06, sz * 1.78)
+				_barra(self, piv, cot, Vector2(0.16, 0.2), _casco)
+				_barra(self, piv.lerp(cot, 0.25), piv.lerp(cot, 0.7), Vector2(0.17, 0.05), _laranja)
+				_cil(self, 0.09, 0.18, cot, _escuro, "x")
+				_barra(self, cot, pe + Vector3(0, 0.1, 0), Vector2(0.13, 0.15), _metal)
+				_cil(self, 0.22, 0.07, pe + Vector3(0, 0.04, 0), _escuro, "y")
+				var ponta := MeshInstance3D.new()
+				ponta.mesh = Acabamento.cilindro(0.1, 0.0, 0.3, 10)
+				ponta.material_override = _metal
+				add_child(ponta)
+				ponta.position = pe + Vector3(0, -0.12, 0)
+			else:
+				var topo := Vector3(sx * 0.99, h + 0.42, sz * 0.62)
+				_barra(self, piv, topo, Vector2(0.14, 0.18), _casco)
+				_barra(self, piv.lerp(topo, 0.3), piv.lerp(topo, 0.75), Vector2(0.15, 0.05), _laranja)
+				_caixa(self, Vector3(0.06, 0.3, 0.3), topo + Vector3(sx * 0.06, -0.05, 0), _escuro, Vector3.ZERO, 0.02)
+	# a torre: o anel, a caixa, o olho do comandante e a antena
+	var t := h + 0.6
+	_cil(self, 0.6, 0.14, Vector3(0, t + 0.07, 0.15), _escuro, "y")
+	var torre := Node3D.new()
+	torre.name = "Torre"
+	add_child(torre)
+	torre.position = Vector3(0, t + 0.14, 0.15)
+	_caixa(torre, Vector3(1.3, 0.55, 1.55), Vector3(0, 0.28, 0), _casco, Vector3.ZERO, 0.05)
+	_caixa(torre, Vector3(1.32, 0.07, 0.42), Vector3(0, 0.5, -0.2), _laranja, Vector3.ZERO, 0.02)
+	_caixa(torre, Vector3(0.32, 0.2, 0.3), Vector3(-0.4, 0.65, -0.4), _escuro, Vector3.ZERO, 0.03)
+	_caixa(torre, Vector3(0.2, 0.06, 0.03), Vector3(-0.4, 0.66, -0.56), _azul, Vector3.ZERO, 0.01)
+	_cano(torre, Vector3(0.52, 0.55, 0.6), Vector3(0.55, 1.1, 0.68), 0.018, _metal)
+	_cil(torre, 0.035, 0.05, Vector3(0.55, 1.12, 0.68), _fogo, "y")
+	# o canhão comprido, saindo da frente da torre
+	var canhao := Node3D.new()
+	torre.add_child(canhao)
+	canhao.position = Vector3(0.0, 0.3, -0.8)
+	canhao.rotation.x = 0.2 if ancorado else 0.0
+	_caixa(canhao, Vector3(0.52, 0.42, 0.3), Vector3.ZERO, _escuro, Vector3.ZERO, 0.04)
+	_cil(canhao, 0.13, 0.6, Vector3(0, 0, -0.45), _casco, "z")
+	_cil(canhao, 0.135, 0.08, Vector3(0, 0, -0.62), _laranja, "z")
+	_cil(canhao, 0.085, 2.0, Vector3(0, 0, -1.6), _metal, "z")
+	_cil(canhao, 0.11, 0.2, Vector3(0, 0, -1.15), _escuro, "z")
+	_caixa(canhao, Vector3(0.28, 0.2, 0.3), Vector3(0, 0, -2.6), _escuro, Vector3.ZERO, 0.03)
+	# os quatro morteiros atrás: deitados para trás andando, de pé para a frente ancorado
+	for s in [-1.0, 1.0]:
+		_caixa(torre, Vector3(0.08, 0.36, 0.42), Vector3(s * 0.38, 0.66, 0.45), _escuro, Vector3.ZERO, 0.02)
+	var morteiro := Node3D.new()
+	torre.add_child(morteiro)
+	morteiro.position = Vector3(0, 0.72, 0.45)
+	morteiro.rotation = Vector3(1.05, 0, 0) if ancorado else Vector3(0.12, PI, 0)
+	_caixa(morteiro, Vector3(0.64, 0.5, 0.3), Vector3(0, 0, 0.14), _escuro, Vector3.ZERO, 0.04)
+	_caixa(morteiro, Vector3(0.64, 0.56, 0.08), Vector3(0, 0, -0.16), _laranja, Vector3.ZERO, 0.02)
+	for i in 2:
+		for k in 2:
+			var p := Vector3((i - 0.5) * 0.28, (k - 0.5) * 0.25, -0.32)
+			_cil(morteiro, 0.11, 0.72, p, _casco, "z")
+			_cil(morteiro, 0.085, 0.02, p + Vector3(0, 0, -0.36), _dentro, "z")
+
+
+## O joelho entre `a` e `b`, com coxa `l1` e canela `l2`, dobrando para o lado de `para`.
+func _dobra(a: Vector3, b: Vector3, l1: float, l2: float, para: Vector3) -> Vector3:
+	var d := b - a
+	var dist := clampf(d.length(), 0.01, l1 + l2 - 0.001)
+	var x := (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+	var alto := sqrt(maxf(l1 * l1 - x * x, 0.0))
+	var u := d.normalized()
+	var p := (para - u * para.dot(u)).normalized()
+	return a + u * x + p * alto
 
 
 # ---------------------------------------------------------------- as peças

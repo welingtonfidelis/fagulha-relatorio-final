@@ -1,22 +1,40 @@
 class_name Andador
 extends Node3D
-## O andador pesado (Etapa 4, doc §45): o C com 3 m, feito no Blender (`tools/andador.py`) com uma peça por junta,
-## cada uma com a origem no próprio pivô. Aqui ele ganha o acabamento da base (a chapa no espaço da máquina, que
-## não escorrega quando as patas mexem) e as juntas com nome, para andar, mirar e abrir a escotilha.
+## O andador pesado (Etapa 4, doc §45, §57): o C com 3 m e seis patas, feito no Blender (`tools/andador.py`) com uma
+## peça por junta, cada uma com a origem no próprio pivô. Aqui ele ganha o acabamento da base (a chapa no espaço da
+## máquina, que não escorrega quando as patas mexem) e as juntas com nome, para andar, mirar e abrir a porta.
+##
+## `Andador.new("cerco")` é o cerco de seis patas (o F2 da §56): o mesmo andar, com o canhão na torre, os morteiros
+## atrás e o `ancora` (abre as patas, deita a barriga no chão e levanta os morteiros; ancorado, não anda).
 ##
 ## A origem é o chão embaixo do meio do casco, e a frente é -Z, como o robô.
 ##
 ## O andar (doc §47): quem pilota enche `comando` (x: virar, y: frente) e ele anda como um tanque, pesado (acelera
-## e vira devagar). As patas andam em diagonal, duas de cada vez (FE com TD, FD com TE): cada pé fica cravado no
+## e vira devagar). As patas andam em tripé, três de cada vez (FE, MD e TE; FD, ME e TD): cada pé fica cravado no
 ## chão enquanto o corpo passa e, quando fica para trás, sobe num arco e cai adiante, no lugar de descanso mais
 ## o caminho de meio passo. Cada pata se dobra até o pé (IK de duas juntas no plano dela, mais o giro do quadril),
 ## e o casco acompanha o chão (a altura e a inclinação pela média dos pés) e afunda um pouco a cada passada.
 
-const CENA := preload("res://assets/armaduras/andador.glb")
-const PATAS: Array[String] = ["FE", "FD", "TE", "TD"]  # frente/trás, esquerda/direita
+const CENAS := {
+	"andador": preload("res://assets/armaduras/andador.glb"),
+	"cerco": preload("res://assets/armaduras/cerco.glb"),
+}
+const PATAS: Array[String] = ["FE", "FD", "ME", "MD", "TE", "TD"]  # frente/meio/trás, esquerda/direita
+const TRIPE_A: Array[String] = ["FE", "MD", "TE"]  # o grupo 0; o outro tripé é o grupo 1
+## Por onde o robô entra, no espaço de cada um. O andador (o R1, doc §59) entra pela frente: a capota de vidro da
+## cápsula abre para a frente e para cima e a soleira é o para-choque embaixo dela. O cerco (o tanque F2, doc §57 e
+## §60) entra pela escotilha de trás, como o C (ainda não é pilotável).
+const SOLEIRAS := {"andador": Vector3(0, 1.06, -1.6), "cerco": Vector3(0, 0.97, 1.9)}
+const ENTRADAS := {"andador": -1.0, "cerco": 1.0}  # de que lado fica a porta: -1 na frente, 1 atrás
+const BANCOS := {"andador": Vector3(0, -0.45, -1.0), "cerco": Vector3(0, -0.5, 0.35)}  # onde o robô some (casco)
+const ABRE := {"andador": 1.3, "cerco": -1.45}  # rad da porta aberta (a capota sobe para a frente; a escotilha, para trás)
 
-## onde o robô entra, no espaço do andador: a soleira da escotilha de trás
-var soleira := Vector3(0, 1.0, 1.27)
+var tipo := "andador"
+var soleira := Vector3(0, 1.06, -1.6)
+var entrada := -1.0
+var banco := Vector3(0, -0.45, -1.0)
+var raio_pes := 2.9  # m do meio até o pé mais longe, parado (o robô contorna por fora disso)
+var casco_y := 1.55  # a altura do pivô do casco, parado (vem do modelo)
 
 const VEL_FRENTE := 3.4  # m/s: o robô corre bem mais; o andador é para segurar a brecha
 const VEL_RE := 1.6
@@ -26,13 +44,23 @@ const GIRO_ACELERA := 2.2  # rad/s²
 const PASSO_ALTO := 0.32  # quanto o pé sobe no meio da passada
 const LIMIAR := 0.18  # o pé sai do lugar quando está mais longe que isto de onde deveria estar
 const ACERTO := 0.06  # parado, ainda acerta os pés que ficaram a mais que isto do descanso
-const CASCO_Y := 1.55  # a altura do pivô do casco, parado
 const RAIO_MIN := 1.15  # no ar, o pé não chega mais perto que isto do quadril (a pata não dobra tanto)
 
-const AGACHA := 0.55  # m que o casco desce agachado (para o robô alcançar a escotilha)
+const AGACHA := 0.55  # m que o casco desce agachado (para o robô alcançar a porta)
 const PONTA_CANO := 0.58  # do pivô dos canos até a boca, para a frente
 const ARMA_BAIXO := -0.45  # rad: o quanto as armas descem (os insetos chegam perto dos pés)
 const ARMA_CIMA := 0.6
+const CANHAO_BAIXO := -0.08  # o canhão do cerco: quase não desce, e sobe bem (tiro de longe)
+const CANHAO_CIMA := 0.42
+
+## A ancoragem do cerco (doc §57): as patas abrem até `ANCORA_ABRE` m do quadril (no chão), os pés cravam
+## `ANCORA_CRAVA` m e o casco desce `ANCORA_DESCE` m, até a barriga encostar no chão. Os morteiros levantam
+## `MORTEIRO_SOBE` rad em volta da dobradiça de trás.
+const ANCORA_ABRE := 2.15
+const ANCORA_CRAVA := 0.12
+const ANCORA_DESCE := 0.8
+const ANCORA_TEMPO := 1.6  # s para o casco descer (ou subir) inteiro
+const MORTEIRO_SOBE := 1.42
 
 signal pisou(pata: String, onde: Vector3)  # um pé chegou ao chão (a poeira, o som, o pisão nos insetos)
 signal mordido(dano: float)  # o enxame mordeu (quem pilota tira da vida)
@@ -40,12 +68,14 @@ signal mordido(dano: float)  # o enxame mordeu (quem pilota tira da vida)
 var comando := Vector2.ZERO  # x: virar (+ para a direita), y: frente (+) ou ré (-); entre -1 e 1
 var andando := true  # falso: as patas ficam como estão (as fotos paradas)
 var agacha := 0.0  # 0 de pé, 1 agachado (o casco desce `AGACHA`, as patas dobram)
+var ancora := 0.0  # o cerco: 0 andando, 1 ancorado (os pés abrem; depois o casco desce)
 var vel := Vector3.ZERO  # no mundo
 var giro := 0.0  # rad/s, + para a esquerda (o giro da Godot em y)
 var patas: Array[Pata] = []
 var _vez := 0  # o grupo diagonal que pode dar o próximo passo
 var _iniciado := false
 var _agacha := 0.0
+var _ancora := 0.0  # o quanto o casco já desceu (vai atrás de `ancora` quando os pés estão no lugar)
 var _giro_canos := 0.0  # rad/s dos canos (a metralhadora gira antes de atirar)
 var _mats_meus := {}  # o material de todos -> a cópia deste andador (o estrago é só dele)
 
@@ -72,6 +102,7 @@ class Pata:
 	var a1 := 0.0  # o ângulo da coxa parada, no plano da pata (para cima de fora)
 	var a2 := 0.0  # o da canela
 	var casa := Vector3.ZERO  # o tornozelo parado, no espaço do andador
+	var casa_ancora := Vector3.ZERO  # o tornozelo ancorado (o cerco): bem mais aberto e cravado
 	var pe_mundo := Vector3.ZERO  # o tornozelo agora (cravado ou no ar)
 	var de := Vector3.ZERO
 	var para := Vector3.ZERO
@@ -83,6 +114,8 @@ var torre: Node3D
 var armas: Array[Node3D] = []  # E, D: sobem e descem (giram em x)
 var canos: Array[Node3D] = []  # os seis canos de cada uma, giram em z
 var foguetes: Array[Node3D] = []
+var canhao: Node3D  # o cerco: o canhão (está também em `armas`, para o `mirar`)
+var morteiros: Node3D  # o cerco: o caixote dos morteiros
 var quadris := {}  # "FE" -> o quadril (gira em y)
 var coxas := {}  # a junta do quadril
 var canelas := {}  # o joelho
@@ -91,16 +124,26 @@ var pes := {}  # o tornozelo
 static var _mats := {}
 
 
-func _init() -> void:
-	var modelo: Node3D = CENA.instantiate()
+func _init(qual := "andador") -> void:
+	tipo = qual
+	soleira = SOLEIRAS[tipo]
+	entrada = ENTRADAS[tipo]
+	banco = BANCOS[tipo]
+	var modelo: Node3D = (CENAS[tipo] as PackedScene).instantiate()
 	add_child(modelo)
 	casco = modelo.find_child("Casco", true, false)
+	casco_y = casco.position.y
 	porta = casco.find_child("Porta", true, false)
 	torre = casco.find_child("Torre", true, false)
-	for l in ["E", "D"]:
-		armas.append(torre.find_child("Arma_" + l, true, false))
-		canos.append(torre.find_child("Canos_" + l, true, false))
-		foguetes.append(torre.find_child("Foguetes_" + l, true, false))
+	if tipo == "cerco":
+		canhao = torre.find_child("Canhao", true, false)
+		morteiros = casco.find_child("Morteiros", true, false)
+		armas.append(canhao)
+	else:
+		for l in ["E", "D"]:
+			armas.append(torre.find_child("Arma_" + l, true, false))
+			canos.append(torre.find_child("Canos_" + l, true, false))
+			foguetes.append(torre.find_child("Foguetes_" + l, true, false))
 	for p in PATAS:
 		quadris[p] = casco.find_child("Quadril_" + p, true, false)
 		coxas[p] = casco.find_child("Coxa_" + p, true, false)
@@ -111,7 +154,7 @@ func _init() -> void:
 	for nome in PATAS:
 		var p := Pata.new()
 		p.nome = nome
-		p.grupo = 0 if nome in ["FE", "TD"] else 1
+		p.grupo = 0 if nome in TRIPE_A else 1
 		p.quadril = quadris[nome]
 		p.coxa = coxas[nome]
 		p.canela = canelas[nome]
@@ -127,7 +170,12 @@ func _init() -> void:
 		p.a1 = atan2(k.y, k.dot(p.d0))
 		p.a2 = atan2(a.y, a.dot(p.d0))
 		p.casa = p.h + p.j + k + a + Vector3(0, cy, 0)
+		var hq := p.h + Vector3(0, cy, 0)
+		p.casa_ancora = Vector3(hq.x, p.casa.y - ANCORA_CRAVA, hq.z) + p.d0 * ANCORA_ABRE
 		patas.append(p)
+	raio_pes = 0.0
+	for p in patas:
+		raio_pes = maxf(raio_pes, Vector2(p.casa.x, p.casa.z).length())
 
 
 ## Troca os materiais do Blender (pelo nome) pelos do jogo e diz a cada peça onde ela fica na máquina parada.
@@ -202,6 +250,8 @@ func _physics_process(delta: float) -> void:
 		cravar()
 	# o corpo: acelera devagar até o que o comando pede, e anda como um tanque (só para a frente e para trás)
 	var c := comando.limit_length(1.0)
+	if ancora > 0.0 or _ancora > 0.0:
+		c = Vector2.ZERO  # ancorado (ou ancorando), não anda
 	var frente := -global_basis.z
 	frente.y = 0.0
 	frente = frente.normalized()
@@ -216,11 +266,13 @@ func _physics_process(delta: float) -> void:
 		_dobrar(p)
 
 
-## Crava os quatro pés no chão onde estão agora (no descanso). Chame depois de pôr o andador no lugar.
+## Crava os seis pés no chão onde estão agora (no descanso, ou ancorados). Chame depois de pôr o andador no
+## lugar.
 func cravar() -> void:
 	_iniciado = true
+	_ancora = 1.0 if ancora > 0.5 else 0.0
 	for p in patas:
-		p.pe_mundo = _no_chao(global_transform * p.casa)
+		p.pe_mundo = _no_chao(global_transform * _casa(p), _casa(p).y)
 		p.t = -1.0
 	global_position.y = _altura_media()
 	for p in patas:
@@ -232,14 +284,21 @@ func _chao(x: float, z: float) -> float:
 	return TerrenoTeste.altura_rapida(x, z)
 
 
-func _no_chao(q: Vector3) -> Vector3:
-	return Vector3(q.x, _chao(q.x, q.z) + (patas[0].casa.y if not patas.is_empty() else 0.42), q.z)
+func _no_chao(q: Vector3, acima := -1.0) -> Vector3:
+	if acima < 0.0:
+		acima = patas[0].casa.y if not patas.is_empty() else 0.42
+	return Vector3(q.x, _chao(q.x, q.z) + acima, q.z)
+
+
+## O descanso do pé de `p` agora: o de pé ou o ancorado (o cerco).
+func _casa(p: Pata) -> Vector3:
+	return p.casa_ancora if ancora > 0.5 or _ancora > 0.001 else p.casa
 
 
 func _altura_media() -> float:
 	var y := 0.0
 	for p in patas:
-		y += p.pe_mundo.y - p.casa.y
+		y += p.pe_mundo.y - _casa(p).y
 	return y / maxf(1.0, patas.size())
 
 
@@ -253,7 +312,8 @@ func _alvo(p: Pata) -> Vector3:
 	var meio := _tempo_passo() * 0.5
 	var xf := Transform3D(global_basis, global_position)
 	# o giro em volta do meio do andador, não da origem do mundo
-	return _no_chao(xf.origin + vel * meio + Basis(Vector3.UP, giro * meio) * (xf * p.casa - xf.origin))
+	var casa := _casa(p)
+	return _no_chao(xf.origin + vel * meio + Basis(Vector3.UP, giro * meio) * (xf * casa - xf.origin), casa.y)
 
 
 func _passadas(delta: float) -> void:
@@ -307,21 +367,31 @@ func _corpo(delta: float) -> void:
 	var esq := 0.0
 	var dir := 0.0
 	var afunda := 0.0
+	var no_ar := false
+	var n := float(patas.size())
 	for p in patas:
-		var chao := (p.de.y if p.t >= 0.0 else p.pe_mundo.y) - p.casa.y  # o pé no ar conta de onde saiu
-		y += chao * 0.25
+		var chao := (p.de.y if p.t >= 0.0 else p.pe_mundo.y) - _casa(p).y  # o pé no ar conta de onde saiu
+		y += chao / n
 		if p.nome[0] == "F":
 			frente += chao * 0.5
-		else:
+		elif p.nome[0] == "T":
 			tras += chao * 0.5
 		if p.nome[1] == "E":
-			esq += chao * 0.5
+			esq += chao * 2.0 / n
 		else:
-			dir += chao * 0.5
+			dir += chao * 2.0 / n
 		if p.t >= 0.0:
 			afunda = maxf(afunda, sin(PI * p.t))
+			no_ar = true
 	var k := 1.0 - exp(-8.0 * delta)
 	_agacha = move_toward(_agacha, clampf(agacha, 0.0, 1.0), delta * 1.6)
+	# o cerco desce só com os pés já abertos (e, para levantar, sobe antes de fechar as patas)
+	var quer_ancora := clampf(ancora, 0.0, 1.0)
+	if quer_ancora > _ancora and (no_ar or not _pes_no_lugar()):
+		quer_ancora = _ancora
+	_ancora = move_toward(_ancora, quer_ancora, delta / ANCORA_TEMPO)
+	if morteiros != null:
+		morteiros.rotation.x = MORTEIRO_SOBE * smoothstep(0.0, 1.0, _ancora)
 	global_position.y = lerpf(global_position.y, y, k)
 	var vao_z := absf(patas[0].casa.z) * 2.0
 	var vao_x := absf(patas[0].casa.x) * 2.0
@@ -330,7 +400,22 @@ func _corpo(delta: float) -> void:
 	var acel := clampf(vel.length() / VEL_FRENTE, 0.0, 1.0) * 0.03 * signf(comando.y)
 	var alvo := Basis.from_euler(Vector3(pitch - acel, 0.0, roll))
 	casco.basis = casco.basis.slerp(alvo, k).orthonormalized()
-	casco.position.y = lerpf(casco.position.y, CASCO_Y - 0.05 * afunda - AGACHA * smoothstep(0.0, 1.0, _agacha), k)
+	# ancorado, o cerco já está embaixo: agachar (para o robô entrar ou sair) não desce mais nada
+	var desce := maxf(AGACHA * smoothstep(0.0, 1.0, _agacha), ANCORA_DESCE * smoothstep(0.0, 1.0, _ancora))
+	casco.position.y = lerpf(casco.position.y, casco_y - 0.05 * afunda - desce, k)
+
+
+## Os pés já estão onde o descanso de agora (de pé ou ancorado) manda?
+func _pes_no_lugar() -> bool:
+	for p in patas:
+		if p.t >= 0.0 or p.pe_mundo.distance_to(_alvo(p)) > LIMIAR:
+			return false
+	return true
+
+
+## O cerco está ancorado de vez (os pés cravados e o casco no chão)?
+func ancorado() -> bool:
+	return _ancora >= 0.999
 
 
 ## A IK de uma pata: gira o quadril para o lado do pé e dobra a coxa e a canela no plano dela até o tornozelo
@@ -355,16 +440,20 @@ func _dobrar(p: Pata) -> void:
 	p.pe.basis = Basis(p.lado, t2 - p.a2)
 
 
-## A escotilha de trás: 0 fechada, 1 aberta (sobe por cima, como uma asa, e o robô entra embaixo).
+## A porta: 0 fechada, 1 aberta. As duas têm a dobradiça em cima e sobem como uma asa (a capota do andador para a
+## frente, a escotilha do cerco para trás); o robô entra embaixo.
 func abrir(quanto: float) -> void:
-	porta.rotation.x = -1.45 * clampf(quanto, 0.0, 1.0)
+	porta.rotation.x = ABRE[tipo] * clampf(quanto, 0.0, 1.0)
 
 
 ## A torre (gira em volta do anel) e as armas (sobem e descem), em radianos.
 func mirar(rumo: float, pitch: float) -> void:
 	torre.rotation.y = rumo
 	for a in armas:
-		a.rotation.x = clampf(pitch, ARMA_BAIXO, ARMA_CIMA)
+		if a == canhao:
+			a.rotation.x = clampf(pitch, CANHAO_BAIXO, CANHAO_CIMA)
+		else:
+			a.rotation.x = clampf(pitch, ARMA_BAIXO, ARMA_CIMA)
 
 
 # ---------------------------------------------------------------- as armas e o estrago (doc §50)
@@ -377,6 +466,34 @@ func ponta(k: int) -> Vector3:
 ## Para onde o cano `k` aponta, no mundo.
 func rumo_cano(k: int) -> Vector3:
 	return -canos[k].global_basis.z.normalized()
+
+
+## O cerco: a boca do canhão, no mundo (na frente do freio de boca).
+func boca_canhao() -> Vector3:
+	return canhao.to_global(Vector3(0, 0, -2.16))
+
+
+## O cerco: para onde o canhão aponta, no mundo.
+func rumo_canhao() -> Vector3:
+	return -canhao.global_basis.z.normalized()
+
+
+## O cerco: a boca do tubo `n` (0 a 5) dos morteiros (três colunas de dois; levantados, as bocas olham para cima).
+func boca_morteiro(n: int) -> Vector3:
+	return morteiros.to_global(Vector3((n % 3 - 1) * 0.3, 0.09 + (n / 3) * 0.16, -0.86))
+
+
+## O cerco: para onde os tubos dos morteiros apontam, no mundo.
+func rumo_morteiros() -> Vector3:
+	return -morteiros.global_basis.z.normalized()
+
+
+## O pé mais longe do meio agora, no chão (ancorado, as patas abrem: o robô contorna por fora disso).
+func raio_pes_agora() -> float:
+	var r := raio_pes
+	for p in patas:
+		r = maxf(r, Vector2(p.pe_mundo.x - global_position.x, p.pe_mundo.z - global_position.z).length())
+	return r
 
 
 ## A boca do foguete `n` (0 a 5) da caixa `k`: três linhas de dois tubos na frente da caixa.
