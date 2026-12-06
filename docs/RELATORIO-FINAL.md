@@ -122,6 +122,7 @@ pede resposta está na §24.
 99. A F4: os botões só do aparelho em uso
 100. A G1: o texto da tela maior e mais forte
 101. A G2: os ícones nos recursos, o que entra por minuto e a energia em barra
+102. A G3: o trilho de alertas
 
 ---
 
@@ -7281,3 +7282,40 @@ O plano: "Ícones nos recursos, com o saldo por minuto, e a energia como barra d
   entrada, a biomassa fica em 0; antes de 10 s e depois de zerar, a conta não aparece.
 - **O `--teste-jogo`** passou com a conta ligada nos cinco ciclos; as fotos do `--foto-etapa2` mostram os ícones e
   a barra.
+
+## 102. A G3: o trilho de alertas (2026-12-06)
+
+O plano: "Fixo, com ícone, seta de direção e som próprio por tipo: túnel, muro caindo, coletor atacado, sem
+energia, módulo atacado, vespa. O alerta fica enquanto a causa durar. Com o módulo apanhando, a borda da tela pisca
+do lado do dano."
+
+- **O trilho** (`Alertas`, em `scripts/jogo/alertas.gd`): na direita, embaixo da vida do módulo e das ordens da nave
+  (§97), uma caixa por perigo, do mais urgente ao menos. Cada caixa tem a faixa e o ícone na cor do tipo, o nome, o
+  detalhe e, na ponta, a seta para onde ele está, vista da câmera (em frente é para cima). Nos primeiros 2 s a
+  caixa pisca. O jogo confere as causas a cada quarto de segundo; a caixa sai quando a causa acaba.
+- **Os seis tipos e as causas:**
+  - **o módulo apanha:** ele perdeu vida nos últimos 3 s; o detalhe é a vida dele;
+  - **túnel:** um túnel que o jogador conhece (o sensor ouviu, ou o monte estufou) e que ainda vai abrir ou ainda
+    tem insetos dentro; "abre em 22 s" ou "aberto: 3 ainda dentro";
+  - **muro caindo:** um muro ou portão com menos da metade da vida, apanhando; o pior deles;
+  - **vespas:** vespas-bomba a até 160 m do módulo; a mais perto e quantas;
+  - **coletor atacado:** um coletor mordido nos últimos 4 s (o `perigo` que a bússola já usava);
+  - **sem energia:** a rede curta, "tudo a 77%" ou "os prédios param", com "mais painéis"; sem seta.
+- **O som de cada tipo** (`tools/sons_bloco_g.py`, sintetizados como os outros, na barra dos alertas da D1): dois
+  baques de terra no túnel, a pedra rachando no muro, o bipe de dois tons do coletor descendo, o zumbido da rede
+  caindo, três bipes agudos no módulo e a asa subindo com o tique do ferrão na vespa. Toca quando o tipo entra no
+  trilho; o mesmo tipo só toca de novo depois de 10 s fora dele (o módulo apanhando a cada segundo não vira
+  sirene).
+- **A borda do lado do módulo:** com o módulo apanhando, a borda da tela pulsa vermelha do lado em que ele está
+  (em cima se está em frente, embaixo se está atrás).
+- **A vida lida de um retrato não conta como estrago:** o prédio só marca "apanhou" depois da primeira leitura,
+  e o módulo, que fica de um retrato para o outro, recebe a vida do retrato direto.
+- **Os avisos da esquerda seguem** para o que acontece uma vez ("muro caiu", "coletor C-3 pego").
+
+### 102.1 Os testes e as fotos
+
+- **O `--teste-etapa2`:** o módulo apanhando entra no trilho e toca uma vez; não toca de novo enquanto fica; sai
+  quando ele para de apanhar e não toca de novo logo depois; a rede a 50% entra com "tudo a 50%".
+- **O `--teste-jogo`, o `--teste-estagio3`, o `--teste-estagio4` e o `--teste-posto`** passaram com o trilho ligado
+  (as hordas com túneis, vespas e muros caindo).
+- **A foto `estagio3_10_tela`** mostra o túnel ouvido pelo sensor no trilho, com a seta para trás, à direita.

@@ -26,6 +26,8 @@ var tam := Vector2i.ONE  # em células, já girado
 var estr_id := -1
 var vida := 1.0
 var vida_max := 1.0
+var apanhou := INF  # s de jogo desde a última perda de vida (o trilho de alertas, doc §102)
+var _vida_lida := false  # a primeira leitura da vida (a de um retrato) não é estrago
 var obra := 0.0  # 0 a 1
 var pronto := false
 var caido := false
@@ -256,11 +258,15 @@ func _process(delta: float) -> void:
 		return
 	if not pronto or base == null or base.sim == null:
 		return
+	apanhou += delta
 	if estr_id >= 0:
 		var v: float = base.sim.vida_estrutura(estr_id)
 		if v != vida:
+			if v < vida and _vida_lida:
+				apanhou = 0.0
 			vida = v
 			_estrago()
+		_vida_lida = true
 	if _sem_energia:
 		_sem_energia.light_energy = 1.6 if (fator <= 0.0 and fmod(_t, 1.2) < 0.3) else 0.0
 	match tipo:

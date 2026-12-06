@@ -118,7 +118,9 @@ func _draw() -> void:
 		_bussola(partida)
 	_topo(partida, dy)
 	_esquerda(partida)
-	_ordens(partida, _modulo())
+	var fim_direita := _ordens(partida, _modulo())
+	_trilho(fim_direita)
+	_borda_modulo()
 	var pilotando := (jogo as Jogo).pilotando()
 	if not no_drone:
 		if pilotando:
@@ -339,10 +341,10 @@ func _modulo() -> float:
 
 ## As ordens da nave (doc §97, a F1), embaixo do módulo: a ordem da vez, com o botão, e um ✓ verde quando se
 ## cumpre. Acabada a lista (ou depois do marco 1), o próximo marco e as réguas dele. Some na horda; a pausa esconde.
-func _ordens(partida: Partida, y: float) -> void:
+func _ordens(partida: Partida, y: float) -> float:
 	var o: OrdensNave = jogo.get("ordens")
 	if o == null or o.escondida or partida.fase == Partida.Fase.HORDA or partida.fase == Partida.Fase.FIM:
-		return
+		return y
 	var x := size.x - 24.0
 	var pq := partida.pesquisa
 	var k := o.na_tela(pq)
@@ -356,15 +358,16 @@ func _ordens(partida: Partida, y: float) -> void:
 		if not feita:
 			var como := OrdensNave.como(k, partida)
 			Botoes.desenhar(self, _fonte, Vector2(x - Botoes.largura(como, _fonte, HudTeste.TEXTO_MIN), y + 23.0), como, HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
-		return
+			y += 23.0
+		return y
 	var m := pq.proximo_marco()
 	if m.is_empty():
-		return
+		return y
 	_texto(Vector2(x, y), "O PRÓXIMO MARCO · %d de %d" % [pq.marcos + 1, Num.MARCOS.size()], 12, Color(AZUL, 0.85), false, true)
 	y += 21.0
 	if pq.transmitindo == "marco":
 		_texto(Vector2(x, y), "✓ transmitindo pela antena", 14, VERDE, false, true)
-		return
+		return y
 	var pronto := true
 	for r: Array in OrdensNave.reguas(partida):
 		var ok := bool(r[1])
@@ -375,6 +378,109 @@ func _ordens(partida: Partida, y: float) -> void:
 		y += 20.0
 	if pronto and pq.transmitindo == "":
 		_texto(Vector2(x, y + 2.0), "tudo pronto: mande o marco pela antena", 14, LARANJA, false, true)
+		y += 22.0
+	return y
+
+
+## O trilho de alertas (doc §102, a G3), na direita, embaixo do módulo e das ordens: cada perigo numa caixa com o
+## ícone, o que é, o detalhe e a seta para onde está, do ponto de vista da câmera. Pisca nos primeiros 2 s.
+func _trilho(y_livre: float) -> void:
+	var al: Alertas = jogo.get("alertas")
+	if al == null or al.ativos.is_empty():
+		return
+	var cam := get_viewport().get_camera_3d()
+	var w := 300.0
+	var h := 46.0
+	var y := maxf(y_livre + 18.0, size.y * 0.3)
+	for par: Array in al.lista():
+		var k: String = par[0]
+		var d: Dictionary = par[1]
+		var cor: Color = Alertas.TIPOS[k][1]
+		var r := Rect2(Vector2(size.x - 24.0 - w, y), Vector2(w, h))
+		var novo := float(d["t"]) < 2.0
+		var pisca := novo and fmod(_t, 0.4) < 0.2
+		draw_rect(r, Color(0.05, 0.04, 0.04, 0.72))
+		draw_rect(Rect2(r.position, Vector2(5.0, h)), cor)
+		draw_rect(r, Color(cor, 0.95 if pisca else 0.45), false, 2.0 if pisca else 1.0)
+		_icone_alerta(k, r.position + Vector2(28.0, h * 0.5), cor)
+		_texto(r.position + Vector2(52.0, 20.0), String(Alertas.TIPOS[k][0]).to_upper(), 17, cor)
+		_texto(r.position + Vector2(52.0, 38.0), String(d["sub"]), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.88))
+		var onde: Vector3 = d["onde"]
+		if cam and onde.is_finite():
+			var a := _rumo_tela(cam, onde)
+			var c := r.end - Vector2(24.0, h * 0.5)
+			var dir := Vector2(sin(a), -cos(a))
+			var lado := Vector2(-dir.y, dir.x)
+			draw_circle(c, 15.0, Color(cor, 0.18))
+			Desenho2D.poligono(self, PackedVector2Array([c + dir * 12.0, c - dir * 7.0 + lado * 8.0, c - dir * 3.0, c - dir * 7.0 - lado * 8.0]), cor)
+		y += h + 8.0
+
+
+## O ângulo de `onde` visto da câmera, no plano do chão: 0 em frente, positivo à direita.
+func _rumo_tela(cam: Camera3D, onde: Vector3) -> float:
+	var fr := -cam.global_basis.z
+	var di := cam.global_basis.x
+	var para := onde - cam.global_position
+	fr.y = 0.0
+	di.y = 0.0
+	para.y = 0.0
+	if fr.length_squared() < 0.0001:  # a câmera olhando reto para baixo: o "em frente" é o alto da tela
+		fr = -cam.global_basis.y
+		fr.y = 0.0
+	return atan2(para.dot(di.normalized()), para.dot(fr.normalized()))
+
+
+## O ícone de cada alerta, em traço (os de `Icones` quando há).
+func _icone_alerta(k: String, c: Vector2, cor: Color) -> void:
+	match k:
+		"modulo":
+			draw_arc(c + Vector2(0, 3), 11.0, PI, TAU, 14, cor, 2.4, true)
+			draw_line(c + Vector2(-13, 3), c + Vector2(13, 3), cor, 2.4, true)
+			draw_rect(Rect2(c + Vector2(-3, -12), Vector2(6, 4)), cor)
+			draw_line(c + Vector2(0, 3), c + Vector2(0, 10), cor, 2.0, true)
+		"tunel":
+			_icone_ninho(c + Vector2(0, 2), cor)
+			draw_line(c + Vector2(-12, 9), c + Vector2(12, 9), cor, 2.0, true)
+		"muro":
+			for i in 3:
+				draw_rect(Rect2(c + Vector2(-12 + i * 8.5, -9), Vector2(7, 7)), cor, false, 2.0)
+				draw_rect(Rect2(c + Vector2(-8 + i * 8.5, 1), Vector2(7, 7)), cor, false, 2.0)
+			draw_line(c + Vector2(2, -12), c + Vector2(-2, -2), Color(0, 0, 0, 0.9), 2.5, true)
+			draw_line(c + Vector2(-2, -2), c + Vector2(3, 10), Color(0, 0, 0, 0.9), 2.5, true)
+		"vespa":
+			_icone_inseto(c, 1.5, cor)
+			draw_line(c + Vector2(-12, -6), c + Vector2(-3, -2), cor, 2.0, true)
+			draw_line(c + Vector2(12, -6), c + Vector2(3, -2), cor, 2.0, true)
+		"coletor":
+			_icone_coletor(c, cor)
+		"energia":
+			Icones.recurso(self, "energia", c, 12.0, cor)
+
+
+## Com o módulo apanhando, a borda da tela pisca do lado dele (doc §102): na frente é o alto, atrás é embaixo.
+func _borda_modulo() -> void:
+	var al: Alertas = jogo.get("alertas")
+	if al == null or not al.ativos.has("modulo"):
+		return
+	var cam := get_viewport().get_camera_3d()
+	var onde: Vector3 = al.ativos["modulo"]["onde"]
+	if cam == null or not onde.is_finite():
+		return
+	var a := _rumo_tela(cam, onde)
+	var pulso := 0.5 + 0.5 * sin(_t * TAU * 2.0)
+	var cor := Color(1.0, 0.12, 0.06, 0.25 + 0.3 * pulso)
+	const G := 18.0
+	for k in 6:
+		var c := Color(cor, cor.a * (1.0 - k / 6.0))
+		var e := G * k / 6.0
+		if absf(a) < PI * 0.25:
+			draw_rect(Rect2(0, e, size.x, G / 6.0), c)
+		elif absf(a) > PI * 0.75:
+			draw_rect(Rect2(0, size.y - e - G / 6.0, size.x, G / 6.0), c)
+		elif a > 0.0:
+			draw_rect(Rect2(size.x - e - G / 6.0, 0, G / 6.0, size.y), c)
+		else:
+			draw_rect(Rect2(e, 0, G / 6.0, size.y), c)
 
 
 ## Depois da horda, com a base ferida e sem reparador (doc §51): mandar o drone consertar tudo? Some sozinha.

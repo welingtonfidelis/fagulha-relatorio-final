@@ -237,6 +237,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - Fixo, com ícone, seta de direção e som próprio por tipo: túnel, muro caindo, coletor atacado, sem energia,
     módulo atacado, vespa. O alerta fica enquanto a causa durar. Com o módulo apanhando, a borda da tela pisca do
     lado do dano.
+  - **Feito (relatório §102):** os seis tipos na direita, embaixo das ordens, com ícone, detalhe, seta e som
+    próprio (`tools/sons_bloco_g.py`); a borda pulsa do lado do módulo.
 - **G4. Rótulos com cara de depuração.** Avaliação 2.4. Baixa, P.
   - "motor 0%" vira um arco pequeno, e as granadas viram marquinhas.
 - **G5. A tela das máquinas pilotadas.** Avaliação 2.5. Média, M.

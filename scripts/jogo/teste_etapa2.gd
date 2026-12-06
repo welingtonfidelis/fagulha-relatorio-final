@@ -113,6 +113,7 @@ func rodar(jogo: Jogo) -> void:
 	await _sucata()
 	await _ordens()
 	_renda()
+	_alertas()
 	await _energia()
 	await _conserto_drone()
 	await _drone_pousa()
@@ -414,6 +415,43 @@ func _municao() -> void:
 ## A lista de pouso: no começo a ordem é o drone; cada uma se marca pelo que há no jogo, fora de ordem também; a
 ## cumprida fica marcada um pouco antes da próxima; o save leva; o marco 1 acaba com ela; a pausa esconde e mostra.
 ## Os prédios daqui saem no fim (a energia começa do zero).
+## A G3 (doc §102): o módulo apanhando e a rede curta entram no trilho com o som; saem quando a causa acaba; o
+## retrato não conta como estrago.
+func _alertas() -> void:
+	var al := Alertas.new()
+	var m := j.base.modulo
+	var v0 := m.vida
+	m.apanhou = INF  # (o passo de antes da bateria feriu o módulo de propósito)
+	al.conferir(j, 0.25)
+	_ok(not al.ativos.has("modulo"), "o módulo inteiro já no trilho")
+	m.apanhou = 0.0
+	var novos := al.conferir(j, 0.25)
+	_ok(al.ativos.has("modulo") and novos.has("modulo"), "o módulo apanhando não entrou no trilho: %s" % [al.ativos.keys()])
+	novos = al.conferir(j, 0.25)
+	_ok(novos.is_empty(), "o alerta do módulo tocou de novo sem sair")
+	m.apanhou = Alertas.APANHANDO + 0.1
+	al.conferir(j, 0.25)
+	_ok(not al.ativos.has("modulo"), "o alerta do módulo ficou depois de o módulo parar de apanhar")
+	m.apanhou = 0.0
+	_ok(al.conferir(j, 0.25).is_empty(), "o alerta do módulo tocou de novo logo depois de sair")
+	m.apanhou = INF
+	# a rede curta: um prédio que gasta e nada que dê
+	var f0 := j.base.fator_rede
+	j.base.fator_rede = 0.5
+	var c0 := j.base.energia_cons
+	j.base.energia_cons = maxi(c0, 10)
+	al.conferir(j, 0.25)
+	_ok(al.ativos.has("energia") and String(al.ativos["energia"]["sub"]).contains("50%"), "a rede a 50%% não entrou no trilho: %s" % [al.ativos])
+	j.base.fator_rede = f0
+	j.base.energia_cons = c0
+	al.conferir(j, 0.25)
+	_ok(not al.ativos.has("energia") or f0 < 1.0, "o alerta da energia ficou com a rede cheia")
+	# o retrato devolve a vida do módulo sem estrago
+	j.base.sim.definir_vida_estrutura(m.estr_id, v0)
+	m.vida = v0
+	print("  alertas: o módulo e a energia entram, tocam uma vez e saem com a causa")
+
+
 ## A G2 (doc §101): a renda conta o que entrou, mesmo com um gasto no mesmo passo, e só depois de 10 s de conta.
 func _renda() -> void:
 	var r := Renda.new()

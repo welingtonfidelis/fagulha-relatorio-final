@@ -14,7 +14,8 @@ const BARRAMENTOS := {"musica": &"Musica", "efeitos": &"Efeitos", "alertas": &"A
 ## Os sons que são aviso e os que são ambiente, pelo grupo (o nome sem o "_N"); o resto é efeito. A música vai
 ## direto no dela (`SonsJogo`).
 const ALERTAS := ["sirene", "alarme_calor", "motor_apaga", "sinal_perdido", "estudo_perdido", "sem_municao", "obra_pronta",
-		"escaneado", "marcar", "religar", "transmissao"]
+		"escaneado", "marcar", "religar", "transmissao", "alerta_tunel", "alerta_muro", "alerta_coletor", "alerta_energia",
+		"alerta_modulo", "alerta_vespa"]
 const AMBIENTE := ["vento_loop"]
 const SOMBRAS := {
 	# atlas, faixas, distância (m)

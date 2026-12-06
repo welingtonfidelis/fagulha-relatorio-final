@@ -75,6 +75,8 @@ var repondo_de := "o módulo"  # quem repõe: o módulo ou um posto avançado (d
 var _municao_t := 0.0
 var ordens := OrdensNave.new()  # a lista de pouso, no canto da tela (doc §97)
 var _ordens_t := 0.0
+var alertas := Alertas.new()  # o trilho de alertas (doc §102)
+var _alertas_t := 0.0
 var renda := Renda.new()  # o que entrou no último minuto, para a tela (doc §101)
 var dicas := Dicas.new()  # as dicas da primeira vez e as espécies novas (doc §98)
 var pergunta_conserto := 0.0  # s que faltam da pergunta "mandar o drone consertar?" depois da horda (doc §51)
@@ -565,6 +567,12 @@ func _process(delta: float) -> void:
 	_vida_do_robo(delta)
 	_repor_municao(delta)
 	renda.amostrar(partida, delta)
+	_alertas_t -= delta / maxf(Engine.time_scale, 0.01)
+	if _alertas_t <= 0.0:
+		_alertas_t = 0.25
+		var novos := alertas.conferir(self, 0.25)
+		if not novos.is_empty() and not _sem_janela:
+			_tocar_alerta(novos[0])
 	_ordens_t -= delta / maxf(Engine.time_scale, 0.01)
 	if _ordens_t <= 0.0:
 		_ordens_t = 0.5
@@ -680,6 +688,18 @@ func dica(chave: String, valor := 0) -> void:
 
 
 ## O toque curto de ordem cumprida (doc §97).
+## O som do alerta que entrou no trilho (doc §102); o mais urgente, se entraram vários juntos.
+func _tocar_alerta(tipo: String) -> void:
+	var nome: String = Alertas.TIPOS[tipo][2]
+	var s := AudioStreamPlayer.new()
+	s.stream = Som.stream(nome)
+	s.volume_db = -4.0
+	s.bus = Preferencias.bus_de(nome)
+	add_child(s)
+	s.play()
+	s.finished.connect(s.queue_free)
+
+
 func _tocar_ordem() -> void:
 	var s := AudioStreamPlayer.new()
 	s.stream = Som.stream("marcar")
@@ -880,6 +900,7 @@ func _restaurar(r: Dictionary) -> void:
 	ordens.restaurar(r.get("ordens", {}))
 	dicas.restaurar(r.get("dicas", []))
 	renda.zerar()
+	alertas.zerar()
 	# as máquinas antes da partida: a calma que ela chama tira o retrato de novo, com elas já como eram
 	restaurar_maquinas(r.get("maquinas", {}))
 	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)

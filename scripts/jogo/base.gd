@@ -1809,6 +1809,9 @@ func restaurar(r: Dictionary) -> void:
 			p.fila_t = float(d[8])
 		sim.definir_vida_estrutura(p.estr_id, float(d[5]))
 	sim.definir_vida_estrutura(modulo.estr_id, float(r["modulo"]))
+	modulo.vida = float(r["modulo"])
+	modulo.apanhou = INF
+	modulo.atualizar_estrago()
 	coletores_feitos = int(r["feitos"]) - int(r["coletores"])
 	for k in int(r["coletores"]):
 		_novo_coletor()
