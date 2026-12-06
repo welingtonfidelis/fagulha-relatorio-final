@@ -132,6 +132,10 @@ var _alto := CASCO_ALTO
 var consertando_hangar := false  # neste quadro, o guindaste do hangar está soldando esta máquina (doc §66)
 var pede_guindaste := false  # na vaga, ferida e com metal: o guindaste baixa (`Hangar`)
 var guindaste_pronto := false  # o `Hangar` diz quando a cabeça de solda chegou ao casco
+## A obra (doc §71): comprada, a máquina nasce na vaga de baixo para cima enquanto o drone e o guindaste soldam
+## (`Base._construir_maquina` chama `avancar_obra`). Em obra, ninguém entra.
+var obra := 1.0  # 0 a 1
+var construindo := false  # neste quadro o drone está soldando a obra (o guindaste baixa junto)
 var hangar_sem_metal := false  # na vaga, ferida, e o metal não dá (sem gastar o de um corpo novo)
 var hangar_gasto := 0  # testes: o metal que o guindaste gastou
 var consertado_hangar := 0.0  # testes: a vida que o guindaste devolveu
@@ -240,6 +244,8 @@ func restaurar(r: Dictionary = {}) -> void:
 	andador.agacha = 0.0
 	_fumegar(false)
 	estacionar()
+	obra = clampf(float(r.get("obra", 1.0)), 0.0, 1.0)
+	_mostrar_obra()
 	if r.is_empty():
 		return
 	var pos: Vector3 = r.get("pos", andador.global_position)
@@ -260,7 +266,7 @@ func restaurar(r: Dictionary = {}) -> void:
 ## A máquina para o retrato da calma (doc §66): onde está, para onde olha, a vida e se é sucata.
 func retrato() -> Dictionary:
 	return {"pos": andador.global_position, "rumo": andador.rotation.y, "vida": vida, "destruido": destruido,
-		"ancora": andador.ancora}
+		"ancora": andador.ancora, "obra": obra}
 
 
 func dentro() -> bool:
@@ -269,7 +275,7 @@ func dentro() -> bool:
 
 ## O robô pode entrar agora (a tela convida)?
 func pode_entrar() -> bool:
-	if estado != Estado.FORA or destruido or jogo.morto or jogo.drone.ativa or jogo.terminal.aberto:
+	if not pronta() or estado != Estado.FORA or destruido or jogo.morto or jogo.drone.ativa or jogo.terminal.aberto:
 		return false
 	var a := jogo.armadura
 	if a.estado != Armadura.Estado.CHAO or a.em_pane or a.travado or a.escaneando:
@@ -1018,6 +1024,29 @@ func vaga() -> Transform3D:
 
 
 ## Parada e vazia na vaga dela: está no hangar (o guindaste do módulo conserta e a munição enche).
+## Pronta para pilotar (a obra acabou)?
+func pronta() -> bool:
+	return obra >= 1.0
+
+
+## O drone soldou `segundos` da obra (doc §71). Devolve se acabou agora.
+func avancar_obra(segundos: float) -> bool:
+	if pronta():
+		return false
+	obra = minf(1.0, obra + segundos / Num.MAQUINA_OBRA)
+	_mostrar_obra()
+	return pronta()
+
+
+## Até onde a máquina aparece agora, no espaço dela parada (a beira da obra, onde se solda).
+func altura_obra() -> float:
+	return lerpf(-0.05, andador.topo + 0.05, obra)
+
+
+func _mostrar_obra() -> void:
+	andador.obrar(100.0 if pronta() else altura_obra())
+
+
 func na_vaga() -> bool:
 	if estado != Estado.FORA or jogo == null or jogo.base == null or andador == null:
 		return false
@@ -1082,6 +1111,9 @@ func _hangar(delta: float) -> void:
 	consertando_hangar = false
 	hangar_sem_metal = false
 	pede_guindaste = false
+	if not pronta():
+		pede_guindaste = construindo  # em obra: o guindaste ajuda o drone a montar (doc §71)
+		return
 	if not na_vaga():
 		_hangar_resto = 0.0
 		return

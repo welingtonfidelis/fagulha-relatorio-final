@@ -367,9 +367,11 @@ func _antena() -> void:
 	_secao("PROJETOS · %d crédito%s" % [pq.creditos, "" if pq.creditos == 1 else "s"])
 	for nome: String in Num.PROJETOS_ORDEM:
 		var pr: Dictionary = Num.PROJETOS[nome]
-		var tipo := {"predio": "prédio", "linha": "linha do cilindro", "arma": "arma da Forja", "tropa": "tropa"}[pr["tipo"]] as String
+		var tipo := {"predio": "prédio", "linha": "linha do cilindro", "arma": "arma da Forja", "tropa": "tropa", "maquina": "máquina"}[pr["tipo"]] as String
 		if pq.aberto(nome):
 			continue
+		if pr["tipo"] == "maquina" and not jogo.maquina_liberada(nome):
+			continue  # o andador só aparece com o leve comprado, e o cerco com o andador (doc §71)
 		_item("Abrir: %s · %s" % [pr["titulo"], tipo], String(pr["texto"]).capitalize().left(1) + String(pr["texto"]).substr(1) + ".",
 			func() -> String: return "" if pq.abrir(nome) else "falta um crédito: mande um relatório", pq.creditos <= 0)
 	if not pq.abertos.is_empty():

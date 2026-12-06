@@ -656,7 +656,7 @@ Cada etapa termina com o usuário jogando no PC e aprovando.
 | 2 | **Progresso.** Cilindro de montagem, os quatro recursos, dados e relatórios, estágios 1 e 2, couraçado e cuspidor, Forja e as armas da massa. | Uma partida de 2 h tem escolhas de verdade |
 | 3 | **Tropa.** Fábrica de combate, os tipos de robô, as ordens. | A tropa ajuda sem pedir controle miúdo |
 | 4 | **A primeira armadura.** Hangar, andador pesado, entrar, ejetar, sucata e conserto. | Vestir a armadura muda a luta |
-| 4.1 | **As máquinas compradas** (§67.1, §68.4). O leve, o andador e o cerco deixam de vir prontos. O jogador compra nessa ordem: o leve primeiro, depois o andador (o médio) e por fim o cerco. A pesquisa destrava cada um, e o drone o constrói na vaga, com o guindaste. Uma de cada, bem mais cara que o conserto da sucata. | Comprar a primeira máquina é uma escolha de verdade na partida |
+| 4.1 | **As máquinas compradas** (§67.1, §68.4). O leve, o andador e o cerco deixam de vir prontos. O jogador compra nessa ordem: o leve primeiro, depois o andador (o médio) e por fim o cerco. A pesquisa destrava cada um, e o drone o constrói na vaga, com o guindaste. Uma de cada, bem mais cara que o conserto da sucata. **Feita na §71.** | Comprar a primeira máquina é uma escolha de verdade na partida |
 | 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. As ideias do usuário da §35 entram aqui. | O mapa pede expansão |
 | 6 | **O fim.** Sondas antigas e a história, colosso, estágio 5, transmissão final, os dois finais, modo sem fim, balanceador. | Dá para zerar |
 | 7 | **Acabamento.** Arte nossa dos insetos, som, tom adulto, desempenho, builds e créditos. | Versão 1.0 |
@@ -4792,3 +4792,93 @@ A dica dos botões na tela do cerco mudou junto.
 ### 70.5 Falta
 
 - Jogar o leve e o cerco com os gatilhos novos. Esta mudança ainda não foi ao PC.
+
+## 71. A Etapa 4.1: as máquinas compradas (2026-12-05)
+
+Ele mandou o commit e "segue pra proxima etapa". A próxima da tabela da §22 é a 4.1, planejada na §67.1: as
+máquinas deixam de vir prontas.
+
+### 71.1 Como fica na partida
+
+- **A partida começa sem máquinas.** As três vagas e os guindastes já estão lá, vazios, desde o começo.
+- **A pesquisa abre cada uma.** Na antena, os projetos novos são "Mecha leve", "Andador" e "Cerco", do tipo
+  máquina, e cada um custa um crédito, como os outros.
+  - O do andador só aparece depois do leve comprado.
+  - O do cerco só aparece depois do andador comprado.
+- **A carta Máquina paga.** Ela é uma carta nova na visão do drone, no grupo "Tropa e máquinas", ao lado da Tropa.
+  - A carta mostra a próxima máquina da fila, com a miniatura dela e o preço.
+  - Ela fica fechada, com o cadeado, enquanto o projeto não sai.
+  - O clique (ou ✕, ou a tecla G) paga e manda o drone construir.
+  - Uma de cada: com as três compradas, a carta diz "as três".
+
+| Máquina | Metal | Biomassa | Obra |
+|---|---|---|---|
+| Leve | 150 | 20 | 60 s |
+| Andador | 300 | 40 | 60 s |
+| Cerco | 450 | 60 | 60 s |
+
+- **O pagamento é na hora,** metal e biomassa juntos. Se faltar um dos dois, a carta diz quanto falta e não compra.
+- **A obra:**
+  - A máquina aparece na vaga de baixo para cima: primeiro as pontas das patas, depois o corpo. A beira do que já
+    apareceu brilha laranja, como a solda.
+  - O drone voa até a vaga, para ao lado dela e solda a beira.
+  - O guindaste do hangar baixa a lança, desce a cabeça e solda junto.
+  - A obra só anda com o drone em cima. Obra de prédio passa na frente; consertos esperam a máquina.
+  - Em obra, ninguém entra. Perto da vaga, a tela mostra quanto já foi montado.
+  - Pronta, toca o som de obra pronta e aparece a notícia "o leve está pronto".
+- **A derrota volta ao começo da calma (§16),** e as máquinas voltam junto. Uma máquina comprada depois do retrato
+  some, e o metal e a biomassa voltam com a partida. Uma que estava em obra no retrato volta em obra, do ponto em
+  que estava.
+
+### 71.2 No código
+
+- **`Jogo`:**
+  - `leve`, `pilotagem` (o andador) e `cerco` ficam vazios até a compra.
+  - `comprar_maquina` cria a máquina em obra na vaga.
+  - `restaurar_maquinas` põe e tira máquinas conforme o retrato.
+  - `dar_maquinas` dá as três prontas; os testes e as fotos usam.
+- **`Pilotagem`:** ganhou a `obra`, de 0 a 1. Enquanto ela não chega a 1, ninguém entra e o hangar não conserta
+  nem rearma.
+- **A chapa das máquinas** ganhou o `sobe`: some o que fica acima dessa altura, e a beira brilha. É o mesmo
+  truque do corte das fotos (§46), em y.
+- **`Base`:** o drone monta a `maquina_obra` depois das obras dos prédios e antes dos consertos.
+- **`Hangar`:** as gruas agora são por vaga, não por máquina, porque a vaga existe antes da compra.
+- **A carta Máquina:** a miniatura dela é a própria máquina, retratada como as dos prédios.
+
+### 71.3 Os testes
+
+`--teste-andador` começa agora pela compra, numa partida sem máquinas, e só depois dá as três prontas para o resto.
+Ele dá ANDADOR OK, e `--teste-jogo`, `--teste-etapa2` e `--teste-tropa` seguem OK, sem erro de script.
+
+- A partida começou sem máquinas, com as três vagas e os guindastes no lugar.
+- Na pesquisa, o leve aparece; o andador e o cerco não.
+- **Sem o projeto:** a carta Máquina ficou fechada e não comprou.
+- **Com o projeto:**
+  - a carta pagou o leve uma vez só (150 de metal e 20 de biomassa), mesmo apertada duas vezes;
+  - em obra, não dava para entrar.
+- **A obra:** o drone soldando e o guindaste baixado montaram o leve em 62 s. A obra nunca voltou para trás, e na
+  metade a beira estava a 1,07 m do chão, de 2,13 m.
+- **Pronto:**
+  - o robô pôde entrar;
+  - a pesquisa passou a mostrar o andador, e o cerco ainda não.
+- **O retrato de antes:** um andador comprado depois dele sumiu ao voltar, e o leve ficou como estava.
+
+### 71.4 Escolhas minhas, para confirmar jogando
+
+- **A compra é na visão do drone,** numa carta, como os prédios. Assim o metal da máquina disputa com o das torres
+  no mesmo lugar.
+- **A tecla G** escolhe a carta. O M já é o de voltar ao robô.
+- **Paga tudo na hora,** e não aos poucos como o conserto.
+- **Os preços e os 60 s** são os da §67.1.
+- **Obra de prédio passa na frente da máquina,** e a máquina passa na frente dos consertos.
+- **Uma máquina comprada conta como comprada já em obra.** O projeto da próxima aparece na pesquisa assim que ela é
+  paga, sem esperar a obra acabar.
+
+### 71.5 Falta
+
+- **Jogar a etapa.** Para comprar o leve, a partida precisa de um crédito de pesquisa (um relatório mandado pela
+  antena), 150 de metal e 20 de biomassa.
+- **Um save de antes** volta com as três máquinas prontas, porque o retrato dele tem as três.
+- **A carta e a máquina nascendo** não foram vistas na tela: os testes rodam sem janela.
+- **Nada disso foi ao PC** nem tem commit.
+

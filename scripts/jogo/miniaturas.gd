@@ -101,6 +101,12 @@ func _montar(pai: Node3D, tipo: String, de: Vector3) -> void:
 			t.position = Vector3((k - 1) * 1.15, 0, -0.5 if k == 1 else 0.0)
 			t.rotation.y = PI + 0.55  # de frente para a câmera da miniatura
 		return
+	if tipo.begins_with("maq_"):  # a carta Máquina (doc §71): a próxima máquina a comprar, parada
+		var a := Andador.new(tipo.substr(4))
+		a.process_mode = Node.PROCESS_MODE_DISABLED
+		pai.add_child(a)
+		a.rotation.y = atan2(-de.x, -de.z) - 0.6  # a frente (-Z) virada um pouco para a câmera da miniatura
+		return
 	if tipo == "coletor":
 		var c := Coletor.new()
 		c.process_mode = Node.PROCESS_MODE_DISABLED

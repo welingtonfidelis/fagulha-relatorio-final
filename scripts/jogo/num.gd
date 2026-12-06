@@ -155,8 +155,13 @@ const PROJETOS := {
 	"morteiro": {"titulo": "Morteiro de ombro", "tipo": "arma", "texto": "estouro grande e lento, bom na pilha do muro"},
 	"antiaereo": {"titulo": "Antiaéreo", "tipo": "tropa", "texto": "o robô da tropa que derruba os voadores com mísseis"},
 	"comando": {"titulo": "Comando", "tipo": "tropa", "texto": "a tropa sobe de 8 para 16 robôs"},
+	# as máquinas (doc §71): cada projeto deixa o drone construir uma; o do andador só aparece com o leve
+	# comprado, e o do cerco com o andador
+	"leve": {"titulo": "Mecha leve", "tipo": "maquina", "texto": "o primeiro mecha: rápido, seis patas de aranha e a arma no teto"},
+	"andador": {"titulo": "Andador", "tipo": "maquina", "texto": "o mecha médio: duas metralhadoras, foguetes e a pancada"},
+	"cerco": {"titulo": "Cerco", "tipo": "maquina", "texto": "o tanque de cerco: canhão, metralhadora e morteiros, ancorado"},
 }
-const PROJETOS_ORDEM := ["geotermico", "digestor", "forja", "chassi", "motor", "dissipador", "encaixes", "sensores", "copia", "lanca_chamas", "arco", "morteiro", "antiaereo", "comando"]
+const PROJETOS_ORDEM := ["geotermico", "digestor", "forja", "chassi", "motor", "dissipador", "encaixes", "sensores", "copia", "lanca_chamas", "arco", "morteiro", "antiaereo", "comando", "leve", "andador", "cerco"]
 
 # ---- o cilindro de montagem (doc §6.3): seis linhas de três níveis
 const LINHAS := ["chassi", "motor", "dissipador", "encaixes", "sensores", "copia"]
@@ -285,6 +290,12 @@ const LEVE_GIRA := 0.06  # s até a primeira bala
 const LEVE_PISAO_RAIO := 0.6
 const LEVE_PISAO_DANO := 12.0  # as garras pequenas: o corredor (8) morre, o couraçado (40) não
 const LEVE_SENSOR := 2.0  # pilotando o leve, a bússola vê os ninhos ao dobro e todos os lugares de pesquisa
+
+# ---- as máquinas compradas (doc §71, a Etapa 4.1): a partida começa sem nenhuma. A pesquisa abre o projeto de cada
+# uma, e a carta Máquina da visão do drone a paga: o drone (com o guindaste) a constrói na vaga. Uma de cada.
+const MAQUINAS_ORDEM := ["leve", "andador", "cerco"]  # a ordem de compra (doc §68.4)
+const MAQUINA_CUSTO := {"leve": {"metal": 150, "bio": 20}, "andador": {"metal": 300, "bio": 40}, "cerco": {"metal": 450, "bio": 60}}
+const MAQUINA_OBRA := 60.0  # s do drone soldando na vaga
 
 # ---- o hangar, a sucata e o conserto das máquinas (doc §66). Escolhas para o usuário confirmar jogando.
 const HANGAR_RAIO := 2.0  # m da vaga: a máquina parada ali está no hangar (o guindaste conserta e a munição enche)

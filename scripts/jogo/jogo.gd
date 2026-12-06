@@ -45,9 +45,11 @@ var escaner: Escaner
 var estudo: Estudo  # estudar um lugar de pesquisa de perto, com o △ / E (doc §51)
 var terminal: Terminal
 var tropa: Tropa
+## As máquinas (doc §71): null até serem compradas. A carta Máquina da visão do drone paga, e o drone as constrói
+## na vaga (`comprar_maquina`). Os testes e as fotos ganham as três prontas (`dar_maquinas`).
 var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
 var cerco: Pilotagem  # o tanque de cerco, na vaga do outro lado do módulo (doc §61)
-var leve: Pilotagem  # o leve de quatro patas, na vaga ao norte do módulo (doc §68)
+var leve: Pilotagem  # o leve aracnídeo, na vaga ao norte do módulo (doc §69)
 var hangar: Hangar  # os guindastes do módulo sobre as duas vagas (doc §66)
 var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
 var repondo := ""  # o lançador que o módulo está enchendo agora ("" nenhum; a tela mostra, doc §52)
@@ -55,6 +57,7 @@ var repondo_sem_metal := false
 var repondo_reserva := false  # parou para não gastar o metal de um corpo novo (doc §16)
 var repor_municao := true  # as baterias que contam o metal desligam
 var repostos := 0  # testes: quantas unidades o módulo repôs
+var maquinas_compradas := 0  # testes: as máquinas pagas na partida (doc §71)
 var municao_gasta := 0  # testes: o metal que a munição pelo módulo custou
 var _municao_t := 0.0
 var pergunta_conserto := 0.0  # s que faltam da pergunta "mandar o drone consertar?" depois da horda (doc §51)
@@ -148,19 +151,6 @@ func _ready() -> void:
 	terminal.name = "Terminal"
 	terminal.jogo = self
 	add_child(terminal)
-	pilotagem = Pilotagem.new()
-	pilotagem.name = "Pilotagem"
-	add_child(pilotagem)
-	pilotagem.montar(self)
-	cerco = Pilotagem.new()
-	cerco.name = "PilotagemCerco"
-	add_child(cerco)
-	cerco.montar(self, "cerco")
-	leve = Pilotagem.new()
-	leve.name = "PilotagemLeve"
-	add_child(leve)
-	leve.montar(self, "leve")
-	base.maquinas = maquinas()
 	hangar = Hangar.new()
 	hangar.name = "Hangar"
 	add_child(hangar)
@@ -231,22 +221,27 @@ func _ready() -> void:
 		add_child(sh)
 		sh.rodar(self)
 	elif "--foto-andador" in args:
+		dar_maquinas()  # as fotos querem as três prontas (doc §71)
 		var fa2 := TesteAndador.new()
 		add_child(fa2)
 		fa2.fotografar(self)
 	elif "--video-andador" in args:
+		dar_maquinas()  # as fotos querem as três prontas (doc §71)
 		var va := TesteAndador.new()
 		add_child(va)
 		va.filmar(self)
 	elif "--foto-pilotado" in args:
+		dar_maquinas()  # as fotos querem as três prontas (doc §71)
 		var fp := TesteAndador.new()
 		add_child(fp)
 		fp.fotografar_pilotado(self)
 	elif "--foto-cerco" in args:
+		dar_maquinas()  # as fotos querem as três prontas (doc §71)
 		var fc := TesteAndador.new()
 		add_child(fc)
 		fc.fotografar_cerco(self)
 	elif "--foto-hangar" in args:
+		dar_maquinas()  # as fotos querem as três prontas (doc §71)
 		var fh := TesteAndador.new()
 		add_child(fh)
 		fh.fotografar_hangar(self)
@@ -624,9 +619,7 @@ func _restaurar(r: Dictionary) -> void:
 	tropa.restaurar(r.get("tropa", {}))
 	ninhos.restaurar(r.get("ninhos", []))
 	# as máquinas antes da partida: a calma que ela chama tira o retrato de novo, com elas já como eram
-	var maqs: Dictionary = r.get("maquinas", {})
-	for m in maquinas():
-		m.restaurar(maqs.get(m.tipo, {}))
+	restaurar_maquinas(r.get("maquinas", {}))
 	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)
 	planeta.atualizar(partida.pesquisa.lugares)
 	morto = true
@@ -684,6 +677,126 @@ func aceitar_conserto() -> void:
 		hud_jogo.noticia(motivo)
 	else:
 		hud_jogo.noticia("o drone saiu consertando", "uns %d de metal; obra nova passa na frente" % falta)
+
+
+## As máquinas do retrato `maqs` (doc §66 e §71): as que estão nele voltam como eram (criadas, se preciso, e em obra
+## se estavam); as que não estão (compradas depois do retrato) somem, e o metal volta com a partida.
+func restaurar_maquinas(maqs: Dictionary) -> void:
+	for t: String in Num.MAQUINAS_ORDEM:
+		var m := maquina(t)
+		if maqs.has(t):
+			if m == null:
+				m = _criar_maquina(t)
+			m.restaurar(maqs[t])
+		elif m != null:
+			_tirar_maquina(t)
+	base.maquina_obra = null
+	for m in maquinas():
+		if not m.pronta():
+			base.maquina_obra = m
+
+
+## A máquina do `tipo` ("leve", "andador" ou "cerco"), ou null se ainda não foi comprada.
+func maquina(t: String) -> Pilotagem:
+	match t:
+		"leve":
+			return leve
+		"cerco":
+			return cerco
+		"andador":
+			return pilotagem
+	return null
+
+
+## A próxima máquina a comprar, na ordem (doc §68.4), ou "" com as três compradas.
+func proxima_maquina() -> String:
+	for t: String in Num.MAQUINAS_ORDEM:
+		if maquina(t) == null:
+			return t
+	return ""
+
+
+## O projeto da máquina aparece na pesquisa: o do leve sempre, os outros com a anterior comprada.
+func maquina_liberada(t: String) -> bool:
+	var i := Num.MAQUINAS_ORDEM.find(t)
+	return i == 0 or (i > 0 and maquina(Num.MAQUINAS_ORDEM[i - 1]) != null)
+
+
+## "" se a máquina `t` pode ser comprada agora; senão, o que falta.
+func falta_maquina(t: String) -> String:
+	if t == "":
+		return "as três máquinas já foram compradas"
+	if maquina(t) != null:
+		return "%s já foi comprado" % Num.PROJETOS[t]["titulo"].to_lower()
+	if not maquina_liberada(t):
+		var antes: String = Num.MAQUINAS_ORDEM[Num.MAQUINAS_ORDEM.find(t) - 1]
+		return "pede o %s construído antes" % String(Num.PROJETOS[antes]["titulo"]).to_lower()
+	if not partida.pesquisa.aberto(t):
+		return "pede o projeto %s na pesquisa (na antena)" % Num.PROJETOS[t]["titulo"]
+	var c: Dictionary = Num.MAQUINA_CUSTO[t]
+	if partida.metal < int(c["metal"]):
+		return "falta metal: %d de %d" % [partida.metal, int(c["metal"])]
+	if partida.biomassa < int(c["bio"]):
+		return "falta biomassa: %d de %d" % [partida.biomassa, int(c["bio"])]
+	return ""
+
+
+## Compra a máquina `t` (doc §71): paga o metal e a biomassa, e ela aparece na vaga em obra; o drone vai montar.
+## Devolve "" ou o que falta.
+func comprar_maquina(t: String) -> String:
+	var falta := falta_maquina(t)
+	if falta != "":
+		return falta
+	var c: Dictionary = Num.MAQUINA_CUSTO[t]
+	if not partida.pagar(int(c["metal"]), int(c["bio"])):
+		return "falta metal ou biomassa"
+	var m := _criar_maquina(t, 0.0)
+	base.maquina_obra = m
+	maquinas_compradas += 1
+	return ""
+
+
+## As três prontas nas vagas, de graça (os testes e as fotos).
+func dar_maquinas() -> void:
+	for t: String in Num.MAQUINAS_ORDEM:
+		if maquina(t) == null:
+			_criar_maquina(t)
+
+
+func _criar_maquina(t: String, obra := 1.0) -> Pilotagem:
+	var m := Pilotagem.new()
+	m.name = {"andador": "Pilotagem", "cerco": "PilotagemCerco", "leve": "PilotagemLeve"}[t]
+	add_child(m)
+	m.montar(self, t)
+	m.obra = obra
+	m._mostrar_obra()
+	match t:
+		"leve":
+			leve = m
+		"cerco":
+			cerco = m
+		_:
+			pilotagem = m
+	base.maquinas = maquinas()
+	return m
+
+
+func _tirar_maquina(t: String) -> void:
+	var m := maquina(t)
+	if m == null:
+		return
+	m.restaurar()  # (o robô sai, se estava nela)
+	match t:
+		"leve":
+			leve = null
+		"cerco":
+			cerco = null
+		_:
+			pilotagem = null
+	if base.maquina_obra == m:
+		base.maquina_obra = null
+	base.maquinas = maquinas()
+	m.queue_free()
 
 
 ## As máquinas pilotáveis, na ordem de compra (doc §68): o leve, o andador (o médio) e o cerco.

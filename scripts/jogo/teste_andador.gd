@@ -134,6 +134,8 @@ func rodar(jogo: Jogo) -> void:
 	Engine.time_scale = ACELERA
 	await _segundos(0.5)
 	print("TESTE ANDADOR")
+	await _compra()
+	j.dar_maquinas()  # o resto dos testes quer as três prontas nas vagas
 	_montar()
 	await get_tree().physics_frame
 	var p0 := a.global_position
@@ -255,6 +257,86 @@ func _cerco() -> void:
 	print("  cerco: desancorado, casco a %.2f m de cima, pés a %.2f m do descanso, andou de novo %.1f m" % [subiu, volta, de_novo])
 	c.queue_free()
 	await get_tree().physics_frame
+
+
+## A Etapa 4.1 (doc §71): a partida começa sem máquinas. Sem o projeto, a carta Máquina não compra; com ele, paga o
+## leve, e o drone (com o guindaste) o monta na vaga de baixo para cima em uns 60 s, sem ninguém poder entrar antes.
+## Pronto, o robô entra, e o andador aparece na pesquisa (o cerco ainda não). O retrato de antes de uma compra tira
+## a máquina comprada depois dele.
+func _compra() -> void:
+	print("  compra das máquinas")
+	var pt := j.partida
+	var pq := pt.pesquisa
+	var metal0 := pt.metal
+	var bio0 := pt.biomassa
+	_ok(j.maquinas().is_empty() and j.leve == null and j.pilotagem == null and j.cerco == null, "a partida começou com máquinas")
+	_ok(j.hangar.gruas.size() == 3, "sem as máquinas, o hangar não tem as três vagas (%d)" % j.hangar.gruas.size())
+	_ok(j.maquina_liberada("leve") and not j.maquina_liberada("andador") and not j.maquina_liberada("cerco"), "a pesquisa mostra o andador ou o cerco antes do leve")
+	pt.metal = 1000
+	pt.biomassa = 200
+	var d := j.drone
+	var carta := VistaDrone.OPCOES.find("maquina")
+	d.abrir()
+	d._escolher(carta)
+	var fechada := d.fechada(carta)
+	d._apertar()
+	_ok(fechada and j.leve == null and pt.metal == 1000, "sem o projeto, a carta Máquina não estava fechada ou comprou")
+	# com o projeto, a carta paga o leve (uma vez só)
+	pq.abertos.append("leve")
+	d._apertar()
+	d._apertar()
+	d.fechar()
+	var m := j.leve
+	_ok(m != null and pt.metal == 1000 - 150 and pt.biomassa == 200 - 20 and j.maquinas_compradas == 1, "a carta Máquina não pagou o leve (uma vez): metal %d, biomassa %d" % [pt.metal, pt.biomassa])
+	if m == null:
+		pt.metal = metal0
+		pt.biomassa = bio0
+		return
+	_ok(not m.pronta() and j.base.maquina_obra == m, "o leve comprado não ficou em obra")
+	_na_porta(m)
+	await _segundos(0.3)
+	_ok(j.maquina_perto() == null, "dava para entrar no leve em obra")
+	# a obra: o drone voa até a vaga e monta, com o guindaste; a máquina sobe de baixo para cima
+	var t := 0.0
+	var guindaste := false
+	var drone_soldou := false
+	var antes := m.obra
+	var desceu := false
+	var meio_visto := false
+	while t < 150.0 and not m.pronta():
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		guindaste = guindaste or m.guindaste_pronto
+		drone_soldou = drone_soldou or m.construindo
+		desceu = desceu or m.obra < antes - 0.0001
+		antes = m.obra
+		if not meio_visto and m.obra > 0.5:
+			meio_visto = true
+			print("    na metade: a beira da obra a %.2f m do chão (o leve tem %.2f m)" % [m.altura_obra(), m.andador.topo])
+	print("    o leve: 150 de metal e 20 de biomassa; montado em %.0f s, com o drone %s e o guindaste %s" % [t, "soldando" if drone_soldou else "parado", "baixado" if guindaste else "em pé"])
+	_ok(m.pronta(), "o leve não ficou pronto em 150 s (obra %.0f%%)" % (m.obra * 100.0))
+	_ok(t > Num.MAQUINA_OBRA and t < Num.MAQUINA_OBRA + 40.0, "o leve levou %.0f s para ficar pronto (a obra é de %.0f s)" % [t, Num.MAQUINA_OBRA])
+	_ok(drone_soldou and guindaste, "o drone ou o guindaste não montaram o leve (drone %s, guindaste %s)" % [drone_soldou, guindaste])
+	_ok(not desceu, "a obra do leve voltou para trás")
+	_ok(j.base.maquina_obra == null and not m.construindo, "pronto, o leve seguiu em obra")
+	await _segundos(1.0)
+	_na_porta(m)
+	await _segundos(0.3)
+	_ok(j.maquina_perto() == m, "pronto, não dá para entrar no leve")
+	_ok(j.maquina_liberada("andador") and not j.maquina_liberada("cerco"), "com o leve, a pesquisa não mostra o andador (ou já mostra o cerco)")
+	# o retrato de antes: o andador comprado depois some, e o leve fica
+	var retrato := {"leve": m.retrato()}
+	pq.abertos.append("andador")
+	var comprou := j.comprar_maquina("andador")
+	var andador := j.pilotagem
+	_ok(comprou == "" and andador != null and j.base.maquina_obra == andador, "não comprou o andador depois do leve: %s" % comprou)
+	_ok(j.comprar_maquina("cerco") != "", "comprou o cerco sem o projeto")
+	j.restaurar_maquinas(retrato)
+	await get_tree().physics_frame
+	_ok(j.pilotagem == null and j.leve == m and m.pronta() and j.base.maquina_obra == null and j.maquinas().size() == 1, "o retrato de antes não tirou o andador (ou mexeu no leve)")
+	print("    o andador comprado depois do retrato sumiu ao voltar; o leve ficou")
+	pt.metal = metal0
+	pt.biomassa = bio0
 
 
 ## O leve aracnídeo (doc §69), sozinho fora da base: seis patas de aranha em tripé (os grupos se revezam, três por
@@ -901,7 +983,7 @@ func _conserto() -> void:
 	var longe := _no_chao(vaga.origin + fora * 12.0)
 	var g: Dictionary = {}
 	for gg in j.hangar.gruas:
-		if gg["maquina"] == pl:
+		if gg["tipo"] == pl.tipo:
 			g = gg
 	_ok(not g.is_empty() and float(g["ang"]) >= Hangar.SOBE - 0.01, "o guindaste do andador não está recolhido")
 	# a sucata longe da vaga: só o drone conserta, mais devagar e mais caro, e ela levanta inteira
@@ -1331,7 +1413,7 @@ func fotografar_hangar(jogo: Jogo) -> void:
 	cerco.restaurar({"pos": vc.origin, "rumo": vc.basis.get_euler().y, "vida": cerco.vida_max * 0.35})
 	var g: Dictionary = {}
 	for gg in j.hangar.gruas:
-		if gg["maquina"] == cerco:
+		if gg["tipo"] == cerco.tipo:
 			g = gg
 	var meio := (c + vc.origin) * 0.5
 	var lado := (vc.origin - c).cross(Vector3.UP).normalized()

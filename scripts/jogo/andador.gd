@@ -69,6 +69,8 @@ var potencia := 0.0
 var vel_potencia := 0.0  # 0: sem potência máxima
 var acelera_potencia := 0.0
 var _mat_potencia: ShaderMaterial  # as luzes da potência deste leve (uma cópia só dele)
+var topo := 0.0  # m: o ponto mais alto da máquina parada (a obra sobe até ele, doc §71)
+var _pecas: Array[MeshInstance3D] = []  # as malhas do modelo (com a chapa da máquina)
 
 const AGACHA := 0.55  # m que o casco desce agachado (para o robô alcançar a porta)
 const PONTA_CANO := 0.58  # do pivô dos canos até a boca, para a frente
@@ -265,6 +267,8 @@ func _vestir(no: Node, xf: Transform3D) -> void:
 					continue
 				mi.set_surface_override_material(s, _material(nome, liso))
 			mi.set_instance_shader_parameter("repouso", x.origin)
+			topo = maxf(topo, (x * mi.mesh.get_aabb()).end.y)
+			_pecas.append(mi)
 		_vestir(f, x)
 
 
@@ -311,6 +315,13 @@ static func _luz(base: Color, cor: Color, forca: float) -> ShaderMaterial:
 func cortar(x := 0.0) -> void:
 	for mi in [casco, porta]:
 		(mi as MeshInstance3D).set_instance_shader_parameter("corte", x if x < 99.0 else -100.0)
+
+
+## Em obra (doc §71): a máquina aparece até a altura `y` (no espaço dela parada), com a solda brilhando na beira.
+## 100 (ou mais) mostra inteira.
+func obrar(y: float) -> void:
+	for mi in _pecas:
+		mi.set_instance_shader_parameter("sobe", y if y < 99.0 else 100.0)
 
 
 # ---------------------------------------------------------------- o andar

@@ -22,10 +22,10 @@ extends Node3D
 ## segurar ali e num prédio manda defender ele; R (△) manda seguir o robô e V (seta para baixo), voltar à base. A
 ## vista mostra cada robô da tropa (a vida em cor) e a bandeira da ordem.
 
-const OPCOES := ["muro", "portao", "torre", "extrator", "coletor", "digestor", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "consertar", "reciclar"]
+const OPCOES := ["muro", "portao", "torre", "extrator", "coletor", "digestor", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "maquina", "consertar", "reciclar"]
 ## Os grupos da fileira de cartas: o título, a primeira e a depois da última.
-const GRUPOS := [["DEFESA", 0, 3], ["METAL E BIOMASSA", 3, 6], ["ENERGIA", 6, 9], ["PESQUISA E OFICINA", 9, 13], ["TROPA", 13, 14], ["", 14, 16]]
-const TECLAS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "[", "T", "F", "X"]
+const GRUPOS := [["DEFESA", 0, 3], ["METAL E BIOMASSA", 3, 6], ["ENERGIA", 6, 9], ["PESQUISA E OFICINA", 9, 13], ["TROPA E MÁQUINAS", 13, 15], ["", 15, 17]]
+const TECLAS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "[", "T", "G", "F", "X"]
 const DESCRICOES := {
 	"muro": "Segura a horda: os insetos mordem até abrir passagem. Em linha: clique no começo e no fim.",
 	"portao": "A passagem no muro. Abre na calma e quando um coletor passa; fecha para a horda.",
@@ -41,6 +41,7 @@ const DESCRICOES := {
 	"forja": "Faz as armas e a munição do robô, com metal e biomassa.",
 	"fabrica": "Faz os robôs da tropa: atirador, chama, antiaéreo, pesado e reparador. △ / E perto dela abre a fila.",
 	"tropa": "As ordens da tropa toda. Clique no chão: segura ali; num prédio: defende ele. R segue o robô; V volta à base.",
+	"maquina": "O drone constrói a próxima máquina na vaga dela, ao lado do módulo, com o guindaste: o leve, depois o andador e por fim o cerco. Cada uma pede o projeto dela na pesquisa.",
 	"consertar": "O drone sai consertando a base: o módulo primeiro, depois o prédio ferido mais perto dele. Paga o conserto aos poucos; uma obra nova passa na frente e depois ele volta.",
 	"reciclar": "Desmonta o que já foi posto. Volta metade do metal (menos o estrago); obra que nem começou volta inteira. Arraste para pegar uma área.",
 }
@@ -127,7 +128,7 @@ func montar_painel(camada: CanvasLayer) -> void:
 	mini.name = "Miniaturas"
 	add_child(mini)
 	# (a "tropa" é a foto de três robôs; os "tropa_<tipo>", cada robô sozinho, são da tela da fábrica)
-	mini.gerar(OPCOES.filter(func(t: String) -> bool: return t != "reciclar" and t != "consertar") + TelaFabrica.retratos())
+	mini.gerar(OPCOES.filter(func(t: String) -> bool: return t != "reciclar" and t != "consertar" and t != "maquina") + TelaFabrica.retratos() + ["maq_leve", "maq_andador", "maq_cerco"])
 
 
 func _mat_fantasma(cor: Color) -> StandardMaterial3D:
@@ -323,12 +324,17 @@ static func titulo(t: String) -> String:
 			return "Coletor"
 		"tropa":
 			return "Tropa"
+		"maquina":
+			return "Máquina"
 	return String(Num.PREDIOS[t]["nome"])
 
 
 ## Uma carta do menu está fechada (o prédio pede um projeto que ainda não saiu).
 func fechada(i: int) -> bool:
 	var t: String = OPCOES[i]
+	if t == "maquina":
+		var prox: String = jogo.proxima_maquina()
+		return prox != "" and not partida.pesquisa.aberto(prox)
 	if t == "coletor" or t == "reciclar" or t == "tropa" or t == "consertar":
 		return false
 	return Num.PREDIOS[t].has("projeto") and not partida.pesquisa.aberto(String(Num.PREDIOS[t]["projeto"]))
@@ -336,7 +342,7 @@ func fechada(i: int) -> bool:
 
 ## O preço de uma carta (a reciclagem não custa; o conserto depende do estrago).
 static func preco(t: String) -> int:
-	if t == "reciclar" or t == "tropa" or t == "consertar":
+	if t == "reciclar" or t == "tropa" or t == "consertar" or t == "maquina":
 		return 0
 	return Num.COLETOR_CUSTO if t == "coletor" else int(Num.PREDIOS[t]["custo"])
 
@@ -358,6 +364,12 @@ func _previa() -> void:
 	if t == "tropa":
 		if em_cima and (em_cima.caido or not em_cima.pronto):
 			em_cima = null
+		_fantasmas_desenhar()
+		return
+	if t == "maquina":
+		var prox: String = jogo.proxima_maquina()
+		custo = int(Num.MAQUINA_CUSTO[prox]["metal"]) if prox != "" else 0
+		motivo = "o drone está montando o %s" % base.maquina_obra.nome if is_instance_valid(base.maquina_obra) else jogo.falta_maquina(prox)
 		_fantasmas_desenhar()
 		return
 	if t == "consertar":
@@ -523,8 +535,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 				MOUSE_BUTTON_LEFT:
 					usando_mouse = true
 					var carta := _painel.carta_em(mb.position)
-					if carta >= 0 and carta == escolha and tipo() == "consertar":
-						_apertar()  # a carta Consertar já escolhida funciona como botão
+					if carta >= 0 and carta == escolha and (tipo() == "consertar" or tipo() == "maquina"):
+						_apertar()  # as cartas Consertar e Máquina, já escolhidas, funcionam como botão
 					elif carta >= 0:
 						_escolher(carta)
 					else:
@@ -591,6 +603,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_escolher(12)
 			KEY_T:
 				_escolher(OPCOES.find("tropa"))
+			KEY_G:
+				_escolher(OPCOES.find("maquina"))
 			KEY_V:
 				if tipo() == "tropa":
 					_ordem(Tropa.Ordem.BASE)
@@ -622,6 +636,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _apertar() -> void:
 	if tipo() == "tropa":
 		_ordem_aqui()
+		return
+	if tipo() == "maquina":
+		_comprar_maquina()
 		return
 	if tipo() == "consertar":
 		if base.consertando:
@@ -761,6 +778,19 @@ func _ordem(o: int) -> void:
 
 ## O drone sai consertando tudo (doc §51): voa de prédio em prédio e paga o conserto aos poucos. Obra nova passa
 ## na frente; depois ele volta aos consertos.
+## A carta Máquina (doc §71): paga a próxima da fila, e o drone vai construir na vaga.
+func _comprar_maquina() -> void:
+	var prox: String = jogo.proxima_maquina()
+	if is_instance_valid(base.maquina_obra):
+		avisar("o drone já está montando o %s (%d%%)" % [base.maquina_obra.nome, roundi(base.maquina_obra.obra * 100.0)])
+		return
+	var motivo_m: String = jogo.comprar_maquina(prox)
+	if motivo_m != "":
+		avisar(motivo_m)
+	else:
+		avisar("o drone vai construir o %s na vaga (uns %d s)" % [prox, int(Num.MAQUINA_OBRA)])
+
+
 func _consertar() -> void:
 	if base.consertando:
 		avisar("o drone já está consertando (faltam %d de metal) · a carta Consertar faz ele parar" % base.custo_conserto())
@@ -961,6 +991,16 @@ class PainelDrone:
 				linha = "clique manda o drone consertar · uns %d de metal" % vista.custo if vista.usando_mouse else "✕ manda o drone consertar · uns %d de metal" % vista.custo
 			else:
 				linha = "consertar"
+		elif t == "maquina":
+			cor = AZUL
+			var prox: String = vista.jogo.proxima_maquina()
+			if is_instance_valid(vista.base.maquina_obra):
+				linha = "o drone monta o %s" % vista.base.maquina_obra.nome
+			elif prox == "":
+				linha = "as três máquinas já foram construídas"
+			else:
+				var c: Dictionary = Num.MAQUINA_CUSTO[prox]
+				linha = "%s manda o drone construir o %s · %d de metal e %d de biomassa" % ["clique" if vista.usando_mouse else "✕", prox, int(c["metal"]), int(c["bio"])]
 		elif t == "tropa":
 			cor = Color(0.6, 1.0, 0.65)
 			var p0 := vista.em_cima
@@ -1059,7 +1099,11 @@ class PainelDrone:
 		elif e_tropa and not Miniaturas.texturas.has("tropa"):
 			_icone_bandeira(fr.get_center(), foto.y * 0.3, VERDE)
 		else:
-			var tex: Texture2D = Miniaturas.texturas.get(t)
+			var chave := t
+			if t == "maquina":
+				var prox_m: String = vista.jogo.proxima_maquina()
+				chave = "maq_" + (prox_m if prox_m != "" else "cerco")
+			var tex: Texture2D = Miniaturas.texturas.get(chave)
 			if tex:
 				var mod := Color(1, 1, 1)
 				if fechada:
@@ -1101,6 +1145,22 @@ class PainelDrone:
 					Color(1.0, 0.45, 0.35) if vista.partida.metal <= 0 else Color(0.78, 0.9, 1.0, 0.9))
 			else:
 				draw_string(_fonte, Vector2(r.position.x + 6, yb), "sem estrago", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, mini(_px(12), _cabe_em("sem estrago", r.size.x - 10.0, 12)), Color(0.7, 0.75, 0.72, 0.7))
+			return
+		if t == "maquina":
+			var ob: Pilotagem = vista.base.maquina_obra
+			var prox: String = vista.jogo.proxima_maquina()
+			if is_instance_valid(ob):
+				var tm := "montando %d%%" % roundi(ob.obra * 100.0)
+				draw_string(_fonte, Vector2(r.position.x + 6, yb), tm, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, mini(_px(12), _cabe_em(tm, r.size.x - 10.0, 12)), AZUL)
+			elif prox == "":
+				draw_string(_fonte, Vector2(r.position.x + 6, yb), "as três", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, _px(12), Color(0.7, 0.75, 0.72, 0.7))
+			else:
+				var c: Dictionary = Num.MAQUINA_CUSTO[prox]
+				var sem := vista.partida.metal < int(c["metal"]) or vista.partida.biomassa < int(c["bio"])
+				_metal(Vector2(r.position.x + 6.0 + 5.0 * _z, yb - 4.0 * _z), 4.5 * _z)
+				var tc := "%d · %d bio" % [int(c["metal"]), int(c["bio"])]
+				draw_string(_fonte, Vector2(r.position.x + 8.0 + 11.0 * _z, yb), tc, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 14.0 - 11.0 * _z,
+					mini(_px(12), _cabe_em(tc, r.size.x - 14.0 - 11.0 * _z, 12)), Color(1.0, 0.45, 0.35) if sem else Color(0.78, 0.9, 1.0, 0.9))
 			return
 		_metal(Vector2(r.position.x + 6.0 + 5.0 * _z, yb - 4.0 * _z), 4.5 * _z)
 		draw_string(_fonte, Vector2(r.position.x + 8.0 + 11.0 * _z, yb), str(preco), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12),
@@ -1147,6 +1207,23 @@ class PainelDrone:
 		elif recicla:
 			if not vista.selecao.is_empty():
 				numeros = "marcado: %d prédio%s · volta %d de metal" % [vista.selecao.size(), "" if vista.selecao.size() == 1 else "s", vista.volta]
+		elif t == "maquina":
+			var prox: String = vista.jogo.proxima_maquina()
+			var ob: Pilotagem = vista.base.maquina_obra
+			var clique_m := "clique (ou G)" if vista.usando_mouse and not Botoes.controle else "✕"
+			if is_instance_valid(ob):
+				numeros = "o drone monta o %s: %d%% · a vaga fica ao lado do módulo" % [ob.nome, roundi(ob.obra * 100.0)]
+			elif prox == "":
+				aviso = "as três máquinas já foram construídas"
+			else:
+				var c: Dictionary = Num.MAQUINA_CUSTO[prox]
+				titulo = "Máquina · %s" % Num.PROJETOS[prox]["titulo"]
+				numeros = "%d de metal · %d de biomassa · obra %d s · há %d e %d" % [int(c["metal"]), int(c["bio"]), int(Num.MAQUINA_OBRA), vista.partida.metal, vista.partida.biomassa]
+				var falta_m: String = vista.jogo.falta_maquina(prox)
+				if falta_m != "":
+					aviso = falta_m
+				else:
+					acao = "%s: o drone constrói o %s" % [clique_m, prox]
 		elif t == "coletor":
 			numeros = "%d de metal · o módulo imprime em %d s · até %d coletores" % [Num.COLETOR_CUSTO, int(Num.COLETOR_OBRA), Num.COLETORES_MAX]
 		elif t == "tropa":

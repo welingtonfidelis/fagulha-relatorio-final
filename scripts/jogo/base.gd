@@ -44,10 +44,12 @@ var obras: Array[Predio] = []
 ## prédio ferido e solda, pagando o conserto aos poucos. Obra nova passa na frente; acabada, ele volta aos consertos.
 var consertando := false
 var conserto_alvo: Predio = null
-## As máquinas (o `Jogo` põe as duas, doc §66): o drone também conserta a máquina ferida ou a sucata, onde ela
-## estiver, depois dos prédios. Na vaga dela, quem conserta é o guindaste do hangar (`Pilotagem._hangar`).
+## As máquinas (o `Jogo` põe as compradas, doc §66 e §71): o drone também conserta a máquina ferida ou a sucata,
+## onde ela estiver, depois dos prédios. Na vaga dela, quem conserta é o guindaste do hangar (`Pilotagem._hangar`).
 var maquinas: Array[Pilotagem] = []
 var conserto_maquina: Pilotagem = null
+## A máquina comprada em obra na vaga (doc §71): o drone a monta depois das obras dos prédios e antes dos consertos.
+var maquina_obra: Pilotagem = null
 var conserto_gasto := 0  # o metal desta rodada de consertos
 var conserto_feito := 0.0  # testes: a vida devolvida pelo drone
 var _conserto_resto := 0.0
@@ -1075,11 +1077,18 @@ func _obras(delta: float) -> void:
 	var no_pad := Vector2(_drone.global_position.x - pad.x, _drone.global_position.z - pad.z).length() < 0.3
 	var alvo := pad if no_pad else acima
 	var obra: Predio = obras[0] if not obras.is_empty() else null
+	if is_instance_valid(maquina_obra) and maquina_obra.pronta():
+		maquina_obra = null
+	var monta_maquina := obra == null and is_instance_valid(maquina_obra)
 	if obra:
 		alvo = obra.centro() + Vector3(0, Num.DRONE_ALTURA, 0)
 		if consertando and (is_instance_valid(conserto_alvo) or is_instance_valid(conserto_maquina)) and not _obra_interrompeu:
 			_obra_interrompeu = true
 			noticia.emit("o drone foi construir", "depois volta aos consertos")
+		conserto_alvo = null
+		conserto_maquina = null
+	elif monta_maquina:
+		alvo = _sobre_a_obra(maquina_obra)
 		conserto_alvo = null
 		conserto_maquina = null
 	elif consertando:
@@ -1110,8 +1119,13 @@ func _obras(delta: float) -> void:
 	if not pousado and not (alvo == pad and falta.length() < 0.6):
 		_drone.position.y += sin(Time.get_ticks_msec() * 0.003) * 0.004
 	var montando := obra != null and falta.length() < 1.0
-	var soldando := obra == null and consertando and (conserto_alvo != null or conserto_maquina != null) and falta.length() < 1.0
-	_feixe.visible = montando or soldando
+	var soldando := obra == null and not monta_maquina and consertando and (conserto_alvo != null or conserto_maquina != null) and falta.length() < 1.0
+	var montando_maquina := monta_maquina and falta.length() < 1.0
+	for m in maquinas:
+		m.construindo = montando_maquina and m == maquina_obra
+	_feixe.visible = montando or soldando or montando_maquina
+	if montando_maquina:
+		_construir_maquina(maquina_obra, delta)
 	if soldando:
 		if conserto_alvo:
 			_soldar(conserto_alvo, delta)
@@ -1158,6 +1172,32 @@ func _soldar(p: Predio, delta: float) -> void:
 		var meia := Vector2(p.tam.x, p.tam.y) * Num.CELULA * 0.4
 		EfeitosTiro.impacto(self, topo + Vector3(randf_range(-meia.x, meia.x) * 0.5, randf_range(-0.4, 0.3), randf_range(-meia.y, meia.y) * 0.5), 0.6)
 		Som.toque3d(self, "solda", topo, -14.0, 6.0, 50.0)
+
+
+## O drone monta a máquina comprada (doc §71): de lado da vaga, um pouco acima do topo dela, soldando a beira da
+## obra (a altura que já apareceu), com o guindaste do hangar ajudando por cima.
+func _sobre_a_obra(m: Pilotagem) -> Vector3:
+	var a := m.andador
+	return a.global_position + a.global_basis.x * 2.2 + Vector3(0, a.topo + 2.2, 0)
+
+
+func _construir_maquina(m: Pilotagem, delta: float) -> void:
+	var pronta := m.avancar_obra(delta)
+	var a := m.andador
+	var beira := a.global_position + Vector3(0, m.altura_obra(), 0)
+	var ponto := beira + a.global_basis.x * 0.4
+	_feixe.global_transform = Transform3D(Basis(), (_drone.global_position + ponto) * 0.5)
+	(_feixe.mesh as CylinderMesh).height = _drone.global_position.distance_to(ponto)
+	_faisca_t -= delta
+	if _faisca_t <= 0.0:
+		_faisca_t = 0.22
+		EfeitosTiro.impacto(self, beira + Vector3(randf_range(-0.9, 0.9), 0.0, randf_range(-0.9, 0.9)), 0.6)
+		Som.toque3d(self, "solda", beira, -13.0, 6.0, 50.0)
+	if pronta:
+		maquina_obra = null
+		m.construindo = false
+		Som.toque3d(self, "obra_pronta", a.global_position, -10.0, 10.0, 80.0)
+		noticia.emit("o %s está pronto" % m.nome, "na vaga, ao lado do módulo: chegue perto e entre")
 
 
 ## O drone em cima de uma máquina ferida (ou da sucata, mais devagar e mais cara, doc §66).

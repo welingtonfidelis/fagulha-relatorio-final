@@ -689,7 +689,10 @@ func _convites() -> void:
 	for mq: Pilotagem in j.maquinas():
 		if mq.distancia_robo() > 9.0:
 			continue
-		if mq.pede_guindaste:
+		if not mq.pronta():
+			var quem := "o drone e o guindaste montam" if mq.construindo else "em obra: o drone volta para montar"
+			_texto(Vector2(size.x * 0.5, y), "hangar: %s o %s · %d%%" % [quem, mq.nome, roundi(mq.obra * 100.0)], 15, AZUL if mq.construindo else Color(1, 1, 1, 0.7), true)
+		elif mq.pede_guindaste:
 			_texto(Vector2(size.x * 0.5, y), "hangar: o guindaste conserta o %s · %d%%" % [mq.nome, roundi(mq.vida / mq.vida_max * 100.0)], 15, VERDE, true)
 		elif mq.hangar_sem_metal:
 			_texto(Vector2(size.x * 0.5, y), "hangar: falta metal para consertar o %s (guarda %d para um corpo novo)" % [mq.nome, Montagem.corpo_custo()], 15, LARANJA, true)

@@ -9,6 +9,8 @@ extends Node3D
 ## solda o casco com o feixe azul e as faíscas. Quem conserta e paga é a `Pilotagem._hangar`: ela pede o guindaste
 ## (`pede_guindaste`) e só solda quando ele chegou (`guindaste_pronto`). Acabado, a cabeça sobe e a lança volta a
 ## ficar em pé. Nada aqui tem colisão: a lança passa a 4,6 m do chão, por cima das máquinas.
+## As vagas e os guindastes existem desde o começo, mesmo sem a máquina (doc §71): comprada, ela nasce na vaga em
+## obra, e o guindaste baixa e solda junto com o drone (`Pilotagem.construindo`).
 
 const ALTURA := 4.6  # m acima do chão do módulo: onde a lança se prende no costado
 const RAIO_MODULO := 3.4  # o costado do módulo nessa altura
@@ -18,13 +20,23 @@ const CABO := 1.4  # m/s: a cabeça descendo ou subindo
 const PLACA := 5.6  # m: o lado da placa de concreto da vaga
 
 var jogo: Jogo
-var gruas: Array[Dictionary] = []  # uma por máquina: as peças e o estado (`_grua`)
+var gruas: Array[Dictionary] = []  # uma por vaga (leve, andador e cerco): as peças e o estado (`_grua`)
 
 
 func montar(j: Jogo) -> void:
 	jogo = j
-	for m in jogo.maquinas():
-		gruas.append(_grua(m))
+	for t: String in Num.MAQUINAS_ORDEM:
+		gruas.append(_grua(t))
+
+
+## Onde fica a vaga do `tipo`, mesmo sem a máquina comprada.
+func vaga_de(t: String) -> Transform3D:
+	match t:
+		"cerco":
+			return jogo.base.vaga_cerco()
+		"leve":
+			return jogo.base.vaga_leve()
+	return jogo.base.vaga_andador()
 
 
 func _process(delta: float) -> void:
@@ -37,11 +49,11 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- o movimento
 
 func _animar(g: Dictionary, delta: float) -> void:
-	var m: Pilotagem = g["maquina"]
+	var m := jogo.maquina(String(g["tipo"]))
 	if not is_instance_valid(m):
-		return
+		m = null
 	var pivo: Node3D = g["pivo"]
-	var quer := m.pede_guindaste
+	var quer := m != null and m.pede_guindaste
 	var ang: float = g["ang"]
 	var desce: float = g["desce"]
 	var comp: float = g["comp"]
@@ -64,10 +76,15 @@ func _animar(g: Dictionary, delta: float) -> void:
 			som.play()
 		elif not mexe and som.playing:
 			som.stop()
-	m.guindaste_pronto = quer and ang <= 0.001 and desce >= 0.999
+	if m:
+		m.guindaste_pronto = quer and ang <= 0.001 and desce >= 0.999
 	# a cabeça pende do carrinho na ponta da lança, sempre de prumo
 	var ponta := pivo.global_transform * Vector3(comp - 0.35, -0.3, 0.0)
-	var alvo_y := m.andador.casco.global_position.y + (1.15 if m.destruido else 1.45)
+	var alvo_y := vaga_de(String(g["tipo"])).origin.y + 3.0
+	if m and not m.pronta():
+		alvo_y = m.andador.global_position.y + m.altura_obra() + 0.9  # em obra: logo acima da beira que se solda
+	elif m:
+		alvo_y = m.andador.casco.global_position.y + (1.15 if m.destruido else 1.45)
 	var topo_y := ponta.y - 0.55
 	g["queda"] = maxf(0.0, topo_y - alvo_y)
 	var cabeca: Node3D = g["cabeca"]
@@ -79,11 +96,14 @@ func _animar(g: Dictionary, delta: float) -> void:
 	# soldando: o feixe azul até o casco, as faíscas e o som
 	var feixe: MeshInstance3D = g["feixe"]
 	var luz: OmniLight3D = g["luz"]
-	feixe.visible = m.consertando_hangar
-	luz.visible = m.consertando_hangar
-	if not m.consertando_hangar:
+	var solda := m != null and (m.consertando_hangar or (m.construindo and m.guindaste_pronto))
+	feixe.visible = solda
+	luz.visible = solda
+	if not solda:
 		return
 	var casco := m.andador.casco.global_position + Vector3(0, 0.75 if not m.destruido else 0.5, 0)
+	if not m.pronta():
+		casco = m.andador.global_position + Vector3(0, m.altura_obra(), 0)  # a beira da obra
 	_esticar(feixe, casco, cabeca.global_position + Vector3(0, -0.2, 0))
 	luz.light_energy = 1.4 + 0.8 * sin(Time.get_ticks_msec() * 0.05)
 	g["faisca"] = float(g["faisca"]) - delta
@@ -105,9 +125,9 @@ static func _esticar(mi: MeshInstance3D, de: Vector3, ate: Vector3) -> void:
 
 # ---------------------------------------------------------------- o desenho
 
-func _grua(m: Pilotagem) -> Dictionary:
+func _grua(t: String) -> Dictionary:
 	var centro := jogo.base.modulo.centro()
-	var vaga := m.vaga().origin
+	var vaga := vaga_de(t).origin
 	var d := Vector2(vaga.x - centro.x, vaga.z - centro.z)
 	var dist := d.length()
 	d = d / maxf(dist, 0.01)
@@ -118,7 +138,7 @@ func _grua(m: Pilotagem) -> Dictionary:
 	var azul := Acabamento.luz(Color(0.45, 0.85, 1.0), 2.4, Color(0.05, 0.08, 0.1))
 	# a raiz: no meio do módulo, com o +X virado para a vaga
 	var raiz := Node3D.new()
-	raiz.name = "Grua_" + m.tipo
+	raiz.name = "Grua_" + t
 	add_child(raiz)
 	raiz.global_transform = Transform3D(Basis(Vector3.UP, atan2(-d.y, d.x)), Vector3(centro.x, jogo.base.modulo.global_position.y, centro.z))
 	# o suporte no costado e o mastro pequeno de onde sai o estai
@@ -185,7 +205,7 @@ func _grua(m: Pilotagem) -> Dictionary:
 	feixe.visible = false
 	# a placa da vaga no chão: o concreto, a borda laranja e as luzinhas dos cantos
 	var placa := Node3D.new()
-	placa.name = "Vaga_" + m.tipo
+	placa.name = "Vaga_" + t
 	add_child(placa)
 	placa.global_transform = Transform3D(Basis(Vector3.UP, raiz.global_rotation.y), vaga)
 	var meia := PLACA * 0.5
@@ -206,7 +226,7 @@ func _grua(m: Pilotagem) -> Dictionary:
 	som.unit_size = 8.0
 	som.max_distance = 80.0
 	pivo.add_child(som)
-	return {"som": som, "maquina": m, "raiz": raiz, "pivo": pivo, "mastro": mastro, "cabeca": cabeca, "cabo": cabo, "estai": estai,
+	return {"som": som, "tipo": t, "raiz": raiz, "pivo": pivo, "mastro": mastro, "cabeca": cabeca, "cabo": cabo, "estai": estai,
 		"feixe": feixe, "luz": luz, "comp": comp, "ang": SOBE, "desce": 0.0, "queda": 3.0, "faisca": 0.0}
 
 

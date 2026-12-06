@@ -31,6 +31,9 @@ float hash(vec2 p) {
 instance uniform vec3 repouso = vec3(0.0);
 // as fotos em corte (doc §46): some o que fica do lado -x deste plano, no espaço da máquina (-100: nada some)
 instance uniform float corte = -100.0;
+// em obra (doc §71): a máquina nasce de baixo para cima; some o que fica acima desta altura, no espaço da máquina
+// parada (100: inteira), e a beira do corte brilha como a solda
+instance uniform float sobe = 100.0;
 #endif
 
 void vertex() {
@@ -45,7 +48,7 @@ void vertex() {
 
 void fragment() {
 #ifdef MAQUINA
-	if (pm.x < corte) {
+	if (pm.x < corte || pm.y > sobe) {
 		discard;
 	}
 #endif
@@ -109,5 +112,9 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = r;
 	METALLIC = m;
+#ifdef MAQUINA
+	// a solda na beira da obra, laranja e quente
+	e += vec3(1.0, 0.45, 0.12) * 4.0 * (1.0 - smoothstep(0.0, 0.07, sobe - pm.y)) * step(sobe, 99.0);
+#endif
 	EMISSION = e * (1.0 - queimado);
 }
