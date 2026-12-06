@@ -125,6 +125,7 @@ pede resposta está na §24.
 102. A G3: o trilho de alertas
 103. A G4: o calor em arco e a munição em marquinhas
 104. A G5: o quadro da máquina pilotada
+105. A G7: a tela da antena no molde da Fábrica
 
 ---
 
@@ -7371,3 +7372,30 @@ O plano: "Um quadro por máquina: a vida, a arma de cada gatilho com a recarga, 
 - **O `--teste-andador`, o `--teste-robo` e o `--teste-veiculos`** passaram com o quadro.
 - **As fotos** `pilotado_2_metralha` (andador: metralhadora, foguetes, pancada), `cerco_4_canhao` (cerco solto:
   morteiros "só ancorado" e a faixa de ancorar) e `veiculos_3_caca_atirando` (caça: canhão, mísseis, altura).
+
+## 105. A G7: a tela da antena no molde da Fábrica (2026-12-06)
+
+O plano: "Hoje é uma lista de texto corrida. Em cima, as três réguas do marco e o relógio da transmissão. Embaixo,
+os projetos em cartas com miniatura, custo e o que abrem, em 4 colunas por tema."
+
+- **A tela** (`TelaAntena`, em `scripts/jogo/tela_antena.gd`), dentro do terminal da antena, que ficou mais largo
+  (940 px em vez de 720) para as quatro colunas.
+- **Em cima, o próximo marco** ("O PRÓXIMO MARCO · 1 de 3"): as três réguas em barras de gomos, como as da Fábrica
+  (espécies lidas, relatórios enviados, dados guardados), cada uma com "2 de 4"; a linha da antena ligada (ou
+  desligada, em vermelho); e o relógio da transmissão em curso ("TRANSMITINDO O RELATÓRIO 3", a barra laranja e
+  "41% · faltam 12 s"). Com todos os marcos enviados, o quadro diz isso.
+- **Os envios** (o relatório e o marco) seguem como botões, lado a lado, embaixo do quadro.
+- **Os projetos em cartas,** em quatro colunas: PRÉDIOS, O ROBÔ, ARMAS e TROPA E MÁQUINAS. Cada carta tem a
+  miniatura (a foto do prédio, do soldado ou da máquina, das mesmas `Miniaturas` do drone; sem foto, o ícone da
+  peça ou da arma), o nome e "1 crédito". Sem crédito, a carta fica acinzentada. O que o projeto abre sai na
+  linha de explicação embaixo, com o foco. Os já abertos ficam na coluna, apagados, com "✓ aberto". Os que
+  ainda não apareceram (a fila das máquinas) não entram.
+- **As cartas são botões do terminal:** as setas, o mouse e o ✕ funcionam como antes, e os testes acham "Abrir:
+  <nome>" do mesmo jeito.
+
+### 105.1 Os testes e as fotos
+
+- **O `--teste-etapa2`** passou: os relatórios, os marcos e os projetos abertos pela tela nova.
+- **A foto `etapa2_antena`:** o marco 1 com as réguas, o relatório 3 transmitindo e as quatro colunas. Na primeira
+  foto os nomes de duas linhas ("Gerador geotérmico", "Morteiro de ombro") cortavam o custo: a carta passou de 58
+  para 68 px.

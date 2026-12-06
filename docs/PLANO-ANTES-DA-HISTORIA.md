@@ -259,6 +259,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **G7. O terminal da antena no molde da tela da Fábrica.** Avaliação 1.3. Alta, M.
   - Hoje é uma lista de texto corrida. Em cima, as três réguas do marco e o relógio da transmissão. Embaixo, os
     projetos em cartas com miniatura, custo e o que abrem, em 4 colunas por tema.
+  - **Feito (relatório §105):** `TelaAntena` com as réguas do marco em gomos, o relógio da transmissão e os projetos
+    em cartas (miniatura ou ícone, nome, custo, "✓ aberto") em quatro colunas.
 - **G8. Um mapa do planeta,** aberto de dentro do drone. Avaliação 1.7. Alta, M.
   - Só o que o robô já viu: as jazidas com o teor, os ninhos, os lugares, o posto e o lado das últimas hordas. Dá
     para marcar um ponto, que aparece na bússola.

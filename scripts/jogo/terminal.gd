@@ -250,6 +250,10 @@ func refazer() -> void:
 		"fabrica":
 			_titulo.text = "FÁBRICA DE COMBATE"
 			_fabrica()
+	# a antena é mais larga: as quatro colunas de projetos (doc §105)
+	var meia := 470.0 if predio.tipo == "antena" else 360.0
+	_painel.offset_left = -meia
+	_painel.offset_right = meia
 	_recursos.text = _texto_recursos()
 	_info.visible = predio.tipo != "fabrica"  # na fábrica o motivo sai no quadro do robô escolhido
 	_dica.text = ("✕ faz · ○ sai · setas escolhem" if Botoes.controle else "Enter faz · Esc sai · setas (ou o mouse) escolhem") + " · o mundo segue a 25%"
@@ -349,41 +353,11 @@ static func _custo(metal: int, bio: int) -> String:
 
 # ---------------------------------------------------------------- a antena
 
+## A antena (doc §105, a G7): a tela no molde da Fábrica, com as réguas do marco, o relógio e os projetos em cartas.
 func _antena() -> void:
-	var p := jogo.partida
-	var pq := p.pesquisa
-	_secao("RELATÓRIOS · %d enviado%s" % [pq.enviados, "" if pq.enviados == 1 else "s"])
-	if pq.transmitindo != "":
-		_item("Transmitindo… %d%%" % roundi(pq.transmissao * 100.0), "A antena está ocupada. Sem energia, a transmissão para e espera.", func() -> String: return "a antena já está transmitindo", true)
-	else:
-		var falta := pq.falta_relatorio(p.dados, true)
-		_item("Mandar um relatório · %d dados" % pq.custo_relatorio(), "Os dados juntados viram um relatório para a nave-colônia (%d s transmitindo). A resposta é um crédito para abrir um projeto." % int(Num.RELATORIO_TEMPO),
-			func() -> String: return p.transmitir("relatorio"), falta != "")
-		var mc := pq.proximo_marco()
-		if not mc.is_empty():
-			var fm := pq.falta_marco(p.dados, true)
-			_item("Mandar o MARCO %d · %d dados" % [pq.marcos + 1, int(mc["dados"])],
-				"%s Pede %d espécies lidas e %d relatórios enviados. %s" % [mc["texto"], int(mc["especies"]), int(mc["relatorios"]), ("Falta: " + fm + ".") if fm != "" else "Pronto para ir."],
-				func() -> String: return p.transmitir("marco"), fm != "")
-	_secao("PROJETOS · %d crédito%s" % [pq.creditos, "" if pq.creditos == 1 else "s"])
-	for nome: String in Num.PROJETOS_ORDEM:
-		var pr: Dictionary = Num.PROJETOS[nome]
-		var tipo := {"predio": "prédio", "linha": "linha do cilindro", "arma": "arma da Forja", "tropa": "tropa", "maquina": "máquina"}[pr["tipo"]] as String
-		if pq.aberto(nome):
-			continue
-		if pr["tipo"] == "maquina" and not jogo.maquina_liberada(nome):
-			continue  # o andador só aparece com o leve comprado, e o cerco com o andador (doc §71)
-		_item("Abrir: %s · %s" % [pr["titulo"], tipo], String(pr["texto"]).capitalize().left(1) + String(pr["texto"]).substr(1) + ".",
-			func() -> String: return "" if pq.abrir(nome) else "falta um crédito: mande um relatório", pq.creditos <= 0)
-	if not pq.abertos.is_empty():
-		_secao("ABERTOS")
-		var nomes: Array[String] = []
-		for nome in pq.abertos:
-			nomes.append(String(Num.PROJETOS[nome]["titulo"]).to_lower())
-		var l := _rotulo(14, CINZA)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.text = ", ".join(nomes)
-		_lista.add_child(l)
+	var tela := TelaAntena.new()
+	_lista.add_child(tela)
+	tela.montar(self, jogo)
 
 
 # ---------------------------------------------------------------- a Forja
