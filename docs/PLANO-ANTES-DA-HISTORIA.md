@@ -49,7 +49,9 @@ Sem isso, nenhum teste no PC vale e tudo sobre desempenho é palpite.
 triângulos e cada carcaça de 6 a 10 mil. Não há nível de detalhe, todas as peças fazem sombra e a caixa do
 MultiMesh nunca sai da tela.
 
-- **B1. Carcaças baratas.** Avaliação 9.2 a, b e d. Alta, M.
+- **B1. Carcaças baratas.** Avaliação 9.2 a, b e d. Alta, M. **Feito (relatório §84): a carcaça ficou com 750
+  faces, e a GPU no PC caiu de 12,8 para 5,9 ms na vista do robô. O teto não precisou; a carcaça ficou sem sombra por escolha
+  dele, e os vivos seguem com sombra.**
   - Uma malha própria para a carcaça, com 600 a 800 triângulos, sem sombra além de 30 m.
   - Um teto por orçamento, por exemplo 400 carcaças: a mais velha afunda no chão em 2 s.
   - Só os insetos de perto fazem sombra.
@@ -61,6 +63,11 @@ MultiMesh nunca sai da tela.
 - **B4. Miúdos do C++.** Avaliação 9.4 e 10.9. Baixa, P.
   - O hash espacial deixa de criar um vetor de 86 mil inteiros a cada tick.
   - Uma trava (`ERR_FAIL_COND`) no campo calculado na outra thread, para o próximo que mexer não quebrar.
+- **B7. Menos chamadas de desenho na vista do drone.** Prova de carga (relatório §84). Alta, M.
+  - Com a base cheia (300 muros, 20 torres), a vista do drone tem 8.000 chamadas de desenho e 12 mil objetos. A CPU
+    de desenho leva 5,3 ms no PC, e o quadro cai para 44 fps, com a GPU em 8 ms.
+  - Os muros são nós soltos, cada um com as suas malhas. Desenhá-los num MultiMesh (e juntar as peças repetidas das
+    torres e dos painéis) deve cortar a maior parte.
 - **B5. Nível de detalhe completo por espécie.** Avaliação 9.2 c. Média, G.
   - Três malhas por espécie: inteira até 25 m, umas 1.500 faces até 80 m, umas 300 além disso. Só se a A2 pedir.
 
@@ -279,7 +286,8 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
    **Feito (relatório §83): a A1 (versão com aviso na tela, `.so` refeita no PC), a C3 (64 presas, log no corte),
    a C4 (a semente do planeta) e a A2 no Mac (`--prova-carga`: as carcaças custam 24 ms e a sombra 20 ms de um
    quadro de 37 ms; os scripts quase nada) e no PC (vista do robô a 59 fps, com a GPU em 12,8 ms; drone a 44 fps; a
-   sombra custa 8,2 ms e as carcaças 8,1 ms de GPU). Falta a A3 (ele jogar o estágio 3). O próximo é a B1.**
+   sombra custa 8,2 ms e as carcaças 8,1 ms de GPU). Falta a A3 (ele jogar o estágio 3). A B1 está feita (§84);
+   o próximo do bloco B é a B7 (as chamadas de desenho do drone).**
 3. **O bloco B,** com o número da A2 na mão, e então a B6 (mais insetos).
 4. **Os blocos C, D e E:** bugs, ajustes, save e os números.
 5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate.

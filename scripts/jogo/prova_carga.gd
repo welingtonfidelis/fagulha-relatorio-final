@@ -19,7 +19,12 @@ extends Node
 ## O "laço" das linhas é o quadro inteiro na CPU (`TIME_PROCESS`): os scripts, o desenho e a espera da GPU.
 ## A cada 5 s imprime uma linha "CARGA t=…". No fim de cada vista, "CARGA <vista>: …" (o quadro médio, o pior 1%,
 ## a GPU, a CPU, os triângulos e as chamadas de desenho), e por último "CARGA FIM" com a meta: 60 fps com 30% de
-## folga, ou seja, o quadro médio até `META_MS` e o pior 1% até 16,7 ms. As fotos vão para `carga_<vista>.png`.
+## folga). Cada vista diz o veredito dela ("CARGA <vista> veredito"):
+## - a GPU até `META_MS` (11,7 ms). No Mac o Metal não mede a GPU, e vale o quadro médio no lugar dela;
+## - o quadro segura os 60 Hz: o médio até `TETO_MS`. No PC, pela Steam, o quadro fica preso no teto da tela (16,7 ms)
+##   mesmo sem vsync, então "até 11,7 ms" no quadro nunca daria;
+## - os picos: o pior 1% até 2 quadros da tela (33,4 ms), ou seja, sem quadro perdido em dobro.
+## As fotos vão para `carga_<vista>.png`.
 
 const VIVOS := 520
 const CARCACAS := 1500
@@ -31,7 +36,8 @@ const SOLDADOS := ["atirador", "atirador", "atirador", "atirador", "atirador", "
 const AQUECER := 8.0  # s antes de medir: os shaders e a colisão carregam nos primeiros quadros
 const FASE := 30.0
 const META_MS := 1000.0 / 60.0 * 0.7  # 11,7 ms
-const PIOR_MS := 1000.0 / 60.0
+const TETO_MS := 1000.0 / 60.0 + 0.3  # o quadro médio que ainda é "60 fps" (preso no teto da tela)
+const PIOR_MS := 2000.0 / 60.0
 const LADO := Vector3(0, 0, -1)  # de onde a horda vem (o robô olha para lá)
 const SAIDA := 110.0  # a que distância do módulo os insetos saem
 const PEDIDO := "user://prova_carga.pedido"
@@ -118,7 +124,7 @@ func rodar(jogo: Jogo) -> void:
 	j.drone.fechar()
 	await _segundos(2.0)
 	await _partes()
-	_diz("CARGA FIM: %s. Meta: quadro médio até %.1f ms e pior 1%% até %.1f ms (60 fps com 30%% de folga)" % [
+	_diz("CARGA FIM: %s. Meta: a GPU até %.1f ms (60 fps com 30%% de folga), o quadro nos 60 Hz e o pior 1%% até %.1f ms" % [
 		"PASSOU" if _passou else "NÃO PASSOU", META_MS, PIOR_MS])
 	for l in _resumo:
 		_diz("  " + l)
@@ -221,11 +227,20 @@ func _carcacas() -> void:
 		var falta := mini(CARCACAS - sim.carcacas(), 300)
 		for k in comuns.size():
 			sim.soltar(floori(float(falta) / comuns.size()) + (1 if k < falta % comuns.size() else 0), c, 14.0, comuns[k])
-		await _esperar(4)
+		# espera a fila do C++ soltar todos (a 60 fps, 4 quadros não davam um passo, e sobravam vivos da leva)
+		var t := 0.0
+		while (int(sim.na_fila()) > 0 or t < 0.2) and t < 3.0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
 		sim.area(c, 30.0, 1.0e6)
-		await _esperar(20)
+		await _segundos(0.3)
 		leva += 1
-	_diz("CARGA carcaças: %d (em %d levas)" % [sim.carcacas(), leva])
+	for k in 4:  # quem escapou de uma leva
+		if int(sim.vivos()) == 0:
+			break
+		sim.area(m, 120.0, 1.0e6)
+		await _segundos(0.3)
+	_diz("CARGA carcaças: %d (em %d levas), sobraram %d vivos" % [sim.carcacas(), leva, sim.vivos()])
 
 
 ## A mistura do estágio 3 (a do ciclo 8, três depois de o estágio começar), escalada para `VIVOS`.
@@ -420,6 +435,20 @@ func _desenho() -> void:
 				(nos[k] as Node3D).visible = antes[k]
 		await _esperar(20)
 		linhas.append("%s (%d) quadro %+.1f, GPU %+.1f" % [nome, nos.size(), sem.x - cheio.x, sem.y - cheio.y])
+	# a sombra por grupo: as carcaças e os vivos sem fazer sombra (o resto igual)
+	for par in [["sombra das carcaças", carcacas], ["sombra dos vivos", vivos]]:
+		var mmis: Array = (par[1] as Array).filter(func(n: Variant) -> bool: return is_instance_valid(n))
+		var antes_s := []
+		for n: Variant in mmis:
+			antes_s.append((n as GeometryInstance3D).cast_shadow)
+			(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		await _esperar(10)
+		var sem_s := await _quadro_medio(2.5)
+		for k in mmis.size():
+			if is_instance_valid(mmis[k]):
+				(mmis[k] as GeometryInstance3D).cast_shadow = antes_s[k]
+		await _esperar(20)
+		linhas.append("%s quadro %+.1f, GPU %+.1f" % [par[0], sem_s.x - cheio.x, sem_s.y - cheio.y])
 	var sombras := []
 	for l: DirectionalLight3D in luzes:
 		sombras.append(l.shadow_enabled)
@@ -499,7 +528,18 @@ func _fechar_vista() -> void:
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576]
 	_diz(linha)
 	_resumo.append(linha)
-	if media > META_MS or pior1 > PIOR_MS:
+	var gpu := _media(_gpu)
+	var mede_gpu := gpu > 0.01
+	var ok_gpu := (gpu if mede_gpu else media) <= META_MS
+	var ok_teto := media <= TETO_MS
+	var ok_pior := pior1 <= PIOR_MS
+	var v := "CARGA %s veredito: %s %.1f ms de %.1f (%s) · quadro médio %.1f ms (%s) · pior 1%% %.1f ms (%s)" % [
+		_vista, "GPU" if mede_gpu else "quadro (sem GPU medida)", gpu if mede_gpu else media, META_MS,
+		"dentro" if ok_gpu else "acima", media, "segura os 60 Hz" if ok_teto else "abaixo dos 60 Hz", pior1,
+		"dentro" if ok_pior else "com picos"]
+	_diz(v)
+	_resumo.append(v)
+	if not (ok_gpu and ok_teto and ok_pior):
 		_passou = false
 
 

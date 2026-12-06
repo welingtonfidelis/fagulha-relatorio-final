@@ -160,7 +160,8 @@ func _montar_corpos() -> void:
 				var sm := malha.surface_get_material(k)
 				var qual := sm.resource_name if sm else "quitina"
 				malha.surface_set_material(k, mats.get(qual, mats["quitina"]))
-			var inst := _multimesh(malha, n, null, peca != "asa")
+			# sem sombra: a asa (fina demais) e a carcaça, deitada no chão, onde a sombra some embaixo dela (doc §84)
+			var inst := _multimesh(malha, n, null, peca not in ["asa", "carcaca"])
 			inst.name = "%s_%s" % [nome, peca]
 			inst.set_meta("peca", peca)  # a prova de carga separa as carcaças dos vivos (doc §83)
 			sim.ligar_malha(esp, peca, inst.multimesh.get_rid(), n)

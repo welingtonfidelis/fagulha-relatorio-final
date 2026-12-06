@@ -104,6 +104,7 @@ pede resposta está na §24.
 81. O objeto invisível e o último inseto
 82. Sem o buggy, o leve no começo e o caça refeito
 83. A base firme: a versão do enxame, as presas, a semente e a prova de carga
+84. A B1: a carcaça barata
 
 ---
 
@@ -6214,5 +6215,78 @@ desenvolvendo o jogo".
 ### 83.8 Falta
 
 - **Ele jogar o estágio 3 no PC** (A3).
-- **Sem commit.**
+- **Commit:** a1eea91, com push.
+
+## 84. A B1: a carcaça barata (2026-12-06)
+
+Ele pediu: "commit e push / segue b1". A B1 do plano: as carcaças baratas, o maior custo da prova de carga (§83).
+
+### 84.1 A carcaça antes
+
+- **Era o bicho inteiro:** a malha da carcaça é o bicho morto, de costas, com todas as peças juntas. Tinha de 6 a 11
+  mil faces (o corredor 8.384, a matriz 10.704), mais que o bicho vivo.
+- **E são muitas:** o jogo guarda até 1.500 no chão (elas viram biomassa, §10), e cada uma fazia sombra nas quatro
+  faixas do sol.
+- **A prova no Mac, separando a sombra:** das 1.500 carcaças (23,7 ms do quadro), 15 ms eram só a sombra delas. A
+  sombra dos vivos custava 4,7 ms.
+
+### 84.2 A carcaça nova
+
+- **A mesma carcaça, reduzida:** `tools/insetos.py` passa um Decimate (colapso) só na peça `carcaca`, na exportação,
+  até umas 750 faces (`CARCACA_FACES`). As peças do bicho vivo e o esqueleto não mudaram.
+- **O desenho segura:** o contorno, os espinhos e as placas ficam, só mais facetados. A foto compara as dez espécies,
+  antes atrás e a barata na frente: `tools/capturas/carcaca_barata.png` e, de perto, `carcaca_barata_perto.png`.
+- **O que não precisou:** o plano falava também em tirar a sombra das carcaças de longe e num teto de umas 400. A
+  medida mostrou que não precisa (abaixo): as 1.500 seguem, e a biomassa não muda. A sombra delas saiu depois, por
+  escolha dele (84.5).
+
+### 84.3 A medida
+
+| Onde | Vista | Antes | Com a carcaça barata |
+|---|---|---|---|
+| Mac (quadro) | robô | 37,7 ms (27 fps) | 16,9 ms (59 fps) |
+| Mac (quadro) | drone | 44,2 ms (23 fps) | 21,1 ms (47 fps) |
+| PC (GPU) | robô | 12,8 ms | 5,9 ms |
+| PC (GPU) | drone | 14,3 ms | 8,1 ms |
+
+- **No PC, as 1.500 carcaças custam agora 0,6 ms de GPU** (antes 8,1), e a sombra delas 0,6 ms. Os vivos custam 2,4
+  ms, dos quais 1,6 ms são a sombra. A sombra do sol inteira caiu de 8,2 para 2,6 ms.
+- **A GPU cabe na meta com folga** nas duas vistas (11,7 ms). Por isso a sombra só de perto para os vivos (uma
+  mudança no C++) ficou de fora: ganharia no máximo 1,6 ms.
+- **O que ainda segura o drone em 44 fps é a CPU:** a vista do drone tem 8.000 chamadas de desenho e 12 mil objetos,
+  e a CPU de desenho leva 5,3 ms. A GPU fica em 8 ms. Vale um item novo no bloco B (abaixo).
+- **Na vista do robô, o PC segura os 60 Hz** (16,75 ms, o teto da tela), com o pior 1% em 24 ms.
+
+### 84.4 A prova de carga, ajustada
+
+- **O veredito** dizia "não passou" sempre no PC: ele comparava o quadro com 11,7 ms, e lá o quadro fica preso nos
+  16,7 ms da tela. Agora cada vista dá três respostas: a GPU até 11,7 ms (no Mac, sem GPU medida, vale o quadro), o
+  quadro segurando os 60 Hz e o pior 1% até 33,4 ms (sem quadro perdido em dobro).
+- **A sombra por grupo:** a parte do desenho mede também o quadro sem a sombra das carcaças e sem a dos vivos.
+- **As levas das carcaças:** a 60 fps, quatro quadros não davam um passo do enxame, e parte da leva escapava viva (uma
+  rodada no Mac foi a 600 vivos em vez de 520). Agora a prova espera a fila do C++ soltar todos antes do estouro e
+  passa um último estouro em volta da base.
+- **Os testes no Mac:** VEICULOS, ANDADOR e JOGO OK. O C++ não mudou, então a .so do Linux segue a mesma.
+
+### 84.5 A sombra das carcaças
+
+- **A pergunta dele:** "e se simplesmente remover a sombra dos inimigos? o jogador quando esta com eles em vista vai
+  estar focado em atirar e lutar". A medida respondeu: no PC a sombra dos vivos custa 1,6 ms de GPU e a das carcaças
+  0,6 ms, e lá a GPU já está folgada (5,9 ms) com o quadro preso nos 60 Hz da tela. Na vista do drone, o que segura é
+  a CPU, e as sombras dos insetos são no máximo umas 480 das 8.000 chamadas.
+- **O que se perderia:** nas carcaças, quase nada (elas ficam deitadas, e a sombra some embaixo). Nos vivos, a
+  sombra é o que mostra a altura do zumbidor e do bombardeiro e onde o saltador vai cair.
+- **A escolha dele:** "só carcaça". A carcaça não faz mais sombra (`enxame_no.gd`, junto com a asa, que já não
+  fazia); os vivos seguem com sombra.
+- **No Mac:** a vista do robô foi de 16,5 para 14,6 ms (69 fps), e a do drone de 22,2 para 20,3 ms. Na foto da
+  prova, as carcaças seguem assentadas no chão.
+
+### 84.6 Falta
+
+- **Um item novo para o bloco B (B7 no plano):** as chamadas de desenho da vista do drone (8.000 e 12 mil objetos). Os
+  300 muros, as torres e os prédios são nós soltos, cada um com as suas malhas. A saída provável é desenhar os muros
+  num MultiMesh.
+- **Os picos:** o pior 1% da vista do robô no PC foi de 24 ms.
+- **O PC** está com a build da B1 sem a sombra das carcaças tirada (é só levar a próxima build).
+- **Commit e push** a pedido dele ("faz commit e push").
 

@@ -17,7 +17,9 @@
 # do enxame monta o bicho a cada quadro: o corpo, a cabeça que olha, as mandíbulas, o abdome que balança, as
 # patas por IK de dois ossos com os pés presos no chão, as foices e as asas. Os números do esqueleto (onde fica
 # cada junta, o comprimento de cada osso, onde o pé descansa) vão em `esqueletos.json`, na mesma pasta.
-# A carcaça é uma malha só por espécie, o bicho morto de patas encolhidas.
+# A carcaça é uma malha só por espécie, o bicho morto de patas encolhidas. Ela sai reduzida a umas
+# `CARCACA_FACES` faces (doc §84): o jogo junta até 1.500 no chão, e com a malha inteira (6 a 11 mil faces) elas
+# custavam 8 ms da GPU no PC.
 # Materiais por nome (o jogo troca pelos dele): quitina (a casca, com a cor nos vértices), brasa (as frestas e
 # os olhos acesos), asa (a membrana) e acido (o saco do cuspidor).
 import json
@@ -1593,6 +1595,20 @@ def folha():
 
 
 # ---------------------------------------------------------------- exportar
+CARCACA_FACES = 750
+
+
+def reduzir_carcaca(ob):
+    """A carcaça barata: o Decimate (colapso) até umas `CARCACA_FACES` faces, aplicado na exportação."""
+    faces = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    if faces <= CARCACA_FACES:
+        return
+    mod = ob.modifiers.new("barata", "DECIMATE")
+    mod.decimate_type = "COLLAPSE"
+    mod.ratio = CARCACA_FACES / faces
+    mod.use_collapse_triangulate = True
+
+
 def exportar():
     os.makedirs(SAIDA, exist_ok=True)
     tudo = construir(dict(ESPECIES, **ESTAGIO3))  # as dez, na ordem do C++ (doc §76)
@@ -1603,6 +1619,7 @@ def exportar():
             ob.location = (0, 0, 0)
             ob.name = ob.name.split("_", 1)[1]
             ob.select_set(True)
+        reduzir_carcaca(obs["carcaca"])
         bpy.context.view_layer.objects.active = next(iter(obs.values()))
         bpy.ops.export_scene.gltf(filepath=os.path.join(SAIDA, nome + ".glb"), export_format="GLB", use_selection=True,
                                   export_apply=True, export_vertex_color="ACTIVE", export_yup=True, export_image_format="NONE")
