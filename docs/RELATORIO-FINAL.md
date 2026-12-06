@@ -150,6 +150,7 @@ pede resposta está na §24.
 127. A K4: os insetos mudam com o estágio
 128. A K5: a morte mais cara no fim do jogo
 129. A folha da K6: o prédio das máquinas em três caminhos
+130. A folha da H9: a tropa e o robô em três caminhos
 
 ---
 
@@ -8147,3 +8148,31 @@ tem 4,3 × 3,3 m, o andador 5,5 × 5,3, o cerco 6,4 × 6,2 e o caça 6,0 × 6,7.
 
 Depois da escolha: o 3D no Blender, o lugar na base (onde o jogador põe, como os outros prédios, ou fixo ao lado do
 módulo, onde hoje ficam as vagas) e a passagem da compra, do conserto e da munição do `Hangar` para o prédio.
+
+## 130. A folha da H9: a tropa e o robô em três caminhos (2026-12-06)
+
+O plano: "A tropa e o robô com o tom do jogo", decisão dele ("os robos fofos destoa. vamos endurecer ou mudar o
+design dos robos pra acompanhar a ideia do jogo"). Ele já decidiu que a tropa troca de modelo aqui, com menos peças
+("talvez a gente mude e use robôs diferentes bem mais simples"), e que ela pode deixar de ser humanoide. A folha tem
+os três caminhos do plano: endurecer o que existe, um robô de serviço industrial e um robô militar da colônia.
+
+A folha é `tools/capturas/rascunho2d_tropa.png` (`python3 tools/rascunhos_tropa.py`, um arquivo novo que usa a
+folha e a pintura de `rascunhos_2d.py`). Cada fileira é um caminho, com os cinco da tropa (atirador, chama,
+antiaéreo, pesado e reparador) e o robô do jogador na mesma escala, de 1,1 a 1,5 m.
+
+| | T1 · Endurecer o que existe | T2 · Serviço industrial | T3 · Militar da colônia |
+|---|---|---|---|
+| Forma | os humanoides de hoje, cabeça de um sexto do corpo (era um terço), visor numa fenda | não é humanoide: uma caixa de carga em pernas de ave, com o módulo da função em cima | humanoide mais alto, cintura fina, pernas longas, capacete com visor em T |
+| Pintura | uma cor só, gasta (riscos, lascas, ferrugem escorrida); a função numa faixa e no número | amarelo de obra, listras, a placa pintada (A-07, C-12...) | cinza-ardósia, ombreiras e joelheiras laranja da unidade, o remendo da função na ombreira |
+| O reparador | amarelo, sem o rosa | branco, com o braço de solda em cima | cinza claro |
+| Peças por robô | as de hoje (53 a 60), ou umas 12 juntadas por junta | umas 8 (corpo, 2 × 3 da pata, módulo) | umas 12 (uma por junta, uma ou duas cores) |
+| Animação | a de hoje | nova e simples, de duas patas, como as das máquinas | a de hoje (o esqueleto é o mesmo) |
+| O robô do jogador | o mesmo, gasto, com a cabeça menor | humanoide, de capacete de obra com aba e listras no peito | o mesmo chassi, claro, com a faixa azul e a antena |
+
+- **O custo de hoje, para comparar** (§85): no PC, na vista do drone, os 16 da tropa custam 3,2 ms do quadro e
+  2.670 chamadas de desenho. O T2 corta a conta em uns seis; o T3 em uns quatro; o T1 só corta se as peças forem
+  juntadas por junta, que vale para qualquer um dos três.
+- **O que vem junto, pelo caminho escolhido:** as armas na mão da tropa (H4), o robô sentado dentro da máquina
+  (H8) e o voo do robô, que fica no pulo e num planar curto (o caça vira o jeito de voar).
+- **O T2 lê melhor de cima:** a 40 m, na vista do drone, uma caixa amarela com o módulo da função em cima se
+  distingue de um humanoide; os cinco tipos se separam pelo módulo, não pela cor.

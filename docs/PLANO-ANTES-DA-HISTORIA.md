@@ -479,6 +479,9 @@ final, prioridade nas tarefas que voce pode fazer sem mim."
     - No desenho mais maduro, o robô perde o voo ou fica com um voo curto (o pulo, um planar), e o caça vira o jeito
       de voar.
     - Conferir antes o que depende do voo: o zumbidor, os lugares nas serras e os muros.
+  - **A folha (relatório §130):** `tools/capturas/rascunho2d_tropa.png`, com os cinco da tropa e o robô em três
+    caminhos: endurecer o que existe (T1), andarilhos industriais de duas patas (T2, umas 8 peças) e a infantaria da
+    colônia (T3, umas 12 peças). Espera a escolha dele.
 - **B6. Mais insetos, com medida.** Decisão dele. Alta, M.
   - Com o número da A2 e as carcaças da B1, subir os tetos e engrossar primeiro os pequenos (rastejador e saltador),
     que são baratos de desenhar. Medir de novo no PC a cada subida, com a meta de 60 fps e 30% de folga.
