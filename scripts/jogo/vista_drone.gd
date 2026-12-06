@@ -98,6 +98,7 @@ var _aneis: Array[MeshInstance3D] = []  # a rede: um por nó
 var _mat_rede: StandardMaterial3D
 var _mat_rede_plano: StandardMaterial3D
 var _painel: PainelDrone
+var mapa: TelaMapa  # a tela do mapa do planeta, por cima da visão (doc §108)
 
 
 func _ready() -> void:
@@ -130,6 +131,10 @@ func montar_painel(camada: CanvasLayer) -> void:
 	_painel.vista = self
 	_painel.visible = false
 	camada.add_child(_painel)
+	mapa = TelaMapa.new()
+	mapa.name = "Mapa"
+	mapa.jogo = jogo as Jogo
+	camada.add_child(mapa)
 	# as miniaturas das cartas, com a poeira deste planeta
 	Miniaturas.texturas.clear()
 	var mini := Miniaturas.new()
@@ -207,6 +212,7 @@ func fechar() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	visible = false
 	_painel.visible = false
+	mapa.fechar()
 	for f in _fantasmas:
 		f.visible = false
 	for a in _aneis:
@@ -252,6 +258,9 @@ func _process(delta: float) -> void:
 	for f in flutuantes:
 		f["t"] = float(f["t"]) + d
 	flutuantes = flutuantes.filter(func(f: Dictionary) -> bool: return float(f["t"]) < 1.8)
+	_painel.visible = not mapa.aberto
+	if mapa.aberto:
+		return  # com o mapa aberto, a visão fica parada embaixo dele (doc §108)
 	_mover(d)
 	sobre_cartas = usando_mouse and DisplayServer.get_name() != "headless" and _painel.carta_em(get_viewport().get_mouse_position()) >= 0
 	if not sobre_cartas:
@@ -606,6 +615,10 @@ func avisar(texto: String) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if not ativa:
 		return
+	if mapa.aberto:
+		_entrada_mapa(ev)
+		get_viewport().set_input_as_handled()
+		return
 	if ev.is_action_pressed("drone") or ev.is_action_pressed("menu"):
 		fechar()
 		get_viewport().set_input_as_handled()
@@ -658,6 +671,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 					girado = not girado
 			JOY_BUTTON_X:
 				_alternar_reciclar()
+			JOY_BUTTON_RIGHT_STICK:
+				abrir_mapa()
 			JOY_BUTTON_LEFT_SHOULDER:
 				_escolher(escolha - 1)
 			JOY_BUTTON_RIGHT_SHOULDER:
@@ -714,6 +729,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_alternar_reciclar()
 			KEY_F:
 				_consertar()
+			KEY_K:
+				abrir_mapa()
 			KEY_H:
 				_antecipar()
 			KEY_C:
@@ -899,6 +916,46 @@ func _consertar() -> void:
 		avisar("o drone saiu consertando (uns %d de metal)" % falta)
 
 
+## Abre a tela do mapa do planeta por cima da visão (doc §108, a G8): K, ou R3 no controle.
+func abrir_mapa() -> void:
+	muro_de = Vector2i(-1, -1)
+	recicla_de = Vector2i(-1, -1)
+	mapa.abrir()
+
+
+## Com o mapa aberto, ele fica com a entrada toda: o clique (ou ✕) marca, o botão direito (ou □) tira a marca, K,
+## Esc, ○ ou R3 voltam à visão do drone e M (ou Create) volta direto ao robô.
+func _entrada_mapa(ev: InputEvent) -> void:
+	if ev.is_action_pressed("drone"):
+		fechar()
+		return
+	if ev.is_action_pressed("menu"):
+		mapa.fechar()
+		return
+	var mb := ev as InputEventMouseButton
+	if mb:
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			mapa.usando_mouse = true
+			mapa.marcar()
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+			mapa.tirar_marca()
+		return
+	var jb := ev as InputEventJoypadButton
+	if jb:
+		if jb.pressed:
+			match jb.button_index:
+				JOY_BUTTON_A:
+					mapa.marcar()
+				JOY_BUTTON_X:
+					mapa.tirar_marca()
+				JOY_BUTTON_B, JOY_BUTTON_RIGHT_STICK:
+					mapa.fechar()
+		return
+	var k := ev as InputEventKey
+	if k and k.pressed and not k.echo and k.physical_keycode == KEY_K:
+		mapa.fechar()
+
+
 func _antecipar() -> void:
 	if partida.fase == Partida.Fase.CALMA:
 		partida.antecipar()
@@ -1077,7 +1134,7 @@ class PainelDrone:
 		var linhas_d := _quebrar(dicas, size.x - 2.0 * DICAS_MARGEM, tam_d)
 		# a faixa escura atrás do título e das dicas (doc §107, a G10): antes as barras de vida dos prédios cruzavam o texto
 		# (só da largura do texto: mais larga, ela cobria a coluna da esquerda da tela do jogo)
-		var titulo_d := "VISÃO DO DRONE · %s · %s volta para o robô" % [ritmo, volta]
+		var titulo_d := "VISÃO DO DRONE · %s · %s volta para o robô · %s abre o mapa" % [ritmo, volta, "R3" if Botoes.controle else "K"]
 		var larg_d := _fonte.get_string_size(titulo_d, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(17)).x
 		for linha in linhas_d:
 			larg_d = maxf(larg_d, _fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, mini(tam_d, _cabe(linha, 14))).x)

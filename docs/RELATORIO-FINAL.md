@@ -128,6 +128,7 @@ pede resposta está na §24.
 105. A G7: a tela da antena no molde da Fábrica
 106. A G9: os feixes azuis dos lugares só de perto ou com o escâner
 107. A G10: a faixa do título do drone e o inseto colado na câmera
+108. A G8: o mapa do planeta
 
 ---
 
@@ -7437,3 +7438,38 @@ do drone, e um inseto colado na câmera tapava a tela.
 
 - **O `--foto-etapa2`** (`etapa2_drone`): o título e as dicas sobre a faixa.
 - **O `--teste-jogo`** passou com os shaders novos.
+
+## 108. A G8: o mapa do planeta (2026-12-06)
+
+O plano: "Um mapa do planeta, aberto de dentro do drone. Só o que o robô já viu: as jazidas com o teor, os ninhos,
+os lugares, o posto e o lado das últimas hordas. Dá para marcar um ponto, que aparece na bússola."
+
+- **O que o robô viu** (`MapaPlaneta`, em `scripts/jogo/mapa_planeta.gd`): uma grade de 64 por 64 células de 32 m
+  (os 2 km do mundo). A cada meio segundo o jogo marca as células a até 150 m do robô, ou da máquina que ele pilota
+  (`Jogo._ver_mapa`). Guarda também as três últimas hordas (o ângulo de onde vieram, `Partida.lado`) e a marca do
+  jogador. Vai no retrato da calma e no save (a grade comprimida em base64, uns poucos KB).
+- **A tela** (`TelaMapa`, em `scripts/jogo/tela_mapa.gd`), por cima da visão do drone: **K** no teclado, **R3** no
+  controle. O título da visão do drone diz isso.
+  - o planeta em círculo, com a serra e o anel do território; o que o robô não viu fica sob a névoa escura;
+  - o norte em cima, como na bússola;
+  - as jazidas com o ícone do metal e o teor ("×1,8") quando rendem mais; as vazias apagadas;
+  - os lugares de pesquisa (os estudados apagados), os ninhos (os destruídos com um X), os postos avançados e o
+    módulo;
+  - as três últimas hordas como setas na borda, a mais nova mais forte, com "última horda";
+  - o robô como uma seta para onde a câmera dele olha;
+  - o cursor (o mouse, ou o analógico) com a distância até o robô e o que está embaixo ("jazida: 4.200 de metal ·
+    rende ×1,8", "um ninho", "não visto");
+  - a legenda à direita e os botões embaixo.
+- **A marca:** o clique (ou ✕) marca o ponto do cursor; o botão direito (ou □) tira. A bússola mostra a marca como
+  um pino amarelo com a distância, ou a seta na ponta quando ela está fora dos 120°. Chegando a 10 m dela, a marca
+  sai sozinha, com o aviso "chegou à marca".
+- **Os botões com o mapa aberto:** K, Esc, ○ ou R3 voltam à visão do drone; M (ou Create) volta direto ao robô. A
+  visão do drone fica parada embaixo e as cartas somem.
+
+### 108.1 Os testes e as fotos
+
+- **O `--teste-etapa2`:** o mapa vê 150 m e não 400 m; guarda só as 3 últimas hordas; o retrato volta igual (a
+  grade, a marca e as hordas); o jogo pôs o lugar do robô no mapa; a tela abre pelo drone e marca o ponto do
+  cursor; fechar o drone fecha o mapa; a marca sai com o robô em cima.
+- **A foto `etapa2_mapa`:** um passeio em espiral, três hordas e a marca, com o cursor numa jazida. As fotos
+  seguintes do `--foto-etapa2` mostram o pino da marca na bússola.

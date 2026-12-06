@@ -787,6 +787,17 @@ func _bussola(partida: Partida) -> void:
 			x_perto = pl.x
 	if perto < INF:
 		_texto(Vector2(x_perto + 8.0, ym - 2.0), "%d m" % roundi(perto), 11, Color(AZUL, 0.95))
+	# a marca do mapa (doc §108, a G8): o pino amarelo com a distância; fora dos 120°, a seta na ponta
+	var mapa: MapaPlaneta = j.mapa_planeta
+	if mapa and mapa.marca.is_finite():
+		var off_m := _rumo_de(mapa.marca, eu, rumo)
+		if absf(off_m) > BUSSOLA_MEIA:
+			_seta_da_ponta(cx, ym, signf(off_m), TelaMapa.MARCA)
+		else:
+			var pm := Vector2(cx + off_m * escala, ym + 8.0)
+			TelaMapa.desenhar_pino(self, pm, TelaMapa.MARCA)
+			var dm := Vector2(mapa.marca.x - eu.x, mapa.marca.z - eu.z).length()
+			_texto(Vector2(pm.x + 9.0, ym - 2.0), "%d m" % roundi(dm), 11, Color(TelaMapa.MARCA, 0.95))
 	# os coletores apanhando
 	var base: Base = j.base
 	if base:

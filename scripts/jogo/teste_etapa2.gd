@@ -114,6 +114,7 @@ func rodar(jogo: Jogo) -> void:
 	await _ordens()
 	_renda()
 	_alertas()
+	_mapa()
 	_feixes()
 	await _energia()
 	await _conserto_drone()
@@ -442,6 +443,39 @@ func _feixes() -> void:
 	l["realce_ate"] = -1.0
 	_ok(not pl.realcado(l), "o realce não acabou")
 	print("  feixes: apagado a 400 m, aceso com o escâner, apagado no lugar lido")
+
+
+## A G8 (doc §108): o mapa guarda o que o robô viu, as últimas hordas e a marca; a tela abre pelo drone e marca o
+## ponto do cursor; chegando à marca, ela sai.
+func _mapa() -> void:
+	var m := MapaPlaneta.new()
+	m.ver(Vector3.ZERO)
+	_ok(m.viu(Vector3(100, 0, 0)) and not m.viu(Vector3(400, 0, 0)), "o mapa não ficou só com o que está a 150 m")
+	for a: float in [0.1, 0.2, 0.3, 0.4]:
+		m.horda(a)
+	_ok(m.hordas.size() == MapaPlaneta.HORDAS and is_equal_approx(m.hordas[0], 0.2), "o mapa não ficou só com as 3 últimas hordas")
+	m.marca = Vector3(300, 0, -200)
+	var r: Dictionary = JSON.parse_string(JSON.stringify(m.retrato()))
+	var n := MapaPlaneta.new()
+	n.restaurar(r)
+	_ok(n.visto == m.visto and n.vistas == m.vistas, "o retrato do mapa não guardou o visto")
+	_ok(n.marca.is_equal_approx(Vector3(300, 0, -200)) and n.hordas.size() == 3, "o retrato do mapa não guardou a marca e as hordas")
+	_ok(j.mapa_planeta.viu(j.armadura.global_position), "o jogo não pôs no mapa o lugar do robô")
+	# a tela, pelo drone
+	var d := j.drone
+	d.abrir()
+	d.abrir_mapa()
+	_ok(d.mapa.aberto and d.mapa.visible, "a tela do mapa não abriu")
+	d.mapa.cursor = Vector3(60, 0, 40)
+	d.mapa.marcar()
+	_ok(j.mapa_planeta.marca.is_equal_approx(Vector3(60, 0, 40)), "o mapa não marcou o ponto do cursor")
+	d.fechar()
+	_ok(not d.mapa.aberto, "fechar o drone não fechou o mapa")
+	# chegar perto da marca tira ela
+	j.mapa_planeta.marca = j.armadura.global_position + Vector3(3, 0, 0)
+	j._ver_mapa()
+	_ok(not j.mapa_planeta.marca.is_finite(), "a marca não saiu com o robô em cima dela")
+	print("  mapa: 150 m em volta do robô, 3 hordas, retrato, marca pela tela e tirada na chegada")
 
 
 ## A G3 (doc §102): o módulo apanhando e a rede curta entram no trilho com o som; saem quando a causa acaba; o
@@ -1178,6 +1212,21 @@ func fotografar(jogo: Jogo) -> void:
 	for i in 40:
 		await get_tree().process_frame
 	await j.foto("etapa2_drone")
+	# o mapa do planeta (doc §108): um passeio do robô em espiral, três hordas e a marca (que fica na bússola das
+	# fotos seguintes)
+	for k in 24:
+		var a := k * 0.4
+		j.mapa_planeta.ver(Vector3(cos(a), 0.0, sin(a)) * (60.0 + k * 9.0))
+	for a: float in [0.6, 2.4, -1.2]:
+		j.mapa_planeta.horda(a)
+	j.mapa_planeta.marca = Vector3(140, 0, -90)
+	j.drone.abrir_mapa()
+	j.drone.mapa.usando_mouse = false
+	j.drone.mapa.cursor = j.base.jazidas[0]["pos"] as Vector3
+	for i in 10:
+		await get_tree().process_frame
+	await j.foto("etapa2_mapa")
+	j.drone.mapa.fechar()
 	j.drone.fechar()
 	Engine.time_scale = 1.0
 

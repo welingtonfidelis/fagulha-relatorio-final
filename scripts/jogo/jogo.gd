@@ -78,6 +78,7 @@ var _ordens_t := 0.0
 var alertas := Alertas.new()  # o trilho de alertas (doc §102)
 var _alertas_t := 0.0
 var renda := Renda.new()  # o que entrou no último minuto, para a tela (doc §101)
+var mapa_planeta := MapaPlaneta.new()  # o que o robô já viu, a marca e as últimas hordas (doc §108)
 var dicas := Dicas.new()  # as dicas da primeira vez e as espécies novas (doc §98)
 var pergunta_conserto := 0.0  # s que faltam da pergunta "mandar o drone consertar?" depois da horda (doc §51)
 var vida := Num.ROBO_VIDA
@@ -579,6 +580,7 @@ func _process(delta: float) -> void:
 		if ordens.conferir(base, partida, 0.5) and not ordens.escondida and not _sem_janela:
 			_tocar_ordem()
 		_conferir_dicas()
+		_ver_mapa()
 	if pergunta_conserto > 0.0:
 		pergunta_conserto -= delta / maxf(Engine.time_scale, 0.01)
 		if base.consertando or base.custo_conserto() <= 0 or drone.ativa:
@@ -591,6 +593,17 @@ func _process(delta: float) -> void:
 	if partida.fase == Partida.Fase.AVISO and not _sirene_meio and partida.tempo <= partida.aviso_total() * 0.4:
 		_sirene_meio = true
 		_tocar_sirene()
+
+
+## O mapa do planeta (doc §108, a G8): a cada meio segundo, o que está em volta do robô (ou da máquina que ele
+## pilota) entra nele; chegando à marca, ela sai do mapa e da bússola.
+func _ver_mapa() -> void:
+	var p: Pilotagem = pilotada()
+	var onde := p.andador.global_position if p else armadura.global_position
+	mapa_planeta.ver(onde)
+	if mapa_planeta.marca.is_finite() and Vector2(mapa_planeta.marca.x - onde.x, mapa_planeta.marca.z - onde.z).length() < MapaPlaneta.MARCA_CHEGOU:
+		mapa_planeta.marca = Vector3.INF
+		hud_jogo.noticia("chegou à marca", "ela saiu do mapa e da bússola")
 
 
 ## As mordidas tiram vida do robô; depois de `SARA_ESPERA` sem mordida, ele sara devagar. Sem vida, cai: o
@@ -754,6 +767,7 @@ func _ao_mudar(fase: int) -> void:
 				for c in base.coletores_fora():
 					c.recolher()
 		Partida.Fase.HORDA:
+			mapa_planeta.horda(partida.lado)  # o lado de onde ela veio fica no mapa (doc §108)
 			for c in base.coletores_fora():
 				c.recolher()
 			# cada espécie nova se apresenta na chegada (doc §98, a F3)
@@ -852,7 +866,8 @@ func _tirar_retrato() -> Dictionary:
 	for m in maquinas():
 		maqs[m.tipo] = m.retrato()
 	return {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato(),
-		"ninhos": ninhos.retrato(), "tropa": tropa.retrato(), "maquinas": maqs, "ordens": ordens.retrato(), "dicas": dicas.retrato()}
+		"ninhos": ninhos.retrato(), "tropa": tropa.retrato(), "maquinas": maqs, "ordens": ordens.retrato(), "dicas": dicas.retrato(),
+		"mapa": mapa_planeta.retrato()}
 
 
 ## Grava a partida como está agora (doc §89): só na calma e com o save ligado. As obras pela metade voltam a ser
@@ -901,6 +916,7 @@ func _restaurar(r: Dictionary) -> void:
 	dicas.restaurar(r.get("dicas", []))
 	renda.zerar()
 	alertas.zerar()
+	mapa_planeta.restaurar(r.get("mapa", {}))
 	# as máquinas antes da partida: a calma que ela chama tira o retrato de novo, com elas já como eram
 	restaurar_maquinas(r.get("maquinas", {}))
 	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)
