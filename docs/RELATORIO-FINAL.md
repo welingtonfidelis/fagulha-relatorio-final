@@ -129,6 +129,7 @@ pede resposta está na §24.
 106. A G9: os feixes azuis dos lugares só de perto ou com o escâner
 107. A G10: a faixa do título do drone e o inseto colado na câmera
 108. A G8: o mapa do planeta
+109. A H1: a cor dos insetos na partida
 
 ---
 
@@ -7473,3 +7474,29 @@ os lugares, o posto e o lado das últimas hordas. Dá para marcar um ponto, que 
   cursor; fechar o drone fecha o mapa; a marca sai com o robô em cima.
 - **A foto `etapa2_mapa`:** um passeio em espiral, três hordas e a marca, com o cursor numa jazida. As fotos
   seguintes do `--foto-etapa2` mostram o pino da marca na bússola.
+
+## 109. A H1: a cor dos insetos na partida (2026-12-06)
+
+O plano: "Nas folhas do Blender eles têm placas ocre e detalhe. No jogo, a horda é uma massa preta. Palpite: o
+shader converte a cor para linear uma segunda vez. Testar uma peça com e sem a conversão, lado a lado. Depois, um
+piso de cor e uma luz de contorno na cor da espécie, que cresce com a distância."
+
+- **O palpite estava certo.** O `tools/insetos.py` grava a cor de cada canto elevada a 2,2 (linear), o glTF guarda
+  linear e o importador do Godot não converte. Conferido nos dois lados: o `COLOR_0` do `corredor.glb` (a média do
+  abdome 0,129 / 0,068 / 0,027) e a malha importada no Godot (0,127 / 0,065 / 0,025, só arredondada a 8 bits) são
+  iguais. O `inseto_corpo.gdshader` dizia "a cor dos vértices chega em sRGB" e convertia de novo para linear: o ocre
+  (0,18 linear) virava 0,03, quase preto.
+- **O conserto:** o shader usa a cor como chega. Mais nada muda (o tom de cada bicho, a elite, o clearcoat).
+- **O piso de cor:** nenhuma parte da casca fica abaixo de 0,028 / 0,018 / 0,011 (linear), nem a junta mais funda.
+- **A luz de contorno:** de 18 a 70 m da câmera o `RIM` sobe de 0,25 para 0,65 e puxa mais para a cor da casca
+  (`RIM_TINT` de 0,6 para 0,9). De cima, longe, o bicho se separa do chão.
+- **Os outros shaders com cor de vértice** (`chapa`, `ninho`, `rocha_jazida`, o chão da descida) recebem cor em
+  sRGB (feita no GDScript, ou exportada sem o 2,2) e seguem convertendo; só os insetos tinham a conta dobrada.
+
+### 109.1 As fotos, antes e depois
+
+- **`cerco_6_ancorado`** (os corredores em volta do cerco, de perto): antes (`h1_antes_cerco_6_ancorado.png`) uma
+  massa marrom-escura quase preta; depois, as pernas com o degradê do marrom ao escuro, as placas ocre do dorso e
+  os espinhos claros, como na folha `insetos_folha.png`.
+- **As do `--foto-estagio3`:** a matriz com as pernas marrons, a cabeça ocre e o saco aceso, como na folha; o
+  voador ao longe se separa do céu pelo contorno. Na `jogo_horda` a horda ainda não estava no quadro.

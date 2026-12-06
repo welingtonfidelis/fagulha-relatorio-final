@@ -284,6 +284,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - Nas folhas do Blender eles têm placas ocre e detalhe. No jogo, a horda é uma massa preta. Palpite: o shader
     converte a cor para linear uma segunda vez. Testar uma peça com e sem a conversão, lado a lado.
   - Depois, um piso de cor e uma luz de contorno na cor da espécie, que cresce com a distância.
+  - **Feito (relatório §109):** o palpite estava certo (a cor já chega linear); o shader usa a cor como chega, com
+    um piso de cor e o contorno que cresce de 18 a 70 m.
 - **H2. A resposta de acerto.** Avaliação 3.3. Alta, M.
   - Faísca na cor do sangue da espécie e um tranco curto no corpo, pelo dano. Na frente do couraçado, faísca de
     metal e ricochete, para ensinar a atirar nas costas.

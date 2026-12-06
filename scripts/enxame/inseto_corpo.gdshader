@@ -12,6 +12,9 @@ uniform vec3 brasa : source_color = vec3(1.0, 0.36, 0.06);
 uniform vec3 acido : source_color = vec3(0.35, 1.0, 0.15);
 uniform vec3 roxo : source_color = vec3(0.78, 0.3, 1.0);
 
+const vec3 PISO = vec3(0.028, 0.018, 0.011);  // a cor mais escura da casca, linear (doc §109)
+const vec2 CONTORNO = vec2(18.0, 70.0);  // m da câmera em que a luz de contorno começa a crescer e fica inteira
+
 varying float v_golpe;
 varying float v_morto;
 varying float v_tom;
@@ -36,9 +39,11 @@ void fragment() {
 	// cada bicho com um tom um pouco diferente, para a massa não parecer carimbada
 	float t = v_tom - 0.5;
 	if (tipo == 0) {
-		// a cor dos vértices chega em sRGB (o importador converte a do Blender); o ALBEDO quer linear
+		// a cor dos vértices já chega linear (doc §109, a H1): o tools/insetos.py grava a cor elevada a 2,2, o glTF
+		// guarda linear e o importador do Godot não converte (conferido no .glb e na malha importada). Antes ela
+		// passava de sRGB para linear outra vez, e a casca ocre da folha do Blender virava uma massa preta no jogo.
 		vec3 c = clamp(COLOR.rgb, 0.0, 1.0);
-		c = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+		c = max(c, PISO);  // nem a junta mais funda fica preto puro
 		c *= 1.0 + t * 0.35;
 		c = mix(c, c.gbr, abs(t) * 0.08);
 		c = mix(c, c * vec3(0.7, 0.36, 0.46), v_elite);
@@ -47,8 +52,10 @@ void fragment() {
 		SPECULAR = 0.55;
 		CLEARCOAT = 0.45;
 		CLEARCOAT_ROUGHNESS = 0.22;
-		RIM = 0.25;
-		RIM_TINT = 0.6;
+		// de longe, a luz de contorno cresce na cor da casca (doc §109): a 60 m de cima o bicho ainda se separa do chão
+		float longe = smoothstep(CONTORNO.x, CONTORNO.y, length(VERTEX));
+		RIM = mix(0.25, 0.65, longe);
+		RIM_TINT = mix(0.6, 0.9, longe);
 		if (v_elite > 0.5) {
 			RIM = 0.45;
 			EMISSION = roxo * 0.012;  // um fio de roxo na casca escura: de longe a massa se lê; de perto, as frestas
