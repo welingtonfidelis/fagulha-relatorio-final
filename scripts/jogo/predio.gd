@@ -67,6 +67,8 @@ var _fumaca_ext: CPUParticles3D
 var _estoque_visto := -1
 var _farol: OmniLight3D
 var garagem := 0.0  # a porta da garagem dos coletores (doc §39): 0 fechada, 1 aberta
+var garagem_de: Coletor  # o módulo e o posto (doc §72): quem está passando pela porta da garagem, um de cada vez
+var tremonha_de: Coletor  # e quem está de ré na tremonha, despejando
 var _porta_garagem: Node3D
 var _luz_garagem: StandardMaterial3D
 var _brilho_garagem: OmniLight3D
@@ -140,6 +142,8 @@ func montar(tipo_: String, cel_: Vector2i, tam_: Vector2i, base_: Base, pronto_j
 			_forja()
 		"fabrica":
 			_fabrica()
+		"posto":
+			_posto()
 	_juntar_pecas()
 	if int(d.get("energia", 0)) < 0:
 		_sem_energia = OmniLight3D.new()
@@ -274,6 +278,11 @@ func _process(delta: float) -> void:
 		"modulo":
 			_farol.light_energy = 2.0 if fmod(_t, 1.6) < 0.2 else 0.0
 			_garagem_e_tremonha(delta)
+		"posto":
+			_farol.light_energy = 1.6 if fmod(_t + 0.8, 1.6) < 0.2 else 0.0
+			_garagem_e_tremonha(delta)
+			# o relé: a luz do prato pisca azul ligado à rede do módulo
+			_lampada.emission_energy_multiplier = 2.5 if fmod(_t, 0.9) < 0.12 else 0.6
 
 
 ## Quanto falta de vida, em metal, para o drone consertar.
@@ -461,7 +470,7 @@ func _extrair(delta: float) -> void:
 	var trabalha := estoque > 0 and not cheio and fator > 0.0
 	if trabalha:
 		var antes := floori(deposito)
-		deposito = minf(Num.EXTRATOR_DEPOSITO, deposito + Num.EXTRATOR_RITMO * fator * delta)
+		deposito = minf(Num.EXTRATOR_DEPOSITO, deposito + Num.EXTRATOR_RITMO * float(jazida.get("teor", 1.0)) * fator * delta)
 		jazida["estoque"] = maxi(0, estoque - (floori(deposito) - antes))
 		_broca.rotation.y += delta * 7.0 * fator
 		_ciclo = fmod(_ciclo + delta * fator / 16.0, 1.0)
@@ -710,29 +719,28 @@ func _modulo() -> void:
 ## A garagem dos coletores (doc §39), colada no lado oeste do módulo (a soleira em `Base.garagem_porta`): o escuro
 ## lá dentro, os batentes, a caixa da porta de enrolar em cima com a faixa laranja, a lâmpada, a luz que acende
 ## lá dentro com a porta aberta e a soleira listrada no chão. O coletor entra no escuro e some.
-func _garagem_coletores(escuro: Material, cinza: Material, branco: Material, laranja: Material) -> void:
-	var gz := 1.0
+func _garagem_coletores(escuro: Material, cinza: Material, branco: Material, laranja: Material, dx := 0.0, gz := 1.0) -> void:
 	var breu := _mat(Color(0.025, 0.025, 0.03), 0.0, 1.0, Color(0.035, 0.022, 0.01))
-	_solido(_peca(_caixa(Vector3(1.15, 1.5, 1.52), 0.02), breu, Vector3(-3.43, 0.72, gz)))
+	_solido(_peca(_caixa(Vector3(1.15, 1.5, 1.52), 0.02), breu, Vector3(-3.43 + dx, 0.72, gz)))
 	for s in [-1.0, 1.0]:
-		_solido(_peca(_caixa(Vector3(0.36, 1.62, 0.24), 0.04), escuro, Vector3(-4.02, 0.8, gz + s * 0.87)))
-	_solido(_peca(_caixa(Vector3(0.44, 0.38, 2.0), 0.05), cinza, Vector3(-4.0, 1.69, gz)))
-	_peca(_caixa(Vector3(0.02, 0.09, 1.72), 0.0), laranja, Vector3(-4.225, 1.69, gz))
-	_solido(_peca(_caixa(Vector3(0.9, 0.12, 2.12), 0.03), branco, Vector3(-3.6, 1.93, gz)))
-	_peca(_caixa(Vector3(0.75, 0.05, 1.5), 0.02), _mat_listras(), Vector3(-4.5, 0.04, gz))
+		_solido(_peca(_caixa(Vector3(0.36, 1.62, 0.24), 0.04), escuro, Vector3(-4.02 + dx, 0.8, gz + s * 0.87)))
+	_solido(_peca(_caixa(Vector3(0.44, 0.38, 2.0), 0.05), cinza, Vector3(-4.0 + dx, 1.69, gz)))
+	_peca(_caixa(Vector3(0.02, 0.09, 1.72), 0.0), laranja, Vector3(-4.225 + dx, 1.69, gz))
+	_solido(_peca(_caixa(Vector3(0.9, 0.12, 2.12), 0.03), branco, Vector3(-3.6 + dx, 1.93, gz)))
+	_peca(_caixa(Vector3(0.75, 0.05, 1.5), 0.02), _mat_listras(), Vector3(-4.5 + dx, 0.04, gz))
 	_porta_garagem = Node3D.new()
-	_porta_garagem.position = Vector3(-4.06, 1.5, gz)
+	_porta_garagem.position = Vector3(-4.06 + dx, 1.5, gz)
 	_visual.add_child(_porta_garagem)
 	var ripa := _caixa(Vector3(0.05, 0.155, 1.48), 0.015)
 	for k in 10:
 		_peca(ripa, cinza, Vector3(0, -0.075 - k * 0.15, 0), _porta_garagem)
 	_peca(_caixa(Vector3(0.07, 0.06, 1.5), 0.01), escuro, Vector3(0, -1.48, 0), _porta_garagem)  # a barra de baixo
-	_luz_garagem = _luzinha(Vector3(-4.24, 1.69, gz - 0.72), Color(0.3, 1.0, 0.45), 0.12)
+	_luz_garagem = _luzinha(Vector3(-4.24 + dx, 1.69, gz - 0.72), Color(0.3, 1.0, 0.45), 0.12)
 	_brilho_garagem = OmniLight3D.new()
 	_brilho_garagem.light_color = Color(1.0, 0.68, 0.35)
 	_brilho_garagem.omni_range = 4.5
 	_brilho_garagem.light_energy = 0.0
-	_brilho_garagem.position = Vector3(-4.6, 1.3, gz)
+	_brilho_garagem.position = Vector3(-4.6 + dx, 1.3, gz)
 	_visual.add_child(_brilho_garagem)
 
 
@@ -762,9 +770,8 @@ func _plataforma_drone(escuro: Material, cinza: Material, laranja: Material) -> 
 		_luzinha(POUSO + Vector3(sin(a) * 0.78, 0.08, cos(a) * 0.78), Color(0.4, 0.85, 1.0), 0.08)
 
 
-func _tremonha(escuro: Material, cinza: Material) -> void:
-	var tz := 1.0
-	var tx := 4.5
+func _tremonha(escuro: Material, cinza: Material, dx := 0.0, tz := 1.0) -> void:
+	var tx := 4.5 + dx
 	_solido(_peca(_caixa(Vector3(0.5, 0.18, 0.5), 0.03), escuro, Vector3(tx, 0.07, tz)))
 	var funil := CylinderMesh.new()
 	funil.top_radius = 0.45 * sqrt(2.0)
@@ -784,8 +791,8 @@ func _tremonha(escuro: Material, cinza: Material) -> void:
 		var a := k * PI * 0.5
 		var borda := _peca(_caixa(Vector3(0.96, 0.05, 0.05), 0.01), listras, Vector3(tx, 0.585, tz) + Vector3(sin(a), 0, cos(a)) * 0.455)
 		borda.rotation.y = a
-	_solido(_peca(_caixa(Vector3(0.7, 0.34, 0.4), 0.04), cinza, Vector3(3.85, 0.25, tz)))  # a caixa da esteira
-	_cano(Vector3(tx - 0.1, 0.2, tz), Vector3(3.6, 0.32, tz), 0.1, escuro)
+	_solido(_peca(_caixa(Vector3(0.7, 0.34, 0.4), 0.04), cinza, Vector3(3.85 + dx, 0.25, tz)))  # a caixa da esteira
+	_cano(Vector3(tx - 0.1, 0.2, tz), Vector3(3.6 + dx, 0.32, tz), 0.1, escuro)
 	_cano(Vector3(tx - 0.12, 0.0, tz - 0.66), Vector3(tx - 0.12, 1.15, tz - 0.66), 0.035, escuro)
 	_luz_tremonha = _luzinha(Vector3(tx - 0.12, 1.2, tz - 0.66), Color(0.3, 1.0, 0.45), 0.14)
 	_brilho_tremonha = OmniLight3D.new()
@@ -800,7 +807,7 @@ func _tremonha(escuro: Material, cinza: Material) -> void:
 ## laranja mexendo e fica laranja aberta. A da tremonha: verde livre, laranja com um coletor encostando, e acende
 ## a luz em cima dela no jorro (doc §39).
 func _garagem_e_tremonha(delta: float) -> void:
-	var quer := 0.0 if base.livre_garagem(null) else 1.0
+	var quer := 0.0 if base.livre_garagem(null, self) else 1.0
 	garagem = move_toward(garagem, quer, delta * 2.2)
 	_porta_garagem.scale.y = lerpf(1.0, 0.05, garagem)
 	var mexendo := garagem > 0.0 and garagem < 1.0
@@ -812,12 +819,119 @@ func _garagem_e_tremonha(delta: float) -> void:
 	_brilho_garagem.light_energy = 1.2 * garagem
 	var despeja := false
 	var cor_t := Color(0.3, 1.0, 0.45)
-	if not base.livre_tremonha(null):
-		despeja = base.tremonha_ocupante.despejando()
+	if not base.livre_tremonha(null, self):
+		despeja = tremonha_de.despejando()
 		cor_t = Color(1.0, 0.6, 0.1) if (not despeja or fmod(_t, 0.4) < 0.2) else Color(1.0, 0.85, 0.3)
 	_luz_tremonha.emission = cor_t
 	_luz_tremonha.albedo_color = cor_t
 	_brilho_tremonha.light_energy = move_toward(_brilho_tremonha.light_energy, 1.8 if despeja else 0.0, delta * 5.0)
+
+
+## O posto avançado (doc §72): uma base menor longe do módulo, no mesmo branco dele. A sapata de concreto com a borda
+## listrada; o casulo de oito lados com a faixa laranja, a faixa acesa e a cúpula; a garagem dos coletores a oeste e a
+## tremonha a leste (as mesmas do módulo, mais perto do meio); o mastro do relé com o prato virado para o módulo (a rede
+## sem cabo) e a luz vermelha no alto; o gerador de aletas atrás; a estante de munição na frente, com a lâmpada verde,
+## e o poste do holofote.
+func _posto() -> void:
+	var branco := _mat_corpo(BRANCO, 0.5, 0.38, 1.4)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.45, 0.0)
+	var cinza := _mat_corpo(CINZA, 0.6, 0.4, 0.0)
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	var laranja := _mat(Acabamento.LARANJA, 0.2, 0.5, Color(0.9, 0.35, 0.05))
+	var listras := _mat_listras()
+	_solido(_peca(_caixa(Vector3(5.7, 0.5, 5.7), 0.06), concreto, Vector3(0, -0.05, 0)))
+	for k in 4:
+		var a := k * PI * 0.5
+		var borda := _peca(_caixa(Vector3(5.5, 0.04, 0.16), 0.0), listras, Vector3(sin(a), 0, cos(a)) * 2.74 + Vector3(0, 0.215, 0))
+		borda.rotation.y = a
+	# o casulo
+	var oito := Vector3(0, PI / 8.0, 0)
+	_solido(_peca(_cilindro(1.95, 2.05, 0.45, 8), escuro, Vector3(0, 0.42, 0), null, oito))
+	_solido(_peca(_cilindro(1.72, 1.86, 2.3, 8), branco, Vector3(0, 1.78, 0), null, oito))
+	_peca(_cilindro(1.85, 1.85, 0.22, 8), laranja, Vector3(0, 1.05, 0), null, oito)
+	_peca(_cilindro(1.74, 1.74, 0.14, 8), Acabamento.luz(Color(0.45, 0.85, 1.0), 1.2, Color(0.05, 0.07, 0.09)), Vector3(0, 2.45, 0), null, oito)
+	_solido(_peca(_cilindro(1.5, 1.74, 0.36, 8), escuro, Vector3(0, 3.1, 0), null, oito))
+	var cupula := SphereMesh.new()
+	cupula.radius = 1.2
+	cupula.height = 0.9
+	cupula.is_hemisphere = true
+	_solido(_peca(cupula, branco, Vector3(0, 3.28, 0)))
+	_peca(_cilindro(0.45, 0.5, 0.16, 12), cinza, Vector3(0, 4.15, 0))
+	# a porta do robô, ao sul, com as luzinhas
+	_peca(_caixa(Vector3(1.1, 1.75, 0.2), 0.05), _mat(Color(0.12, 0.12, 0.14), 0.5, 0.4, Color(0.9, 0.5, 0.15) * 0.25), Vector3(0, 1.35, 1.66))
+	for sx in [-1.0, 1.0]:
+		_luzinha(Vector3(sx * 0.68, 2.05, 1.7), LAMPADA, 0.12)
+	# a garagem (oeste) dentro de um anexo, e a tremonha (leste) com a caixa da esteira até o casulo
+	_solido(_peca(_caixa(Vector3(1.5, 2.05, 2.3), 0.06), branco, Vector3(-2.18, 1.0, 0)))
+	_peca(_caixa(Vector3(1.56, 0.12, 2.36), 0.02), escuro, Vector3(-2.18, 2.06, 0))
+	_garagem_coletores(escuro, cinza, branco, laranja, 1.0, 0.0)
+	_solido(_peca(_caixa(Vector3(1.0, 0.55, 0.62), 0.04), escuro, Vector3(2.05, 0.45, 0)))
+	_tremonha(escuro, cinza, -1.0, 0.0)
+	# o mastro do relé, a nordeste, com o prato virado para o módulo e a luz vermelha
+	var pe := Vector3(1.95, 0.2, -1.95)
+	_solido(_peca(_cilindro(0.09, 0.16, 6.4, 8), escuro, pe + Vector3(0, 3.2, 0)))
+	for k in 3:
+		var a := k * TAU / 3.0 + 0.5
+		_viga(pe + Vector3(cos(a) * 0.75, 0.0, sin(a) * 0.75), pe + Vector3(0, 2.4, 0), 0.07, cinza)
+	var rele := Node3D.new()
+	rele.position = pe + Vector3(0, 5.6, 0)
+	var rumo := 0.8
+	if base and is_instance_valid(base.modulo) and base.modulo != self:
+		var para := base.modulo.global_position - global_position
+		rumo = atan2(para.x, para.z)
+	rele.rotation.y = rumo
+	_visual.add_child(rele)
+	var prato := SphereMesh.new()
+	prato.radius = 0.62
+	prato.height = 0.4
+	prato.is_hemisphere = true
+	var pr := _peca(prato, branco, Vector3(0, 0, 0.12), rele, Vector3(-PI * 0.5 - 0.15, 0, 0))
+	pr.scale = Vector3(1, 0.6, 1)
+	_peca(_cilindro(0.1, 0.1, 0.1, 10), escuro, Vector3(0, 0, 0.12), rele, Vector3(PI * 0.5, 0, 0))
+	var foco := Vector3(0, 0.08, 0.62)
+	_cano(Vector3(0, 0.0, 0.16), foco, 0.025, escuro, rele)
+	_lampada = _luzinha(foco, Color(0.4, 0.85, 1.0), 0.09, rele)
+	_luzinha(pe + Vector3(0, 6.48, 0), Color(1.0, 0.25, 0.15), 0.12)
+	_farol = OmniLight3D.new()
+	_farol.light_color = Color(1.0, 0.2, 0.1)
+	_farol.omni_range = 8.0
+	_farol.position = pe + Vector3(0, 6.55, 0)
+	_visual.add_child(_farol)
+	# o gerador de aletas, a noroeste (a energia própria do posto)
+	var g := Vector3(-1.75, 0.2, -2.05)
+	_solido(_peca(_cilindro(0.42, 0.46, 1.25, 12), escuro, g + Vector3(0, 0.62, 0)))
+	for k in 8:
+		var a := k * TAU / 8.0
+		var aleta := _peca(_caixa(Vector3(0.05, 1.0, 0.36), 0.01), cinza, g + Vector3(cos(a) * 0.55, 0.62, sin(a) * 0.55))
+		aleta.rotation.y = -a
+	_peca(_cilindro(0.47, 0.47, 0.1, 12), _mat(Color(0.9, 0.4, 0.1), 0.0, 0.5, Color(1.0, 0.45, 0.1) * 0.9), g + Vector3(0, 1.0, 0))
+	_peca(_cilindro(0.3, 0.42, 0.18, 12), escuro, g + Vector3(0, 1.32, 0))
+	_cano(g + Vector3(0.45, 0.35, 0.2), Vector3(-1.2, 0.5, -1.2), 0.07, escuro)
+	# a estante de munição, a sudeste da porta: as caixas com a faixa e a lâmpada verde de repor
+	var est := Vector3(1.75, 0.2, 1.95)
+	_solido(_peca(_caixa(Vector3(1.3, 0.08, 0.7), 0.01), cinza, est + Vector3(0, 0.62, 0)))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_peca(_caixa(Vector3(0.06, 1.3, 0.06), 0.0), escuro, est + Vector3(sx * 0.6, 0.65, sz * 0.3))
+	var oliva := _mat_corpo(Color(0.36, 0.38, 0.27), 0.2, 0.7, 0.0)
+	for k in 3:
+		var cx := est + Vector3(-0.42 + k * 0.42, 0.0, 0.0)
+		_solido(_peca(_caixa(Vector3(0.36, 0.42, 0.55), 0.03), oliva, cx + Vector3(0, 0.21, 0)))
+		_peca(_caixa(Vector3(0.37, 0.06, 0.56), 0.0), laranja, cx + Vector3(0, 0.3, 0))
+		_peca(_caixa(Vector3(0.32, 0.3, 0.5), 0.03), oliva, cx + Vector3(0, 0.84, 0))
+	_peca(_caixa(Vector3(1.34, 0.06, 0.74), 0.01), escuro, est + Vector3(0, 1.3, 0))
+	_luzinha(est + Vector3(0.55, 1.4, 0.3), Color(0.3, 1.0, 0.45), 0.1)
+	# o poste do holofote, a sudoeste
+	var ph := Vector3(-2.35, 0.2, 2.35)
+	_solido(_peca(_cilindro(0.06, 0.09, 4.2, 8), escuro, ph + Vector3(0, 2.1, 0)))
+	var hol := _peca(_caixa(Vector3(0.5, 0.3, 0.3), 0.04), cinza, ph + Vector3(0.25, 4.15, -0.25), null, Vector3(-0.5, PI * 0.75, 0))
+	_peca(_caixa(Vector3(0.4, 0.22, 0.02), 0.0), _mat(Color(1.0, 0.9, 0.7), 0.0, 0.3, LAMPADA * 2.0), Vector3(0, 0, -0.16), hol)
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(1.0, 0.78, 0.5)
+	luz.light_energy = 1.5
+	luz.omni_range = 15.0
+	luz.position = ph + Vector3(1.6, 3.2, -1.6)
+	_visual.add_child(luz)
 
 
 ## O muro que liga com o vizinho (muro, portão ou torre) daquele lado.

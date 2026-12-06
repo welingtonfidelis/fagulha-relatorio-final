@@ -22,17 +22,20 @@ extends Node3D
 ## segurar ali e num prédio manda defender ele; R (△) manda seguir o robô e V (seta para baixo), voltar à base. A
 ## vista mostra cada robô da tropa (a vida em cor) e a bandeira da ordem.
 
-const OPCOES := ["muro", "portao", "torre", "extrator", "coletor", "digestor", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "maquina", "consertar", "reciclar"]
+const OPCOES := ["muro", "portao", "torre", "extrator", "coletor", "digestor", "posto", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "maquina", "consertar", "reciclar"]
 ## Os grupos da fileira de cartas: o título, a primeira e a depois da última.
-const GRUPOS := [["DEFESA", 0, 3], ["METAL E BIOMASSA", 3, 6], ["ENERGIA", 6, 9], ["PESQUISA E OFICINA", 9, 13], ["TROPA E MÁQUINAS", 13, 15], ["", 15, 17]]
-const TECLAS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "[", "T", "G", "F", "X"]
+const GRUPOS := [["DEFESA", 0, 3], ["METAL E BIOMASSA", 3, 7], ["ENERGIA", 7, 10], ["PESQUISA E OFICINA", 10, 14], ["TROPA E MÁQUINAS", 14, 16], ["", 16, 18]]
+## A tecla de cada carta, na ordem de OPCOES. O posto (doc §72) ficou com a "]", a que sobrava, para as outras
+## não mudarem de tecla.
+const TECLAS := ["1", "2", "3", "4", "5", "6", "]", "7", "8", "9", "0", "-", "=", "[", "T", "G", "F", "X"]
 const DESCRICOES := {
 	"muro": "Segura a horda: os insetos mordem até abrir passagem. Em linha: clique no começo e no fim.",
 	"portao": "A passagem no muro. Abre na calma e quando um coletor passa; fecha para a horda.",
 	"torre": "Atira sozinha nos insetos até 22 m. Precisa de energia.",
-	"extrator": "Fura uma jazida (os cristais azuis) e junta metal; os coletores levam ao módulo.",
+	"extrator": "Fura uma jazida (os cristais azuis) e junta metal; os coletores levam ao módulo (ou a um posto). As jazidas de longe rendem mais depressa.",
 	"coletor": "O robô de carga: leva o metal dos extratores e as carcaças da horda. O módulo imprime.",
 	"digestor": "Transforma as carcaças que os coletores trazem em biomassa, para a Forja.",
+	"posto": "Uma base menor longe do módulo (110 m ou mais): rede própria de 32 m, garagem e tremonha para os coletores e munição para o robô. Põe muro e portão em volta.",
 	"painel": "Energia do sol, sem barulho.",
 	"poste": "Leva a rede de energia 20 m adiante, para os prédios longe do módulo.",
 	"geotermico": "Muita energia, em cima de uma fissura (as rachaduras acesas). O barulho puxa a horda.",
@@ -86,6 +89,7 @@ var _fantasmas: Array[MeshInstance3D] = []
 var _mat_ok: StandardMaterial3D
 var _mat_nao: StandardMaterial3D
 var _anel: MeshInstance3D
+var _aneis_posto: Array[MeshInstance3D] = []  # o raio do muro em volta de cada posto avançado (doc §72)
 var _aneis: Array[MeshInstance3D] = []  # a rede: um por nó
 var _mat_rede: StandardMaterial3D
 var _mat_rede_plano: StandardMaterial3D
@@ -248,6 +252,24 @@ func _rede() -> void:
 		mi.global_position = (n[0] as Vector3) + Vector3(0, 0.4, 0)
 		mi.material_override = _mat_rede if bool(n[2]) else _mat_rede_plano
 	_anel.visible = tipo() == "muro" or tipo() == "portao"
+	var postos: Array[Predio] = []
+	if _anel.visible:
+		postos = base.postos()
+	while _aneis_posto.size() < postos.size():
+		var mi := MeshInstance3D.new()
+		var tp := TorusMesh.new()
+		tp.inner_radius = Num.POSTO_MURO - 0.25
+		tp.outer_radius = Num.POSTO_MURO + 0.25
+		tp.rings = 64
+		mi.mesh = tp
+		mi.material_override = _anel.material_override
+		mi.top_level = true
+		add_child(mi)
+		_aneis_posto.append(mi)
+	for k in _aneis_posto.size():
+		_aneis_posto[k].visible = k < postos.size()
+		if k < postos.size():
+			_aneis_posto[k].global_position = postos[k].centro() + Vector3(0, 0.3, 0)
 
 
 func _mover(d: float) -> void:
@@ -591,16 +613,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 	var k := ev as InputEventKey
 	if k and k.pressed and not k.echo:
 		match k.physical_keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
-				_escolher(k.physical_keycode - KEY_1)
-			KEY_0:
-				_escolher(9)
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
+				_escolher(TECLAS.find(str(k.physical_keycode - KEY_0)))
 			KEY_MINUS:
-				_escolher(10)
+				_escolher(TECLAS.find("-"))
 			KEY_EQUAL:
-				_escolher(11)
+				_escolher(TECLAS.find("="))
 			KEY_BRACKETLEFT:
-				_escolher(12)
+				_escolher(TECLAS.find("["))
+			KEY_BRACKETRIGHT:
+				_escolher(TECLAS.find("]"))
 			KEY_T:
 				_escolher(OPCOES.find("tropa"))
 			KEY_G:
@@ -924,7 +946,10 @@ class PainelDrone:
 				continue
 			var s := cam.unproject_position(onde)
 			if Rect2(Vector2.ZERO, size).has_point(s):
-				_texto(s, "%d" % int(j["estoque"]), 13, Color(0.6, 0.85, 1.0, 0.9), true)
+				# o teor (doc §72): as de longe rendem mais depressa
+				var teor := float(j.get("teor", 1.0))
+				var rotulo := "%d" % int(j["estoque"]) if teor < 1.01 else "%d · ×%s" % [int(j["estoque"]), String.num(teor, 2).trim_suffix("0")]
+				_texto(s, rotulo, 13, Color(0.6, 0.85, 1.0, 0.9), true)
 		# o metal que voltou da reciclagem, subindo
 		for f in vista.flutuantes:
 			var t := float(f["t"])
@@ -1037,7 +1062,7 @@ class PainelDrone:
 		var grupos := VistaDrone.GRUPOS.size()
 		var sep := 6.0
 		var vao := 16.0
-		var larg := clampf((size.x - 48.0 - (n - 1) * sep - (grupos - 1) * (vao - sep)) / n, 64.0, 124.0 * _z)
+		var larg := clampf((size.x - 48.0 - (n - 1) * sep - (grupos - 1) * (vao - sep)) / n, 56.0, 124.0 * _z)
 		var foto := Vector2(larg - 8.0, (larg - 8.0) * 0.75)
 		var alt := foto.y + 46.0 * _z
 		var total := n * larg + (n - 1) * sep + (grupos - 1) * (vao - sep)
@@ -1122,7 +1147,7 @@ class PainelDrone:
 			draw_string(_fonte, tr.position + Vector2(4, 12.0 * _z), tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(11), Color(1, 1, 1, 0.85))
 		# o nome e, embaixo, o preço e a energia
 		var nome := VistaDrone.titulo(t)
-		nome = nome.replace("Gerador geotérmico", "Geotérmico").replace("Cilindro de montagem", "Cilindro").replace("Painel solar", "Painel").replace("Fábrica de combate", "Fábrica")
+		nome = nome.replace("Gerador geotérmico", "Geotérmico").replace("Cilindro de montagem", "Cilindro").replace("Painel solar", "Painel").replace("Fábrica de combate", "Fábrica").replace("Posto avançado", "Posto")
 		var tam_nome := mini(_px(13 if larg_ok(r.size.x) else 11), _cabe_em(nome, r.size.x - 10.0, 13))
 		draw_string(_fonte, Vector2(r.position.x + 6, fr.end.y + 4.0 + 13.0 * _z), nome, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, tam_nome,
 			Color(1, 1, 1, 0.5 if fechada else 0.95))

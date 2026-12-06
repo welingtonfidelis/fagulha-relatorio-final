@@ -48,6 +48,10 @@ const TRILHA_R1 := 10.0
 const TIPOS_NINHO := {"deserto": ["toca", "colmeia"], "floresta": ["planta", "colmeia"], "alagado": ["planta", "toca"],
 	"gelo": ["toca", "colmeia"], "padrao": ["toca", "colmeia", "planta"]}
 const TIPOS_LUGAR := ["sonda", "ossada", "cristal", "ninho", "pedra", "resina"]
+## O anel de fora (doc §72): as jazidas mais ricas e mais fissuras, longe, de um sorteio só delas (os ninhos e os
+## lugares não mudam). [x, z, estoque] e [x, z], como as `Base.JAZIDAS` e `Base.FISSURAS`, que a base junta.
+var jazidas_longe: Array = []
+var fissuras_longe: Array = []
 var _bocas: Array = []  # [x, z, fundo, raio] de cada boca com cratera
 
 # o relevo
@@ -292,6 +296,8 @@ func pontos() -> Array[Vector2]:
 		r.append(Vector2(j[0], j[1]))
 	for f in Base.FISSURAS:
 		r.append(Vector2(f[0], f[1]))
+	for j in jazidas_longe + fissuras_longe:
+		r.append(Vector2(j[0], j[1]))
 	for l in lugares:
 		r.append(Vector2(l[0], l[1]))
 	for n in ninhos:
@@ -624,6 +630,35 @@ func _sortear_ninhos_e_lugares() -> void:
 			feitos += 1
 	for l: Array in lugares:
 		ocupado.append(Vector2(l[0], l[1]))
+	_sortear_anel_de_fora(ocupado)
+
+
+## As jazidas e as fissuras do anel de fora (doc §72): uma jazida em cada quarto da volta, de `Num.ANEL_FORA.x` a
+## `.y` m, e as fissuras soltas, a 45 m de tudo o que já está no mapa.
+func _sortear_anel_de_fora(ocupado: Array[Vector2]) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = semente * 613 + 97
+	jazidas_longe.clear()
+	fissuras_longe.clear()
+	var a0 := r.randf() * TAU
+	for k in Num.JAZIDAS_LONGE:
+		for tenta in 80:
+			var a := a0 + k * TAU / Num.JAZIDAS_LONGE + r.randf_range(-0.6, 0.6)
+			var d := sqrt(r.randf_range(Num.ANEL_FORA.x * Num.ANEL_FORA.x, Num.ANEL_FORA.y * Num.ANEL_FORA.y))
+			var p := Vector2(cos(a), sin(a)) * d
+			if _livre(p, ocupado, 45.0):
+				jazidas_longe.append([p.x, p.y, Num.JAZIDA_LONGE])
+				ocupado.append(p)
+				break
+	for k in Num.FISSURAS_LONGE:
+		for tenta in 80:
+			var a := r.randf() * TAU
+			var d := sqrt(r.randf_range(Num.FISSURA_FORA.x * Num.FISSURA_FORA.x, Num.FISSURA_FORA.y * Num.FISSURA_FORA.y))
+			var p := Vector2(cos(a), sin(a)) * d
+			if _livre(p, ocupado, 45.0):
+				fissuras_longe.append([p.x, p.y])
+				ocupado.append(p)
+				break
 
 
 func _livre(p: Vector2, ocupado: Array[Vector2], dist: float) -> bool:

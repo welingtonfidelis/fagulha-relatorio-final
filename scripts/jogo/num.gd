@@ -61,12 +61,19 @@ const PREDIOS := {
 	"digestor": {"nome": "Digestor", "custo": 90, "vida": 350.0, "tam": Vector2i(2, 2), "obra": 12.0, "energia": -4, "ruido": 1, "projeto": "digestor"},
 	"forja": {"nome": "Forja", "custo": 120, "vida": 450.0, "tam": Vector2i(2, 2), "obra": 14.0, "energia": -6, "ruido": 2, "projeto": "forja"},
 	"fabrica": {"nome": "Fábrica de combate", "custo": 140, "vida": 500.0, "tam": Vector2i(3, 2), "obra": 16.0, "energia": -5, "ruido": 2},
+	# o posto avançado (doc §72): uma base menor longe do módulo, com rede própria, garagem e tremonha
+	"posto": {"nome": "Posto avançado", "custo": 180, "vida": 900.0, "tam": Vector2i(3, 3), "obra": 22.0, "energia": 4, "rede": 32.0, "ruido": 1, "projeto": "posto"},
 }
 ## A ordem dos prédios na visão do drone.
-const MENU := ["muro", "portao", "torre", "extrator", "painel", "poste", "antena", "cilindro", "geotermico", "digestor", "forja", "fabrica"]
+const MENU := ["muro", "portao", "torre", "extrator", "painel", "poste", "antena", "cilindro", "geotermico", "digestor", "forja", "fabrica", "posto"]
 ## Os que não precisam de rede (não gastam nada).
 const SEM_REDE := ["modulo", "muro", "portao"]
 const BASE_RAIO := 80.0  # até onde se põe muro e portão em volta do módulo (o resto vai onde a rede chega)
+## O posto avançado (doc §72): vai a pelo menos POSTO_LONGE m do módulo e POSTO_ENTRE m de outro posto; põe muro e
+## portão até POSTO_MURO m dele. Ele é um nó da rede por conta própria (o relé fala com o módulo sem cabo).
+const POSTO_LONGE := 110.0
+const POSTO_ENTRE := 60.0
+const POSTO_MURO := 32.0  # o mesmo raio da rede dele: um anel só na visão do drone
 const MURO_MAX := 40  # células de muro numa linha só
 const DEMOLIR_VOLTA := 0.5  # quanto do custo volta ao desmontar um prédio pronto
 const CONSERTO := 0.02  # metal por ponto de vida consertado
@@ -91,6 +98,16 @@ const ESPERA_DIST := TORRE_ALCANCE + 8.0  # a onda para a isso além da borda da
 # ---- o extrator e as jazidas
 const EXTRATOR_RITMO := 0.35  # metal por segundo, com a rede cheia
 const EXTRATOR_DEPOSITO := 60
+## Os anéis (doc §14 e §72): quanto mais longe, mais rica a jazida, em metal guardado e no teor, que multiplica o
+## ritmo do extrator. [estoque, teor], entre eles em linha reta.
+const JAZIDA_TEOR := [[400, 1.0], [900, 1.25], [2000, 1.5], [3000, 1.75], [5000, 2.25]]
+## O anel de fora, sorteado por planeta (doc §72): JAZIDAS_LONGE jazidas de JAZIDA_LONGE de metal, uma em cada
+## quarto da volta, de ANEL_FORA.x a ANEL_FORA.y m do módulo, e FISSURAS_LONGE fissuras de FISSURA_FORA.x a .y m.
+const JAZIDAS_LONGE := 4
+const JAZIDA_LONGE := 5000
+const ANEL_FORA := Vector2(320.0, 430.0)
+const FISSURAS_LONGE := 2
+const FISSURA_FORA := Vector2(250.0, 420.0)
 ## Sem extrator (ou sem coletor) e sem metal para fazer um, o módulo raspa sucata até dar (doc §37): mais devagar que
 ## um extrator, para não valer a pena ficar sem.
 const SUCATA_RITMO := 0.3
@@ -144,6 +161,7 @@ const PROJETOS := {
 	"geotermico": {"titulo": "Gerador geotérmico", "tipo": "predio", "texto": "energia forte, só nas fissuras; faz barulho"},
 	"digestor": {"titulo": "Digestor", "tipo": "predio", "texto": "os coletores trazem carcaças e ele faz biomassa"},
 	"forja": {"titulo": "Forja", "tipo": "predio", "texto": "armas novas e munição pesada"},
+	"posto": {"titulo": "Posto avançado", "tipo": "predio", "texto": "uma base menor longe do módulo: rede própria, garagem e tremonha dos coletores, munição"},
 	"chassi": {"titulo": "Chassi", "tipo": "linha", "texto": "vida e blindagem do robô"},
 	"motor": {"titulo": "Motor", "tipo": "linha", "texto": "arrancada, pulo e o planador"},
 	"dissipador": {"titulo": "Dissipador", "tipo": "linha", "texto": "voa mais tempo e esfria mais depressa"},
@@ -161,7 +179,7 @@ const PROJETOS := {
 	"andador": {"titulo": "Andador", "tipo": "maquina", "texto": "o mecha médio: duas metralhadoras, foguetes e a pancada"},
 	"cerco": {"titulo": "Cerco", "tipo": "maquina", "texto": "o tanque de cerco: canhão, metralhadora e morteiros, ancorado"},
 }
-const PROJETOS_ORDEM := ["geotermico", "digestor", "forja", "chassi", "motor", "dissipador", "encaixes", "sensores", "copia", "lanca_chamas", "arco", "morteiro", "antiaereo", "comando", "leve", "andador", "cerco"]
+const PROJETOS_ORDEM := ["geotermico", "digestor", "forja", "posto", "chassi", "motor", "dissipador", "encaixes", "sensores", "copia", "lanca_chamas", "arco", "morteiro", "antiaereo", "comando", "leve", "andador", "cerco"]
 
 # ---- o cilindro de montagem (doc §6.3): seis linhas de três níveis
 const LINHAS := ["chassi", "motor", "dissipador", "encaixes", "sensores", "copia"]
@@ -312,6 +330,18 @@ const MAQUINA_PANCADA_FORCA := 12.0  # m/s com que joga para fora quem sobrou (m
 
 ## O tamanho da horda no ciclo `c` (0 é a primeira) no `estagio` (1 ou 2), com a `pressao` do barulho da
 ## base (1 é neutro; de 0,85 a 1,3, §13).
+## O teor de uma jazida com `estoque` de metal (doc §72): multiplica o ritmo do extrator.
+static func teor(estoque: int) -> float:
+	var t: Array = JAZIDA_TEOR
+	if estoque <= int(t[0][0]):
+		return float(t[0][1])
+	for k in range(1, t.size()):
+		if estoque <= int(t[k][0]):
+			var f := float(estoque - int(t[k - 1][0])) / float(int(t[k][0]) - int(t[k - 1][0]))
+			return lerpf(float(t[k - 1][1]), float(t[k][1]), f)
+	return float(t[t.size() - 1][1])
+
+
 static func horda(c: int, estagio := 1, pressao_ := 1.0) -> int:
 	var b := HORDA_INICIAL * pow(HORDA_CRESCE, c) * (ESTAGIO_SALTO if estagio >= 2 else 1.0)
 	return mini(int(TETOS[clampi(estagio - 1, 0, TETOS.size() - 1)]), roundi(b * pressao_))

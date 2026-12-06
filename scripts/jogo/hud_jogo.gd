@@ -557,6 +557,21 @@ func _bussola(partida: Partida) -> void:
 		var ph := Vector2(cx + off * escala, ym)
 		_icone_inseto(ph, clampf(0.8 + log(float(n)) * 0.12, 0.8, 1.4), VERMELHO)
 		_texto(ph + Vector2(10.0, -2.0), str(n), 11, Color(1.0, 0.6, 0.5, 0.95))
+	# os postos avançados (doc §72): casinhas menores, sem seta na ponta
+	if base:
+		for q in base.postos():
+			if not q.pronto:
+				continue
+			var pq := q.global_position
+			if Vector2(pq.x - eu.x, pq.z - eu.z).length() < 12.0:
+				continue
+			var off := _rumo_de(pq, eu, rumo)
+			if absf(off) <= BUSSOLA_MEIA:
+				var xb := cx + off * escala
+				var yb := y0 + 13.0
+				var cor_p := Color(CASA, 0.8)
+				draw_colored_polygon(PackedVector2Array([Vector2(xb, yb - 6.5), Vector2(xb + 6.0, yb - 0.5), Vector2(xb - 6.0, yb - 0.5)]), cor_p)
+				draw_rect(Rect2(xb - 4.0, yb - 0.5, 8.0, 5.5), cor_p)
 	# a base: a casinha (por cima dos outros)
 	if base and is_instance_valid(base.modulo) and not base.modulo.caido:
 		var pm := base.modulo.global_position
@@ -713,11 +728,11 @@ func _convites() -> void:
 		var nome := {"granadas": "granadas", "misseis": "mísseis", "morteiros": "morteiros"}[j.repondo] as String
 		var conta := "%d/%d" % [Arsenal.municao(j.repondo), Arsenal.municao_max(j.repondo)]
 		if j.repondo_reserva:
-			_texto(Vector2(size.x * 0.5, y), "o módulo repõe %s %s · parado: guarda %d de metal para um corpo novo" % [nome, conta, Montagem.corpo_custo()], 15, LARANJA, true)
+			_texto(Vector2(size.x * 0.5, y), "%s repõe %s %s · parado: guarda %d de metal para um corpo novo" % [j.repondo_de, nome, conta, Montagem.corpo_custo()], 15, LARANJA, true)
 		elif j.repondo_sem_metal:
-			_texto(Vector2(size.x * 0.5, y), "o módulo repõe %s %s · falta metal (%d cada)" % [nome, conta, int(Num.MUNICAO_PRECO[j.repondo])], 15, LARANJA, true)
+			_texto(Vector2(size.x * 0.5, y), "%s repõe %s %s · falta metal (%d cada)" % [j.repondo_de, nome, conta, int(Num.MUNICAO_PRECO[j.repondo])], 15, LARANJA, true)
 		else:
-			_texto(Vector2(size.x * 0.5, y), "o módulo repõe %s %s · %d de metal cada" % [nome, conta, int(Num.MUNICAO_PRECO[j.repondo])], 15, VERDE, true)
+			_texto(Vector2(size.x * 0.5, y), "%s repõe %s %s · %d de metal cada" % [j.repondo_de, nome, conta, int(Num.MUNICAO_PRECO[j.repondo])], 15, VERDE, true)
 
 
 ## O estudo em curso: o nome do lugar, a barra e o lembrete de ficar parado.

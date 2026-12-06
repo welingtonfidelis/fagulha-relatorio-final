@@ -29,6 +29,10 @@ var raio_presa := 0.4
 var presa_ativa := false  # fora do módulo e vivo: o enxame o vê
 var perigo := 0.0  # segundos desde a última mordida contados para trás: a bússola mostra quem está apanhando
 var alvo: Predio  # o extrator
+## O depósito (doc §72): `casa`, onde ele fica guardado (o módulo ou um posto avançado), e `destino`, para onde está
+## voltando (a tremonha, com carga, ou a garagem, vazio). Null é o módulo.
+var casa: Predio
+var destino: Predio
 var _caminho: PackedVector3Array = []
 var _passo := 0
 var _re := false  # andando de ré (encostando na tremonha, voltando para a garagem)
@@ -83,6 +87,19 @@ func nome() -> String:
 	return "C-%d" % numero
 
 
+## A casa dele, se ainda está de pé; senão, o módulo.
+func _casa() -> Predio:
+	if is_instance_valid(casa) and not casa.caido and casa.pronto:
+		return casa
+	return base.modulo
+
+
+func _destino() -> Predio:
+	if is_instance_valid(destino) and not destino.caido and destino.pronto:
+		return destino
+	return base.modulo
+
+
 ## Fora da garagem (ou saindo por ela).
 func fora() -> bool:
 	return estado != Estado.EM_CASA and estado != Estado.MORTO
@@ -106,8 +123,9 @@ func recolher() -> void:
 				_guardar()  # ainda atrás da porta: nem sai
 			else:
 				estado = Estado.ENTRANDO  # na porta: dá ré e entra de novo
+				destino = _casa()
 				_fase = 2
-				_caminho = PackedVector3Array([base.garagem_dentro()])
+				_caminho = PackedVector3Array([base.garagem_dentro(destino)])
 				_passo = 0
 				_re = true
 
@@ -128,15 +146,23 @@ func _process(delta: float) -> void:
 	_t += delta
 	_corpo_fisico.collision_layer = CAMADA if visible else 0
 	_andando = false
+	if (estado == Estado.VOLTANDO or estado == Estado.DESCARREGANDO or estado == Estado.ENTRANDO) and _destino_caiu():
+		# o posto para onde ia caiu (doc §72): refaz a volta para o depósito mais perto
+		_soltar_garagem()
+		_soltar_tremonha()
+		_voltar()
 	match estado:
 		Estado.EM_CASA:
-			_espera -= delta
-			if _espera <= 0.0:
-				_espera = 1.5
-				_sair()
+			if _casa_caiu():
+				_fugir_da_casa()
+			else:
+				_espera -= delta
+				if _espera <= 0.0:
+					_espera = 1.5
+					_sair()
 		Estado.SAINDO:
 			if not visible:
-				if base.modulo.garagem >= 0.95:  # a porta subiu: aparece lá dentro e vem
+				if _casa().garagem >= 0.95:  # a porta subiu: aparece lá dentro e vem
 					visible = true
 					presa_ativa = true
 			else:
@@ -145,8 +171,8 @@ func _process(delta: float) -> void:
 					_soltar_garagem()
 					estado = Estado.INDO
 		Estado.INDO:
-			if not campo.is_finite() and (alvo == null or not is_instance_valid(alvo) or alvo.caido):
-				_voltar()
+			if not campo.is_finite() and (alvo == null or not is_instance_valid(alvo) or alvo.caido or alvo.reservado != self):
+				_voltar()  # o extrator caiu, ou um coletor mais perto tomou a vez
 			elif _andar(delta, Num.COLETOR_VEL):
 				estado = Estado.CARREGANDO
 				_espera = Num.COLETOR_CARREGA
@@ -186,14 +212,15 @@ func _carregado() -> bool:
 ## vira a caçamba (o minério cai na tremonha e entra na conta no meio do jorro), desvira e vai embora: direto a
 ## outro extrator, se há trabalho e pode sair, ou para a garagem.
 func _descarregar(delta: float) -> void:
+	var dep := _destino()
 	match _fase:
 		0:
-			if base.livre_tremonha(self):
-				base.tremonha_ocupante = self
+			if base.livre_tremonha(self, dep):
+				dep.tremonha_de = self
 				_fase = 1
 		1:
 			if _virar(PI * 0.5, delta):
-				_caminho = PackedVector3Array([base.tremonha_doca()])
+				_caminho = PackedVector3Array([base.tremonha_doca(dep)])
 				_passo = 0
 				_re = true
 				_fase = 2
@@ -214,26 +241,26 @@ func _descarregar(delta: float) -> void:
 		4:
 			_fase_t += delta
 			if _fase_t >= 0.5:
-				if base.tremonha_ocupante == self:
-					base.tremonha_ocupante = null
+				_soltar_tremonha()
 				_depois_da_entrega()
 
 
 ## Na garagem (doc §39): espera a porta livre na célula de espera, vira para ela, vai até a soleira (a porta sobe
 ## enquanto isso), entra e some lá dentro; a porta desce atrás.
 func _entrar(delta: float) -> void:
+	var dep := _destino()
 	match _fase:
 		0:
-			if base.livre_garagem(self):
-				base.garagem_ocupante = self
+			if base.livre_garagem(self, dep):
+				dep.garagem_de = self
 				_fase = 1
 		1:
 			if _virar(PI * 0.5, delta):
-				_caminho = PackedVector3Array([base.garagem_porta(), base.garagem_dentro()])
+				_caminho = PackedVector3Array([base.garagem_porta(dep), base.garagem_dentro(dep)])
 				_passo = 0
 				_fase = 2
 		2:
-			if _passo >= 1 and not _re and base.modulo.garagem < 0.95:
+			if _passo >= 1 and not _re and dep.garagem < 0.95:
 				return  # na soleira, com a porta ainda subindo
 			if _andar(delta, VEL_RE if _re else Num.COLETOR_VEL * 0.7):
 				_guardar()
@@ -244,6 +271,8 @@ func _guardar() -> void:
 	if _carregado():
 		_entregar()
 	_soltar_garagem()
+	if estado == Estado.ENTRANDO:
+		casa = _destino()
 	campo = Vector3.INF
 	estado = Estado.EM_CASA
 	visible = false
@@ -266,7 +295,8 @@ func _entregar() -> void:
 ## Da tremonha, sai reto para a célula da frente e de lá vai: a outro extrator (ou monte), se há trabalho e pode
 ## sair, ou à garagem.
 func _depois_da_entrega() -> void:
-	var de := base.tremonha_espera()
+	var dep := _destino()
+	var de := base.tremonha_espera(dep)
 	if base.pode_sair():
 		var c := _escolher(de)
 		if not c.is_empty():
@@ -274,9 +304,10 @@ func _depois_da_entrega() -> void:
 			_passo = 0
 			estado = Estado.INDO
 			return
-	var g := base.caminho(de, base.garagem_espera())
+	# sem trabalho: se guarda na garagem do mesmo depósito
+	var g := base.caminho(de, base.garagem_espera(dep))
 	if g.is_empty():
-		g = PackedVector3Array([de, base.garagem_espera()])
+		g = PackedVector3Array([de, base.garagem_espera(dep)])
 	_caminho = g
 	_passo = 0
 	estado = Estado.VOLTANDO
@@ -288,7 +319,9 @@ func _depois_da_entrega() -> void:
 func _escolher(de: Vector3) -> PackedVector3Array:
 	var melhor: Predio = null
 	for p in base.extratores():
-		if p.reservado != null and is_instance_valid(p.reservado) and p.reservado != self:
+		if p.reservado != null and is_instance_valid(p.reservado) and p.reservado != self and not _toma_a_vez(p, de):
+			continue
+		if _outro_mais_perto(p.centro(), de):
 			continue
 		var tem := p.deposito
 		var acabando := int(p.jazida.get("estoque", 0)) <= 0
@@ -315,27 +348,62 @@ func _escolher(de: Vector3) -> PackedVector3Array:
 	return c
 
 
+## Outro coletor guardado bem mais perto de `p` que `de` (doc §72), ou voltando para um depósito bem mais perto (fica
+## livre logo, ali)? Ele vai: o que está no módulo não atravessa o mapa para o extrator do lado de um posto com
+## coletor.
+func _outro_mais_perto(p: Vector3, de: Vector3) -> bool:
+	var minha := Vector2(p.x - de.x, p.z - de.z).length()
+	for c in base.coletores:
+		if c == self or not is_instance_valid(c):
+			continue
+		var dep: Predio
+		match c.estado:
+			Estado.EM_CASA:
+				dep = c._casa()
+			Estado.VOLTANDO, Estado.DESCARREGANDO, Estado.ENTRANDO:
+				dep = c._destino()
+			_:
+				continue
+		var g := base.garagem_porta(dep)
+		if Vector2(p.x - g.x, p.z - g.z).length() < minha - 30.0:
+			return true
+	return false
+
+
+## Quem reservou `p` ainda está indo, e de bem mais longe que `de` (doc §72)? Então este toma a vez, e o outro volta.
+func _toma_a_vez(p: Predio, de: Vector3) -> bool:
+	var o := p.reservado as Coletor
+	if o == null or o.estado != Estado.INDO:
+		return false
+	var c := p.centro()
+	return Vector2(c.x - de.x, c.z - de.z).length() < Vector2(c.x - o.global_position.x, c.z - o.global_position.z).length() - 30.0
+
+
 ## Sai pela garagem, se pode, se a porta está livre e se há o que fazer.
 func _sair() -> void:
-	if base == null or not base.pode_sair() or not base.livre_garagem(self):
+	var dep := _casa()
+	if base == null or not base.pode_sair() or not base.livre_garagem(self, dep):
 		return
-	var c := _escolher(base.garagem_porta())
+	var c := _escolher(base.garagem_porta(dep))
 	if c.is_empty():
 		return
-	base.garagem_ocupante = self
+	casa = dep
+	dep.garagem_de = self
 	_caminho = c  # começa na soleira
 	_passo = 0
 	_re = false
-	global_position = base.garagem_dentro()
+	global_position = base.garagem_dentro(dep)
 	rotation.y = -PI * 0.5  # de frente para a porta, a oeste
 	_incl = Vector2.ZERO
 	estado = Estado.SAINDO
 
 
-## De volta: com carga, para a frente da tremonha; vazio, para a frente da garagem.
+## De volta: com carga, para a frente da tremonha; vazio, para a frente da garagem. Do depósito mais perto: o
+## módulo ou um posto avançado (doc §72).
 func _voltar() -> void:
 	_re = false
-	var ate := base.tremonha_espera() if _carregado() else base.garagem_espera()
+	destino = base.deposito_perto(global_position)
+	var ate := base.tremonha_espera(destino) if _carregado() else base.garagem_espera(destino)
 	var c := base.caminho(global_position, ate)
 	if c.is_empty():
 		c = PackedVector3Array([ate])  # sem caminho (cercado): tenta reto
@@ -350,8 +418,37 @@ func _soltar_reserva() -> void:
 
 
 func _soltar_garagem() -> void:
-	if base.garagem_ocupante == self:
-		base.garagem_ocupante = null
+	for d in [casa, destino, base.modulo]:
+		if is_instance_valid(d) and d.garagem_de == self:
+			d.garagem_de = null
+
+
+func _soltar_tremonha() -> void:
+	for d in [destino, base.modulo]:
+		if is_instance_valid(d) and d.tremonha_de == self:
+			d.tremonha_de = null
+
+
+func _destino_caiu() -> bool:
+	if destino == null or destino == base.modulo:
+		return false
+	return not is_instance_valid(destino) or destino.caido
+
+
+func _casa_caiu() -> bool:
+	if casa == null or casa == base.modulo:
+		return false
+	return not is_instance_valid(casa) or casa.caido
+
+
+## O posto onde ele estava guardado caiu (doc §72): sai pela garagem quebrada e volta para o depósito mais perto.
+func _fugir_da_casa() -> void:
+	var de := base.garagem_porta(casa) if is_instance_valid(casa) else base.garagem_porta()
+	casa = null
+	global_position = de
+	visible = true
+	presa_ativa = true
+	_voltar()
 
 
 ## Segue o caminho; devolve true ao chegar no fim. O que sobra do passo ao alcançar um ponto continua para o
@@ -414,8 +511,7 @@ func _pisar() -> void:
 func _morrer() -> void:
 	_soltar_reserva()
 	_soltar_garagem()
-	if base.tremonha_ocupante == self:
-		base.tremonha_ocupante = null
+	_soltar_tremonha()
 	estado = Estado.MORTO
 	presa_ativa = false
 	carga = 0

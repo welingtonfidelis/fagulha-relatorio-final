@@ -87,6 +87,12 @@ pede resposta está na §24.
 64. Os rascunhos 2D de um buggy de três rodas
 65. Os rascunhos 2D de um buggy de seis rodas
 66. A Etapa 4 fechada: o hangar, a sucata, o conserto, os sons e os pés
+67. A Etapa 4.1 no plano, a pancada das máquinas e a metralhadora do cerco
+68. O leve: o mecha rápido e ágil, o primeiro a comprar
+69. O leve refeito: aracnídeo, com as luzes da potência
+70. A arma do leve no teto e os gatilhos do cerco trocados
+71. A Etapa 4.1: as máquinas compradas
+72. A Etapa 5 no plano e o primeiro passo: os anéis e o posto avançado
 
 ---
 
@@ -293,7 +299,7 @@ Classes, nesta ordem de chegada:
 | | Holofote | de noite, mostra o que está vindo |
 | | Sensor sísmico | avisa onde o escavador vai sair |
 | | Isca de feromônio | puxa a horda para um ponto: vira o caminho do enxame para a zona de matança (§12.3) |
-| Logística | Posto avançado | uma base menor longe do módulo: rede, depósito, conserto |
+| Logística | Posto avançado | uma base menor longe do módulo: rede, depósito, conserto (feito na §72: rede própria, garagem e tremonha, munição) |
 
 ## 9. Coletores e robôs de combate
 
@@ -657,7 +663,7 @@ Cada etapa termina com o usuário jogando no PC e aprovando.
 | 3 | **Tropa.** Fábrica de combate, os tipos de robô, as ordens. | A tropa ajuda sem pedir controle miúdo |
 | 4 | **A primeira armadura.** Hangar, andador pesado, entrar, ejetar, sucata e conserto. | Vestir a armadura muda a luta |
 | 4.1 | **As máquinas compradas** (§67.1, §68.4). O leve, o andador e o cerco deixam de vir prontos. O jogador compra nessa ordem: o leve primeiro, depois o andador (o médio) e por fim o cerco. A pesquisa destrava cada um, e o drone o constrói na vaga, com o guindaste. Uma de cada, bem mais cara que o conserto da sucata. **Feita na §71.** | Comprar a primeira máquina é uma escolha de verdade na partida |
-| 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. As ideias do usuário da §35 entram aqui. | O mapa pede expansão |
+| 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. As ideias do usuário da §35 entram aqui. Em seis passos (§72.2); **o 5.1, os anéis e o posto avançado, feito na §72.** | O mapa pede expansão |
 | 6 | **O fim.** Sondas antigas e a história, colosso, estágio 5, transmissão final, os dois finais, modo sem fim, balanceador. | Dá para zerar |
 | 7 | **Acabamento.** Arte nossa dos insetos, som, tom adulto, desempenho, builds e créditos. | Versão 1.0 |
 
@@ -3542,6 +3548,33 @@ Jogando a build da §51 de novo, ele pediu:
     compilam nos primeiros quadros. A cortina só abre depois (`Cortina.abrir`).
   - Caminhos: uma cortina escura com a poeira do pouso e um aviso de que está montando; ou montar o terreno
     durante a descida, para a troca ficar curta. Medir no PC quanto tempo a tela fica parada.
+- **A animação do Continuar** (anotado em 2026-12-05, na §72, a pedido): "quando o jogador escolher continuar na
+  tela inicial, a animaçao deve ser diferente da de um jogo novo".
+  - Hoje os dois botões chamam a mesma descida (`inicio.gd`, `_descer`, e depois `descida.gd`). No Continuar, o
+    módulo desce do céu e pousa de novo, mas a base dele já está no chão desde a partida salva. Só o Novo jogo tem
+    antes o salto até o planeta novo ("NOVO DESTINO").
+  - O pedido é uma entrada própria para quem volta, que não pareça um pouso. Uma ideia, a escolher depois: a
+    câmera sai da órbita e desce direto sobre a base já montada (o muro, as torres, as luzes acesas), com um
+    aviso de contato retomado ("sinal da base · horda 7"). Sem o módulo caindo, a câmera termina atrás do robô.
+- **Um mapa um pouco maior, sem ser um quadrado perfeito** (anotado em 2026-12-05, depois da §72, a pedido):
+  "aumentar o mapa mais um pouco e nao ter formato quadrado perfeito".
+  - Hoje o terreno é um quadrado de 2.048 m (`Mundo.LADO`, Terrain3D). Dentro dele, a serra fecha uma área quase
+    redonda: o pé dela fica a 860 m do módulo, 55 m a mais ou a menos conforme a direção (`SERRA_R` e
+    `SERRA_VAR`). O território da base e da horda vai até 470 m (`Num.TERRITORIO`).
+  - O pedido: mais chão para andar, e uma borda de forma irregular. A serra pode variar muito mais com a direção:
+    vales que entram fundo, braços que avançam, um lado bem mais longe que o outro, sorteado por planeta.
+  - A conferir antes: onde ele viu o quadrado (do alto, na borda do terreno de 2 km, ou na visão do drone). E
+    quanto o terreno maior custa para montar, porque o de 2 km já leva uns 5 s no Mac (o item da tela branca, acima).
+- **Explosões maiores, na mesma proporção** (anotado junto, a pedido): "aumentar (proporcionalmente) a explosao
+  dos projeteis explosivos".
+  - Os raios de hoje:
+    - o robô: o morteiro 9 m, a granada 7 m, o canhão 5 m e os mísseis 4,5 m (`arsenal.gd`, "area");
+    - o andador: os foguetes 4 m;
+    - o cerco: os morteiros 5 m e o canhão 3 m (`Num.*_AREA`).
+  - O pedido é multiplicar todos pelo mesmo tanto, para cada arma continuar maior ou menor que as outras como
+    hoje. O desenho do estouro (`EfeitosTiro.estouro`) já segue o raio do dano: o clarão, a bola de fogo, o anel
+    de choque, a fumaça e a marca de queimado crescem juntos. O tanto fica para acertar jogando. Uma ideia para
+    começar: ×1,5.
 - O que já estava: o hangar, a sucata e o conserto do andador, o som do motor dele e a colisão das patas (§50.5).
   Feitos na §66.
 
@@ -4882,3 +4915,146 @@ Ele dá ANDADOR OK, e `--teste-jogo`, `--teste-etapa2` e `--teste-tropa` seguem 
 - **A carta e a máquina nascendo** não foram vistas na tela: os testes rodam sem janela.
 - **Nada disso foi ao PC** nem tem commit.
 
+
+## 72. A Etapa 5 no plano e o primeiro passo: os anéis e o posto avançado (2026-12-05)
+
+Ele mandou "commit e push. segue pra proxima etapa". A §71 foi no commit 19b497a, com push. A próxima da §22 é a 5,
+"o mapa inteiro". Ela é grande, então virou passos, e o primeiro já está feito aqui.
+
+### 72.1 O que da Etapa 5 já existia
+
+- **O mapa de 2 km e os ninhos** (§37 e §38): a horda sai de cinco ninhos a 165–225 m da base, e o jogador pode
+  derrubá-los.
+- **Os lugares de pesquisa espalhados**, com o farol que só aparece a 500 m (§37.3), e o estudo com △ (§51).
+- **As ideias da §35** entraram todas na §37.
+- **As jazidas já iam ficando mais ricas** com a distância (400, 900, 2.000 e 3.000 de metal), mas só no estoque, e
+  todas a menos de 300 m. O território vai até 470 m.
+
+### 72.2 Os passos
+
+| Passo | O quê | Pronto quando |
+|---|---|---|
+| 5.1 | **Os anéis e o posto avançado.** Jazidas mais ricas longe, no estoque e no ritmo; um anel de fora sorteado pelo planeta; o posto avançado com rede própria, garagem, tremonha e munição. **Feito aqui.** | Vale a pena montar longe do módulo |
+| 5.2 | **A horda contra a expansão.** Os caçadores da §12.2: uma parte da horda vai atrás dos postos e dos prédios fora do muro. O barulho escolhe o alvo. Mexe no enxame em C++ (cada onda com o alvo dela). | Um posto longe precisa de defesa |
+| 5.3 | **Os rascunhos 2D do estágio 3:** o escavador, o bombardeiro e a matriz, com três caminhos cada (a regra da §55). | Ele escolhe os três corpos |
+| 5.4 | **O estágio 3 na partida:** o marco 2, as três espécies, o túnel com aviso, o sensor sísmico e a torre antiaérea. | A horda do estágio 3 pede respostas novas |
+| 5.5 | **O estágio 4:** o marco 3, as elites mais comuns, o teto e a torre pesada. | O meio da partida tem fim |
+| 5.6 | **As outras armaduras:** o caça (voo, estágio 4) e o buggy de seis rodas guardado na §65, com rascunho 2D antes. | Cada armadura tem um papel que as outras não têm |
+
+O colosso, o estágio 5 e as sondas antigas ficam na Etapa 6, como na §22.
+
+### 72.3 Os anéis
+
+- **O teor.** Cada jazida tem um teor, que multiplica o ritmo do extrator (`Num.teor`).
+
+  | Anel | Distância | Jazidas | Metal em cada | Teor | Metal por segundo |
+  |---|---|---|---|---|---|
+  | O pouso | até 40 m | 3 | 400 | ×1 | 0,35 |
+  | A planície | 95–115 m | 4 | 900 | ×1,25 | 0,44 |
+  | O cinturão dos ninhos | 170–195 m | 3 | 2.000 | ×1,5 | 0,53 |
+  | Longe | 245–290 m | 3 | 3.000 | ×1,75 | 0,61 |
+  | **O anel de fora** (novo) | 320–430 m | 4 | 5.000 | ×2,25 | 0,79 |
+
+- **O anel de fora é sorteado pelo planeta**, uma jazida em cada quarto da volta, longe de ninhos e lugares (45 m).
+  Vêm junto duas fissuras a 250–420 m.
+  - O sorteio é separado do resto: os ninhos e os lugares de um planeta não mudam, e o save de antes continua.
+  - As jazidas do save antigo guardam o estoque pela ordem, e as novas entram no fim, cheias.
+- **Na visão do drone,** o número em cima da jazida ganhou o teor: "5000 · ×2,25". As do anel de fora são maiores e
+  brilham mais.
+
+### 72.4 O posto avançado
+
+Um prédio novo, aberto pelo projeto "Posto avançado" na pesquisa. A carta, "Posto", fica no grupo "Metal e
+biomassa" da visão do drone, com a tecla ]: era a que sobrava, e assim as outras cartas não mudam de tecla.
+
+| Custo | Vida | Tamanho | Obra | Energia | Rede | Barulho |
+|---|---|---|---|---|---|---|
+| 180 de metal | 900 | 3 × 3 células (6 m) | 22 s | +4 | 32 m | 1 |
+
+- **Onde vai:** a pelo menos 110 m do módulo e 60 m de outro posto, dentro do território. Ele não precisa de rede.
+  A frente da garagem e a da tremonha precisam de chão livre.
+- **A rede própria.** O posto é um nó da rede por conta dele, de 32 m. O relé no mastro fala com o módulo sem cabo,
+  e o prato fica virado para o módulo. Um extrator longe entra na rede sem a fila de postes (de 400 m seriam uns
+  vinte postes).
+- **A garagem e a tremonha.** São as mesmas do módulo (§39), a garagem a oeste e a tremonha a leste.
+  - Com carga, o coletor despeja no depósito mais perto: o módulo ou um posto.
+  - Sem trabalho, ele se guarda na garagem do mesmo depósito e sai de lá na próxima viagem.
+  - Na sirene, ele volta ao depósito mais perto.
+  - Se o posto cai, quem estava guardado nele sai e volta para o módulo.
+  - O coletor novo continua saindo do módulo, que é quem imprime.
+- **A munição.** Perto do posto, o robô repõe granadas, mísseis e morteiros como no módulo (§52). A tela diz "o
+  posto repõe".
+- **O muro e o portão** podem ir até 32 m do posto, o mesmo raio da rede dele. Na visão do drone, com o muro
+  escolhido, o anel em volta de cada posto fica mais forte, além do anel do módulo.
+- **Na bússola,** cada posto é uma casinha menor que a do módulo.
+- **O modelo**, no branco do módulo:
+  - a sapata de concreto com a borda listrada;
+  - o casulo de oito lados, com a faixa laranja, a faixa acesa, a cúpula e a porta ao sul;
+  - a garagem dentro de um anexo, a oeste, e a tremonha com a caixa da esteira, a leste;
+  - o mastro do relé a nordeste, com o prato e a luz vermelha piscando;
+  - o gerador de aletas a noroeste (a energia própria);
+  - a estante de munição com as caixas e a lâmpada verde, a sudeste;
+  - o poste do holofote a sudoeste.
+- **O "conserto" da §8.2** ficou com o drone e o hangar. O drone já voa até qualquer prédio (§51), e as máquinas
+  consertam na vaga.
+
+### 72.5 O arco de espera da horda (C++)
+
+- **O problema:** a onda espera num arco fora da base antes de investir. O enxame media a base pela estrutura mais
+  longe do módulo.
+  - Um extrator a 270 m (já possível antes) punha o arco a uns 300 m, além dos ninhos.
+  - Com o posto a 400 m, a onda sairia do ninho andando para fora.
+- **A correção:** o arco conta só as estruturas a até 120 m do módulo (`BASE_MEDIDA`, em `enxame.cpp`).
+  - Com o posto a 391 m, a base medida ficou em 39 m.
+  - As bibliotecas do Mac e do Linux foram compiladas de novo. A do Linux, no PC: só a biblioteca, o jogo de lá
+    não mudou.
+
+### 72.6 Os testes
+
+- **A bateria nova,** `godot --headless --path . -- --teste-posto` ("POSTO OK"):
+  - os anéis: 3, 4, 3, 3 e 4 jazidas, com 400, 900, 2.000, 3.000 e 5.000 de metal. O de fora ficou a 401, 380,
+    346 e 400 m do módulo.
+  - o posto entra a 391 m, ao lado da jazida de fora, e o muro cabe perto dele mas não a 45 m.
+  - o posto vira um nó da rede, e o extrator longe fica nela sem poste.
+  - o arco de espera da horda: a base mede 39 m, com o posto a 391 m.
+  - o teor: em 10 s, o extrator longe juntou 7,9 e o de perto 3,5 (×2,25).
+  - o coletor sai do módulo, carrega no extrator longe e despeja na tremonha do posto (103 s de jogo). Sem
+    trabalho, se guarda na garagem do posto (8 s) e sai de novo por ela.
+  - com o extrator cheio de novo, vai o do posto, e o do módulo fica em casa.
+  - um coletor solto perto do posto se guarda na garagem dele: dois guardados lá.
+  - o robô ao lado do posto repõe 2 granadas em 0,9 s, e a tela diz "o posto repõe".
+  - o posto cai: o guardado sai e volta ao módulo, o que voltava com carga refaz a volta, e o extrator longe sai da
+    rede.
+- **As de antes,** depois das mudanças nos coletores: JOGO OK (5 ciclos, 254 de metal), ETAPA2 OK, TROPA OK, e
+  ANDADOR OK (138 passos, antes da última mudança, que não mexe nele).
+- **As fotos,** `godot --path . -- --foto-posto` (`tools/capturas/posto_*.png`): de frente, a garagem, a tremonha,
+  o relé, de cima, com a jazida, o coletor despejando e a visão do drone com o muro.
+  - Num chão inclinado, a sapata do posto entra no morro de um lado. É o mesmo dos outros prédios.
+  - A foto da visão do drone mostrou duas coisas, já acertadas: o posto tinha pegado a tecla 7 e empurrado as
+    outras, e o anel do muro (30 m) e o da rede (32 m) apareciam como dois anéis colados.
+
+### 72.7 Escolhas minhas, para confirmar jogando
+
+- **O teor sobe com o anel,** de ×1 a ×2,25. Longe rende mais que o dobro, mas o coletor anda mais.
+- **O posto custa 180** (um pouco mais que a fábrica) e pede o projeto. Ele não precisa de rede para ser posto.
+- **110 m do módulo,** para ser um posto e não um segundo módulo.
+- **A garagem e a tremonha no mesmo lado do módulo** (oeste e leste). O posto não gira.
+- **O coletor procura o depósito mais perto em linha reta,** não pelo caminho.
+- **Quem está mais perto pega a viagem.** Sem isso, o coletor do módulo atravessava 400 m enquanto o do posto
+  ficava parado ao lado do extrator.
+  - Um coletor não sai para um extrator se outro está guardado num depósito mais de 30 m mais perto dele, ou
+    voltando para um depósito assim (fica livre logo, ali).
+  - Se um que já vem de longe tem 30 m a mais de caminho que um que acabou de ficar livre, o livre toma a vez, e o
+    de longe volta.
+- **As cartas da visão do drone podem ficar um pouco mais estreitas** (56 px no mínimo, eram 64). Com o posto,
+  a fileira tem 18 cartas e, numa tela estreita, a última passava da borda.
+- **O posto ainda não é alvo da horda.** A horda vai ao módulo; quem passa perto morde o que está no caminho.
+  Isso muda no passo 5.2.
+
+### 72.8 Falta
+
+- **Jogar:** pôr um posto longe e ver se vale a pena; o tamanho, o preço e a distância.
+- **O passo 5.2,** que põe o posto em risco.
+- **Os anéis num chão com morros:** o da rede e o do muro são planos, na altura do prédio. Longe do módulo, onde o
+  chão sobe e desce, partes deles somem atrás dos morros. Fazer seguir o chão se incomodar jogando.
+- **Nada disso foi ao PC** nem tem commit.

@@ -86,8 +86,6 @@ var _cabos_chave := ""
 var _bio_resto := 0.0
 var raspa_ate := 0  # o metal até onde o módulo está raspando sucata (0: não está), doc §37
 var _sucata := 0.0
-var garagem_ocupante: Coletor  # quem está passando pela porta da garagem (doc §39): um de cada vez
-var tremonha_ocupante: Coletor  # quem está de ré na tremonha, despejando
 var tropa: Tropa  # os robôs de combate (doc §41); a fábrica pede a ela para pôr um robô no mundo
 
 
@@ -143,9 +141,9 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	vaga = vaga_leve().origin
 	fechar_chao(vaga.x - 2.4, vaga.z - 2.4, vaga.x + 2.4, vaga.z + 2.4)  # o leve (doc §68)
 	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
-	for j in JAZIDAS:
+	for j in JAZIDAS + mundo.jazidas_longe:  # o anel de fora é sorteado pelo planeta (doc §72)
 		_jazida(Vector3(j[0], 0, j[1]), int(j[2]))
-	for f in FISSURAS:
+	for f in FISSURAS + mundo.fissuras_longe:
 		_fissura(Vector3(f[0], 0, f[1]))
 	_montar_drone()
 	for k in Num.COLETORES_INICIO:
@@ -253,27 +251,87 @@ func vaga_leve() -> Transform3D:
 	return Transform3D(Basis(), _no_modulo(Vector3(0.0, 0, -9.5)))
 
 
-## A garagem dos coletores (doc §39), no lado oeste do módulo: o fundo, onde o coletor some (atrás da porta de
-## enrolar), a soleira lá fora e a célula de espera, de onde ele entra reto.
-func garagem_dentro() -> Vector3:
-	return _no_modulo(Vector3(-3.0, 0, 1.0))
+## Os depósitos dos coletores (doc §72): o módulo e os postos avançados prontos. Cada um tem a garagem a oeste e a
+## tremonha a leste; o coletor entrega no mais perto e se abriga no mais perto.
+func depositos() -> Array[Predio]:
+	var r: Array[Predio] = []
+	if is_instance_valid(modulo) and not modulo.caido:
+		r.append(modulo)
+	for p in predios:
+		if p.tipo == "posto" and p.pronto and not p.caido:
+			r.append(p)
+	return r
 
 
-func garagem_porta() -> Vector3:
-	return _no_modulo(Vector3(-5.0, 0, 1.0))
+## O depósito mais perto de `p` (em linha reta); sem nenhum, o módulo.
+func deposito_perto(p: Vector3) -> Predio:
+	var melhor: Predio = modulo
+	var md := INF
+	for d in depositos():
+		var l := Vector2(d.centro().x - p.x, d.centro().z - p.z).length()
+		if l < md:
+			md = l
+			melhor = d
+	return melhor
 
 
-func garagem_espera() -> Vector3:
-	return _no_modulo(Vector3(-7.0, 0, 1.0))
+## Os postos avançados de pé (prontos ou em obra).
+func postos() -> Array[Predio]:
+	var r: Array[Predio] = []
+	for p in predios:
+		if p.tipo == "posto" and not p.caido:
+			r.append(p)
+	return r
+
+
+## O ponto `p` fica a até `raio` m de um posto (pronto ou em obra)?
+func perto_de_posto(p: Vector3, raio: float) -> bool:
+	for q in postos():
+		if Vector2(q.centro().x - p.x, q.centro().z - p.z).length() <= raio:
+			return true
+	return false
+
+
+## A garagem e a tremonha de cada depósito, a partir do meio dele: [dentro, soleira, espera] e [doca, espera]. No
+## módulo (doc §39), a garagem no lado oeste e a tremonha no leste; no posto (doc §72), o mesmo, mais perto do meio.
+const GARAGEM_MODULO := [Vector3(-3.0, 0, 1.0), Vector3(-5.0, 0, 1.0), Vector3(-7.0, 0, 1.0)]
+const GARAGEM_POSTO := [Vector3(-2.0, 0, 0.0), Vector3(-4.0, 0, 0.0), Vector3(-6.0, 0, 0.0)]
+const TREMONHA_MODULO := [Vector3(5.6, 0, 1.0), Vector3(7.0, 0, 1.0)]
+const TREMONHA_POSTO := [Vector3(4.6, 0, 0.0), Vector3(6.0, 0, 0.0)]
+
+## A garagem dos coletores (doc §39): o fundo, onde o coletor some (atrás da porta de enrolar), a soleira lá fora e a
+## célula de espera, de onde ele entra reto. `d`: o depósito (null, o módulo).
+func garagem_dentro(d: Predio = null) -> Vector3:
+	return _no_deposito(d, (GARAGEM_POSTO if _e_posto(d) else GARAGEM_MODULO)[0])
+
+
+func garagem_porta(d: Predio = null) -> Vector3:
+	return _no_deposito(d, (GARAGEM_POSTO if _e_posto(d) else GARAGEM_MODULO)[1])
+
+
+func garagem_espera(d: Predio = null) -> Vector3:
+	return _no_deposito(d, (GARAGEM_POSTO if _e_posto(d) else GARAGEM_MODULO)[2])
 
 
 ## A tremonha (doc §39), no lado leste: onde o coletor para de ré para virar a caçamba e de onde ele começa a ré.
-func tremonha_doca() -> Vector3:
-	return _no_modulo(Vector3(5.6, 0, 1.0))
+func tremonha_doca(d: Predio = null) -> Vector3:
+	return _no_deposito(d, (TREMONHA_POSTO if _e_posto(d) else TREMONHA_MODULO)[0])
 
 
-func tremonha_espera() -> Vector3:
-	return _no_modulo(Vector3(7.0, 0, 1.0))
+func tremonha_espera(d: Predio = null) -> Vector3:
+	return _no_deposito(d, (TREMONHA_POSTO if _e_posto(d) else TREMONHA_MODULO)[1])
+
+
+static func _e_posto(d: Predio) -> bool:
+	return d != null and d.tipo == "posto"
+
+
+func _no_deposito(d: Predio, off: Vector3) -> Vector3:
+	if d == null or not is_instance_valid(d):
+		return _no_modulo(off)
+	var p := d.centro() + off
+	p.y = altura(p.x, p.z)
+	return p
 
 
 func _no_modulo(d: Vector3) -> Vector3:
@@ -282,17 +340,22 @@ func _no_modulo(d: Vector3) -> Vector3:
 	return p
 
 
-## A porta da garagem (ou a tremonha) está livre para `quem`? Quem morreu ou sumiu solta.
-func livre_garagem(quem: Coletor) -> bool:
-	if garagem_ocupante == null or not is_instance_valid(garagem_ocupante) or garagem_ocupante.estado == Coletor.Estado.MORTO:
-		garagem_ocupante = null
-	return garagem_ocupante == null or garagem_ocupante == quem
+## A porta da garagem (ou a tremonha) do depósito `d` (null, o módulo) está livre para `quem`? Quem morreu ou
+## sumiu solta. Cada depósito guarda quem está passando (`Predio.garagem_de` e `tremonha_de`): um de cada vez.
+func livre_garagem(quem: Coletor, d: Predio = null) -> bool:
+	var dep := d if d else modulo
+	var o: Coletor = dep.garagem_de
+	if o == null or not is_instance_valid(o) or o.estado == Coletor.Estado.MORTO:
+		dep.garagem_de = null
+	return dep.garagem_de == null or dep.garagem_de == quem
 
 
-func livre_tremonha(quem: Coletor) -> bool:
-	if tremonha_ocupante == null or not is_instance_valid(tremonha_ocupante) or tremonha_ocupante.estado == Coletor.Estado.MORTO:
-		tremonha_ocupante = null
-	return tremonha_ocupante == null or tremonha_ocupante == quem
+func livre_tremonha(quem: Coletor, d: Predio = null) -> bool:
+	var dep := d if d else modulo
+	var o: Coletor = dep.tremonha_de
+	if o == null or not is_instance_valid(o) or o.estado == Coletor.Estado.MORTO:
+		dep.tremonha_de = null
+	return dep.tremonha_de == null or dep.tremonha_de == quem
 
 
 ## As células que ficam livres em volta do módulo (o motivo, ou ""): a porta e a rampa, a frente da garagem e
@@ -306,6 +369,12 @@ func _reservada(c: Vector2i) -> String:
 		return "na frente da garagem dos coletores"
 	if c == m + Vector2i(2, 0) or c == m + Vector2i(3, 0):
 		return "na frente da tremonha do módulo"
+	for p in postos():
+		var mp := p.cel + Vector2i(1, 1)
+		if c == mp + Vector2i(-2, 0) or c == mp + Vector2i(-3, 0):
+			return "na frente da garagem do posto"
+		if c == mp + Vector2i(2, 0) or c == mp + Vector2i(3, 0):
+			return "na frente da tremonha do posto"
 	return ""
 
 
@@ -317,7 +386,7 @@ func celula_porta() -> Vector2i:
 func doca(p: Predio) -> Vector3:
 	var melhor := Vector2i(-1, -1)
 	var md := INF
-	var m := cel(modulo.centro())
+	var m := cel(deposito_perto(p.centro()).centro())
 	for j in range(p.cel.y - 1, p.cel.y + p.tam.y + 1):
 		for i in range(p.cel.x - 1, p.cel.x + p.tam.x + 1):
 			var c := Vector2i(i, j)
@@ -543,9 +612,21 @@ func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
 			return "a jazida acabou"
 	elif tipo == "muro" or tipo == "portao":
 		var d := Vector2(meio(c0, tam).x - modulo.centro().x, meio(c0, tam).z - modulo.centro().z).length()
-		if d > Num.BASE_RAIO:
-			return "longe demais do módulo"
-	if not Num.SEM_REDE.has(tipo) and not na_rede(meio(c0, tam), true):
+		if d > Num.BASE_RAIO and not perto_de_posto(meio(c0, tam), Num.POSTO_MURO):
+			return "longe demais do módulo (ou de um posto avançado)"
+	elif tipo == "posto":
+		var pm := meio(c0, tam)
+		if Vector2(pm.x - modulo.centro().x, pm.z - modulo.centro().z).length() < Num.POSTO_LONGE:
+			return "perto demais do módulo: o posto vai a %d m ou mais" % int(Num.POSTO_LONGE)
+		for q in postos():
+			if Vector2(q.centro().x - pm.x, q.centro().z - pm.z).length() < Num.POSTO_ENTRE:
+				return "perto demais de outro posto"
+		var mc := c0 + Vector2i(1, 1)
+		for dx in [-3, -2, 2, 3]:
+			var c := mc + Vector2i(dx, 0)
+			if not _astar.is_in_boundsv(c) or _ocupado.has(c) or _chao_fechado.has(c) or _reservada(c) != "":
+				return "a frente da garagem e a da tremonha do posto precisam de chão livre"
+	if not Num.SEM_REDE.has(tipo) and tipo != "posto" and not na_rede(meio(c0, tam), true):
 		return "fora da rede de energia: ponha um poste perto"
 	var hmin := INF
 	var hmax := -INF
@@ -900,6 +981,10 @@ func _ligar(so_prontos: bool) -> Array:
 	if not is_instance_valid(modulo) or modulo.caido:
 		return nos
 	nos.append([modulo.centro(), float(Num.PREDIOS["modulo"]["rede"])])
+	# o posto avançado é um nó por conta própria (doc §72): o relé dele fala com o módulo sem cabo
+	for p in predios:
+		if p.tipo == "posto" and not p.caido and (p.pronto or not so_prontos):
+			nos.append([p.centro(), float(Num.PREDIOS["posto"]["rede"])])
 	var soltos: Array[Predio] = []
 	for p in predios:
 		if p.tipo == "poste" and not p.caido and (p.pronto or not so_prontos):
@@ -1257,6 +1342,8 @@ func _novo(tipo: String, c0: Vector2i, tam: Vector2i, pronto: bool) -> Predio:
 	predios.append(p)
 	p.montar(tipo, c0, tam, self, pronto)
 	_refazer_muros(c0, tam)
+	if tipo == "posto":
+		_astar.set_point_solid(c0 + Vector2i(3, 1), true)  # a tremonha: o coletor entra reto, de ré
 	return p
 
 
@@ -1293,6 +1380,10 @@ func _tirar(p: Predio) -> void:
 		for f in fissuras:
 			if f["gerador"] == p:
 				f["gerador"] = null
+	if p.tipo == "posto":
+		var c := p.cel + Vector2i(3, 1)
+		if _astar.is_in_boundsv(c):
+			_astar.set_point_solid(c, _chao_fechado.has(c) or _ocupado.has(c))
 	_rede_suja = true
 
 
@@ -1345,7 +1436,7 @@ func _jazida(p: Vector3, estoque: int) -> void:
 	v.global_position = centro
 	var rng := RandomNumberGenerator.new()
 	rng.seed = c0.x * 1000 + c0.y
-	var rica := clampf((estoque - 400.0) / 2600.0, 0.0, 1.0)
+	var rica := clampf((estoque - 400.0) / 2600.0, 0.0, 1.35)  # as do anel de fora (doc §72) passam de 1
 	var esc := 0.8 + 0.5 * rica
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://scripts/jogo/rocha_jazida.gdshader")
@@ -1405,7 +1496,7 @@ func _jazida(p: Vector3, estoque: int) -> void:
 	luz.omni_range = 6.0 + 4.0 * rica
 	luz.position.y = 1.2
 	v.add_child(luz)
-	jazidas.append({"pos": centro, "cel": c0, "estoque": estoque, "max": estoque, "extrator": null, "visual": v,
+	jazidas.append({"pos": centro, "cel": c0, "estoque": estoque, "max": estoque, "teor": Num.teor(estoque), "extrator": null, "visual": v,
 		"nucleo": nucleo, "cristais": cristais, "mat": mat, "luz": luz, "luz_max": luz.light_energy})
 
 

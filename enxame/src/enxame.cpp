@@ -33,6 +33,9 @@ constexpr int VIZINHOS_MAX = 16;
 constexpr float ONDA_JUNTA = 0.75f; // a onda investe com esse tanto esperando
 constexpr float ONDA_MAX = 150.0f; // ou depois disso, de qualquer jeito
 constexpr float ONDA_MIN = 10.0f; // mas espera pelo menos isso depois que o primeiro chega (dá tempo de ver)
+// O arco de espera conta só as estruturas até aqui do módulo (doc §72): o extrator longe e o posto avançado não
+// empurram a horda para além dos ninhos
+constexpr float BASE_MEDIDA = 120.0f;
 
 // Muros e prédios (doc §12.2, como no Outpost 7): cada mordida tira vida por segundo; só umas poucas cabem na
 // frente de cada célula. No caminho, a célula de estrutura custa mais quanto mais vida tem: o enxame acha o
@@ -873,7 +876,7 @@ void Enxame::compactar() {
 	n_ = w;
 }
 
-// Até onde vão as estruturas, a partir do módulo: o arco de espera fica além disso.
+// Até onde vão as estruturas, a partir do módulo (só as até `BASE_MEDIDA`): o arco de espera fica além disso.
 void Enxame::medir_base() {
 	if (alvos_.empty()) {
 		return;
@@ -882,6 +885,11 @@ void Enxame::medir_base() {
 	float r = 6.0f;
 	for (const Estrutura &s : estruturas_) {
 		if (!s.viva) {
+			continue;
+		}
+		const float mx = gx0_ + float(s.i0 + s.i1 + 1) * 0.5f * gp_ - c.x;
+		const float mz = gz0_ + float(s.j0 + s.j1 + 1) * 0.5f * gp_ - c.z;
+		if (mx * mx + mz * mz > BASE_MEDIDA * BASE_MEDIDA) {
 			continue;
 		}
 		for (int k = 0; k < 4; k++) {

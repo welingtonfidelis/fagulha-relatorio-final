@@ -28,6 +28,8 @@ extends CenaRobo
 ##   godot --path . -- --foto-cerco               o cerco pilotado: canhão, ancorado e morteiros (doc §61): cerco_*.png
 ##   godot --path . -- --foto-hangar              os guindastes, a sucata e o drone soldando (doc §66): hangar_*.png
 ##   godot --path . -- --foto-tropa               os cinco robôs da tropa em fila e de perto (`FotoTropa`): tropa_*.png
+##   godot --headless --path . -- --teste-posto   os anéis e o posto avançado (doc §72, `TestePosto`): "POSTO OK"
+##   godot --path . -- --foto-posto               o posto de perto, os coletores nele e a visão do drone: posto_*.png
 ##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
 ## para ela (`teste.tscn`).
@@ -59,6 +61,7 @@ var repor_municao := true  # as baterias que contam o metal desligam
 var repostos := 0  # testes: quantas unidades o módulo repôs
 var maquinas_compradas := 0  # testes: as máquinas pagas na partida (doc §71)
 var municao_gasta := 0  # testes: o metal que a munição pelo módulo custou
+var repondo_de := "o módulo"  # quem repõe: o módulo ou um posto avançado (doc §72)
 var _municao_t := 0.0
 var pergunta_conserto := 0.0  # s que faltam da pergunta "mandar o drone consertar?" depois da horda (doc §51)
 var vida := Num.ROBO_VIDA
@@ -90,8 +93,8 @@ func _ready() -> void:
 		if a in PARA_TESTE or a.begins_with("--horda="):
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
-	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args
+	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -253,6 +256,14 @@ func _ready() -> void:
 		var tt := TesteTropa.new()
 		add_child(tt)
 		tt.rodar(self)
+	elif "--teste-posto" in args:
+		var tp := TestePosto.new()
+		add_child(tp)
+		tp.rodar(self)
+	elif "--foto-posto" in args:
+		var fpo := TestePosto.new()
+		add_child(fpo)
+		fpo.fotografar(self)
 	elif "--teste-etapa2" in args:
 		var t2 := TesteEtapa2.new()
 		add_child(t2)
@@ -631,11 +642,13 @@ func _restaurar(r: Dictionary) -> void:
 
 ## A munição pelo módulo (doc §52): o robô perto do módulo (a pé, fora do andador) repõe as granadas, os mísseis e
 ## os morteiros sozinho, um por vez, pagando metal. Sem metal (ou só com o de um corpo novo), a tela avisa e ele espera.
+## O posto avançado também repõe (doc §72).
 func _repor_municao(delta: float) -> void:
 	repondo = ""
 	repondo_sem_metal = false
 	repondo_reserva = false
-	var m := base.modulo if base else null
+	var m := base.deposito_perto(armadura.global_position) if base and armadura else null
+	repondo_de = "o posto" if m and m.tipo == "posto" else "o módulo"
 	if not repor_municao or morto or pilotando() or drone.ativa or terminal.aberto or partida.fase == Partida.Fase.FIM or m == null or m.caido:
 		_municao_t = 0.0
 		return
