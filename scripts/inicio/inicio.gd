@@ -13,7 +13,7 @@ extends Node3D
 
 const JOGO := "res://scenes/jogo.tscn"
 const PARA_JOGO := ["--teste", "--medir", "--foto", "--teste-robo", "--caixas", "--teste-jogo", "--teste-etapa2", "--teste-tropa",
-	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--foto-ninhos", "--foto-tropa", "--foto-etapa3", "--foto-armadura", "--teste-andador", "--foto-andador", "--video-andador", "--foto-pilotado", "--foto-cerco", "--foto-hangar", "--teste-posto", "--foto-posto", "--teste-caca", "--foto-caca", "--teste-estagio3", "--foto-estagio3", "--teste-estagio4", "--foto-estagio4", "--teste-veiculos", "--foto-veiculos", "--foto-telas", "--sonda-horda", "--prova-carga", "--direto"]
+	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--foto-ninhos", "--foto-tropa", "--foto-etapa3", "--foto-armadura", "--teste-andador", "--foto-andador", "--video-andador", "--foto-pilotado", "--foto-cerco", "--foto-hangar", "--teste-posto", "--foto-posto", "--teste-caca", "--foto-caca", "--teste-estagio3", "--foto-estagio3", "--teste-estagio4", "--foto-estagio4", "--teste-veiculos", "--foto-veiculos", "--foto-telas", "--foto-robo", "--sonda-horda", "--prova-carga", "--direto"]
 const RAIO := 100.0  # o planeta
 const CENTRO := Vector3(62.0, -92.0, -150.0)  # embaixo e à direita de quem olha
 const SOL := Vector3(-0.55, 0.45, 0.55)  # para onde está o sol

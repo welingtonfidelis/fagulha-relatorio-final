@@ -2,7 +2,7 @@
 """A folha de contato das telas (doc §134): as fotos de tools/capturas/telas/*.png em miniatura, numa grade com o
 nome de cada uma, para ele ver todas de uma vez antes de desenhar os menus novos.
 
-Rodar depois do `--foto-telas` (e do tools/fotos_telas.sh, que junta a órbita e os ajustes):
+Com `robo`, as do `--foto-robo` (tools/capturas/robo/, robo_folha.png). Rodar depois do `--foto-telas` (e do tools/fotos_telas.sh, que junta a órbita e os ajustes):
 python3 tools/folha_telas.py. Sai em tools/capturas/telas_folha.png (e .svg). Usa o `sips` do macOS para as
 miniaturas.
 """
@@ -29,19 +29,19 @@ def miniatura(caminho, pasta):
         return "data:image/png;base64," + base64.b64encode(f.read()).decode()
 
 
-def folha_telas():
-    fotos = sorted(glob.glob(os.path.join(SAIDA, "telas", "*.png")))
+def folha_telas(pasta="telas", titulo="As telas e o HUD de hoje",
+                frase="Para o rascunho dos menus novos. Cada uma em tamanho cheio em tools/capturas/telas/."):
+    fotos = sorted(glob.glob(os.path.join(SAIDA, pasta, "*.png")))
     linhas = (len(fotos) + COLUNAS - 1) // COLUNAS
     passo_x, passo_y = LARG + 24, ALTO + 44
     f = Folha(40 + COLUNAS * passo_x, 110 + linhas * passo_y)
-    f.texto(40, 50, "As telas e o HUD de hoje · %d fotos" % len(fotos), 30, "#f2f0ea", "bold")
-    f.texto(40, 80, "Para o rascunho dos menus novos. Cada uma em tamanho cheio em tools/capturas/telas/.", 16,
-            "#a9adb6")
-    with tempfile.TemporaryDirectory() as pasta:
+    f.texto(40, 50, "%s · %d fotos" % (titulo, len(fotos)), 30, "#f2f0ea", "bold")
+    f.texto(40, 80, frase, 16, "#a9adb6")
+    with tempfile.TemporaryDirectory() as tmp:
         for i, caminho in enumerate(fotos):
             x = 40 + (i % COLUNAS) * passo_x
             y = 104 + (i // COLUNAS) * passo_y
-            f.add(f'<image x="{x}" y="{y}" width="{LARG}" height="{ALTO}" href="{miniatura(caminho, pasta)}"/>')
+            f.add(f'<image x="{x}" y="{y}" width="{LARG}" height="{ALTO}" href="{miniatura(caminho, tmp)}"/>')
             f.add(f'<rect x="{x}" y="{y}" width="{LARG}" height="{ALTO}" fill="none" stroke="#3a3d45" '
                   f'stroke-width="1.5"/>')
             nome = os.path.splitext(os.path.basename(caminho))[0].replace("_", " ")
@@ -50,4 +50,8 @@ def folha_telas():
 
 
 if __name__ == "__main__":
-    salvar(folha_telas(), "telas_folha")
+    if sys.argv[1:] == ["robo"]:
+        salvar(folha_telas("robo", "O nosso robô hoje", "Para o rascunho de uma versão mais adulta. Cada uma em tamanho "
+                           "cheio em tools/capturas/robo/."), "robo_folha")
+    else:
+        salvar(folha_telas(), "telas_folha")

@@ -1,0 +1,165 @@
+class_name FotoRobo
+extends Node
+## Fotos do nosso robô como ele é hoje, para ele rascunhar uma versão mais adulta (doc §135): `godot --path . --
+## --foto-robo`, em tools/capturas/robo/NN_nome.png (a folha: python3 tools/folha_telas.py robo). O robô de
+## verdade (`Armadura`, o modelo do vale com as peças das melhorias), num chão plano perto do módulo:
+## - de corpo inteiro: de frente, em 3/4, de lado, de costas e em 3/4 de costas;
+## - o rosto de perto, mirando com a pistola, no ar com o jato;
+## - com todas as peças de melhoria (radiador, bocais, asas, antena, farol, sensores, mira...), de frente e de costas;
+## - a escala: ao lado de um robô da tropa e de um corredor;
+## - e na tela do jogo, pela câmera de sempre, com o HUD.
+
+var j: Jogo
+var cam: Camera3D
+var _n := 0
+var giro := 0.0  # para onde o robô olha (a frente dele)
+var p := Vector3.ZERO  # onde ele está
+
+
+func fotografar(jogo: Jogo) -> void:
+	j = jogo
+	j.partida.tempo = 99999.0
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/robo"))
+	var c := j.base.modulo.centro()
+	# o lugar: a volta do módulo onde o chão é mais plano, a 30 m
+	var melhor := INF
+	var dir := Vector3.FORWARD
+	for k in 16:
+		var d := Vector3(sin(k * TAU / 16.0), 0, cos(k * TAU / 16.0))
+		var q := c + d * 30.0
+		var h0 := TerrenoTeste.altura(q.x, q.z)
+		var v := 0.0
+		for o: Vector3 in [Vector3(3, 0, 0), Vector3(-3, 0, 0), Vector3(0, 0, 3), Vector3(0, 0, -3)]:
+			v += absf(TerrenoTeste.altura(q.x + o.x, q.z + o.z) - h0)
+		if v < melhor:
+			melhor = v
+			dir = d
+	p = c + dir * 30.0
+	p.y = TerrenoTeste.altura(p.x, p.z) + 0.05
+	# o robô de costas para o módulo, olhando para fora
+	giro = atan2(-dir.x, -dir.z)
+	await _por_robo()
+	cam = Camera3D.new()
+	cam.far = 4000.0
+	cam.fov = 34.0
+	j.add_child(cam)
+	cam.make_current()
+	j.hud.visible = false
+	j.hud_jogo.visible = false
+	await _segundos(1.5)
+	var a := Porte.alto()
+	var meio := p + Vector3(0, a * 0.5, 0)
+	await _vista("frente", 0.0, 3.6, a * 0.55, meio)
+	await _vista("tres_quartos", 0.7, 3.6, a * 0.65, meio)
+	await _vista("lado", PI * 0.5, 3.6, a * 0.5, meio)
+	await _vista("costas", PI, 3.6, a * 0.6, meio)
+	await _vista("tres_quartos_costas", PI - 0.7, 3.6, a * 0.75, meio)
+	await _vista("rosto", 0.35, 1.7, a * 0.84, p + Vector3(0, a * 0.78, 0))
+	# mirando: o L2 segurado, o braço com a pistola para a frente
+	j.camera.yaw = giro
+	Input.action_press("mirar")
+	await _segundos(0.8)
+	await _vista("mirando", 0.9, 3.4, a * 0.7, meio)
+	Input.action_release("mirar")
+	await _segundos(0.5)
+	# no ar: pairando, com o jato
+	j.armadura.teleportar(p + Vector3(0, 3.0, 0), Armadura.Estado.PAIRAR)
+	await _segundos(0.4)
+	var ar := j.armadura.global_position + Vector3(0, a * 0.5, 0)
+	await _vista_em("no_ar", ar + _rumo(0.8) * 4.2 + Vector3(0, -0.6, 0), ar)
+	await _por_robo()
+	# com todas as peças das melhorias
+	j.armadura.visual.vestir_melhorias(["radiador", "bocais", "asas", "barbatanas", "amortecedores", "antena", "farol", "celulas", "scanner", "mira"])
+	await _segundos(0.6)
+	await _vista("melhorias_frente", 0.6, 3.6, a * 0.65, meio)
+	await _vista("melhorias_costas", PI - 0.6, 3.6, a * 0.75, meio)
+	j.armadura.visual.vestir_melhorias()
+	await _segundos(0.3)
+	# a escala: um robô da tropa (o atirador) e um corredor ao lado
+	var lado := _rumo(PI * 0.5)
+	var fab := _fabrica()
+	if fab:
+		if j.tropa.nascer("atirador", fab):
+			var s: Node3D = j.tropa.vivos().back()
+			s.global_position = p + lado * 1.6
+			s.set_physics_process(false)
+			s.set_process(false)
+	var sim: Object = j.enxame.sim
+	sim.soltar(1, p - lado * 2.6, 0.1, 0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await _vista("escala", 0.1, 8.0, a * 0.8, meio)
+	sim.limpar()
+	# a tela do jogo: a câmera de sempre, atrás do robô, com o HUD
+	j.camera.yaw = giro
+	j.camera.pitch = -0.12
+	j.camera.cam.make_current()
+	j.hud.visible = true
+	j.hud_jogo.visible = true
+	await _segundos(1.2)
+	_n += 1
+	var caminho := await j.foto("robo/%02d_na_tela_do_jogo" % _n)
+	print("FOTO ROBO OK (%d fotos)" % _n)
+	j.fechar(0 if caminho != "" else 1)
+
+
+## O robô no lugar, olhando para `giro`: ele guarda o rumo de quando andou ou mirou, então mira um instante com a
+## câmera do jogo virada para lá.
+func _por_robo() -> void:
+	j.camera.yaw = giro
+	j.camera.pitch = -0.1
+	j.armadura.teleportar(p, Armadura.Estado.CHAO)
+	Input.action_press("mirar")
+	await _segundos(0.4)
+	Input.action_release("mirar")
+	await _segundos(0.4)
+
+
+## A direção (no chão) a `ang` da frente do robô (a frente do modelo é o -z dele), girando para a esquerda dele.
+func _rumo(ang: float) -> Vector3:
+	var g := giro + ang
+	return Vector3(-sin(g), 0, -cos(g))
+
+
+## Uma foto da câmera a `dist` do robô, na direção `ang` da frente dele, à altura `alto`, olhando para `alvo`.
+func _vista(nome: String, ang: float, dist: float, alto: float, alvo: Vector3) -> void:
+	await _vista_em(nome, p + _rumo(ang) * dist + Vector3(0, alto, 0), alvo)
+
+
+func _vista_em(nome: String, de: Vector3, alvo: Vector3) -> void:
+	cam.global_position = de
+	cam.look_at(alvo, Vector3.UP)
+	for i in 4:
+		await get_tree().process_frame
+	_n += 1
+	await j.foto("robo/%02d_%s" % [_n, nome])
+
+
+func _fabrica() -> Predio:
+	var lista := j.base.prontos("fabrica")
+	if not lista.is_empty():
+		return lista[0]
+	var m := j.base.cel(j.base.modulo.centro())
+	var tam: Vector2i = Num.PREDIOS["fabrica"]["tam"]
+	j.partida.metal = 5000
+	j.partida.biomassa = 500
+	for r in 10:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var cel := m + Vector2i(6 + dx, 9 + dy)
+				if j.base.cabe("fabrica", cel, tam) == "":
+					var f := j.base.colocar("fabrica", cel, tam)
+					if f:
+						f.avancar(10000.0)
+						return f
+	return null
+
+
+func _segundos(s: float) -> void:
+	await get_tree().create_timer(s, true, false, false).timeout
+
+
+## A altura do robô em metros.
+class Porte:
+	static func alto() -> float:
+		return 2.6 * Armadura.porte
