@@ -35,7 +35,7 @@ func fotografar(j: Jogo) -> void:
 		# e do pé dela, olhando para cima e para o lado
 		[Vector3(0, 300, 560), Vector3(0, 0, -150)],
 		_pe_da_serra(m),
-		[Vector3(-60, 160, -60), Vector3(500, 40, 500)],
+		_no_vale(m),
 	]
 	for k in vistas.size():
 		var v: Array = vistas[k]
@@ -52,6 +52,16 @@ func fotografar(j: Jogo) -> void:
 	for k in 3:
 		await _esperar(20)
 		await j.foto("mundo_%s_camera_%d" % [m.bioma, k + 1])
+	# o mapa do planeta todo visto: a serra com os vales e os braços (doc §124, a J1)
+	j.mapa_planeta.visto.fill(1)
+	j.mapa_planeta.vistas = MapaPlaneta.LADO * MapaPlaneta.LADO
+	j.hud_jogo.visible = true
+	j.drone.abrir()
+	j.drone.usando_mouse = false
+	j.drone.abrir_mapa()
+	j.drone.mapa.usando_mouse = false
+	await _esperar(10)
+	await j.foto("mundo_%s_mapa" % m.bioma)
 	j.fechar(0)
 
 
@@ -64,6 +74,23 @@ func _entre_plantas(m: Mundo) -> Array:
 	p.y = m.altura(p.x, p.z) + 2.2
 	var alvo := Vector3(cos(a + 0.5) * 170.0, 0, sin(a + 0.5) * 170.0)
 	alvo.y = m.altura(alvo.x, alvo.z) + 4.0
+	return [p, alvo]
+
+
+## De dentro do vale mais fundo da serra (doc §124, a J1), olhando para o fim dele; no relevo de sempre, que não tem
+## vales, a vista de antes (do alto, para um canto).
+func _no_vale(m: Mundo) -> Array:
+	if m.vales.is_empty():
+		return [Vector3(-60, 160, -60), Vector3(500, 40, 500)]
+	var v := m.vales[0]
+	for o in m.vales:
+		if o.z > v.z:
+			v = o
+	var d := Vector2.from_angle(v.x)
+	var fim := m.raio_serra(d.x, d.y)
+	var de := d * (fim - 240.0)
+	var p := Vector3(de.x, m.altura(de.x, de.y) + 28.0, de.y)
+	var alvo := Vector3(d.x * (fim + 60.0), 30.0, d.y * (fim + 60.0))
 	return [p, alvo]
 
 

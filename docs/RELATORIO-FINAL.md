@@ -144,6 +144,7 @@ pede resposta está na §24.
 121. A J5: o gelo
 122. A J3: o deserto perto da base
 123. A J6: o chão da floresta
+124. A J1: a serra irregular
 
 ---
 
@@ -7909,3 +7910,59 @@ O plano: "O céu é a melhor imagem do jogo e fica como está. O chão ganha uma
 `--foto-mundo --bioma=floresta --semente=7`, antes e depois: da câmera do robô, o roxo liso em volta do módulo ganhou
 placas de musgo e manchas de folhas; de perto de uma jazida, as raízes baixas aparecem entre as plantas miúdas. O
 céu e as árvores ficaram como estavam.
+
+## 124. A J1: a serra irregular (2026-12-06)
+
+O plano: "Mais chão para andar e uma serra irregular, com vales fundos e braços, sorteada por planeta. Depende da C7
+e da A2: o terreno de 2 km já leva uns 5 s para montar (numa thread, na descida). Debaixo da cortina, a importação
+no Terrain3D leva 1,4 s no PC (§87); um mapa maior cresce as duas." (pedido §53.4)
+
+A serra era um anel: o pé dela a 860 m do módulo, 55 m para mais ou para menos. Nos planetas sorteados, ela agora
+tem vales e braços. O relevo de sempre (o das baterias) segue redondo, com os mesmos lugares, ninhos e jazidas.
+
+- **Os vales** (`Mundo.vales`): de 3 a 5 por planeta, espalhados pela volta, cada um com 10° a 18° de boca. O pé da
+  serra recua de 140 a 320 m no meio do vale e volta ao normal nas beiradas, numa curva lisa: um cânion em V que
+  entra na montanha. Nos cantos do quadrado os vales são fundos; no meio dos lados, rasos (ver abaixo).
+- **Os braços** (`Mundo.bracos`): de 2 a 4, entre os vales, mais estreitos (5° a 10°). O pé da serra avança de 130 a
+  230 m, e a ponta do braço chega a até 620 m do módulo.
+- **O quadrado:** o Terrain3D tem 2 km de lado. O pé da serra não passa de um quadrado de cantos redondos
+  (`Mundo.teto_serra`, |x|⁴ + |z|⁴ = r⁴): a 60 m da borda no meio de cada lado (964 m do módulo), para o começo da
+  subida caber no Terrain3D, e a 1.146 m nos cantos. Os cantos do quadrado, que antes eram só montanha, viraram fundo
+  de vale. Na primeira tentativa o teto era o quadrado mesmo, e os vales que batiam nele viravam retas no mapa: o
+  quadrado aparecia de novo. Agora o fundo de cada vale termina em ponta perto do teto.
+- **Os lugares no fundo dos vales:** os vales e os braços saem de um sorteio só deles (pela semente do planeta)
+  antes dos lugares. A faixa de lugares de longe vai até o fundo dos vales: o fim de cada vale fundo ganha um lugar
+  primeiro, e os outros são sorteados como antes, menos os que caem na serra ou num braço. Um lugar além da faixa
+  de antes vale até 40% mais.
+- **Nenhum ponto dentro da serra:** onde a ponta de um braço chegasse a menos de 45 m de uma jazida, fissura, lugar
+  ou ninho, ela recuaria ali. Com os lugares sorteados já fora dos braços, isso não aconteceu em 100 planetas; fica
+  de garantia.
+- **O mapa** (`TelaMapa`): a borda do mapa vai até o fundo do vale mais fundo (no mínimo 900 m, como antes); o chão
+  de dentro é desenhado até o pé da serra de verdade, com os vales e os braços, e a serra é o fundo. Fora do
+  quadrado do Terrain3D, o mapa fica na névoa.
+- **A flora** dos planetas sorteados se espalha por todo o quadrado (antes, até 915 m): as plantas, os marcos e as
+  pedras do pé da serra chegam ao fundo dos vales.
+- O robô e as máquinas param no pé da serra como antes (`Mundo.limite`); a conta só começa a 600 m do módulo, e
+  não mais a 785.
+
+### 124.1 O tamanho
+
+O chão de dentro da serra ficou com 2,41 km² em média (eram 2,32 km²): os vales dão mais chão do que os braços
+tiram, mas só 4%. Mais chão de verdade pede um Terrain3D maior. O terreno de 2 km leva uns 5 s para montar na
+thread da descida e 1,4 s para importar no PC debaixo da cortina (§87); com 3 km de lado, as duas contas crescem
+umas 2,25 vezes (a área), e o mapa, a grade do mapa e o `Longe` crescem junto. Isso fica para a decisão dele: o
+tamanho do mapa contra o tempo do pouso.
+
+### 124.2 O teste e as fotos
+
+- **`tools/teste_serra.gd`** (novo): em 100 planetas (os quatro biomas, 25 sementes), o pé da serra fica de 620 a
+  1.146 m e dentro do teto, há de 3 a 5 vales e de 2 a 4 braços, os 24 lugares saem todos, nenhuma jazida, fissura,
+  lugar ou ninho fica a menos de 40 m do pé da serra, e o relevo de sempre segue redondo. 160 lugares caíram no fundo
+  de um vale (1,6 por planeta). SERRA OK.
+- **O relevo de sempre igual:** os lugares, os ninhos, as jazidas e as fissuras de longe e o pé da serra do relevo
+  das baterias deram o mesmo resumo antes e depois (e os ninhos e as jazidas de um deserto também). JOGO OK,
+  ANDADOR OK e ETAPA2 OK.
+- **As fotos** (`--foto-mundo`, semente 7): a vista 7 agora é de dentro do vale mais fundo, olhando para o fim dele.
+  No deserto, um cânion de paredões em degrau com uma costela gigante no fundo; no gelo, um vale entre picos. E uma
+  foto nova, `mundo_<bioma>_mapa`: o mapa com o planeta todo visto, o chão até o pé da serra com os vales nos cantos,
+  os braços entrando e os lugares no fundo dos vales.

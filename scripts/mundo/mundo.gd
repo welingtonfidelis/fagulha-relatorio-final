@@ -15,6 +15,12 @@ const SERRA_R := 860.0
 const SERRA_VAR := 55.0
 const SERRA_SUBIDA := 80.0  # do pé ao alto
 const DIRECOES := 720  # o pé da serra guardado em tantas direções
+# a serra irregular (doc §124, a J1): nos planetas sorteados ela abre em vales fundos, que podem ir até os cantos do
+# quadrado do Terrain3D, e fecha em braços que apontam para a base. O relevo de sempre (o das baterias) segue redondo.
+const SERRA_MIN := 620.0  # a ponta de um braço
+const SERRA_MAX := 1150.0  # o fundo de um vale, num canto do quadrado
+const SERRA_BORDA := 60.0  # o fundo de um vale fica a tanto da borda do Terrain3D (o começo da subida cabe nele)
+const PONTO_FOLGA := 45.0  # um ponto do jogo (jazida, fissura, lugar, ninho) fica a tanto do pé da serra, no mínimo
 
 ## O planeta da partida que está montando ou rodando. Sem ele, o relevo de sempre.
 static var atual: Mundo
@@ -63,6 +69,8 @@ var _vento := 0.0  # direção das dunas
 var _ns: FastNoiseLite  # o contorno da serra e os vales ao longe
 var _nm: FastNoiseLite  # o relevo da serra e das serras ao longe
 var _raios := PackedFloat32Array()  # o pé da serra em cada direção
+var vales: Array[Vector3] = []  # os vales da serra: (ângulo, meia largura, quanto o pé recua em m)
+var bracos: Array[Vector3] = []  # os braços da serra: (ângulo, meia largura, quanto o pé avança em m)
 var altura_serra := 80.0
 
 # o chão (cores do mapa de cor do Terrain3D)
@@ -189,6 +197,23 @@ func raio_serra(x: float, z: float) -> float:
 	var f := fposmod(atan2(z, x), TAU) / TAU * DIRECOES
 	var k := int(f)
 	return lerpf(_raios[k % DIRECOES], _raios[(k + 1) % DIRECOES], f - k)
+
+
+## O pé da serra mais longe do módulo (o fundo do vale mais fundo).
+func raio_maior() -> float:
+	var m := 0.0
+	for r in _raios:
+		m = maxf(m, r)
+	return m
+
+
+## Até onde o pé da serra pode ir na direção `a`: um quadrado de cantos redondos dentro do Terrain3D (|x|⁴ + |z|⁴ =
+## r⁴), a SERRA_BORDA dele no meio dos lados e a uns 1.146 m do módulo nos cantos. Com um quadrado de verdade, os
+## vales que batiam nele viravam retas, e o quadrado aparecia de novo.
+static func teto_serra(a: float) -> float:
+	var c := absf(cos(a))
+	var s := absf(sin(a))
+	return minf(SERRA_MAX, (LADO * 0.5 - SERRA_BORDA) / pow(c * c * c * c + s * s * s * s, 0.25))
 
 
 ## Até onde o robô vai: o sinal do módulo não passa da serra.
@@ -584,6 +609,7 @@ func _montar() -> void:
 ## Os ninhos: cinco em volta da base, a 165 a 225 m, um em cada quinto do círculo. Os lugares: seis perto, oito no
 ## meio e dez longe, até perto do pé da serra, valendo mais quanto mais longe.
 func _sortear_ninhos_e_lugares() -> void:
+	_sortear_vales_e_bracos()
 	var r := RandomNumberGenerator.new()
 	r.seed = semente * 977 + 41
 	var ocupado: Array[Vector2] = []
@@ -629,11 +655,27 @@ func _sortear_ninhos_e_lugares() -> void:
 	for f: Array in faixas:
 		var feitos := 0
 		var tentativas := 400
+		# a faixa de longe vai até o fundo dos vales (doc §124): o que cair na serra ou num braço fica de fora
+		var ate := float(f[2]) if vales.is_empty() or f != faixas.back() else SERRA_MAX - 60.0
+		var fixos: Array[Vector2] = []  # e, no fim de cada vale fundo, um lugar primeiro
+		if f == faixas.back():
+			for v in vales:
+				var dv := _pe_sem_ruido(v.x) - 70.0
+				if dv > SERRA_R:
+					fixos.append(Vector2.from_angle(v.x) * dv)
 		while feitos < int(f[0]) and tentativas > 0:
 			tentativas -= 1
-			var a := r.randf() * TAU
-			var d := sqrt(r.randf_range(float(f[1]) * float(f[1]), float(f[2]) * float(f[2])))  # por área
-			var p := Vector2(cos(a), sin(a)) * d
+			var p: Vector2
+			var d: float
+			if not fixos.is_empty():
+				p = fixos.pop_back()
+				d = p.length()
+			else:
+				var a := r.randf() * TAU
+				d = sqrt(r.randf_range(float(f[1]) * float(f[1]), ate * ate))  # por área
+				p = Vector2(cos(a), sin(a)) * d
+				if d > _pe_sem_ruido(a) - 60.0:
+					continue
 			if not _livre(p, ocupado, 35.0):
 				continue
 			var longe_dos_lugares := true
@@ -647,7 +689,8 @@ func _sortear_ninhos_e_lugares() -> void:
 			if tipo == ultimo:
 				tipo = TIPOS_LUGAR[(TIPOS_LUGAR.find(tipo) + 1 + r.randi() % 5) % TIPOS_LUGAR.size()]
 			ultimo = tipo
-			var dados := int(lerpf(float(f[3]), float(f[4]), (d - float(f[1])) / (float(f[2]) - float(f[1]))))
+			# no fundo de um vale, além da faixa, vale até 40% mais
+			var dados := int(lerpf(float(f[3]), float(f[4]), minf((d - float(f[1])) / (float(f[2]) - float(f[1])), 1.4)))
 			lugares.append([p.x, p.y, tipo, dados])
 			feitos += 1
 	for l: Array in lugares:
@@ -694,7 +737,87 @@ func _preparar_serra() -> void:
 	_raios.resize(DIRECOES)
 	for k in DIRECOES:
 		var a := k * TAU / DIRECOES
-		_raios[k] = SERRA_R + SERRA_VAR * _ns.get_noise_2d(cos(a) * 40.0, sin(a) * 40.0)
+		var r := SERRA_R + SERRA_VAR * _ns.get_noise_2d(cos(a) * 40.0, sin(a) * 40.0)
+		if bioma != "padrao":
+			r = clampf(r + _vales_e_bracos(a), SERRA_MIN, teto_serra(a))
+		_raios[k] = r
+	if bioma == "padrao":
+		return
+	# nenhum ponto do jogo fica dentro da serra: onde um braço chega perto de um, a ponta dele recua
+	for p in pontos():
+		var d := p.length()
+		if d < 1.0:
+			continue
+		var meio := fposmod(atan2(p.y, p.x), TAU)
+		var cheio := atan(60.0 / d)  # recua inteiro até 60 m de cada lado do ponto
+		var borda := atan(120.0 / d)  # e volta ao que era em mais 120 m
+		var k0 := floori((meio - cheio - borda) / TAU * DIRECOES)
+		var k1 := ceili((meio + cheio + borda) / TAU * DIRECOES)
+		for kk in range(k0, k1 + 1):
+			var k := posmod(kk, DIRECOES)
+			var a := k * TAU / DIRECOES
+			var da := absf(angle_difference(meio, a))
+			if da > cheio + borda:
+				continue
+			var f := 1.0 if da <= cheio else 0.5 + 0.5 * cos((da - cheio) / borda * PI)
+			var alvo := minf(lerpf(_raios[k], d + PONTO_FOLGA, f), teto_serra(a))
+			if alvo > _raios[k]:
+				_raios[k] = alvo
+
+
+## Os vales e os braços da serra deste planeta (doc §124, a J1), de um sorteio só deles (o resto do planeta não muda):
+## de 3 a 5 vales, espalhados pela volta, e de 2 a 4 braços entre eles. No relevo de sempre não há.
+func _sortear_vales_e_bracos() -> void:
+	vales.clear()
+	bracos.clear()
+	if bioma == "padrao":
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = semente * 7919 + 13
+	var n := r.randi_range(3, 5)
+	var a0 := r.randf() * TAU
+	for k in n:
+		var a := fposmod(a0 + (k + r.randf_range(-0.3, 0.3)) * TAU / n, TAU)
+		var fundo := r.randf_range(140.0, 320.0)
+		# o fundo do vale termina em ponta perto do teto, e não cortado por ele numa reta (no meio dos lados do
+		# quadrado, os vales são rasos; nos cantos, fundos)
+		fundo = minf(fundo, teto_serra(a) - SERRA_R)
+		vales.append(Vector3(a, deg_to_rad(r.randf_range(5.0, 9.0)), fundo))
+	var m := r.randi_range(2, 4)
+	var b0 := r.randf() * TAU
+	for k in m:
+		var a := fposmod(b0 + k * TAU / m, TAU)
+		for tenta in 20:  # um braço não cai em cima de um vale
+			if _longe_dos_vales(a):
+				break
+			a = r.randf() * TAU
+		bracos.append(Vector3(a, deg_to_rad(r.randf_range(2.5, 5.0)), r.randf_range(130.0, 230.0)))
+
+
+func _longe_dos_vales(a: float) -> bool:
+	for v in vales:
+		if absf(angle_difference(v.x, a)) < v.y + deg_to_rad(8.0):
+			return false
+	return true
+
+
+## Quanto os vales e os braços mexem no pé da serra na direção `a` (para mais, recua; para menos, avança).
+func _vales_e_bracos(a: float) -> float:
+	var s := 0.0
+	for v in vales:
+		var t := absf(angle_difference(v.x, a)) / v.y
+		if t < 1.0:
+			s += v.z * (0.5 + 0.5 * cos(t * PI))
+	for b in bracos:
+		var t := absf(angle_difference(b.x, a)) / b.y
+		if t < 1.0:
+			s -= b.z * (0.5 + 0.5 * cos(t * PI))
+	return s
+
+
+## O pé da serra sem o ruído (que ainda não tem semente quando os lugares são sorteados): nunca passa do pé de verdade.
+func _pe_sem_ruido(a: float) -> float:
+	return clampf(SERRA_R - SERRA_VAR + _vales_e_bracos(a), SERRA_MIN, teto_serra(a))
 
 
 ## As cores do planeta visto da órbita (o shader `planeta_orbita`).

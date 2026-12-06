@@ -1439,7 +1439,7 @@ func _fumegar(liga: bool) -> void:
 func _esbarrar() -> void:
 	var p := andador.global_position
 	var r := Vector2(p.x, p.z).length()
-	if r > Mundo.SERRA_R - Mundo.SERRA_VAR - 20.0:
+	if r > Mundo.SERRA_MIN - 20.0:
 		var lim := TerrenoTeste.mundo().limite(p.x, p.z)
 		if r > lim:
 			andador.global_position = Vector3(p.x / r * lim, p.y, p.z / r * lim)

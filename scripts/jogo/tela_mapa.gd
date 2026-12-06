@@ -4,7 +4,7 @@ extends Control
 ## o que o robô já viu (`MapaPlaneta.visto`): as jazidas com o teor, os ninhos, os lugares de pesquisa, os postos, a
 ## base e o lado das últimas hordas. O cursor (o mouse, ou o analógico) marca um ponto, que aparece na bússola.
 
-const RAIO := 900.0  # m do módulo até a borda do mapa (a serra fica em uns 860)
+const RAIO_MIN := 900.0  # m do módulo até a borda do mapa, no mínimo
 const NEVOA := Color(0.02, 0.025, 0.03, 0.9)
 const AZUL := Color(0.5, 0.9, 1.0)
 const LARANJA := Color(1.0, 0.62, 0.3)
@@ -22,6 +22,7 @@ var _fonte: Font
 var _nevoa: ImageTexture
 var _nevoa_vistas := -1
 var _t := 0.0
+var raio_mapa := RAIO_MIN  # até o fundo do vale mais fundo da serra (doc §124)
 
 
 func _ready() -> void:
@@ -36,6 +37,8 @@ func abrir() -> void:
 	visible = true
 	cursor = _eu()
 	_nevoa_vistas = -1
+	var mundo := TerrenoTeste.mundo()
+	raio_mapa = maxf(RAIO_MIN, mundo.raio_maior() + 40.0) if mundo else RAIO_MIN
 
 
 func fechar() -> void:
@@ -59,12 +62,12 @@ func _process(delta: float) -> void:
 	var mov := Input.get_vector("esquerda", "direita", "frente", "tras")
 	if mov.length() > 0.2:
 		usando_mouse = false
-		cursor += Vector3(mov.x, 0.0, mov.y) * RAIO * 0.45 * d
+		cursor += Vector3(mov.x, 0.0, mov.y) * raio_mapa * 0.45 * d
 	elif usando_mouse and DisplayServer.get_name() != "headless":
 		cursor = _do_mapa(get_viewport().get_mouse_position())
 	var r := Vector2(cursor.x, cursor.z)
-	if r.length() > RAIO:
-		r = r.normalized() * RAIO
+	if r.length() > raio_mapa:
+		r = r.normalized() * raio_mapa
 		cursor = Vector3(r.x, 0.0, r.y)
 	queue_redraw()
 
@@ -83,12 +86,12 @@ func _area() -> Rect2:
 
 func _na_tela(p: Vector3) -> Vector2:
 	var a := _area()
-	return a.get_center() + Vector2(p.x, p.z) * (a.size.x * 0.5 / RAIO)
+	return a.get_center() + Vector2(p.x, p.z) * (a.size.x * 0.5 / raio_mapa)
 
 
 func _do_mapa(s: Vector2) -> Vector3:
 	var a := _area()
-	var v := (s - a.get_center()) / (a.size.x * 0.5 / RAIO)
+	var v := (s - a.get_center()) / (a.size.x * 0.5 / raio_mapa)
 	return Vector3(v.x, 0.0, v.y)
 
 
@@ -126,17 +129,30 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.015, 0.02, 0.94))
 	var a := _area()
 	var c := a.get_center()
-	var esc := a.size.x * 0.5 / RAIO
+	var esc := a.size.x * 0.5 / raio_mapa
 	# o chão do planeta e a serra
 	var mundo := TerrenoTeste.mundo()
 	var chao := mundo.cor_plano if mundo else Color(0.4, 0.3, 0.2)
-	draw_circle(c, RAIO * esc, chao.darkened(0.35))
-	draw_arc(c, Mundo.SERRA_R * esc, 0.0, TAU, 96, chao.darkened(0.6), 10.0 * esc * 4.0, true)
+	# a serra é o fundo; o chão de dentro vai até o pé dela, com os vales e os braços (doc §124)
+	draw_circle(c, raio_mapa * esc, chao.darkened(0.62))
+	var pe := PackedVector2Array()
+	for i in 240:
+		var dir := Vector2.from_angle(i * TAU / 240.0)
+		pe.append(c + dir * (mundo.raio_serra(dir.x, dir.y) if mundo else Mundo.SERRA_R) * esc)
+	Desenho2D.poligono(self, pe, chao.darkened(0.35))
+	pe.append(pe[0])
+	draw_polyline(pe, chao.darkened(0.75), 3.0, true)
 	draw_arc(c, Num.TERRITORIO * esc, 0.0, TAU, 64, Color(AZUL, 0.35), 1.5, true)
-	# a névoa do que o robô não viu
+	# a névoa do que o robô não viu (e, fora do quadrado do mapa, a névoa sempre)
 	var total := MapaPlaneta.LADO * MapaPlaneta.CELULA * esc
-	draw_texture_rect(_textura_nevoa(), Rect2(c - Vector2(total, total) * 0.5, Vector2(total, total)), false)
-	draw_arc(c, RAIO * esc, 0.0, TAU, 96, Color(1, 1, 1, 0.25), 1.5, true)
+	var q := Rect2(c - Vector2(total, total) * 0.5, Vector2(total, total))
+	draw_texture_rect(_textura_nevoa(), q, false)
+	if not q.encloses(a):
+		draw_rect(Rect2(a.position, Vector2(a.size.x, q.position.y - a.position.y)), NEVOA)
+		draw_rect(Rect2(Vector2(a.position.x, q.end.y), Vector2(a.size.x, a.end.y - q.end.y)), NEVOA)
+		draw_rect(Rect2(Vector2(a.position.x, q.position.y), Vector2(q.position.x - a.position.x, q.size.y)), NEVOA)
+		draw_rect(Rect2(Vector2(q.end.x, q.position.y), Vector2(a.end.x - q.end.x, q.size.y)), NEVOA)
+	draw_arc(c, raio_mapa * esc, 0.0, TAU, 96, Color(1, 1, 1, 0.25), 1.5, true)
 	# as jazidas (com o teor, doc §72)
 	for j: Dictionary in b.jazidas:
 		var p: Vector3 = j["pos"]
@@ -185,7 +201,7 @@ func _draw() -> void:
 		var ang: float = m.hordas[i]
 		var forca := float(i + 1) / m.hordas.size()
 		var dir := Vector2(cos(ang), sin(ang))
-		var ponta := c + dir * (RAIO * esc - 14.0)
+		var ponta := c + dir * (raio_mapa * esc - 14.0)
 		var lado := Vector2(-dir.y, dir.x)
 		Desenho2D.poligono(self, PackedVector2Array([ponta - dir * 4.0, ponta + dir * 16.0 + lado * 9.0, ponta + dir * 16.0 - lado * 9.0]), Color(VERMELHO, 0.35 + 0.6 * forca))
 		if i == m.hordas.size() - 1:
@@ -220,7 +236,7 @@ func _draw() -> void:
 	var wt := _fonte.get_string_size(titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	_texto(Vector2(a.position.x + wt + 16.0, a.position.y - 22.0), "só o que o robô já viu", 16, Color(1, 1, 1, 0.7))
 	# o norte (o -Z do mundo, o mesmo da bússola) fica em cima
-	_texto(c + Vector2(-6.0, -RAIO * esc + 22.0), "N", 18, Color(1, 1, 1, 0.8))
+	_texto(c + Vector2(-6.0, -raio_mapa * esc + 22.0), "N", 18, Color(1, 1, 1, 0.8))
 	_legenda(Vector2(a.end.x + 30.0, a.position.y + 10.0))
 	var botoes := "✕ marca um ponto (vai para a bússola) · □ tira a marca · ○ ou R3 volta ao drone" if Botoes.controle \
 		else "clique marca um ponto (vai para a bússola) · botão direito tira a marca · K ou Esc volta ao drone"

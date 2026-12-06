@@ -187,6 +187,8 @@ func _sortear(malha: Mesh, qtd: int, o: Dictionary, fechos: Array) -> Array[Tran
 	else:
 		qtd = int(qtd * Mundo.SERRA_R / 400.0)  # a volta da serra cresce com o raio
 	var meia := Mundo.SERRA_R + Mundo.SERRA_VAR + (60.0 if na_serra else 0.0)
+	if mundo.bioma != "padrao":
+		meia = Mundo.LADO * 0.5  # a serra irregular (doc §124) vai até perto dos cantos
 	var tentativas := qtd * 12
 	while xs.size() < qtd and tentativas > 0:
 		tentativas -= 1

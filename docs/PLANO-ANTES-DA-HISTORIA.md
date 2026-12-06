@@ -346,6 +346,10 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - Mais chão para andar e uma serra irregular, com vales fundos e braços, sorteada por planeta.
   - Depende da C7 e da A2: o terreno de 2 km já leva uns 5 s para montar (numa thread, na descida). Debaixo da
     cortina, a importação no Terrain3D leva 1,4 s no PC (§87); um mapa maior cresce as duas.
+  - **Feito (relatório §124):** a serra irregular, sorteada por planeta: de 3 a 5 vales (fundos nos cantos do
+    quadrado, até 1.146 m) e de 2 a 4 braços (até 620 m do módulo), com um lugar no fim de cada vale fundo, e o mapa
+    com a serra de verdade. O relevo das baterias segue redondo. O chão cresceu só 4%: um Terrain3D maior fica
+    para a decisão dele (o tempo do pouso cresce com a área).
 - **J2. A entrada do Continuar.** Pedido §53.4. Média, M.
   - Uma entrada própria para quem volta, que não pareça um pouso: a câmera sai da órbita e desce direto sobre a
     base montada, com um aviso de contato retomado, e termina atrás do robô.

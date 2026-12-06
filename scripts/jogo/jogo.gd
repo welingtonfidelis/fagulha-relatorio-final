@@ -544,7 +544,7 @@ func _fechar_serra() -> void:
 func _segurar_na_serra() -> void:
 	var p := armadura.global_position
 	var r := Vector2(p.x, p.z).length()
-	if r < Mundo.SERRA_R - Mundo.SERRA_VAR - 20.0:
+	if r < Mundo.SERRA_MIN - 20.0:
 		return
 	var lim := TerrenoTeste.mundo().limite(p.x, p.z)
 	if r <= lim:
