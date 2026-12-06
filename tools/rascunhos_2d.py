@@ -17,8 +17,10 @@ Desenha duas folhas em SVG, com a pintura da base (chapa clara, juntas escuras, 
   metralhadora leve: de lado e de cima (o jipe-sonda, de lado, subindo numa pedra).
 - tools/capturas/rascunho2d_caca.svg/.png (doc §78): três caminhos para o caça (voo pleno, antiaérea e mísseis), de
   lado e de cima.
+- tools/capturas/rascunho2d_predio_maquinas.svg/.png (doc §129): três caminhos para o prédio das máquinas (K6), em
+  corte e de cima, com as quatro máquinas em silhueta.
 
-O PNG sai pelo Chrome sem janela (`--headless`). Rodar: python3 tools/rascunhos_2d.py [assalto] [cerco] [seis] [robotico] [rodas] [tres_rodas] [seis_rodas] [caca]
+O PNG sai pelo Chrome sem janela (`--headless`). Rodar: python3 tools/rascunhos_2d.py [assalto] [cerco] [seis] [robotico] [rodas] [tres_rodas] [seis_rodas] [caca] [predio_maquinas]
 (sem nome, faz todas as folhas).
 Medidas em metros, y para cima, o chão em 0. De lado, a frente fica à esquerda (-x).
 """
@@ -2500,6 +2502,431 @@ def folha_caca():
     return f
 
 
+# ---------------------------------------------------------------- o prédio das máquinas (K6): três caminhos
+
+SIL = "#566179"  # as máquinas em silhueta, para o prédio ficar na frente
+INTERIOR = "#292c33"
+VAZIO = "#202227"
+
+
+class VistaEspelho(Vista):
+    """A mesma vista com o x virado: para a máquina que olha para a direita."""
+
+    def p(self, x, y):
+        return self.ox - x * self.S, self.oy - y * self.S
+
+
+def sil_patas(v, x, comp, teto, h, alcance, joelho, chao=0.0):
+    """Uma máquina de seis patas de lado, em silhueta, olhando para a esquerda: as três patas do lado de cá."""
+    hy = teto - h * 0.6
+    for hx, dx in ((-comp * 0.34, -1), (comp * 0.34, 1), (0.0, 0)):
+        quad = (x + hx, hy)
+        if dx == 0:
+            kne, pe = (x + hx - 0.35, joelho), (x + hx - 0.15, chao)
+        else:
+            kne, pe = (x + hx + dx * alcance * 0.45, joelho), (x + hx + dx * alcance, chao)
+        v.barra(quad, kne, 0.17, SIL, 0.03)
+        v.barra(kne, pe, 0.12, SIL, 0.03)
+        v.circ(kne, 0.1, SIL)
+    v.caixa(x, teto - h / 2, comp, h, SIL, 0.3)
+
+
+def sil_leve(v, x, chao=0.0):
+    sil_patas(v, x, 2.5, 1.7 + chao, 0.7, 1.7, 2.05 + chao, chao)
+    v.luz(x - 1.0, 1.42 + chao, 0.3, 0.08)
+
+
+def sil_andador(v, x, chao=0.0):
+    sil_patas(v, x, 2.9, 3.3 + chao, 1.5, 2.3, 2.6 + chao, chao)
+    v.caixa(x + 0.5, 3.45 + chao, 1.0, 0.3, SIL, 0.08)  # os foguetes
+    v.luz(x - 1.25, 2.85 + chao, 0.3, 0.1)
+
+
+def sil_cerco(v, x, chao=0.0):
+    sil_patas(v, x, 4.0, 2.5 + chao, 1.3, 2.6, 2.0 + chao, chao)
+    v.barra((x - 0.4, 2.85 + chao), (x - 2.9, 2.95 + chao), 0.18, SIL, 0.02)  # o canhão
+    v.caixa(x + 0.3, 2.85 + chao, 1.6, 0.7, SIL, 0.15)  # a torre
+    v.luz(x - 1.8, 1.95 + chao, 0.3, 0.1)
+
+
+def sil_caca(v, x, chao=0.0):
+    """O caça de lado, pousado: a fuselagem, o rotor em duto e as pernas."""
+    for dx in (-1.2, 1.0):
+        v.barra((x + dx, 1.3 + chao), (x + dx * 1.15, 0.12 + chao), 0.12, SIL, 0.02)
+    v.caixa(x, 0.08 + chao, 3.4, 0.14, SIL, 0.05)  # o esqui
+    v.caixa(x, 1.75 + chao, 4.6, 1.0, SIL, 0.45)
+    v.barra((x + 2.0, 1.9 + chao), (x + 3.3, 2.15 + chao), 0.3, SIL, 0.05)  # a cauda
+    v.barra((x - 0.2, 2.2 + chao), (x + 0.4, 2.85 + chao), 0.18, SIL, 0.02)  # a asa curta
+    v.caixa(x + 0.4, 3.05 + chao, 1.9, 0.62, SIL, 0.2)  # o duto
+    v.barra((x - 2.2, 1.4 + chao), (x - 3.2, 1.4 + chao), 0.12, SIL, 0.02)  # o canhão do queixo
+    v.poli([(x - 2.25, 1.95 + chao), (x - 1.4, 2.32 + chao), (x - 0.9, 2.25 + chao), (x - 1.2, 1.85 + chao)], "#16233b")
+    v.luz(x - 1.6, 2.0 + chao, 0.5, 0.1)
+    v.traco([(x - 0.85, 3.45 + chao), (x + 1.65, 3.45 + chao)], "#c9ccd3", 2, tracejado=True)  # o rotor girando
+
+
+def _gira(x, y, lx, ly, rot):
+    r = math.radians(rot)
+    return x + lx * math.cos(r) - ly * math.sin(r), y + lx * math.sin(r) + ly * math.cos(r)
+
+
+def sil_cima(v, x, y, comp, larg, pe_x, pe_y, rot=0.0):
+    """Uma máquina de seis patas de cima, olhando para -x local (rot gira, em graus)."""
+    for s in (-1, 1):
+        for hx, px in ((-comp * 0.34, -pe_x), (0.0, -0.15), (comp * 0.34, pe_x)):
+            quad = _gira(x, y, hx, s * larg * 0.45, rot)
+            pe = _gira(x, y, px, s * (pe_y * (1.05 if hx == 0 else 1.0)), rot)
+            v.barra(quad, pe, 0.16, SIL, 0.03)
+    v.caixa(x, y, comp, larg, SIL, 0.3, rot)
+
+
+def caca_cima(v, x, y, rot=0.0):
+    for s in (-1, 1):
+        a, b = _gira(x, y, 0.4, s * 0.5, rot), _gira(x, y, 0.4, s * 2.0, rot)
+        v.barra(a, b, 0.5, SIL, 0.05)
+        v.circ(b, 1.0, SIL)
+        v.circ(b, 0.82, "#47506a", contorno=False)
+    v.caixa(*_gira(x, y, 0.0, 0.0, rot), 4.6, 1.2, SIL, 0.5, rot)
+    v.barra(_gira(x, y, 2.0, 0.0, rot), _gira(x, y, 3.3, 0.0, rot), 0.3, SIL, 0.05)
+    v.barra(_gira(x, y, -2.2, 0.0, rot), _gira(x, y, -3.3, 0.0, rot), 0.12, SIL, 0.02)
+
+
+def leve_cima(v, x, y, rot=0.0):
+    sil_cima(v, x, y, 2.5, 1.1, 2.1, 1.65, rot)
+
+
+def andador_cima(v, x, y, rot=0.0):
+    sil_cima(v, x, y, 3.0, 2.2, 2.7, 2.6, rot)
+
+
+def cerco_cima(v, x, y, rot=0.0):
+    sil_cima(v, x, y, 4.2, 2.8, 3.1, 3.05, rot)
+    v.barra(_gira(x, y, -0.4, 0.0, rot), _gira(x, y, -2.9, 0.0, rot), 0.18, SIL, 0.02)
+
+
+def rotulo(v, x, y, t, tam=13, c="#a7b0c4"):
+    X, Y = v.p(x, y)
+    v.f.texto(X, Y, t, tam, c, ancora="middle")
+
+
+def grua_cabeca(v, x, y_cabo, y_cabeca, alvo):
+    """O cabo, a cabeça de solda e o feixe azul até o `alvo`."""
+    v.linha((x, y_cabo), (x, y_cabeca + 0.2), "#8a8d94", 2)
+    v.caixa(x, y_cabeca, 0.55, 0.38, COR["escuro"], 0.06)
+    v.caixa(x, y_cabeca - 0.12, 0.5, 0.07, COR["laranja"], 0.0, contorno=False)
+    v.linha((x, y_cabeca - 0.2), alvo, COR["azul"], 3, brilho=True)
+    for k in range(4):
+        a = math.radians(200 + k * 40)
+        v.linha(alvo, (alvo[0] + 0.35 * math.cos(a), alvo[1] + 0.35 * math.sin(a) + 0.15), COR["fogo"], 1.5)
+
+
+def faixa_listrada(v, x0, x1, y, h=0.22):
+    """A borda listrada de laranja e escuro, de x0 a x1."""
+    v.caixa((x0 + x1) / 2, y, x1 - x0, h, COR["escuro"], 0.0)
+    n = max(1, int((x1 - x0) / 0.6))
+    for k in range(n):
+        a = x0 + k * (x1 - x0) / n
+        v.poli([(a, y - h / 2), (a + 0.3, y - h / 2), (a + 0.42, y + h / 2), (a + 0.12, y + h / 2)], COR["laranja"],
+               contorno=False)
+
+
+# -- P1: o galpão de arcos
+
+GALPAO_L, GALPAO_P, GALPAO_T, GALPAO_E = 5.6, 3.2, 7.6, 0.35  # meia largura, onde o arco começa, o alto, a chapa
+GALPAO_VAO = 8.6
+
+
+def _arco_galpao(r, h):
+    pts = [(r, 0.2), (r, GALPAO_P)]
+    for i in range(25):
+        a = math.pi * i / 24
+        pts.append((r * math.cos(a), GALPAO_P + (h - GALPAO_P) * math.sin(a)))
+    pts.append((-r, 0.2))
+    return pts
+
+
+def galpao_corte(v):
+    L, E = GALPAO_L, GALPAO_E
+    dentro = _arco_galpao(L - E, GALPAO_T - E)
+    v.poli(dentro, INTERIOR, contorno=False)
+    v.caixa(-6.3, 0.08, 1.6, 0.16, COR["metal"], 0.02)  # a rampa da porta
+    v.caixa(0, 0.1, 2 * L, 0.2, COR["metal"], 0.02)
+    sil_andador(v, 0.4, 0.2)
+    v.poli(_arco_galpao(L, GALPAO_T) + dentro[::-1], COR["casco"])
+    for k in range(1, 6):  # as nervuras do arco, por dentro
+        a = math.pi * k / 6
+        p0 = ((L - E) * math.cos(a), GALPAO_P + (GALPAO_T - E - GALPAO_P) * math.sin(a))
+        p1 = ((L - E - 0.25) * math.cos(a), GALPAO_P + (GALPAO_T - E - 0.25 - GALPAO_P) * math.sin(a))
+        v.linha(p0, p1, COR["casco2"], 3)
+    # a porta de enrolar, aberta: o vão na parede da esquerda e o rolo em cima
+    v.caixa(-L + E / 2, 2.45, E + 0.1, 4.5, VAZIO, 0.0, contorno=False)
+    v.circ((-L + E / 2, 4.95), 0.34, COR["escuro"])
+    v.circ((-L + E / 2, 4.95), 0.14, COR["laranja"])
+    faixa_listrada(v, L - 0.02, L + 0.0, 0.6)
+    v.caixa(L - E / 2, 0.55, E, 0.6, COR["laranja"], 0.0)
+    # a munição no fundo
+    v.caixa(L - E - 0.3, 1.7, 0.5, 2.8, COR["escuro"], 0.05)
+    for k in range(4):
+        v.caixa(L - E - 0.33, 0.7 + k * 0.62, 0.36, 0.4, COR["laranja"], 0.04)
+    # a ponte rolante: os trilhos nas paredes, a ponte, o carrinho e a cabeça soldando
+    for s in (-1, 1):
+        v.caixa(s * (L - E - 0.22), 5.45, 0.4, 0.4, COR["escuro"], 0.03)
+        v.barra((s * (L - E - 0.05), 4.9), (s * (L - E - 0.25), 5.3), 0.12, COR["escuro"], 0.02)
+    v.caixa(0, 5.72, 2 * (L - E) - 0.3, 0.42, COR["laranja"], 0.04)
+    v.caixa(0, 5.72, 2 * (L - E) - 0.3, 0.1, COR["laranja2"], 0.0, contorno=False)
+    v.caixa(1.0, 5.36, 1.0, 0.36, COR["escuro"], 0.05)
+    grua_cabeca(v, 1.0, 5.2, 4.25, (0.9, 3.55))
+    for s in (-1, 1):
+        v.luz(s * 1.5, 6.92, 0.55, 0.12)
+    rotulo(v, L - E - 0.9, 3.4, "munição", 12)
+
+
+def galpao_planta(v):
+    n, W, D = 4, GALPAO_VAO, GALPAO_L * 2
+    comp = n * W
+    v.caixa(0, 0, comp + 0.7, D + 0.7, COR["casco"], 0.1)
+    v.caixa(0, 0, comp, D, INTERIOR, 0.0, contorno=False)
+    centros = [(-1.5 + k) * W for k in range(n)]
+    for k in range(1, n):  # os arcos entre os vãos
+        x = -comp / 2 + k * W
+        v.traco([(x, -D / 2), (x, D / 2)], COR["casco2"], 2.0, tracejado=True)
+    for c in centros:  # as portas, na frente
+        v.caixa(c, -D / 2 - 0.18, 6.6, 0.75, VAZIO, 0.0, contorno=False)
+        v.linha((c - 3.3, -D / 2 - 0.05), (c + 3.3, -D / 2 - 0.05), COR["laranja"], 3)
+        v.caixa(c, D / 2 - 0.45, 3.0, 0.5, COR["escuro"], 0.05)  # a munição no fundo
+    for s in (-1, 1):  # os trilhos da ponte rolante
+        v.traco([(-comp / 2 + 0.3, s * (D / 2 - 0.35)), (comp / 2 - 0.3, s * (D / 2 - 0.35))], COR["laranja2"], 2.0,
+                tracejado=True)
+    leve_cima(v, centros[0], -0.2, 90)
+    andador_cima(v, centros[1], -0.2, 90)
+    cerco_cima(v, centros[2], 0.0, 90)
+    caca_cima(v, centros[3], 0.3, 90)
+    # a ponte, por cima do andador
+    v.traco([(centros[1] - 0.35, -D / 2 + 0.2), (centros[1] + 0.35, -D / 2 + 0.2), (centros[1] + 0.35, D / 2 - 0.2),
+             (centros[1] - 0.35, D / 2 - 0.2)], COR["laranja"], 2.5, fechado=True)
+    for c, nome in zip(centros, ("leve", "andador", "cerco", "caça")):
+        rotulo(v, c, -D / 2 - 1.9, nome)
+
+
+# -- P2: o pátio do pórtico
+
+PATIO = 10.0  # meio lado da placa
+
+
+def patio_frente(v):
+    P = PATIO
+    v.caixa(0, 0.15, 2 * P, 0.3, COR["metal"], 0.02)
+    faixa_listrada(v, -P, P, 0.3, 0.12)
+    v.caixa(0, 0.9, 0.45, 1.2, COR["casco"], 0.05)  # a mureta entre as vagas
+    sil_leve(v, -5.0, 0.3)
+    sil_cerco(v, 5.0, 0.3)
+    # a torre da munição, fora da placa
+    v.caixa(11.6, 2.9, 1.3, 5.8, COR["casco"], 0.08)
+    v.poli([(10.85, 5.8), (12.35, 5.8), (12.0, 6.6), (11.2, 6.6)], COR["escuro"])
+    v.barra((11.0, 4.8), (9.9, 4.2), 0.22, COR["laranja"], 0.03)  # o braço da esteira
+    for k in range(3):
+        v.caixa(11.6, 1.0 + k * 1.1, 0.8, 0.5, COR["laranja"], 0.04)
+    v.luz(11.6, 5.3, 0.6, 0.12)
+    rotulo(v, 11.6, -0.75, "munição", 12)
+    # o pórtico: as pernas nos trilhos, a viga em treliça, a cabine e o carrinho
+    for s in (-1, 1):
+        x = s * (P - 0.4)
+        v.caixa(x, 0.45, 1.5, 0.5, COR["escuro"], 0.08)
+        for r in (-0.45, 0.45):
+            v.circ((x + r, 0.3), 0.2, COR["metal"])
+        v.caixa(x, 4.3, 0.55, 7.6, COR["laranja"], 0.05)
+        for k in range(4):
+            v.caixa(x, 1.5 + k * 1.8, 0.56, 0.1, COR["laranja2"], 0.0, contorno=False)
+    v.caixa(0, 8.35, 2 * P + 0.4, 0.75, COR["laranja"], 0.04)
+    zig = [(-P + 0.2 + k * 1.0, 8.05 if k % 2 == 0 else 8.65) for k in range(int(2 * P - 0.3) + 1)]
+    v.traco(zig, COR["laranja2"], 2.5)
+    v.caixa(-P + 0.4, 6.9, 1.2, 1.1, COR["casco"], 0.1)  # a cabine
+    v.caixa(-P + 0.25, 6.95, 0.6, 0.45, "#16233b", 0.05)
+    v.caixa(-5.0, 7.75, 1.3, 0.5, COR["escuro"], 0.06)
+    grua_cabeca(v, -5.0, 7.55, 2.75, (-4.6, 2.05))
+    v.luz(-P + 0.4, 7.62, 0.5, 0.1, c=COR["fogo"])
+
+
+def patio_planta(v):
+    P = PATIO
+    v.caixa(0, 0, 2 * P, 2 * P, COR["metal2"], 0.1)
+    v.traco([(-P, -P), (P, -P), (P, P), (-P, P)], COR["laranja"], 3, fechado=True)
+    v.traco([(0, -P), (0, P)], COR["laranja2"], 2, tracejado=True)
+    v.traco([(-P, 0), (P, 0)], COR["laranja2"], 2, tracejado=True)
+    v.caixa(0, -5.0, 0.45, 8.0, COR["casco"], 0.05)  # a mureta
+    leve_cima(v, -5.0, -5.0)
+    cerco_cima(v, 5.0, -5.0)
+    andador_cima(v, -5.0, 5.0)
+    caca_cima(v, 5.0, 5.0)
+    for s in (-1, 1):  # os trilhos
+        for d in (-0.2, 0.2):
+            v.linha((s * (P - 0.4) + d, -P - 1.0), (s * (P - 0.4) + d, P + 1.0), COR["escuro"], 2)
+    # o pórtico, por cima da fileira da frente
+    v.traco([(-P - 0.3, -5.45), (P + 0.3, -5.45), (P + 0.3, -4.55), (-P - 0.3, -4.55)], COR["laranja"], 2.5,
+            fechado=True)
+    v.traco([(-5.65, -5.55), (-4.35, -5.55), (-4.35, -4.45), (-5.65, -4.45)], COR["escuro"], 3, fechado=True)
+    v.caixa(11.6, 0.0, 1.3, 1.3, COR["casco"], 0.08)  # a torre da munição
+    rotulo(v, 11.6, -1.4, "munição", 12)
+    for (x, y), nome in zip(((-5, -5), (5, -5), (-5, 5), (5, 5)), ("leve", "cerco", "andador", "caça")):
+        rotulo(v, x, y - 3.6 if y < 0 else y + 3.3, nome)
+
+
+# -- P3: a rotunda
+
+ROT_R, ROT_PATIO, ROT_BAIA = 13.5, 4.8, 4.0  # o raio de fora, o do pátio e a meia largura da baia
+ROT_ALTO_DENTRO, ROT_ALTO_FORA = 6.2, 4.8
+
+
+def _teto_rot(r):
+    return ROT_ALTO_DENTRO + (ROT_ALTO_FORA - ROT_ALTO_DENTRO) * (r - ROT_PATIO) / (ROT_R - ROT_PATIO)
+
+
+def rotunda_corte(v, ve):
+    R, r = ROT_R, ROT_PATIO
+    for s in (-1, 1):
+        v.poli([(s * r, 0.2), (s * r, _teto_rot(r) - 0.35), (s * R, ROT_ALTO_FORA - 0.35), (s * R, 0.2)], INTERIOR,
+               contorno=False)
+    v.caixa(0, 0.1, 2 * R, 0.2, COR["metal"], 0.02)
+    v.linha((-r + 0.6, 0.22), (r - 0.6, 0.22), COR["laranja"], 3)
+    sil_andador(v, -9.2, 0.2)
+    sil_cerco(ve, -9.2, 0.2)
+    sil_caca(v, 0.0, 2.3)
+    v.traco([(0.4, 6.0), (0.4, 8.6)], COR["fogo"], 2.5, tracejado=True)
+    v.poli([(0.4, 8.9), (0.1, 8.4), (0.7, 8.4)], COR["fogo"], contorno=False)
+    for s in (-1, 1):
+        # o teto inclinado, a viga da boca da baia e a verga do portão
+        v.poli([(s * (r - 0.25), _teto_rot(r)), (s * (R + 0.25), ROT_ALTO_FORA), (s * (R + 0.25), ROT_ALTO_FORA - 0.35),
+                (s * (r - 0.25), _teto_rot(r) - 0.35)], COR["casco"])
+        v.caixa(s * r, _teto_rot(r) - 0.6, 0.45, 0.7, COR["casco"], 0.05)
+        v.caixa(s * (R - 0.1), ROT_ALTO_FORA - 0.75, 0.45, 0.8, COR["casco"], 0.04)
+        v.caixa(s * (R - 0.1), ROT_ALTO_FORA - 1.25, 0.6, 0.22, COR["escuro"], 0.04)
+        faixa_listrada(v, s * R - 0.6, s * R + 0.6, 0.32, 0.12)
+        # o braço de solda, pendurado no teto da baia
+        ombro = (s * 6.0, _teto_rot(6.0) - 0.35)
+        cotovelo = (s * 6.9, 4.65)
+        mao = (s * 8.15, 4.3)
+        v.barra(ombro, cotovelo, 0.24, COR["laranja"], 0.04)
+        v.barra(cotovelo, mao, 0.18, COR["laranja"], 0.04)
+        v.junta(ombro, 0.17)
+        v.junta(cotovelo, 0.14)
+        v.caixa(mao[0], mao[1] - 0.15, 0.3, 0.3, COR["escuro"], 0.05)
+        alvo = (s * 8.4, 3.6) if s < 0 else (s * 8.8, 3.0)
+        v.linha((mao[0], mao[1] - 0.3), alvo, COR["azul"], 3, brilho=True)
+        v.caixa(s * 11.9, ROT_ALTO_FORA - 0.9, 0.9, 0.55, COR["escuro"], 0.05)  # a munição no teto
+        v.caixa(s * 11.9, ROT_ALTO_FORA - 1.1, 0.7, 0.12, COR["laranja"], 0.0, contorno=False)
+        v.luz(s * (r + 0.9), _teto_rot(r + 0.9) - 0.48, 0.5, 0.1)
+
+
+def rotunda_planta(v):
+    R, r, B = ROT_R, ROT_PATIO, ROT_BAIA
+    v.circ((0, 0), R + 0.3, COR["casco"])
+    for rot in (0, 90, 180, 270):
+        x0, x1 = r - 0.8, R + 0.35
+        cantos = [_gira(0, 0, x, y, rot) for x, y in ((x0, -B), (x1, -B), (x1, B), (x0, B))]
+        v.poli(cantos, INTERIOR, contorno=False)
+        a, b = _gira(0, 0, R + 0.1, -B + 0.4, rot), _gira(0, 0, R + 0.1, B - 0.4, rot)
+        v.linha(a, b, COR["laranja"], 3)
+        for s in (-1, 1):  # as bases dos braços, na boca da baia
+            v.circ(_gira(0, 0, r + 0.9, s * (B - 0.5), rot), 0.32, COR["escuro"])
+            v.circ(_gira(0, 0, r + 0.9, s * (B - 0.5), rot), 0.14, COR["laranja"])
+    v.circ((0, 0), r + 0.7, COR["metal2"], contorno=False)
+    v.circ((0, 0), r - 0.6, COR["metal2"])
+    v.traco([(math.cos(a / 20 * math.tau) * (r - 1.2), math.sin(a / 20 * math.tau) * (r - 1.2)) for a in range(20)],
+            COR["laranja"], 2.5, tracejado=True, fechado=True)
+    andador_cima(v, -9.2, 0.0)
+    cerco_cima(v, 9.2, 0.0, 180)
+    caca_cima(v, 0.0, 9.2, -90)
+    leve_cima(v, 0.0, -9.2, 90)
+    for (x, y), nome in zip(((-9.5, -3.4), (9.5, -3.4), (2.7, -10.6)), ("andador", "cerco", "leve")):
+        rotulo(v, x, y, nome)
+    rotulo(v, 6.0, 11.0, "caça", 13, "#3c3d42")
+    for (x, y), nome in zip(((-7.6, 7.2), (7.6, 7.2), (-7.6, -8.0), (7.6, -8.0)),
+                            ("munição", "oficina", "munição", "painel")):
+        rotulo(v, x, y, nome, 12, "#4b4e55")
+    rotulo(v, 0.0, -0.35, "pátio aberto", 12)
+
+
+PREDIO_MAQUINAS = [
+    ("P1 · O galpão de arcos", "quatro vãos em fila, fechados", [
+        "• 34 × 11 m e 7,5 m no alto: um vão por máquina, com a",
+        "  porta de enrolar. Pode crescer um vão a cada compra.",
+        "• Uma ponte rolante corre o galpão: monta, conserta e",
+        "  rearma, um vão de cada vez.",
+        "• Guarda de verdade: de porta fechada, a horda bate no",
+        "  galpão, não na máquina. Contra: o maior no chão da",
+        "  base, e o caça só decola lá fora.",
+    ]),
+    ("P2 · O pátio do pórtico", "quatro vagas abertas e um pórtico", [
+        "• Uma placa de 20 × 20 m com quatro vagas e um pórtico",
+        "  de 8 m que corre em trilhos por cima de todas.",
+        "• O carrinho desce a cabeça de solda; a torre do canto",
+        "  repõe a munição.",
+        "• Aberto: a máquina sai para qualquer lado e o caça",
+        "  decola da vaga. Não guarda: a horda alcança a máquina",
+        "  parada, como hoje. É o que menos muda o jogo.",
+    ]),
+    ("P3 · A rotunda", "quatro baias em cruz em volta de um pátio", [
+        "• Um prédio redondo de 27 m: quatro baias cobertas, cada",
+        "  uma com o portão para fora e a boca para o pátio.",
+        "• Dois braços de solda por baia e a munição no teto:",
+        "  duas máquinas consertam ao mesmo tempo.",
+        "• O caça sai da baia para o pátio e decola dali. Guarda",
+        "  (só o pátio é aberto). Contra: as baias são fixas, e o",
+        "  redondo casa mal com os muros retos.",
+    ]),
+]
+
+
+def folha_predio_maquinas():
+    f = Folha(1920, 1110)
+    f.texto(40, 52, "O prédio das máquinas · três caminhos", 32, "#f2f0ea", "bold")
+    f.texto(40, 84, "Ele pediu um prédio só delas no lugar das vagas soltas (K6): guarda, monta as compradas (e depois os "
+            "veículos e o caça), conserta e rearma. O drone constrói. Rascunho 2D antes do 3D.", 17, "#a9adb6")
+    for i, (nome, frase, linhas) in enumerate(PREDIO_MAQUINAS):
+        x0 = i * 640
+        if i > 0:
+            f.add(f'<line x1="{x0}" y1="110" x2="{x0}" y2="1080" stroke="#30333a" stroke-width="2"/>')
+        f.texto(x0 + 40, 140, nome, 25, "#ee7c2c", "bold")
+        f.texto(x0 + 40, 166, frase, 16, "#c9ccd3")
+        if i == 0:
+            S = 30
+            Vista(f, x0 + 30, 470, S).regua(0, 8.0)
+            v = Vista(f, x0 + 350, 470, S)
+            v.chao(-7.6, 6.4, "cortado num vão: a porta aberta à esquerda")
+            galpao_corte(v)
+            v.robo(-7.0)
+            v = Vista(f, x0 + 320, 735, 16.5)
+            galpao_planta(v)
+            escala(v, -17.2, 7.2)
+        elif i == 1:
+            S = 25
+            Vista(f, x0 + 28, 470, S).regua(0, 9.0)
+            v = Vista(f, x0 + 320, 470, S)
+            v.chao(-10.6, 12.4, "de frente: o pórtico soldando o leve")
+            patio_frente(v)
+            v.robo(-8.4)
+            v = Vista(f, x0 + 310, 725, 16.0)
+            patio_planta(v)
+            escala(v, -11.5, 12.2)
+        else:
+            S = 20
+            Vista(f, x0 + 22, 470, S).regua(0, 9.0)
+            v = Vista(f, x0 + 330, 470, S)
+            ve = VistaEspelho(f, x0 + 330, 470, S)
+            v.chao(-13.6, 13.6, "cortada pelo meio: o caça decola do pátio")
+            rotunda_corte(v, ve)
+            v = Vista(f, x0 + 330, 722, 12.4)
+            rotunda_planta(v)
+            escala(v, -14.5, 13.4)
+            rotulo(Vista(f, x0 + 330, 470, S), 0.0, 1.2, "caça", 12)
+        f.texto(x0 + 320, 912, "de cima, sem o teto", 15, "#9a9ea8", ancora="middle")
+        for k, t in enumerate(linhas):
+            f.texto(x0 + 40, 942 + k * 22, t, 16)
+    f.texto(40, 1100, "Em todos: a carta Máquina compra e a máquina nasce dentro do prédio; o robô entra a pé. As "
+            "máquinas em azul-cinza, pelo tamanho de pé a pé: leve 4,3 × 3,3 m, andador 5,5 × 5,3, cerco 6,4 × 6,2, "
+            "caça 6,0 × 6,7.", 14, "#80858f")
+    return f
+
+
 def salvar(folha, nome):
     os.makedirs(SAIDA, exist_ok=True)
     svg = os.path.join(SAIDA, nome + ".svg")
@@ -2518,7 +2945,8 @@ if __name__ == "__main__":
               "seis": (folha_seis, "rascunho2d_seis_patas"), "robotico": (folha_robotico, "rascunho2d_robotico"),
               "rodas": (folha_rodas, "rascunho2d_rodas"),
               "tres_rodas": (folha_tres_rodas, "rascunho2d_tres_rodas"),
-              "seis_rodas": (folha_seis_rodas, "rascunho2d_seis_rodas"), "caca": (folha_caca, "rascunho2d_caca")}
+              "seis_rodas": (folha_seis_rodas, "rascunho2d_seis_rodas"), "caca": (folha_caca, "rascunho2d_caca"),
+              "predio_maquinas": (folha_predio_maquinas, "rascunho2d_predio_maquinas")}
     for nome in sys.argv[1:] or list(FOLHAS):
         fazer, arquivo = FOLHAS[nome]
         salvar(fazer(), arquivo)

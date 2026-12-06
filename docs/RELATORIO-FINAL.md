@@ -149,6 +149,7 @@ pede resposta está na §24.
 126. A K3: a pesquisa em faixas
 127. A K4: os insetos mudam com o estágio
 128. A K5: a morte mais cara no fim do jogo
+129. A folha da K6: o prédio das máquinas em três caminhos
 
 ---
 
@@ -8120,3 +8121,29 @@ insetos guardam o lugar); fica anotado como a outra saída, se esta não bastar.
 
 O `--teste-etapa2`, depois de instalar o chassi 1, confere que o corpo novo custa 90 em 17 s, e monta a tabela dos
 16 preços (chassi de 0 a 3, cópia de 0 a 3), conferindo a primeira e a última fileira. ETAPA2 OK.
+
+## 129. A folha da K6: o prédio das máquinas em três caminhos (2026-12-06)
+
+O plano: "Um prédio para as máquinas", pedido dele: "nao gostei dos hangares soltos pras maquinas, quero uma
+construção nova dedicada a elas". O prédio guarda as máquinas, monta as compradas (depois, os veículos e o caça),
+conserta e rearma, e o drone o constrói como os outros. Forma nova: folha 2D antes do 3D.
+
+A folha é `tools/capturas/rascunho2d_predio_maquinas.png` (`python3 tools/rascunhos_2d.py predio_maquinas`). Cada
+caminho tem um corte em escala, com uma máquina dentro e o robô de 1,2 m, e a planta sem o teto, com as quatro
+máquinas. As máquinas estão em silhueta azul-cinza, no tamanho de pé a pé dos modelos (medidos nos `.glb`): o leve
+tem 4,3 × 3,3 m, o andador 5,5 × 5,3, o cerco 6,4 × 6,2 e o caça 6,0 × 6,7.
+
+| | P1 · O galpão de arcos | P2 · O pátio do pórtico | P3 · A rotunda |
+|---|---|---|---|
+| Forma | 4 vãos em fila sob arcos de chapa, 34 × 11 m, 7,5 m no alto; porta de enrolar em cada vão | placa de 20 × 20 m com 4 vagas e uma mureta; pórtico de 8 m em trilhos por cima de todas | redonda, 27 m; 4 baias cobertas em cruz em volta de um pátio aberto |
+| Montar e consertar | uma ponte rolante corre o galpão e desce a cabeça de solda, um vão de cada vez | o carrinho do pórtico desce a cabeça, uma vaga de cada vez | dois braços de solda por baia: duas máquinas ao mesmo tempo |
+| Munição | estante no fundo de cada vão | torre do canto, com a esteira | no teto de cada baia |
+| Guarda | sim: de porta fechada, a horda bate no galpão | não: a horda alcança a máquina, como hoje | sim, menos o pátio aberto para o céu |
+| O caça | sai pela porta e decola lá fora | decola da vaga | sai para o pátio e decola dali |
+| Contra | o maior no chão da base | o que menos muda o jogo | baias fixas; o redondo casa mal com os muros retos |
+
+- **O P1 pode crescer:** o drone ergue um vão a cada máquina comprada, e o galpão começa pequeno.
+- **Em todos:** a carta Máquina compra, a máquina nasce dentro do prédio e o robô entra a pé.
+
+Depois da escolha: o 3D no Blender, o lugar na base (onde o jogador põe, como os outros prédios, ou fixo ao lado do
+módulo, onde hoje ficam as vagas) e a passagem da compra, do conserto e da munição do `Hangar` para o prédio.

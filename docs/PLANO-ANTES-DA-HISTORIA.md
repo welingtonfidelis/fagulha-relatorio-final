@@ -503,6 +503,8 @@ terceiro é novo:
   - **Depois, os veículos e o caça são construídos nele** (2026-12-06: "depois quero a construção desses veiculos e
     caça atraves do novo predio"). O caça entra agora com a carta Máquina do drone e a vaga solta; quando o prédio
     chegar, a compra e a montagem passam para ele.
+  - **A folha (relatório §129):** `tools/capturas/rascunho2d_predio_maquinas.png`, com o galpão de arcos (P1), o
+    pátio do pórtico (P2) e a rotunda (P3). Espera a escolha dele.
 
 ## 5. O que não mexer
 
