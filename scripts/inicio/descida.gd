@@ -16,12 +16,21 @@ const ALTO := 1700.0  # de onde o módulo cai, já no ar do planeta
 const RECURSOS := ["res://assets/vale/robo_v2.glb", "res://assets/vale/armas.glb"]
 const CHAO_N := 257  # pontos de cada lado da malha do chão
 const CHAO_LONGE := 9000.0  # até onde ela vai (a névoa engole antes)
+## A descida de quem volta (Continuar, doc §119): mais curta, sem soltar o módulo, sem fogo e sem pouso.
+const VOLTA_CLARAO := 3.2
+const VOLTA_POUSO := 8.4
+const VOLTA_DO_ALTO := Vector3(-140.0, ALTO, -640.0)  # de onde o olhar desce, já no ar
+const COR_SINAL := Color(0.05, 0.08, 0.09)  # a cortina de quem volta: a tela escura da troca de câmera
 
 var inicio: Inicio
 var t := 0.0
+var volta := false  # Continuar: a descida de quem volta
+## Testes: a última descida, se foi a de quem volta e se o módulo se soltou da nave.
+static var ultima := {}
 var _foto := false
 var _fotos := [[1.3, "inicio_2_solta"], [3.6, "inicio_3_mergulho"], [4.75, "inicio_4_brasa"], [6.0, "inicio_5_ar"],
 	[8.2, "inicio_6_nuvens"], [10.2, "inicio_7_chao"], [11.8, "inicio_8_retro"]]
+var _fotos_volta := [[1.6, "volta_1_mergulho"], [3.3, "volta_2_corte"], [4.6, "volta_3_ar"], [7.9, "volta_4_alto"]]
 var _nave: Nave
 var _estagio_vel := Vector3.ZERO
 var _p0 := Vector3.ZERO  # onde a nave estava
@@ -60,6 +69,8 @@ func comecar(fotografar := false) -> void:
 	_p0 = _nave.global_position
 	_cima = (_p0 - inicio.planeta.global_position).normalized()
 	_cam0 = inicio.cam.global_transform
+	volta = Salvo.continuar
+	ultima = {"volta": volta, "soltou": false}
 	_montar_fogo()
 	_ruido = _som("motor_loop", -30.0, 0.5)
 	_vento = _som("vento_loop", -40.0, 0.8)
@@ -91,23 +102,30 @@ func _comecar_flora(m: Mundo) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	_carga()
-	if t < CLARAO:
-		_orbita()
+	if t < _clarao():
+		if volta:
+			_orbita_volta()
+		else:
+			_orbita()
 	else:
 		if not _no_ar:
 			_entrar_no_ar()
-		_no_ar_passo()
-	for f in _fotos:
+		if volta:
+			_no_ar_volta()
+		else:
+			_no_ar_passo()
+	for f in (_fotos_volta if volta else _fotos):
 		if t >= float(f[0]) and f.size() == 2:
 			f.append(true)
 			if _foto:
 				inicio.foto(f[1])
-	if t >= POUSO and _cortina == null:
+	if t >= _pouso() and _cortina == null:
 		_cortina = Cortina.new()
-		_cortina.cor = cor_da_poeira(Mundo.atual)
+		_cortina.cor = COR_SINAL if volta else cor_da_poeira(Mundo.atual)
 		get_tree().root.add_child(_cortina)
 		_cortina.fechar(0.7)
-		Som.toque3d(inicio, "pouso_pesado", inicio.cam.global_position, -4.0, 20.0, 200.0)
+		if not volta:
+			Som.toque3d(inicio, "pouso_pesado", inicio.cam.global_position, -4.0, 20.0, 200.0)
 	if _cortina and _cortina.fechada() and _carregado and not _trocou:
 		_trocar()
 
@@ -117,8 +135,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if ev.is_action_pressed("ui_accept") or ev.is_action_pressed("pular") or ev.is_action_pressed("ui_cancel"):
 		_pulou = true
-		if t < POUSO:
-			t = POUSO  # a poeira cobre na hora; o jogo entra quando terminar de carregar
+		if t < _pouso():
+			t = _pouso()  # a poeira cobre na hora; o jogo entra quando terminar de carregar
+
+
+func _clarao() -> float:
+	return VOLTA_CLARAO if volta else CLARAO
+
+
+func _pouso() -> float:
+	return VOLTA_POUSO if volta else POUSO
 
 
 # ---------------------------------------------------------------- na órbita
@@ -126,6 +152,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _orbita() -> void:
 	var mod := _nave.modulo
 	if t >= SOLTA and _nave.estagio.get_parent() == _nave:
+		ultima["soltou"] = true
 		var eixo := _nave.soltar()
 		_estagio_vel = eixo * 0.9
 		_base_mod = mod.global_transform.basis.orthonormalized()
@@ -161,6 +188,21 @@ func _orbita() -> void:
 	inicio.cam.global_transform = Transform3D(tf.basis, tf.origin + treme)
 	_fogo_mat.set_shader_parameter("calor", calor)
 	_fogo_mat.set_shader_parameter("clarao", smoothstep(CLARAO - 0.35, CLARAO, t))
+
+
+## A de quem volta (doc §119): o módulo fica preso na nave. Quem desce é o olhar, que sai da órbita e mergulha
+## direto para o planeta, com a tela em linhas de sinal, e corta para o ar num piscar escuro.
+func _orbita_volta() -> void:
+	var u := clampf((t - 0.3) / (VOLTA_CLARAO - 0.3), 0.0, 1.0)
+	var pos := _p0 - _cima * (1.5 + 60.0 * pow(u, 2.2))
+	var lado := _cima.cross(Vector3(0, 0, 1)).normalized()
+	var perto := pos + _cima * 2.0 + lado * 1.4
+	var olhar := pos - _cima * 6.0
+	var junta := smoothstep(0.0, 1.4, t)
+	inicio.cam.global_transform = _cam0.interpolate_with(Transform3D(Basis.looking_at(olhar - perto, lado), perto), junta)
+	_fogo_mat.set_shader_parameter("sinal", 0.3 + 0.5 * u)
+	_fogo_mat.set_shader_parameter("escuro", 1.0)
+	_fogo_mat.set_shader_parameter("clarao", smoothstep(VOLTA_CLARAO - 0.3, VOLTA_CLARAO, t))
 
 
 ## A base de um corpo cujo -Y aponta para `para`.
@@ -204,6 +246,8 @@ func _entrar_no_ar() -> void:
 	_montar_chao(m)
 	_montar_nuvens(m)
 	_montar_poeira(m)
+	if volta:
+		_nave.visible = false  # o módulo já está lá embaixo, na base
 	_flora.visible = true  # a que montou aos poucos desde o começo (`_comecar_flora`)
 	_vento.play()
 
@@ -243,6 +287,28 @@ func _no_ar_passo() -> void:
 	_fogo_mat.set_shader_parameter("calor", calor * 0.8)
 	_fogo_mat.set_shader_parameter("clarao", 1.0 - smoothstep(CLARAO, CLARAO + 0.5, t))
 	# as nuvens viram de frente para a câmera
+	for n in _nuvens:
+		n.look_at(inicio.cam.global_position, Vector3.UP)
+
+
+## A de quem volta, no ar: o olhar desce do alto e de trás da base (o robô sai olhando para +Z) até o ponto em
+## que a `EntradaVolta` começa, onde a cortina escura fecha. Sem módulo, sem retrofoguete e sem poeira.
+func _no_ar_volta() -> void:
+	var m := Mundo.atual
+	var u := clampf((t - VOLTA_CLARAO) / (VOLTA_POUSO - VOLTA_CLARAO), 0.0, 1.0)
+	var e := 1.0 - pow(1.0 - u, 2.4)  # rápido no alto, assentando no fim
+	var fim := EntradaVolta.de_onde(Vector3(0.0, m.altura(0.0, 0.0), 0.0))
+	var pos := VOLTA_DO_ALTO.lerp(fim.origin, e)
+	var olhar := fim.origin - fim.basis.z * 100.0
+	inicio.cam.global_transform = Transform3D(Basis.looking_at(olhar - pos, Vector3.UP), pos)
+	inicio.cam.fov = lerpf(66.0, EntradaVolta.FOV, u)
+	var ceu: ShaderMaterial = inicio.env.get_meta("ceu")
+	ceu.set_shader_parameter("espaco", lerpf(0.7, 0.0, smoothstep(0.0, 0.4, u)))
+	inicio.env.fog_density = lerpf(0.00025, m.nevoa_densidade * 0.6, smoothstep(0.2, 0.8, u))
+	_vento.volume_db = lerpf(-10.0, -24.0, u)
+	_fogo_mat.set_shader_parameter("calor", 0.0)
+	_fogo_mat.set_shader_parameter("clarao", 1.0 - smoothstep(VOLTA_CLARAO, VOLTA_CLARAO + 0.45, t))
+	_fogo_mat.set_shader_parameter("sinal", 0.8 * (1.0 - smoothstep(VOLTA_CLARAO, VOLTA_CLARAO + 1.6, t)))
 	for n in _nuvens:
 		n.look_at(inicio.cam.global_position, Vector3.UP)
 
@@ -432,6 +498,8 @@ func _montar_fogo() -> void:
 shader_type canvas_item;
 uniform float calor = 0.0;
 uniform float clarao = 0.0;
+uniform float sinal = 0.0;  // quem volta (doc §119): linhas e chuvisco da troca de câmera
+uniform float escuro = 0.0;  // o clarão escuro em vez de branco
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float r(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
@@ -443,9 +511,14 @@ void fragment() {
 	float borda = smoothstep(0.25, 0.75, length(c * vec2(1.4, 1.0)));
 	float chama = r(UV * vec2(6.0, 3.0) + vec2(0.0, -TIME * 3.0)) * 0.6 + r(UV * vec2(14.0, 7.0) + vec2(0.0, -TIME * 6.0)) * 0.4;
 	vec3 fogo = mix(vec3(1.0, 0.35, 0.08), vec3(1.0, 0.85, 0.55), chama);
-	float a = borda * calor * (0.55 + 0.45 * chama);
-	vec3 cor = mix(fogo, vec3(1.0, 0.95, 0.85), clarao);
-	COLOR = vec4(cor, clamp(max(a, clarao), 0.0, 1.0));
+	float a = clamp(max(borda * calor * (0.55 + 0.45 * chama), clarao), 0.0, 1.0);
+	vec3 cor = mix(fogo, mix(vec3(1.0, 0.95, 0.85), vec3(0.02, 0.04, 0.05), escuro), clarao);
+	float linha = 0.5 + 0.5 * sin(UV.y * 900.0 - TIME * 40.0);
+	float chuvisco = h(floor(UV * vec2(240.0, 135.0)) + floor(TIME * 30.0));
+	float s = sinal * (0.1 * linha + 0.12 * chuvisco + 0.12 * borda);
+	float total = a + s * (1.0 - a);
+	vec3 junto = (cor * a + vec3(0.3, 0.75, 0.72) * s * (1.0 - a)) / max(total, 0.0001);
+	COLOR = vec4(junto, total);
 }
 """
 	_fogo_mat.shader = sh

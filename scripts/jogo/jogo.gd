@@ -92,6 +92,8 @@ var tentativas := 0  # testes: quantas vezes voltou da derrota
 var _sem_mordida := 0.0
 var _retrato := {}
 var _salvo := {}  # o save lido no começo (Continuar), até a partida voltar a ele
+var de_volta := false  # a partida veio do Continuar (doc §119): entra pela `EntradaVolta`, não pelo pouso
+var entrada_feita := false  # testes: a entrada de quem volta terminou
 var tempo_jogo := 0.0  # segundos jogados nesta partida (vai para o save)
 var _gravado_t := 0.0  # segundos de calma desde o último save (doc §89)
 var paisagem: Paisagem
@@ -270,6 +272,7 @@ func _ready() -> void:
 		hud_jogo.noticia("um ninho cresceu de novo", "ao %s da base" % partida.nome_lado(partida.angulo_ninho(k))))
 	partida.comecar_calma()
 	if not _salvo.is_empty():
+		de_volta = true
 		await _etapa("o jogo salvo", 0.72)
 		_restaurar(_salvo["retrato"])
 		tempo_jogo = float(_salvo.get("tempo", 0.0))
@@ -415,10 +418,10 @@ func _ready() -> void:
 	elif not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		var m := TerrenoTeste.mundo()
-		if partida.ciclo > 0:
-			hud_jogo.noticia("de volta a %s" % m.nome, "começo da calma depois da horda %d" % partida.ciclo)
-		else:
+		if not de_volta:  # quem volta tem o aviso da entrada dele
 			hud_jogo.noticia("o módulo pousou em %s" % m.nome, "a nave mandou as ordens: no canto de cima, à direita")
+	if de_volta and not (_bateria or fotografar):
+		EntradaVolta.comecar(self)  # (doc §119, a J2)
 	if em_etapas:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		etapa.emit("", 1.0)

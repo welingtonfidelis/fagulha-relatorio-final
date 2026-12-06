@@ -349,6 +349,9 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **J2. A entrada do Continuar.** Pedido §53.4. Média, M.
   - Uma entrada própria para quem volta, que não pareça um pouso: a câmera sai da órbita e desce direto sobre a
     base montada, com um aviso de contato retomado, e termina atrás do robô.
+  - **Feito (relatório §119):** a descida de quem volta não solta o módulo nem pega fogo (o olhar mergulha, com
+    linhas de sinal, e para a 110 m sobre a base atrás de uma cortina escura); no jogo, a `EntradaVolta` desce dali
+    por cima do módulo até o ombro do robô, com "contato retomado".
 - **J3. O deserto perto da base.** Avaliação 5.1. Alta se for o bioma mostrado a outras pessoas; senão média. M.
   - O chão é laranja uniforme com a mesma textura repetida. Manchas de cor grandes, faixas de vento, afloramentos
     de rocha e arcos de osso como marcos, e areia soprada rente ao chão.

@@ -39,6 +39,8 @@ func rodar(primeiro: Inicio) -> void:
 	if jogo == null:
 		return _fim()
 	var m := Mundo.atual
+	_ok(not bool(Descida.ultima.get("volta", true)) and bool(Descida.ultima.get("soltou", false)), "o jogo novo não desceu como pouso: %s" % [Descida.ultima])
+	_ok(not jogo.de_volta and jogo.get_node_or_null("EntradaVolta") == null, "o jogo novo entrou como quem volta")
 	_ok(m != null and m.bioma in Mundo.BIOMAS and m.bioma != bioma_orbita,
 		"o jogo novo não caiu num planeta sorteado de outro bioma (%s, a órbita era %s)" % [m.bioma if m else "nenhum", bioma_orbita])
 	_ok(Salvo.existe(), "a primeira calma não gravou o save")
@@ -89,12 +91,24 @@ func rodar(primeiro: Inicio) -> void:
 	if jogo == null:
 		return _fim()
 	_ok(Mundo.atual.semente == semente, "Continuar não desceu no planeta do save")
+	# a entrada de quem volta (doc §119): sem soltar o módulo, e a câmera desce até o ombro do robô
+	_ok(bool(Descida.ultima.get("volta", false)) and not bool(Descida.ultima.get("soltou", true)), "Continuar desceu como um pouso: %s" % [Descida.ultima])
+	var entrada := jogo.get_node_or_null("EntradaVolta") as EntradaVolta
+	_ok(jogo.de_volta and (entrada != null or jogo.entrada_feita), "Continuar não começou pela entrada de quem volta")
+	if entrada:
+		_ok(get_viewport().get_camera_3d() == entrada.cam and entrada.cam.global_position.y > jogo.camera.cam.global_position.y + 40.0,
+			"a entrada de quem volta não começou no alto")
 	_ok(jogo.partida.metal == 333, "Continuar não voltou o metal do save (%d)" % jogo.partida.metal)
 	_ok(jogo.base.predios.size() > 0, "Continuar não montou a base")
 	_ok(jogo.base.custo_obras() == 0, "Continuar trouxe uma obra pela metade")
 	var resta := jogo.partida.tempo
 	_ok(jogo.partida.fase == Partida.Fase.CALMA and resta <= calma - 100.0 + 0.1 and resta > calma - 140.0,
 		"Continuar não voltou ao meio da calma (faltam %.1f s de %.0f)" % [resta, calma])
+	var t_entra := Time.get_ticks_msec()
+	while not jogo.entrada_feita and Time.get_ticks_msec() - t_entra < 8000:
+		await get_tree().process_frame
+	_ok(jogo.entrada_feita and get_viewport().get_camera_3d() == jogo.camera.cam, "a entrada de quem volta não terminou atrás do robô")
+	print("TESTE INICIO: Continuar entrou pelo alto e assentou atrás do robô em %.1f s" % ((Time.get_ticks_msec() - t_entra) / 1000.0))
 	# fechar a janela na calma grava
 	jogo.partida.metal = 444
 	var t0 := Time.get_ticks_usec()

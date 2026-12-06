@@ -139,6 +139,7 @@ pede resposta está na §24.
 116. A I2: um som de aviso por espécie perigosa
 117. A I3: os sons da interface e dos marcos
 118. A I4: a música em camadas
+119. A J2: a entrada do Continuar
 
 ---
 
@@ -7781,3 +7782,31 @@ acorde de alívio no rescaldo. Hoje são duas músicas." (avaliação 8.1)
 a 70%, 5 alívios" (o robô fica na base; a camada chega a 70% com uns 20 insetos a até 60 m). JOGO OK e ETAPA2 OK.
 Uma prova à parte confirmou que o `AudioStreamSynchronized` com os laços toca e anda na Godot 4.7 sem janela. A
 mistura e o volume de cada camada só ele pode julgar de ouvido: fica na lista do que jogar.
+
+## 119. A J2: a entrada do Continuar (2026-12-06)
+
+O plano: "Uma entrada própria para quem volta, que não pareça um pouso: a câmera sai da órbita e desce direto sobre a
+base montada, com um aviso de contato retomado, e termina atrás do robô." (pedido da §53.4)
+
+- **A descida de quem volta** (`Descida.volta`, quando o menu desce pelo Continuar): mais curta (8,4 s em vez de
+  12,4 s), sem soltar o módulo, sem fogo no escudo e sem pouso.
+  - **Na órbita** (3,2 s): o módulo fica preso na nave; quem sai é o olhar, que mergulha direto para o planeta, com
+    a tela em linhas e chuvisco de sinal (a troca de câmera), e corta para o ar num piscar escuro em vez do clarão.
+  - **No ar** (5,2 s): o olhar desce do alto, de trás da base, até 110 m sobre ela, sem o módulo, sem retrofoguete e
+    sem poeira. A cortina que fecha ali é escura (a cor da troca de câmera), em vez da poeira clara do pouso.
+- **No jogo** (`EntradaVolta`, nova): a cortina abre no mesmo ponto em que a descida parou, agora com a base
+  montada. Parada 1,3 s enquanto a cortina abre, a câmera desce em 4,8 s numa curva por cima e por trás do robô,
+  alta o bastante para passar por cima do módulo, e assenta no ombro dele, onde a câmera do jogo assume. O aviso:
+  "contato retomado: (planeta)", com "N prédios de pé · faltam M:SS para a horda N" e o som da transmissão. O aviso
+  do pouso ("o módulo pousou") não aparece.
+- **Qualquer botão** apressa o resto da descida 5 vezes. Se outra câmera toma a tela no meio (o drone), a entrada
+  sai sem mexer nela.
+
+### 119.1 O teste e as fotos
+
+`--teste-inicio` confere que o jogo novo desceu como pouso (o módulo se soltou) e não entrou como quem volta, e que o
+Continuar desceu sem soltar o módulo, começou pela `EntradaVolta` no alto (40 m ou mais acima da câmera do robô) e
+terminou com a câmera do robô na tela: "Continuar entrou pelo alto e assentou atrás do robô em 6,0 s". INICIO OK.
+`--foto-orbita` com um save tira oito fotos da volta (`volta_1_mergulho` a `volta_8_ombro`, em `tools/capturas/`):
+o mergulho com a nave ficando para trás, o ar de cima, a cortina escura com a barra, a base vista do alto, a
+câmera passando por cima do módulo e o robô de costas. Falta ele ver em movimento.
