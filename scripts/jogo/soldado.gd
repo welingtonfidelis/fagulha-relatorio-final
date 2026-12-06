@@ -24,6 +24,9 @@ var raio_presa := 0.45
 var base: Base
 var posto := Vector3.ZERO  # o lugar dele na roda da ordem
 var centro := Vector3.ZERO  # o ponto da ordem (a coleira conta daqui)
+## O posto de guarda dele, marcado na visão do drone (doc §114): fica ali, fora da roda da ordem da tropa, e luta
+## com o que chegar perto dali. INF: segue a ordem da tropa.
+var guarda := Vector3.INF
 var recuando := false
 var morto := false
 var visual: TropaVisual

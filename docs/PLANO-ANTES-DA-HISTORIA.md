@@ -302,6 +302,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - Ao mirar ou atirar, a mão entra no antebraço e a arma sai. O reparador faz igual com a ferramenta.
 - **H5. As posições da tropa pelo drone.** Pedido §53.4. Média, M.
   - Na visão do drone, escolher um ou vários soldados e marcar no chão onde cada um fica de guarda.
+  - **Feito (relatório §114):** na carta Tropa, o clique num robô escolhe; com escolhidos, o clique no chão marca o
+    posto de guarda (escudo amarelo); X solta a guarda; uma ordem da tropa toda solta todos; o save guarda.
 - **H6. O monte do túnel.** Avaliação 3.5. Média, M.
   - O chão rachando em raios, a terra pulsando cada vez mais rápido, jatos de poeira e a vibração do controle
     crescendo. O anel vermelho fica só na visão do drone.

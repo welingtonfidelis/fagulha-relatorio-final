@@ -134,6 +134,7 @@ pede resposta está na §24.
 111. A H7: a poeira em cartões de fumaça
 112. A H3: as mortes animadas
 113. A H6: o monte do túnel
+114. A H5: os postos de guarda da tropa pelo drone
 
 ---
 
@@ -7621,3 +7622,35 @@ O monte já estufava, tremia e acendia as frestas (doc §75). Agora (`tuneis.gd`
   anel vermelho largo no chão em volta do monte; depois, sem o anel, as sete rachaduras com os galhos acesas no
   chão e os jatos de poeira saindo delas. A primeira versão tinha os raios retos e da mesma largura, como riscos
   pintados; a segunda quebra e afina cada um.
+
+## 114. A H5: os postos de guarda da tropa pelo drone (2026-12-06)
+
+O plano: "Na visão do drone, escolher um ou vários soldados e marcar no chão onde cada um fica de guarda." (pedido
+da §53.4)
+
+- **Escolher:** na carta Tropa, o cursor perto de um robô da tropa (1,6 m mais 2,5% da altura do drone) acende um
+  anel branco fino nele e a linha do cursor diz "escolher este robô" (ou "tirar da escolha"). O clique (✕) põe ou
+  tira o robô da escolha; cada escolhido ganha um anel amarelo.
+- **Marcar o posto:** com robôs escolhidos, o clique no chão diz "posto de guarda dele" (ou "dos N") e manda os
+  escolhidos para lá: um só fica no ponto; vários, numa roda pequena em volta dele (1,4 m mais 0,3 m por robô),
+  cada um com o lugar mais perto de si. A escolha se desfaz.
+- **De guarda:** o robô fica no posto (`Soldado.guarda`), fora da roda da ordem da tropa, e luta com o que chegar
+  perto dali (a coleira conta do posto dele). Os outros seguem a ordem da tropa como antes. Na vista do drone, um
+  escudo amarelo marca cada posto, com a linha amarela do robô até ele; o painel da carta diz "N de guarda".
+- **Soltar:** com robôs escolhidos, X (□) solta a guarda deles, que voltam para a ordem da tropa. O botão direito
+  (○) desfaz a escolha. As dicas de cima mudam enquanto há escolha.
+- **Uma ordem nova da tropa toda** (clique no chão ou num prédio sem escolha, R segue, V volta à base, marcar com a
+  tropa perto) vale para todos e solta os postos. A ordem que o jogo dá sozinho (o prédio defendido caiu, a
+  tropa segura o lugar) não solta.
+- **O save** guarda o posto de cada robô de guarda.
+
+### 114.1 O teste e a foto
+
+`--teste-tropa` dá TROPA OK. Na parte das ordens: com a tropa defendendo a torre, o drone acha cada um de dois robôs sob o
+cursor, o clique escolhe os dois, o clique no chão a 12 m põe os dois de guarda sem mudar a ordem da tropa, os dois
+chegam aos postos e os outros ficam na torre; o retrato e a volta guardam os dois postos; escolher um e apertar X
+solta a guarda dele; a ordem de voltar à base solta o resto.
+
+A foto `tropa_14_guarda_drone` (no fim do `--foto-tropa`): na vista do drone, dois robôs andando para o escudo
+amarelo do posto, com as linhas amarelas; um escolhido com o anel amarelo; o cursor em cima de outro, com o anel
+branco e "escolher este robô"; as dicas de cima da escolha; o painel da carta com "2 de guarda".

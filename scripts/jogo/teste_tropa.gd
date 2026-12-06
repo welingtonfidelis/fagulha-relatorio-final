@@ -299,6 +299,55 @@ func _ordens() -> void:
 			dentro += 1
 	_ok(dentro == 0, "%d robôs da tropa pararam dentro de um prédio" % dentro)
 	print("  defender: todos a até %.1f m da torre" % _longe_max(tc))
+	# os postos de guarda pela visão do drone (doc §114): dois robôs escolhidos no clique, o posto marcado no chão
+	var vivos_g := tropa.vivos()
+	if vivos_g.size() >= 2:
+		var ga := vivos_g[0]
+		var gb := vivos_g[1]
+		j.drone.abrir()
+		j.drone._escolher(VistaDrone.OPCOES.find("tropa"))
+		for s: Soldado in [ga, gb]:
+			j.drone.foco = s.global_position
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_ok(j.drone.soldado_cursor == s, "a vista do drone não achou o robô da tropa sob o cursor")
+			j.drone._apertar()
+		_ok(j.drone.escolhidos.size() == 2, "o clique nos dois robôs não escolheu os dois (%d)" % j.drone.escolhidos.size())
+		var guarda_em := j.base.livre_perto(tc + (c - tc).normalized() * 12.0)
+		j.drone.foco = guarda_em
+		await get_tree().process_frame
+		await get_tree().process_frame
+		j.drone._apertar()
+		_ok(tropa.de_guarda() == 2 and j.drone.escolhidos.is_empty(), "o clique no chão não pôs os dois de guarda (%d)" % tropa.de_guarda())
+		_ok(tropa.ordem == Tropa.Ordem.DEFENDER, "os postos de guarda mudaram a ordem da tropa")
+		j.drone.fechar()
+		Engine.time_scale = ACELERA
+		ok = await _ate(func() -> bool: return ga.global_position.distance_to(ga.guarda) < 2.5 and gb.global_position.distance_to(gb.guarda) < 2.5, 25.0)
+		_ok(ok, "os dois robôs não chegaram aos postos de guarda (a %.1f e %.1f m)" % [ga.global_position.distance_to(ga.guarda), gb.global_position.distance_to(gb.guarda)])
+		var no_resto := 0
+		for s in tropa.vivos():
+			if not s.guarda.is_finite() and s.global_position.distance_to(tc) < 9.0:
+				no_resto += 1
+		_ok(no_resto == tropa.vivos().size() - 2, "os outros saíram da torre (%d de %d perto dela)" % [no_resto, tropa.vivos().size() - 2])
+		# o save guarda os postos
+		tropa.restaurar(tropa.retrato())
+		_ok(tropa.de_guarda() == 2, "o save perdeu os postos de guarda (%d)" % tropa.de_guarda())
+		# soltar a guarda de um: escolher e X
+		var g1: Soldado = null
+		for s in tropa.vivos():
+			if s.guarda.is_finite():
+				g1 = s
+				break
+		j.drone.abrir()
+		j.drone._escolher(VistaDrone.OPCOES.find("tropa"))
+		j.drone.foco = g1.global_position
+		await get_tree().process_frame
+		await get_tree().process_frame
+		j.drone._apertar()
+		j.drone._alternar_reciclar()
+		_ok(tropa.de_guarda() == 1 and j.drone.tipo() == "tropa", "o X com um robô escolhido não soltou a guarda dele (%d de guarda)" % tropa.de_guarda())
+		j.drone.fechar()
+		print("  guarda: dois postos marcados pelo drone, guardados no save, um solto pelo X")
 	# voltar à base, pela vista do drone (V / seta para baixo)
 	j.drone.abrir()
 	j.drone._escolher(VistaDrone.OPCOES.find("tropa"))
@@ -306,6 +355,7 @@ func _ordens() -> void:
 	j.drone.fechar()
 	Engine.time_scale = ACELERA
 	_ok(tropa.ordem == Tropa.Ordem.BASE, "a vista do drone não mandou voltar à base")
+	_ok(tropa.de_guarda() == 0, "a ordem de voltar à base não soltou os postos de guarda (%d)" % tropa.de_guarda())
 	var pb := tropa.ponto
 	ok = await _ate(func() -> bool: return _todos_perto(pb, 8.0), 25.0)
 	_ok(ok, "a tropa não voltou à base (o mais longe a %.1f m)" % _longe_max(pb))

@@ -26,6 +26,7 @@ var mutirao := false
 var _ancora := Vector3.INF  # seguindo: onde o robô estava quando os postos foram feitos
 var _ancora_yaw := 0.0
 var distribuicoes := 0  # testes: quantas vezes os postos foram refeitos
+var guardas_dadas := 0  # testes: quantas vezes o drone marcou um posto de guarda
 var _sujo := true
 var _marca_antes := false
 var _caiu_t := 0.0
@@ -159,10 +160,15 @@ func _ao_cair(s: Soldado) -> void:
 
 # ---------------------------------------------------------------- as ordens
 
-## Dá uma ordem à tropa toda. `onde`: o ponto (segurar); `p`: o prédio (defender).
-func mandar(o: int, onde := Vector3.ZERO, p: Predio = null) -> void:
+## Dá uma ordem à tropa toda. `onde`: o ponto (segurar); `p`: o prédio (defender). A ordem do jogador vale para
+## todos e solta os postos de guarda (doc §114); a que o jogo dá sozinho (o prédio defendido caiu, o save) não.
+func mandar(o: int, onde := Vector3.ZERO, p: Predio = null, soltar_guardas := true) -> void:
 	ordem = o
 	ordens += 1
+	if soltar_guardas:
+		for s in soldados:
+			if is_instance_valid(s):
+				s.guarda = Vector3.INF
 	predio = p if o == Ordem.DEFENDER else null
 	match o:
 		Ordem.BASE:
@@ -174,9 +180,65 @@ func mandar(o: int, onde := Vector3.ZERO, p: Predio = null) -> void:
 		Ordem.SEGUIR:
 			ponto = _robo().global_position
 	for s in vivos():
-		s.recuando = o == Ordem.BASE
+		s.recuando = o == Ordem.BASE and not s.guarda.is_finite()
 	_ancora = Vector3.INF
 	_sujo = true
+
+
+## Os postos de guarda (doc §114, a H5): os robôs de `lista` ficam em volta de `onde` (um só, no ponto; vários, numa
+## roda pequena), cada um com o lugar mais perto dele, fora da ordem da tropa até uma ordem nova.
+func guardar(lista: Array, onde: Vector3) -> int:
+	var quem: Array[Soldado] = []
+	for s in lista:
+		if is_instance_valid(s) and not (s as Soldado).morto:
+			quem.append(s)
+	if quem.is_empty():
+		return 0
+	var n := quem.size()
+	var lugares: Array[Vector3] = []
+	if n == 1:
+		lugares.append(base.livre_perto(onde))
+	else:
+		var r := 1.4 + 0.3 * n
+		for k in n:
+			var a := TAU * k / n
+			lugares.append(base.livre_perto(onde + Vector3(sin(a), 0, cos(a)) * r))
+	for s in quem:
+		var melhor := 0
+		var md := INF
+		for i in lugares.size():
+			var d := lugares[i].distance_squared_to(s.global_position)
+			if d < md:
+				md = d
+				melhor = i
+		var p := lugares[melhor]
+		p.y = base.altura_piso(p.x, p.z)
+		s.guarda = p
+		s.recuando = false
+		lugares.remove_at(melhor)
+	guardas_dadas += 1
+	_sujo = true
+	return n
+
+
+## Solta os postos de guarda de `lista`: voltam para a roda da ordem da tropa.
+func soltar_guarda(lista: Array) -> int:
+	var n := 0
+	for s in lista:
+		if is_instance_valid(s) and (s as Soldado).guarda.is_finite():
+			(s as Soldado).guarda = Vector3.INF
+			n += 1
+	_sujo = true
+	return n
+
+
+## Quantos estão de guarda (vivos).
+func de_guarda() -> int:
+	var n := 0
+	for s in vivos():
+		if s.guarda.is_finite():
+			n += 1
+	return n
 
 
 ## O texto da ordem de agora, para a tela.
@@ -233,7 +295,7 @@ func _process(delta: float) -> void:
 	# o prédio defendido caiu: a tropa segura o lugar
 	if ordem == Ordem.DEFENDER and (predio == null or not is_instance_valid(predio) or predio.caido):
 		var onde := ponto
-		mandar(Ordem.SEGURAR, onde)
+		mandar(Ordem.SEGURAR, onde, null, false)
 		noticia.emit("o prédio defendido caiu", "a tropa segura o lugar")
 	if ordem == Ordem.SEGUIR and robo_vivo:
 		# os postos só se refazem quando o robô se afasta; girar a câmera parado não mexe neles (doc §53: antes o
@@ -253,7 +315,7 @@ func _process(delta: float) -> void:
 		posicoes.append(robo.global_position)
 	for k in lista.size():
 		var s := lista[k]
-		s.centro = ponto
+		s.centro = s.guarda if s.guarda.is_finite() else ponto  # de guarda, a coleira conta do posto dele
 		var v: Array = []
 		for q in posicoes.size():
 			if q != k and (posicoes[q] as Vector3).distance_squared_to(s.global_position) < 4.0:
@@ -269,7 +331,13 @@ func _yaw_robo() -> float:
 ## Os postos: em arco atrás do robô (seguir) ou em roda em volta do ponto (os outros). Cada robô fica com o posto
 ## livre mais perto dele. "Atrás" (doc §53) é de onde o robô veio; na ordem nova, o lado onde a tropa já está.
 func _distribuir() -> void:
-	var lista := vivos()
+	# quem está de guarda fica no posto dele (doc §114); a roda é dos outros
+	var lista: Array[Soldado] = []
+	for s in vivos():
+		if s.guarda.is_finite():
+			s.posto = s.guarda
+		else:
+			lista.append(s)
 	if lista.is_empty():
 		return
 	distribuicoes += 1
@@ -341,7 +409,10 @@ func _distribuir() -> void:
 func retrato() -> Dictionary:
 	var lista := []
 	for s in vivos():
-		lista.append([s.tipo, s.global_position.x, s.global_position.z, s.vida])
+		var d := [s.tipo, s.global_position.x, s.global_position.z, s.vida]
+		if s.guarda.is_finite():
+			d.append_array([s.guarda.x, s.guarda.z])  # o posto de guarda (doc §114)
+		lista.append(d)
 	var pr := []
 	if predio and is_instance_valid(predio):
 		pr = [predio.cel.x, predio.cel.y]
@@ -365,6 +436,7 @@ func restaurar(r: Dictionary) -> void:
 	if r.is_empty():
 		return
 	feitos = int(r.get("feitos", 0))
+	var guardas := {}
 	for d: Array in r.get("soldados", []):
 		var t := String(d[0])
 		if not Num.TROPA.has(t):
@@ -373,6 +445,10 @@ func restaurar(r: Dictionary) -> void:
 		s.vida = float(d[3])
 		var p := Vector3(float(d[1]), 0.0, float(d[2]))
 		s.colocar(base.livre_perto(p))
+		if d.size() >= 6:
+			var g := Vector3(float(d[4]), 0.0, float(d[5]))
+			g.y = base.altura_piso(g.x, g.z)
+			guardas[s] = g
 	var o := int(r.get("ordem", 0))
 	var pt: Array = r.get("ponto", [])
 	var onde := Vector3(float(pt[0]), float(pt[1]), float(pt[2])) if pt.size() == 3 else _ponto_base()
@@ -380,7 +456,10 @@ func restaurar(r: Dictionary) -> void:
 	var alvo: Predio = base.predio_em(Vector2i(int(pr[0]), int(pr[1]))) if pr.size() == 2 else null
 	if o == Ordem.DEFENDER and alvo == null:
 		o = Ordem.SEGURAR
-	mandar(o, onde, alvo)
+	mandar(o, onde, alvo, false)
+	for s: Soldado in guardas:
+		s.guarda = guardas[s]
+	_sujo = true
 	ordens = 0
 	for s in vivos():
 		s.recuando = false

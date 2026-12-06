@@ -83,6 +83,27 @@ func fotografar(jogo: Jogo) -> void:
 		await _vista("%s_frente" % t.tipo, q + (fora * 2.3 + lado * 1.4) * longe + Vector3(0, alto + 0.6, 0), foco)
 		await _vista("%s_costas" % t.tipo, q - (fora * 2.3 + lado * 1.5) * longe + Vector3(0, alto + 0.8, 0), foco)
 	_folha()
+	# a guarda pela visão do drone (doc §114): dois de guarda num posto, um escolhido, o cursor em cima de outro
+	for t in tropa:
+		t.visible = false
+	j.armadura.visible = true
+	var tr := j.tropa
+	var novos: Array[Soldado] = []
+	for i in 4:
+		var s := tr._novo("atirador")
+		s.colocar(j.base.livre_perto(meio + lado * (i - 1.5) * 2.5))
+		novos.append(s)
+	tr.guardar([novos[0], novos[1]], j.base.livre_perto(meio + fora * 16.0 + lado * 7.0))
+	j.drone.abrir()
+	j.drone._escolher(VistaDrone.OPCOES.find("tropa"))
+	j.drone.dist = 38.0
+	j.drone.escolhidos.append(novos[2])
+	await _esperar(150)
+	j.drone.foco = novos[3].global_position
+	await _esperar(20)
+	_n += 1
+	await j.foto("tropa_%d_guarda_drone" % _n)
+	j.drone.fechar()
 	print("FOTO TROPA OK (%d fotos)" % _n)
 	j.fechar(0)
 

@@ -46,7 +46,7 @@ const DESCRICOES := {
 	"cilindro": "O robô entra para montar um corpo novo e as melhorias.",
 	"forja": "Faz as armas e a munição do robô, com metal e biomassa.",
 	"fabrica": "Faz os robôs da tropa: atirador, chama, antiaéreo, pesado e reparador. {agir} perto dela abre a fila.",
-	"tropa": "As ordens da tropa toda. Clique no chão: segura ali; num prédio: defende ele. R segue o robô; V volta à base.",
+	"tropa": "As ordens da tropa toda. Clique no chão: segura ali; num prédio: defende ele. R segue o robô; V volta à base. Clique num robô para escolher; depois, no chão, o posto de guarda dele.",
 	"maquina": "O drone constrói uma máquina na vaga dela, ao lado do módulo, com o guindaste. Os mechas vão em fila: o leve sai desde o começo; o andador e o cerco pedem o projeto deles na pesquisa. O caça chega com o marco 3. {girar} troca qual.",
 	"consertar": "O drone sai consertando a base: o módulo primeiro, depois o prédio ferido mais perto dele. Paga o conserto aos poucos; uma obra nova passa na frente e depois ele volta.",
 	"reciclar": "Desmonta o que já foi posto. Volta metade do metal (menos o estrago); obra que nem começou volta inteira. Arraste para pegar uma área.",
@@ -78,6 +78,9 @@ var mensagem := ""
 var mensagem_t := 0.0
 var recicla_de := Vector2i(-1, -1)  # o começo do retângulo da reciclagem (-1: só o que está sob o cursor)
 var selecao: Array[Predio] = []  # o que a reciclagem leva agora
+## A carta Tropa (doc §114, a H5): os robôs escolhidos para um posto de guarda e o robô sob o cursor.
+var escolhidos: Array[Soldado] = []
+var soldado_cursor: Soldado = null
 var volta := 0  # o metal que a seleção devolve
 var flutuantes: Array[Dictionary] = []  # os "+N de metal" subindo de onde o prédio estava
 var sobre_cartas := false  # o mouse está na fileira de cartas (não aponta o chão)
@@ -458,8 +461,15 @@ func _previa() -> void:
 	if t == "tropa":
 		if em_cima and (em_cima.caido or not em_cima.pronto):
 			em_cima = null
+		soldado_cursor = _soldado_perto(cursor)
+		if soldado_cursor:
+			em_cima = null
+		for k in range(escolhidos.size() - 1, -1, -1):
+			if not is_instance_valid(escolhidos[k]) or escolhidos[k].morto:
+				escolhidos.remove_at(k)
 		_fantasmas_desenhar()
 		return
+	soldado_cursor = null
 	if t == "maquina":
 		var prox: String = maquina_escolhida()
 		custo = int(Num.MAQUINA_CUSTO[prox]["metal"]) if prox != "" else 0
@@ -777,14 +787,21 @@ func _soltar() -> void:
 
 func _escolher(i: int) -> void:
 	escolha = posmod(i, OPCOES.size())
+	escolhidos.clear()
 	muro_de = Vector2i(-1, -1)
 	recicla_de = Vector2i(-1, -1)
 	if tipo() != "reciclar":
 		_antes = escolha
 
 
-## X (ou quadrado) entra na reciclagem e, de novo, volta ao prédio de antes.
+## X (ou quadrado) entra na reciclagem e, de novo, volta ao prédio de antes. Na carta Tropa com robôs escolhidos,
+## solta a guarda deles (doc §114).
 func _alternar_reciclar() -> void:
+	if tipo() == "tropa" and not escolhidos.is_empty():
+		var n := base.tropa.soltar_guarda(escolhidos) if base.tropa else 0
+		avisar("%s para a ordem da tropa" % ("voltam" if n != 1 else "volta") if n > 0 else "nenhum dos escolhidos estava de guarda")
+		escolhidos.clear()
+		return
 	if tipo() == "reciclar":
 		_escolher(_antes)
 	else:
@@ -792,6 +809,10 @@ func _alternar_reciclar() -> void:
 
 
 func _cancelar() -> void:
+	if tipo() == "tropa" and not escolhidos.is_empty():
+		escolhidos.clear()
+		avisar("escolha desfeita")
+		return
 	if muro_de.x >= 0:
 		muro_de = Vector2i(-1, -1)
 	elif recicla_de.x >= 0:
@@ -861,11 +882,29 @@ func _reciclar() -> void:
 		avisar("%d prédios reciclados: +%d de metal" % [n, total])
 
 
-## A carta Tropa: o clique num prédio pronto manda defender ele; no chão, segurar ali.
+## A carta Tropa: o clique num robô escolhe ele (doc §114); com robôs escolhidos, o clique marca o posto de guarda
+## deles; sem, o clique num prédio pronto manda defender ele, e no chão, segurar ali.
 func _ordem_aqui() -> void:
 	var tropa: Tropa = base.tropa
 	if tropa == null or tropa.vivos().is_empty():
 		avisar("sem tropa: a fábrica de combate faz os robôs")
+		return
+	if soldado_cursor and is_instance_valid(soldado_cursor):
+		if escolhidos.has(soldado_cursor):
+			escolhidos.erase(soldado_cursor)
+		else:
+			escolhidos.append(soldado_cursor)
+		avisar("%d %s: clique no chão marca o posto de guarda" % [escolhidos.size(), "escolhido" if escolhidos.size() == 1 else "escolhidos"]
+				if not escolhidos.is_empty() else "escolha desfeita")
+		Som.toque3d(self, "marcar", cursor, -10.0, 20.0, 400.0)
+		return
+	if not escolhidos.is_empty():
+		var onde := cursor
+		onde.y = base.altura(onde.x, onde.z)
+		var n := tropa.guardar(escolhidos, onde)
+		avisar("%s de guarda ali" % ("1 robô fica" if n == 1 else "%d robôs ficam" % n))
+		escolhidos.clear()
+		Som.toque3d(self, "marcar", cursor, -8.0, 20.0, 400.0)
 		return
 	if em_cima and is_instance_valid(em_cima) and em_cima.pronto and not em_cima.caido:
 		tropa.mandar(Tropa.Ordem.DEFENDER, em_cima.centro(), em_cima)
@@ -878,7 +917,25 @@ func _ordem_aqui() -> void:
 	Som.toque3d(self, "marcar", cursor, -8.0, 20.0, 400.0)
 
 
+## O robô da tropa (vivo) mais perto de `p` no chão, se estiver perto o bastante para o clique (mais folga com o
+## drone mais alto).
+func _soldado_perto(p: Vector3) -> Soldado:
+	var tropa: Tropa = base.tropa
+	if tropa == null:
+		return null
+	var raio := 1.6 + dist * 0.025
+	var melhor: Soldado = null
+	var md := raio * raio
+	for s in tropa.vivos():
+		var d := Vector2(s.global_position.x - p.x, s.global_position.z - p.z).length_squared()
+		if d < md:
+			md = d
+			melhor = s
+	return melhor
+
+
 func _ordem(o: int) -> void:
+	escolhidos.clear()
 	var tropa: Tropa = base.tropa
 	if tropa == null or tropa.vivos().is_empty():
 		avisar("sem tropa: a fábrica de combate faz os robôs")
@@ -975,6 +1032,7 @@ class PainelDrone:
 	const AZUL := Color(0.4, 0.85, 1.0)
 	const LARANJA := Color(1.0, 0.55, 0.18)
 	const VERDE := Color(0.55, 1.0, 0.6)
+	const AMARELO := Color(1.0, 0.86, 0.3)  # a guarda da tropa (doc §114)
 	const ERGUE := 7.0  # quanto a carta escolhida sobe
 	const DICAS_MARGEM := 270.0  # as dicas não entram nas colunas da tela do jogo (o metal, o módulo)
 
@@ -1113,11 +1171,16 @@ class PainelDrone:
 		var partida := vista.partida
 		var cole := "voltam na sirene" if b.recolher_na_sirene else "trabalham até a horda sair"
 		var dicas := ""
-		if vista.tipo() == "tropa":
+		if vista.tipo() == "tropa" and not vista.escolhidos.is_empty():
 			if Botoes.controle:
-				dicas = "✕ no chão: segura ali · ✕ num prédio: defende · △ segue o robô · ↓ volta à base · L1/R1 escolhem"
+				dicas = "✕ no chão: posto de guarda · ✕ num robô: escolhe ou tira · □ soltam a guarda · ○ desfaz a escolha"
 			else:
-				dicas = "clique no chão: segura ali · clique num prédio: defende · R segue o robô · V volta à base · T, Tab ou a carta escolhem"
+				dicas = "clique no chão: posto de guarda · clique num robô: escolhe ou tira · X soltam a guarda · botão direito desfaz a escolha"
+		elif vista.tipo() == "tropa":
+			if Botoes.controle:
+				dicas = "✕ no chão: segura ali · ✕ num prédio: defende · ✕ num robô: escolhe para a guarda · △ segue o robô · ↓ volta à base · L1/R1 escolhem"
+			else:
+				dicas = "clique no chão: segura ali · clique num prédio: defende · clique num robô: escolhe para a guarda · R segue o robô · V volta à base · T, Tab ou a carta escolhem"
 		elif Botoes.controle:
 			dicas = "✕ põe · ○ cancela · △ gira · □ recicla · L1/R1 escolhem · ↑ drone conserta (%d) · ← coletores: %s" % [b.custo_conserto(), cole]
 			if partida.fase == Partida.Fase.CALMA:
@@ -1195,7 +1258,14 @@ class PainelDrone:
 		elif t == "tropa":
 			cor = Color(0.6, 1.0, 0.65)
 			var p0 := vista.em_cima
-			if p0 and is_instance_valid(p0) and not p0.caido and p0.pronto:
+			if vista.soldado_cursor:
+				linha = "tirar da escolha" if vista.escolhidos.has(vista.soldado_cursor) else "escolher este robô"
+				if vista.soldado_cursor.guarda.is_finite():
+					linha += " (de guarda)"
+			elif not vista.escolhidos.is_empty():
+				cor = AMARELO
+				linha = "posto de guarda %s" % ("dele" if vista.escolhidos.size() == 1 else "dos %d" % vista.escolhidos.size())
+			elif p0 and is_instance_valid(p0) and not p0.caido and p0.pronto:
 				linha = "tropa: defender %s" % p0.nome().to_lower()
 			else:
 				linha = "tropa: segurar aqui"
@@ -1447,6 +1517,9 @@ class PainelDrone:
 			var tr := vista.base.tropa
 			if tr:
 				numeros = "%d de %d robôs · agora: %s" % [tr.vivos().size(), tr.teto(), tr.texto_ordem()]
+				var g := tr.de_guarda()
+				if g > 0:
+					numeros += " · %d de guarda" % g
 				if tr.vivos().is_empty():
 					aviso = "sem tropa: faça robôs na fábrica de combate"
 		else:
@@ -1503,6 +1576,14 @@ class PainelDrone:
 		draw_arc(c + Vector2(0, -r * 0.35), r * 0.6, PI, TAU, 12, cor, maxf(2.0, r * 0.22))
 		draw_rect(Rect2(c + Vector2(-r, -r * 0.35), Vector2(r * 2.0, r * 1.5)), cor)
 
+	## O escudo do posto de guarda (doc §114): o contorno de cima reto e a ponta para baixo.
+	func _icone_escudo(c: Vector2, r: float, cor: Color) -> void:
+		var pts := PackedVector2Array([c + Vector2(-r, -r), c + Vector2(r, -r), c + Vector2(r, 0.1 * r), c + Vector2(0, r * 1.2),
+			c + Vector2(-r, 0.1 * r)])
+		Desenho2D.poligono(self, pts, Color(0, 0, 0, 0.55 * cor.a))
+		pts.append(pts[0])
+		draw_polyline(pts, cor, maxf(1.5, r * 0.25))
+
 	## A bandeira da ordem: o mastro e o pano.
 	func _icone_bandeira(c: Vector2, r: float, cor: Color) -> void:
 		var pe := c + Vector2(-r * 0.45, r)
@@ -1555,10 +1636,18 @@ class PainelDrone:
 				continue
 			var f := s.vida / s.vida_max
 			var cor := Color(1, 0.25, 0.2).lerp(Color(0.4, 1.0, 0.5), f)
+			var de_guarda := s.guarda.is_finite()
 			if not cam.is_position_behind(s.posto) and s.global_position.distance_to(s.posto) > 2.0:
-				draw_line(sc, cam.unproject_position(s.posto + Vector3(0, 0.3, 0)), Color(cor_o, 0.25), 1.0)
+				draw_line(sc, cam.unproject_position(s.posto + Vector3(0, 0.3, 0)), Color(AMARELO if de_guarda else cor_o, 0.35 if de_guarda else 0.25), 1.0)
+			if de_guarda and not cam.is_position_behind(s.guarda):
+				_icone_escudo(cam.unproject_position(s.guarda + Vector3(0, 0.3, 0)), 7.0 * _z, Color(AMARELO, 0.9))
 			draw_circle(sc, 5.5 * _z, Color(0, 0, 0, 0.6))
 			draw_circle(sc, 4.0 * _z, cor)
+			# escolhido para a guarda: um anel amarelo; sob o cursor: um anel branco fino (doc §114)
+			if vista.escolhidos.has(s):
+				draw_arc(sc, 9.0 * _z, 0.0, TAU, 20, Color(AMARELO, 0.95), 2.5 * _z)
+			elif s == vista.soldado_cursor:
+				draw_arc(sc, 8.5 * _z, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5 * _z)
 
 	## A chave de boca do conserto: o cabo na diagonal e a cabeça aberta (o furo na cor do fundo).
 	func _icone_chave(c: Vector2, r: float, cor: Color, fundo: Color) -> void:
