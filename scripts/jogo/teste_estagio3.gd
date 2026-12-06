@@ -212,7 +212,8 @@ func rodar(jogo: Jogo) -> void:
 			no_alvo += 1
 	_ok(t_b < INF and no_alvo >= 2, "as vespas deviam estourar no cilindro: %d estouros, %d nele" % [_estouros.size(), no_alvo])
 	_ok(vida0 - alvo.vida >= 2.0 * 150.0 - 1.0, "o cilindro devia perder 150 por vespa: perdeu %.0f" % (vida0 - alvo.vida))
-	_diz("  três vespas mergulharam no cilindro a %.0f m do módulo em %.0f s: %d estouros nele, perdeu %.0f de vida" % [_plano(alvo.centro(), m), t_b, no_alvo, vida0 - alvo.vida])
+	_ok(j.enxame.avisos_mergulho >= 3, "as vespas mergulharam sem o assobio (%d)" % j.enxame.avisos_mergulho)
+	_diz("  três vespas mergulharam no cilindro a %.0f m do módulo em %.0f s: %d estouros nele, perdeu %.0f de vida; %d assobios de mergulho" % [_plano(alvo.centro(), m), t_b, no_alvo, vida0 - alvo.vida, j.enxame.avisos_mergulho])
 	sim.limpar()
 	if is_instance_valid(alvo) and not alvo.caido:
 		b.demolir(alvo)
@@ -282,6 +283,7 @@ func rodar(jogo: Jogo) -> void:
 	await _segundos(0.5)
 	var ras := int(sim.vivos_especie(EnxameNo.RASTEJADOR))
 	_ok(int(sim.vivos_especie(EnxameNo.MATRIZ)) == 0 and int(sim.crias_total()) == 0, "a matriz não morreu")
+	_ok(j.sons_jogo.passos_matriz > 0, "a matriz andou sem som de passo")
 	await _segundos(10.0)
 	_ok(int(sim.vivos_especie(EnxameNo.RASTEJADOR)) <= ras, "a matriz morta ainda soltou crias")
 	_diz("  a matriz soltou %d crias em levas (%d vivas na hora); 5 tiros por trás mataram 5 no saco (de %d para %d), 3 pela frente, nenhuma; morta, parou" % [soltas, crias, cria_antes, depois_atras])

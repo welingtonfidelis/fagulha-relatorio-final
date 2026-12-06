@@ -32,6 +32,8 @@ const JAZIDAS := [
 ## As fissuras (só nelas vai o gerador geotérmico): [x, z]. Perto do módulo, mas fora do alcance dele.
 const FISSURAS := [[-46.0, -30.0], [46.0, 14.0], [-18.0, 62.0], [112.0, -24.0], [-124.0, -6.0]]
 
+const ALARME_A_CADA_MS := 3000  # o alarme de prédio caído (doc §117)
+var _alarme_ms := -100000
 var sim: Object
 var partida: Partida
 var funcao_altura := Callable()
@@ -996,6 +998,11 @@ func _process(delta: float) -> void:
 func _ao_cair(p: Predio) -> void:
 	_por_estr.erase(p.estr_id)
 	caidos += 1
+	# o alarme de prédio caído (doc §117): no máximo um a cada 3 s, para uma fileira de muro não virar uma sirene
+	var agora := Time.get_ticks_msec()
+	if agora - _alarme_ms >= ALARME_A_CADA_MS:
+		_alarme_ms = agora
+		Som.ui("alarme_predio", -9.0)
 	_rede_suja = true
 	if p == modulo:
 		p.cair()

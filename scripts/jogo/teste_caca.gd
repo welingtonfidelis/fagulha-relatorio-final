@@ -225,6 +225,10 @@ func rodar(jogo: Jogo) -> void:
 	if t_cai == INF:
 		_ok(false, "os caçadores não derrubaram o posto e o extrator (%s, %d vivos)" % [_vidas(os_dois), int(sim.vivos())])
 	_diz("  investiram e derrubaram o posto e o extrator em %.0f s (%d caçadores vivos)" % [t_cai, int(sim.vivos())])
+	# o alarme de prédio caído (doc §117, a I3): tocou, e não mais que um a cada 3 s
+	var alarmes := int(Som.contagem.get("alarme_predio", 0))
+	_ok(alarmes >= 1 and alarmes <= b.caidos, "%d prédios caíram e o alarme tocou %d vezes" % [b.caidos, alarmes])
+	_diz("  o alarme de prédio caído tocou %d vezes para %d caídos" % [alarmes, b.caidos])
 
 	# ---- sem alvo, vêm para a base
 	var t3 := await _ate(func() -> bool: return _estados.has(3), 5.0)

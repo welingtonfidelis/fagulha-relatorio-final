@@ -9,6 +9,8 @@ const TROCA := 4.0  # segundos para uma música dar lugar à outra
 const OUVE := 32.0  # raio (m) em que o enxame é ouvido
 const OLHA_A_CADA := 0.12  # segundos entre as olhadas no enxame (perto e posicao custam)
 const SILENCIO := -60.0
+const MATRIZ_PASSO := 0.75  # segundos entre dois passos da matriz (doc §116)
+const MATRIZ_OUVE := 90.0
 
 var partida: Partida
 var enxame: EnxameNo
@@ -27,6 +29,8 @@ var _mordida_t := 0.0
 var no_chao := 0
 var no_ar := 0
 var hordas_tocadas := 0  # quantas vezes a música da horda entrou
+var passos_matriz := 0  # testes: os passos da matriz que soaram (doc §116)
+var _matriz_t := 0.0
 var mais_no_chao := 0  # o máximo que o chiado já ouviu de uma vez
 var mais_no_ar := 0
 
@@ -85,6 +89,33 @@ func _process(delta: float) -> void:
 	_ligar(_chiado)
 	_ligar(_zumbido)
 	_mordidas(delta)
+	_passos_matriz(delta)
+
+
+## O passo pesado da matriz (doc §116, a I2): a cada 0,75 s, um baque em cada uma das duas mais perto de quem ouve,
+## a até `MATRIZ_OUVE` m. Só olha quando há matriz viva.
+func _passos_matriz(delta: float) -> void:
+	_matriz_t -= delta
+	if _matriz_t > 0.0:
+		return
+	_matriz_t = MATRIZ_PASSO
+	var sim: Object = enxame.sim
+	if int(sim.vivos_especie(EnxameNo.MATRIZ)) <= 0:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var ids: PackedInt32Array = sim.perto(cam.global_position, MATRIZ_OUVE, 160)
+	var tocou := 0
+	for i in ids:
+		if int(sim.especie(i)) != EnxameNo.MATRIZ:
+			continue
+		var p: Vector3 = sim.posicao(i)
+		Som.toque3d(self, Som.variacao("matriz_passo", 3), p, 2.0, 14.0, MATRIZ_OUVE + 20.0)
+		passos_matriz += 1
+		tocou += 1
+		if tocou >= 2:
+			break
 
 
 ## Na calma (e no fim) a calma; do aviso da horda até ela acabar, a da horda, que começa do início a cada vez.

@@ -136,6 +136,8 @@ pede resposta está na §24.
 113. A H6: o monte do túnel
 114. A H5: os postos de guarda da tropa pelo drone
 115. A I1: o som de cada planeta
+116. A I2: um som de aviso por espécie perigosa
+117. A I3: os sons da interface e dos marcos
 
 ---
 
@@ -7687,3 +7689,63 @@ base, e de 4 a 6 sons soltos em lugares ao acaso. Antes da horda, o ambiente se 
 lugares, que na calma o laço chega a -24 dB (o robô fica na base), que na horda, passados 8 s, está calado
 (-50 dB), e que algum solto tocou: "som do planeta (deserto): até -24 dB na calma, -50 na horda, 14 sons soltos".
 JOGO OK. Os sons só ele pode julgar de ouvido: ficam na lista do que jogar.
+
+## 116. A I2: um som de aviso por espécie perigosa (2026-12-06)
+
+O plano: "O gorgolejo antes do cuspe, o assobio descendo no mergulho da vespa, o ronco grave do escavador e o passo
+pesado da matriz. Hoje há 2 gritos e 4 mortes para 10 espécies." (avaliação 8.3)
+
+- **O gorgolejo do cuspidor** (C++): antes, o cuspidor no alcance cuspia na hora em que a espera acabava. Agora,
+  quando a espera acaba, ele primeiro arma: marca o aviso e espera mais 0,6 s; só então cospe (na presa ou no
+  muro). O intervalo entre cuspes é o mesmo (o 0,6 s sai da espera seguinte). O som (`cuspidor_gorgolejo`):
+  bolhas subindo de tom, um ronco molhado por baixo e o estalo da boca abrindo no fim. Ouvido o gorgolejo, dá
+  tempo de esquivar.
+- **O assobio do mergulho** (C++): a vespa marca o aviso no quadro em que começa a mergulhar (a 16 m do alvo).
+  O som (`vespa_mergulho_1` e `_2`, de 1,3 a 1,6 s): um assobio que desce de tom e o zumbido das asas crescendo
+  até o estouro.
+- **Como o aviso sai do C++:** o movimento roda em threads, que não podem mexer na fila de eventos. Cada inseto
+  marca o aviso numa vaga só dele (`aviso_`); depois das threads, o passo junta os avisos em eventos (4 o cuspe,
+  5 o mergulho), que o `EnxameNo` toca no lugar. A versão do C++ sobe para 2026120607.
+- **O ronco do escavador** (`tuneis.gd`): um laço grave (`escavador_ronco_loop`, 2 s: o ronco que pulsa, o raspar
+  das garras e as pedras partindo) no monte, desde que os escavadores entram na terra. Cresce de -16 para -2 dB e
+  sobe de tom até a hora de abrir; some quando o túnel abre.
+- **O passo da matriz** (`SonsJogo`): a cada 0,75 s, um baque (`matriz_passo_1` a `_3`: a pancada grave da pata,
+  o estalo da quitina e a terra esfarelando) em cada uma das duas matrizes mais perto de quem ouve, a até 90 m.
+  Só procura quando há matriz viva.
+- **Os sons** estão em `tools/sons_bloco_i.py`, com os do ambiente. O `Som.LIMITE` segura quantos tocam juntos
+  (4 gorgolejos, 3 mergulhos, 4 passos).
+
+### 116.1 O teste
+
+`--teste-enxame` segue com ENXAME OK. `--teste-etapa2` confere que o cuspidor gorgolejou antes de o ácido acertar o
+robô ("4 gorgolejos antes dos cuspes"); `--teste-estagio3`, que as vespas avisaram o mergulho (3 assobios) e que o
+passo da matriz soou. ETAPA2 OK e ESTAGIO3 OK. O som de cada um só ele pode julgar de ouvido: fica na lista do que
+jogar. A `.so` do Linux precisa ser refeita no PC para a versão 2026120607 (na build do fim).
+
+## 117. A I3: os sons da interface e dos marcos (2026-12-06)
+
+O plano: "O clique, a carta negada, a vinheta do marco e do estágio, e o alarme de prédio caído (no máximo um a cada
+3 s)." (avaliação 8.4)
+
+- **`Som.ui`**: um toque sem lugar no mundo, que toca também com o jogo em pausa e se solta no fim.
+- **O clique** (`ui_clique`: um tique seco e claro com um corpo curto): quando o terminal faz o que se pediu
+  (forjar, montar, abrir projeto, pôr na fila), nos botões da pausa e ao trocar de carta no drone (baixo, -14 dB,
+  porque a troca é frequente).
+- **A carta negada** (`ui_negado`: dois zumbidos graves e ásperos, o segundo mais baixo): quando o terminal não
+  faz (falta metal, falta pesquisa) e quando o drone não pode pôr o prédio ali. Antes, o terminal tocava o som de
+  arma sem munição.
+- **As vinhetas**, no barramento da música:
+  - `vinheta_relatorio`: o relatório chegou à nave (um crédito). Três notas de sino subindo e um acorde aberto,
+    2,6 s.
+  - `vinheta_estagio`: o marco foi e o planeta subiu de estágio. Quatro notas graves com tambores e um acorde menor
+    que fica, 4,2 s. Toca junto do aviso grande "ESTÁGIO N".
+- **O alarme de prédio caído** (`alarme_predio`: uma buzina de dois tons, curta, que não se confunde com a sirene
+  da horda), no barramento dos alertas: a cada prédio destruído, no máximo um a cada 3 s, para uma fileira de muro
+  caindo não virar uma sirene. O trilho de alertas da G3 segue com os sons dele (o prédio apanhando).
+
+### 117.1 O teste
+
+`--teste-etapa2` confere que a vinheta do relatório tocou a cada um dos quatro relatórios e a do estágio no marco;
+`--teste-caca` confere que, com o posto e o extrator derrubados pelos caçadores, o alarme tocou, e não mais vezes que
+os prédios caídos ("tocou 1 vez para 2 caídos": os dois caíram a menos de 3 s um do outro). `--teste-jogo` faz a
+mesma conta quando algum prédio cai nos cinco ciclos. ETAPA2 OK, CACA OK e JOGO OK.

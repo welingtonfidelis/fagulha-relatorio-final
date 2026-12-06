@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026120606;
+	static constexpr int VERSAO = 2026120607;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -369,6 +369,9 @@ private:
 	// saindo.
 	std::vector<float> vig_x_, vig_z_, vig_t_, segue_;
 	std::vector<uint8_t> fuga_;
+	// os avisos de som (doc §116, a I2): a thread de cada inseto marca aqui (`AVISO_CUSPE`, `AVISO_MERGULHO`) e o
+	// passo, depois das threads, vira evento; `armado_`: o cuspidor já gorgolejou e cospe na próxima vez
+	std::vector<uint8_t> aviso_, armado_;
 	int fugas_ = 0;
 	void cuidar_fugas(float dt);
 	bool saida_fuga(int i, float &sx, float &sz) const;

@@ -15,7 +15,7 @@ const BARRAMENTOS := {"musica": &"Musica", "efeitos": &"Efeitos", "alertas": &"A
 ## direto no dela (`SonsJogo`).
 const ALERTAS := ["sirene", "alarme_calor", "motor_apaga", "sinal_perdido", "estudo_perdido", "sem_municao", "obra_pronta",
 		"escaneado", "marcar", "religar", "transmissao", "alerta_tunel", "alerta_muro", "alerta_coletor", "alerta_energia",
-		"alerta_modulo", "alerta_vespa"]
+		"alerta_modulo", "alerta_vespa", "alarme_predio"]
 const AMBIENTE := ["vento_loop"]
 const SOMBRAS := {
 	# atlas, faixas, distância (m)
@@ -269,6 +269,9 @@ static func _barramento(nome: StringName) -> int:
 static func bus_de(nome: String) -> StringName:
 	var g := Som.grupo(nome)
 	# o som de cada planeta (doc §115): os "amb_" vão todos para o ambiente
+	# e as vinhetas dos marcos tocam com a música (doc §117)
+	if g.begins_with("vinheta_"):
+		return bus("musica")
 	return bus("alertas" if g in ALERTAS else ("ambiente" if g in AMBIENTE or g.begins_with("amb_") else "efeitos"))
 
 

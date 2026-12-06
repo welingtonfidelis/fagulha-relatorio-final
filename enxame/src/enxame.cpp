@@ -68,6 +68,9 @@ constexpr float CUSPE_PERTO = 6.0f;
 constexpr float CUSPE_ALCANCE = 14.0f;
 constexpr float CUSPE_MURO = 9.0f; // vê o muro no caminho a até isso e cospe nele
 constexpr float CUSPE_INTERVALO = 2.4f;
+constexpr float CUSPE_AVISO = 0.6f; // o gorgolejo vem esse tanto antes do cuspe (doc §116)
+constexpr int AVISO_CUSPE = 4; // os eventos de som (doc §116): 4 o cuspidor vai cuspir, 5 a vespa mergulha
+constexpr int AVISO_MERGULHO = 5;
 constexpr float CUSPE_DANO = 8.0f; // na presa (no robô, come a blindagem primeiro)
 constexpr float CUSPE_DANO_ESTR = 30.0f; // em cada estrutura no respingo
 constexpr float CUSPE_G = 14.0f;
@@ -221,7 +224,7 @@ void Enxame::configurar(int max_insetos, int max_carcacas) {
 	for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offy_, &offz_, &lado_, &pend_, &recuo_, &bate_, &vig_x_, &vig_z_, &vig_t_, &segue_ }) {
 		v->assign(max_, 0.0f);
 	}
-	for (auto *v : { &esp_, &vivo_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &fuga_ }) {
+	for (auto *v : { &esp_, &vivo_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &fuga_, &aviso_, &armado_ }) {
 		v->assign(max_, 0);
 	}
 	onda_.assign(max_, -1);
@@ -1224,7 +1227,7 @@ void Enxame::compactar() {
 			for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offy_, &offz_, &lado_, &pend_, &recuo_, &bate_, &an_y_, &an_pit_, &an_rol_, &an_erg_, &an_olhar_, &an_bate_, &an_boca_, &an_dobra_, &vig_x_, &vig_z_, &vig_t_, &segue_ }) {
 				(*v)[w] = (*v)[r];
 			}
-			for (auto *v : { &esp_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &pok_, &estoura_, &fuga_ }) {
+			for (auto *v : { &esp_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &pok_, &estoura_, &fuga_, &aviso_, &armado_ }) {
 				(*v)[w] = (*v)[r];
 			}
 			onda_[w] = onda_[r];
@@ -1429,6 +1432,7 @@ void Enxame::passo(float dt) {
 			vig_z_[i] = z;
 			vig_t_[i] = segue_[i] = 0.0f;
 			fuga_[i] = 0;
+			aviso_[i] = armado_[i] = 0;
 			vivo_[i] = 1;
 			vivos_++;
 			o.resta--;
@@ -1492,6 +1496,15 @@ void Enxame::passo(float dt) {
 		saltos_muro_ += saltos_lote_[l];
 		for (int p = 0; p < PRESAS_MAX; p++) {
 			dano_presa_[p] += dano_presa_lote_[l][p];
+		}
+	}
+	// os avisos de som que as threads marcaram (doc §116) viram eventos aqui, na thread principal
+	for (int i = 0; i < n_; i++) {
+		if (aviso_[i]) {
+			if (vivo_[i]) {
+				evento(px_[i], py_[i] + 0.8f, pz_[i], aviso_[i]);
+			}
+			aviso_[i] = 0;
 		}
 	}
 	// o estágio 3 (doc §76): o túnel, o estouro e as crias mexem em estruturas e na fila, então ficam aqui
@@ -1858,9 +1871,15 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 					quer = vel * 0.8f;
 				} else if (d < CUSPE_ALCANCE) {
 					parado = true;
-					if (espera_[i] <= 0.0f) {
+					if (espera_[i] <= 0.0f && !armado_[i]) {
+						// o gorgolejo antes do cuspe (doc §116): avisa e cospe CUSPE_AVISO s depois
+						armado_[i] = 1;
+						aviso_[i] = AVISO_CUSPE;
+						espera_[i] = CUSPE_AVISO;
+					} else if (espera_[i] <= 0.0f) {
 						lancar_cuspe(Vector3(x, y + e.centro * esc_[i] + 0.6f, z), pr.pos + Vector3(0.0f, 0.6f, 0.0f), pedidos);
-						espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7));
+						espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7)) - CUSPE_AVISO;
+						armado_[i] = 0;
 						bate_[i] = 1.0f;
 					}
 				} else {
@@ -2035,11 +2054,16 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 			parado = true;
 			fx = dx;
 			fz = dz;
-			if (espera_[i] <= 0.0f) {
+			if (espera_[i] <= 0.0f && !armado_[i]) {
+				armado_[i] = 1; // o gorgolejo antes do cuspe (doc §116)
+				aviso_[i] = AVISO_CUSPE;
+				espera_[i] = CUSPE_AVISO;
+			} else if (espera_[i] <= 0.0f) {
 				const float cx = gx0_ + (float(cs % gnx_) + 0.5f) * gp_;
 				const float cz = gz0_ + (float(cs / gnx_) + 0.5f) * gp_;
 				lancar_cuspe(Vector3(x, y + e.centro * esc_[i] + 0.6f, z), Vector3(cx, altura(cx, cz) + 0.8f, cz), pedidos);
-				espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7));
+				espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7)) - CUSPE_AVISO;
+				armado_[i] = 0;
 				bate_[i] = 1.0f;
 			}
 			break;
@@ -2795,6 +2819,7 @@ void Enxame::mover_bomba(int i, float dt, float &dano_alvo) {
 				if (dh < BOMBA_MERGULHO) {
 					voo_[i] = 1;
 					t_est_[i] = 0.0f;
+					aviso_[i] = AVISO_MERGULHO; // o assobio do mergulho (doc §116)
 				}
 			} else {
 				tx = alvo.x;

@@ -23,7 +23,7 @@ static var contagem := {}
 ## mortes por segundo; acima disso o toque novo não sai (a mistura não fica um chiado só).
 const LIMITE := {"metralha": 7, "capsula": 6, "carne": 6, "inseto_morre": 7, "inseto_grito": 2, "mordida": 6,
 		"laser_rajada": 5, "canhao_tiro": 4, "chama": 4, "missil_sai": 4,
-		"ricochete": 3}
+		"ricochete": 3, "cuspidor_gorgolejo": 4, "vespa_mergulho": 3, "matriz_passo": 4}
 static var _soando := {}
 
 
@@ -31,6 +31,23 @@ static func stream(nome: String) -> AudioStream:
 	if not _cache.has(nome):
 		_cache[nome] = load(PASTA % nome)
 	return _cache[nome]
+
+
+## Um toque da interface (doc §117, a I3): sem lugar no mundo, solto no fim. Também toca com o jogo em pausa.
+static func ui(nome: String, db := -8.0) -> AudioStreamPlayer:
+	contagem[nome] = int(contagem.get(nome, 0)) + 1
+	var arvore := Engine.get_main_loop() as SceneTree
+	if arvore == null or arvore.root == null:
+		return null
+	var p := AudioStreamPlayer.new()
+	p.stream = stream(nome)
+	p.volume_db = db
+	p.bus = Preferencias.bus_de(nome)
+	p.process_mode = Node.PROCESS_MODE_ALWAYS
+	arvore.root.add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+	return p
 
 
 ## Uma das variações numeradas: "passo" com 6 dá passo_1 a passo_6.

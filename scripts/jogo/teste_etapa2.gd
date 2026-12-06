@@ -820,6 +820,7 @@ func _relatorios() -> void:
 		_ok(mot == "", "o relatório %d não foi: %s" % [k + 2, mot])
 		await _ate(func() -> bool: return pq.transmitindo == "", Num.RELATORIO_TEMPO * 1.5)
 	_ok(pq.enviados == 4 and pq.creditos == 4, "quatro relatórios deviam dar quatro créditos: %d enviados, %d créditos" % [pq.enviados, pq.creditos])
+	_ok(int(Som.contagem.get("vinheta_relatorio", 0)) >= 4, "a vinheta do relatório não tocou a cada relatório (%d)" % int(Som.contagem.get("vinheta_relatorio", 0)))
 	t.abrir(antena)
 	for nome in ["Digestor", "Forja", "Gerador geotérmico", "Chassi"]:
 		i = t.achar("Abrir: " + nome)
@@ -1086,11 +1087,14 @@ func _acido() -> void:
 	j.blindagem = bmax
 	j.vida = vmax
 	var acido0 := j.acido_total
+	var gorgolejos0 := j.enxame.avisos_cuspe
 	sim.soltar(6, _chao(14.0), 2.0, 4)
 	var ok := await _ate(func() -> bool: return j.acido_total > acido0, 15.0)
 	_ok(ok, "nenhum cuspe de ácido acertou o robô em 15 s")
+	# o gorgolejo antes do cuspe (doc §116, a I2)
+	_ok(j.enxame.avisos_cuspe > gorgolejos0 and Som.contagem.has("cuspidor_gorgolejo"), "o cuspidor cuspiu sem gorgolejar antes")
 	_ok(j.blindagem < bmax, "o ácido não comeu a blindagem")
-	print("  ácido: %.1f de dano de ácido, blindagem %.0f de %.0f, vida %.0f" % [j.acido_total - acido0, j.blindagem, bmax, j.vida])
+	print("  ácido: %.1f de dano de ácido, blindagem %.0f de %.0f, vida %.0f; %d gorgolejos antes dos cuspes" % [j.acido_total - acido0, j.blindagem, bmax, j.vida, j.enxame.avisos_cuspe - gorgolejos0])
 	sim.limpar()
 
 
@@ -1108,6 +1112,7 @@ func _marco() -> void:
 	_ok(mot == "", "o marco não foi: " + mot)
 	var ok := await _ate(func() -> bool: return pt.estagio == 2, float(Num.MARCO["tempo"]) * 1.5)
 	_ok(ok and pq.marco_feito and pt.ciclo_estagio == pt.ciclo, "o marco não subiu o estágio")
+	_ok(int(Som.contagem.get("vinheta_estagio", 0)) >= 1, "a vinheta do estágio não tocou")  # doc §117
 	var mix := Num.mistura(pt.ciclo, pt.estagio, pt.ciclo_estagio, Num.pressao(pt.ruido))
 	_ok(mix[3] > 0 and mix[4] > 0, "a horda do estágio 2 não tem couraçado e cuspidor: %s" % [mix])
 	pt.antecipar()

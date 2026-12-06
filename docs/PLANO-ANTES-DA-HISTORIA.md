@@ -326,8 +326,13 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **I2. Um som de aviso por espécie perigosa.** Avaliação 8.3. Alta, M.
   - O gorgolejo antes do cuspe, o assobio descendo no mergulho da vespa, o ronco grave do escavador e o passo pesado
     da matriz. Hoje há 2 gritos e 4 mortes para 10 espécies.
+  - **Feito (relatório §116):** o cuspidor arma 0,6 s com um gorgolejo antes do cuspe, a vespa assobia ao mergulhar
+    (os dois avisos saem do C++, versão 2026120607), o monte do escavador ronca até abrir e a matriz dá um baque a cada
+    passo.
 - **I3. Os sons da interface e dos marcos.** Avaliação 8.4. Média, P a M.
   - O clique, a carta negada, a vinheta do marco e do estágio, e o alarme de prédio caído (no máximo um a cada 3 s).
+  - **Feito (relatório §117):** `Som.ui` (toca também na pausa), o clique e a carta negada no terminal, na pausa e no
+    drone, as vinhetas do relatório e do estágio no barramento da música, e o alarme de prédio caído nos alertas.
 - **I4. A música em camadas.** Avaliação 8.1. Média, M.
   - A base da calma, a percussão que entra nos 45 s do aviso, uma camada pelo número de insetos perto e um acorde
     de alívio no rescaldo. Hoje são duas músicas.

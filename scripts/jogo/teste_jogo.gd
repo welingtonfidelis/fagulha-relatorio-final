@@ -235,6 +235,10 @@ func rodar(jogo: Jogo) -> void:
 		sj.hordas_tocadas if sj else 0, sj.mais_no_chao if sj else 0, sj.mais_no_ar if sj else 0,
 		caps.soltas if caps else 0, caps.tilins if caps else 0, caps.no_chao() if caps else 0])
 
+	# o alarme de prédio caído (doc §117): os ciclos derrubaram muro, e o alarme tocou (no máximo um a cada 3 s)
+	if b.caidos > 0:
+		_ok(int(Som.contagem.get("alarme_predio", 0)) > 0, "%d prédios caíram e o alarme não tocou" % b.caidos)
+	print("  interface (doc §117): %d alarmes de prédio caído para %d caídos" % [int(Som.contagem.get("alarme_predio", 0)), b.caidos])
 	# a derrota: insetos dentro do muro, o módulo quase sem vida
 	var predios_antes := b.predios.size()
 	var ciclo_antes := j.partida.ciclo

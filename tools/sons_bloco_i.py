@@ -8,6 +8,12 @@
 - I2, um som de aviso por espécie perigosa (doc §116): o gorgolejo do cuspidor antes do cuspe
   (`cuspidor_gorgolejo`), o assobio descendo da vespa no mergulho (`vespa_mergulho_1` e `_2`), o ronco grave do
   escavador cavando (`escavador_ronco_loop`, 2 s, um laço) e o passo pesado da matriz (`matriz_passo_1` a `_3`).
+- I3, os sons da interface e dos marcos (doc §117): o clique (`ui_clique`), a carta negada (`ui_negado`), a vinheta
+  do relatório enviado (`vinheta_relatorio`), a do estágio que sobe (`vinheta_estagio`) e o alarme de prédio caído
+  (`alarme_predio`).
+- I4, a música em camadas (doc §118), a 120 bpm como a da horda, na taxa da música (22.050 Hz): a percussão do aviso
+  (`musica_aviso`, 64 s, toca junto da `musica_calma`), a camada da horda pelo número de insetos perto
+  (`musica_horda_mais`, 32 s, junto da `musica_horda`) e o acorde de alívio quando a horda acaba (`musica_alivio`).
 
 Grava em assets/sons/ (WAV mono, 16 bits). Os laços fecham sem emenda.
 
@@ -18,7 +24,8 @@ import math
 import random
 import sys
 
-from sons_etapa4 import TAXA, TAU, emendar, gravar, passa_alta, passa_baixa, ping, ressoa, ruido, saturar, somar, vazio
+from sons_etapa4 import (MT, TAXA, TAU, bumbo, chimbal, emendar, gravar, nota, pad, passa_alta, passa_baixa, ping,
+                         ressoa, ruido, saturar, sino, somar, tambor, serra_baixo, vazio)
 
 LACO = 10.0  # segundos de cada laço de bioma
 SOBRA = 0.5  # o que passa do laço, para a emenda
@@ -407,8 +414,238 @@ SONS.update({
     "matriz_passo_3": lambda: matriz_passo(1633),
 })
 
+
+# ---------------------------------------------------------------- I3: a interface e os marcos
+def ui_clique():
+    """O clique de escolher e fazer: um tique seco e claro, com um corpo curto embaixo."""
+    s = vazio(0.06)
+    somar(s, ping(2400.0, 0.03, 0.004), 0, 0.7)
+    somar(s, ping(4800.0, 0.02, 0.002), 0, 0.35)
+    somar(s, ping(700.0, 0.05, 0.008), 0, 0.5)
+    return s
+
+
+def ui_negado():
+    """A carta negada: dois zumbidos graves e ásperos, o segundo mais baixo."""
+    s = vazio(0.32)
+    for k, (f, ini) in enumerate(((190.0, 0.0), (150.0, 0.14))):
+        n = int(0.11 * TAXA)
+        z = []
+        for i in range(n):
+            t = i / TAXA
+            q = 1.0 if math.sin(TAU * f * t) >= 0 else -1.0
+            z.append(q * math.sin(math.pi * i / n) ** 0.5)
+        somar(s, passa_baixa(z, 1400.0), int(ini * TAXA), 0.8)
+    return s
+
+
+def _sino(dest, inicio, freq, ganho, decai):
+    n = int(min(len(dest) - inicio, decai * 5 * TAXA))
+    for i in range(n):
+        t = i / TAXA
+        a = math.exp(-t / decai)
+        v = math.sin(TAU * freq * t) + 0.35 * math.sin(TAU * freq * 2.76 * t) * math.exp(-t / (decai * 0.4))
+        v += 0.18 * math.sin(TAU * freq * 5.4 * t) * math.exp(-t / (decai * 0.2))
+        dest[inicio + i] += v * a * ganho
+
+
+def vinheta_relatorio():
+    """O relatório que chegou na nave: três notas de sino subindo (ré, fá sustenido, lá) e um acorde aberto."""
+    s = vazio(2.6)
+    for k, f in enumerate((587.33, 739.99, 880.0)):
+        _sino(s, int(k * 0.13 * TAXA), f, 0.5, 0.5)
+    n = int(2.2 * TAXA)
+    for f in (293.66, 440.0, 587.33):
+        fase = random.Random(int(f)).uniform(0, TAU)
+        for i in range(n):
+            t = i / TAXA
+            env = min(1.0, t / 0.3) * math.exp(-max(0.0, t - 0.3) / 0.7)
+            s[int(0.39 * TAXA) + i] += math.sin(TAU * f * t + fase) * env * 0.12
+    return passa_baixa(s, 7000.0)
+
+
+def vinheta_estagio():
+    """O planeta subiu de estágio: quatro notas graves descendo e subindo, com tambores, e um acorde menor que fica."""
+    rnd = random.Random(1701)
+    s = vazio(4.2)
+    notas = ((220.0, 0.0), (207.65, 0.3), (174.61, 0.6), (261.63, 1.0))
+    for f, t0 in notas:
+        _sino(s, int(t0 * TAXA), f, 0.6, 0.9)
+        _sino(s, int(t0 * TAXA), f * 2, 0.25, 0.5)
+    for t0, g in ((0.0, 1.0), (0.6, 0.8), (1.0, 1.0)):
+        n = int(0.6 * TAXA)
+        fase = 0.0
+        tambor = []
+        for i in range(n):
+            t = i / TAXA
+            fase += TAU * (55.0 + 70.0 * math.exp(-t * 25.0)) / TAXA
+            tambor.append(math.sin(fase) * math.exp(-t * 6.0))
+        somar(s, tambor, int(t0 * TAXA), g)
+    n = int(3.0 * TAXA)
+    for f in (130.81, 155.56, 196.0):
+        fase = rnd.uniform(0, TAU)
+        for i in range(n):
+            t = i / TAXA
+            env = min(1.0, t / 0.5) * math.exp(-max(0.0, t - 0.6) / 1.1)
+            s[int(1.0 * TAXA) + i] += math.sin(TAU * f * t + fase) * env * 0.16
+    return saturar(passa_baixa(s, 5000.0), 1.2)
+
+
+def alarme_predio():
+    """Um prédio caiu: a buzina de dois tons, curta, que não se confunde com a sirene da horda."""
+    s = vazio(0.62)
+    for k, f in enumerate((740.0, 554.37)):
+        n = int(0.26 * TAXA)
+        z = []
+        for i in range(n):
+            t = i / TAXA
+            v = math.sin(TAU * f * t) + 0.5 * math.sin(TAU * f * 2 * t) + 0.25 * math.sin(TAU * f * 3 * t)
+            z.append(v * min(1.0, i / (0.01 * TAXA)) * min(1.0, (n - i) / (0.02 * TAXA)))
+        somar(s, z, int(k * 0.3 * TAXA), 0.6)
+    return saturar(s, 1.4)
+
+
+SONS.update({
+    "ui_clique": ui_clique,
+    "ui_negado": ui_negado,
+    "vinheta_relatorio": vinheta_relatorio,
+    "vinheta_estagio": vinheta_estagio,
+    "alarme_predio": alarme_predio,
+})
+
+
+# ---------------------------------------------------------------- I4, a música em camadas (doc §118)
+
+def _onda_que_sobe(dest, inicio, dur, ganho, rnd):
+    """Um chiado que cresce até o tempo forte seguinte (e corta nele): a frase que vira."""
+    n = int(dur * MT)
+    r = passa_alta(passa_baixa(ruido(n, rnd), 5000.0, MT), 900.0, MT)
+    somar(dest, [r[i] * (i / n) ** 2.5 for i in range(n)], inicio, ganho)
+
+
+def musica_aviso():
+    """A percussão do aviso (64 s, 32 compassos a 120 bpm): toca junto da calma, que troca de acorde a cada 4
+    compassos. Um bumbo largo e um tambor grave no 1, o tambor no "e" do 2 e no 3, um rufo que sobe no fim de cada
+    frase, o tique em semicolcheias e um pulso grave em colcheias na nota de baixo do acorde da calma."""
+    random.seed(23)
+    rnd = random.Random(23)
+    b = 0.5
+    m = [0.0] * int(64.0 * MT)
+    raizes = ["D2", "Bb1", "G1", "A1", "D2", "F1", "C2", "A1"]  # as da `musica_calma`, uma a cada 8 s
+    k_bumbo = bumbo(44.0, 0.9)
+    toms = [tambor(58.0, 0.9), tambor(76.0, 0.7), tambor(98.0, 0.5)]
+    k_tic = chimbal(0.05)
+    for c in range(32):
+        t0 = c * 4 * b
+        raiz = nota(raizes[c // 4])
+        virada = c % 4 == 3
+        for passo in range(16):
+            i = int((t0 + passo * b / 4.0) * MT)
+            if passo == 0:
+                somar(m, k_bumbo, i, 0.9)
+                somar(m, toms[0], i, 0.55)
+            if passo in (6, 8):
+                somar(m, toms[0], i, 0.4 if passo == 6 else 0.5)
+            if passo == 12 and not virada:
+                somar(m, toms[1], i, 0.3)
+            if virada and passo >= 8:
+                somar(m, toms[min(2, (passo - 8) // 3)], i, 0.16 + 0.045 * (passo - 8))
+            somar(m, k_tic, i, 0.09 if passo % 4 == 0 else 0.045)
+            if passo % 2 == 0:
+                serra_baixo(m, i, raiz * 2.0, b / 2.0 * 0.6, 0.24 if passo % 8 == 0 else 0.13, corte=320.0)
+        if virada:
+            _onda_que_sobe(m, int(t0 * MT), 4 * b, 0.14, rnd)
+    return m
+
+
+def _tremolo(dest, inicio, dur, notas, ganho, rnd):
+    """Cordas em trêmolo: duas serras por nota, o arco em semicolcheias (8 por segundo a 120 bpm), num passa-baixa."""
+    n = int(dur * MT)
+    s = [0.0] * n
+    for nm in notas:
+        f = nota(nm)
+        for desaf in (0.997, 1.003):
+            fase = rnd.random()
+            inc = f * desaf / MT
+            for i in range(n):
+                fase += inc
+                s[i] += (fase % 1.0) * 2.0 - 1.0
+    s = passa_baixa(passa_baixa(s, 2600.0, MT), 3200.0, MT)
+    out = []
+    for i in range(n):
+        t = i / MT
+        arco = 0.5 + 0.5 * math.cos(TAU * 8.0 * t) ** 2
+        env = min(1.0, t / 0.04) * min(1.0, (dur - t) / 0.12)
+        out.append(s[i] * arco * env)
+    somar(dest, out, inicio, ganho / len(notas))
+
+
+def _prato(rnd, dur=1.8):
+    n = int(dur * MT)
+    r = passa_alta(ruido(n, rnd), 3000.0, MT)
+    parciais = [(rnd.uniform(380, 520) * k, rnd.uniform(0, TAU)) for k in (1.0, 1.47, 2.09, 2.83)]
+    out = []
+    for i in range(n):
+        t = i / MT
+        anel = sum(math.sin(TAU * f * t + ph) for f, ph in parciais) * 0.08
+        out.append((r[i] + anel) * math.exp(-t / 0.55) * min(1.0, t / 0.002))
+    return out
+
+
+def musica_horda_mais():
+    """A camada da horda (32 s, 16 compassos a 120 bpm, junto da `musica_horda`): cordas em trêmolo nos acordes dela
+    (ré menor, si bemol, mi bemol, dó, dois compassos cada), o bumbo no contratempo, tambores agudos rufando no
+    fim de cada compasso e um prato a cada quatro. O jogo sobe o volume dela com os insetos perto."""
+    random.seed(29)
+    rnd = random.Random(29)
+    b = 0.5
+    m = [0.0] * int(32.0 * MT)
+    acordes = [["D4", "F4", "A4", "D5"], ["D4", "F4", "Bb4", "D5"], ["Eb4", "G4", "Bb4", "Eb5"], ["C4", "Eb4", "G4", "C5"]]
+    toms = [tambor(84.0, 0.4), tambor(110.0, 0.35), tambor(146.0, 0.3)]
+    k_bumbo = bumbo(50.0, 0.35)
+    prato = _prato(rnd)
+    for c in range(16):
+        t0 = c * 4 * b
+        if c % 2 == 0:
+            _tremolo(m, int(t0 * MT), 8 * b, acordes[(c // 2) % 4], 0.55, rnd)
+        for passo in range(16):
+            i = int((t0 + passo * b / 4.0) * MT)
+            if passo % 4 == 2:
+                somar(m, k_bumbo, i, 0.45)
+            if passo >= 13:
+                somar(m, toms[passo - 13], i, 0.28)
+            if c % 2 == 1 and 9 <= passo <= 11:
+                somar(m, toms[passo - 9], i, 0.22)
+        if c % 4 == 0:
+            somar(m, prato, int(t0 * MT), 0.3)
+    return m
+
+
+def musica_alivio():
+    """O alívio quando a horda acaba (9 s): um acorde de ré maior (a terça que a calma em ré menor não tem), aberto e
+    devagar, os sinos subindo pelas notas dele e um grave que respira."""
+    random.seed(31)
+    dur = 9.0
+    m = [0.0] * int(dur * MT)
+    pad(m, 0, 4.2, ["D3", "A3", "D4", "F#4", "A4"], 0.75, ataque=0.9, solta=3.6, corte=1200.0)
+    for k, nm in enumerate(["D5", "F#5", "A5", "D6"]):
+        sino(m, int((0.3 + k * 0.32) * MT), nota(nm), 0.15, decai=1.6)
+    f = nota("D2")
+    n = int(8.4 * MT)
+    somar(m, [math.sin(TAU * f * i / MT) * min(1.0, i / MT / 1.2) * math.exp(-max(0.0, i / MT - 2.5) / 1.6) for i in range(n)], 0, 0.35)
+    fim = int(0.4 * MT)
+    for i in range(fim):
+        m[len(m) - fim + i] *= 1.0 - i / fim
+    return m
+
+
+MUSICAS = {"musica_aviso": musica_aviso, "musica_horda_mais": musica_horda_mais, "musica_alivio": musica_alivio}
+
 if __name__ == "__main__":
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     for nome, f in SONS.items():
         if filtro in nome:
             gravar(nome, f(), pico_alvo=0.8 if nome.endswith("_loop") else 0.89)
+    for nome, f in MUSICAS.items():
+        if filtro in nome:
+            gravar(nome, f(), MT, 0.8)

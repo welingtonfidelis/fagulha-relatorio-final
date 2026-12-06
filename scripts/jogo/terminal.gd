@@ -332,8 +332,9 @@ func fazer(i: int) -> String:
 	var motivo: String = _acoes[i].call()
 	if motivo != "":
 		_info.text = motivo
-		Som.toque3d(self, "sem_municao", jogo.armadura.global_position, -8.0)
+		Som.ui("ui_negado", -9.0)  # a carta negada (doc §117)
 	else:
+		Som.ui("ui_clique", -8.0)
 		refazer()
 	return motivo
 

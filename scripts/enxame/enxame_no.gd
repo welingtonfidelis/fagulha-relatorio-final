@@ -26,7 +26,7 @@ const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (vir
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026120606
+const ENXAME_VERSAO := 2026120607
 const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
 const SACODE_DANO := 2.0  # o saltador tem 4 de vida: duas sacudidas matam
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
@@ -67,6 +67,8 @@ var sacudidos := 0  # testes
 var estouros := 0  # testes: as vespas que estouraram
 var cavadas := 0  # testes: os escavadores que entraram na terra
 var saidas := 0  # e os que saíram
+var avisos_cuspe := 0  # testes: os gorgolejos do cuspidor (doc §116)
+var avisos_mergulho := 0  # e os assobios do mergulho da vespa
 ## O que o jogador vê dos túneis do escavador (doc §76): o monte no chão, a marca do sensor.
 var tuneis: Tuneis
 
@@ -261,6 +263,14 @@ func _eventos(ev: PackedFloat32Array) -> void:
 				Som.toque3d(self, "golpe_chao", p, -2.0, 10.0, 110.0)
 			3:
 				EfeitosTiro.impacto(self, p, 0.8)
+			4:
+				# o gorgolejo do cuspidor, 0,6 s antes do ácido sair (doc §116)
+				avisos_cuspe += 1
+				Som.toque3d(self, "cuspidor_gorgolejo", p, -1.0, 9.0, 75.0)
+			5:
+				# o assobio descendo da vespa que começou o mergulho (doc §116)
+				avisos_mergulho += 1
+				Som.toque3d(self, Som.variacao("vespa_mergulho", 2), p, 1.0, 16.0, 170.0)
 
 
 ## As bolhas de ácido no ar e o chiado verde onde caem.

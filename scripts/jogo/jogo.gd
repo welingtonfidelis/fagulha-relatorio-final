@@ -855,12 +855,14 @@ func _ao_cair_ninho(k: int) -> void:
 func _ao_transmitir(qual: String) -> void:
 	Som.toque3d(self, "transmissao", base.modulo.centro(), -4.0, 20.0, 300.0)
 	if qual == "relatorio":
+		Som.ui("vinheta_relatorio", -6.0)  # doc §117
 		hud_jogo.noticia("relatório %d enviado" % partida.pesquisa.enviados, "a nave respondeu: um crédito para abrir um projeto na antena")
 	if terminal.aberto:
 		terminal.refazer()
 
 
 func _ao_subir_estagio(estagio: int) -> void:
+	Som.ui("vinheta_estagio", -3.0)  # o marco foi e o planeta respondeu (doc §117)
 	if estagio >= 4:
 		hud.avisar("ESTÁGIO %d" % estagio, "o marco 3 foi: hordas maiores, com mais elites (as de brilho roxo, mais duras). A colônia mandou a torre pesada")
 	elif estagio >= 3:

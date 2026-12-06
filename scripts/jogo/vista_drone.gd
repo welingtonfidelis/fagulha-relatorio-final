@@ -786,6 +786,8 @@ func _soltar() -> void:
 
 
 func _escolher(i: int) -> void:
+	if ativa and posmod(i, OPCOES.size()) != escolha:
+		Som.ui("ui_clique", -14.0)  # doc §117
 	escolha = posmod(i, OPCOES.size())
 	escolhidos.clear()
 	muro_de = Vector2i(-1, -1)
@@ -838,6 +840,7 @@ func _por() -> void:
 		muro_de = base.cel(cursor)
 		return
 	if motivo != "":
+		Som.ui("ui_negado", -10.0)  # a carta negada (doc §117)
 		avisar(motivo)
 		return
 	if not _reserva_ok(custo):

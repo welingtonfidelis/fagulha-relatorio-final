@@ -206,6 +206,9 @@ func _montar(d: Dictionary) -> void:
 		pontas.append(Vector3(sin(a) * (1.3 + comp * 0.9), 0.1, cos(a) * (1.3 + comp * 0.9)))
 	d["pontas"] = pontas
 	d["pivos"] = pivos
+	# o ronco grave do escavador cavando (doc §116, a I2): cresce até a hora e some quando o túnel abre
+	var ronco := Som.laco3d(no, "escavador_ronco_loop", -40.0, 7.0, 75.0)
+	d["ronco"] = ronco
 	d["fase"] = 0.0
 	var luz := OmniLight3D.new()
 	luz.light_color = BRASA
@@ -390,7 +393,12 @@ func _animar(d: Dictionary, delta: float) -> void:
 			rot.text = "TÚNEL  %d s" % ceili(f)
 		else:
 			rot.text = "TÚNEL ABERTO"
+	var ronco: AudioStreamPlayer3D = d.get("ronco")
 	if bool(d["abriu"]):
+		if ronco and ronco.playing:
+			ronco.volume_db -= delta * 25.0
+			if ronco.volume_db < -40.0:
+				ronco.stop()
 		luz.light_energy = maxf(0.6, luz.light_energy - delta * 1.5)
 		(d["rachas"] as Node3D).visible = true
 		for pv: Node3D in d["pivos"]:
@@ -402,6 +410,9 @@ func _animar(d: Dictionary, delta: float) -> void:
 	if k <= 0.0:
 		return
 	var tremor := 0.06 * k * k
+	if ronco:
+		ronco.volume_db = lerpf(-16.0, -2.0, k)
+		ronco.pitch_scale = lerpf(0.85, 1.1, k)
 	# a terra pulsa como um coração, cada vez mais rápido (doc §113): cada batida estufa o monte, acende as
 	# rachaduras, solta um jato de poeira de uma delas e, com o robô perto, bate no controle
 	var antes := float(d["fase"])

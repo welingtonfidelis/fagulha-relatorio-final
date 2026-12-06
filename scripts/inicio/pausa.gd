@@ -54,6 +54,7 @@ func _ready() -> void:
 	caixa.add_child(vao)
 	for par in [["Voltar ao jogo", fechar], ["Ajustes", _ajustes], ["Esconder as ordens da nave", _ordens], ["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
 		var b := Estilo.botao(par[0])
+		b.pressed.connect(func() -> void: Som.ui("ui_clique", -8.0))  # doc §117
 		b.pressed.connect(par[1])
 		caixa.add_child(b)
 		_botoes.append(b)
