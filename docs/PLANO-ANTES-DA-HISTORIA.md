@@ -264,6 +264,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **G8. Um mapa do planeta,** aberto de dentro do drone. Avaliação 1.7. Alta, M.
   - Só o que o robô já viu: as jazidas com o teor, os ninhos, os lugares, o posto e o lado das últimas hordas. Dá
     para marcar um ponto, que aparece na bússola.
+  - **Feito (relatório §108):** `MapaPlaneta` (grade de 32 m, 150 m em volta do robô, 3 hordas, a marca, no save) e
+    `TelaMapa` por cima do drone (K ou R3); o pino da marca na bússola, que sai na chegada.
 - **G9. Os feixes azuis dos lugares.** Avaliação 4.4. Média, P.
   - A §35 já pedia que o brilho só aparecesse de perto. Nas fotos, vários feixes ainda enchem o céu. O feixe fica
     só para lugar não estudado, a até 300 m ou por 20 s depois do escâner, mais fino e apagando com a distância.
