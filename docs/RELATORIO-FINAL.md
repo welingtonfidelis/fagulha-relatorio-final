@@ -127,6 +127,7 @@ pede resposta está na §24.
 104. A G5: o quadro da máquina pilotada
 105. A G7: a tela da antena no molde da Fábrica
 106. A G9: os feixes azuis dos lugares só de perto ou com o escâner
+107. A G10: a faixa do título do drone e o inseto colado na câmera
 
 ---
 
@@ -7419,3 +7420,20 @@ fica só perto ou depois do escâner, mais fino e apagando com a distância."
 - **O `--teste-etapa2`:** a 80 m o feixe aceso, a 400 m apagado, a 400 m com o escâner aceso, o do lugar lido
   apagado; o realce vale e acaba. O teste da volta ao ponto da calma passou a conferir o lugar não lido (antes
   conferia o feixe aceso, que de longe agora apaga).
+
+## 107. A G10: a faixa do título do drone e o inseto colado na câmera (2026-12-06)
+
+O plano: dois miúdos de tela vistos nas fotos: as barras de vida dos prédios cruzavam o título e as dicas da visão
+do drone, e um inseto colado na câmera tapava a tela.
+
+- **A faixa:** atrás do título "VISÃO DO DRONE" e das linhas de dicas, uma faixa escura (60%) com um fio azul
+  embaixo, da altura das linhas e da largura do texto mais largo (`vista_drone.gd`). Na primeira foto ela ia de
+  margem a margem e cobria o fim da coluna da esquerda ("usa 36 de 66", "na impressora").
+- **O inseto colado:** no `inseto_corpo.gdshader`, cada peça a menos de 1,5 m da câmera encolhe até sumir a 0,7 m
+  (no vértice, pelo centro da peça; sem `discard` no fragmento, que pesaria em todos os insetos). As asas
+  (`inseto_asa.gdshader`) apagam entre 1,6 e 0,6 m.
+
+### 107.1 Os testes e as fotos
+
+- **O `--foto-etapa2`** (`etapa2_drone`): o título e as dicas sobre a faixa.
+- **O `--teste-jogo`** passou com os shaders novos.

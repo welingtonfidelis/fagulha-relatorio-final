@@ -273,6 +273,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - Uma faixa escura atrás do título do drone, que hoje cruza as barras de vida.
   - ~~Um fundo escuro no texto dos biomas, na escolha do planeta.~~ Saiu com a C9 (§93): não há mais a escolha.
   - Os insetos e as carcaças a menos de 1,5 m da câmera ficam transparentes. Numa foto, uma asa tapa a tela.
+  - **Feito (relatório §107):** a faixa escura da largura do texto atrás do título e das dicas do drone; as peças dos
+    insetos a menos de 1,5 m da câmera encolhem até sumir (no vértice, sem `discard`) e as asas apagam.
 
 ### Bloco H: o combate que se sente
 

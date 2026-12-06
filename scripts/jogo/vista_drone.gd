@@ -1072,11 +1072,22 @@ class PainelDrone:
 		var volta := "Create" if Botoes.controle else "M"
 		# na calma o tempo corre normal; na sirene e na horda, devagar (doc §96, a E6)
 		var ritmo := "o tempo corre normal" if vista.tempo() >= 1.0 else "o tempo corre a %d%%" % roundi(vista.tempo() * 100.0)
-		_texto(Vector2(size.x * 0.5, 98.0), "VISÃO DO DRONE · %s · %s volta para o robô" % [ritmo, volta], _px(17), Color(0.5, 0.9, 1.0, 0.95), true)
 		# entre as colunas da tela do jogo (o metal à esquerda, o módulo à direita): com o texto maior (doc §91), em duas
 		var tam_d := _px(16)  # (doc §100, a G1: nada da tela abaixo de 16 px; a fileira das cartas fica para a G6)
+		var linhas_d := _quebrar(dicas, size.x - 2.0 * DICAS_MARGEM, tam_d)
+		# a faixa escura atrás do título e das dicas (doc §107, a G10): antes as barras de vida dos prédios cruzavam o texto
+		# (só da largura do texto: mais larga, ela cobria a coluna da esquerda da tela do jogo)
+		var titulo_d := "VISÃO DO DRONE · %s · %s volta para o robô" % [ritmo, volta]
+		var larg_d := _fonte.get_string_size(titulo_d, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(17)).x
+		for linha in linhas_d:
+			larg_d = maxf(larg_d, _fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, mini(tam_d, _cabe(linha, 14))).x)
+		larg_d = minf(larg_d + 28.0, size.x - 2.0 * DICAS_MARGEM + 28.0)
+		var faixa := Rect2(Vector2(size.x * 0.5 - larg_d * 0.5, 98.0 - 21.0 * _z), Vector2(larg_d, (30.0 + 20.0 * linhas_d.size()) * _z + 4.0))
+		draw_rect(faixa, Color(0.02, 0.03, 0.04, 0.6))
+		draw_rect(Rect2(faixa.position + Vector2(0, faixa.size.y - 1.0), Vector2(faixa.size.x, 1.0)), Color(0.5, 0.9, 1.0, 0.25))
+		_texto(Vector2(size.x * 0.5, 98.0), titulo_d, _px(17), Color(0.5, 0.9, 1.0, 0.95), true)
 		var y_d := 98.0 + 22.0 * _z
-		for linha in _quebrar(dicas, size.x - 2.0 * DICAS_MARGEM, tam_d):
+		for linha in linhas_d:
 			_texto(Vector2(size.x * 0.5, y_d), linha, mini(tam_d, _cabe(linha, 14)), Color(1, 1, 1, 0.75), true)
 			y_d += 20.0 * _z
 		if vista.mensagem_t > 0.0:

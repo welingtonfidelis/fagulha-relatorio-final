@@ -17,7 +17,15 @@ varying float v_morto;
 varying float v_tom;
 varying float v_elite;
 
+// perto da câmera (doc §107, a G10): a peça a menos de 1,5 m encolhe até sumir (a 0,7 m), para um bicho colado na
+// lente não tapar a tela. No vértice, sem `discard` no fragmento (que pesaria em todos os insetos).
+const float PERTO_SOME = 0.7;
+const float PERTO_INTEIRO = 1.5;
+
 void vertex() {
+	vec3 centro = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float k = smoothstep(PERTO_SOME, PERTO_INTEIRO, distance(centro, CAMERA_POSITION_WORLD));
+	VERTEX *= k;
 	v_golpe = INSTANCE_CUSTOM.x;
 	v_morto = INSTANCE_CUSTOM.z;
 	v_tom = INSTANCE_CUSTOM.w;
