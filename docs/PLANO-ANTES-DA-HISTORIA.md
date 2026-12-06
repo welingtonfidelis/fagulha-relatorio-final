@@ -102,6 +102,10 @@ MultiMesh nunca sai da tela.
   - Salvar também ao sair na calma (hoje sai sem perguntar e perde o que fez desde o começo dela).
   - Guardar a cópia anterior e tentar ela se a leitura falhar.
   - Na pausa, mostrar "último salvamento há X min".
+  - **Feito (relatório §89):** na calma, o jogo grava ao sair pela pausa, ao fechar a janela e de 30 em 30 s (o
+    fechar à força do Steam perde no máximo isso); as obras pela metade e a transmissão em curso voltam a metal e
+    dados, e a calma volta com o que faltava (no mínimo 30 s). O save de antes fica como cópia, lida se o save não
+    abre. A pausa mostra "Salvo há X min" e o que sair faz.
 - **C7. A tela branca depois do pouso.** Pedido §53.4 e avaliação 7.3. Alta, P a M.
   - Segurar a descida até o terreno avisar que está pronto, no lugar da cortina quase branca.
   - Atrás da cortina, desenhar uma vez cada inseto, efeito e prédio, para os shaders compilarem antes do jogo.

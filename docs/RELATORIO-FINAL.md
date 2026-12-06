@@ -109,6 +109,7 @@ pede resposta está na §24.
 86. A B6: mais insetos, com medida (e a B2)
 87. A C7: a tela parada do pouso
 88. A C5 e a C2: os insetos sem desenho e o polígono inválido
+89. A C6: o save no meio da calma, a cópia anterior e a pausa
 
 ---
 
@@ -6581,3 +6582,60 @@ Ele pediu: "vamos pra proxima etapa". Pela ordem do plano vinha o fim do bloco B
 
 - **Jogar.**
 - **Commit e push** a pedido dele ("commit e push"), junto com o push do commit da C7 (c7c6b7f).
+
+
+## 89. A C6: o save no meio da calma, a cópia anterior e a pausa (2026-12-06)
+
+O próximo do plano (`docs/PLANO-ANTES-DA-HISTORIA.md`, bloco C) depois da C5 e da C2. Antes, o jogo só gravava no
+começo de cada calma: sair na calma perdia tudo o que tinha sido feito desde o começo dela, sem perguntar.
+
+### 89.1 Gravar na calma
+
+- **Ao sair pela pausa** (Voltar à órbita ou Sair do jogo) na calma, o jogo grava antes (`Jogo.gravar_agora`).
+- **Ao fechar a janela** (o X, Alt+F4, Cmd+Q) na calma, também.
+- **De 30 em 30 s na calma** (`Num.SAVE_A_CADA`). Isso cobre o jogo fechado à força, como o "Sair do jogo" do
+  Steam no PC: o Godot não grava nada quando o processo é morto, então a perda fica em no máximo 30 s. Gravar custa
+  0,9 ms no Mac e 0,6 ms no PC (o save tem uns 5 KB).
+- **Fora da calma** (sirene e horda) nada muda: o save é o da calma, e sair pede confirmação, como antes.
+- **O que o retrato não leva e já foi pago volta no save:** as obras pela metade viram metal (o retrato só guarda os
+  prédios prontos) e a transmissão da antena em curso vira dados. A instalação no cilindro (2,6 s) segura a gravação
+  de tempos em tempos até acabar.
+- **A calma volta com o que faltava dela,** nunca com menos de 30 s (`Num.CALMA_VOLTA`), para dar tempo de se achar
+  antes da sirene. O save guarda isso na partida (`calma_resta`). Um save antigo, sem esse campo, volta com a calma
+  inteira.
+- **O ponto de volta da derrota** segue sendo o começo da calma: só o arquivo em disco muda no meio dela.
+
+### 89.2 A cópia anterior
+
+- **Cada gravação** escreve ao lado (`.novo`), lê de volta para conferir e só então troca. O save de antes vira
+  `relatorio.save.anterior`.
+- **Se o save não abre,** a leitura usa a cópia anterior e avisa no log uma vez. Gravação que sai estragada (disco
+  cheio, por exemplo) não substitui nada.
+- **Apagar** (o teste e a prova do pouso) leva o save, a cópia e a gravação pela metade.
+
+### 89.3 A pausa
+
+- **Mostra há quanto tempo gravou:** "Salvo agora há pouco", "há 4 min" ou "há 1 h 05 min".
+- **Na calma:** "Sair agora grava de novo, com o que foi feito até aqui."
+- **Na sirene e na horda:** "Salvo há X min, na calma. Sair agora volta a ele: o que veio depois se perde." A
+  confirmação de sair repete há quanto tempo foi.
+- **Numa partida aberta direto,** sem passar pela órbita, ela avisa que não grava.
+
+### 89.4 Os testes
+
+- **O `--teste-inicio`** ganhou o meio da calma. Põe uma torre em obra, começa uma transmissão e passa 100 s da calma.
+  Abre a pausa e confere o texto; volta à órbita por ela. Confere o save: o metal com a obra devolvida, os dados da
+  transmissão e o que faltava da calma. Depois faz o Continuar (a calma no meio, sem obra pela metade). Em seguida
+  confere que fechar a janela grava e que fora da calma não grava. Por fim estraga o save e confere que vale a cópia
+  anterior.
+- **Mac:** INICIO, JOGO, TROPA, ANDADOR, ESTAGIO4, CACA e VEICULOS OK. A prova do pouso com o save antigo do Mac
+  abre normal.
+- **PC:** INICIO OK com a build nova (o Linux troca os arquivos do mesmo jeito). A prova do pouso pelo Continuar do
+  save de verdade do PC (alagado, horda 11, do formato antigo) abre normal, com a mesma tela parada de 3,9 s.
+- **O PC** está com esta build. O save foi copiado antes (`relatorio.save.antes-c6`), ficou intacto, e o jogo foi
+  reaberto.
+
+### 89.5 Falta
+
+- **Jogar:** sair na calma e voltar pelo Continuar; ver a pausa.
+- **Commit** a pedido dele ("commit e segue"), sem push.

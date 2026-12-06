@@ -86,6 +86,7 @@ var _sem_mordida := 0.0
 var _retrato := {}
 var _salvo := {}  # o save lido no começo (Continuar), até a partida voltar a ele
 var tempo_jogo := 0.0  # segundos jogados nesta partida (vai para o save)
+var _gravado_t := 0.0  # segundos de calma desde o último save (doc §89)
 var paisagem: Paisagem
 var pausa: Pausa
 var _aviso_serra_t := -100.0
@@ -544,6 +545,10 @@ func _process(delta: float) -> void:
 	if partida == null or enxame == null:
 		return
 	tempo_jogo += delta
+	if partida.fase == Partida.Fase.CALMA:
+		_gravado_t += delta
+		if _gravado_t >= Num.SAVE_A_CADA and terminal.instalando <= 0.0:  # (a instalação no cilindro já pagou)
+			gravar_agora()
 	_segurar_na_serra()
 	var presas: Array[Node3D] = []
 	presas.append_array(base.coletores)
@@ -652,12 +657,9 @@ func _ao_mudar(fase: int) -> void:
 	Espera.ligada = _espera_ok and fase == Partida.Fase.CALMA
 	match fase:
 		Partida.Fase.CALMA:
-			# o começo de cada calma é o ponto de volta da derrota (doc §16; sem save em disco na Etapa 1)
-			var maqs := {}
-			for m in maquinas():
-				maqs[m.tipo] = m.retrato()
-			_retrato = {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato(),
-				"ninhos": ninhos.retrato(), "tropa": tropa.retrato(), "maquinas": maqs}
+			# o começo de cada calma é o ponto de volta da derrota (doc §16) e grava o save (§30.1)
+			_retrato = _tirar_retrato()
+			_gravado_t = 0.0
 			if _salvo.is_empty():  # (com Continuar, a primeira calma ainda é a da partida nova; ela grava ao voltar)
 				Salvo.gravar(TerrenoTeste.mundo(), _retrato, partida.ciclo, partida.estagio, tempo_jogo)
 			if partida.ciclo > 0 and partida.horda_total > 0:
@@ -774,6 +776,33 @@ func _ao_acabar(motivo: String) -> void:
 	if not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	print("JOGO: partida perdida no ciclo %d: %s" % [partida.ciclo, motivo])
+
+
+func _tirar_retrato() -> Dictionary:
+	var maqs := {}
+	for m in maquinas():
+		maqs[m.tipo] = m.retrato()
+	return {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato(),
+		"ninhos": ninhos.retrato(), "tropa": tropa.retrato(), "maquinas": maqs}
+
+
+## Grava a partida como está agora (doc §89): só na calma e com o save ligado. As obras pela metade voltam a ser
+## metal (o retrato da base só leva os prédios prontos), a transmissão em curso volta a ser dados e a partida guarda
+## quanto faltava da calma. O ponto de volta da derrota segue o do começo da calma. False se não gravou.
+func gravar_agora() -> bool:
+	_gravado_t = 0.0
+	if not pronto or partida == null or partida.fase != Partida.Fase.CALMA or not _salvo.is_empty() or not Salvo.ligado:
+		return false
+	var r := _tirar_retrato()
+	r["partida"]["metal"] = int(r["partida"]["metal"]) + base.custo_obras()
+	r["partida"]["dados"] = int(r["partida"]["dados"]) + partida.dados_transmitindo()
+	return Salvo.gravar(TerrenoTeste.mundo(), r, partida.ciclo, partida.estagio, tempo_jogo)
+
+
+## Fechar a janela (o X, Alt+F4, Cmd+Q) na calma grava antes de sair.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		gravar_agora()
 
 
 ## Volta ao começo da última calma: os prédios, o metal, os coletores e o sorteio dos lados como eram.
@@ -1061,7 +1090,8 @@ func ordem_rapida(o: int) -> void:
 	hud_jogo.noticia("tropa: " + ("segue o robô" if o == Tropa.Ordem.SEGUIR else "segura aqui"), "%d robô%s" % [n, "" if n == 1 else "s"])
 
 
-## Pela pausa: de volta ao menu na órbita. O save fica como a última calma deixou.
+## Pela pausa: de volta ao menu na órbita. Na calma, a pausa grava antes (`gravar_agora`); fora dela, o save fica
+## como a calma deixou.
 func voltar_a_orbita() -> void:
 	for tipo in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
 		for p in get_tree().root.find_children("*", tipo, true, false):

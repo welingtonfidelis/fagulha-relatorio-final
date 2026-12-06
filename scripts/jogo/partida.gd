@@ -116,6 +116,17 @@ func ganhar_dados(n: int, de_onde: String) -> void:
 	ganhou_dados.emit(n, de_onde)
 
 
+## Os dados pagos pela transmissão em curso (0 sem ela): o save do meio da calma os devolve (doc §89), porque a
+## volta perde a transmissão.
+func dados_transmitindo() -> int:
+	match pesquisa.transmitindo:
+		"marco":
+			return int(pesquisa.proximo_marco()["dados"])
+		"relatorio":
+			return pesquisa.custo_relatorio()
+	return 0
+
+
 ## Começa um relatório (ou o marco) na antena, pagando os dados. Devolve "" ou o motivo de não dar.
 func transmitir(qual: String) -> String:
 	var tem := antena_fator > 0.0
@@ -510,7 +521,7 @@ func mistura() -> Array[int]:
 ## O que a volta depois da derrota precisa (o começo da última calma).
 func retrato() -> Dictionary:
 	return {"ciclo": ciclo, "metal": metal, "semente": _sorteio.state, "biomassa": biomassa, "dados": dados,
-		"estagio": estagio, "ciclo_estagio": ciclo_estagio, "pesquisa": pesquisa.retrato()}
+		"estagio": estagio, "ciclo_estagio": ciclo_estagio, "pesquisa": pesquisa.retrato(), "calma_resta": tempo}
 
 
 func restaurar(r: Dictionary) -> void:
@@ -523,4 +534,7 @@ func restaurar(r: Dictionary) -> void:
 	ciclo_estagio = int(r["ciclo_estagio"])
 	pesquisa.restaurar(r["pesquisa"])
 	comecar_calma()
+	# o save do meio da calma (doc §89) volta com o que faltava dela, nunca com menos que CALMA_VOLTA
+	if r.has("calma_resta"):
+		tempo = clampf(float(r["calma_resta"]), minf(Num.CALMA_VOLTA, calma_total()), calma_total())
 	ultima_calma = tempo + Num.RESCALDO  # a volta da derrota não mostra o rescaldo da horda perdida

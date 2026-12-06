@@ -1,7 +1,8 @@
 class_name Pausa
 extends CanvasLayer
 ## A pausa (doc §30.1): Options no controle, Esc no teclado. Voltar ao jogo, voltar à órbita (o menu) ou sair.
-## O save é o do começo da calma: fora dela, a tela avisa que voltar perde o que veio depois.
+## Mostra há quanto tempo o jogo gravou (doc §89). Na calma, sair grava antes; fora dela, o save é o da calma e a tela
+## avisa que sair perde o que veio depois.
 
 var jogo: Jogo
 var _painel: Control
@@ -57,7 +58,7 @@ func abrir() -> void:
 	var m := TerrenoTeste.mundo()
 	var p := jogo.partida
 	_info.text = "%s · %s · horda %d · estágio %d" % [m.nome, m.nome_bioma(), p.ciclo + 1, p.estagio]
-	_aviso.text = "O jogo é salvo sozinho no começo de cada calma." if _na_calma() else "O jogo é salvo no começo de cada calma. Sair agora volta a ele."
+	_aviso.text = _texto_save()
 	_aviso.add_theme_color_override("font_color", Estilo.APAGADO if _na_calma() else Estilo.LARANJA)
 	_botoes[1].text = "Voltar à órbita"
 	_botoes[2].text = "Sair do jogo"
@@ -75,6 +76,31 @@ func fechar() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## O que a pausa diz do save: há quanto tempo gravou e o que sair agora faz.
+func _texto_save() -> String:
+	if not Salvo.ligado:
+		return "Esta partida não grava (aberta direto, sem passar pela órbita)."
+	var ha := Pausa.ha(Salvo.idade())
+	match jogo.partida.fase:
+		Partida.Fase.CALMA:
+			return "Salvo %s. Sair agora grava de novo, com o que foi feito até aqui." % ha
+		Partida.Fase.FIM:
+			return "Salvo %s, na calma antes da horda perdida." % ha
+	return "Salvo %s, na calma. Sair agora volta a ele: o que veio depois se perde." % ha
+
+
+## "agora há pouco", "há 4 min", "há 1 h 05 min" (ou "" sem save).
+static func ha(segundos: float) -> String:
+	if segundos < 0.0:
+		return ""
+	if segundos < 60.0:
+		return "agora há pouco"
+	var m := int(segundos / 60.0)
+	if m < 60:
+		return "há %d min" % m
+	return "há %d h %02d min" % [floori(m / 60.0), m % 60]
+
+
 ## Na calma (e com a partida perdida) sair não pede confirmação; no aviso e na horda, pede.
 func _na_calma() -> bool:
 	return jogo.partida.fase == Partida.Fase.CALMA or jogo.partida.fase == Partida.Fase.FIM
@@ -84,6 +110,7 @@ func _orbita() -> void:
 	if not _confirmar("orbita", 1, "Voltar à órbita mesmo assim"):
 		return
 	get_tree().paused = false
+	jogo.gravar_agora()
 	jogo.voltar_a_orbita()
 
 
@@ -91,6 +118,7 @@ func _sair() -> void:
 	if not _confirmar("sair", 2, "Sair mesmo assim"):
 		return
 	get_tree().paused = false
+	jogo.gravar_agora()
 	jogo.fechar(0)
 
 
@@ -100,7 +128,7 @@ func _confirmar(qual: String, k: int, texto: String) -> bool:
 		return true
 	_confirmando = qual
 	_botoes[k].text = texto
-	_aviso.text = "O que foi feito desde o começo da calma se perde: o save é de lá."
+	_aviso.text = "O que veio depois da calma se perde: o save é de lá (%s)." % Pausa.ha(Salvo.idade()) if Salvo.ligado else "Esta partida não grava."
 	_aviso.add_theme_color_override("font_color", Estilo.LARANJA)
 	return false
 

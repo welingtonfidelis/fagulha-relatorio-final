@@ -13,6 +13,8 @@ const CALMA_PRIMEIRA := 300.0
 const CALMA := 300.0
 const AVISO := 45.0
 const RESCALDO := 25.0  # o começo da calma que a tela chama de rescaldo
+const SAVE_A_CADA := 30.0  # na calma, o jogo grava de tempos em tempos (doc §89): fechar à força perde no máximo isso
+const CALMA_VOLTA := 30.0  # o save do meio da calma volta com pelo menos isso de calma (para se achar antes da sirene)
 const HORDA_MAX := 300.0  # depois disso, quem sobrou recua
 ## Os comuns da §29 (a parte das vagas da horda; o resto é do corredor, nunca menos de CORREDOR_MIN).
 const RASTEJADOR_PARTE := 0.25  # desde a primeira horda, crescendo um pouco a cada ciclo

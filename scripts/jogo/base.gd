@@ -1765,6 +1765,16 @@ func retrato() -> Dictionary:
 		"tanque": tanque_bio}
 
 
+## O metal das obras pela metade (pago ao pôr): o save do meio da calma o devolve, porque o retrato só leva os
+## prédios prontos (doc §89).
+func custo_obras() -> int:
+	var n := 0
+	for p in predios:
+		if p != modulo and not p.caido and not p.pronto:
+			n += int(Num.PREDIOS[p.tipo]["custo"])
+	return n
+
+
 ## Desfaz tudo e remonta a base como no retrato, já pronta.
 func restaurar(r: Dictionary) -> void:
 	for p in predios.duplicate():

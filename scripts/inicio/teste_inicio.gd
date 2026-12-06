@@ -3,9 +3,11 @@ extends Node
 ## A bateria da abertura (doc §30): `godot --headless --path . -- --teste-inicio`. Usa um save de teste
 ## (`user://teste_inicio.save`, apagado no começo) e passa por: o menu sem save (sem Continuar) → Novo jogo → a
 ## escolha do planeta (doc §40.2), apertando Gelo → descida → o jogo num planeta de gelo, com o save gravado na
-## primeira calma → muda o metal e grava de novo →
-## volta à órbita → o menu com Continuar e o mesmo planeta → Continuar → o jogo no mesmo planeta, com o metal
-## do save. Imprime "INICIO OK" ou a lista do que falhou. Fica na raiz: atravessa as trocas de cena.
+## primeira calma → muda o metal e grava de novo → põe uma torre em obra, passa um pedaço da calma e volta à órbita
+## pela pausa (doc §89: grava no meio da calma, devolvendo a obra) → o menu com Continuar e o mesmo planeta →
+## Continuar → o jogo no mesmo planeta, com o metal e o que faltava da calma → fechar a janela grava → fora da calma
+## não grava → com o save estragado, vale a cópia anterior. Imprime "INICIO OK" ou a lista do que falhou. Fica na
+## raiz: atravessa as trocas de cena.
 
 static var ativo := false
 var _erros: Array[String] = []
@@ -41,8 +43,25 @@ func rodar(primeiro: Inicio) -> void:
 	_ok(int(Salvo.ler()["retrato"]["partida"]["metal"]) == 333, "a calma não gravou o metal novo")
 	var semente := m.semente
 	var bioma := m.bioma
-	print("TESTE INICIO: jogo novo em %s (%s, semente %d); voltando à órbita" % [m.nome, bioma, semente])
-	jogo.voltar_a_orbita()
+	# no meio da calma (doc §89): uma torre em obra (paga) e 100 s passados; a pausa grava ao voltar à órbita
+	var obra := _por_em_obra(jogo, "torre")
+	_ok(obra != null and jogo.partida.metal == 333 - int(Num.PREDIOS["torre"]["custo"]), "não pôs a torre em obra")
+	jogo.partida.dados = 50
+	jogo.partida.pesquisa.comecar("relatorio")  # (como se tivesse pago: o save devolve o custo)
+	var dados := 50 + jogo.partida.pesquisa.custo_relatorio()
+	var calma := jogo.partida.calma_total()
+	jogo.partida.tempo = calma - 100.0
+	jogo.pausa.abrir()
+	await get_tree().process_frame  # o foco do primeiro botão vem no quadro seguinte
+	_ok(jogo.pausa._aviso.text.begins_with("Salvo agora há pouco"), "a pausa não disse quando gravou: %s" % jogo.pausa._aviso.text)
+	print("TESTE INICIO: jogo novo em %s (%s, semente %d); voltando à órbita pela pausa" % [m.nome, bioma, semente])
+	jogo.pausa._orbita()
+	s = Salvo.ler()
+	var sp: Dictionary = s.get("retrato", {}).get("partida", {})
+	_ok(int(sp.get("metal", -1)) == 333, "a obra não voltou a metal no save (%d)" % int(sp.get("metal", -1)))
+	_ok(absf(float(sp.get("calma_resta", 0.0)) - (calma - 100.0)) < 2.0, "o save não guardou o que faltava da calma (%.1f)" % float(sp.get("calma_resta", 0.0)))
+	_ok(int(sp.get("dados", -1)) == dados, "a transmissão em curso não voltou a dados no save (%d de %d)" % [int(sp.get("dados", -1)), dados])
+	_ok(FileAccess.file_exists(Salvo.arquivo + ".anterior"), "não guardou a cópia anterior")
 	inicio = await _esperar_inicio()
 	if inicio == null:
 		return _fim()
@@ -55,12 +74,48 @@ func rodar(primeiro: Inicio) -> void:
 	_ok(Mundo.atual.semente == semente, "Continuar não desceu no planeta do save")
 	_ok(jogo.partida.metal == 333, "Continuar não voltou o metal do save (%d)" % jogo.partida.metal)
 	_ok(jogo.base.predios.size() > 0, "Continuar não montou a base")
+	_ok(jogo.base.custo_obras() == 0, "Continuar trouxe uma obra pela metade")
+	var resta := jogo.partida.tempo
+	_ok(jogo.partida.fase == Partida.Fase.CALMA and resta <= calma - 100.0 + 0.1 and resta > calma - 140.0,
+		"Continuar não voltou ao meio da calma (faltam %.1f s de %.0f)" % [resta, calma])
+	# fechar a janela na calma grava
+	jogo.partida.metal = 444
+	var t0 := Time.get_ticks_usec()
+	jogo.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	print("TESTE INICIO: gravou no meio da calma em %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	_ok(int(Salvo.ler()["retrato"]["partida"]["metal"]) == 444, "fechar a janela na calma não gravou")
+	# fora da calma, nem a pausa nem a janela gravam
+	jogo.partida.fase = Partida.Fase.HORDA
+	jogo.partida.metal = 555
+	_ok(not jogo.gravar_agora(), "gravou fora da calma")
+	jogo.partida.fase = Partida.Fase.CALMA
+	# o save estragado: vale a cópia anterior (a do metal 333)
+	var f := FileAccess.open(Salvo.arquivo, FileAccess.WRITE)
+	f.store_string("estragado")
+	f.close()
+	var copia := Salvo.ler()
+	_ok(int(copia.get("retrato", {}).get("partida", {}).get("metal", -1)) == 333, "com o save estragado, não abriu a cópia anterior")
+	_ok(Salvo.idade() >= 0.0 and Salvo.idade() < 600.0, "a idade do save não fecha (%.0f s)" % Salvo.idade())
 	# a pausa abre e fecha
 	jogo.pausa.abrir()
 	_ok(get_tree().paused, "a pausa não pausou")
 	jogo.pausa.fechar()
 	_ok(not get_tree().paused, "a pausa não soltou")
 	_fim()
+
+
+## Põe um prédio em obra perto do módulo, no primeiro lugar que couber.
+func _por_em_obra(jogo: Jogo, tipo: String) -> Predio:
+	var b := jogo.base
+	var t: Vector2i = Num.PREDIOS[tipo]["tam"]
+	var c0 := b.cel(b.modulo.centro())
+	for r in range(4, 14):
+		for dx in range(-r, r + 1):
+			for dz in [-r, r]:
+				var c := c0 + Vector2i(dx, dz)
+				if b.cabe(tipo, c, t) == "":
+					return b.colocar(tipo, c, t)
+	return null
 
 
 func _esperar_jogo() -> Jogo:
