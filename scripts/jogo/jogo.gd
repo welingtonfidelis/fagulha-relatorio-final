@@ -34,6 +34,8 @@ extends CenaRobo
 ##   godot --path . -- --foto-caca                os caçadores esperando e atacando o posto, e a tela: caca_*.png
 ##   godot --headless --path . -- --teste-estagio3  o marco 2 e as três espécies do estágio 3 (doc §76): "ESTAGIO3 OK"
 ##   godot --path . -- --foto-estagio3            o túnel, a vespa, a antiaérea, a matriz e a tela: estagio3_*.png
+##   godot --headless --path . -- --teste-estagio4  o marco 3, as elites e a torre pesada (doc §78): "ESTAGIO4 OK"
+##   godot --path . -- --foto-estagio4            a torre pesada, a granada, o estouro, as elites e o menu: estagio4_*.png
 ##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
 ## para ela (`teste.tscn`).
@@ -97,8 +99,8 @@ func _ready() -> void:
 		if a in PARA_TESTE or a.begins_with("--horda="):
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
-	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args or "--teste-estagio3" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args
+	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args or "--teste-estagio3" in args or "--teste-estagio4" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -300,6 +302,14 @@ func _ready() -> void:
 		var fe3 := TesteEstagio3.new()
 		add_child(fe3)
 		fe3.fotografar(self)
+	elif "--teste-estagio4" in args:
+		var te4 := TesteEstagio4.new()
+		add_child(te4)
+		te4.rodar(self)
+	elif "--foto-estagio4" in args:
+		var fe4 := TesteEstagio4.new()
+		add_child(fe4)
+		fe4.fotografar(self)
 	elif "--teste-etapa2" in args:
 		var t2 := TesteEtapa2.new()
 		add_child(t2)
@@ -669,7 +679,9 @@ func _ao_transmitir(qual: String) -> void:
 
 
 func _ao_subir_estagio(estagio: int) -> void:
-	if estagio >= 3:
+	if estagio >= 4:
+		hud.avisar("ESTÁGIO %d" % estagio, "o marco 3 foi: hordas maiores, com mais elites (as de brilho roxo, mais duras). A colônia mandou a torre pesada")
+	elif estagio >= 3:
 		hud.avisar("ESTÁGIO %d" % estagio, "o marco 2 foi: o escavador, a vespa-bomba e, depois, a matriz. A colônia mandou a torre antiaérea e o sensor sísmico")
 	else:
 		hud.avisar("ESTÁGIO %d" % estagio, "o marco foi: o planeta respondeu. Hordas maiores, o couraçado e o cuspidor")

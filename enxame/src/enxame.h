@@ -119,6 +119,7 @@ public:
 	Vector3 mais_perto(const Vector3 &ponto, float raio) const;
 	Vector3 mais_perto_voa(const Vector3 &ponto, float raio) const; // só quem voa (a torre antiaérea, doc §76)
 	int contar(const Vector3 &ponto, float raio) const;
+	Vector3 mais_denso(const Vector3 &ponto, float raio, float minimo, float area) const; // a torre pesada (doc §78)
 	PackedInt32Array especies_perto(const Vector3 &ponto, float raio) const;
 	int sacudir(int presa, float forca, float dano);
 	int empurrar(const Vector3 &centro, float raio, float forca, float dano);
@@ -126,6 +127,10 @@ public:
 	Vector3 posicao(int i) const;
 	int especie(int i) const; // a espécie do inseto `i` (-1 se não há)
 	float rumo(int i) const; // para onde o inseto `i` está virado (rad; x = sin, z = cos)
+	// As elites (doc §78): a parte dos comuns da horda que nasce elite (0 a 1), um inseto é elite?, e quantas vivas.
+	void definir_elites(float fracao);
+	bool elite(int i) const;
+	int vivos_elite() const;
 
 	// ---- eventos (lidos e zerados pelo GDScript) ----
 	float tirar_dano_robo();
@@ -328,6 +333,10 @@ private:
 	std::vector<int16_t> tun_; // o túnel do escavador: o índice em `tuneis_`; -1 ainda não cavou; -2 já cavou
 	std::vector<int> alvo_e_; // a estrutura que a vespa-bomba escolheu (-1: nenhuma)
 	std::vector<int16_t> crias_; // as crias no saco da matriz
+	std::vector<uint8_t> elite_; // a elite (doc §78): maior, mais dura, morde mais
+	float elite_frac_ = 0.0f;
+	static constexpr float ELITE_VIDA = 2.5f, ELITE_MORDIDA = 1.5f, ELITE_ESC = 1.2f;
+	inline float forca(int i) const { return elite_[i] ? ELITE_MORDIDA : 1.0f; }
 	std::vector<uint8_t> estoura_; // a vespa chegou ao alvo: a thread principal estoura
 	std::vector<Tunel> tuneis_;
 	int tunel_id_ = 0;

@@ -1,6 +1,8 @@
 // O corpo dos insetos (doc §28): as peças vêm do Blender (tools/insetos.py) com a cor da casca nos vértices; o
 // C++ monta cada peça e escreve o dado livre do MultiMesh:
-// INSTANCE_CUSTOM = (golpe levado 0..1, espécie, morto 0/1, tom 0..1).
+// INSTANCE_CUSTOM = (golpe levado 0..1, elite 0/1, morto 0/1, tom 0..1).
+// A elite (doc §78): a casca mais escura e puxada para o vinho, e as frestas acesas em roxo, pulsando mais depressa,
+// para ser lida no meio da massa.
 // `tipo` diz o material da superfície: 0 a casca (quitina), 1 as frestas acesas (brasa), 2 o ácido do cuspidor.
 shader_type spatial;
 render_mode cull_back;
@@ -8,15 +10,18 @@ render_mode cull_back;
 uniform int tipo = 0;
 uniform vec3 brasa : source_color = vec3(1.0, 0.36, 0.06);
 uniform vec3 acido : source_color = vec3(0.35, 1.0, 0.15);
+uniform vec3 roxo : source_color = vec3(0.78, 0.3, 1.0);
 
 varying float v_golpe;
 varying float v_morto;
 varying float v_tom;
+varying float v_elite;
 
 void vertex() {
 	v_golpe = INSTANCE_CUSTOM.x;
 	v_morto = INSTANCE_CUSTOM.z;
 	v_tom = INSTANCE_CUSTOM.w;
+	v_elite = INSTANCE_CUSTOM.y;
 }
 
 void fragment() {
@@ -28,6 +33,7 @@ void fragment() {
 		c = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
 		c *= 1.0 + t * 0.35;
 		c = mix(c, c.gbr, abs(t) * 0.08);
+		c = mix(c, c * vec3(0.7, 0.36, 0.46), v_elite);
 		ALBEDO = c;
 		ROUGHNESS = 0.38;
 		SPECULAR = 0.55;
@@ -35,11 +41,15 @@ void fragment() {
 		CLEARCOAT_ROUGHNESS = 0.22;
 		RIM = 0.25;
 		RIM_TINT = 0.6;
+		if (v_elite > 0.5) {
+			RIM = 0.45;
+			EMISSION = roxo * 0.012;  // um fio de roxo na casca escura: de longe a massa se lê; de perto, as frestas
+		}
 	} else if (tipo == 1) {
 		ALBEDO = vec3(0.08, 0.03, 0.01);
 		ROUGHNESS = 0.5;
-		float pulso = 0.8 + 0.2 * sin(TIME * 2.3 + v_tom * 40.0);
-		EMISSION = brasa * 3.2 * pulso * (1.0 - 0.92 * v_morto);
+		float pulso = 0.8 + 0.2 * sin(TIME * mix(2.3, 5.5, v_elite) + v_tom * 40.0);
+		EMISSION = mix(brasa, roxo, v_elite) * mix(3.2, 4.2, v_elite) * pulso * (1.0 - 0.92 * v_morto);
 	} else {
 		ALBEDO = vec3(0.1, 0.28, 0.05);
 		ROUGHNESS = 0.16;

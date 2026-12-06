@@ -15,8 +15,10 @@ Desenha duas folhas em SVG, com a pintura da base (chapa clara, juntas escuras, 
   metralhadora leve: de lado e de cima (o inclinável, de frente, deitado numa curva).
 - tools/capturas/rascunho2d_seis_rodas.svg/.png (doc §65): três caminhos para um buggy de seis rodas com uma
   metralhadora leve: de lado e de cima (o jipe-sonda, de lado, subindo numa pedra).
+- tools/capturas/rascunho2d_caca.svg/.png (doc §78): três caminhos para o caça (voo pleno, antiaérea e mísseis), de
+  lado e de cima.
 
-O PNG sai pelo Chrome sem janela (`--headless`). Rodar: python3 tools/rascunhos_2d.py [assalto] [cerco] [seis] [robotico] [rodas] [tres_rodas] [seis_rodas]
+O PNG sai pelo Chrome sem janela (`--headless`). Rodar: python3 tools/rascunhos_2d.py [assalto] [cerco] [seis] [robotico] [rodas] [tres_rodas] [seis_rodas] [caca]
 (sem nome, faz todas as folhas).
 Medidas em metros, y para cima, o chão em 0. De lado, a frente fica à esquerda (-x).
 """
@@ -2262,6 +2264,242 @@ def folha_seis_rodas():
     return f
 
 
+# ---------------------------------------------------------------- o caça: três caminhos (doc §78)
+# De lado: a frente à esquerda (-x), pairando a uns 0,6 m do chão. De cima: a frente à esquerda, y para o lado.
+
+def sopro(v, x, y0, y1, larg):
+    """O ar (ou o fogo) que desce de um duto ou de um bocal: traços tracejados claros."""
+    for k in range(3):
+        dx = (k - 1) * larg * 0.32
+        v.traco([(x + dx, y0), (x + dx * 1.3, y1)], "#9fb6c8", 2, tracejado=True, opac=0.55)
+
+
+def duto_lado(v, c, w, h, ang=0.0, longe=False):
+    """Um rotor em duto visto de lado (o anel de perfil): a carenagem, a faixa laranja e o eixo."""
+    v.caixa(c[0], c[1], w, h, cor("casco", longe), 0.08, ang)
+    v.caixa(c[0], c[1], w * 0.92, h * 0.28, cor("escuro", longe), 0.02, ang)
+    v.caixa(c[0], c[1] + h * 0.36, w * 0.9, h * 0.1, cor("laranja", longe), 0.0, ang, contorno=False)
+
+
+def duto_cima(v, c, r):
+    """Um rotor em duto visto de cima: o anel, as pás e o cubo laranja."""
+    v.circ(c, r, COR["casco"])
+    v.circ(c, r * 0.84, COR["escuro2"])
+    for k in range(5):
+        a = k * math.tau / 5 + 0.4
+        v.barra(c, (c[0] + math.cos(a) * r * 0.8, c[1] + math.sin(a) * r * 0.8), r * 0.16, COR["metal"], 0.01)
+    v.circ(c, r * 0.2, COR["laranja"])
+    for k in range(4):
+        a = k * math.tau / 4
+        v.barra((c[0] + math.cos(a) * r * 0.84, c[1] + math.sin(a) * r * 0.84),
+                (c[0] + math.cos(a) * r, c[1] + math.sin(a) * r), 0.05, COR["escuro"], 0.0, contorno=False)
+
+
+def missil_lado(v, x, y, comp=0.8, larg=0.13):
+    """Um míssil deitado, a ponta para a frente (-x)."""
+    v.caixa(x, y, comp, larg, COR["aco"], larg * 0.4)
+    v.poli([(x - comp / 2, y + larg / 2), (x - comp / 2 - 0.16, y), (x - comp / 2, y - larg / 2)], COR["laranja"])
+    v.poli([(x + comp / 2 - 0.16, y + larg / 2), (x + comp / 2, y + larg / 2 + 0.07), (x + comp / 2, y - larg / 2),
+            (x + comp / 2 - 0.16, y - larg / 2)], COR["escuro"])
+
+
+def visor(v, pts):
+    """O visor estreito da cabine, com a luz azul dentro."""
+    v.poli(pts, "#16233b")
+    a, b = pts[0], pts[1]
+    v.linha(_lerp(a, b, 0.2), _lerp(a, b, 0.8), COR["azul"], 2.5, brilho=True)
+
+
+def perna_pouso(v, de, pe):
+    v.barra(de, pe, 0.1, COR["escuro"], 0.02)
+    v.junta(_lerp(de, pe, 0.45), 0.05)
+    v.caixa(pe[0], pe[1] + 0.03, 0.3, 0.07, COR["escuro"], 0.02)
+
+
+def c1(v, tipo):
+    """C1 · Gavião: a fuselagem curta, as asas curtas e um rotor em duto na ponta de cada uma, que bascula (em pé
+    para pairar, deitado para cruzar); o canhão duplo no queixo e os casulos de mísseis sob as asas."""
+    if tipo == "lado":
+        duto_lado(v, (0.35, 2.12), 1.65, 0.44, longe=True)
+        sopro(v, 0.35, 1.85, 0.25, 1.4)
+        perna_pouso(v, (-1.0, 1.32), (-1.08, 0.62))
+        perna_pouso(v, (1.15, 1.36), (1.25, 0.62))
+        v.poli([(-2.1, 1.58), (-1.75, 2.06), (-0.95, 2.32), (0.6, 2.36), (1.45, 2.22), (1.95, 1.98), (1.85, 1.58),
+                (0.95, 1.3), (-1.3, 1.26)], COR["casco"])
+        v.poli([(-2.0, 1.62), (1.86, 1.68), (1.86, 1.76), (-1.93, 1.71)], COR["laranja"], contorno=False)
+        for x in (-0.6, 0.15, 0.95):
+            v.linha((x, 1.3), (x + 0.08, 2.33), COR["casco2"], 1.5)
+        visor(v, [(-1.72, 2.02), (-0.98, 2.28), (-0.82, 2.14), (-1.58, 1.9)])
+        v.poli([(1.3, 2.22), (1.7, 2.82), (2.0, 2.82), (1.92, 2.1)], COR["casco"])
+        v.caixa(1.86, 2.72, 0.24, 0.06, COR["laranja"], 0.0, contorno=False)
+        v.caixa(0.35, 1.98, 0.95, 0.16, COR["escuro"], 0.03)  # a asa, de perfil
+        v.caixa(0.35, 1.5, 1.0, 0.24, COR["casco"], 0.05)  # o casulo de mísseis
+        for k in range(2):
+            v.circ((-0.18, 1.45 + k * 0.1), 0.045, COR["laranja"], contorno=False)
+        v.circ((-1.3, 1.22), 0.2, COR["escuro"])
+        for dy in (0.05, -0.05):
+            metralhadora_lado(v, (-1.32, 1.2 + dy), (-2.35, 1.08 + dy), 0.1)
+        duto_lado(v, (0.35, 2.12), 1.65, 0.44)
+        v.junta((0.35, 2.12), 0.08)
+        v.luz(-2.02, 1.7, 0.04, 0.1)
+        v.luz(1.9, 1.9, 0.04, 0.08, c=COR["fogo"])
+    else:
+        for sd in (-1, 1):
+            v.caixa(0.35, sd * 1.15, 0.85, 1.6, COR["casco"], 0.06)  # a asa curta
+            v.caixa(0.0, sd * 1.15, 0.08, 1.5, COR["laranja"], 0.0, contorno=False)
+            v.caixa(-0.25, sd * 1.15, 0.5, 0.22, COR["aco"], 0.05)  # a ponta do casulo, à frente da asa
+            v.poli([(-0.5, sd * 1.15 + 0.11), (-0.62, sd * 1.15), (-0.5, sd * 1.15 - 0.11)], COR["laranja"])
+            duto_cima(v, (0.35, sd * 2.3), 0.74)
+        v.poli([(-2.1, 0.0), (-1.75, 0.42), (-0.5, 0.52), (1.3, 0.42), (1.95, 0.2), (1.95, -0.2), (1.3, -0.42),
+                (-0.5, -0.52), (-1.75, -0.42)], COR["casco"])
+        v.caixa(1.75, 0.0, 0.42, 1.6, COR["casco"], 0.05)  # o leme de profundidade
+        v.caixa(1.75, 0.0, 0.32, 0.1, COR["escuro"], 0.0)
+        v.caixa(-1.3, 0.0, 0.62, 0.2, "#16233b", 0.04)
+        v.linha((-1.5, 0.0), (-1.1, 0.0), COR["azul"], 2.5, brilho=True)
+        v.circ((-1.55, 0.0), 0.18, COR["escuro"])
+        for sd in (-1, 1):
+            metralhadora_lado(v, (-1.6, sd * 0.06), (-2.45, sd * 0.06), 0.09)
+        v.caixa(0.6, 0.0, 0.9, 0.42, COR["escuro"], 0.04)  # a rampa de trás, fechada
+        v.caixa(0.6, 0.0, 0.8, 0.06, COR["laranja"], 0.0, contorno=False)
+
+
+def c2(v, tipo):
+    """C2 · Vigia: o casco redondo no meio, quatro braços em X com um duto em cada ponta; a torre de cima gira
+    360° com o canhão antiaéreo, e os mísseis vão nos trilhos de baixo."""
+    if tipo == "lado":
+        for x in (-1.55, 1.55):
+            duto_lado(v, (x, 2.05), 1.15, 0.38, ang=-8, longe=True)
+            perna_pouso(v, (x, 1.86), (x - 0.05, 0.62))
+        for x in (-1.55, 1.55):
+            sopro(v, x, 1.8, 0.3, 1.0)
+            v.barra((x * 0.35, 1.75), (x, 2.0), 0.16, COR["escuro"], 0.03)
+        v.poli([(-1.15, 1.32), (-1.25, 1.78), (-0.85, 2.15), (0.8, 2.15), (1.22, 1.82), (1.12, 1.32), (0.6, 1.1),
+                (-0.65, 1.1)], COR["casco"])
+        v.poli([(-1.18, 1.5), (1.14, 1.5), (1.15, 1.58), (-1.2, 1.58)], COR["laranja"], contorno=False)
+        visor(v, [(-1.22, 1.86), (-0.98, 2.08), (-0.9, 1.98), (-1.12, 1.76)])
+        v.caixa(0.0, 1.04, 1.55, 0.16, COR["escuro"], 0.03)  # o trilho dos mísseis
+        missil_lado(v, -0.05, 0.92, 0.9, 0.13)
+        v.caixa(0.0, 2.27, 0.95, 0.3, COR["casco"], 0.08)  # a torre
+        v.caixa(0.0, 2.4, 0.6, 0.07, COR["escuro"], 0.02)
+        for dy in (0.06, -0.06):
+            metralhadora_lado(v, (-0.35, 2.28 + dy), (-1.45, 2.62 + dy), 0.11)
+        v.luz(0.3, 2.3, 0.05, 0.08)
+        for x in (-1.55, 1.55):
+            duto_lado(v, (x, 2.05), 1.15, 0.38, ang=-8)
+            v.junta((x, 2.05), 0.07)
+        v.luz(-1.2, 1.32, 0.04, 0.1)
+    else:
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                v.barra((sx * 0.4, sy * 0.4), (sx * 1.55, sy * 1.55), 0.24, COR["escuro"], 0.04)
+                v.barra((sx * 0.5, sy * 0.5), (sx * 1.2, sy * 1.2), 0.07, COR["laranja"], 0.0, contorno=False)
+        for sy in (-1, 1):
+            v.caixa(0.0, sy * 0.78, 1.4, 0.16, COR["escuro"], 0.03)  # os trilhos, saindo dos lados
+            v.caixa(-0.05, sy * 0.86, 0.9, 0.12, COR["aco"], 0.05)
+            v.poli([(-0.5, sy * 0.86 + 0.06), (-0.62, sy * 0.86), (-0.5, sy * 0.86 - 0.06)], COR["laranja"])
+        v.poli([(-1.2, 0.0), (-1.0, 0.62), (-0.4, 0.82), (0.6, 0.8), (1.15, 0.5), (1.2, -0.5), (0.6, -0.8),
+                (-0.4, -0.82), (-1.0, -0.62)], COR["casco"])
+        v.caixa(-1.05, 0.0, 0.14, 0.62, "#16233b", 0.03)
+        v.linha((-1.05, -0.2), (-1.05, 0.2), COR["azul"], 2.5, brilho=True)
+        v.circ((0.0, 0.0), 0.46, COR["casco"])
+        v.circ((0.0, 0.0), 0.3, COR["escuro"])
+        for sd in (-1, 1):
+            metralhadora_lado(v, (-0.3, sd * 0.1), (-1.55, sd * 0.1), 0.1)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                duto_cima(v, (sx * 1.6, sy * 1.6), 0.62)
+
+
+def c3(v, tipo):
+    """C3 · Flecha: a asa delta com o nariz comprido, dois lemes inclinados e dois bocais atrás que viram para
+    baixo (decola e pousa em pé); o canhão rotativo no nariz e os mísseis sob as asas."""
+    if tipo == "lado":
+        perna_pouso(v, (-1.4, 1.36), (-1.45, 0.62))
+        perna_pouso(v, (0.9, 1.3), (0.95, 0.62))
+        # os bocais, virados para baixo, com o fogo
+        for k, x in enumerate((1.75, 1.55)):
+            longe = k == 1
+            v.caixa(x, 1.12, 0.36, 0.5, cor("escuro", longe), 0.06)
+            v.caixa(x, 0.9, 0.3, 0.08, cor("laranja", longe), 0.0, contorno=False)
+        v.poli([(1.6, 0.86), (1.5, 0.3), (1.75, 0.55), (1.9, 0.86)], COR["fogo"], contorno=False, brilho=True)
+        v.poli([(-2.75, 1.48), (-1.95, 1.78), (-1.0, 2.06), (1.2, 2.02), (2.3, 1.82), (2.42, 1.5), (1.6, 1.3),
+                (-1.6, 1.32)], COR["casco"])
+        v.poli([(-2.6, 1.52), (2.36, 1.58), (2.35, 1.66), (-2.5, 1.6)], COR["laranja"], contorno=False)
+        visor(v, [(-1.72, 1.82), (-0.95, 2.07), (-0.75, 1.96), (-1.58, 1.74)])
+        v.poli([(1.4, 1.98), (2.05, 2.7), (2.38, 2.7), (2.32, 1.9)], COR["casco"])
+        v.caixa(2.22, 2.6, 0.26, 0.06, COR["laranja"], 0.0, contorno=False)
+        v.caixa(0.35, 1.62, 1.9, 0.1, COR["escuro"], 0.02)  # a asa, de perfil
+        missil_lado(v, 0.25, 1.4, 1.0, 0.14)
+        metralhadora_lado(v, (-2.45, 1.45), (-3.15, 1.42), 0.12)
+        v.luz(-2.55, 1.6, 0.04, 0.08)
+        v.luz(2.38, 1.7, 0.04, 0.08, c=COR["fogo"])
+    else:
+        v.poli([(-2.75, 0.0), (-1.3, 0.48), (1.3, 1.85), (2.05, 1.85), (2.4, 0.55), (2.4, -0.55), (2.05, -1.85),
+                (1.3, -1.85), (-1.3, -0.48)], COR["casco"])
+        for sd in (-1, 1):
+            v.barra((-1.25, sd * 0.5), (1.28, sd * 1.82), 0.07, COR["laranja"], 0.0, contorno=False)
+            v.caixa(0.45, sd * 1.05, 1.0, 0.14, COR["aco"], 0.05)  # o míssil sob a asa
+            v.poli([(-0.05, sd * 1.05 + 0.07), (-0.2, sd * 1.05), (-0.05, sd * 1.05 - 0.07)], COR["laranja"])
+            v.barra((1.75, sd * 0.42), (2.3, sd * 0.62), 0.1, COR["escuro"], 0.02)  # o leme inclinado
+            v.caixa(2.45, sd * 0.28, 0.32, 0.26, COR["escuro"], 0.05)  # o bocal
+        v.caixa(-1.25, 0.0, 0.8, 0.22, "#16233b", 0.05)
+        v.linha((-1.5, 0.0), (-1.0, 0.0), COR["azul"], 2.5, brilho=True)
+        metralhadora_lado(v, (-2.5, 0.0), (-3.2, 0.0), 0.11)
+        v.caixa(0.6, 0.0, 1.2, 0.36, COR["escuro"], 0.04)  # a capota de trás (a entrada)
+        v.caixa(0.6, 0.0, 1.1, 0.05, COR["laranja"], 0.0, contorno=False)
+
+
+CACA = [
+    ("C1 · Gavião", "rotores que basculam: paira e cruza", c1, [
+        "Dois rotores em duto nas pontas das asas curtas: em pé",
+        "para pairar, deitados para cruzar (uns 25 m/s).",
+        "Canhão antiaéreo duplo no queixo, que gira; casulos de",
+        "mísseis sob as asas. O robô entra pela rampa de trás.",
+    ]),
+    ("C2 · Vigia", "quatro dutos: o mais firme parado", c2, [
+        "Quatro dutos em X: anda de lado e de ré como para a frente.",
+        "O mais lento (uns 18 m/s); pairando, esquenta menos.",
+        "Torre de cima, 360°, com o canhão antiaéreo; mísseis nos",
+        "trilhos de baixo. O robô entra por baixo, pela escotilha.",
+    ]),
+    ("C3 · Flecha", "asa delta: o mais rápido, paira mal", c3, [
+        "Asa delta com dois bocais que viram para baixo: decola e",
+        "pousa em pé, mas pairando o calor sobe depressa (uns 40 m/s).",
+        "Canhão rotativo no nariz, mísseis sob as asas: ataca em",
+        "passadas, não parado. O robô entra pela capota de trás.",
+    ]),
+]
+
+
+def folha_caca():
+    f = Folha(1920, 1090)
+    f.texto(40, 52, "O caça · três caminhos", 32, "#f2f0ea", "bold")
+    f.texto(40, 84, "Dono do céu: antiaérea e mísseis, voo pleno, a última armadura (doc §7, estágio 4). O zumbidor caça "
+            "quem voa, e o motor esquenta. Rascunho 2D antes do 3D.", 17, "#a9adb6")
+    S = 84
+    for i, (nome, frase, desenho, linhas) in enumerate(CACA):
+        x0 = i * 640
+        if i > 0:
+            f.add(f'<line x1="{x0}" y1="110" x2="{x0}" y2="1070" stroke="#30333a" stroke-width="2"/>')
+        f.texto(x0 + 40, 140, nome, 25, "#ee7c2c", "bold")
+        f.texto(x0 + 40, 166, frase, 16, "#c9ccd3")
+        meio = x0 + 330
+        Vista(f, x0 + 30, 470, S).regua(0, 3.0)
+        v = Vista(f, meio, 470, S)
+        v.chao(-3.2, 2.9, "de lado, pairando" if desenho is not c3 else "de lado, decolando (os bocais para baixo)")
+        desenho(v, "lado")
+        Vista(f, x0 + 600, 470, S).robo(0)
+        v = Vista(f, meio, 745, 62)
+        desenho(v, "cima")
+        escala(v, 2.0, -3.25)
+        f.texto(meio, 960, "de cima", 15, "#9a9ea8", ancora="middle")
+        for k, t in enumerate(linhas):
+            f.texto(x0 + 40, 990 + k * 24, ("• " if k % 2 == 0 else "  ") + t, 16)
+    f.texto(40, 1080, "Escala: o robô tem 1,2 m; a régua marca de meio em meio metro. A velocidade, o calor e o dano "
+            "ficam para acertar jogando.", 14, "#80858f")
+    return f
+
+
 def salvar(folha, nome):
     os.makedirs(SAIDA, exist_ok=True)
     svg = os.path.join(SAIDA, nome + ".svg")
@@ -2280,7 +2518,7 @@ if __name__ == "__main__":
               "seis": (folha_seis, "rascunho2d_seis_patas"), "robotico": (folha_robotico, "rascunho2d_robotico"),
               "rodas": (folha_rodas, "rascunho2d_rodas"),
               "tres_rodas": (folha_tres_rodas, "rascunho2d_tres_rodas"),
-              "seis_rodas": (folha_seis_rodas, "rascunho2d_seis_rodas")}
+              "seis_rodas": (folha_seis_rodas, "rascunho2d_seis_rodas"), "caca": (folha_caca, "rascunho2d_caca")}
     for nome in sys.argv[1:] or list(FOLHAS):
         fazer, arquivo = FOLHAS[nome]
         salvar(fazer(), arquivo)

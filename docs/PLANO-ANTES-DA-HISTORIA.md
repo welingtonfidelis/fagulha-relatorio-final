@@ -1,0 +1,329 @@
+# Plano antes da história
+
+**De 2026-12-06.** O usuário pediu um plano de trabalho para antes da Etapa 6, "o fim": a história, o colosso, o
+estágio 5 e os dois finais (§22 do `RELATORIO-FINAL.md`). O plano junta três fontes:
+
+- **A lista dele,** a §53.4 do relatório: 10 pedidos em aberto. Nenhum foi feito ainda.
+- **Uma avaliação de game designer,** feita por um agente no modelo Fable em 2026-12-06. Ele leu o relatório, o
+  código e cerca de 50 das 313 fotos de `tools/capturas`. Não jogou e não rodou o jogo. Cada achado dele vem
+  marcado como **visto** (no código, no doc ou numa foto) ou **palpite**. Conferi no código os achados de números
+  e de bugs que entram aqui.
+- **O que ficou para trás** nas seções do relatório: a §50.5, a §66.11 e as §72 a §76.
+
+Ele é um plano, não uma ordem. As decisões que são do usuário estão no fim (seção 4).
+
+## 1. Como ler
+
+Cada item tem um código, de onde veio, a prioridade e o custo:
+
+- **De onde:** "pedido" é da lista dele (§53.4); "avaliação" é do game designer; "pendência" é do relatório.
+- **Prioridade:** alta, média ou baixa.
+- **Custo:** P (horas), M (um ou dois dias), G (vários dias).
+
+Os blocos estão na ordem sugerida. A seção 3 diz onde entram o 5.5 e o 5.6, que ainda faltam na Etapa 5.
+
+## 2. Os blocos
+
+### Bloco A: base firme (antes de tudo)
+
+Sem isso, nenhum teste no PC vale e tudo sobre desempenho é palpite.
+
+- **A1. A biblioteca do Linux com conferência de versão.** Pendência §76 e avaliação 10.2. Alta, P.
+  - Refazer a `.so` no PC, que ainda não tem o C++ das §73 a §76.
+  - O C++ passa a dizer a versão dele, e o jogo confere ao abrir. Se não bater, aparece um aviso grande na tela.
+    Hoje o GDScript se defende com `has_method` e roda a regra velha sem avisar.
+- **A2. Uma prova de carga no PC.** Avaliação 9.1. Alta, P.
+  - Uma cena com janela, a 1440p: 520 vivos na mistura do estágio 3, 1.500 carcaças, uma base de 300 muros e 20
+    torres, 16 soldados e 3 máquinas.
+  - Anotar o tempo de quadro médio, o pior 1%, os triângulos e as chamadas de desenho. A meta é 60 fps com 30% de
+    folga.
+  - Hoje só há a medida da Etapa 0 (insetos simples) e "40 bichos a 136 fps no Mac" (§28.4).
+- **A3. Jogar o estágio 3 no PC.** Pendência §76. Alta, P.
+  - Ver se os 6 s do monte bastam para chegar à saída do túnel e se a matriz é uma elite que se teme.
+  - Ver a antiaérea: no teste, sozinha, ela derrubou as 4 vespas antes do mergulho.
+
+### Bloco B: desempenho
+
+É o maior risco do jogo. Pela conta do game designer (palpite até a A2 medir), cada inseto vivo tem de 7 a 9 mil
+triângulos e cada carcaça de 6 a 10 mil. Não há nível de detalhe, todas as peças fazem sombra e a caixa do
+MultiMesh nunca sai da tela.
+
+- **B1. Carcaças baratas.** Avaliação 9.2 a, b e d. Alta, M.
+  - Uma malha própria para a carcaça, com 600 a 800 triângulos, sem sombra além de 30 m.
+  - Um teto por orçamento, por exemplo 400 carcaças: a mais velha afunda no chão em 2 s.
+  - Só os insetos de perto fazem sombra.
+- **B2. Mandar ao MultiMesh só as instâncias usadas,** e não o buffer inteiro. Avaliação 9.2 e. Média, P.
+- **B3. Os prédios param de rodar à toa.** Avaliação 4.5 e 4.6. Média, M.
+  - Hoje cada muro pergunta a vida ao C++ a cada quadro (300 muros, 300 chamadas). O C++ passa a devolver, por
+    tick, só as estruturas cuja vida mudou. Muro, painel e poste desligam o `_process` fora de animação.
+  - A luz "sem energia" de cada prédio fica invisível enquanto apagada.
+- **B4. Miúdos do C++.** Avaliação 9.4 e 10.9. Baixa, P.
+  - O hash espacial deixa de criar um vetor de 86 mil inteiros a cada tick.
+  - Uma trava (`ERR_FAIL_COND`) no campo calculado na outra thread, para o próximo que mexer não quebrar.
+- **B5. Nível de detalhe completo por espécie.** Avaliação 9.2 c. Média, G.
+  - Três malhas por espécie: inteira até 25 m, umas 1.500 faces até 80 m, umas 300 além disso. Só se a A2 pedir.
+
+### Bloco C: bugs e riscos
+
+- **C1. Insetos presos atrás da horda (o caso do gelo).** Pedido §53.4 e avaliação 10.5. Alta, M.
+  - No campo de caminhos, as células sem caminho ganham a direção da célula boa mais perto. Hoje ficam com
+    direção zero, e foi isso que prendeu a horda no alagado (§62).
+  - Um vigia no C++: quem andou menos de 0,5 m em 4 s sem estar mordendo vai reto ao alvo por alguns segundos. Se
+    seguir preso por 12 s, cava e sai na célula boa mais perto, com o visual do túnel que já existe.
+  - Palpite do game designer: o relevo do gelo (cristas duras, pedras) pode ser a causa.
+- **C2. O erro "Invalid polygon" no log.** Pedido §53.4 e avaliação 10.6. Média, P.
+  - Uma função única de polígono para as 17 chamadas (`hud_jogo.gd`, `vista_drone.gd`, `tela_fabrica.gd` e
+    `roda_armas.gd`). Ela recusa área zero e desenha triângulos e quadriláteros sem triangular.
+- **C3. A lista de presas bate no limite.** Avaliação 10.3, conferido. Alta, P.
+  - O C++ persegue até 32 presas, e 12 coletores + 16 soldados + 3 máquinas + o robô dão 32. Mais um soldado (ou
+    o estágio 4) e alguém é ignorado pela horda sem aviso. Subir para 64 e anotar no log quando cortar.
+- **C4. A horda vem sempre na mesma sequência de lados.** Avaliação 6.11, conferido. Média, P.
+  - O sorteio da partida começa sempre da semente 7 (`partida.gd`). Passa a usar a semente do planeta.
+- **C5. Peças de inseto que somem em silêncio.** Avaliação 10.4. Média, P.
+  - Se uma espécie passar da capacidade da malha dela (`CABE`), o inseto morde sem aparecer. Avisar no log e
+    garantir na mistura que nenhuma passa. As crias da matriz são as suspeitas.
+- **C6. O save.** Avaliação 10.1 e 1.2. Alta, M.
+  - Salvar também ao sair na calma (hoje sai sem perguntar e perde o que fez desde o começo dela).
+  - Guardar a cópia anterior e tentar ela se a leitura falhar.
+  - Na pausa, mostrar "último salvamento há X min".
+- **C7. A tela branca depois do pouso.** Pedido §53.4 e avaliação 7.3. Alta, P a M.
+  - Segurar a descida até o terreno avisar que está pronto, no lugar da cortina quase branca.
+  - Atrás da cortina, desenhar uma vez cada inseto, efeito e prédio, para os shaders compilarem antes do jogo.
+  - Medir no PC quanto tempo a tela fica parada (a A2 ajuda).
+
+### Bloco D: ajustes e pausa
+
+- **D1. Um menu de ajustes,** aberto do início e da pausa. Avaliação 1.1. Alta, M.
+  - Áudio: barras separadas para música, efeitos, alertas e ambiente. Hoje a música é fixa em -5 dB.
+  - Vídeo: janela ou tela cheia, resolução, escala 3D, vsync, limite de fps, sombras, densidade da flora e teto de
+    carcaças.
+  - Controle: sensibilidade, inverter o Y, zona morta, força da vibração e mira de segurar ou de apertar.
+  - Leitura: tamanho do texto da tela (100%, 125% ou 150%) e força do tremor da câmera.
+- **D2. A pausa útil:** o objetivo atual, o último salvamento e o mapa dos botões. Avaliação 1.2. Média, P.
+
+### Bloco E: números (o balanço barato)
+
+São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação do jogo e pede confirmação jogando.
+
+- **E1. O andador com calor e som contínuo.** Pedido §53.4 e avaliação 6.6 e 8.5. Alta, P.
+  - A barra de calor que ele pediu, com um limite maior que o da rajada do robô.
+  - O game designer viu outro motivo: com 28 de dano por segundo, alcance de 70 m e nenhum limite, o andador apaga
+    o robô, que o pilar 1 diz ser o herói. A proposta: uns 8 s de fogo e 3 s para esfriar, e uma torre que gira
+    devagar.
+  - O som em três partes: o começo (os canos girando), o miolo em laço e a cauda ao soltar.
+- **E2. Explosões maiores, na mesma proporção.** Pedido §53.4 e avaliação 4.2. Média, P a M.
+  - Todos os raios ×1,5 para começar. O game designer acrescenta que, nas fotos, o estouro aparece pouco por
+    contraste e duração: um clarão de 2 quadros, uma fumaça escura que fica 2 a 3 s, o anel de poeira e o tremor
+    pela distância.
+- **E3. O conserto do muro custa mais que refazer.** Avaliação 6.4, conferido. Alta, P.
+  - O muro custa 4 e tem 400 de vida. Consertar tudo sai por 8, e desmontar e refazer sai por 2. O conserto passa
+    a ser uma parte do custo do prédio (a vida cheia, 50% do custo).
+- **E4. A torre rende menos que o atirador.** Avaliação 6.5. Média, P.
+  - Por metal, o atirador da tropa (35, anda e não gasta energia) rende 50% mais que a torre (75). Dar à torre o
+    que só ela tem: mais alcance e mais dano, ou um bônus com muro na frente.
+- **E5. As armas do robô contra o corredor.** Avaliação 6.2 e 6.3. Média, P.
+  - A pistola faz 1 de dano e o corredor tem 8: 8 apertos por corredor. A granada (7) e o míssil (7,5) deixam o
+    corredor com 1 de vida.
+  - Os insetos ficaram fortes de propósito na §28 ("poucos e fortes"). Por isso é para conferir jogando. Se pesar,
+    a granada e o míssil vão a 8 ou 9, e a pistola a 2 ou 3.
+- **E6. O drone no tempo normal na calma.** Avaliação 6.9, conferido. Média, P.
+  - Hoje o tempo corre a 25% sempre que o drone abre, e na calma as obras e o relógio andam 4 vezes mais devagar
+    enquanto se constrói. Na horda, os 25% ficam (é uma boa ideia).
+- **E7. A conta do marco 1.** Avaliação 6.8. Média, P.
+  - Escrever no relatório quantas hordas e quantos lugares levam ao marco 1, e mirar em 4 ou 5 ciclos (30 a 40
+    min).
+
+### Bloco F: os primeiros minutos
+
+- **F1. A lista de pouso.** Avaliação 7.1. Alta, M.
+  - Hoje o ensino é um aviso de 7 s. A proposta são ordens da nave, na ficção, uma de cada vez no canto da tela,
+    com o botão certo:
+    1. Abrir o drone.
+    2. Pôr um extrator numa jazida.
+    3. Ligar um painel e um poste.
+    4. Erguer uma torre e muros do lado da seta.
+    5. Construir a antena e mandar o primeiro relatório.
+    6. Escanear e estudar um lugar.
+  - Cada passo se marca sozinho, dá para dispensar, e some no primeiro marco. Depois fica o objetivo atual: as três
+    réguas do marco.
+- **F2. Dicas na primeira vez,** uma frase por save. Avaliação 7.2. Média, P.
+  - No primeiro prédio sem energia, na primeira morte ("um corpo novo custa 50 de metal"), na primeira carcaça e no
+    primeiro couraçado ("atire nas costas").
+- **F3. Cada espécie nova se apresenta.** Avaliação 7.4. Média, P.
+  - O nome dela na tela quando chega pela primeira vez, e a primeira horda pelo lado da porta do módulo.
+- **F4. Os botões do aparelho em uso.** Avaliação 7.5. Média, M.
+  - Hoje aparece "Create/M". Mostrar só o botão do controle ou só a tecla, pelo último usado.
+
+### Bloco G: a tela e os menus
+
+- **G1. O texto da tela maior e mais forte.** Avaliação 2.1. Alta, P.
+  - Hoje há textos de 11 a 13 px com transparência. Mínimo de 16 px e opacidade de 80%, com o tamanho da D1.
+- **G2. Ícones nos recursos,** com o saldo por minuto, e a energia como barra de produção contra consumo.
+  Avaliação 2.2. Média, M.
+- **G3. Um trilho de alertas.** Avaliação 2.3. Alta, M.
+  - Fixo, com ícone, seta de direção e som próprio por tipo: túnel, muro caindo, coletor atacado, sem energia,
+    módulo atacado, vespa. O alerta fica enquanto a causa durar. Com o módulo apanhando, a borda da tela pisca do
+    lado do dano.
+- **G4. Rótulos com cara de depuração.** Avaliação 2.4. Baixa, P.
+  - "motor 0%" vira um arco pequeno, e as granadas viram marquinhas.
+- **G5. A tela das máquinas pilotadas.** Avaliação 2.5. Média, M.
+  - Um quadro por máquina: a vida, a arma de cada gatilho com a recarga, os foguetes e morteiros em marcas, o
+    "ancorado" do cerco em destaque e a barra de calor da E1.
+- **G6. O menu do drone em grupos.** Avaliação 1.4. Alta, M.
+  - Hoje são 20 cartas numa fila e teclas espalhadas (`1 2 3 Y U 4 5 6 ] 7 8 9 0 - = [ T G F X`).
+  - Cinco grupos: defesa, energia, economia, produção e ordens. L1/R1 trocam o grupo, o direcional troca a carta. No
+    teclado, Q/E trocam o grupo e 1 a 5 escolhem dentro dele. As cartas com miniatura ficam como estão.
+- **G7. O terminal da antena no molde da tela da Fábrica.** Avaliação 1.3. Alta, M.
+  - Hoje é uma lista de texto corrida. Em cima, as três réguas do marco e o relógio da transmissão. Embaixo, os
+    projetos em cartas com miniatura, custo e o que abrem, em 4 colunas por tema.
+- **G8. Um mapa do planeta,** aberto de dentro do drone. Avaliação 1.7. Alta, M.
+  - Só o que o robô já viu: as jazidas com o teor, os ninhos, os lugares, o posto e o lado das últimas hordas. Dá
+    para marcar um ponto, que aparece na bússola.
+- **G9. Os feixes azuis dos lugares.** Avaliação 4.4. Média, P.
+  - A §35 já pedia que o brilho só aparecesse de perto. Nas fotos, vários feixes ainda enchem o céu. O feixe fica
+    só para lugar não estudado, a até 300 m ou por 20 s depois do escâner, mais fino e apagando com a distância.
+- **G10. Miúdos de tela.** Avaliação 1.5, 1.6 e 2.6. Baixa, P.
+  - Uma faixa escura atrás do título do drone, que hoje cruza as barras de vida.
+  - Um fundo escuro no texto dos biomas, na escolha do planeta.
+  - Os insetos e as carcaças a menos de 1,5 m da câmera ficam transparentes. Numa foto, uma asa tapa a tela.
+
+### Bloco H: o combate que se sente
+
+- **H1. A cor dos insetos na partida.** Avaliação 3.1. Alta, P.
+  - Nas folhas do Blender eles têm placas ocre e detalhe. No jogo, a horda é uma massa preta. Palpite: o shader
+    converte a cor para linear uma segunda vez. Testar uma peça com e sem a conversão, lado a lado.
+  - Depois, um piso de cor e uma luz de contorno na cor da espécie, que cresce com a distância.
+- **H2. A resposta de acerto.** Avaliação 3.3. Alta, M.
+  - Faísca na cor do sangue da espécie e um tranco curto no corpo, pelo dano. Na frente do couraçado, faísca de
+    metal e ricochete, para ensinar a atirar nas costas.
+- **H3. As mortes animadas.** Pedido §53.4 e avaliação 3.4. Média, M.
+  - Insetos: tombam (o que voa cai rodando), se debatem, encolhem as patas, e só então viram carcaça. A ideia do game
+    designer: três mortes pelo peso da arma (tombo, arremesso pela explosão e queima), no C++, com as patas que já
+    se mexem.
+  - O robô e a tropa: o tranco do golpe, os joelhos cedendo, as faíscas e a luz dos olhos apagando.
+- **H4. A tropa com as armas do robô.** Pedido §53.4. Média, M.
+  - Ao mirar ou atirar, a mão entra no antebraço e a arma sai. O reparador faz igual com a ferramenta.
+- **H5. As posições da tropa pelo drone.** Pedido §53.4. Média, M.
+  - Na visão do drone, escolher um ou vários soldados e marcar no chão onde cada um fica de guarda.
+- **H6. O monte do túnel.** Avaliação 3.5. Média, M.
+  - O chão rachando em raios, a terra pulsando cada vez mais rápido, jatos de poeira e a vibração do controle
+    crescendo. O anel vermelho fica só na visão do drone.
+- **H7. A poeira em cachos de bolas** vira cartões de fumaça suave. Avaliação 4.3. Baixa, P.
+- **H8. O robô sentado dentro da máquina,** que segue escondido. Pendência §50.5 e §66.11. Baixa, M.
+
+### Bloco I: o som
+
+- **I1. O som de cada planeta.** Pedido §53.4 e avaliação 8.2. Alta, M.
+  - Um som contínuo por bioma (vento seco, chuva e água, gelo estalando, floresta viva), mais forte longe da base,
+    e de 4 a 6 sons soltos em lugares ao acaso. Antes da horda, o ambiente se cala: o silêncio vira aviso.
+- **I2. Um som de aviso por espécie perigosa.** Avaliação 8.3. Alta, M.
+  - O gorgolejo antes do cuspe, o assobio descendo no mergulho da vespa, o ronco grave do escavador e o passo pesado
+    da matriz. Hoje há 2 gritos e 4 mortes para 10 espécies.
+- **I3. Os sons da interface e dos marcos.** Avaliação 8.4. Média, P a M.
+  - O clique, a carta negada, a vinheta do marco e do estágio, e o alarme de prédio caído (no máximo um a cada 3 s).
+- **I4. A música em camadas.** Avaliação 8.1. Média, M.
+  - A base da calma, a percussão que entra nos 45 s do aviso, uma camada pelo número de insetos perto e um acorde
+    de alívio no rescaldo. Hoje são duas músicas.
+
+### Bloco J: o mundo
+
+- **J1. O mapa maior e sem quadrado.** Pedido §53.4. Média, M a G.
+  - Mais chão para andar e uma serra irregular, com vales fundos e braços, sorteada por planeta.
+  - Depende da C7 e da A2: o terreno de 2 km já leva uns 5 s para montar.
+- **J2. A entrada do Continuar.** Pedido §53.4. Média, M.
+  - Uma entrada própria para quem volta, que não pareça um pouso: a câmera sai da órbita e desce direto sobre a
+    base montada, com um aviso de contato retomado, e termina atrás do robô.
+- **J3. O deserto perto da base.** Avaliação 5.1. Alta se for o bioma mostrado a outras pessoas; senão média. M.
+  - O chão é laranja uniforme com a mesma textura repetida. Manchas de cor grandes, faixas de vento, afloramentos
+    de rocha e arcos de osso como marcos, e areia soprada rente ao chão.
+- **J4. O alagado escuro.** Avaliação 5.2. Média, M.
+  - Mais luz ambiente, a névoa mais clara ao longe para as silhuetas se destacarem, e chuva em rajadas.
+- **J5. O gelo.** Avaliação 5.3. Média, M.
+  - Pedras grandes flutuando (assentar pela altura mais baixa sob a pedra e afundar um pouco), textura esticada nas
+    encostas e cristas duras. Pode ter a ver com a C1.
+- **J6. O chão da floresta.** Avaliação 5.4. Baixa, P.
+  - O céu é a melhor imagem do jogo e fica como está. O chão ganha uma segunda camada e raízes baixas.
+
+### Bloco K: grandes, para decidir antes
+
+Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
+
+- **K1. As silhuetas novas das espécies.** Avaliação 3.2. G, com folha 2D antes.
+  - O corredor, o ferrão, o cuspidor e a matriz têm o mesmo perfil de pernas altas. Um traço exagerado por
+    espécie, para ler a 40 m de cima e de trás.
+- **K2. Uma regra por planeta.** Avaliação 5.6. M.
+  - Hoje o bioma só muda o ninho. Propostas:
+    - deserto: tempestade de areia que corta o alcance;
+    - floresta: mais biomassa, mas as carcaças atraem caçadores;
+    - alagado: painel rende menos e geotérmico rende mais;
+    - gelo: o corpo sara mais devagar longe de prédio ligado.
+- **K3. A pesquisa em faixas,** com projetos de 1, 2 e 3 créditos e pares de escolha exclusiva por partida.
+  Avaliação 6.7. M.
+- **K4. Os insetos mudam com o estágio,** com placas e espinhos a mais e outra cor. Avaliação 3.6. M.
+- **K5. A morte mais cara no fim do jogo.** Avaliação 6.10. M.
+  - O corpo caído fica no campo com as armas forjadas e precisa ser buscado, ou o custo cresce com o chassi.
+
+## 3. A ordem sugerida
+
+1. **O 5.5 e o 5.6,** para fechar a Etapa 5 (a decisão dele: "acaba tudo da etapa 5 antes"). O estágio 4 traz
+   mais insetos e as outras armaduras. O balanço e a tela ficam melhores feitos com todas as espécies e máquinas
+   dentro. **O 5.5 está feito (relatório §78); o 5.6 espera ele escolher o caça e o buggy.**
+2. **O bloco A** (base firme) e, no PC, a C3, a C4 e a A1 juntas: são horas, e protegem tudo o que vem depois.
+3. **O bloco B,** com o número da A2 na mão, e então a B6 (mais insetos).
+4. **Os blocos C, D e E:** bugs, ajustes, save e os números.
+5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate.
+6. **Os blocos I e J:** o som e o mundo.
+7. **O bloco K** (ele concordou com os cinco) e a H9 (a tropa com o tom do jogo).
+8. **A Etapa 6:** a história.
+
+Os 15 primeiros do game designer, para comparar: A1, A2, B1, C3+C4+C5+C2, C6, D1, H1+G10, C1, o bloco E, F1+F2, C7,
+G1+G2+G3, G6+G7, H2+I2+I1 e G8+G9.
+
+## 4. As decisões dele (respondidas em 2026-12-06)
+
+- **A ordem:** "acaba tudo da etapa 5 antes". O 5.5 e o 5.6 vêm primeiro, antes do bloco A. O passo 3 da ordem
+  sugerida sobe para o começo.
+- **O tom da tropa e do robô:** "ele tem razao, os robos fofos destoa. vamos endurecer ou mudar o design dos robos pra
+  acompanhar a ideia do jogo". Vira o item **H9** (abaixo). Como é forma nova, vale a regra: folha 2D com 3 caminhos
+  (endurecer o que existe, e dois desenhos novos) antes do 3D, e ele escolhe.
+- **O pilar "milhares de insetos":** "podemos aumentar sim a quantidade de insetos, só precisamos medir o desempenho
+  pra nao deixar o jogo impossivel de rodar". A horda cresce, mas só depois da prova de carga (A2) e das carcaças
+  baratas (B1). Vira o item **B6** (abaixo). Até lá, os tetos novos (o do estágio 4 incluído) ficam modestos.
+- **Os grandes do bloco K:** "concordo com as sugestões". Os cinco entram no plano como propostos (K1 a K5), depois
+  do bloco J.
+
+### Os itens que as respostas criaram
+
+- **H9. A tropa e o robô com o tom do jogo.** Decisão dele. Alta, M a G.
+  - Uma folha 2D com 3 caminhos: endurecer o que existe (desgaste na chapa, cabeça menor, visor estreito, o
+    reparador sem rosa); um robô de serviço industrial; um robô militar de colônia. Ele escolhe, e só então o 3D.
+  - O robô do jogador entra na mesma folha, para os dois ficarem da mesma família.
+- **B6. Mais insetos, com medida.** Decisão dele. Alta, M.
+  - Com o número da A2 e as carcaças da B1, subir os tetos e engrossar primeiro os pequenos (rastejador e saltador),
+    que são baratos de desenhar. Medir de novo no PC a cada subida, com a meta de 60 fps e 30% de folga.
+
+## 5. O que não mexer
+
+O game designer pediu para manter, e eu concordo:
+
+- A tela de órbita e a descida.
+- A tela da Fábrica, que vira o molde das outras.
+- As cartas do drone com miniatura (só reagrupar).
+- O jeito da horda: chega, espera em arco e investe, em ondas, com os caçadores e o aviso do túnel.
+- O barulho que vira pressão, e o geotérmico barulhento.
+- O couraçado de frente dura e costas fracas. Falta só ensinar (H2 e F2).
+- O tempo a 25% no drone durante a horda.
+- O jeito do enxame em C++: vetores, tick de 20 Hz, campo fora da thread principal.
+- A flora em blocos de 128 m.
+- O branco e laranja das máquinas e da base, os ninhos, os lugares de estudo, o holograma do estudo e o cilindro por
+  dentro.
+- O céu da floresta.
+- As baterias de teste sem janela.
+- O rascunho 2D com 3 caminhos antes do 3D.
+
+## 6. Depois deste plano
+
+- **A Etapa 6, o fim:** as sondas antigas e a história, o colosso, o estágio 5, a transmissão final, os dois finais,
+  o modo sem fim e o balanceador.
+- **A Etapa 7, o acabamento:** a arte final dos insetos, o som, o tom adulto, o desempenho, as builds e os créditos,
+  até a versão 1.0.

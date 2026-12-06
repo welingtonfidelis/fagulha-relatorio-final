@@ -214,7 +214,7 @@ void Enxame::escrever_peca(int esp, int peca, const Transform3D &t, float c0, fl
 // ------------------------------------------------------------------ desenho
 
 // Interpola entre o tick anterior e este (alfa de 0 a 1), monta cada bicho e escreve os buffers. Dado livre do
-// shader: (golpe levado 0..1, espécie, morto 0/1, tom 0..1).
+// shader: (golpe levado 0..1, elite 0/1, morto 0/1, tom 0..1).
 void Enxame::desenhar(float alfa, const Vector3 &camera, float dt) {
 	const double t0 = agora_ms_c();
 	dt = std::clamp(dt, 0.0f, 0.1f);
@@ -238,7 +238,7 @@ void Enxame::desenhar(float alfa, const Vector3 &camera, float dt) {
 		// Nos últimos 8 s a carcaça afunda no chão.
 		const float afunda = std::max(0.0f, c.idade - (carc_vida_ - 8.0f)) / 8.0f;
 		const Basis b = Basis(Vector3(0.0f, 1.0f, 0.0f), c.head).scaled(Vector3(c.esc, c.esc, c.esc));
-		escrever_peca(e, P_CARCACA, Transform3D(b, Vector3(c.x, c.y - afunda * 0.8f * c.esc, c.z)), 0.0f, float(e), 1.0f, c.tom);
+		escrever_peca(e, P_CARCACA, Transform3D(b, Vector3(c.x, c.y - afunda * 0.8f * c.esc, c.z)), 0.0f, 0.0f, 1.0f, c.tom);
 	}
 	RenderingServer *rs = RenderingServer::get_singleton();
 	for (int e = 0; e < ESPECIES; e++) {
@@ -351,7 +351,7 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	const Basis B = giro(h, inclina, an_rol_[i] + tonto);
 	const Vector3 O = Vector3(x, an_y_[i] + bob + 0.12f * s * erg, z) + frente * (0.28f * s * f_golpe);
 	const Transform3D cs(B.scaled(Vector3(s, s, s)), O);
-	const float flash = golpe_[i], fe = float(esp);
+	const float flash = golpe_[i], fe = elite_[i] ? 1.0f : 0.0f; // o dado livre .y: a elite (doc §78)
 
 	escrever_peca(esp, P_TORAX, cs, flash, fe, 0.0f, tom);
 	// a cabeça olha a presa (até uns 35° para o lado)

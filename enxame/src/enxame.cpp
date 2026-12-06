@@ -217,6 +217,7 @@ void Enxame::configurar(int max_insetos, int max_carcacas) {
 	tun_.assign(max_, -1);
 	alvo_e_.assign(max_, -1);
 	crias_.assign(max_, 0);
+	elite_.assign(max_, 0);
 	estoura_.assign(max_, 0);
 	mord_cel_.assign(max_, -1);
 	hord_.assign(max_, 0);
@@ -522,7 +523,7 @@ void Enxame::morder_estruturas(float dt) {
 		}
 		mn_[c]++;
 		Estrutura &s = estruturas_[e];
-		s.vida -= especies_[esp_[i]].mordida * especies_[esp_[i]].estr * MORDIDA_ESTR * dt;
+		s.vida -= especies_[esp_[i]].mordida * forca(i) * especies_[esp_[i]].estr * MORDIDA_ESTR * dt;
 		vida_mudou_ = true;
 		if (s.vida <= 0.0f) {
 			derrubar(e);
@@ -1066,6 +1067,7 @@ void Enxame::compactar() {
 			tun_[w] = tun_[r];
 			alvo_e_[w] = alvo_e_[r];
 			crias_[w] = crias_[r];
+			elite_[w] = elite_[r];
 			const size_t k3 = size_t(PERNAS_MAX) * 3;
 			std::memcpy(&pe_[w * k3], &pe_[r * k3], sizeof(float) * k3);
 			std::memcpy(&pde_[w * k3], &pde_[r * k3], sizeof(float) * k3);
@@ -1249,6 +1251,14 @@ void Enxame::passo(float dt) {
 			tun_[i] = -1;
 			alvo_e_[i] = -1;
 			crias_[i] = int16_t(e.matriz ? MATRIZ_CRIAS : 0);
+			// a elite (doc §78): só dos comuns da horda (nem a matriz, nem as crias, nem os da casa); o sorteio só
+			// corre com elites ligadas, para não mudar a sequência dos outros
+			elite_[i] = 0;
+			if (elite_frac_ > 0.0f && o.onda >= 0 && o.vida_k >= 1.0f && !e.matriz && sorte() < elite_frac_) {
+				elite_[i] = 1;
+				vida_[i] *= ELITE_VIDA;
+				esc_[i] *= ELITE_ESC;
+			}
 			estoura_[i] = 0;
 			vivo_[i] = 1;
 			vivos_++;
@@ -1400,7 +1410,7 @@ void Enxame::mover_lote(int lote) {
 				head_[i] = std::atan2(-offx_[i], -offz_[i]); // de frente para a presa
 				fase_[i] = ofase_[i] + 1.5f * dt;
 				if (mord_[i] <= 0.0f) {
-					dano_presa[p] += e.mordida;
+					dano_presa[p] += e.mordida * forca(i);
 					bate_[i] = 1.0f;
 					mord_[i] = INTERVALO_PRESO * (0.8f + 0.4f * ruido(i, 4));
 				}
@@ -1580,7 +1590,7 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 					return;
 				}
 				// Sem vaga: uma mordida só, e acaba o bote.
-				dano_presa[p] += e.mordida;
+				dano_presa[p] += e.mordida * forca(i);
 				bate_[i] = 1.0f;
 				est_[i] = ANDA;
 				t_est_[i] = 0.0f;
@@ -1621,7 +1631,7 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 				const float rx = presas_[p].pos.x - x, rz = presas_[p].pos.z - z;
 				const float lim = raio + presas_[p].raio + e.alcance + 0.45f;
 				if (rx * rx + rz * rz <= lim * lim) {
-					dano_presa[p] += e.mordida;
+					dano_presa[p] += e.mordida * forca(i);
 				}
 			}
 			golpes_[i]++;
@@ -1792,7 +1802,7 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 				if (cp == 0 && c >= 0 && dist_[c] < ALVO_PERTO / gp_ && estr_[c] < 0) {
 					parado = true;
 					if (mord_[i] <= 0.0f) {
-						dano_alvo += e.mordida;
+						dano_alvo += e.mordida * forca(i);
 						bate_[i] = 1.0f;
 						mord_[i] = INTERVALO_GOLPE * (0.8f + 0.4f * ruido(i, 2));
 					}
@@ -2012,7 +2022,7 @@ void Enxame::mover_voo(int i, float dt, float *dano_presa, float &dano_alvo) {
 				const float dy = y - meio.y;
 				const float lim = raio + pr.raio + 0.5f;
 				if (dh * dh + dy * dy <= lim * lim) {
-					dano_presa[alvo_p] += e.mordida;
+					dano_presa[alvo_p] += e.mordida * forca(i);
 					bate_[i] = 1.0f;
 					voo_[i] = 2;
 					t_est_[i] = 0.0f;
@@ -2055,7 +2065,7 @@ void Enxame::mover_voo(int i, float dt, float *dano_presa, float &dano_alvo) {
 				if (c >= 0) {
 					mord_cel_[i] = c;
 				} else if (cp == 0 && mord_[i] <= 0.0f) {
-					dano_alvo += e.mordida;
+					dano_alvo += e.mordida * forca(i);
 					mord_[i] = INTERVALO_GOLPE * (0.8f + 0.4f * ruido(i, 2));
 				}
 				if (mord_[i] <= 0.0f) {
@@ -2912,6 +2922,63 @@ Vector3 Enxame::mais_perto_voa(const Vector3 &ponto, float raio) const {
 	return r;
 }
 
+// O meio do bando mais denso no chão entre `minimo` e `raio` de `ponto` (a torre pesada, doc §78), ou INF. Olha até
+// uns 24 insetos do anel, conta quantos há a até `area` de cada um e devolve a média dos vizinhos do que tem mais
+// (no empate, o mais perto). Quem voa, quem recua e quem está grudado numa presa ficam de fora; quem está embaixo da
+// terra nem entra no hash.
+Vector3 Enxame::mais_denso(const Vector3 &ponto, float raio, float minimo, float area) const {
+	const float inf = std::numeric_limits<float>::infinity();
+	Vector3 r(inf, inf, inf);
+	const float r2 = raio * raio, m2 = minimo * minimo, a2 = area * area;
+	std::vector<int> cand;
+	cand.reserve(64);
+	auto serve = [&](int i) {
+		const int st = est_[i];
+		return !especies_[esp_[i]].voa && st != PRESO && st != RECUA;
+	};
+	na_caixa(ponto.x - raio, ponto.z - raio, ponto.x + raio, ponto.z + raio, [&](int i) {
+		if (!serve(i)) {
+			return;
+		}
+		const float dx = px_[i] - ponto.x, dz = pz_[i] - ponto.z;
+		const float d2 = dx * dx + dz * dz;
+		if (d2 <= r2 && d2 >= m2) {
+			cand.push_back(i);
+		}
+	});
+	if (cand.empty()) {
+		return r;
+	}
+	const size_t passo = std::max<size_t>(1, cand.size() / 24);
+	int melhor = 0;
+	float melhor_d = 0.0f;
+	for (size_t k = 0; k < cand.size(); k += passo) {
+		const int i = cand[k];
+		int n = 0;
+		float sx = 0.0f, sy = 0.0f, sz = 0.0f;
+		na_caixa(px_[i] - area, pz_[i] - area, px_[i] + area, pz_[i] + area, [&](int j) {
+			if (!serve(j)) {
+				return;
+			}
+			const float dx = px_[j] - px_[i], dz = pz_[j] - pz_[i];
+			if (dx * dx + dz * dz <= a2) {
+				n++;
+				sx += px_[j];
+				sy += py_[j];
+				sz += pz_[j];
+			}
+		});
+		const float dx = px_[i] - ponto.x, dz = pz_[i] - ponto.z;
+		const float d2 = dx * dx + dz * dz;
+		if (n > melhor || (n == melhor && d2 < melhor_d)) {
+			melhor = n;
+			melhor_d = d2;
+			r = Vector3(sx / n, sy / n, sz / n);
+		}
+	}
+	return r;
+}
+
 int Enxame::contar(const Vector3 &ponto, float raio) const {
 	int t = 0;
 	const float r2 = raio * raio;
@@ -3030,6 +3097,22 @@ int Enxame::especie(int i) const {
 		return -1;
 	}
 	return esp_[i];
+}
+
+void Enxame::definir_elites(float fracao) {
+	elite_frac_ = std::clamp(fracao, 0.0f, 1.0f);
+}
+
+bool Enxame::elite(int i) const {
+	return i >= 0 && i < n_ && vivo_[i] && elite_[i];
+}
+
+int Enxame::vivos_elite() const {
+	int t = 0;
+	for (int i = 0; i < n_; i++) {
+		t += vivo_[i] && elite_[i] ? 1 : 0;
+	}
+	return t;
 }
 
 float Enxame::rumo(int i) const {
@@ -3224,6 +3307,7 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tuneis"), &Enxame::tuneis);
 	ClassDB::bind_method(D_METHOD("crias_total"), &Enxame::crias_total);
 	ClassDB::bind_method(D_METHOD("contar", "ponto", "raio"), &Enxame::contar);
+	ClassDB::bind_method(D_METHOD("mais_denso", "ponto", "raio", "minimo", "area"), &Enxame::mais_denso);
 	ClassDB::bind_method(D_METHOD("especies_perto", "ponto", "raio"), &Enxame::especies_perto);
 	ClassDB::bind_method(D_METHOD("sacudir", "presa", "forca", "dano"), &Enxame::sacudir);
 	ClassDB::bind_method(D_METHOD("empurrar", "centro", "raio", "forca", "dano"), &Enxame::empurrar);
@@ -3231,6 +3315,9 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("posicao", "i"), &Enxame::posicao);
 	ClassDB::bind_method(D_METHOD("especie", "i"), &Enxame::especie);
 	ClassDB::bind_method(D_METHOD("rumo", "i"), &Enxame::rumo);
+	ClassDB::bind_method(D_METHOD("definir_elites", "fracao"), &Enxame::definir_elites);
+	ClassDB::bind_method(D_METHOD("elite", "i"), &Enxame::elite);
+	ClassDB::bind_method(D_METHOD("vivos_elite"), &Enxame::vivos_elite);
 	ClassDB::bind_method(D_METHOD("tirar_dano_robo"), &Enxame::tirar_dano_robo);
 	ClassDB::bind_method(D_METHOD("tirar_dano_alvo"), &Enxame::tirar_dano_alvo);
 	ClassDB::bind_method(D_METHOD("tirar_dano_presas"), &Enxame::tirar_dano_presas);

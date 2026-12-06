@@ -97,6 +97,8 @@ pede resposta está na §24.
 74. O passo 5.3: os rascunhos 2D do escavador, do bombardeiro e da matriz
 75. O estágio 3 em 3D: a toupeira, a vespa-bomba e a rainha-sacola
 76. O passo 5.4: o estágio 3 na partida
+77. O plano antes da história
+78. O passo 5.5: o estágio 4
 
 ---
 
@@ -4942,8 +4944,8 @@ Ele mandou "commit e push. segue pra proxima etapa". A §71 foi no commit 19b497
 | 5.2 | **A horda contra a expansão.** Os caçadores da §12.2: uma parte da horda vai atrás dos postos e dos prédios fora do muro. O barulho escolhe o alvo. Mexe no enxame em C++ (cada onda com o alvo dela). **Feito na §73.** | Um posto longe precisa de defesa |
 | 5.3 | **Os rascunhos 2D do estágio 3:** o escavador, o bombardeiro e a matriz, com três caminhos cada (a regra da §55). **Rascunhos na §74; ele escolheu G1, B1 e M1, e o 3D está na §75.** | Ele escolhe os três corpos |
 | 5.4 | **O estágio 3 na partida:** o marco 2, as três espécies, o túnel com aviso, o sensor sísmico e a torre antiaérea. **Feito na §76.** | A horda do estágio 3 pede respostas novas |
-| 5.5 | **O estágio 4:** o marco 3, as elites mais comuns, o teto e a torre pesada. | O meio da partida tem fim |
-| 5.6 | **As outras armaduras:** o caça (voo, estágio 4) e o buggy de seis rodas guardado na §65, com rascunho 2D antes. | Cada armadura tem um papel que as outras não têm |
+| 5.5 | **O estágio 4:** o marco 3, as elites mais comuns, o teto e a torre pesada. **Feito na §78.** | O meio da partida tem fim |
+| 5.6 | **As outras armaduras:** o caça (voo, estágio 4) e o buggy de seis rodas guardado na §65, com rascunho 2D antes. **A folha do caça está na §78.6; ele escolhe o caça e o buggy.** | Cada armadura tem um papel que as outras não têm |
 
 O colosso, o estágio 5 e as sondas antigas ficam na Etapa 6, como na §22.
 
@@ -5399,3 +5401,177 @@ estágio 3 (o escavador, a vespa-bomba e a matriz), o túnel com aviso, o sensor
   novas).
 - **Nada disso foi ao PC. Sem commit.**
 - **O passo 5.5:** o estágio 4 (o marco 3, as elites mais comuns, o teto e a torre pesada).
+
+## 77. O plano antes da história (2026-12-06)
+
+Depois do commit do 5.4 (`1d1a022`, com push), ele pediu duas coisas: que um agente no modelo Fable avaliasse o
+jogo como game designer (a interface, a tela, os modelos, os planetas, a jogabilidade e o desempenho), e um plano
+para antes da Etapa 6, a história, juntando essa avaliação com a lista dele da §53.4.
+
+- **O plano está em `docs/PLANO-ANTES-DA-HISTORIA.md`.** São 11 blocos (de A a K), cada item com a origem (o pedido
+  dele, a avaliação ou uma pendência), a prioridade e o custo, uma ordem sugerida, as decisões que são dele e o que
+  não mexer.
+- **A avaliação** não jogou nem rodou o jogo: leu o relatório, o código e cerca de 50 fotos. Conferi no código os
+  achados de números e de bugs que entraram no plano: o conserto do muro custa mais que refazer, a lista de presas
+  do C++ bate no limite de 32, a horda sai sempre da semente 7, e o drone deixa o tempo a 25% também na calma.
+- **Os 10 pedidos da §53.4** estão no plano, cada um no bloco dele.
+- **Ordem sugerida:** a base firme (a `.so` do Linux com conferência de versão, uma prova de carga no PC, jogar o
+  estágio 3), o desempenho das carcaças, o 5.5 e o 5.6, e só então os bugs, ajustes, números, primeiros minutos,
+  tela, combate, som e mundo. A Etapa 6 vem depois.
+- **As respostas dele** (anotadas na seção 4 do plano):
+  - **a ordem:** "acaba tudo da etapa 5 antes": o 5.5 e o 5.6 vêm antes do bloco A;
+  - **o tom:** "os robos fofos destoa. vamos endurecer ou mudar o design dos robos": vira o item H9, com folha 2D
+    de 3 caminhos antes;
+  - **os milhares:** "podemos aumentar sim a quantidade de insetos, só precisamos medir o desempenho": vira o item
+    B6, depois da prova de carga e das carcaças baratas;
+  - **o bloco K:** "concordo com as sugestões": os cinco entram.
+- **Sem commit** do plano.
+
+## 78. O passo 5.5: o estágio 4 (2026-12-06)
+
+Ele disse "acaba tudo da etapa 5 antes" (§77). Este é o passo 5.5 da §72.2: o marco 3, o teto do estágio 4, as
+elites mais comuns e a torre pesada. No fim, a folha 2D do caça, para o 5.6.
+
+### 78.1 O marco 3 e o estágio 4
+
+- **Na antena, depois do marco 2:** 700 dados, 9 espécies lidas, 12 relatórios e 80 s de transmissão.
+- **Sobe o planeta para o estágio 4** e abre a torre pesada, de graça. Antes, ela aparece no menu do drone com
+  "chega com o marco 3". Não há marco 4: o que vem depois é a Etapa 6 (a história).
+- **O estágio 4:** cada horda vale 1,9 vez a do ciclo (era 1,6 no 3), e o teto vai a 650 (era 520). O teto ficou
+  modesto de propósito: subir para os milhares (o item B6 do plano) espera a prova de carga no PC.
+- **O aviso na tela:** "ESTÁGIO 4: hordas maiores, com mais elites (as de brilho roxo, mais duras). A colônia mandou a
+  torre pesada".
+
+### 78.2 A horda do estágio 4
+
+- **As matrizes ficam comuns:** duas desde a primeira horda do estágio 4, e uma a mais a cada três ciclos, até quatro
+  (se a horda tiver ao menos 30 vagas por matriz).
+- **As elites, uma parte da horda:** 6% na primeira horda do estágio 4, mais 2 pontos por ciclo.
+- **Com a horda no teto,** o que passaria dele vira elite: cada 100% que a horda passaria do teto soma 50 pontos. A
+  horda para de crescer em número e cresce em força.
+- **A elite fica em no máximo 40%** da horda.
+
+### 78.3 As elites
+
+- **Quem vira elite:** só os comuns que saem numa onda da horda. Ficam de fora os soltos à toa, os guardas dos
+  ninhos, a matriz e as crias.
+- **O que muda:** 2,5 vezes a vida, 1,5 vez a mordida (no robô, na tropa e nos prédios) e 1,2 vez o tamanho.
+- **Como se vê:**
+  - a casca mais escura, puxada para o vinho, com um fio de roxo que destaca a elite no meio da massa;
+  - as frestas acesas em roxo, e não em laranja, pulsando mais depressa.
+- **Quando a horda acaba,** as elites se desligam. Os soltos dos testes e dos ninhos nunca são elite.
+
+### 78.4 A torre pesada
+
+- **Na carta:** 160 de metal, 700 de vida, 2x2, gasta 4 de energia, 14 s de obra. Tecla I, na DEFESA, depois do
+  sensor.
+- **O canhão de área:** uma granada a cada 2,4 s, de 8 a 42 m. Faz 14 de dano num raio de 3,5 m. O corredor tem 8 de
+  vida e o couraçado 40.
+- **O estouro não olha a couraça:** é a resposta ao couraçado, à matriz e às elites, que seguram o tiro reto.
+- **Não vê quem voa,** nem atira a menos de 8 m dela. Para isso estão as torres leves e a antiaérea.
+- **Gira devagar,** a 1,4 rad/s: o que chega pelo lado ou por trás leva uns 2 s para ser atirado.
+- **A mira:** a cada 0,3 s ela procura o meio do bando mais denso no chão, não o inseto mais perto. De uma busca para
+  a outra ela mede o andar do bando e adianta a mira pelo tempo de voo da granada.
+- **A granada:** sobe em arco baixo (o canhão ergue mais quanto mais longe) e estoura no chão. Tem a explosão, a
+  cratera, a gosma e o estrondo do canhão do cerco.
+- **O corpo:**
+  - a laje de 4 m com a saia blindada e um pedestal de oito lados com quatro escoras;
+  - a casamata larga, de frente inclinada, que gira em cima do anel listrado;
+  - atrás, a caixa das granadas com as aletas; em cima, o periscópio do apontador com a luz;
+  - o canhão curto e grosso, com a luva de recuo, a faixa listrada e o freio de boca com as fendas. Ele recua no
+    tiro.
+
+### 78.5 O enxame (C++)
+
+- **As elites:** uma marca por inseto, ligada por `definir_elites(fração)` no começo de cada horda e desligada no
+  fim. As consultas novas são `elite(i)` e `vivos_elite()`. O shader lê a elite no dado livre do MultiMesh (no
+  lugar da espécie, que não era usada).
+- **O bando mais denso:** a consulta nova `mais_denso(ponto, raio, mínimo, área)` devolve o meio dos vizinhos do
+  inseto que tem mais gente em volta. Quem voa, quem recua e quem está grudado numa presa ficam de fora.
+- **A .so do Linux não foi refeita:** precisa ir ao PC antes da próxima build, junto com a do 5.4.
+
+### 78.6 O 5.6: a folha do caça
+
+`python3 tools/rascunhos_2d.py caca` (`tools/capturas/rascunho2d_caca.png`): três caminhos para o caça (voo pleno,
+antiaérea e mísseis), de lado e de cima, com o robô de 1,2 m para a escala.
+
+- **C1 · Gavião:** as asas curtas com um rotor em duto em cada ponta, que bascula: em pé para pairar, deitado para
+  cruzar (uns 25 m/s). Canhão antiaéreo duplo no queixo, que gira, e casulos de mísseis sob as asas. O robô entra
+  pela rampa de trás.
+- **C2 · Vigia:** o casco redondo com quatro dutos em X. Anda de lado e de ré como para a frente. É o mais lento (uns
+  18 m/s) e esquenta menos pairando. Tem a torre de cima, de 360°, com o canhão antiaéreo, e os mísseis nos trilhos de
+  baixo. O robô entra por baixo.
+- **C3 · Flecha:** a asa delta com dois bocais que viram para baixo, para decolar e pousar em pé. É o mais rápido
+  (uns 40 m/s), mas pairando o calor sobe depressa. Tem o canhão rotativo no nariz e os mísseis sob as asas, e ataca
+  em passadas. O robô entra pela capota de trás.
+- **O buggy de seis rodas** está guardado na §65 (`rascunho2d_seis_rodas.png`): S1 6x6, S2 articulado e S3
+  jipe-sonda.
+- **Ele escolhe um caça e um buggy.** O 3D vem depois da escolha (§55).
+
+### 78.7 Os testes
+
+- **A bateria nova,** `godot --headless --path . -- --teste-estagio4` ("ESTAGIO4 OK"):
+  - **o marco 3:** antes, a torre pesada dizia "chega com o marco 3", e com 8 espécies o marco pedia a nona. Com
+    9, foi em 80 s de jogo: estágio 4, a torre pesada aberta, 700 dados gastos e nenhum marco depois.
+  - **as contas da horda:** no ciclo 11, 119 insetos no estágio 3 e 141 no 4; o teto do 4 em 650. Matrizes: 2 na
+    primeira horda do estágio 4 e 4 depois. Elites: 6% na primeira horda, 16% na sexta, 40% no teto, nada no estágio
+    3.
+  - **as elites no C++:** com a metade ligada, 27 de 60 corredores de uma onda viraram elite; os soltos fora de onda
+    e a matriz, nenhum. Um golpe de 9 deixou vivas exatamente as 27 elites (o corredor comum tem 8); mais 12 e elas
+    caíram. Desligadas, a onda seguinte veio sem elite.
+  - **a mira:** entre um bando de 12 corredores a 30 m, um corredor sozinho a 18 m e seis zumbidores, ela escolheu o
+    bando. Só com insetos a menos de 8 m e no ar, nenhum alvo.
+  - **o bando de 40 corredores:** 2 granadas mataram 22 (11 por estouro), antes de o resto chegar aos 8 m dela.
+  - **o couraçado:** dois estouros pela frente não o matam, e o terceiro, por trás, mata (o estouro não olha a
+    couraça).
+  - **seis couraçados vindo de 48 m:** 4 estouros antes de chegarem aos 9 m dela, e sobraram 4. A primeira versão
+    deste teste (6 vindo de 40 m, sobrar no máximo 2) passou no Mac e falhou no PC: quantos ela mata depende de onde
+    a casamata estava virada. A regra ficou na conta exata acima.
+  - **o bando por trás:** o primeiro tiro saiu em 2,4 s, o tempo de a casamata girar meia volta.
+  - **uma horda de verdade** (ciclo 14, estágio 4, 222 insetos com 2 matrizes): 11 elites em 82 comuns vivos, sem
+    contar as crias (13%; a conta pede 10%).
+- **A do estágio 3** mudou numa linha: depois do marco 2 agora vem o 3, que ainda pede mais.
+- **As de antes:** ESTAGIO3, JOGO, ETAPA2, TROPA, POSTO, ANDADOR e CACA OK, com os mesmos números de antes.
+- **As fotos:** `godot --path . -- --foto-estagio4` (`tools/capturas/estagio4_*.png`):
+  - a torre pesada de frente e de trás;
+  - o tiro, com a granada no ar;
+  - o estouro no meio do bando;
+  - as crateras;
+  - as elites no meio dos comuns, de longe e de perto;
+  - o menu do drone com a carta nova e o quadro dela.
+- **O que as fotos mostraram, e foi consertado:**
+  - a primeira torre pesada era menor que a torre leve: ela cresceu, com o pedestal e a casamata maiores;
+  - a elite brilhava roxo no corpo todo: o roxo da casca ficou um fio, e o forte ficou nas frestas.
+
+### 78.8 Escolhas minhas, para confirmar jogando
+
+- **O marco 3:** 700 dados, 9 espécies, 12 relatórios e 80 s.
+- **As elites:** 6% e mais 2 pontos por ciclo, o excesso do teto vira elite, até 40%. A elite tem 2,5 vezes a vida,
+  1,5 vez a mordida e 1,2 vez o tamanho.
+- **O roxo como marca da elite** (a casca puxada para o vinho e as frestas roxas).
+- **A torre pesada:** 160 de metal, a granada a cada 2,4 s, 14 de dano em 3,5 m, de 8 a 42 m, girando a 1,4 rad/s.
+  A tecla I.
+- **As matrizes do estágio 4:** de 2 a 4.
+
+### 78.9 Falta
+
+- **Jogar o estágio 4:**
+  - se as elites pesam sem virar esponja;
+  - se a torre pesada dá conta do couraçado: contra seis juntos, 4 estouros mataram só 2. Sozinha, ela não segura um
+    bando de couraçados; se precisar, o dano (14) sobe;
+  - se a torre pesada é forte demais contra o bando parado no arco de espera (no teste, 11 por estouro);
+  - se o giro lento deixa o flanco dela fraco como deve.
+- **O jogo instalado no PC** (`~/Games`) é o de antes: a build nova só foi à pasta de teste (§78.10).
+- **Sem commit.**
+- **O 5.6:** ele escolhe o caça (C1, C2 ou C3) e o buggy (S1, S2 ou S3); depois vêm o 3D e a partida.
+
+### 78.10 No PC
+
+Ele ligou o PC "pra voce rodar testes quando precisar" e liberou fechar e reabrir o jogo lá sempre que precisar.
+
+- **O jogo ficou aberto** pela Steam, para o PC não dormir.
+- **A .so do Linux foi refeita no PC,** com o C++ do 5.4 e do 5.5 (md5 `f5fbfe57…`). Ela tem as consultas novas.
+- **A build de teste** foi para uma pasta à parte, `~/Builds/relatorio-final/teste/`. O jogo instalado em `~/Games`
+  não mudou.
+- **As baterias lá:** ESTAGIO4, ESTAGIO3 e JOGO OK, com os mesmos números do Mac. O ESTAGIO4 falhou da primeira vez,
+  no teste dos couraçados (o da §78.7, que mudou).

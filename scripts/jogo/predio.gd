@@ -82,6 +82,15 @@ var _radar: Node3D
 var ouvindo := 0.0  # o sensor: ouve um túnel agora (a `Base` acende)
 var _onda_sensor: MeshInstance3D
 var _luz_sensor: StandardMaterial3D
+# a torre pesada (doc §78): as granadas no ar, o bando que ela segue (para adiantar a mira) e as contas dos testes
+var _granadas: Array[Dictionary] = []
+var _bando_antes := Vector3.INF
+var _bando_vel := Vector3.ZERO
+var granadas := 0  # testes
+var estouros := 0
+var mortos_area := 0
+var ultimo_estouro := Vector3.INF
+static var _malha_granada: Mesh
 var _sinal: StandardMaterial3D  # o portão: verde aberto, vermelho fechado
 var _holo: StandardMaterial3D
 var _caido_t := 0.0
@@ -154,6 +163,8 @@ func montar(tipo_: String, cel_: Vector2i, tam_: Vector2i, base_: Base, pronto_j
 			_antiaerea()
 		"sensor":
 			_sensor()
+		"torre_pesada":
+			_torre_pesada()
 	_juntar_pecas()
 	if int(d.get("energia", 0)) < 0:
 		_sem_energia = OmniLight3D.new()
@@ -264,6 +275,11 @@ func _process(delta: float) -> void:
 			_radar.rotation.y += delta * 2.2 * maxf(fator, 0.1)
 		"sensor":
 			_escutar(delta)
+		"torre_pesada":
+			_atirar_pesada(delta)
+			for c in _canos:
+				c.position.z = move_toward(c.position.z, 0.0, delta * 0.9)
+			_voar_granadas(delta)
 		"extrator":
 			_extrair(delta)
 		"digestor":
@@ -1191,6 +1207,205 @@ func _atirar_aa(delta: float) -> void:
 	tiros += 1
 	Som.toque3d(self, "torre_tiro", ponta, -7.0, 14.0, 170.0)
 	_espera = 1.0 / (Num.ANTIAEREA_CADENCIA * fator)
+
+
+## A torre pesada (doc §78): a laje de concreto de 4 m com a saia blindada, o pedestal de oito lados com as escoras,
+## o anel listrado e a casamata que gira devagar, de chapa grossa e frente inclinada; atrás, a caixa das granadas e o periscópio do apontador. Na frente,
+## o berço com o canhão curto e grosso (a luva de recuo, o tubo e o freio de boca com as fendas), que ergue para
+## jogar a granada em arco. Atira no meio do bando (`Enxame.mais_denso`), não no mais perto.
+func _torre_pesada() -> void:
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	var placa := _mat_corpo(Color(0.46, 0.47, 0.43), 0.55, 0.45, 0.8)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.45, 0.0)
+	var cano_m := _mat(Color(0.13, 0.13, 0.14), 0.85, 0.3)
+	_solido(_peca(_caixa(Vector3(3.8, 0.7, 3.8), 0.06), concreto, Vector3(0, 0.0, 0)))
+	_solido(_peca(_caixa(Vector3(3.3, 0.5, 3.3), 0.14), placa, Vector3(0, 0.55, 0)))
+	for k in 4:
+		var a := TAU * k / 4.0 + PI * 0.25
+		_peca(_caixa(Vector3(0.6, 0.34, 0.6), 0.05), escuro, Vector3(sin(a) * 1.5, 0.45, cos(a) * 1.5))
+	# o pedestal blindado, com quatro escoras
+	_solido(_peca(_cilindro(1.1, 1.35, 1.3, 8), escuro, Vector3(0, 1.4, 0)))
+	for k in 4:
+		var a := TAU * k / 4.0
+		_peca(_caixa(Vector3(0.22, 1.0, 0.7), 0.03), placa, Vector3(sin(a) * 1.25, 1.25, cos(a) * 1.25), null, Vector3(0, a, 0))
+	_peca(_cilindro(1.42, 1.42, 0.16, 28), _mat_listras(), Vector3(0, 2.1, 0))
+	_cabeca = Node3D.new()
+	_cabeca.position = Vector3(0, 2.2, 0)
+	_visual.add_child(_cabeca)
+	# a casamata: o corpo largo, a frente inclinada e as chapas dos lados
+	_peca(_caixa(Vector3(2.6, 1.3, 2.3), 0.12), placa, Vector3(0, 0.65, -0.25), _cabeca)
+	_peca(_caixa(Vector3(2.6, 0.95, 1.05), 0.08), placa, Vector3(0, 0.85, 0.95), _cabeca, Vector3(-0.55, 0, 0))
+	for s in [-1.0, 1.0]:
+		_peca(_caixa(Vector3(0.16, 1.05, 2.6), 0.03), escuro, Vector3(s * 1.38, 0.6, -0.15), _cabeca)
+		for k in 4:
+			_peca(_caixa(Vector3(0.05, 0.13, 0.13), 0.01), placa, Vector3(s * 1.47, 0.9, -1.0 + 0.6 * k), _cabeca)
+	_peca(_caixa(Vector3(2.0, 0.1, 0.16), 0.02), _mat_listras(), Vector3(0, 1.32, 0.42), _cabeca)
+	# atrás: a caixa das granadas e as aletas da ventilação
+	_peca(_caixa(Vector3(2.0, 0.85, 0.65), 0.06), _mat_corpo(Color(0.34, 0.36, 0.26), 0.3, 0.6, 0.0), Vector3(0, 0.6, -1.7), _cabeca)
+	for k in 4:
+		_peca(_caixa(Vector3(1.6, 0.05, 0.08), 0.01), escuro, Vector3(0, 0.3 + 0.16 * k, -2.04), _cabeca)
+	# o periscópio do apontador, com a luz
+	_peca(_cilindro(0.22, 0.26, 0.42, 12), escuro, Vector3(0.7, 1.48, -0.55), _cabeca)
+	_peca(_caixa(Vector3(0.34, 0.18, 0.26), 0.03), escuro, Vector3(0.7, 1.74, -0.47), _cabeca)
+	_luzinha(Vector3(0.7, 1.74, -0.33), Color(1.0, 0.45, 0.1), 0.1, _cabeca)
+	_luzinha(Vector3(-0.9, 1.33, 0.25), Color(1.0, 0.2, 0.1), 0.08, _cabeca)
+	# o berço do canhão: ergue
+	_ergue = Node3D.new()
+	_ergue.position = Vector3(0, 0.75, 1.2)
+	_cabeca.add_child(_ergue)
+	_peca(_caixa(Vector3(1.1, 0.9, 0.6), 0.08), placa, Vector3(0, 0, 0.05), _ergue)
+	for s in [-1.0, 1.0]:
+		_peca(_cilindro(0.26, 0.26, 0.22, 12), escuro, Vector3(s * 0.64, 0, 0.0), _ergue, Vector3(0, 0, PI * 0.5))
+	_canos.clear()
+	var cano := Node3D.new()
+	_ergue.add_child(cano)
+	_peca(_cilindro(0.31, 0.31, 1.1, 14), escuro, Vector3(0, 0, 0.85), cano, Vector3(PI * 0.5, 0, 0))
+	_peca(_cilindro(0.2, 0.23, 2.6, 14), cano_m, Vector3(0, 0, 2.3), cano, Vector3(PI * 0.5, 0, 0))
+	_peca(_cilindro(0.25, 0.25, 0.12, 14), _mat_listras(), Vector3(0, 0, 2.0), cano, Vector3(PI * 0.5, 0, 0))
+	_peca(_caixa(Vector3(0.6, 0.44, 0.6), 0.04), cano_m, Vector3(0, 0, 3.75), cano)
+	for s in [-1.0, 1.0]:
+		for z in [3.62, 3.86]:
+			_peca(_caixa(Vector3(0.04, 0.34, 0.09), 0.0), _mat(Color(0.03, 0.03, 0.03), 0.2, 0.9), Vector3(s * 0.31, 0, z), cano)
+	_canos.append(cano)
+	_boca = Node3D.new()
+	_boca.position = Vector3(0, 0, 4.1)
+	cano.add_child(_boca)
+	var cf := CylinderShape3D.new()
+	cf.radius = 1.5
+	cf.height = 2.2
+	_colisao(cf, Vector3(0, 2.9, 0))
+
+
+## A torre pesada atira (doc §78): a cada 0,3 s procura o meio do bando mais denso no chão entre `TORRE_PESADA_MIN`
+## e `TORRE_PESADA_ALCANCE` e segue ele (a diferença de uma busca para a outra dá o andar do bando, para adiantar a
+## mira). Gira devagar; apontada, ergue o canhão pela distância e joga a granada em arco, que estoura no chão.
+func _atirar_pesada(delta: float) -> void:
+	_espera -= delta
+	if fator <= 0.0:
+		return
+	var sim: Object = base.sim
+	var meio := _cabeca.global_position
+	_busca_t -= delta
+	if _busca_t <= 0.0:
+		var dt := 0.3 - _busca_t
+		_busca_t = 0.3
+		var c: Vector3 = sim.mais_denso(meio, Num.TORRE_PESADA_ALCANCE, Num.TORRE_PESADA_MIN, Num.TORRE_PESADA_AREA)
+		if not c.is_finite():
+			_alvo_torre = Vector3.INF
+			_bando_antes = Vector3.INF
+			_bando_vel = Vector3.ZERO
+		else:
+			if _bando_antes.is_finite() and c.distance_to(_bando_antes) < 5.0:
+				var v := (c - _bando_antes) / maxf(dt, 0.05)
+				v.y = 0.0
+				_bando_vel = _bando_vel.lerp(v.limit_length(9.0), 0.5)
+			else:
+				_bando_vel = Vector3.ZERO
+			_bando_antes = c
+			_alvo_torre = c
+	if not _alvo_torre.is_finite():
+		_ergue.rotation.x = move_toward(_ergue.rotation.x, -0.08, delta * 0.4)
+		return
+	var de := _boca.global_position
+	var longe := Vector2(_alvo_torre.x - de.x, _alvo_torre.z - de.z).length()
+	var voo := _voo_granada(longe)
+	var alvo := _alvo_torre + _bando_vel * voo
+	alvo.y = float(sim.altura(alvo.x, alvo.z))
+	var plano := Vector2(alvo.x - global_position.x, alvo.z - global_position.z)
+	var falta := wrapf(atan2(plano.x, plano.y) - _cabeca.rotation.y, -PI, PI)
+	var passo := Num.TORRE_PESADA_GIRO * delta * maxf(fator, 0.4)
+	_cabeca.rotation.y = wrapf(_cabeca.rotation.y + clampf(falta, -passo, passo), -PI, PI)
+	var ergue := -lerpf(0.1, 0.5, clampf(plano.length() / Num.TORRE_PESADA_ALCANCE, 0.0, 1.0))
+	_ergue.rotation.x = move_toward(_ergue.rotation.x, ergue, delta * 0.6)
+	if _espera > 0.0 or absf(falta) > deg_to_rad(Num.TORRE_FOLGA) or absf(_ergue.rotation.x - ergue) > 0.05:
+		return
+	if plano.length() < Num.TORRE_PESADA_MIN:
+		return
+	de = _boca.global_position
+	var dir := _boca.global_basis.z.normalized()
+	var dist := Vector2(alvo.x - de.x, alvo.z - de.z).length()
+	var topo := 1.0 + dist * 0.16
+	var corpo := _corpo_granada()
+	add_child(corpo)
+	corpo.global_position = de
+	_granadas.append({"no": corpo, "de": de, "meio": de.lerp(alvo, 0.5) + Vector3.UP * topo * 2.0, "fim": alvo, "t": 0.0, "dur": _voo_granada(dist), "pos": de})
+	_canos[0].position.z = -0.5
+	tiros += 1
+	granadas += 1
+	EfeitosTiro.clarao(get_parent(), de, dir, 1.7, "muzzle_01", Color(1.0, 0.72, 0.38))
+	EfeitosTiro.fumaca_boca(get_parent(), de, dir, 2.4)
+	EfeitosTiro.fumaca_boca(get_parent(), global_position + Vector3.UP * 0.4, Vector3.UP, 1.6)
+	Som.toque3d(self, "cerco_canhao", de, 0.0, 20.0, 260.0)
+	_espera = Num.TORRE_PESADA_ESPERA / fator
+
+
+## Quanto a granada leva no ar até `dist` metros.
+func _voo_granada(dist: float) -> float:
+	return maxf(0.25, (dist + 3.0) / Num.TORRE_PESADA_VEL)
+
+
+## A granada da torre pesada: o corpo escuro com o brilho atrás, uma malha só para todas.
+func _corpo_granada() -> Node3D:
+	if _malha_granada == null:
+		var c := CapsuleMesh.new()
+		c.radius = 0.13
+		c.height = 0.55
+		c.radial_segments = 10
+		c.rings = 2
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.2, 0.2, 0.21)
+		m.metallic = 0.7
+		m.roughness = 0.35
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.5, 0.15)
+		m.emission_energy_multiplier = 0.6
+		c.material = m
+		_malha_granada = c
+	var no := Node3D.new()
+	var ogiva := MeshInstance3D.new()
+	ogiva.mesh = _malha_granada
+	ogiva.rotation.x = -PI * 0.5
+	ogiva.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	no.add_child(ogiva)
+	return no
+
+
+## As granadas no ar, na curva de Bézier da boca ao alvo; no fim, estouram no chão.
+func _voar_granadas(delta: float) -> void:
+	for g in _granadas.duplicate():
+		var no := g["no"] as Node3D
+		g["t"] = float(g["t"]) + delta / float(g["dur"])
+		var k := minf(1.0, float(g["t"]))
+		var de: Vector3 = g["de"]
+		var meio: Vector3 = g["meio"]
+		var fim: Vector3 = g["fim"]
+		var p := de.lerp(meio, k).lerp(meio.lerp(fim, k), k)
+		if k >= 1.0:
+			_granadas.erase(g)
+			no.queue_free()
+			_estourar_granada(fim)
+			continue
+		var para := p - Vector3(g["pos"])
+		if para.length() > 0.001 and absf(para.normalized().y) < 0.995:
+			no.look_at_from_position(p, p + para, Vector3.UP)
+		else:
+			no.global_position = p
+		g["pos"] = p
+
+
+## O estouro da granada (doc §78): a área fere todos do bando, de couraça ou não (a couraça só segura o tiro reto).
+func _estourar_granada(p: Vector3) -> void:
+	estouros += 1
+	var n := 0
+	if base and base.sim:
+		n = int(base.sim.area(p + Vector3.UP * 0.5, Num.TORRE_PESADA_AREA, Num.TORRE_PESADA_DANO))
+	mortos_area += n
+	ultimo_estouro = p
+	var pai := get_parent()
+	SonsJogo.mortes(pai, p, n)
+	EfeitosTiro.explosao(pai, p, Num.TORRE_PESADA_AREA * 0.75)
+	Visceral.cratera(pai, p, Num.TORRE_PESADA_AREA)
+	Som.toque3d(pai, Som.variacao("explosao", 2), p, 2.0, 18.0, 220.0)
 
 
 ## O sensor sísmico (doc §76): a sapata enterrada com os quatro espetos, o disco do geofone rente ao chão, o mastro

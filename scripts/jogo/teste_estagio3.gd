@@ -122,7 +122,7 @@ func rodar(jogo: Jogo) -> void:
 	Engine.time_scale = ACELERA
 	var t_marco := await _ate(func() -> bool: return pa.estagio == 3, float(Num.MARCOS[1]["tempo"]) * 1.6)
 	_ok(t_marco < INF and pq.marcos == 2 and pq.abertos.has("antiaerea") and pq.abertos.has("sensor"), "o marco 2 não subiu o estágio nem abriu os dois prédios (estágio %d, marcos %d)" % [pa.estagio, pq.marcos])
-	_ok(pq.proximo_marco().is_empty() and pq.falta_marco(9999, true) != "", "depois do marco 2 não devia haver outro")
+	_ok(int(pq.proximo_marco().get("dados", 0)) == int(Num.MARCOS[2]["dados"]) and pq.falta_marco(9999, true) != "", "depois do marco 2 vem o 3 (doc §78), que ainda pede mais")
 	_diz("  o marco 2 foi em %.0f s de jogo: estágio %d, a antiaérea e o sensor abertos" % [t_marco, pa.estagio])
 
 	# ---- a mistura

@@ -22,18 +22,19 @@ extends Node3D
 ## segurar ali e num prédio manda defender ele; R (△) manda seguir o robô e V (seta para baixo), voltar à base. A
 ## vista mostra cada robô da tropa (a vida em cor) e a bandeira da ordem.
 
-const OPCOES := ["muro", "portao", "torre", "antiaerea", "sensor", "extrator", "coletor", "digestor", "posto", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "maquina", "consertar", "reciclar"]
+const OPCOES := ["muro", "portao", "torre", "antiaerea", "sensor", "torre_pesada", "extrator", "coletor", "digestor", "posto", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "maquina", "consertar", "reciclar"]
 ## Os grupos da fileira de cartas: o título, a primeira e a depois da última.
-const GRUPOS := [["DEFESA", 0, 5], ["METAL E BIOMASSA", 5, 9], ["ENERGIA", 9, 12], ["PESQUISA E OFICINA", 12, 16], ["TROPA E MÁQUINAS", 16, 18], ["", 18, 20]]
+const GRUPOS := [["DEFESA", 0, 6], ["METAL E BIOMASSA", 6, 10], ["ENERGIA", 10, 13], ["PESQUISA E OFICINA", 13, 17], ["TROPA E MÁQUINAS", 17, 19], ["", 19, 21]]
 ## A tecla de cada carta, na ordem de OPCOES. O posto (doc §72) ficou com a "]", a que sobrava, e a antiaérea e o
-## sensor (doc §76) com o Y e o U, para as outras não mudarem de tecla.
-const TECLAS := ["1", "2", "3", "Y", "U", "4", "5", "6", "]", "7", "8", "9", "0", "-", "=", "[", "T", "G", "F", "X"]
+## sensor (doc §76) com o Y e o U, e a torre pesada (doc §78) com o I, para as outras não mudarem de tecla.
+const TECLAS := ["1", "2", "3", "Y", "U", "I", "4", "5", "6", "]", "7", "8", "9", "0", "-", "=", "[", "T", "G", "F", "X"]
 const DESCRICOES := {
 	"muro": "Segura a horda: os insetos mordem até abrir passagem. Em linha: clique no começo e no fim.",
 	"portao": "A passagem no muro. Abre na calma e quando um coletor passa; fecha para a horda.",
 	"torre": "Atira sozinha nos insetos até 22 m. Precisa de energia.",
 	"antiaerea": "Só contra quem voa: a rajada de estilhaço estoura no zumbidor e na vespa-bomba até 48 m, antes de ela mergulhar num prédio. Chega com o marco 2.",
 	"sensor": "Ouve o escavador cavando: a saída do túnel, a até 70 m, aparece com um anel vermelho e a contagem, desde que ele entra na terra. Sem sensor, só o chão estufando avisa, uns segundos antes. Chega com o marco 2.",
+	"torre_pesada": "O canhão de área: uma granada a cada 2,4 s, de 8 a 42 m, que estoura no meio do bando e não olha a couraça. Gira devagar: o que chega pelo lado dela leva tempo para ser visto. Chega com o marco 3.",
 	"extrator": "Fura uma jazida (os cristais azuis) e junta metal; os coletores levam ao módulo (ou a um posto). As jazidas de longe rendem mais depressa.",
 	"coletor": "O robô de carga: leva o metal dos extratores e as carcaças da horda. O módulo imprime.",
 	"digestor": "Transforma as carcaças que os coletores trazem em biomassa, para a Forja.",
@@ -631,6 +632,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_escolher(OPCOES.find("antiaerea"))
 			KEY_U:
 				_escolher(OPCOES.find("sensor"))
+			KEY_I:
+				_escolher(OPCOES.find("torre_pesada"))
 			KEY_G:
 				_escolher(OPCOES.find("maquina"))
 			KEY_V:

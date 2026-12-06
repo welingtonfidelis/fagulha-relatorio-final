@@ -315,6 +315,7 @@ func _horda() -> void:
 	if sim:
 		sim.apagar_campos()
 		sim.definir_espera(Num.ESPERA_DIST, Num.ESPERA_MAX)
+		sim.definir_elites(Num.elites(ciclo, estagio, ciclo_estagio, pressao))  # do estágio 4 (doc §78)
 		sim.guardas_investem()  # os guardas dos ninhos mexidos vão junto
 	mudou.emit(fase)
 	_soltar_ondas()
@@ -492,6 +493,7 @@ func _fim_da_horda() -> void:
 	_cacas.clear()
 	if sim:
 		sim.apagar_campos()
+		sim.definir_elites(0.0)
 	ganhar_dados(Num.DADOS_HORDA + Num.DADOS_HORDA_CICLO * ciclo, "a horda %d vencida" % (ciclo + 1))
 	ciclo += 1
 	comecar_calma()
