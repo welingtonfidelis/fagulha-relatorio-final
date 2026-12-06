@@ -2564,7 +2564,7 @@ def sil_caca(v, x, chao=0.0):
     v.traco([(x - 0.85, 3.45 + chao), (x + 1.65, 3.45 + chao)], "#c9ccd3", 2, tracejado=True)  # o rotor girando
 
 
-def _gira(x, y, lx, ly, rot):
+def _gira_em(x, y, lx, ly, rot):
     r = math.radians(rot)
     return x + lx * math.cos(r) - ly * math.sin(r), y + lx * math.sin(r) + ly * math.cos(r)
 
@@ -2573,21 +2573,21 @@ def sil_cima(v, x, y, comp, larg, pe_x, pe_y, rot=0.0):
     """Uma máquina de seis patas de cima, olhando para -x local (rot gira, em graus)."""
     for s in (-1, 1):
         for hx, px in ((-comp * 0.34, -pe_x), (0.0, -0.15), (comp * 0.34, pe_x)):
-            quad = _gira(x, y, hx, s * larg * 0.45, rot)
-            pe = _gira(x, y, px, s * (pe_y * (1.05 if hx == 0 else 1.0)), rot)
+            quad = _gira_em(x, y, hx, s * larg * 0.45, rot)
+            pe = _gira_em(x, y, px, s * (pe_y * (1.05 if hx == 0 else 1.0)), rot)
             v.barra(quad, pe, 0.16, SIL, 0.03)
     v.caixa(x, y, comp, larg, SIL, 0.3, rot)
 
 
 def caca_cima(v, x, y, rot=0.0):
     for s in (-1, 1):
-        a, b = _gira(x, y, 0.4, s * 0.5, rot), _gira(x, y, 0.4, s * 2.0, rot)
+        a, b = _gira_em(x, y, 0.4, s * 0.5, rot), _gira_em(x, y, 0.4, s * 2.0, rot)
         v.barra(a, b, 0.5, SIL, 0.05)
         v.circ(b, 1.0, SIL)
         v.circ(b, 0.82, "#47506a", contorno=False)
-    v.caixa(*_gira(x, y, 0.0, 0.0, rot), 4.6, 1.2, SIL, 0.5, rot)
-    v.barra(_gira(x, y, 2.0, 0.0, rot), _gira(x, y, 3.3, 0.0, rot), 0.3, SIL, 0.05)
-    v.barra(_gira(x, y, -2.2, 0.0, rot), _gira(x, y, -3.3, 0.0, rot), 0.12, SIL, 0.02)
+    v.caixa(*_gira_em(x, y, 0.0, 0.0, rot), 4.6, 1.2, SIL, 0.5, rot)
+    v.barra(_gira_em(x, y, 2.0, 0.0, rot), _gira_em(x, y, 3.3, 0.0, rot), 0.3, SIL, 0.05)
+    v.barra(_gira_em(x, y, -2.2, 0.0, rot), _gira_em(x, y, -3.3, 0.0, rot), 0.12, SIL, 0.02)
 
 
 def leve_cima(v, x, y, rot=0.0):
@@ -2600,7 +2600,7 @@ def andador_cima(v, x, y, rot=0.0):
 
 def cerco_cima(v, x, y, rot=0.0):
     sil_cima(v, x, y, 4.2, 2.8, 3.1, 3.05, rot)
-    v.barra(_gira(x, y, -0.4, 0.0, rot), _gira(x, y, -2.9, 0.0, rot), 0.18, SIL, 0.02)
+    v.barra(_gira_em(x, y, -0.4, 0.0, rot), _gira_em(x, y, -2.9, 0.0, rot), 0.18, SIL, 0.02)
 
 
 def rotulo(v, x, y, t, tam=13, c="#a7b0c4"):
@@ -2821,13 +2821,13 @@ def rotunda_planta(v):
     v.circ((0, 0), R + 0.3, COR["casco"])
     for rot in (0, 90, 180, 270):
         x0, x1 = r - 0.8, R + 0.35
-        cantos = [_gira(0, 0, x, y, rot) for x, y in ((x0, -B), (x1, -B), (x1, B), (x0, B))]
+        cantos = [_gira_em(0, 0, x, y, rot) for x, y in ((x0, -B), (x1, -B), (x1, B), (x0, B))]
         v.poli(cantos, INTERIOR, contorno=False)
-        a, b = _gira(0, 0, R + 0.1, -B + 0.4, rot), _gira(0, 0, R + 0.1, B - 0.4, rot)
+        a, b = _gira_em(0, 0, R + 0.1, -B + 0.4, rot), _gira_em(0, 0, R + 0.1, B - 0.4, rot)
         v.linha(a, b, COR["laranja"], 3)
         for s in (-1, 1):  # as bases dos braços, na boca da baia
-            v.circ(_gira(0, 0, r + 0.9, s * (B - 0.5), rot), 0.32, COR["escuro"])
-            v.circ(_gira(0, 0, r + 0.9, s * (B - 0.5), rot), 0.14, COR["laranja"])
+            v.circ(_gira_em(0, 0, r + 0.9, s * (B - 0.5), rot), 0.32, COR["escuro"])
+            v.circ(_gira_em(0, 0, r + 0.9, s * (B - 0.5), rot), 0.14, COR["laranja"])
     v.circ((0, 0), r + 0.7, COR["metal2"], contorno=False)
     v.circ((0, 0), r - 0.6, COR["metal2"])
     v.traco([(math.cos(a / 20 * math.tau) * (r - 1.2), math.sin(a / 20 * math.tau) * (r - 1.2)) for a in range(20)],
