@@ -124,6 +124,7 @@ pede resposta está na §24.
 101. A G2: os ícones nos recursos, o que entra por minuto e a energia em barra
 102. A G3: o trilho de alertas
 103. A G4: o calor em arco e a munição em marquinhas
+104. A G5: o quadro da máquina pilotada
 
 ---
 
@@ -7339,3 +7340,34 @@ O plano: "'motor 0%' vira um arco pequeno, e as granadas viram marquinhas."
 
 - **As do `--foto-etapa2`** (`etapa2_morteiro`, `etapa2_arco`): as marquinhas embaixo à direita, ao lado do nome da
   arma, e o arco frio em volta da mira, sem texto.
+
+## 104. A G5: o quadro da máquina pilotada (2026-12-06)
+
+O plano: "Um quadro por máquina: a vida, a arma de cada gatilho com a recarga, os foguetes e morteiros em marcas, o
+'ancorado' do cerco em destaque e a barra de calor da E1."
+
+- **O quadro** (`HudJogo._andador`): embaixo à esquerda, 400 px de largura, no lugar das linhas soltas de antes.
+  Em cima, o nome da máquina e "800 de 800", com a barra da vida. Embaixo, uma linha por gatilho: o botão (do
+  teclado ou do controle, `Botoes`), a arma e, na ponta, o estado dela.
+- **O estado de cada arma** (`_linhas_maquina`):
+  - **a metralhadora** (andador e cerco): a barra do calor da E1 (§95), do creme ao vermelho; "quente" depois de
+    70% e "fervendo: solte", piscando;
+  - **o canhão do cerco:** a barra da espera enchendo e "pronto";
+  - **os foguetes do andador, os mísseis do caça e os morteiros do cerco:** em marquinhas (§103). Recarregando, as
+    marquinhas enchem com a recarga e a linha diz "recarregando";
+  - **os morteiros soltos:** marquinhas apagadas e "só ancorado";
+  - **o canhão do caça:** a barra do calor, com "cruze para esfriar" e "fervendo: desça e esfrie";
+  - **o leve:** a arma do teto ("gira 360°") e a potência máxima em barra, "no máximo" quando está;
+  - **a pancada** (§67), em todas: a barra enchendo até a próxima e "pronta".
+- **A altura do caça** entra no quadro ("7 m", e "· cruzeiro" quando está).
+- **A faixa do cerco:** ancorado, uma faixa laranja cheia, "ANCORADO · os morteiros saem"; ancorando, piscando;
+  solto, o contorno com o botão de ancorar.
+- **Embaixo do quadro, só os botões de andar e sair** (`botoes_andar`): no caça, sobe, desce, cruzeiro e pousa; no
+  cerco, ancorar ou desancorar.
+- **A pausa** segue com a lista de botões de cada máquina (`botoes_maquina`, §94).
+
+### 104.1 Os testes e as fotos
+
+- **O `--teste-andador`, o `--teste-robo` e o `--teste-veiculos`** passaram com o quadro.
+- **As fotos** `pilotado_2_metralha` (andador: metralhadora, foguetes, pancada), `cerco_4_canhao` (cerco solto:
+  morteiros "só ancorado" e a faixa de ancorar) e `veiculos_3_caca_atirando` (caça: canhão, mísseis, altura).

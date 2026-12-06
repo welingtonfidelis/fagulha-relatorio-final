@@ -246,6 +246,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **G5. A tela das máquinas pilotadas.** Avaliação 2.5. Média, M.
   - Um quadro por máquina: a vida, a arma de cada gatilho com a recarga, os foguetes e morteiros em marcas, o
     "ancorado" do cerco em destaque e a barra de calor da E1.
+  - **Feito (relatório §104):** um quadro embaixo à esquerda com o nome, a vida e uma linha por gatilho (calor,
+    espera, marquinhas e recarga); a faixa do cerco ancorado; os botões de andar embaixo.
 - **G6. O menu do drone em grupos.** Avaliação 1.4. Alta, M.
   - Hoje são 20 cartas numa fila e teclas espalhadas (`1 2 3 Y U 4 5 6 ] 7 8 9 0 - = [ T G F X`).
   - Cinco grupos: defesa, energia, economia, produção e ordens. L1/R1 trocam o grupo, o direcional troca a carta. No

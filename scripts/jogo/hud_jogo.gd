@@ -525,58 +525,143 @@ func _robo() -> void:
 
 
 ## Pilotando (doc §50, §61), embaixo à esquerda: a vida da máquina, as armas e os botões dela.
+## A tela da máquina pilotada (doc §104, a G5): um quadro embaixo à esquerda com o nome e a vida e uma linha por
+## gatilho, cada uma com o botão, a arma e o estado dela na ponta (o calor, a recarga, as marquinhas da munição); no
+## cerco, o "ancorado" em destaque. Embaixo do quadro, os botões de andar e sair.
 func _andador() -> void:
 	var p: Pilotagem = (jogo as Jogo).pilotada()
 	if p == null:
 		return
+	var linhas := _linhas_maquina(p)
+	var w := 400.0
+	var faixa := 34.0 if p.tipo == "cerco" else 0.0
+	var h := 58.0 + 27.0 * linhas.size() + faixa
+	var r := Rect2(Vector2(16.0, size.y - 38.0 - h), Vector2(w, h))
+	draw_rect(r, Color(0.03, 0.04, 0.04, 0.66))
+	draw_rect(r, Color(1, 1, 1, 0.16), false, 1.0)
+	var x := r.position.x + 14.0
+	var fim := r.end.x - 14.0
+	var y := r.position.y + 24.0
+	# o nome e a vida
 	var q := clampf(p.vida / p.vida_max, 0.0, 1.0)
-	var larg := 260.0
-	var r := Rect2(Vector2(24.0, size.y - 64.0), Vector2(larg, 12.0))
-	_texto(Vector2(24.0, size.y - 72.0), "%s %d" % [p.nome.to_upper(), ceili(p.vida)], 17, Color(1, 1, 1, 0.92))
-	draw_rect(r.grow(2.0), SOMBRA)
 	var cor := Color(0.95, 0.85, 0.6).lerp(LARANJA, smoothstep(0.6, 0.35, q)).lerp(VERMELHO, smoothstep(0.35, 0.15, q))
 	if q < 0.3 and fmod(_t, 0.6) < 0.3:
 		cor = cor.darkened(0.4)
-	draw_rect(Rect2(r.position, Vector2(larg * q, r.size.y)), cor)
-	if p.tipo == "caca":
-		_caca(p)
-		return
-	_pancada(p, Vector2(24.0 + larg + 18.0, size.y - 66.0))
+	_texto(Vector2(x, y), p.nome.to_upper(), 18, Color(1, 1, 1, 0.95))
+	_texto(Vector2(fim, y), "%d de %d" % [ceili(p.vida), roundi(p.vida_max)], HudTeste.TEXTO_MIN, Color(cor, 0.95), false, true)
+	var rv := Rect2(Vector2(x, y + 8.0), Vector2(fim - x, 10.0))
+	draw_rect(rv.grow(1.5), SOMBRA)
+	draw_rect(Rect2(rv.position, Vector2(rv.size.x * q, rv.size.y)), cor)
+	y += 46.0
+	# uma linha por gatilho
+	for ln: Dictionary in linhas:
+		if ln.has("b"):
+			Botoes.desenhar(self, _fonte, Vector2(x, y), String(ln["b"]), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.92), -1, 4)
+		var xi := fim
+		if ln.has("marcas"):
+			var m: Array = ln["marcas"]
+			xi = HudTeste.marcas(self, fim, y + 1.0, int(m[0]), int(m[1]), ln.get("cor", LARANJA)) - 10.0
+		elif ln.has("barra"):
+			var bw := 96.0
+			var rb := Rect2(Vector2(fim - bw, y - 9.0), Vector2(bw, 8.0))
+			draw_rect(rb.grow(1.0), SOMBRA)
+			draw_rect(Rect2(rb.position, Vector2(bw * clampf(float(ln["barra"]), 0.0, 1.0), rb.size.y)), ln.get("cor", Color(0.95, 0.85, 0.6)))
+			xi = rb.position.x - 10.0
+		if String(ln.get("nota", "")) != "":
+			_texto(Vector2(xi, y), String(ln["nota"]), HudTeste.TEXTO_MIN, ln.get("cor_nota", Color(1, 1, 1, HudTeste.ALFA_MIN)), false, true)
+		y += 27.0
 	if p.tipo == "cerco":
-		_cerco(p)
-		return
-	if p.tipo == "leve":
-		_leve(p)
-		return
-	# os foguetes: um tracinho por foguete; recarregando, a barra enche
-	var fx := 24.0
-	var fy := size.y - 46.0
-	var cheio := Num.ANDADOR_FOGUETES
-	for k in cheio:
-		var ret := Rect2(Vector2(fx + k * 11.0, fy), Vector2(7.0, 10.0))
-		draw_rect(ret.grow(1.0), SOMBRA)
-		var tem := k < p.foguetes
-		if p.recarga > 0.0:
-			tem = float(k) < float(cheio) * (1.0 - p.recarga / Num.ANDADOR_RECARGA)
-		draw_rect(ret, LARANJA if tem else Color(1, 1, 1, 0.12))
-	var t := "recarregando" if p.recarga > 0.0 else "foguetes"
-	_texto(Vector2(fx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.85))
-	_calor_metralha(p, Vector2(fx + cheio * 11.0 + 8.0 + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0, fy))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 16.0), botoes_maquina(p), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
+		_faixa_ancora(p, Rect2(Vector2(x, y - 14.0), Vector2(fim - x, 28.0)))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 14.0), botoes_andar(p), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
 
 
-## O calor da metralhadora (doc §95), na linha das armas: a barra vai do creme ao laranja e ao vermelho; fervendo,
-## pisca e diz para soltar.
-func _calor_metralha(p: Pilotagem, em: Vector2) -> void:
-	var w := 70.0
-	var r := Rect2(em + Vector2(0, 2.0), Vector2(w, 6.0))
-	draw_rect(r.grow(1.0), SOMBRA)
+## As linhas do quadro de cada máquina: "b" o botão e a arma; na ponta "barra" (0 a 1) ou "marcas" ([tem, cabe]),
+## com a "cor"; e a "nota" antes delas.
+func _linhas_maquina(p: Pilotagem) -> Array[Dictionary]:
+	var r: Array[Dictionary] = []
+	var creme := Color(0.95, 0.85, 0.6)
+	match p.tipo:
+		"caca":
+			var v := p.veiculo
+			var cor_c := creme.lerp(LARANJA, smoothstep(0.3, 0.7, v.calor))
+			if v.fervendo:
+				cor_c = VERMELHO if fmod(_t, 0.5) < 0.3 else VERMELHO.darkened(0.4)
+			r.append({"b": "{atirar} canhão", "barra": v.calor, "cor": cor_c,
+				"nota": "fervendo: desça e esfrie" if v.fervendo else ("cruze para esfriar" if v.calor >= 0.7 else ""),
+				"cor_nota": Color(1, 0.6, 0.5) if v.fervendo else Color(1, 1, 1, HudTeste.ALFA_MIN)})
+			r.append({"b": "{granada} mísseis", "marcas": [_municao(p.foguetes, Num.CACA_MISSEIS, p.recarga, Num.CACA_RECARGA), Num.CACA_MISSEIS],
+				"nota": "recarregando" if p.recarga > 0.0 else ""})
+			r.append({"b": "altura", "nota": "%d m%s" % [roundi(v.altura_chao()), " · cruzeiro" if v.cruzeiro > 0.5 else ""]})
+			return r
+		"leve":
+			r.append({"b": "{atirar} arma leve", "nota": "gira 360°"})
+			var k := clampf(p.andador.potencia, 0.0, 1.0)
+			var corre := clampf(p.andador.vel.length() / p.andador.vel_potencia, 0.0, 1.0)
+			r.append({"b": "{correr} potência máxima", "barra": maxf(corre, k * 0.15), "cor": LARANJA if k > 0.5 else creme,
+				"nota": "no máximo" if k > 0.5 else ""})
+		_:
+			r.append(_linha_metralha(p))
+			if p.tipo == "cerco":
+				var pronto := p.canhao_espera <= 0.0
+				r.append({"b": "{mirar} canhão", "barra": 1.0 - clampf(p.canhao_espera / Num.CERCO_CANHAO_ESPERA, 0.0, 1.0),
+					"cor": creme if pronto else Color(1, 1, 1, 0.35), "nota": "pronto" if pronto else ""})
+				var ancorado := p.andador.ancorado()
+				r.append({"b": "{granada} morteiros", "marcas": [_municao(p.morteiros, Num.CERCO_MORTEIROS, p.recarga_morteiros, Num.CERCO_MORTEIRO_RECARGA), Num.CERCO_MORTEIROS],
+					"cor": LARANJA if ancorado else Color(0.75, 0.6, 0.4),
+					"nota": "recarregando" if p.recarga_morteiros > 0.0 else ("" if ancorado else "só ancorado"),
+					"cor_nota": Color(1, 1, 1, HudTeste.ALFA_MIN) if ancorado else Color(1, 0.85, 0.6)})
+			else:
+				r.append({"b": "{granada} foguetes", "marcas": [_municao(p.foguetes, Num.ANDADOR_FOGUETES, p.recarga, Num.ANDADOR_RECARGA), Num.ANDADOR_FOGUETES],
+					"nota": "recarregando" if p.recarga > 0.0 else ""})
+	# a pancada (doc §67): a barra enche até a próxima
+	var pronta := p.pancada_espera <= 0.0
+	r.append({"b": "{espada} pancada", "barra": 1.0 - clampf(p.pancada_espera / Num.MAQUINA_PANCADA_ESPERA, 0.0, 1.0),
+		"cor": creme if pronta else Color(1, 1, 1, 0.35), "nota": "pronta" if pronta else ""})
+	return r
+
+
+## A metralhadora do andador e do cerco (doc §95): a barra do calor, do creme ao vermelho; fervendo, pisca.
+func _linha_metralha(p: Pilotagem) -> Dictionary:
 	var cor := Color(0.95, 0.85, 0.6).lerp(LARANJA, smoothstep(0.45, 0.75, p.calor)).lerp(VERMELHO, smoothstep(0.82, 0.98, p.calor))
 	if p.fervendo:
 		cor = VERMELHO if fmod(_t, 0.4) < 0.2 else VERMELHO.darkened(0.45)
-	draw_rect(Rect2(r.position, Vector2(w * p.calor, r.size.y)), cor)
-	var t := "fervendo: solte para esfriar" if p.fervendo else "calor"
-	_texto(em + Vector2(w + 7.0, 10.0), t, 14, Color(1, 0.6, 0.5, 0.9) if p.fervendo else Color(1, 1, 1, 0.8))
+	return {"b": "{atirar} metralhadora", "barra": p.calor, "cor": cor, "nota": "fervendo: solte" if p.fervendo else ("quente" if p.calor > 0.7 else ""),
+		"cor_nota": Color(1, 0.6, 0.5) if p.fervendo else Color(1, 1, 1, HudTeste.ALFA_MIN)}
+
+
+## Quantas marquinhas de munição cheias: as que há ou, recarregando, as que a recarga já encheu.
+static func _municao(tem: int, cabe: int, recarga: float, total: float) -> int:
+	if recarga > 0.0:
+		return floori(cabe * (1.0 - recarga / total))
+	return tem
+
+
+## A faixa do cerco: ancorado em laranja cheio; ancorando, piscando; solto, o botão de ancorar.
+func _faixa_ancora(p: Pilotagem, r: Rect2) -> void:
+	var ancorado := p.andador.ancorado()
+	var indo := not ancorado and p.andador.ancora > 0.5
+	if ancorado:
+		draw_rect(r, Color(LARANJA, 0.9))
+		_texto(r.get_center() + Vector2(0, 6.0), "ANCORADO · os morteiros saem", 17, Color(0.08, 0.05, 0.02), true)
+	elif indo:
+		draw_rect(r, Color(LARANJA, 0.45 if fmod(_t, 0.5) < 0.25 else 0.2))
+		_texto(r.get_center() + Vector2(0, 6.0), "ANCORANDO…", 17, Color(1, 1, 1, 0.95), true)
+	else:
+		draw_rect(r, Color(1, 1, 1, 0.3), false, 1.0)
+		var t := "solto: {pular} ancora"
+		Botoes.desenhar(self, _fonte, Vector2(r.get_center().x - Botoes.largura(t, _fonte, HudTeste.TEXTO_MIN) * 0.5, r.get_center().y + 6.0), t, HudTeste.TEXTO_MIN, Color(1, 0.85, 0.6), -1, 4)
+
+
+## Os botões que não são de arma, embaixo do quadro (doc §104): andar, voar e sair.
+static func botoes_andar(p: Pilotagem) -> String:
+	match p.tipo:
+		"caca":
+			if p.veiculo.pousado():
+				return "{pular} decola   {agir} sair"
+			return "{pular} sobe   {soltar} desce   {correr} cruzeiro   {agir} pousa e sai"
+		"cerco":
+			return "{pular} %s   {agir} sair" % ("desancorar" if p.andador.ancora > 0.5 else "ancorar")
+	return "{agir} sair"
 
 
 ## Os botões da máquina pilotada (doc §50, §61, §69, §80): na linha de baixo da tela e no mapa da pausa (doc §94).
@@ -592,97 +677,6 @@ static func botoes_maquina(p: Pilotagem) -> String:
 		"leve":
 			return "{atirar} arma leve   {correr} potência máxima   {agir} sair"
 	return "{atirar} metralhadora   {granada} foguetes   {agir} sair"
-
-
-## A pancada (doc §67), ao lado da vida: a barra enche até a próxima; cheia, o botão aparece.
-func _pancada(p: Pilotagem, em: Vector2) -> void:
-	var w := 56.0
-	var rp := Rect2(em + Vector2(0, 5.0), Vector2(w, 6.0))
-	draw_rect(rp.grow(1.0), SOMBRA)
-	var pronta := p.pancada_espera <= 0.0
-	var qp := 1.0 - clampf(p.pancada_espera / Num.MAQUINA_PANCADA_ESPERA, 0.0, 1.0)
-	draw_rect(Rect2(rp.position, Vector2(w * qp, rp.size.y)), Color(0.95, 0.85, 0.6) if pronta else Color(1, 1, 1, 0.35))
-	if pronta:
-		Botoes.desenhar(self, _fonte, em + Vector2(w + 7.0, 12.0), "{espada} pancada", HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
-	else:
-		_texto(em + Vector2(w + 7.0, 12.0), "pancada", 14, Color(1, 1, 1, 0.6))
-
-
-## O motor do leve (doc §69): a barra da potência (laranja no máximo) e os botões dele. O máximo é o mesmo gesto
-## do robô correr: o analógico até o fim, ou o Shift.
-func _leve(p: Pilotagem) -> void:
-	var fx := 24.0
-	var fy := size.y - 46.0
-	var w := 120.0
-	var r := Rect2(Vector2(fx, fy + 2.0), Vector2(w, 6.0))
-	draw_rect(r.grow(1.0), SOMBRA)
-	var k := clampf(p.andador.potencia, 0.0, 1.0)
-	var corre := clampf(p.andador.vel.length() / p.andador.vel_potencia, 0.0, 1.0)
-	draw_rect(Rect2(r.position, Vector2(w * maxf(corre, k * 0.15), r.size.y)), LARANJA if k > 0.5 else Color(0.95, 0.85, 0.6))
-	_texto(Vector2(fx + w + 7.0, fy + 10.0), "potência máxima" if k > 0.5 else "motor", 14, Color(1, 1, 1, 0.85 if k > 0.5 else 0.6))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 16.0), botoes_maquina(p), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
-
-
-## O caça (doc §80): o calor (laranja esquentando, vermelho fervendo), a altura e os oito mísseis.
-func _caca(p: Pilotagem) -> void:
-	var v := p.veiculo
-	var fx := 24.0
-	var fy := size.y - 46.0
-	var w := 90.0
-	var r := Rect2(Vector2(fx, fy + 2.0), Vector2(w, 6.0))
-	draw_rect(r.grow(1.0), SOMBRA)
-	var cor := Color(0.95, 0.85, 0.6).lerp(LARANJA, smoothstep(0.3, 0.7, v.calor))
-	if v.fervendo:
-		cor = VERMELHO if fmod(_t, 0.5) < 0.3 else VERMELHO.darkened(0.4)
-	draw_rect(Rect2(r.position, Vector2(w * v.calor, r.size.y)), cor)
-	var t := "fervendo: desce e esfria" if v.fervendo else ("calor" if v.calor < 0.7 else "calor: cruze para esfriar")
-	_texto(Vector2(fx + w + 7.0, fy + 10.0), t, 14, Color(1, 0.6, 0.5, 0.9) if v.fervendo else Color(1, 1, 1, 0.8))
-	var mx := fx + w + 7.0 + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
-	var cheio := Num.CACA_MISSEIS
-	for k in cheio:
-		var ret := Rect2(Vector2(mx + k * 11.0, fy), Vector2(7.0, 10.0))
-		draw_rect(ret.grow(1.0), SOMBRA)
-		var tem := k < p.foguetes
-		if p.recarga > 0.0:
-			tem = float(k) < float(cheio) * (1.0 - p.recarga / Num.CACA_RECARGA)
-		draw_rect(ret, LARANJA if tem else Color(1, 1, 1, 0.12))
-	var alto := v.altura_chao()
-	var tm := "recarregando" if p.recarga > 0.0 else "mísseis"
-	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), "%s · %d m%s" % [tm, roundi(alto), " · cruzeiro" if v.cruzeiro > 0.5 else ""], 14, Color(1, 1, 1, 0.75))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 16.0), botoes_maquina(p), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
-
-
-## As armas do cerco (doc §61): o canhão (a barra enche até o próximo tiro) e os seis morteiros, que só saem
-## ancorado.
-func _cerco(p: Pilotagem) -> void:
-	var fx := 24.0
-	var fy := size.y - 46.0
-	var cw := 56.0
-	var rc := Rect2(Vector2(fx, fy + 2.0), Vector2(cw, 6.0))
-	draw_rect(rc.grow(1.0), SOMBRA)
-	var pronto := p.canhao_espera <= 0.0
-	var qc := 1.0 - clampf(p.canhao_espera / Num.CERCO_CANHAO_ESPERA, 0.0, 1.0)
-	draw_rect(Rect2(rc.position, Vector2(cw * qc, rc.size.y)), Color(0.95, 0.85, 0.6) if pronto else Color(1, 1, 1, 0.35))
-	_texto(Vector2(fx + cw + 7.0, fy + 10.0), "canhão", 14, Color(1, 1, 1, 0.85 if pronto else 0.6))
-	var mx := fx + cw + 7.0 + _fonte.get_string_size("canhão", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
-	var cheio := Num.CERCO_MORTEIROS
-	var ancorado := p.andador.ancorado()
-	for k in cheio:
-		var ret := Rect2(Vector2(mx + k * 11.0, fy), Vector2(7.0, 10.0))
-		draw_rect(ret.grow(1.0), SOMBRA)
-		var tem := k < p.morteiros
-		if p.recarga_morteiros > 0.0:
-			tem = float(k) < float(cheio) * (1.0 - p.recarga_morteiros / Num.CERCO_MORTEIRO_RECARGA)
-		var c := LARANJA if ancorado else Color(0.75, 0.6, 0.4)
-		draw_rect(ret, c if tem else Color(1, 1, 1, 0.12))
-	var t := "ancorado"
-	if p.recarga_morteiros > 0.0:
-		t = "recarregando"
-	elif not ancorado:
-		t = "ancorando…" if p.andador.ancora > 0.5 else "ancore para os morteiros"
-	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75) if ancorado or p.andador.ancora > 0.5 else Color(1, 0.85, 0.6, 0.8))
-	_calor_metralha(p, Vector2(mx + cheio * 11.0 + 8.0 + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0, fy))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 16.0), botoes_maquina(p), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
 
 
 ## Saltadores grudados no robô: o aviso de que a esquiva os joga longe (doc §12.1).
