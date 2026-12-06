@@ -231,6 +231,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     fileira das cartas, que a G6 refaz), na roda e nos menus.
 - **G2. Ícones nos recursos,** com o saldo por minuto, e a energia como barra de produção contra consumo.
   Avaliação 2.2. Média, M.
+  - **Feito (relatório §101):** os ícones cheios (o metal e a energia iguais aos das cartas), o que entrou no último
+    minuto do lado de cada saldo e a energia em barra com "usa X de Y".
 - **G3. Um trilho de alertas.** Avaliação 2.3. Alta, M.
   - Fixo, com ícone, seta de direção e som próprio por tipo: túnel, muro caindo, coletor atacado, sem energia,
     módulo atacado, vespa. O alerta fica enquanto a causa durar. Com o módulo apanhando, a borda da tela pisca do

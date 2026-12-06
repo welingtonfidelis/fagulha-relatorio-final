@@ -112,6 +112,7 @@ func rodar(jogo: Jogo) -> void:
 	print("TESTE ETAPA 2")
 	await _sucata()
 	await _ordens()
+	_renda()
 	await _energia()
 	await _conserto_drone()
 	await _drone_pousa()
@@ -413,6 +414,27 @@ func _municao() -> void:
 ## A lista de pouso: no começo a ordem é o drone; cada uma se marca pelo que há no jogo, fora de ordem também; a
 ## cumprida fica marcada um pouco antes da próxima; o save leva; o marco 1 acaba com ela; a pausa esconde e mostra.
 ## Os prédios daqui saem no fim (a energia começa do zero).
+## A G2 (doc §101): a renda conta o que entrou, mesmo com um gasto no mesmo passo, e só depois de 10 s de conta.
+func _renda() -> void:
+	var r := Renda.new()
+	var pa := j.partida
+	var m0 := pa.metal
+	pa.metal = maxi(pa.metal, 100)
+	r.amostrar(pa, Renda.PASSO)
+	pa.metal += 30
+	_ok(pa.gastar(20), "a renda: não gastou")
+	r.amostrar(pa, Renda.PASSO)
+	_ok(r.por_minuto("metal") == -1, "a renda mostrou a conta com 4 s")
+	for i in 3:
+		r.amostrar(pa, Renda.PASSO)
+	_ok(r.por_minuto("metal") == 180, "a renda: 30 em 10 s deviam ser 180/min, deu %d" % r.por_minuto("metal"))
+	_ok(r.por_minuto("biomassa") == 0, "a renda: biomassa sem entrada deu %d" % r.por_minuto("biomassa"))
+	r.zerar()
+	_ok(r.por_minuto("metal") == -1, "a renda não zerou")
+	pa.metal = m0
+	print("  renda: 30 de metal entregues com 20 gastos no mesmo passo contaram 180/min")
+
+
 func _ordens() -> void:
 	var o := j.ordens
 	var pt := j.partida

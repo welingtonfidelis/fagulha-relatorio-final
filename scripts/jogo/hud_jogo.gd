@@ -202,10 +202,14 @@ func _proxima(partida: Partida) -> int:
 ## Em cima, à esquerda: o metal (com a reserva de um corpo novo), os coletores e as obras.
 func _esquerda(partida: Partida) -> void:
 	var base: Base = jogo.get("base")
+	var renda: Renda = jogo.get("renda")
 	var y := 40.0
 	var corpo := Montagem.corpo_custo()
 	var abaixo := partida.metal < corpo
-	_texto(Vector2(24, y), "METAL %d" % partida.metal, 26, LARANJA if abaixo else AZUL)
+	# os recursos com o ícone e o que entrou no último minuto (doc §101, a G2)
+	Icones.recurso(self, "metal", Vector2(35.0, y - 9.0), 11.0, Icones.CORES["metal"])
+	var xm := _valor(Vector2(52.0, y), "%d" % partida.metal, 26, LARANJA if abaixo else AZUL)
+	_por_minuto(xm + 10.0, y, renda, "metal")
 	y += 22.0
 	if abaixo:
 		_texto(Vector2(24, y), "abaixo de %d: sem metal para um corpo novo" % corpo, 13, LARANJA)
@@ -214,20 +218,19 @@ func _esquerda(partida: Partida) -> void:
 	if base and base.raspa_ate > 0:
 		y += 20.0
 		_texto(Vector2(24, y), "o módulo raspa sucata até %d (sem extrator)" % base.raspa_ate, 13, LARANJA)
-	y += 24.0
-	var linha := "BIOMASSA %d   DADOS %d" % [partida.biomassa, partida.dados]
+	y += 26.0
+	var x := 24.0
+	var outros := [["biomassa", partida.biomassa], ["dados", partida.dados]]
 	if partida.pesquisa.creditos > 0:
-		linha += "   CRÉDITOS %d" % partida.pesquisa.creditos
-	_texto(Vector2(24, y), linha, 17, Color(0.85, 1.0, 0.7))
+		outros.append(["creditos", partida.pesquisa.creditos])
+	for par: Array in outros:
+		Icones.recurso(self, par[0], Vector2(x + 8.0, y - 6.0), 8.0, Icones.CORES[par[0]])
+		x = _valor(Vector2(x + 21.0, y), "%d" % int(par[1]), 18, Color(0.88, 1.0, 0.78))
+		x = _por_minuto(x + 6.0, y, renda, par[0]) + 22.0
 	if base == null:
 		return
-	y += 22.0
-	var f := base.fator_rede
-	var cor_e := VERDE if f >= 1.0 else (LARANJA if f > 0.0 else VERMELHO)
-	var te := "ENERGIA %d/%d" % [base.energia_prod, base.energia_cons]
-	if f < 1.0:
-		te += " · os prédios param" if f <= 0.0 else " · tudo a %d%%" % roundi(f * 100.0)
-	_texto(Vector2(24, y), te, 16, cor_e)
+	y += 24.0
+	_energia(base, y)
 	if base.tanque_bio >= 1.0:
 		y += 20.0
 		_texto(Vector2(24, y), "digestor: %d no tanque" % floori(base.tanque_bio), 13, Color(0.85, 1.0, 0.7, HudTeste.ALFA_MIN))
@@ -263,6 +266,45 @@ func _esquerda(partida: Partida) -> void:
 		y += 21.0
 		_texto(Vector2(24, y), "drone: %d obra%s na fila" % [obras, "" if obras == 1 else "s"], 14, AZUL)
 	_fim_esquerda = y
+
+
+## Um número da coluna da esquerda; devolve onde ele acabou.
+func _valor(p: Vector2, t: String, tam: int, cor: Color) -> float:
+	_texto(p, t, tam, cor)
+	return p.x + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+
+
+## O que entrou no último minuto, do lado do saldo ("+45/min"); nada antes de a conta ter tempo. Devolve onde acabou.
+func _por_minuto(x: float, y: float, renda: Renda, k: String) -> float:
+	var n := renda.por_minuto(k) if renda else -1
+	if n < 0 or (n == 0 and k != "metal"):
+		return x - 6.0
+	var t := "+%d/min" % n
+	_texto(Vector2(x, y), t, HudTeste.TEXTO_MIN, Color(1, 1, 1, HudTeste.ALFA_MIN) if n > 0 else Color(LARANJA, 0.9))
+	return x + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, HudTeste.TEXTO_MIN).x
+
+
+## A energia em barra (doc §101): o claro é o que os painéis e geradores dão, o cheio é o que os prédios usam; o que
+## passa da produção sai em vermelho, e aí tudo anda mais devagar.
+func _energia(base: Base, y: float) -> void:
+	var f := base.fator_rede
+	var cor_e := VERDE if f >= 1.0 else (LARANJA if f > 0.0 else VERMELHO)
+	var prod := base.energia_prod
+	var cons := base.energia_cons
+	Icones.recurso(self, "energia", Vector2(32.0, y - 6.0), 9.0, cor_e)
+	var w := 150.0
+	var escala := float(maxi(1, maxi(prod, cons)))
+	var r := Rect2(44.0, y - 12.0, w, 11.0)
+	draw_rect(r, Color(0, 0, 0, 0.5))
+	draw_rect(Rect2(r.position, Vector2(w * prod / escala, r.size.y)), Color(VERDE, 0.22))
+	draw_rect(Rect2(r.position, Vector2(w * mini(cons, prod) / escala, r.size.y)), Color(cor_e, 0.9))
+	if cons > prod:
+		draw_rect(Rect2(r.position + Vector2(w * prod / escala, 0.0), Vector2(w * (cons - prod) / escala, r.size.y)), Color(VERMELHO, 0.9))
+	draw_rect(r, Color(1, 1, 1, 0.45), false, 1.0)
+	var te := "usa %d de %d" % [cons, prod]
+	if f < 1.0:
+		te += " · os prédios param" if f <= 0.0 else " · tudo a %d%%" % roundi(f * 100.0)
+	_texto(Vector2(r.end.x + 10.0, y), te, HudTeste.TEXTO_MIN, cor_e)
 
 
 ## Em cima, à direita: a vida do módulo.

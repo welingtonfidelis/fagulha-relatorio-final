@@ -861,6 +861,7 @@ func consertar_tudo() -> int:
 	for p: Predio in lista:
 		var g := p.consertar_com(partida.metal)
 		partida.metal -= g
+		partida.gasto["metal"] += g
 		gasto += g
 	return gasto
 

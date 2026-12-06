@@ -66,6 +66,43 @@ const TRACOS := {
 }
 
 
+## As cores dos recursos (doc §101, a G2): o metal no azul das cartas do drone.
+const CORES := {
+	"metal": Color(0.55, 0.75, 0.95), "biomassa": Color(0.6, 0.95, 0.45), "dados": Color(0.78, 0.8, 1.0),
+	"creditos": Color(1.0, 0.85, 0.4),
+}
+
+
+## Um recurso em ícone cheio, de raio `r` (doc §101): o hexágono do metal (o mesmo das cartas), a gota da biomassa,
+## o disco dos dados, a estrela dos créditos e o raio da energia.
+static func recurso(c: CanvasItem, nome: String, centro: Vector2, r: float, cor: Color) -> void:
+	var pts := PackedVector2Array()
+	match nome:
+		"metal":
+			for i in 6:
+				var a := TAU * i / 6.0 + PI / 6.0
+				pts.append(centro + Vector2(cos(a), sin(a)) * r)
+		"biomassa":
+			pts.append(centro + Vector2(0.0, -r))
+			for i in 9:
+				var a := deg_to_rad(-30.0 + 240.0 * i / 8.0)
+				pts.append(centro + Vector2(0.0, r * 0.3) + Vector2(cos(a), sin(a)) * r * 0.68)
+		"dados":
+			c.draw_circle(centro, r * 0.92, cor)
+			c.draw_circle(centro, r * 0.3, Color(0, 0, 0, 0.7))
+			c.draw_arc(centro, r * 0.62, -2.4, -1.2, 8, Color(1, 1, 1, 0.55), maxf(1.0, r * 0.14))
+			return
+		"creditos":
+			for i in 10:
+				var a := -PI * 0.5 + PI * i / 5.0
+				pts.append(centro + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
+		"energia":
+			pts = PackedVector2Array([centro + Vector2(0.25, -1.0) * r, centro + Vector2(-0.55, 0.15) * r,
+				centro + Vector2(-0.05, 0.15) * r, centro + Vector2(-0.3, 1.0) * r, centro + Vector2(0.55, -0.2) * r,
+				centro + Vector2(0.05, -0.2) * r])
+	Desenho2D.poligono(c, pts, cor)
+
+
 static func desenhar(c: CanvasItem, nome: String, centro: Vector2, escala := 1.0, cor := Color.WHITE, traco := 1.6) -> void:
 	for linha: Array in TRACOS.get(nome, TRACOS["peca"]):
 		var pts := PackedVector2Array()

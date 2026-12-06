@@ -121,6 +121,7 @@ pede resposta está na §24.
 98. A F2 e a F3: as dicas da primeira vez e as espécies que se apresentam
 99. A F4: os botões só do aparelho em uso
 100. A G1: o texto da tela maior e mais forte
+101. A G2: os ícones nos recursos, o que entra por minuto e a energia em barra
 
 ---
 
@@ -7256,3 +7257,27 @@ D1."
 - **O `--teste-inicio`, o `--teste-etapa2`, o `--teste-jogo` e o `--teste-robo`** passaram no Mac.
 - **As fotos do `--foto-etapa2`** (a visão do drone com a caixa do poste, o escâner, a roda, a antena, a Forja)
   mostram tudo legível em 1600×900, sem textos se cobrindo.
+
+## 101. A G2: os ícones nos recursos, o que entra por minuto e a energia em barra (2026-12-06)
+
+O plano: "Ícones nos recursos, com o saldo por minuto, e a energia como barra de produção contra consumo."
+
+- **Os ícones** (`Icones.recurso`, cheios, com as cores em `Icones.CORES`): o hexágono azul do metal (o mesmo das
+  cartas do drone), a gota verde da biomassa, o disco dos dados, a estrela dourada dos créditos e o raio da
+  energia (o mesmo das cartas). As palavras "METAL", "BIOMASSA", "DADOS" e "CRÉDITOS" saíram do alto da esquerda;
+  o terminal e as cartas seguem com os nomes.
+- **O que entra por minuto** (`Renda`, em `scripts/jogo/renda.gd`): do lado de cada saldo, "+45/min", o que entrou
+  no último minuto de jogo. A conta é de entrada, não de saldo: a `Partida` agora conta o que gasta
+  (`Partida.gasto`, fora do save), e a renda soma o gasto de volta, assim uma obra paga no mesmo instante em que
+  um coletor entrega não apaga a entrega. A conta aparece depois de 10 s de jogo, anda de 2 em 2 s e recomeça na
+  volta de um retrato. O metal mostra "+0/min" em laranja quando nada entra; a biomassa e os dados, sem entrada,
+  não mostram nada.
+- **A energia em barra:** o claro é o que os painéis e geradores dão, o cheio é o que os prédios usam, e o que passa
+  da produção sai em vermelho. Do lado, "usa 36 de 66" e, com a rede curta, "tudo a 77%" ou "os prédios param".
+
+### 101.1 Os testes
+
+- **O `--teste-etapa2`:** 30 de metal entregues com 20 gastos no mesmo passo contam 180/min (30 em 10 s); sem
+  entrada, a biomassa fica em 0; antes de 10 s e depois de zerar, a conta não aparece.
+- **O `--teste-jogo`** passou com a conta ligada nos cinco ciclos; as fotos do `--foto-etapa2` mostram os ícones e
+  a barra.

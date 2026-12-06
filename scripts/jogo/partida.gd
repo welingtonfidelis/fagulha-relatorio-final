@@ -25,6 +25,7 @@ var ciclo := 0  # quantas hordas já vieram (a próxima é a `ciclo`)
 var metal := Num.METAL_INICIAL
 var biomassa := 0
 var dados := 0
+var gasto := {"metal": 0, "biomassa": 0, "dados": 0}  # o que já se gastou, para a `Renda` (doc §101); fora do save
 var estagio := 1
 var ciclo_estagio := 0  # o ciclo em que o estágio atual começou
 var pesquisa := Pesquisa.new()
@@ -98,6 +99,7 @@ func gastar(custo: int) -> bool:
 	if metal < custo:
 		return false
 	metal -= custo
+	gasto["metal"] += custo
 	return true
 
 
@@ -107,6 +109,8 @@ func pagar(custo_metal: int, custo_bio: int) -> bool:
 		return false
 	metal -= custo_metal
 	biomassa -= custo_bio
+	gasto["metal"] += custo_metal
+	gasto["biomassa"] += custo_bio
 	return true
 
 
@@ -134,7 +138,9 @@ func transmitir(qual: String) -> String:
 	var falta := pesquisa.falta_marco(dados, tem) if qual == "marco" else pesquisa.falta_relatorio(dados, tem)
 	if falta != "":
 		return falta
-	dados -= int(pesquisa.proximo_marco()["dados"]) if qual == "marco" else pesquisa.custo_relatorio()
+	var custo := int(pesquisa.proximo_marco()["dados"]) if qual == "marco" else pesquisa.custo_relatorio()
+	dados -= custo
+	gasto["dados"] += custo
 	pesquisa.comecar(qual)
 	return ""
 
