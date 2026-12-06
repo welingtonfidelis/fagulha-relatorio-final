@@ -115,6 +115,7 @@ pede resposta está na §24.
 92. A C8: a arma nova fora da roda
 93. A C9: o planeta volta a ser sorteado
 94. O D2: a pausa útil
+95. A E1: o calor e o som contínuo da metralhadora das máquinas
 
 ---
 
@@ -6931,3 +6932,59 @@ O segundo do bloco D do plano: "o objetivo atual, o último salvamento e o mapa 
   o "Tudo pronto" só aparece com tudo feito (e aparece, pondo as réguas no pedido e a antena ligada), o mapa dos
   botões com o drone, o tiro e a pausa, e que nenhuma linha passa da coluna em nenhum dos dois aparelhos.
 - **A foto `etapa2_pausa`** (no `--foto-etapa2`).
+
+
+## 95. A E1: o calor e o som contínuo da metralhadora das máquinas (2026-12-06)
+
+O primeiro do bloco E do plano. Junta dois pedidos da §53.4:
+
+- **o calor:** "coloca um marcador de calor nessa arma como temos na rajada do robo, mas com um limite de
+  temperatura maior";
+- **o som:** "uma arma desse tipo com tiro continuo deveria fazer som continuo tambem".
+
+O game designer viu um terceiro motivo: com 28 de dano por segundo, 70 m de alcance e nenhum limite, o andador
+apagava o robô, que é o herói do jogo.
+
+### 95.1 O calor
+
+- **A metralhadora do andador e a do cerco esquentam:** 8 s de fogo seguido, de fria a fervendo. A rajada do robô
+  ferve em uns 3 s.
+- **Fervendo, ela para:** os canos param de girar e a tela pisca "fervendo: solte para esfriar". Volta a atirar
+  quando o calor cai a 20%, uns 2,4 s depois.
+- **Esfria sozinha** 0,3 s depois da última bala: de cheia a fria em 3 s.
+- **A arma leve do leve não esquenta:** é fraca e de um cano só.
+- **Na tela da máquina,** uma barra ao lado dos foguetes (no cerco, dos morteiros). Vai do creme ao laranja e ao
+  vermelho.
+- **A torre do andador gira mais devagar:** 1,8 rad/s, eram 2,4. É a outra metade da proposta. A do cerco segue em
+  1,4 e a do leve em 4,5.
+- **Os números** (`Num.METRALHA_CALOR`, `_ESFRIA`, `_VOLTA`, `_PAUSA` e `ANDADOR_TORRE_GIRO`) são para acertar
+  jogando.
+
+### 95.2 O som contínuo
+
+- **Três sons novos** em `tools/sons_bloco_e.py`, que usa as ferramentas da `sons_etapa4.py`:
+  - **o começo** (`metralha_gira`): o trinco do gatilho, o assobio subindo e o tambor acelerando. Toca quando os
+    canos começam a girar.
+  - **o miolo,** um laço de 1 s com os tiros na cadência de cada máquina, o giro dos canos e o eco que dá a volta:
+    14 por segundo no andador (`metralha_loop`), 7 e mais grave no cerco (`metralha_cerco_loop`), 9 e mais seco no
+    leve (`metralha_leve_loop`).
+  - **a cauda** (`metralha_cauda`): o último eco e os canos parando. Toca ao soltar o gatilho, ao ferver e ao sair
+    da máquina atirando.
+- **Fervendo** toca também `metralha_ferve`: o trinco da trava, o chiado e o metal estalando.
+- **Cada bala não toca mais o estampido solto** (`metralha_1` a `_3`), que segue nas torres da base.
+- **No cerco e no leve,** o começo e a cauda são os mesmos, com o tom mudado.
+
+### 95.3 Os testes
+
+- **O `--teste-andador`** confere, depois dos 4 s de fogo do teste da metralhadora:
+  - o calor pelas balas dadas (0,46, esperado 0,46 a 0,50);
+  - que com o calor em 95% ela ferve, o laço para e nenhuma bala sai fervendo;
+  - que solta ela esfria e volta a atirar (2,3 s de jogo depois de ferver), com o laço tocando;
+  - que o laço para ao soltar o gatilho;
+  - que a arma leve não esquenta.
+- **Mac:** ANDADOR e VEICULOS OK. A torre mais lenta entrou depois dessa rodada e vai na próxima.
+
+### 95.4 Falta
+
+- **Ouvir** o começo, o miolo e a cauda nas três máquinas, e o chiado de fervendo.
+- **Jogar** com o limite de 8 s e a torre a 1,8 rad/s.

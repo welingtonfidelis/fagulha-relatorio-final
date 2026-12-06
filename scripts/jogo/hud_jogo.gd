@@ -350,7 +350,22 @@ func _andador() -> void:
 		draw_rect(ret, LARANJA if tem else Color(1, 1, 1, 0.12))
 	var t := "recarregando" if p.recarga > 0.0 else "foguetes"
 	_texto(Vector2(fx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75))
+	_calor_metralha(p, Vector2(fx + cheio * 11.0 + 8.0 + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0, fy))
 	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes_maquina(p), 14, Color(1, 1, 1, 0.75))
+
+
+## O calor da metralhadora (doc §95), na linha das armas: a barra vai do creme ao laranja e ao vermelho; fervendo,
+## pisca e diz para soltar.
+func _calor_metralha(p: Pilotagem, em: Vector2) -> void:
+	var w := 70.0
+	var r := Rect2(em + Vector2(0, 2.0), Vector2(w, 6.0))
+	draw_rect(r.grow(1.0), SOMBRA)
+	var cor := Color(0.95, 0.85, 0.6).lerp(LARANJA, smoothstep(0.45, 0.75, p.calor)).lerp(VERMELHO, smoothstep(0.82, 0.98, p.calor))
+	if p.fervendo:
+		cor = VERMELHO if fmod(_t, 0.4) < 0.2 else VERMELHO.darkened(0.45)
+	draw_rect(Rect2(r.position, Vector2(w * p.calor, r.size.y)), cor)
+	var t := "fervendo: solte para esfriar" if p.fervendo else "calor"
+	_texto(em + Vector2(w + 7.0, 10.0), t, 14, Color(1, 0.6, 0.5, 0.9) if p.fervendo else Color(1, 1, 1, 0.6))
 
 
 ## Os botões da máquina pilotada (doc §50, §61, §69, §80): na linha de baixo da tela e no mapa da pausa (doc §94).
@@ -455,6 +470,7 @@ func _cerco(p: Pilotagem) -> void:
 	elif not ancorado:
 		t = "ancorando…" if p.andador.ancora > 0.5 else "ancore para os morteiros"
 	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75) if ancorado or p.andador.ancora > 0.5 else Color(1, 0.85, 0.6, 0.8))
+	_calor_metralha(p, Vector2(mx + cheio * 11.0 + 8.0 + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0, fy))
 	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes_maquina(p), 14, Color(1, 1, 1, 0.75))
 
 

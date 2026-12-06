@@ -358,7 +358,14 @@ const ANDADOR_REPOE_APOS := 2.0  # s sem soltar foguete para as caixas pela meta
 const ANDADOR_REPOE := 0.5  # s por foguete, enchendo aos poucos (as 12 em 6 s, como a recarga das vazias)
 const ANDADOR_PISAO_RAIO := 1.1
 const ANDADOR_PISAO_DANO := 40.0  # o couraçado tem 40
-const ANDADOR_TORRE_GIRO := 2.4  # rad/s: a torre segue a mira
+const ANDADOR_TORRE_GIRO := 1.8  # rad/s: a torre segue a mira (era 2,4; mais devagar na E1, doc §95: o robô é o herói)
+## O calor da metralhadora do andador e do cerco (doc §95, a E1; o pedido da §53.4, "com um limite de temperatura
+## maior"): a rajada do robô ferve em uns 3 s de gatilho; esta, em 8. Fervendo, ela para até esfriar até
+## METRALHA_VOLTA (uns 2,4 s). A arma leve do leve não esquenta: é fraca e de um cano só.
+const METRALHA_CALOR := 8.0  # s de fogo seguido, de fria a fervendo
+const METRALHA_ESFRIA := 3.0  # s de fervendo a fria, sem atirar
+const METRALHA_VOLTA := 0.2  # fervendo, volta a atirar abaixo disto
+const METRALHA_PAUSA := 0.3  # s depois do último tiro até começar a esfriar
 ## O cerco (doc §57, §61): mais vida e mais lento para mirar. O canhão atira devagar e forte, de longe, em qualquer
 ## hora; os morteiros sobem em arco e só ancorado.
 const CERCO_VIDA := 1200.0

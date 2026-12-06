@@ -120,6 +120,13 @@ var _rota := PackedVector3Array()  # o caminho até a porta, no espaço do andad
 var _rota_m := 0.0  # o comprimento dele
 var _camera_longe := false
 var _gira := 0.0  # 0 a 1: a metralhadora pegando velocidade
+## O calor da metralhadora (doc §95): 0 a 1. Cheia, ferve e para até esfriar (`Num.METRALHA_*`).
+var calor := 0.0
+var fervendo := false
+var fervidas := 0  # testes: as vezes que ferveu
+var _sem_bala := 0.0  # s desde a última bala
+var _fogo := false  # neste quadro a metralhadora atira (o laço do som toca)
+var _som_fogo: AudioStreamPlayer3D  # o miolo do som contínuo (doc §95)
 var _espera_bala := 0.0
 var _cano := 0
 var _caixa := 0
@@ -403,6 +410,7 @@ func _physics_process(delta: float) -> void:
 		_rumo = rotate_toward(_rumo, 0.0, _torre_giro * delta)
 		_pitch = move_toward(_pitch, 0.0, delta)
 		andador.mirar(_rumo, _pitch)
+	_esfriar_metralha(delta)
 	canhao_espera = maxf(0.0, canhao_espera - delta)
 	_pancada(delta)
 	_potencia(delta)
@@ -672,18 +680,59 @@ func _mirar(delta: float) -> void:
 
 
 ## A metralhadora, no R2 / clique nas três (doc §70): no andador as duas; no cerco a uma só do lado da torre (doc
-## §67; o canhão foi para o L2); no leve a arma do teto.
+## §67; o canhão foi para o L2); no leve a arma do teto. No andador e no cerco ela esquenta e, fervendo, para até
+## esfriar (doc §95). O som é contínuo: o começo com os canos girando, o miolo em laço e a cauda ao soltar.
 func _metralha(delta: float) -> void:
 	var quer := auto_metralha if auto else Input.is_action_pressed("atirar")  # o R2 nas três (doc §70)
+	if fervendo:
+		quer = false
+	if quer and _gira <= 0.0 and tipo != "leve":
+		var s := Som.toque3d(self, "metralha_gira", andador.ponta(0), -4.0, 12.0, 120.0)
+		if s:
+			s.pitch_scale = 0.85 if tipo == "cerco" else 1.0
 	_gira = move_toward(_gira, 1.0 if quer else 0.0, delta / (Num.LEVE_GIRA if tipo == "leve" else Num.ANDADOR_GIRA))
 	andador.girar_canos(30.0 if quer else 0.0, delta)
 	_espera_bala -= delta
 	if not quer or _gira < 1.0:
 		_espera_bala = maxf(_espera_bala, 0.0)
 		return
+	_fogo = true
+	_sem_bala = 0.0
+	if tipo != "leve":
+		calor = minf(1.0, calor + delta / Num.METRALHA_CALOR)
+		if calor >= 1.0:
+			fervendo = true
+			fervidas += 1
+			Som.toque3d(self, "metralha_ferve", andador.ponta(0), -2.0, 10.0, 90.0)
 	while _espera_bala <= 0.0:
 		_bala()
 		_espera_bala += 1.0 / {"cerco": Num.CERCO_CADENCIA, "leve": Num.LEVE_CADENCIA}.get(tipo, Num.ANDADOR_CADENCIA)
+
+
+## Depois de cada quadro: a metralhadora esfria parada, e o som contínuo liga ou solta a cauda (doc §95).
+func _esfriar_metralha(delta: float) -> void:
+	_sem_bala += delta
+	if _sem_bala >= Num.METRALHA_PAUSA:
+		calor = maxf(0.0, calor - delta / Num.METRALHA_ESFRIA)
+		if fervendo and calor <= Num.METRALHA_VOLTA:
+			fervendo = false
+	var toca := _fogo and not destruido
+	_fogo = false
+	if toca and (_som_fogo == null or not _som_fogo.playing):
+		if _som_fogo == null:
+			_som_fogo = AudioStreamPlayer3D.new()
+			_som_fogo.stream = Som.laco_stream({"cerco": "metralha_cerco_loop", "leve": "metralha_leve_loop"}.get(tipo, "metralha_loop"))
+			_som_fogo.bus = Preferencias.bus_de("metralha_loop")
+			_som_fogo.unit_size = 16.0
+			_som_fogo.max_distance = 180.0
+			_som_fogo.volume_db = -3.0 if tipo == "leve" else 0.0
+			andador.casco.add_child(_som_fogo)
+		_som_fogo.play()
+	elif not toca and _som_fogo != null and _som_fogo.playing:
+		_som_fogo.stop()
+		var s := Som.toque3d(self, "metralha_cauda", andador.casco.global_position, -3.0, 14.0, 160.0)
+		if s:
+			s.pitch_scale = {"cerco": 0.85, "leve": 1.3}.get(tipo, 1.0)
 
 
 ## Uma bala de um dos canos (eles se revezam): vai da boca para a mira (ou reto pelo cano, se a mira está fora do
@@ -718,8 +767,7 @@ func _bala() -> void:
 		get_tree().call_group("maquinas", "levar_tiro", fim, Num.ANDADOR_DANO, 0.0)  # o ninho (doc §66)
 	SonsJogo.acerto(self, r, de)  # na carne: a gosma sai de dentro dela (doc §49)
 	_capsula(k)
-	Som.toque3d(self, Som.variacao("metralha", 3), de, -2.0, 16.0, 180.0)
-	balas += 1
+	balas += 1  # (o som é o laço contínuo, doc §95; o estampido solto ficou para as torres)
 	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.05)
 
 

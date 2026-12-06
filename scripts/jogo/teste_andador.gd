@@ -481,6 +481,7 @@ func _pilotagem() -> void:
 	_ok(pl.mortos_bala > 0, "a metralhadora não matou nenhum inseto")
 	_ok(_capsulas() > capsulas0, "a metralhadora não soltou cápsulas")
 	_ok(absf(wrapf(pl._rumo - an.torre.rotation.y, -PI, PI)) < 0.01, "a torre não segue a mira")
+	await _calor_da_metralha(pl, an.global_position + fr * 24.0)
 	# os foguetes num bando mais longe
 	sim.soltar(20, _no_chao(an.global_position + fr * 32.0), 3.0, 0)
 	pl.auto_foguete = true
@@ -849,6 +850,7 @@ func _pilotagem_leve() -> void:
 	_ok(pl.balas > esperadas * 0.75 and pl.balas < esperadas * 1.25, "a arma leve deu %d balas em 2,5 s (esperadas %.0f)" % [pl.balas, esperadas])
 	_ok(pl.mortos_bala > 0, "a arma leve não matou nenhum inseto")
 	_ok(_capsulas() > capsulas0, "a arma leve não soltou cápsulas")
+	_ok(pl.calor == 0.0 and not pl.fervendo, "a arma leve esquentou (%.2f): só a metralhadora do andador e do cerco esquenta" % pl.calor)
 	# a arma do teto gira os 360° (doc §70): mirando para trás, ela vira até as costas, sem virar o leve
 	sim.limpar()
 	var rumo0 := an.global_rotation.y
@@ -1579,3 +1581,36 @@ func _folha() -> void:
 func _esperar(quadros: int) -> void:
 	for i in quadros:
 		await get_tree().process_frame
+
+
+## O calor da metralhadora (doc §95, a E1): os ~3,6 s de fogo do teste esquentaram uns 45%; perto do fim, ferve,
+## para de atirar e o som contínuo para; solta, esfria até voltar em uns 2,4 s e atira de novo.
+func _calor_da_metralha(pl: Pilotagem, alvo: Vector3) -> void:
+	var esperado := pl.balas / Num.ANDADOR_CADENCIA / Num.METRALHA_CALOR  # pelo tempo de fogo de verdade
+	print("    calor depois de 4 s de fogo: %.2f (esperado %.2f)" % [pl.calor, esperado])
+	_ok(absf(pl.calor - esperado) < 0.06, "4 s de fogo esquentaram %.2f (esperado %.2f)" % [pl.calor, esperado])
+	_ok(not pl.fervendo, "ferveu com 4 s de fogo (o limite é %.0f s)" % Num.METRALHA_CALOR)
+	pl.calor = 0.95
+	var fervidas := pl.fervidas
+	pl.auto_metralha = true
+	await _mirando(0.8, alvo)
+	var balas := pl.balas
+	_ok(pl.fervendo and pl.fervidas == fervidas + 1, "com o calor em 95%%, 0,8 s de fogo não ferveu (%.2f)" % pl.calor)
+	_ok(pl._som_fogo != null and not pl._som_fogo.playing, "fervendo, o som contínuo seguiu tocando")
+	await _mirando(1.0, alvo)
+	_ok(pl.balas == balas, "fervendo, a metralhadora atirou (%d balas)" % (pl.balas - balas))
+	pl.auto_metralha = false
+	var quadros := 0  # (os ~0,7 s de fervendo acima já esfriaram um pouco)
+	while pl.fervendo and quadros < 6 * Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		quadros += 1
+	var esfriou := 1.0 + float(quadros) / Engine.physics_ticks_per_second * Engine.time_scale
+	print("    esfriou em %.1f s de jogo (esperado %.1f)" % [esfriou, Num.METRALHA_PAUSA + (1.0 - Num.METRALHA_VOLTA) * Num.METRALHA_ESFRIA])
+	_ok(not pl.fervendo and esfriou < 3.5, "solta, a metralhadora não esfriou a tempo (%.2f em %.1f s)" % [pl.calor, esfriou])
+	pl.auto_metralha = true
+	await _mirando(0.8, alvo)
+	pl.auto_metralha = false
+	_ok(pl.balas > balas and pl._som_fogo.playing, "esfriada, a metralhadora não voltou a atirar")
+	await _mirando(0.2, alvo)
+	_ok(not pl._som_fogo.playing, "solto o gatilho, o som contínuo seguiu tocando")
+	print("    esfriada, voltou a atirar: %d balas em 0,8 s (calor %.2f)" % [pl.balas - balas, pl.calor])

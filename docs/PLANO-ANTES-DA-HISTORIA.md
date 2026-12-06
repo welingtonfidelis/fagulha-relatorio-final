@@ -157,6 +157,10 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     o robô, que o pilar 1 diz ser o herói. A proposta: uns 8 s de fogo e 3 s para esfriar, e uma torre que gira
     devagar.
   - O som em três partes: o começo (os canos girando), o miolo em laço e a cauda ao soltar.
+  - **Feito (relatório §95):** a metralhadora do andador e a do cerco fervem em 8 s de fogo e voltam em uns 2,4 s,
+    com a barra na tela da máquina; a torre do andador gira a 1,8 rad/s (era 2,4). O som é contínuo nas três
+    máquinas: o começo, o laço na cadência de cada uma e a cauda, e um chiado ao ferver (`tools/sons_bloco_e.py`).
+    Falta ele ouvir e jogar.
 - **E2. Explosões maiores, na mesma proporção.** Pedido §53.4 e avaliação 4.2. Média, P a M.
   - Todos os raios ×1,5 para começar. O game designer acrescenta que, nas fotos, o estouro aparece pouco por
     contraste e duração: um clarão de 2 quadros, uma fumaça escura que fica 2 a 3 s, o anel de poeira e o tremor
