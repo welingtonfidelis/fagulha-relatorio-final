@@ -207,6 +207,9 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     6. Escanear e estudar um lugar.
   - Cada passo se marca sozinho, dá para dispensar, e some no primeiro marco. Depois fica o objetivo atual: as três
     réguas do marco.
+  - **Feito (relatório §97):** as seis ordens no alto à direita, com os botões; cada uma se marca sozinha (fora de
+    ordem também) com um ✓ e um toque; depois da lista (ou do marco 1), o próximo marco com as réguas. A pausa
+    esconde e mostra; o save leva. Falta ele jogar o começo.
 - **F2. Dicas na primeira vez,** uma frase por save. Avaliação 7.2. Média, P.
   - No primeiro prédio sem energia, na primeira morte ("um corpo novo custa 50 de metal"), na primeira carcaça e no
     primeiro couraçado ("atire nas costas").
@@ -348,7 +351,7 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
 4. **Os blocos C, D e E:** bugs, ajustes, save e os números. **O bloco C está feito (relatório §83 e §87 a §90),
    o C8 e o C9 vieram depois, a pedido (§92 e §93), e o bloco D também (§91, o menu de ajustes; §94, a pausa útil).
    O bloco E está feito (§95 e §96); falta ele jogar e ouvir.**
-5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate.
+5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate. **A F1 está feita (§97).**
 6. **Os blocos I e J:** o som e o mundo.
 7. **O bloco K** (ele concordou com os cinco; a K6 veio depois) e a H9 (a tropa e o robô com o tom do jogo, e o voo
    do robô).

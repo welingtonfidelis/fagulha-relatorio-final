@@ -155,6 +155,9 @@ func abrir() -> void:
 	if ativa:
 		return
 	ativa = true
+	var ordens: OrdensNave = jogo.get("ordens")
+	if ordens:
+		ordens.abriu_drone = true  # a primeira ordem da nave (doc §97)
 	var robo: Node3D = jogo.get("armadura")
 	foco = robo.global_position
 	foco.y = base.altura(foco.x, foco.z)

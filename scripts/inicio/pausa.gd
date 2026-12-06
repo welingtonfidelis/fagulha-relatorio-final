@@ -1,7 +1,7 @@
 class_name Pausa
 extends CanvasLayer
-## A pausa (doc §30.1): Options no controle, Esc no teclado. Voltar ao jogo, os ajustes (doc §91), voltar à órbita
-## (o menu) ou sair.
+## A pausa (doc §30.1): Options no controle, Esc no teclado. Voltar ao jogo, os ajustes (doc §91), esconder ou mostrar
+## as ordens da nave (doc §97), voltar à órbita (o menu) ou sair.
 ## Mostra há quanto tempo o jogo gravou (doc §89). Na calma, sair grava antes; fora dela, o save é o da calma e a tela
 ## avisa que sair perde o que veio depois.
 ## À direita (doc §94, a D2): o que fazer agora (a fase e o próximo marco, com o que falta) e os botões de agora (os
@@ -52,7 +52,7 @@ func _ready() -> void:
 	var vao := Control.new()
 	vao.custom_minimum_size = Vector2(0, 18)
 	caixa.add_child(vao)
-	for par in [["Voltar ao jogo", fechar], ["Ajustes", _ajustes], ["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
+	for par in [["Voltar ao jogo", fechar], ["Ajustes", _ajustes], ["Esconder as ordens da nave", _ordens], ["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
 		var b := Estilo.botao(par[0])
 		b.pressed.connect(par[1])
 		caixa.add_child(b)
@@ -86,8 +86,9 @@ func abrir() -> void:
 	_info.text = "%s · %s · horda %d · estágio %d" % [m.nome, m.nome_bioma(), p.ciclo + 1, p.estagio]
 	_aviso.text = _texto_save()
 	_aviso.add_theme_color_override("font_color", Estilo.APAGADO if _na_calma() else Estilo.LARANJA)
-	_botoes[2].text = "Voltar à órbita"
-	_botoes[3].text = "Sair do jogo"
+	_botoes[2].text = Pausa.texto_ordens(jogo.ordens)
+	_botoes[3].text = "Voltar à órbita"
+	_botoes[4].text = "Sair do jogo"
 	_montar_lado()
 	Estilo.encadear(_botoes)
 
@@ -235,8 +236,18 @@ func _na_calma() -> bool:
 	return jogo.partida.fase == Partida.Fase.CALMA or jogo.partida.fase == Partida.Fase.FIM
 
 
+## O canto das ordens da nave (doc §97): esconde e mostra. Escondidas, as ordens seguem se marcando.
+func _ordens() -> void:
+	jogo.ordens.escondida = not jogo.ordens.escondida
+	_botoes[2].text = Pausa.texto_ordens(jogo.ordens)
+
+
+static func texto_ordens(o: OrdensNave) -> String:
+	return "Mostrar as ordens da nave" if o.escondida else "Esconder as ordens da nave"
+
+
 func _orbita() -> void:
-	if not _confirmar("orbita", 2, "Voltar à órbita mesmo assim"):
+	if not _confirmar("orbita", 3, "Voltar à órbita mesmo assim"):
 		return
 	get_tree().paused = false
 	jogo.gravar_agora()
@@ -244,7 +255,7 @@ func _orbita() -> void:
 
 
 func _sair() -> void:
-	if not _confirmar("sair", 3, "Sair mesmo assim"):
+	if not _confirmar("sair", 4, "Sair mesmo assim"):
 		return
 	get_tree().paused = false
 	jogo.gravar_agora()

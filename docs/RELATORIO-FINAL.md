@@ -117,6 +117,7 @@ pede resposta está na §24.
 94. O D2: a pausa útil
 95. A E1: o calor e o som contínuo da metralhadora das máquinas
 96. A E2 a E7: os estouros, o conserto, a torre, a granada, o drone na calma e a conta do marco 1
+97. A F1: a lista de pouso, as ordens da nave
 
 ---
 
@@ -7091,3 +7092,56 @@ pouco também por contraste e duração.
   de estouro pegam mais insetos por tiro; dizer se ficaram fortes demais.
 - **A pistola:** dizer se 8 apertos por corredor pesa (o plano sugere 2 ou 3 de dano).
 - **O ritmo até o marco 1** e a torre com 26 m.
+
+## 97. A F1: a lista de pouso, as ordens da nave (2026-12-06)
+
+O primeiro do bloco F do plano (os primeiros minutos). Antes, o ensino era um aviso de 7 s no pouso: "construa antes
+da primeira sirene: Create/M abre a visão do drone". O game designer propôs ordens da nave, na ficção, uma de cada
+vez no canto da tela e com o botão certo.
+
+### 97.1 As seis ordens
+
+No alto à direita, embaixo da vida do módulo (`OrdensNave`, em `scripts/jogo/ordens_nave.gd`):
+
+1. **Abra a visão do drone** ({drone}: dali se constrói tudo).
+2. **Ponha um extrator numa jazida** (a carta Extrator, sobre os cristais azuis).
+3. **Ligue um painel solar e um poste** (o painel dá energia; o poste leva a rede).
+4. **Erga uma torre e muros** do lado da seta: a tela diz o lado da próxima horda. Valem a torre e 4 muros, ou a
+   torre e um portão.
+5. **Mande o primeiro relatório** (a antena; perto dela, {agir}).
+6. **Estude um lugar** ({scanner} aponta os lugares; perto de um, {agir}).
+
+- **Uma de cada vez:** "ORDENS DA NAVE · 2 de 6", a ordem e, embaixo, o como, com as imagens dos botões do aparelho
+  em uso.
+- **Cada uma se marca sozinha,** pelo que há no jogo, a cada meio segundo: os prédios prontos, os relatórios
+  enviados e os lugares estudados. Fora de ordem também: quem pôs o painel antes do extrator já tem a terceira
+  feita.
+- **A cumprida fica 2,5 s** com um ✓ verde e um toque curto (o `marcar`, mais agudo), e dá lugar à próxima.
+- **A lista some no marco 1,** mesmo pela metade.
+- **Depois dela fica o objetivo atual:** "O PRÓXIMO MARCO · 1 de 4" e as réguas (espécies lidas, relatórios
+  enviados, dados guardados, e a antena enquanto falta), com ✓ no que já está feito e "tudo pronto: mande o marco
+  pela antena" no fim.
+- **Na horda o canto some** (a tela é do combate). Na sirene fica.
+- **A pausa esconde e mostra** o canto: o botão "Esconder as ordens da nave", entre os Ajustes e a órbita.
+  Escondidas, as ordens seguem se marcando.
+- **O save leva** as ordens feitas, se o canto está escondido e se o drone já abriu. Um save antigo, sem elas, marca
+  na hora as que o jogo já cumpre.
+- **O aviso do pouso** agora diz "a nave mandou as ordens: no canto de cima, à direita", sem botão.
+
+### 97.2 Os testes
+
+- **O `--teste-etapa2`** ganhou as ordens, logo depois da sucata:
+  - no pouso a ordem é o drone; abrir o drone cumpre a primeira, que fica marcada até dar lugar à segunda;
+  - o painel e o poste antes do extrator cumprem a terceira e deixam a segunda pendente;
+  - o extrator numa jazida livre cumpre a segunda;
+  - a torre sozinha não basta; com o portão, a quarta se cumpre; o como traz o lado da horda;
+  - o relatório e o lugar fecham a lista, e o canto passa às réguas do marco 1;
+  - o retrato volta igual depois de passar por JSON, e o save leva as ordens;
+  - com o marco 1, a lista acaba mesmo pela metade;
+  - o botão da pausa esconde e mostra.
+- **Mac:** ETAPA2 OK. Rodaram também com as ordens dentro, e OK: jogo, tropa, veículos, robô e início.
+
+### 97.3 Falta
+
+- **Jogar o começo** com as ordens: se elas ajudam ou atrapalham, e se o canto fica bom na vista do robô e na do
+  drone.

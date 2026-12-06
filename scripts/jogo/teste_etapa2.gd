@@ -111,6 +111,7 @@ func rodar(jogo: Jogo) -> void:
 	await _segundos(1.0)
 	print("TESTE ETAPA 2")
 	await _sucata()
+	await _ordens()
 	await _energia()
 	await _conserto_drone()
 	await _drone_pousa()
@@ -405,6 +406,101 @@ func _municao() -> void:
 	pt.metal = metal0
 	Arsenal.granadas = gran0
 	await _segundos(0.6)
+
+
+# ---------------------------------------------------------------- as ordens da nave (doc §97)
+
+## A lista de pouso: no começo a ordem é o drone; cada uma se marca pelo que há no jogo, fora de ordem também; a
+## cumprida fica marcada um pouco antes da próxima; o save leva; o marco 1 acaba com ela; a pausa esconde e mostra.
+## Os prédios daqui saem no fim (a energia começa do zero).
+func _ordens() -> void:
+	var o := j.ordens
+	var pt := j.partida
+	var pq := pt.pesquisa
+	var b := j.base
+	o.restaurar({})
+	o.conferir(b, pt, 0.0)
+	var tipos := []
+	for p in b.predios:
+		if p != b.modulo:
+			tipos.append(p.tipo)
+	_ok(o.feitas.is_empty() and o.atual(pq) == 0 and o.na_tela(pq) == 0, "no pouso a ordem devia ser o drone: feitas %s, prédios %s" % [o.feitas, tipos])
+	j.drone.abrir()
+	await _segundos(0.1)
+	j.drone.fechar()
+	o.conferir(b, pt, 0.0)
+	_ok(o.feitas == [0] and o.na_tela(pq) == 0 and o.atual(pq) == 1, "abrir o drone não cumpriu a primeira ordem: %s" % [o.feitas])
+	o.conferir(b, pt, OrdensNave.MOSTRA_FEITA)
+	_ok(o.na_tela(pq) == 1, "a ordem cumprida não deu lugar à próxima: %d" % o.na_tela(pq))
+	var postos: Array[Predio] = []
+	# fora de ordem: o painel e o poste antes do extrator
+	postos.append(_por("painel", m + Vector2i(-9, 9)))
+	postos.append(_por("poste", m + Vector2i(-13, 9)))
+	o.conferir(b, pt, 0.0)
+	_ok(o.feitas.has(2) and not o.feitas.has(1) and o.atual(pq) == 1 and o.na_tela(pq) == 2,
+		"o painel e o poste não cumpriram a terceira ordem fora de ordem: %s" % [o.feitas])
+	var jz := {}
+	var tam_ex: Vector2i = Num.PREDIOS["extrator"]["tam"]
+	for z in b.jazidas:
+		if b.cabe("extrator", z["cel"], tam_ex) == "":
+			jz = z
+			break
+	_ok(not jz.is_empty(), "nenhuma jazida livre para o extrator")
+	if not jz.is_empty():
+		var ex := b.colocar("extrator", jz["cel"], tam_ex)
+		if ex:
+			ex.avancar(10000.0)
+			postos.append(ex)
+	o.conferir(b, pt, 0.0)
+	_ok(o.feitas.has(1) and o.atual(pq) == 3, "o extrator não cumpriu a segunda ordem: %s" % [o.feitas])
+	# a torre sozinha não basta; com o portão (vale por 4 muros), basta
+	postos.append(_por("torre", m + Vector2i(9, 9)))
+	o.conferir(b, pt, 0.0)
+	_ok(not o.feitas.has(3), "a torre sem muros cumpriu a ordem dos muros")
+	postos.append(_por("portao", m + Vector2i(9, 13)))
+	o.conferir(b, pt, 0.0)
+	_ok(o.feitas.has(3) and o.atual(pq) == 4, "a torre e o portão não cumpriram a quarta ordem: %s" % [o.feitas])
+	_ok(OrdensNave.como(3, pt).contains(pt.nome_lado()), "a ordem dos muros sem o lado da horda: " + OrdensNave.como(3, pt))
+	# o relatório e o lugar (só os números: a antena e o estudo têm os testes deles)
+	var env0 := pq.enviados
+	pq.enviados = 1
+	o.conferir(b, pt, 0.0)
+	pq.enviados = env0
+	_ok(o.feitas.has(4) and o.atual(pq) == 5, "o relatório enviado não cumpriu a quinta ordem: %s" % [o.feitas])
+	var lug0 := pq.lugares.duplicate()
+	pq.lugares.append(0)
+	o.conferir(b, pt, 0.0)
+	pq.lugares.assign(lug0)
+	_ok(o.feitas.size() == OrdensNave.ORDENS.size() and o.atual(pq) == -1 and o.na_tela(pq) == 5, "o lugar estudado não fechou a lista: %s" % [o.feitas])
+	o.conferir(b, pt, OrdensNave.MOSTRA_FEITA)
+	_ok(o.na_tela(pq) == -1, "a lista acabou e o canto ainda mostra a ordem %d" % o.na_tela(pq))
+	var reguas := OrdensNave.reguas(pt)
+	_ok(reguas.size() == 4 and not bool(reguas[0][1]), "depois da lista, o canto devia ter as réguas do marco 1: %s" % [reguas])
+	# o save (o JSON troca os inteiros por reais: a volta tem que aguentar)
+	var o2 := OrdensNave.new()
+	o2.restaurar(JSON.parse_string(JSON.stringify(o.retrato())))
+	_ok(o2.feitas == o.feitas and o2.abriu_drone and not o2.escondida, "o retrato das ordens não voltou igual: %s" % [o2.retrato()])
+	_ok(j._tirar_retrato().has("ordens"), "o save não leva as ordens")
+	# o marco 1 acaba com a lista, mesmo pela metade
+	o.restaurar({"feitas": [0, 1]})
+	var marcos0 := pq.marcos
+	pq.marcos = 1
+	_ok(o.atual(pq) == -1 and o.na_tela(pq) == -1 and not o.conferir(b, pt, 0.0), "depois do marco 1 a lista seguiu")
+	pq.marcos = marcos0
+	# a pausa esconde e mostra o canto
+	j.pausa.abrir()
+	_ok(j.pausa._botoes[2].text == "Esconder as ordens da nave", "a pausa sem o botão das ordens: " + j.pausa._botoes[2].text)
+	j.pausa._botoes[2].pressed.emit()
+	_ok(o.escondida and j.pausa._botoes[2].text == "Mostrar as ordens da nave", "o botão não escondeu as ordens")
+	j.pausa._botoes[2].pressed.emit()
+	_ok(not o.escondida, "o botão não mostrou as ordens de novo")
+	j.pausa.fechar()
+	print("  ordens da nave: o drone, o painel e o poste antes do extrator, a torre e o portão, o relatório e o lugar; o save, o marco 1 e a pausa")
+	for p in postos:
+		if p:
+			b.demolir(p)
+	o.restaurar({})
+	await _segundos(0.5)
 
 
 # ---------------------------------------------------------------- a energia

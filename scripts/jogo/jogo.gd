@@ -73,6 +73,8 @@ var maquinas_compradas := 0  # testes: as máquinas pagas na partida (doc §71)
 var municao_gasta := 0  # testes: o metal que a munição pelo módulo custou
 var repondo_de := "o módulo"  # quem repõe: o módulo ou um posto avançado (doc §72)
 var _municao_t := 0.0
+var ordens := OrdensNave.new()  # a lista de pouso, no canto da tela (doc §97)
+var _ordens_t := 0.0
 var pergunta_conserto := 0.0  # s que faltam da pergunta "mandar o drone consertar?" depois da horda (doc §51)
 var vida := Num.ROBO_VIDA
 var blindagem := 0.0
@@ -401,7 +403,7 @@ func _ready() -> void:
 		if partida.ciclo > 0:
 			hud_jogo.noticia("de volta a %s" % m.nome, "começo da calma depois da horda %d" % partida.ciclo)
 		else:
-			hud_jogo.noticia("o módulo pousou em %s" % m.nome, "construa antes da primeira sirene: {drone} abre a visão do drone".format({"drone": "Create" if Botoes.controle else "M"}))
+			hud_jogo.noticia("o módulo pousou em %s" % m.nome, "a nave mandou as ordens: no canto de cima, à direita")
 	if em_etapas:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		etapa.emit("", 1.0)
@@ -560,6 +562,11 @@ func _process(delta: float) -> void:
 	enxame.presas = presas
 	_vida_do_robo(delta)
 	_repor_municao(delta)
+	_ordens_t -= delta / maxf(Engine.time_scale, 0.01)
+	if _ordens_t <= 0.0:
+		_ordens_t = 0.5
+		if ordens.conferir(base, partida, 0.5) and not ordens.escondida and not _sem_janela:
+			_tocar_ordem()
 	if pergunta_conserto > 0.0:
 		pergunta_conserto -= delta / maxf(Engine.time_scale, 0.01)
 		if base.consertando or base.custo_conserto() <= 0 or drone.ativa:
@@ -645,6 +652,19 @@ func _corpo_novo() -> void:
 	camera.yaw = PI
 	enxame.robo_ativo = true
 	hud_jogo.noticia("corpo novo", "saiu pela porta do módulo")
+
+
+## O toque curto de ordem cumprida (doc §97).
+func _tocar_ordem() -> void:
+	var s := AudioStreamPlayer.new()
+	s.stream = Som.stream("marcar")
+	s.volume_db = -7.0
+	s.pitch_scale = 1.25
+	s.bus = Preferencias.bus_de("marcar")
+	s.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(s)
+	s.play()
+	s.finished.connect(s.queue_free)
 
 
 func _tocar_sirene() -> void:
@@ -784,7 +804,7 @@ func _tirar_retrato() -> Dictionary:
 	for m in maquinas():
 		maqs[m.tipo] = m.retrato()
 	return {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato(),
-		"ninhos": ninhos.retrato(), "tropa": tropa.retrato(), "maquinas": maqs}
+		"ninhos": ninhos.retrato(), "tropa": tropa.retrato(), "maquinas": maqs, "ordens": ordens.retrato()}
 
 
 ## Grava a partida como está agora (doc §89): só na calma e com o save ligado. As obras pela metade voltam a ser
@@ -829,6 +849,7 @@ func _restaurar(r: Dictionary) -> void:
 	base.restaurar(r["base"])
 	tropa.restaurar(r.get("tropa", {}))
 	ninhos.restaurar(r.get("ninhos", []))
+	ordens.restaurar(r.get("ordens", {}))
 	# as máquinas antes da partida: a calma que ela chama tira o retrato de novo, com elas já como eram
 	restaurar_maquinas(r.get("maquinas", {}))
 	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)

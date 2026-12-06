@@ -120,8 +120,9 @@ static func largura(texto: String, fonte: Font, tamanho: int, forcar := -1) -> f
 	return w
 
 
-## Desenha o texto com as imagens a partir de `pos` (a linha de base do texto, como no `draw_string`).
-static func desenhar(tela: CanvasItem, fonte: Font, pos: Vector2, texto: String, tamanho: int, cor: Color, forcar := -1) -> void:
+## Desenha o texto com as imagens a partir de `pos` (a linha de base do texto, como no `draw_string`). Com
+## `contorno` > 0, o texto ganha a borda escura da tela do jogo (legível sobre o chão claro).
+static func desenhar(tela: CanvasItem, fonte: Font, pos: Vector2, texto: String, tamanho: int, cor: Color, forcar := -1, contorno := 0) -> void:
 	var x := pos.x
 	var lado := _lado(tamanho)
 	for p in pedacos(texto, forcar):
@@ -129,5 +130,7 @@ static func desenhar(tela: CanvasItem, fonte: Font, pos: Vector2, texto: String,
 			tela.draw_texture_rect(p, Rect2(x, pos.y - tamanho * 0.36 - lado * 0.5, lado, lado), false, Color(1, 1, 1, cor.a))
 			x += lado + 2.0
 		else:
+			if contorno > 0:
+				tela.draw_string_outline(fonte, Vector2(x, pos.y), String(p), HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho, contorno, Color(0, 0, 0, 0.65 * cor.a))
 			tela.draw_string(fonte, Vector2(x, pos.y), String(p), HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho, cor)
 			x += fonte.get_string_size(String(p), HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x

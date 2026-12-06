@@ -100,7 +100,7 @@ func _draw() -> void:
 		_bussola(partida)
 	_topo(partida, dy)
 	_esquerda(partida)
-	_modulo()
+	_ordens(partida, _modulo())
 	var pilotando := (jogo as Jogo).pilotando()
 	if not no_drone:
 		if pilotando:
@@ -246,10 +246,11 @@ func _esquerda(partida: Partida) -> void:
 
 
 ## Em cima, à direita: a vida do módulo.
-func _modulo() -> void:
+## A vida do módulo, no alto à direita, e quem o conserta. Devolve a altura livre embaixo.
+func _modulo() -> float:
 	var base: Base = jogo.get("base")
 	if base == null:
-		return
+		return 60.0
 	var q := 0.0
 	if is_instance_valid(base.modulo) and not base.modulo.caido:
 		q = clampf(base.modulo.vida / base.modulo.vida_max, 0.0, 1.0)
@@ -270,6 +271,48 @@ func _modulo() -> void:
 	var tropa: Tropa = jogo.get("tropa")
 	if tropa and tropa.mutirao:
 		_texto(Vector2(size.x - 24.0, y), "reparadores consertando a base", 13, AZUL, false, true)
+		y += 17.0
+	return y
+
+
+## As ordens da nave (doc §97, a F1), embaixo do módulo: a ordem da vez, com o botão, e um ✓ verde quando se
+## cumpre. Acabada a lista (ou depois do marco 1), o próximo marco e as réguas dele. Some na horda; a pausa esconde.
+func _ordens(partida: Partida, y: float) -> void:
+	var o: OrdensNave = jogo.get("ordens")
+	if o == null or o.escondida or partida.fase == Partida.Fase.HORDA or partida.fase == Partida.Fase.FIM:
+		return
+	var x := size.x - 24.0
+	var pq := partida.pesquisa
+	var k := o.na_tela(pq)
+	var n := OrdensNave.ORDENS.size()
+	y += 16.0
+	if k >= 0:
+		var feita := o.feitas.has(k)
+		_texto(Vector2(x, y), "ORDENS DA NAVE · %d de %d" % [mini(n, o.feitas.size() + (0 if feita else 1)), n], 12, Color(AZUL, 0.85), false, true)
+		y += 22.0
+		_texto(Vector2(x, y), ("✓ " if feita else "") + String(OrdensNave.ORDENS[k][0]), 18, VERDE if feita else Color(1, 1, 1, 0.95), false, true)
+		if not feita:
+			var como := OrdensNave.como(k, partida)
+			Botoes.desenhar(self, _fonte, Vector2(x - Botoes.largura(como, _fonte, 14), y + 21.0), como, 14, Color(1, 1, 1, 0.8), -1, 4)
+		return
+	var m := pq.proximo_marco()
+	if m.is_empty():
+		return
+	_texto(Vector2(x, y), "O PRÓXIMO MARCO · %d de %d" % [pq.marcos + 1, Num.MARCOS.size()], 12, Color(AZUL, 0.85), false, true)
+	y += 19.0
+	if pq.transmitindo == "marco":
+		_texto(Vector2(x, y), "✓ transmitindo pela antena", 14, VERDE, false, true)
+		return
+	var pronto := true
+	for r: Array in OrdensNave.reguas(partida):
+		var ok := bool(r[1])
+		pronto = pronto and ok
+		if ok and String(r[0]) == "uma antena ligada":
+			continue  # a antena só aparece enquanto falta
+		_texto(Vector2(x, y), ("✓ " if ok else "· ") + String(r[0]), 14, Color(VERDE, 0.9) if ok else Color(1, 1, 1, 0.85), false, true)
+		y += 17.0
+	if pronto and pq.transmitindo == "":
+		_texto(Vector2(x, y + 2.0), "tudo pronto: mande o marco pela antena", 14, LARANJA, false, true)
 
 
 ## Depois da horda, com a base ferida e sem reparador (doc §51): mandar o drone consertar tudo? Some sozinha.
