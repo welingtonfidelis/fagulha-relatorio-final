@@ -110,6 +110,7 @@ pede resposta está na §24.
 87. A C7: a tela parada do pouso
 88. A C5 e a C2: os insetos sem desenho e o polígono inválido
 89. A C6: o save no meio da calma, a cópia anterior e a pausa
+90. A C1: os insetos presos atrás da horda
 
 ---
 
@@ -3533,6 +3534,8 @@ Jogando a build da §51 de novo, ele pediu:
     outros biomas, e se o enxame percebe quem ficou parado e o faz andar de novo.
   - **Visto de novo no alagado e consertado na §62:** lá os ninhos ficavam em ilhas sem caminho seco até a base. No
     gelo, as duas sementes testadas (111 e 222) não prenderam ninguém; o caso do gelo segue aberto.
+  - **Consertado na §90 (a C1):** o enxame agora percebe quem ficou parado e o faz andar de novo (e, preso de
+    vez, cavar e sair adiante); a bússola marca os últimos 5 da horda.
 - **Erro nos logs: polígono inválido** (anotado em 2026-12-05, na §62.4, a pedido: "anota esse erro nos logs que
   citou pra concertar depois com a lista").
   - O log do jogo no PC (`~/.local/share/godot/app_userdata/Fagulha- Relatório Final/logs/`, a partida de
@@ -6639,3 +6642,65 @@ começo de cada calma: sair na calma perdia tudo o que tinha sido feito desde o 
 
 - **Jogar:** sair na calma e voltar pelo Continuar; ver a pausa.
 - **Commit** a pedido dele ("commit e segue"), sem push.
+
+
+## 90. A C1: os insetos presos atrás da horda (2026-12-06)
+
+O último item do bloco C do plano (`docs/PLANO-ANTES-DA-HISTORIA.md`), o pedido da §53.4: no gelo (e depois no
+alagado, §81) uns poucos insetos ficavam parados atrás do resto, e a horda só acabava com o jogador indo atrás
+deles ou com o recuo dos 300 s. Juntei o item do plano com o conserto proposto no diagnóstico da §81.4.
+
+### 90.1 O caso reproduzido
+
+- **O teste novo** `tools/teste_presos.gd` monta um chão plano de 256 m com o módulo no meio e quatro casos.
+- **Antes do conserto, nos três primeiros ninguém chegava ao módulo em 90 s:**
+  - **a baía:** um lago em U aberto para longe do módulo, com 12 corredores dentro. Ficavam os 12 parados a uns
+    5 m da beira, como a §81.4 previa. Quem investe misturava 70% da reta até o módulo com 30% do campo sempre que
+    as 3 células da reta estavam livres: longe da beira, a reta ganhava e ele avançava; a 6 m, a reta fechava e o
+    campo mandava voltar. Ia e voltava sem fim.
+  - **a ilha:** um anel de água sem caminho, com 5 insetos dentro. O campo dava direção zero nas células sem
+    caminho, e eles ficavam parados.
+  - **o caçador com o alvo numa ilha:** sem caminho no campo da caça, ia reto e parava na água.
+- **O quarto caso é a guarda contra o conserto:** um anel de muro em volta do módulo com 80 corredores mordendo.
+  Quem espera a vez atrás dos que mordem não pode ser tomado por preso e cavar por baixo do muro.
+
+### 90.2 O conserto (no C++, versão 2026120604)
+
+- **A reta só puxa quando concorda com o campo** (o produto dos dois acima de 0,2). Na baía, o campo manda voltar
+  e dar a volta, e agora ele vai. Isso sozinho resolveu a baía: os 12 chegam em 24 s sem ninguém cavar.
+- **As células sem caminho apontam para a célula com caminho mais perto.** Vale para o chão fechado (água, pedra)
+  e para os bolsos que o campo não alcança. O campo do mapa de 2 km ficou uns 2% mais caro (114 contra 111,5 ms
+  na build de depuração, numa thread à parte).
+- **O caçador sem caminho até o alvo segue o campo da base.**
+- **Um vigia em cada inseto do chão.** Conta só quem quer andar: quem está mordendo, cercando uma presa, esperando
+  a onda, rondando o ninho ou na fila de um muro (ou do módulo) não conta.
+  - **4 s sem sair de perto (2,5 m):** segue a seta da própria célula, sem misturar com as vizinhas nem com a reta.
+    O plano falava em "ir reto ao alvo", mas a reta bate no mesmo obstáculo; a seta da célula não corta quina e
+    sempre leva a uma célula livre. Se ele estava indo para o arco de espera, fica ali (a onda já espera).
+  - **12 s:** cava e sai adiante, com a terra voando e o som do escavador, mas sem túnel na tela nem aviso. A saída
+    é até 8 células adiante pelo campo, parando antes de qualquer estrutura: não passa por baixo de muro. Sem
+    caminho onde está, a saída é a célula com caminho mais perto, até 80 m.
+- **A tela:** com até 5 insetos restando na horda (e ninguém mais para sair), a bússola marca cada um, com a
+  distância, mesmo longe. O título da horda diz "o mais perto a 140 m, ao nordeste" (ou "o último").
+- **Não fiz** a rede de segurança da §81.4 (o recuo antes dos 300 s com até 3 restando parados): o vigia cobre o
+  caso, e o recuo dos 300 s continua lá.
+
+### 90.3 Os testes e a medida
+
+- **`tools/teste_presos.gd`:** PRESOS OK. A baía em 24 s, a ilha em 34 s (os 5 cavaram), os caçadores na base em
+  18 s, e o muro em volta com 0 cavando e 0 passando.
+- **Mac:** ENXAME, CABE, JOGO, ETAPA2, ESTAGIO3, ESTAGIO4, CACA, POSTO, TROPA, ANDADOR e VEICULOS OK. A bateria do
+  jogo agora diz quantos cavaram: 0 nas 5 hordas, e também 0 rodando a mesma bateria no gelo e no alagado.
+- **O seu save do PC** (alagado, horda 11), rodado no Mac sem jogador a 4×: a horda acaba por morte (131 de 131)
+  aos ~140 s, com a biblioteca nova e com a antiga. Sem o jogador, essa horda não reproduz o caso preso; ela serve
+  para mostrar que nada piorou.
+- **PC:** a `.so` foi refeita lá (md5 d4dcf028…). ESTAGIO4 e JOGO OK na build de teste. A prova de carga com 1.000
+  vivos ficou igual à §88: robô 59 fps (GPU 7,2 ms), drone 43 fps (GPU 8,2 ms), o enxame em 0,6 ms. O pior 1% do
+  robô (38 ms) está na variação da §86.
+- **O PC** está com esta build. O save foi copiado antes (`relatorio.save.antes-c1`), ficou intacto, e o jogo foi
+  reaberto.
+
+### 90.4 Falta
+
+- **Jogar:** uma horda no gelo e no alagado, olhando se alguém fica para trás, e a bússola com os últimos.
+- **Commit e push** a pedido dele ("commit e push"), junto com o push do commit da C6 (ca40fa2).

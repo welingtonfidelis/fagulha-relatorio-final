@@ -26,7 +26,7 @@ const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (vir
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026120603
+const ENXAME_VERSAO := 2026120604
 const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
 const SACODE_DANO := 2.0  # o saltador tem 4 de vida: duas sacudidas matam
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
@@ -386,4 +386,5 @@ func numeros() -> Dictionary:
 		"ms passo": snappedf(sim.ms_passo(), 0.01),
 		"ms desenho": snappedf(sim.ms_desenho(), 0.01),
 		"ms campo": snappedf(sim.ms_campo(), 0.01),
+		"presos que cavaram": sim.fugas() if sim.has_method("fugas") else 0,
 	}

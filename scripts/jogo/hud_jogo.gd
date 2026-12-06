@@ -26,6 +26,8 @@ var _noticias: Array = []  # [título, linha de baixo, tempo que falta]
 var _flash := 0.0
 var _t := 0.0
 var _hordas: Array = []  # [rumo, quantos]: os bandos de insetos em volta do robô, contados de tempos em tempos
+const ULTIMOS := 5  # com até tantos restando na horda (e ninguém mais para sair), a bússola marca cada um (doc §90)
+var _ultimos: Array[Vector3] = []
 var _hordas_t := 0.0
 
 
@@ -144,11 +146,30 @@ func _topo(partida: Partida, dy: float) -> void:
 		Partida.Fase.HORDA:
 			titulo = "HORDA %d · restam %d" % [partida.ciclo + 1, partida.restam()]
 			sub = "pelo %s · %d mortos · %s" % [partida.nome_lado(), partida.horda_mortos, relogio(partida.tempo)]
+			var u := _ultimo_perto()
+			if u != "":
+				sub = "%s · %d mortos · %s" % [u, partida.horda_mortos, relogio(partida.tempo)]
 			cor = VERMELHO
 		Partida.Fase.FIM:
 			return
 	_texto(Vector2(x, 38.0 + dy), titulo, 26, cor, true)
 	_texto(Vector2(x, 62.0 + dy), sub, 15, Color(1, 1, 1, 0.8), true)
+
+
+## Com os últimos da horda marcados: "o mais perto a 140 m, ao nordeste" (visto do robô), ou "".
+func _ultimo_perto() -> String:
+	var j := jogo as Jogo
+	if _ultimos.is_empty() or j.armadura == null or not is_instance_valid(j.armadura):
+		return ""
+	var eu := j.armadura.global_position
+	var melhor := Vector3.ZERO
+	var d := INF
+	for u in _ultimos:
+		var du := Vector2(u.x - eu.x, u.z - eu.z).length()
+		if du < d:
+			d = du
+			melhor = u
+	return "o %s a %d m, ao %s" % ["último" if _ultimos.size() == 1 else "mais perto", roundi(d), j.partida.nome_lado(atan2(melhor.z - eu.z, melhor.x - eu.x))]
 
 
 func _proxima(partida: Partida) -> int:
@@ -583,6 +604,19 @@ func _bussola(partida: Partida) -> void:
 			_seta_da_ponta(cx, ym, signf(off), cor_a)
 		else:
 			_icone_inseto(Vector2(cx + off * escala, ym), 1.2, cor_a)
+	# os últimos da horda (doc §90): com até ULTIMOS restando, cada um ganha marca e distância, por longe que esteja
+	for u: Vector3 in _ultimos:
+		var du := Vector2(u.x - eu.x, u.z - eu.z).length()
+		if du < 15.0:
+			continue
+		var off_u := _rumo_de(u, eu, rumo)
+		var cor_u := Color(LARANJA, 0.6 + 0.4 * sin(_t * TAU))
+		if absf(off_u) > BUSSOLA_MEIA:
+			_seta_da_ponta(cx, ym, signf(off_u), cor_u)
+			continue
+		var pu := Vector2(cx + off_u * escala, ym)
+		_icone_inseto(pu, 0.9, cor_u)
+		_texto(pu + Vector2(10.0, -2.0), "%d m" % roundi(du), 11, Color(1.0, 0.75, 0.5, 0.95))
 	for h: Array in _hordas:
 		var off := wrapf(float(h[0]) - rumo, -PI, PI)
 		var n := int(h[1])
@@ -702,14 +736,18 @@ func _icone_coletor(c: Vector2, cor: Color) -> void:
 
 ## Os bandos em volta do robô: os insetos vivos a até 320 m (menos os que já estão nele, que a tela mostra),
 ## juntados pelo rumo em fatias de 10°. Fatias vizinhas com gente viram um bando só; bandos de menos de 3 ficam
-## de fora.
+## de fora. Com até ULTIMOS restando na horda, guarda também onde está cada um (doc §90).
 func _contar_hordas() -> void:
 	_hordas.clear()
+	_ultimos.clear()
 	var j := jogo as Jogo
 	if j == null or j.enxame == null or j.enxame.sim == null or j.armadura == null or not is_instance_valid(j.armadura):
 		return
 	var eu := j.armadura.global_position
 	var sim = j.enxame.sim
+	if j.partida and j.partida.fase == Partida.Fase.HORDA and int(sim.na_fila()) == 0 and int(sim.vivos()) <= ULTIMOS:
+		for i in sim.perto(eu, 5000.0, ULTIMOS):
+			_ultimos.append(sim.posicao(i))
 	var ids: PackedInt32Array = sim.perto(eu, 320.0, 900)
 	if ids.size() < 3:
 		return

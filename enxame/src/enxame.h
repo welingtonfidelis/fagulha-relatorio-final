@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026120603;
+	static constexpr int VERSAO = 2026120604;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -153,6 +153,7 @@ public:
 	PackedFloat32Array tirar_eventos();
 	PackedFloat32Array tuneis() const;
 	int crias_total() const; // as crias ainda no saco das matrizes vivas
+	int fugas() const { return fugas_; } // quantos presos já cavaram para sair (doc §90, a C1)
 
 	// ---- corpos e desenho ----
 	// O esqueleto de uma espécie (o `esqueletos.json` do `tools/insetos.py`) e o MultiMesh de cada peça dela.
@@ -356,6 +357,17 @@ private:
 	static constexpr float ELITE_VIDA = 2.5f, ELITE_MORDIDA = 1.5f, ELITE_ESC = 1.2f;
 	inline float forca(int i) const { return elite_[i] ? ELITE_MORDIDA : 1.0f; }
 	std::vector<uint8_t> estoura_; // a vespa chegou ao alvo: a thread principal estoura
+	// O vigia dos presos (doc §90, a C1): quem quer andar e não sai do lugar. `vig_x_`/`vig_z_` é onde ele estava
+	// quando andou pela última vez, `vig_t_` há quanto tempo não sai de perto dali; `segue_`, o tempo seguindo a seta
+	// da própria célula; `fuga_`, 1 pedindo para cavar (a thread principal decide) e 2 cavando, embaixo da terra ou
+	// saindo.
+	std::vector<float> vig_x_, vig_z_, vig_t_, segue_;
+	std::vector<uint8_t> fuga_;
+	int fugas_ = 0;
+	void cuidar_fugas(float dt);
+	bool saida_fuga(int i, float &sx, float &sz) const;
+	bool fila_a_frente(int campo, int c) const;
+	int seta(int campo, int c) const; // a célula para onde a seta da célula `c` aponta (-1: nenhuma)
 	std::vector<Tunel> tuneis_;
 	int tunel_id_ = 0;
 	std::vector<float> eventos_; // x, y, z, tipo (o GDScript lê e zera)

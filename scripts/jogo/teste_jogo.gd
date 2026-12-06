@@ -193,6 +193,7 @@ func rodar(jogo: Jogo) -> void:
 	_ok(int(Visceral.contagem.get("pedaco", 0)) > 0, "nenhum pedaço de casca voou")
 	_ok(int(vn.get("manchas", 0)) > 0, "nenhuma mancha de gosma no chão")
 	print("  conserto: a base ferida perguntou %d vezes depois da horda" % perguntas)
+	print("  presos (doc §90): %d insetos cavaram para sair de onde não andavam" % int(sim.fugas()))
 	print("  gosma: %d mortes, %d acertos na carne, %d na couraça, %d pedaços (%d no chão agora), %d manchas" % [
 		int(Visceral.contagem.get("morte", 0)), int(Visceral.contagem.get("acerto", 0)), int(Visceral.contagem.get("couraca", 0)),
 		int(Visceral.contagem.get("pedaco", 0)), int(vn.get("pedacos_no_chao", 0)), int(vn.get("manchas", 0))])

@@ -84,6 +84,10 @@ MultiMesh nunca sai da tela.
   - Um vigia no C++: quem andou menos de 0,5 m em 4 s sem estar mordendo vai reto ao alvo por alguns segundos. Se
     seguir preso por 12 s, cava e sai na célula boa mais perto, com o visual do túnel que já existe.
   - Palpite do game designer: o relevo do gelo (cristas duras, pedras) pode ser a causa.
+  - **Feito (relatório §90):** a reta só puxa quando concorda com o campo (era a oscilação da §81.4), as células
+    sem caminho apontam para a boa mais perto, o caçador sem caminho segue a base, e um vigia em cada inseto (4 s
+    parado: segue a seta da célula; 12 s: cava e sai adiante, sem passar por baixo de muro). A bússola marca os
+    últimos 5. Teste em `tools/teste_presos.gd`.
 - **C2. O erro "Invalid polygon" no log.** Pedido §53.4 e avaliação 10.6. Média, P.
   - Uma função única de polígono para as 17 chamadas (`hud_jogo.gd`, `vista_drone.gd`, `tela_fabrica.gd` e
     `roda_armas.gd`). Ela recusa área zero e desenha triângulos e quadriláteros sem triangular.
@@ -308,7 +312,8 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
 3. **O bloco B,** com o número da A2 na mão, e então a B6 (mais insetos). **Feitos a B1, a B2, a B6 e a B7. A B3, a
    B4 e a B5 ficaram de fora pela medida (relatório §88): os scripts custam quase nada e o PC já faz 60 fps na vista do
    robô; voltam se uma medida pedir.**
-4. **Os blocos C, D e E:** bugs, ajustes, save e os números.
+4. **Os blocos C, D e E:** bugs, ajustes, save e os números. **O bloco C está feito (relatório §83 e §87 a §90);
+   o próximo é o D1 (o menu de ajustes).**
 5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate.
 6. **Os blocos I e J:** o som e o mundo.
 7. **O bloco K** (ele concordou com os cinco; a K6 veio depois) e a H9 (a tropa e o robô com o tom do jogo, e o voo
