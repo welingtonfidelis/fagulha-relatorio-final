@@ -11,6 +11,10 @@ uniform int tipo = 0;
 uniform vec3 brasa : source_color = vec3(1.0, 0.36, 0.06);
 uniform vec3 acido : source_color = vec3(0.35, 1.0, 0.15);
 uniform vec3 roxo : source_color = vec3(0.78, 0.3, 1.0);
+// a casca pelo estágio do planeta (doc §127, a K4): a cor dos vértices puxada para uma tinta (rgb; a, quanto), com a
+// mesma luminância, e escurecida; a brasa muda junto (`EnxameNo`)
+uniform vec4 casca_tom = vec4(1.0, 1.0, 1.0, 0.0);
+uniform float casca_escuro = 1.0;
 
 const vec3 PISO = vec3(0.028, 0.018, 0.011);  // a cor mais escura da casca, linear (doc §109)
 const vec2 CONTORNO = vec2(18.0, 70.0);  // m da câmera em que a luz de contorno começa a crescer e fica inteira
@@ -62,6 +66,9 @@ void fragment() {
 		c = max(c, PISO);  // nem a junta mais funda fica preto puro
 		c *= 1.0 + t * 0.35;
 		c = mix(c, c.gbr, abs(t) * 0.08);
+		vec3 lum_peso = vec3(0.2126, 0.7152, 0.0722);
+		vec3 tinta = casca_tom.rgb / max(dot(casca_tom.rgb, lum_peso), 0.01);
+		c = max(mix(c, dot(c, lum_peso) * tinta, casca_tom.a) * casca_escuro, PISO);
 		c = mix(c, c * vec3(0.7, 0.36, 0.46), v_elite);
 		ALBEDO = c;
 		ROUGHNESS = 0.38;

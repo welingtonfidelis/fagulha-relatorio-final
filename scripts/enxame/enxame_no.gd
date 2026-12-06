@@ -81,6 +81,14 @@ var _presas_max := 32  # o teto do C++ (`presas_max`); a .so antiga não diz e t
 var _cortadas_max := 0  # o maior corte já anotado no log (doc §83)
 var _esquiva_antes := false
 var _mm: Array[MultiMeshInstance3D] = []
+## A cor dos insetos pelo estágio do planeta (doc §127, a K4): a casca vai do ocre à ferrugem, ao bronze-oliva e ao
+## carvão azulado (a tinta e quanto dela, e o quanto escurece), e as frestas da brasa, do laranja ao vermelho. A elite
+## segue roxa por cima. As placas e os espinhos a mais são forma nova e esperam a folha da K1.
+const ESTAGIO_CASCA := [Vector4(1.0, 1.0, 1.0, 0.0), Vector4(0.85, 0.38, 0.16, 0.6), Vector4(0.6, 0.66, 0.38, 0.65), Vector4(0.46, 0.48, 0.6, 0.75)]
+const ESTAGIO_ESCURO := [1.0, 0.85, 0.8, 0.66]
+const ESTAGIO_BRASA := [Color(1.0, 0.36, 0.06), Color(1.0, 0.27, 0.05), Color(1.0, 0.2, 0.08), Color(1.0, 0.1, 0.12)]
+var estagio := 1
+var _mats_corpo: Array[ShaderMaterial] = []
 var _cuspes: MultiMeshInstance3D
 
 
@@ -133,6 +141,7 @@ func _montar_corpos() -> void:
 		m.shader = load("res://scripts/enxame/inseto_corpo.gdshader")
 		m.set_shader_parameter("tipo", MATERIAIS[nome])
 		mats[nome] = m
+		_mats_corpo.append(m)
 	var m_asa := ShaderMaterial.new()
 	m_asa.shader = load("res://scripts/enxame/inseto_asa.gdshader")
 	mats["asa"] = m_asa
@@ -191,6 +200,14 @@ func _multimesh(malha: Mesh, n: int, mat: Material, sombra: bool) -> MultiMeshIn
 	add_child(mi)
 	_mm.append(mi)
 	return mi
+
+
+func definir_estagio(e: int) -> void:
+	estagio = clampi(e, 1, ESTAGIO_CASCA.size())
+	for m in _mats_corpo:
+		m.set_shader_parameter("casca_tom", ESTAGIO_CASCA[estagio - 1])
+		m.set_shader_parameter("casca_escuro", ESTAGIO_ESCURO[estagio - 1])
+		m.set_shader_parameter("brasa", ESTAGIO_BRASA[estagio - 1])
 
 
 func _process(delta: float) -> void:

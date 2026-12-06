@@ -147,6 +147,7 @@ pede resposta está na §24.
 124. A J1: a serra irregular
 125. A K2: uma regra por planeta
 126. A K3: a pesquisa em faixas
+127. A K4: os insetos mudam com o estágio
 
 ---
 
@@ -8051,3 +8052,37 @@ pedia escolha.
 - **A foto `etapa2_antena`** (`--foto-etapa2`, com o digestor e o lança-chamas abertos e dois créditos): as cartas
   mostram "1 crédito", "2 créditos · par", "3 créditos · par"; o arco elétrico apagado com "✕ ficou o par". Na
   primeira foto o cabeçalho ainda dizia "cada projeto custa 1"; agora diz "os projetos custam de 1 a 3".
+
+## 127. A K4: os insetos mudam com o estágio (2026-12-06)
+
+O plano: "Os insetos mudam com o estágio, com placas e espinhos a mais e outra cor." (avaliação 3.6; ele concordou)
+
+- **A cor** (`EnxameNo.definir_estagio`, `inseto_corpo.gdshader`): a casca de todas as espécies muda com o estágio
+  do planeta. O shader puxa a cor dos vértices para uma tinta, com a mesma luminância, e a escurece um pouco:
+  - estágio 1: o ocre de sempre;
+  - estágio 2: ferrugem (60% da tinta, 85% do brilho);
+  - estágio 3: bronze-oliva (65%, 80%);
+  - estágio 4: carvão azulado (75%, 66%).
+  - As frestas acesas vão do laranja (1) ao vermelho (4). A elite segue com o vinho e o roxo por cima.
+  - O jogo confere o estágio a cada quadro e troca a cor quando ele muda: no marco, ao abrir um save e na volta da
+    derrota. As carcaças trocam junto (são os mesmos materiais).
+  - Na primeira tentativa a casca era só multiplicada por um tom; numa casca laranja, um tom quente deixava ela mais
+    laranja, e nas fotos os quatro estágios pareciam o mesmo.
+- **As placas e os espinhos a mais** são forma nova dos corpos e pedem a folha 2D com 3 caminhos antes do 3D. Ficam
+  com a folha da K1 (as silhuetas novas das espécies), para as duas mudanças saírem do mesmo desenho.
+
+### 127.1 Um erro dos túneis, da I2
+
+A bateria do estágio 4 mostrou um erro de script repetido em `Tuneis._animar` ("Nonexistent 'float' constructor").
+Ele veio da I2 (§116): o laço do ronco do escavador foi guardado na chave `"ronco"` do túnel, que já era o tempo até a
+próxima pancada no chão (a da §113). A cada quadro uma conta pisava na outra: o ronco não acompanhava o túnel e a
+pancada não batia. O laço passou para a chave `"ronco_laco"`. A bateria do estágio 3 tinha o mesmo erro desde a I2, e
+passou OK porque ela não confere o log; agora as duas rodam sem ele.
+
+### 127.2 O teste e as fotos
+
+- **O `--teste-estagio4`**, depois do marco 3, confere que o enxame está no estágio 4 e que a tinta do estágio 4 chegou
+  aos três materiais do corpo. ESTAGIO4 OK, ESTAGIO3 OK, ETAPA2 OK e JOGO OK, sem erro de script.
+- **As fotos `estagio4_8_cor_1` a `estagio4_11_cor_4`** (`--foto-estagio4`): o mesmo bando de corredores, couraçados
+  e ferrões, sem elites, nos quatro estágios. Do ocre ao carvão as quatro se distinguem de perto e de longe; no
+  estágio 4 os bichos continuam separados do chão do deserto pela luz de contorno.

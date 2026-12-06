@@ -134,6 +134,13 @@ func rodar(jogo: Jogo) -> void:
 	_ok(pq.proximo_marco().is_empty() and pq.falta_marco(9999, true) != "", "depois do marco 3 não devia haver outro")
 	_ok(pa.dados == 2000 - int(Num.MARCOS[2]["dados"]), "o marco 3 devia gastar %d dados: sobraram %d" % [int(Num.MARCOS[2]["dados"]), pa.dados])
 	_diz("  o marco 3 foi em %.0f s de jogo: estágio %d, a torre pesada aberta" % [t_marco, pa.estagio])
+	# a cor dos insetos pelo estágio (doc §127, a K4): a casca e a brasa do estágio 4 nos materiais do enxame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var en := j.enxame
+	var casca: Variant = en._mats_corpo[0].get_shader_parameter("casca_tom") if not en._mats_corpo.is_empty() else null
+	_ok(en.estagio == 4 and casca == EnxameNo.ESTAGIO_CASCA[3], "os insetos não mudaram de cor no estágio 4 (estágio %d, casca %s)" % [en.estagio, casca])
+	_diz("  a cor do estágio 4 nos %d materiais do enxame: casca %s" % [en._mats_corpo.size(), casca])
 
 	# ---- a horda do estágio 4 (as contas)
 	var h3 := Num.horda(10, 3)
@@ -431,6 +438,19 @@ func fotografar(jogo: Jogo) -> void:
 	i = _achar(EnxameNo.CORREDOR)
 	pc = sim.posicao(i) if i >= 0 else pc
 	await _vista("elites_perto", pc + fr * 4.5 + lad * 3.0 + Vector3(0, 2.2, 0), pc + Vector3(0, 0.6, 0))
+	sim.limpar()
+	await _segundos(0.5)
+	# a cor dos insetos em cada estágio (doc §127, a K4): o mesmo bando, sem elites
+	_onda(longe, 24, EnxameNo.CORREDOR)
+	_onda(longe + Vector3(3, 0, 3), 6, EnxameNo.COURACADO)
+	_onda(longe + Vector3(-3, 0, 3), 6, EnxameNo.FERRAO)
+	await _segundos(2.0)
+	for e in range(1, 5):
+		pa.estagio = e
+		i = _achar(EnxameNo.CORREDOR)
+		pc = sim.posicao(i) if i >= 0 else pc
+		await _vista("cor_%d" % e, pc + fr * 7.0 + lad * 5.0 + Vector3(0, 3.4, 0), pc + Vector3(0, 0.7, 0), 4)
+	pa.estagio = 4
 	sim.limpar()
 	await _segundos(0.5)
 	# o menu do drone com a carta nova

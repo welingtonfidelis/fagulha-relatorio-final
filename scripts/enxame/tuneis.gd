@@ -208,7 +208,7 @@ func _montar(d: Dictionary) -> void:
 	d["pivos"] = pivos
 	# o ronco grave do escavador cavando (doc §116, a I2): cresce até a hora e some quando o túnel abre
 	var ronco := Som.laco3d(no, "escavador_ronco_loop", -40.0, 7.0, 75.0)
-	d["ronco"] = ronco
+	d["ronco_laco"] = ronco  # ("ronco" é o tempo até a próxima pancada no chão, da §113)
 	d["fase"] = 0.0
 	var luz := OmniLight3D.new()
 	luz.light_color = BRASA
@@ -393,7 +393,7 @@ func _animar(d: Dictionary, delta: float) -> void:
 			rot.text = "TÚNEL  %d s" % ceili(f)
 		else:
 			rot.text = "TÚNEL ABERTO"
-	var ronco: AudioStreamPlayer3D = d.get("ronco")
+	var ronco: AudioStreamPlayer3D = d.get("ronco_laco")
 	if bool(d["abriu"]):
 		if ronco and ronco.playing:
 			ronco.volume_db -= delta * 25.0

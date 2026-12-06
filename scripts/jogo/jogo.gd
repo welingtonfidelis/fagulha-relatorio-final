@@ -573,6 +573,8 @@ func _process(delta: float) -> void:
 	if partida == null or enxame == null:
 		return
 	tempo_jogo += delta
+	if enxame.estagio != partida.estagio:
+		enxame.definir_estagio(partida.estagio)  # a cor dos insetos pelo estágio (doc §127): no marco, no save e na volta
 	if partida.fase == Partida.Fase.CALMA:
 		_gravado_t += delta
 		if _gravado_t >= Num.SAVE_A_CADA and terminal.instalando <= 0.0:  # (a instalação no cilindro já pagou)

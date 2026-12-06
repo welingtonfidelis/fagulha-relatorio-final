@@ -398,6 +398,8 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
     dissipador, cópia ou comando) trancam o outro na partida. Abrir tudo custa 25 créditos (eram 17): o número fica
     para ele ajustar jogando.
 - **K4. Os insetos mudam com o estágio,** com placas e espinhos a mais e outra cor. Avaliação 3.6. M.
+  - **Feito em parte (relatório §127):** a cor muda com o estágio (ocre, ferrugem, bronze-oliva e carvão azulado, e
+    a brasa do laranja ao vermelho). As placas e os espinhos a mais são forma nova: ficam com a folha da K1.
 - **K5. A morte mais cara no fim do jogo.** Avaliação 6.10. M.
   - O corpo caído fica no campo com as armas forjadas e precisa ser buscado, ou o custo cresce com o chassi.
 
