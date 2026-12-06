@@ -151,6 +151,7 @@ pede resposta está na §24.
 128. A K5: a morte mais cara no fim do jogo
 129. A folha da K6: o prédio das máquinas em três caminhos
 130. A folha da H9: a tropa e o robô em três caminhos
+131. A folha da K1 e da K4: as silhuetas das espécies e as placas por estágio
 
 ---
 
@@ -8176,3 +8177,33 @@ antiaéreo, pesado e reparador) e o robô do jogador na mesma escala, de 1,1 a 1
   (H8) e o voo do robô, que fica no pulo e num planar curto (o caça vira o jeito de voar).
 - **O T2 lê melhor de cima:** a 40 m, na vista do drone, uma caixa amarela com o módulo da função em cima se
   distingue de um humanoide; os cinco tipos se separam pelo módulo, não pela cor.
+
+## 131. A folha da K1 e da K4: as silhuetas das espécies e as placas por estágio (2026-12-06)
+
+O plano: "O corredor, o ferrão, o cuspidor e a matriz têm o mesmo perfil de pernas altas. Um traço exagerado por
+espécie, para ler a 40 m de cima e de trás." (avaliação 3.2; ele concordou). A K4 deixou para esta folha as placas
+e os espinhos a mais por estágio (§127).
+
+A folha é `tools/capturas/rascunho2d_especies.png` (`python3 tools/rascunhos_especies.py`, um arquivo novo). Cada
+bicho é descrito uma vez em 3D simples (elipsoides, segmentos e espinhos) e desenhado pela mesma descrição de lado,
+de cima e de trás. Ao lado de cada um, numa faixa de areia, as vistas de cima e de trás saem em sombra, todas na
+mesma escala, como de longe: é o teste de leitura da avaliação.
+
+- **Hoje:** de lado eles se separam (a cauda do ferrão, a bola verde do cuspidor, o saco da matriz). Na areia, as
+  pernas mandam: de cima e de trás são quatro aranhas de tamanhos diferentes.
+
+| | S1 · O traço de hoje, maior | S2 · Uma altura por espécie | S3 · Uma forma vista de cima |
+|---|---|---|---|
+| Corredor | mandíbulas em foice e duas barbatanas para trás (um V de trás) | rente ao chão, de patas abertas, como uma barata | em flecha: o corpo fino, as patas para trás |
+| Ferrão | a cauda grossa em arco alto, com o bulbo aceso | empinado: as pinças da frente no ar, a cauda atrás | em anzol: a cauda curva para um lado |
+| Cuspidor | a bola verde maior que o corpo | agachado, o abdome em pé como um morteiro | em disco, com a borda verde acesa |
+| Matriz | o saco maior, com uma coroa de espinhos | alta, com uma cúpula por cima do saco | em estrela: seis placas largas em volta |
+| Na areia | o ferrão e o cuspidor se separam; o corredor ainda é uma aranha | cada um tem a sua altura, até de trás | cada um tem a sua forma de cima; de trás, o ferrão pende para um lado |
+| O trabalho | o menos: os corpos de hoje, peças maiores | andar e ataque novos para o ferrão e o cuspidor | corpos novos; os andares de hoje servem |
+
+- **A K4, os estágios:** o corredor de hoje do estágio 1 ao 4, com a cor da §127 calculada pela mesma conta do
+  shader (`tinge`, com a tinta, a mistura e o escuro do `EnxameNo`). O estágio 2 ganha placas no dorso; o 3,
+  espinhos no dorso e nas patas; o 4, placas grossas e a crista de espinhos. Vale para todas as espécies, na forma
+  do caminho escolhido: são peças a mais no mesmo corpo, sem animação nova.
+- **Um tropeço na ferramenta:** a função de girar da folha da K6 tinha o mesmo nome da que a `VistaGirada` usa e
+  quebrava as folhas dos insetos. Ela virou `_gira_em`, e as 13 folhas saíram iguais às de antes, byte a byte.

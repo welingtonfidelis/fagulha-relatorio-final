@@ -382,6 +382,9 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
 - **K1. As silhuetas novas das espécies.** Avaliação 3.2. G, com folha 2D antes.
   - O corredor, o ferrão, o cuspidor e a matriz têm o mesmo perfil de pernas altas. Um traço exagerado por
     espécie, para ler a 40 m de cima e de trás.
+  - **A folha (relatório §131):** `tools/capturas/rascunho2d_especies.png`, com o traço de hoje maior (S1), uma
+    altura por espécie (S2) e uma forma vista de cima (S3), cada bicho de lado e, em sombra, de cima e de trás.
+    Espera a escolha dele.
 - **K2. Uma regra por planeta.** Avaliação 5.6. M.
   - Hoje o bioma só muda o ninho. Propostas:
     - deserto: tempestade de areia que corta o alcance;
@@ -400,6 +403,8 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
 - **K4. Os insetos mudam com o estágio,** com placas e espinhos a mais e outra cor. Avaliação 3.6. M.
   - **Feito em parte (relatório §127):** a cor muda com o estágio (ocre, ferrugem, bronze-oliva e carvão azulado, e
     a brasa do laranja ao vermelho). As placas e os espinhos a mais são forma nova: ficam com a folha da K1.
+  - **As placas e os espinhos na folha da K1 (relatório §131):** placas no dorso no estágio 2, espinhos no 3, placas
+    grossas e a crista no 4. Entram no 3D com o caminho que ele escolher.
 - **K5. A morte mais cara no fim do jogo.** Avaliação 6.10. M.
   - O corpo caído fica no campo com as armas forjadas e precisa ser buscado, ou o custo cresce com o chassi.
   - **Feito (relatório §128):** o custo cresce com o chassi (de 50 a 200 de metal, com o desconto da cópia, e de 2
