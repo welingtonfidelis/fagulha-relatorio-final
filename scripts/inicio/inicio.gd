@@ -47,6 +47,8 @@ var _preto: ColorRect
 var _t := 0.0
 var _parada := true  # a câmera e a nave balançam devagar até a descida tomar conta
 var _args: PackedStringArray
+var _rodape: Label  # "✕ escolhe · ○ volta" ou "Enter escolhe · Esc volta", pelo aparelho em uso (doc §99)
+var _rodape_trocas := -1
 
 
 func _ready() -> void:
@@ -93,6 +95,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _rodape and _rodape_trocas != Botoes.trocas:
+		_rodape_trocas = Botoes.trocas
+		_rodape.text = Botoes.um("✕ escolhe · ○ volta", "Enter escolhe · Esc volta")
 	if planeta:
 		_chao.rotate_object_local(Vector3.UP, delta * 0.006)
 		_nuvens.rotate_object_local(Vector3.UP, delta * 0.009)
@@ -294,13 +299,12 @@ func _montar_menu() -> void:
 	_confirma.add_child(nao)
 	_confirma.set_meta("botoes", [sim, nao])
 	# o rodapé
-	var dica := Estilo.rotulo("", 15, Estilo.APAGADO)
-	dica.anchor_top = 1.0
-	dica.anchor_bottom = 1.0
-	dica.offset_left = 110
-	dica.offset_top = -56
-	dica.text = "Enter ou ✕ escolhe · Esc ou ○ volta"
-	_menu.add_child(dica)
+	_rodape = Estilo.rotulo("", 15, Estilo.APAGADO)
+	_rodape.anchor_top = 1.0
+	_rodape.anchor_bottom = 1.0
+	_rodape.offset_left = 110
+	_rodape.offset_top = -56
+	_menu.add_child(_rodape)
 	var versao := Estilo.rotulo("v%s" % ProjectSettings.get_setting("application/config/version", "0"), 14, Estilo.APAGADO)
 	versao.anchor_left = 1.0
 	versao.anchor_right = 1.0
@@ -415,6 +419,10 @@ func _descer(m: Mundo, continuar: bool) -> void:
 	descida.inicio = self
 	add_child(descida)
 	descida.comecar("--foto-orbita" in _args)
+
+
+func _input(ev: InputEvent) -> void:
+	Botoes.observar(ev)  # o rodapé e os ajustes seguem o aparelho em uso (doc §99)
 
 
 func _unhandled_input(ev: InputEvent) -> void:

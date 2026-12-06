@@ -399,7 +399,7 @@ func _forja() -> void:
 		var sai := Arsenal.sairia(nome)
 		var enter := "Enter tira da roda." if na_roda else ("Enter põe na roda." if sai == "" else "Enter põe na roda (sai dela: %s)." % String(Arsenal.MODOS[sai]["titulo"]).to_lower())
 		_item(("● " if na_roda else "○ ") + titulo + (" · na roda" if na_roda else " · guardada"),
-			"%s. %s" % [String(Arsenal.MODOS[nome]["resumo"]).capitalize().left(1) + String(Arsenal.MODOS[nome]["resumo"]).substr(1), enter],
+			"%s. %s" % [Botoes.texto(Arsenal.MODOS[nome]["resumo"]).left(1).to_upper() + Botoes.texto(Arsenal.MODOS[nome]["resumo"]).substr(1), enter],
 			func() -> String: return _trocar_roda(nome))
 	_secao("FABRICAR")
 	for nome: String in Num.FORJA_ORDEM:
@@ -409,7 +409,7 @@ func _forja() -> void:
 		var projeto := String(c.get("projeto", ""))
 		var pede := projeto != "" and not p.pesquisa.aberto(projeto)
 		var titulo: String = Arsenal.MODOS[nome]["titulo"]
-		var info: String = Arsenal.MODOS[nome]["resumo"]
+		var info: String = Botoes.texto(Arsenal.MODOS[nome]["resumo"])
 		if pede:
 			info = "Pede a pesquisa (abra o projeto na antena). " + info
 		_item("%s · %s" % [titulo, _custo(int(c["metal"]), int(c["bio"]))], info,

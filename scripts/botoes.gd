@@ -34,9 +34,19 @@ const ACOES := {
 	"medidor": [["l1", "r1"], ["k_f3"]],
 }
 
+# o nome de cada imagem, para as linhas que não desenham imagens (`texto`); as teclas de uma letra são a própria letra
+const NOMES := {
+	"al": "analógico esquerdo", "ar": "analógico direito", "x": "✕", "o": "○", "tri": "△", "quad": "□",
+	"l1": "L1", "r1": "R1", "l2": "L2", "r2": "R2", "l3": "L3", "r3": "R3", "cima": "↑", "baixo": "↓", "esq": "←",
+	"dir": "→", "options": "Options", "create": "Create", "touchpad": "touchpad", "m": "mouse", "m_dir": "botão direito",
+	"m_esq": "clique", "m_meio": "botão do meio", "k_espaco": "Espaço", "k_shift": "Shift", "k_ctrl": "Ctrl",
+	"k_esc": "Esc", "k_tab": "Tab", "k_f3": "F3",
+}
+
 static var controle := false  # o último aparelho usado foi o controle
 static var trocas := 0  # quantas vezes o aparelho mudou (quem desenha confere para redesenhar)
 static var _tex := {}
+static var _re: RegEx
 static var _olhou := false
 
 
@@ -67,6 +77,36 @@ static func observar(ev: InputEvent) -> void:
 static func comecar() -> void:
 	if not _olhou:
 		controle = not Input.get_connected_joypads().is_empty()
+
+
+## O texto com `{acao}` trocado pelo nome do botão no aparelho em uso, sem imagem (doc §99, a F4): para as linhas
+## que não desenham imagens (a roda de armas, as cartas, os avisos). "{atirar} atira" vira "R2 atira" no controle e
+## "clique atira" no teclado. As teclas de uma letra se juntam ("WASD"); as outras, com "+".
+static func texto(t: String, forcar := -1) -> String:
+	if not t.contains("{"):
+		return t
+	var no_controle := controle if forcar < 0 else forcar == 1
+	if _re == null:
+		_re = RegEx.create_from_string("\\{(@?)([a-z_0-9]+)\\}")
+	var saida := ""
+	var de := 0
+	for m in _re.search_all(t):
+		saida += t.substr(de, m.get_start() - de)
+		de = m.get_end()
+		var imgs: Array = [m.get_string(2)] if m.get_string(1) == "@" else (ACOES[m.get_string(2)][0 if no_controle else 1] if ACOES.has(m.get_string(2)) else [])
+		var nomes: Array[String] = []
+		var curtos := true
+		for img: String in imgs:
+			var n: String = NOMES.get(img, img.substr(2).to_upper() if img.begins_with("k_") else img)
+			nomes.append(n)
+			curtos = curtos and n.length() == 1
+		saida += ("" if curtos else "+").join(nomes) if not nomes.is_empty() else m.get_string()
+	return saida + t.substr(de)
+
+
+## Um texto ou outro, pelo aparelho em uso (doc §99): para os rodapés dos menus, que não têm ação com imagem.
+static func um(no_controle: String, no_teclado: String) -> String:
+	return no_controle if controle else no_teclado
 
 
 static func textura(nome: String) -> Texture2D:

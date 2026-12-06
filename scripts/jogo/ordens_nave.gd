@@ -10,7 +10,7 @@ const ORDENS := [
 	["Abra a visão do drone", "{drone} visão do drone: dali se constrói tudo"],
 	["Ponha um extrator numa jazida", "carta Extrator, sobre os cristais azuis: o metal sai dali"],
 	["Ligue um painel solar e um poste", "o painel dá energia; o poste leva a rede até os prédios"],
-	["Erga uma torre e muros", "do lado da seta, o %s: a próxima horda vem de lá"],
+	["Erga uma torre e muros", "do lado da porta do módulo, o %s: a primeira horda vem de lá"],
 	["Mande o primeiro relatório", "construa a antena; perto dela, {agir} e escolha o relatório"],
 	["Estude um lugar", "{scanner} o escâner aponta os lugares; perto de um, {agir} estuda"],
 ]
@@ -76,10 +76,17 @@ func conferir(base: Base, partida: Partida, dt: float) -> bool:
 	return nova
 
 
-## O como da ordem `k`, com o lado da próxima horda.
+## O como da ordem `k`. A dos muros diz o lado: o da porta antes da primeira horda (doc §98), o da seta na sirene e,
+## nas outras calmas, que a sirene escolhe.
 static func como(k: int, partida: Partida) -> String:
 	var t: String = ORDENS[k][1]
-	return t % partida.nome_lado() if t.contains("%s") else t
+	if k != 3:
+		return t
+	if partida.fase == Partida.Fase.AVISO:
+		return "do lado da seta, o %s: a horda vem de lá" % partida.nome_lado()
+	if partida.ciclo == 0:
+		return t % partida.nome_lado(Partida.PORTA)
+	return "a sirene diz o lado da horda; o barulho da base a puxa"
 
 
 ## As réguas do próximo marco para o canto da tela, curtas: [texto, cumprida]. Vazio se não há próximo marco.

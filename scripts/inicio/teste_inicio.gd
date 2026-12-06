@@ -28,6 +28,7 @@ func rodar(primeiro: Inicio) -> void:
 	Salvo.apagar()
 	var inicio := primeiro
 	_ok(not inicio._botoes[0].visible, "sem save, o menu mostrou Continuar")
+	_botoes_sem_imagem(inicio)
 	await _ajustes_na_orbita(inicio)
 	var bioma_orbita := inicio.mundo.bioma
 	inicio._novo()
@@ -386,6 +387,28 @@ func _esperar_inicio() -> Inicio:
 			return c
 	_erros.append("a órbita não voltou")
 	return null
+
+
+## Os botões só do aparelho em uso, nas linhas sem imagem (doc §99, a F4): `Botoes.texto` e o rodapé da órbita.
+func _botoes_sem_imagem(inicio: Inicio) -> void:
+	for par in [["{atirar} o braço direito, {mirar} o esquerdo", 1, "R2 o braço direito, L2 o esquerdo"],
+			["{atirar} o braço direito, {mirar} o esquerdo", 0, "clique o braço direito, botão direito o esquerdo"],
+			["{mover} andar · {medidor} medir", 0, "WASD andar · F3 medir"], ["{medidor} medir", 1, "L1+R1 medir"],
+			["{@k_esc} volta · {sentar}", 1, "Esc volta · {sentar}"], ["sem botão", 1, "sem botão"], ["{nada} fica", 0, "{nada} fica"]]:
+		var saiu := Botoes.texto(String(par[0]), int(par[1]))
+		_ok(saiu == String(par[2]), "Botoes.texto(\"%s\", %d) deu \"%s\", devia \"%s\"" % [par[0], par[1], saiu, par[2]])
+	var antes := Botoes.controle
+	for no_controle in [true, false]:
+		var ev: InputEvent = InputEventJoypadButton.new() if no_controle else InputEventKey.new()
+		if ev is InputEventJoypadButton:
+			(ev as InputEventJoypadButton).pressed = true
+		inicio._input(ev)
+		inicio._process(0.0)
+		_ok(Botoes.controle == no_controle, "o menu não viu o aparelho mudar")
+		var certo := "✕ escolhe · ○ volta" if no_controle else "Enter escolhe · Esc volta"
+		_ok(inicio._rodape.text == certo, "o rodapé da órbita com o aparelho errado: \"%s\"" % inicio._rodape.text)
+	Botoes.controle = antes
+	Botoes.trocas += 1
 
 
 func _ok(cond: bool, erro: String) -> void:

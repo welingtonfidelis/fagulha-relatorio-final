@@ -29,6 +29,9 @@ var _hordas: Array = []  # [rumo, quantos]: os bandos de insetos em volta do rob
 const ULTIMOS := 5  # com até tantos restando na horda (e ninguém mais para sair), a bússola marca cada um (doc §90)
 var _ultimos: Array[Vector3] = []
 var _hordas_t := 0.0
+const APRESENTA := 5.0  # s de cada espécie nova na tela (doc §98)
+var _especies: Array = []  # [nome, o que ela faz]: as que chegaram e ainda vão se apresentar
+var _especie_t := 0.0
 
 
 func _ready() -> void:
@@ -45,6 +48,13 @@ func noticia(titulo: String, sub := "") -> void:
 
 
 ## O robô levou `dano`: a borda da tela pisca vermelha.
+## Uma espécie nova chegou (doc §98, a F3): o nome dela no meio da tela, uma de cada vez.
+func apresentar(nome: String, texto: String) -> void:
+	_especies.append([nome, texto])
+	if _especies.size() == 1:
+		_especie_t = APRESENTA
+
+
 func mordida(dano: float) -> void:
 	_flash = minf(1.0, _flash + dano * 0.12)
 
@@ -56,6 +66,11 @@ func _process(delta: float) -> void:
 	for n: Array in _noticias:
 		n[2] = float(n[2]) - d
 	_noticias = _noticias.filter(func(n: Array) -> bool: return float(n[2]) > 0.0)
+	if not _especies.is_empty():
+		_especie_t -= d
+		if _especie_t <= 0.0:
+			_especies.pop_front()
+			_especie_t = APRESENTA if not _especies.is_empty() else 0.0
 	_hordas_t -= d
 	if _hordas_t <= 0.0:
 		_hordas_t = 0.3
@@ -115,6 +130,7 @@ func _draw() -> void:
 		_pergunta_conserto()
 	_transmissao(partida, dy)
 	_lista_noticias()
+	_especie_nova()
 	if bool(jogo.get("morto")) and partida.fase != Partida.Fase.FIM:
 		_corpo_novo()
 	if partida.fase == Partida.Fase.FIM:
@@ -967,6 +983,16 @@ func _lista_noticias() -> void:
 			_texto(Vector2(24, y), String(n[1]), 13, Color(1, 1, 1, 0.75 * a))
 			y += 16.0
 		y += 8.0
+
+
+func _especie_nova() -> void:
+	if _especies.is_empty():
+		return
+	var a := clampf(minf((APRESENTA - _especie_t) * 3.0, _especie_t * 1.5), 0.0, 1.0)
+	var y := size.y * 0.27
+	_texto(Vector2(size.x * 0.5, y), "ESPÉCIE NOVA", 14, Color(AZUL, 0.9 * a), true)
+	_texto(Vector2(size.x * 0.5, y + 34.0), String(_especies[0][0]).to_upper(), 32, Color(LARANJA, a), true)
+	_texto(Vector2(size.x * 0.5, y + 60.0), String(_especies[0][1]), 17, Color(1, 1, 1, 0.9 * a), true)
 
 
 func _mordida_borda() -> void:

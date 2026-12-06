@@ -32,6 +32,7 @@ var ruido := 0.0  # o barulho da base (a `Base` atualiza)
 var ruido_centro := Vector3.ZERO  # de onde vem o barulho
 var pressao := 1.0  # a da horda atual (§13)
 var antena_fator := 0.0  # a melhor antena pronta, pela rede (a `Base` atualiza): 0 sem antena
+const PORTA := PI * 0.5  # o lado da porta do módulo, o sul (+Z)
 var lado := 0.0  # de onde a horda vem: o ângulo, a partir do módulo (0 é +X; -PI/2 é o norte, -Z)
 var horda_total := 0
 var horda_mortos := 0  # da horda atual
@@ -248,6 +249,10 @@ func _aviso() -> void:
 		var d := ruido_centro - centro
 		if Vector2(d.x, d.z).length() > 4.0:
 			lado = atan2(d.z, d.x) + _sorteio.randf_range(-0.5, 0.5)
+	if ciclo == 0:
+		# a primeira horda vem pelo lado da porta do módulo, o sul (doc §98, a F3): o robô sai por ela e vê as
+		# primeiras espécies chegarem. O sorteio acima roda igual, para as hordas seguintes não mudarem.
+		lado = PORTA
 	# com ninhos, a horda sai do ninho vivo mais perto desse lado (sem nenhum vivo, um cresce de novo já)
 	ninho = -1
 	if ninhos:

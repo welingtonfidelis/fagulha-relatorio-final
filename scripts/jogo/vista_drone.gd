@@ -45,9 +45,9 @@ const DESCRICOES := {
 	"antena": "Transmite os dados à colônia: cada relatório abre um projeto de pesquisa.",
 	"cilindro": "O robô entra para montar um corpo novo e as melhorias.",
 	"forja": "Faz as armas e a munição do robô, com metal e biomassa.",
-	"fabrica": "Faz os robôs da tropa: atirador, chama, antiaéreo, pesado e reparador. △ / E perto dela abre a fila.",
+	"fabrica": "Faz os robôs da tropa: atirador, chama, antiaéreo, pesado e reparador. {agir} perto dela abre a fila.",
 	"tropa": "As ordens da tropa toda. Clique no chão: segura ali; num prédio: defende ele. R segue o robô; V volta à base.",
-	"maquina": "O drone constrói uma máquina na vaga dela, ao lado do módulo, com o guindaste. Os mechas vão em fila: o leve sai desde o começo; o andador e o cerco pedem o projeto deles na pesquisa. O caça chega com o marco 3. R / △ troca qual.",
+	"maquina": "O drone constrói uma máquina na vaga dela, ao lado do módulo, com o guindaste. Os mechas vão em fila: o leve sai desde o começo; o andador e o cerco pedem o projeto deles na pesquisa. O caça chega com o marco 3. {girar} troca qual.",
 	"consertar": "O drone sai consertando a base: o módulo primeiro, depois o prédio ferido mais perto dele. Paga o conserto aos poucos; uma obra nova passa na frente e depois ele volta.",
 	"reciclar": "Desmonta o que já foi posto. Volta metade do metal (menos o estrago); obra que nem começou volta inteira. Arraste para pegar uma área.",
 }
@@ -1327,6 +1327,8 @@ class PainelDrone:
 		var conserta := t == "consertar"
 		var titulo := VistaDrone.titulo(t)
 		var texto: String = VistaDrone.DESCRICOES.get(t, "")
+		# os botões só do aparelho em uso (doc §99): o de usar e o de girar (que na carta Máquina troca qual)
+		texto = Botoes.texto(texto.replace("{girar}", "△" if Botoes.controle else "R"))
 		var numeros := ""
 		var aviso := ""
 		var acao := ""  # o que o clique (✕) faz, em verde

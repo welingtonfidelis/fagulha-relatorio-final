@@ -75,6 +75,7 @@ var repondo_de := "o módulo"  # quem repõe: o módulo ou um posto avançado (d
 var _municao_t := 0.0
 var ordens := OrdensNave.new()  # a lista de pouso, no canto da tela (doc §97)
 var _ordens_t := 0.0
+var dicas := Dicas.new()  # as dicas da primeira vez e as espécies novas (doc §98)
 var pergunta_conserto := 0.0  # s que faltam da pergunta "mandar o drone consertar?" depois da horda (doc §51)
 var vida := Num.ROBO_VIDA
 var blindagem := 0.0
@@ -567,6 +568,7 @@ func _process(delta: float) -> void:
 		_ordens_t = 0.5
 		if ordens.conferir(base, partida, 0.5) and not ordens.escondida and not _sem_janela:
 			_tocar_ordem()
+		_conferir_dicas()
 	if pergunta_conserto > 0.0:
 		pergunta_conserto -= delta / maxf(Engine.time_scale, 0.01)
 		if base.consertando or base.custo_conserto() <= 0 or drone.ativa:
@@ -640,6 +642,7 @@ func _cair() -> void:
 		return
 	morto_t = Montagem.corpo_tempo()
 	hud_jogo.noticia("corpo destruído", "o módulo imprime outro: %d de metal" % Montagem.corpo_custo())
+	dica("morte", Montagem.corpo_custo())
 
 
 func _corpo_novo() -> void:
@@ -652,6 +655,26 @@ func _corpo_novo() -> void:
 	camera.yaw = PI
 	enxame.robo_ativo = true
 	hud_jogo.noticia("corpo novo", "saiu pela porta do módulo")
+
+
+## As dicas da primeira vez (doc §98, a F2) que o jogo confere sozinho: o primeiro prédio parado sem energia e a
+## primeira carcaça. A da morte sai no `_cair`; as espécies, na chegada da horda.
+func _conferir_dicas() -> void:
+	if not dicas.vistas.has("sem_energia"):
+		for p in base.predios:
+			if is_instance_valid(p) and p.pronto and not p.caido and p.fator <= 0.0 and int(Num.PREDIOS.get(p.tipo, {}).get("energia", 0)) < 0:
+				dica("sem_energia")
+				break
+	if not dicas.vistas.has("carcaca") and enxame.sim and int(enxame.sim.mortos()) > 0:
+		dica("carcaca")
+
+
+## Mostra a dica `chave` se ela ainda não saiu neste save (`valor` entra no título que tem um %d).
+func dica(chave: String, valor := 0) -> void:
+	if not dicas.primeira(chave):
+		return
+	var t: Array = Dicas.TEXTOS[chave]
+	hud_jogo.noticia(String(t[0]) % valor if String(t[0]).contains("%d") else String(t[0]), String(t[1]))
 
 
 ## O toque curto de ordem cumprida (doc §97).
@@ -711,6 +734,9 @@ func _ao_mudar(fase: int) -> void:
 		Partida.Fase.HORDA:
 			for c in base.coletores_fora():
 				c.recolher()
+			# cada espécie nova se apresenta na chegada (doc §98, a F3)
+			for e in dicas.especies_novas(partida.mistura()):
+				hud_jogo.apresentar(String(Dicas.ESPECIES[e][0]), String(Dicas.ESPECIES[e][1]))
 
 
 ## A onda parou fora do alcance das torres, ou investiu (§28).
@@ -804,7 +830,7 @@ func _tirar_retrato() -> Dictionary:
 	for m in maquinas():
 		maqs[m.tipo] = m.retrato()
 	return {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato(),
-		"ninhos": ninhos.retrato(), "tropa": tropa.retrato(), "maquinas": maqs, "ordens": ordens.retrato()}
+		"ninhos": ninhos.retrato(), "tropa": tropa.retrato(), "maquinas": maqs, "ordens": ordens.retrato(), "dicas": dicas.retrato()}
 
 
 ## Grava a partida como está agora (doc §89): só na calma e com o save ligado. As obras pela metade voltam a ser
@@ -850,6 +876,7 @@ func _restaurar(r: Dictionary) -> void:
 	tropa.restaurar(r.get("tropa", {}))
 	ninhos.restaurar(r.get("ninhos", []))
 	ordens.restaurar(r.get("ordens", {}))
+	dicas.restaurar(r.get("dicas", []))
 	# as máquinas antes da partida: a calma que ela chama tira o retrato de novo, com elas já como eram
 	restaurar_maquinas(r.get("maquinas", {}))
 	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)

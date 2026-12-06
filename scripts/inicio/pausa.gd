@@ -273,6 +273,11 @@ func _confirmar(qual: String, k: int, texto: String) -> bool:
 	return false
 
 
+func _input(ev: InputEvent) -> void:
+	if visible:
+		Botoes.observar(ev)  # com o jogo pausado, a cena não vê os toques: a coluna dos botões segue o aparelho (doc §99)
+
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if not visible or ajustes:
 		return

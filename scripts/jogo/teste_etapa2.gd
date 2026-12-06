@@ -460,7 +460,7 @@ func _ordens() -> void:
 	postos.append(_por("portao", m + Vector2i(9, 13)))
 	o.conferir(b, pt, 0.0)
 	_ok(o.feitas.has(3) and o.atual(pq) == 4, "a torre e o portão não cumpriram a quarta ordem: %s" % [o.feitas])
-	_ok(OrdensNave.como(3, pt).contains(pt.nome_lado()), "a ordem dos muros sem o lado da horda: " + OrdensNave.como(3, pt))
+	_ok(OrdensNave.como(3, pt).contains(pt.nome_lado(Partida.PORTA)), "antes da primeira horda, a ordem dos muros sem o lado da porta: " + OrdensNave.como(3, pt))
 	# o relatório e o lugar (só os números: a antena e o estudo têm os testes deles)
 	var env0 := pq.enviados
 	pq.enviados = 1
@@ -538,6 +538,16 @@ func _energia() -> void:
 	b.demolir(poste)
 	await _segundos(0.4)
 	_ok(not t3.na_rede and t3.fator == 0.0, "sem o poste a torre de longe continuou na rede (fator %.2f)" % t3.fator)
+	# a dica da primeira vez (doc §98, a F2): o primeiro prédio parado sem energia
+	var vistas0 := j.dicas.retrato()
+	j.dicas.restaurar([])
+	j._conferir_dicas()
+	_ok(j.dicas.vistas.has("sem_energia") and String(j.hud_jogo._noticias[0][0]) == String(Dicas.TEXTOS["sem_energia"][0]),
+		"a torre parada sem energia não deu a dica: %s" % [j.dicas.vistas])
+	var n_noticias := j.hud_jogo._noticias.size()
+	j._conferir_dicas()
+	_ok(j.hud_jogo._noticias.size() == n_noticias, "a dica da energia saiu duas vezes")
+	j.dicas.restaurar(vistas0 + ["sem_energia"])
 	var tiros0 := t3.tiros
 	sim.soltar(10, t3.centro() + Vector3(6, 0, 0), 2.0, 0)
 	await _segundos(1.5)

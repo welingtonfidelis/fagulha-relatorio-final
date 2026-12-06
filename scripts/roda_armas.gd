@@ -86,7 +86,7 @@ func trocar(nome: String, avisa := true) -> void:
 		armadura.visual.vestir_melhorias()
 	Arsenal.guardar()
 	if hud and avisa:
-		hud.avisar(Arsenal.MODOS[nome]["titulo"], Arsenal.MODOS[nome]["resumo"])
+		hud.avisar(Arsenal.MODOS[nome]["titulo"], Botoes.texto(Arsenal.MODOS[nome]["resumo"]))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -181,7 +181,7 @@ func _desenhar() -> void:
 	var t1: String = m["titulo"]
 	var wt := _fonte.get_string_size(t1, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
 	_tela.draw_string(_fonte, c + Vector2(-wt * 0.5, -4.0), t1, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, LARANJA)
-	_tela.draw_multiline_string(_fonte, c + Vector2(-76.0, 18.0), String(m["resumo"]), HORIZONTAL_ALIGNMENT_CENTER, 152.0, 13, 3, Color(0.56, 0.64, 0.62))
+	_tela.draw_multiline_string(_fonte, c + Vector2(-76.0, 18.0), Botoes.texto(m["resumo"]), HORIZONTAL_ALIGNMENT_CENTER, 152.0, 13, 3, Color(0.56, 0.64, 0.62))
 	# as fabricadas que não couberam (doc §92): embaixo da roda, para quem fabricou saber onde estão
 	var fora := Arsenal.guardadas() if Arsenal.usar_roda else []
 	if not fora.is_empty():

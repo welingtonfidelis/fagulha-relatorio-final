@@ -155,6 +155,12 @@ func rodar(jogo: Jogo) -> void:
 			if fase == Partida.Fase.HORDA:
 				inicio_horda = _t
 				var mix := j.partida.mistura()
+				if j.partida.ciclo == 0:
+					# a primeira horda vem pelo lado da porta do módulo e as espécies dela se apresentam (doc §98, a F3)
+					var pela_porta := j.partida.ninho == j.partida.ninho_no_angulo(Partida.PORTA) if j.partida.ninho >= 0 else is_equal_approx(j.partida.lado, Partida.PORTA)
+					_ok(pela_porta, "a primeira horda não veio pelo lado da porta: %s (ninho %d)" % [j.partida.nome_lado(), j.partida.ninho])
+					_ok(j.dicas.vistas.has("especie_0") and j.dicas.vistas.has("especie_5") and j.hud_jogo._especies.size() == 2,
+						"o corredor e o rastejador não se apresentaram: %s, na tela %d" % [j.dicas.vistas, j.hud_jogo._especies.size()])
 				print("  horda %d: %d insetos (%d corredores, %d rastejadores, %d ferrões, %d saltadores, %d zumbidores) pelo %s" % [j.partida.ciclo + 1, j.partida.horda_total, mix[0], mix[5], mix[6], mix[1], mix[2], j.partida.nome_lado()])
 		if j.partida.ciclo != ciclo:
 			ciclo = j.partida.ciclo
@@ -191,6 +197,12 @@ func rodar(jogo: Jogo) -> void:
 	_ok(caps != null and caps.tilins > 0, "nenhuma cápsula quicou no chão")
 	_ok(sj != null and sj.hordas_tocadas >= CICLOS, "a música da horda não entrou a cada horda")
 	# o impacto visceral (doc §49): a fila de mortes do C++ chega inteira, e cada morte e acerto deixa gosma
+	# as dicas da primeira vez (doc §98, a F2): a morte (o robô caiu no começo) e a primeira carcaça; e as espécies
+	# que chegaram depois (o saltador e o ferrão no segundo ciclo)
+	_ok(j.dicas.vistas.has("morte") and j.dicas.vistas.has("carcaca"), "faltou a dica da morte ou da carcaça: %s" % [j.dicas.vistas])
+	_ok(j.dicas.vistas.has("especie_1") and j.dicas.vistas.has("especie_6"), "o saltador e o ferrão não se apresentaram: %s" % [j.dicas.vistas])
+	_ok(j._tirar_retrato().get("dicas", []) == j.dicas.vistas, "o save não leva as dicas")
+	print("  dicas da primeira vez e espécies apresentadas: %s" % [j.dicas.vistas])
 	var vis := get_tree().current_scene.get_node_or_null("Visceral") as Visceral
 	var vn := vis.numeros() if vis else {}
 	_ok(j.enxame.mortos_vistos > 0 and abs(j.enxame.mortos_vistos - int(sim.mortos())) <= 1,

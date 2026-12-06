@@ -213,10 +213,15 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **F2. Dicas na primeira vez,** uma frase por save. Avaliação 7.2. Média, P.
   - No primeiro prédio sem energia, na primeira morte ("um corpo novo custa 50 de metal"), na primeira carcaça e no
     primeiro couraçado ("atire nas costas").
+  - **Feito (relatório §98.1):** as três primeiras na lista de avisos, uma vez por save; a do couraçado ficou na F3.
 - **F3. Cada espécie nova se apresenta.** Avaliação 7.4. Média, P.
   - O nome dela na tela quando chega pela primeira vez, e a primeira horda pelo lado da porta do módulo.
+  - **Feito (relatório §98.2):** as dez espécies com o nome e a resposta no meio da tela, na chegada da horda; a
+    primeira horda sai do ninho mais perto da porta (o sul).
 - **F4. Os botões do aparelho em uso.** Avaliação 7.5. Média, M.
   - Hoje aparece "Create/M". Mostrar só o botão do controle ou só a tecla, pelo último usado.
+  - **Feito (relatório §99):** `Botoes.texto` nas linhas sem imagem (a roda, a Forja, as cartas do drone), os
+    rodapés da órbita e dos ajustes pelo aparelho, e o menu e a pausa vendo o aparelho.
 
 ### Bloco G: a tela e os menus
 
@@ -351,7 +356,7 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
 4. **Os blocos C, D e E:** bugs, ajustes, save e os números. **O bloco C está feito (relatório §83 e §87 a §90),
    o C8 e o C9 vieram depois, a pedido (§92 e §93), e o bloco D também (§91, o menu de ajustes; §94, a pausa útil).
    O bloco E está feito (§95 e §96); falta ele jogar e ouvir.**
-5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate. **A F1 está feita (§97).**
+5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate. **O bloco F está feito (§97 a §99).**
 6. **Os blocos I e J:** o som e o mundo.
 7. **O bloco K** (ele concordou com os cinco; a K6 veio depois) e a H9 (a tropa e o robô com o tom do jogo, e o voo
    do robô).

@@ -22,6 +22,8 @@ var _lista: VBoxContainer
 var _linhas: Array[Button] = []  # as dos ajustes (a meta "chave" diz qual), depois "Voltar ao padrão" e "Voltar"
 var _valores := {}  # chave -> [Label do valor, ColorRect cheio da barra ou null]
 var _dica: Label
+var _rodape: Label
+var _rodape_trocas := -1
 var _segura := 0.0
 var _segura_dir := 0
 
@@ -83,12 +85,12 @@ func _ready() -> void:
 	_dica.custom_minimum_size = Vector2(LARGURA, 52)
 	_dica.autowrap_mode = TextServer.AUTOWRAP_WORD
 	caixa.add_child(_dica)
-	var rodape := Estilo.rotulo("Cima e baixo escolhem · esquerda e direita mudam · L1 e R1 (Q e E) trocam a aba · Esc ou ○ volta", 15, Estilo.APAGADO)
-	rodape.anchor_top = 1.0
-	rodape.anchor_bottom = 1.0
-	rodape.offset_left = 110
-	rodape.offset_top = -56
-	_painel.add_child(rodape)
+	_rodape = Estilo.rotulo("", 15, Estilo.APAGADO)
+	_rodape.anchor_top = 1.0
+	_rodape.anchor_bottom = 1.0
+	_rodape.offset_left = 110
+	_rodape.offset_top = -56
+	_painel.add_child(_rodape)
 	ir_aba(0)
 
 
@@ -244,6 +246,10 @@ func fechar() -> void:
 
 ## Segurando esquerda ou direita numa barra (o direcional do controle não repete sozinho).
 func _process(delta: float) -> void:
+	if _rodape_trocas != Botoes.trocas:  # o rodapé só com os botões do aparelho em uso (doc §99)
+		_rodape_trocas = Botoes.trocas
+		_rodape.text = Botoes.um("↑ e ↓ escolhem · ← e → mudam · L1 e R1 trocam a aba · ○ volta",
+			"cima e baixo escolhem · esquerda e direita mudam · Q e E (ou Tab) trocam a aba · Esc volta")
 	var dir := int(Input.is_action_pressed("ui_right")) - int(Input.is_action_pressed("ui_left"))
 	var foco := _painel.get_viewport().gui_get_focus_owner() if _painel.is_inside_tree() else null
 	var chave := String(foco.get_meta(&"chave", "")) if foco and foco.has_meta(&"chave") else ""
@@ -261,6 +267,7 @@ func _process(delta: float) -> void:
 
 
 func _input(ev: InputEvent) -> void:
+	Botoes.observar(ev)
 	if ev.is_echo():
 		return
 	if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("menu"):

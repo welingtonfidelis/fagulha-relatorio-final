@@ -118,6 +118,8 @@ pede resposta está na §24.
 95. A E1: o calor e o som contínuo da metralhadora das máquinas
 96. A E2 a E7: os estouros, o conserto, a torre, a granada, o drone na calma e a conta do marco 1
 97. A F1: a lista de pouso, as ordens da nave
+98. A F2 e a F3: as dicas da primeira vez e as espécies que se apresentam
+99. A F4: os botões só do aparelho em uso
 
 ---
 
@@ -7145,3 +7147,82 @@ No alto à direita, embaixo da vida do módulo (`OrdensNave`, em `scripts/jogo/o
 
 - **Jogar o começo** com as ordens: se elas ajudam ou atrapalham, e se o canto fica bom na vista do robô e na do
   drone.
+
+## 98. A F2 e a F3: as dicas da primeira vez e as espécies que se apresentam (2026-12-06)
+
+Duas do bloco F (os primeiros minutos), juntas porque usam a mesma conta: cada uma sai uma vez por save
+(`Dicas`, em `scripts/jogo/dicas.gd`; o save leva as que já saíram).
+
+### 98.1 A F2: as dicas da primeira vez
+
+Uma frase na lista de avisos da esquerda, na primeira vez de cada coisa:
+
+- **o primeiro prédio parado sem energia:** "um prédio parou sem energia" e "a rede sai dos painéis e chega pelos
+  postes: mais um painel, ou um poste perto dele";
+- **a primeira morte do robô:** "um corpo novo custa 50 de metal" e "guarde esse metal: sem ele, o próximo tombo
+  acaba a partida" (junto do aviso de sempre, "corpo destruído");
+- **a primeira carcaça:** "as carcaças ficam no chão" e "o digestor as recolhe e faz biomassa; o escâner também lê
+  a espécie nelas".
+
+O jogo confere a energia e a carcaça a cada meio segundo, junto das ordens da nave (§97). A quarta do plano, o
+couraçado ("atire nas costas"), ficou na F3, que apresenta cada espécie com a resposta dela.
+
+### 98.2 A F3: cada espécie nova se apresenta
+
+- **Na chegada da horda,** cada espécie que vem pela primeira vez aparece no meio da tela, uma de cada vez, por 5 s:
+  "ESPÉCIE NOVA", o nome grande e uma linha do que ela faz e da resposta. As dez:
+  - corredor: rápido e em bando: qualquer arma o derruba;
+  - saltador: pula o muro e gruda no robô: a esquiva o sacode;
+  - zumbidor: voa em nuvem e caça quem voa: rajada, arco elétrico, antiaérea;
+  - couraçado: a frente é blindada e as costas não: atire nas costas, ou use estouros;
+  - cuspidor: para longe e cospe ácido, que corrói blindagem e prédio: mire nele primeiro;
+  - rastejador: pequeno e chato, vem em matilha: estouros e o lança-chamas;
+  - ferrão: pica com a cauda, de mais longe que os outros;
+  - escavador: cava um túnel para dentro da base: o chão estufa antes da saída;
+  - vespa-bomba: voa por cima do muro e estoura nos prédios: antiaérea e mísseis;
+  - matriz: lenta e dura de frente, solta crias: atire no saco, por trás.
+- **A primeira horda vem pelo lado da porta do módulo** (o sul), do ninho mais perto desse lado: o robô sai por ela
+  e vê as primeiras espécies chegarem. Li o plano assim ("a primeira horda pelo lado da porta"); as hordas seguintes
+  seguem o sorteio e o barulho, como antes. O sorteio roda igual na primeira, para as seguintes não mudarem.
+- **A ordem dos muros** (§97) agora diz o lado certo: antes da primeira horda, "do lado da porta do módulo, o sul";
+  na sirene, o lado da seta; nas outras calmas, que a sirene escolhe o lado e o barulho puxa a horda. Antes ela
+  dizia um lado que a sirene sorteava de novo.
+
+### 98.3 Os testes
+
+- **O `--teste-etapa2`:** com a torre de longe sem o poste, a dica da energia sai uma vez só.
+- **O `--teste-jogo`:**
+  - a primeira horda sai do ninho mais perto da porta;
+  - o corredor e o rastejador se apresentam nela;
+  - no fim dos cinco ciclos saíram a dica da morte e a da carcaça, e o saltador e o ferrão se apresentaram;
+  - o save leva as dicas.
+- **Mac:** ETAPA2 e JOGO OK. Na bateria do jogo a primeira horda veio "pelo sul" (antes, "pelo norte"), e saíram a
+  morte, a carcaça e cinco espécies (o corredor, o rastejador, o saltador, o ferrão e o zumbidor).
+
+### 98.4 Falta
+
+- **Jogar o começo** e ver se as dicas e as espécies ajudam sem encher a tela.
+
+## 99. A F4: os botões só do aparelho em uso (2026-12-06)
+
+O plano: "Hoje aparece 'Create/M'. Mostrar só o botão do controle ou só a tecla, pelo último usado."
+
+- **A maior parte já estava feita:** a tela do jogo desenha as imagens dos botões pelo último aparelho usado
+  (`Botoes`, que veio do Fagulha), e a vista do drone e o terminal escolhem o texto pelo aparelho. O "Create/M" do aviso do
+  pouso saiu na F1 (§97).
+- **O que faltava,** nas linhas que não desenham imagens:
+  - **`Botoes.texto`:** troca `{acao}` pelo nome do botão no aparelho em uso, sem imagem ("R2" no controle,
+    "clique" no teclado; "WASD"; "L1+R1"). A roda de armas, o aviso da troca de arma e a Forja usam: o tiro duplo
+    dizia "R2 o braço direito, L2 o esquerdo" também no teclado.
+  - **as cartas do drone:** a fábrica ("△ / E perto dela abre a fila") e a máquina ("R / △ troca qual") dizem só o
+    botão do aparelho.
+  - **os rodapés da órbita e dos ajustes:** "✕ escolhe · ○ volta" ou "Enter escolhe · Esc volta", e o mesmo nos
+    ajustes; mudam na hora em que o aparelho muda.
+  - **o aparelho no menu e na pausa:** a órbita, os ajustes e a pausa não viam os toques (só a cena do jogo os
+    via, e ela para na pausa). Agora os três olham o aparelho também.
+
+### 99.1 Os testes
+
+- **O `--teste-inicio`** confere o `Botoes.texto` nos dois aparelhos (a tecla de uma letra, as juntas com "+", a
+  ação sem botão no controle e a desconhecida, que ficam como estão) e o rodapé da órbita mudando com um toque no
+  controle e outro no teclado. INICIO OK no Mac.
