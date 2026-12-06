@@ -3261,6 +3261,8 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("definir_robo", "pos", "no_ar"), &Enxame::definir_robo);
 	ClassDB::bind_method(D_METHOD("definir_raio_robo", "raio"), &Enxame::definir_raio_robo);
 	ClassDB::bind_method(D_METHOD("definir_perseguicao", "raio"), &Enxame::definir_perseguicao);
+	ClassDB::bind_method(D_METHOD("versao"), &Enxame::versao);
+	ClassDB::bind_method(D_METHOD("presas_max"), &Enxame::presas_max);
 	ClassDB::bind_method(D_METHOD("definir_presas", "posicoes", "raios", "no_ar"), &Enxame::definir_presas);
 	ClassDB::bind_method(D_METHOD("estrutura", "x0", "z0", "x1", "z1", "vida", "tipo"), &Enxame::estrutura);
 	ClassDB::bind_method(D_METHOD("remover_estrutura", "id"), &Enxame::remover_estrutura);

@@ -54,7 +54,10 @@ var _sorteio := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	_sorteio.seed = 7
+	# os lados da horda saem da semente do planeta (doc §83): antes era sempre a 7, e toda partida via a mesma
+	# sequência. O relevo de sempre (baterias e fotos) tem a semente 7, então os testes não mudam. O save guarda o
+	# estado do sorteio e o devolve em `restaurar`.
+	_sorteio.seed = Mundo.atual.semente if Mundo.atual != null else 7
 	_sortear_lado()
 
 

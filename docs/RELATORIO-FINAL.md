@@ -103,6 +103,7 @@ pede resposta está na §24.
 80. O 5.6: o buggy e o caça na partida
 81. O objeto invisível e o último inseto
 82. Sem o buggy, o leve no começo e o caça refeito
+83. A base firme: a versão do enxame, as presas, a semente e a prova de carga
 
 ---
 
@@ -6059,3 +6060,159 @@ commitar e fazer push e seguir pra proxima".
 - **Os testes:** VEICULOS OK (os esquis 0,67 m acima, saiu 2,64 m atrás da rampa, 14 mortos pelo canhão), ANDADOR OK
   e JOGO OK. Refiz as fotos (`tools/capturas/caca_previa.png` e `veiculos_folha.png`).
 - **No PC** ainda está o caça do tamanho antigo (§82.7).
+
+## 83. A base firme: a versão do enxame, as presas, a semente e a prova de carga (2026-12-06)
+
+Ele pediu: "pode commitar e fazer push e seguir pra proxima". A próxima do plano (`PLANO-ANTES-DA-HISTORIA.md`,
+seção 3, passo 2) é o bloco A, com a C3 e a C4 juntas: a A1 (a `.so` com conferência de versão), a A2 (a prova de
+carga), a C3 (o teto de presas) e a C4 (a semente da horda). A A3 é ele jogar o estágio 3 no PC.
+
+### 83.1 A versão do enxame (A1)
+
+- **O C++ diz a versão dele:** `Enxame::VERSAO` (em `enxame.h`) é ano, mês, dia e a vez no dia: agora 2026120601.
+  Ele responde em `versao()`.
+- **O jogo confere ao abrir** (`EnxameNo._conferir_versao`), contra `ENXAME_VERSAO` em `enxame_no.gd`:
+  - se bater, o log diz "ENXAME: biblioteca versão 2026120601, até 64 presas";
+  - se não bater, ou se a biblioteca for anterior à conferência (sem `versao`), aparece uma faixa vermelha no alto da
+    tela e um erro no log. A foto é `tools/capturas/aviso_versao.png`.
+- **A regra:** a cada mudança no C++, os dois números sobem juntos. Antes, o GDScript se defendia com `has_method` e
+  rodava a regra velha sem dizer nada.
+- **As bibliotecas foram refeitas:** a do Mac e a do Linux, no PC (md5 `d1ae2f03…`). A do Linux já tem o C++ da §73 à
+  §78, então a A1 fecha também o "refazer a `.so` no PC".
+
+### 83.2 O teto de presas (C3)
+
+- **O teto subiu de 32 para 64** (`PRESAS_MAX`). O C++ diz o teto em `presas_max()`, e o GDScript manda até ele.
+- **Já tinha passado:** com o caça, o robô, 12 coletores, 16 soldados e 4 máquinas são 33 presas. A última da lista
+  ficava fora da caça sem aviso.
+- **Quando corta, o log anota:** "ENXAME: N presas ficaram de fora da caça", cada vez que o corte cresce.
+
+### 83.3 A semente da horda (C4)
+
+- **Os lados da horda saem da semente do planeta** (`Partida._sorteio`). Antes era sempre a 7, e toda partida via a
+  mesma sequência de lados.
+- **Os testes não mudam:** o relevo de sempre (baterias e fotos) tem a semente 7. O save já guardava o estado do
+  sorteio e segue guardando.
+
+### 83.4 A prova de carga (A2)
+
+`godot --path . -- --prova-carga` (com janela, sem vsync; `scripts/jogo/prova_carga.gd`).
+
+- **A cena:** o pior caso razoável do estágio 3, pela conta do plano:
+  - 520 insetos vivos na mistura do estágio 3 (a do ciclo 8), vindo de um lado só. Os que as torres matam são
+    repostos a cada 2 s, contando a fila do C++ e as crias da matriz;
+  - 1.500 carcaças em volta da base, de levas soltas longe dos muros e mortas na hora;
+  - 300 muros em anéis, 14 torres leves e 6 antiaéreas, 14 painéis (sobra energia de noite), uma fábrica, 16
+    soldados e as 4 máquinas nas vagas;
+  - os prédios, a tropa e as máquinas voltam à vida cheia a cada 0,25 s: a horda morde e morre, mas não passa do muro,
+    e a cena fica a mesma até o fim. Na primeira tentativa o módulo caiu no meio da medida.
+- **A medida:** 30 s na vista do robô (dentro do muro, olhando a horda) e 30 s na do drone. Para cada vista: o
+  quadro médio, o pior 1%, a GPU, a CPU de desenho, os triângulos, as chamadas de desenho e os objetos.
+- **Onde está o tempo:** depois, na vista do robô, o quadro é medido de novo:
+  - com cada grupo de scripts parado (os mais numerosos e os grandes de um nó só);
+  - com cada grupo de desenho escondido (os insetos vivos, as carcaças, os prédios, a tropa e as máquinas, a
+    paisagem de longe e o chão) e sem a sombra do sol.
+- **A meta:** o quadro médio até 11,7 ms e o pior 1% até 16,7 ms (60 fps com 30% de folga).
+- **No PC:** o jogo abre pela Steam, no Modo Jogo. Um arquivo `prova_carga.pedido` na pasta de dados do jogo faz
+  ele rodar a prova ao abrir, na tela cheia de lá. As linhas vão para `carga.log` na mesma pasta, e no fim o jogo
+  fecha. O save não é tocado: a prova usa o relevo de sempre e não grava.
+
+### 83.5 O resultado no Mac
+
+M4, Metal, janela de 1600 × 900. O Metal não mede a GPU, e o número que vale é o do PC.
+
+| Vista | Quadro médio | Pior 1% | Triângulos | Chamadas | Objetos |
+|---|---|---|---|---|---|
+| robô | 37,7 ms (27 fps) | 87 ms | 1,9 milhão | 2.600 | 3.500 |
+| drone | 43,0 ms (23 fps) | 45 ms | 2,7 milhões | 8.000 | 11.900 |
+
+- **Os scripts pesam pouco:** parar cada grupo muda o quadro em até 1,2 ms, dentro do ruído. Entre eles estão os 294
+  prédios, os 16 soldados, o enxame, o HUD, a base e a partida. O passo do enxame em C++ leva 0,3 ms, e a CPU de
+  desenho 1,2 ms.
+- **O peso é o desenho**, quase todo esperando a GPU. Sem cada grupo, de um quadro de 37,2 ms:
+
+| Escondido | O quadro cai |
+|---|---|
+| as 1.500 carcaças | 23,9 ms |
+| a sombra do sol | 20,1 ms |
+| os 500 insetos vivos | 7,2 ms |
+| o chão | 1,2 ms |
+| os prédios, a tropa e as máquinas, a paisagem de longe | nada |
+
+- **O que isso diz:**
+  - as carcaças são o maior custo, como o game designer previu (§77, item B1). Hoje cada carcaça usa a malha inteira
+    da espécie e faz sombra;
+  - a sombra é o segundo, e boa parte dela é das mesmas carcaças e insetos;
+  - a B1 (uma malha barata para a carcaça, sem sombra de longe, e um teto) vem antes de qualquer outra coisa do
+    bloco B.
+- **O que falta saber no PC:** se lá também é a GPU, e quanto. A RTX 3060 Ti deve ir bem melhor que a GPU do M4, e o
+  Ryzen 5 5500 um pouco pior na CPU.
+- **As fotos:** `tools/capturas/carga_robo.png` e `carga_drone.png`.
+
+### 83.6 Os testes
+
+A build do Linux foi para `~/Builds/relatorio-final/teste/` (executável `74fcfee3…`, `.so` `d1ae2f03…`). O jogo
+dele em `~/Games` não mudou.
+
+| Bateria | Mac | PC (pasta de teste) |
+|---|---|---|
+| VEICULOS | OK | OK, e o log diz "biblioteca versão 2026120601, até 64 presas" |
+| JOGO | OK (5 ciclos em 602 s) | OK (5 ciclos em 601 s) |
+| ESTAGIO4 | OK | falhou na primeira vez, OK na segunda |
+| TROPA | OK | — |
+| CACA | OK | — |
+
+- **A falha do ESTAGIO4 no PC era do teste, sob carga** (o jogo dele estava aberto, e o teste roda com `nice`):
+  - a mira: o teste esperava só dois quadros de física depois de soltar o bando. O enxame anda no `_process`, e no PC
+    ocupado os dois quadros de física caíam antes de um passo dele: a mira não via o bando ainda. Agora o teste espera
+    0,15 s, uns três passos;
+  - os couraçados: com o tempo a 4×, a granada errou (5 de 6 sobraram). Na segunda vez sobraram 4, como pede o teste;
+  - é a mesma instabilidade da §78.10.
+
+### 83.7 A prova no PC
+
+Ele liberou: "pode fechar e reabrir o jogo sempre que precisar, save nao é importante agora enquanto estamos
+desenvolvendo o jogo".
+
+- **A troca:**
+  - o save foi copiado antes para `~/Builds/relatorio-final/save-20261206-095230`, e o jogo foi fechado;
+  - a build nova foi para `~/Games/RelatorioFinal` (o executável final tem o md5 `e23db20e…`, a `.so` `d1ae2f03…`);
+  - com o pedido na pasta de dados, a Steam abriu o jogo direto na prova, e ele fechou sozinho no fim;
+  - reabri o jogo pela Steam. O menu mostra o save dele igual (horda 11, salvo às 09:02).
+- **A tela do Modo Jogo é de 1600 × 900,** não 1440p. E o quadro fica preso nos 60 Hz da tela, mesmo sem vsync no
+  jogo: abaixo de 16,7 ms ele não desce. Por isso o número que vale lá é o tempo da GPU.
+- **A primeira rodada** mediu o quadro sem cada grupo, e tudo deu ±0,1 ms (preso nos 60 Hz). A parte do desenho
+  passou a medir também a GPU, e a segunda rodada deu a conta.
+
+| Vista | Quadro médio | Pior 1% | GPU | CPU de desenho | Chamadas |
+|---|---|---|---|---|---|
+| robô | 16,8 ms (59 fps, o teto da tela) | 32 ms | 12,8 ms | 2,0 ms | 2.600 |
+| drone | 22,5 ms (44 fps) | 25 ms | 14,3 ms | 5,3 ms | 8.100 |
+
+- **Sem cada grupo, na vista do robô** (a GPU cheia: 12,5 ms):
+
+| Escondido | A GPU cai |
+|---|---|
+| a sombra do sol | 8,2 ms |
+| as 1.500 carcaças | 8,1 ms |
+| os 500 insetos vivos | 2,5 ms |
+| o chão | 0,8 ms |
+| os prédios; a tropa e as máquinas; a paisagem de longe | 0,5 ms cada ou menos |
+
+- **O que isso diz:**
+  - na vista do robô o jogo segura os 60 fps, mas a GPU já usa 77% do quadro. Falta folga, e o pior 1% (32 ms)
+    mostra os picos;
+  - a vista do drone não segura os 60 fps. São 8.100 chamadas de desenho e 12 mil objetos: a CPU de desenho sobe a
+    5,3 ms, e o quadro passa de 16,7 ms e cai para o seguinte;
+  - as carcaças e a sombra são quase todo o custo, e as duas se somam: boa parte da sombra é das próprias carcaças e
+    dos insetos. A B1 (a malha barata da carcaça, sem sombra além de 30 m, e um teto) ataca as duas de uma vez;
+  - os scripts não pesam, nem no Mac nem no PC. A B3 (os prédios param de rodar à toa) perde a urgência.
+- **Ficou estranho:** a prova anota 15 das 20 torres ligadas durante a medida, mesmo com a energia sobrando e os
+  prédios com vida cheia. Não afeta o resultado, mas vale olhar quando mexer nas torres.
+- **As fotos:** `tools/capturas/carga_pc_robo.png` e `carga_pc_drone.png`.
+
+### 83.8 Falta
+
+- **Ele jogar o estágio 3 no PC** (A3).
+- **Sem commit.**
+

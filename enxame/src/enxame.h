@@ -28,7 +28,10 @@ public:
 	static constexpr int ESPECIES = 10;
 	static constexpr int PASSO_BUF = 20; // floats por instância: transform 12 + cor 4 + dado livre 4
 	static constexpr int LOTES = 16; // pedaços do movimento divididos entre as threads
-	static constexpr int PRESAS_MAX = 32; // o robô e quem mais o enxame persegue (coletores, tropa)
+	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
+	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
+	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
+	static constexpr int VERSAO = 2026120601;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -64,6 +67,8 @@ public:
 	void definir_robo(const Vector3 &pos, bool no_ar);
 	void definir_raio_robo(float raio);
 	void definir_perseguicao(float raio);
+	int versao() const { return VERSAO; }
+	int presas_max() const { return PRESAS_MAX; }
 	void definir_presas(const PackedVector3Array &posicoes, const PackedFloat32Array &raios, const PackedByteArray &no_ar);
 
 	// ---- estruturas (muros, portões, prédios, o módulo) ----

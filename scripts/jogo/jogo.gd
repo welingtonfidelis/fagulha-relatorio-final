@@ -25,6 +25,7 @@ extends CenaRobo
 ##   godot --path . --write-movie q.png -- --video-andador   o andador andando, quadro a quadro (`TesteAndador.filmar`)
 ##   godot --path . -- --foto-pilotado            o andador pilotado, atirando e ejetando (doc §50): pilotado_*.png
 ##   godot --headless --path . -- --sonda-horda --bioma=… --semente=…   quem para atrás da horda (lista da §53.4)
+##   godot --path . -- --prova-carga [--bioma=…]   a prova de carga, com janela e sem vsync (doc §83)
 ##   godot --path . -- --foto-cerco               o cerco pilotado: canhão, ancorado e morteiros (doc §61): cerco_*.png
 ##   godot --path . -- --foto-hangar              os guindastes, a sucata e o drone soldando (doc §66): hangar_*.png
 ##   godot --path . -- --foto-tropa               os cinco robôs da tropa em fila e de perto (`FotoTropa`): tropa_*.png
@@ -104,8 +105,9 @@ func _ready() -> void:
 			return
 	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args or "--teste-estagio3" in args or "--teste-estagio4" in args or "--teste-veiculos" in args
 	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args
-	_espera_ok = not (_bateria or fotografar)
-	_escolher_mundo(args, _bateria or fotografar)
+	var carga := "--prova-carga" in args or ProvaCarga.pedida  # a prova de carga (doc §83): a cena inteira, com janela
+	_espera_ok = not (_bateria or fotografar or carga)
+	_escolher_mundo(args, _bateria or fotografar or carga)
 	_preparar(_espera_ok)
 	_comeco_do_robo()
 	_ambiente()
@@ -244,6 +246,11 @@ func _ready() -> void:
 		var ta := TesteAndador.new()
 		add_child(ta)
 		ta.rodar(self)
+	elif carga:
+		var pc := ProvaCarga.new()
+		pc.name = "ProvaCarga"
+		add_child(pc)
+		pc.rodar(self)
 	elif "--sonda-horda" in args:
 		var sh := SondaHorda.new()
 		add_child(sh)

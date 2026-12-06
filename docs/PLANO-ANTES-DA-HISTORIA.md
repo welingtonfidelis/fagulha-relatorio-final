@@ -276,6 +276,10 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
    estão na partida (§80). Depois (§82) o buggy saiu, o leve ficou livre desde o começo e o caça foi refeito pelo
    rascunho dele. Falta ele jogar.**
 2. **O bloco A** (base firme) e, no PC, a C3, a C4 e a A1 juntas: são horas, e protegem tudo o que vem depois.
+   **Feito (relatório §83): a A1 (versão com aviso na tela, `.so` refeita no PC), a C3 (64 presas, log no corte),
+   a C4 (a semente do planeta) e a A2 no Mac (`--prova-carga`: as carcaças custam 24 ms e a sombra 20 ms de um
+   quadro de 37 ms; os scripts quase nada) e no PC (vista do robô a 59 fps, com a GPU em 12,8 ms; drone a 44 fps; a
+   sombra custa 8,2 ms e as carcaças 8,1 ms de GPU). Falta a A3 (ele jogar o estágio 3). O próximo é a B1.**
 3. **O bloco B,** com o número da A2 na mão, e então a B6 (mais insetos).
 4. **Os blocos C, D e E:** bugs, ajustes, save e os números.
 5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate.

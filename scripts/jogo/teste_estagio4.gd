@@ -213,8 +213,9 @@ func rodar(jogo: Jogo) -> void:
 	sim.soltar(12, bando_p, 2.0, EnxameNo.CORREDOR)
 	sim.soltar(1, so_p, 0.5, EnxameNo.CORREDOR)
 	sim.soltar(6, tc + lado * 4.0 + Vector3(0, 6, 0), 2.0, EnxameNo.ZUMBIDOR)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	# uns três passos do enxame (ele anda no `_process`): dois quadros de física podiam cair antes de um passo no PC
+	# ocupado, e a mira não via o bando ainda (doc §83.6)
+	await _segundos(0.15)
 	var c: Vector3 = sim.mais_denso(meio, Num.TORRE_PESADA_ALCANCE, Num.TORRE_PESADA_MIN, Num.TORRE_PESADA_AREA)
 	_ok(c.is_finite() and _plano(c, bando_p) < 4.0, "a mira devia ir ao bando: %s, o bando em %s" % [str(c), str(bando_p)])
 	sim.limpar()

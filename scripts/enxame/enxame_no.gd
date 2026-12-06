@@ -24,6 +24,9 @@ const MATRIZ := 9
 const BOMBA_RAIO := 4.5  # o estouro da vespa (o mesmo do C++)
 const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (viram biomassa, doc §10)
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
+## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
+## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
+const ENXAME_VERSAO := 2026120601
 const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
 const SACODE_DANO := 2.0  # o saltador tem 4 de vida: duas sacudidas matam
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
@@ -66,8 +69,13 @@ var saidas := 0  # e os que saíram
 ## O que o jogador vê dos túneis do escavador (doc §76): o monte no chão, a marca do sensor.
 var tuneis: Tuneis
 
+## O aviso de biblioteca errada (vazio se a versão bate). Fica para os testes e o HUD lerem.
+static var versao_errada := ""
+
 var _acc := 0.0
 var _vistas: Array[Node3D] = []  # as presas mandadas no último passo, na ordem (a 0 é o robô)
+var _presas_max := 32  # o teto do C++ (`presas_max`); a .so antiga não diz e tem 32
+var _cortadas_max := 0  # o maior corte já anotado no log (doc §83)
 var _esquiva_antes := false
 var _mm: Array[MultiMeshInstance3D] = []
 var _cuspes: MultiMeshInstance3D
@@ -79,6 +87,7 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 		push_error("Enxame: a extensão C++ não carregou (bin/enxame.gdextension)")
 		return false
 	sim = ClassDB.instantiate("Enxame")
+	_conferir_versao()
 	sim.configurar(max_insetos, max_carcacas)
 	var alturas := PackedFloat32Array()
 	alturas.resize(nx * nz)
@@ -152,6 +161,8 @@ func _montar_corpos() -> void:
 				var qual := sm.resource_name if sm else "quitina"
 				malha.surface_set_material(k, mats.get(qual, mats["quitina"]))
 			var inst := _multimesh(malha, n, null, peca != "asa")
+			inst.name = "%s_%s" % [nome, peca]
+			inst.set_meta("peca", peca)  # a prova de carga separa as carcaças dos vivos (doc §83)
 			sim.ligar_malha(esp, peca, inst.multimesh.get_rid(), n)
 		raiz.free()
 
@@ -266,7 +277,42 @@ func _desenhar_acido() -> void:
 		Som.toque3d(self, "acido", caiu[0], -12.0, 6.0, 60.0)
 
 
-## As presas para o C++: o robô primeiro (longe de tudo se estiver morto) e depois as outras ativas.
+## A biblioteca carregada é a deste jogo? Se não, um aviso grande na tela e no log (doc §83). Antes, o GDScript se
+## defendia com `has_method` e rodava a regra velha sem dizer nada.
+func _conferir_versao() -> void:
+	var v: int = int(sim.call("versao")) if sim.has_method("versao") else 0
+	_presas_max = int(sim.call("presas_max")) if sim.has_method("presas_max") else 32
+	if v == ENXAME_VERSAO:
+		versao_errada = ""
+		print("ENXAME: biblioteca versão %d, até %d presas" % [v, _presas_max])
+		return
+	versao_errada = "A BIBLIOTECA DO ENXAME NÃO É A DESTE JOGO\nela é a %s; o jogo pede a %d\nrefaça a .so (ou a do Mac): os insetos rodam a regra velha" % [
+		str(v) if v > 0 else "anterior à conferência", ENXAME_VERSAO]
+	push_error("ENXAME: " + versao_errada.replace("\n", " "))
+	var camada := CanvasLayer.new()
+	camada.name = "AvisoVersao"
+	camada.layer = 120
+	add_child(camada)
+	var fundo := PanelContainer.new()
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = Color(0.55, 0.05, 0.05, 0.92)
+	caixa.set_content_margin_all(18)
+	fundo.add_theme_stylebox_override("panel", caixa)
+	fundo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	fundo.position.y = 90
+	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camada.add_child(fundo)
+	var texto := Label.new()
+	texto.text = versao_errada
+	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	texto.add_theme_font_size_override("font_size", 26)
+	texto.add_theme_color_override("font_color", Color(1, 0.95, 0.9))
+	fundo.add_child(texto)
+	fundo.grow_horizontal = Control.GROW_DIRECTION_BOTH
+
+
+## As presas para o C++: o robô primeiro (longe de tudo se estiver morto) e depois as outras ativas. Passando do teto
+## do C++, as do fim da lista ficam de fora: o log anota cada vez que o corte cresce (doc §83).
 func _mandar_presas() -> void:
 	var pos := PackedVector3Array()
 	var raios := PackedFloat32Array()
@@ -280,15 +326,20 @@ func _mandar_presas() -> void:
 		raios.append(0.45)
 		ar.append(1 if (not robo_ativo or p.y - sim.altura(p.x, p.z) > altura_voo) else 0)
 		_vistas.append(robo)
+	var cortadas := 0
 	for n in presas:
-		if pos.size() >= 32:
-			break
 		if not is_instance_valid(n) or not bool(n.get("presa_ativa")):
+			continue
+		if pos.size() >= _presas_max:
+			cortadas += 1
 			continue
 		pos.append(n.global_position)
 		raios.append(float(n.get("raio_presa")))
 		ar.append(1 if n.get("no_ar") == true else 0)  # o caça voando (doc §80): só quem voa o alcança
 		_vistas.append(n)
+	if cortadas > _cortadas_max:
+		_cortadas_max = cortadas
+		push_warning("ENXAME: %d presas ficaram de fora da caça (o teto do C++ é %d)" % [cortadas, _presas_max])
 	sim.definir_presas(pos, raios, ar)
 
 
