@@ -123,6 +123,7 @@ pede resposta está na §24.
 100. A G1: o texto da tela maior e mais forte
 101. A G2: os ícones nos recursos, o que entra por minuto e a energia em barra
 102. A G3: o trilho de alertas
+103. A G4: o calor em arco e a munição em marquinhas
 
 ---
 
@@ -7319,3 +7320,22 @@ do lado do dano."
 - **O `--teste-jogo`, o `--teste-estagio3`, o `--teste-estagio4` e o `--teste-posto`** passaram com o trilho ligado
   (as hordas com túneis, vespas e muros caindo).
 - **A foto `estagio3_10_tela`** mostra o túnel ouvido pelo sensor no trilho, com a seta para trás, à direita.
+
+## 103. A G4: o calor em arco e a munição em marquinhas (2026-12-06)
+
+O plano: "'motor 0%' vira um arco pequeno, e as granadas viram marquinhas."
+
+- **O calor do robô** (`HudTeste._desenhar_calor`): o texto "motor X%" embaixo da mira saiu. O arco em volta da mira
+  já existia e agora diz tudo sozinho: frio, ele fica apagado (a sombra a meia força e os tiques das pontas mais
+  fracos); quente, ele engrossa de 4 para 6 px depois de 60%. Só o superaquecido ganha texto, "SUPERAQUECIDO" em
+  17 px, na cor que pisca.
+- **A munição** (`HudTeste._desenhar_arma`): a linha "granadas 2/3 · mísseis 4/6 · morteiros 0/4" virou marquinhas,
+  da direita para a esquerda (morteiros, mísseis, granadas), cada grupo com o ícone da arma na frente. Cada marquinha
+  é um traço de 4 por 10 px: cheia, a munição que há; vazada, a que falta. Acima de 12, duas fileiras mais baixas.
+- **A conta das marquinhas** (`HudTeste.marcas`) é estática: o quadro das máquinas (§104) usa a mesma para os
+  foguetes, os morteiros e os mísseis.
+
+### 103.1 As fotos
+
+- **As do `--foto-etapa2`** (`etapa2_morteiro`, `etapa2_arco`): as marquinhas embaixo à direita, ao lado do nome da
+  arma, e o arco frio em volta da mira, sem texto.

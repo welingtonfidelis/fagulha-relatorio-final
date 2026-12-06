@@ -241,6 +241,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     próprio (`tools/sons_bloco_g.py`); a borda pulsa do lado do módulo.
 - **G4. Rótulos com cara de depuração.** Avaliação 2.4. Baixa, P.
   - "motor 0%" vira um arco pequeno, e as granadas viram marquinhas.
+  - **Feito (relatório §103):** o arco da mira apagado quando frio e só "SUPERAQUECIDO" em texto; granadas, mísseis
+    e morteiros em marquinhas com o ícone (`HudTeste.marcas`).
 - **G5. A tela das máquinas pilotadas.** Avaliação 2.5. Média, M.
   - Um quadro por máquina: a vida, a arma de cada gatilho com a recarga, os foguetes e morteiros em marcas, o
     "ancorado" do cerco em destaque e a barra de calor da E1.

@@ -171,15 +171,18 @@ func _desenhar_calor() -> void:
 	cor = cor.lerp(Color(1.0, 0.18, 0.12), smoothstep(0.82, 0.98, q))
 	if alvo.superaquecido:
 		cor = Color(1.0, 0.15, 0.1) if fmod(Time.get_ticks_msec() * 0.001, 0.4) < 0.2 else Color(0.5, 0.08, 0.05)
-	draw_arc(centro, raio, meio - abre, meio + abre, 40, SOMBRA, 8.0, true)
+	# (doc §103, a G4: o "motor 0%" saiu; frio, o arco fica apagado, e só o superaquecido ganha texto)
+	var frio := 1.0 - smoothstep(0.0, 0.15, q)
+	draw_arc(centro, raio, meio - abre, meio + abre, 40, Color(SOMBRA, SOMBRA.a * (1.0 - 0.5 * frio)), 8.0, true)
 	if q > 0.01:
-		draw_arc(centro, raio, meio - abre * q, meio + abre * q, 40, Color(cor, 0.95), 4.0, true)
+		draw_arc(centro, raio, meio - abre * q, meio + abre * q, 40, Color(cor, 0.95), 4.0 + 2.0 * smoothstep(0.6, 0.9, q), true)
 	for sx: float in [-1.0, 1.0]:
 		var am := meio + sx * (abre + deg_to_rad(1.2))
-		draw_line(centro + Vector2.from_angle(am) * (raio - 7.0), centro + Vector2.from_angle(am) * (raio + 7.0), Color(1.0, 0.25, 0.18, 0.9 if q > 0.8 else 0.45), 3.0, true)
-	var txt := "motor %d%%" % roundi(alvo.calor) + ("  ·  SUPERAQUECIDO" if alvo.superaquecido else "")
-	var w := _fonte.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXTO_MIN).x
-	_texto(Vector2(size.x * 0.5 - w * 0.5, size.y - 52.0), txt, TEXTO_MIN, Color(1, 1, 1, 0.85))
+		draw_line(centro + Vector2.from_angle(am) * (raio - 7.0), centro + Vector2.from_angle(am) * (raio + 7.0), Color(1.0, 0.25, 0.18, 0.9 if q > 0.8 else 0.45 - 0.2 * frio), 3.0, true)
+	if alvo.superaquecido:
+		var txt := "SUPERAQUECIDO"
+		var w := _fonte.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		_texto(Vector2(size.x * 0.5 - w * 0.5, size.y - 52.0), txt, 17, cor)
 
 
 ## Embaixo, à direita: a arma em uso e, se houver, as granadas e os mísseis.
@@ -188,16 +191,35 @@ func _desenhar_arma() -> void:
 	var w := _fonte.get_string_size(titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	Icones.desenhar(self, Arsenal.modo, Vector2(size.x - w - 62.0, size.y - 46.0), 0.9, Color(1, 1, 1, 0.9), 1.5)
 	_texto(Vector2(size.x - w - 34.0, size.y - 40.0), titulo, 18, Color(1, 1, 1, 0.92))
-	var partes: Array[String] = []
-	if Arsenal.granadas_max() > 0:
-		partes.append("granadas %d/%d" % [Arsenal.granadas, Arsenal.granadas_max()])
-	if Arsenal.misseis_max() > 0:
-		partes.append("mísseis %d/%d" % [Arsenal.misseis, Arsenal.misseis_max()])
-	if Arsenal.morteiros_max() > 0:
-		partes.append("morteiros %d/%d" % [Arsenal.morteiros, Arsenal.morteiros_max()])
-	var mun := " · ".join(partes)
-	var wm := _fonte.get_string_size(mun, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXTO_MIN).x
-	_texto(Vector2(size.x - wm - 34.0, size.y - 16.0), mun, TEXTO_MIN, Color(1, 1, 1, 0.85))
+	# (doc §103, a G4: a munição em marquinhas, da direita para a esquerda: morteiros, mísseis, granadas)
+	var x := size.x - 34.0
+	for par: Array in [["morteiros", Arsenal.morteiros, Arsenal.morteiros_max()], ["misseis", Arsenal.misseis, Arsenal.misseis_max()],
+			["granadas", Arsenal.granadas, Arsenal.granadas_max()]]:
+		if int(par[2]) <= 0:
+			continue
+		x = marcas(self, x, size.y - 12.0, int(par[1]), int(par[2]), Color(1, 1, 1, 0.9))
+		Icones.desenhar(self, String(par[0]), Vector2(x - 12.0, size.y - 17.0), 0.55, Color(1, 1, 1, 0.85), 1.4)
+		x -= 40.0
+
+
+## Marquinhas de munição (doc §103): `n` cheias de `maximo`, terminando em `x_fim` (a direita), com a base em `y`.
+## Acima de 12, em duas fileiras. Devolve o x onde começaram.
+static func marcas(c: CanvasItem, x_fim: float, y: float, n: int, maximo: int, cor: Color) -> float:
+	var fileiras := 2 if maximo > 12 else 1
+	var por := ceili(float(maximo) / fileiras)
+	var larg := 4.0
+	var passo := 6.0
+	var alto := 10.0 if fileiras == 1 else 6.0
+	var x0 := x_fim - por * passo + (passo - larg)
+	for i in maximo:
+		var col := i % por
+		var lin := i / por
+		var r := Rect2(x0 + col * passo, y - alto - (fileiras - 1 - lin) * (alto + 2.0), larg, alto)
+		if i < n:
+			c.draw_rect(r, cor)
+		else:
+			c.draw_rect(r, Color(cor, 0.3), false, 1.0)
+	return x0
 
 
 func _desenhar_aviso() -> void:
