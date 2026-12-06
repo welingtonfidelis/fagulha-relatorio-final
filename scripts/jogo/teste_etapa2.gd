@@ -704,15 +704,22 @@ func _forja() -> void:
 	_ok(mot == "" and Arsenal.fabricados.has("lanca_chamas") and Arsenal.roda.has("lanca_chamas"), "o lança-chamas não saiu na roda: " + mot)
 	var c: Dictionary = Num.FORJA_ARMAS["lanca_chamas"]
 	_ok(pt.metal == metal0 - int(c["metal"]) and pt.biomassa == bio0 - int(c["bio"]), "o lança-chamas cobrou errado")
+	# a roda cheia (doc §92, a C8): a arma nova entra no lugar da última, e essa fica guardada
+	var cheia := Arsenal.roda.size()
+	var ultima: String = Arsenal.roda[Arsenal.roda.size() - 1]
 	i = t.achar("Arco elétrico ·")
 	mot = t.fazer(i) if i >= 0 else "não achei o item"
-	_ok(mot == "" and Arsenal.fabricados.has("arco") and not Arsenal.roda.has("arco"), "o arco devia ficar guardado (a roda cheia): " + mot)
-	i = t.achar("○ Arco elétrico")
-	_ok(i >= 0 and t.fazer(i).begins_with("a roda está cheia"), "a roda passou dos encaixes")
+	_ok(mot == "" and Arsenal.roda.has("arco") and not Arsenal.roda.has(ultima) and Arsenal.roda.size() == cheia,
+		"com a roda cheia, o arco não entrou no lugar da última (%s): %s %s" % [ultima, Arsenal.roda, mot])
+	_ok(Arsenal.guardadas() == [ultima], "a que saiu não ficou guardada: %s" % [Arsenal.guardadas()])
+	# pôr a guardada troca com a última de novo, sem passar dos encaixes
+	i = t.achar("○ " + String(Arsenal.MODOS[ultima]["titulo"]))
+	_ok(i >= 0 and t.fazer(i) == "" and Arsenal.roda.has(ultima) and not Arsenal.roda.has("arco") and Arsenal.roda.size() == cheia,
+		"pôr a guardada na roda cheia não trocou com a última: %s" % [Arsenal.roda])
 	i = t.achar("● Rajada")
 	_ok(i >= 0 and t.fazer(i) == "" and not Arsenal.roda.has("rajada"), "a rajada não saiu da roda")
 	i = t.achar("○ Arco elétrico")
-	_ok(i >= 0 and t.fazer(i) == "" and Arsenal.roda.has("arco"), "o arco não entrou na roda")
+	_ok(i >= 0 and t.fazer(i) == "" and Arsenal.roda.has("arco") and Arsenal.roda.size() == cheia, "o arco não entrou na roda")
 	i = t.achar("Morteiro ·")
 	mot = t.fazer(i) if i >= 0 else "não achei o item"
 	_ok(mot == "" and Arsenal.morteiros == int(Num.FORJA_MUNICAO["morteiros"]["leva"]), "o morteiro não veio com a primeira leva: " + mot)
@@ -1013,6 +1020,23 @@ func fotografar(jogo: Jogo) -> void:
 	j.terminal.fazer(j.terminal.achar("Morteiro ·"))
 	j.terminal.fechar()
 	Engine.time_scale = 1.0
+	# a roda aberta, com as fabricadas que não couberam escritas embaixo (doc §92)
+	Input.action_press("roda")
+	j.roda._abrir()
+	for i in 8:
+		await get_tree().process_frame
+	await j.foto("etapa2_roda")
+	Input.action_release("roda")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Engine.time_scale = 1.0
+	# a pausa útil (doc §94): o que fazer agora e os botões
+	j.pausa.abrir()
+	for i in 6:
+		await get_tree().process_frame
+	await j.foto("etapa2_pausa")
+	j.pausa.fechar()
+	await get_tree().process_frame
 
 	# as armas, fora do muro, para o sul
 	var robo := j.base.modulo.centro() + Vector3(4, 0, 40)

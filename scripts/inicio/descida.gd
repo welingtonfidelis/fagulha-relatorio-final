@@ -248,6 +248,7 @@ func _no_ar_passo() -> void:
 
 
 func _tremor(q: float) -> Vector3:
+	q *= CameraVoo.tremor_fator
 	if q <= 0.0:
 		return Vector3.ZERO
 	return Vector3(sin(t * 61.0) * 0.6 + sin(t * 37.0) * 0.4, sin(t * 53.0) * 0.5 + sin(t * 29.0) * 0.5, sin(t * 47.0)) * q
@@ -457,6 +458,7 @@ func _som(nome: String, db: float, tom: float) -> AudioStreamPlayer:
 	p.stream = Som.laco_stream(nome)
 	p.volume_db = db
 	p.pitch_scale = tom
+	p.bus = Preferencias.bus("ambiente")
 	add_child(p)
 	return p
 

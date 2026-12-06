@@ -49,6 +49,7 @@ func _musica(nome: String) -> AudioStreamPlayer:
 	m.name = nome
 	m.stream = Som.laco_stream(nome)
 	m.volume_db = SILENCIO
+	m.bus = Preferencias.bus("musica")
 	add_child(m)
 	return m
 
@@ -58,6 +59,7 @@ func _laco(nome: String) -> AudioStreamPlayer3D:
 	p.name = nome
 	p.stream = Som.laco_stream(nome)
 	p.volume_db = SILENCIO
+	p.bus = Preferencias.bus_de(nome)
 	p.unit_size = 10.0
 	p.max_distance = OUVE + 25.0
 	p.top_level = true

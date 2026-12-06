@@ -119,6 +119,17 @@ MultiMesh nunca sai da tela.
     travavam no pouso (medido), então não houve o desenho prévio. O clarão da descida não trava mais (1,3 s → 84 ms
     no alagado).
 
+- **C8. O lança-mísseis fora da roda de armas.** Pedido dele (2026-12-06, relatório §53.4). Alta, P.
+  - "eu desbloqueei o lanca misseis no robo mas ele nao aparece na roda de selecionar armas".
+  - **Feito (relatório §92):** a roda começa cheia (pistola e rajada, 2 encaixes) e a arma nova ficava guardada na
+    Forja. Agora ela entra no lugar da última que não é a pistola, a Forja troca em vez de recusar, e a roda aberta
+    escreve as guardadas embaixo. Falta ele jogar.
+- **C9. O planeta volta a ser sorteado.** Pedido dele (2026-12-06, relatório §53.4). Média, P.
+  - "remover opcao de planeta/bioma pro jogador escolher e voltar pro aleatorio". Sai a escolha do Novo jogo (§40.2),
+    e com ela o fundo do texto dos biomas da G10.
+  - **Feito (relatório §93):** sem save, Novo jogo salta direto para um planeta sorteado; com save, avisa antes, só
+    com "Saltar para um planeta novo" e "Voltar". Falta ele jogar.
+
 ### Bloco D: ajustes e pausa
 
 - **D1. Um menu de ajustes,** aberto do início e da pausa. Avaliação 1.1. Alta, M.
@@ -127,7 +138,14 @@ MultiMesh nunca sai da tela.
     carcaças.
   - Controle: sensibilidade, inverter o Y, zona morta, força da vibração e mira de segurar ou de apertar.
   - Leitura: tamanho do texto da tela (100%, 125% ou 150%) e força do tremor da câmera.
+  - **Feito (relatório §91):** a tela abre na órbita e na pausa, com as quatro abas, no controle, no teclado e no
+    mouse. Os quatro barramentos de som, as sombras em quatro níveis, a flora miúda, as carcaças, a mira de segurar
+    ou alternar e o texto até 150% (a vista do drone ajustada para caber). Os ajustes ficam em `user://ajustes.cfg`,
+    à parte do save; nas baterias vale o padrão. Falta ele jogar.
 - **D2. A pausa útil:** o objetivo atual, o último salvamento e o mapa dos botões. Avaliação 1.2. Média, P.
+  - **Feito (relatório §94):** a pausa ganhou uma coluna à direita: a fase, o próximo marco com cada régua (o que
+    já está feito em verde) e os botões de agora (a pé ou da máquina pilotada), no aparelho em uso. O último
+    salvamento já estava (§89). Falta ele jogar.
 
 ### Bloco E: números (o balanço barato)
 
@@ -216,7 +234,7 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     só para lugar não estudado, a até 300 m ou por 20 s depois do escâner, mais fino e apagando com a distância.
 - **G10. Miúdos de tela.** Avaliação 1.5, 1.6 e 2.6. Baixa, P.
   - Uma faixa escura atrás do título do drone, que hoje cruza as barras de vida.
-  - Um fundo escuro no texto dos biomas, na escolha do planeta.
+  - ~~Um fundo escuro no texto dos biomas, na escolha do planeta.~~ Saiu com a C9 (§93): não há mais a escolha.
   - Os insetos e as carcaças a menos de 1,5 m da câmera ficam transparentes. Numa foto, uma asa tapa a tela.
 
 ### Bloco H: o combate que se sente
@@ -312,8 +330,9 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
 3. **O bloco B,** com o número da A2 na mão, e então a B6 (mais insetos). **Feitos a B1, a B2, a B6 e a B7. A B3, a
    B4 e a B5 ficaram de fora pela medida (relatório §88): os scripts custam quase nada e o PC já faz 60 fps na vista do
    robô; voltam se uma medida pedir.**
-4. **Os blocos C, D e E:** bugs, ajustes, save e os números. **O bloco C está feito (relatório §83 e §87 a §90);
-   o próximo é o D1 (o menu de ajustes).**
+4. **Os blocos C, D e E:** bugs, ajustes, save e os números. **O bloco C está feito (relatório §83 e §87 a §90),
+   o C8 e o C9 vieram depois, a pedido (§92 e §93), e o bloco D também (§91, o menu de ajustes; §94, a pausa útil);
+   o próximo é o bloco E.**
 5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate.
 6. **Os blocos I e J:** o som e o mundo.
 7. **O bloco K** (ele concordou com os cinco; a K6 veio depois) e a H9 (a tropa e o robô com o tom do jogo, e o voo
@@ -322,6 +341,16 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
 
 Os 15 primeiros do game designer, para comparar: A1, A2, B1, C3+C4+C5+C2, C6, D1, H1+G10, C1, o bloco E, F1+F2, C7,
 G1+G2+G3, G6+G7, H2+I2+I1 e G8+G9.
+
+### O jeito de seguir (2026-12-06, depois do D1)
+
+"pode seguir o plano que o fable game designer fez sem me perguntar confirmacao, a cada etapa concluida voce faz
+commit e push, ao final de tudo pode enviar uma build nova pro pc. coisas que dependerem de decisao minha deixe pro
+final, prioridade nas tarefas que voce pode fazer sem mim."
+
+- Cada etapa pronta vai com commit e push. A build nova vai ao PC no fim.
+- Primeiro o que não depende dele. Ficam para o fim as folhas 2D com 3 caminhos (G6, H9, K1, K6), que pedem a
+  escolha dele, e o que só ele pode conferir jogando.
 
 ## 4. As decisões dele (respondidas em 2026-12-06)
 

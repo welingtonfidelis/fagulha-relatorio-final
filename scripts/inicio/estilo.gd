@@ -82,4 +82,9 @@ static func encadear(botoes: Array) -> void:
 		b.focus_neighbor_top = b.get_path_to(vivos[(k - 1 + vivos.size()) % vivos.size()])
 		b.focus_neighbor_bottom = b.get_path_to(vivos[(k + 1) % vivos.size()])
 	if not vivos.is_empty():
-		(vivos[0] as Button).grab_focus.call_deferred()
+		# no quadro seguinte (o botão acabou de entrar), se ainda estiver na tela: a troca de aba dos ajustes e a de
+		# cena tiram os botões antes disso
+		var primeiro: Button = vivos[0]
+		(func() -> void:
+			if is_instance_valid(primeiro) and primeiro.is_inside_tree():
+				primeiro.grab_focus()).call_deferred()

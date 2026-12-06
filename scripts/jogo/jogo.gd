@@ -216,6 +216,7 @@ func _ready() -> void:
 	_sirene = AudioStreamPlayer.new()
 	_sirene.stream = Som.stream("sirene")
 	_sirene.volume_db = -4.0
+	_sirene.bus = Preferencias.bus_de("sirene")
 	add_child(_sirene)
 	sons_jogo = SonsJogo.new()
 	sons_jogo.name = "SonsJogo"

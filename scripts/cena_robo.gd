@@ -27,6 +27,7 @@ func _preparar(espera: bool) -> void:
 	_args = OS.get_cmdline_user_args()
 	_sem_janela = DisplayServer.get_name() == "headless"
 	Controles.configurar()
+	Preferencias.iniciar()
 	Botoes.comecar()
 	# o robô é desenhado entre dois passos da física (Armadura.pos_suave): sem o ajuste de tremor do motor
 	Engine.physics_jitter_fix = 0.0
@@ -94,10 +95,7 @@ func _ambiente() -> void:
 	sol.rotation_degrees = m.sol_rotacao  # no relevo de sempre: por trás e à direita de quem olha para -Z
 	sol.light_color = m.sol_cor
 	sol.light_energy = m.sol_energia
-	sol.shadow_enabled = true
-	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sol.directional_shadow_max_distance = 250.0
-	sol.directional_shadow_blend_splits = true
+	Preferencias.sombra_do_sol(sol, false)  # 4 faixas até 250 m, ou o ajuste do jogador (doc §91)
 	add_child(sol)
 
 

@@ -205,8 +205,7 @@ func _sombra_do_alto(alto: bool) -> void:
 	var sol := jogo.get("sol") as DirectionalLight3D if jogo else null
 	if sol == null:
 		return
-	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if alto else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sol.directional_shadow_split_1 = SOMBRA_ALTO_FAIXA if alto else 0.1
+	Preferencias.sombra_do_sol(sol, alto)  # e com o ajuste das sombras (doc §91)
 
 
 ## O Terrain3D detalha o chão em volta da câmera que segue: a do drone fica longe do robô.
@@ -300,7 +299,7 @@ func _mover(d: float) -> void:
 		olhar.x -= 1.0
 	if Input.is_physical_key_pressed(KEY_E):
 		olhar.x += 1.0
-	yaw -= olhar.x * 1.8 * d
+	yaw -= olhar.x * 1.8 * CameraVoo.fator_sens * d
 	dist = clampf(dist * (1.0 + olhar.y * 1.2 * d), DIST_MIN, DIST_MAX)
 	var frente := Vector3(-sin(yaw), 0, -cos(yaw))
 	var lado := Vector3(cos(yaw), 0, -sin(yaw))
@@ -903,11 +902,13 @@ class PainelDrone:
 	const LARANJA := Color(1.0, 0.55, 0.18)
 	const VERDE := Color(0.55, 1.0, 0.6)
 	const ERGUE := 7.0  # quanto a carta escolhida sobe
+	const DICAS_MARGEM := 270.0  # as dicas não entram nas colunas da tela do jogo (o metal, o módulo)
 
 	var vista: VistaDrone
 	var _fonte: Font
 	var _cartas: Array[Rect2] = []  # onde cada carta foi desenhada no último quadro
 	var _z := 1.0  # o tamanho da letra e das cartas: cresce em tela pequena (doc §35)
+	var _estreita := false  # a fileira de cartas encolhida para caber (o texto da tela maior, doc §91)
 
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -940,6 +941,21 @@ class PainelDrone:
 		while n > tam - 2 and _largura(t, n) > w:
 			n -= 1
 		return n
+
+	## `t` em linhas de até `w` de largura, quebrando nos " · ".
+	func _quebrar(t: String, w: float, tam: int) -> PackedStringArray:
+		var linhas := PackedStringArray()
+		var atual := ""
+		for parte in t.split(" · "):
+			var junta := parte if atual == "" else atual + " · " + parte
+			if atual != "" and _largura(junta, tam) > w:
+				linhas.append(atual)
+				atual = parte
+			else:
+				atual = junta
+		if atual != "":
+			linhas.append(atual)
+		return linhas
 
 	## Na largura da tela, com margem.
 	func _cabe(t: String, tam: int) -> int:
@@ -1038,7 +1054,12 @@ class PainelDrone:
 				dicas += " · H chama a horda agora"
 		var volta := "Create" if Botoes.controle else "M"
 		_texto(Vector2(size.x * 0.5, 98.0), "VISÃO DO DRONE · o tempo corre a 25%% · %s volta para o robô" % volta, _px(15), Color(0.5, 0.9, 1.0, 0.9), true)
-		_texto(Vector2(size.x * 0.5, 98.0 + 22.0 * _z), dicas, mini(_px(14), _cabe(dicas, 14)), Color(1, 1, 1, 0.75), true)
+		# entre as colunas da tela do jogo (o metal à esquerda, o módulo à direita): com o texto maior (doc §91), em duas
+		var tam_d := _px(14)
+		var y_d := 98.0 + 22.0 * _z
+		for linha in _quebrar(dicas, size.x - 2.0 * DICAS_MARGEM, tam_d):
+			_texto(Vector2(size.x * 0.5, y_d), linha, mini(tam_d, _cabe(linha, 14)), Color(1, 1, 1, 0.75), true)
+			y_d += 20.0 * _z
 		if vista.mensagem_t > 0.0:
 			_texto(Vector2(size.x * 0.5, size.y * 0.3), vista.mensagem, 20, Color(1.0, 0.8, 0.5, minf(1.0, vista.mensagem_t)), true)
 
@@ -1126,15 +1147,22 @@ class PainelDrone:
 		var total := n * larg + (n - 1) * sep + (grupos - 1) * (vao - sep)
 		var x := size.x * 0.5 - total * 0.5
 		var y0 := size.y - alt - 14.0
-		_cartas.resize(n)
+		# com o texto da tela em 125% ou 150% (doc §91) a fileira não cabe na largura: desenha toda menor, presa embaixo e
+		# no meio (as cartas ficam do tamanho que teriam em 100%)
+		var encolhe := minf(1.0, (size.x - 24.0) / total)
+		_estreita = encolhe < 1.0
+		var piv := Vector2(size.x * 0.5, size.y - 14.0)
+		if encolhe < 1.0:
+			draw_set_transform(piv * (1.0 - encolhe), 0.0, Vector2(encolhe, encolhe))
 		var apontada := carta_em(get_local_mouse_position()) if vista.usando_mouse else -1
+		_cartas.resize(n)
 		for g: Array in VistaDrone.GRUPOS:
 			var x_ini := x
 			for k in range(int(g[1]), int(g[2])):
 				var r := Rect2(Vector2(x, y0), Vector2(larg, alt))
 				if k == vista.escolha:
 					r.position.y -= ERGUE
-				_cartas[k] = r
+				_cartas[k] = Rect2(piv * (1.0 - encolhe) + r.position * encolhe, r.size * encolhe)  # onde ficou na tela
 				_carta(k, r, foto, k == apontada)
 				x += larg + sep
 			var titulo := String(g[0])
@@ -1144,6 +1172,7 @@ class PainelDrone:
 				var yl := y0 - ERGUE - 8.0 - _px(11) * 0.36
 				draw_line(Vector2(x_ini + 2.0 + _largura(titulo, _px(11)) + 6.0, yl), Vector2(fim, yl), Color(0.6, 0.85, 1.0, 0.25), 1.0)
 			x += vao - sep
+		draw_set_transform(Vector2.ZERO)
 		var qual := apontada if apontada >= 0 else vista.escolha
 		_quadro(qual, _cartas[qual])
 
@@ -1245,16 +1274,29 @@ class PainelDrone:
 				draw_string(_fonte, Vector2(r.position.x + 8.0 + 11.0 * _z, yb), tc, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 14.0 - 11.0 * _z,
 					mini(_px(12), _cabe_em(tc, r.size.x - 14.0 - 11.0 * _z, 12)), Color(1.0, 0.45, 0.35) if sem else Color(0.78, 0.9, 1.0, 0.9))
 			return
-		_metal(Vector2(r.position.x + 6.0 + 5.0 * _z, yb - 4.0 * _z), 4.5 * _z)
-		draw_string(_fonte, Vector2(r.position.x + 8.0 + 11.0 * _z, yb), str(preco), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12),
-			Color(1.0, 0.45, 0.35) if falta else Color(0.78, 0.9, 1.0, 0.9))
 		var e := 0 if t == "coletor" else int(Num.PREDIOS[t].get("energia", 0))
+		var te := "%s%d" % ["+" if e > 0 else "", e] if e != 0 else ""
+		# o preço à esquerda e a energia à direita. Na fileira encolhida pelo texto maior (doc §91) a carta é estreita: a
+		# letra desce até os dois caberem sem encostar e, se nem assim, a energia fica sem o raio (o número na cor dela)
+		var tam := _px(12)
+		var raio := true
+		if _estreita:
+			while tam > 10 and _largura(str(preco), tam) + _largura(te, tam) + 17.0 + 23.5 * _z > r.size.x:
+				tam -= 1
+			if e != 0 and _largura(str(preco), tam) + _largura(te, tam) + 17.0 + 23.5 * _z > r.size.x:
+				raio = false
+				tam = _px(12)
+				while tam > 9 and _largura(str(preco), tam) + _largura(te, tam) + 17.0 + 11.0 * _z > r.size.x:
+					tam -= 1
+		_metal(Vector2(r.position.x + 6.0 + 5.0 * _z, yb - 4.0 * _z), 4.5 * _z)
+		draw_string(_fonte, Vector2(r.position.x + 8.0 + 11.0 * _z, yb), str(preco), HORIZONTAL_ALIGNMENT_LEFT, -1, tam,
+			Color(1.0, 0.45, 0.35) if falta else Color(0.78, 0.9, 1.0, 0.9))
 		if e != 0:
-			var te := "%s%d" % ["+" if e > 0 else "", e]
-			var w := _largura(te, _px(12))
+			var w := _largura(te, tam)
 			var xe := r.end.x - 6.0 - w
-			_raio(Vector2(xe - 7.0 * _z, yb - 5.0 * _z), 5.5 * _z, VERDE if e > 0 else Color(1.0, 0.7, 0.3))
-			draw_string(_fonte, Vector2(xe, yb), te, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(12), VERDE if e > 0 else Color(1.0, 0.7, 0.3))
+			if raio:
+				_raio(Vector2(xe - 7.0 * _z, yb - 5.0 * _z), 5.5 * _z, VERDE if e > 0 else Color(1.0, 0.7, 0.3))
+			draw_string(_fonte, Vector2(xe, yb), te, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, VERDE if e > 0 else Color(1.0, 0.7, 0.3))
 
 	static func larg_ok(w: float) -> bool:
 		return w >= 96.0

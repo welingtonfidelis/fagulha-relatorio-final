@@ -229,6 +229,7 @@ func _grua(t: String) -> Dictionary:
 	som.stream = Som.laco_stream("torre_giro_loop")
 	som.pitch_scale = 0.55  # o guindaste: o mesmo servo, mais grave
 	som.volume_db = -12.0
+	som.bus = Preferencias.bus_de("torre_giro_loop")
 	som.unit_size = 8.0
 	som.max_distance = 80.0
 	pivo.add_child(som)

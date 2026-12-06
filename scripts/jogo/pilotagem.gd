@@ -1314,6 +1314,7 @@ func _sons(delta: float) -> void:
 func _laco(nome_som: String) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.stream = Som.laco_stream(nome_som)
+	p.bus = Preferencias.bus_de(nome_som)
 	p.unit_size = 10.0
 	p.max_distance = 120.0
 	p.volume_db = -60.0

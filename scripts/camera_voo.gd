@@ -73,9 +73,11 @@ func basis_plano() -> Basis:
 	return Basis(Vector3.UP, yaw)
 
 
-# ajustes da pausa (Guardado): multiplicador da sensibilidade e o eixo de cima-baixo invertido
+# os ajustes do jogador (`Preferencias`, doc §91): multiplicador da sensibilidade, o eixo de cima-baixo invertido e
+# a força do tremor
 static var fator_sens := 1.0
 static var inverter_y := false
+static var tremor_fator := 1.0
 static var afasta := 0.0  # 0 a 1: a câmera sobe e recua (segurando a granada, para ver o arco e onde cai)
 static var travada := false  # a roda de armas está aberta: o analógico direito escolhe a arma, não gira a câmera
 static var fov_mira := Ajustes.FOV_MIRA  # o zoom ao mirar (a arma de precisão fecha)
@@ -199,6 +201,6 @@ func _process(delta: float) -> void:
 	fov_alvo = lerpf(fov_alvo, fov_mira, mi)
 	cam.fov = lerpf(cam.fov, fov_alvo, 1.0 - exp(-(3.0 + 6.0 * mi) * delta))
 	# tremor
-	var forca := alvo.tremor + maxf(0.0, v - Ajustes.ARRANCADA_ALVO) * 0.006 * m + (0.05 if alvo.superaquecido else 0.0)
+	var forca := (alvo.tremor + maxf(0.0, v - Ajustes.ARRANCADA_ALVO) * 0.006 * m + (0.05 if alvo.superaquecido else 0.0)) * tremor_fator
 	var tr := Vector3(sin(_t * 37.0) + sin(_t * 23.0) * 0.5, cos(_t * 31.0) + sin(_t * 17.0) * 0.5, 0.0)
 	cam.position = tr * forca * 0.12

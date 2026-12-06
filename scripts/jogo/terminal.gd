@@ -396,8 +396,10 @@ func _forja() -> void:
 			continue
 		var titulo: String = Arsenal.MODOS[nome]["titulo"]
 		var na_roda := Arsenal.roda.has(nome)
+		var sai := Arsenal.sairia(nome)
+		var enter := "Enter tira da roda." if na_roda else ("Enter põe na roda." if sai == "" else "Enter põe na roda (sai dela: %s)." % String(Arsenal.MODOS[sai]["titulo"]).to_lower())
 		_item(("● " if na_roda else "○ ") + titulo + (" · na roda" if na_roda else " · guardada"),
-			"%s. %s" % [String(Arsenal.MODOS[nome]["resumo"]).capitalize().left(1) + String(Arsenal.MODOS[nome]["resumo"]).substr(1), "Enter tira da roda." if na_roda else "Enter põe na roda."],
+			"%s. %s" % [String(Arsenal.MODOS[nome]["resumo"]).capitalize().left(1) + String(Arsenal.MODOS[nome]["resumo"]).substr(1), enter],
 			func() -> String: return _trocar_roda(nome))
 	_secao("FABRICAR")
 	for nome: String in Num.FORJA_ORDEM:
@@ -432,9 +434,7 @@ func _trocar_roda(nome: String) -> String:
 		if Arsenal.modo == nome:
 			Arsenal.modo = Arsenal.roda[0]
 	else:
-		if Arsenal.roda.size() >= Montagem.encaixes():
-			return "a roda está cheia (%d encaixes): tire uma arma antes, ou suba os encaixes no cilindro" % Montagem.encaixes()
-		Arsenal.roda.append(nome)
+		Arsenal.encaixar(nome)  # cheia, troca com a última (doc §92)
 	jogo.armadura.visual.vestir_melhorias()
 	return ""
 
@@ -455,11 +455,12 @@ func _fabricar(nome: String) -> String:
 		Arsenal.misseis = int(Num.FORJA_MUNICAO["misseis"]["leva"])
 	elif nome == "morteiro":
 		Arsenal.morteiros = int(Num.FORJA_MUNICAO["morteiros"]["leva"])
-	if Arsenal.roda.size() < Montagem.encaixes():
-		Arsenal.roda.append(nome)
+	# a arma nova vai para a roda; cheia, no lugar da última, que fica guardada (doc §92: antes ficava guardada a nova)
+	var saiu := Arsenal.encaixar(nome)
 	jogo.armadura.visual.vestir_melhorias()
 	Som.toque3d(self, "forja", predio.centro(), -4.0)
-	jogo.hud_jogo.noticia("%s pronto" % String(Arsenal.MODOS[nome]["titulo"]).to_lower(), "na roda" if Arsenal.roda.has(nome) else "guardado na Forja (a roda está cheia)")
+	jogo.hud_jogo.noticia("%s pronto" % String(Arsenal.MODOS[nome]["titulo"]).to_lower(),
+		"na roda" if saiu == "" else "na roda · saiu dela: %s (fica na Forja)" % String(Arsenal.MODOS[saiu]["titulo"]).to_lower())
 	return ""
 
 

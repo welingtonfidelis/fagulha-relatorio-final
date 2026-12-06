@@ -27,6 +27,8 @@ const FREADA := 0.4
 static var registro: Array[String] = []
 ## A pausa ou as opções podem desligar.
 static var ligada := true
+## A força (o ajuste do jogador, doc §91): multiplica os dois motores; 0 é desligada.
+static var forca := 1.0
 ## O zumbido do motor quente está valendo agora (testes).
 static var calor_avisando := false
 
@@ -56,11 +58,11 @@ func ao_atirar(_origem: Vector3, _alvo: Vector3) -> void:
 
 func tranco(nome: String) -> void:
 	registro.append(nome)
-	if not ligada:
+	if not ligada or forca <= 0.0:
 		return
 	var a: Array = AJUSTE[nome]
 	for c in Input.get_connected_joypads():
-		Input.start_joy_vibration(c, a[0], a[1], a[2])
+		Input.start_joy_vibration(c, a[0] * forca, a[1] * forca, a[2])
 
 
 func _ao_mudar_estado(novo: int) -> void:
@@ -119,6 +121,6 @@ func _process(delta: float) -> void:
 	else:
 		calor_avisando = false
 	_continuo = move_toward(_continuo, alvo, delta * 2.0)
-	if ligada and _continuo > 0.02 and Engine.get_process_frames() % 6 == 0:
+	if ligada and forca > 0.0 and _continuo > 0.02 and Engine.get_process_frames() % 6 == 0:
 		for c in Input.get_connected_joypads():
-			Input.start_joy_vibration(c, _continuo, _continuo * 0.35, 0.15)
+			Input.start_joy_vibration(c, _continuo * forca, _continuo * 0.35 * forca, 0.15)

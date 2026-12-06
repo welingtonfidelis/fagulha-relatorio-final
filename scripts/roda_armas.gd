@@ -56,6 +56,7 @@ func _fechar(aplica: bool) -> void:
 	aberta = false
 	Engine.time_scale = 1.0
 	CameraVoo.travada = false
+	_tela.queue_redraw()  # fechada sem trocar (a pausa, a pane), o desenho da roda ficava na tela
 	if aplica:
 		trocar(escolha)
 	_tela.queue_redraw()
@@ -181,6 +182,22 @@ func _desenhar() -> void:
 	var wt := _fonte.get_string_size(t1, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
 	_tela.draw_string(_fonte, c + Vector2(-wt * 0.5, -4.0), t1, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, LARANJA)
 	_tela.draw_multiline_string(_fonte, c + Vector2(-76.0, 18.0), String(m["resumo"]), HORIZONTAL_ALIGNMENT_CENTER, 152.0, 13, 3, Color(0.56, 0.64, 0.62))
+	# as fabricadas que não couberam (doc §92): embaixo da roda, para quem fabricou saber onde estão
+	var fora := Arsenal.guardadas() if Arsenal.usar_roda else []
+	if not fora.is_empty():
+		var nomes: Array[String] = []
+		for nome: String in fora:
+			nomes.append(String(Arsenal.MODOS[nome]["titulo"]))
+		var linha := "Guardadas na Forja: %s · a roda tem %d encaixes (troque na Forja; o cilindro dá mais)" % [", ".join(nomes), Montagem.encaixes()]
+		var fl := 16
+		if _fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, fl).x > tam.x - 40.0:
+			linha = "Guardadas na Forja: %s" % ", ".join(nomes)
+		while fl > 11 and _fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, fl).x > tam.x - 40.0:
+			fl -= 1
+		var wl := _fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, fl).x
+		var pl := c + Vector2(-wl * 0.5, minf(290.0, c.y - 12.0))  # com o texto em 150% a tela é mais baixa
+		_tela.draw_string_outline(_fonte, pl, linha, HORIZONTAL_ALIGNMENT_LEFT, -1, fl, 4, Color(0, 0, 0, 0.7))
+		_tela.draw_string(_fonte, pl, linha, HORIZONTAL_ALIGNMENT_LEFT, -1, fl, Color(0.78, 0.81, 0.78))
 
 
 ## A faixa do toque no L1: as armas fabricadas em linha, embaixo, com a atual em laranja. Some sozinha.

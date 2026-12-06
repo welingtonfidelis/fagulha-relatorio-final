@@ -111,6 +111,10 @@ pede resposta está na §24.
 88. A C5 e a C2: os insetos sem desenho e o polígono inválido
 89. A C6: o save no meio da calma, a cópia anterior e a pausa
 90. A C1: os insetos presos atrás da horda
+91. O D1: o menu de ajustes
+92. A C8: a arma nova fora da roda
+93. A C9: o planeta volta a ser sorteado
+94. O D2: a pausa útil
 
 ---
 
@@ -3623,6 +3627,10 @@ Jogando a build da §51 de novo, ele pediu:
   - Entra quando formos trabalhar nos menus (o bloco G do plano). Só reagrupar as cartas (a G6 como estava) não
     basta: a tela de construção muda de forma.
   - Antes de mexer, um rascunho da tela com 3 caminhos, para ele escolher.
+- **O lança-mísseis fora da roda** (anotado em 2026-12-06, depois da §91, a pedido): "eu desbloqueei o lanca
+  misseis no robo mas ele nao aparece na roda de selecionar armas". É o item C8 do plano.
+- **O planeta volta a ser sorteado** (anotado junto, a pedido): "remover opcao de planeta/bioma pro jogador escolher
+  e voltar pro aleatorio". A escolha veio na §40.2; o Novo jogo volta a sortear o planeta. É o item C9 do plano.
 - O que já estava: o hangar, a sucata e o conserto do andador, o som do motor dele e a colisão das patas (§50.5).
   Feitos na §66.
 
@@ -6704,3 +6712,222 @@ deles ou com o recuo dos 300 s. Juntei o item do plano com o conserto proposto n
 
 - **Jogar:** uma horda no gelo e no alagado, olhando se alguém fica para trás, e a bússola com os últimos.
 - **Commit e push** a pedido dele ("commit e push"), junto com o push do commit da C6 (ca40fa2).
+
+
+## 91. O D1: o menu de ajustes (2026-12-06)
+
+O primeiro do bloco D do plano (`docs/PLANO-ANTES-DA-HISTORIA.md`). Antes, o jogo não tinha ajustes. A música era
+fixa em -5 dB e todo som ia para um barramento só. A câmera tinha a sensibilidade e o eixo invertido do Fagulha
+(`CameraVoo.fator_sens` e `inverter_y`), mas nada os ligava. A vibração só ligava ou desligava, e as sombras e a
+escala do 3D eram fixas.
+
+### 91.1 A tela
+
+- **Abre pelo botão Ajustes** no menu da órbita (entre Novo jogo e Sair) e na pausa (logo abaixo de Voltar ao
+  jogo). Ao fechar, volta ao menu de onde veio, no botão Ajustes.
+- **Quatro abas:** Áudio, Vídeo, Controle e Leitura. Cada linha é um ajuste, no jeito dos outros menus (`Estilo`).
+  Embaixo fica uma linha que diz o que o ajuste escolhido faz, quando precisa. No fim da lista vêm "Voltar ao
+  padrão" (só a aba aberta) e "Voltar".
+- **No controle:** cima e baixo escolhem, esquerda e direita mudam (segurando, a barra corre), L1 e R1 trocam a aba
+  e ○ volta. **No teclado:** as setas, Q e E (ou Tab) e Esc. **No mouse:** clicar na linha passa à próxima escolha,
+  clicar ou arrastar na barra põe o valor ali, e clicar na aba vai para ela.
+- **Cada mudança vale na hora.** O arquivo é gravado ao fechar a tela.
+- **Com o texto em 150%** a lista não cabe na altura. Ela rola atrás do foco, e o título e as abas ficam parados.
+
+### 91.2 Os ajustes
+
+- **Áudio** (barras de 5 em 5%): volume geral, música, efeitos, alertas e ambiente.
+  - Quatro barramentos novos (Musica, Efeitos, Alertas, Ambiente) mandam para o Master, onde fica o limitador da
+    §52. A música segue a -5 dB no tocador; a barra mexe no barramento.
+  - Cada som vai para o barramento pelo nome:
+    - **alertas:** a sirene, o alarme do motor quente, o motor apagando, o sinal perdido, o estudo perdido, sem
+      munição, obra pronta, escaneado, o marcador, o religar e a transmissão;
+    - **ambiente:** o vento do voo e o ronco da descida;
+    - **efeitos:** todo o resto.
+- **Vídeo:**
+  - **tela:** janela ou tela cheia;
+  - **tamanho da janela:** de 1280 × 720 a 2560 × 1440, cabendo na tela (na tela cheia vale a da tela);
+  - **escala do 3D:** de 50% a 100%. Abaixo de 100% o mundo é desenhado menor e ampliado com o FSR, e o texto fica
+    nítido;
+  - **vsync** e **limite de fps** (sem limite, 30, 60, 90, 120 ou 144);
+  - **sombras:**
+    - desligadas;
+    - baixas: atlas de 2048, 2 faixas, até 150 m;
+    - médias: atlas de 4096, 2 faixas, até 200 m;
+    - altas: a de sempre, 4 faixas até 250 m.
+
+    A vista do drone continua juntando as faixas de perto (§84).
+  - **plantas e pedras miúdas:** de 25% a 100%. Vale só para as que não seguram o robô: as que barram ficam todas,
+    e a colisão não muda. Vale na hora, mostrando as primeiras do sorteio de cada bloco, e o que some fica espalhado;
+  - **carcaças no chão:** 500, 1.000 ou 1.500. Vale na próxima descida.
+- **Controle:**
+  - **sensibilidade da câmera:** de 30% a 200%, no mouse, no analógico e no giro da vista do drone;
+  - **inverter o vertical da câmera;**
+  - **zona morta dos analógicos:** de 5% a 25% (era 12%);
+  - **força da vibração:** de 0 a 100%, nos dois motores;
+  - **mirar:** segurar (como sempre) ou alternar. No alternar, um toque mira e outro solta; voar, pilotar, sentar
+    ou a pane soltam a mira.
+- **Leitura:**
+  - **tamanho do texto da tela:** 100%, 125% ou 150%. Toda a tela em 2D cresce junto, nos menus e no jogo;
+  - **tremor da câmera:** de 0 a 100%. Vale para os tiros, as explosões, o voo rápido e a descida.
+
+### 91.3 O arquivo
+
+- **Fica em `user://ajustes.cfg`,** à parte do save: um jogo novo não apaga os ajustes.
+- **É lido ao abrir o jogo.** Cada valor que não serve volta ao padrão sozinho: fora da lista, fora da barra ou de
+  outro tipo. Um arquivo estragado volta todo ao padrão.
+- **Nas baterias, nas fotos e nas provas vale o padrão,** e nada é lido nem gravado: o resultado não depende do que
+  o jogador escolheu. Para esses casos, `--ajuste=chave:valor` muda um ajuste, na linha de comando ou no pedido da
+  prova de carga. Exemplo: `--ajuste=texto:1.5`.
+- **A janela de sempre** (janela de 1600 × 900) não é mexida ao abrir. Quem abre pela Steam no modo de jogo fica
+  com a tela que ela dá.
+
+### 91.4 O texto em 150% no jogo
+
+- **As fotos:** `--foto-ajustes` tira a tela dos ajustes, uma por aba. `--foto-jogo --ajuste=texto:1.5` tira o
+  jogo. A tela do robô cabe.
+- **Na vista do drone, duas coisas não cabiam:**
+  - a fileira de cartas passava da largura, porque cada carta tem um mínimo. Agora a fileira encolhe até caber, e
+    as cartas ficam do tamanho que teriam em 100%;
+  - a linha de ajuda cobria a coluna do metal. Agora ela quebra em duas linhas, entre as colunas.
+- **Na carta estreita,** o preço e a energia diminuem a letra. Se nem assim cabem, a energia fica sem o raio: só o
+  número, na cor dela.
+- **Em 100% nada mudou** (fotos comparadas).
+- **De passagem:** o foco do primeiro botão de um menu vinha um quadro depois e dava erro se o botão já tinha saído
+  (trocando de aba, ou de cena no mesmo quadro). Agora ele confere antes.
+
+### 91.5 Os testes e a medida
+
+- **O `--teste-inicio` ganhou os ajustes,** num arquivo de teste.
+  - **Na órbita:** abre a tela pelo botão e confere as abas (5, 8, 5 e 2 ajustes). A seta para a esquerda tira 5%
+    da música sem tirar o foco da linha. Muda um ajuste de cada e confere que valeu na hora: o barramento, a
+    escala, o fps, a câmera, a zona morta, a vibração, a mira, o texto e o tremor. Confere o "Voltar ao padrão"
+    só da aba. Fecha com ○, confere que gravou e relê o arquivo.
+  - **No jogo:** as carcaças em 1.000 e as sombras médias no sol. A flora em 50% (e de volta em 100%). As sombras
+    desligadas. A música, a sirene, a explosão, o vento e o alarme nos barramentos deles. A mira de alternar (um
+    toque liga, outro solta) e a de segurar.
+  - **Na pausa:** o botão abre a tela, e ○ volta à pausa, que segue aberta.
+  - **No fim:** um arquivo com valores que não servem e um estragado voltam ao padrão.
+- **Mac:** INICIO, JOGO, ETAPA2, ESTAGIO3, ESTAGIO4, CACA, POSTO, TROPA, ANDADOR, VEICULOS e ROBO OK. As de
+  ferramentas também: ENXAME, CABE, PRESOS e FLORA.
+- **PC:** INICIO OK na build de teste.
+- **A prova de carga no PC** (1.000 vivos):
+
+  - **o padrão:** robô 59 fps (GPU 7,2 ms), drone 45 fps (GPU 8,1 ms), igual à §90;
+  - **sombras baixas:** robô 59 fps (GPU 5,9 ms), drone 46 fps (GPU 7,6 ms);
+  - **escala do 3D em 75%:** robô 59 fps (GPU 6,9 ms), drone 43 fps (GPU 8,2 ms).
+
+  A placa do PC sobra: o quadro do drone é preso no processador (o laço em 23 ms), e baixar a GPU não o sobe. As
+  sombras baixas tiram 1,3 ms de GPU; a escala de 75% quase nada em 1600 × 900 (o FSR custa quase o que poupa). Os
+  dois ajustes valem para máquinas com placa mais fraca, como o Mac.
+
+- **O PC** está com esta build. O save foi copiado antes (`relatorio.save.antes-d1`) e ficou intacto. O jogo
+  foi reaberto.
+- **Anotado:** no `--teste-inicio` sem tela, às vezes sai "Initializing already initialized RID" ao montar as
+  plantas da descida. No Mac saiu em 1 de 3 rodadas do código de antes do D1 e em 3 de 6 do de agora (numa delas,
+  com erros da flora medindo a malha vazia); no PC, não saiu. Das 6 rodadas de agora, 5 terminaram em INICIO OK; a
+  outra (a dos erros da flora) teve o log sobrescrito antes de eu ver o fim. É o servidor de desenho vazio do modo sem tela montando malhas junto
+  com a carga em outra thread. Não mexi.
+
+### 91.6 Falta
+
+- **Jogar:**
+  - abrir os ajustes pela órbita e pela pausa, no controle;
+  - a tela cheia e o tamanho da janela no PC (no modo de jogo da Steam, quem manda na janela é ela);
+  - ouvir as barras;
+  - a mira de alternar;
+  - o texto em 150%.
+- **O D2** (a pausa útil) veio logo depois (§94).
+- **Commit e push** junto com a C8, a C9 e o D2 (§92 a §94), que fiz enquanto as provas de carga rodavam no PC.
+
+
+## 92. A C8: a arma nova fora da roda (2026-12-06)
+
+O pedido anotado depois da §91: "eu desbloqueei o lanca misseis no robo mas ele nao aparece na roda de selecionar
+armas". É o item C8 do plano.
+
+### 92.1 O que acontecia
+
+- **O save do PC** tinha fabricados a rajada, as granadas e os mísseis, e a roda com a pistola e a rajada.
+- **A roda começa cheia.** O jogo novo põe a pistola e a rajada nela (§6.2), e o cilindro dá 2 encaixes no começo
+  (vão até 6 com a linha Encaixes).
+- **A Forja só punha a arma nova na roda se houvesse encaixe livre.** Cheia, a arma ficava guardada na Forja, e o
+  único sinal era a notícia "guardado na Forja (a roda está cheia)", que passa em 4 s.
+- **Para usar, era preciso** voltar à Forja, tirar uma arma da roda e pôr a nova, sem nada que dissesse isso. Pôr
+  com a roda cheia era recusado.
+
+### 92.2 O conserto
+
+- **A arma nova vai para a roda.** Com a roda cheia, ela entra no lugar da última que não é a pistola, e essa fica
+  guardada. A notícia diz qual saiu: "na roda · saiu dela: rajada (fica na Forja)". Se a que saiu estava na mão, a
+  nova vai para a mão.
+- **Na Forja, pôr uma guardada na roda cheia troca** com a última, em vez de recusar. A linha diz antes qual sai:
+  "Enter põe na roda (sai dela: rajada)."
+- **A roda aberta escreve embaixo as guardadas:** "Guardadas na Forja: Rajada, Lança-chamas · a roda tem 2
+  encaixes (troque na Forja; o cilindro dá mais)". Em tela estreita (o texto em 150%), a linha perde a parte de
+  dentro dos parênteses e diminui a letra até caber.
+- **O save do PC não muda sozinho:** lá, os mísseis seguem guardados. Abrindo a roda, a linha nova avisa; na Forja,
+  Enter nos mísseis troca com a rajada.
+- **Não mudei** o número de encaixes do começo (2). Com a roda trocando sozinha, a escolha do que levar continua
+  sendo da Forja e do cilindro.
+
+### 92.3 Os testes
+
+- **O `--teste-etapa2`** fabricava o arco com a roda cheia e esperava ele guardado. Agora espera que o arco entre
+  no lugar da última, que essa fique guardada, que pôr a guardada troque de novo e que a roda nunca passe dos
+  encaixes.
+- **Mac:** ETAPA2 e ROBO OK.
+- **A foto `etapa2_roda`** (no `--foto-etapa2`): a roda aberta com a linha das guardadas embaixo.
+
+### 92.4 Falta
+
+- **Jogar:** fabricar uma arma com a roda cheia e trocar na Forja.
+
+
+## 93. A C9: o planeta volta a ser sorteado (2026-12-06)
+
+O pedido anotado junto: "remover opcao de planeta/bioma pro jogador escolher e voltar pro aleatorio". É o item C9
+do plano. A escolha tinha vindo na §40.2.
+
+- **Sem save, Novo jogo salta direto** para um planeta sorteado, sem perguntar nada. O sorteio nunca repete o bioma
+  do planeta que está na órbita.
+- **Com save, Novo jogo avisa antes:** "Começar um jogo novo?", "O jogo salvo em … (horda N) será perdido. O
+  planeta novo é sorteado." As escolhas são só "Saltar para um planeta novo" e "Voltar".
+- **O Enter repetido** durante o salto não começa outro salto.
+- **O `--bioma=`** das baterias e das fotos continua: ele vai direto ao jogo, sem passar pela órbita.
+- **Com isso sai também** o item da G10 do fundo escuro no texto dos biomas: não há mais texto de bioma para
+  escolher.
+- **O `--teste-inicio`** apertava Gelo e conferia o planeta de gelo. Agora confere que Novo jogo sem save salta sem
+  perguntar, que o planeta novo é de outro bioma, e, já com save, que Novo jogo avisa com só as duas escolhas e que
+  Voltar volta ao menu. INICIO OK no Mac.
+- **Falta jogar:** um Novo jogo com e sem save.
+
+
+## 94. O D2: a pausa útil (2026-12-06)
+
+O segundo do bloco D do plano: "o objetivo atual, o último salvamento e o mapa dos botões" (avaliação 1.2). O
+último salvamento já estava na pausa desde a §89 ("Salvo há 4 min…").
+
+### 94.1 A coluna da direita
+
+- **"AGORA":** a fase e o próximo marco, com o que falta.
+  - **A fase:** "Calma: a horda 5 chega em 3:12. Construa, colete e estude.", "A sirene tocou: a horda 5 chega em
+    0:40, pelo norte.", "Horda 5: restam 212 insetos." ou, perdida, que dá para tentar de novo.
+  - **O marco:** "Próximo marco (2 de 3), que sobe o planeta para o estágio 3:" e uma linha por régua, com o
+    número de agora e o pedido: as espécies lidas pelo escâner, os relatórios enviados pela antena, os dados
+    guardados e uma antena ligada. O que já está feito vem em verde, com ✓.
+  - Com tudo feito: "Tudo pronto: mande o marco pela antena." Transmitindo, diz quanto falta. Depois dos três
+    marcos: "Os 3 marcos foram. Segure as hordas do estágio 4."
+- **"OS BOTÕES":** os botões de agora, com as imagens do aparelho em uso (as mesmas da tela do jogo).
+  - **A pé:** andar, câmera, correr, pular e decolar, pairar, mergulho, mirar, atirar, a roda, granada, espada,
+    esquiva, entrar/usar/estudar, escâner, marcar, as duas ordens da tropa, a visão do drone e a pausa.
+  - **Pilotando:** andar, câmera, os botões da máquina (os mesmos da linha de baixo da tela, agora numa função só,
+    `HudJogo.botoes_maquina`), a pancada (menos no caça) e a pausa.
+  - As linhas quebram pela largura maior dos dois aparelhos: trocar do controle para o teclado não mexe nelas.
+
+### 94.2 Os testes
+
+- **O `--teste-inicio`** confere, com a pausa aberta na calma, a linha da fase, o marco 1 e o que falta dele, que
+  o "Tudo pronto" só aparece com tudo feito (e aparece, pondo as réguas no pedido e a antena ligada), o mapa dos
+  botões com o drone, o tiro e a pausa, e que nenhuma linha passa da coluna em nenhum dos dois aparelhos.
+- **A foto `etapa2_pausa`** (no `--foto-etapa2`).

@@ -45,7 +45,7 @@ static var atual: EnxameNo
 signal estourou(onde: Vector3)
 
 var max_insetos := 1200  # vivos ao mesmo tempo no C++; o resto da horda espera na fila (doc §86: o PC segura uns 1.000)
-var max_carcacas := 1500
+var max_carcacas := int(Preferencias.valor("carcacas"))  # 1500, ou o do ajuste do jogador (doc §91)
 
 ## A simulação em C++. `Object` para este script compilar mesmo se a extensão faltar (aí `montar` avisa).
 var sim: Object

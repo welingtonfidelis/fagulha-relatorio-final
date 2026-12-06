@@ -1,21 +1,17 @@
 class_name Inicio
 extends Node3D
 ## A primeira cena (doc §30): a nave na órbita do planeta e o menu ao lado. Continuar (só com save) desce no
-## planeta do save e volta à calma guardada; Novo jogo pergunta para qual planeta (sorteado ou de um bioma escolhido,
-## doc §40.2; com save, avisa que ele se perde), salta até ele e desce. A descida (`Descida`) é a tela de carga: o jogo
+## planeta do save e volta à calma guardada; Novo jogo sorteia o planeta (doc §93: a escolha do bioma da §40.2 saiu;
+## com save, antes avisa que ele se perde), salta até ele e desce. A descida (`Descida`) é a tela de carga: o jogo
 ## carrega por trás dela.
 ##
 ##   godot --path .                               abre aqui
 ##   godot --path . -- --foto-orbita              fotos do menu, da descida e do pouso (tools/capturas/inicio_*)
+##   godot --path . -- --foto-ajustes             fotos da tela dos ajustes, uma por aba (tools/capturas/ajustes_*)
 ##   godot --path . -- --teste-inicio             bateria: novo jogo, save, volta à órbita, continuar ("INICIO OK")
 ## As opções das baterias e fotos do jogo (e `--bioma=`) vão direto para o jogo, sem passar pela órbita.
 
 const JOGO := "res://scenes/jogo.tscn"
-## O que cada escolha do jogo novo diz ("" é o sorteio).
-const DESTINOS := {
-	"": "Sortear um planeta", "deserto": "Deserto · areia, poeira no vento", "floresta": "Floresta · plantas altas, esporos acesos",
-	"alagado": "Alagado · chuva e lagos", "gelo": "Gelo · neve e lagos congelados",
-}
 const PARA_JOGO := ["--teste", "--medir", "--foto", "--teste-robo", "--caixas", "--teste-jogo", "--teste-etapa2", "--teste-tropa",
 	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--foto-ninhos", "--foto-tropa", "--foto-etapa3", "--foto-armadura", "--teste-andador", "--foto-andador", "--video-andador", "--foto-pilotado", "--foto-cerco", "--foto-hangar", "--teste-posto", "--foto-posto", "--teste-caca", "--foto-caca", "--teste-estagio3", "--foto-estagio3", "--teste-estagio4", "--foto-estagio4", "--teste-veiculos", "--foto-veiculos", "--sonda-horda", "--prova-carga", "--direto"]
 const RAIO := 100.0  # o planeta
@@ -34,6 +30,7 @@ var sol: DirectionalLight3D
 var planeta: Node3D
 var tela: CanvasLayer
 var descida: Descida
+var ajustes: MenuAjustes  # a tela dos ajustes, aberta no lugar do menu (doc §91)
 var _chao: MeshInstance3D
 var _nuvens: MeshInstance3D
 var _ar: MeshInstance3D
@@ -45,6 +42,7 @@ var _sub_continuar: Label
 var _confirma: VBoxContainer
 var _confirma_texto: Label
 var _destino: Label
+var _saltando := false  # o salto do jogo novo já começou (o Enter repetido não salta duas vezes)
 var _preto: ColorRect
 var _t := 0.0
 var _parada := true  # a câmera e a nave balançam devagar até a descida tomar conta
@@ -68,9 +66,10 @@ func _ready() -> void:
 	Botoes.comecar()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
-	if "--teste-inicio" in _args or "--foto-orbita" in _args:
+	if "--teste-inicio" in _args or "--foto-orbita" in _args or "--foto-ajustes" in _args:
 		Salvo.arquivo = "user://teste_inicio.save"
 	ProvaPouso.ligar(_args)  # a prova do pouso (doc §87): um save só dela, apagado
+	Preferencias.iniciar()  # os ajustes do jogador (doc §91)
 	salvo = Salvo.ler()
 	mundo = Mundo.de_retrato(salvo["mundo"]) if not salvo.is_empty() else Mundo.sortear()
 	_montar_espaco()
@@ -84,6 +83,8 @@ func _ready() -> void:
 		pp.rodar(self)
 	elif "--foto-orbita" in _args:
 		_fotografar()
+	elif "--foto-ajustes" in _args:
+		_fotografar_ajustes()
 	elif "--teste-inicio" in _args and not TesteInicio.ativo:
 		var t := TesteInicio.new()
 		add_child(t)
@@ -128,7 +129,7 @@ func _montar_espaco() -> void:
 	sol.name = "Sol"
 	sol.light_energy = 2.2
 	sol.light_color = Color(1.0, 0.96, 0.9)
-	sol.shadow_enabled = true
+	sol.shadow_enabled = Preferencias.valor("sombras") != "desligadas"
 	add_child(sol)
 	sol.look_at_from_position(Vector3.ZERO, -SOL.normalized(), Vector3.UP)
 	cam = Camera3D.new()
@@ -267,32 +268,31 @@ func _montar_menu() -> void:
 	var novo := Estilo.botao("Novo jogo")
 	novo.pressed.connect(_novo)
 	_lista.add_child(novo)
+	var ajustes := Estilo.botao("Ajustes")
+	ajustes.pressed.connect(_ajustes)
+	_lista.add_child(ajustes)
 	var sair := Estilo.botao("Sair")
 	sair.pressed.connect(func() -> void: get_tree().quit())
 	_lista.add_child(sair)
-	_botoes = [continuar, novo, sair]
-	# o jogo novo, no lugar da lista: para qual planeta (sorteado ou de um bioma escolhido) e o aviso do save
+	_botoes = [continuar, novo, ajustes, sair]
+	# o jogo novo com save, no lugar da lista: o aviso de que o save se perde (sem save, Novo jogo já salta)
 	_confirma = VBoxContainer.new()
 	_confirma.visible = false
 	_confirma.add_theme_constant_override("separation", 4)
 	caixa.add_child(_confirma)
-	_confirma.add_child(Estilo.rotulo("Para qual planeta?", 26))
+	_confirma.add_child(Estilo.rotulo("Começar um jogo novo?", 26))
 	_confirma_texto = Estilo.rotulo("", 17, Estilo.LARANJA)
 	_confirma.add_child(_confirma_texto)
 	var vao2 := Control.new()
 	vao2.custom_minimum_size = Vector2(0, 14)
 	_confirma.add_child(vao2)
-	var escolhas: Array[Button] = []
-	for b: String in [""] + Mundo.BIOMAS:
-		var bt := Estilo.botao(DESTINOS[b])
-		bt.pressed.connect(func() -> void: _comecar_novo(b))
-		_confirma.add_child(bt)
-		escolhas.append(bt)
+	var sim := Estilo.botao("Saltar para um planeta novo")
+	sim.pressed.connect(_comecar_novo)
+	_confirma.add_child(sim)
 	var nao := Estilo.botao("Voltar")
 	nao.pressed.connect(_fechar_confirma)
 	_confirma.add_child(nao)
-	escolhas.append(nao)
-	_confirma.set_meta("botoes", escolhas)
+	_confirma.set_meta("botoes", [sim, nao])
 	# o rodapé
 	var dica := Estilo.rotulo("", 15, Estilo.APAGADO)
 	dica.anchor_top = 1.0
@@ -347,15 +347,31 @@ func _continuar() -> void:
 	_descer(mundo, true)
 
 
+## Sem save, salta direto para um planeta sorteado; com save, primeiro avisa que ele se perde.
 func _novo() -> void:
 	if descida:
 		return
+	if salvo.is_empty():
+		_comecar_novo()
+		return
 	_lista.visible = false
 	_confirma.visible = true
-	_confirma_texto.visible = not salvo.is_empty()
-	if not salvo.is_empty():
-		_confirma_texto.text = "O jogo salvo em %s (horda %d) será perdido." % [String(salvo.get("nome", mundo.nome)), int(salvo.get("ciclo", 0)) + 1]
+	_confirma_texto.text = "O jogo salvo em %s (horda %d) será perdido.\nO planeta novo é sorteado." % [String(salvo.get("nome", mundo.nome)), int(salvo.get("ciclo", 0)) + 1]
 	Estilo.encadear(_confirma.get_meta("botoes"))
+
+
+## Os ajustes (doc §91) no lugar do menu; fechando, volta a ele, no botão Ajustes.
+func _ajustes() -> void:
+	if descida or ajustes:
+		return
+	_menu.visible = false
+	ajustes = MenuAjustes.abrir(self)
+	ajustes.fechou.connect(func() -> void:
+		ajustes = null
+		sol.shadow_enabled = Preferencias.valor("sombras") != "desligadas"
+		_menu.visible = true
+		Estilo.encadear(_botoes)
+		_botoes[2].grab_focus.call_deferred())
 
 
 func _fechar_confirma() -> void:
@@ -364,13 +380,13 @@ func _fechar_confirma() -> void:
 	Estilo.encadear(_botoes)
 
 
-## Salta até um planeta novo e desce: do `bioma` escolhido, ou, sem bioma, sorteado (nunca o mesmo bioma do que está
-## na tela).
-func _comecar_novo(bioma := "") -> void:
-	if descida:
+## Salta até um planeta novo, sorteado (nunca o mesmo bioma do que está na tela), e desce.
+func _comecar_novo() -> void:
+	if descida or _saltando:
 		return
+	_saltando = true
 	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
-	var novo := Mundo.sortear(mundo.bioma) if bioma == "" else Mundo.novo(randi() & 0x7fffffff, bioma)
+	var novo := Mundo.sortear(mundo.bioma)
 	var tw := create_tween()
 	tw.tween_property(_menu, "modulate:a", 0.0, 0.35)
 	tw.tween_property(_preto, "modulate:a", 1.0, 0.45)
@@ -414,14 +430,27 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _fotografar() -> void:
 	await _esperar(60)
 	await foto("inicio_1_orbita")
-	_novo()
-	await _esperar(20)
-	await foto("inicio_1_destino")
-	_fechar_confirma()
 	if not salvo.is_empty():
+		_novo()
+		await _esperar(20)
+		await foto("inicio_1_destino")
+		_fechar_confirma()
 		_descer(mundo, true)
 	else:
 		_comecar_novo()
+
+
+## A tela dos ajustes (doc §91), o menu e cada aba: `--foto-ajustes` (e `--ajuste=texto:1.5` para o texto maior).
+func _fotografar_ajustes() -> void:
+	await _esperar(40)
+	var sufixo := "_%d" % roundi(float(Preferencias.valor("texto")) * 100.0)
+	await foto("ajustes_0_menu" + sufixo)
+	_ajustes()
+	for k in Preferencias.ABAS.size():
+		ajustes.ir_aba(k)
+		await _esperar(6)
+		await foto("ajustes_%d_%s%s" % [k + 1, Preferencias.ABAS[k].to_lower().replace("á", "a").replace("í", "i"), sufixo])
+	get_tree().quit()
 
 
 func foto(nome: String) -> void:

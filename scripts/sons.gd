@@ -150,11 +150,12 @@ func _suaviza(atual: float, alvo: float, delta: float) -> float:
 	return lerpf(atual, alvo, 1.0 - exp(-4.0 * delta))
 
 
-## Laço sem posição, no barramento Master.
+## Laço sem posição, no barramento do som (o vento é ambiente; o motor, efeito).
 func _laco(nome: String, volume_db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = Som.laco_stream(nome)
 	p.volume_db = volume_db
+	p.bus = Preferencias.bus_de(nome)
 	add_child(p)
 	p.play()
 	return p
@@ -167,6 +168,7 @@ func _toque(nome: String, db := TOQUE_DB, tom := 0.03) -> void:
 	var p := AudioStreamPlayer.new()
 	p.stream = Som.stream(nome)
 	p.volume_db = db
+	p.bus = Preferencias.bus_de(nome)
 	p.pitch_scale = randf_range(1.0 - tom, 1.0 + tom)
 	add_child(p)
 	p.play()

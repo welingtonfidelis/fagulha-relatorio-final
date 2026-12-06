@@ -350,7 +350,22 @@ func _andador() -> void:
 		draw_rect(ret, LARANJA if tem else Color(1, 1, 1, 0.12))
 	var t := "recarregando" if p.recarga > 0.0 else "foguetes"
 	_texto(Vector2(fx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} metralhadora   {granada} foguetes   {agir} sair", 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes_maquina(p), 14, Color(1, 1, 1, 0.75))
+
+
+## Os botões da máquina pilotada (doc §50, §61, §69, §80): na linha de baixo da tela e no mapa da pausa (doc §94).
+static func botoes_maquina(p: Pilotagem) -> String:
+	match p.tipo:
+		"caca":
+			if p.veiculo.pousado():
+				return "{pular} decola   {atirar} canhão   {granada} mísseis   {agir} sair"
+			return "{pular} sobe   {soltar} desce   {correr} cruzeiro   {atirar} canhão   {granada} mísseis   {agir} pousa e sai"
+		"cerco":
+			var ancora := "desancorar" if p.andador.ancora > 0.5 else "ancorar"
+			return "{atirar} metralhadora   {mirar} canhão   {granada} morteiros   {pular} %s   {agir} sair" % ancora
+		"leve":
+			return "{atirar} arma leve   {correr} potência máxima   {agir} sair"
+	return "{atirar} metralhadora   {granada} foguetes   {agir} sair"
 
 
 ## A pancada (doc §67), ao lado da vida: a barra enche até a próxima; cheia, o botão aparece.
@@ -379,7 +394,7 @@ func _leve(p: Pilotagem) -> void:
 	var corre := clampf(p.andador.vel.length() / p.andador.vel_potencia, 0.0, 1.0)
 	draw_rect(Rect2(r.position, Vector2(w * maxf(corre, k * 0.15), r.size.y)), LARANJA if k > 0.5 else Color(0.95, 0.85, 0.6))
 	_texto(Vector2(fx + w + 7.0, fy + 10.0), "potência máxima" if k > 0.5 else "motor", 14, Color(1, 1, 1, 0.75 if k > 0.5 else 0.5))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} arma leve   {correr} potência máxima   {agir} sair", 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes_maquina(p), 14, Color(1, 1, 1, 0.75))
 
 
 ## O caça (doc §80): o calor (laranja esquentando, vermelho fervendo), a altura e os oito mísseis.
@@ -408,10 +423,7 @@ func _caca(p: Pilotagem) -> void:
 	var alto := v.altura_chao()
 	var tm := "recarregando" if p.recarga > 0.0 else "mísseis"
 	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), "%s · %d m%s" % [tm, roundi(alto), " · cruzeiro" if v.cruzeiro > 0.5 else ""], 14, Color(1, 1, 1, 0.75))
-	var botoes := "{pular} decola   {atirar} canhão   {granada} mísseis   {agir} sair"
-	if not v.pousado():
-		botoes = "{pular} sobe   {soltar} desce   {correr} cruzeiro   {atirar} canhão   {granada} mísseis   {agir} pousa e sai"
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes, 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes_maquina(p), 14, Color(1, 1, 1, 0.75))
 
 
 ## As armas do cerco (doc §61): o canhão (a barra enche até o próximo tiro) e os seis morteiros, que só saem
@@ -443,8 +455,7 @@ func _cerco(p: Pilotagem) -> void:
 	elif not ancorado:
 		t = "ancorando…" if p.andador.ancora > 0.5 else "ancore para os morteiros"
 	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75) if ancorado or p.andador.ancora > 0.5 else Color(1, 0.85, 0.6, 0.8))
-	var ancora := "desancorar" if p.andador.ancora > 0.5 else "ancorar"
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} metralhadora   {mirar} canhão   {granada} morteiros   {pular} %s   {agir} sair" % ancora, 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes_maquina(p), 14, Color(1, 1, 1, 0.75))
 
 
 ## Saltadores grudados no robô: o aviso de que a esquiva os joga longe (doc §12.1).

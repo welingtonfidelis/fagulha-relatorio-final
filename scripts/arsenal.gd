@@ -77,6 +77,44 @@ static func lista_roda() -> Array:
 	return r
 
 
+## Põe `nome` na roda. Com a roda cheia, ele entra no lugar da última que não é a pistola, e essa fica guardada
+## (doc §92, a C8: a roda começa cheia, com a pistola e a rajada, e a arma nova ficava guardada sem aparecer).
+## Devolve o nome da que saiu ("" se nenhuma).
+static func encaixar(nome: String) -> String:
+	if roda.has(nome):
+		return ""
+	if roda.size() < Montagem.encaixes():
+		roda.append(nome)
+		return ""
+	for k in range(roda.size() - 1, -1, -1):
+		if roda[k] != "pistola":
+			var saiu: String = roda[k]
+			roda[k] = nome
+			if modo == saiu:
+				modo = nome
+			return saiu
+	return ""
+
+
+## A arma que sai da roda se `nome` entrar agora ("" se cabe sem tirar nenhuma).
+static func sairia(nome: String) -> String:
+	if roda.has(nome) or roda.size() < Montagem.encaixes():
+		return ""
+	for k in range(roda.size() - 1, -1, -1):
+		if roda[k] != "pistola":
+			return roda[k]
+	return ""
+
+
+## As armas de mão fabricadas que estão fora da roda (guardadas na Forja), na ordem da roda.
+static func guardadas() -> Array:
+	var r: Array = []
+	for nome: String in ORDEM:
+		if fabricados.has(nome) and not roda.has(nome):
+			r.append(nome)
+	return r
+
+
 ## A munição de um lançador no jogo (`qual`: "granadas", "misseis" ou "morteiros").
 static func municao(qual: String) -> int:
 	match qual:

@@ -260,6 +260,8 @@ func _desenhar(malha: Mesh, xs: Array[Transform3D], o: Dictionary) -> void:
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		if not o.has("colide") and not o.get("arco", false):
+			Preferencias.flora_no(mi)  # as que não seguram o robô seguem o ajuste da densidade (doc §91)
 	instancias += xs.size()
 
 

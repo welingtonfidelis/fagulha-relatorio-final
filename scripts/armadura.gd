@@ -145,6 +145,9 @@ var _pos_ant := Vector3.ZERO
 var _pos_fis := Vector3.ZERO
 var _corte := true  # teleporte: não há de onde suavizar
 var _frear_tempo := 0.0  # quanto dura a freada antes de os jatos desligarem
+var _mira_ligada := false  # no ajuste "alternar" (doc §91): um toque no L2 liga a mira, outro solta
+var _mira_quadro := -1
+var _mira_estado := -1
 var _pairar_travado := false  # desligou o voo parado com o L2 ainda apertado: só volta a pairar apertando de novo
 ## O golpe ou a esquiva tirou o robô do chão (ladeira abaixo ele fica mais tempo no ar): o L2 que já estava
 ## segurado para mirar não liga o voo parado, só um aperto novo (pedido do usuário, 2026-11-23; doc §156).
@@ -235,6 +238,26 @@ func em_voo() -> bool:
 
 func motor_ligado() -> bool:
 	return estado == Estado.VOO or estado == Estado.DECOLAGEM or estado == Estado.PAIRAR or estado == Estado.FREAR
+
+
+## O L2: segurado, ou (no ajuste "alternar" do jogador, doc §91) de um toque até o outro. A mira alternada solta ao
+## voar e quando o robô deixa de ser comandado (pilotando, sentado, em pane): volta sem mirar.
+func _quer_mirar(duplo: bool) -> bool:
+	var q := Engine.get_physics_frames()
+	if not Preferencias.mira_alterna or duplo or q != _mira_quadro + 1:
+		_mira_ligada = false
+	_mira_quadro = q
+	if estado != _mira_estado:
+		if estado == Estado.VOO or estado == Estado.DECOLAGEM:
+			_mira_ligada = false
+		_mira_estado = estado
+	if duplo:
+		return false
+	if not Preferencias.mira_alterna:
+		return Input.is_action_pressed("mirar")
+	if Input.is_action_just_pressed("mirar"):
+		_mira_ligada = not _mira_ligada
+	return _mira_ligada
 
 
 func mirando_agora() -> bool:
@@ -525,7 +548,7 @@ func _passo(delta: float) -> void:
 	var mira := camera.mira() if camera else -global_basis.z
 	var mov := Input.get_vector("esquerda", "direita", "frente", "tras")
 	# no tiro duplo o L2 é o gatilho do braço esquerdo: não mira
-	mirando = Input.is_action_pressed("mirar") and not (Arsenal.modo == "duplo" and Arsenal.tem_arma("duplo"))
+	mirando = _quer_mirar(Arsenal.modo == "duplo" and Arsenal.tem_arma("duplo"))
 	_esquiva_espera = maxf(0.0, _esquiva_espera - delta)
 	_desde_golpe += delta
 	_manobra_espera = maxf(0.0, _manobra_espera - delta)

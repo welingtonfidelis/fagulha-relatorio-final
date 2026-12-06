@@ -61,6 +61,7 @@ static func toque3d(pai: Node, nome: String, onde: Vector3, db := 0.0, cheio := 
 	var p := AudioStreamPlayer3D.new()
 	p.stream = stream(nome)
 	p.volume_db = db
+	p.bus = Preferencias.bus_de(nome)
 	p.unit_size = cheio
 	p.max_distance = alcance
 	p.pitch_scale = randf_range(0.94, 1.06)
@@ -85,6 +86,7 @@ static func laco3d(pai: Node3D, nome: String, db := 0.0, cheio := 5.0, alcance :
 	var p := AudioStreamPlayer3D.new()
 	p.stream = laco_stream(nome)
 	p.volume_db = db
+	p.bus = Preferencias.bus_de(nome)
 	p.unit_size = cheio
 	p.max_distance = alcance
 	pai.add_child(p)
