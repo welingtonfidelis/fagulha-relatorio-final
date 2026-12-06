@@ -243,6 +243,8 @@ func _ready() -> void:
 	# o estágio 3 (doc §76): o túnel do escavador e o estouro da vespa
 	if enxame and enxame.tuneis:
 		enxame.tuneis.sensor = base.sensor_ouve
+		enxame.tuneis.robo = armadura
+		enxame.tuneis.no_drone = func() -> bool: return drone != null and drone.ativa
 		enxame.tuneis.novo.connect(func(id: int, saida: Vector3, visto: bool) -> void:
 			if visto:
 				_tunel_ouvido(saida, enxame.tuneis.falta(id)))

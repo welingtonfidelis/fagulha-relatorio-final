@@ -133,6 +133,7 @@ pede resposta está na §24.
 110. A H2: a resposta de acerto
 111. A H7: a poeira em cartões de fumaça
 112. A H3: as mortes animadas
+113. A H6: o monte do túnel
 
 ---
 
@@ -7591,3 +7592,32 @@ carcaça nasce de onde o bicho estava e cai (C++, `Enxame::nascer_queda` e `Enxa
 **O robô e a tropa ficam para depois da H9.** Os dois modelos vão mudar na folha 2D da H9 (decisão dele); animar a
 queda dos modelos de hoje seria trabalho jogado fora. O mesmo vale para a H4 (a arma saindo do antebraço da tropa)
 e a H8 (o robô sentado dentro da máquina).
+
+## 113. A H6: o monte do túnel (2026-12-06)
+
+O plano: "O chão rachando em raios, a terra pulsando cada vez mais rápido, jatos de poeira e a vibração do controle
+crescendo. O anel vermelho fica só na visão do drone." (avaliação 3.5)
+
+O monte já estufava, tremia e acendia as frestas (doc §75). Agora (`tuneis.gd`):
+
+- **O chão racha em raios:** sete rachaduras saem do pé do monte (de 2,6 a 4,4 m), seguindo a ladeira do chão. Cada
+  uma tem três trechos que quebram de leve para os lados e afinam na ponta (13, 8,5 e 5 cm), e um galho fino no
+  primeiro joelho. Nascem na metade do aviso e crescem até a hora de abrir, no mesmo material aceso das frestas.
+  Depois que o túnel abre, ficam no comprimento todo.
+- **A terra pulsa como um coração:** de 1,1 batida por segundo no começo do aviso a 5,5 na hora de abrir (cresce
+  com o quadrado do tempo, então acelera no fim). A cada batida o monte estufa (até 9%) e as rachaduras acendem.
+- **Jatos de poeira:** da metade do aviso em diante, cada batida solta um jato de poeira da ponta de uma
+  rachadura ao acaso (cinco cartões de fumaça subindo de 2 a 4,5 m/s).
+- **O controle vibra a cada batida** (`Vibra.baque`), com o robô a menos de 35 m: mais forte perto e perto da
+  hora, curto (0,12 s), o motor pesado mais que o leve. Quieto abaixo de 5% (e quando a vibração está desligada
+  nos ajustes).
+- **O anel vermelho só no drone:** o anel do sensor no chão some da visão do robô. O feixe e a contagem seguem
+  (é por eles que o robô acha o monte); o anel volta na visão do drone, onde é mapa.
+
+### 113.1 O teste e as fotos
+
+- `--teste-estagio3` dá ESTAGIO3 OK (o túnel com e sem o sensor, a saída dos escavadores).
+- **`estagio3_3_monte`** (o monte a 2 s de abrir, da vista do robô): antes (`h6_antes_estagio3_3_monte.png`) um
+  anel vermelho largo no chão em volta do monte; depois, sem o anel, as sete rachaduras com os galhos acesas no
+  chão e os jatos de poeira saindo delas. A primeira versão tinha os raios retos e da mesma largura, como riscos
+  pintados; a segunda quebra e afina cada um.

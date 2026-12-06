@@ -14,8 +14,16 @@ signal abriu(id: int, saida: Vector3, visto: bool)  ## o primeiro saiu
 const TERRA := Color(0.33, 0.25, 0.18)
 const BRASA := Color(1.0, 0.42, 0.1)
 const VERMELHO := Color(1.0, 0.18, 0.12)
+const RAIOS := 7  # as rachaduras no chão em volta do monte (doc §113)
+const RAIO_COMPRIDO := Vector2(2.6, 4.4)  # m, do monte para fora
+const BATIDA := Vector2(1.1, 5.5)  # batidas por segundo, no começo do aviso e na hora de abrir
+const VIBRA_PERTO := 35.0  # m: mais longe que isso o controle não sente
 
 var enxame: EnxameNo
+## O robô (o jogo põe): perto do monte, o controle vibra a cada batida (doc §113).
+var robo: Node3D
+## () -> bool: a visão do drone está aberta. O anel vermelho do sensor só aparece nela (doc §113).
+var no_drone: Callable
 ## (Vector3) -> bool: um sensor sísmico com energia ouve este ponto. Sem ele, só o monte avisa.
 var sensor: Callable
 ## id -> o túnel: "saida", "entrada", "falta", "dentro", "sairam", "visto", "estufou", "abriu" e os nós.
@@ -143,6 +151,62 @@ func _montar(d: Dictionary) -> void:
 	topo.material_override = mat_racha
 	topo.position = Vector3(0, 1.68, 0)
 	monte.add_child(topo)
+	# as rachaduras no chão (doc §113, a H6): raios que saem do pé do monte e crescem até a hora, cada um com um
+	# galho, seguindo a ladeira do chão
+	var rachas := Node3D.new()
+	rachas.visible = false
+	no.add_child(rachas)
+	d["rachas"] = rachas
+	var pontas: Array[Vector3] = []
+	var pivos: Array[Node3D] = []
+	var y0 := TerrenoTeste.altura(no.global_position.x, no.global_position.z)
+	for k in RAIOS:
+		var a := TAU * k / RAIOS + randf_range(-0.25, 0.25)
+		var comp := randf_range(RAIO_COMPRIDO.x, RAIO_COMPRIDO.y)
+		var pivo := Node3D.new()
+		pivo.position = Vector3(sin(a) * 1.3, 0.04, cos(a) * 1.3)
+		var fim := no.global_position + Vector3(sin(a), 0, cos(a)) * (1.3 + comp)
+		var y1 := TerrenoTeste.altura(fim.x, fim.z)
+		pivo.position.y = TerrenoTeste.altura(no.global_position.x + pivo.position.x, no.global_position.z + pivo.position.z) - y0 + 0.04
+		pivo.rotation = Vector3(-atan2(y1 - y0 - pivo.position.y, comp), a, 0.0)
+		rachas.add_child(pivo)
+		pivos.append(pivo)
+		# cada raio em três trechos que quebram de leve para os lados e afinam na ponta, e um galho fino que sai
+		# do primeiro joelho: rachadura, não risco reto
+		var junta: Node3D = pivo
+		for parte in 3:
+			var c := comp / 3.0
+			var seg := MeshInstance3D.new()
+			var caixa := BoxMesh.new()
+			caixa.size = Vector3([0.13, 0.085, 0.05][parte], 0.04, c + 0.04)
+			seg.mesh = caixa
+			seg.material_override = mat_racha
+			seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			seg.position = Vector3(0, 0, c * 0.5)
+			junta.add_child(seg)
+			var prox := Node3D.new()
+			prox.position = Vector3(0, 0, c)
+			prox.rotation.y = randf_range(0.2, 0.45) * (1.0 if randf() < 0.5 else -1.0)
+			junta.add_child(prox)
+			if parte == 0:
+				var galho := MeshInstance3D.new()
+				var gc := comp * randf_range(0.3, 0.45)
+				var gcaixa := BoxMesh.new()
+				gcaixa.size = Vector3(0.045, 0.04, gc)
+				galho.mesh = gcaixa
+				galho.material_override = mat_racha
+				galho.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var b := Node3D.new()
+				b.position = Vector3(0, 0, c)
+				b.rotation.y = -signf(prox.rotation.y) * randf_range(0.5, 0.85)
+				galho.position = Vector3(0, 0, gc * 0.5)
+				b.add_child(galho)
+				junta.add_child(b)
+			junta = prox
+		pontas.append(Vector3(sin(a) * (1.3 + comp * 0.9), 0.1, cos(a) * (1.3 + comp * 0.9)))
+	d["pontas"] = pontas
+	d["pivos"] = pivos
+	d["fase"] = 0.0
 	var luz := OmniLight3D.new()
 	luz.light_color = BRASA
 	luz.light_energy = 0.0
@@ -291,6 +355,21 @@ func _fechar(d: Dictionary) -> void:
 		tw.tween_callback(n.queue_free)
 
 
+## Uma batida do monte (doc §113): um jato de poeira de uma das rachaduras (do meio do aviso em diante) e, com o
+## robô a menos de `VIBRA_PERTO` m, um baque no controle, mais forte perto e perto da hora.
+func _batida(d: Dictionary, k: float) -> void:
+	var no: Node3D = d["no"]
+	if k > 0.4:
+		var pontas: Array = d["pontas"]
+		var p: Vector3 = no.global_position + (pontas[randi() % pontas.size()] as Vector3)
+		EfeitosTiro._leva(self, p, "smoke_07", Color(0.55, 0.47, 0.37, 0.7), false, 5, 1.1, 0.9, Vector2(2.0, 4.5),
+				Vector3(0, -1.5, 0), 14.0, 2.2, Vector3.UP)
+	if robo and is_instance_valid(robo):
+		var dist := robo.global_position.distance_to(no.global_position)
+		if dist < VIBRA_PERTO:
+			Vibra.baque(k * (1.0 - dist / VIBRA_PERTO))
+
+
 func _animar(d: Dictionary, delta: float) -> void:
 	var f: float = d["falta"]
 	var visto: bool = d["visto"]
@@ -300,6 +379,8 @@ func _animar(d: Dictionary, delta: float) -> void:
 	# a marca do sensor: o anel pulsa e a contagem desce
 	var marca: Node3D = d["marca"]
 	marca.visible = visto
+	# o anel vermelho no chão é coisa do mapa: só na visão do drone (doc §113); o feixe e a contagem ficam
+	(d["anel"] as Node3D).visible = no_drone.is_valid() and bool(no_drone.call())
 	if visto:
 		var pulso := 0.5 + 0.5 * sin(_t * TAU * (2.0 if f < Num.TUNEL_AVISO else 1.0))
 		(d["mat_marca"] as StandardMaterial3D).emission_energy_multiplier = 1.0 + 2.5 * pulso
@@ -311,6 +392,9 @@ func _animar(d: Dictionary, delta: float) -> void:
 			rot.text = "TÚNEL ABERTO"
 	if bool(d["abriu"]):
 		luz.light_energy = maxf(0.6, luz.light_energy - delta * 1.5)
+		(d["rachas"] as Node3D).visible = true
+		for pv: Node3D in d["pivos"]:
+			pv.scale = Vector3.ONE
 		return
 	# o monte: aparece no aviso e cresce até a hora; perto dela, treme
 	var k := clampf(1.0 - f / Num.TUNEL_AVISO, 0.0, 1.0)
@@ -318,9 +402,23 @@ func _animar(d: Dictionary, delta: float) -> void:
 	if k <= 0.0:
 		return
 	var tremor := 0.06 * k * k
-	monte.scale = Vector3(0.45 + 0.55 * k, 0.15 + 0.7 * k, 0.45 + 0.55 * k)
+	# a terra pulsa como um coração, cada vez mais rápido (doc §113): cada batida estufa o monte, acende as
+	# rachaduras, solta um jato de poeira de uma delas e, com o robô perto, bate no controle
+	var antes := float(d["fase"])
+	d["fase"] = antes + delta * lerpf(BATIDA.x, BATIDA.y, k * k)
+	var bate := pow(maxf(0.0, sin(float(d["fase"]) * TAU)), 6.0)
+	if floorf(float(d["fase"])) > floorf(antes):
+		_batida(d, k)
+	var inchar := 1.0 + 0.09 * bate * (0.4 + 0.6 * k)
+	monte.scale = Vector3(0.45 + 0.55 * k, 0.15 + 0.7 * k, 0.45 + 0.55 * k) * inchar
 	monte.position = Vector3(randf_range(-tremor, tremor), -0.15 + randf_range(-tremor, tremor), randf_range(-tremor, tremor))
-	mat_racha.emission_energy_multiplier = (0.4 + 3.6 * k) * (0.75 + 0.25 * sin(_t * 17.0))
+	mat_racha.emission_energy_multiplier = (0.4 + 3.6 * k) * (0.6 + 0.25 * sin(_t * 17.0) + 0.6 * bate)
+	# as rachaduras do chão nascem na metade do aviso e crescem até a hora
+	var rachas: Node3D = d["rachas"]
+	var kr := clampf((k - 0.3) / 0.7, 0.0, 1.0)
+	rachas.visible = kr > 0.0
+	for pv: Node3D in d["pivos"]:
+		pv.scale = Vector3(1.0, 1.0, maxf(0.01, kr))  # cada raio cresce no próprio comprimento
 	luz.light_energy = 2.2 * k
 	(d["poeira"] as CPUParticles3D).emitting = k > 0.25
 	d["ronco"] = float(d["ronco"]) - delta

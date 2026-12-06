@@ -305,6 +305,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **H6. O monte do túnel.** Avaliação 3.5. Média, M.
   - O chão rachando em raios, a terra pulsando cada vez mais rápido, jatos de poeira e a vibração do controle
     crescendo. O anel vermelho fica só na visão do drone.
+  - **Feito (relatório §113):** rachaduras em raios que crescem, o monte batendo cada vez mais rápido, jatos de
+    poeira, `Vibra.baque` com o robô a menos de 35 m, e o anel só no drone.
 - **H7. A poeira em cachos de bolas** vira cartões de fumaça suave. Avaliação 4.3. Baixa, P.
   - **Feito (relatório §111):** `Base.cartao_fumaca` (a `smoke_07` girada, com a luz da cena) no vapor da base e na
     poeira do túnel.

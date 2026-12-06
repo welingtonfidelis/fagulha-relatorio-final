@@ -52,6 +52,17 @@ func iniciar() -> void:
 	_estado_antes = armadura.estado
 
 
+## Um baque de fora (o chão batendo embaixo do túnel, doc §113), com a força de 0 a 1: o motor pesado mais que o
+## leve, curto. Quieto abaixo de 0,05.
+static func baque(f: float) -> void:
+	registro.append("baque")
+	if not ligada or forca <= 0.0 or f < 0.05:
+		return
+	f = clampf(f, 0.0, 1.0)
+	for c in Input.get_connected_joypads():
+		Input.start_joy_vibration(c, 0.25 * f * forca, 0.85 * f * forca, 0.12)
+
+
 func ao_atirar(_origem: Vector3, _alvo: Vector3) -> void:
 	tranco("tiro")
 
