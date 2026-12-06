@@ -245,6 +245,9 @@ static func _texturas(t: Node3D, mat: Object) -> void:
 		ta.set("detiling_shift", 0.35)
 		t.get("assets").call("set_texture_asset", k, ta)
 	mat.set("auto_shader_enabled", true)
+	# nas encostas fortes a textura vai de lado, e não esticada de cima (doc §121, a J5): o paredão do gelo e da serra
+	# era uma mancha riscada
+	mat.set("projection_enabled", true)
 	mat.call("set_shader_param", "auto_base_texture", 1)
 	mat.call("set_shader_param", "auto_overlay_texture", 0)
 	mat.call("set_shader_param", "auto_slope", 2.2)

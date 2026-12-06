@@ -8,6 +8,9 @@ var mundo: Mundo
 var cam: Camera3D
 var _clima: Array[GPUParticles3D] = []
 var flora: Flora
+var _chuva_p: GPUParticles3D
+var _chuva_t := 0.0
+var rajada := 1.0  # a força da chuva agora (doc §120): de 0,3 nas calmarias a 1 nas rajadas
 
 
 func montar(m: Mundo, camera: Camera3D, sim: Object, base: Object = null) -> void:
@@ -33,12 +36,26 @@ func montar(m: Mundo, camera: Camera3D, sim: Object, base: Object = null) -> voi
 	print("PAISAGEM: %s (%s) montada em %d ms, %d plantas e pedras" % [m.nome, m.bioma, Time.get_ticks_msec() - t0, flora.instancias])
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if cam == null:
 		return
 	var p := cam.global_position
 	for c in _clima:
 		c.global_position = Vector3(p.x, p.y + float(c.get_meta("alto", 0.0)), p.z)
+	if _chuva_p:
+		_rajadas(delta)
+
+
+## A chuva em rajadas (doc §120, a J4): três ondas lentas somadas sobem e descem a força, sem repetir tão cedo; na
+## rajada a chuva fica mais densa e mais torta.
+func _rajadas(delta: float) -> void:
+	_chuva_t += delta
+	var t := _chuva_t
+	var v := 0.5 * sin(t * TAU / 23.0) + 0.3 * sin(t * TAU / 9.7 + 1.3) + 0.2 * sin(t * TAU / 5.3 + 4.1)
+	rajada = clampf(0.62 + 0.55 * v, 0.3, 1.0)
+	_chuva_p.amount_ratio = rajada
+	var pm := _chuva_p.process_material as ParticleProcessMaterial
+	pm.direction = Vector3(0.05 + 0.35 * rajada, -1.0, 0.03 + 0.15 * rajada)
 
 
 # ---------------------------------------------------------------- os lagos
@@ -146,6 +163,7 @@ func _mat_particula(cor: Color, brilho := 0.0, textura: Texture2D = null, some_a
 func _chuva(forca: float) -> void:
 	var caixa := Vector3(28, 1, 28)
 	var p := _particulas(int(5000 * forca), 1.0, caixa, 14.0)
+	_chuva_p = p
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = caixa

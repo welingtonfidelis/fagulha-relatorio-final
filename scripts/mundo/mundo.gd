@@ -43,6 +43,7 @@ const NINHOS := 5
 const NINHO_R := Vector2(165.0, 225.0)  # a distância do módulo
 ## No alagado, a faixa de chão seco de cada ninho até a base (doc §62): o meio fica seco até `TRILHA_R0` m (mais ou
 ## menos 2 m, pelo ruído) e a borda desce até a água em `TRILHA_R1` m.
+const CRISTA := 0.09  # o quanto o alto das cristas do gelo é redondo (no ruído, de -1 a 1)
 const TRILHA_R0 := 5.0
 const TRILHA_R1 := 10.0
 const TIPOS_NINHO := {"deserto": ["toca", "colmeia"], "floresta": ["planta", "colmeia"], "alagado": ["planta", "toca"],
@@ -250,8 +251,10 @@ func relevo(x: float, z: float) -> float:
 			if h < agua_nivel:
 				h = agua_nivel - (agua_nivel - h) * 0.45  # fundo raso
 		"gelo":
-			# cristas afiadas e campos chatos de gelo
-			var r := 1.0 - absf(_n1.get_noise_2d(x, z))
+			# cristas e campos chatos de gelo; o alto da crista é arredondado (doc §121, a J5): o |n| liso no lugar do
+			# vinco, que fazia um fio de faca em cada crista
+			var n1 := _n1.get_noise_2d(x, z)
+			var r := 1.0 - (sqrt(n1 * n1 + CRISTA * CRISTA) - CRISTA)
 			h = r * r * r * 22.0 * (1.0 - perto) + (_n2.get_noise_2d(x, z) * 0.5 + 0.5) * 4.0 - 3.0
 			h = lerpf(h, maxf(h, agua_nivel + 0.6), perto)
 			if h < agua_nivel:
@@ -515,16 +518,21 @@ func _montar() -> void:
 			ceu_horizonte = _variar(rng, Color(0.45, 0.5, 0.52), 0.02)
 			chao_horizonte = ceu_horizonte.darkened(0.15)
 			chao_fundo = Color(0.12, 0.13, 0.13)
-			nevoa = ceu_horizonte
-			nevoa_densidade = 0.0042
+			# a névoa mais clara e um pouco mais rala (doc §120, a J4): as silhuetas escuras saem dela, em vez de
+			# afundarem num cinza do mesmo tom
+			nevoa = ceu_horizonte.lerp(Color(0.74, 0.78, 0.8), 0.45)
+			nevoa_densidade = 0.0033
 			altura_serra = 65.0
 			cor_serra = Color(0.22, 0.25, 0.24)
 			_nm.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 			sol_cor = Color(0.85, 0.92, 1.0)
-			sol_energia = 0.8
+			sol_energia = 1.0
 			sol_rotacao = Vector3(-rng.randf_range(45.0, 65.0), rng.randf_range(0.0, 360.0), 0.0)
-			ambiente = 1.0
+			ambiente = 1.8  # era 1,0: o chão verde-escuro sumia na sombra (doc §120)
 			chuva = 1.0
+			# o chão mais claro (doc §120): a lama e o capim, que no céu cinza viravam quase preto
+			cor_plano = cor_plano.lightened(0.2)
+			cor_mancha = cor_mancha.lightened(0.14)
 		"gelo":
 			_n1.frequency = 0.007
 			_n1.fractal_octaves = 4

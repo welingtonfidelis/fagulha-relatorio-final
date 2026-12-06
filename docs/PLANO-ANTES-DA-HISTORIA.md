@@ -357,9 +357,13 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     de rocha e arcos de osso como marcos, e areia soprada rente ao chão.
 - **J4. O alagado escuro.** Avaliação 5.2. Média, M.
   - Mais luz ambiente, a névoa mais clara ao longe para as silhuetas se destacarem, e chuva em rajadas.
+  - **Feito (relatório §120):** luz ambiente 1,8, o chão 20% mais claro, a névoa mais clara e mais rala, e a chuva
+    em rajadas (de 30% a 100%, mais torta na rajada).
 - **J5. O gelo.** Avaliação 5.3. Média, M.
   - Pedras grandes flutuando (assentar pela altura mais baixa sob a pedra e afundar um pouco), textura esticada nas
     encostas e cristas duras. Pode ter a ver com a C1.
+  - **Feito (relatório §121):** as pedras assentam pela altura mais baixa embaixo delas (em todos os planetas), a
+    textura vai de lado nas encostas fortes (a projeção do Terrain3D) e as cristas do gelo ficaram redondas no alto.
 - **J6. O chão da floresta.** Avaliação 5.4. Baixa, P.
   - O céu é a melhor imagem do jogo e fica como está. O chão ganha uma segunda camada e raízes baixas.
 

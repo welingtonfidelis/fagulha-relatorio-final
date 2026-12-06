@@ -211,15 +211,22 @@ func _sortear(malha: Mesh, qtd: int, o: Dictionary, fechos: Array) -> Array[Tran
 		var base := Basis(Vector3.UP, _rng.randf() * TAU)
 		if not o.get("arco", false) and not o.get("agua", false):
 			base = Basis(Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized(), _rng.randf_range(0.0, 0.08)) * base
-		var t := Transform3D(base.scaled(Vector3(s, s, s)), Vector3(x, h - float(o.get("afunda", 0.0)) * s, z))
+		var afunda := float(o.get("afunda", 0.0))
+		# assenta pela altura mais baixa embaixo do pé dela, e não pela do meio (doc §121, a J5): numa encosta, o lado
+		# de baixo de uma pedra grande ficava no ar
+		var desce := 0.0
+		if afunda >= 0.2 and not o.get("agua", false):
+			var raio_pe := _largura_no_chao(malha, afunda) * s * 0.85
+			if raio_pe < 60.0:
+				desce = h - _chao_mais_baixo(x, z, raio_pe, h)
+		var t := Transform3D(base.scaled(Vector3(s, s, s)), Vector3(x, h - desce - afunda * s, z))
 		xs.append(t)
 		# a coluna de colisão vai só até o alto do desenho (antes, 11 m em tudo: voando ou pulando por cima de uma pedra
 		# baixa, o robô batia no ar) e não passa da largura dele na altura do chão (2026-12-06: as pedras do alagado,
 		# escuras e meio enterradas, barravam o robô sem ele ver nada)
-		var afunda := float(o.get("afunda", 0.0))
 		# o topo da coluna a 80% do alto do desenho (as pedras são redondas em cima): as baixas, até uns 60 cm, viram
 		# degrau (Ajustes.DEGRAU) e o robô passa por cima, como parece que passaria
-		var topo := maxf(0.3, 0.8 * (malha.get_aabb().end.y - afunda) * s)
+		var topo := maxf(0.3, 0.8 * (malha.get_aabb().end.y - afunda) * s - desce)
 		var largo := _largura_no_chao(malha, afunda) * s
 		if o.has("colide"):
 			fechos.append([x, z, float(o["colide"]) * s, topo, largo])
@@ -283,6 +290,14 @@ func _inclinacao(x: float, z: float) -> float:
 
 
 var _larguras := {}
+
+## A altura mais baixa do chão num círculo de raio `r` em volta de (x, z), olhando 8 pontos da borda e 8 do meio.
+func _chao_mais_baixo(x: float, z: float, r: float, h: float) -> float:
+	for k in 8:
+		var a := k * TAU / 8.0
+		h = minf(h, mundo.altura(x + cos(a) * r, z + sin(a) * r))
+		h = minf(h, mundo.altura(x + cos(a + 0.39) * r * 0.5, z + sin(a + 0.39) * r * 0.5))
+	return h
 
 ## O raio da malha na altura do chão (afundada `afunda` metros): o quanto ela aparece para fora da terra. As pedras
 ## do alagado afundam quase metade, e a coluna da largura da pedra inteira barrava o robô longe da beira dela.

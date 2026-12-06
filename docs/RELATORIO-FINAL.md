@@ -140,6 +140,8 @@ pede resposta está na §24.
 117. A I3: os sons da interface e dos marcos
 118. A I4: a música em camadas
 119. A J2: a entrada do Continuar
+120. A J4: o alagado mais claro
+121. A J5: o gelo
 
 ---
 
@@ -7810,3 +7812,48 @@ terminou com a câmera do robô na tela: "Continuar entrou pelo alto e assentou 
 `--foto-orbita` com um save tira oito fotos da volta (`volta_1_mergulho` a `volta_8_ombro`, em `tools/capturas/`):
 o mergulho com a nave ficando para trás, o ar de cima, a cortina escura com a barra, a base vista do alto, a
 câmera passando por cima do módulo e o robô de costas. Falta ele ver em movimento.
+
+## 120. A J4: o alagado mais claro (2026-12-06)
+
+O plano: "Mais luz ambiente, a névoa mais clara ao longe para as silhuetas se destacarem, e chuva em rajadas."
+(avaliação 5.2)
+
+- **A luz e o chão:** a luz ambiente vai de 1,0 a 1,8 e o sol de 0,8 a 1,0; a cor do chão (a lama e o capim) fica
+  20% mais clara, e a das manchas 14%. A luz ambiente vem do céu, que é cinza-escuro: só subir a energia (a primeira
+  tentativa, 1,4) quase não mudou a foto do robô, e o chão seguia quase preto.
+- **A névoa:** a cor vai 45% para um cinza claro (0,74; 0,78; 0,80) e fica um pouco mais rala (0,0042 para 0,0033).
+  As árvores e os insetos, escuros, saem dela como silhuetas em vez de afundarem num cinza do mesmo tom.
+- **A chuva em rajadas** (`Paisagem._rajadas`): três ondas lentas (23 s, 9,7 s e 5,3 s) somadas sobem e descem a
+  força, de 30% nas calmarias a 100% nas rajadas, sem repetir tão cedo; na rajada, a chuva fica mais densa e mais
+  torta (o vento empurra). `Paisagem.rajada` guarda a força de agora.
+- Nada disso usa o sorteio do planeta: um alagado já salvo segue com o mesmo relevo, as mesmas plantas e as mesmas
+  cores do céu.
+
+### 120.1 As fotos
+
+`--foto-mundo --bioma=alagado --semente=7`, antes e depois: da câmera do robô, o chão perto do módulo deixa de ser
+quase preto e as pegadas aparecem; de longe, as árvores escuras saem da névoa mais clara. A chuva em rajadas só se
+vê em movimento: fica na lista do que ele vai jogar.
+
+## 121. A J5: o gelo (2026-12-06)
+
+O plano: "Pedras grandes flutuando (assentar pela altura mais baixa sob a pedra e afundar um pouco), textura esticada
+nas encostas e cristas duras. Pode ter a ver com a C1." (avaliação 5.3)
+
+- **As pedras assentadas** (`Flora._chao_mais_baixo`, em todos os planetas): uma pedra, árvore ou cristal que afunda
+  20 cm ou mais assenta pela altura mais baixa do chão embaixo do pé dela (8 pontos na borda e 8 no meio), e não
+  pela do centro. Numa encosta, o lado de baixo de uma pedra grande ficava no ar; o pé da serra, com pedras de até
+  5 vezes o tamanho, era o pior. A coluna de colisão desce junto.
+- **A textura nas encostas** (Terrain3D 1.1, `projection_enabled`): nas encostas fortes a textura vai de lado, em
+  vez de esticar de cima. O paredão do gelo e o da serra eram uma mancha riscada. Vale para todos os planetas.
+- **As cristas** (`Mundo.CRISTA`): o relevo do gelo é um ruído "com crista" (1 - |n|), que faz um fio de faca no
+  alto de cada uma. O |n| virou um |n| liso (√(n² + 0,09²) - 0,09): a crista fica redonda no alto, com a mesma
+  altura em volta. O palpite do game designer na C1 era que essas cristas prendiam insetos.
+
+### 121.1 As fotos
+
+`--foto-mundo --bioma=gelo --semente=7`, antes e depois: no pé da serra, as duas pedras que flutuavam (uma de cada
+lado) assentaram no chão; a encosta forte ao lado da câmera mostra as rachaduras da rocha na escala certa, sem os
+riscos esticados; as cristas em volta da base ficaram redondas no alto. Não há bateria do relevo dos planetas (as
+baterias usam o relevo de sempre): se as cristas redondas resolvem os insetos presos do gelo (a C1) só se vê numa
+horda no gelo, e isso fica para ele jogar.
