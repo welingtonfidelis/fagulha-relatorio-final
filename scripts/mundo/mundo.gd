@@ -356,11 +356,25 @@ func _cor_chao(x: float, z: float, h: float, ny: float) -> Color:
 			return c.lerp(cor_encosta, _suave(0.9, 0.7, ny))
 		"deserto":
 			var c := cor_plano.lerp(cor_mancha, _suave(0.35, 0.75, mancha) * 0.6)
+			# manchas grandes, de uns 120 m (doc §122, a J3): areia mais clara e quente numas, mais escura noutras
+			var grande := _ns.get_noise_2d(x * 0.4, z * 0.4)
+			c = c.lerp(cor_plano.lightened(0.22).lerp(Color(0.9, 0.64, 0.46), 0.3), _suave(0.08, 0.4, grande) * 0.8)
+			c = c.lerp(cor_mancha.darkened(0.2), _suave(-0.1, -0.4, grande) * 0.65)
+			# faixas de vento: de uns 200 m na direção dele e uns 10 m de lado, areia mais clara
+			var u := x * cos(_vento) + z * sin(_vento)
+			var v := -x * sin(_vento) + z * cos(_vento)
+			c = c.lerp(c.lightened(0.16), _suave(0.15, 0.5, _n2.get_noise_2d(u * 0.3, v * 6.0)) * 0.6)
 			c = c.lerp(cor_alto, _suave(9.0, 14.0, h))  # o topo das mesas
 			return c.lerp(cor_encosta, _suave(0.85, 0.6, ny))
 		"floresta":
 			var c := cor_plano.lerp(cor_mancha, _suave(0.3, 0.8, mancha) * 0.7)
 			c = c.lerp(cor_baixo, 1.0 - _suave(1.0, 5.0, h))
+			# a segunda camada (doc §123, a J6), por cima da terra baixa (a base fica nela): placas de musgo de borda
+			# nítida, de uns 50 m, e folhas caídas em manchas
+			c = c.lerp(Color(0.15, 0.3, 0.27), _suave(0.1, 0.2, _ns.get_noise_2d(x * 0.9, z * 0.9)) * 0.7)
+			c = c.lerp(Color(0.36, 0.24, 0.22), _suave(0.32, 0.44, _n2.get_noise_2d(x * 0.6 + 50.0, z * 0.6)) * 0.45)
+			# e musgo miúdo, de uns 10 m, em todo canto (perto da base também)
+			c = c.lerp(Color(0.17, 0.32, 0.28), _suave(0.25, 0.4, _n2.get_noise_2d(x * 1.8, z * 1.8 + 90.0)) * 0.55)
 			c = c.lerp(cor_alto, _suave(9.0, 13.0, h) * 0.5)
 			return c.lerp(cor_encosta, _suave(0.88, 0.65, ny))
 		"alagado":

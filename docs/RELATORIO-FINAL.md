@@ -142,6 +142,8 @@ pede resposta está na §24.
 119. A J2: a entrada do Continuar
 120. A J4: o alagado mais claro
 121. A J5: o gelo
+122. A J3: o deserto perto da base
+123. A J6: o chão da floresta
 
 ---
 
@@ -7857,3 +7859,53 @@ lado) assentaram no chão; a encosta forte ao lado da câmera mostra as rachadur
 riscos esticados; as cristas em volta da base ficaram redondas no alto. Não há bateria do relevo dos planetas (as
 baterias usam o relevo de sempre): se as cristas redondas resolvem os insetos presos do gelo (a C1) só se vê numa
 horda no gelo, e isso fica para ele jogar.
+
+## 122. A J3: o deserto perto da base (2026-12-06)
+
+O plano: "O chão é laranja uniforme com a mesma textura repetida. Manchas de cor grandes, faixas de vento,
+afloramentos de rocha e arcos de osso como marcos, e areia soprada rente ao chão." (avaliação 5.1)
+
+- **As manchas grandes** (na cor do chão): uma onda de uns 120 m clareia e esquenta a areia numas partes (até 80%
+  para um laranja-claro) e escurece noutras (até 65% para a cor das manchas, mais escura). Na primeira tentativa
+  ela tinha 300 m, e a base inteira caía numa mancha só.
+- **As faixas de vento:** um ruído esticado na direção do vento do planeta (o mesmo das dunas), de uns 200 m de
+  comprido e 10 m de lado, clareia a areia em riscos.
+- **Os afloramentos** (`Flora._afloramento`): cinco a sete pedras altas e juntas, nas faixas de cor da rocha, de 58 m
+  da base em diante, com colisão; duas formas, nove de cada por 400 m de raio (pela escala da flora).
+- **Os arcos de osso:** as costelas de bicho gigante que já existiam (as da §30), agora também em tamanho de marco,
+  de 2,6 a 3,4 vezes maiores (até uns 20 m de alto), uma por 400 m de raio (umas dez no mapa), de 80 m da base em
+  diante. A colisão fica só nos pés das costelas: o robô passa por baixo delas. Com quatro por 400 m (umas 40) eram
+  tantas que deixavam de ser marco.
+- **A areia soprada** (`Paisagem._areia`): 320 fiapos finos e compridos correndo com o vento, a um palmo do chão,
+  em volta de quem olha (num quadrado de 40 m), que aparecem e somem ao longo de 2,2 s. Cada fiapo são duas tiras em
+  cruz (uma deitada, uma em pé), já viradas para o vento. Na primeira tentativa eles viravam para cima, como a
+  chuva, e pareciam riscos brancos em pé.
+- As formas novas entram no fim do sorteio da flora do deserto: as que já existiam ficam no mesmo lugar.
+
+### 122.1 As fotos
+
+`--foto-mundo --bioma=deserto --semente=7`, antes e depois: da câmera do robô, o chão em volta da base deixou de ser
+um laranja só (uma mancha clara pega o módulo, uma mais escura o lado de lá) e os fiapos de areia correm deitados,
+rente ao chão; do alto, as manchas e as faixas de vento quebram a repetição da textura até o pé da serra, há um
+afloramento a cada poucas centenas de metros e um arco de osso grande perto de um dos lugares. As baterias usam o
+relevo de sempre e não mudam; a areia soprada em movimento e o custo dela no PC ficam para ele ver jogando.
+
+## 123. A J6: o chão da floresta (2026-12-06)
+
+O plano: "O céu é a melhor imagem do jogo e fica como está. O chão ganha uma segunda camada e raízes baixas."
+(avaliação 5.4)
+
+- **A segunda camada** (na cor do chão): placas de musgo verde-azulado de borda nítida, de uns 50 m, por cima do
+  roxo, manchas de folhas caídas cor de terra e musgo miúdo, de uns 10 m, em todo canto. Ela vai por cima da terra
+  baixa (a cor do chão até 5 m de altura): a clareira da base fica a 0 m, e na primeira tentativa a terra baixa
+  cobria a camada nova ali, e o chão em volta da base seguia um roxo liso.
+- **As raízes baixas** (`Flora._raizes`): quatro ou cinco raízes que saem de um ponto, sobem um palmo e voltam para a
+  terra, finas na ponta; duas formas, 140 de cada por 400 m de raio, de 50 m da base em diante, sem colisão (o robô
+  pisa por cima) e somem depois de 160 m.
+- O céu não mudou.
+
+### 123.1 As fotos
+
+`--foto-mundo --bioma=floresta --semente=7`, antes e depois: da câmera do robô, o roxo liso em volta do módulo ganhou
+placas de musgo e manchas de folhas; de perto de uma jazida, as raízes baixas aparecem entre as plantas miúdas. O
+céu e as árvores ficaram como estavam.

@@ -355,6 +355,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **J3. O deserto perto da base.** Avaliação 5.1. Alta se for o bioma mostrado a outras pessoas; senão média. M.
   - O chão é laranja uniforme com a mesma textura repetida. Manchas de cor grandes, faixas de vento, afloramentos
     de rocha e arcos de osso como marcos, e areia soprada rente ao chão.
+  - **Feito (relatório §122):** manchas de areia de uns 120 m, faixas de vento claras, afloramentos de rocha, as
+    costelas gigantes como marcos (umas dez no mapa, o robô passa por baixo) e fiapos de areia soprada rente ao chão.
 - **J4. O alagado escuro.** Avaliação 5.2. Média, M.
   - Mais luz ambiente, a névoa mais clara ao longe para as silhuetas se destacarem, e chuva em rajadas.
   - **Feito (relatório §120):** luz ambiente 1,8, o chão 20% mais claro, a névoa mais clara e mais rala, e a chuva
@@ -366,6 +368,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     textura vai de lado nas encostas fortes (a projeção do Terrain3D) e as cristas do gelo ficaram redondas no alto.
 - **J6. O chão da floresta.** Avaliação 5.4. Baixa, P.
   - O céu é a melhor imagem do jogo e fica como está. O chão ganha uma segunda camada e raízes baixas.
+  - **Feito (relatório §123):** placas de musgo, folhas caídas e musgo miúdo por cima do roxo (perto da base
+    também), e raízes baixas sem colisão.
 
 ### Bloco K: grandes, para decidir antes
 

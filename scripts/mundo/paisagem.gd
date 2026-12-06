@@ -27,6 +27,8 @@ func montar(m: Mundo, camera: Camera3D, sim: Object, base: Object = null) -> voi
 		_neve(m.neve)
 	if m.poeira > 0.0:
 		_poeira(m.poeira)
+	if m.bioma == "deserto":
+		_areia()
 	if m.esporos > 0.0:
 		_esporos(m.esporos)
 	flora = Flora.new()
@@ -41,7 +43,10 @@ func _process(delta: float) -> void:
 		return
 	var p := cam.global_position
 	for c in _clima:
-		c.global_position = Vector3(p.x, p.y + float(c.get_meta("alto", 0.0)), p.z)
+		if c.has_meta("rente"):  # colada no chão embaixo de quem olha
+			c.global_position = Vector3(p.x, mundo.altura(p.x, p.z) + float(c.get_meta("rente")), p.z)
+		else:
+			c.global_position = Vector3(p.x, p.y + float(c.get_meta("alto", 0.0)), p.z)
 	if _chuva_p:
 		_rajadas(delta)
 
@@ -236,6 +241,54 @@ func _poeira(forca: float) -> void:
 	var cor := mundo.nevoa
 	q.material = _mat_particula(Color(cor.r, cor.g, cor.b, 0.13), 0.0, load("res://assets/fx/kenney/smoke_04.png"), 4.0)
 	p.draw_pass_1 = q
+
+
+## A areia soprada rente ao chão (doc §122, a J3): fiapos finos e compridos correndo com o vento, em volta de quem
+## olha, a um palmo do chão.
+func _areia() -> void:
+	var caixa := Vector3(20, 0.2, 20)
+	var p := _particulas(320, 2.2, caixa, 0.0)
+	p.set_meta("rente", 0.3)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = caixa
+	var vento := Vector3(cos(mundo._vento), 0, sin(mundo._vento))
+	pm.direction = vento
+	pm.spread = 3.0
+	pm.initial_velocity_min = 7.0
+	pm.initial_velocity_max = 12.0
+	pm.gravity = Vector3.ZERO
+	pm.scale_min = 0.6
+	pm.scale_max = 1.4
+	var alfa := Gradient.new()
+	alfa.set_color(0, Color(1, 1, 1, 0))
+	alfa.set_color(1, Color(1, 1, 1, 0))
+	alfa.add_point(0.25, Color(1, 1, 1, 1))
+	alfa.add_point(0.7, Color(1, 1, 1, 1))
+	var rampa := GradientTexture1D.new()
+	rampa.gradient = alfa
+	pm.color_ramp = rampa
+	p.process_material = pm
+	# o fiapo: duas tiras em cruz, uma deitada e uma em pé, as duas compridas na direção do vento (o vento não muda,
+	# e as partículas não giram: a malha já vem virada)
+	var cor := mundo.cor_plano.lightened(0.22)
+	var mat := _mat_particula(Color(cor.r, cor.g, cor.b, 0.24), 0.0, null, 1.2)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var lado := Vector3(-vento.z, 0, vento.x)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color.WHITE)
+	for larg: Vector3 in [lado * 0.02, Vector3(0, 0.02, 0)]:
+		var a := -vento * 0.7 - larg
+		var b := vento * 0.7 - larg
+		var c := vento * 0.7 + larg
+		var d := -vento * 0.7 + larg
+		for v in [a, b, c, a, c, d]:
+			st.add_vertex(v)
+	var fiapo := st.commit()
+	fiapo.surface_set_material(0, mat)
+	p.draw_pass_1 = fiapo
 
 
 func _esporos(forca: float) -> void:

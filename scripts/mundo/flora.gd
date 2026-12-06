@@ -95,6 +95,11 @@ func _deserto() -> void:
 	await _espalhar(_bulbos(Color(0.55, 0.6, 0.45), Color(1.0, 0.55, 0.25)), 160, {"raio_min": 52.0, "esc": Vector2(0.6, 1.4), "afunda": 0.05, "plano": 0.8})
 	await _espalhar(_seixos(mundo.cor_encosta.lerp(mundo.cor_plano, 0.5)), 1400, {"raio_min": 47.0, "esc": Vector2(0.6, 1.5), "afunda": 0.03, "longe": 120.0})
 	await _pe_da_serra(mundo.cor_serra.lerp(mundo.cor_encosta, 0.3), false)
+	# perto da base (doc §122, a J3): afloramentos de rocha e costelas gigantes como marcos (no fim, para o sorteio
+	# do que já existia não mudar)
+	for k in 2:
+		await _espalhar(_afloramento(faixas, k), 9, {"raio_min": 58.0, "esc": Vector2(0.8, 1.35), "afunda": 0.7, "colide": 3.0})
+	await _espalhar(_costelas(osso.lightened(0.04)), 1, {"raio_min": 80.0, "esc": Vector2(2.6, 3.4), "afunda": 0.9, "costelas": true})
 
 
 func _floresta() -> void:
@@ -112,6 +117,9 @@ func _floresta() -> void:
 	await _pe_da_serra(mundo.cor_serra, false)
 	# as árvores-tubo sobem a encosta da serra, sem colisão (o robô não chega lá)
 	await _espalhar(_arvore_tubo(casca, luz_a, 0), 160, {"serra": true, "esc": Vector2(0.8, 1.5), "afunda": 0.4, "plano": 0.55})
+	# raízes baixas no chão (doc §123, a J6), sem colisão: o robô pisa por cima
+	for k in 2:
+		await _espalhar(_raizes(casca.lerp(Color(0.2, 0.16, 0.14), 0.4 * k), k), 140, {"raio_min": 50.0, "esc": Vector2(0.7, 1.5), "afunda": 0.05, "plano": 0.7, "longe": 160.0})
 
 
 func _alagado() -> void:
@@ -230,6 +238,12 @@ func _sortear(malha: Mesh, qtd: int, o: Dictionary, fechos: Array) -> Array[Tran
 		var largo := _largura_no_chao(malha, afunda) * s
 		if o.has("colide"):
 			fechos.append([x, z, float(o["colide"]) * s, topo, largo])
+		elif o.get("costelas", false):
+			# os pés das costelas (as de `_costelas`, em pé dos dois lados da espinha): o robô passa por baixo delas
+			for i in 5:
+				for lado in [-1.0, 1.0]:
+					var pe_costela := base * Vector3(lado * 1.05, 0.0, (i - 2.5) * 1.8)
+					fechos.append([x + pe_costela.x * s, z + pe_costela.z * s, 0.5 * s, 3.5 * s, INF])
 		elif o.get("arco", false):
 			# os dois pés do arco
 			var lado := base.x * 7.0 * s
@@ -544,6 +558,41 @@ func _costelas(osso: Color) -> Mesh:
 		esp.append(Vector3(0, 0.3 + 0.2 * sin(i * 0.8), (i - 5.0) * 1.15))
 		er.append(0.55 if i % 2 == 0 else 0.4)
 	m.tubo(s, esp, er, 7, osso.darkened(0.1))
+	return m.fazer()
+
+
+## Um afloramento de rocha do deserto (doc §122): cinco a sete pedras altas e juntas, nas faixas de cor da rocha.
+func _afloramento(faixas: Array, k: int) -> Mesh:
+	var m := Malha.new()
+	var s := m.sup(_mat("rocha", Color.WHITE, 0.92))
+	var n := 5 + k * 2
+	for i in n:
+		var a := TAU * i / n + _rng.randf_range(-0.4, 0.4)
+		var d := 0.0 if i == 0 else _rng.randf_range(1.6, 3.4)
+		var r := _rng.randf_range(1.4, 2.8) * (1.3 if i == 0 else 1.0)
+		var p := Vector3(cos(a) * d, r * _rng.randf_range(0.2, 0.55), sin(a) * d)
+		m.pedra(s, p, r, faixas[(i + k) % faixas.size()], _ruido(_rng.randi(), 0.8), _rng.randf_range(0.75, 1.15))
+	return m.fazer()
+
+
+## Raízes baixas da floresta (doc §123): quatro ou cinco raízes que saem de um ponto, sobem um palmo e voltam para
+## dentro da terra, finas na ponta.
+func _raizes(casca: Color, k: int) -> Mesh:
+	var m := Malha.new()
+	var s := m.sup(_mat("raiz", Color.WHITE, 0.85))
+	var n := 4 + k
+	for i in n:
+		var a := TAU * i / n + _rng.randf_range(-0.5, 0.5)
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var compr := _rng.randf_range(2.2, 4.2)
+		var pts := []
+		var raios := []
+		for j in 7:
+			var t := j / 6.0
+			var lado := dir.cross(Vector3.UP) * sin(t * 5.0 + i) * 0.25
+			pts.append(dir * compr * t + lado + Vector3(0, sin(t * PI) * 0.35 - 0.05, 0))
+			raios.append(lerpf(0.22, 0.04, t))
+		m.tubo(s, pts, raios, 5, casca.darkened(0.08 * (i % 3)))
 	return m.fazer()
 
 
