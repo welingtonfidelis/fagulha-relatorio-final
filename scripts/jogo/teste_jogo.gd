@@ -105,9 +105,16 @@ func rodar(jogo: Jogo) -> void:
 	_ok(j.partida.metal == esperado, "o corpo novo custou errado: metal %d, esperado %d" % [j.partida.metal, esperado])
 	_ok(j.armadura.global_position.distance_to(b.porta_modulo()) < 3.0, "o corpo novo não saiu pela porta do módulo")
 
-	# a visão do drone desacelera o tempo e devolve
+	# a visão do drone: na calma o tempo segue normal; na sirene e na horda, desacelera (doc §96)
+	_ok(j.partida.fase == Partida.Fase.CALMA, "o teste do drone devia ser na calma")
 	j.drone.abrir()
-	_ok(is_equal_approx(Engine.time_scale, Num.DRONE_TEMPO), "a visão do drone não desacelerou o tempo")
+	_ok(is_equal_approx(Engine.time_scale, 1.0), "na calma, a visão do drone mexeu no tempo (%.2f)" % Engine.time_scale)
+	j.partida.fase = Partida.Fase.AVISO
+	j.drone._ao_mudar_fase(Partida.Fase.AVISO)
+	_ok(is_equal_approx(Engine.time_scale, Num.DRONE_TEMPO), "com a sirene, a visão do drone não desacelerou o tempo")
+	j.partida.fase = Partida.Fase.CALMA
+	j.drone._ao_mudar_fase(Partida.Fase.CALMA)
+	_ok(is_equal_approx(Engine.time_scale, 1.0), "de volta à calma, a visão do drone não devolveu o tempo")
 	_ok(j.armadura.process_mode == Node.PROCESS_MODE_DISABLED, "a visão do drone não parou o robô")
 	j.drone.fechar()
 	_ok(is_equal_approx(Engine.time_scale, 1.0), "a visão do drone não devolveu o tempo")

@@ -7,6 +7,8 @@ extends RefCounted
 const PASTA := "res://assets/fx/kenney/%s.png"
 
 static var _mats := {}
+## O robô (o `CenaRobo` põe): os estouros tremem a câmera dele pela distância (doc §96).
+static var robo: Node3D
 static var contagem := {}  # nome do efeito -> quantas vezes saiu (testes)
 
 
@@ -209,19 +211,9 @@ static func explosao(pai: Node, onde: Vector3, raio: float) -> void:
 	_leva(pai, onde + Vector3(0, 0.3, 0), "fire_01", Color(1.0, 0.5, 0.12), false, 9, 0.6, raio * 1.05, Vector2(0.8, raio * 1.5), Vector3(0, 1.5, 0), 180.0, 1.9)
 	_leva(pai, onde + Vector3(0, 0.3, 0), "fire_02", Color(1.0, 0.82, 0.35), false, 7, 0.45, raio * 0.85, Vector2(0.5, raio * 1.1), Vector3(0, 2.0, 0), 180.0, 1.6)
 	_leva(pai, onde, "light_01", Color(1.0, 0.7, 0.3), true, 16, 0.7, 0.2, Vector2(5.0, 12.0), Vector3(0, -12.0, 0), 80.0, 0.3)
-	_leva(pai, onde + Vector3(0, 0.5, 0), "smoke_10", Color(0.16, 0.15, 0.16, 0.9), false, 11, 2.2, raio * 1.1, Vector2(0.6, 2.4), Vector3(0, 1.6, 0), 75.0, 2.4)
+	_leva(pai, onde + Vector3(0, 0.5, 0), "smoke_10", Color(0.16, 0.15, 0.16, 0.9), false, 11, 2.8, raio * 1.1, Vector2(0.6, 2.4), Vector3(0, 1.6, 0), 75.0, 2.4)
 	_leva(pai, onde + Vector3(0, 0.1, 0), "scorch_01", Color(1.0, 0.6, 0.3, 0.7), true, 1, 0.35, raio * 1.2, Vector2.ZERO, Vector3.ZERO, 0.0, 2.6)
-	var luz := OmniLight3D.new()
-	luz.light_color = Color(1.0, 0.6, 0.25)
-	luz.light_energy = 5.0
-	luz.omni_range = raio * 3.0
-	luz.shadow_enabled = false
-	luz.top_level = true
-	pai.add_child(luz)
-	luz.global_position = onde + Vector3(0, 0.6, 0)
-	var tw := luz.create_tween()
-	tw.tween_property(luz, "light_energy", 0.0, 0.35)
-	tw.tween_callback(luz.queue_free)
+	_mais_visto(pai, onde, raio, 0.8)
 
 
 ## O estouro de uma granada ou de um míssil (partículas do Kenney Particle Pack): um clarão em estrela, a
@@ -239,7 +231,7 @@ static func estouro(pai: Node, onde: Vector3, raio: float) -> void:
 	_leva(pai, onde + Vector3(0, 0.3, 0), "spark_04", Color(1.0, 0.82, 0.5), true, 16, 0.55, r * 0.9, Vector2(r * 3.0, r * 6.5), Vector3(0, -6.0, 0), 85.0, 0.4)
 	_leva(pai, onde + Vector3(0, 0.2, 0), "light_01", Color(1.0, 0.75, 0.35), true, 26, 1.0, 0.22, Vector2(6.0, 16.0), Vector3(0, -16.0, 0), 75.0, 0.3)
 	_leva(pai, onde + Vector3(0, 0.2, 0), "dirt_02", Color(0.34, 0.27, 0.19), false, 12, 1.1, r * 0.4, Vector2(5.0, 11.0), Vector3(0, -20.0, 0), 50.0, 0.8)
-	_leva(pai, onde + Vector3(0, 0.8, 0), "smoke_02", Color(0.42, 0.4, 0.4, 0.8), false, 9, 2.8, r * 1.5, Vector2(0.8, 2.6), Vector3(0, 2.4, 0), 60.0, 2.6)
+	_leva(pai, onde + Vector3(0, 0.8, 0), "smoke_02", Color(0.2, 0.19, 0.19, 0.85), false, 9, 3.0, r * 1.5, Vector2(0.8, 2.6), Vector3(0, 2.4, 0), 60.0, 2.6)
 	_leva(pai, onde + Vector3(0, 0.4, 0), "smoke_10", Color(0.62, 0.6, 0.58, 0.55), false, 6, 1.7, r * 1.8, Vector2(2.0, 4.5), Vector3(0, 0.4, 0), 88.0, 2.2)
 	# o anel de choque e a marca de queimado ficam deitados no chão
 	for dados in [["circle_02", Color(1.0, 0.85, 0.6, 0.9), true, 0.3, raio * 2.3], ["scorch_01", Color(0.08, 0.07, 0.06, 0.75), false, 0.7, raio * 1.3]]:
@@ -264,17 +256,31 @@ static func estouro(pai: Node, onde: Vector3, raio: float) -> void:
 			tw.tween_property(m, "albedo_color:a", 0.0, 6.0).set_delay(1.5)
 		tw.set_parallel(false)
 		tw.tween_callback(chao.queue_free)
+	_mais_visto(pai, onde, raio, 1.0)
+
+
+## O que faz o estouro ser visto (doc §96, a E2): o clarão de dois quadros (uma luz forte que cai depressa e uma
+## estrela branca do tamanho do estouro), o anel de poeira que corre rente ao chão e o tremor da câmera do robô
+## pela distância. `forca` é 1 no estouro das armas de mão e 0,8 nos das máquinas.
+static func _mais_visto(pai: Node, onde: Vector3, raio: float, forca: float) -> void:
+	_leva(pai, onde + Vector3(0, 0.6, 0), "flare_01", Color(1.0, 1.0, 0.95), true, 1, 0.035, raio * 3.2, Vector2.ZERO, Vector3.ZERO, 0.0, 1.0)
+	_leva(pai, onde + Vector3(0, 0.3, 0), "smoke_10", Color(0.6, 0.55, 0.48, 0.7), false, 18, 1.8, raio * 0.55, Vector2(raio * 2.0, raio * 3.4), Vector3(0, 0.3, 0), 88.0, 2.6)
 	var luz := OmniLight3D.new()
-	luz.light_color = Color(1.0, 0.6, 0.25)
-	luz.light_energy = 6.0
-	luz.omni_range = raio * 3.0
+	luz.light_color = Color(1.0, 0.68, 0.32)
+	luz.light_energy = 16.0 * forca
+	luz.omni_range = raio * 3.5
 	luz.shadow_enabled = false
 	luz.top_level = true
 	pai.add_child(luz)
 	luz.global_position = onde + Vector3(0, 0.8, 0)
 	var tl := luz.create_tween()
+	tl.tween_property(luz, "light_energy", 6.0 * forca, 0.035)
 	tl.tween_property(luz, "light_energy", 0.0, 0.4)
 	tl.tween_callback(luz.queue_free)
+	if robo != null and is_instance_valid(robo) and robo.is_inside_tree():
+		var d := robo.global_position.distance_to(onde)
+		var t := 0.2 * sqrt(raio) * forca * clampf(1.0 - d / (20.0 + raio * 4.0), 0.0, 1.0)
+		robo.set("tremor", maxf(float(robo.get("tremor")), minf(t, 0.8)))
 
 
 ## A pancada de uma máquina no chão (doc §67): a poeira que corre em roda rente ao chão, os torrões que saltam,

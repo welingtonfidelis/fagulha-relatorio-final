@@ -101,6 +101,7 @@ func _ambiente() -> void:
 
 func _montar_robo() -> void:
 	armadura = Armadura.new()
+	EfeitosTiro.robo = armadura  # os estouros tremem a câmera pela distância (doc §96)
 	armadura.name = "Armadura"
 	armadura.ilha = mapa
 	add_child(armadura)

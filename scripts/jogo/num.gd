@@ -122,6 +122,10 @@ static func caca_parte(ruido_: float) -> float:
 const MURO_MAX := 40  # células de muro numa linha só
 const DEMOLIR_VOLTA := 0.5  # quanto do custo volta ao desmontar um prédio pronto
 const CONSERTO := 0.02  # metal por ponto de vida consertado
+## O teto do conserto (doc §96, a E3): consertar a vida inteira custa no máximo metade do custo do prédio. Antes o
+## muro (4 de metal, 400 de vida) saía por 8 consertado e por 2 desmontado e refeito. O módulo não tem custo e
+## segue no CONSERTO.
+const CONSERTO_TETO := 0.5
 
 # ---- o drone construtor
 const DRONE_VEL := 16.0
@@ -132,9 +136,11 @@ const DRONE_CONSERTA := 160.0  # vida por segundo que o drone devolve soldando (
 const PERGUNTA_CONSERTO := 15.0  # s que a pergunta "consertar a base?" fica na tela depois da horda
 
 # ---- a torre leve
-const TORRE_ALCANCE := 22.0
+## A torre leve (doc §96, a E4): por metal o atirador da tropa (35, anda, não gasta energia) rendia 50% mais. Ela
+## ganhou o que só ela tem: mais alcance que o atirador (20 m) e mais dano por tiro. Eram 22 m e 1,6.
+const TORRE_ALCANCE := 26.0
 const TORRE_CADENCIA := 2.5  # tiros por segundo
-const TORRE_DANO := 1.6  # o corredor tem 8 de vida: cinco tiros
+const TORRE_DANO := 2.0  # o corredor tem 8 de vida: quatro tiros
 const TORRE_GIRO := 5.0  # rad/s: a cabeça gira até o alvo (doc §53; antes ela pulava para ele a cada tiro)
 const TORRE_FOLGA := 9.0  # graus: só atira com o cano até tanto fora do alvo
 const TORRE_TROCA := 2.0  # m: o alvo de agora fica, a não ser que outro esteja tanto mais perto
@@ -146,7 +152,8 @@ const ESPERA_DIST := TORRE_ALCANCE + 8.0  # a onda para a isso além da borda da
 const ANTIAEREA_ALCANCE := 48.0
 const ANTIAEREA_CADENCIA := 3.0  # tiros por segundo
 const ANTIAEREA_DANO := 3.5  # cada estilhaço; o zumbidor tem 2,5 e a vespa 12: quatro tiros
-const ANTIAEREA_AREA := 1.6  # o raio do estilhaço
+## (os raios dos estouros cresceram 1,5 vez na E2, doc §96)
+const ANTIAEREA_AREA := 2.4  # o raio do estilhaço
 const ANTIAEREA_GIRO := 4.0  # rad/s
 const SENSOR_ALCANCE := 70.0  # m: ouve a saída de um túnel até aí
 
@@ -157,7 +164,7 @@ const SENSOR_ALCANCE := 70.0  # m: ouve a saída de um túnel até aí
 const TORRE_PESADA_ALCANCE := 42.0
 const TORRE_PESADA_MIN := 8.0  # m: mais perto que isto, não atira (o estouro a pegaria)
 const TORRE_PESADA_DANO := 14.0  # o corredor tem 8, o couraçado 40 (vezes 2,5 nas elites)
-const TORRE_PESADA_AREA := 3.5
+const TORRE_PESADA_AREA := 5.25
 const TORRE_PESADA_ESPERA := 2.4  # s entre um tiro e o próximo
 const TORRE_PESADA_VEL := 55.0  # m/s, a granada
 const TORRE_PESADA_GIRO := 1.4  # rad/s: devagar, o flanco dela é fraco
@@ -191,7 +198,7 @@ const COLETORES_MAX := 12
 const COLETORES_INICIO := 2
 
 # ---- a visão do drone (doc §8.1)
-const DRONE_TEMPO := 0.25  # o tempo corre a 25%
+const DRONE_TEMPO := 0.25  # o tempo corre a 25% com o drone aberto na sirene e na horda (na calma, normal: doc §96)
 
 # ---- a energia (doc §10): a rede é o que rende menos o que gasta, sem bateria (nem noite, por enquanto)
 const ENERGIA_PARA := 0.25  # abaixo disso (o que rende sobre o que gasta) os prédios param
@@ -324,9 +331,9 @@ const TROPA := {
 	"chama": {"metal": 55, "bio": 10, "tempo": 16.0, "vida": 75.0, "alcance": 7.0, "dano": 0.9, "cadencia": 0.125, "vel": 5.0, "raio": 0.5,
 		"abre": 15.0, "projeto": "lanca_chamas", "texto": "cone de fogo curto: limpa a massa que chega perto"},
 	"antiaereo": {"metal": 60, "bio": 0, "tempo": 16.0, "vida": 45.0, "alcance": 32.0, "dano": 3.0, "cadencia": 0.6, "vel": 5.0, "raio": 0.45,
-		"area": 1.5, "projeto": "antiaereo", "texto": "mísseis só nos voadores"},
+		"area": 2.25, "projeto": "antiaereo", "texto": "mísseis só nos voadores"},
 	"pesado": {"metal": 90, "bio": 20, "tempo": 24.0, "vida": 180.0, "alcance": 18.0, "dano": 6.0, "cadencia": 1.6, "vel": 3.8, "raio": 0.7,
-		"area": 2.5, "mordida": 0.5, "texto": "canhão de estouro; aguenta a mordida e segura a brecha"},
+		"area": 3.75, "mordida": 0.5, "texto": "canhão de estouro; aguenta a mordida e segura a brecha"},
 	"reparador": {"metal": 50, "bio": 0, "tempo": 16.0, "vida": 45.0, "alcance": 14.0, "dano": 0.0, "cadencia": 0.0, "vel": 5.2, "raio": 0.45,
 		"conserta": 15.0, "cura": 6.0, "texto": "solda prédios (ao preço do conserto) e a tropa (de graça); sem arma"},
 }
@@ -350,7 +357,7 @@ const ANDADOR_CADENCIA := 14.0  # balas por segundo, somando os dois canos
 const ANDADOR_GIRA := 0.35  # s para os canos pegarem velocidade antes da primeira bala
 const ANDADOR_FOGUETES := 12  # seis em cada caixa
 const ANDADOR_FOGUETE_DANO := 16.0
-const ANDADOR_FOGUETE_AREA := 4.0
+const ANDADOR_FOGUETE_AREA := 6.0
 const ANDADOR_FOGUETE_VEL := 42.0  # m/s
 const ANDADOR_FOGUETE_ESPERA := 0.45  # s entre um foguete e o próximo
 const ANDADOR_RECARGA := 6.0  # s para as duas caixas encherem de novo, depois de esvaziar
@@ -374,12 +381,12 @@ const CERCO_PERTO := 3.6
 const CERCO_TORRE_GIRO := 1.4  # rad/s
 const CERCO_CANHAO_ALCANCE := 160.0  # m
 const CERCO_CANHAO_DANO := 60.0  # o couraçado tem 40
-const CERCO_CANHAO_AREA := 3.0
+const CERCO_CANHAO_AREA := 4.5
 const CERCO_CANHAO_ESPERA := 2.2  # s entre um tiro e o próximo
 const CERCO_CANHAO_VEL := 140.0  # m/s, a granada
 const CERCO_MORTEIROS := 6  # um em cada tubo
 const CERCO_MORTEIRO_DANO := 35.0
-const CERCO_MORTEIRO_AREA := 5.0
+const CERCO_MORTEIRO_AREA := 7.5
 const CERCO_MORTEIRO_MIN := 18.0  # m: mais perto que isto, cai em 18 m
 const CERCO_MORTEIRO_MAX := 140.0
 const CERCO_MORTEIRO_ESPALHA := 4.0  # m em volta da mira
@@ -432,7 +439,7 @@ const CACA_NO_AR := 2.0  # m: acima disso, o enxame do chão não morde
 const CACA_TORRE_GIRO := 3.2  # rad/s: o berço do canhão embaixo do nariz
 const CACA_CADENCIA := 6.0  # tiros por segundo da arma do queixo
 const CACA_CANHAO_DANO := 5.0  # cada granadinha; estoura em volta (o zumbidor tem 2,5)
-const CACA_CANHAO_AREA := 1.8
+const CACA_CANHAO_AREA := 2.7
 const CACA_ALCANCE := 110.0
 const CACA_MISSEIS := 8  # quatro em cada casulo; o dano e o estouro são os dos foguetes do andador
 const CACA_MISSIL_ESPERA := 0.35  # s entre um míssil e o próximo

@@ -165,23 +165,34 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - Todos os raios ×1,5 para começar. O game designer acrescenta que, nas fotos, o estouro aparece pouco por
     contraste e duração: um clarão de 2 quadros, uma fumaça escura que fica 2 a 3 s, o anel de poeira e o tremor
     pela distância.
+  - **Feito (relatório §96.1):** os raios de todas as armas de estouro ×1,5 (as do robô, das máquinas, das torres e
+    da tropa), com o clarão de dois quadros, a fumaça escura mais longa, o anel de poeira e o tremor da câmera pela
+    distância. O dano não mudou. Falta ele ver jogando.
 - **E3. O conserto do muro custa mais que refazer.** Avaliação 6.4, conferido. Alta, P.
   - O muro custa 4 e tem 400 de vida. Consertar tudo sai por 8, e desmontar e refazer sai por 2. O conserto passa
     a ser uma parte do custo do prédio (a vida cheia, 50% do custo).
+  - **Feito (relatório §96.2):** um teto de metade do custo. Só o muro muda (o conserto do zero sai por 2, era 8);
+    nos outros o conserto já ficava abaixo disso. A conta da base arredonda uma vez só.
 - **E4. A torre rende menos que o atirador.** Avaliação 6.5. Média, P.
   - Por metal, o atirador da tropa (35, anda e não gasta energia) rende 50% mais que a torre (75). Dar à torre o
     que só ela tem: mais alcance e mais dano, ou um bônus com muro na frente.
+  - **Feito (relatório §96.3):** 26 m de alcance (eram 22) e 2 de dano por tiro (era 1,6).
 - **E5. As armas do robô contra o corredor.** Avaliação 6.2 e 6.3. Média, P.
   - A pistola faz 1 de dano e o corredor tem 8: 8 apertos por corredor. A granada (7) e o míssil (7,5) deixam o
     corredor com 1 de vida.
   - Os insetos ficaram fortes de propósito na §28 ("poucos e fortes"). Por isso é para conferir jogando. Se pesar,
     a granada e o míssil vão a 8 ou 9, e a pistola a 2 ou 3.
+  - **Feito em parte (relatório §96.4):** a granada e o míssil a 8 (o corredor morre). A pistola ficou em 1, para
+    ele dizer jogando.
 - **E6. O drone no tempo normal na calma.** Avaliação 6.9, conferido. Média, P.
   - Hoje o tempo corre a 25% sempre que o drone abre, e na calma as obras e o relógio andam 4 vezes mais devagar
     enquanto se constrói. Na horda, os 25% ficam (é uma boa ideia).
+  - **Feito (relatório §96.5):** na calma o tempo corre normal com o drone; na sirene e na horda, 25%.
 - **E7. A conta do marco 1.** Avaliação 6.8. Média, P.
   - Escrever no relatório quantas hordas e quantos lugares levam ao marco 1, e mirar em 4 ou 5 ciclos (30 a 40
     min).
+  - **Feito (relatório §96.6):** 550 dados até o marco 1; em 4 ou 5 ciclos pede uns 16 lugares (3 a 4 por calma).
+    Os números ficaram; se ele achar lento, o marco 1 pode pedir 150 dados em vez de 200.
 
 ### Bloco F: os primeiros minutos
 
@@ -335,8 +346,8 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
    B4 e a B5 ficaram de fora pela medida (relatório §88): os scripts custam quase nada e o PC já faz 60 fps na vista do
    robô; voltam se uma medida pedir.**
 4. **Os blocos C, D e E:** bugs, ajustes, save e os números. **O bloco C está feito (relatório §83 e §87 a §90),
-   o C8 e o C9 vieram depois, a pedido (§92 e §93), e o bloco D também (§91, o menu de ajustes; §94, a pausa útil);
-   o próximo é o bloco E.**
+   o C8 e o C9 vieram depois, a pedido (§92 e §93), e o bloco D também (§91, o menu de ajustes; §94, a pausa útil).
+   O bloco E está feito (§95 e §96); falta ele jogar e ouvir.**
 5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate.
 6. **Os blocos I e J:** o som e o mundo.
 7. **O bloco K** (ele concordou com os cinco; a K6 veio depois) e a H9 (a tropa e o robô com o tom do jogo, e o voo

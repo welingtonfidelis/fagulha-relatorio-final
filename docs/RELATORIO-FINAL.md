@@ -116,6 +116,7 @@ pede resposta está na §24.
 93. A C9: o planeta volta a ser sorteado
 94. O D2: a pausa útil
 95. A E1: o calor e o som contínuo da metralhadora das máquinas
+96. A E2 a E7: os estouros, o conserto, a torre, a granada, o drone na calma e a conta do marco 1
 
 ---
 
@@ -6988,3 +6989,105 @@ apagava o robô, que é o herói do jogo.
 
 - **Ouvir** o começo, o miolo e a cauda nas três máquinas, e o chiado de fervendo.
 - **Jogar** com o limite de 8 s e a torre a 1,8 rad/s.
+
+
+## 96. A E2 a E7: os estouros, o conserto, a torre, a granada, o drone na calma e a conta do marco 1 (2026-12-06)
+
+O resto do bloco E do plano, depois da E1 (§95). São quase só números: cada um muda a sensação do jogo e é para
+conferir jogando.
+
+### 96.1 A E2: os estouros maiores e mais vistos
+
+O pedido da §53.4: "raio das explosões maior na mesma proporção". O game designer viu nas fotos que o estouro aparece
+pouco também por contraste e duração.
+
+- **Todos os raios cresceram 1,5 vez:**
+  - as armas do robô: a granada (de 7 a 10,5 m), os mísseis (de 4,5 a 6,75), o canhão (de 5 a 7,5) e o morteiro
+    (de 9 a 13,5);
+  - as máquinas: os foguetes do andador (de 4 a 6), o canhão do cerco (de 3 a 4,5), os morteiros do cerco (de 5 a
+    7,5) e o canhão do caça (de 1,8 a 2,7);
+  - a base e a tropa: a torre antiaérea (de 1,6 a 2,4), a torre pesada (de 3,5 a 5,25), o antiaéreo da tropa (de
+    1,5 a 2,25) e o pesado (de 2,5 a 3,75).
+- **O desenho cresce junto,** porque o fogo, a fumaça e o anel saem do raio.
+- **E ficou mais visto** (`EfeitosTiro._mais_visto`, em todo estouro):
+  - um clarão de dois quadros: uma estrela branca do tamanho do estouro e uma luz que nasce forte (16) e cai a 6
+    em 0,035 s, e a zero em 0,4 s;
+  - a fumaça escura dura mais: 2,8 s nos estouros das máquinas (era 2,2) e 3 s nos das armas de mão (era 2,8, e
+    agora é mais escura);
+  - um anel de poeira corre rente ao chão;
+  - a câmera do robô treme pela distância e pelo tamanho do estouro, até 0,8.
+- **O dano não mudou.** A área maior pega mais insetos por tiro: é para conferir jogando se as armas de estouro
+  ficaram fortes demais.
+
+### 96.2 A E3: o conserto não passa de metade do custo
+
+- **Antes,** o conserto custava 0,02 de metal por ponto de vida em qualquer prédio. O muro (4 de metal, 400 de vida)
+  saía por 8 consertado do zero, e por 2 desmontado e refeito (desmontar devolve metade).
+- **Agora,** consertar a vida inteira custa no máximo metade do custo do prédio (`Num.CONSERTO_TETO`). O muro
+  consertado do zero sai por 2.
+- **Só o muro mudou.** Nos outros prédios o conserto já ficava abaixo da metade do custo: o portão sai por 6 (o teto
+  é 7,5), a torre leve por 6 (o teto é 37,5).
+- **Não apliquei** a metade do custo em todos, como o plano dizia ("a vida cheia, 50% do custo"). Nos prédios caros
+  o conserto ficaria muito mais caro: a torre leve iria de 6 para 37, o cilindro de 12 para 75.
+- **O módulo** não tem custo e segue no preço de antes.
+- **O drone, a tropa reparadora e a pergunta depois da horda** usam o mesmo preço (`Predio.metal_por_vida`).
+- **A conta da base arredonda uma vez só.** Antes, cada prédio ferido entrava arredondado para cima. Com o muro a
+  meio metal por 100 de vida, dez muros pouco mordidos davam "faltam 10" e o drone gastava 1. O drone sempre pagou
+  a soma exata; agora a tela soma igual (`Base.custo_predios`).
+
+### 96.3 A E4: a torre com o que só ela tem
+
+- **Por metal,** o atirador da tropa (35 de metal, 2,75 de dano por segundo, anda e não gasta energia) rendia uns
+  50% mais que a torre leve (75 de metal, 4 de dano por segundo, 2 de energia).
+- **A torre ganhou alcance e dano:** 26 m (eram 22; o atirador vai a 20) e 2 de dano por tiro (era 1,6: o corredor
+  agora cai com 4 tiros, eram 5). São 5 de dano por segundo.
+- **A horda espera mais longe:** a distância da espera é o alcance da torre mais 8 m (agora 34 m).
+
+### 96.4 A E5: a granada e o míssil matam o corredor
+
+- **A granada fazia 7 e o míssil 7,5,** e o corredor tem 8: os dois o deixavam com 1 de vida. Agora os dois fazem 8.
+- **A pistola (1 de dano, 8 apertos por corredor) ficou como está:** os insetos ficaram fortes de propósito na §28.
+  É para ele dizer jogando se pesa (o plano sugere 2 ou 3).
+
+### 96.5 A E6: o drone no tempo normal na calma
+
+- **Antes,** o tempo corria a 25% sempre que o drone abria. Na calma, as obras e o relógio andavam 4 vezes mais
+  devagar enquanto se construía: a calma de 5 min durava até 20 min de construção.
+- **Agora,** na calma o tempo corre normal com o drone aberto. Na sirene e na horda segue a 25%. Se a sirene tocar
+  com o drone aberto, o tempo muda na hora.
+- **O terminal dos prédios** (antena, cilindro, Forja, fábrica) segue a 25%: o plano não pedia, e ali se lê.
+- **A tela do drone diz o ritmo:** "o tempo corre normal" na calma e "a 25%" na sirene e na horda (antes dizia 25%
+  sempre).
+
+### 96.6 A E7: a conta do marco 1
+
+- **O marco 1 pede** 200 dados, 3 espécies lidas e 4 relatórios. Os relatórios custam 50, 75, 100 e 125 dados: são
+  550 dados até o marco.
+- **De onde vêm:**
+  - as hordas vencidas dão 10, 13, 16, 19 e 22 (58 nas quatro primeiras, 80 nas cinco);
+  - as 3 espécies do estágio 1 dão 15 cada na primeira leitura (45);
+  - um ninho derrubado dá 12;
+  - os lugares dão o resto: 6 perto (60 a 170 m, 12 a 20 dados cada, uns 96 juntos), 8 no meio (170 a 420 m, 22 a
+    40, uns 250) e 10 longe (420 a 745 m, 45 a 70, uns 580).
+- **Em 4 ou 5 ciclos** (a meta do plano, 30 a 40 min) a conta fecha com as 4 primeiras hordas, as 3 espécies, os 6
+  lugares de perto, os 8 do meio e 2 longe: uns 16 lugares, 3 a 4 por calma.
+- **Não mexi nos números:** dá para chegar no tempo pedido, mas pedindo de 3 a 4 lugares por calma junto com a
+  base. Se ele achar o marco 1 lento jogando, o mais simples é baixar os 200 dados do marco para 150 (13 ou 14
+  lugares).
+
+### 96.7 Os testes
+
+- **O `--teste-etapa2`** ganhou o teto do conserto: o muro do zero custa 2, a torre segue em 6 (o preço por vida) e
+  1 de metal dá ao muro metade da vida. O conserto pelo drone agora confere a soma exata: o drone pagou 23 e a tela
+  disse 24, com o módulo, a antena, uma torre e um poste feridos (antes a tela dizia 26).
+- **O `--teste-jogo`** confere o tempo do drone: 100% na calma, 25% quando a sirene toca com ele aberto, e 100% de
+  novo na calma.
+- **Mac:** as 11 baterias OK (jogo, etapa2, estágio 3, estágio 4, caça, andador, tropa, posto, veículos, robô e
+  início).
+
+### 96.8 Falta
+
+- **Ver os estouros jogando:** o tamanho, o clarão, a fumaça e o tremor. Com a área maior e o mesmo dano, as armas
+  de estouro pegam mais insetos por tiro; dizer se ficaram fortes demais.
+- **A pistola:** dizer se 8 apertos por corredor pesa (o plano sugere 2 ou 3 de dano).
+- **O ritmo até o marco 1** e a torre com 26 m.

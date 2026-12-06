@@ -802,10 +802,10 @@ func volta_de(p: Predio) -> int:
 	return roundi(p.custo * Num.DEMOLIR_VOLTA * (p.vida / p.vida_max if p.pronto else 1.0))
 
 
+## O metal do conserto da base inteira. Os prédios somam o valor exato e arredondam uma vez só (doc §96): o drone
+## paga assim, e com muitos muros pouco mordidos (meio metal cada) a conta não sobe 1 por muro.
 func custo_conserto() -> int:
-	var t := 0
-	for p in predios:
-		t += p.custo_conserto()
+	var t := custo_predios()
 	for m in maquinas_feridas():
 		t += m.custo_conserto()
 	return t
@@ -813,10 +813,10 @@ func custo_conserto() -> int:
 
 ## Só os prédios (os reparadores da tropa soldam prédios; as máquinas ficam com o drone e o hangar).
 func custo_predios() -> int:
-	var t := 0
+	var t := 0.0
 	for p in predios:
-		t += p.custo_conserto()
-	return t
+		t += p.conserto_exato()
+	return ceili(t - 0.0001)
 
 
 ## As máquinas que o drone conserta: feridas (ou sucata), vazias e fora da vaga (na vaga, o hangar cuida, doc §66).
@@ -1319,7 +1319,7 @@ func _obras(delta: float) -> void:
 ## (o mesmo preço da §38.4). Sem metal, para.
 func _soldar(p: Predio, delta: float) -> void:
 	var q := minf(Num.DRONE_CONSERTA * delta, p.vida_max - p.vida)
-	_conserto_resto += q * Num.CONSERTO
+	_conserto_resto += q * p.metal_por_vida()
 	var paga := floori(_conserto_resto)
 	if paga > 0:
 		if not partida.gastar(paga):

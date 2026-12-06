@@ -163,7 +163,9 @@ func abrir() -> void:
 	muro_de = Vector2i(-1, -1)
 	cam.current = true
 	_terreno_segue(cam)
-	Engine.time_scale = Num.DRONE_TEMPO
+	Engine.time_scale = tempo()
+	if not partida.mudou.is_connected(_ao_mudar_fase):
+		partida.mudou.connect(_ao_mudar_fase)
 	_congelar(true)
 	_sombra_do_alto(true)
 	if DisplayServer.get_name() != "headless":
@@ -171,6 +173,18 @@ func abrir() -> void:
 	visible = true
 	_painel.visible = true
 	_anel.global_position = base.modulo.centro() + Vector3(0, 0.3, 0)
+
+
+## O tempo com o drone aberto (doc §96, a E6): na sirene e na horda corre a `Num.DRONE_TEMPO`; na calma, normal.
+## Antes era 25% sempre, e na calma as obras e o relógio andavam 4 vezes mais devagar enquanto se construía.
+func tempo() -> float:
+	return 1.0 if partida.fase == Partida.Fase.CALMA else Num.DRONE_TEMPO
+
+
+## A sirene toca (ou a horda acaba) com o drone aberto: o tempo muda junto.
+func _ao_mudar_fase(_fase: int) -> void:
+	if ativa:
+		Engine.time_scale = tempo()
 
 
 func fechar() -> void:
@@ -1053,7 +1067,9 @@ class PainelDrone:
 			if partida.fase == Partida.Fase.CALMA:
 				dicas += " · H chama a horda agora"
 		var volta := "Create" if Botoes.controle else "M"
-		_texto(Vector2(size.x * 0.5, 98.0), "VISÃO DO DRONE · o tempo corre a 25%% · %s volta para o robô" % volta, _px(15), Color(0.5, 0.9, 1.0, 0.9), true)
+		# na calma o tempo corre normal; na sirene e na horda, devagar (doc §96, a E6)
+		var ritmo := "o tempo corre normal" if vista.tempo() >= 1.0 else "o tempo corre a %d%%" % roundi(vista.tempo() * 100.0)
+		_texto(Vector2(size.x * 0.5, 98.0), "VISÃO DO DRONE · %s · %s volta para o robô" % [ritmo, volta], _px(15), Color(0.5, 0.9, 1.0, 0.9), true)
 		# entre as colunas da tela do jogo (o metal à esquerda, o módulo à direita): com o texto maior (doc §91), em duas
 		var tam_d := _px(14)
 		var y_d := 98.0 + 22.0 * _z

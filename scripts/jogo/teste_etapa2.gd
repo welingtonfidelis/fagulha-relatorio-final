@@ -168,6 +168,21 @@ func _sucata() -> void:
 	_ok(is_equal_approx(mod.vida, mod.vida_max), "o conserto inteiro não fechou o módulo: %.0f" % mod.vida)
 	print("  conserto: 10 de metal deram +%.0f ao módulo; com metal, ele fechou" % (10.0 / Num.CONSERTO))
 	pt.metal = 5000
+	# o teto do conserto (doc §96): o muro do zero sai por metade do custo; a torre segue no preço por vida
+	var muro := _por("muro", m + Vector2i(9, 9))
+	var torre := _por("torre", m + Vector2i(-9, 9))
+	if muro and torre:
+		muro.vida = 0.5
+		torre.vida = 0.5
+		var cm := int(Num.PREDIOS["muro"]["custo"])
+		_ok(muro.custo_conserto() == ceili(cm * Num.CONSERTO_TETO), "o muro do zero custa %d de conserto (o teto é %d)" % [muro.custo_conserto(), ceili(cm * Num.CONSERTO_TETO)])
+		_ok(torre.custo_conserto() == ceili((torre.vida_max - 0.5) * Num.CONSERTO), "a torre mudou de preço de conserto: %d" % torre.custo_conserto())
+		_ok(muro.consertar_com(1) == 1 and absf(muro.vida - (0.5 + muro.vida_max / (cm * Num.CONSERTO_TETO))) < 1.0,
+			"1 de metal no muro deu %.0f de vida" % muro.vida)
+		print("  teto do conserto: o muro do zero por %d, a torre por %d" % [ceili(cm * Num.CONSERTO_TETO), torre.custo_conserto()])
+	for q in [muro, torre]:  # fora daqui: a torre gasta energia e o teste da rede começa do zero
+		if q:
+			b.demolir(q)
 
 
 # ---------------------------------------------------------------- o drone consertando (doc §51)
@@ -190,7 +205,17 @@ func _conserto_drone() -> void:
 	sim.definir_vida_estrutura(mod.estr_id, mod.vida_max - 1000.0)
 	sim.definir_vida_estrutura(outro.estr_id, outro.vida_max * 0.5)
 	await _segundos(0.3)
+	# o drone paga a soma exata (o resto passa de um prédio ao outro), e a tela arredonda a soma uma vez só (doc §96)
 	var falta := b.custo_conserto()
+	var exato := 0.0
+	var det := []
+	for p in b.predios:
+		if p.custo_conserto() > 0:
+			exato += (p.vida_max - p.vida) * p.metal_por_vida()
+			det.append("%s %d (%.0f/%.0f)" % [p.tipo, p.custo_conserto(), p.vida, p.vida_max])
+	for mq in b.maquinas_feridas():
+		exato += mq.custo_conserto()
+		det.append("%s %d" % [mq.tipo, mq.custo_conserto()])
 	# o fim da horda: a pergunta
 	var ciclo0 := pt.ciclo
 	pt.ciclo = 1
@@ -206,7 +231,7 @@ func _conserto_drone() -> void:
 	ok = await _ate(func() -> bool: return not b.consertando, 30.0)
 	_ok(ok and outro.vida >= outro.vida_max - 0.01, "o drone não terminou %s: %.0f/%.0f" % [outro.nome(), outro.vida, outro.vida_max])
 	var gasto := b.conserto_gasto  # o que o drone pagou (o metal da partida também recebe dos coletores no meio)
-	_ok(absi(gasto - falta) <= 2, "o conserto custou %d, devia custar %d" % [gasto, falta])
+	_ok(absi(gasto - floori(exato)) <= 1 and absi(falta - ceili(exato)) <= 1, "o conserto custou %d, devia custar %.1f (a tela disse %d): %s" % [gasto, exato, falta, det])
 	var tempo_modulo := 1000.0 / Num.DRONE_CONSERTA
 	# obra no meio do conserto: o drone vai construir e volta
 	sim.definir_vida_estrutura(mod.estr_id, mod.vida_max - 3000.0)
@@ -728,7 +753,7 @@ func _forja() -> void:
 	_ok(mot == "" and Arsenal.morteiros == 2 * int(Num.FORJA_MUNICAO["morteiros"]["leva"]), "a munição do morteiro não veio: " + mot)
 	t.fechar()
 	Engine.time_scale = ACELERA
-	print("  Forja: na roda %s, guardadas %s, %d morteiros, metal %d, biomassa %d" % [Arsenal.roda, Arsenal.fabricados, Arsenal.morteiros, pt.metal, pt.biomassa])
+	print("  Forja: na roda %s, guardadas %s, %d morteiros, metal %d, biomassa %d" % [Arsenal.roda, Arsenal.guardadas(), Arsenal.morteiros, pt.metal, pt.biomassa])
 
 
 # ---------------------------------------------------------------- as armas da massa

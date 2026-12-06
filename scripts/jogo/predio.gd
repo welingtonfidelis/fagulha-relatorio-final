@@ -320,9 +320,21 @@ func _process(delta: float) -> void:
 
 ## Quanto falta de vida, em metal, para o drone consertar.
 func custo_conserto() -> int:
+	return ceili(conserto_exato() - 0.0001)
+
+
+## O mesmo, sem arredondar (a base soma assim, doc §96).
+func conserto_exato() -> float:
 	if not pronto or caido:
-		return 0
-	return ceili((vida_max - vida) * Num.CONSERTO)
+		return 0.0
+	return (vida_max - vida) * metal_por_vida()
+
+
+## O metal de um ponto de vida: o `Num.CONSERTO`, mas a vida inteira não passa de metade do custo (doc §96).
+func metal_por_vida() -> float:
+	if custo <= 0:
+		return Num.CONSERTO
+	return minf(Num.CONSERTO, custo * Num.CONSERTO_TETO / vida_max)
 
 
 func consertar() -> void:
@@ -340,7 +352,7 @@ func consertar_com(metal: int) -> int:
 	if metal >= custo:
 		consertar()
 		return custo
-	vida = minf(vida_max, vida + metal / Num.CONSERTO)
+	vida = minf(vida_max, vida + metal / metal_por_vida())
 	base.sim.definir_vida_estrutura(estr_id, vida)
 	_estrago()
 	return metal

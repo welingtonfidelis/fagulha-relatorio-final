@@ -38,23 +38,25 @@ static var roda: Array = ["pistola"]
 ## hordas as lutas ficavam fáceis demais).
 ## O alcance (doc §167): até `cheio` m o tiro vale inteiro; dali até `some` ele apaga e perde força (até 40 % do dano)
 ## e some no ar, sem bater em nada. Os mísseis vão até onde travam (`Tiro.TRAVA_ALCANCE`).
+## Os raios dos estouros (granada, mísseis, canhão e morteiro, e os das máquinas, das torres e da tropa em `Num`)
+## cresceram 1,5 vez na E2 (doc §96, o pedido da §53.4: "raio das explosões maior na mesma proporção").
 const ORDEM := ["pistola", "duplo", "precisao", "rajada", "canhao", "misseis", "lanca_chamas", "arco", "morteiro"]
 const MODOS := {
 	"pistola": {"som": "laser_pistola", "cor": Color(1.0, 0.55, 0.2), "boca": "muzzle_01", "comp": 2.2, "grosso": 1.0, "titulo": "Pistola", "resumo": "um tiro por aperto", "gatilho": "aperto", "cadencia": 0.2, "dano": 1.0, "calor": 3.5, "area": 0.0, "vel": 130.0, "cheio": 70.0, "some": 110.0},
 	"rajada": {"som": "laser_rajada", "cor": Color(1.0, 0.88, 0.3), "boca": "muzzle_03", "comp": 1.5, "grosso": 0.6, "titulo": "Rajada", "resumo": "muitos tiros fracos; esquenta e para", "gatilho": "segura", "cadencia": 0.085, "dano": 0.5, "calor": 1.5, "area": 0.0, "vel": 150.0, "espalha": 0.022, "cheio": 45.0, "some": 70.0},
-	"canhao": {"som": "canhao_tiro", "cor": Color(1.0, 0.35, 0.15), "boca": "muzzle_05", "comp": 1.6, "grosso": 2.6, "titulo": "Canhão", "resumo": "segure para carregar e solte", "gatilho": "carga", "cadencia": 0.7, "dano": 10.0, "calor": 13.0, "area": 5.0, "vel": 70.0, "carga": 1.1, "cheio": 60.0, "some": 100.0},
+	"canhao": {"som": "canhao_tiro", "cor": Color(1.0, 0.35, 0.15), "boca": "muzzle_05", "comp": 1.6, "grosso": 2.6, "titulo": "Canhão", "resumo": "segure para carregar e solte", "gatilho": "carga", "cadencia": 0.7, "dano": 10.0, "calor": 13.0, "area": 7.5, "vel": 70.0, "carga": 1.1, "cheio": 60.0, "some": 100.0},
 	"precisao": {"som": "laser_precisao", "cor": Color(0.35, 0.75, 1.0), "boca": "muzzle_02", "comp": 6.0, "grosso": 0.7, "titulo": "Precisão", "resumo": "zoom, um tiro forte e lento", "gatilho": "aperto", "cadencia": 1.15, "dano": 9.0, "calor": 8.0, "area": 0.0, "vel": 320.0, "fov": 20.0, "cheio": 160.0, "some": 200.0},
 	"duplo": {"som": "laser_duplo", "cor": Color(0.4, 1.0, 0.8), "boca": "muzzle_01", "comp": 2.2, "grosso": 1.0, "titulo": "Tiro duplo", "resumo": "R2 o braço direito, L2 o esquerdo; menos preciso", "gatilho": "duplo", "cadencia": 0.2, "dano": 0.9, "calor": 3.5, "area": 0.0, "vel": 130.0, "espalha": 0.03, "solto": true, "cheio": 55.0, "some": 85.0},
-	"misseis": {"som": "missil_sai", "titulo": "Mísseis", "resumo": "segure para travar os alvos e solte", "gatilho": "trava", "cadencia": 0.9, "dano": 7.5, "calor": 4.0, "area": 4.5, "vel": 34.0},
+	"misseis": {"som": "missil_sai", "titulo": "Mísseis", "resumo": "segure para travar os alvos e solte", "gatilho": "trava", "cadencia": 0.9, "dano": 8.0, "calor": 4.0, "area": 6.75, "vel": 34.0},
 	# as armas da massa (doc §6.2, Etapa 2)
 	"lanca_chamas": {"som": "chama", "cor": Color(1.0, 0.5, 0.15), "titulo": "Lança-chamas", "resumo": "segure: cone curto de fogo; esquenta rápido", "gatilho": "chama", "cadencia": 0.08, "dano": 0.9, "calor": 0.0, "area": 0.0, "vel": 0.0, "alcance": 9.0, "abre": 13.0},
 	"arco": {"som": "arco", "cor": Color(0.62, 0.78, 1.0), "titulo": "Arco elétrico", "resumo": "o raio pula de inseto em inseto, até 6", "gatilho": "arco", "cadencia": 0.55, "dano": 3.0, "calor": 0.0, "area": 0.0, "vel": 0.0, "saltos": 6, "salto": 6.0, "alcance": 40.0},
-	"morteiro": {"som": "morteiro", "cor": Color(1.0, 0.6, 0.25), "titulo": "Morteiro", "resumo": "estouro grande e lento; gasta morteiros", "gatilho": "morteiro", "cadencia": 1.4, "dano": 9.0, "calor": 0.0, "area": 9.0, "vel": 0.0, "voo": 1.2, "alcance": 70.0},
+	"morteiro": {"som": "morteiro", "cor": Color(1.0, 0.6, 0.25), "titulo": "Morteiro", "resumo": "estouro grande e lento; gasta morteiros", "gatilho": "morteiro", "cadencia": 1.4, "dano": 9.0, "calor": 0.0, "area": 13.5, "vel": 0.0, "voo": 1.2, "alcance": 70.0},
 }
 ## A espada de laser (quadrado no chão): um golpe em arco, que alterna de lado a cada vez.
 ## O alcance é o do braço mais a lâmina curta de pulso, a partir do meio do robô: defesa de perto. Eram 3,6 m.
 const ESPADA := {"dano": 4.0, "alcance": 1.4, "abre": 80.0, "tempo": 0.2, "espera": 0.3}
-const GRANADA := {"dano": 7.0, "area": 7.0, "pavio": 4.5, "alcance": 55.0}
+const GRANADA := {"dano": 8.0, "area": 10.5, "pavio": 4.5, "alcance": 55.0}
 const ANGULO_LANCE := deg_to_rad(70.0)  # granadas e mísseis saem dos lançadores do ombro quase a pique
 
 
