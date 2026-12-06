@@ -232,6 +232,107 @@ void Enxame::definir_alvos(const PackedVector3Array &pontos) {
 	campo_sujo_ = true;
 }
 
+// Um campo de caça novo (doc §73), feito na hora: a onda que o usa sai já com ele. Devolve o número do campo (de 1
+// em diante), ou 0 sem alvo.
+int Enxame::novo_campo(const PackedVector3Array &alvos, const Vector3 &centro, float raio) {
+	if (alvos.is_empty() || gnx_ == 0) {
+		return 0;
+	}
+	esperar_campo(true); // a tarefa ao lado lê a lista dos campos
+	int k = -1;
+	for (int q = 0; q < int(cacas_.size()); q++) {
+		if (!cacas_[q].ativo) {
+			k = q;
+			break;
+		}
+	}
+	if (k < 0) {
+		cacas_.emplace_back();
+		k = int(cacas_.size()) - 1;
+	}
+	Caca &c = cacas_[k];
+	c.alvos.assign(alvos.ptr(), alvos.ptr() + alvos.size());
+	c.centro = centro;
+	c.raio = std::max(4.0f, raio);
+	c.ativo = true;
+	c.na_tarefa = false;
+	multiplicadores(mult_b_);
+	campo_em(bloq_, estr_, mult_b_, c.alvos, c.dist, c.fdx, c.fdz);
+	return k + 1;
+}
+
+// Os alvos do campo mudaram (um caiu). Sem nenhum, o campo apaga, e as ondas dele vão para a base.
+void Enxame::definir_campo(int campo, const PackedVector3Array &alvos) {
+	if (campo <= 0 || campo > int(cacas_.size())) {
+		return;
+	}
+	esperar_campo(true);
+	Caca &c = cacas_[campo - 1];
+	if (alvos.is_empty()) {
+		c.ativo = false;
+		return;
+	}
+	c.alvos.assign(alvos.ptr(), alvos.ptr() + alvos.size());
+	c.ativo = true;
+	multiplicadores(mult_b_);
+	campo_em(bloq_, estr_, mult_b_, c.alvos, c.dist, c.fdx, c.fdz);
+}
+
+// O fim da horda: os campos de caça apagam (a memória fica, para a próxima).
+void Enxame::apagar_campos() {
+	esperar_campo(true);
+	for (Caca &c : cacas_) {
+		c.ativo = false;
+	}
+}
+
+int Enxame::campo_valido(int campo) const {
+	if (campo <= 0 || campo > int(cacas_.size())) {
+		return 0;
+	}
+	const Caca &c = cacas_[campo - 1];
+	return c.ativo && !c.dist.empty() ? campo : 0;
+}
+
+int Enxame::onda_campo(int onda) const {
+	if (onda < 0 || onda >= int(ondas_.size())) {
+		return 0;
+	}
+	return campo_valido(ondas_[onda].campo);
+}
+
+int Enxame::campo_de(int i) const {
+	const int o = onda_[i];
+	if (o < 0 || o >= int(ondas_.size())) {
+		return 0;
+	}
+	return campo_valido(ondas_[o].campo);
+}
+
+Vector3 Enxame::centro_de(int campo) const {
+	if (campo > 0) {
+		return cacas_[campo - 1].centro;
+	}
+	return alvos_.empty() ? Vector3() : alvos_[0];
+}
+
+Vector3 Enxame::alvo_perto(int campo, float x, float z) const {
+	if (campo <= 0) {
+		return alvos_.empty() ? Vector3() : alvos_[0];
+	}
+	const Caca &c = cacas_[campo - 1];
+	Vector3 m = c.centro;
+	float d = 1e30f;
+	for (const Vector3 &a : c.alvos) {
+		const float q = (a.x - x) * (a.x - x) + (a.z - z) * (a.z - z);
+		if (q < d) {
+			d = q;
+			m = a;
+		}
+	}
+	return m;
+}
+
 void Enxame::definir_especie(int esp, float vida, float velocidade, float raio, float escala, float mordida) {
 	ERR_FAIL_INDEX(esp, ESPECIES);
 	Especie &s = especies_[esp];
@@ -385,10 +486,11 @@ void Enxame::soltar(int quantidade, const Vector3 &centro, float raio, int espec
 }
 
 // Uma onda nova, vinda de `de`: os `soltar_frente` seguintes entram nela.
-int Enxame::nova_onda(const Vector3 &de) {
+int Enxame::nova_onda(const Vector3 &de, int campo) {
 	Onda o;
 	o.de = de;
-	const Vector3 c = alvos_.empty() ? Vector3() : alvos_[0];
+	o.campo = campo_valido(campo);
+	const Vector3 c = centro_de(o.campo);
 	o.ang = std::atan2(de.x - c.x, de.z - c.z);
 	ondas_.push_back(o);
 	onda_atual_ = int(ondas_.size()) - 1;
@@ -525,6 +627,7 @@ void Enxame::limpar() {
 	ondas_.clear();
 	onda_atual_ = -1;
 	casas_.clear();
+	apagar_campos();
 	for (int p = 0; p < PRESAS_MAX; p++) {
 		atac_n_[p] = 0;
 	}
@@ -611,6 +714,13 @@ float Enxame::altura(float x, float z) const {
 }
 
 void Enxame::amostrar_campo(float x, float z, float &dx, float &dz) const {
+	amostrar_em(0, x, z, dx, dz);
+}
+
+// O rumo do campo `campo` em (x, z): o da base (0) ou um de caça (doc §73).
+void Enxame::amostrar_em(int campo, float x, float z, float &dx, float &dz) const {
+	const std::vector<float> &fdx_ = campo > 0 ? cacas_[campo - 1].fdx : this->fdx_;
+	const std::vector<float> &fdz_ = campo > 0 ? cacas_[campo - 1].fdz : this->fdz_;
 	const float fx = std::clamp((x - gx0_) / gp_ - 0.5f, 0.0f, float(gnx_ - 1));
 	const float fz = std::clamp((z - gz0_) / gp_ - 0.5f, 0.0f, float(gnz_ - 1));
 	const int i = std::min(int(fx), gnx_ - 2);
@@ -635,6 +745,11 @@ void Enxame::calcular_campo() {
 	const double t0 = agora_ms();
 	multiplicadores(mult_b_);
 	campo_em(bloq_, estr_, mult_b_, alvos_, dist_, fdx_, fdz_);
+	for (Caca &k : cacas_) {
+		if (k.ativo) {
+			campo_em(bloq_, estr_, mult_b_, k.alvos, k.dist, k.fdx, k.fdz);
+		}
+	}
 	campo_sujo_ = false;
 	campo_ok_ = true;
 	ms_campo_ = float(agora_ms() - t0);
@@ -645,6 +760,12 @@ void Enxame::lancar_campo() {
 	bloq_b_ = bloq_;
 	estr_b_ = estr_;
 	alvos_b_ = alvos_;
+	for (Caca &k : cacas_) {
+		k.na_tarefa = k.ativo;
+		if (k.ativo) {
+			k.alvos_b = k.alvos;
+		}
+	}
 	multiplicadores(mult_b_);
 	campo_sujo_ = false;
 	vida_mudou_ = false;
@@ -666,6 +787,11 @@ void Enxame::multiplicadores(std::vector<float> &mult) const {
 void Enxame::campo_ao_lado() {
 	const double t0 = agora_ms();
 	campo_em(bloq_b_, estr_b_, mult_b_, alvos_b_, dist_b_, fdx_b_, fdz_b_);
+	for (Caca &k : cacas_) {
+		if (k.na_tarefa) {
+			campo_em(bloq_b_, estr_b_, mult_b_, k.alvos_b, k.dist_b, k.fdx_b, k.fdz_b);
+		}
+	}
 	ms_campo_b_ = float(agora_ms() - t0);
 }
 
@@ -682,6 +808,14 @@ void Enxame::esperar_campo(bool usar) {
 		fdz_.swap(fdz_b_);
 		ms_campo_ = ms_campo_b_;
 		campo_ok_ = true;
+	}
+	for (Caca &k : cacas_) {
+		if (usar && k.na_tarefa && k.ativo) {
+			k.dist.swap(k.dist_b);
+			k.fdx.swap(k.fdx_b);
+			k.fdz.swap(k.fdz_b);
+		}
+		k.na_tarefa = false;
 	}
 }
 
@@ -970,7 +1104,7 @@ void Enxame::passo(float dt) {
 	// Fila de saída: entra quem cabe. Na frente de uma onda, cada um tem o lugar dele (o `lado_`); solto à toa,
 	// um lado qualquer.
 	int cota = por_passo_;
-	const Vector3 base = alvos_.empty() ? Vector3() : alvos_[0];
+	const Vector3 base0 = alvos_.empty() ? Vector3() : alvos_[0];
 	for (auto &o : fila_) {
 		int pode = cota;
 		if (o.ritmo > 0.0f) {
@@ -978,6 +1112,8 @@ void Enxame::passo(float dt) {
 			pode = std::min(cota, int(o.acum));
 		}
 		const int cota0 = cota;
+		// o centro da onda dela: a base ou o alvo da caça (doc §73)
+		const Vector3 base = (o.onda >= 0 && o.onda < int(ondas_.size())) ? centro_de(campo_valido(ondas_[o.onda].campo)) : base0;
 		while (o.resta > 0 && cota > 0 && cota0 - cota < pode && n_ < max_) {
 			float x = o.centro.x, z = o.centro.z, lado = 0.0f;
 			for (int tenta = 0; tenta < 6; tenta++) {
@@ -1263,9 +1399,10 @@ void Enxame::mover_lote(int lote) {
 // a `espera_dist_` além do raio da base (fora do alcance das torres do muro).
 void Enxame::ponto_espera(int i, float &x, float &z) const {
 	const Onda &o = ondas_[onda_[i]];
-	const Vector3 c = alvos_.empty() ? o.de : alvos_[0];
+	const int cp = campo_de(i);
+	const Vector3 c = cp > 0 ? cacas_[cp - 1].centro : (alvos_.empty() ? o.de : alvos_[0]);
 	const float ang = o.ang + lado_[i] * 0.95f * especies_[esp_[i]].flanco;
-	const float r = raio_base_ + espera_dist_ + (tom_[i] - 0.5f) * 9.0f;
+	const float r = (cp > 0 ? cacas_[cp - 1].raio : raio_base_) + espera_dist_ + (tom_[i] - 0.5f) * 9.0f;
 	x = c.x + std::sin(ang) * r;
 	z = c.z + std::cos(ang) * r;
 }
@@ -1537,9 +1674,11 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 				if (modo_[i] == ESPERA) {
 					tx += std::sin(t_est_[i] * 0.45f + tom_[i] * 6.28f) * 2.5f;
 					tz += std::cos(t_est_[i] * 0.33f + tom_[i] * 9.0f) * 2.5f;
-					if (!alvos_.empty()) {
-						fx = alvos_[0].x - x;
-						fz = alvos_[0].z - z;
+					const int cp = campo_de(i);
+					if (cp > 0 || !alvos_.empty()) {
+						const Vector3 a = centro_de(cp);
+						fx = a.x - x;
+						fz = a.z - z;
 					}
 				}
 				const float ex = tx - x, ez = tz - z;
@@ -1558,16 +1697,17 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 				// o caminho reto esbarra em pedra: segue o campo (que contorna) até passar
 				if (modo_[i] == CHEGA && bloqueado(x + dx * 2.5f, z + dz * 2.5f)) {
 					float cx, cz;
-					amostrar_campo(x, z, cx, cz);
+					amostrar_em(campo_de(i), x, z, cx, cz);
 					if (cx != 0.0f || cz != 0.0f) {
 						dx = cx;
 						dz = cz;
 					}
 				}
 			} else {
-				// ---- o ataque à base: o campo até o módulo ----
+				// ---- o ataque à base: o campo até o módulo (ou, nos caçadores, até o alvo deles: doc §73) ----
+				const int cp = campo_de(i);
 				const int c = celula(x, z);
-				if (c >= 0 && dist_[c] < ALVO_PERTO / gp_ && estr_[c] < 0) {
+				if (cp == 0 && c >= 0 && dist_[c] < ALVO_PERTO / gp_ && estr_[c] < 0) {
 					parado = true;
 					if (mord_[i] <= 0.0f) {
 						dano_alvo += e.mordida;
@@ -1578,9 +1718,10 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 					// O campo tem só 8 direções e junta todo mundo na mesma linha (a fila). Com o caminho reto
 					// livre de pedra, cada um vai mais reto para o módulo, do lado de onde veio; o campo só puxa
 					// um pouco (para o ponto fraco). Muro na frente se morde do mesmo jeito.
-					amostrar_campo(x, z, dx, dz);
-					if (!alvos_.empty()) {
-						const float ax = alvos_[0].x - x, az = alvos_[0].z - z;
+					amostrar_em(cp, x, z, dx, dz);
+					if (cp > 0 || !alvos_.empty()) {
+						const Vector3 alvo = alvo_perto(cp, x, z);
+						const float ax = alvo.x - x, az = alvo.z - z;
 						const float l = std::sqrt(ax * ax + az * az);
 						if (l > 1e-3f) {
 							const float rx = ax / l, rz = az / l;
@@ -1815,17 +1956,19 @@ void Enxame::mover_voo(int i, float dt, float *dano_presa, float &dano_alvo) {
 				modo_[i] = ESPERA;
 			}
 			quer = modo_[i] == ESPERA ? vel * 0.3f : vel;
-		} else if (!alvos_.empty()) {
+		} else if (!alvos_.empty() || campo_de(i) > 0) {
 			voo_[i] = 0;
-			tx = alvos_[0].x;
-			tz = alvos_[0].z;
+			const int cp = campo_de(i);
+			const Vector3 alvo = alvo_perto(cp, x, z);
+			tx = alvo.x;
+			tz = alvo.z;
 			const float rx = tx - x, rz = tz - z;
 			if (rx * rx + rz * rz < 36.0f) {
-				// em cima do módulo: desce e morde a estrutura dele (ou o alvo, sem estrutura)
+				// em cima do módulo (ou do alvo da caça): desce e morde a estrutura dele (ou o módulo, sem estrutura)
 				const int c = estrutura_em(tx, tz);
 				if (c >= 0) {
 					mord_cel_[i] = c;
-				} else if (mord_[i] <= 0.0f) {
+				} else if (cp == 0 && mord_[i] <= 0.0f) {
 					dano_alvo += e.mordida;
 					mord_[i] = INTERVALO_GOLPE * (0.8f + 0.4f * ruido(i, 2));
 				}
@@ -1833,7 +1976,7 @@ void Enxame::mover_voo(int i, float dt, float *dano_presa, float &dano_alvo) {
 					bate_[i] = 1.0f;
 					mord_[i] = INTERVALO_GOLPE;
 				}
-				ty = alvos_[0].y + 7.0f + balanco;
+				ty = alvo.y + 7.0f + balanco;
 				quer = vel * 0.2f;
 			}
 		}
@@ -2432,7 +2575,11 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tirar_mortes"), &Enxame::tirar_mortes);
 	ClassDB::bind_method(D_METHOD("cuspes"), &Enxame::cuspes);
 	ClassDB::bind_method(D_METHOD("soltar", "quantidade", "centro", "raio", "especie"), &Enxame::soltar);
-	ClassDB::bind_method(D_METHOD("nova_onda", "de"), &Enxame::nova_onda);
+	ClassDB::bind_method(D_METHOD("nova_onda", "de", "campo"), &Enxame::nova_onda, DEFVAL(0));
+	ClassDB::bind_method(D_METHOD("novo_campo", "alvos", "centro", "raio"), &Enxame::novo_campo);
+	ClassDB::bind_method(D_METHOD("definir_campo", "campo", "alvos"), &Enxame::definir_campo);
+	ClassDB::bind_method(D_METHOD("apagar_campos"), &Enxame::apagar_campos);
+	ClassDB::bind_method(D_METHOD("onda_campo", "onda"), &Enxame::onda_campo);
 	ClassDB::bind_method(D_METHOD("soltar_frente", "quantidade", "centro", "lateral", "largura", "fundo", "especie"), &Enxame::soltar_frente);
 	ClassDB::bind_method(D_METHOD("soltar_ninho", "quantidade", "centro", "raio", "especie", "por_segundo"), &Enxame::soltar_ninho);
 	ClassDB::bind_method(D_METHOD("soltar_guarda", "quantidade", "centro", "raio", "especie", "casa", "por_segundo"), &Enxame::soltar_guarda);

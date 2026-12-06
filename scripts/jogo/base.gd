@@ -120,6 +120,7 @@ func meio(c0: Vector2i, tam: Vector2i) -> Vector3:
 func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	sim = sim_
 	partida = partida_
+	partida.base = self
 	funcao_altura = altura_
 	_astar.region = Rect2i(0, 0, N, N)
 	_astar.cell_size = Vector2(1, 1)
@@ -273,6 +274,65 @@ func deposito_perto(p: Vector3) -> Predio:
 			md = l
 			melhor = d
 	return melhor
+
+
+## Os grupos de prédios fora da base que a horda caça (doc §73), o de mais barulho primeiro. Fora é a mais de
+## `CACA_LONGE` m do módulo; um grupo são os prédios prontos a até `CACA_JUNTA` m uns dos outros (os muros não). O
+## alvo são os barulhentos do grupo. Cada um: {"ruido", "predios" (os alvos), "alvos" (os centros deles), "centro",
+## "raio" (até onde vão o grupo e os muros em volta), "nome" ("o posto", "o extrator"...)}.
+func alvos_de_caca() -> Array:
+	var c0 := modulo.centro()
+	var fora: Array[Predio] = []
+	for p in predios:
+		if not is_instance_valid(p) or p.caido or not p.pronto or p.tipo in ["modulo", "muro", "portao"]:
+			continue
+		if Vector2(p.centro().x - c0.x, p.centro().z - c0.z).length() > Num.CACA_LONGE:
+			fora.append(p)
+	var visto := {}
+	var r: Array = []
+	for p in fora:
+		if visto.has(p):
+			continue
+		var g: Array[Predio] = [p]
+		visto[p] = true
+		var k := 0
+		while k < g.size():
+			var q := g[k]
+			for o in fora:
+				if not visto.has(o) and Vector2(o.centro().x - q.centro().x, o.centro().z - q.centro().z).length() <= Num.CACA_JUNTA:
+					visto[o] = true
+					g.append(o)
+			k += 1
+		var ru := 0.0
+		var alvo: Array[Predio] = []
+		var forte: Predio = null
+		for q in g:
+			var x := float(Num.PREDIOS[q.tipo].get("ruido", 0))
+			if x <= 0.0:
+				continue
+			ru += x
+			alvo.append(q)
+			if forte == null or q.tipo == "posto" or (forte.tipo != "posto" and x > float(Num.PREDIOS[forte.tipo].get("ruido", 0))):
+				forte = q
+		if alvo.is_empty():
+			continue
+		var centro := Vector3.ZERO
+		var pts := PackedVector3Array()
+		for q in alvo:
+			centro += q.centro()
+			pts.append(q.centro())
+		centro /= float(alvo.size())
+		var raio := 6.0
+		for q in predios:
+			if not is_instance_valid(q) or q.caido or q.tipo == "modulo":
+				continue
+			var d := Vector2(q.centro().x - centro.x, q.centro().z - centro.z).length()
+			if d <= Num.CACA_JUNTA:
+				raio = maxf(raio, d + maxf(q.tam.x, q.tam.y) * Num.CELULA * 0.5)
+		r.append({"ruido": ru, "predios": alvo, "alvos": pts, "centro": centro, "raio": raio,
+			"nome": String(Num.CACA_NOMES.get(forte.tipo, "a obra"))})
+	r.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["ruido"]) > float(b["ruido"]))
+	return r
 
 
 ## Os postos avançados de pé (prontos ou em obra).

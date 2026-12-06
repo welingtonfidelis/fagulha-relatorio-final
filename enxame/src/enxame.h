@@ -78,7 +78,15 @@ public:
 	// Sem onda: quem sai vai direto ao ataque (os testes). Com `nova_onda` antes, a horda chega numa frente larga
 	// (`soltar_frente`), espera fora do alcance das torres em volta da base e investe junta (doc §28).
 	void soltar(int quantidade, const Vector3 &centro, float raio, int especie);
-	int nova_onda(const Vector3 &de);
+	int nova_onda(const Vector3 &de, int campo = 0);
+	// ---- os caçadores (doc §73): um campo de fluxo a mais, até os prédios longe da base ----
+	// O campo 0 é o da base (até o módulo). Cada campo de caça leva a `alvos` (os prédios barulhentos de um posto
+	// ou de um grupo de prédios fora da base); a onda dele espera num arco a `raio` + a distância de espera de
+	// `centro`. Sem alvo (todos caíram), o campo apaga e a onda dele vai para a base.
+	int novo_campo(const PackedVector3Array &alvos, const Vector3 &centro, float raio);
+	void definir_campo(int campo, const PackedVector3Array &alvos);
+	void apagar_campos();
+	int onda_campo(int onda) const; // o campo que a onda segue agora (0: a base)
 	void soltar_frente(int quantidade, const Vector3 &centro, const Vector3 &lateral, float largura, float fundo, int especie);
 	void soltar_ninho(int quantidade, const Vector3 &centro, float raio, int especie, float por_segundo);
 	void soltar_guarda(int quantidade, const Vector3 &centro, float raio, int especie, int casa, float por_segundo);
@@ -181,7 +189,8 @@ private:
 	};
 	struct Onda {
 		Vector3 de;
-		float ang = 0.0f; // de onde vem, visto do módulo (atan2(x, z))
+		int campo = 0; // 0: a base; 1 em diante: um campo de caça (doc §73)
+		float ang = 0.0f; // de onde vem, visto do alvo (atan2(x, z))
 		float t = 0.0f, t_chegou = -1.0f;
 		int vivos = 0, esperando = 0;
 		bool investe = false, provocada = false;
@@ -292,6 +301,21 @@ private:
 	std::vector<float> dist_, fdx_, fdz_;
 	std::vector<Vector3> alvos_;
 	bool campo_sujo_ = true;
+	// Os campos de caça (doc §73): o `k` daqui é o campo k + 1. Refeitos junto com o da base, na mesma tarefa.
+	struct Caca {
+		std::vector<Vector3> alvos, alvos_b;
+		std::vector<float> dist, fdx, fdz, dist_b, fdx_b, fdz_b;
+		Vector3 centro;
+		float raio = 10.0f;
+		bool ativo = false;
+		bool na_tarefa = false; // a tarefa ao lado está refazendo este
+	};
+	std::vector<Caca> cacas_;
+	int campo_de(int i) const; // o campo que o inseto `i` segue (o da onda dele, se ainda vale)
+	int campo_valido(int campo) const;
+	void amostrar_em(int campo, float x, float z, float &dx, float &dz) const;
+	Vector3 centro_de(int campo) const;
+	Vector3 alvo_perto(int campo, float x, float z) const; // o alvo do campo mais perto de (x, z)
 
 	// O campo refeito ao lado (doc §31): o Dijkstra roda numa thread do pool a partir de cópias do chão fechado, das
 	// estruturas e dos alvos, enquanto o resto do quadro segue; o resultado entra no começo do passo seguinte. No

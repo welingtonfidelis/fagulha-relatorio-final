@@ -74,6 +74,22 @@ const BASE_RAIO := 80.0  # até onde se põe muro e portão em volta do módulo 
 const POSTO_LONGE := 110.0
 const POSTO_ENTRE := 60.0
 const POSTO_MURO := 32.0  # o mesmo raio da rede dele: um anel só na visão do drone
+
+## Os caçadores (doc §73): uma parte da horda vai atrás dos prédios fora da base, a mais de CACA_LONGE m do módulo
+## (a mesma medida do arco de espera, no C++). Os prédios a até CACA_JUNTA m uns dos outros são um grupo, e o grupo
+## de mais barulho é o alvo: os prédios barulhentos dele (o posto, o extrator, o geotérmico...). A parte da horda
+## que vai sobe com o barulho do alvo (`caca_parte`); com menos de CACA_MIN insetos, não vai ninguém.
+const CACA_LONGE := 120.0
+const CACA_JUNTA := 40.0
+const CACA_MIN := 5
+const CACA_ATRASO := 10.0  # s depois da primeira onda
+const CACA_NOMES := {"posto": "o posto", "extrator": "o extrator", "geotermico": "o geotérmico", "digestor": "o digestor", "forja": "a forja", "fabrica": "a fábrica"}
+
+
+## A parte da horda que caça um alvo com `ruido_` de barulho: 20% com 1 (um posto sozinho), 25% com 2 (o posto e
+## o extrator dele), até 40%.
+static func caca_parte(ruido_: float) -> float:
+	return clampf(0.15 + 0.05 * ruido_, 0.2, 0.4)
 const MURO_MAX := 40  # células de muro numa linha só
 const DEMOLIR_VOLTA := 0.5  # quanto do custo volta ao desmontar um prédio pronto
 const CONSERTO := 0.02  # metal por ponto de vida consertado

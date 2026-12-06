@@ -557,21 +557,35 @@ func _bussola(partida: Partida) -> void:
 		var ph := Vector2(cx + off * escala, ym)
 		_icone_inseto(ph, clampf(0.8 + log(float(n)) * 0.12, 0.8, 1.4), VERMELHO)
 		_texto(ph + Vector2(10.0, -2.0), str(n), 11, Color(1.0, 0.6, 0.5, 0.95))
-	# os postos avançados (doc §72): casinhas menores, sem seta na ponta
+	# os postos avançados (doc §72): casinhas menores, sem seta na ponta. O que os caçadores caçam (doc §73) pisca
+	# em vermelho e, fora da faixa, vira seta; os outros prédios caçados, um quadradinho vermelho.
 	if base:
+		var cacados: Array[Predio] = []
+		if partida.fase == Partida.Fase.HORDA:
+			cacados = partida.cacados()
+		var pisca := Color(VERMELHO, 0.55 + 0.45 * sin(_t * TAU * 1.5))
 		for q in base.postos():
 			if not q.pronto:
 				continue
 			var pq := q.global_position
 			if Vector2(pq.x - eu.x, pq.z - eu.z).length() < 12.0:
 				continue
+			var cacado := cacados.has(q)
 			var off := _rumo_de(pq, eu, rumo)
 			if absf(off) <= BUSSOLA_MEIA:
 				var xb := cx + off * escala
 				var yb := y0 + 13.0
-				var cor_p := Color(CASA, 0.8)
+				var cor_p := pisca if cacado else Color(CASA, 0.8)
 				draw_colored_polygon(PackedVector2Array([Vector2(xb, yb - 6.5), Vector2(xb + 6.0, yb - 0.5), Vector2(xb - 6.0, yb - 0.5)]), cor_p)
 				draw_rect(Rect2(xb - 4.0, yb - 0.5, 8.0, 5.5), cor_p)
+			elif cacado:
+				_seta_da_ponta(cx, y0, signf(off), pisca)
+		for q in cacados:
+			if q.tipo == "posto" or not is_instance_valid(q):
+				continue
+			var off := _rumo_de(q.global_position, eu, rumo)
+			if absf(off) <= BUSSOLA_MEIA:
+				draw_rect(Rect2(cx + off * escala - 3.5, y0 + 9.0, 7.0, 7.0), pisca)
 	# a base: a casinha (por cima dos outros)
 	if base and is_instance_valid(base.modulo) and not base.modulo.caido:
 		var pm := base.modulo.global_position

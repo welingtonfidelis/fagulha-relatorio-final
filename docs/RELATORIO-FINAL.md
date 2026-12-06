@@ -93,6 +93,7 @@ pede resposta está na §24.
 70. A arma do leve no teto e os gatilhos do cerco trocados
 71. A Etapa 4.1: as máquinas compradas
 72. A Etapa 5 no plano e o primeiro passo: os anéis e o posto avançado
+73. O passo 5.2: os caçadores, a horda contra a expansão
 
 ---
 
@@ -663,7 +664,7 @@ Cada etapa termina com o usuário jogando no PC e aprovando.
 | 3 | **Tropa.** Fábrica de combate, os tipos de robô, as ordens. | A tropa ajuda sem pedir controle miúdo |
 | 4 | **A primeira armadura.** Hangar, andador pesado, entrar, ejetar, sucata e conserto. | Vestir a armadura muda a luta |
 | 4.1 | **As máquinas compradas** (§67.1, §68.4). O leve, o andador e o cerco deixam de vir prontos. O jogador compra nessa ordem: o leve primeiro, depois o andador (o médio) e por fim o cerco. A pesquisa destrava cada um, e o drone o constrói na vaga, com o guindaste. Uma de cada, bem mais cara que o conserto da sucata. **Feita na §71.** | Comprar a primeira máquina é uma escolha de verdade na partida |
-| 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. As ideias do usuário da §35 entram aqui. Em seis passos (§72.2); **o 5.1, os anéis e o posto avançado, feito na §72.** | O mapa pede expansão |
+| 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. As ideias do usuário da §35 entram aqui. Em seis passos (§72.2); **o 5.1, os anéis e o posto avançado, feito na §72; o 5.2, os caçadores, na §73.** | O mapa pede expansão |
 | 6 | **O fim.** Sondas antigas e a história, colosso, estágio 5, transmissão final, os dois finais, modo sem fim, balanceador. | Dá para zerar |
 | 7 | **Acabamento.** Arte nossa dos insetos, som, tom adulto, desempenho, builds e créditos. | Versão 1.0 |
 
@@ -4935,7 +4936,7 @@ Ele mandou "commit e push. segue pra proxima etapa". A §71 foi no commit 19b497
 | Passo | O quê | Pronto quando |
 |---|---|---|
 | 5.1 | **Os anéis e o posto avançado.** Jazidas mais ricas longe, no estoque e no ritmo; um anel de fora sorteado pelo planeta; o posto avançado com rede própria, garagem, tremonha e munição. **Feito aqui.** | Vale a pena montar longe do módulo |
-| 5.2 | **A horda contra a expansão.** Os caçadores da §12.2: uma parte da horda vai atrás dos postos e dos prédios fora do muro. O barulho escolhe o alvo. Mexe no enxame em C++ (cada onda com o alvo dela). | Um posto longe precisa de defesa |
+| 5.2 | **A horda contra a expansão.** Os caçadores da §12.2: uma parte da horda vai atrás dos postos e dos prédios fora do muro. O barulho escolhe o alvo. Mexe no enxame em C++ (cada onda com o alvo dela). **Feito na §73.** | Um posto longe precisa de defesa |
 | 5.3 | **Os rascunhos 2D do estágio 3:** o escavador, o bombardeiro e a matriz, com três caminhos cada (a regra da §55). | Ele escolhe os três corpos |
 | 5.4 | **O estágio 3 na partida:** o marco 2, as três espécies, o túnel com aviso, o sensor sísmico e a torre antiaérea. | A horda do estágio 3 pede respostas novas |
 | 5.5 | **O estágio 4:** o marco 3, as elites mais comuns, o teto e a torre pesada. | O meio da partida tem fim |
@@ -5057,4 +5058,91 @@ biomassa" da visão do drone, com a tecla ]: era a que sobrava, e assim as outra
 - **O passo 5.2,** que põe o posto em risco.
 - **Os anéis num chão com morros:** o da rede e o do muro são planos, na altura do prédio. Longe do módulo, onde o
   chão sobe e desce, partes deles somem atrás dos morros. Fazer seguir o chão se incomodar jogando.
+- **Nada disso foi ao PC** nem tem commit.
+
+## 73. O passo 5.2: os caçadores, a horda contra a expansão (2026-12-05)
+
+Ele mandou "commit e segue". O 5.1 foi no commit a0ccd4e (sem push). O 5.2 é o da tabela da §72.2: uma parte da
+horda vai atrás dos postos e dos prédios fora da base, e o barulho escolhe o alvo (os caçadores da §12.2).
+
+### 73.1 O alvo
+
+- **Fora da base** é a mais de 120 m do módulo, a mesma medida do arco de espera (§72.5). Dentro disso, a horda
+  que vem ao módulo já passa por tudo.
+- **Os grupos.** Os prédios prontos de fora, a até 40 m uns dos outros, são um grupo. Os muros e os portões não
+  contam. Um posto e o extrator dele formam um grupo; um extrator sozinho com a fila de postes, outro.
+- **O barulho escolhe.** O barulho de um grupo é a soma do barulho dos prédios dele (o posto 1, o extrator 1, o
+  digestor 1, a forja e a fábrica 2, o geotérmico 4). O grupo de mais barulho é o alvo da horda. Um grupo sem
+  barulho (só postes e painéis) não é caçado.
+- **Os alvos dentro do grupo** são os prédios barulhentos. Os outros, e os muros, são mordidos quando estão no
+  caminho.
+- **Uma caçada por horda,** no máximo.
+
+### 73.2 Quantos vão
+
+- **A parte da horda** sobe com o barulho do alvo: 20% com barulho 1 (um posto sozinho), 25% com 2 (o posto e o
+  extrator dele), 5% a mais por ponto, até 40%.
+- Sai um pouco de cada espécie, e o que o arredondamento come vai para as espécies com mais bichos.
+- **Com menos de 5 caçadores, não vai ninguém.** Nas primeiras hordas (12 a 20 insetos) um posto com extrator ainda
+  passa; da quarta em diante, já é caçado.
+- O resto da horda vem para a base nas ondas de sempre. A conta total não muda.
+
+### 73.3 Como caçam
+
+- **Saem 10 s depois da primeira onda,** do ninho vivo mais perto do alvo.
+- **Esperam num arco em volta do alvo,** fora do alcance das torres (o raio do grupo, com os muros em volta, mais a
+  distância de espera de sempre), e investem juntos, como as ondas da base (§28).
+- **Investem pelo campo de caça deles:** o mesmo caminho por custo da §12.2, com o muro custando pela vida. Eles
+  acham o ponto fraco do muro do posto, mordem o que está no caminho e mordem os alvos.
+- **Quando um alvo cai,** o campo fica com os que sobraram. **Sem nenhum,** o campo apaga, e eles vêm para a base
+  pelo campo dela.
+
+### 73.4 O que o jogador vê
+
+- **Na sirene:** "a horda sai do ninho do norte; caçadores vão atrás do posto do nordeste".
+- **Na horda:** "CAÇADORES: uma parte da horda vai atrás do posto do nordeste", depois "OS CAÇADORES PARARAM:
+  esperam perto do posto...", "CAÇADORES: atacam o posto..." e, se o alvo cai, "derrubaram o posto do nordeste e
+  vêm para a base".
+- **Na bússola:** o posto caçado pisca em vermelho e, fora da faixa, vira uma seta vermelha na ponta. Outro prédio
+  caçado (um extrator longe) ganha um quadradinho vermelho.
+
+### 73.5 O enxame (C++)
+
+- **Cada onda tem um campo.** O 0 é o da base, até o módulo. Os de caça (`novo_campo`) levam aos alvos de um
+  grupo, e cada um guarda o centro e o raio do grupo para o arco de espera.
+- **Os campos de caça** são refeitos junto com o da base, na mesma tarefa ao lado (§31), quando um muro abre ou
+  fecha. O primeiro sai na hora, para a onda já sair com ele.
+- **Os caçadores não mordem o módulo** de longe: a mordida "no alvo" de perto é só do campo da base. No alvo de caça,
+  eles mordem o prédio como mordem um muro. Os voadores mergulham no alvo mais perto do campo deles.
+- **Sem alvo** (`definir_campo` vazio), o campo apaga e a onda passa a seguir o da base.
+- As bibliotecas do Mac foram compiladas de novo. A do Linux fica para a próxima build no PC.
+
+### 73.6 Os testes
+
+- **A bateria nova,** `godot --headless --path . -- --teste-caca` ("CACA OK"):
+  - o alvo: o posto do sudoeste, a 341 m do módulo, com o extrator dele (barulho 2, 2 prédios, raio 8 m). O
+    extrator dentro da base ficou fora.
+  - a sirene já diz o alvo. A sexta horda (39 insetos) mandou 10 caçadores (25%) e 3 ondas para a base.
+  - os caçadores saíram com o campo deles do ninho mais perto, a 172 m do posto, e pararam perto dele 15 s depois,
+    nenhum na base.
+  - investiram e derrubaram o posto e o extrator em 27 s, sem perder ninguém: **um posto sem defesa cai depressa.**
+  - sem alvo, o campo apagou, e eles vieram para a base: a distância média ao módulo foi de 344 a 132 m em 25 s.
+  - no teste, as ondas da base saem da conta depois da divisão, para olhar só os caçadores.
+- **As de antes,** com o enxame novo: JOGO OK, ETAPA2 OK, TROPA OK, POSTO OK e ANDADOR OK (138 passos).
+- **As fotos,** `godot --path . -- --foto-caca` (`tools/capturas/caca_*.png`): os caçadores chegando ao arco de espera, com o posto na frente; o ataque, mordendo o posto ao lado do extrator, das
+  duas torres e do muro; e a tela do robô perto do módulo, com o posto caçado em vermelho na bússola e o extrator num
+  quadradinho vermelho.
+
+### 73.7 Escolhas minhas, para confirmar jogando
+
+- **120 m e 40 m:** fora da base a partir de 120 m do módulo; grupo a até 40 m.
+- **A parte da horda:** de 20% a 40%, pelo barulho do alvo, com mínimo de 5 insetos.
+- **Uma caçada por horda,** no grupo de mais barulho. Com dois postos, o outro fica para outra horda.
+- **Os caçadores saem 10 s depois da primeira onda:** o jogador escolhe entre a base e o posto.
+- **Depois do alvo, vêm para a base,** e não para outro grupo de fora.
+
+### 73.8 Falta
+
+- **Jogar:** um posto longe com e sem defesa, e ver se a parte da horda é justa.
+- **O caminho pelo muro do posto** não teve teste próprio: é o mesmo campo por custo da base.
 - **Nada disso foi ao PC** nem tem commit.

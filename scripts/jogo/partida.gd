@@ -16,6 +16,8 @@ signal ganhou_dados(quantos: int, de_onde: String)
 signal transmitiu(qual: String)  # "relatorio" ou "marco"
 signal estagio_subiu(estagio: int)
 signal onda_mudou(qual: int, estado: int, de_onde: String)  # estado: 1 parou e espera, 2 investe
+## Os caçadores (doc §73): 0 saíram, 1 pararam perto do alvo, 2 investem, 3 derrubaram o alvo e vêm para a base.
+signal caca_mudou(estado: int, alvo: String)
 
 var fase := Fase.CALMA
 var tempo := Num.CALMA_PRIMEIRA  # o que falta da fase (na horda, o tempo dela)
@@ -41,8 +43,11 @@ var sim: Object  # o Enxame
 var ninhos: Ninhos  # de onde a horda sai (doc §37)
 var ninho := -1  # o ninho da sirene (o da primeira onda); -1 sem ninhos
 var centro := Vector3.ZERO  # o módulo
+var base: Base  # os prédios (a Base põe): os alvos dos caçadores
+var caca := {}  # o alvo dos caçadores desta horda (`Base.alvos_de_caca`); vazio, sem caçadores
+var _cacas: Array = []  # as caçadas soltas: {"campo", "predios" (os de pé), "alvo" (o nome, com o lado)}
 var _ondas: Array = []  # as que ainda vão sair: [quando, ângulo, [quantos de cada espécie], ninho]
-var _soltas: Array = []  # as que saíram: [id no Enxame, ângulo, último estado]
+var _soltas: Array = []  # as que saíram: [id no Enxame, ângulo, último estado] (+ o nome do alvo, nos caçadores)
 var _recuou := false
 var _mortos_antes := 0
 var _sorteio := RandomNumberGenerator.new()
@@ -71,6 +76,8 @@ func comecar_calma() -> void:
 	motivo = ""
 	_ondas.clear()
 	_soltas.clear()
+	_cacas.clear()
+	caca = {}
 	if ninhos:
 		ninhos.dormir()
 		ninhos.crescer()
@@ -235,6 +242,7 @@ func _aviso() -> void:
 		if ninho >= 0:
 			lado = angulo_ninho(ninho)
 			ninhos.acordar(ninho, 0.6)
+	caca = _escolher_caca()
 	mudou.emit(fase)
 
 
@@ -248,6 +256,34 @@ func _horda() -> void:
 	horda_total = 0
 	for n in m:
 		horda_total += n
+	# os caçadores (doc §73): uma parte de cada espécie vai atrás do alvo de mais barulho fora da base
+	caca = _escolher_caca()
+	_cacas.clear()
+	var parte_caca: Array[int] = []
+	if not caca.is_empty():
+		var f := Num.caca_parte(float(caca["ruido"]))
+		var soma := 0
+		for esp in m.size():
+			parte_caca.append(floori(m[esp] * f))
+			soma += parte_caca[esp]
+		# o que o arredondamento comeu vai para as espécies com mais bichos sobrando
+		var falta := roundi(horda_total * f) - soma
+		while falta > 0:
+			var mais := -1
+			for esp in m.size():
+				if m[esp] - parte_caca[esp] > 0 and (mais < 0 or m[esp] - parte_caca[esp] > m[mais] - parte_caca[mais]):
+					mais = esp
+			if mais < 0:
+				break
+			parte_caca[mais] += 1
+			soma += 1
+			falta -= 1
+		if soma >= Num.CACA_MIN:
+			for esp in m.size():
+				m[esp] -= parte_caca[esp]
+		else:
+			parte_caca.clear()
+			caca = {}
 	# A horda em ondas (§28): a primeira do lado sorteado; as outras, uns segundos depois, de um flanco. Com ninhos,
 	# cada onda sai do ninho vivo mais perto do lado dela (o da sirene, se caiu no aviso, passa a outro).
 	_ondas.clear()
@@ -273,7 +309,11 @@ func _horda() -> void:
 		for esp in m.size():
 			parte.append(floori(m[esp] / float(n)) + (m[esp] % n if k == 0 else 0))
 		_ondas.append([k * Num.ONDA_INTERVALO, a, parte, kn])
+	if not parte_caca.is_empty():
+		var cc: Vector3 = caca["centro"]
+		_ondas.append([Num.CACA_ATRASO, atan2(cc.z - centro.z, cc.x - centro.x), parte_caca, ninho_perto(cc), caca])
 	if sim:
+		sim.apagar_campos()
 		sim.definir_espera(Num.ESPERA_DIST, Num.ESPERA_MAX)
 		sim.guardas_investem()  # os guardas dos ninhos mexidos vão junto
 	mudou.emit(fase)
@@ -292,6 +332,9 @@ func _soltar_ondas() -> void:
 		var a := float(o[1])
 		var parte: Array = o[2]
 		var kn: int = o[3]
+		if o.size() > 4:
+			_soltar_caca(o[4], parte, kn)
+			continue
 		if ninhos and (kn < 0 or ninhos.morto(kn)):
 			kn = ninho_no_angulo(a)  # o ninho desta onda caiu antes dela sair
 		var id := -1
@@ -313,13 +356,121 @@ func _soltar_ondas() -> void:
 		var e: int = sim.onda_estado(int(s[0]))
 		if e > int(s[2]):
 			s[2] = e
-			onda_mudou.emit(int(s[0]), e, nome_lado(float(s[1])))
+			if s.size() > 3:
+				caca_mudou.emit(e, String(s[3]))
+			else:
+				onda_mudou.emit(int(s[0]), e, nome_lado(float(s[1])))
+	_cuidar_cacas()
+
+
+## O alvo dos caçadores desta horda (doc §73): o grupo de mais barulho fora da base, ou {} (sem nenhum).
+func _escolher_caca() -> Dictionary:
+	if base == null:
+		return {}
+	var gs := base.alvos_de_caca()
+	return gs[0] if not gs.is_empty() else {}
+
+
+## O nome do alvo com o lado dele: "o posto do nordeste".
+func nome_caca(c: Dictionary) -> String:
+	if c.is_empty():
+		return ""
+	var cc: Vector3 = c["centro"]
+	return "%s do %s" % [c["nome"], nome_lado(atan2(cc.z - centro.z, cc.x - centro.x))]
+
+
+## "de" junto do nome do alvo: "do posto do nordeste", "da forja do sul".
+static func com_de(alvo: String) -> String:
+	if alvo.begins_with("o "):
+		return "do " + alvo.substr(2)
+	if alvo.begins_with("a "):
+		return "da " + alvo.substr(2)
+	return "de " + alvo
+
+
+## Os caçadores saem do ninho vivo mais perto do alvo, com o campo de caça deles (o C++ leva até os alvos). Se o
+## alvo já caiu, vão para a base como uma onda comum.
+func _soltar_caca(c: Dictionary, parte: Array, kn: int) -> void:
+	var de_pe: Array[Predio] = []
+	var pts := PackedVector3Array()
+	for p in c["predios"]:  # sem tipo: um prédio que já saiu da cena não pode ir numa variável tipada
+		if is_instance_valid(p) and not (p as Predio).caido:
+			de_pe.append(p)
+			pts.append((p as Predio).centro())
+	var campo: int = sim.novo_campo(pts, c["centro"], float(c["raio"])) if not de_pe.is_empty() else 0
+	var cc: Vector3 = c["centro"]
+	var id := -1
+	if ninhos:
+		if kn < 0 or ninhos.morto(kn):
+			kn = ninho_perto(cc)
+		if kn >= 0:
+			id = _soltar_do_ninho(kn, parte, campo)
+	if id < 0:
+		# sem ninhos (as cenas de teste): uma frente a 70 m do alvo, de lado para o módulo
+		var u := Vector3(cc.x - centro.x, 0.0, cc.z - centro.z).normalized()
+		var onde := cc + Vector3(-u.z, 0.0, u.x) * 70.0
+		id = sim.nova_onda(onde, campo)
+		for esp in parte.size():
+			if int(parte[esp]) > 0:
+				sim.soltar_frente(int(parte[esp]), onde, u, 20.0, 10.0, esp)
+	var nome := nome_caca(c)
+	_soltas.append([id, atan2(cc.z - centro.z, cc.x - centro.x), 0, nome])
+	if campo > 0:
+		_cacas.append({"campo": campo, "predios": de_pe, "alvo": nome, "onda": id})
+	caca_mudou.emit(0, nome)
+
+
+## Um alvo dos caçadores caiu: o campo deles fica com os que sobraram. Sem nenhum, o C++ manda a onda para a base.
+func _cuidar_cacas() -> void:
+	for h: Dictionary in _cacas:
+		if int(h["campo"]) <= 0:
+			continue
+		var antes: Array = h["predios"]
+		var de_pe: Array[Predio] = []
+		var pts := PackedVector3Array()
+		for p in antes:
+			if is_instance_valid(p) and not (p as Predio).caido:
+				de_pe.append(p)
+				pts.append((p as Predio).centro())
+		if de_pe.size() == antes.size():
+			continue
+		h["predios"] = de_pe
+		sim.definir_campo(int(h["campo"]), pts)
+		if de_pe.is_empty():
+			h["campo"] = 0
+			caca_mudou.emit(3, String(h["alvo"]))
+
+
+## Os prédios que os caçadores desta horda ainda caçam (para a bússola).
+func cacados() -> Array[Predio]:
+	var r: Array[Predio] = []
+	for h: Dictionary in _cacas:
+		if int(h["campo"]) > 0:
+			for p in h["predios"]:
+				if is_instance_valid(p):
+					r.append(p)
+	return r
+
+
+## O ninho vivo mais perto do ponto `p` (em linha reta), ou -1.
+func ninho_perto(p: Vector3) -> int:
+	if ninhos == null:
+		return -1
+	var melhor := -1
+	var dmin := INF
+	for k in ninhos.vivos():
+		var q := ninhos.pos(k)
+		var d := Vector2(q.x - p.x, q.z - p.z).length()
+		if d < dmin:
+			dmin = d
+			melhor = k
+	return melhor
 
 
 ## Uma onda saindo das bocas do ninho `k`, aos poucos: a onda toda leva uns `SAIDA_TEMPO` segundos para sair, com
 ## as bocas repartindo os insetos (doc §37).
-func _soltar_do_ninho(k: int, parte: Array) -> int:
-	var id: int = sim.nova_onda(ninhos.pos(k))
+func _soltar_do_ninho(k: int, parte: Array, campo := 0) -> int:
+	var id: int = sim.nova_onda(ninhos.pos(k), campo)
 	var bs := ninhos.bocas(k)
 	var total := 0
 	for q in parte:
@@ -338,6 +489,9 @@ func _soltar_do_ninho(k: int, parte: Array) -> int:
 
 
 func _fim_da_horda() -> void:
+	_cacas.clear()
+	if sim:
+		sim.apagar_campos()
 	ganhar_dados(Num.DADOS_HORDA + Num.DADOS_HORDA_CICLO * ciclo, "a horda %d vencida" % (ciclo + 1))
 	ciclo += 1
 	comecar_calma()

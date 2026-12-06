@@ -30,6 +30,8 @@ extends CenaRobo
 ##   godot --path . -- --foto-tropa               os cinco robôs da tropa em fila e de perto (`FotoTropa`): tropa_*.png
 ##   godot --headless --path . -- --teste-posto   os anéis e o posto avançado (doc §72, `TestePosto`): "POSTO OK"
 ##   godot --path . -- --foto-posto               o posto de perto, os coletores nele e a visão do drone: posto_*.png
+##   godot --headless --path . -- --teste-caca    os caçadores atrás do posto (doc §73, `TesteCaca`): "CACA OK"
+##   godot --path . -- --foto-caca                os caçadores esperando e atacando o posto, e a tela: caca_*.png
 ##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
 ## para ela (`teste.tscn`).
@@ -93,8 +95,8 @@ func _ready() -> void:
 		if a in PARA_TESTE or a.begins_with("--horda="):
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
-	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args
+	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -175,6 +177,7 @@ func _ready() -> void:
 	partida.transmitiu.connect(_ao_transmitir)
 	partida.estagio_subiu.connect(_ao_subir_estagio)
 	partida.onda_mudou.connect(_ao_mudar_onda)
+	partida.caca_mudou.connect(_ao_mudar_caca)
 	ninhos.caiu.connect(_ao_cair_ninho)
 	ninhos.voltou.connect(func(k: int) -> void:
 		hud_jogo.noticia("um ninho cresceu de novo", "ao %s da base" % partida.nome_lado(partida.angulo_ninho(k))))
@@ -264,6 +267,14 @@ func _ready() -> void:
 		var fpo := TestePosto.new()
 		add_child(fpo)
 		fpo.fotografar(self)
+	elif "--teste-caca" in args:
+		var tc := TesteCaca.new()
+		add_child(tc)
+		tc.rodar(self)
+	elif "--foto-caca" in args:
+		var fc := TesteCaca.new()
+		add_child(fc)
+		fc.fotografar(self)
 	elif "--teste-etapa2" in args:
 		var t2 := TesteEtapa2.new()
 		add_child(t2)
@@ -553,10 +564,11 @@ func _ao_mudar(fase: int) -> void:
 			pergunta_conserto = 0.0
 			tropa.mutirao = false  # na sirene, os reparadores voltam aos postos
 			_tocar_sirene()
+			var cacam := "" if partida.caca.is_empty() else "; caçadores vão atrás %s" % Partida.com_de(partida.nome_caca(partida.caca))
 			if partida.ninho >= 0:
-				hud.avisar("SIRENE", "a horda sai do ninho do %s" % partida.nome_lado())
+				hud.avisar("SIRENE", "a horda sai do ninho do %s%s" % [partida.nome_lado(), cacam])
 			else:
-				hud.avisar("SIRENE", "a horda vem do %s" % partida.nome_lado())
+				hud.avisar("SIRENE", "a horda vem do %s%s" % [partida.nome_lado(), cacam])
 			if base.recolher_na_sirene:
 				for c in base.coletores_fora():
 					c.recolher()
@@ -571,6 +583,19 @@ func _ao_mudar_onda(_qual: int, estado: int, de_onde: String) -> void:
 		hud.avisar("A HORDA PAROU", "esperam ao %s, fora do alcance das torres" % de_onde)
 	elif estado == 2:
 		hud.avisar("INVESTEM", "a horda do %s vem para a base" % de_onde)
+
+
+## Os caçadores (doc §73): saíram, pararam perto do alvo, investem, ou derrubaram o alvo e vêm para a base.
+func _ao_mudar_caca(estado: int, alvo: String) -> void:
+	match estado:
+		0:
+			hud.avisar("CAÇADORES", "uma parte da horda vai atrás %s" % Partida.com_de(alvo))
+		1:
+			hud.avisar("OS CAÇADORES PARARAM", "esperam perto %s, fora do alcance das torres" % Partida.com_de(alvo))
+		2:
+			hud.avisar("CAÇADORES", "atacam %s" % alvo)
+		3:
+			hud.avisar("CAÇADORES", "derrubaram %s e vêm para a base" % alvo)
 
 
 ## Um ninho caiu (doc §37): a horda vem dos outros até ele crescer de novo.
