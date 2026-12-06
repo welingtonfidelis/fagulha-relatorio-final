@@ -5,8 +5,8 @@ shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, world_vertex_coords;
 
 uniform vec4 cor : source_color = vec4(0.42, 0.88, 1.0, 1.0);
-uniform float largura = 1.4; // m, de perto
-uniform float pixel = 0.0045; // a largura mínima, em fração da distância (uns 5 px numa tela de 1080)
+uniform float largura = 0.9; // m, de perto (era 1,4: doc §106)
+uniform float pixel = 0.003; // a largura mínima, em fração da distância (uns 3 px numa tela de 1080)
 uniform float intensidade = 1.0;
 instance uniform float forca = 1.0;
 instance uniform float altura = 120.0;

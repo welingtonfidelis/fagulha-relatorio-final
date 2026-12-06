@@ -72,6 +72,7 @@ func ler(de: Vector3) -> int:
 	var alcance := Montagem.escaner_alcance()
 	var rendeu := 0
 	var achou := jogo.planeta.perto(de, alcance, pesq.lugares)
+	jogo.planeta.realcar(de, alcance)
 	if not achou.is_empty() and jogo.hud_jogo:
 		var l: Dictionary = achou[0]
 		var d := roundi(Vector2((l["pos"] as Vector3).x - de.x, (l["pos"] as Vector3).z - de.z).length())

@@ -114,6 +114,7 @@ func rodar(jogo: Jogo) -> void:
 	await _ordens()
 	_renda()
 	_alertas()
+	_feixes()
 	await _energia()
 	await _conserto_drone()
 	await _drone_pousa()
@@ -415,6 +416,34 @@ func _municao() -> void:
 ## A lista de pouso: no começo a ordem é o drone; cada uma se marca pelo que há no jogo, fora de ordem também; a
 ## cumprida fica marcada um pouco antes da próxima; o save leva; o marco 1 acaba com ela; a pausa esconde e mostra.
 ## Os prédios daqui saem no fim (a energia começa do zero).
+## A G9 (doc §106): o feixe de um lugar não lido some de longe e volta por 20 s com o escâner.
+func _feixes() -> void:
+	var f := Node3D.new()
+	var faixa := MeshInstance3D.new()
+	faixa.name = "Faixa"
+	f.add_child(faixa)
+	var marca := MeshInstance3D.new()
+	marca.name = "Marca"
+	f.add_child(marca)
+	add_child(f)
+	LugaresVisual.acender(f, false, 80.0)
+	_ok(f.visible, "o feixe a 80 m apagou")
+	LugaresVisual.acender(f, false, 400.0)
+	_ok(not f.visible, "o feixe a 400 m ficou aceso")
+	LugaresVisual.acender(f, false, 400.0, true)
+	_ok(f.visible, "o feixe realçado pelo escâner a 400 m ficou apagado")
+	LugaresVisual.acender(f, true, 80.0, true)
+	_ok(not f.visible, "o feixe do lugar lido acendeu")
+	f.queue_free()
+	var pl := j.planeta
+	var l: Dictionary = pl.lugares[0]
+	pl.realcar(l["pos"], 5.0)
+	_ok(pl.realcado(l), "o escâner não realçou o lugar")
+	l["realce_ate"] = -1.0
+	_ok(not pl.realcado(l), "o realce não acabou")
+	print("  feixes: apagado a 400 m, aceso com o escâner, apagado no lugar lido")
+
+
 ## A G3 (doc §102): o módulo apanhando e a rede curta entram no trilho com o som; saem quando a causa acaba; o
 ## retrato não conta como estrago.
 func _alertas() -> void:
@@ -1096,7 +1125,7 @@ func _volta() -> void:
 	_ok(pt.fase == Partida.Fase.CALMA and pt.estagio == 2 and pt.pesquisa.marco_feito, "a volta perdeu o estágio 2")
 	_ok(Montagem.nivel("chassi") == chassi and is_equal_approx(Montagem.vida_max(), float(Num.CHASSI_VIDA[chassi])), "a volta não devolveu o chassi do começo da calma (%d, era %d)" % [Montagem.nivel("chassi"), chassi])
 	_ok(not Arsenal.fabricados.has("duplo") and Arsenal.morteiros == morteiros and Arsenal.roda == roda, "a volta não devolveu o arsenal (morteiros %d, era %d; roda %s)" % [Arsenal.morteiros, morteiros, Arsenal.roda])
-	_ok(not pt.pesquisa.lugares.has(5) and (j.planeta.lugares[5]["farol"] as Node3D).visible, "a volta não devolveu os lugares lidos")
+	_ok(not pt.pesquisa.lugares.has(5) and not bool(j.planeta.lugares[5]["lido"]), "a volta não devolveu os lugares lidos")
 	_ok(pt.pesquisa.abertos.size() == abertos, "a volta mudou os projetos abertos")
 	_ok(b.predios.size() == predios, "a volta refez %d prédios, eram %d" % [b.predios.size(), predios])
 	var cil := b.prontos("cilindro")

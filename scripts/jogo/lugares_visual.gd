@@ -15,6 +15,11 @@ const CENAS := {
 const AZUL := Color(0.42, 0.88, 1.0)
 const SOME_PERTO := Vector2(18.0, 32.0)  # a faixa some com o robô a menos de 18 m (inteira a mais de 32 m)
 const MARCA_PERTO := Vector2(6.0, 16.0)  # a marca só fica fraca bem em cima
+## O feixe de longe (doc §106, a G9): inteiro até 120 m, enfraquecendo até 300 m e apagado depois (a não ser nos
+## 20 s depois de um escâner que chegou nele). Antes ele se via do mapa todo e os feixes enchiam o céu.
+const FEIXE_LONGE := Vector3(120.0, 300.0, 330.0)  # começa a enfraquecer, o mais fraco, apagado
+const FEIXE_FRACO := 0.35  # a força em 300 m
+const REALCE := 20.0  # s de feixe depois do escâner
 
 static var _mats := {}
 static var _sh_lugar: Shader
@@ -218,12 +223,17 @@ static func _faixa() -> ArrayMesh:
 	return _malha_faixa
 
 
-## Acende o farol pela distância do robô (0 a faixa toda apagada, perto; 1 inteira) e apaga o do lugar lido.
-static func acender(f: Node3D, lido: bool, d: float) -> void:
-	f.visible = not lido
-	if lido:
+## Acende o farol pela distância do robô (0 a faixa toda apagada, perto; 1 inteira) e apaga o do lugar lido. De
+## longe ele enfraquece e apaga (doc §106); `realce` (o escâner chegou nele há pouco) o acende de qualquer distância.
+static func acender(f: Node3D, lido: bool, d: float, realce := false) -> void:
+	var longe := 1.0 - (1.0 - FEIXE_FRACO) * smoothstep(FEIXE_LONGE.x, FEIXE_LONGE.y, d)
+	longe *= 1.0 - smoothstep(FEIXE_LONGE.y, FEIXE_LONGE.z, d)
+	if realce:
+		longe = maxf(longe, 0.9)
+	f.visible = not lido and longe > 0.01
+	if not f.visible:
 		return
 	var faixa := f.get_node("Faixa") as GeometryInstance3D
 	var marca := f.get_node("Marca") as GeometryInstance3D
-	faixa.set_instance_shader_parameter("forca", smoothstep(SOME_PERTO.x, SOME_PERTO.y, d))
-	marca.set_instance_shader_parameter("forca", lerpf(0.25, 1.0, smoothstep(MARCA_PERTO.x, MARCA_PERTO.y, d)))
+	faixa.set_instance_shader_parameter("forca", smoothstep(SOME_PERTO.x, SOME_PERTO.y, d) * longe)
+	marca.set_instance_shader_parameter("forca", lerpf(0.25, 1.0, smoothstep(MARCA_PERTO.x, MARCA_PERTO.y, d)) * longe)

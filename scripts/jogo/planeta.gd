@@ -14,6 +14,7 @@ var lugares: Array[Dictionary] = []  # {id, pos, tipo, dados, nome, visual, faro
 var funcao_altura := Callable()
 var robo: Node3D  # de onde se mede a distância dos faróis
 var _farois_t := 0.0
+var _t := 0.0  # s de jogo (o realce do escâner, doc §106)
 
 
 func altura(x: float, z: float) -> float:
@@ -67,18 +68,33 @@ func atualizar(lidos: Array[int]) -> void:
 
 
 func _process(delta: float) -> void:
+	_t += delta
 	_farois_t -= delta
 	if _farois_t <= 0.0:
 		_farois_t = 0.2
 		_acender()
 
 
-## O farol de cada lugar (doc §51): aceso enquanto não lido, de qualquer distância; perto do robô a faixa some.
+## O farol de cada lugar (doc §51): aceso enquanto não lido; perto do robô a faixa some e, desde a §106, de longe
+## também, a não ser nos 20 s depois de o escâner chegar nele.
 func _acender() -> void:
 	var de := robo.global_position if robo else Vector3.ZERO
 	for l in lugares:
 		var p: Vector3 = l["pos"]
-		LugaresVisual.acender(l["farol"], bool(l["lido"]), Vector2(p.x - de.x, p.z - de.z).length())
+		LugaresVisual.acender(l["farol"], bool(l["lido"]), Vector2(p.x - de.x, p.z - de.z).length(), realcado(l))
+
+
+## O escâner chegou nos lugares a até `raio` de `de` (doc §106): os feixes deles se acendem de qualquer distância
+## por `LugaresVisual.REALCE` s.
+func realcar(de: Vector3, raio: float) -> void:
+	for l in lugares:
+		if Vector2(l["pos"].x - de.x, l["pos"].z - de.z).length() <= raio:
+			l["realce_ate"] = _t + LugaresVisual.REALCE
+	_acender()
+
+
+func realcado(l: Dictionary) -> bool:
+	return float(l.get("realce_ate", -1.0)) > _t
 
 
 ## A altura do modelo acima do chão (a marca do farol flutua em cima dele).

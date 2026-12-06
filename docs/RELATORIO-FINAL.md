@@ -126,6 +126,7 @@ pede resposta está na §24.
 103. A G4: o calor em arco e a munição em marquinhas
 104. A G5: o quadro da máquina pilotada
 105. A G7: a tela da antena no molde da Fábrica
+106. A G9: os feixes azuis dos lugares só de perto ou com o escâner
 
 ---
 
@@ -7399,3 +7400,22 @@ os projetos em cartas com miniatura, custo e o que abrem, em 4 colunas por tema.
 - **A foto `etapa2_antena`:** o marco 1 com as réguas, o relatório 3 transmitindo e as quatro colunas. Na primeira
   foto os nomes de duas linhas ("Gerador geotérmico", "Morteiro de ombro") cortavam o custo: a carta passou de 58
   para 68 px.
+
+## 106. A G9: os feixes azuis dos lugares só de perto ou com o escâner (2026-12-06)
+
+O plano: "A §35 já pedia que o brilho só aparecesse de perto. Nas fotos, vários feixes ainda enchem o céu. O feixe
+fica só perto ou depois do escâner, mais fino e apagando com a distância."
+
+- **O feixe de longe** (`LugaresVisual.acender`): inteiro até 120 m do robô, enfraquecendo até 35% em 300 m e
+  apagado em 330 m (`FEIXE_LONGE`, `FEIXE_FRACO`). A faixa que some bem de perto (§51) segue igual. Antes, todos os
+  lugares não lidos acendiam do mapa inteiro.
+- **O escâner acende de novo:** a onda que chega num lugar acende o feixe dele por 20 s de qualquer distância
+  (`Planeta.realcar`, `realcado`, `LugaresVisual.REALCE`), para o jogador ver para onde ir. A bússola segue
+  mostrando os lugares como antes (200 m, ou todos com os sensores 2).
+- **Mais fino:** 0,9 m de perto (era 1,4) e no mínimo uns 3 px de longe (eram 5) (`farol_lugar.gdshader`).
+
+### 106.1 Os testes
+
+- **O `--teste-etapa2`:** a 80 m o feixe aceso, a 400 m apagado, a 400 m com o escâner aceso, o do lugar lido
+  apagado; o realce vale e acaba. O teste da volta ao ponto da calma passou a conferir o lugar não lido (antes
+  conferia o feixe aceso, que de longe agora apaga).

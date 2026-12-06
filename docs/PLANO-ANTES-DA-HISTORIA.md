@@ -267,6 +267,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **G9. Os feixes azuis dos lugares.** Avaliação 4.4. Média, P.
   - A §35 já pedia que o brilho só aparecesse de perto. Nas fotos, vários feixes ainda enchem o céu. O feixe fica
     só para lugar não estudado, a até 300 m ou por 20 s depois do escâner, mais fino e apagando com a distância.
+  - **Feito (relatório §106):** inteiro até 120 m, enfraquecendo até 300 m e apagado em 330 m; o escâner acende
+    os lugares que a onda pegou por 20 s; 0,9 m de largura (era 1,4).
 - **G10. Miúdos de tela.** Avaliação 1.5, 1.6 e 2.6. Baixa, P.
   - Uma faixa escura atrás do título do drone, que hoje cruza as barras de vida.
   - ~~Um fundo escuro no texto dos biomas, na escolha do planeta.~~ Saiu com a C9 (§93): não há mais a escolha.
