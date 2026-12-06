@@ -296,7 +296,7 @@ func _pausa_util(jogo: Jogo) -> void:
 	var obj := pz.objetivo()
 	_ok(obj.size() >= 5 and obj[0].begins_with("Calma: a horda 1 chega em"), "a pausa não disse a fase: %s" % [obj])
 	_ok(obj[1].begins_with("Próximo marco (1 de %d)" % Num.MARCOS.size()), "a pausa não disse o próximo marco: %s" % [obj])
-	_ok(obj.has("· espécies lidas pelo escâner: 0 de %d" % int(Num.MARCOS[0]["especies"])), "a pausa não disse o que falta do marco: %s" % [obj])
+	_ok(obj.has("· espécies catalogadas: 0 de %d" % int(Num.MARCOS[0]["especies"])), "a pausa não disse o que falta do marco: %s" % [obj])
 	_ok(not obj.has("Tudo pronto: mande o marco pela antena."), "a pausa disse que o marco está pronto sem estar")
 	var linhas := pz.botoes_agora()
 	var juntas := "".join(linhas)

@@ -1033,9 +1033,6 @@ func _contar_hordas() -> void:
 func _convites() -> void:
 	var j := jogo as Jogo
 	var y := size.y * 0.74
-	if j.escaner and j.escaner.t > 0.0:
-		_texto(Vector2(size.x * 0.5, y), "escaneando…", 18, AZUL, true)
-		return
 	if j.estudo and j.estudo.ativo():
 		_estudando(j.estudo, y)
 		return

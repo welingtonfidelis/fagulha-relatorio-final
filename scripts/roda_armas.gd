@@ -101,7 +101,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if armadura == null:
 		return
-	var pode := not get_tree().paused and not armadura.em_pane and not armadura.travado and not armadura.escaneando
+	var pode := not get_tree().paused and not armadura.em_pane and not armadura.travado
 	# um toque no L1 passa para a próxima arma (uma faixa discreta mostra qual, por 2 s); segurando além
 	# de SEGURAR, abre a roda. O toque não exige apontar nada: serve para os pequenos.
 	var apertado := Input.is_action_pressed("roda")

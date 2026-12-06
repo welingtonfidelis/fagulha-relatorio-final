@@ -1255,10 +1255,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("agir") and not drone.ativa and not morto and not estudo.ativo() and estudo.comecar():
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("scanner") and not drone.ativa and not morto and not pilotando() and not estudo.ativo():
-		escaner.comecar()
-		get_viewport().set_input_as_handled()
-		return
 	if event.is_action_pressed("agir") and perto_uso and not drone.ativa and not morto:
 		terminal.abrir(perto_uso)
 		get_viewport().set_input_as_handled()

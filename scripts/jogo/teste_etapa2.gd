@@ -3,7 +3,7 @@ extends Node
 ## A bateria da Etapa 2 (`--teste-etapa2`, sem janela). No jogo de verdade, com o tempo acelerado e a calma
 ## segurada, confere em ordem:
 ##   a rede de energia (o que rende e o que gasta, o poste que estende a rede, a torre fora dela parada);
-##   o escâner (um lugar do planeta e três espécies);
+##   os sensores e o estudo (um lugar do planeta e três espécies);
 ##   os relatórios na antena (pelo terminal), os créditos e os projetos (a pesquisa que tranca prédio);
 ##   o geotérmico na fissura;
 ##   o digestor (os coletores trazem carcaça e sai biomassa);
@@ -15,7 +15,7 @@ extends Node
 ##   o marco 1 (o estágio 2, com o couraçado e o cuspidor na horda);
 ##   a volta da derrota, com a montagem e o arsenal do começo da calma.
 ## No fim: "ETAPA2 OK" (código 0) ou a lista do que falhou (código 1).
-## `fotografar` (`--foto-etapa2`, com janela): a base nova na visão do drone, o escâner, a antena, o cilindro
+## `fotografar` (`--foto-etapa2`, com janela): a base nova na visão do drone, a antena, o cilindro
 ## por dentro, a Forja, o lança-chamas, o arco e o estágio 2 (tools/capturas/etapa2_*.png).
 
 const ACELERA := 4.0
@@ -419,7 +419,7 @@ func _municao() -> void:
 ## A lista de pouso: no começo a ordem é o drone; cada uma se marca pelo que há no jogo, fora de ordem também; a
 ## cumprida fica marcada um pouco antes da próxima; o save leva; o marco 1 acaba com ela; a pausa esconde e mostra.
 ## Os prédios daqui saem no fim (a energia começa do zero).
-## A G9 (doc §106): o feixe de um lugar não lido some de longe e volta por 20 s com o escâner.
+## A G9 (doc §106): o feixe de um lugar não lido some de longe e volta por 20 s quando os sensores chegam nele.
 func _feixes() -> void:
 	var f := Node3D.new()
 	var faixa := MeshInstance3D.new()
@@ -434,17 +434,17 @@ func _feixes() -> void:
 	LugaresVisual.acender(f, false, 400.0)
 	_ok(not f.visible, "o feixe a 400 m ficou aceso")
 	LugaresVisual.acender(f, false, 400.0, true)
-	_ok(f.visible, "o feixe realçado pelo escâner a 400 m ficou apagado")
+	_ok(f.visible, "o feixe realçado pelos sensores a 400 m ficou apagado")
 	LugaresVisual.acender(f, true, 80.0, true)
 	_ok(not f.visible, "o feixe do lugar lido acendeu")
 	f.queue_free()
 	var pl := j.planeta
 	var l: Dictionary = pl.lugares[0]
 	pl.realcar(l["pos"], 5.0)
-	_ok(pl.realcado(l), "o escâner não realçou o lugar")
+	_ok(pl.realcado(l), "os sensores não realçaram o lugar")
 	l["realce_ate"] = -1.0
 	_ok(not pl.realcado(l), "o realce não acabou")
-	print("  feixes: apagado a 400 m, aceso com o escâner, apagado no lugar lido")
+	print("  feixes: apagado a 400 m, aceso pelos sensores, apagado no lugar lido")
 
 
 ## A G8 (doc §108): o mapa guarda o que o robô viu, as últimas hordas e a marca; a tela abre pelo drone e marca o
@@ -731,7 +731,7 @@ func _reciclar() -> void:
 	print("  reciclagem: 2 painéis, um mordido, +%d de metal; o módulo fica" % esperado)
 
 
-# ---------------------------------------------------------------- o escâner
+# ---------------------------------------------------------------- os sensores e o estudo
 
 func _escaner() -> void:
 	var pt := j.partida
@@ -742,13 +742,14 @@ func _escaner() -> void:
 	perto.y = TerrenoTeste.altura(perto.x, perto.z) + 0.2
 	j.armadura.teleportar(perto, Armadura.Estado.CHAO)
 	await _segundos(0.5)
-	# a onda não lê mais o lugar (doc §51): só aponta
+	# os sensores não leem o lugar (doc §51): só apontam, sozinhos, sem botão (doc §133)
 	var dados0 := pt.dados
-	_ok(j.escaner.comecar(), "o escâner não começou")
-	_ok(j.armadura.escaneando, "o robô não parou para escanear")
-	await _segundos(Num.ESCANER_TEMPO + 0.4)
-	_ok(not j.armadura.escaneando, "o robô ficou preso escaneando")
-	_ok(not pt.pesquisa.lugares.has(0) and pt.dados == dados0, "a onda do escâner leu %s (agora é de perto)" % lugar["nome"])
+	var leituras0 := j.escaner.leituras
+	await _segundos(Escaner.INTERVALO + 0.3)
+	_ok(j.escaner.leituras > leituras0, "os sensores não leram sozinhos")
+	_ok(j.planeta.realcado(lugar), "os sensores não acenderam o feixe de %s" % lugar["nome"])
+	_ok(not pt.pesquisa.lugares.has(0) and pt.dados == dados0, "os sensores leram %s (é de perto)" % lugar["nome"])
+	_ok(not InputMap.has_action("scanner"), "o botão do escâner antigo continua no mapa de entradas")
 	# o estudo: perto, ele convida; mexendo, perde
 	await _segundos(0.3)
 	_ok(j.estudo.perto.get("id", -1) == 0, "a %.1f m, o estudo não convidou para %s" % [j.estudo.distancia(lugar, j.armadura.global_position), lugar["nome"]])
@@ -773,7 +774,7 @@ func _escaner() -> void:
 	for g in (lugar["visual"] as Node3D).find_children("*", "GeometryInstance3D", true, false):
 		if (g as GeometryInstance3D).material_overlay != null:
 			com_grade += 1
-	_ok(com_grade == 0, "a grade do escâner ficou em %d malhas" % com_grade)
+	_ok(com_grade == 0, "a grade do estudo ficou em %d malhas" % com_grade)
 	var lugar_dados := pt.dados - dados0
 	dados0 = pt.dados
 	await _segundos(0.3)
@@ -781,11 +782,9 @@ func _escaner() -> void:
 	_ok(pt.dados == dados0, "o lugar lido rendeu de novo")
 	for esp in 3:
 		sim.soltar(3, perto + Vector3(10, 0, 4 * (esp - 1)), 1.5, esp)
-	await _segundos(0.3)
 	dados0 = pt.dados
-	j.escaner.comecar()
-	await _segundos(Num.ESCANER_TEMPO + 0.4)
-	_ok(pt.pesquisa.especies.size() == 3, "o escâner leu %d espécies, eram 3" % pt.pesquisa.especies.size())
+	await _segundos(Escaner.INTERVALO + 0.4)
+	_ok(pt.pesquisa.especies.size() == 3, "os sensores leram %d espécies, eram 3" % pt.pesquisa.especies.size())
 	_ok(pt.dados - dados0 == 3 * Num.DADOS_ESPECIE, "as três espécies renderam %d dados, deviam render %d" % [pt.dados - dados0, 3 * Num.DADOS_ESPECIE])
 	sim.limpar()
 	print("  estudo: %s rendeu %d dados em %.1f s (um perdido ao mexer); as três espécies, %d" % [lugar["nome"], lugar_dados, demora, pt.dados - dados0])
@@ -1359,21 +1358,6 @@ func fotografar(jogo: Jogo) -> void:
 	j.drone.mapa.fechar()
 	j.drone.fechar()
 	Engine.time_scale = 1.0
-
-	# o escâner perto da sonda antiga, com o farol
-	var lugar: Dictionary = j.planeta.lugares[0]
-	var perto: Vector3 = (lugar["pos"] as Vector3) + Vector3(9, 0, 5)
-	perto.y = TerrenoTeste.altura(perto.x, perto.z) + 0.2
-	j.armadura.teleportar(perto, Armadura.Estado.CHAO)
-	var para: Vector3 = (lugar["pos"] as Vector3) - perto
-	j.camera.yaw = atan2(-para.x, -para.z) + 0.35
-	j.camera.pitch = -0.1
-	for i in 40:
-		await get_tree().process_frame
-	j.escaner.comecar()
-	await _segundos(0.55)
-	await j.foto("etapa2_escaner")
-	await _segundos(1.2)
 
 	# a antena: o terminal com os relatórios e os projetos, transmitindo
 	pt.pesquisa.abertos.clear()

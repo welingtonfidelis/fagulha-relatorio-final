@@ -97,12 +97,11 @@ static func configurar() -> void:
 	_botao("ordem_seguir", JOY_BUTTON_DPAD_UP)
 	_tecla("ordem_segurar", [KEY_B])
 	_botao("ordem_segurar", JOY_BUTTON_DPAD_LEFT)
-	# Entrar na oficina da base e acordar robôs: triângulo no chão / E. Scanner (melhoria): seta para a direita / T.
+	# Entrar na oficina da base e acordar robôs: triângulo no chão / E. O escâner da seta para a direita / T saiu
+	# (relatório §133): os sensores leem sozinhos.
 	_tecla("agir", [KEY_E])
 	_botao("agir", JOY_BUTTON_Y)  # triângulo no chão (no ar o triângulo é o mergulho com impacto)
-	_tecla("scanner", [KEY_T])
-	_botao("scanner", JOY_BUTTON_DPAD_RIGHT)
-	# O caderno (mapa, memórias e o que o scanner leu) tem botão próprio, fora da pausa (pedido do usuário,
+	# O caderno (mapa, memórias e o que os sensores leram) tem botão próprio, fora da pausa (pedido do usuário,
 	# 2026-11-20): o Create (Select) / M, e também o clique no touchpad. No PC, com o Steam Input ligado, a Steam
 	# troca o DualSense por um controle de Xbox sem touchpad (a metade direita do touch vira Start e abria a
 	# pausa); por isso o Create, que lá vira Select (2026-11-21, pedido do usuário).

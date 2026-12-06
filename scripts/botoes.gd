@@ -27,7 +27,6 @@ const ACOES := {
 	"ordem_seguir": [["cima"], ["k_z"]],
 	"ordem_segurar": [["esq"], ["k_b"]],
 	"agir": [["tri"], ["k_e"]],
-	"scanner": [["dir"], ["k_t"]],
 	"menu": [["options"], ["k_esc"]],
 	"caderno": [["create"], ["k_m"]],
 	"drone": [["create"], ["k_m"]],

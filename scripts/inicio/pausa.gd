@@ -11,7 +11,7 @@ extends CanvasLayer
 const BOTOES_ROBO := [
 	"{mover} andar", "{olhar} câmera", "{correr} correr", "{pular} pular e decolar", "{pairar} pairar",
 	"{golpe} mergulho (no ar)", "{mirar} mirar", "{atirar} atirar", "{roda} trocar de arma (segure: a roda)",
-	"{granada} granada", "{espada} espada", "{soltar} esquiva", "{agir} entrar, usar e estudar", "{scanner} escâner",
+	"{granada} granada", "{espada} espada", "{soltar} esquiva", "{agir} entrar, usar e estudar",
 	"{marcar} marcar um ponto", "{ordem_seguir} tropa: siga", "{ordem_segurar} tropa: segure aqui",
 	"{drone} visão do drone (construir)", "{menu} pausa",
 ]
@@ -150,7 +150,7 @@ func objetivo() -> Array[String]:
 		r.append("✓ transmitindo o marco pela antena (%d%%)" % roundi(pq.transmissao * 100.0))
 		return r
 	var pronto := true
-	for par in [[pq.especies.size(), int(m["especies"]), "espécies lidas pelo escâner"],
+	for par in [[pq.especies.size(), int(m["especies"]), "espécies catalogadas"],
 			[pq.enviados, int(m["relatorios"]), "relatórios enviados pela antena"],
 			[p.dados, int(m["dados"]), "dados guardados"]]:
 		var ok: bool = int(par[0]) >= int(par[1])

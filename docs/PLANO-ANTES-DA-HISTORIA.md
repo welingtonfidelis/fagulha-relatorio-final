@@ -317,6 +317,9 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     poeira do túnel.
 - **H8. O robô sentado dentro da máquina,** que segue escondido. Pendência §50.5 e §66.11. Baixa, M.
   - **Espera a H9** (relatório §112): o robô entra na mesma folha da H9.
+  - **Pode sair** (2026-12-06, relatório §53.4): a ideia dele da mente transferida (o robô hiberna onde está e
+    controla a máquina de longe; se a máquina cai, ele acorda onde estava) tira o robô de dentro das máquinas, e com
+    ele a H8.
 
 ### Bloco I: o som
 
@@ -489,6 +492,8 @@ final, prioridade nas tarefas que voce pode fazer sem mim."
   - **A folha (relatório §130):** `tools/capturas/rascunho2d_tropa.png`, com os cinco da tropa e o robô em três
     caminhos: endurecer o que existe (T1), andarilhos industriais de duas patas (T2, umas 8 peças) e a infantaria da
     colônia (T3, umas 12 peças). Espera a escolha dele.
+  - **Espera o rascunho dele** (2026-12-06, relatório §53.4): "quando for reimaginar os robos aliados, tenho um
+    rascunho de sugestões pra te enviar". Antes de seguir da folha, pedir o rascunho.
 - **B6. Mais insetos, com medida.** Decisão dele. Alta, M.
   - Com o número da A2 e as carcaças da B1, subir os tetos e engrossar primeiro os pequenos (rastejador e saltador),
     que são baratos de desenhar. Medir de novo no PC a cada subida, com a meta de 60 fps e 30% de folga.

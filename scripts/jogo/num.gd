@@ -231,7 +231,6 @@ const DADOS_ESPECIE := 15  # a primeira leitura de cada espécie
 const DADOS_HORDA := 10  # cada horda vencida: 10 + 3 por ciclo
 const DADOS_HORDA_CICLO := 3
 const ESCANER_ALCANCE := [25.0, 40.0, 60.0, 90.0]  # pelo nível dos sensores
-const ESCANER_TEMPO := 1.2
 # o estudo de perto de um lugar (doc §51): △ / E a até ESTUDO_ALCANCE m da borda dele; leva ESTUDO_TEMPO s mais
 # ESTUDO_TEMPO_DADO por dado que ele rende (3,6 s num de 12, 6,5 s num de 70); andar mais que ESTUDO_FOLGA perde
 const ESTUDO_ALCANCE := 5.0
@@ -265,7 +264,7 @@ const PROJETOS := {
 	"motor": {"titulo": "Motor", "tipo": "linha", "texto": "arrancada, pulo e o planador"},
 	"dissipador": {"titulo": "Dissipador", "tipo": "linha", "texto": "voa mais tempo e esfria mais depressa"},
 	"encaixes": {"titulo": "Encaixes", "tipo": "linha", "texto": "mais armas na roda (de 2 até 6)"},
-	"sensores": {"titulo": "Sensores", "tipo": "linha", "texto": "o escâner alcança mais longe"},
+	"sensores": {"titulo": "Sensores", "tipo": "linha", "texto": "os sensores alcançam mais longe"},
 	"copia": {"titulo": "Cópia", "tipo": "linha", "texto": "o corpo novo sai mais barato e mais depressa"},
 	"lanca_chamas": {"titulo": "Lança-chamas", "tipo": "arma", "texto": "cone curto de fogo; esquenta rápido"},
 	"arco": {"titulo": "Arco elétrico", "tipo": "arma", "texto": "o raio pula de inseto em inseto, até 6"},
@@ -339,7 +338,7 @@ const LINHA_TEXTO := {
 	"motor": ["bocais largos: arrancada mais rápida", "molas: pula mais alto", "asas: no voo, segure para planar"],
 	"dissipador": ["radiador de aletas: voa mais tempo", "células: esfria mais depressa no chão", "radiador duplo: voa três vezes mais"],
 	"encaixes": ["3 armas na roda", "4 armas na roda", "6 armas na roda"],
-	"sensores": ["escâner até 40 m", "escâner até 60 m e todos os lugares na bússola", "escâner até 90 m e leitura fina (+25% de dados)"],
+	"sensores": ["sensores até 40 m", "sensores até 60 m e todos os lugares na bússola", "sensores até 90 m e leitura fina (+25% de dados)"],
 	"copia": ["corpo novo 20% mais barato, em 12 s", "corpo novo 40% mais barato, em 9 s", "corpo novo 60% mais barato, em 7 s"],
 }
 

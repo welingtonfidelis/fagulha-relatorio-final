@@ -100,7 +100,6 @@ var erguendo := 0.0  # tempo que falta para acabar de levantar de sentado (o vis
 var _pulo_seg := -1.0  # há quanto tempo o pulo está segurado desde o aperto (-1: soltou)
 var _decola_y := 0.0  # de onde a decolagem começou
 var travado := false  # a oficina da base conduz o robô (não anda, não cai, não esquenta)
-var escaneando := false  # scanner aberto: primeira pessoa, sem tiro
 var estudo_alvo := Vector3.INF  # estudando um lugar (doc §51): o robô olha para ele e aponta o braço direito
 var _planar_seg := -1.0  # há quanto tempo o botão de planar está segurado (-1: não está)
 var _planar_botao := "voar"
@@ -758,7 +757,7 @@ func _passo_assento(delta: float) -> void:
 				_assento_t = 0.0
 		1:
 			var mov := Input.get_vector("esquerda", "direita", "frente", "tras")
-			var sai := mov.length() > 0.3 or em_pane or escaneando
+			var sai := mov.length() > 0.3 or em_pane
 			for acao: String in ["sentar", "pular", "soltar", "atirar", "mirar", "espada", "correr", "agir", "voar"]:
 				if InputMap.has_action(acao) and Input.is_action_just_pressed(acao) and _tempo_estado > 0.0 and _assento_t > 0.3:
 					sai = true
@@ -795,7 +794,7 @@ func _abaixar(delta: float, mov: Vector2, correr: bool, quieto: bool) -> void:
 		return
 	# sentar num móvel (sofá, poltrona, bancos da fogueira): perto dele, o triângulo (agir) senta; outro
 	# toque, andar ou qualquer ação levanta (2026-11-20, pedido do usuário; antes era a seta de apreciar a vista)
-	if not em_pane and not travado and not escaneando and not mirando_agora() and not contemplando:
+	if not em_pane and not travado and not mirando_agora() and not contemplando:
 		var lugar := [] if convite_outro else assento_perto()
 		if not lugar.is_empty():
 			convite_assento = "{agir}  sentar"
@@ -809,14 +808,14 @@ func _abaixar(delta: float, mov: Vector2, correr: bool, quieto: bool) -> void:
 		# no lugar do sentar: apreciar a vista. Um toque, parado, e a câmera sai de trás do robô para o jogador
 		# olhar a paisagem; outro toque, andar ou qualquer ação volta ao jogo
 		if contemplando:
-			var sai := mov.length() > 0.3 or em_pane or travado or escaneando
+			var sai := mov.length() > 0.3 or em_pane or travado
 			# o triângulo não sai: apreciando a vista ele tira foto (Album)
 			for acao: String in ["sentar", "pular", "soltar", "atirar", "mirar", "espada", "correr"]:
 				if InputMap.has_action(acao) and Input.is_action_just_pressed(acao):
 					sai = true
 			if sai:
 				contemplando = false
-		elif Input.is_action_just_pressed("sentar") and quieto and not em_pane and not travado and not escaneando and not mirando_agora():
+		elif Input.is_action_just_pressed("sentar") and quieto and not em_pane and not travado and not mirando_agora():
 			contemplando = true
 			vistas += 1
 		return

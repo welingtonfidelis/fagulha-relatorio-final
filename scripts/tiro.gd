@@ -765,7 +765,7 @@ func _missil(origem: Vector3, destino: Vector3, guia: Node3D, dano: float, area:
 ## No chão atira mirando ou não; no ar, só no voo parado (voando ou caindo, não).
 func _pode_atirar() -> bool:
 	var e := armadura.estado
-	if armadura.em_pane or armadura.travado or armadura.escaneando or armadura.superaquecido:
+	if armadura.em_pane or armadura.travado or armadura.superaquecido:
 		return false
 	return e == Armadura.Estado.CHAO or e == Armadura.Estado.PAIRAR
 
@@ -777,7 +777,7 @@ func _espada(delta: float) -> void:
 	_espada_espera = maxf(0.0, _espada_espera - delta)
 	if not Input.is_action_just_pressed("espada") or _espada_espera > 0.0 or RodaArmas.aberta:
 		return
-	if armadura.estado != Armadura.Estado.CHAO or armadura.em_pane or armadura.travado or armadura.escaneando or armadura.postura != 0:
+	if armadura.estado != Armadura.Estado.CHAO or armadura.em_pane or armadura.travado or armadura.postura != 0:
 		return
 	var e: Dictionary = Arsenal.espada()
 	_espada_espera = float(e["espera"])

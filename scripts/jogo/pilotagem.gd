@@ -321,7 +321,7 @@ func pode_entrar() -> bool:
 	if not pronta() or estado != Estado.FORA or destruido or jogo.morto or jogo.drone.ativa or jogo.terminal.aberto:
 		return false
 	var a := jogo.armadura
-	if a.estado != Armadura.Estado.CHAO or a.em_pane or a.travado or a.escaneando:
+	if a.estado != Armadura.Estado.CHAO or a.em_pane or a.travado:
 		return false
 	if veiculo and not veiculo.pousado():
 		return false

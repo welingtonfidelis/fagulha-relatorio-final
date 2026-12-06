@@ -153,6 +153,7 @@ pede resposta está na §24.
 130. A folha da H9: a tropa e o robô em três caminhos
 131. A folha da K1 e da K4: as silhuetas das espécies e as placas por estágio
 132. A folha da G6: a tela de construção do drone em três caminhos
+133. Os sensores sem botão: o escâner da seta para a direita saiu
 
 ---
 
@@ -3669,6 +3670,20 @@ Jogando a build da §51 de novo, ele pediu:
   misseis no robo mas ele nao aparece na roda de selecionar armas". É o item C8 do plano.
 - **O planeta volta a ser sorteado** (anotado junto, a pedido): "remover opcao de planeta/bioma pro jogador escolher
   e voltar pro aleatorio". A escolha veio na §40.2; o Novo jogo volta a sortear o planeta. É o item C9 do plano.
+- **A mente transferida para as máquinas** (anotado em 2026-12-06, depois da §132, a pedido, §133): "o robo não
+  entra nos veiculos (mechas e caça), ele transfere momentaneamente a mente dele, hiberna onde esta e passa a
+  controlar o veiculo. se o veiculo for destruído o robo reativa onde estava ao entrar. os veiculos precisam
+  conseguir escanear objetos como o robo. isso pode simplificar o proprio modelo dos mechas que nao precisam ter
+  onde o robo fica guardado nem controles extra de camera pq o robo esta la."
+  - O que muda: o robô fica parado no chão onde estava (hibernando, e os insetos podem pegá-lo?) e volta a ele
+    quando a máquina cai. Hoje ele some dentro da máquina e sai por perto quando ela cai.
+  - A H8 (o robô sentado na máquina) deixa de existir; as capotas, a cabine e a escada do andador, do leve e do
+    cerco podem sair dos modelos, e as câmeras das máquinas não precisam mais mostrar o robô dentro.
+  - As máquinas leem como o robô: os sensores da §133 já leem em volta da máquina pilotada; falta o estudo (△ perto
+    de um lugar) de dentro dela.
+  - Entra com a H9 ou logo depois, já que muda os modelos das máquinas.
+- **Os robôs aliados** (anotado junto, a pedido): "quando for reimaginar os robos aliados, tenho um rascunho de
+  sugestões pra te enviar". A H9 espera o rascunho dele antes de seguir da folha da §130.
 - O que já estava: o hangar, a sucata e o conserto do andador, o som do motor dele e a colisão das patas (§50.5).
   Feitos na §66.
 
@@ -8234,3 +8249,38 @@ ordens (tropa, consertar, reciclar, horda agora, coletores). No máximo seis por
 | Contra | a faixa come um quarto da tela de baixo | no mouse é mais lento; as ordens a dois passos | o mapa perde a faixa da direita |
 
 - **A Máquina** fica em produção até o prédio da K6 chegar; aí a compra vai para ele.
+
+## 133. Os sensores sem botão: o escâner da seta para a direita saiu (2026-12-06)
+
+O pedido dele: "remove o scanner antigo que é ativado com botao seta direita".
+
+O escâner era uma onda: na seta para a direita (ou T), o robô parava 1,2 s, a onda saía e, no fim, os lugares no
+alcance acendiam o feixe e as espécies no alcance entravam no catálogo. Desde a §51 a onda já não lia os lugares (o
+estudo de perto, no △, é que lê), mas as espécies só entravam por ela, e elas contam para os marcos.
+
+- **Saíram** a ação `scanner` (seta para a direita / T) dos controles e da tela de botões, a parada do robô
+  (`Armadura.escaneando` e as conferências dela no tiro, na roda de armas, na espera, no estudo e na pilotagem), a
+  onda e a barra "escaneando…" do HUD, a linha do controle na pausa e o `Num.ESCANER_TEMPO`.
+- **Ficaram os sensores, sozinhos** (`Escaner`, agora um `Node` sem botão): a cada 1 s, em volta do robô ou da
+  máquina pilotada, no alcance da linha "sensores" do cilindro (`Montagem.escaner_alcance`):
+  - os lugares no alcance acendem o feixe por 20 s (o realce da G9) e dão um aviso uma vez só por lugar ("um cristal
+    de veio a 40 m · chegue perto e estude: △");
+  - as espécies no alcance entram no catálogo (15 dados cada), com o aviso "corredor catalogado" e o som do escâner.
+- **Os textos** da ordem da nave, da dica da carcaça, da pausa ("espécies catalogadas"), da linha "sensores" do
+  cilindro e da melhoria falam dos sensores, sem botão.
+- **O que muda no jogo:** catalogar as espécies fica automático; o marco das espécies fica mais fácil. Se ficar fácil
+  demais, a saída é pedir o estudo também para as espécies (uma carcaça estudada de perto, por exemplo).
+- A máquina pilotada já lê com os sensores, que é parte da ideia da mente transferida (anotada na §53.4).
+
+As anotações dele do mesmo pedido entraram na §53.4: a mente transferida para as máquinas e o rascunho dele dos robôs
+aliados, que a H9 espera.
+
+### 133.1 O teste
+
+O `--teste-etapa2` não aperta mais botão: com o robô parado perto do lugar, confere que os sensores leram sozinhos,
+que o feixe do lugar acendeu e que o lugar não rendeu dados (é o estudo que lê); confere que a ação `scanner` não
+existe mais; e solta três espécies perto e espera uma leitura, que cataloga as três (45 dados). A foto
+`etapa2_escaner` saiu do `--foto-etapa2`.
+
+No Mac: ETAPA2 OK, JOGO OK, INICIO OK, TROPA OK, ESTAGIO3 OK, ESTAGIO4 OK, ANDADOR OK, CACA OK e ROBO OK, sem erro de
+script.

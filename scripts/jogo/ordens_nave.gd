@@ -12,7 +12,7 @@ const ORDENS := [
 	["Ligue um painel solar e um poste", "o painel dá energia; o poste leva a rede até os prédios"],
 	["Erga uma torre e muros", "do lado da porta do módulo, o %s: a primeira horda vem de lá"],
 	["Mande o primeiro relatório", "construa a antena; perto dela, {agir} e escolha o relatório"],
-	["Estude um lugar", "{scanner} o escâner aponta os lugares; perto de um, {agir} estuda"],
+	["Estude um lugar", "os sensores apontam os lugares no alcance; perto de um, {agir} estuda"],
 ]
 const MUROS := 4  # a ordem dos muros pede a torre e tantos muros (ou um portão)
 const MOSTRA_FEITA := 2.5  # s que a ordem cumprida fica marcada antes da próxima

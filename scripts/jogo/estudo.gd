@@ -7,8 +7,8 @@ extends Node3D
 ## (`Num.estudo_tempo`, mais nos lugares que rendem mais). Se o robô se mexer (andar, pular, voar, mirar, atirar),
 ## o estudo se perde e tem de começar de novo. No fim, os dados do lugar entram e o farol dele apaga.
 ##
-## Antes, a onda do escâner (seta para a direita / T) lia os lugares no alcance; agora ela só cataloga as espécies e
-## aponta os lugares que achou.
+## Antes, a onda do escâner (seta para a direita / T) lia os lugares no alcance. Desde a §133 não há mais onda nem
+## botão: os sensores (`Escaner`) catalogam as espécies e apontam os lugares sozinhos.
 
 const COR := Color(0.35, 0.85, 1.0)
 const PARAR := ["atirar", "mirar", "pular", "voar", "espada", "granada", "sentar"]
@@ -153,7 +153,7 @@ func pode() -> bool:
 	if jogo.drone.ativa or jogo.terminal.aberto or jogo.pilotando():
 		return false
 	var a := jogo.armadura
-	return a.estado == Armadura.Estado.CHAO and not a.em_pane and not a.travado and not a.escaneando
+	return a.estado == Armadura.Estado.CHAO and not a.em_pane and not a.travado
 
 
 func _process(delta: float) -> void:

@@ -84,7 +84,7 @@ func _acender() -> void:
 		LugaresVisual.acender(l["farol"], bool(l["lido"]), Vector2(p.x - de.x, p.z - de.z).length(), realcado(l))
 
 
-## O escâner chegou nos lugares a até `raio` de `de` (doc §106): os feixes deles se acendem de qualquer distância
+## Os sensores chegaram nos lugares a até `raio` de `de` (doc §106): os feixes deles se acendem de qualquer distância
 ## por `LugaresVisual.REALCE` s.
 func realcar(de: Vector3, raio: float) -> void:
 	for l in lugares:
