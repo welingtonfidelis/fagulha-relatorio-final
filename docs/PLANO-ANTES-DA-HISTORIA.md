@@ -336,6 +336,9 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **I4. A música em camadas.** Avaliação 8.1. Média, M.
   - A base da calma, a percussão que entra nos 45 s do aviso, uma camada pelo número de insetos perto e um acorde
     de alívio no rescaldo. Hoje são duas músicas.
+  - **Feito (relatório §118):** a calma e a percussão do aviso juntas, e a horda e a camada dela juntas (dois
+    `AudioStreamSynchronized` a 120 bpm); a percussão cresce nos 45 s do aviso, a camada sobe com os insetos a até
+    60 m, e o acorde de alívio em ré maior toca quando a horda acaba.
 
 ### Bloco J: o mundo
 

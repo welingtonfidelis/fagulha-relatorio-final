@@ -1,11 +1,25 @@
 class_name SonsJogo
 extends Node
-## O som do mundo em volta (doc §48): a música que troca da calma para a horda, o chiado do enxame perto de quem
-## ouve, o zumbido dos voadores e as mordidas. E os atalhos dos acertos (estáticos, para quem atira chamar):
-## a bala na carne e o inseto que morre. Os WAV são sintetizados por tools/sons_etapa4.py.
+## O som do mundo em volta (doc §48): a música, o chiado do enxame perto de quem ouve, o zumbido dos voadores e as
+## mordidas. E os atalhos dos acertos (estáticos, para quem atira chamar): a bala na carne e o inseto que morre.
+## Os WAV são sintetizados por tools/sons_etapa4.py e tools/sons_bloco_i.py.
+##
+## A música em camadas (doc §118, a I4), todas a 120 bpm: a calma e a percussão do aviso tocam juntas (64 s, um
+## AudioStreamSynchronized); a percussão entra quando a sirene toca e cresce até a horda. Na horda, a música dela e
+## a camada que sobe com os insetos perto (32 s, outro AudioStreamSynchronized), que entra no compasso da calma.
+## Quando a horda acaba, um acorde de alívio, e a calma volta do começo, devagar.
 
 const MUSICA_DB := -5.0  # a música por baixo dos tiros, da sirene e das transmissões; a -11 sumia junto do motor (doc §53)
-const TROCA := 4.0  # segundos para uma música dar lugar à outra
+const TROCA := 4.0  # segundos para a calma dar lugar à horda
+const VOLTA := 10.0  # segundos para a calma voltar depois da horda, por baixo do alívio
+const COMPASSO := 2.0  # 4 tempos a 120 bpm: a horda entra na mesma fase do compasso da calma
+const AVISO_DE := 0.3  # a percussão do aviso começa a 30% (-10 dB) e chega inteira no fim do aviso
+const AVISO_ENTRA := 4.0  # segundos para a percussão chegar ao nível dela (e sair)
+const AVISO_CALMA := 0.35  # quanto a calma baixa com a percussão inteira
+const CAMADA_RAIO := 60.0  # m em volta de quem ouve em que os insetos contam para a camada da horda
+const CAMADA_CHEIA := 70  # insetos nesse raio para a camada soar inteira
+const CAMADA_DB := 1.0
+const CAMADA_MUDA := 2.5  # segundos para a camada ir de muda a inteira
 const OUVE := 32.0  # raio (m) em que o enxame é ouvido
 const OLHA_A_CADA := 0.12  # segundos entre as olhadas no enxame (perto e posicao custam)
 const SILENCIO := -60.0
@@ -15,9 +29,19 @@ const MATRIZ_OUVE := 90.0
 var partida: Partida
 var enxame: EnxameNo
 
-var _calma: AudioStreamPlayer
-var _horda: AudioStreamPlayer
+var _calma: AudioStreamPlayer  # a calma e a percussão do aviso
+var _horda: AudioStreamPlayer  # a horda e a camada dos insetos perto
+var _calma_sync: AudioStreamSynchronized
+var _horda_sync: AudioStreamSynchronized
 var _mistura := 0.0  # 0 calma, 1 horda
+var _na_horda := false
+## Os níveis das camadas (0 a 1), e o máximo de cada um, para os testes.
+var aviso_nivel := 0.0
+var camada_nivel := 0.0
+var aviso_max := 0.0
+var camada_max := 0.0
+var alivios := 0  # quantas vezes o acorde de alívio tocou
+var perto_musica := 0  # os insetos a até CAMADA_RAIO de quem ouve, na última olhada
 var _chiado: AudioStreamPlayer3D
 var _zumbido: AudioStreamPlayer3D
 var _chiado_db := SILENCIO
@@ -40,18 +64,31 @@ static var _ultimo := {}  # grupo -> Time.get_ticks_msec() do último toque
 func montar(p: Partida, e: EnxameNo) -> void:
 	partida = p
 	enxame = e
-	_calma = _musica("musica_calma")
-	_horda = _musica("musica_horda")
+	_calma_sync = _camadas(["musica_calma", "musica_aviso"])
+	_horda_sync = _camadas(["musica_horda", "musica_horda_mais"])
+	_calma = _musica("Calma", _calma_sync)
+	_horda = _musica("Horda", _horda_sync)
 	_calma.volume_db = MUSICA_DB
 	_calma.play()
 	_chiado = _laco("enxame_loop")
 	_zumbido = _laco("zumbido_loop")
 
 
-func _musica(nome: String) -> AudioStreamPlayer:
+## Laços do mesmo tamanho (ou que dividem o maior) tocando juntos, amostra a amostra; a primeira inteira e as
+## outras mudas, até o jogo subir.
+func _camadas(nomes: Array) -> AudioStreamSynchronized:
+	var s := AudioStreamSynchronized.new()
+	s.stream_count = nomes.size()
+	for k in nomes.size():
+		s.set_sync_stream(k, Som.laco_stream(nomes[k]))
+		s.set_sync_stream_volume(k, 0.0 if k == 0 else SILENCIO)
+	return s
+
+
+func _musica(nome: String, s: AudioStream) -> AudioStreamPlayer:
 	var m := AudioStreamPlayer.new()
 	m.name = nome
-	m.stream = Som.laco_stream(nome)
+	m.stream = s
 	m.volume_db = SILENCIO
 	m.bus = Preferencias.bus("musica")
 	add_child(m)
@@ -118,21 +155,62 @@ func _passos_matriz(delta: float) -> void:
 			break
 
 
-## Na calma (e no fim) a calma; do aviso da horda até ela acabar, a da horda, que começa do início a cada vez.
+## Na calma (e no fim) a calma; no aviso, a percussão cresce por cima dela; na horda, a música da horda, com a
+## camada pelos insetos perto; quando a horda acaba, o alívio e a calma de volta (doc §118).
 func _tocar_musica(delta: float) -> void:
-	var quer := 1.0 if partida.fase == Partida.Fase.AVISO or partida.fase == Partida.Fase.HORDA else 0.0
-	if quer > 0.5 and _mistura <= 0.0:
-		_horda.play(0.0)
+	var horda := partida.fase == Partida.Fase.HORDA
+	if horda and not _na_horda:
+		_na_horda = true
 		hordas_tocadas += 1
-	if quer < 0.5 and _mistura >= 1.0:
-		_calma.play(0.0)
-	_mistura = move_toward(_mistura, quer, delta / TROCA)
+		if not _horda.playing:
+			# do começo da horda, na mesma fase do compasso em que a calma está: o tempo não tropeça na troca
+			var fase := fmod(_calma.get_playback_position(), COMPASSO) if _calma.playing else 0.0
+			_horda.play(fase)
+	elif not horda and _na_horda:
+		_na_horda = false
+		if partida.fase == Partida.Fase.CALMA:
+			_alivio()
+		if not _calma.playing:
+			_calma.play(0.0)
+	_mistura = move_toward(_mistura, 1.0 if horda else 0.0, delta / (TROCA if horda else VOLTA))
 	_calma.volume_db = MUSICA_DB + linear_to_db(maxf(1.0 - _mistura, 0.001))
 	_horda.volume_db = MUSICA_DB + 1.5 + linear_to_db(maxf(_mistura, 0.001))
 	if _mistura >= 1.0 and _calma.playing:
 		_calma.stop()
 	if _mistura <= 0.0 and _horda.playing:
 		_horda.stop()
+	# a percussão do aviso: entra com a sirene e cresce até a horda
+	var alvo := 0.0
+	if partida.fase == Partida.Fase.AVISO:
+		var feito := 1.0 - partida.tempo / maxf(partida.aviso_total(), 0.01)
+		alvo = lerpf(AVISO_DE, 1.0, clampf(feito, 0.0, 1.0))
+	aviso_nivel = move_toward(aviso_nivel, alvo, delta / AVISO_ENTRA)
+	aviso_max = maxf(aviso_max, aviso_nivel)
+	_calma_sync.set_sync_stream_volume(0, linear_to_db(1.0 - AVISO_CALMA * aviso_nivel))
+	_calma_sync.set_sync_stream_volume(1, _db(aviso_nivel))
+	# a camada da horda: sobe com os insetos perto de quem ouve
+	alvo = 0.0
+	if horda:
+		alvo = clampf(log(1.0 + float(perto_musica)) / log(1.0 + float(CAMADA_CHEIA)), 0.0, 1.0)
+	camada_nivel = move_toward(camada_nivel, alvo, delta / CAMADA_MUDA)
+	camada_max = maxf(camada_max, camada_nivel)
+	_horda_sync.set_sync_stream_volume(1, CAMADA_DB + _db(camada_nivel))
+
+
+static func _db(nivel: float) -> float:
+	return maxf(SILENCIO, linear_to_db(maxf(nivel, 0.0001)))
+
+
+## O acorde de alívio, quando a horda acaba e a calma começa (doc §118).
+func _alivio() -> void:
+	alivios += 1
+	var p := AudioStreamPlayer.new()
+	p.stream = Som.stream("musica_alivio")
+	p.volume_db = MUSICA_DB + 1.0
+	p.bus = Preferencias.bus("musica")
+	add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
 
 
 ## Quem está perto de quem ouve: os do chão fazem o chiado (no meio deles), os que voam o zumbido (no mais perto).
@@ -144,6 +222,7 @@ func _olhar_enxame() -> void:
 	var sim: Object = enxame.sim
 	var chao := ouvido
 	chao.y = float(sim.altura(ouvido.x, ouvido.z))
+	perto_musica = (sim.perto(chao, CAMADA_RAIO, CAMADA_CHEIA) as PackedInt32Array).size()
 	var ids: PackedInt32Array = sim.perto(chao, OUVE, 80)
 	var soma := Vector3.ZERO
 	var voa_perto := Vector3.INF

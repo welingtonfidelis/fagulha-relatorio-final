@@ -138,6 +138,7 @@ pede resposta está na §24.
 115. A I1: o som de cada planeta
 116. A I2: um som de aviso por espécie perigosa
 117. A I3: os sons da interface e dos marcos
+118. A I4: a música em camadas
 
 ---
 
@@ -7749,3 +7750,34 @@ O plano: "O clique, a carta negada, a vinheta do marco e do estágio, e o alarme
 `--teste-caca` confere que, com o posto e o extrator derrubados pelos caçadores, o alarme tocou, e não mais vezes que
 os prédios caídos ("tocou 1 vez para 2 caídos": os dois caíram a menos de 3 s um do outro). `--teste-jogo` faz a
 mesma conta quando algum prédio cai nos cinco ciclos. ETAPA2 OK, CACA OK e JOGO OK.
+
+## 118. A I4: a música em camadas (2026-12-06)
+
+O plano: "A base da calma, a percussão que entra nos 45 s do aviso, uma camada pelo número de insetos perto e um
+acorde de alívio no rescaldo. Hoje são duas músicas." (avaliação 8.1)
+
+- **As camadas** (`tools/sons_bloco_i.py`, a 120 bpm como a horda, para encaixar no tempo):
+  - `musica_aviso` (64 s, do tamanho da calma): um bumbo largo e um tambor grave no tempo 1, o tambor no "e" do 2 e
+    no 3, um rufo que sobe e um chiado crescendo no último compasso de cada frase (a calma troca de acorde a cada 4
+    compassos), o tique em semicolcheias e um pulso grave em colcheias na nota de baixo do acorde da calma.
+  - `musica_horda_mais` (32 s, do tamanho da horda): cordas em trêmolo nos acordes da horda (ré menor, si bemol, mi
+    bemol, dó), o bumbo no contratempo, tambores agudos rufando no fim de cada compasso e um prato a cada quatro.
+  - `musica_alivio` (9 s): um acorde de ré maior aberto (a terça maior que a calma em ré menor não tem), os sinos
+    subindo pelas notas dele e um grave que respira.
+- **Juntas, amostra a amostra:** a calma e a percussão tocam num `AudioStreamSynchronized`; a horda e a camada dela
+  em outro. O jogo só mexe no volume de cada camada.
+- **Na calma**, só a calma. **No aviso**, quando a sirene toca, a percussão entra em 4 s a 30% (-10 dB) e cresce
+  até inteira no fim dos 45 s; a calma baixa um pouco por baixo dela (até -3,7 dB).
+- **Na horda**, a música da horda entra em 4 s, do começo dela, mas na mesma fase do compasso em que a calma estava
+  (a troca não tropeça no tempo). A camada sobe com os insetos a até 60 m de quem ouve (o robô ou a máquina
+  pilotada): de muda sem nenhum a inteira com 70 ou mais, numa curva que sobe depressa nos primeiros (o
+  logaritmo), em 2,5 s.
+- **Quando a horda acaba**, o acorde de alívio toca, e a calma volta do começo em 10 s por baixo dele. Se a partida
+  acaba na horda, volta a calma, sem o alívio.
+
+### 118.1 O teste
+
+`--teste-jogo` segue os níveis das camadas nos cinco ciclos: "a percussão do aviso chegou a 100%, a camada da horda
+a 70%, 5 alívios" (o robô fica na base; a camada chega a 70% com uns 20 insetos a até 60 m). JOGO OK e ETAPA2 OK.
+Uma prova à parte confirmou que o `AudioStreamSynchronized` com os laços toca e anda na Godot 4.7 sem janela. A
+mistura e o volume de cada camada só ele pode julgar de ouvido: fica na lista do que jogar.

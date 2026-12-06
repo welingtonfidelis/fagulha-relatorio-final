@@ -203,6 +203,13 @@ func rodar(jogo: Jogo) -> void:
 	_ok(caps != null and caps.soltas >= _tiros_soma, "as torres não cuspiram uma cápsula por tiro")
 	_ok(caps != null and caps.tilins > 0, "nenhuma cápsula quicou no chão")
 	_ok(sj != null and sj.hordas_tocadas >= CICLOS, "a música da horda não entrou a cada horda")
+	# a música em camadas (doc §118, a I4)
+	if sj:
+		_ok(sj.aviso_max > 0.9, "a percussão do aviso não cresceu até a horda (%.2f)" % sj.aviso_max)
+		_ok(sj.camada_max > 0.2, "a camada da horda não subiu com os insetos perto (%.2f)" % sj.camada_max)
+		_ok(sj.alivios >= CICLOS - 1, "o acorde de alívio tocou %d vezes em %d hordas" % [sj.alivios, CICLOS])
+		print("  música em camadas: a percussão do aviso chegou a %.0f%%, a camada da horda a %.0f%%, %d alívios" % [
+			sj.aviso_max * 100.0, sj.camada_max * 100.0, sj.alivios])
 	var amb := j.ambiente
 	_ok(amb != null and amb.lugares.size() == Ambiente.LUGARES, "o som do planeta não montou")
 	_ok(amb_calma > Ambiente.PERTO_DB - 1.0, "na calma o som do planeta não tocou (%.1f dB)" % amb_calma)
