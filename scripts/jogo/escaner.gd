@@ -5,7 +5,7 @@ extends Node3D
 ## a primeira leitura de cada espécie de inseto que ela pegou (vivo ou carcaça, pelo `Enxame.especies_perto`) vira
 ## dados. Os lugares do `Planeta` ela só aponta: desde a §51 eles se estudam de perto, com o △ / E (`Estudo`).
 
-const NOMES_ESPECIE := ["corredor", "saltador", "zumbidor", "couraçado", "cuspidor", "rastejador", "ferrão"]
+const NOMES_ESPECIE := ["corredor", "saltador", "zumbidor", "couraçado", "cuspidor", "rastejador", "ferrão", "escavador", "vespa-bomba", "matriz"]
 
 var jogo: Jogo
 var t := 0.0  # o que falta da leitura em curso

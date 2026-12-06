@@ -30,8 +30,18 @@ const SAIDA_RITMO_MIN := 3.0  # insetos por segundo, no mínimo
 # A horda da §28: poucos e fortes. Dezenas no começo, algumas centenas no fim.
 const HORDA_INICIAL := 12
 const HORDA_CRESCE := 1.2  # por ciclo (§13)
-const TETOS := [150, 320]  # o teto da horda em cada estágio (§13)
-const ESTAGIO_SALTO := 1.3  # o estágio 2 multiplica a horda do ciclo
+const TETOS := [150, 320, 520]  # o teto da horda em cada estágio (§13; o 3 na §76)
+const ESTAGIO_SALTO := [1.0, 1.3, 1.6]  # cada estágio multiplica a horda do ciclo
+## O estágio 3 (doc §76). A matriz é a elite: cada uma conta como MATRIZ_VAGAS na conta da horda. Ela vem desde a
+## segunda horda do estágio, uma; da quinta em diante, duas.
+const MATRIZ_VAGAS := 10
+const ESCAVADOR_PARTE := 0.05  # desde a primeira horda do estágio 3, crescendo
+const ESCAVADOR_MAX := 0.10
+const BOMBARDEIRO_PARTE := 0.04
+const BOMBARDEIRO_MAX := 0.10
+## O túnel (doc §76): o monte estufa no chão tanto antes de o primeiro escavador sair (o aviso de todos). O sensor
+## sísmico ouve desde que ele cava, a até SENSOR_ALCANCE da saída.
+const TUNEL_AVISO := 6.0
 const ONDA_INTERVALO := 45.0  # a horda vem em ondas, uma depois da outra, por lados diferentes
 const FRENTE_LARGURA := 70.0  # a onda sai numa frente larga, não em fila
 const FRENTE_FUNDO := 18.0
@@ -63,9 +73,12 @@ const PREDIOS := {
 	"fabrica": {"nome": "Fábrica de combate", "custo": 140, "vida": 500.0, "tam": Vector2i(3, 2), "obra": 16.0, "energia": -5, "ruido": 2},
 	# o posto avançado (doc §72): uma base menor longe do módulo, com rede própria, garagem e tremonha
 	"posto": {"nome": "Posto avançado", "custo": 180, "vida": 900.0, "tam": Vector2i(3, 3), "obra": 22.0, "energia": 4, "rede": 32.0, "ruido": 1, "projeto": "posto"},
+	# as respostas do estágio 3 (doc §76)
+	"antiaerea": {"nome": "Torre antiaérea", "custo": 110, "vida": 320.0, "tam": Vector2i(2, 2), "obra": 12.0, "energia": -3, "projeto": "antiaerea"},
+	"sensor": {"nome": "Sensor sísmico", "custo": 60, "vida": 150.0, "tam": Vector2i(1, 1), "obra": 6.0, "energia": -1, "projeto": "sensor"},
 }
 ## A ordem dos prédios na visão do drone.
-const MENU := ["muro", "portao", "torre", "extrator", "painel", "poste", "antena", "cilindro", "geotermico", "digestor", "forja", "fabrica", "posto"]
+const MENU := ["muro", "portao", "torre", "extrator", "painel", "poste", "antena", "cilindro", "geotermico", "digestor", "forja", "fabrica", "posto", "antiaerea", "sensor"]
 ## Os que não precisam de rede (não gastam nada).
 const SEM_REDE := ["modulo", "muro", "portao"]
 const BASE_RAIO := 80.0  # até onde se põe muro e portão em volta do módulo (o resto vai onde a rede chega)
@@ -84,6 +97,10 @@ const CACA_JUNTA := 40.0
 const CACA_MIN := 5
 const CACA_ATRASO := 10.0  # s depois da primeira onda
 const CACA_NOMES := {"posto": "o posto", "extrator": "o extrator", "geotermico": "o geotérmico", "digestor": "o digestor", "forja": "a forja", "fabrica": "a fábrica"}
+## O nome de cada prédio com o artigo, para dizer onde o túnel sai (doc §76): "perto da torre".
+const NOMES_COM_ARTIGO := {"modulo": "o módulo", "torre": "a torre", "antiaerea": "a antiaérea", "sensor": "o sensor", "extrator": "o extrator",
+	"painel": "o painel", "poste": "o poste", "antena": "a antena", "cilindro": "o cilindro", "geotermico": "o geotérmico",
+	"digestor": "o digestor", "forja": "a forja", "fabrica": "a fábrica", "posto": "o posto"}
 
 
 ## A parte da horda que caça um alvo com `ruido_` de barulho: 20% com 1 (um posto sozinho), 25% com 2 (o posto e
@@ -110,6 +127,16 @@ const TORRE_GIRO := 5.0  # rad/s: a cabeça gira até o alvo (doc §53; antes el
 const TORRE_FOLGA := 9.0  # graus: só atira com o cano até tanto fora do alvo
 const TORRE_TROCA := 2.0  # m: o alvo de agora fica, a não ser que outro esteja tanto mais perto
 const ESPERA_DIST := TORRE_ALCANCE + 8.0  # a onda para a isso além da borda da base, fora do alcance das torres
+
+# ---- a torre antiaérea e o sensor sísmico (doc §76): chegam com o marco 2
+## A antiaérea só vê quem voa, mais longe que a torre leve: os dois canos soltam rajadas de estilhaço que estouram
+## no alvo (uma área pequena), e a cabeça ergue os canos até o alto.
+const ANTIAEREA_ALCANCE := 48.0
+const ANTIAEREA_CADENCIA := 3.0  # tiros por segundo
+const ANTIAEREA_DANO := 3.5  # cada estilhaço; o zumbidor tem 2,5 e a vespa 12: quatro tiros
+const ANTIAEREA_AREA := 1.6  # o raio do estilhaço
+const ANTIAEREA_GIRO := 4.0  # rad/s
+const SENSOR_ALCANCE := 70.0  # m: ouve a saída de um túnel até aí
 
 # ---- o extrator e as jazidas
 const EXTRATOR_RITMO := 0.35  # metal por segundo, com a rede cheia
@@ -169,7 +196,15 @@ const RELATORIO_CUSTO := 50
 const RELATORIO_SOBE := 25  # cada relatório enviado encarece o próximo
 const RELATORIO_TEMPO := 20.0  # transmitindo na antena (com a rede cheia)
 ## O marco 1 (§11): conta a primeira parte da história e sobe o planeta para o estágio 2.
-const MARCO := {"dados": 200, "especies": 3, "relatorios": 4, "tempo": 40.0}
+## Os marcos (doc §11, §27 e §76): cada um conta uma parte da história e sobe o planeta um estágio. O 2 traz, de
+## resposta da colônia, os projetos de `abre` (sem crédito).
+const MARCOS := [
+	{"dados": 200, "especies": 3, "relatorios": 4, "tempo": 40.0, "abre": [],
+		"texto": "O primeiro relatório grande: conta o que a sonda achou aqui e sobe o planeta para o estágio 2 (hordas maiores, o couraçado e o cuspidor)."},
+	{"dados": 400, "especies": 6, "relatorios": 8, "tempo": 60.0, "abre": ["antiaerea", "sensor"],
+		"texto": "O segundo relatório grande: conta o que a sonda leu do enxame e sobe o planeta para o estágio 3 (hordas maiores, o escavador, a vespa-bomba e a matriz). A colônia responde com a torre antiaérea e o sensor sísmico."},
+]
+const MARCO: Dictionary = MARCOS[0]  # o primeiro (os testes da Etapa 2)
 
 ## Os projetos que um relatório abre (um crédito cada). "linha" abre uma linha do cilindro; "arma", uma arma
 ## da Forja; "predio", um prédio da visão do drone.
@@ -194,6 +229,9 @@ const PROJETOS := {
 	"leve": {"titulo": "Mecha leve", "tipo": "maquina", "texto": "o primeiro mecha: rápido, seis patas de aranha e a arma no teto"},
 	"andador": {"titulo": "Andador", "tipo": "maquina", "texto": "o mecha médio: duas metralhadoras, foguetes e a pancada"},
 	"cerco": {"titulo": "Cerco", "tipo": "maquina", "texto": "o tanque de cerco: canhão, metralhadora e morteiros, ancorado"},
+	# as respostas do estágio 3 (doc §76): não estão na lista da pesquisa; o marco 2 abre as duas
+	"antiaerea": {"titulo": "Torre antiaérea", "tipo": "predio", "texto": "só contra quem voa, até 48 m: o zumbidor e a vespa-bomba", "marco": 2},
+	"sensor": {"titulo": "Sensor sísmico", "tipo": "predio", "texto": "ouve o escavador cavando e mostra onde ele vai sair", "marco": 2},
 }
 const PROJETOS_ORDEM := ["geotermico", "digestor", "forja", "posto", "chassi", "motor", "dissipador", "encaixes", "sensores", "copia", "lanca_chamas", "arco", "morteiro", "antiaereo", "comando", "leve", "andador", "cerco"]
 
@@ -359,7 +397,7 @@ static func teor(estoque: int) -> float:
 
 
 static func horda(c: int, estagio := 1, pressao_ := 1.0) -> int:
-	var b := HORDA_INICIAL * pow(HORDA_CRESCE, c) * (ESTAGIO_SALTO if estagio >= 2 else 1.0)
+	var b := HORDA_INICIAL * pow(HORDA_CRESCE, c) * float(ESTAGIO_SALTO[clampi(estagio - 1, 0, ESTAGIO_SALTO.size() - 1)])
 	return mini(int(TETOS[clampi(estagio - 1, 0, TETOS.size() - 1)]), roundi(b * pressao_))
 
 
@@ -369,33 +407,43 @@ static func ondas(c: int) -> int:
 
 
 ## A mistura de espécies no ciclo `c`: [corredores, saltadores, zumbidores, couraçados, cuspidores, rastejadores,
-## ferrões]. Os dois comuns da §29 variam a mesma horda desde cedo: o rastejador vem desde a primeira, em matilha
+## ferrões, escavadores, bombardeiros, matrizes]. Os dois comuns da §29 variam a mesma horda desde cedo: o rastejador vem desde a primeira, em matilha
 ## (cada vaga dele na conta da horda são `MATILHA` bichos, porque ele é fraco), e o ferrão entra no segundo ciclo.
 ## O saltador entra no segundo ciclo e o zumbidor no quarto ("no fim do estágio 1", §13). No estágio 2 (desde o
-## ciclo `c_estagio`) vêm o couraçado e o cuspidor, crescendo a cada ciclo. O corredor fica com o resto, nunca
-## menos de `CORREDOR_MIN` das vagas.
+## ciclo `c_estagio`) vêm o couraçado e o cuspidor, crescendo a cada ciclo. No estágio 3 (doc §76) eles já vêm na
+## parte cheia, e entram o escavador e o bombardeiro, crescendo, e a matriz (`MATRIZ_VAGAS` vagas cada). O corredor
+## fica com o resto, nunca menos de `CORREDOR_MIN` das vagas.
 static func mistura(c: int, estagio := 1, c_estagio := 0, pressao_ := 1.0) -> Array[int]:
 	var total := horda(c, estagio, pressao_)
-	var p := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var p := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	p[1] = 0.0 if c < 1 else minf(0.25, 0.08 + 0.03 * (c - 1))
 	p[2] = 0.0 if c < 3 else minf(0.15, 0.06 + 0.02 * (c - 3))
 	if estagio >= 2:
-		var k := maxi(0, c - c_estagio)
+		var k := maxi(0, c - c_estagio) if estagio == 2 else 99
 		p[3] = minf(0.12, 0.05 + 0.015 * k)
 		p[4] = minf(0.10, 0.04 + 0.015 * k)
 	p[5] = minf(RASTEJADOR_MAX, RASTEJADOR_PARTE + 0.015 * c)
 	p[6] = 0.0 if c < 1 else minf(FERRAO_MAX, FERRAO_PARTE + 0.02 * (c - 1))
+	var matrizes := 0
+	if estagio >= 3:
+		var k3 := maxi(0, c - c_estagio)
+		p[7] = minf(ESCAVADOR_MAX, ESCAVADOR_PARTE + 0.015 * k3)
+		p[8] = minf(BOMBARDEIRO_MAX, BOMBARDEIRO_PARTE + 0.015 * k3)
+		matrizes = 0 if k3 < 1 else (1 if k3 < 4 else 2)
+		matrizes = mini(matrizes, total / (MATRIZ_VAGAS * 3))
+	var resto := total - matrizes * MATRIZ_VAGAS
 	var outros := 0.0
-	for e in range(1, 7):
+	for e in range(1, 9):
 		outros += p[e]
 	var corta := minf(1.0, (1.0 - CORREDOR_MIN) / maxf(0.001, outros))
-	var n: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+	var n: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 	var vagas := 0
-	for e in range(1, 7):
-		n[e] = roundi(total * p[e] * corta)
+	for e in range(1, 9):
+		n[e] = roundi(resto * p[e] * corta)
 		vagas += n[e]
-	n[0] = maxi(0, total - vagas)
+	n[0] = maxi(0, resto - vagas)
 	n[5] *= MATILHA
+	n[9] = matrizes
 	return n
 
 

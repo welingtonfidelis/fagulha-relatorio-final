@@ -25,7 +25,7 @@ class Enxame : public RefCounted {
 	GDCLASS(Enxame, RefCounted)
 
 public:
-	static constexpr int ESPECIES = 8;
+	static constexpr int ESPECIES = 10;
 	static constexpr int PASSO_BUF = 20; // floats por instância: transform 12 + cor 4 + dado livre 4
 	static constexpr int LOTES = 16; // pedaços do movimento divididos entre as threads
 	static constexpr int PRESAS_MAX = 32; // o robô e quem mais o enxame persegue (coletores, tropa)
@@ -41,6 +41,11 @@ public:
 	// em arco que pica de mais longe).
 	static constexpr int RASTEJADOR = 5;
 	static constexpr int FERRAO = 6;
+	// O estágio 3 (doc §76): o escavador (G1, a toupeira) cava um túnel e sai dentro da base; o bombardeiro (B1, a
+	// vespa-bomba) mergulha num prédio e estoura; a matriz (M1, a rainha-sacola) solta crias enquanto vive.
+	static constexpr int ESCAVADOR = 7;
+	static constexpr int BOMBARDEIRO = 8;
+	static constexpr int MATRIZ = 9;
 
 	// Tipos de estrutura: o saltador pula a parede; o alvo (o módulo) e o prédio, não.
 	static constexpr int PAREDE = 0;
@@ -112,12 +117,15 @@ public:
 	PackedVector3Array cadeia(const Vector3 &a, const Vector3 &b, float salto, int saltos, float dano);
 	PackedInt32Array perto(const Vector3 &ponto, float raio, int maximo) const;
 	Vector3 mais_perto(const Vector3 &ponto, float raio) const;
+	Vector3 mais_perto_voa(const Vector3 &ponto, float raio) const; // só quem voa (a torre antiaérea, doc §76)
 	int contar(const Vector3 &ponto, float raio) const;
 	PackedInt32Array especies_perto(const Vector3 &ponto, float raio) const;
 	int sacudir(int presa, float forca, float dano);
 	int empurrar(const Vector3 &centro, float raio, float forca, float dano);
 	int presos(int presa) const;
 	Vector3 posicao(int i) const;
+	int especie(int i) const; // a espécie do inseto `i` (-1 se não há)
+	float rumo(int i) const; // para onde o inseto `i` está virado (rad; x = sin, z = cos)
 
 	// ---- eventos (lidos e zerados pelo GDScript) ----
 	float tirar_dano_robo();
@@ -128,6 +136,13 @@ public:
 	PackedVector3Array tirar_respingos();
 	PackedFloat32Array tirar_mortes();
 	PackedVector3Array cuspes() const;
+	// O estágio 3 (doc §76). Os eventos: 4 números cada (x, y, z, tipo), com o tipo 0 o estouro da vespa, 1 o
+	// escavador entrando na terra, 2 saindo e 3 as crias caindo da matriz. Os túneis abertos: 10 números cada (id,
+	// a saída x, y, z, quanto falta para o primeiro sair (negativo: há quanto tempo o buraco abriu), quantos ainda
+	// estão embaixo, quantos já saíram, a entrada x, y, z).
+	PackedFloat32Array tirar_eventos();
+	PackedFloat32Array tuneis() const;
+	int crias_total() const; // as crias ainda no saco das matrizes vivas
 
 	// ---- corpos e desenho ----
 	// O esqueleto de uma espécie (o `esqueletos.json` do `tools/insetos.py`) e o MultiMesh de cada peça dela.
@@ -165,6 +180,9 @@ private:
 		SALTO_MURO = 3, // o saltador pulando um muro
 		ATORDOADO = 4, // sacudido para longe: cai e fica tonto
 		RECUA = 5, // a horda acabou: volta para a borda e some
+		CAVA = 6, // o escavador afundando na terra (doc §76)
+		TUNEL = 7, // embaixo da terra, a caminho da saída: não aparece e não leva tiro
+		SAI = 8, // saindo da terra, dentro da base
 	};
 
 	struct Especie {
@@ -186,6 +204,9 @@ private:
 		float caca = 1.0f; // o raio de perseguição, vezes o do enxame
 		float flanco = 1.0f; // o quanto o ponto de espera abre para os lados (o saltador flanqueia)
 		float cerco = 3.0f; // a distância da roda em volta da presa, além dos raios
+		bool cava = false; // o escavador: cava um túnel até dentro da base (doc §76)
+		bool bomba = false; // a vespa-bomba: mergulha num prédio e estoura (e estoura ao morrer)
+		bool matriz = false; // solta crias; o tiro nas costas (o saco) mata as crias de dentro
 	};
 	struct Onda {
 		Vector3 de;
@@ -245,6 +266,19 @@ private:
 		float largura = 0.0f, fundo = 0.0f;
 		float ritmo = 0.0f, acum = 0.0f; // os que saem de um ninho saem aos poucos: tantos por segundo (0: todos)
 		int casa = -1; // os guardas de um ninho (doc §37): o índice da casa deles
+		float esc = 0.0f, vida_k = 1.0f; // as crias da matriz (doc §76): menores e mais fracas (0: o tamanho de sempre)
+	};
+	// O túnel de um escavador (doc §76). Os escavadores da mesma onda que cavam perto usam o mesmo, e saem um depois
+	// do outro no mesmo ponto, dentro da base.
+	struct Tunel {
+		Vector3 entrada, saida;
+		int id = 0, onda = -1;
+		float t = 0.0f; // desde que o primeiro cavou
+		float primeira = -1.0f; // quando o primeiro saiu (em `t`)
+		float ultima = -1e9f; // quando o último saiu
+		float falta = 1e9f; // até o próximo sair (calculado a cada passo; começa "sem conta" para o min)
+		int dentro = 0, cavando = 0, sairam = 0;
+		bool aberto = true;
 	};
 	struct Carcaca {
 		float x, y, z, head, esc, tom, idade;
@@ -290,6 +324,14 @@ private:
 	std::vector<uint8_t> voo_; // o zumbidor: 0 rodeia, 1 mergulha, 2 sobe
 	std::vector<int16_t> casa_; // o guarda de um ninho (doc §37): o índice em `casas_`; -1, não é guarda
 	std::vector<Vector3> casas_;
+	// o estágio 3 (doc §76)
+	std::vector<int16_t> tun_; // o túnel do escavador: o índice em `tuneis_`; -1 ainda não cavou; -2 já cavou
+	std::vector<int> alvo_e_; // a estrutura que a vespa-bomba escolheu (-1: nenhuma)
+	std::vector<int16_t> crias_; // as crias no saco da matriz
+	std::vector<uint8_t> estoura_; // a vespa chegou ao alvo: a thread principal estoura
+	std::vector<Tunel> tuneis_;
+	int tunel_id_ = 0;
+	std::vector<float> eventos_; // x, y, z, tipo (o GDScript lê e zera)
 
 	Especie especies_[ESPECIES];
 
@@ -386,7 +428,7 @@ private:
 	std::vector<float> pe_, pde_, ppara_; // os pés no mundo, de onde o passo saiu e aonde vai (3 por pé)
 	std::vector<float> pt_; // o passo de cada pé: -1 firme no chão, 0..1 no ar
 	std::vector<uint8_t> pok_; // os pés já foram postos no chão
-	std::vector<float> an_y_, an_pit_, an_rol_, an_erg_, an_olhar_, an_bate_, an_boca_;
+	std::vector<float> an_y_, an_pit_, an_rol_, an_erg_, an_olhar_, an_bate_, an_boca_, an_dobra_;
 	void escrever_peca(int esp, int peca, const Transform3D &t, float c0, float c1, float c2, float c3);
 	void desenhar_corpo(int i, float alfa, float dt);
 
@@ -435,6 +477,15 @@ private:
 	void compactar();
 	void medir_base();
 	void cuidar_ondas(float dt);
+	// o estágio 3 (doc §76), na thread principal depois do movimento
+	void cuidar_tuneis(float dt);
+	int abrir_tunel(float x, float z, int onda);
+	void mover_bomba(int i, float dt, float &dano_alvo);
+	void cuidar_bombas();
+	void explodir(int i);
+	void cuidar_matrizes();
+	void acertou_saco(int i, float f);
+	void evento(float x, float y, float z, int tipo);
 	template <typename F>
 	void na_caixa(float x0, float z0, float x1, float z1, F &&fn) const;
 };

@@ -76,6 +76,12 @@ var _luz_tremonha: StandardMaterial3D
 var _brilho_tremonha: OmniLight3D
 var _mats: Array[ShaderMaterial] = []  # os do corpo, que queimam com o estrago
 var _canos: Array[Node3D] = []  # a torre: os dois canos, que recuam no tiro
+# a torre antiaérea e o sensor sísmico (doc §76)
+var _ergue: Node3D  # a antiaérea: o berço dos canos, que ergue até o alto
+var _radar: Node3D
+var ouvindo := 0.0  # o sensor: ouve um túnel agora (a `Base` acende)
+var _onda_sensor: MeshInstance3D
+var _luz_sensor: StandardMaterial3D
 var _sinal: StandardMaterial3D  # o portão: verde aberto, vermelho fechado
 var _holo: StandardMaterial3D
 var _caido_t := 0.0
@@ -144,6 +150,10 @@ func montar(tipo_: String, cel_: Vector2i, tam_: Vector2i, base_: Base, pronto_j
 			_fabrica()
 		"posto":
 			_posto()
+		"antiaerea":
+			_antiaerea()
+		"sensor":
+			_sensor()
 	_juntar_pecas()
 	if int(d.get("energia", 0)) < 0:
 		_sem_energia = OmniLight3D.new()
@@ -247,6 +257,13 @@ func _process(delta: float) -> void:
 			_atirar(delta)
 			for c in _canos:
 				c.position.z = move_toward(c.position.z, 0.0, delta * 1.4)
+		"antiaerea":
+			_atirar_aa(delta)
+			for c in _canos:
+				c.position.z = move_toward(c.position.z, 0.0, delta * 2.0)
+			_radar.rotation.y += delta * 2.2 * maxf(fator, 0.1)
+		"sensor":
+			_escutar(delta)
 		"extrator":
 			_extrair(delta)
 		"digestor":
@@ -620,7 +637,7 @@ func piso(x: float, z: float) -> float:
 ## Junta as peças paradas (doc §32): as do corpo numa malha por material, e dentro de cada parte que mexe (a
 ## cabeça da torre, a folha do portão, a broca, o prato da antena...) as que mexem junto com ela.
 func _juntar_pecas() -> void:
-	var mexem: Array = [_cabeca, _boca, _porta, _broca, _minerio, _cabecote, _prato, _feixe, _porta_garagem, _porta_fabrica]
+	var mexem: Array = [_cabeca, _boca, _porta, _broca, _minerio, _cabecote, _prato, _feixe, _porta_garagem, _porta_fabrica, _ergue, _radar, _onda_sensor]
 	mexem.append_array(_canos)
 	mexem = mexem.filter(func(n: Node) -> bool: return n != null)
 	Acabamento.juntar(_visual, mexem)
@@ -1076,6 +1093,163 @@ func _torre() -> void:
 	cf.radius = 0.75
 	cf.height = 0.8
 	_colisao(cf, Vector3(0, 3.62, 0))
+
+
+## A torre antiaérea (doc §76): a base de concreto de 4 m com a saia blindada, o anel que gira e a cabeça em forquilha;
+## no meio, o berço que ergue os quatro canos (dois pares que se revezam) até o alto; atrás, o radar que gira sem
+## parar. Só vê quem voa (`Enxame.mais_perto_voa`).
+func _antiaerea() -> void:
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	var placa := _mat_corpo(Color(0.5, 0.52, 0.47), 0.5, 0.45, 0.7)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.45, 0.0)
+	var cano_m := _mat(Color(0.12, 0.12, 0.13), 0.8, 0.3)
+	_solido(_peca(_caixa(Vector3(3.7, 0.7, 3.7), 0.06), concreto, Vector3(0, 0.0, 0)))
+	_solido(_peca(_caixa(Vector3(3.0, 0.5, 3.0), 0.14), placa, Vector3(0, 0.55, 0)))
+	for k in 4:
+		var a := TAU * k / 4.0 + PI * 0.25
+		_peca(_caixa(Vector3(0.5, 0.3, 0.5), 0.05), escuro, Vector3(sin(a) * 1.45, 0.45, cos(a) * 1.45))
+	_solido(_peca(_cilindro(0.75, 0.9, 0.9, 16), escuro, Vector3(0, 1.2, 0)))
+	_peca(_cilindro(1.0, 1.0, 0.16, 24), _mat_listras(), Vector3(0, 1.72, 0))
+	_cabeca = Node3D.new()
+	_cabeca.position = Vector3(0, 1.85, 0)
+	_visual.add_child(_cabeca)
+	_peca(_cilindro(0.95, 0.95, 0.22, 20), placa, Vector3(0, 0.05, 0), _cabeca)
+	for s in [-1.0, 1.0]:
+		_peca(_caixa(Vector3(0.16, 1.2, 1.1), 0.04), placa, Vector3(s * 0.72, 0.7, 0), _cabeca)
+		_peca(_cilindro(0.2, 0.2, 0.2, 12), escuro, Vector3(s * 0.82, 0.95, 0), _cabeca, Vector3(0, 0, PI * 0.5))
+	# o radar atrás, num mastrinho
+	_peca(_caixa(Vector3(0.12, 0.9, 0.12), 0.02), escuro, Vector3(0, 0.6, -0.85), _cabeca)
+	_radar = Node3D.new()
+	_radar.position = Vector3(0, 1.1, -0.85)
+	_cabeca.add_child(_radar)
+	_peca(_caixa(Vector3(0.9, 0.36, 0.06), 0.02), _mat(Color(0.75, 0.76, 0.74), 0.6, 0.35), Vector3(0, 0, 0.05), _radar, Vector3(-0.3, 0, 0))
+	_luzinha(Vector3(0, 0.25, 0), Color(1.0, 0.2, 0.1), 0.08, _radar)
+	# o berço: ergue os canos
+	_ergue = Node3D.new()
+	_ergue.position = Vector3(0, 0.95, 0)
+	_cabeca.add_child(_ergue)
+	_peca(_caixa(Vector3(1.2, 0.55, 0.9), 0.08), placa, Vector3(0, 0, -0.05), _ergue)
+	_peca(_caixa(Vector3(0.5, 0.2, 0.5), 0.04), escuro, Vector3(0, 0.35, -0.2), _ergue)
+	_luzinha(Vector3(0, 0.12, 0.42), Color(1.0, 0.45, 0.1), 0.09, _ergue)
+	_canos.clear()
+	for s in [-1.0, 1.0]:
+		for k in 2:
+			var cano := Node3D.new()
+			cano.position = Vector3(s * (0.32 + 0.16 * k), 0.08 - 0.12 * k, 0.2)
+			_ergue.add_child(cano)
+			_peca(_cilindro(0.05, 0.05, 1.9, 8), cano_m, Vector3(0, 0, 0.95), cano, Vector3(PI * 0.5, 0, 0))
+			_peca(_cilindro(0.08, 0.08, 0.26, 8), escuro, Vector3(0, 0, 1.85), cano, Vector3(PI * 0.5, 0, 0))
+			_canos.append(cano)
+	_boca = Node3D.new()
+	_boca.position = Vector3(0, 0.0, 2.0)
+	_ergue.add_child(_boca)
+	var cf := CylinderShape3D.new()
+	cf.radius = 1.05
+	cf.height = 1.6
+	_colisao(cf, Vector3(0, 2.6, 0))
+
+
+## A antiaérea atira (doc §76): segue o voador mais perto, gira a cabeça e ergue os canos; com o cano apontado,
+## solta uma rajada de estilhaço que estoura no alvo e fere quem estiver a até `ANTIAEREA_AREA` dele.
+func _atirar_aa(delta: float) -> void:
+	_espera -= delta
+	if fator <= 0.0:
+		return
+	var sim: Object = base.sim
+	var meio := _ergue.global_position
+	_busca_t -= delta
+	if _busca_t <= 0.0:
+		_busca_t = 0.1
+		var perto: Vector3 = sim.mais_perto_voa(meio, Num.ANTIAEREA_ALCANCE)
+		if not perto.is_finite():
+			_alvo_torre = Vector3.INF
+		elif not _alvo_torre.is_finite():
+			_alvo_torre = perto
+		else:
+			var segue: Vector3 = sim.mais_perto_voa(_alvo_torre, 3.0)
+			_alvo_torre = segue if segue.is_finite() and segue.distance_to(meio) <= Num.ANTIAEREA_ALCANCE else perto
+	if not _alvo_torre.is_finite():
+		_ergue.rotation.x = move_toward(_ergue.rotation.x, -0.35, delta * 0.6)  # em guarda, meio erguida
+		return
+	var alvo := _alvo_torre
+	var plano := Vector2(alvo.x - global_position.x, alvo.z - global_position.z)
+	var falta := wrapf(atan2(plano.x, plano.y) - _cabeca.rotation.y, -PI, PI)
+	var passo := Num.ANTIAEREA_GIRO * delta * maxf(fator, 0.4)
+	_cabeca.rotation.y = wrapf(_cabeca.rotation.y + clampf(falta, -passo, passo), -PI, PI)
+	var ergue := -atan2(alvo.y - meio.y, maxf(plano.length(), 0.5))
+	_ergue.rotation.x = move_toward(_ergue.rotation.x, clampf(ergue, -1.45, 0.1), passo)
+	if _espera > 0.0 or absf(falta) > deg_to_rad(Num.TORRE_FOLGA):
+		return
+	var cano: Node3D = _canos[tiros % _canos.size()]
+	var ponta := cano.to_global(Vector3(0, 0, 2.0))
+	var dir := (alvo - ponta).normalized()
+	sim.area(alvo, Num.ANTIAEREA_AREA, Num.ANTIAEREA_DANO)
+	EfeitosTiro.risco(get_parent(), ponta, alvo, Color(1.0, 0.8, 0.45), 0.5)
+	EfeitosTiro.clarao_metralha(get_parent(), ponta, dir, 0.8)
+	EfeitosTiro.impacto(get_parent(), alvo, 1.1)
+	cano.position.z = -0.18
+	tiros += 1
+	Som.toque3d(self, "torre_tiro", ponta, -7.0, 14.0, 170.0)
+	_espera = 1.0 / (Num.ANTIAEREA_CADENCIA * fator)
+
+
+## O sensor sísmico (doc §76): a sapata enterrada com os quatro espetos, o disco do geofone rente ao chão, o mastro
+## com a caixa e a antena, e a luz que pisca devagar (verde) ou depressa (vermelha, ouvindo um túnel). Em volta, a
+## onda que corre pelo chão, mais forte quando ouve.
+func _sensor() -> void:
+	var concreto := _mat_corpo(CONCRETO, 0.05, 0.92, 1.0)
+	var ferro := _mat_corpo(Color(0.4, 0.41, 0.42), 0.6, 0.45, 0.0)
+	var escuro := _mat_corpo(GRAFITE, 0.6, 0.45, 0.0)
+	_solido(_peca(_cilindro(0.75, 0.85, 0.3, 16), concreto, Vector3(0, 0.05, 0)))
+	_peca(_cilindro(0.55, 0.55, 0.08, 20), _mat_listras(), Vector3(0, 0.24, 0))
+	for k in 4:
+		var a := TAU * k / 4.0
+		_viga(Vector3(sin(a) * 0.35, 0.25, cos(a) * 0.35), Vector3(sin(a) * 0.85, -0.3, cos(a) * 0.85), 0.07, ferro)
+	_solido(_peca(_cilindro(0.08, 0.11, 2.3, 10), ferro, Vector3(0, 1.4, 0)))
+	_peca(_caixa(Vector3(0.42, 0.5, 0.3), 0.04), escuro, Vector3(0, 1.3, 0.12))
+	_peca(_cilindro(0.18, 0.18, 0.06, 12), _mat(Color(0.7, 0.72, 0.7), 0.6, 0.35), Vector3(0, 2.58, 0))
+	_peca(_cilindro(0.015, 0.015, 0.9, 6), ferro, Vector3(0.1, 3.0, 0))
+	_luz_sensor = Acabamento.luz(Color(0.35, 1.0, 0.45), 2.2, Color(0.35, 1.0, 0.45) * 0.4)
+	_peca(_cilindro(0.09, 0.09, 0.14, 10), _luz_sensor, Vector3(0, 2.7, 0))
+	_onda_sensor = MeshInstance3D.new()
+	var toro := TorusMesh.new()
+	toro.inner_radius = 0.95
+	toro.outer_radius = 1.05
+	toro.rings = 32
+	toro.ring_segments = 4
+	_onda_sensor.mesh = toro
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.35, 1.0, 0.45, 0.5)
+	m.emission_enabled = true
+	m.emission = Color(0.35, 1.0, 0.45)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_onda_sensor.material_override = m
+	_onda_sensor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_onda_sensor.position = Vector3(0, 0.1, 0)
+	_visual.add_child(_onda_sensor)
+	var cf := CylinderShape3D.new()
+	cf.radius = 0.5
+	cf.height = 2.6
+	_colisao(cf, Vector3(0, 1.3, 0))
+
+
+func _escutar(delta: float) -> void:
+	ouvindo = maxf(0.0, ouvindo - delta)
+	var ouve := ouvindo > 0.0 and fator > 0.0
+	var cor := Color(1.0, 0.2, 0.12) if ouve else Color(0.35, 1.0, 0.45)
+	var pisca := fmod(_t, 0.35 if ouve else 2.0) < (0.17 if ouve else 0.15)
+	_luz_sensor.emission = cor
+	_luz_sensor.albedo_color = cor
+	_luz_sensor.emission_energy_multiplier = (4.0 if pisca else 0.4) * maxf(fator, 0.05)
+	# a onda no chão: corre de 1 a 6 m e some (ouvindo, mais depressa e vermelha)
+	var ciclo := fmod(_t, 0.9 if ouve else 2.4) / (0.9 if ouve else 2.4)
+	var r := lerpf(1.0, 6.0, ciclo)
+	_onda_sensor.visible = fator > 0.0
+	_onda_sensor.scale = Vector3(r, 1.0, r)
+	var m := _onda_sensor.material_override as StandardMaterial3D
+	m.emission = cor
+	m.albedo_color = Color(cor, 0.5 * (1.0 - ciclo))
 
 
 ## O extrator (doc §32): uma sonda de perfuração sobre a jazida. A plataforma com os macacos e a faixa listrada, a

@@ -10,6 +10,7 @@
 #
 #   Folha para discutir:  blender -b --factory-startup -P tools/insetos.py -- folha /caminho/folha.png
 #   Para o jogo:          blender -b --factory-startup -P tools/insetos.py -- exportar assets/insetos
+#   O estágio 3 (§75):    blender -b --factory-startup -P tools/insetos.py -- estagio3 /caminho/folha.png
 #
 # Cada espécie sai num .glb com uma malha por peça, cada peça no próprio espaço (a junta na origem; o segmento
 # de pata ao longo de +Z, com o "alto" em +Y; a frente do bicho em +Z, a esquerda em +X, como na Godot). O C++
@@ -816,9 +817,258 @@ def ferrao():
     return P, esq
 
 
-# A ordem é a das espécies no C++ (0 a 6).
+# ---------------------------------------------------------------- O estágio 3 (doc §74 a §76)
+# Os corpos escolhidos nos rascunhos 2D: o G1 (o escavador toupeira), o B1 (a vespa-bomba) e o M1 (a rainha-sacola).
+# As peças seguem o mesmo esquema das outras espécies, e o C++ monta os três desde o passo 5.4 (§76): a exportação
+# leva as dez espécies, e a folha `estagio3` mostra os três com o corredor e o robô.
+def pa(comp, larg, cor):
+    """A pá do escavador: o antebraço grosso que abre numa concha larga e chata, de bordas serrilhadas e com quatro
+    garras de osso na ponta. Ao longo de +Z; a concha cava com o lado de baixo (-Y)."""
+    m = Malha()
+    nn = 14
+    pts = curva([V(0, 0, 0), V(0, 0.03, comp * 0.35), V(0, 0.01, comp * 0.7), V(0, -0.07, comp)], nn)
+    rs = interp([(0.0, 0.075, 0.085), (0.3, 0.09, 0.08), (0.52, larg * 0.62, 0.065), (0.82, larg, 0.05), (1.0, larg * 0.88, 0.032)], nn)
+    loft(m, pts, [(r[0], r[1]) for r in rs], cor, n=14, expo=2.8, crista=0.3, barriga=CASCA_ESCURA, ini="plano", fim="plano",
+         cores=[mistura(JUNTA, mistura(cor, OCRE_CLARO, 0.4 * k / nn), min(1.0, 4 * k / nn)) for k in range(nn)])
+    for k in range(7, nn - 1, 2):
+        for lado in (-1, 1):
+            espinho(m, pts[k] + V(rs[k][0] * 0.95 * lado, 0, 0), V(lado, 0.1, 0.7), 0.09, 0.022, CASCA_ESCURA, n=4)
+    for q in range(4):
+        x = larg * (-0.72 + 0.48 * q)
+        espinho(m, pts[-1] + V(x, -0.01, -0.01), V(x * 0.8, -0.3, 1.0), 0.24, 0.04, OSSO)
+    for k in (3, 8):
+        espinho(m, pts[k] + V(0, rs[k][1] * 1.1, 0), V(0, 1.0, -0.45), 0.13, 0.03, OCRE_CLARO)
+    return m
+
+
+def escavador():
+    """G1 · A toupeira: baixa e larga, um escudo em cúpula por cima do tórax e da cabeça, as patas da frente em pás.
+    Cava de cabeça, jogando a terra para trás com as pás (o `ataque` leva as pás para dentro do chão)."""
+    P = {}
+    cor = mistura(OCRE, CASCA_ESCURA, 0.2)
+    m = Malha()
+    pts = [V(0, -0.02, -0.4), V(0, 0.04, -0.2), V(0, 0.07, 0.05), V(0, 0.05, 0.28), V(0, 0.0, 0.42)]
+    loft(m, pts, [(0.26, 0.17), (0.38, 0.24), (0.42, 0.27), (0.38, 0.24), (0.26, 0.17)], cor, n=16, barriga=BARRIGA, crista=0.15,
+         expo=2.6, plano=0.7, ini="plano", fim="plano")
+    # o escudo: uma cúpula de placas que passa por cima da cabeça, com espinhos no alto e no rebordo da frente
+    nn = 8
+    escudo = [V(0, 0.12 + 0.1 * math.sin(math.pi * k / (nn - 1)), -0.22 + 0.92 * k / (nn - 1)) for k in range(nn)]
+    rs = [0.3, 0.42, 0.5, 0.55, 0.55, 0.51, 0.43, 0.3]
+    loft(m, escudo, [(r, r * 0.55) for r in rs], OCRE_CLARO, n=18, crista=0.25, expo=2.2, plano=0.1, ini="plano", fim="plano",
+         cores=[mistura(OCRE_CLARO, CASCA_ESCURA, 0.55 if k in (0, nn - 1) else 0.08 * (k % 2)) for k in range(nn)])
+    for k in range(1, nn - 1):
+        z = escudo[k].z
+        y = escudo[k].y + rs[k] * 0.55 * 1.15
+        espinho(m, V(0, y, z), V(0, 1.0, -0.55), 0.16 + 0.05 * (k % 2), 0.035, CASCA_ESCURA)
+        for lado in (-1, 1):
+            espinho(m, V(rs[k] * 0.55 * lado, y - 0.1, z), V(0.6 * lado, 0.8, -0.5), 0.12, 0.028, CASCA_ESCURA, n=4)
+            espinho(m, V(rs[k] * 0.98 * lado, escudo[k].y - 0.03, z), V(lado, -0.15, -0.3), 0.1, 0.026, OCRE_CLARO, n=4)
+    for k in range(7):
+        a = math.pi * (0.08 + 0.84 * k / 6)
+        espinho(m, V(0.27 * math.cos(a), 0.13 + 0.12 * math.sin(a), 0.68), V(0.5 * math.cos(a), 0.35 * math.sin(a), 1.0), 0.15, 0.03,
+                PONTA, n=4)
+    juntas(m, [(0.38, -0.05, 0.08), (0.38, -0.05, -0.22), (0.3, -0.03, 0.3)], 0.09)
+    fresta(m, -0.05, -0.08, 0.38, 0.2)
+    fresta(m, -0.05, 0.16, 0.36, 0.19)
+    P["torax"] = m
+    m = Malha()
+    cauda_blindada(m, 0.95, 0.4, cor, OCRE_CLARO, n_anel=5, sobe=0.12, ponta=0.22, achata=0.62, dorso=0.5, laterais=0.5)
+    P["abdomen"] = m
+    # a cabeça: uma cunha baixa debaixo do escudo, com o focinho de osso de abrir a terra
+    m = Malha()
+    nn = 9
+    pts = curva([V(0, 0, 0), V(0, -0.02, 0.15), V(0, -0.08, 0.3), V(0, -0.14, 0.4)], nn)
+    rs = interp([(0, 0.2, 0.13), (0.4, 0.2, 0.12), (0.8, 0.12, 0.07), (1.0, 0.05, 0.03)], nn)
+    loft(m, pts, [(r[0], r[1]) for r in rs], cor, n=12, barriga=CASCA_ESCURA, crista=0.2, expo=2.8, ini="plano", fim="ponto")
+    for lado in (-1, 1):
+        olhos(m, [V(0.13 * lado, 0.03, 0.14), V(0.16 * lado, 0.0, 0.08), V(0.1 * lado, 0.01, 0.2)], 0.022)
+    espinho(m, V(0, -0.1, 0.36), V(0, -0.3, 1.0), 0.24, 0.07, OSSO)
+    P["cabeca"] = m
+    mandibulas(P, 0.22, 0.04, OCRE_CLARO, abre=0.06, serras=2)
+    canela = mistura(cor, CASCA_ESCURA, 0.3)
+    P["coxa_0"] = coxa(0.8, 0.075, 0.062, cor, dentes=3, joelho=0.22)
+    P["canela_0"] = lamina(1.15, 0.1, 0.034, canela, dentes=5)
+    P["coxa_1"] = coxa(0.85, 0.078, 0.064, cor, dentes=3, joelho=0.24)
+    P["canela_1"] = lamina(1.2, 0.1, 0.034, canela, dentes=5)
+    P["braco"] = coxa(0.5, 0.1, 0.09, cor, dentes=2, grosso=1.3)
+    P["foice"] = pa(0.85, 0.24, mistura(OCRE, CASCA_ESCURA, 0.35))
+    esq = {
+        "escala": 1.0, "altura": 0.6, "raio": 0.75, "voa": False,
+        "cabeca": [0.0, -0.02, 0.44], "abdomen": [0.0, 0.0, -0.4],
+        "mandibulas": [[0.07, -0.12, 0.72], [-0.07, -0.12, 0.72]],
+        "pernas": [
+            {"par": 0, "quadril": [0.38, -0.05, 0.08], "l1": 0.8, "l2": 1.15, "pe": [1.05, -0.6, 0.5], "polo": [0.3, 1.0, 0.1]},
+            {"par": 1, "quadril": [0.38, -0.05, -0.22], "l1": 0.85, "l2": 1.2, "pe": [1.05, -0.6, -0.9], "polo": [0.3, 1.0, -0.15]},
+        ],
+        "bracos": {"ombro": [0.3, -0.03, 0.3], "l1": 0.5, "l2": 0.85, "guarda": [0.45, -0.48, 1.0], "golpe": [0.28, -0.8, 1.1],
+                   "erguida": [0.5, 0.35, 1.05], "polo": [0.6, 1.0, -0.4]},
+    }
+    return P, esq
+
+
+def bombardeiro():
+    """B1 · A vespa-bomba: cintura fina e um abdome grande, o saco de fogo, de anéis de casca com a brasa acesa
+    entre eles. No mergulho o saco dobra para a frente, por baixo do corpo (a `cauda` negativa)."""
+    P = {}
+    cor = mistura(CASCA_ESCURA, OCRE, 0.55)
+    m = Malha()
+    elipsoide(m, V(0, 0, 0), 0.2, 0.19, 0.27, cor, n=12, aneis=6, barriga=BARRIGA)
+    placas_dorso(m, -0.24, 0.24, 0.19, 0.1, 0.11, OCRE_CLARO, n=2, espinhos=False, serra_n=4)
+    for lado in (-1, 1):
+        espinho(m, V(0.08 * lado, 0.2, 0.08), V(0.35 * lado, 1.0, -0.3), 0.22, 0.03, CASCA_ESCURA)
+    juntas(m, [(0.15, -0.1, 0.1), (0.16, -0.1, 0.0), (0.15, -0.1, -0.1)], 0.045)
+    P["torax"] = m
+    m = Malha()
+    loft(m, [V(0, 0, 0), V(0, -0.01, -0.12), V(0, -0.02, -0.22)], [(0.07, 0.07), (0.045, 0.045), (0.08, 0.08)], CASCA_ESCURA, n=10,
+         ini="plano", fim="plano")
+    eixo = V(0, -0.22, -1.0).normalized()
+    centro = V(0, -0.02, -0.22) + eixo * 0.6
+    elipsoide(m, centro, 0.4, 0.38, 0.6, (1, 1, 1), n=16, aneis=8, mat=BRASA, eixo=eixo)
+    cima = (V(0, 1, 0) - eixo * eixo.y).normalized()
+    n_anel = 6
+    for k in range(n_anel):
+        f0 = -0.9 + 1.8 * k / n_anel + 0.02
+        f1 = f0 + 1.8 / n_anel - 0.07
+        fs = [f0 + (f1 - f0) * q / 3 for q in range(4)]
+        ps = [centro + eixo * 0.6 * f for f in fs]
+        rs = [(0.415 * math.sqrt(max(0.0, 1 - f * f)) + 0.012, 0.395 * math.sqrt(max(0.0, 1 - f * f)) + 0.012) for f in fs]
+        c0 = OCRE_CLARO if k % 2 == 0 else mistura(OCRE, OCRE_CLARO, 0.4)
+        loft(m, ps, rs, c0, n=16, barriga=BARRIGA, crista=0.12, ini=None, fim=None, alto=cima,
+             cores=[mistura(c0, CASCA_ESCURA, 0.5 if q == 3 else 0.0) for q in range(4)])
+        meio = centro + eixo * 0.6 * (f0 + f1) / 2
+        r = 0.4 * math.sqrt(max(0.0, 1 - ((f0 + f1) / 2) ** 2))
+        if 0 < k < n_anel - 1:
+            espinho(m, meio + cima * r * 1.02, cima - eixo * 0.5, 0.12, 0.025, CASCA_ESCURA, n=4)
+    fim = centro + eixo * 0.6
+    elipsoide(m, fim - eixo * 0.02, 0.13, 0.12, 0.06, OCRE, n=12, aneis=4, eixo=eixo)
+    espinho(m, fim + eixo * 0.02, eixo - cima * 0.15, 0.3, 0.045, PONTA)
+    P["abdomen"] = m
+    m = Malha()
+    elipsoide(m, V(0, 0, 0.1), 0.14, 0.13, 0.13, cor, n=12, aneis=6)
+    for lado in (-1, 1):
+        elipsoide(m, V(0.1 * lado, 0.03, 0.13), 0.07, 0.085, 0.09, (1, 1, 1), n=10, aneis=5, mat=BRASA)
+        espinho(m, V(0.04 * lado, 0.12, 0.15), V(0.3 * lado, 1.0, 0.8), 0.32, 0.012, CASCA_ESCURA)
+        espinho(m, V(0.07 * lado, 0.1, 0.03), V(0.3 * lado, 0.5, -1.0), 0.14, 0.022, OCRE_CLARO)
+    P["cabeca"] = m
+    mandibulas(P, 0.2, 0.03, OCRE_CLARO, abre=0.04, serras=2)
+    for par in range(3):
+        P["coxa_%d" % par] = coxa(0.4, 0.035, 0.03, cor, dentes=1)
+        P["canela_%d" % par] = lamina(0.55 + 0.03 * par, 0.04, 0.016, cor, dentes=3, ganchos=0)
+    P["asa"] = asa(1.7, 0.34)
+    esq = {
+        "escala": 1.25, "altura": 0.0, "raio": 0.6, "voa": True, "cauda": -1.7,
+        "cabeca": [0.0, 0.02, 0.25], "abdomen": [0.0, -0.02, -0.24],
+        "mandibulas": [[0.04, -0.07, 0.25], [-0.04, -0.07, 0.25]],
+        "pernas": [
+            {"par": 0, "quadril": [0.13, -0.12, 0.1], "l1": 0.4, "l2": 0.55, "pe": [0.28, -0.6, 0.35], "polo": [0.5, 1.0, 0.6]},
+            {"par": 1, "quadril": [0.14, -0.12, 0.0], "l1": 0.4, "l2": 0.58, "pe": [0.32, -0.62, 0.0], "polo": [0.5, 1.0, 0.0]},
+            {"par": 2, "quadril": [0.13, -0.12, -0.1], "l1": 0.4, "l2": 0.61, "pe": [0.3, -0.64, -0.38], "polo": [0.5, 1.0, -0.4]},
+        ],
+        "asas": [
+            {"base": [0.1, 0.16, 0.1], "dir": [1.0, 0.15, 0.3], "comp": 1.7, "fase": 0.0},
+            {"base": [0.1, 0.14, -0.06], "dir": [1.0, 0.05, -0.35], "comp": 1.7, "fase": 0.25},
+        ],
+    }
+    return P, esq
+
+
+def matriz():
+    """M1 · A rainha-sacola: o saco de ovos translúcido nas costas (material asa), aceso pelos ovos de dentro e
+    cintado de casca; as crias caem pelas fendas de baixo. Pernas compridas de lâmina, a cabeça baixa de presas."""
+    import random
+    rnd = random.Random(7)
+    P = {}
+    cor = mistura(OCRE, CASCA_ESCURA, 0.3)
+    m = Malha()
+    pts = [V(0, -0.02, -0.42), V(0, 0.04, -0.25), V(0, 0.07, 0.0), V(0, 0.05, 0.25), V(0, 0.0, 0.4)]
+    loft(m, pts, [(0.22, 0.16), (0.32, 0.22), (0.35, 0.24), (0.31, 0.21), (0.22, 0.15)], cor, n=14, barriga=BARRIGA, crista=0.25,
+         expo=2.6, plano=0.72, ini="plano", fim="plano")
+    placas_dorso(m, -0.42, 0.4, 0.34, 0.17, 0.07, OCRE_CLARO, n=3, serra_n=5, borda=0.16)
+    juntas(m, [(0.3, -0.03, 0.22), (0.32, -0.03, 0.0), (0.3, -0.03, -0.22)], 0.08)
+    fresta(m, -0.03, 0.05, 0.32, 0.21)
+    P["torax"] = m
+    # o saco
+    m = Malha()
+    eixo = V(0, 0.32, -1.0).normalized()
+    centro = V(0, 0.04, 0) + eixo * 1.02
+    cima = (V(0, 1, 0) - eixo * eixo.y).normalized()
+    lado_s = cima.cross(eixo).normalized()
+    loft(m, [V(0, 0, 0), V(0, 0.02, -0.16), centro - eixo * 0.82], [(0.16, 0.13), (0.2, 0.16), (0.32, 0.28)], cor, n=12,
+         ini="plano", fim="plano")
+    elipsoide(m, centro, 0.64, 0.58, 0.92, (1, 1, 1), n=18, aneis=9, mat=ASA, eixo=eixo, alto=cima)
+    feitos = []
+    while len(feitos) < 32:
+        u = V(rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))
+        if u.length > 0.86 or any((u - q).length < 0.3 for q in feitos):
+            continue
+        feitos.append(u)
+        p = centro + lado_s * u.x * 0.52 + cima * u.y * 0.46 + eixo * u.z * 0.76
+        d = V(rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)).normalized()
+        elipsoide(m, p, 0.065, 0.065, 0.095, (1, 1, 1), n=8, aneis=4, mat=BRASA, eixo=d)
+    # as veias escuras por fora da membrana, de ponta a ponta
+    for k in range(8):
+        a = math.tau * (k + 0.5) / 8
+        d = cima * math.cos(a) + lado_s * math.sin(a)
+        vs = []
+        for q in range(9):
+            f = -0.9 + 1.8 * q / 8
+            r = math.cos(math.asin(f))
+            rr = math.hypot(0.58 * math.cos(a), 0.64 * math.sin(a)) * r + 0.008
+            vs.append(centro + eixo * 0.92 * f + d * rr + lado_s * 0.04 * math.sin(3 * f + k))
+        loft(m, vs, [(0.016, 0.012)] * 9, mistura(CASCA_ESCURA, FERRUGEM, 0.4), n=5, ini="ponto", fim="ponto", alto=d)
+    for k in range(4):
+        f = -0.62 + 1.24 * k / 3
+        r = math.cos(math.asin(f))
+        c = centro + eixo * 0.92 * f
+        rx, ry = 0.64 * r + 0.025, 0.58 * r + 0.025
+        loft(m, [c - eixo * 0.05, c, c + eixo * 0.05], [(rx, ry), (rx + 0.03, ry + 0.03), (rx, ry)], mistura(CASCA_ESCURA, OCRE, 0.35),
+             n=18, ini=None, fim=None, alto=cima, barriga=JUNTA)
+        for q in (-1, 0, 1):
+            d = (cima + lado_s * 0.6 * q).normalized()
+            espinho(m, c + d * (ry + 0.02), d - eixo * 0.4, 0.16 + 0.08 * (q == 0), 0.035, OCRE_CLARO, n=4)
+    for f in (-0.35, 0.05, 0.45):
+        r = math.cos(math.asin(f))
+        elipsoide(m, centro + eixo * 0.92 * f - cima * 0.58 * r * 0.98, 0.2 * r, 0.03, 0.06, (1, 1, 1), n=10, aneis=3, mat=BRASA,
+                  eixo=eixo, alto=cima)
+    fim = centro + eixo * 0.92
+    elipsoide(m, fim - eixo * 0.03, 0.2, 0.18, 0.08, mistura(CASCA_ESCURA, OCRE, 0.35), n=12, aneis=4, eixo=eixo, alto=cima)
+    espinho(m, fim, eixo, 0.3, 0.05, PONTA)
+    P["abdomen"] = m
+    # a cabeça: baixa e larga, com a crista de espinhos, três olhos de cada lado e as presas de osso
+    m = Malha()
+    nn = 10
+    pts = curva([V(0, 0, 0), V(0, -0.02, 0.16), V(0, -0.08, 0.3), V(0, -0.16, 0.4)], nn)
+    rs = interp([(0, 0.2, 0.16), (0.35, 0.22, 0.16), (0.75, 0.14, 0.1), (1, 0.06, 0.04)], nn)
+    loft(m, pts, [(r[0], r[1]) for r in rs], mistura(OCRE_CLARO, OCRE, 0.4), n=14, barriga=CASCA_ESCURA, crista=0.4, expo=2.7,
+         ini="plano", fim="ponto")
+    for x in (-0.1, 0.0, 0.1):
+        espinho(m, V(x, 0.14, 0.12), V(x * 2, 1.0, -0.6), 0.26 if x == 0 else 0.2, 0.04, CASCA_ESCURA)
+    for lado in (-1, 1):
+        olhos(m, [V(0.15 * lado, 0.05, 0.18), V(0.18 * lado, 0.02, 0.11), V(0.12 * lado, 0.02, 0.25)], 0.028)
+        espinho(m, V(0.1 * lado, -0.12, 0.3), V(0.15 * lado, -1.0, 0.45), 0.36, 0.035, OSSO)
+    P["cabeca"] = m
+    mandibulas(P, 0.4, 0.05, OSSO, abre=0.09, serras=3)
+    canela = mistura(cor, CASCA_ESCURA, 0.35)
+    for par, l1, l2 in ((0, 1.3, 1.9), (1, 1.3, 1.95), (2, 1.35, 2.0)):
+        P["coxa_%d" % par] = coxa(l1, 0.085, 0.07, cor, dentes=4, joelho=0.32)
+        P["canela_%d" % par] = lamina(l2, 0.12, 0.036, canela, dentes=6)
+    esq = {
+        "escala": 1.9, "altura": 1.0, "raio": 0.85, "voa": False,
+        "cabeca": [0.0, 0.04, 0.4], "abdomen": [0.0, 0.03, -0.4],
+        "mandibulas": [[0.08, -0.12, 0.7], [-0.08, -0.12, 0.7]],
+        "pernas": [
+            {"par": 0, "quadril": [0.3, -0.03, 0.22], "l1": 1.3, "l2": 1.9, "pe": [1.25, -1.0, 1.05], "polo": [0.3, 1.0, 0.1]},
+            {"par": 1, "quadril": [0.32, -0.03, 0.0], "l1": 1.3, "l2": 1.95, "pe": [1.45, -1.0, 0.0], "polo": [0.3, 1.0, 0.0]},
+            {"par": 2, "quadril": [0.3, -0.03, -0.22], "l1": 1.35, "l2": 2.0, "pe": [1.25, -1.0, -1.1], "polo": [0.3, 1.0, -0.15]},
+        ],
+    }
+    return P, esq
+
+
+# A ordem é a das espécies no C++ (0 a 6; as do estágio 3, de 7 a 9, vêm depois, na ordem de `ESTAGIO3`).
 ESPECIES = {"corredor": corredor, "saltador": saltador, "zumbidor": zumbidor, "couracado": couracado, "cuspidor": cuspidor,
             "rastejador": rastejador, "ferrao": ferrao}
+ESTAGIO3 = {"escavador": escavador, "bombardeiro": bombardeiro, "matriz": matriz}
 
 
 # ---------------------------------------------------------------- pose (a mesma conta do C++)
@@ -872,7 +1122,7 @@ def pose(esq, corpo, pes=None, ataque=0.0, boca=0.3, olhar=0.0, levanta=0.0, erg
     cauda = esq.get("cauda", 0.0)
     ab = 0.08 + 0.25 * levanta + cauda * ataque
     if morto and cauda:
-        ab = -1.75
+        ab = -1.75 if cauda > 0 else 0.35
     out.append(("abdomen", cs @ Matrix.Translation(V(esq["abdomen"])) @ rot_x(ab)))
     k = 0
     for perna in esq["pernas"]:
@@ -1030,9 +1280,9 @@ def montar(pecas, malhas_bl, xf_mundo=None):
     return obs
 
 
-def construir():
+def construir(especies=ESPECIES):
     tudo = {}
-    for nome, fn in ESPECIES.items():
+    for nome, fn in especies.items():
         P, esq = fn()
         P["carcaca"] = carcaca(P, esq)
         obs = {k: para_blender(m, "%s_%s" % (nome, k)) for k, m in P.items()}
@@ -1043,6 +1293,76 @@ def construir():
 
 
 # ---------------------------------------------------------------- a folha
+def paineis_estagio3(PAINEIS, bicho, carcaca_em, por_robo, mirar, render, limpar, vistos):
+    """Os painéis da folha do estágio 3 (doc §75): cada bicho com o robô e o corredor para a escala, na ação dele, e
+    o perfil da família com os três novos."""
+    terra = (0.3, 0.2, 0.13)
+    m = Malha()
+    elipsoide(m, V(0, 0, 0), 0.8, 0.42, 0.8, terra, n=16, aneis=6)
+    import random
+    rnd = random.Random(3)
+    for k in range(14):
+        a = rnd.uniform(0, math.tau)
+        r = rnd.uniform(0.7, 1.5)
+        elipsoide(m, V(math.cos(a) * r, 0.02, math.sin(a) * r * 0.8), rnd.uniform(0.06, 0.14), rnd.uniform(0.05, 0.1),
+                  rnd.uniform(0.06, 0.14), tom(terra, rnd.uniform(0.8, 1.2)), n=6, aneis=3)
+    monte = {"monte": para_blender(m, "monte")}
+    monte["monte"].location = (0, 0, -900)
+    monte["monte"].data.materials.clear()
+    monte["monte"].data.materials.append(bpy.data.materials["chao"])
+
+    limpar()
+    bicho("escavador", 0, 0, R(-25), andando=True, boca=0.5)
+    bicho("corredor", -3.4, -2.6, R(-15))
+    por_robo(2.3, 1.6, R(200))
+    mirar((-5.6, 2.5, 6.6), (-0.3, 0.8, -0.6), lente=34)
+    PAINEIS.append(("G1 · O escavador (a toupeira), com o corredor e o robô (1,2 m)", render("escavador_anda")))
+    limpar()
+    bicho("escavador", 0, 0, R(90), alto=0.4, inclina=R(-16), ataque=1.0, boca=0.9, levanta=-0.3)
+    vistos.extend(montar([("monte", Matrix.Translation(V(1.45, -0.16, 0.0)))], monte))
+    vistos.extend(montar([("monte", Matrix.Translation(V(-2.3, -0.22, 0.4)) @ Matrix.Scale(0.65, 4))], monte))
+    por_robo(-1.2, 2.6, R(120))
+    mirar((4.4, 1.7, 4.6), (0.3, 0.45, -0.1), lente=34)
+    PAINEIS.append(("Cavando: as pás entram no chão e a terra sai para trás", render("escavador_cava")))
+    limpar()
+    bicho("bombardeiro", 0, 0, R(72), alto=2.2, bate=0.45, boca=0.4)
+    por_robo(1.8, 2.2, R(200))
+    bicho("corredor", -3.0, -3.0, R(-20))
+    mirar((-4.8, 2.4, 6.8), (-0.2, 1.6, -0.4), lente=32)
+    PAINEIS.append(("B1 · A vespa-bomba voando, com o corredor e o robô", render("bombardeiro_voa")))
+    limpar()
+    bicho("bombardeiro", 0, 0, R(90), alto=2.3, inclina=R(-38), ataque=1.0, bate=0.12, boca=0.9)
+    por_robo(-2.8, 1.0, R(90))
+    mirar((0.4, 1.9, 7.0), (0.1, 1.6, 0.0), lente=34)
+    PAINEIS.append(("O mergulho: o saco de fogo dobra para a frente, por baixo do corpo", render("bombardeiro_mergulho")))
+    limpar()
+    bicho("matriz", 0, 0, R(38), andando=True, boca=0.4)
+    bicho("corredor", 4.2, 2.4, R(-70))
+    por_robo(2.2, 4.4, R(200))
+    mirar((-9.6, 4.6, 12.0), (0.2, 2.0, -0.8), lente=32)
+    PAINEIS.append(("M1 · A rainha-sacola, com o corredor e o robô", render("matriz_anda")))
+    limpar()
+    bicho("matriz", 0, 0, R(90), boca=0.6)
+    for x, z, a, anda in ((-2.0, 0.3, 200, True), (-2.9, 1.2, 150, False), (-1.4, 1.6, 120, True), (-3.6, -0.5, 230, True),
+                          (-0.6, 2.4, 100, False), (-4.4, 1.9, 170, True)):
+        bicho("rastejador", x, z, R(a), andando=anda, esc=0.42, boca=0.7)
+    por_robo(3.6, 2.2, R(230))
+    mirar((-0.6, 1.8, 10.5), (-1.0, 1.6, 0.0), lente=32)
+    PAINEIS.append(("As crias caem pelas fendas de baixo do saco, enquanto ela anda", render("matriz_crias")))
+    limpar()
+    por_robo(-10.2, 0, R(90))
+    for nome, x, alto in (("corredor", -7.0, None), ("escavador", -2.6, None), ("matriz", 3.6, None), ("bombardeiro", 10.6, 2.6)):
+        bicho(nome, x, 0, R(90), alto=alto, bate=0.2)
+    mirar((0.6, 2.6, 30), (0.6, 2.6, 0), orto=25.0)
+    PAINEIS.append(("De perfil: robô, corredor, escavador, rainha-sacola e vespa-bomba", render("perfil_estagio3")))
+    limpar()
+    for k, nome in enumerate(("escavador", "bombardeiro", "matriz")):
+        carcaca_em(nome, -5.0 + k * 4.5, 0, R(30 + 50 * k))
+    por_robo(-8.0, 1.4, R(120))
+    mirar((0.0, 9.0, 13.0), (0.0, 0.0, 0.3), lente=26)
+    PAINEIS.append(("As carcaças dos três (viram biomassa)", render("carcacas_estagio3")))
+
+
 def folha():
     import blf
     import imbuf
@@ -1050,7 +1370,7 @@ def folha():
     PW, PH = 1280, 800
     TMP = os.path.join(os.path.dirname(SAIDA), "_paineis")
     os.makedirs(TMP, exist_ok=True)
-    tudo = construir()
+    tudo = construir(dict(ESPECIES, **ESTAGIO3) if MODO == "estagio3" else ESPECIES)
     # o robô do jogador, para a escala
     bpy.ops.import_scene.gltf(filepath=os.path.join(RAIZ, "assets/vale/robo_v2.glb"))
     robo = [o for o in bpy.context.selected_objects]
@@ -1138,8 +1458,10 @@ def folha():
     import random
     random.seed(4)
 
-    def bicho(nome, x, z, rumo, alto=None, andando=False, **kw):
+    def bicho(nome, x, z, rumo, alto=None, andando=False, esc=None, **kw):
         P, esq, obs = tudo[nome]
+        if esc:
+            esq = dict(esq, escala=esc)
         s = esq["escala"]
         h = esq["altura"] * s if alto is None else alto
         c = corpo_em(x, z, rumo, h, kw.pop("inclina", 0.0))
@@ -1164,76 +1486,79 @@ def folha():
         vistos.extend(montar([("carcaca", Matrix.Translation(V(x, 0, z)) @ rot_y(rumo))], obs))
 
     PAINEIS = []
-    limpar()
-    bicho("corredor", 0, 0, R(-25), andando=True, boca=0.4)
-    por_robo(2.6, 1.8, R(200))
-    mirar((-5.0, 2.8, 6.4), (0.4, 0.9, 0.0), lente=38)
-    PAINEIS.append(("O corredor andando, com o robô (1,2 m) ao lado", render("corredor_anda")))
-    limpar()
-    bicho("corredor", 0, 0, R(160), inclina=R(12), erguer=1.0, levanta=0.6, boca=1.0)
-    por_robo(-0.9, -3.0, R(10))
-    mirar((4.2, 1.8, -5.4), (0, 1.2, 0.2), lente=38)
-    PAINEIS.append(("O corredor ergue as foices antes do golpe", render("corredor_golpe")))
-    limpar()
-    bicho("saltador", -1.4, 0, R(35), boca=0.6)
-    bicho("zumbidor", 1.7, -0.6, R(-30), alto=2.0, bate=0.45, boca=0.5)
-    por_robo(0.4, 2.2, R(180))
-    mirar((-1.0, 2.2, 6.4), (0.2, 0.9, -0.2), lente=38)
-    PAINEIS.append(("O saltador (patas de pulo) e o zumbidor (voa)", render("saltador_zumbidor")))
-    limpar()
-    bicho("couracado", -1.9, 0, R(25), boca=0.5)
-    bicho("cuspidor", 2.3, -0.6, R(-35), boca=0.3)
-    por_robo(0.3, 3.0, R(180))
-    mirar((-1.0, 2.8, 8.0), (0.3, 1.0, -0.3), lente=36)
-    PAINEIS.append(("O couraçado (o aríete) e o cuspidor (a artilharia de ácido)", render("couracado_cuspidor")))
-    limpar()
-    bicho("rastejador", -2.4, 0.4, R(20), andando=True, boca=0.8)
-    bicho("rastejador", -0.6, 1.4, R(-5), boca=0.3)
-    bicho("rastejador", -1.3, -1.3, R(35), andando=True, boca=0.5)
-    bicho("ferrao", 2.2, -0.6, R(-30), boca=0.4)
-    por_robo(0.4, 3.2, R(180))
-    mirar((-1.0, 2.6, 7.6), (0.3, 0.8, -0.2), lente=36)
-    PAINEIS.append(("Os comuns novos: rastejadores (em matilha) e o ferrão", render("rastejador_ferrao")))
-    limpar()
-    bicho("ferrao", 0, 0, 0.0, ataque=1.0, inclina=R(-8), boca=0.8)
-    por_robo(0.0, 2.1, R(180))
-    mirar((5.6, 1.9, 0.9), (0.0, 1.0, 0.9), lente=34)
-    PAINEIS.append(("O ferrão pica de mais longe: a cauda inteira gira para a frente", render("ferrao_golpe")))
-    limpar()
-    por_robo(-10.5, 0, R(90))
-    for nome, x, alto in (("rastejador", -8.3, None), ("saltador", -5.6, None), ("corredor", -2.0, None), ("ferrao", 1.9, None),
-                          ("cuspidor", 5.4, None), ("couracado", 9.0, None), ("zumbidor", 12.6, 2.2)):
-        bicho(nome, x, 0, R(90), alto=alto, bate=0.2)
-    mirar((1.0, 1.9, 30), (1.0, 1.9, 0), orto=24.0)
-    PAINEIS.append(("De perfil: robô, rastejador, saltador, corredor, ferrão, cuspidor, couraçado e zumbidor", render("perfil")))
-    limpar()
-    for k in range(8):
-        x = -9 + (k % 4) * 5.6 + random.uniform(-1.2, 1.2)
-        z = -3 - (k // 4) * 6.0 + random.uniform(-1.5, 1.5)
-        bicho("corredor", x, z, R(random.uniform(-25, 25)), andando=k % 2 == 0, ataque=random.uniform(0, 0.2),
-              boca=random.uniform(0, 1), olhar=random.uniform(-0.3, 0.3))
-    for k in range(6):
-        x = -10 + k * 3.8 + random.uniform(-0.8, 0.8)
-        z = 1.5 - (k % 2) * 2.5 + random.uniform(-0.8, 0.8)
-        bicho("rastejador", x, z, R(random.uniform(-35, 35)), andando=k % 2 == 1, boca=random.uniform(0, 1))
-    bicho("ferrao", -4.0, -9.5, R(15))
-    bicho("ferrao", 6.5, -10.0, R(-20))
-    bicho("saltador", -13.5, 0.0, R(40), andando=True)
-    bicho("saltador", 12.0, -0.5, R(-45), andando=True)
-    bicho("couracado", 1.0, -16.0, R(5))
-    bicho("cuspidor", -8.0, -17.0, R(10))
-    bicho("zumbidor", 5.0, -7.0, R(-10), alto=3.4, bate=0.6)
-    por_robo(0.0, 8.0, R(180))
-    mirar((1.5, 2.2, 12.5), (-1.0, 0.7, -6), lente=26)
-    PAINEIS.append(("Uma horda misturada, vista de perto do robô", render("bando")))
-    mirar((0.0, 38.0, 9.0), (0.0, 0.0, -5.0), lente=30)
-    PAINEIS.append(("A mesma, de cima: uma frente larga, não uma fila", render("bando_cima")))
-    limpar()
-    for k, nome in enumerate(("rastejador", "saltador", "corredor", "ferrao", "cuspidor", "couracado", "zumbidor")):
-        carcaca_em(nome, -10.5 + k * 3.5, 0, R(30 + 40 * k))
-    por_robo(-13.2, 1.2, R(120))
-    mirar((0.0, 10.0, 14.5), (0.0, 0.0, 0.3), lente=24)
-    PAINEIS.append(("As carcaças (viram biomassa)", render("carcacas")))
+    if MODO == "estagio3":
+        paineis_estagio3(PAINEIS, bicho, carcaca_em, por_robo, mirar, render, limpar, vistos)
+    else:
+        limpar()
+        bicho("corredor", 0, 0, R(-25), andando=True, boca=0.4)
+        por_robo(2.6, 1.8, R(200))
+        mirar((-5.0, 2.8, 6.4), (0.4, 0.9, 0.0), lente=38)
+        PAINEIS.append(("O corredor andando, com o robô (1,2 m) ao lado", render("corredor_anda")))
+        limpar()
+        bicho("corredor", 0, 0, R(160), inclina=R(12), erguer=1.0, levanta=0.6, boca=1.0)
+        por_robo(-0.9, -3.0, R(10))
+        mirar((4.2, 1.8, -5.4), (0, 1.2, 0.2), lente=38)
+        PAINEIS.append(("O corredor ergue as foices antes do golpe", render("corredor_golpe")))
+        limpar()
+        bicho("saltador", -1.4, 0, R(35), boca=0.6)
+        bicho("zumbidor", 1.7, -0.6, R(-30), alto=2.0, bate=0.45, boca=0.5)
+        por_robo(0.4, 2.2, R(180))
+        mirar((-1.0, 2.2, 6.4), (0.2, 0.9, -0.2), lente=38)
+        PAINEIS.append(("O saltador (patas de pulo) e o zumbidor (voa)", render("saltador_zumbidor")))
+        limpar()
+        bicho("couracado", -1.9, 0, R(25), boca=0.5)
+        bicho("cuspidor", 2.3, -0.6, R(-35), boca=0.3)
+        por_robo(0.3, 3.0, R(180))
+        mirar((-1.0, 2.8, 8.0), (0.3, 1.0, -0.3), lente=36)
+        PAINEIS.append(("O couraçado (o aríete) e o cuspidor (a artilharia de ácido)", render("couracado_cuspidor")))
+        limpar()
+        bicho("rastejador", -2.4, 0.4, R(20), andando=True, boca=0.8)
+        bicho("rastejador", -0.6, 1.4, R(-5), boca=0.3)
+        bicho("rastejador", -1.3, -1.3, R(35), andando=True, boca=0.5)
+        bicho("ferrao", 2.2, -0.6, R(-30), boca=0.4)
+        por_robo(0.4, 3.2, R(180))
+        mirar((-1.0, 2.6, 7.6), (0.3, 0.8, -0.2), lente=36)
+        PAINEIS.append(("Os comuns novos: rastejadores (em matilha) e o ferrão", render("rastejador_ferrao")))
+        limpar()
+        bicho("ferrao", 0, 0, 0.0, ataque=1.0, inclina=R(-8), boca=0.8)
+        por_robo(0.0, 2.1, R(180))
+        mirar((5.6, 1.9, 0.9), (0.0, 1.0, 0.9), lente=34)
+        PAINEIS.append(("O ferrão pica de mais longe: a cauda inteira gira para a frente", render("ferrao_golpe")))
+        limpar()
+        por_robo(-10.5, 0, R(90))
+        for nome, x, alto in (("rastejador", -8.3, None), ("saltador", -5.6, None), ("corredor", -2.0, None), ("ferrao", 1.9, None),
+                              ("cuspidor", 5.4, None), ("couracado", 9.0, None), ("zumbidor", 12.6, 2.2)):
+            bicho(nome, x, 0, R(90), alto=alto, bate=0.2)
+        mirar((1.0, 1.9, 30), (1.0, 1.9, 0), orto=24.0)
+        PAINEIS.append(("De perfil: robô, rastejador, saltador, corredor, ferrão, cuspidor, couraçado e zumbidor", render("perfil")))
+        limpar()
+        for k in range(8):
+            x = -9 + (k % 4) * 5.6 + random.uniform(-1.2, 1.2)
+            z = -3 - (k // 4) * 6.0 + random.uniform(-1.5, 1.5)
+            bicho("corredor", x, z, R(random.uniform(-25, 25)), andando=k % 2 == 0, ataque=random.uniform(0, 0.2),
+                  boca=random.uniform(0, 1), olhar=random.uniform(-0.3, 0.3))
+        for k in range(6):
+            x = -10 + k * 3.8 + random.uniform(-0.8, 0.8)
+            z = 1.5 - (k % 2) * 2.5 + random.uniform(-0.8, 0.8)
+            bicho("rastejador", x, z, R(random.uniform(-35, 35)), andando=k % 2 == 1, boca=random.uniform(0, 1))
+        bicho("ferrao", -4.0, -9.5, R(15))
+        bicho("ferrao", 6.5, -10.0, R(-20))
+        bicho("saltador", -13.5, 0.0, R(40), andando=True)
+        bicho("saltador", 12.0, -0.5, R(-45), andando=True)
+        bicho("couracado", 1.0, -16.0, R(5))
+        bicho("cuspidor", -8.0, -17.0, R(10))
+        bicho("zumbidor", 5.0, -7.0, R(-10), alto=3.4, bate=0.6)
+        por_robo(0.0, 8.0, R(180))
+        mirar((1.5, 2.2, 12.5), (-1.0, 0.7, -6), lente=26)
+        PAINEIS.append(("Uma horda misturada, vista de perto do robô", render("bando")))
+        mirar((0.0, 38.0, 9.0), (0.0, 0.0, -5.0), lente=30)
+        PAINEIS.append(("A mesma, de cima: uma frente larga, não uma fila", render("bando_cima")))
+        limpar()
+        for k, nome in enumerate(("rastejador", "saltador", "corredor", "ferrao", "cuspidor", "couracado", "zumbidor")):
+            carcaca_em(nome, -10.5 + k * 3.5, 0, R(30 + 40 * k))
+        por_robo(-13.2, 1.2, R(120))
+        mirar((0.0, 10.0, 14.5), (0.0, 0.0, 0.3), lente=24)
+        PAINEIS.append(("As carcaças (viram biomassa)", render("carcacas")))
     # monta a folha
     G, TOPO = 16, 46
     W = 2 * PW + 3 * G
@@ -1270,7 +1595,7 @@ def folha():
 # ---------------------------------------------------------------- exportar
 def exportar():
     os.makedirs(SAIDA, exist_ok=True)
-    tudo = construir()
+    tudo = construir(dict(ESPECIES, **ESTAGIO3))  # as dez, na ordem do C++ (doc §76)
     esqs = {}
     for nome, (P, esq, obs) in tudo.items():
         bpy.ops.object.select_all(action="DESELECT")
@@ -1289,7 +1614,7 @@ def exportar():
     print("ok", SAIDA)
 
 
-if MODO == "folha":
+if MODO in ("folha", "estagio3"):
     folha()
 else:
     exportar()

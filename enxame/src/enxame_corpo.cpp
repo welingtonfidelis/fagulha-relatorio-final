@@ -261,8 +261,8 @@ void Enxame::desenhar(float alfa, const Vector3 &camera, float dt) {
 void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	const int esp = esp_[i];
 	const Corpo &cp = corpos_[esp];
-	if (!cp.ok) {
-		return;
+	if (!cp.ok || est_[i] == TUNEL) {
+		return; // o escavador embaixo da terra não aparece (doc §76)
 	}
 	n_desenho_++;
 	const float s = cp.escala * esc_[i];
@@ -302,6 +302,12 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 		f_arma = t < 0.45f ? suave(t / 0.45f) : 1.0f - suave((t - 0.45f) / 0.12f);
 		f_golpe = t < 0.45f ? 0.0f : (t < 0.6f ? suave((t - 0.45f) / 0.15f) : 1.0f - suave((t - 0.6f) / 0.4f));
 	}
+	const bool cavando = est == CAVA || est == SAI;
+	if (cavando) {
+		// as pás jogam a terra, sem parar (doc §76)
+		f_golpe = 0.5f + 0.5f * std::sin(tempo_ * 11.0f + tom * 9.0f);
+		f_arma = 0.0f;
+	}
 	// empinar: esperando a onda, de vez em quando, para ameaçar; e armando o golpe
 	float erg_alvo = f_arma;
 	if (modo_[i] == ESPERA && est == ANDA && std::sin(tempo_ * 0.55f + tom * 40.0f) > 0.82f) {
@@ -322,6 +328,10 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	} else if (cp.voa) {
 		base_y = y;
 		pit = -std::atan2(vyw, std::max(1.0f, vel)) * 0.7f;
+	} else if (cavando) {
+		// de cabeça para baixo entrando, de cabeça para cima saindo
+		base_y = y + cp.altura * s;
+		pit = est == CAVA ? -0.75f : 0.55f;
 	} else {
 		base_y = y + cp.altura * s * 0.75f; // no ar (bote, salto, tonto) ou grudado
 	}
@@ -371,7 +381,10 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	// o abdome balança com o passo e levanta quando empina; a cauda do ferrão recua armando e gira inteira para a
 	// frente no golpe, por cima do corpo
 	const float balanco = 0.07f * std::sin(fase * 2.0f * PI_C) * std::min(1.0f, vel * 0.4f) + 0.04f * std::sin(tempo_ * 1.1f + tom * 9.0f);
-	const float pica = cp.cauda * (f_golpe - 0.35f * f_arma);
+	// a vespa-bomba no mergulho (doc §76): o saco dobra para a frente, por baixo do corpo
+	const float dobra_alvo = (cp.voa && voo_[i] == 1) ? 1.0f : 0.0f;
+	an_dobra_[i] += (dobra_alvo - an_dobra_[i]) * std::min(1.0f, dt * 4.0f);
+	const float pica = cp.cauda * (f_golpe - 0.35f * f_arma + an_dobra_[i]);
 	const Basis Ra = Basis(Vector3(0.0f, 1.0f, 0.0f), balanco) * Basis(Vector3(1.0f, 0.0f, 0.0f), 0.06f + 0.3f * erg + pica);
 	escrever_peca(esp, P_ABDOMEN, cs * Transform3D(Ra, cp.abdomen), flash, fe, 0.0f, tom);
 

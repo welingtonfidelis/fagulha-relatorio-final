@@ -17,20 +17,28 @@ const COURACADO := 3
 const CUSPIDOR := 4
 const RASTEJADOR := 5
 const FERRAO := 6
+# o estágio 3 (doc §76)
+const ESCAVADOR := 7
+const BOMBARDEIRO := 8
+const MATRIZ := 9
+const BOMBA_RAIO := 4.5  # o estouro da vespa (o mesmo do C++)
 const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (viram biomassa, doc §10)
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
 const SACODE_DANO := 2.0  # o saltador tem 4 de vida: duas sacudidas matam
-const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao"]
+const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
 	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2"]
 ## Quantos de cada espécie cabem no desenho ao mesmo tempo (a horda da §28 vai de dezenas a umas centenas).
-const CABE := [360, 160, 120, 60, 80, 300, 120]
+const CABE := [360, 160, 120, 60, 80, 300, 120, 60, 60, 12]
 ## O material de cada superfície, pelo nome que vem do Blender: o `tipo` do inseto_corpo.gdshader.
 const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2}
 
 ## O enxame da cena, para o tiro achar sem procurar na árvore.
 static var atual: EnxameNo
+
+## A vespa-bomba estourou em `onde` (doc §76): o jogo treme a câmera do robô perto.
+signal estourou(onde: Vector3)
 
 var max_insetos := 600
 var max_carcacas := 1500
@@ -52,6 +60,11 @@ var respingos := 0  # testes
 var dano_alvo := 0.0
 var saltos_muro := 0
 var sacudidos := 0  # testes
+var estouros := 0  # testes: as vespas que estouraram
+var cavadas := 0  # testes: os escavadores que entraram na terra
+var saidas := 0  # e os que saíram
+## O que o jogador vê dos túneis do escavador (doc §76): o monte no chão, a marca do sensor.
+var tuneis: Tuneis
 
 var _acc := 0.0
 var _vistas: Array[Node3D] = []  # as presas mandadas no último passo, na ordem (a 0 é o robô)
@@ -76,6 +89,10 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 	sim.definir_chao(origem.x, origem.y, passo, nx, nz, alturas)
 	sim.definir_vida_carcaca(CARCACA_VIDA)
 	_montar_corpos()
+	tuneis = Tuneis.new()
+	tuneis.name = "Tuneis"
+	tuneis.enxame = self
+	add_child(tuneis)
 	# o ácido no ar: bolhas verdes acesas
 	var bolha := SphereMesh.new()
 	bolha.radius = 0.16
@@ -92,7 +109,7 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 	return true
 
 
-## Os corpos das sete espécies: o esqueleto vai para o C++ e cada peça do .glb vira um MultiMesh.
+## Os corpos das dez espécies: o esqueleto vai para o C++ e cada peça do .glb vira um MultiMesh.
 func _montar_corpos() -> void:
 	var esq: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/insetos/esqueletos.json"))
 	if not esq is Dictionary:
@@ -194,11 +211,41 @@ func _process(delta: float) -> void:
 		if mortes.size() > 0:
 			mortos_vistos += mortes.size() / 4
 			Visceral.mortes(self, mortes)
+	if sim.has_method("tirar_eventos"):
+		var ev: PackedFloat32Array = sim.tirar_eventos()
+		if ev.size() > 0:
+			_eventos(ev)
 	# de novo, com as posições deste quadro: quem está grudado é desenhado em cima delas
 	_mandar_presas()
 	var cam := get_viewport().get_camera_3d()
 	sim.desenhar(_acc / TICK, cam.global_position if cam else Vector3.ZERO, delta)
 	_desenhar_acido()
+
+
+## O estágio 3 (doc §76): o estouro da vespa (fogo, os torrões, o estrondo), a terra que voa onde o escavador entra
+## e sai, e as crias caindo do saco da matriz.
+func _eventos(ev: PackedFloat32Array) -> void:
+	for k in range(0, ev.size(), 4):
+		var p := Vector3(ev[k], ev[k + 1], ev[k + 2])
+		match int(ev[k + 3]):
+			0:
+				estouros += 1
+				if p.y - sim.altura(p.x, p.z) > 3.0:
+					EfeitosTiro.explosao(self, p, BOMBA_RAIO * 0.7)  # derrubada no alto: a bola de fogo, sem chão
+				else:
+					EfeitosTiro.estouro(self, p, BOMBA_RAIO)
+				Som.toque3d(self, Som.variacao("explosao", 2), p, 3.0, 20.0, 220.0)
+				estourou.emit(p)
+			1:
+				cavadas += 1
+				EfeitosTiro.onda_poeira(self, p, 1.4)
+				Som.toque3d(self, "golpe_chao", p, -6.0, 8.0, 90.0)
+			2:
+				saidas += 1
+				EfeitosTiro.onda_poeira(self, p, 2.2)
+				Som.toque3d(self, "golpe_chao", p, -2.0, 10.0, 110.0)
+			3:
+				EfeitosTiro.impacto(self, p, 0.8)
 
 
 ## As bolhas de ácido no ar e o chiado verde onde caem.

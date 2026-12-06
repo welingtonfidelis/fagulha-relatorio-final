@@ -336,6 +336,19 @@ func alvos_de_caca() -> Array:
 
 
 ## Os postos avançados de pé (prontos ou em obra).
+## O sensor sísmico (doc §76): algum sensor pronto, com energia, ouve o ponto `p` (a saída de um túnel)? Os que
+## ouvem acendem (a luz vermelha e a onda no chão).
+func sensor_ouve(p: Vector3) -> bool:
+	var ouve := false
+	for q in predios:
+		if q.tipo != "sensor" or not q.pronto or q.caido or q.fator <= 0.0:
+			continue
+		if Vector2(q.global_position.x - p.x, q.global_position.z - p.z).length() <= Num.SENSOR_ALCANCE:
+			q.ouvindo = 0.3
+			ouve = true
+	return ouve
+
+
 func postos() -> Array[Predio]:
 	var r: Array[Predio] = []
 	for p in predios:
@@ -649,7 +662,10 @@ func nos_rede() -> Array:
 func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
 	var d_tipo: Dictionary = Num.PREDIOS[tipo]
 	if d_tipo.has("projeto") and partida and not partida.pesquisa.aberto(String(d_tipo["projeto"])):
-		return "pede a pesquisa: " + String(Num.PROJETOS[d_tipo["projeto"]]["titulo"]).to_lower()
+		var pr: Dictionary = Num.PROJETOS[d_tipo["projeto"]]
+		if pr.has("marco"):
+			return "chega com o marco %d (na antena)" % int(pr["marco"])  # doc §76
+		return "pede a pesquisa: " + String(pr["titulo"]).to_lower()
 	var jz := {}
 	if tipo == "geotermico":
 		var fs := {}

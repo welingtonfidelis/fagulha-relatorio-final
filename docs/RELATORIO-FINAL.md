@@ -94,6 +94,9 @@ pede resposta está na §24.
 71. A Etapa 4.1: as máquinas compradas
 72. A Etapa 5 no plano e o primeiro passo: os anéis e o posto avançado
 73. O passo 5.2: os caçadores, a horda contra a expansão
+74. O passo 5.3: os rascunhos 2D do escavador, do bombardeiro e da matriz
+75. O estágio 3 em 3D: a toupeira, a vespa-bomba e a rainha-sacola
+76. O passo 5.4: o estágio 3 na partida
 
 ---
 
@@ -664,7 +667,7 @@ Cada etapa termina com o usuário jogando no PC e aprovando.
 | 3 | **Tropa.** Fábrica de combate, os tipos de robô, as ordens. | A tropa ajuda sem pedir controle miúdo |
 | 4 | **A primeira armadura.** Hangar, andador pesado, entrar, ejetar, sucata e conserto. | Vestir a armadura muda a luta |
 | 4.1 | **As máquinas compradas** (§67.1, §68.4). O leve, o andador e o cerco deixam de vir prontos. O jogador compra nessa ordem: o leve primeiro, depois o andador (o médio) e por fim o cerco. A pesquisa destrava cada um, e o drone o constrói na vaga, com o guindaste. Uma de cada, bem mais cara que o conserto da sucata. **Feita na §71.** | Comprar a primeira máquina é uma escolha de verdade na partida |
-| 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. As ideias do usuário da §35 entram aqui. Em seis passos (§72.2); **o 5.1, os anéis e o posto avançado, feito na §72; o 5.2, os caçadores, na §73.** | O mapa pede expansão |
+| 5 | **O mapa inteiro.** Os anéis, postos avançados, ninhos, escavador, bombardeiro, matriz, estágios 3 e 4, as outras armaduras. As ideias do usuário da §35 entram aqui. Em seis passos (§72.2); **o 5.1, os anéis e o posto avançado, feito na §72; o 5.2, os caçadores, na §73; o 5.3, os rascunhos do estágio 3, nas §74 e §75 (ele escolheu G1, B1 e M1).** | O mapa pede expansão |
 | 6 | **O fim.** Sondas antigas e a história, colosso, estágio 5, transmissão final, os dois finais, modo sem fim, balanceador. | Dá para zerar |
 | 7 | **Acabamento.** Arte nossa dos insetos, som, tom adulto, desempenho, builds e créditos. | Versão 1.0 |
 
@@ -4937,8 +4940,8 @@ Ele mandou "commit e push. segue pra proxima etapa". A §71 foi no commit 19b497
 |---|---|---|
 | 5.1 | **Os anéis e o posto avançado.** Jazidas mais ricas longe, no estoque e no ritmo; um anel de fora sorteado pelo planeta; o posto avançado com rede própria, garagem, tremonha e munição. **Feito aqui.** | Vale a pena montar longe do módulo |
 | 5.2 | **A horda contra a expansão.** Os caçadores da §12.2: uma parte da horda vai atrás dos postos e dos prédios fora do muro. O barulho escolhe o alvo. Mexe no enxame em C++ (cada onda com o alvo dela). **Feito na §73.** | Um posto longe precisa de defesa |
-| 5.3 | **Os rascunhos 2D do estágio 3:** o escavador, o bombardeiro e a matriz, com três caminhos cada (a regra da §55). | Ele escolhe os três corpos |
-| 5.4 | **O estágio 3 na partida:** o marco 2, as três espécies, o túnel com aviso, o sensor sísmico e a torre antiaérea. | A horda do estágio 3 pede respostas novas |
+| 5.3 | **Os rascunhos 2D do estágio 3:** o escavador, o bombardeiro e a matriz, com três caminhos cada (a regra da §55). **Rascunhos na §74; ele escolheu G1, B1 e M1, e o 3D está na §75.** | Ele escolhe os três corpos |
+| 5.4 | **O estágio 3 na partida:** o marco 2, as três espécies, o túnel com aviso, o sensor sísmico e a torre antiaérea. **Feito na §76.** | A horda do estágio 3 pede respostas novas |
 | 5.5 | **O estágio 4:** o marco 3, as elites mais comuns, o teto e a torre pesada. | O meio da partida tem fim |
 | 5.6 | **As outras armaduras:** o caça (voo, estágio 4) e o buggy de seis rodas guardado na §65, com rascunho 2D antes. | Cada armadura tem um papel que as outras não têm |
 
@@ -5145,4 +5148,254 @@ horda vai atrás dos postos e dos prédios fora da base, e o barulho escolhe o a
 
 - **Jogar:** um posto longe com e sem defesa, e ver se a parte da horda é justa.
 - **O caminho pelo muro do posto** não teve teste próprio: é o mesmo campo por custo da base.
-- **Nada disso foi ao PC** nem tem commit.
+- **Nada disso foi ao PC.** O commit é o 57c54cc, com push (§74).
+
+## 74. O passo 5.3: os rascunhos 2D do escavador, do bombardeiro e da matriz (2026-12-05)
+
+Ele mandou "faz commit e push. o pc bazzite pode fechar o jogo e por pra dormir. depois cai pro 5.3". O 5.2 foi no
+commit 57c54cc, com push. O jogo no PC foi fechado. O PC não dormiu: pelo ssh, o `systemctl suspend` pede a senha
+no próprio PC (o polkit), e o `sudo` também. Ficou acordado.
+
+O 5.3 é o da tabela da §72.2: as três espécies novas do estágio 3 em rascunho 2D, três caminhos cada, antes do 3D
+(a regra da §55).
+
+### 74.1 As folhas
+
+- **O desenho:** `tools/rascunhos_insetos.py`, com a folha, as vistas e o PNG de `rascunhos_2d.py` e as cores da
+  família dos insetos (`insetos.py`). Rodar: `python3 tools/rascunhos_insetos.py [escavador] [bombardeiro] [matriz]`.
+- **As folhas:** `tools/capturas/rascunho2d_escavador.png`, `rascunho2d_bombardeiro.png` e `rascunho2d_matriz.png`.
+  Cada caminho tem duas vistas (de lado e na ação), o robô de 1,2 m e a régua.
+- **Da família:** a casca ocre de placas, as juntas escuras, as pontas claras, as frestas e os olhos em brasa e as
+  canelas em lâmina com dentes (§29).
+- **Os tamanhos são os da §12.1:** o escavador com uns 0,7 m de alto, o bombardeiro com 1 m de asa e a matriz com
+  3 m. A primeira versão das folhas saiu maior (um escavador de 2,4 m de comprido, um bombardeiro de uns 2,5 m de
+  asa) e foi reduzida para a tabela. O 3D (§75) segue o tamanho dos insetos do jogo, que é maior que a tabela.
+
+### 74.2 O escavador
+
+| | O corpo | Como cava | O aviso no chão |
+|---|---|---|---|
+| **G1 · Toupeira** | Baixo e largo, com escudo em cúpula; as patas da frente são pás | De cabeça, jogando a terra para trás | O chão estufa num monte que racha aceso |
+| **G2 · Broca** | Comprido (1,6 m) e baixo, de gomos, com seis pares de patas curtas; a cabeça é um cone de placas em espiral | Gira a cabeça e fura o chão de vez | O chão afunda num funil com anéis acesos |
+| **G3 · Ácido** | De patas altas, com foices na frente e uma glândula de ácido nas costas | Baba o ácido, o chão vira lama verde e ele afunda devagar | Uma poça verde que borbulha e acende |
+
+### 74.3 O bombardeiro
+
+| | O corpo | O ataque | O estouro |
+|---|---|---|---|
+| **B1 · Vespa-bomba** | Cintura fina e um abdome grande, de faixas acesas em brasa | Mergulha dobrando o saco para a frente, por baixo do corpo | Fogo. O mais rápido e o de menos vida |
+| **B2 · Besouro-telha** | Casca grossa, élitros abertos no voo, as costuras da casca acesas | Fecha a casca e cai reto, como uma telha | Na batida. O mais lento e o de mais vida |
+| **B3 · Libélula de ácido** | Comprida, quatro asas, olhos enormes; a cauda de gomos acaba num saco de ácido | Não mergulha: dá um rasante e arrasta a cauda no telhado | Ácido, que corrói o prédio por uns segundos |
+
+### 74.4 A matriz
+
+| | O corpo | As crias | O ponto fraco |
+|---|---|---|---|
+| **M1 · Rainha-sacola** | Um saco de ovos translúcido nas costas, com os ovos acesos e cintas de casca | Caem por fendas embaixo do saco, enquanto ela anda | O saco: o tiro nele mata as crias de dentro |
+| **M2 · Mãe-carregadora** | Larga e baixa, com um cesto de espinhos nas costas, cheio de crias | Pulam em leque quando ela para ou apanha | Derrubar a mãe antes de ela parar |
+| **M3 · Ovipositor** | Comprida, com uma cauda de gomos que acaba numa agulha acesa | Ela para, crava a cauda e deixa um grupo de ovos acesos no chão, que chocam uns segundos depois | Estourar os ovos antes de chocarem |
+
+- **As crias** são rastejadores pequenos, de patas abertas e olhos acesos, menores que o corredor.
+- **A colmeia que anda ficou de fora:** é o papel do colosso ("um ninho que anda", §12.1).
+
+### 74.5 Escolhas minhas, para ele ver
+
+- **O ácido do G3 e do B3** é o verde do cuspidor (§12.1). Escolher um deles aproxima as espécies pela cor e pelo
+  efeito.
+- **O B3 muda o ataque:** a §12.1 diz que o bombardeiro mergulha; a libélula dá um rasante.
+- **Os números** (a vida, a velocidade, o dano, o tempo do túnel, o ritmo das crias) ficam para o 5.4 e para jogar.
+
+### 74.6 Falta
+
+- **Ele escolhe um corpo de cada:** G1, G2 ou G3; B1, B2 ou B3; M1, M2 ou M3. Depois, o 3D no Blender
+  (`tools/insetos.py`) e o passo 5.4.
+- **Nada no jogo mudou.** Sem commit.
+
+## 75. O estágio 3 em 3D: a toupeira, a vespa-bomba e a rainha-sacola (2026-12-05)
+
+Ele escolheu "g1, b1, m1". Com isso, o 5.3 fechou (§72.2). Os três foram ao 3D no Blender, no mesmo esquema de
+peças das outras espécies (tórax, cabeça, mandíbulas, abdome, patas, braços e asas), para o C++ montar no 5.4.
+
+### 75.1 O tamanho
+
+- **Os insetos do jogo são maiores que a tabela da §12.1** desde a §29: o corredor tem o corpo a 1 m, e os joelhos
+  dele passam da cabeça do robô. As folhas 2D da §74 seguiram a tabela. O 3D segue a família do jogo, contra o
+  corredor.
+- **O escavador:** o corpo a 0,6 m, o escudo a uns 1,2 m e 2,6 m de comprido. A mesma massa do corredor, que tem a
+  mesma vida.
+- **A vespa-bomba:** uns 3 m de comprido e 4,5 m de asa (escala 1,25). Maior que o zumbidor.
+- **A rainha-sacola:** o corpo a 1,9 m, uns 4 m de alto e 6,5 m de comprido (escala 1,9). Duas vezes o corredor.
+
+### 75.2 As peças (`tools/insetos.py`)
+
+- **O escavador** (`escavador()`):
+  - o tórax com o escudo em cúpula, de espinhos no alto e no rebordo da frente;
+  - o abdome de placas, achatado; a cabeça em cunha debaixo do escudo, com o focinho de osso;
+  - dois pares de patas e, na frente, os braços com as pás (as peças `braco` e `foice`, como as foices do
+    corredor). A pá (`pa()`) é uma concha larga, de bordas serrilhadas, com quatro garras de osso.
+  - O `ataque` leva as pás para dentro do chão.
+- **A vespa-bomba** (`bombardeiro()`):
+  - o saco de fogo é a brasa por dentro e seis anéis de casca por fora, com as frestas acesas entre eles, e o
+    ferrão na ponta; a cintura fina;
+  - a cabeça redonda de olhos grandes acesos; três pares de patas penduradas; dois pares de asas.
+  - A `cauda` é -1,7: no ataque, o saco dobra para a frente, por baixo do corpo. É a conta da cauda do ferrão, ao
+    contrário.
+- **A rainha-sacola** (`matriz()`):
+  - o tórax como o do corredor, com as placas de rebordo serrilhado;
+  - o saco é uma membrana translúcida (o material `asa`) com 32 ovos acesos dentro, quatro cintas de casca com
+    espinhos, veias escuras de ponta a ponta e três fendas acesas embaixo, por onde caem as crias;
+  - a cabeça baixa, de crista, seis olhos e presas de osso; três pares de patas de lâmina compridas.
+  - Na folha, as crias são rastejadores a 42% do tamanho.
+- **Fora do jogo, por ora:** os três ficam em `ESTAGIO3`, e não em `ESPECIES`. A exportação (`exportar`) continua
+  com as sete de antes até o C++ ganhar as espécies novas, no 5.4.
+- **A carcaça da vespa** deita o saco para trás. A regra da cauda do ferrão o deixaria em pé.
+
+### 75.3 A folha
+
+- `blender -b --factory-startup -P tools/insetos.py -- estagio3 tools/capturas/insetos_estagio3.png`
+- Oito painéis: o escavador andando e cavando (a frente num monte de terra, as pás no chão); a vespa voando e no
+  mergulho; a rainha-sacola andando e com as crias embaixo; o perfil do robô, do corredor e dos três; e as
+  carcaças. O corredor e o robô de 1,2 m dão a escala.
+
+### 75.4 Escolhas minhas, para ele ver
+
+- **Os tamanhos da §75.1**, pela família do jogo e não pela tabela.
+- **As crias** como rastejadores pequenos. No 5.4 decide-se se viram uma espécie própria ou os rastejadores mesmo.
+- **A vespa-bomba no mergulho:** o saco por baixo, com o ferrão para baixo, como nos rascunhos.
+
+### 75.5 Falta
+
+- **Ele ver a folha 3D.**
+- **O passo 5.4:** as três espécies no C++ (o túnel do escavador com o aviso no chão, o mergulho e o estouro da
+  vespa, as crias da rainha), exportar os três para `assets/insetos`, o marco 2, o sensor sísmico e a torre
+  antiaérea.
+- **Sem commit.**
+
+## 76. O passo 5.4: o estágio 3 na partida (2026-12-06)
+
+Ele disse "segue pra proxima" depois do 3D da §75. Este é o passo 5.4 da §72.2: o marco 2, as três espécies do
+estágio 3 (o escavador, a vespa-bomba e a matriz), o túnel com aviso, o sensor sísmico e a torre antiaérea.
+
+### 76.1 O marco 2
+
+- **Na antena, depois do marco 1:** 400 dados, 6 espécies lidas no escâner, 8 relatórios enviados e 60 s de
+  transmissão (o marco 1 pede 200, 3, 4 e 40 s). A antena mostra o próximo marco com o texto e o que falta.
+- **Sobe o planeta para o estágio 3** e abre, de graça, a torre antiaérea e o sensor sísmico. Antes disso, os dois
+  aparecem no menu do drone com "chega com o marco 2 (na antena)".
+- **O estágio 3:** o teto da horda vai a 520 (era 320 no 2), e cada horda vale 1,6 vez a do ciclo (era 1,3).
+- **Os marcos viraram uma lista** (`Num.MARCOS`), para o marco 3 do 5.5. O jogo salvo de antes, com o marco como
+  sim ou não, abre como marco 1.
+
+### 76.2 O escavador e o túnel
+
+- **O escavador** tem a vida do corredor (8), anda a 7 m/s e morde 6. Ele não ataca a borda da base.
+- **Quando cava:** fora da base, a mais de 6 m da borda, no ataque, sem estar mordendo. Afunda em 1,6 s e anda embaixo
+  da terra a 3 m/s, no mínimo 12 s. Embaixo da terra ele não leva tiro (a torre, o robô e a tropa não o acham).
+- **A saída:** perto de um prédio de dentro da base (não do muro), do lado de onde ele veio, a 2,5–6 m da borda do
+  prédio, num lugar livre por onde o enxame anda.
+- **Um túnel por onda:** os escavadores da mesma onda a até 30 m da entrada usam o mesmo túnel e saem um depois do
+  outro, a cada 0,8 s, para atacar ali dentro.
+- **O aviso no chão, para todos:** 6 s antes de abrir, o chão estufa na saída. Um monte de terra cresce e treme, com
+  rachaduras brilhando, poeira e um ronco, e aparece o aviso "O CHÃO TREME". Depois o monte abre num buraco, com o
+  aviso "TÚNEL ABERTO" e perto de que prédio. O buraco fecha 20 s depois de vazio.
+- **Com o sensor sísmico:** ele ouve desde a hora em que eles cavam, se a saída fica a até 70 m dele. No lugar
+  aparecem um anel vermelho no chão, um feixe de 30 m e a conta "TÚNEL 14 s". Na bússola aparece uma marca vermelha
+  com os segundos, e o aviso diz perto de que prédio ("sai perto da torre em 22 s"). No monte, vira notícia ("o túnel
+  vai abrir, perto da torre, em 6 s").
+
+### 76.3 A vespa-bomba
+
+- **Voa e não morde:** 12 de vida (4 tiros da antiaérea), 8,5 m/s. Na onda, paira no ponto dela do arco, a 6 m.
+- **No ataque:** escolhe o prédio mais perto (o muro conta 3 vezes a distância: ela passa por cima dele) e voa a 9 m
+  de altura. A 16 m do prédio, mergulha (1,9 vez mais rápida) e estoura quando chega.
+- **Estoura de qualquer jeito, até quando morre:** derrubada no ar, ela estoura onde está. Raio de 4,5 m: 150 nos
+  prédios (o cilindro tem 600 e a torre leve 300) e até 30 no robô e na tropa, menos longe do meio. Perto, o estouro
+  sacode a câmera.
+- **Deixa carcaça** como as outras.
+
+### 76.4 A matriz
+
+- **A elite do estágio 3:** 200 de vida (25 corredores), 2,8 m/s, 18 de mordida e 3 vezes o dano nos prédios. Na
+  conta da horda, cada uma vale 10 vagas.
+- **A frente é dura e o saco é fraco:** o tiro de frente faz 0,7 do dano, e o de trás faz 2 vezes.
+- **As crias:** ela nasce com 18 e, esperando, investindo ou mordendo, solta 3 a cada 7 s atrás dela. São
+  rastejadores pequenos (metade do tamanho e da vida) da mesma onda.
+- **O tiro por trás mata cria:** cada tiro que acerta o saco mata uma cria lá dentro. Morta a matriz, as de dentro
+  morrem com ela.
+
+### 76.5 A horda do estágio 3
+
+- **Desde a primeira horda do estágio 3:** o escavador (5% a 10%) e a vespa-bomba (4% a 10%), crescendo a cada ciclo.
+  O couraçado e o cuspidor já vêm na parte cheia.
+- **A matriz, da segunda horda do estágio 3:** uma, e duas da quinta, se a horda tiver ao menos 30 vagas por matriz.
+
+### 76.6 A torre antiaérea e o sensor sísmico
+
+- **A torre antiaérea** (110 de metal, 320 de vida, 2x2, gasta 3 de energia, tecla Y). Atira só em quem voa (o
+  zumbidor e a vespa) até 48 m: 3 estilhaços por segundo, 3,5 de dano num raio de 1,6 m. Uma base de concreto, um
+  anel que gira, um garfo com dois pares de canos que sobem e um radar que gira.
+- **O sensor sísmico** (60 de metal, 150 de vida, 1x1, gasta 1 de energia, tecla U). Uma estaca com uma luz verde
+  que fica vermelha e pisca quando ouve um túnel, e uma onda no chão.
+- **No menu do drone,** na DEFESA, depois da torre: as teclas das cartas de baixo mudaram de lugar.
+
+### 76.7 O enxame (C++)
+
+- **Dez espécies:** 7 escavador, 8 bombardeiro e 9 matriz. Os corpos são os da §75 (`assets/insetos`).
+- **O túnel:** três estados novos (cava, túnel e sai). Embaixo da terra, o inseto sai do hash: nem tiro nem
+  empurrão o acham.
+- **Consultas novas:** o voador mais perto (a antiaérea), os eventos (estouro, cavou, saiu e crias), os túneis
+  abertos, as crias, a espécie e o rumo de um inseto.
+- **A .so do Linux não foi refeita:** precisa ir ao PC antes da próxima build.
+
+### 76.8 Os testes
+
+- **A bateria nova,** `godot --headless --path . -- --teste-estagio3` ("ESTAGIO3 OK"):
+  - **o marco 2** levou 60 s de jogo na antena: o estágio foi a 3, a antiaérea e o sensor abriram, e não há marco
+    depois dele (o 3 vem no 5.5). Antes, o menu dizia "chega com o marco 2".
+  - **a mistura:** no estágio 2, nenhuma das três. Na primeira horda do estágio 3, 2 escavadores e 2 vespas, sem
+    matriz. Da segunda em diante, uma matriz, e duas da quinta. A horda do estágio 3 é maior que a do 2 no mesmo ciclo.
+  - **o escavador com o sensor:** quatro escavadores soltos a 69 m do módulo (a base tem 24 m) cavaram juntos num
+    túnel só. A saída ficou a 9 m do módulo, perto da torre. Embaixo da terra, a torre e o robô não os acham. O
+    sensor ouviu na hora, com 22 s pela frente. O chão estufou e abriu 6,1 s depois, e os quatro saíram em 2,5 s, junto
+    da saída.
+  - **sem o sensor:** ninguém ouviu, e o monte estufou 9 s depois de cavarem (6 s antes de abrir).
+  - **a vespa sem antiaérea:** três vespas mergulharam num cilindro a 37 m do módulo em 8 s: três estouros nele e 450
+    de vida a menos (150 cada).
+  - **a vespa contra a antiaérea:** quatro vespas vieram de 95 m. A antiaérea deu 10 tiros e derrubou as quatro antes
+    do mergulho, sem levar dano.
+  - **a matriz:** nasce com 18 crias e soltou 6, em levas de 3. Cinco tiros por trás mataram 5 crias no saco (de 12
+    para 7); três tiros pela frente, nenhuma, e foram blindados. Morta, as crias de dentro somem e ela para de soltar.
+  - **uma horda de verdade** (ciclo 9, logo depois do marco 2, 72 insetos) trouxe escavadores, vespas e uma matriz.
+- **Os erros achados no caminho:** o túnel novo fechava no mesmo passo em que abria (o primeiro escavador ainda não
+  contava como cavando), e começava com 0 s de falta, o que estufava o chão na hora. Os dois foram consertados no C++.
+  E o aviso do sensor lia a conta do túnel antes de ela existir (um erro de script), consertado em `tuneis.gd`.
+- **As de antes,** com as dez espécies e os marcos em lista: JOGO OK, ETAPA2 OK (o marco 1 segue igual), TROPA OK,
+  POSTO OK, ANDADOR OK (138 passos) e CACA OK.
+- **As fotos:** `godot --path . -- --foto-estagio3` (`tools/capturas/estagio3_*.png`): a antiaérea e o sensor perto do
+  módulo; os escavadores cavando, com a terra em volta; o monte estufando, com as rachaduras acesas, a marca do sensor
+  e a conta "TÚNEL 2 s"; os escavadores saindo do buraco; a vista de cima com o feixe; a vespa chegando ao cilindro e
+  o estouro; a antiaérea atirando nas vespas; a matriz andando; e a tela do robô com o aviso "TÚNEL" do sensor.
+  Nas primeiras fotos, as rachaduras do monte não apareciam: a meia esfera da Godot estica quando a altura não é
+  igual ao raio, e elas ficavam por dentro. Agora o monte é mais baixo (1,4 m) e elas aparecem acesas.
+
+### 76.9 Escolhas minhas, para confirmar jogando
+
+- **Só o escavador cava.** Os outros da onda não usam o túnel.
+- **A saída perto de um prédio, do lado da onda.** Ela não sai no meio do módulo.
+- **O aviso de 6 s no chão é para todos.** O sensor dá mais tempo (desde a hora em que cavam) e o lugar.
+- **A vespa ignora o robô:** só vai aos prédios, e estoura mesmo derrubada.
+- **A matriz:** uma da segunda horda do estágio 3, duas da quinta, 18 crias de 3 em 3.
+- **As crias são rastejadores pequenos,** e não uma espécie própria.
+- **O marco 2:** 400 dados, 6 espécies, 8 relatórios e 60 s.
+- **Teclas Y e U** para os prédios novos.
+
+### 76.10 Falta
+
+- **Jogar o estágio 3:** se o aviso de 6 s dá tempo de chegar à saída, se o sensor vale os 60 de metal, se a vespa
+  pesa o bastante contra os prédios e se a matriz é uma elite que se teme.
+- **A antiaérea pode estar forte demais:** sozinha, derrubou as quatro vespas do teste antes do mergulho. Na horda,
+  as vespas vêm de um lado só, e ela cobre 48 m. Fica para jogar antes de mexer.
+- **A .so do Linux:** refazer no PC antes da próxima build (o C++ ganhou as três espécies, os túneis e as consultas
+  novas).
+- **Nada disso foi ao PC. Sem commit.**
+- **O passo 5.5:** o estágio 4 (o marco 3, as elites mais comuns, o teto e a torre pesada).

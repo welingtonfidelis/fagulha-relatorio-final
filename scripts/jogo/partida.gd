@@ -119,7 +119,7 @@ func transmitir(qual: String) -> String:
 	var falta := pesquisa.falta_marco(dados, tem) if qual == "marco" else pesquisa.falta_relatorio(dados, tem)
 	if falta != "":
 		return falta
-	dados -= int(Num.MARCO["dados"]) if qual == "marco" else pesquisa.custo_relatorio()
+	dados -= int(pesquisa.proximo_marco()["dados"]) if qual == "marco" else pesquisa.custo_relatorio()
 	pesquisa.comecar(qual)
 	return ""
 
@@ -198,7 +198,7 @@ func _process(delta: float) -> void:
 		var foi := pesquisa.avancar(delta, antena_fator)
 		if foi != "":
 			if foi == "marco":
-				estagio = 2
+				estagio = 1 + pesquisa.marcos  # o marco 1 sobe para o 2, o 2 para o 3 (doc §76)
 				ciclo_estagio = ciclo
 				estagio_subiu.emit(estagio)
 			transmitiu.emit(foi)

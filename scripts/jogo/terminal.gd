@@ -359,10 +359,11 @@ func _antena() -> void:
 		var falta := pq.falta_relatorio(p.dados, true)
 		_item("Mandar um relatório · %d dados" % pq.custo_relatorio(), "Os dados juntados viram um relatório para a nave-colônia (%d s transmitindo). A resposta é um crédito para abrir um projeto." % int(Num.RELATORIO_TEMPO),
 			func() -> String: return p.transmitir("relatorio"), falta != "")
-		if not pq.marco_feito:
+		var mc := pq.proximo_marco()
+		if not mc.is_empty():
 			var fm := pq.falta_marco(p.dados, true)
-			_item("Mandar o MARCO 1 · %d dados" % int(Num.MARCO["dados"]),
-				"O primeiro relatório grande: conta o que a sonda achou aqui e sobe o planeta para o estágio 2 (hordas maiores, o couraçado e o cuspidor). Pede %d espécies lidas e %d relatórios enviados. %s" % [int(Num.MARCO["especies"]), int(Num.MARCO["relatorios"]), ("Falta: " + fm + ".") if fm != "" else "Pronto para ir."],
+			_item("Mandar o MARCO %d · %d dados" % [pq.marcos + 1, int(mc["dados"])],
+				"%s Pede %d espécies lidas e %d relatórios enviados. %s" % [mc["texto"], int(mc["especies"]), int(mc["relatorios"]), ("Falta: " + fm + ".") if fm != "" else "Pronto para ir."],
 				func() -> String: return p.transmitir("marco"), fm != "")
 	_secao("PROJETOS · %d crédito%s" % [pq.creditos, "" if pq.creditos == 1 else "s"])
 	for nome: String in Num.PROJETOS_ORDEM:

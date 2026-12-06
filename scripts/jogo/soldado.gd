@@ -179,9 +179,11 @@ func _pensar() -> void:
 			_destino = ir
 
 
-## O voador mais perto (o zumbidor), a até `alcance`. INF se nenhum.
+## O voador mais perto (o zumbidor, a vespa-bomba), a até `alcance`. INF se nenhum.
 func _voador_perto(de: Vector3, alcance: float) -> Vector3:
 	var sim: Object = base.sim
+	if sim.has_method("mais_perto_voa"):
+		return sim.mais_perto_voa(de, alcance)  # o zumbidor e a vespa-bomba, mesmo baixa no mergulho (doc §76)
 	var ids: PackedInt32Array = sim.perto(de, alcance, 24)
 	var melhor := Vector3.INF
 	var md := INF

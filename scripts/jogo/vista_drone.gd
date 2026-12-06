@@ -22,16 +22,18 @@ extends Node3D
 ## segurar ali e num prédio manda defender ele; R (△) manda seguir o robô e V (seta para baixo), voltar à base. A
 ## vista mostra cada robô da tropa (a vida em cor) e a bandeira da ordem.
 
-const OPCOES := ["muro", "portao", "torre", "extrator", "coletor", "digestor", "posto", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "maquina", "consertar", "reciclar"]
+const OPCOES := ["muro", "portao", "torre", "antiaerea", "sensor", "extrator", "coletor", "digestor", "posto", "painel", "poste", "geotermico", "antena", "cilindro", "forja", "fabrica", "tropa", "maquina", "consertar", "reciclar"]
 ## Os grupos da fileira de cartas: o título, a primeira e a depois da última.
-const GRUPOS := [["DEFESA", 0, 3], ["METAL E BIOMASSA", 3, 7], ["ENERGIA", 7, 10], ["PESQUISA E OFICINA", 10, 14], ["TROPA E MÁQUINAS", 14, 16], ["", 16, 18]]
-## A tecla de cada carta, na ordem de OPCOES. O posto (doc §72) ficou com a "]", a que sobrava, para as outras
-## não mudarem de tecla.
-const TECLAS := ["1", "2", "3", "4", "5", "6", "]", "7", "8", "9", "0", "-", "=", "[", "T", "G", "F", "X"]
+const GRUPOS := [["DEFESA", 0, 5], ["METAL E BIOMASSA", 5, 9], ["ENERGIA", 9, 12], ["PESQUISA E OFICINA", 12, 16], ["TROPA E MÁQUINAS", 16, 18], ["", 18, 20]]
+## A tecla de cada carta, na ordem de OPCOES. O posto (doc §72) ficou com a "]", a que sobrava, e a antiaérea e o
+## sensor (doc §76) com o Y e o U, para as outras não mudarem de tecla.
+const TECLAS := ["1", "2", "3", "Y", "U", "4", "5", "6", "]", "7", "8", "9", "0", "-", "=", "[", "T", "G", "F", "X"]
 const DESCRICOES := {
 	"muro": "Segura a horda: os insetos mordem até abrir passagem. Em linha: clique no começo e no fim.",
 	"portao": "A passagem no muro. Abre na calma e quando um coletor passa; fecha para a horda.",
 	"torre": "Atira sozinha nos insetos até 22 m. Precisa de energia.",
+	"antiaerea": "Só contra quem voa: a rajada de estilhaço estoura no zumbidor e na vespa-bomba até 48 m, antes de ela mergulhar num prédio. Chega com o marco 2.",
+	"sensor": "Ouve o escavador cavando: a saída do túnel, a até 70 m, aparece com um anel vermelho e a contagem, desde que ele entra na terra. Sem sensor, só o chão estufando avisa, uns segundos antes. Chega com o marco 2.",
 	"extrator": "Fura uma jazida (os cristais azuis) e junta metal; os coletores levam ao módulo (ou a um posto). As jazidas de longe rendem mais depressa.",
 	"coletor": "O robô de carga: leva o metal dos extratores e as carcaças da horda. O módulo imprime.",
 	"digestor": "Transforma as carcaças que os coletores trazem em biomassa, para a Forja.",
@@ -625,6 +627,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_escolher(TECLAS.find("]"))
 			KEY_T:
 				_escolher(OPCOES.find("tropa"))
+			KEY_Y:
+				_escolher(OPCOES.find("antiaerea"))
+			KEY_U:
+				_escolher(OPCOES.find("sensor"))
 			KEY_G:
 				_escolher(OPCOES.find("maquina"))
 			KEY_V:

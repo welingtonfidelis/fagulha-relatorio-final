@@ -557,6 +557,21 @@ func _bussola(partida: Partida) -> void:
 		var ph := Vector2(cx + off * escala, ym)
 		_icone_inseto(ph, clampf(0.8 + log(float(n)) * 0.12, 0.8, 1.4), VERMELHO)
 		_texto(ph + Vector2(10.0, -2.0), str(n), 11, Color(1.0, 0.6, 0.5, 0.95))
+	# os túneis do escavador que o jogador conhece (doc §76): o sensor ouve, o chão estufou ou abriu. Um alvo
+	# vermelho que pisca, com a contagem até abrir.
+	if j.enxame and j.enxame.tuneis:
+		for d: Dictionary in j.enxame.tuneis.conhecidos():
+			var pt: Vector3 = d["saida"]
+			var off := _rumo_de(pt, eu, rumo)
+			var cor_t := Color(VERMELHO, 0.55 + 0.45 * sin(_t * TAU * 2.0))
+			if absf(off) > BUSSOLA_MEIA:
+				_seta_da_ponta(cx, ym, signf(off), cor_t)
+				continue
+			var ct := Vector2(cx + off * escala, ym)
+			draw_arc(ct, 7.0, 0.0, TAU, 18, cor_t, 2.0, true)
+			draw_circle(ct, 2.5, cor_t)
+			var ft := float(d["falta"])
+			_texto(ct + Vector2(10.0, -2.0), ("%d s" % ceili(ft)) if ft >= 0.0 else "aberto", 11, Color(1.0, 0.6, 0.5, 0.95))
 	# os postos avançados (doc §72): casinhas menores, sem seta na ponta. O que os caçadores caçam (doc §73) pisca
 	# em vermelho e, fora da faixa, vira seta; os outros prédios caçados, um quadradinho vermelho.
 	if base:
@@ -769,7 +784,7 @@ func _transmissao(partida: Partida, dy: float) -> void:
 	var r := Rect2(Vector2(size.x * 0.5 - larg * 0.5, 78.0 + dy), Vector2(larg, 6.0))
 	var marco := pq.transmitindo == "marco"
 	var parada := partida.antena_fator <= 0.0
-	var t := ("TRANSMITINDO O MARCO 1" if marco else "TRANSMITINDO O RELATÓRIO %d" % (pq.enviados + 1)) + " · %d%%" % roundi(pq.transmissao * 100.0)
+	var t := ("TRANSMITINDO O MARCO %d" % (pq.marcos + 1) if marco else "TRANSMITINDO O RELATÓRIO %d" % (pq.enviados + 1)) + " · %d%%" % roundi(pq.transmissao * 100.0)
 	if parada:
 		t += " · a antena está sem energia"
 	_texto(Vector2(size.x * 0.5, r.position.y + 24.0), t, 14, VERMELHO if parada else AZUL, true)

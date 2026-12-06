@@ -32,6 +32,8 @@ extends CenaRobo
 ##   godot --path . -- --foto-posto               o posto de perto, os coletores nele e a visão do drone: posto_*.png
 ##   godot --headless --path . -- --teste-caca    os caçadores atrás do posto (doc §73, `TesteCaca`): "CACA OK"
 ##   godot --path . -- --foto-caca                os caçadores esperando e atacando o posto, e a tela: caca_*.png
+##   godot --headless --path . -- --teste-estagio3  o marco 2 e as três espécies do estágio 3 (doc §76): "ESTAGIO3 OK"
+##   godot --path . -- --foto-estagio3            o túnel, a vespa, a antiaérea, a matriz e a tela: estagio3_*.png
 ##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
 ## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
 ## para ela (`teste.tscn`).
@@ -95,8 +97,8 @@ func _ready() -> void:
 		if a in PARA_TESTE or a.begins_with("--horda="):
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
-	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args
+	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args or "--teste-estagio3" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -178,6 +180,21 @@ func _ready() -> void:
 	partida.estagio_subiu.connect(_ao_subir_estagio)
 	partida.onda_mudou.connect(_ao_mudar_onda)
 	partida.caca_mudou.connect(_ao_mudar_caca)
+	# o estágio 3 (doc §76): o túnel do escavador e o estouro da vespa
+	if enxame and enxame.tuneis:
+		enxame.tuneis.sensor = base.sensor_ouve
+		enxame.tuneis.novo.connect(func(id: int, saida: Vector3, visto: bool) -> void:
+			if visto:
+				_tunel_ouvido(saida, enxame.tuneis.falta(id)))
+		enxame.tuneis.revelado.connect(func(_id: int, saida: Vector3, falta: float) -> void: _tunel_ouvido(saida, falta))
+		enxame.tuneis.estufou.connect(func(_id: int, saida: Vector3, visto: bool) -> void:
+			if visto:
+				hud_jogo.noticia("o túnel vai abrir", "%s, em %d s" % [_perto_de(saida), roundi(Num.TUNEL_AVISO)])
+			else:
+				hud.avisar("O CHÃO TREME", "um escavador vai sair dentro da base: procure o monte de terra"))
+		enxame.tuneis.abriu.connect(func(_id: int, saida: Vector3, _visto: bool) -> void:
+			hud.avisar("TÚNEL ABERTO", "o escavador saiu %s" % _perto_de(saida)))
+		enxame.estourou.connect(_ao_estourar)
 	ninhos.caiu.connect(_ao_cair_ninho)
 	ninhos.voltou.connect(func(k: int) -> void:
 		hud_jogo.noticia("um ninho cresceu de novo", "ao %s da base" % partida.nome_lado(partida.angulo_ninho(k))))
@@ -275,6 +292,14 @@ func _ready() -> void:
 		var fc := TesteCaca.new()
 		add_child(fc)
 		fc.fotografar(self)
+	elif "--teste-estagio3" in args:
+		var te3 := TesteEstagio3.new()
+		add_child(te3)
+		te3.rodar(self)
+	elif "--foto-estagio3" in args:
+		var fe3 := TesteEstagio3.new()
+		add_child(fe3)
+		fe3.fotografar(self)
 	elif "--teste-etapa2" in args:
 		var t2 := TesteEtapa2.new()
 		add_child(t2)
@@ -598,6 +623,33 @@ func _ao_mudar_caca(estado: int, alvo: String) -> void:
 			hud.avisar("CAÇADORES", "derrubaram %s e vêm para a base" % alvo)
 
 
+## O sensor sísmico ouviu um escavador cavando (doc §76): onde ele vai sair e em quanto tempo.
+func _tunel_ouvido(saida: Vector3, falta: float) -> void:
+	hud.avisar("TÚNEL", "o sensor ouviu um escavador cavando: sai %s em %d s" % [_perto_de(saida), maxi(1, roundi(falta))])
+
+
+## "perto da torre", pelo prédio mais perto de `p` (sem contar o muro), ou "dentro da base".
+func _perto_de(p: Vector3) -> String:
+	var melhor: Predio = null
+	var d_min := 18.0
+	for q in base.predios:
+		if not is_instance_valid(q) or q.caido or not Num.NOMES_COM_ARTIGO.has(q.tipo):
+			continue
+		var d := Vector2(q.global_position.x - p.x, q.global_position.z - p.z).length()
+		if d < d_min:
+			d_min = d
+			melhor = q
+	if melhor == null:
+		return "dentro da base"
+	return "perto " + Partida.com_de(String(Num.NOMES_COM_ARTIGO[melhor.tipo]))
+
+
+## A vespa-bomba estourou (doc §76): perto, a câmera do robô treme.
+func _ao_estourar(p: Vector3) -> void:
+	if armadura and is_instance_valid(armadura):
+		armadura.tremor = maxf(armadura.tremor, clampf(1.2 - armadura.global_position.distance_to(p) * 0.05, 0.0, 0.8))
+
+
 ## Um ninho caiu (doc §37): a horda vem dos outros até ele crescer de novo.
 func _ao_cair_ninho(k: int) -> void:
 	var de := partida.nome_lado(partida.angulo_ninho(k))
@@ -617,8 +669,11 @@ func _ao_transmitir(qual: String) -> void:
 
 
 func _ao_subir_estagio(estagio: int) -> void:
-	hud.avisar("ESTÁGIO %d" % estagio, "o marco foi: o planeta respondeu. Hordas maiores, o couraçado e o cuspidor")
-	hud_jogo.noticia("marco 1 enviado", "o planeta subiu para o estágio %d" % estagio)
+	if estagio >= 3:
+		hud.avisar("ESTÁGIO %d" % estagio, "o marco 2 foi: o escavador, a vespa-bomba e, depois, a matriz. A colônia mandou a torre antiaérea e o sensor sísmico")
+	else:
+		hud.avisar("ESTÁGIO %d" % estagio, "o marco foi: o planeta respondeu. Hordas maiores, o couraçado e o cuspidor")
+	hud_jogo.noticia("marco %d enviado" % (estagio - 1), "o planeta subiu para o estágio %d" % estagio)
 
 
 func _ao_acabar(motivo: String) -> void:
