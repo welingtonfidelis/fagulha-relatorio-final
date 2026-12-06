@@ -3325,7 +3325,10 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tirar_dano_presas"), &Enxame::tirar_dano_presas);
 	ClassDB::bind_method(D_METHOD("tirar_saltos_muro"), &Enxame::tirar_saltos_muro);
 	ClassDB::bind_method(D_METHOD("definir_corpo", "esp", "esqueleto"), &Enxame::definir_corpo);
-	ClassDB::bind_method(D_METHOD("ligar_malha", "esp", "peca", "multimesh", "capacidade"), &Enxame::ligar_malha);
+	ClassDB::bind_method(D_METHOD("ligar_malha", "esp", "peca", "multimesh", "capacidade", "teto"), &Enxame::ligar_malha, DEFVAL(0));
+	ClassDB::bind_method(D_METHOD("desenhados_peca", "esp", "peca"), &Enxame::desenhados_peca);
+	ClassDB::bind_method(D_METHOD("capacidade_peca", "esp", "peca"), &Enxame::capacidade_peca);
+	ClassDB::bind_method(D_METHOD("tirar_cortes"), &Enxame::tirar_cortes);
 	ClassDB::bind_method(D_METHOD("desenhar", "alfa", "camera", "dt"), &Enxame::desenhar);
 	ClassDB::bind_method(D_METHOD("altura", "x", "z"), &Enxame::altura);
 	ClassDB::bind_method(D_METHOD("vivos"), &Enxame::vivos);

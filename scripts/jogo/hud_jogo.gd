@@ -459,7 +459,7 @@ func _seta(partida: Partida) -> void:
 	var cor := VERMELHO if partida.fase == Partida.Fase.HORDA else LARANJA
 	cor.a = 0.65 + 0.35 * sin(_t * TAU * 1.5) if partida.fase == Partida.Fase.AVISO else 0.85
 	var perp := Vector2(-dir.y, dir.x)
-	draw_colored_polygon(PackedVector2Array([ponta + dir * 18.0, ponta + perp * 14.0, ponta - perp * 14.0]), cor)
+	Desenho2D.poligono(self, PackedVector2Array([ponta + dir * 18.0, ponta + perp * 14.0, ponta - perp * 14.0]), cor)
 	_texto(ponta - dir * 22.0 + Vector2(0, 5), "horda", 13, cor, true)
 
 
@@ -527,8 +527,8 @@ func _bussola(partida: Partida) -> void:
 			_seta_da_ponta(cx, ym, signf(off), AZUL)
 			continue
 		var pl := Vector2(cx + off * escala, ym)
-		draw_colored_polygon(PackedVector2Array([pl + Vector2(0, -8), pl + Vector2(5.5, 0), pl + Vector2(0, 8), pl + Vector2(-5.5, 0)]), AZUL)
-		draw_colored_polygon(PackedVector2Array([pl + Vector2(0, -3.5), pl + Vector2(2.4, 0), pl + Vector2(0, 3.5), pl + Vector2(-2.4, 0)]), Color(0.9, 1.0, 1.0))
+		Desenho2D.poligono(self, PackedVector2Array([pl + Vector2(0, -8), pl + Vector2(5.5, 0), pl + Vector2(0, 8), pl + Vector2(-5.5, 0)]), AZUL)
+		Desenho2D.poligono(self, PackedVector2Array([pl + Vector2(0, -3.5), pl + Vector2(2.4, 0), pl + Vector2(0, 3.5), pl + Vector2(-2.4, 0)]), Color(0.9, 1.0, 1.0))
 		if dist < perto:
 			perto = dist
 			x_perto = pl.x
@@ -626,7 +626,7 @@ func _bussola(partida: Partida) -> void:
 				var xb := cx + off * escala
 				var yb := y0 + 13.0
 				var cor_p := pisca if cacado else Color(CASA, 0.8)
-				draw_colored_polygon(PackedVector2Array([Vector2(xb, yb - 6.5), Vector2(xb + 6.0, yb - 0.5), Vector2(xb - 6.0, yb - 0.5)]), cor_p)
+				Desenho2D.poligono(self, PackedVector2Array([Vector2(xb, yb - 6.5), Vector2(xb + 6.0, yb - 0.5), Vector2(xb - 6.0, yb - 0.5)]), cor_p)
 				draw_rect(Rect2(xb - 4.0, yb - 0.5, 8.0, 5.5), cor_p)
 			elif cacado:
 				_seta_da_ponta(cx, y0, signf(off), pisca)
@@ -646,11 +646,11 @@ func _bussola(partida: Partida) -> void:
 			else:
 				var xb := cx + off * escala
 				var yb := y0 + 13.0
-				draw_colored_polygon(PackedVector2Array([Vector2(xb, yb - 9.0), Vector2(xb + 8.5, yb - 1.0), Vector2(xb - 8.5, yb - 1.0)]), CASA)
+				Desenho2D.poligono(self, PackedVector2Array([Vector2(xb, yb - 9.0), Vector2(xb + 8.5, yb - 1.0), Vector2(xb - 8.5, yb - 1.0)]), CASA)
 				draw_rect(Rect2(xb - 5.5, yb - 1.0, 11.0, 8.0), CASA)
 				draw_rect(Rect2(xb - 1.5, yb + 2.0, 3.0, 5.0), Color(0, 0, 0, 0.55))
 	# para onde a câmera olha: o triângulo fixo embaixo da faixa
-	draw_colored_polygon(PackedVector2Array([Vector2(cx, y0 + 16.0), Vector2(cx - 6.0, y0 + 25.0), Vector2(cx + 6.0, y0 + 25.0)]), Color(1, 1, 1, 0.9))
+	Desenho2D.poligono(self, PackedVector2Array([Vector2(cx, y0 + 16.0), Vector2(cx - 6.0, y0 + 25.0), Vector2(cx + 6.0, y0 + 25.0)]), Color(1, 1, 1, 0.9))
 
 
 ## O ângulo de `p` na faixa (0 no meio, positivo à direita), visto de `eu`.
@@ -661,7 +661,7 @@ static func _rumo_de(p: Vector3, eu: Vector3, rumo: float) -> float:
 ## Fora dos 120°, o marcador vira uma setinha na ponta do lado em que está.
 func _seta_da_ponta(cx: float, y: float, lado: float, cor: Color) -> void:
 	var x := cx + lado * (BUSSOLA_LADO - 8.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(x + lado * 6.0, y + 4.0), Vector2(x - lado * 3.0, y - 2.0), Vector2(x - lado * 3.0, y + 10.0)]), Color(cor, 0.9 * cor.a))
+	Desenho2D.poligono(self, PackedVector2Array([Vector2(x + lado * 6.0, y + 4.0), Vector2(x - lado * 3.0, y - 2.0), Vector2(x - lado * 3.0, y + 10.0)]), Color(cor, 0.9 * cor.a))
 
 
 ## O inseto da bússola: o corpo em dois gomos e três patas de cada lado.
@@ -688,7 +688,7 @@ func _icone_ninho(c: Vector2, cor: Color) -> void:
 	for i in 9:
 		var a := PI + PI * i / 8.0
 		pts.append(c + Vector2(cos(a) * 9.0, sin(a) * 7.0 + 3.0))
-	draw_colored_polygon(pts, cor)
+	Desenho2D.poligono(self, pts, cor)
 	draw_circle(c + Vector2(0, 0.5), 2.8, Color(0.06, 0.02, 0.02))
 
 
@@ -843,7 +843,7 @@ func _seta_para(alvo: Vector3, cor: Color, texto: String, fator: float) -> void:
 	var dir := Vector2(sin(a), -cos(a))
 	var ponta := size * 0.5 + dir * minf(size.x, size.y) * fator
 	var perp := Vector2(-dir.y, dir.x)
-	draw_colored_polygon(PackedVector2Array([ponta + dir * 12.0, ponta + perp * 9.0, ponta - perp * 9.0]), cor)
+	Desenho2D.poligono(self, PackedVector2Array([ponta + dir * 12.0, ponta + perp * 9.0, ponta - perp * 9.0]), cor)
 	_texto(ponta - dir * 18.0 + Vector2(0, 5), texto, 12, cor, true)
 
 

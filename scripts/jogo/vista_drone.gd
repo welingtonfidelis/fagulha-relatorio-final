@@ -1359,12 +1359,12 @@ class PainelDrone:
 		for i in 6:
 			var a := TAU * i / 6.0 + PI / 6.0
 			pts.append(c + Vector2(cos(a), sin(a)) * r)
-		draw_colored_polygon(pts, Color(0.55, 0.75, 0.95, 0.95))
+		Desenho2D.poligono(self, pts, Color(0.55, 0.75, 0.95, 0.95))
 
 	func _raio(c: Vector2, r: float, cor: Color) -> void:
 		var pts := PackedVector2Array([c + Vector2(0.25, -1.0) * r, c + Vector2(-0.55, 0.15) * r, c + Vector2(-0.05, 0.15) * r,
 			c + Vector2(-0.3, 1.0) * r, c + Vector2(0.55, -0.2) * r, c + Vector2(0.05, -0.2) * r])
-		draw_colored_polygon(pts, cor)
+		Desenho2D.poligono(self, pts, cor)
 
 	func _cadeado(c: Vector2, r: float) -> void:
 		var cor := Color(1.0, 0.75, 0.6, 0.9)
@@ -1376,7 +1376,7 @@ class PainelDrone:
 		var pe := c + Vector2(-r * 0.45, r)
 		var topo := c + Vector2(-r * 0.45, -r)
 		draw_line(pe, topo, cor, maxf(2.0, r * 0.12))
-		draw_colored_polygon(PackedVector2Array([topo, topo + Vector2(r * 1.2, r * 0.35), topo + Vector2(0, r * 0.75)]), cor)
+		Desenho2D.poligono(self, PackedVector2Array([topo, topo + Vector2(r * 1.2, r * 0.35), topo + Vector2(0, r * 0.75)]), cor)
 		draw_circle(pe, r * 0.12, cor)
 
 	## A tropa na vista: um ponto por robô (a cor da vida; caído, um x cinza), a bandeira da ordem (ou o anel em volta
@@ -1439,7 +1439,7 @@ class PainelDrone:
 		var boca := cabeca + dir * r * 0.3
 		draw_circle(boca, r * 0.24, fundo)
 		var lado := Vector2(-dir.y, dir.x)
-		draw_colored_polygon(PackedVector2Array([boca - lado * r * 0.2, boca + lado * r * 0.2, boca + lado * r * 0.2 + dir * r * 0.5,
+		Desenho2D.poligono(self, PackedVector2Array([boca - lado * r * 0.2, boca + lado * r * 0.2, boca + lado * r * 0.2 + dir * r * 0.5,
 			boca - lado * r * 0.2 + dir * r * 0.5]), fundo)
 
 	func _icone_reciclar(c: Vector2, r: float, cor: Color) -> void:
@@ -1450,4 +1450,4 @@ class PainelDrone:
 			var ponta := c + Vector2(cos(a1), sin(a1)) * r
 			var tangente := Vector2(-sin(a1), cos(a1))
 			var fora := Vector2(cos(a1), sin(a1))
-			draw_colored_polygon(PackedVector2Array([ponta + tangente * r * 0.32, ponta - fora * r * 0.26, ponta + fora * r * 0.26]), cor)
+			Desenho2D.poligono(self, PackedVector2Array([ponta + tangente * r * 0.32, ponta - fora * r * 0.26, ponta + fora * r * 0.26]), cor)

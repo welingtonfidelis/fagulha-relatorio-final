@@ -108,6 +108,7 @@ pede resposta está na §24.
 85. A B7: o desenho da vista do drone
 86. A B6: mais insetos, com medida (e a B2)
 87. A C7: a tela parada do pouso
+88. A C5 e a C2: os insetos sem desenho e o polígono inválido
 
 ---
 
@@ -6530,3 +6531,53 @@ alguns segundos, melhorar isso".
 
 - **Jogar:** ver a cortina nova e o Continuar no PC (ele estava longe do PC).
 - **Commit** a pedido dele ("pode seguir com commit"), sem push.
+
+## 88. A C5 e a C2: os insetos sem desenho e o polígono inválido (2026-12-06)
+
+Ele pediu: "vamos pra proxima etapa". Pela ordem do plano vinha o fim do bloco B e depois o bloco C.
+
+### 88.1 Por que a C, e não o resto do B
+
+- **A B3** (os prédios param de rodar à toa) **e a B4** (miúdos do C++) ficaram de fora: na A2 os scripts custam no
+  máximo 1,2 ms por grupo.
+- **A B5** (três malhas por espécie) só valia se a medida pedisse, e o PC já faz 60 fps na vista do robô com 1.000
+  vivos.
+- **Do bloco C,** pela lista do game designer, vinham juntas a C3, a C4, a C5 e a C2. A C3 e a C4 já estavam feitas
+  (§83).
+
+### 88.2 A C5: o inseto que mordia sem aparecer
+
+- **O problema:** cada peça de cada espécie tinha um número fixo de cópias no desenho (o `CABE`; corredor 400,
+  matriz 16). Passando disso, o C++ simplesmente não escrevia a peça: o bicho existia, andava e mordia, invisível.
+- **Agora o CABE é só o começo.** Passando dele, a peça dobra no C++ até um teto: o de uma horda toda de uma espécie
+  só (os 1.200 vivos do C++, vezes as cópias por bicho; nas carcaças, as 1.500).
+- **O log:** uma linha quando uma espécie cresce ("ENXAME: a espécie 9 passou de 16, agora cabem 32"). Se um dia
+  alguma bater no teto, vem um aviso.
+- **O C++** mudou (`ligar_malha` com o teto, `desenhados_peca`, `capacidade_peca`, `tirar_cortes`). A versão foi a
+  2026120603, e a `.so` do Linux foi refeita no PC.
+- **O teste** `tools/teste_cabe.gd` solta 900 corredores (CABE 400) e 60 matrizes (CABE 16) e mata as matrizes.
+  Confere que todos saem no desenho, as pernas em dobro e as 60 carcaças, sem nada cortado.
+
+### 88.3 A C2: o "Invalid polygon"
+
+- **As 17 chamadas** de polígono (HUD, drone, fábrica e roda das armas) passam por uma função só,
+  `Desenho2D.poligono`.
+- **Ela recusa** polígono sem área ou com número infinito, como a seta de direção zero. Desenha triângulo e
+  quadrilátero direto, sem triangular, e os maiores só se a triangulação der certo.
+- **Conferido com janela no Mac:** os polígonos ruins dão "Invalid polygon data, triangulation failed" desenhados
+  direto e nada pela função.
+- **Os logs do PC** já não têm o erro: só os 5 últimos ficam guardados.
+
+### 88.4 Os testes e a medida
+
+- **Mac:** CABE OK, ENXAME OK, JOGO OK e ESTAGIO4 OK. A prova de carga com 1.000 vivos ficou igual (robô 46 fps,
+  drone 42 fps), sem polígono inválido nem espécie crescendo.
+- **PC:** ESTAGIO4 OK com a `.so` nova. A prova com 1.000 vivos deu robô 59 fps (GPU 7,1 ms) e drone 43 fps (GPU
+  8,1 ms); na §86 o drone deu 46 na mesma conta. A vista do drone já variou de 41 a 49 entre rodadas, e o desenho do
+  enxame ficou igual (1,9 ms).
+- **O PC** está com esta build. O save foi copiado antes (`relatorio.save.antes-c5`), e o jogo foi reaberto.
+
+### 88.5 Falta
+
+- **Jogar.**
+- **Commit e push** a pedido dele ("commit e push"), junto com o push do commit da C7 (c7c6b7f).

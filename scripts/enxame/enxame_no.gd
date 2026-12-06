@@ -26,14 +26,14 @@ const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (vir
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026120602
+const ENXAME_VERSAO := 2026120603
 const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
 const SACODE_DANO := 2.0  # o saltador tem 4 de vida: duas sacudidas matam
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
 	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2"]
-## Quantos de cada espécie cabem no desenho ao mesmo tempo (a horda da §28 vai de dezenas a umas centenas; a B6,
-## doc §86, abre espaço para uns 1.500, mais nos pequenos).
+## Quantos de cada espécie cabem no desenho no começo (a horda da §28 vai de dezenas a umas centenas; a B6, doc §86,
+## abre espaço para uns 1.500, mais nos pequenos). Passando disso, a peça cresce no C++ (doc §88).
 const CABE := [400, 300, 200, 120, 120, 800, 200, 100, 100, 16]
 ## O material de cada superfície, pelo nome que vem do Blender: o `tipo` do inseto_corpo.gdshader.
 const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2}
@@ -148,13 +148,15 @@ func _montar_corpos() -> void:
 			var mi := raiz.find_child(peca, true, false) as MeshInstance3D
 			if mi == null or mi.mesh == null:
 				continue
-			var n: int = CABE[esp]
-			if peca == "carcaca":
-				n = CABE[esp] * 3
-			elif peca in ["braco", "foice"] or peca.begins_with("coxa") or peca.begins_with("canela"):
-				n = CABE[esp] * 2
+			# quantas cópias da peça por bicho; o CABE é o começo e o teto é o de uma horda toda de uma espécie só
+			# (doc §88, a C5): passando do CABE, o C++ dobra a peça em vez de deixar o bicho mordendo sem aparecer
+			var por := 1
+			if peca in ["braco", "foice"] or peca.begins_with("coxa") or peca.begins_with("canela"):
+				por = 2
 			elif peca == "asa":
-				n = CABE[esp] * 2 * maxi(1, asas)
+				por = 2 * maxi(1, asas)
+			var n: int = CABE[esp] * (3 if peca == "carcaca" else por)
+			var teto: int = max_carcacas if peca == "carcaca" else max_insetos * por
 			# o material de cada superfície, pelo nome que veio do Blender, numa cópia da malha
 			var malha := mi.mesh.duplicate() as ArrayMesh
 			for k in malha.get_surface_count():
@@ -165,7 +167,7 @@ func _montar_corpos() -> void:
 			var inst := _multimesh(malha, n, null, peca not in ["asa", "carcaca"])
 			inst.name = "%s_%s" % [nome, peca]
 			inst.set_meta("peca", peca)  # a prova de carga separa as carcaças dos vivos (doc §83)
-			sim.ligar_malha(esp, peca, inst.multimesh.get_rid(), n)
+			sim.ligar_malha(esp, peca, inst.multimesh.get_rid(), n, maxi(n, teto))
 		raiz.free()
 
 

@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026120602;
+	static constexpr int VERSAO = 2026120603;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -157,7 +157,11 @@ public:
 	// ---- corpos e desenho ----
 	// O esqueleto de uma espécie (o `esqueletos.json` do `tools/insetos.py`) e o MultiMesh de cada peça dela.
 	void definir_corpo(int esp, const Dictionary &esqueleto);
-	void ligar_malha(int esp, const String &peca, const RID &multimesh, int capacidade);
+	// `capacidade` é o começo; a peça cresce (dobrando) até `teto` se mais bichos aparecerem (doc §88, a C5).
+	void ligar_malha(int esp, const String &peca, const RID &multimesh, int capacidade, int teto = 0);
+	int desenhados_peca(int esp, const String &peca) const; // quantas cópias da peça saíram no último desenho
+	int capacidade_peca(int esp, const String &peca) const; // até quantas cabem agora
+	int tirar_cortes(); // as cópias que não couberam nem no teto, desde a última chamada
 	void desenhar(float alfa, const Vector3 &camera, float dt);
 
 	// ---- consultas e números ----
@@ -263,6 +267,8 @@ private:
 		PackedFloat32Array buf;
 		PackedFloat32Array envio;
 		int n = 0, cap = 0;
+		int teto = 0; // até onde `cap` cresce (doc §88): sem isso, o bicho além do CABE mordia sem aparecer
+		bool avisou = false; // já avisou no log que bateu no teto
 		int aloc = 0; // instâncias reservadas no MultiMesh agora
 		int folga = 0; // quadros seguidos com bem menos que o reservado (para encolher sem ficar trocando)
 		bool vazio = false; // já mandou o buffer vazio: não precisa mandar de novo
@@ -445,6 +451,8 @@ private:
 	Corpo corpos_[ESPECIES];
 	Saida saidas_[ESPECIES][P_PECAS];
 	int n_desenho_ = 0;
+	int cortes_ = 0; // cópias que não couberam nem no teto da peça (doc §88)
+	static int indice_peca(const String &peca); // o índice P_ da peça pelo nome dela no .glb, ou -1
 	float tempo_ = 0.0f;
 	std::vector<float> pe_, pde_, ppara_; // os pés no mundo, de onde o passo saiu e aonde vai (3 por pé)
 	std::vector<float> pt_; // o passo de cada pé: -1 firme no chão, 0..1 no ar

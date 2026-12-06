@@ -164,7 +164,7 @@ func _desenhar() -> void:
 		for k in 15:
 			pts.append(c + Vector2.from_angle(lerpf(a1, a0, k / 14.0)) * 102.0)
 		var sel := nome == escolha
-		_tela.draw_colored_polygon(pts, Color(0.16, 0.13, 0.09) if sel else Color(0.1, 0.15, 0.16))
+		Desenho2D.poligono(_tela, pts, Color(0.16, 0.13, 0.09) if sel else Color(0.1, 0.15, 0.16))
 		if sel:
 			pts.append(pts[0])
 			_tela.draw_polyline(pts, LARANJA, 1.6, true)

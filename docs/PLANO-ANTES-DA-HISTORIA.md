@@ -87,6 +87,7 @@ MultiMesh nunca sai da tela.
 - **C2. O erro "Invalid polygon" no log.** Pedido §53.4 e avaliação 10.6. Média, P.
   - Uma função única de polígono para as 17 chamadas (`hud_jogo.gd`, `vista_drone.gd`, `tela_fabrica.gd` e
     `roda_armas.gd`). Ela recusa área zero e desenha triângulos e quadriláteros sem triangular.
+  - **Feito (relatório §88):** `Desenho2D.poligono`, nas 17 chamadas.
 - **C3. A lista de presas bate no limite.** Avaliação 10.3, conferido. Alta, P.
   - O C++ persegue até 32 presas, e 12 coletores + 16 soldados + 3 máquinas + o robô dão 32. Mais um soldado (ou
     o estágio 4) e alguém é ignorado pela horda sem aviso. Subir para 64 e anotar no log quando cortar.
@@ -95,6 +96,8 @@ MultiMesh nunca sai da tela.
 - **C5. Peças de inseto que somem em silêncio.** Avaliação 10.4. Média, P.
   - Se uma espécie passar da capacidade da malha dela (`CABE`), o inseto morde sem aparecer. Avisar no log e
     garantir na mistura que nenhuma passa. As crias da matriz são as suspeitas.
+  - **Feito (relatório §88):** passando do CABE, a peça cresce no C++ (dobrando) até o teto de uma horda toda de uma
+    espécie só; se um dia bater no teto, avisa no log. O `tools/teste_cabe.gd` confere com 900 corredores e 60 matrizes.
 - **C6. O save.** Avaliação 10.1 e 1.2. Alta, M.
   - Salvar também ao sair na calma (hoje sai sem perguntar e perde o que fez desde o começo dela).
   - Guardar a cópia anterior e tentar ela se a leitura falhar.
@@ -298,7 +301,9 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
    quadro de 37 ms; os scripts quase nada) e no PC (vista do robô a 59 fps, com a GPU em 12,8 ms; drone a 44 fps; a
    sombra custa 8,2 ms e as carcaças 8,1 ms de GPU). Falta a A3 (ele jogar o estágio 3). A B1 está feita (§84);
    o próximo do bloco B é a B7 (as chamadas de desenho do drone).**
-3. **O bloco B,** com o número da A2 na mão, e então a B6 (mais insetos).
+3. **O bloco B,** com o número da A2 na mão, e então a B6 (mais insetos). **Feitos a B1, a B2, a B6 e a B7. A B3, a
+   B4 e a B5 ficaram de fora pela medida (relatório §88): os scripts custam quase nada e o PC já faz 60 fps na vista do
+   robô; voltam se uma medida pedir.**
 4. **Os blocos C, D e E:** bugs, ajustes, save e os números.
 5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate.
 6. **Os blocos I e J:** o som e o mundo.

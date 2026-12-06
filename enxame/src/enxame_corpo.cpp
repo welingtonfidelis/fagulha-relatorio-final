@@ -6,8 +6,10 @@
 #include "enxame.h"
 
 #include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/core/error_macros.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/basis.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -22,6 +24,8 @@ constexpr float PI_C = 3.14159265358979f;
 constexpr int BUF = 20; // floats por instância: transform 12 + cor 4 + dado livre 4
 constexpr int ALOC_MIN = 16; // o menor MultiMesh reservado
 constexpr int ALOC_ENCOLHE = 180; // quadros com menos de 1/4 do reservado antes de encolher
+const char *NOMES_PECA[] = { "torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
+	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2" };
 
 // O tamanho a reservar para `n` em uso: a potência de 2 acima (no mínimo ALOC_MIN), até `cap`.
 int tamanho_reserva(int n, int cap) {
@@ -185,25 +189,49 @@ void Enxame::definir_corpo(int esp, const Dictionary &d) {
 	e.centro = c.voa ? 0.0f : c.altura * c.escala;
 }
 
-void Enxame::ligar_malha(int esp, const String &peca, const RID &multimesh, int capacidade) {
-	ERR_FAIL_INDEX(esp, ESPECIES);
-	static const char *NOMES[P_PECAS] = { "torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
-		"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2" };
+int Enxame::indice_peca(const String &peca) {
 	for (int k = 0; k < P_PECAS; k++) {
-		if (peca == String(NOMES[k])) {
-			Saida &s = saidas_[esp][k];
-			s.rid = multimesh;
-			s.cap = std::max(0, capacidade);
-			s.buf.resize(s.cap * BUF);
-			s.buf.fill(0.0f);
-			s.n = 0;
-			s.aloc = 0;
-			s.folga = 0;
-			reservar(s, tamanho_reserva(0, s.cap)); // o GDScript reservou o espaço todo: começa pequeno
-			return;
+		if (peca == String(NOMES_PECA[k])) {
+			return k;
 		}
 	}
-	ERR_PRINT(String("Enxame: peça desconhecida: ") + peca);
+	return -1;
+}
+
+void Enxame::ligar_malha(int esp, const String &peca, const RID &multimesh, int capacidade, int teto) {
+	ERR_FAIL_INDEX(esp, ESPECIES);
+	const int k = indice_peca(peca);
+	if (k < 0) {
+		ERR_PRINT(String("Enxame: peça desconhecida: ") + peca);
+		return;
+	}
+	Saida &s = saidas_[esp][k];
+	s.rid = multimesh;
+	s.cap = std::max(0, capacidade);
+	s.teto = std::max(s.cap, teto);
+	s.avisou = false;
+	s.buf.resize(s.cap * BUF);
+	s.buf.fill(0.0f);
+	s.n = 0;
+	s.aloc = 0;
+	s.folga = 0;
+	reservar(s, tamanho_reserva(0, s.cap)); // o GDScript reservou o espaço todo: começa pequeno
+}
+
+int Enxame::desenhados_peca(int esp, const String &peca) const {
+	const int k = indice_peca(peca);
+	return (esp >= 0 && esp < ESPECIES && k >= 0) ? saidas_[esp][k].n : 0;
+}
+
+int Enxame::capacidade_peca(int esp, const String &peca) const {
+	const int k = indice_peca(peca);
+	return (esp >= 0 && esp < ESPECIES && k >= 0) ? saidas_[esp][k].cap : 0;
+}
+
+int Enxame::tirar_cortes() {
+	const int c = cortes_;
+	cortes_ = 0;
+	return c;
 }
 
 // Reserva `quantas` instâncias no MultiMesh (o RenderingServer refaz o buffer na placa de vídeo).
@@ -224,7 +252,25 @@ void Enxame::reservar(Saida &s, int quantas) {
 void Enxame::escrever_peca(int esp, int peca, const Transform3D &t, float c0, float c1, float c2, float c3) {
 	Saida &s = saidas_[esp][peca];
 	if (s.n >= s.cap) {
-		return;
+		// passou do CABE da espécie (doc §88, a C5): a peça dobra até o teto, que nenhuma horda alcança (todos os
+		// vivos do C++ de uma espécie só). Antes, o bicho a mais mordia sem aparecer.
+		if (s.cap >= s.teto) {
+			cortes_++;
+			if (!s.avisou) {
+				s.avisou = true;
+				WARN_PRINT(String::utf8("Enxame: a espécie ") + String::num_int64(esp) + String::utf8(" passou do teto da peça ") +
+						NOMES_PECA[peca] + " (" + String::num_int64(s.teto) + String::utf8("): as cópias a mais não aparecem"));
+			}
+			return;
+		}
+		const int de = s.cap;
+		s.cap = std::min(s.teto, std::max(s.cap * 2, ALOC_MIN));
+		s.buf.resize(s.cap * BUF);
+		if (peca == P_TORAX || peca == P_CARCACA) { // uma linha por espécie (e outra para as carcaças), não por peça
+			UtilityFunctions::print(String::utf8("ENXAME: a espécie ") + String::num_int64(esp) +
+					(peca == P_TORAX ? String::utf8(" passou de ") : String::utf8(" passou de carcaças: ")) +
+					String::num_int64(de) + String::utf8(", agora cabem ") + String::num_int64(s.cap));
+		}
 	}
 	float *o = s.buf.ptrw() + (s.n++) * BUF;
 	const Basis &b = t.basis;

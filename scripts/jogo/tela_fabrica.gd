@@ -450,10 +450,10 @@ class Icone extends Control:
 				for i in 6:
 					var a := TAU * i / 6.0 + PI / 6.0
 					pts.append(c + Vector2(cos(a), sin(a)) * r * 0.85)
-				draw_colored_polygon(pts, cor)
+				Desenho2D.poligono(self, pts, cor)
 			"bio":
 				draw_circle(c + Vector2(0, r * 0.25), r * 0.6, cor)
-				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.95), c + Vector2(-r * 0.55, r * 0.1), c + Vector2(r * 0.55, r * 0.1)]), cor)
+				Desenho2D.poligono(self, PackedVector2Array([c + Vector2(0, -r * 0.95), c + Vector2(-r * 0.55, r * 0.1), c + Vector2(r * 0.55, r * 0.1)]), cor)
 			"tempo":
 				draw_arc(c, r * 0.8, 0.0, TAU, 20, cor, 1.6, true)
 				draw_line(c, c + Vector2(0, -r * 0.55), cor, 1.6, true)
