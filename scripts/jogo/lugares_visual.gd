@@ -49,8 +49,8 @@ static func montar(tipo: String, v: Node3D) -> Node3D:
 ## A poeira do planeta muda de um para outro: os materiais guardados pegam a deste (a `Base` acerta antes).
 static func preparar() -> void:
 	for nome: String in _mats:
-		var m: ShaderMaterial = _mats[nome]
-		if m.shader == _sh_lugar:
+		var m := _mats[nome] as ShaderMaterial  # o "furo" é um StandardMaterial3D (no segundo jogo da sessão, parava aqui)
+		if m and m.shader == _sh_lugar:
 			m.set_shader_parameter("poeira", Acabamento.poeira)
 			if nome == "terra":
 				m.set_shader_parameter("cor", _cor_terra())

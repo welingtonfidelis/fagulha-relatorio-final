@@ -42,6 +42,8 @@ var _jatos: AudioStreamPlayer
 var _mat_chao: ShaderMaterial
 var _poeira: GPUParticles3D
 var _pulou := false
+var _flora: Flora
+var _flora_t0 := 0
 # a carga
 var _scripts: Array[String] = []
 var _pedidos: Array[String] = []
@@ -67,6 +69,23 @@ func comecar(fotografar := false) -> void:
 	var m := Mundo.atual
 	_mat_chao = Longe.material_chao(m)
 	_chao_tarefa = WorkerThreadPool.add_task(func() -> void: _chao_dados = _calcular_chao(m), false, "chao da descida")
+	_comecar_flora(m)
+
+
+## As plantas e as pedras do lugar do pouso, só de enfeite (o jogo monta as dele, com colisão, e reaproveita este
+## sorteio). Montam aos poucos desde o começo, uns ms por quadro, escondidas até a descida entrar no ar (doc §87):
+## antes, montavam todas no quadro do clarão, que no alagado do PC travava 1,25 s com a tela branca.
+func _comecar_flora(m: Mundo) -> void:
+	_flora_t0 = Time.get_ticks_msec()
+	_flora = Flora.new()
+	_flora.name = "FloraDescida"
+	_flora.so_desenho = true
+	_flora.aos_poucos = true
+	_flora.visible = false
+	inicio.add_child(_flora)
+	_flora.pronta.connect(func() -> void:
+		ProvaPouso.nota("DESCIDA: %d plantas e pedras montadas aos poucos, prontas aos %.1f s (%d ms)" % [_flora.instancias, t, Time.get_ticks_msec() - _flora_t0]))
+	_flora.montar(m, null)
 
 
 func _process(delta: float) -> void:
@@ -85,7 +104,7 @@ func _process(delta: float) -> void:
 				inicio.foto(f[1])
 	if t >= POUSO and _cortina == null:
 		_cortina = Cortina.new()
-		_cortina.cor = Mundo.atual.nevoa.lightened(0.35)
+		_cortina.cor = cor_da_poeira(Mundo.atual)
 		get_tree().root.add_child(_cortina)
 		_cortina.fechar(0.7)
 		Som.toque3d(inicio, "pouso_pesado", inicio.cam.global_position, -4.0, 20.0, 200.0)
@@ -185,14 +204,7 @@ func _entrar_no_ar() -> void:
 	_montar_chao(m)
 	_montar_nuvens(m)
 	_montar_poeira(m)
-	# as plantas e as pedras do lugar do pouso, só de enfeite (o jogo monta as dele, com colisão)
-	var t0 := Time.get_ticks_msec()
-	var flora := Flora.new()
-	flora.name = "Flora"
-	flora.so_desenho = true
-	_ar_raiz.add_child(flora)
-	flora.montar(m, null)
-	print("DESCIDA: %d plantas e pedras em %d ms" % [flora.instancias, Time.get_ticks_msec() - t0])
+	_flora.visible = true  # a que montou aos poucos desde o começo (`_comecar_flora`)
 	_vento.play()
 
 
@@ -483,16 +495,26 @@ func _carga() -> void:
 	_pedidos.clear()
 	_cena = load(JOGO)
 	_carregado = true
-	print("DESCIDA: carregado aos %.1f s" % t)
+	ProvaPouso.nota("DESCIDA: carregado aos %.1f s" % t)
 
 
-## Troca a órbita pelo jogo debaixo da cortina, e ela abre depois de uns quadros.
+## A cor da cortina do pouso: a da poeira que os retrofoguetes levantam, um pouco mais escura (doc §87). Antes era a
+## névoa clareada, quase branca, e a tela parada parecia um branco travado.
+static func cor_da_poeira(m: Mundo) -> Color:
+	return m.cor_plano.lerp(m.nevoa, 0.3).darkened(0.12)
+
+
+## Troca a órbita pelo jogo debaixo da cortina. O jogo monta em etapas, parado, um quadro entre as partes pesadas
+## (doc §87), com a cortina mostrando o andamento; ela abre quando ele avisa que terminou.
 func _trocar() -> void:
 	_trocou = true
-	var jogo := _cena.instantiate()
+	var jogo := _cena.instantiate() as Jogo
+	jogo.em_etapas = true
+	jogo.process_mode = Node.PROCESS_MODE_DISABLED  # o jogo volta a andar no fim da montagem
+	jogo.etapa.connect(_cortina.progresso)
 	var raiz := get_tree().root
 	inicio.visible = false
-	raiz.add_child(jogo)
+	raiz.add_child(jogo)  # monta até a primeira etapa; o resto vem nos quadros seguintes
 	get_tree().current_scene = jogo
-	_cortina.abrir(4, 1.3, _foto)
+	_cortina.abrir_quando(jogo, 4, 1.3, _foto)
 	inicio.queue_free()

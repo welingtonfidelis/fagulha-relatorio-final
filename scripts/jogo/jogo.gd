@@ -94,6 +94,33 @@ var _sirene_meio := false
 var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
 var _espera_ok := true
 var _bateria := false
+## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
+## jogo parado (`PROCESS_MODE_DISABLED`, posto pela descida), e a cortina do pouso mostra o andamento (`etapa`). Aberto
+## direto (as baterias, as fotos, a prova de carga), monta tudo de uma vez, como antes.
+signal etapa(nome: String, parte: float)
+signal montado
+var em_etapas := false
+var pronto := false
+# quanto cada parte da montagem levou (doc §87): vai para a saída e para a prova do pouso
+var _montagem: Array[String] = []
+var _montagem_t := 0
+var _montagem_soma := 0
+
+
+func _marcar(parte: String) -> void:
+	var agora := Time.get_ticks_usec()
+	_montagem.append("%s %d" % [parte, (agora - _montagem_t) / 1000])
+	_montagem_soma += agora - _montagem_t
+	_montagem_t = agora
+
+
+## Antes de uma parte pesada: na descida, a cortina mostra `nome` e a parte (0 a 1) e passa um quadro.
+func _etapa(nome: String, parte: float) -> void:
+	if not em_etapas:
+		return
+	etapa.emit(nome, parte)
+	await get_tree().process_frame
+	_montagem_t = Time.get_ticks_usec()  # o quadro solto não conta na montagem
 
 
 func _ready() -> void:
@@ -107,17 +134,26 @@ func _ready() -> void:
 	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args
 	var carga := "--prova-carga" in args or ProvaCarga.pedida  # a prova de carga (doc §83): a cena inteira, com janela
 	_espera_ok = not (_bateria or fotografar or carga)
+	_montagem_t = Time.get_ticks_usec()
 	_escolher_mundo(args, _bateria or fotografar or carga)
 	_preparar(_espera_ok)
+	_marcar("preparar")
 	_comeco_do_robo()
 	_ambiente()
 	_chao()
 	_montar_robo()
+	_marcar("robô")
 	HudTeste.canto = false  # o fps e o estado do robô só com o F3
+	await _etapa("o chão", 0.02)
 	TerrenoTeste.montar(self, camera.cam)
+	_marcar("terreno")
+	await _etapa("o enxame", 0.4)
 	if not _bateria:
 		Longe.montar(self, TerrenoTeste.mundo())  # a paisagem atrás da serra (doc §31)
+	_marcar("longe")
 	_montar_enxame()
+	_marcar("enxame")
+	await _etapa("a base", 0.48)
 	partida = Partida.new()
 	partida.name = "Partida"
 	partida.sim = enxame.sim if enxame else null
@@ -128,21 +164,25 @@ func _ready() -> void:
 	add_child(base)
 	base.montar(enxame.sim, partida, TerrenoTeste.altura_rapida)
 	_fechar_serra()
+	_marcar("base")
 	tropa = Tropa.new()
 	tropa.name = "Tropa"
 	add_child(tropa)
 	tropa.montar(self, base)
+	_marcar("tropa")
 	partida.centro = base.modulo.centro()
 	planeta = Planeta.new()
 	planeta.name = "Planeta"
 	add_child(planeta)
 	planeta.robo = armadura
 	planeta.montar(TerrenoTeste.altura, TerrenoTeste.mundo())
+	_marcar("planeta")
 	ninhos = Ninhos.new()
 	ninhos.name = "Ninhos"
 	add_child(ninhos)
 	ninhos.montar(TerrenoTeste.mundo(), enxame.sim if enxame else null, partida, base)
 	partida.ninhos = ninhos
+	_marcar("ninhos")
 	escaner = Escaner.new()
 	escaner.name = "Escaner"
 	escaner.jogo = self
@@ -160,6 +200,7 @@ func _ready() -> void:
 	hud_jogo = HudJogo.new()
 	hud_jogo.jogo = self
 	tela.add_child(hud_jogo)
+	await _etapa("o painel do drone", 0.62)
 	drone.montar_painel(tela)
 	terminal = Terminal.new()
 	terminal.name = "Terminal"
@@ -168,7 +209,9 @@ func _ready() -> void:
 	hangar = Hangar.new()
 	hangar.name = "Hangar"
 	add_child(hangar)
+	_marcar("drone e painéis")
 	hangar.montar(self)
+	_marcar("hangar")
 	_sirene = AudioStreamPlayer.new()
 	_sirene.stream = Som.stream("sirene")
 	_sirene.volume_db = -4.0
@@ -177,6 +220,7 @@ func _ready() -> void:
 	sons_jogo.name = "SonsJogo"
 	add_child(sons_jogo)
 	sons_jogo.montar(partida, enxame)
+	_marcar("sons")
 	partida.mudou.connect(_ao_mudar)
 	partida.acabou.connect(_ao_acabar)
 	base.modulo_caiu.connect(func() -> void: partida.perder("O módulo caiu."))
@@ -207,13 +251,18 @@ func _ready() -> void:
 		hud_jogo.noticia("um ninho cresceu de novo", "ao %s da base" % partida.nome_lado(partida.angulo_ninho(k))))
 	partida.comecar_calma()
 	if not _salvo.is_empty():
+		await _etapa("o jogo salvo", 0.72)
 		_restaurar(_salvo["retrato"])
 		tempo_jogo = float(_salvo.get("tempo", 0.0))
 	_salvo = {}
 	paisagem = Paisagem.new()
 	paisagem.name = "Paisagem"
 	add_child(paisagem)
+	_marcar("sinais e save")
+	await _etapa("as plantas e as pedras", 0.76)
 	paisagem.montar(TerrenoTeste.mundo(), camera.cam, enxame.sim if enxame else null, base)
+	_marcar("paisagem")
+	ProvaPouso.nota("JOGO: montado em %d ms (%s)" % [_montagem_soma / 1000, ", ".join(_montagem)])
 	pausa = Pausa.new()
 	pausa.jogo = self
 	add_child(pausa)
@@ -351,6 +400,11 @@ func _ready() -> void:
 			hud_jogo.noticia("de volta a %s" % m.nome, "começo da calma depois da horda %d" % partida.ciclo)
 		else:
 			hud_jogo.noticia("o módulo pousou em %s" % m.nome, "construa antes da primeira sirene: {drone} abre a visão do drone".format({"drone": "Create" if Botoes.controle else "M"}))
+	if em_etapas:
+		process_mode = Node.PROCESS_MODE_INHERIT
+		etapa.emit("", 1.0)
+	pronto = true
+	montado.emit()
 
 
 ## O planeta da partida (doc §30): o do save, o que o menu sorteou, o de `--bioma=` ou, nas baterias e fotos, o
@@ -370,7 +424,13 @@ func _escolher_mundo(args: PackedStringArray, teste: bool) -> void:
 		Salvo.continuar = false
 		_salvo = Salvo.ler()
 		if not _salvo.is_empty():
-			Mundo.atual = Mundo.de_retrato(_salvo["mundo"])
+			# o menu já fez este planeta, do mesmo save: fica o mesmo objeto, com o relevo e a paisagem ao longe que a
+			# descida calculou nas threads (doc §87). Um objeto novo fazia o `TerrenoTeste` e o `Longe` calcularem tudo
+			# de novo debaixo da cortina (5,7 s no Mac).
+			var r: Dictionary = _salvo["mundo"]
+			var a := Mundo.atual
+			if a == null or a.semente != int(r.get("semente", 7)) or a.bioma != String(r.get("bioma", "padrao")):
+				Mundo.atual = Mundo.de_retrato(r)
 			return
 	if bioma != "":
 		if semente < 0:

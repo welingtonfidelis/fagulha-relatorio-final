@@ -107,6 +107,7 @@ pede resposta está na §24.
 84. A B1: a carcaça barata
 85. A B7: o desenho da vista do drone
 86. A B6: mais insetos, com medida (e a B2)
+87. A C7: a tela parada do pouso
 
 ---
 
@@ -6435,3 +6436,97 @@ subida. No meio, ele deu a meta: "o mac serve de referencia como pc baixo desemp
 - **Jogar:** o balanço da horda maior só foi conferido pelos testes.
 - **O PC** está com esta build (a `.so` nova); o jogo foi reaberto normalmente.
 - **Commit e push** com a §85, a pedido dele ("pode fazer commit e push").
+
+## 87. A C7: a tela parada do pouso (2026-12-06)
+
+Ele pediu: "c7". A C7 do plano vem do pedido da §53.4: "depois que o modulo desce no planeta fica uma tela branca por
+alguns segundos, melhorar isso".
+
+### 87.1 A prova do pouso
+
+- **`--prova-pouso` no Mac, ou o arquivo `prova_pouso.pedido` no PC** (aberto pela Steam). O menu desce sozinho:
+  - num planeta de semente fixa (`--pouso-bioma=alagado`);
+  - ou, com `--pouso-salvo`, numa cópia do save de verdade, pelo Continuar.
+- **O save:** a prova usa um save só dela, apagado no fim; o de verdade não muda.
+- **O que anota:** cada quadro, da descida até 8 s depois de a cortina abrir, por fase, e o tempo de cada parte da
+  montagem do jogo. Escreve em `user://pouso.log`.
+- **A cada partida,** o jogo imprime quanto cada parte da montagem levou (a linha "JOGO: montado em").
+
+### 87.2 O que era
+
+| Tela parada (cortina fechada), jogo novo na floresta | Mac | PC |
+|---|---|---|
+| Antes | 4,2 s | 6,1 s |
+
+- **A montagem do jogo** era quase tudo, num quadro só. No PC:
+  - a paisagem, 2,8 s;
+  - o terreno, 1,4 s;
+  - o painel do drone, 0,5 s;
+  - a base, 0,5 s;
+  - o enxame, 0,3 s.
+- **Depois,** a cortina ainda levava 1,3 s para abrir.
+- **Os shaders não travavam:** depois de abrir, nenhum quadro passou de 33 ms nos 8 s medidos, nas duas máquinas.
+- **A cor:** a cortina era a névoa clareada, quase branca. Parada, parecia um branco travado.
+- **No Continuar era pior.**
+  - O jogo trocava o planeta do menu por um objeto novo, igual a ele.
+  - Com isso, o terreno e a paisagem ao longe recalculavam tudo debaixo da cortina (5,7 s no teste do Mac), em vez
+    de usar o que a descida calculou nas threads.
+- **No meio da descida,** a flora de enfeite montava inteira no quadro do clarão. No alagado do PC (57 mil plantas),
+  esse quadro levava 1,3 s, com a tela branca.
+
+### 87.3 O que mudou
+
+- **As colisões das plantas.** O corpo de colisão da flora agora entra na cena já com todas as colunas.
+  - Entrando antes, o Jolt refazia o corpo a cada coluna nova: 3.700 colunas na floresta, 0,9 s no Mac.
+- **O sorteio das plantas.**
+  - A descida já monta a mesma flora, com a mesma semente, só para enfeite.
+  - Agora ela guarda o sorteio (as cópias, as colunas e o estado do sorteio), e o jogo o usa em vez de sortear de novo.
+  - O `tools/teste_flora.gd` confere, nos 4 biomas, que a flora do sorteio guardado sai igual à sorteada de novo.
+  - A paisagem no PC foi de 2,8 s para 0,12 s.
+- **A flora da descida monta aos poucos,** uns 4 ms por quadro, desde o começo da descida, e fica escondida até o
+  módulo entrar no ar. No PC fica pronta aos 2,6 s (floresta) e aos 5,6 s (alagado).
+- **O Continuar** usa o planeta que o menu já fez do mesmo save.
+- **A montagem em etapas.**
+  - Vindo da descida, o jogo monta parado e solta um quadro antes de cada parte pesada: o chão, o enxame, a base, o
+    painel do drone, o jogo salvo e as plantas.
+  - A cortina mostra "montando a base" e uma barra laranja, e abre quando o jogo avisa que terminou.
+  - Aberto direto (os testes, as fotos e a prova de carga), o jogo monta de uma vez, como antes.
+- **A cor da cortina** agora é a da poeira do pouso (o chão do planeta com a névoa), um pouco mais escura.
+- **De passagem:** no segundo jogo da mesma sessão, os materiais dos lugares paravam num erro. O material do furo não
+  é de shader, e os lugares ficavam com a poeira do planeta anterior. Consertado.
+
+### 87.4 Depois
+
+| Tela parada (cortina fechada) | Mac | PC |
+|---|---|---|
+| Jogo novo, floresta | 3,0 s (era 4,2) | 3,5 s (era 6,1) |
+| Jogo novo, alagado | 3,1 s | |
+| Continuar (Mac: gelo, horda 1; PC: o save dele, alagado, horda 11) | 3,2 s | 3,9 s |
+| O quadro parado mais longo (o terreno) | 0,9 s | 1,5 s |
+| O pior quadro da descida | 41 ms (era 440) | 84 ms no alagado (era 1,3 s) |
+
+- **A barra anda a cada parte.** A mais longa é o terreno: a importação do mapa de 2 km dentro do próprio Terrain3D,
+  1,4 s no PC.
+- **Depois de abrir,** nenhum quadro passou de 33 ms em 8 s. No PC, 17 ms cravados (60 Hz).
+
+### 87.5 O que não foi feito
+
+- **Desenhar cada inseto, efeito e prédio atrás da cortina:** a medida não mostrou travada de shader no pouso. Se a
+  primeira horda ou a primeira explosão travar, aí vale.
+- **O que sobra debaixo da cortina, no PC:**
+  - o terreno, 1,4 s;
+  - a base, 0,5 s (as pedras das jazidas, feitas na hora);
+  - o painel do drone, 0,5 s (as miniaturas das cartas);
+  - o enxame, 0,3 s (o C++ pergunta a altura de cada célula ao GDScript).
+
+### 87.6 Os testes
+
+- **Passaram:** INICIO OK (a descida, o jogo novo, a volta à órbita e o Continuar), JOGO OK, FLORA OK e as fotos da
+  abertura, com a do pouso mostrando o jogo montado.
+- **Os erros de RID** no teste da abertura sem tela já vinham antes (conferido com o código de antes).
+- **O PC** está com esta build. O save dele não mudou, e há uma cópia em `relatorio.save.antes-c7`.
+
+### 87.7 Falta
+
+- **Jogar:** ver a cortina nova e o Continuar no PC (ele estava longe do PC).
+- **Commit** a pedido dele ("pode seguir com commit"), sem push.

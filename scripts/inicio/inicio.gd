@@ -70,13 +70,19 @@ func _ready() -> void:
 	get_tree().paused = false
 	if "--teste-inicio" in _args or "--foto-orbita" in _args:
 		Salvo.arquivo = "user://teste_inicio.save"
+	ProvaPouso.ligar(_args)  # a prova do pouso (doc §87): um save só dela, apagado
 	salvo = Salvo.ler()
 	mundo = Mundo.de_retrato(salvo["mundo"]) if not salvo.is_empty() else Mundo.sortear()
 	_montar_espaco()
 	_montar_planeta()
 	_montar_nave()
 	_montar_menu()
-	if "--foto-orbita" in _args:
+	if ProvaPouso.ativa:
+		var pp := ProvaPouso.new()
+		pp.name = "ProvaPouso"
+		add_child(pp)
+		pp.rodar(self)
+	elif "--foto-orbita" in _args:
 		_fotografar()
 	elif "--teste-inicio" in _args and not TesteInicio.ativo:
 		var t := TesteInicio.new()

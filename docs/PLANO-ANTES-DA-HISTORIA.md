@@ -103,6 +103,10 @@ MultiMesh nunca sai da tela.
   - Segurar a descida até o terreno avisar que está pronto, no lugar da cortina quase branca.
   - Atrás da cortina, desenhar uma vez cada inseto, efeito e prédio, para os shaders compilarem antes do jogo.
   - Medir no PC quanto tempo a tela fica parada (a A2 ajuda).
+  - **Feito (relatório §87):** no PC, a tela parada foi de 6,1 s para 3,5 s (jogo novo) e o Continuar fica em 3,9 s.
+    A cortina tem a cor da poeira e mostra o que está montando, com uma barra; o jogo monta em etapas. Os shaders não
+    travavam no pouso (medido), então não houve o desenho prévio. O clarão da descida não trava mais (1,3 s → 84 ms
+    no alagado).
 
 ### Bloco D: ajustes e pausa
 
@@ -246,7 +250,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 
 - **J1. O mapa maior e sem quadrado.** Pedido §53.4. Média, M a G.
   - Mais chão para andar e uma serra irregular, com vales fundos e braços, sorteada por planeta.
-  - Depende da C7 e da A2: o terreno de 2 km já leva uns 5 s para montar.
+  - Depende da C7 e da A2: o terreno de 2 km já leva uns 5 s para montar (numa thread, na descida). Debaixo da
+    cortina, a importação no Terrain3D leva 1,4 s no PC (§87); um mapa maior cresce as duas.
 - **J2. A entrada do Continuar.** Pedido §53.4. Média, M.
   - Uma entrada própria para quem volta, que não pareça um pouso: a câmera sai da órbita e desce direto sobre a
     base montada, com um aviso de contato retomado, e termina atrás do robô.

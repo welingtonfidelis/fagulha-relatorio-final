@@ -67,7 +67,7 @@ func _esperar_jogo() -> Jogo:
 	for i in 3000:
 		await get_tree().process_frame
 		var c := get_tree().current_scene
-		if c is Jogo and (c as Jogo).partida != null:
+		if c is Jogo and (c as Jogo).pronto:  # vindo da descida, o jogo monta em etapas (doc §87)
 			for k in 10:
 				await get_tree().process_frame
 			return c
