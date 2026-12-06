@@ -6,8 +6,8 @@ extends VBoxContainer
 ##   antena ligada; e o relógio da transmissão em curso, com o quanto falta;
 ## - os dois envios lado a lado (o relatório e o marco);
 ## - embaixo, os projetos em cartas, em quatro colunas por tema (prédios, o robô, armas, tropa e máquinas): a
-##   miniatura (a foto do prédio ou o ícone), o nome e o custo de um crédito; a explicação sai embaixo com o foco.
-##   Os já abertos ficam na coluna, apagados e com o ✓.
+##   miniatura (a foto do prédio ou o ícone), o nome e o custo (de 1 a 3 créditos, doc §126); a explicação sai
+##   embaixo com o foco. Os já abertos ficam na coluna, apagados e com o ✓; os trancados pelo par, com o ✕.
 ## As cartas são botões do `Terminal` (setas, mouse, ✕ e os testes, que acham "Abrir: <nome>").
 
 const AZUL := Color(0.5, 0.9, 1.0)
@@ -173,7 +173,7 @@ func _montar_projetos() -> void:
 	cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	titulo.add_child(cr)
 	var rc := term._rotulo(16, CREDITO if pq.creditos > 0 else CINZA)
-	rc.text = "%d crédito%s · cada projeto custa 1" % [pq.creditos, "" if pq.creditos == 1 else "s"] if pq.creditos > 0 else "sem crédito: mande um relatório"
+	rc.text = "%d crédito%s · os projetos custam de 1 a 3" % [pq.creditos, "" if pq.creditos == 1 else "s"] if pq.creditos > 0 else "sem crédito: mande um relatório"
 	titulo.add_child(rc)
 	var colunas := HBoxContainer.new()
 	colunas.add_theme_constant_override("separation", 10)
@@ -216,10 +216,12 @@ func _carta(nome: String) -> Control:
 	var pq := partida.pesquisa
 	var pr: Dictionary = Num.PROJETOS[nome]
 	var aberto := pq.aberto(nome)
-	var sem := pq.creditos <= 0
+	var trancado := not aberto and pq.trancado_por(nome) != ""  # o outro do par foi aberto (doc §126)
+	var custa := Num.creditos_de(nome)
+	var sem := pq.creditos < custa
 	var c: Control
 	var b: Button = null
-	if aberto:
+	if aberto or trancado:
 		var p := PanelContainer.new()
 		var e := StyleBoxFlat.new()
 		e.bg_color = Color(0.05, 0.08, 0.07, 0.6)
@@ -263,25 +265,33 @@ func _carta(nome: String) -> Control:
 		foto = Icones.no(String(ICONE.get(nome, "peca")), 40.0, Color(0.85, 0.93, 1.0))
 	foto.custom_minimum_size = Vector2(52, 44)
 	foto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	foto.modulate = Color(1, 1, 1, 0.4) if aberto else (Color(0.7, 0.72, 0.74) if sem else Color.WHITE)
+	foto.modulate = Color(1, 1, 1, 0.4) if aberto else (Color(1, 1, 1, 0.18) if trancado else (Color(0.7, 0.72, 0.74) if sem else Color.WHITE))
 	linha.add_child(foto)
 	var textos := VBoxContainer.new()
 	textos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	textos.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	textos.add_theme_constant_override("separation", 0)
 	linha.add_child(textos)
-	var titulo := term._rotulo(16, Color(1, 1, 1, 0.45) if aberto else (Color(1, 1, 1, 0.7) if sem else Color(1, 1, 1, 0.95)))
+	var titulo := term._rotulo(16, Color(1, 1, 1, 0.45) if aberto else (Color(1, 1, 1, 0.25) if trancado else (Color(1, 1, 1, 0.7) if sem else Color(1, 1, 1, 0.95))))
 	titulo.text = String(pr["titulo"])
 	titulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	textos.add_child(titulo)
-	var custo := term._rotulo(16, VERDE if aberto else (CINZA if sem else CREDITO))
-	custo.text = "✓ aberto" if aberto else "1 crédito"
+	var custo := term._rotulo(16, VERDE if aberto else (Color(CINZA, 0.5) if trancado else (CINZA if sem else CREDITO)))
+	var par := Num.par_de(nome)
+	if aberto:
+		custo.text = "✓ aberto"
+	elif trancado:
+		custo.text = "✕ ficou o par"
+	else:
+		custo.text = ("%d crédito" if custa == 1 else "%d créditos") % custa + (" · par" if par != "" else "")
 	textos.add_child(custo)
 	_ignorar_mouse(linha)
 	if b:
 		var texto := String(pr["texto"])
-		term._registrar(b, texto.left(1).to_upper() + texto.substr(1) + ".",
-			func() -> String: return "" if pq.abrir(nome) else "falta um crédito: mande um relatório")
+		texto = texto.left(1).to_upper() + texto.substr(1) + "."
+		if par != "":
+			texto += " Só um dos dois por partida: este ou %s." % String(Num.PROJETOS[par]["titulo"]).to_lower()
+		term._registrar(b, texto, func() -> String: return pq.falta_abrir(nome))
 	return c
 
 

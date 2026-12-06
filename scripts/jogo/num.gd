@@ -211,6 +211,21 @@ const CARCACA_JUNTA := 6.0  # o raio em que o coletor junta as carcaças em volt
 const DIGESTOR_RITMO := 0.5  # biomassa por segundo, com a rede cheia
 const DIGESTOR_TANQUE := 80
 
+# ---- a regra de cada planeta (doc §125, a K2; `RegraPlaneta`)
+const TEMPESTADE_ALCANCE := 0.7  # deserto: o alcance das torres com a tempestade cheia
+const TEMPESTADE_DURA := 150.0  # s: começa com a sirene e pega boa parte da horda
+const TEMPESTADE_SOBE := 8.0  # s para chegar e para passar
+const TEMPESTADE_NEVOA := 8.0  # a névoa fica tantas vezes mais densa
+const TEMPESTADE_SOL := 0.55  # e o sol, tanto mais fraco
+const FLORESTA_CARGA := 1.5  # floresta: a biomassa de cada carcaça
+const CHEIRO_POR_CARCACA := 0.05  # floresta: o barulho de cada carcaça no chão perto da base (20 = 1 de barulho)
+const CHEIRO_MAX := 4.0  # o de um geotérmico
+const CHEIRO_RAIO := 120.0  # m do módulo
+const ALAGADO_PAINEL := 0.6
+const ALAGADO_GEOTERMICO := 1.4
+const GELO_SARA := 0.33  # gelo: o robô sara a tanto longe de um prédio ligado
+const GELO_PERTO := 30.0  # m da borda do prédio
+
 # ---- os dados (doc §10 e §11)
 const DADOS_ESPECIE := 15  # a primeira leitura de cada espécie
 const DADOS_HORDA := 10  # cada horda vencida: 10 + 3 por ciclo
@@ -239,7 +254,7 @@ const MARCOS := [
 ]
 const MARCO: Dictionary = MARCOS[0]  # o primeiro (os testes da Etapa 2)
 
-## Os projetos que um relatório abre (um crédito cada). "linha" abre uma linha do cilindro; "arma", uma arma
+## Os projetos que os créditos dos relatórios abrem (de 1 a 3 créditos, `PROJETO_CREDITOS`). "linha" abre uma linha do cilindro; "arma", uma arma
 ## da Forja; "predio", um prédio da visão do drone.
 const PROJETOS := {
 	"geotermico": {"titulo": "Gerador geotérmico", "tipo": "predio", "texto": "energia forte, só nas fissuras; faz barulho"},
@@ -273,6 +288,29 @@ const PROJETOS := {
 	"caca": {"titulo": "Caça", "tipo": "maquina", "texto": "paira e cruza nos dois dutos: a arma do queixo e os mísseis; esquenta pairando", "marco": 3},
 }
 const PROJETOS_ORDEM := ["geotermico", "digestor", "forja", "posto", "chassi", "motor", "dissipador", "encaixes", "sensores", "copia", "lanca_chamas", "arco", "morteiro", "antiaereo", "comando", "andador", "cerco"]
+## A pesquisa em faixas (doc §126, a K3): o que muda o começo da partida custa um crédito, o que muda o meio dois, e
+## o que muda o fim três. Antes eram todos de um crédito, e no fim da partida o jogador tinha quase tudo.
+const PROJETO_CREDITOS := {"geotermico": 1, "digestor": 1, "chassi": 1, "sensores": 1, "lanca_chamas": 1, "arco": 1,
+	"forja": 2, "posto": 2, "motor": 2, "dissipador": 2, "encaixes": 2, "morteiro": 2, "antiaereo": 2, "andador": 2,
+	"copia": 3, "comando": 3, "cerco": 3}
+## Os pares de escolha (doc §126): abrir um tranca o outro até o fim da partida. A arma do bando (o fogo ou o raio),
+## o corpo do robô (o pulo e o planador, ou o voo longo) e o fim da partida (o corpo barato, ou a tropa de 16).
+const PARES := [["lanca_chamas", "arco"], ["motor", "dissipador"], ["copia", "comando"]]
+
+
+static func creditos_de(projeto: String) -> int:
+	return int(PROJETO_CREDITOS.get(projeto, 1))
+
+
+## O outro projeto do par de `projeto`, ou "" se ele não tem par.
+static func par_de(projeto: String) -> String:
+	for p: Array in PARES:
+		if p[0] == projeto:
+			return p[1]
+		if p[1] == projeto:
+			return p[0]
+	return ""
+
 
 # ---- o cilindro de montagem (doc §6.3): seis linhas de três níveis
 const LINHAS := ["chassi", "motor", "dissipador", "encaixes", "sensores", "copia"]

@@ -7,6 +7,7 @@ extends Node
 ##   os relatórios na antena (pelo terminal), os créditos e os projetos (a pesquisa que tranca prédio);
 ##   o geotérmico na fissura;
 ##   o digestor (os coletores trazem carcaça e sai biomassa);
+##   a regra de cada planeta, ligada uma a uma no relevo de sempre (doc §125);
 ##   o cilindro (o robô no berço; chassi e encaixes);
 ##   a Forja (fabricar, a roda cheia, a munição);
 ##   as três armas da massa nos insetos (lança-chamas, arco elétrico e morteiro);
@@ -125,6 +126,7 @@ func rodar(jogo: Jogo) -> void:
 	await _relatorios()
 	await _geotermico()
 	await _digestor()
+	await _regras()
 	await _cilindro()
 	await _forja()
 	await _armas()
@@ -822,20 +824,37 @@ func _relatorios() -> void:
 	_ok(pq.enviados == 4 and pq.creditos == 4, "quatro relatórios deviam dar quatro créditos: %d enviados, %d créditos" % [pq.enviados, pq.creditos])
 	_ok(int(Som.contagem.get("vinheta_relatorio", 0)) >= 4, "a vinheta do relatório não tocou a cada relatório (%d)" % int(Som.contagem.get("vinheta_relatorio", 0)))
 	t.abrir(antena)
-	for nome in ["Digestor", "Forja", "Gerador geotérmico", "Chassi"]:
+	# a pesquisa em faixas (doc §126, a K3): três projetos de um crédito, e a Forja, de dois, não cabe no que sobra
+	for nome in ["Digestor", "Gerador geotérmico", "Chassi"]:
 		i = t.achar("Abrir: " + nome)
 		var mot2 := t.fazer(i) if i >= 0 else "não achei o item"
 		_ok(mot2 == "", "o projeto %s não abriu: %s" % [nome, mot2])
+	i = t.achar("Abrir: Forja")
+	_ok(i >= 0 and t.fazer(i).begins_with("faltam créditos") and pq.creditos == 1, "a Forja (%d créditos) abriu com %d" % [Num.creditos_de("forja"), pq.creditos])
+	pq.creditos += 1  # o quinto relatório
+	i = t.achar("Abrir: Forja")
+	var mot3 := t.fazer(i) if i >= 0 else "não achei o item"
+	_ok(mot3 == "" and pq.creditos == 0, "a Forja não abriu com dois créditos: " + mot3)
 	i = t.achar("Abrir: Motor")
 	_ok(i >= 0 and t.fazer(i) != "", "um projeto abriu sem crédito")
+	# os pares: o lança-chamas tranca o arco elétrico até o fim da partida
+	pq.creditos += 2
+	i = t.achar("Abrir: Lança-chamas")
+	var mot4 := t.fazer(i) if i >= 0 else "não achei o item"
+	_ok(mot4 == "", "o lança-chamas não abriu: " + mot4)
+	_ok(t.achar("Abrir: Arco elétrico") < 0 and pq.trancado_por("arco") == "lanca_chamas" and not pq.abrir("arco") and pq.creditos == 1,
+		"o arco elétrico abriu com o lança-chamas aberto (créditos %d)" % pq.creditos)
 	t.fechar()
 	Engine.time_scale = ACELERA
-	_ok(pq.abertos.size() == 4 and pq.creditos == 0, "os quatro créditos não viraram quatro projetos (%s)" % [pq.abertos])
+	_ok(pq.abertos.size() == 5 and pq.creditos == 1, "os créditos não viraram os cinco projetos (%s, sobram %d)" % [pq.abertos, pq.creditos])
 	_ok(j.base.cabe("forja", m + Vector2i(10, 7), Vector2i(2, 2)) == "", "a Forja continuou trancada com o projeto aberto")
-	# os projetos que o resto da bateria usa, com créditos dados
-	for nome in ["encaixes", "lanca_chamas", "arco", "morteiro"]:
-		pq.creditos += 1
+	pq.creditos = 0
+	# os projetos que o resto da bateria usa, com créditos dados; o arco entra por fora do par, porque a bateria
+	# confere as três armas do bando
+	for nome in ["encaixes", "morteiro"]:
+		pq.creditos += Num.creditos_de(nome)
 		_ok(pq.abrir(nome), "não abriu " + nome)
+	pq.abertos.append("arco")
 	print("  antena: %d relatórios, %d projetos abertos, %d dados sobrando" % [pq.enviados, pq.abertos.size(), pt.dados])
 
 
@@ -890,6 +909,97 @@ func _digestor() -> void:
 			viagens += c.viagens_bio
 	_ok(ok, "a biomassa não veio: entregue %d, tanque %.1f, montes %d, viagens %d" % [b.bio_entregue, b.tanque_bio, b.campos.size(), viagens])
 	print("  digestor: %d carcaças, %d viagens, %d entregue, biomassa %d" % [carcacas, viagens, b.bio_entregue, pt.biomassa])
+
+
+# ---------------------------------------------------------------- a regra de cada planeta (doc §125, a K2)
+
+func _regras() -> void:
+	var b := j.base
+	var sim: Object = j.enxame.sim
+	var rg := j.regra
+	_ok(rg != null and RegraPlaneta.atual == rg, "a partida ficou sem a regra do planeta")
+	_ok(RegraPlaneta.qual() == "padrao" and RegraPlaneta.alcance() == 1.0 and RegraPlaneta.sara() == 1.0, "o relevo de sempre ganhou uma regra")
+	# o alagado: os painéis rendem menos e o geotérmico mais
+	var paineis := 0
+	var geos := 0
+	for p in b.predios:
+		if is_instance_valid(p) and p.pronto and not p.caido and p.na_rede:
+			if p.tipo == "painel":
+				paineis += 1
+			elif p.tipo == "geotermico":
+				geos += 1
+	b._rede()
+	var prod0 := b.energia_prod
+	RegraPlaneta.forcar = "alagado"
+	b._rede()
+	var e_p := int(Num.PREDIOS["painel"]["energia"])
+	var e_g := int(Num.PREDIOS["geotermico"]["energia"])
+	var esperado := prod0 + paineis * (RegraPlaneta.energia("painel", e_p) - e_p) + geos * (RegraPlaneta.energia("geotermico", e_g) - e_g)
+	_ok(paineis > 0 and geos > 0 and b.energia_prod == esperado and esperado != prod0,
+		"no alagado a rede rendeu %d (eram %d; esperado %d, com %d painéis e %d geotérmicos)" % [b.energia_prod, prod0, esperado, paineis, geos])
+	print("  alagado: %d painéis e %d geotérmicos rendem %d de energia (eram %d)" % [paineis, geos, b.energia_prod, prod0])
+	# a floresta: a carcaça rende mais, e o cheiro das que ficam no chão conta como barulho
+	RegraPlaneta.forcar = ""
+	var onde := b.modulo.centro() + Vector3(8, 0, 30)
+	onde.y = TerrenoTeste.altura(onde.x, onde.z)
+	sim.soltar(40, onde, 3.0, 0)
+	await _segundos(0.3)
+	sim.area(onde, 24.0, 50.0)
+	await _segundos(0.2)
+	b._rede()
+	var ru0 := b.ruido
+	RegraPlaneta.forcar = "floresta"
+	b._rede()
+	var n := int(sim.carcacas_em(b.modulo.centro(), Num.CHEIRO_RAIO))
+	var cheiro := minf(Num.CHEIRO_MAX, n * Num.CHEIRO_POR_CARCACA)
+	_ok(n >= 10 and is_equal_approx(b.ruido, ru0 + cheiro) and is_equal_approx(j.partida.ruido, b.ruido),
+		"na floresta o cheiro de %d carcaças não virou barulho (%.2f, era %.2f)" % [n, b.ruido, ru0])
+	_ok(RegraPlaneta.carga_bio(Num.CARCACA_CARGA) == roundi(Num.CARCACA_CARGA * Num.FLORESTA_CARGA), "na floresta a carcaça não rendeu mais")
+	print("  floresta: %d carcaças perto da base, barulho %.2f → %.2f (pressão %.2f → %.2f); uma viagem leva %d de biomassa" % [
+		n, ru0, b.ruido, Num.pressao(ru0), Num.pressao(b.ruido), RegraPlaneta.carga_bio(Num.CARCACA_CARGA)])
+	# o gelo: longe de um prédio ligado o robô sara a um terço
+	RegraPlaneta.forcar = "gelo"
+	var pos0 := j.armadura.global_position
+	var junto := b.modulo.centro() + Vector3(0, 0, 14)
+	junto.y = TerrenoTeste.altura(junto.x, junto.z) + 0.5
+	j.armadura.global_position = junto
+	await _segundos(0.6)
+	var perto := rg.sara_fator
+	var longe := Vector3(-260, 0, 300)
+	longe.y = TerrenoTeste.altura(longe.x, longe.z) + 0.5
+	j.armadura.global_position = longe
+	await _segundos(0.6)
+	var la := rg.sara_fator
+	j.armadura.global_position = junto
+	await _segundos(0.6)
+	_ok(is_equal_approx(perto, 1.0) and is_equal_approx(la, Num.GELO_SARA) and is_equal_approx(rg.sara_fator, 1.0),
+		"no gelo o robô sarou a %.2f perto da base, %.2f longe e %.2f de volta" % [perto, la, rg.sara_fator])
+	print("  gelo: o robô sara a %.2f junto do módulo e a %.2f a 400 m dele" % [perto, la])
+	j.armadura.global_position = pos0
+	# o deserto: a tempestade de duas em duas hordas, que fecha a névoa e encurta as torres
+	RegraPlaneta.forcar = "deserto"
+	var com_7: Array[int] = []
+	var com_8: Array[int] = []
+	for c in 6:
+		if RegraPlaneta.tem_tempestade(c, 7):
+			com_7.append(c)
+		if RegraPlaneta.tem_tempestade(c, 8):
+			com_8.append(c)
+	_ok(com_7 == [1, 3, 5] and com_8 == [2, 4], "as tempestades caíram nas hordas %s e %s" % [com_7, com_8])
+	rg.comecar_tempestade()
+	await _segundos(Num.TEMPESTADE_SOBE + 1.0)
+	var alc := RegraPlaneta.alcance()
+	var nevoa_cheia := rg._env.fog_density if rg._env else 0.0
+	_ok(is_equal_approx(alc, Num.TEMPESTADE_ALCANCE), "na tempestade as torres alcançaram %.2f" % alc)
+	_ok(rg._env == null or is_equal_approx(nevoa_cheia, rg._nevoa0 * Num.TEMPESTADE_NEVOA), "na tempestade a névoa ficou em %.5f" % nevoa_cheia)
+	rg.parar_tempestade()
+	await _segundos(Num.TEMPESTADE_SOBE + 1.0)
+	_ok(RegraPlaneta.alcance() == 1.0 and (rg._env == null or is_equal_approx(rg._env.fog_density, rg._nevoa0)),
+		"a tempestade não passou: alcance %.2f" % RegraPlaneta.alcance())
+	print("  deserto: tempestades nas hordas %s (semente 7) e %s (semente 8); com ela as torres alcançam %d%%, a névoa %.4f → %.4f" % [
+		com_7, com_8, roundi(alc * 100.0), rg._nevoa0, nevoa_cheia])
+	RegraPlaneta.forcar = ""
+	b._rede()
 
 
 # ---------------------------------------------------------------- o cilindro
@@ -1252,9 +1362,9 @@ func fotografar(jogo: Jogo) -> void:
 
 	# a antena: o terminal com os relatórios e os projetos, transmitindo
 	pt.pesquisa.abertos.clear()
-	pt.pesquisa.abertos.append("digestor")
-	pt.pesquisa.creditos = 1
-	pt.pesquisa.enviados = 2
+	pt.pesquisa.abertos.append_array(["digestor", "lanca_chamas"])  # o lança-chamas tranca o arco (doc §126)
+	pt.pesquisa.creditos = 2
+	pt.pesquisa.enviados = 3
 	pt.antena_fator = 1.0
 	pt.transmitir("relatorio")
 	pt.pesquisa.transmissao = 0.4

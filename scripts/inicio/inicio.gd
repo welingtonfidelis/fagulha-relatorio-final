@@ -333,6 +333,8 @@ func _montar_menu() -> void:
 
 func _atualizar_menu() -> void:
 	_info.text = "Em órbita de %s · %s" % [mundo.nome, mundo.nome_bioma()]
+	if RegraPlaneta.nome_de(mundo.bioma) != "":  # a regra do planeta (doc §125)
+		_info.text += " · " + RegraPlaneta.nome_de(mundo.bioma)
 	var tem := not salvo.is_empty()
 	_botoes[0].visible = tem
 	_sub_continuar.get_parent().visible = tem
@@ -398,6 +400,8 @@ func _comecar_novo() -> void:
 	_menu.visible = false
 	aplicar_planeta(novo)
 	_destino.text = "NOVO DESTINO\n%s · %s" % [novo.nome, novo.nome_bioma()]
+	if RegraPlaneta.nome_de(novo.bioma) != "":
+		_destino.text += "\n" + RegraPlaneta.nome_de(novo.bioma)
 	var tw2 := create_tween()
 	tw2.tween_property(_preto, "modulate:a", 0.0, 0.8)
 	tw2.parallel().tween_property(_destino, "modulate:a", 1.0, 0.6)

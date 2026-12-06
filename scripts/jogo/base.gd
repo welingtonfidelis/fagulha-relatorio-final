@@ -1041,7 +1041,7 @@ func _rede() -> void:
 			r_centro += p.centro() * ru
 		if not p.na_rede:
 			continue
-		var e := int(d.get("energia", 0))
+		var e := RegraPlaneta.energia(p.tipo, int(d.get("energia", 0)))
 		if e > 0:
 			prod += e
 		elif e < 0:
@@ -1061,6 +1061,11 @@ func _rede() -> void:
 		p.fator = 0.0 if not p.na_rede else (f if e < 0 else 1.0)
 		if p.tipo == "antena" and p.pronto:
 			antena = maxf(antena, p.fator)
+	# floresta (doc §125): o cheiro das carcaças no chão perto da base conta como barulho, do módulo
+	var cheiro := RegraPlaneta.cheiro(sim, modulo.centro())
+	if cheiro > 0.0:
+		r += cheiro
+		r_centro += modulo.centro() * cheiro
 	ruido = r
 	if partida:
 		partida.ruido = r

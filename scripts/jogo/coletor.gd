@@ -183,7 +183,7 @@ func _process(delta: float) -> void:
 			_espera -= delta
 			if _espera <= 0.0:
 				if campo.is_finite():
-					carga_bio = int(base.sim.recolher_carcacas(campo, Num.CARCACA_JUNTA, Num.CARCACA_CARGA))
+					carga_bio = RegraPlaneta.carga_bio(int(base.sim.recolher_carcacas(campo, Num.CARCACA_JUNTA, Num.CARCACA_CARGA)))
 					campo = Vector3.INF
 				elif alvo and is_instance_valid(alvo):
 					var leva := mini(Num.COLETOR_CARGA, floori(alvo.deposito))

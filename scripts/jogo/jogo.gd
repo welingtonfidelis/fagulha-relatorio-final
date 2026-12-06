@@ -97,6 +97,7 @@ var entrada_feita := false  # testes: a entrada de quem volta terminou
 var tempo_jogo := 0.0  # segundos jogados nesta partida (vai para o save)
 var _gravado_t := 0.0  # segundos de calma desde o último save (doc §89)
 var paisagem: Paisagem
+var regra: RegraPlaneta
 var pausa: Pausa
 var _aviso_serra_t := -100.0
 var _sirene: AudioStreamPlayer
@@ -280,6 +281,10 @@ func _ready() -> void:
 	paisagem = Paisagem.new()
 	paisagem.name = "Paisagem"
 	add_child(paisagem)
+	regra = RegraPlaneta.new()  # a regra do planeta (doc §125, a K2)
+	regra.name = "RegraPlaneta"
+	regra.jogo = self
+	add_child(regra)
 	_marcar("sinais e save")
 	await _etapa("as plantas e as pedras", 0.76)
 	paisagem.montar(TerrenoTeste.mundo(), camera.cam, enxame.sim if enxame else null, base)
@@ -420,6 +425,8 @@ func _ready() -> void:
 		var m := TerrenoTeste.mundo()
 		if not de_volta:  # quem volta tem o aviso da entrada dele
 			hud_jogo.noticia("o módulo pousou em %s" % m.nome, "a nave mandou as ordens: no canto de cima, à direita")
+			if RegraPlaneta.nome_de(m.bioma) != "":  # a regra do planeta (doc §125)
+				hud_jogo.noticia("%s: %s" % [m.nome_bioma(), RegraPlaneta.nome_de(m.bioma)], RegraPlaneta.texto_de(m.bioma))
 	if de_volta and not (_bateria or fotografar):
 		EntradaVolta.comecar(self)  # (doc §119, a J2)
 	if em_etapas:
@@ -653,7 +660,7 @@ func _vida_do_robo(delta: float) -> void:
 	_sem_mordida += delta
 	_sem_dano += delta
 	if _sem_mordida > Num.SARA_ESPERA:
-		vida = minf(Montagem.vida_max(), vida + Num.ROBO_SARA * delta)
+		vida = minf(Montagem.vida_max(), vida + Num.ROBO_SARA * RegraPlaneta.sara() * delta)
 	if _sem_dano > Num.BLINDAGEM_ESPERA:
 		blindagem = minf(Montagem.blindagem_max(), blindagem + Num.BLINDAGEM_VOLTA * delta)
 
@@ -859,7 +866,7 @@ func _ao_transmitir(qual: String) -> void:
 	Som.toque3d(self, "transmissao", base.modulo.centro(), -4.0, 20.0, 300.0)
 	if qual == "relatorio":
 		Som.ui("vinheta_relatorio", -6.0)  # doc §117
-		hud_jogo.noticia("relatório %d enviado" % partida.pesquisa.enviados, "a nave respondeu: um crédito para abrir um projeto na antena")
+		hud_jogo.noticia("relatório %d enviado" % partida.pesquisa.enviados, "a nave respondeu: um crédito para os projetos da antena")
 	if terminal.aberto:
 		terminal.refazer()
 

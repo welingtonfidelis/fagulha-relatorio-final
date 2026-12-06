@@ -388,8 +388,15 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
     - floresta: mais biomassa, mas as carcaças atraem caçadores;
     - alagado: painel rende menos e geotérmico rende mais;
     - gelo: o corpo sara mais devagar longe de prédio ligado.
+  - **Feito (relatório §125):** o deserto com tempestades de duas em duas hordas (torres a 70%, névoa fechada), a
+    floresta com carcaças que rendem 50% mais mas contam como barulho no chão, o alagado com painel a 60% e geotérmico
+    a 140%, e o gelo com o robô sarando a um terço longe de prédio ligado. A regra aparece no pouso, na órbita e na
+    pausa.
 - **K3. A pesquisa em faixas,** com projetos de 1, 2 e 3 créditos e pares de escolha exclusiva por partida.
   Avaliação 6.7. M.
+  - **Feito (relatório §126):** os projetos custam 1, 2 ou 3 créditos, e três pares (lança-chamas ou arco, motor ou
+    dissipador, cópia ou comando) trancam o outro na partida. Abrir tudo custa 25 créditos (eram 17): o número fica
+    para ele ajustar jogando.
 - **K4. Os insetos mudam com o estágio,** com placas e espinhos a mais e outra cor. Avaliação 3.6. M.
 - **K5. A morte mais cara no fim do jogo.** Avaliação 6.10. M.
   - O corpo caído fica no campo com as armas forjadas e precisa ser buscado, ou o custo cresce com o chassi.

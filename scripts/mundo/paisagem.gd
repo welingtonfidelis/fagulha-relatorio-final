@@ -11,6 +11,9 @@ var flora: Flora
 var _chuva_p: GPUParticles3D
 var _chuva_t := 0.0
 var rajada := 1.0  # a força da chuva agora (doc §120): de 0,3 nas calmarias a 1 nas rajadas
+var _areia_p: GPUParticles3D
+var _poeira_p: GPUParticles3D
+const AREIA_CALMA := 0.36  # sem tempestade, a areia soprada usa tanto das partículas (a tempestade usa todas)
 
 
 func montar(m: Mundo, camera: Camera3D, sim: Object, base: Object = null) -> void:
@@ -49,6 +52,15 @@ func _process(delta: float) -> void:
 			c.global_position = Vector3(p.x, p.y + float(c.get_meta("alto", 0.0)), p.z)
 	if _chuva_p:
 		_rajadas(delta)
+
+
+## A tempestade de areia do deserto (doc §125, a K2), de 0 a 1: a areia soprada usa todas as partículas e a poeira
+## no ar dobra. A névoa é da `RegraPlaneta`.
+func tempestade(f: float) -> void:
+	if _areia_p:
+		_areia_p.amount_ratio = lerpf(AREIA_CALMA, 1.0, f)
+	if _poeira_p:
+		_poeira_p.speed_scale = lerpf(1.0, 2.2, f)
 
 
 ## A chuva em rajadas (doc §120, a J4): três ondas lentas somadas sobem e descem a força, sem repetir tão cedo; na
@@ -214,6 +226,7 @@ func _neve(forca: float) -> void:
 func _poeira(forca: float) -> void:
 	var caixa := Vector3(60, 4, 60)
 	var p := _particulas(int(50 * forca), 12.0, caixa, 2.0)
+	_poeira_p = p
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = caixa
@@ -247,7 +260,9 @@ func _poeira(forca: float) -> void:
 ## olha, a um palmo do chão.
 func _areia() -> void:
 	var caixa := Vector3(20, 0.2, 20)
-	var p := _particulas(320, 2.2, caixa, 0.0)
+	var p := _particulas(900, 2.2, caixa, 0.0)
+	p.amount_ratio = AREIA_CALMA
+	_areia_p = p
 	p.set_meta("rente", 0.3)
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX

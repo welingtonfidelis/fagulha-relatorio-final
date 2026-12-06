@@ -52,6 +52,16 @@ func fotografar(j: Jogo) -> void:
 	for k in 3:
 		await _esperar(20)
 		await j.foto("mundo_%s_camera_%d" % [m.bioma, k + 1])
+	# a tempestade de areia do deserto (doc §125, a K2), do mesmo lugar
+	if m.bioma == "deserto" and j.regra:
+		j.regra.comecar_tempestade()
+		j.regra.tempestade = 1.0
+		j.regra.aplicar()
+		await _esperar(150)
+		await j.foto("mundo_deserto_tempestade")
+		j.regra.parar_tempestade()
+		j.regra.tempestade = 0.0
+		j.regra.aplicar()
 	# o mapa do planeta todo visto: a serra com os vales e os braços (doc §124, a J1)
 	j.mapa_planeta.visto.fill(1)
 	j.mapa_planeta.vistas = MapaPlaneta.LADO * MapaPlaneta.LADO

@@ -459,7 +459,7 @@ func _atirar(delta: float) -> void:
 	_busca_t -= delta
 	if _busca_t <= 0.0:
 		_busca_t = 0.05
-		var perto: Vector3 = sim.mais_perto(boca, Num.TORRE_ALCANCE)
+		var perto: Vector3 = sim.mais_perto(boca, Num.TORRE_ALCANCE * RegraPlaneta.alcance())
 		if not perto.is_finite():
 			_alvo_torre = Vector3.INF
 		elif not _alvo_torre.is_finite():
@@ -467,7 +467,7 @@ func _atirar(delta: float) -> void:
 		else:
 			# o de agora (ele andou: o mais perto do ponto onde estava) ou um bem mais perto da torre
 			var segue: Vector3 = sim.mais_perto(_alvo_torre, 1.5)
-			if not segue.is_finite() or segue.distance_to(boca) > Num.TORRE_ALCANCE or perto.distance_to(boca) < segue.distance_to(boca) - Num.TORRE_TROCA:
+			if not segue.is_finite() or segue.distance_to(boca) > Num.TORRE_ALCANCE * RegraPlaneta.alcance() or perto.distance_to(boca) < segue.distance_to(boca) - Num.TORRE_TROCA:
 				_alvo_torre = perto
 			else:
 				_alvo_torre = segue
@@ -1194,14 +1194,14 @@ func _atirar_aa(delta: float) -> void:
 	_busca_t -= delta
 	if _busca_t <= 0.0:
 		_busca_t = 0.1
-		var perto: Vector3 = sim.mais_perto_voa(meio, Num.ANTIAEREA_ALCANCE)
+		var perto: Vector3 = sim.mais_perto_voa(meio, Num.ANTIAEREA_ALCANCE * RegraPlaneta.alcance())
 		if not perto.is_finite():
 			_alvo_torre = Vector3.INF
 		elif not _alvo_torre.is_finite():
 			_alvo_torre = perto
 		else:
 			var segue: Vector3 = sim.mais_perto_voa(_alvo_torre, 3.0)
-			_alvo_torre = segue if segue.is_finite() and segue.distance_to(meio) <= Num.ANTIAEREA_ALCANCE else perto
+			_alvo_torre = segue if segue.is_finite() and segue.distance_to(meio) <= Num.ANTIAEREA_ALCANCE * RegraPlaneta.alcance() else perto
 	if not _alvo_torre.is_finite():
 		_ergue.rotation.x = move_toward(_ergue.rotation.x, -0.35, delta * 0.6)  # em guarda, meio erguida
 		return
@@ -1307,7 +1307,7 @@ func _atirar_pesada(delta: float) -> void:
 	if _busca_t <= 0.0:
 		var dt := 0.3 - _busca_t
 		_busca_t = 0.3
-		var c: Vector3 = sim.mais_denso(meio, Num.TORRE_PESADA_ALCANCE, Num.TORRE_PESADA_MIN, Num.TORRE_PESADA_AREA)
+		var c: Vector3 = sim.mais_denso(meio, Num.TORRE_PESADA_ALCANCE * RegraPlaneta.alcance(), Num.TORRE_PESADA_MIN, Num.TORRE_PESADA_AREA)
 		if not c.is_finite():
 			_alvo_torre = Vector3.INF
 			_bando_antes = Vector3.INF

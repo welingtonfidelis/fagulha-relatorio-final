@@ -145,6 +145,8 @@ pede resposta está na §24.
 122. A J3: o deserto perto da base
 123. A J6: o chão da floresta
 124. A J1: a serra irregular
+125. A K2: uma regra por planeta
+126. A K3: a pesquisa em faixas
 
 ---
 
@@ -7966,3 +7968,86 @@ tamanho do mapa contra o tempo do pouso.
   No deserto, um cânion de paredões em degrau com uma costela gigante no fundo; no gelo, um vale entre picos. E uma
   foto nova, `mundo_<bioma>_mapa`: o mapa com o planeta todo visto, o chão até o pé da serra com os vales nos cantos,
   os braços entrando e os lugares no fundo dos vales.
+
+## 125. A K2: uma regra por planeta (2026-12-06)
+
+O plano: "Hoje o bioma só muda o ninho. Propostas: deserto: tempestade de areia que corta o alcance; floresta: mais
+biomassa, mas as carcaças atraem caçadores; alagado: painel rende menos e geotérmico rende mais; gelo: o corpo sara
+mais devagar longe de prédio ligado." (avaliação 5.6; ele concordou com as propostas)
+
+As quatro regras ficam num nó novo, `RegraPlaneta`, com os números na `Num`. O relevo de sempre (o das baterias e
+das fotos) não tem regra; a bateria liga uma de cada vez com `RegraPlaneta.forcar`.
+
+- **Deserto, as tempestades de areia:** de duas em duas hordas, a partir da segunda (as pares ou as ímpares, pela
+  semente do planeta), uma tempestade chega com a sirene, com o aviso "tempestade de areia chegando". Ela leva 8 s
+  para entrar e dura 150 s, o bastante para pegar a espera e boa parte da investida. Enquanto dura, as torres (a
+  comum, a antiaérea e a pesada) alcançam 70%, a névoa fica oito vezes mais densa e cobre o céu, o sol cai para 55%,
+  a areia soprada rente ao chão (a da §122) usa todas as partículas (900 em vez de umas 320) e a poeira no ar corre
+  duas vezes mais. Quando passa, o aviso "a tempestade passou".
+- **Floresta, o cheiro das carcaças:** cada viagem de coletor leva 50% mais biomassa (18 em vez de 12). Mas as
+  carcaças no chão a até 120 m do módulo contam como barulho, uma vigésima parte cada, até 4 (o barulho de um
+  geotérmico): puxam o lado da horda e a fazem maior (a pressão da §13), até os coletores as recolherem ou elas
+  apodrecerem. A proposta falava em caçadores; os caçadores da §73 caçam prédios longe da base, e as carcaças ficam
+  em volta dela, então o cheiro entra pela conta do barulho, que é o que já puxa a horda. A escolha fica: recolher
+  depressa (mais coletores e digestor) ou deixar a pilha e aguentar uma horda maior.
+- **Alagado, sol fraco e chão quente:** o painel rende 4 de energia em vez de 6 (60%), e o geotérmico 42 em vez de 30
+  (140%). A carta do drone e o texto do prédio mostram o número do planeta.
+- **Gelo, o frio que não sara:** longe de um prédio ligado (a até 30 m da borda de um prédio pronto, na rede e com
+  energia, ou do módulo; os muros não contam), o robô sara a um terço. Lutar longe da base fica mais caro.
+- **Onde o jogador lê a regra:** no pouso, logo depois do aviso "o módulo pousou", um aviso com o nome da regra e o
+  que ela faz; na órbita, ao lado do nome do planeta ("Em órbita de X · deserto · tempestades de areia"); no novo
+  destino, embaixo do nome; e na pausa, a frase inteira embaixo do planeta.
+
+### 125.1 O teste e as fotos
+
+- **O `--teste-etapa2`** ganhou a parte da regra, depois do digestor, ligando uma de cada vez no relevo de sempre:
+  - o alagado: com 2 painéis e 1 geotérmico, a rede rende 62 em vez de 54;
+  - a floresta: 63 carcaças perto da base levam o barulho de 5,0 para 8,15 (a pressão da próxima horda de 1,10 para
+    1,26), e uma viagem leva 18 de biomassa;
+  - o gelo: o robô sara inteiro junto do módulo e a 0,33 a 400 m dele (na primeira volta o teste mediu o robô onde
+    a bateria o tinha deixado, longe da base; agora ele vai para o lado do módulo antes);
+  - o deserto: as tempestades caem nas hordas 1, 3 e 5 com a semente 7 e nas 2 e 4 com a 8; com ela cheia, as torres
+    alcançam 70% e a névoa vai a oito vezes a de antes; e ela passa.
+- ETAPA2 OK, JOGO OK, TROPA OK e INICIO OK.
+- **A foto `mundo_deserto_tempestade`** (`--foto-mundo --bioma=deserto`), do mesmo lugar da câmera do robô: as mesas
+  somem no pó, o sol fica baixo e a areia corre rente ao chão em fiapos. Na primeira foto a névoa ia a quatro vezes
+  e quase não se via diferença (a cor da névoa do deserto é a da areia): foi para oito, com o sol mais fraco e o céu
+  coberto.
+
+## 126. A K3: a pesquisa em faixas (2026-12-06)
+
+O plano: "A pesquisa em faixas, com projetos de 1, 2 e 3 créditos e pares de escolha exclusiva por partida."
+(avaliação 6.7; ele concordou)
+
+Antes, cada projeto custava um crédito, e quem jogava bastante chegava ao fim com quase tudo aberto: a pesquisa não
+pedia escolha.
+
+- **As faixas** (`Num.PROJETO_CREDITOS`): o que muda o começo da partida custa 1 crédito, o meio 2, o fim 3.
+  - 1 crédito: o geotérmico, o digestor, o chassi, os sensores, o lança-chamas e o arco elétrico.
+  - 2 créditos: a Forja, o posto avançado, o motor, o dissipador, os encaixes, o morteiro, o antiaéreo da tropa e o
+    andador.
+  - 3 créditos: a cópia, o comando e o cerco.
+  - Os projetos que os marcos abrem (a antiaérea, o sensor, a torre pesada e o caça) e o leve, livre desde o começo,
+    seguem fora da conta.
+- **Os pares** (`Num.PARES`): abrir um tranca o outro até o fim da partida.
+  - A arma do bando: o lança-chamas ou o arco elétrico.
+  - O corpo do robô: o motor (a arrancada, o pulo e o planador) ou o dissipador (o voo longo).
+  - O fim da partida: a cópia (o corpo novo barato) ou o comando (a tropa de 16).
+- **A conta:** com um de cada par, abrir tudo custa 25 créditos; antes eram 17 projetos de um crédito. Cada relatório
+  segue dando um crédito, e o custo dele em dados segue subindo: a partida inteira dá menos do que tudo, e o jogador
+  escolhe. Se ficar apertado ou folgado demais, é o número para ele ajustar jogando.
+- **A tela da antena** (a da §105): a carta mostra o custo ("2 créditos") e, nos pares, "· par"; a explicação, com o
+  foco, diz "Só um dos dois por partida: este ou o arco elétrico". O par trancado fica na coluna apagado, com
+  "✕ ficou o par", e não é mais botão. Sem créditos bastantes, a carta fica cinza e o terminal diz "faltam créditos
+  (1 de 2): mande um relatório"; com o par aberto, "só um dos dois por partida: ficou Lança-chamas".
+- O save não mudou: o que está trancado sai dos projetos abertos.
+
+### 126.1 O teste e a foto
+
+- **O `--teste-etapa2`** abre pela tela o digestor, o geotérmico e o chassi (um crédito cada), confere que a Forja
+  (dois) não abre com o crédito que sobrou e abre com mais um, que o motor não abre sem crédito, e que o lança-chamas
+  aberto tira o arco elétrico da tela e o tranca. ETAPA2 OK (o resto da bateria põe o arco por fora do par, porque
+  ela confere as três armas do bando).
+- **A foto `etapa2_antena`** (`--foto-etapa2`, com o digestor e o lança-chamas abertos e dois créditos): as cartas
+  mostram "1 crédito", "2 créditos · par", "3 créditos · par"; o arco elétrico apagado com "✕ ficou o par". Na
+  primeira foto o cabeçalho ainda dizia "cada projeto custa 1"; agora diz "os projetos custam de 1 a 3".

@@ -1286,7 +1286,7 @@ class PainelDrone:
 			var info := "%s · vida %d/%d" % [p.nome(), roundi(p.vida), roundi(p.vida_max)]
 			if p.tipo == "extrator":
 				info += " · depósito %d/%d · jazida %d" % [floori(p.deposito), Num.EXTRATOR_DEPOSITO, int(p.jazida.get("estoque", 0))]
-			var e := int(Num.PREDIOS[p.tipo].get("energia", 0))
+			var e := RegraPlaneta.energia(p.tipo, int(Num.PREDIOS[p.tipo].get("energia", 0)))
 			if e > 0:
 				info += " · rende %d de energia" % e
 			elif e < 0:
@@ -1434,7 +1434,7 @@ class PainelDrone:
 				draw_string(_fonte, Vector2(r.position.x + 8.0 + 11.0 * _z, yb), tc, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 14.0 - 11.0 * _z,
 					mini(_px(12), _cabe_em(tc, r.size.x - 14.0 - 11.0 * _z, 12)), Color(1.0, 0.45, 0.35) if sem else Color(0.78, 0.9, 1.0, 0.9))
 			return
-		var e := 0 if t == "coletor" else int(Num.PREDIOS[t].get("energia", 0))
+		var e := 0 if t == "coletor" else RegraPlaneta.energia(t, int(Num.PREDIOS[t].get("energia", 0)))
 		var te := "%s%d" % ["+" if e > 0 else "", e] if e != 0 else ""
 		# o preço à esquerda e a energia à direita. Na fileira encolhida pelo texto maior (doc §91) a carta é estreita: a
 		# letra desce até os dois caberem sem encostar e, se nem assim, a energia fica sem o raio (o número na cor dela)

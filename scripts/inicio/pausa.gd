@@ -20,6 +20,7 @@ const LADO_LARGURA := 520.0
 var jogo: Jogo
 var _painel: Control
 var _info: Label
+var _regra: Label
 var _aviso: Label
 var _botoes: Array[Button] = []
 var ajustes: MenuAjustes  # a tela dos ajustes, aberta por cima
@@ -49,6 +50,10 @@ func _ready() -> void:
 	caixa.add_child(Estilo.rotulo("PAUSA", 44, Estilo.LARANJA))
 	_info = Estilo.rotulo("", 18, Estilo.APAGADO)
 	caixa.add_child(_info)
+	_regra = Estilo.rotulo("", 16, Estilo.APAGADO)  # quebra a linha em vez de alargar a caixa
+	_regra.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_regra.custom_minimum_size = Vector2(420, 0)
+	caixa.add_child(_regra)
 	var vao := Control.new()
 	vao.custom_minimum_size = Vector2(0, 18)
 	caixa.add_child(vao)
@@ -85,6 +90,8 @@ func abrir() -> void:
 	var m := TerrenoTeste.mundo()
 	var p := jogo.partida
 	_info.text = "%s · %s · horda %d · estágio %d" % [m.nome, m.nome_bioma(), p.ciclo + 1, p.estagio]
+	_regra.text = RegraPlaneta.texto_de(m.bioma)  # a regra do planeta (doc §125)
+	_regra.visible = _regra.text != ""
 	_aviso.text = _texto_save()
 	_aviso.add_theme_color_override("font_color", Estilo.APAGADO if _na_calma() else Estilo.LARANJA)
 	_botoes[2].text = Pausa.texto_ordens(jogo.ordens)

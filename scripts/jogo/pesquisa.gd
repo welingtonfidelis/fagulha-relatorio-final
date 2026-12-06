@@ -1,7 +1,8 @@
 class_name Pesquisa
 extends RefCounted
-## Os dados viram relatórios na antena (doc §11). Cada relatório enviado dá um crédito, e cada crédito abre um
-## projeto da lista (`Num.PROJETOS`): um prédio, uma linha do cilindro ou uma arma da Forja. Os marcos
+## Os dados viram relatórios na antena (doc §11). Cada relatório enviado dá um crédito, e os créditos abrem os
+## projetos da lista (`Num.PROJETOS`): um prédio, uma linha do cilindro ou uma arma da Forja. Desde a §126 (a K3), em
+## faixas de 1, 2 e 3 créditos, e com pares de escolha: abrir um tranca o outro na partida (`Num.PARES`). Os marcos
 ## (`Num.MARCOS`), que pedem dados, espécies lidas e relatórios enviados, contam a história e sobem o planeta um
 ## estágio cada: o 1 para o 2, o 2 para o 3 (doc §76). O jogador escolhe quando mandar o marco: é o controle de
 ## ritmo dele.
@@ -91,13 +92,30 @@ func avancar(delta: float, fator: float) -> String:
 	return foi
 
 
-## Abre um projeto com um crédito. Devolve se abriu.
+## Abre um projeto com os créditos dele. Devolve se abriu.
 func abrir(projeto: String) -> bool:
-	if creditos <= 0 or aberto(projeto) or not Num.PROJETOS.has(projeto):
-		return false
-	creditos -= 1
+	return falta_abrir(projeto) == ""
+
+
+## "" se abriu o projeto (pagando os créditos dele); senão, o que impede.
+func falta_abrir(projeto: String) -> String:
+	if not Num.PROJETOS.has(projeto) or aberto(projeto):
+		return "já está aberto"
+	var por := trancado_por(projeto)
+	if por != "":
+		return "só um dos dois por partida: ficou %s" % Num.PROJETOS[por]["titulo"]
+	var c := Num.creditos_de(projeto)
+	if creditos < c:
+		return "faltam créditos (%d de %d): mande um relatório" % [creditos, c]
+	creditos -= c
 	abertos.append(projeto)
-	return true
+	return ""
+
+
+## O projeto do par que já foi aberto e tranca este (doc §126), ou "".
+func trancado_por(projeto: String) -> String:
+	var outro := Num.par_de(projeto)
+	return outro if outro != "" and abertos.has(outro) else ""
 
 
 func retrato() -> Dictionary:
