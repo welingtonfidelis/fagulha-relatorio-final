@@ -25,6 +25,10 @@ var _fps := 0.0
 const BRANCO := Color(1, 1, 1)
 const LARANJA := Color(1.0, 0.62, 0.3)
 const SOMBRA := Color(0, 0, 0, 0.55)
+## O menor texto da tela do jogo (doc §100, a G1): 16 px (com o tamanho da D1 por cima), e o texto parado com pelo
+## menos 80% de opacidade.
+const TEXTO_MIN := 16
+const ALFA_MIN := 0.8
 
 
 func _ready() -> void:
@@ -82,11 +86,11 @@ func _desenhar_canto() -> void:
 	_texto(Vector2(16, y), "%d fps · %.1f ms" % [roundi(_fps), ms], 16, BRANCO)
 	y += 20.0
 	if alvo:
-		_texto(Vector2(16, y), "%s · calor %d%% · %.1f m/s" % [alvo.nome_estado(), roundi(alvo.calor), alvo.velocity.length()], 14, Color(1, 1, 1, 0.85))
-		y += 18.0
+		_texto(Vector2(16, y), "%s · calor %d%% · %.1f m/s" % [alvo.nome_estado(), roundi(alvo.calor), alvo.velocity.length()], TEXTO_MIN, Color(1, 1, 1, 0.85))
+		y += 20.0
 	for k in linhas:
-		_texto(Vector2(16, y), String(linhas[k]), 14, Color(0.75, 0.95, 0.9))
-		y += 18.0
+		_texto(Vector2(16, y), String(linhas[k]), TEXTO_MIN, Color(0.75, 0.95, 0.9))
+		y += 20.0
 
 
 ## A mira: um anel com ponto parado; uma cruz com a distância mirando.
@@ -98,8 +102,8 @@ func _desenhar_mira(c: Vector2) -> void:
 			draw_line(c + d * 7.0, c + d * 16.0, Color(1, 1, 1, 0.9), 2.0, true)
 		if alvo.alvo_mira_ok:
 			var txt := "%d m" % roundi(alvo.global_position.distance_to(alvo.alvo_mira))
-			var w := _fonte.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			_texto(c + Vector2(-w * 0.5, 36), txt, 13, Color(1, 1, 1, 0.85))
+			var w := _fonte.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXTO_MIN).x
+			_texto(c + Vector2(-w * 0.5, 38), txt, TEXTO_MIN, Color(1, 1, 1, 0.85))
 	else:
 		draw_arc(c, 11.0, 0.0, TAU, 32, Color(0, 0, 0, 0.45), 4.5, true)
 		draw_circle(c, 3.2, Color(0, 0, 0, 0.5))
@@ -174,8 +178,8 @@ func _desenhar_calor() -> void:
 		var am := meio + sx * (abre + deg_to_rad(1.2))
 		draw_line(centro + Vector2.from_angle(am) * (raio - 7.0), centro + Vector2.from_angle(am) * (raio + 7.0), Color(1.0, 0.25, 0.18, 0.9 if q > 0.8 else 0.45), 3.0, true)
 	var txt := "motor %d%%" % roundi(alvo.calor) + ("  ·  SUPERAQUECIDO" if alvo.superaquecido else "")
-	var w := _fonte.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-	_texto(Vector2(size.x * 0.5 - w * 0.5, size.y - 54.0), txt, 13, Color(1, 1, 1, 0.8))
+	var w := _fonte.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXTO_MIN).x
+	_texto(Vector2(size.x * 0.5 - w * 0.5, size.y - 52.0), txt, TEXTO_MIN, Color(1, 1, 1, 0.85))
 
 
 ## Embaixo, à direita: a arma em uso e, se houver, as granadas e os mísseis.
@@ -192,8 +196,8 @@ func _desenhar_arma() -> void:
 	if Arsenal.morteiros_max() > 0:
 		partes.append("morteiros %d/%d" % [Arsenal.morteiros, Arsenal.morteiros_max()])
 	var mun := " · ".join(partes)
-	var wm := _fonte.get_string_size(mun, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-	_texto(Vector2(size.x - wm - 34.0, size.y - 18.0), mun, 13, Color(1, 1, 1, 0.7))
+	var wm := _fonte.get_string_size(mun, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXTO_MIN).x
+	_texto(Vector2(size.x - wm - 34.0, size.y - 16.0), mun, TEXTO_MIN, Color(1, 1, 1, 0.85))
 
 
 func _desenhar_aviso() -> void:
@@ -203,5 +207,5 @@ func _desenhar_aviso() -> void:
 	var w := _fonte.get_string_size(_aviso, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	_texto(Vector2(size.x * 0.5 - w * 0.5, aviso_y), _aviso, 24, Color(LARANJA, a))
 	if _aviso_sub != "":
-		var ws := _fonte.get_string_size(_aviso_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		_texto(Vector2(size.x * 0.5 - ws * 0.5, aviso_y + 24.0), _aviso_sub, 15, Color(1, 1, 1, 0.8 * a))
+		var ws := _fonte.get_string_size(_aviso_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		_texto(Vector2(size.x * 0.5 - ws * 0.5, aviso_y + 25.0), _aviso_sub, 17, Color(1, 1, 1, 0.85 * a))

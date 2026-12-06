@@ -116,7 +116,7 @@ func _montar_lado() -> void:
 		tb.cor = Estilo.TEXTO
 		tb.texto = linha
 		_lado.add_child(tb)
-	_lado.add_child(Estilo.rotulo("as imagens seguem o último aparelho usado: controle ou teclado e mouse", 14, Estilo.APAGADO))
+	_lado.add_child(Estilo.rotulo("as imagens seguem o último aparelho usado: controle ou teclado e mouse", 16, Estilo.APAGADO))
 
 
 ## O que fazer agora (doc §94): a fase e o próximo marco, com o que falta. "✓ " no que já está feito.

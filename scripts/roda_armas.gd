@@ -181,7 +181,7 @@ func _desenhar() -> void:
 	var t1: String = m["titulo"]
 	var wt := _fonte.get_string_size(t1, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
 	_tela.draw_string(_fonte, c + Vector2(-wt * 0.5, -4.0), t1, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, LARANJA)
-	_tela.draw_multiline_string(_fonte, c + Vector2(-76.0, 18.0), Botoes.texto(m["resumo"]), HORIZONTAL_ALIGNMENT_CENTER, 152.0, 13, 3, Color(0.56, 0.64, 0.62))
+	_tela.draw_multiline_string(_fonte, c + Vector2(-80.0, 20.0), Botoes.texto(m["resumo"]), HORIZONTAL_ALIGNMENT_CENTER, 160.0, 16, 3, Color(0.75, 0.82, 0.8))
 	# as fabricadas que não couberam (doc §92): embaixo da roda, para quem fabricou saber onde estão
 	var fora := Arsenal.guardadas() if Arsenal.usar_roda else []
 	if not fora.is_empty():
@@ -192,7 +192,7 @@ func _desenhar() -> void:
 		var fl := 16
 		if _fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, fl).x > tam.x - 40.0:
 			linha = "Guardadas na Forja: %s" % ", ".join(nomes)
-		while fl > 11 and _fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, fl).x > tam.x - 40.0:
+		while fl > 14 and _fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, fl).x > tam.x - 40.0:
 			fl -= 1
 		var wl := _fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, fl).x
 		var pl := c + Vector2(-wl * 0.5, minf(290.0, c.y - 12.0))  # com o texto em 150% a tela é mais baixa
@@ -209,7 +209,7 @@ func _desenhar_fita(tam: Vector2) -> void:
 	for nome: String in Arsenal.lista_roda():
 		if Arsenal.tem_arma(nome):
 			nomes.append(nome)
-	var passo := 92.0
+	var passo := 118.0  # (o nome em 16 px, doc §100)
 	var larg := nomes.size() * passo
 	var x0 := tam.x * 0.5 - larg * 0.5
 	var y := tam.y - 190.0
@@ -223,5 +223,5 @@ func _desenhar_fita(tam: Vector2) -> void:
 			_tela.draw_rect(Rect2(cx - passo * 0.5 + 4.0, y + 4.0, passo - 8.0, 62.0), Color(LARANJA, alfa), false, 1.5)
 		Icones.desenhar(_tela, nome, Vector2(cx, y + 26.0), 1.3, cor, 1.6)
 		var titulo: String = Arsenal.MODOS[nome]["titulo"]
-		var w := _fonte.get_string_size(titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		_tela.draw_string(_fonte, Vector2(cx - w * 0.5, y + 60.0), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, cor)
+		var w := _fonte.get_string_size(titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		_tela.draw_string(_fonte, Vector2(cx - w * 0.5, y + 61.0), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, cor)

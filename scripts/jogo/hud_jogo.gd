@@ -29,6 +29,7 @@ var _hordas: Array = []  # [rumo, quantos]: os bandos de insetos em volta do rob
 const ULTIMOS := 5  # com até tantos restando na horda (e ninguém mais para sair), a bússola marca cada um (doc §90)
 var _ultimos: Array[Vector3] = []
 var _hordas_t := 0.0
+var _fim_esquerda := 236.0  # onde a coluna da esquerda acabou (os avisos vêm embaixo dela)
 const APRESENTA := 5.0  # s de cada espécie nova na tela (doc §98)
 var _especies: Array = []  # [nome, o que ela faz]: as que chegaram e ainda vão se apresentar
 var _especie_t := 0.0
@@ -79,6 +80,7 @@ func _process(delta: float) -> void:
 
 
 func _texto(p: Vector2, t: String, tam: int, cor: Color, meio := false, direita := false) -> void:
+	tam = maxi(tam, HudTeste.TEXTO_MIN)  # (doc §100, a G1)
 	var w := _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
 	if meio:
 		p.x -= w * 0.5
@@ -90,6 +92,7 @@ func _texto(p: Vector2, t: String, tam: int, cor: Color, meio := false, direita 
 
 ## Texto com as imagens dos botões (`{acao}`), centrado em `x`.
 func _botoes(x: float, y: float, t: String, tam: int, cor: Color) -> void:
+	tam = maxi(tam, HudTeste.TEXTO_MIN)
 	var w := Botoes.largura(t, _fonte, tam)
 	Botoes.desenhar(self, _fonte, Vector2(x - w * 0.5, y), t, tam, cor)
 
@@ -207,9 +210,9 @@ func _esquerda(partida: Partida) -> void:
 	if abaixo:
 		_texto(Vector2(24, y), "abaixo de %d: sem metal para um corpo novo" % corpo, 13, LARANJA)
 	else:
-		_texto(Vector2(24, y), "um corpo novo custa %d" % corpo, 13, Color(1, 1, 1, 0.55))
+		_texto(Vector2(24, y), "um corpo novo custa %d" % corpo, 13, Color(1, 1, 1, HudTeste.ALFA_MIN))
 	if base and base.raspa_ate > 0:
-		y += 17.0
+		y += 20.0
 		_texto(Vector2(24, y), "o módulo raspa sucata até %d (sem extrator)" % base.raspa_ate, 13, LARANJA)
 	y += 24.0
 	var linha := "BIOMASSA %d   DADOS %d" % [partida.biomassa, partida.dados]
@@ -226,8 +229,8 @@ func _esquerda(partida: Partida) -> void:
 		te += " · os prédios param" if f <= 0.0 else " · tudo a %d%%" % roundi(f * 100.0)
 	_texto(Vector2(24, y), te, 16, cor_e)
 	if base.tanque_bio >= 1.0:
-		y += 18.0
-		_texto(Vector2(24, y), "digestor: %d no tanque" % floori(base.tanque_bio), 13, Color(0.85, 1.0, 0.7, 0.7))
+		y += 20.0
+		_texto(Vector2(24, y), "digestor: %d no tanque" % floori(base.tanque_bio), 13, Color(0.85, 1.0, 0.7, HudTeste.ALFA_MIN))
 	y += 26.0
 	var fora := base.coletores_fora().size()
 	var vivos := base.coletores_vivos()
@@ -235,8 +238,8 @@ func _esquerda(partida: Partida) -> void:
 	if base.fila_coletores > 0:
 		t += " · %d na impressora" % base.fila_coletores
 	_texto(Vector2(24, y), t, 16, Color(1, 1, 1, 0.9))
-	y += 18.0
-	_texto(Vector2(24, y), "voltam na sirene" if base.recolher_na_sirene else "a aposta: trabalham até a horda sair", 13, Color(1, 1, 1, 0.55) if base.recolher_na_sirene else LARANJA)
+	y += 20.0
+	_texto(Vector2(24, y), "voltam na sirene" if base.recolher_na_sirene else "a aposta: trabalham até a horda sair", 13, Color(1, 1, 1, HudTeste.ALFA_MIN) if base.recolher_na_sirene else LARANJA)
 	var tropa: Tropa = base.tropa
 	if tropa and (not tropa.soldados.is_empty() or tropa.na_fila() > 0 or not tropa.fabricas().is_empty()):
 		y += 24.0
@@ -250,15 +253,16 @@ func _esquerda(partida: Partida) -> void:
 			tt += " · %d na fábrica" % tropa.na_fila()
 		_texto(Vector2(24, y), tt, 16, Color(1, 1, 1, 0.9))
 		if feridos > 0:
-			y += 18.0
+			y += 20.0
 			_texto(Vector2(24, y), "%d ferido%s" % [feridos, "" if feridos == 1 else "s"], 13, LARANJA)
 	var obras := 0
 	for p in base.obras:
 		if is_instance_valid(p) and not p.pronto:
 			obras += 1
 	if obras > 0:
-		y += 20.0
+		y += 21.0
 		_texto(Vector2(24, y), "drone: %d obra%s na fila" % [obras, "" if obras == 1 else "s"], 14, AZUL)
+	_fim_esquerda = y
 
 
 ## Em cima, à direita: a vida do módulo.
@@ -283,11 +287,11 @@ func _modulo() -> float:
 	if base.consertando:
 		var onde := base.conserto_alvo.nome().to_lower() if is_instance_valid(base.conserto_alvo) else (base.conserto_maquina.nome if is_instance_valid(base.conserto_maquina) else "a caminho")
 		_texto(Vector2(size.x - 24.0, y), "drone consertando: %s · faltam %d de metal" % [onde, base.custo_conserto()], 13, AZUL, false, true)
-		y += 17.0
+		y += 20.0
 	var tropa: Tropa = jogo.get("tropa")
 	if tropa and tropa.mutirao:
 		_texto(Vector2(size.x - 24.0, y), "reparadores consertando a base", 13, AZUL, false, true)
-		y += 17.0
+		y += 20.0
 	return y
 
 
@@ -309,13 +313,13 @@ func _ordens(partida: Partida, y: float) -> void:
 		_texto(Vector2(x, y), ("✓ " if feita else "") + String(OrdensNave.ORDENS[k][0]), 18, VERDE if feita else Color(1, 1, 1, 0.95), false, true)
 		if not feita:
 			var como := OrdensNave.como(k, partida)
-			Botoes.desenhar(self, _fonte, Vector2(x - Botoes.largura(como, _fonte, 14), y + 21.0), como, 14, Color(1, 1, 1, 0.8), -1, 4)
+			Botoes.desenhar(self, _fonte, Vector2(x - Botoes.largura(como, _fonte, HudTeste.TEXTO_MIN), y + 23.0), como, HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
 		return
 	var m := pq.proximo_marco()
 	if m.is_empty():
 		return
 	_texto(Vector2(x, y), "O PRÓXIMO MARCO · %d de %d" % [pq.marcos + 1, Num.MARCOS.size()], 12, Color(AZUL, 0.85), false, true)
-	y += 19.0
+	y += 21.0
 	if pq.transmitindo == "marco":
 		_texto(Vector2(x, y), "✓ transmitindo pela antena", 14, VERDE, false, true)
 		return
@@ -326,7 +330,7 @@ func _ordens(partida: Partida, y: float) -> void:
 		if ok and String(r[0]) == "uma antena ligada":
 			continue  # a antena só aparece enquanto falta
 		_texto(Vector2(x, y), ("✓ " if ok else "· ") + String(r[0]), 14, Color(VERDE, 0.9) if ok else Color(1, 1, 1, 0.85), false, true)
-		y += 17.0
+		y += 20.0
 	if pronto and pq.transmitindo == "":
 		_texto(Vector2(x, y + 2.0), "tudo pronto: mande o marco pela antena", 14, LARANJA, false, true)
 
@@ -345,7 +349,7 @@ func _pergunta_conserto() -> void:
 	_texto(c + Vector2(0, -18), "A BASE TEM ESTRAGOS", 18, Color(LARANJA, a), true)
 	_texto(c + Vector2(0, 2), "%s · uns %d de metal (há %d)" % [b.resumo_estragos(), b.custo_conserto(), j.partida.metal], 14, Color(1, 1, 1, 0.85 * a), true)
 	_botoes(c.x, c.y + 30.0, "{agir} mandar o drone consertar tudo", 17, Color(1, 1, 1, 0.95 * a))
-	_botoes(c.x, c.y + 54.0, "ou depois, a qualquer hora: {drone} visão do drone, carta Consertar", 13, Color(0.75, 0.9, 1.0, 0.8 * a))
+	_botoes(c.x, c.y + 56.0, "ou depois, a qualquer hora: {drone} visão do drone, carta Consertar", 13, Color(0.75, 0.9, 1.0, 0.85 * a))
 	var f := clampf(j.pergunta_conserto / Num.PERGUNTA_CONSERTO, 0.0, 1.0)
 	draw_rect(Rect2(Vector2(r.position.x, r.end.y - 3.0), Vector2(r.size.x * f, 3.0)), Color(AZUL, 0.8 * a))
 
@@ -369,7 +373,7 @@ func _robo() -> void:
 		var rb := Rect2(Vector2(24.0, size.y - 40.0), Vector2(larg, 5.0))
 		draw_rect(rb.grow(1.5), SOMBRA)
 		draw_rect(Rect2(rb.position, Vector2(larg * clampf(bl / bmax, 0.0, 1.0), rb.size.y)), Color(0.95, 0.8, 0.45))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{drone} visão do drone", 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 16.0), "{drone} visão do drone", HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
 
 
 ## Pilotando (doc §50, §61), embaixo à esquerda: a vida da máquina, as armas e os botões dela.
@@ -408,9 +412,9 @@ func _andador() -> void:
 			tem = float(k) < float(cheio) * (1.0 - p.recarga / Num.ANDADOR_RECARGA)
 		draw_rect(ret, LARANJA if tem else Color(1, 1, 1, 0.12))
 	var t := "recarregando" if p.recarga > 0.0 else "foguetes"
-	_texto(Vector2(fx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75))
+	_texto(Vector2(fx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.85))
 	_calor_metralha(p, Vector2(fx + cheio * 11.0 + 8.0 + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0, fy))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes_maquina(p), 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 16.0), botoes_maquina(p), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
 
 
 ## O calor da metralhadora (doc §95), na linha das armas: a barra vai do creme ao laranja e ao vermelho; fervendo,
@@ -424,7 +428,7 @@ func _calor_metralha(p: Pilotagem, em: Vector2) -> void:
 		cor = VERMELHO if fmod(_t, 0.4) < 0.2 else VERMELHO.darkened(0.45)
 	draw_rect(Rect2(r.position, Vector2(w * p.calor, r.size.y)), cor)
 	var t := "fervendo: solte para esfriar" if p.fervendo else "calor"
-	_texto(em + Vector2(w + 7.0, 10.0), t, 14, Color(1, 0.6, 0.5, 0.9) if p.fervendo else Color(1, 1, 1, 0.6))
+	_texto(em + Vector2(w + 7.0, 10.0), t, 14, Color(1, 0.6, 0.5, 0.9) if p.fervendo else Color(1, 1, 1, 0.8))
 
 
 ## Os botões da máquina pilotada (doc §50, §61, §69, §80): na linha de baixo da tela e no mapa da pausa (doc §94).
@@ -451,9 +455,9 @@ func _pancada(p: Pilotagem, em: Vector2) -> void:
 	var qp := 1.0 - clampf(p.pancada_espera / Num.MAQUINA_PANCADA_ESPERA, 0.0, 1.0)
 	draw_rect(Rect2(rp.position, Vector2(w * qp, rp.size.y)), Color(0.95, 0.85, 0.6) if pronta else Color(1, 1, 1, 0.35))
 	if pronta:
-		Botoes.desenhar(self, _fonte, em + Vector2(w + 7.0, 12.0), "{espada} pancada", 14, Color(1, 1, 1, 0.8))
+		Botoes.desenhar(self, _fonte, em + Vector2(w + 7.0, 12.0), "{espada} pancada", HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
 	else:
-		_texto(em + Vector2(w + 7.0, 12.0), "pancada", 14, Color(1, 1, 1, 0.45))
+		_texto(em + Vector2(w + 7.0, 12.0), "pancada", 14, Color(1, 1, 1, 0.6))
 
 
 ## O motor do leve (doc §69): a barra da potência (laranja no máximo) e os botões dele. O máximo é o mesmo gesto
@@ -467,8 +471,8 @@ func _leve(p: Pilotagem) -> void:
 	var k := clampf(p.andador.potencia, 0.0, 1.0)
 	var corre := clampf(p.andador.vel.length() / p.andador.vel_potencia, 0.0, 1.0)
 	draw_rect(Rect2(r.position, Vector2(w * maxf(corre, k * 0.15), r.size.y)), LARANJA if k > 0.5 else Color(0.95, 0.85, 0.6))
-	_texto(Vector2(fx + w + 7.0, fy + 10.0), "potência máxima" if k > 0.5 else "motor", 14, Color(1, 1, 1, 0.75 if k > 0.5 else 0.5))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes_maquina(p), 14, Color(1, 1, 1, 0.75))
+	_texto(Vector2(fx + w + 7.0, fy + 10.0), "potência máxima" if k > 0.5 else "motor", 14, Color(1, 1, 1, 0.85 if k > 0.5 else 0.6))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 16.0), botoes_maquina(p), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
 
 
 ## O caça (doc §80): o calor (laranja esquentando, vermelho fervendo), a altura e os oito mísseis.
@@ -484,7 +488,7 @@ func _caca(p: Pilotagem) -> void:
 		cor = VERMELHO if fmod(_t, 0.5) < 0.3 else VERMELHO.darkened(0.4)
 	draw_rect(Rect2(r.position, Vector2(w * v.calor, r.size.y)), cor)
 	var t := "fervendo: desce e esfria" if v.fervendo else ("calor" if v.calor < 0.7 else "calor: cruze para esfriar")
-	_texto(Vector2(fx + w + 7.0, fy + 10.0), t, 14, Color(1, 0.6, 0.5, 0.9) if v.fervendo else Color(1, 1, 1, 0.7))
+	_texto(Vector2(fx + w + 7.0, fy + 10.0), t, 14, Color(1, 0.6, 0.5, 0.9) if v.fervendo else Color(1, 1, 1, 0.8))
 	var mx := fx + w + 7.0 + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
 	var cheio := Num.CACA_MISSEIS
 	for k in cheio:
@@ -497,7 +501,7 @@ func _caca(p: Pilotagem) -> void:
 	var alto := v.altura_chao()
 	var tm := "recarregando" if p.recarga > 0.0 else "mísseis"
 	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), "%s · %d m%s" % [tm, roundi(alto), " · cruzeiro" if v.cruzeiro > 0.5 else ""], 14, Color(1, 1, 1, 0.75))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes_maquina(p), 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 16.0), botoes_maquina(p), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
 
 
 ## As armas do cerco (doc §61): o canhão (a barra enche até o próximo tiro) e os seis morteiros, que só saem
@@ -511,7 +515,7 @@ func _cerco(p: Pilotagem) -> void:
 	var pronto := p.canhao_espera <= 0.0
 	var qc := 1.0 - clampf(p.canhao_espera / Num.CERCO_CANHAO_ESPERA, 0.0, 1.0)
 	draw_rect(Rect2(rc.position, Vector2(cw * qc, rc.size.y)), Color(0.95, 0.85, 0.6) if pronto else Color(1, 1, 1, 0.35))
-	_texto(Vector2(fx + cw + 7.0, fy + 10.0), "canhão", 14, Color(1, 1, 1, 0.75 if pronto else 0.45))
+	_texto(Vector2(fx + cw + 7.0, fy + 10.0), "canhão", 14, Color(1, 1, 1, 0.85 if pronto else 0.6))
 	var mx := fx + cw + 7.0 + _fonte.get_string_size("canhão", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
 	var cheio := Num.CERCO_MORTEIROS
 	var ancorado := p.andador.ancorado()
@@ -530,7 +534,7 @@ func _cerco(p: Pilotagem) -> void:
 		t = "ancorando…" if p.andador.ancora > 0.5 else "ancore para os morteiros"
 	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), t, 14, Color(1, 1, 1, 0.75) if ancorado or p.andador.ancora > 0.5 else Color(1, 0.85, 0.6, 0.8))
 	_calor_metralha(p, Vector2(mx + cheio * 11.0 + 8.0 + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0, fy))
-	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes_maquina(p), 14, Color(1, 1, 1, 0.75))
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 16.0), botoes_maquina(p), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
 
 
 ## Saltadores grudados no robô: o aviso de que a esquiva os joga longe (doc §12.1).
@@ -974,14 +978,14 @@ func _seta_para(alvo: Vector3, cor: Color, texto: String, fator: float) -> void:
 # ---------------------------------------------------------------- avisos
 
 func _lista_noticias() -> void:
-	var y := 236.0
+	var y := maxf(236.0, _fim_esquerda + 40.0)
 	for n: Array in _noticias:
 		var a := clampf(float(n[2]), 0.0, 1.0)
-		_texto(Vector2(24, y), String(n[0]), 17, Color(LARANJA, a))
-		y += 18.0
+		_texto(Vector2(24, y), String(n[0]), 18, Color(LARANJA, a))
+		y += 21.0
 		if String(n[1]) != "":
-			_texto(Vector2(24, y), String(n[1]), 13, Color(1, 1, 1, 0.75 * a))
-			y += 16.0
+			_texto(Vector2(24, y), String(n[1]), 16, Color(1, 1, 1, 0.85 * a))
+			y += 20.0
 		y += 8.0
 
 

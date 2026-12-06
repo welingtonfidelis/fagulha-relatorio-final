@@ -85,7 +85,7 @@ func _ready() -> void:
 	_dica.custom_minimum_size = Vector2(LARGURA, 52)
 	_dica.autowrap_mode = TextServer.AUTOWRAP_WORD
 	caixa.add_child(_dica)
-	_rodape = Estilo.rotulo("", 15, Estilo.APAGADO)
+	_rodape = Estilo.rotulo("", 16, Estilo.APAGADO)
 	_rodape.anchor_top = 1.0
 	_rodape.anchor_bottom = 1.0
 	_rodape.offset_left = 110

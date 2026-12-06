@@ -120,6 +120,7 @@ pede resposta está na §24.
 97. A F1: a lista de pouso, as ordens da nave
 98. A F2 e a F3: as dicas da primeira vez e as espécies que se apresentam
 99. A F4: os botões só do aparelho em uso
+100. A G1: o texto da tela maior e mais forte
 
 ---
 
@@ -7226,3 +7227,32 @@ O plano: "Hoje aparece 'Create/M'. Mostrar só o botão do controle ou só a tec
 - **O `--teste-inicio`** confere o `Botoes.texto` nos dois aparelhos (a tecla de uma letra, as juntas com "+", a
   ação sem botão no controle e a desconhecida, que ficam como estão) e o rodapé da órbita mudando com um toque no
   controle e outro no teclado. INICIO OK no Mac.
+
+## 100. A G1: o texto da tela maior e mais forte (2026-12-06)
+
+O plano: "Hoje há textos de 11 a 13 px com transparência. Mínimo de 16 px e opacidade de 80%, com o tamanho da
+D1."
+
+- **O piso:** `HudTeste.TEXTO_MIN` (16 px) e `HudTeste.ALFA_MIN` (0,8). A tela do jogo (`HudJogo._texto` e
+  `_botoes`) e o terminal (`Terminal._rotulo`, que a tela da Fábrica também usa) sobem sozinhos ao piso o que
+  pedir menos. O tamanho da D1 (100%, 125%, 150%) segue multiplicando tudo por cima.
+- **A tela do robô:** a distância da mira, o "motor %", a munição embaixo à direita e o canto de depuração em 16; a
+  linha de baixo dos avisos do meio em 17. A munição e o motor passaram de 70% a 85% de opacidade.
+- **A coluna da esquerda:** o "um corpo novo custa", o digestor e o "voltam na sirene" em 16 e a 80% (eram 13 e
+  55%); as linhas andam de 20 em 20 px. Os avisos da esquerda começam embaixo da coluna, onde ela acabar (antes
+  começavam num ponto fixo e podiam cobrir a tropa e as obras), com o título em 18 e a linha de baixo em 16.
+- **A coluna da direita:** o conserto, as ordens da nave (§97) e as réguas do marco em 16, com mais espaço entre as
+  linhas; o como das ordens e os botões das máquinas desenham os botões em 16 com contorno.
+- **A visão do drone:** o título em 17, a ajuda em 16, o fantasma do prédio (nome, motivo e conta) em 17 e 16, os
+  rótulos "sem energia" e o estoque das jazidas em 16. A caixa da carta ficou mais larga (420 px), com o texto em 16
+  e os números quebrando em linhas em vez de encolher. **A fileira das cartas ficou como está:** a G6 refaz o menu
+  de construção inteiro, com folha 2D antes.
+- **A roda de armas:** o resumo do miolo em 16 (era 13 e cinza-escuro), os nomes da faixa do toque em 16, e a
+  linha das guardadas na Forja não desce de 14.
+- **Os menus:** os rodapés da órbita e dos ajustes, a linha do Continuar, a versão e a nota da pausa em 16.
+
+### 100.1 Os testes e as fotos
+
+- **O `--teste-inicio`, o `--teste-etapa2`, o `--teste-jogo` e o `--teste-robo`** passaram no Mac.
+- **As fotos do `--foto-etapa2`** (a visão do drone com a caixa do poste, o escâner, a roda, a antena, a Forja)
+  mostram tudo legível em 1600×900, sem textos se cobrindo.

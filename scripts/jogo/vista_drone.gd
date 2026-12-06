@@ -1029,7 +1029,7 @@ class PainelDrone:
 			var onde := p.centro() + Vector3(0, 5.0, 0)
 			if cam.is_position_behind(onde):
 				continue
-			_texto(cam.unproject_position(onde), "sem energia" if p.na_rede else "fora da rede", 13, Color(1.0, 0.35, 0.25, 0.95), true)
+			_texto(cam.unproject_position(onde), "sem energia" if p.na_rede else "fora da rede", HudTeste.TEXTO_MIN, Color(1.0, 0.35, 0.25, 0.95), true)
 		# as jazidas: quanto metal resta
 		for j in b.jazidas:
 			var onde: Vector3 = j["pos"] + Vector3(0, 2.5, 0)
@@ -1040,7 +1040,7 @@ class PainelDrone:
 				# o teor (doc §72): as de longe rendem mais depressa
 				var teor := float(j.get("teor", 1.0))
 				var rotulo := "%d" % int(j["estoque"]) if teor < 1.01 else "%d · ×%s" % [int(j["estoque"]), String.num(teor, 2).trim_suffix("0")]
-				_texto(s, rotulo, 13, Color(0.6, 0.85, 1.0, 0.9), true)
+				_texto(s, rotulo, HudTeste.TEXTO_MIN, Color(0.6, 0.85, 1.0, 0.9), true)
 		# o metal que voltou da reciclagem, subindo
 		for f in vista.flutuantes:
 			var t := float(f["t"])
@@ -1072,9 +1072,9 @@ class PainelDrone:
 		var volta := "Create" if Botoes.controle else "M"
 		# na calma o tempo corre normal; na sirene e na horda, devagar (doc §96, a E6)
 		var ritmo := "o tempo corre normal" if vista.tempo() >= 1.0 else "o tempo corre a %d%%" % roundi(vista.tempo() * 100.0)
-		_texto(Vector2(size.x * 0.5, 98.0), "VISÃO DO DRONE · %s · %s volta para o robô" % [ritmo, volta], _px(15), Color(0.5, 0.9, 1.0, 0.9), true)
+		_texto(Vector2(size.x * 0.5, 98.0), "VISÃO DO DRONE · %s · %s volta para o robô" % [ritmo, volta], _px(17), Color(0.5, 0.9, 1.0, 0.95), true)
 		# entre as colunas da tela do jogo (o metal à esquerda, o módulo à direita): com o texto maior (doc §91), em duas
-		var tam_d := _px(14)
+		var tam_d := _px(16)  # (doc §100, a G1: nada da tela abaixo de 16 px; a fileira das cartas fica para a G6)
 		var y_d := 98.0 + 22.0 * _z
 		for linha in _quebrar(dicas, size.x - 2.0 * DICAS_MARGEM, tam_d):
 			_texto(Vector2(size.x * 0.5, y_d), linha, mini(tam_d, _cabe(linha, 14)), Color(1, 1, 1, 0.75), true)
@@ -1134,9 +1134,9 @@ class PainelDrone:
 		else:
 			linha = "%s · %d de metal" % [String(Num.PREDIOS[t]["nome"]).to_lower(), vista.custo]
 		if vista.usando_mouse or t != "coletor":
-			_texto(sc + Vector2(18, -10), linha, _px(15), cor)
+			_texto(sc + Vector2(18, -10), linha, _px(17), cor)
 			if vista.motivo != "" and not (t == "reciclar" and vista.selecao.is_empty() and vista.motivo.begins_with("aponte")):
-				_texto(sc + Vector2(18, 10 * _z), vista.motivo, _px(14), Color(1.0, 0.45, 0.35))
+				_texto(sc + Vector2(18, 11 * _z), vista.motivo, _px(16), Color(1.0, 0.45, 0.35))
 		if not vista.usando_mouse:
 			draw_circle(size * 0.5, 4.0, Color(1, 1, 1, 0.9))
 		# o que está sob o cursor
@@ -1152,7 +1152,7 @@ class PainelDrone:
 				info += " · gasta %d de energia" % -e + ("" if p.na_rede else " · FORA DA REDE")
 			if not p.pronto:
 				info = "%s em obra (%d%%)" % [p.nome(), roundi(p.obra * 100.0)]
-			_texto(sc + Vector2(18, 30 * _z), info, _px(13), Color(0.8, 0.95, 1.0, 0.9))
+			_texto(sc + Vector2(18, 32 * _z), info, _px(16), Color(0.8, 0.95, 1.0, 0.9))
 
 	## A fileira de cartas, com os grupos em cima, e o quadro da carta apontada (ou da escolhida).
 	func _menu() -> void:
@@ -1394,27 +1394,28 @@ class PainelDrone:
 				aviso = "pede o projeto %s na pesquisa" % String(Num.PROJETOS[String(d["projeto"])]["titulo"])
 			elif int(d["custo"]) > vista.partida.metal:
 				aviso = "falta metal"
-		var w := 360.0 * _z
-		var alto_texto := _fonte.get_multiline_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(13)).y
-		var h := (34.0 + (22.0 if numeros != "" else 0.0) + (20.0 if aviso != "" else 0.0) + (20.0 if acao != "" else 0.0)) * _z + alto_texto + 8.0
+		var w := 420.0 * _z
+		var alto_texto := _fonte.get_multiline_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(16)).y
+		var linhas_num := _quebrar(numeros, w - 24.0, _px(16)) if numeros != "" else PackedStringArray()
+		var h := (36.0 + 22.0 * linhas_num.size() + (22.0 if aviso != "" else 0.0) + (22.0 if acao != "" else 0.0)) * _z + alto_texto + 8.0
 		var x := clampf(carta.get_center().x - w * 0.5, 16.0, size.x - w - 16.0)
 		var r := Rect2(Vector2(x, carta.position.y - 30.0 - h), Vector2(w, h))
 		_caixa(r, Color(0.05, 0.07, 0.09, 0.9), LARANJA if recicla else (Color(VERDE, 0.6) if conserta else Color(AZUL, 0.6)), 1)
 		var y := r.position.y + 24.0 * _z
 		draw_string(_fonte, Vector2(r.position.x + 12, y), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(18), Color(1, 1, 1, 0.97))
 		y += 8.0 * _z
-		draw_multiline_string(_fonte, Vector2(r.position.x + 12, y + 13.0 * _z), texto, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(13), -1, Color(0.85, 0.92, 1.0, 0.85))
+		draw_multiline_string(_fonte, Vector2(r.position.x + 12, y + 15.0 * _z), texto, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(16), -1, Color(0.85, 0.92, 1.0, 0.9))
 		y += alto_texto
-		if numeros != "":
-			y += 20.0 * _z
-			draw_string(_fonte, Vector2(r.position.x + 12, y), numeros, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, mini(_px(12), _cabe_em(numeros, w - 24.0, 12)),
+		for ln in linhas_num:
+			y += 22.0 * _z
+			draw_string(_fonte, Vector2(r.position.x + 12, y), ln, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(16),
 				Color(1.0, 0.78, 0.45) if recicla else Color(0.7, 0.88, 1.0, 0.9))
 		if aviso != "":
-			y += 20.0 * _z
-			draw_string(_fonte, Vector2(r.position.x + 12, y), aviso, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(12), Color(1.0, 0.5, 0.38))
+			y += 22.0 * _z
+			draw_string(_fonte, Vector2(r.position.x + 12, y), aviso, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(16), Color(1.0, 0.5, 0.38))
 		if acao != "":
-			y += 20.0 * _z
-			draw_string(_fonte, Vector2(r.position.x + 12, y), acao, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(13), VERDE)
+			y += 22.0 * _z
+			draw_string(_fonte, Vector2(r.position.x + 12, y), acao, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, _px(16), VERDE)
 
 	## Os ícones, desenhados: o hexágono do metal, o raio da energia, o cadeado e as setas da reciclagem.
 	func _metal(c: Vector2, r: float) -> void:

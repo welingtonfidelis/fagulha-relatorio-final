@@ -264,7 +264,7 @@ func _montar_menu() -> void:
 	var continuar := Estilo.botao("Continuar")
 	continuar.pressed.connect(_continuar)
 	_lista.add_child(continuar)
-	_sub_continuar = Estilo.rotulo("", 15, Estilo.APAGADO)
+	_sub_continuar = Estilo.rotulo("", 16, Estilo.APAGADO)
 	_sub_continuar.add_theme_constant_override("outline_size", 3)
 	var recuo := MarginContainer.new()
 	recuo.add_theme_constant_override("margin_left", 26)
@@ -299,13 +299,13 @@ func _montar_menu() -> void:
 	_confirma.add_child(nao)
 	_confirma.set_meta("botoes", [sim, nao])
 	# o rodapé
-	_rodape = Estilo.rotulo("", 15, Estilo.APAGADO)
+	_rodape = Estilo.rotulo("", 16, Estilo.APAGADO)
 	_rodape.anchor_top = 1.0
 	_rodape.anchor_bottom = 1.0
 	_rodape.offset_left = 110
 	_rodape.offset_top = -56
 	_menu.add_child(_rodape)
-	var versao := Estilo.rotulo("v%s" % ProjectSettings.get_setting("application/config/version", "0"), 14, Estilo.APAGADO)
+	var versao := Estilo.rotulo("v%s" % ProjectSettings.get_setting("application/config/version", "0"), 16, Estilo.APAGADO)
 	versao.anchor_left = 1.0
 	versao.anchor_right = 1.0
 	versao.anchor_top = 1.0

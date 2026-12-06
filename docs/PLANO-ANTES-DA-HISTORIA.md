@@ -227,6 +227,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 
 - **G1. O texto da tela maior e mais forte.** Avaliação 2.1. Alta, P.
   - Hoje há textos de 11 a 13 px com transparência. Mínimo de 16 px e opacidade de 80%, com o tamanho da D1.
+  - **Feito (relatório §100):** o piso de 16 px e 80% na tela do jogo, no terminal, na visão do drone (menos a
+    fileira das cartas, que a G6 refaz), na roda e nos menus.
 - **G2. Ícones nos recursos,** com o saldo por minuto, e a energia como barra de produção contra consumo.
   Avaliação 2.2. Média, M.
 - **G3. Um trilho de alertas.** Avaliação 2.3. Alta, M.
