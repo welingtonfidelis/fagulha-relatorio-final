@@ -163,17 +163,10 @@ func _montar(d: Dictionary) -> void:
 	poeira.gravity = Vector3(0, -0.6, 0)
 	poeira.scale_amount_min = 0.4
 	poeira.scale_amount_max = 0.9
-	var bolinha := SphereMesh.new()
-	bolinha.radius = 0.25
-	bolinha.height = 0.5
-	bolinha.radial_segments = 6
-	bolinha.rings = 3
-	poeira.mesh = bolinha
-	var mp := StandardMaterial3D.new()
-	mp.albedo_color = Color(0.52, 0.45, 0.36, 0.5)
-	mp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	poeira.material_override = mp
+	# um cartão de poeira (doc §111, a H7), não mais uma bolinha
+	poeira.angle_min = 0.0
+	poeira.angle_max = 360.0
+	poeira.mesh = Base.cartao_fumaca(Color(0.52, 0.45, 0.36), 0.5, 0.8)
 	poeira.position = Vector3(0, 0.6, 0)
 	no.add_child(poeira)
 	d["poeira"] = poeira

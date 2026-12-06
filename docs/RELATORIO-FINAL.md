@@ -131,6 +131,7 @@ pede resposta está na §24.
 108. A G8: o mapa do planeta
 109. A H1: a cor dos insetos na partida
 110. A H2: a resposta de acerto
+111. A H7: a poeira em cartões de fumaça
 
 ---
 
@@ -7525,6 +7526,26 @@ de metal e ricochete, para ensinar a atirar nas costas."
 
 ### 110.1 Os testes
 
-- `tools/teste_enxame.gd` (com a carapaça do couraçado) dá ENXAME OK; `--teste-estagio3` dá ESTAGIO3 OK (os tiros
-  pela frente da matriz e do couraçado batem na couraça); `--teste-jogo` dá JOGO OK (5 ciclos, 403 acertos na carne
+- `tools/teste_enxame.gd` (com a carapaça do couraçado) dá ENXAME OK; `--teste-estagio3` dá ESTAGIO3 OK; `--teste-jogo` dá JOGO OK (5 ciclos, 403 acertos na carne
   e 146 mortes contados).
+
+## 111. A H7: a poeira em cartões de fumaça (2026-12-06)
+
+O plano: "A poeira em cachos de bolas vira cartões de fumaça suave." (avaliação 4.3)
+
+- **O vapor da base** (`Base.vapor`, usado pela fumaça do extrator, pela poeira da broca, pelo vapor do
+  geotérmico e das fissuras, pela fumaça da forja e pela poeira dos coletores): cada partícula era uma esfera de
+  8 lados, e de perto o vapor virava um cacho de bolas. Agora é um cartão (`Base.cartao_fumaca`): a imagem
+  `smoke_07` da Kenney num quadro que encara a câmera, girado ao acaso (0 a 360°) e girando devagar (até 25°/s),
+  com a mesma curva de tamanho e a mesma cor.
+- **A luz da cena continua** (o sombreado por vértice da §34): o cartão escurece no lado da sombra e não brilha
+  sozinho contra o chão escuro do planeta de chuva.
+- **A borda da imagem é transparente:** o alfa sobe 1,7 vezes (até 1) para o cartão cobrir o que a esfera cobria.
+- **A poeira do túnel** (`tuneis.gd`): a bolinha sem luz virou o mesmo cartão, na cor da terra (0,52 / 0,45 /
+  0,36), com a luz da cena.
+
+### 111.1 As fotos
+
+- **`etapa2_forja`** (a chaminé da forja atrás da tela): antes (`h7_antes_etapa2_forja.png`) a fumaça eram bolas
+  facetadas cinza, uma sobre a outra; depois, um fio de fumaça macia, mais escuro no meio, que se desfaz no céu.
+  O `--foto-etapa2` sai sem erro de script.

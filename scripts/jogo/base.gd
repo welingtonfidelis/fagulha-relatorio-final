@@ -1660,27 +1660,37 @@ static func vapor(quantos: int, caixa: Vector3, alfa: float, cor := Color(0.85, 
 	curva.add_point(Vector2(0, 0.4))
 	curva.add_point(Vector2(1, 1.6))
 	vp.scale_amount_curve = curva
-	var esfera := SphereMesh.new()
-	esfera.radius = 0.5
-	esfera.height = 1.0
-	esfera.radial_segments = 8
-	esfera.rings = 4
-	var mv := StandardMaterial3D.new()
-	mv.albedo_color = Color(cor.r, cor.g, cor.b, alfa)
-	mv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	# com a luz da cena (doc §34): sem ela o vapor brilhava sozinho e, visto de cima contra o chão escuro do
-	# planeta de chuva, virava um foco de luz
-	mv.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	mv.roughness = 1.0
-	mv.vertex_color_use_as_albedo = true
-	mv.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	esfera.material = mv
-	vp.mesh = esfera
+	# cartões de fumaça girados ao acaso (doc §111, a H7): antes eram esferas, que de perto viravam cachos de bolas
+	vp.angle_min = 0.0
+	vp.angle_max = 360.0
+	vp.angular_velocity_min = -25.0
+	vp.angular_velocity_max = 25.0
+	vp.mesh = cartao_fumaca(cor, alfa, 1.4)
 	var sumir := Gradient.new()
 	sumir.set_color(0, Color(1, 1, 1, 1))
 	sumir.set_color(1, Color(1, 1, 1, 0))
 	vp.color_ramp = sumir
 	return vp
+
+
+## Um cartão de fumaça (doc §111, a H7): a imagem macia da Kenney num quadro que encara a câmera, com a luz da cena
+## (doc §34: sem ela o vapor brilhava sozinho e, visto de cima contra o chão escuro do planeta de chuva, virava um
+## foco de luz). A borda da imagem é transparente: o alfa sobe um pouco para o cartão cobrir como a esfera cobria.
+static func cartao_fumaca(cor: Color, alfa: float, tam: float) -> QuadMesh:
+	var q := QuadMesh.new()
+	q.size = Vector2(tam, tam)
+	var mv := StandardMaterial3D.new()
+	mv.albedo_texture = load("res://assets/fx/kenney/smoke_07.png")
+	mv.albedo_color = Color(cor.r, cor.g, cor.b, minf(1.0, alfa * 1.7))
+	mv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mv.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	mv.roughness = 1.0
+	mv.vertex_color_use_as_albedo = true
+	mv.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mv.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mv.billboard_keep_scale = true
+	q.material = mv
+	return q
 
 
 ## O drone construtor (doc §32): o corpo branco chanfrado com a faixa laranja, quatro braços com os motores e as

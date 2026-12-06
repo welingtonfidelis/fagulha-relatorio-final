@@ -304,6 +304,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - O chão rachando em raios, a terra pulsando cada vez mais rápido, jatos de poeira e a vibração do controle
     crescendo. O anel vermelho fica só na visão do drone.
 - **H7. A poeira em cachos de bolas** vira cartões de fumaça suave. Avaliação 4.3. Baixa, P.
+  - **Feito (relatório §111):** `Base.cartao_fumaca` (a `smoke_07` girada, com a luz da cena) no vapor da base e na
+    poeira do túnel.
 - **H8. O robô sentado dentro da máquina,** que segue escondido. Pendência §50.5 e §66.11. Baixa, M.
 
 ### Bloco I: o som
