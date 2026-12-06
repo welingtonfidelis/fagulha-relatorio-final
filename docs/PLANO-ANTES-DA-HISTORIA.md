@@ -402,6 +402,8 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
     a brasa do laranja ao vermelho). As placas e os espinhos a mais são forma nova: ficam com a folha da K1.
 - **K5. A morte mais cara no fim do jogo.** Avaliação 6.10. M.
   - O corpo caído fica no campo com as armas forjadas e precisa ser buscado, ou o custo cresce com o chassi.
+  - **Feito (relatório §128):** o custo cresce com o chassi (de 50 a 200 de metal, com o desconto da cópia, e de 2
+    a 6 s a mais). O corpo caído com as armas no campo fica anotado como a outra saída.
 
 ## 3. A ordem sugerida
 

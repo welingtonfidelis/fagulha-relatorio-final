@@ -1038,6 +1038,21 @@ func _cilindro() -> void:
 	_ok(Montagem.nivel("chassi") == 1, "o chassi não subiu")
 	_ok(is_equal_approx(Montagem.vida_max(), 145.0) and is_equal_approx(j.blindagem, 25.0), "o chassi 1 devia dar vida 145 e blindagem 25: %.0f e %.0f" % [Montagem.vida_max(), j.blindagem])
 	_ok(j.vida > vida0 or is_equal_approx(j.vida, Montagem.vida_max()), "a vida não acompanhou o chassi novo")
+	# a morte mais cara (doc §128, a K5): o chassi 1 encarece o corpo novo em 40 de metal e 2 s; a cópia tira uma parte
+	_ok(Montagem.corpo_custo() == Num.COPIA_BASE + 40 and is_equal_approx(Montagem.corpo_tempo(), 17.0),
+		"com o chassi 1 o corpo novo devia custar 90 em 17 s: %d em %.0f s" % [Montagem.corpo_custo(), Montagem.corpo_tempo()])
+	var niveis0: Dictionary = Montagem.niveis.duplicate()
+	var tabela: Array[String] = []
+	for ch in 4:
+		var fila: Array[String] = []
+		for co in 4:
+			Montagem.niveis["chassi"] = ch
+			Montagem.niveis["copia"] = co
+			fila.append(str(Montagem.corpo_custo()))
+		tabela.append("/".join(fila))
+	Montagem.niveis = niveis0
+	_ok(tabela[0] == "50/40/30/20" and tabela[3] == "200/160/120/80", "o preço do corpo novo pelo chassi e pela cópia saiu %s" % [tabela])
+	print("  o corpo novo (chassi 0 a 3, cada um com a cópia de 0 a 3): %s" % " · ".join(tabela))
 	i = t.achar("Encaixes")
 	mot = t.fazer(i) if i >= 0 else "não achei os encaixes"
 	_ok(mot == "", "os encaixes não começaram a instalar: " + mot)

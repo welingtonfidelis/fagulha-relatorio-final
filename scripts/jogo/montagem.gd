@@ -26,12 +26,13 @@ static func encaixes() -> int:
 	return int(Num.ENCAIXES[nivel("encaixes")])
 
 
+## O preço do corpo novo (doc §128, a K5): a base mais o chassi, com o desconto da cópia.
 static func corpo_custo() -> int:
-	return int(Num.COPIA_CUSTO[nivel("copia")])
+	return roundi((Num.COPIA_BASE + int(Num.CORPO_CHASSI[nivel("chassi")])) * float(Num.COPIA_FATOR[nivel("copia")]))
 
 
 static func corpo_tempo() -> float:
-	return float(Num.COPIA_TEMPO[nivel("copia")])
+	return float(Num.COPIA_TEMPO[nivel("copia")]) + float(Num.CORPO_CHASSI_TEMPO[nivel("chassi")])
 
 
 static func escaner_alcance() -> float:

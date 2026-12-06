@@ -148,6 +148,7 @@ pede resposta está na §24.
 125. A K2: uma regra por planeta
 126. A K3: a pesquisa em faixas
 127. A K4: os insetos mudam com o estágio
+128. A K5: a morte mais cara no fim do jogo
 
 ---
 
@@ -8086,3 +8087,36 @@ passou OK porque ela não confere o log; agora as duas rodam sem ele.
 - **As fotos `estagio4_8_cor_1` a `estagio4_11_cor_4`** (`--foto-estagio4`): o mesmo bando de corredores, couraçados
   e ferrões, sem elites, nos quatro estágios. Do ocre ao carvão as quatro se distinguem de perto e de longe; no
   estágio 4 os bichos continuam separados do chão do deserto pela luz de contorno.
+
+## 128. A K5: a morte mais cara no fim do jogo (2026-12-06)
+
+O plano: "O corpo caído fica no campo com as armas forjadas e precisa ser buscado, ou o custo cresce com o chassi."
+(avaliação 6.10; ele concordou)
+
+Das duas propostas, entrou a segunda: o custo do corpo novo cresce com o chassi. O corpo caído com as armas no campo
+mexe no save, na roda de armas e na tela, e pede desenho (o que acontece se o corpo cai no meio da horda, se os
+insetos guardam o lugar); fica anotado como a outra saída, se esta não bastar.
+
+- **O preço** (`Montagem.corpo_custo`): a base (50 de metal) mais o chassi (40, 90 ou 150 a mais nos níveis 1 a 3),
+  com o desconto da cópia (20%, 40% e 60% nos níveis 1 a 3). Sem chassi e sem cópia, 50, como antes; os preços da
+  cópia sozinha também ficam os de antes (40, 30 e 20). Um corpo melhor custa mais para imprimir:
+
+  | chassi \ cópia | 0 | 1 | 2 | 3 |
+  |---|---|---|---|---|
+  | 0 | 50 | 40 | 30 | 20 |
+  | 1 | 90 | 72 | 54 | 36 |
+  | 2 | 140 | 112 | 84 | 56 |
+  | 3 | 200 | 160 | 120 | 80 |
+
+- **O tempo:** o da cópia (15, 12, 9 e 7 s) mais 2, 4 ou 6 s pelo chassi.
+- **Os textos:** cada nível do chassi, no cilindro, diz quanto o corpo novo passa a custar a mais ("vida 145 e
+  blindagem 25; o corpo novo custa 40 a mais"); os da cópia dizem o desconto ("corpo novo 20% mais barato, em 12 s").
+  O aviso da morte, a tela do corpo destruído e a reserva de metal do hangar e da munição já usavam o preço da
+  `Montagem` e acompanham sozinhos.
+- Com a K3, a cópia e o comando são um par: quem escolhe a tropa de 16 paga o corpo cheio; quem escolhe a cópia
+  morre mais barato e fica com a tropa de 8.
+
+### 128.1 O teste
+
+O `--teste-etapa2`, depois de instalar o chassi 1, confere que o corpo novo custa 90 em 17 s, e monta a tabela dos
+16 preços (chassi de 0 a 3, cópia de 0 a 3), conferindo a primeira e a última fileira. ETAPA2 OK.

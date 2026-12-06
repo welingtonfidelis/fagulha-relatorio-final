@@ -324,17 +324,23 @@ const ACIDO_BLINDAGEM := 2.0  # o ácido come a blindagem em dobro
 const MOTOR_PECAS := ["bocais", "amortecedores", "asas"]  # as melhorias do Fagulha, uma por nível
 const DISSIPADOR_PECAS := ["radiador", "celulas", "radiador2"]
 const ENCAIXES := [2, 3, 4, 6]
-const COPIA_CUSTO := [50, 40, 30, 20]
+# o corpo novo (doc §128, a K5): a morte fica mais cara no fim. O preço é o da base mais o do chassi (um
+# corpo melhor custa mais para imprimir), e a cópia tira uma parte dele. Sem chassi e sem cópia, 50, como antes.
+const COPIA_BASE := 50
+const COPIA_FATOR := [1.0, 0.8, 0.6, 0.4]  # pelo nível da cópia (eram 50, 40, 30 e 20 de metal)
+const CORPO_CHASSI := [0, 40, 90, 150]  # de metal a mais, pelo nível do chassi
 const COPIA_TEMPO := [15.0, 12.0, 9.0, 7.0]
+const CORPO_CHASSI_TEMPO := [0.0, 2.0, 4.0, 6.0]  # s a mais, pelo nível do chassi
 const SENSORES_FINO := 1.25  # o terceiro nível dos sensores lê mais dados de cada lugar
 ## O que cada nível faz, para a tela do cilindro.
 const LINHA_TEXTO := {
-	"chassi": ["vida 145 e blindagem 25", "vida 170 e blindagem 50", "vida 200 e blindagem 80"],
+	"chassi": ["vida 145 e blindagem 25; o corpo novo custa 40 a mais", "vida 170 e blindagem 50; o corpo novo custa 90 a mais",
+		"vida 200 e blindagem 80; o corpo novo custa 150 a mais"],
 	"motor": ["bocais largos: arrancada mais rápida", "molas: pula mais alto", "asas: no voo, segure para planar"],
 	"dissipador": ["radiador de aletas: voa mais tempo", "células: esfria mais depressa no chão", "radiador duplo: voa três vezes mais"],
 	"encaixes": ["3 armas na roda", "4 armas na roda", "6 armas na roda"],
 	"sensores": ["escâner até 40 m", "escâner até 60 m e todos os lugares na bússola", "escâner até 90 m e leitura fina (+25% de dados)"],
-	"copia": ["corpo novo: 40 de metal, 12 s", "corpo novo: 30 de metal, 9 s", "corpo novo: 20 de metal, 7 s"],
+	"copia": ["corpo novo 20% mais barato, em 12 s", "corpo novo 40% mais barato, em 9 s", "corpo novo 60% mais barato, em 7 s"],
 }
 
 # ---- a Forja (doc §6.2 e §8.2)
