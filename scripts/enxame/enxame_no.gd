@@ -287,7 +287,7 @@ func _mandar_presas() -> void:
 			continue
 		pos.append(n.global_position)
 		raios.append(float(n.get("raio_presa")))
-		ar.append(0)
+		ar.append(1 if n.get("no_ar") == true else 0)  # o caça voando (doc §80): só quem voa o alcança
 		_vistas.append(n)
 	sim.definir_presas(pos, raios, ar)
 

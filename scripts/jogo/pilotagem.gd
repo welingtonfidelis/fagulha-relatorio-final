@@ -27,6 +27,12 @@ extends Node3D
 ##   o motor no máximo: analógico todo para a frente, ou Shift / espaço com o W, e ele corre até `vel_potencia`,
 ##   com as luzes da potência acesas (`_potencia`);
 ##   o sensor da cabeça: pilotando, a bússola vê os ninhos ao dobro da distância e todos os lugares de pesquisa.
+## O caça C1 (doc §80) entra pela rampa de trás. Nele:
+##   X / espaço decola e sobe; ○ / C desce (perto do chão, pousa); o analógico esquerdo / WASD anda para qualquer
+##   lado e o nariz vira para onde a câmera olha; Shift (ou o analógico até o fim) cruza com os rotores deitados;
+##   R2 / botão esquerdo é a arma do queixo (o canhão antiaéreo), e R1 / G solta os mísseis dos casulos dos lados;
+##   pairando ele esquenta, e fervendo desce e não sobe até esfriar; △ / E no ar pousa e sai.
+##   No ar, só os insetos que voam o alcançam (`Andador.no_ar`).
 ## O enxame morde o andador enquanto ele é pilotado (ele entra nas presas, com o raio dele) e a vida é dele. △ / E
 ## de novo sai pela porta; sem vida, o robô ejeta sozinho e a máquina vira sucata onde caiu (doc §66): agachada,
 ## queimada, soltando fumaça e faísca. O drone conserta a sucata ali mesmo (mais caro e mais devagar que um
@@ -55,10 +61,11 @@ const COR_CANHAO := Color(1.0, 0.82, 0.5)
 ## O cerco com os morteiros de pé (ancorando ou ancorado): a torre vira até 155° para cada lado, e o cano não entra
 ## nos tubos atrás dela (de cima, ele passa a mais de 0,8 m do meio do caixote; doc §61). Deitados, ela dá a volta.
 const CERCO_TORRE_LIMITE := 2.7
+const CACA_TORRE_LIMITE := 2.3  # o berço do canhão do caça, embaixo do nariz: a fuselagem tapa atrás
 
 var jogo: Jogo
 var andador: Andador  # a máquina (o `Andador` também faz o cerco)
-var tipo := "andador"  # "andador", "cerco" ou "leve"
+var tipo := "andador"  # "andador", "cerco", "leve" ou "caca"
 var nome := "andador"  # na tela
 var vida_max := Num.ANDADOR_VIDA
 var estado := Estado.FORA
@@ -157,6 +164,17 @@ var mortos_pancada := 0  # testes
 var jogados_pancada := 0  # testes: os que estavam em volta e voaram para fora
 var auto_pancada := false  # testes: pede uma pancada (fica pedindo até sair)
 var _pancada_t := -1.0  # s desde o começo da pancada (< 0: nenhuma)
+## O caça (doc §80).
+var veiculo: Veiculo  # o mesmo `andador`, quando é ele
+var auto_subir := 0.0  # testes: o caça sobe (1) ou desce (-1)
+var auto_cruzeiro := false
+var auto_rumo := NAN
+var tiros_aa := 0
+var mortos_aa := 0
+var _pousando := false  # o caça: △ no ar, ele pousa e depois sai
+var _cano_aa := 0
+var _espera_aa := 0.0
+var _pontos_colisao: Array[Vector3] = []  # os meios das esferas do casco, no espaço da máquina
 
 static var _malha_foguete: Mesh
 static var _malha_chama: Mesh
@@ -168,8 +186,12 @@ func montar(j: Jogo, qual := "andador") -> void:
 	tipo = qual
 	process_priority = -1  # antes da câmera: a `afasta` daqui vale no mesmo quadro
 	process_physics_priority = -1  # antes do robô (ele guarda a posição que a câmera segue)
-	andador = Andador.new(tipo)
-	andador.name = {"andador": "Andador", "cerco": "Cerco", "leve": "Leve"}[tipo]
+	if tipo in Num.VEICULOS:
+		veiculo = Veiculo.new(tipo)
+		andador = veiculo
+	else:
+		andador = Andador.new(tipo)
+	andador.name = {"andador": "Andador", "cerco": "Cerco", "leve": "Leve", "caca": "Caca"}[tipo]
 	andador.process_physics_priority = -2  # anda primeiro; depois a pilotagem lê onde ele ficou
 	_esfera = SphereShape3D.new()
 	_esfera.radius = COLISAO
@@ -191,9 +213,22 @@ func montar(j: Jogo, qual := "andador") -> void:
 		_pontas = 0.5  # o casco do leve tem 2 m
 		_alto = 1.4
 		_esfera.radius = 0.7
+	elif tipo == "caca":
+		nome = "caça"
+		vida_max = Num.CACA_VIDA
+		andador.raio_presa = Num.CACA_RAIO
+		_perto = Num.CACA_PERTO
+		_torre_giro = Num.CACA_TORRE_GIRO
+		_pontas = 1.62  # o casco tem 5,8 m (doc §82)
+		_alto = 1.55
+		_esfera.radius = 1.0
 	else:
 		andador.raio_presa = Num.ANDADOR_RAIO
+	_pontos_colisao = [Vector3(0, _alto, -_pontas), Vector3(0, _alto, _pontas)]
+	if tipo == "caca":
+		_pontos_colisao.append_array([Vector3(-Veiculo.CACA_DUTO_X, 1.62, 0.27), Vector3(Veiculo.CACA_DUTO_X, 1.62, 0.27)])  # os dutos
 	vida = vida_max
+	foguetes = foguetes_max()  # o caça tem 8 mísseis; os outros, 12 foguetes
 	add_child(andador)
 	if jogo.armadura:
 		andador.excluir = [jogo.armadura.get_rid()]
@@ -229,11 +264,12 @@ func restaurar(r: Dictionary = {}) -> void:
 	estado = Estado.FORA
 	destruido = false
 	vida = vida_max
-	foguetes = Num.ANDADOR_FOGUETES
+	foguetes = foguetes_max()
 	recarga = 0.0
 	morteiros = Num.CERCO_MORTEIROS
 	recarga_morteiros = 0.0
 	canhao_espera = 0.0
+	_pousando = false
 	_no_maximo = false
 	andador.potencia = 0.0
 	pancada_espera = 0.0
@@ -280,6 +316,8 @@ func pode_entrar() -> bool:
 	var a := jogo.armadura
 	if a.estado != Armadura.Estado.CHAO or a.em_pane or a.travado or a.escaneando:
 		return false
+	if veiculo and not veiculo.pousado():
+		return false
 	return distancia_robo() <= _perto
 
 
@@ -295,6 +333,9 @@ func agir() -> bool:
 		entrar()
 		return true
 	if estado == Estado.DENTRO:
+		if veiculo and not veiculo.pousado():
+			_pousando = true  # o caça no ar: pousa e depois sai
+			return true
 		sair()
 		return true
 	return false
@@ -355,6 +396,8 @@ func _physics_process(delta: float) -> void:
 		_:
 			andador.comando = Vector2.ZERO
 			andador.girar_canos(0.0, delta)
+	if veiculo:
+		veiculo.ligado = estado == Estado.DENTRO and not destruido
 	if tipo == "leve" and (estado == Estado.ENTRANDO or estado == Estado.SAINDO):
 		# a arma do teto volta para a frente: a traseira sobe por baixo dela (doc §70)
 		_rumo = rotate_toward(_rumo, 0.0, _torre_giro * delta)
@@ -371,10 +414,10 @@ func _physics_process(delta: float) -> void:
 		recarga -= delta
 		if recarga <= 0.0:
 			recarga = 0.0
-			foguetes = Num.ANDADOR_FOGUETES
+			foguetes = foguetes_max()
 	# sem atirar por um instante, as caixas pela metade enchem um foguete por vez (antes só enchiam vazias)
 	_sem_foguete += delta
-	if recarga <= 0.0 and foguetes < Num.ANDADOR_FOGUETES and _sem_foguete >= Num.ANDADOR_REPOE_APOS:
+	if recarga <= 0.0 and foguetes < foguetes_max() and _sem_foguete >= Num.ANDADOR_REPOE_APOS:
 		_repoe_t += delta
 		if _repoe_t >= Num.ANDADOR_REPOE:
 			_repoe_t = 0.0
@@ -428,14 +471,22 @@ func _pilotando(delta: float) -> void:
 	var a := jogo.armadura
 	andador.comando = auto_comando if auto else Input.get_vector("esquerda", "direita", "tras", "frente")
 	_mirar(delta)
-	if tipo == "cerco":
-		if not auto and Input.is_action_just_pressed("pular"):
-			ancorar(andador.ancora < 0.5)
-		_canhao()
-		_morteiros(delta)
-	elif tipo != "leve":
-		_foguetes(delta)
-	_metralha(delta)
+	match tipo:
+		"cerco":
+			if not auto and Input.is_action_just_pressed("pular"):
+				ancorar(andador.ancora < 0.5)
+			_canhao()
+			_morteiros(delta)
+		"leve":
+			pass
+		"caca":
+			_voo()
+			_foguetes(delta)
+			_canhao_aa(delta)
+		_:
+			_foguetes(delta)
+	if tipo != "caca":
+		_metralha(delta)
 	a.global_position = _ancora()
 	a.velocity = andador.vel
 
@@ -455,8 +506,9 @@ func _saindo(delta: float) -> void:
 		a.velocity = andador.vel
 	elif _t < t2:
 		andador.abrir(1.0)
-		if not a.visible:
+		if not a.visible or a.no_assento:
 			a.visible = true
+			a.no_assento = false
 			a.postura = 1
 		var antes := a.global_position
 		var k := (_t - t1) / SAI_ROBO
@@ -478,7 +530,7 @@ func _saindo(delta: float) -> void:
 
 ## Na frente da porta, por fora, no chão (no mundo).
 func _fora() -> Vector3:
-	var p := andador.global_transform * Vector3(0, 0, andador.soleira.z + andador.entrada * ATRAS)
+	var p := andador.global_transform * (Vector3(andador.soleira.x, 0, andador.soleira.z) + andador.saida * ATRAS)
 	p.y = TerrenoTeste.altura_rapida(p.x, p.z)
 	return p
 
@@ -498,14 +550,14 @@ func _ancora() -> Vector3:
 
 ## Para onde o robô olha entrando: de fora da porta para dentro do andador.
 func _para_dentro() -> Vector3:
-	return -andador.global_basis.z * andador.entrada
+	return -(andador.global_basis * andador.saida)
 
 
 ## O caminho do robô até a frente da porta, no espaço do andador (no chão): reto se ele já está do lado dela; se
 ## não, ele vai até um círculo por fora dos pés (abertos, se o cerco está ancorado), contorna por ele (pelo lado
 ## mais curto) e chega.
 func _rota_ate_porta(de: Vector3) -> PackedVector3Array:
-	var fora := Vector3(0, 0, andador.soleira.z + andador.entrada * ATRAS)
+	var fora := Vector3(andador.soleira.x, 0, andador.soleira.z) + andador.saida * ATRAS
 	var r := PackedVector3Array([Vector3(de.x, 0, de.z)])
 	var a0 := atan2(de.x, de.z)
 	var da := wrapf(atan2(fora.x, fora.z) - a0, -PI, PI)
@@ -539,6 +591,11 @@ func _esconder_robo() -> void:
 	a.visible = false
 	a.postura = 0
 	a.velocity = Vector3.ZERO
+	_passar_ao_enxame()
+
+
+## O enxame deixa o robô e passa a vir na máquina; a câmera vai para mais longe.
+func _passar_ao_enxame() -> void:
 	jogo.enxame.soltar_grudados()
 	jogo.enxame.robo_ativo = false
 	andador.presa_ativa = true
@@ -549,6 +606,7 @@ func _esconder_robo() -> void:
 func _soltar_robo(onde: Vector3, como: int, vel: Vector3) -> void:
 	var a := jogo.armadura
 	a.visible = true
+	a.no_assento = false
 	a.postura = 0
 	a.visual.yaw_forcado = NAN
 	a.travado = false
@@ -591,6 +649,8 @@ func _mirar(delta: float) -> void:
 	var limite := INF
 	if tipo == "cerco" and (andador.ancora > 0.5 or andador.morteiros.rotation.x > 0.05):
 		limite = CERCO_TORRE_LIMITE
+	elif tipo == "caca":
+		limite = CACA_TORRE_LIMITE
 	if limite < INF:
 		# sem passar pelas costas: vai pelo lado de dentro do limite até o rumo mais perto que ele deixa
 		var quer := wrapf(atan2(-l.x, -l.z), -PI, PI) if Vector2(l.x, l.z).length() > 0.5 else wrapf(_rumo, -PI, PI)
@@ -680,24 +740,24 @@ func _foguetes(delta: float) -> void:
 	if not quer or foguetes <= 0 or recarga > 0.0 or _espera_foguete > 0.0:
 		return
 	_lancar()
-	_espera_foguete = Num.ANDADOR_FOGUETE_ESPERA
+	_espera_foguete = Num.CACA_MISSIL_ESPERA if tipo == "caca" else Num.ANDADOR_FOGUETE_ESPERA
 	if foguetes <= 0:
-		recarga = Num.ANDADOR_RECARGA
+		recarga = Num.CACA_RECARGA if tipo == "caca" else Num.ANDADOR_RECARGA
 
 
 ## Um foguete de uma das caixas (elas se revezam): sai para a frente e um pouco para cima e faz a curva até a mira.
 func _lancar() -> void:
 	var k := _caixa
 	_caixa = 1 - _caixa
-	var n := ((Num.ANDADOR_FOGUETES - foguetes) / 2) % 6
+	var n := ((foguetes_max() - foguetes) / 2) % (foguetes_max() / 2)
 	foguetes -= 1
 	foguetes_soltos += 1
 	_sem_foguete = 0.0
 	var de := andador.boca_foguete(k, n)
-	var frente := -andador.foguetes[k].global_basis.z.normalized()
+	var frente := andador.rumo_foguete(k)
 	var alvo := mira if mira.is_finite() else de + frente * 60.0
 	var dist := de.distance_to(alvo)
-	var lance := (frente + Vector3.UP * 0.35).normalized()
+	var lance := (frente + Vector3.UP * (-0.15 if tipo == "caca" else 0.35)).normalized()  # o do caça cai do casulo
 	var meio := de + lance * clampf(dist * 0.35, 3.0, 14.0)
 	var corpo := _corpo_foguete()
 	add_child(corpo)
@@ -928,7 +988,7 @@ func _pancada(delta: float) -> void:
 			_pancada_t = -1.0
 			_bater()
 		return
-	if estado != Estado.DENTRO or destruido or pancada_espera > 0.0:
+	if estado != Estado.DENTRO or destruido or pancada_espera > 0.0 or veiculo:
 		return
 	var quer := auto_pancada if auto else Input.is_action_just_pressed("espada")
 	if not quer:
@@ -967,6 +1027,83 @@ func _bater() -> void:
 		vibra.call("tranco", "golpe_chao")
 
 
+# ---------------------------------------------------------------- o caça (doc §80)
+
+## Os foguetes cheios: 12 nas caixas do andador, 8 nos casulos do caça.
+func foguetes_max() -> int:
+	return Num.CACA_MISSEIS if tipo == "caca" else Num.ANDADOR_FOGUETES
+
+
+## Os controles do voo do caça: subir e descer, o cruzeiro e o rumo do nariz (o da câmera). Pousando para sair (△ no
+## ar), ele só desce; pousou, sai.
+func _voo() -> void:
+	var v := veiculo
+	if _pousando:
+		v.pousar = true
+		v.comando = Vector2.ZERO
+		v.quer_cruzeiro = false
+		v.rumo_quer = NAN
+		if v.pousado():
+			_pousando = false
+			v.pousar = false
+			sair()
+		return
+	if auto:
+		v.subir = auto_subir
+		v.quer_cruzeiro = auto_cruzeiro
+		v.rumo_quer = auto_rumo
+		return
+	v.subir = (1.0 if Input.is_action_pressed("pular") else 0.0) - (1.0 if Input.is_action_pressed("soltar") else 0.0)
+	v.quer_cruzeiro = Input.is_action_pressed("correr") or jogo.armadura.analogico().length() > Armadura.ANALOGICO_CHEIO
+	var olha := jogo.camera.mira()
+	v.rumo_quer = atan2(-olha.x, -olha.z) if Vector2(olha.x, olha.z).length() > 0.05 else NAN
+
+
+## A arma do queixo do caça (o canhão antiaéreo), no R2: a granadinha vai da boca à mira (ou reto pelo cano,
+## se a mira está fora do que o berço alcançou) e estoura no primeiro inseto, no ar ou no chão.
+func _canhao_aa(delta: float) -> void:
+	_espera_aa -= delta
+	var quer := auto_metralha if auto else Input.is_action_pressed("atirar")
+	if not quer or _espera_aa > 0.0:
+		_espera_aa = maxf(_espera_aa, 0.0)
+		return
+	_espera_aa += 1.0 / Num.CACA_CADENCIA
+	var k := _cano_aa % andador.canos.size()
+	_cano_aa = (k + 1) % andador.canos.size()
+	var de := andador.ponta(k)
+	var cano := andador.rumo_cano(k)
+	var dir := (mira - de).normalized() if mira.is_finite() else cano
+	if dir.dot(cano) < 0.97:
+		dir = cano
+	dir = (dir + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.008).normalized()
+	var fim := de + dir * Num.CACA_ALCANCE
+	var q := PhysicsRayQueryParameters3D.create(de, fim, 1 | 2, [jogo.armadura.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		fim = hit["position"]
+	var sim := _sim()
+	var ponto := fim
+	if sim != null:
+		var inseto: Vector3 = sim.primeiro(de, fim, 0.4)
+		if inseto.is_finite():
+			ponto = inseto
+	var n := 0
+	if sim != null and (ponto != fim or not hit.is_empty()):
+		n = int(sim.area(ponto, Num.CACA_CANHAO_AREA, Num.CACA_CANHAO_DANO))
+		get_tree().call_group("maquinas", "levar_tiro", ponto, Num.CACA_CANHAO_DANO, Num.CACA_CANHAO_AREA)
+	tiros_aa += 1
+	mortos_aa += n
+	if n > 0:
+		SonsJogo.mortes(self, ponto, n)
+	EfeitosTiro.risco(self, de, ponto, COR_BALA, 0.6)
+	EfeitosTiro.clarao_metralha(self, de, dir, 1.0)
+	if ponto != fim or not hit.is_empty():
+		EfeitosTiro.impacto(self, ponto, 1.0)
+	veiculo.recuar(k)
+	Som.toque3d(self, "torre_tiro", de, -5.0, 14.0, 170.0)
+	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.04)
+
+
 # ---------------------------------------------------------------- a vida
 
 func _mordido(dano: float) -> void:
@@ -993,7 +1130,7 @@ func _destruir() -> void:
 	var meio := andador.casco.global_position
 	EfeitosTiro.explosao(self, meio, 2.2)
 	Som.toque3d(self, Som.variacao("explosao", 2), meio, 4.0, 20.0, 240.0)
-	var fora := andador.global_basis.z.normalized() * andador.entrada
+	var fora := (andador.global_basis * andador.saida).normalized()
 	var de := _soleira() + fora * 0.7 + Vector3.UP * 0.4
 	estado = Estado.FORA
 	_soltar_robo(de, Armadura.Estado.AR, fora * 5.5 + Vector3.UP * 6.5)
@@ -1009,6 +1146,9 @@ func _virar_sucata() -> void:
 	andador.abrir(1.0)
 	andador.estragar(0.95, 0.6)
 	andador.presa_ativa = false
+	_pousando = false
+	if veiculo:
+		veiculo.derrubar()  # o caça cai de onde estiver
 	_fumegar(true)
 
 
@@ -1020,6 +1160,8 @@ func vaga() -> Transform3D:
 			return jogo.base.vaga_cerco()
 		"leve":
 			return jogo.base.vaga_leve()
+		"caca":
+			return jogo.base.vaga_caca()
 	return jogo.base.vaga_andador()
 
 
@@ -1100,6 +1242,8 @@ func _reerguer() -> void:
 	andador.estragar(0.0, 0.0)
 	andador.agacha = 0.0
 	andador.abrir(0.0)
+	if veiculo:
+		veiculo.derrubado = false
 	_fumegar(false)
 	Som.toque3d(self, "religar", andador.casco.global_position, -2.0, 10.0, 90.0)
 	jogo.hud_jogo.noticia(nome + " de pé de novo", "consertado " + jogo.base.direcao(andador.global_position))
@@ -1117,8 +1261,8 @@ func _hangar(delta: float) -> void:
 	if not na_vaga():
 		_hangar_resto = 0.0
 		return
-	if not destruido and (foguetes < Num.ANDADOR_FOGUETES or recarga > 0.0 or morteiros < Num.CERCO_MORTEIROS or recarga_morteiros > 0.0):
-		foguetes = Num.ANDADOR_FOGUETES
+	if not destruido and (foguetes < foguetes_max() or recarga > 0.0 or morteiros < Num.CERCO_MORTEIROS or recarga_morteiros > 0.0):
+		foguetes = foguetes_max()
 		recarga = 0.0
 		morteiros = Num.CERCO_MORTEIROS
 		recarga_morteiros = 0.0
@@ -1156,7 +1300,10 @@ func _sons(delta: float) -> void:
 		return  # (o `fechar` dos testes solta todos os sons antes de sair)
 	var ligado := estado != Estado.FORA and not destruido
 	var corre := clampf(andador.vel.length() / andador.vel_frente + absf(andador.giro) / andador.giro_max * 0.5, 0.0, 1.0)
-	var grave: float = {"cerco": 0.8, "leve": 1.3}.get(tipo, 1.0)
+	if veiculo:
+		corre = maxf(corre, veiculo.ronco())
+		ligado = ligado or (veiculo.motor > 0.05 and not destruido)  # as hélices do caça param devagar
+	var grave: float = {"cerco": 0.8, "leve": 1.3, "caca": 1.15}.get(tipo, 1.0)
 	var pot := andador.potencia  # o leve no máximo: o motor sobe (doc §69)
 	_ajustar(_motor, ligado, lerpf(-15.0, -5.0, corre) + 3.0 * pot, grave * (lerpf(0.85, 1.15, corre) + 0.3 * pot), delta)
 	var gira := absf(wrapf(_rumo - _rumo_antes, -PI, PI)) / maxf(delta, 0.001) / _torre_giro
@@ -1272,9 +1419,9 @@ func _bate(p: Vector3) -> bool:
 	q.shape = _esfera
 	q.collision_mask = 1 | 2
 	q.exclude = [jogo.armadura.get_rid()]
-	var frente := -andador.global_basis.z
-	for ponta in [-_pontas, _pontas]:
-		q.transform = Transform3D(Basis(), p + Vector3.UP * _alto + frente * ponta)
+	var xf := Transform3D(andador.global_basis, p)
+	for ponto in _pontos_colisao:
+		q.transform = Transform3D(Basis(), xf * ponto)
 		for h in get_world_3d().direct_space_state.intersect_shape(q, 8):
 			var c: Object = h.get("collider")
 			if c == null or c.is_class("Terrain3D"):

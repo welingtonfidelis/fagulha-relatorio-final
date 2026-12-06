@@ -160,13 +160,21 @@ func _espalhar(malha: Mesh, qtd: int, o: Dictionary) -> void:
 			base = Basis(Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized(), _rng.randf_range(0.0, 0.08)) * base
 		var t := Transform3D(base.scaled(Vector3(s, s, s)), Vector3(x, h - float(o.get("afunda", 0.0)) * s, z))
 		xs.append(t)
+		# a coluna de colisão vai só até o alto do desenho (antes, 11 m em tudo: voando ou pulando por cima de uma pedra
+		# baixa, o robô batia no ar) e não passa da largura dele na altura do chão (2026-12-06: as pedras do alagado,
+		# escuras e meio enterradas, barravam o robô sem ele ver nada)
+		var afunda := float(o.get("afunda", 0.0))
+		# o topo da coluna a 80% do alto do desenho (as pedras são redondas em cima): as baixas, até uns 60 cm, viram
+		# degrau (Ajustes.DEGRAU) e o robô passa por cima, como parece que passaria
+		var topo := maxf(0.3, 0.8 * (malha.get_aabb().end.y - afunda) * s)
+		var largo := _largura_no_chao(malha, afunda) * s
 		if o.has("colide"):
-			_fechar(x, z, float(o["colide"]) * s)
+			_fechar(x, z, float(o["colide"]) * s, topo, largo)
 		elif o.get("arco", false):
 			# os dois pés do arco
 			var lado := base.x * 7.0 * s
-			_fechar(x + lado.x, z + lado.z, 2.2 * s)
-			_fechar(x - lado.x, z - lado.z, 2.2 * s)
+			_fechar(x + lado.x, z + lado.z, 2.2 * s, topo)
+			_fechar(x - lado.x, z - lado.z, 2.2 * s, topo)
 	if xs.is_empty():
 		return
 	# em blocos: a câmera corta os que não vê, e as miúdas somem longe bloco a bloco
@@ -213,17 +221,36 @@ func _inclinacao(x: float, z: float) -> float:
 	return n.normalized().y
 
 
-## Colisão para o robô e chão fechado para o enxame e para a grade da base.
-func _fechar(x: float, z: float, r: float) -> void:
+var _larguras := {}
+
+## O raio da malha na altura do chão (afundada `afunda` metros): o quanto ela aparece para fora da terra. As pedras
+## do alagado afundam quase metade, e a coluna da largura da pedra inteira barrava o robô longe da beira dela.
+func _largura_no_chao(malha: Mesh, afunda: float) -> float:
+	var chave := "%d/%.2f" % [malha.get_instance_id(), afunda]
+	if _larguras.has(chave):
+		return _larguras[chave]
+	var r := 0.0
+	for k in malha.get_surface_count():
+		var vs: PackedVector3Array = malha.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]
+		for v in vs:
+			if v.y >= afunda:
+				r = maxf(r, Vector2(v.x, v.z).length())
+	_larguras[chave] = r if r > 0.0 else INF
+	return _larguras[chave]
+
+
+## Colisão para o robô e chão fechado para o enxame e para a grade da base. A coluna do robô vai de 1 m embaixo do
+## chão até `topo` acima dele, com o raio `r` (no máximo `largo`, a meia largura do desenho).
+func _fechar(x: float, z: float, r: float, topo := 11.0, largo := INF) -> void:
 	if so_desenho:
 		return
 	var c := CollisionShape3D.new()
 	var cil := CylinderShape3D.new()
-	cil.radius = r
-	cil.height = 12.0
+	cil.radius = maxf(0.2, minf(r, largo))
+	cil.height = topo + 1.0
 	c.shape = cil
 	_colisao.add_child(c)
-	c.position = Vector3(x, mundo.altura(x, z) + 5.0, z)
+	c.position = Vector3(x, mundo.altura(x, z) - 1.0 + cil.height * 0.5, z)
 	if x * x + z * z > (Num.TERRITORIO + 8.0) * (Num.TERRITORIO + 8.0):
 		return  # fora do território o chão do enxame e o da base já estão fechados (doc §37)
 	if _sim:

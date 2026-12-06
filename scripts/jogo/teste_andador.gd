@@ -259,8 +259,8 @@ func _cerco() -> void:
 	await get_tree().physics_frame
 
 
-## A Etapa 4.1 (doc §71): a partida começa sem máquinas. Sem o projeto, a carta Máquina não compra; com ele, paga o
-## leve, e o drone (com o guindaste) o monta na vaga de baixo para cima em uns 60 s, sem ninguém poder entrar antes.
+## A Etapa 4.1 (doc §71): a partida começa sem máquinas. O leve está aberto desde o começo (doc §82): sem metal, a
+## carta Máquina não compra; com ele, paga o leve, e o drone (com o guindaste) o monta na vaga de baixo para cima em uns 60 s, sem ninguém poder entrar antes.
 ## Pronto, o robô entra, e o andador aparece na pesquisa (o cerco ainda não). O retrato de antes de uma compra tira
 ## a máquina comprada depois dele.
 func _compra() -> void:
@@ -270,19 +270,22 @@ func _compra() -> void:
 	var metal0 := pt.metal
 	var bio0 := pt.biomassa
 	_ok(j.maquinas().is_empty() and j.leve == null and j.pilotagem == null and j.cerco == null, "a partida começou com máquinas")
-	_ok(j.hangar.gruas.size() == 3, "sem as máquinas, o hangar não tem as três vagas (%d)" % j.hangar.gruas.size())
+	_ok(j.hangar.gruas.size() == Num.MAQUINAS.size(), "sem as máquinas, o hangar não tem as %d vagas (%d)" % [Num.MAQUINAS.size(), j.hangar.gruas.size()])
 	_ok(j.maquina_liberada("leve") and not j.maquina_liberada("andador") and not j.maquina_liberada("cerco"), "a pesquisa mostra o andador ou o cerco antes do leve")
-	pt.metal = 1000
+	_ok(j.maquina_aberta("leve") and not ("leve" in Num.PROJETOS_ORDEM), "o leve ainda pede o projeto na pesquisa")
+	pt.metal = 100
 	pt.biomassa = 200
 	var d := j.drone
 	var carta := VistaDrone.OPCOES.find("maquina")
 	d.abrir()
 	d._escolher(carta)
+	var comeca := d.maquina_escolhida()
 	var fechada := d.fechada(carta)
 	d._apertar()
-	_ok(fechada and j.leve == null and pt.metal == 1000, "sem o projeto, a carta Máquina não estava fechada ou comprou")
-	# com o projeto, a carta paga o leve (uma vez só)
-	pq.abertos.append("leve")
+	_ok(comeca == "leve" and not fechada, "a carta Máquina não começou no leve aberto (%s, fechada %s)" % [comeca, fechada])
+	_ok(j.leve == null and pt.metal == 100, "sem metal, a carta Máquina comprou o leve")
+	# com metal, a carta paga o leve (uma vez só)
+	pt.metal = 1000
 	d._apertar()
 	d._apertar()
 	d.fechar()

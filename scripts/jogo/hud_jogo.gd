@@ -306,6 +306,9 @@ func _andador() -> void:
 	if q < 0.3 and fmod(_t, 0.6) < 0.3:
 		cor = cor.darkened(0.4)
 	draw_rect(Rect2(r.position, Vector2(larg * q, r.size.y)), cor)
+	if p.tipo == "caca":
+		_caca(p)
+		return
 	_pancada(p, Vector2(24.0 + larg + 18.0, size.y - 66.0))
 	if p.tipo == "cerco":
 		_cerco(p)
@@ -356,6 +359,38 @@ func _leve(p: Pilotagem) -> void:
 	draw_rect(Rect2(r.position, Vector2(w * maxf(corre, k * 0.15), r.size.y)), LARANJA if k > 0.5 else Color(0.95, 0.85, 0.6))
 	_texto(Vector2(fx + w + 7.0, fy + 10.0), "potência máxima" if k > 0.5 else "motor", 14, Color(1, 1, 1, 0.75 if k > 0.5 else 0.5))
 	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), "{atirar} arma leve   {correr} potência máxima   {agir} sair", 14, Color(1, 1, 1, 0.75))
+
+
+## O caça (doc §80): o calor (laranja esquentando, vermelho fervendo), a altura e os oito mísseis.
+func _caca(p: Pilotagem) -> void:
+	var v := p.veiculo
+	var fx := 24.0
+	var fy := size.y - 46.0
+	var w := 90.0
+	var r := Rect2(Vector2(fx, fy + 2.0), Vector2(w, 6.0))
+	draw_rect(r.grow(1.0), SOMBRA)
+	var cor := Color(0.95, 0.85, 0.6).lerp(LARANJA, smoothstep(0.3, 0.7, v.calor))
+	if v.fervendo:
+		cor = VERMELHO if fmod(_t, 0.5) < 0.3 else VERMELHO.darkened(0.4)
+	draw_rect(Rect2(r.position, Vector2(w * v.calor, r.size.y)), cor)
+	var t := "fervendo: desce e esfria" if v.fervendo else ("calor" if v.calor < 0.7 else "calor: cruze para esfriar")
+	_texto(Vector2(fx + w + 7.0, fy + 10.0), t, 14, Color(1, 0.6, 0.5, 0.9) if v.fervendo else Color(1, 1, 1, 0.7))
+	var mx := fx + w + 7.0 + _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
+	var cheio := Num.CACA_MISSEIS
+	for k in cheio:
+		var ret := Rect2(Vector2(mx + k * 11.0, fy), Vector2(7.0, 10.0))
+		draw_rect(ret.grow(1.0), SOMBRA)
+		var tem := k < p.foguetes
+		if p.recarga > 0.0:
+			tem = float(k) < float(cheio) * (1.0 - p.recarga / Num.CACA_RECARGA)
+		draw_rect(ret, LARANJA if tem else Color(1, 1, 1, 0.12))
+	var alto := v.altura_chao()
+	var tm := "recarregando" if p.recarga > 0.0 else "mísseis"
+	_texto(Vector2(mx + cheio * 11.0 + 8.0, fy + 10.0), "%s · %d m%s" % [tm, roundi(alto), " · cruzeiro" if v.cruzeiro > 0.5 else ""], 14, Color(1, 1, 1, 0.75))
+	var botoes := "{pular} decola   {atirar} canhão   {granada} mísseis   {agir} sair"
+	if not v.pousado():
+		botoes = "{pular} sobe   {soltar} desce   {correr} cruzeiro   {atirar} canhão   {granada} mísseis   {agir} pousa e sai"
+	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 18.0), botoes, 14, Color(1, 1, 1, 0.75))
 
 
 ## As armas do cerco (doc §61): o canhão (a barra enche até o próximo tiro) e os seis morteiros, que só saem

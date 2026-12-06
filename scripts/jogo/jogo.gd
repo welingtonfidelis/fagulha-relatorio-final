@@ -32,6 +32,8 @@ extends CenaRobo
 ##   godot --path . -- --foto-posto               o posto de perto, os coletores nele e a visão do drone: posto_*.png
 ##   godot --headless --path . -- --teste-caca    os caçadores atrás do posto (doc §73, `TesteCaca`): "CACA OK"
 ##   godot --path . -- --foto-caca                os caçadores esperando e atacando o posto, e a tela: caca_*.png
+##   godot --headless --path . -- --teste-veiculos  o caça na partida (doc §80, §82, `TesteVeiculos`): "VEICULOS OK"
+##   godot --path . -- --foto-veiculos            as vagas, o caça pilotado e a carta Máquina: veiculos_*.png
 ##   godot --headless --path . -- --teste-estagio3  o marco 2 e as três espécies do estágio 3 (doc §76): "ESTAGIO3 OK"
 ##   godot --path . -- --foto-estagio3            o túnel, a vespa, a antiaérea, a matriz e a tela: estagio3_*.png
 ##   godot --headless --path . -- --teste-estagio4  o marco 3, as elites e a torre pesada (doc §78): "ESTAGIO4 OK"
@@ -58,6 +60,7 @@ var tropa: Tropa
 var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
 var cerco: Pilotagem  # o tanque de cerco, na vaga do outro lado do módulo (doc §61)
 var leve: Pilotagem  # o leve aracnídeo, na vaga ao norte do módulo (doc §69)
+var caca: Pilotagem  # o caça C1, na vaga a nordeste (doc §80)
 var hangar: Hangar  # os guindastes do módulo sobre as duas vagas (doc §66)
 var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
 var repondo := ""  # o lançador que o módulo está enchendo agora ("" nenhum; a tela mostra, doc §52)
@@ -99,8 +102,8 @@ func _ready() -> void:
 		if a in PARA_TESTE or a.begins_with("--horda="):
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
-	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args or "--teste-estagio3" in args or "--teste-estagio4" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args
+	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args or "--teste-estagio3" in args or "--teste-estagio4" in args or "--teste-veiculos" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args
 	_espera_ok = not (_bateria or fotografar)
 	_escolher_mundo(args, _bateria or fotografar)
 	_preparar(_espera_ok)
@@ -286,6 +289,14 @@ func _ready() -> void:
 		var fpo := TestePosto.new()
 		add_child(fpo)
 		fpo.fotografar(self)
+	elif "--teste-veiculos" in args:
+		var tv := TesteVeiculos.new()
+		add_child(tv)
+		tv.rodar(self)
+	elif "--foto-veiculos" in args:
+		var fv := TesteVeiculos.new()
+		add_child(fv)
+		fv.fotografar(self)
 	elif "--teste-caca" in args:
 		var tc := TesteCaca.new()
 		add_child(tc)
@@ -787,7 +798,7 @@ func aceitar_conserto() -> void:
 ## As máquinas do retrato `maqs` (doc §66 e §71): as que estão nele voltam como eram (criadas, se preciso, e em obra
 ## se estavam); as que não estão (compradas depois do retrato) somem, e o metal volta com a partida.
 func restaurar_maquinas(maqs: Dictionary) -> void:
-	for t: String in Num.MAQUINAS_ORDEM:
+	for t: String in Num.MAQUINAS:
 		var m := maquina(t)
 		if maqs.has(t):
 			if m == null:
@@ -801,7 +812,7 @@ func restaurar_maquinas(maqs: Dictionary) -> void:
 			base.maquina_obra = m
 
 
-## A máquina do `tipo` ("leve", "andador" ou "cerco"), ou null se ainda não foi comprada.
+## A máquina do `tipo` ("leve", "andador", "cerco" ou "caca"), ou null se ainda não foi comprada.
 func maquina(t: String) -> Pilotagem:
 	match t:
 		"leve":
@@ -810,7 +821,26 @@ func maquina(t: String) -> Pilotagem:
 			return cerco
 		"andador":
 			return pilotagem
+		"caca":
+			return caca
 	return null
+
+
+## O que a carta Máquina oferece agora (doc §80): a próxima da fila dos mechas e cada veículo ainda não comprado, na
+## linha dele.
+func linhas_maquina() -> Array[String]:
+	var l: Array[String] = []
+	if proxima_maquina() != "":
+		l.append(proxima_maquina())
+	for t: String in Num.VEICULOS:
+		if maquina(t) == null:
+			l.append(t)
+	return l
+
+
+## A máquina `t` já tem o projeto (ou não precisa dele: o leve, doc §82)?
+func maquina_aberta(t: String) -> bool:
+	return bool(Num.PROJETOS[t].get("livre", false)) or partida.pesquisa.aberto(t)
 
 
 ## A próxima máquina a comprar, na ordem (doc §68.4), ou "" com as três compradas.
@@ -821,22 +851,25 @@ func proxima_maquina() -> String:
 	return ""
 
 
-## O projeto da máquina aparece na pesquisa: o do leve sempre, os outros com a anterior comprada.
+## O projeto da máquina aparece na pesquisa: o do leve sempre, os outros com a anterior comprada. Os veículos têm a
+## linha deles (doc §80): não esperam a fila.
 func maquina_liberada(t: String) -> bool:
 	var i := Num.MAQUINAS_ORDEM.find(t)
-	return i == 0 or (i > 0 and maquina(Num.MAQUINAS_ORDEM[i - 1]) != null)
+	return i <= 0 or maquina(Num.MAQUINAS_ORDEM[i - 1]) != null
 
 
 ## "" se a máquina `t` pode ser comprada agora; senão, o que falta.
 func falta_maquina(t: String) -> String:
 	if t == "":
-		return "as três máquinas já foram compradas"
+		return "todas as máquinas já foram compradas"
 	if maquina(t) != null:
 		return "%s já foi comprado" % Num.PROJETOS[t]["titulo"].to_lower()
 	if not maquina_liberada(t):
 		var antes: String = Num.MAQUINAS_ORDEM[Num.MAQUINAS_ORDEM.find(t) - 1]
 		return "pede o %s construído antes" % String(Num.PROJETOS[antes]["titulo"]).to_lower()
-	if not partida.pesquisa.aberto(t):
+	if not maquina_aberta(t):
+		if Num.PROJETOS[t].has("marco"):
+			return "chega com o marco %d (na antena)" % int(Num.PROJETOS[t]["marco"])  # o caça (doc §80)
 		return "pede o projeto %s na pesquisa (na antena)" % Num.PROJETOS[t]["titulo"]
 	var c: Dictionary = Num.MAQUINA_CUSTO[t]
 	if partida.metal < int(c["metal"]):
@@ -861,16 +894,16 @@ func comprar_maquina(t: String) -> String:
 	return ""
 
 
-## As três prontas nas vagas, de graça (os testes e as fotos).
+## Todas prontas nas vagas, de graça (os testes e as fotos).
 func dar_maquinas() -> void:
-	for t: String in Num.MAQUINAS_ORDEM:
+	for t: String in Num.MAQUINAS:
 		if maquina(t) == null:
 			_criar_maquina(t)
 
 
 func _criar_maquina(t: String, obra := 1.0) -> Pilotagem:
 	var m := Pilotagem.new()
-	m.name = {"andador": "Pilotagem", "cerco": "PilotagemCerco", "leve": "PilotagemLeve"}[t]
+	m.name = {"andador": "Pilotagem", "cerco": "PilotagemCerco", "leve": "PilotagemLeve", "caca": "PilotagemCaca"}[t]
 	add_child(m)
 	m.montar(self, t)
 	m.obra = obra
@@ -880,6 +913,8 @@ func _criar_maquina(t: String, obra := 1.0) -> Pilotagem:
 			leve = m
 		"cerco":
 			cerco = m
+		"caca":
+			caca = m
 		_:
 			pilotagem = m
 	base.maquinas = maquinas()
@@ -896,6 +931,8 @@ func _tirar_maquina(t: String) -> void:
 			leve = null
 		"cerco":
 			cerco = null
+		"caca":
+			caca = null
 		_:
 			pilotagem = null
 	if base.maquina_obra == m:
@@ -904,10 +941,11 @@ func _tirar_maquina(t: String) -> void:
 	m.queue_free()
 
 
-## As máquinas pilotáveis, na ordem de compra (doc §68): o leve, o andador (o médio) e o cerco.
+## As máquinas pilotáveis, na ordem de compra (doc §68): o leve, o andador (o médio) e o cerco; depois os veículos
+## (doc §80): o caça.
 func maquinas() -> Array[Pilotagem]:
 	var l: Array[Pilotagem] = []
-	for m in [leve, pilotagem, cerco]:
+	for m in [leve, pilotagem, cerco, caca]:
 		if m != null:
 			l.append(m)
 	return l

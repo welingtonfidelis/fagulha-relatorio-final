@@ -141,6 +141,8 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	fechar_chao(vaga.x - 2.6, vaga.z - 2.6, vaga.x + 2.6, vaga.z + 2.6)  # o cerco, mais comprido (doc §61)
 	vaga = vaga_leve().origin
 	fechar_chao(vaga.x - 2.4, vaga.z - 2.4, vaga.x + 2.4, vaga.z + 2.4)  # o leve (doc §68)
+	vaga = vaga_caca().origin
+	fechar_chao(vaga.x - 3.6, vaga.z - 3.9, vaga.x + 3.6, vaga.z + 3.9)  # o caça, de duto a duto (doc §80, §82)
 	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
 	for j in JAZIDAS + mundo.jazidas_longe:  # o anel de fora é sorteado pelo planeta (doc §72)
 		_jazida(Vector3(j[0], 0, j[1]), int(j[2]))
@@ -250,6 +252,12 @@ func vaga_cerco() -> Transform3D:
 ## dele é a viseira da frente: o robô que vem do módulo contorna o leve até ela. O chão dela também fica fechado.
 func vaga_leve() -> Transform3D:
 	return Transform3D(Basis(), _no_modulo(Vector3(0.0, 0, -9.5)))
+
+
+## A vaga do caça (doc §80): a nordeste do módulo, de frente para o norte, a rampa virada para o sul. É a maior
+## (6 m de duto a duto e 6,7 m com a arma, doc §82). O chão dela também fica fechado.
+func vaga_caca() -> Transform3D:
+	return Transform3D(Basis(), _no_modulo(Vector3(11.0, 0, -10.0)))
 
 
 ## Os depósitos dos coletores (doc §72): o módulo e os postos avançados prontos. Cada um tem a garagem a oeste e a

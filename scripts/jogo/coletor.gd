@@ -70,6 +70,9 @@ const TOMBO := 0.95  # rad: o quanto a caçamba vira
 func _ready() -> void:
 	_desenhar()
 	_corpo_fisico = AnimatableBody3D.new()
+	# sem o sync: com ele, o corpo só segue mudanças dele mesmo, não as do coletor (o pai), e ficava parado onde o
+	# coletor nasceu (no meio do módulo); o robô atravessava os coletores
+	_corpo_fisico.sync_to_physics = false
 	_corpo_fisico.collision_layer = 0
 	_corpo_fisico.collision_mask = 0
 	var cs := CollisionShape3D.new()

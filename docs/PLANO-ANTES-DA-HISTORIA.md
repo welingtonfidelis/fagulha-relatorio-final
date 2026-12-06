@@ -3,7 +3,8 @@
 **De 2026-12-06.** O usuário pediu um plano de trabalho para antes da Etapa 6, "o fim": a história, o colosso, o
 estágio 5 e os dois finais (§22 do `RELATORIO-FINAL.md`). O plano junta três fontes:
 
-- **A lista dele,** a §53.4 do relatório: 10 pedidos em aberto. Nenhum foi feito ainda.
+- **A lista dele,** a §53.4 do relatório: 10 pedidos em aberto, e mais 3 que ele mandou depois do 5.6 (seção 4).
+  Nenhum foi feito ainda.
 - **Uma avaliação de game designer,** feita por um agente no modelo Fable em 2026-12-06. Ele leu o relatório, o
   código e cerca de 50 das 313 fotos de `tools/capturas`. Não jogou e não rodou o jogo. Cada achado dele vem
   marcado como **visto** (no código, no doc ou numa foto) ou **palpite**. Conferi no código os achados de números
@@ -172,7 +173,11 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **G6. O menu do drone em grupos.** Avaliação 1.4. Alta, M.
   - Hoje são 20 cartas numa fila e teclas espalhadas (`1 2 3 Y U 4 5 6 ] 7 8 9 0 - = [ T G F X`).
   - Cinco grupos: defesa, energia, economia, produção e ordens. L1/R1 trocam o grupo, o direcional troca a carta. No
-    teclado, Q/E trocam o grupo e 1 a 5 escolhem dentro dele. As cartas com miniatura ficam como estão.
+    teclado, Q/E trocam o grupo e 1 a 5 escolhem dentro dele.
+  - **Ele achou o menu ruim** (2026-12-06, relatório §53.4): "o menu de construcoes e selecao do modo construção nao
+    esta bom, apenas itens em baixo nao está intuitivo". Reagrupar não basta: a tela de construção muda de forma, e
+    as miniaturas dos prédios ficam.
+  - Antes de mexer, um rascunho da tela com 3 caminhos, para ele escolher.
 - **G7. O terminal da antena no molde da tela da Fábrica.** Avaliação 1.3. Alta, M.
   - Hoje é uma lista de texto corrida. Em cima, as três réguas do marco e o relógio da transmissão. Embaixo, os
     projetos em cartas com miniatura, custo e o que abrem, em 4 colunas por tema.
@@ -267,13 +272,16 @@ Cada um é uma escolha de desenho, e não só trabalho. Estão na seção 4.
 
 1. **O 5.5 e o 5.6,** para fechar a Etapa 5 (a decisão dele: "acaba tudo da etapa 5 antes"). O estágio 4 traz
    mais insetos e as outras armaduras. O balanço e a tela ficam melhores feitos com todas as espécies e máquinas
-   dentro. **O 5.5 está feito (relatório §78); o 5.6 espera ele escolher o caça e o buggy.**
+   dentro. **O 5.5 está feito (relatório §78). No 5.6 ele escolheu o caça C1 e o buggy S1: o 3D está feito (§79), e os dois
+   estão na partida (§80). Depois (§82) o buggy saiu, o leve ficou livre desde o começo e o caça foi refeito pelo
+   rascunho dele. Falta ele jogar.**
 2. **O bloco A** (base firme) e, no PC, a C3, a C4 e a A1 juntas: são horas, e protegem tudo o que vem depois.
 3. **O bloco B,** com o número da A2 na mão, e então a B6 (mais insetos).
 4. **Os blocos C, D e E:** bugs, ajustes, save e os números.
 5. **Os blocos F, G e H:** os primeiros minutos, a tela e o combate.
 6. **Os blocos I e J:** o som e o mundo.
-7. **O bloco K** (ele concordou com os cinco) e a H9 (a tropa com o tom do jogo).
+7. **O bloco K** (ele concordou com os cinco; a K6 veio depois) e a H9 (a tropa e o robô com o tom do jogo, e o voo
+   do robô).
 8. **A Etapa 6:** a história.
 
 Os 15 primeiros do game designer, para comparar: A1, A2, B1, C3+C4+C5+C2, C6, D1, H1+G10, C1, o bloco E, F1+F2, C7,
@@ -298,9 +306,30 @@ G1+G2+G3, G6+G7, H2+I2+I1 e G8+G9.
   - Uma folha 2D com 3 caminhos: endurecer o que existe (desgaste na chapa, cabeça menor, visor estreito, o
     reparador sem rosa); um robô de serviço industrial; um robô militar de colônia. Ele escolhe, e só então o 3D.
   - O robô do jogador entra na mesma folha, para os dois ficarem da mesma família.
+  - **O voo do robô** (pedido dele em 2026-12-06, relatório §53.4): "com as maquinas mecha e voador, o robo voar
+    perde sentido e deixaria as maquinas quase desnecessárias pra locomoção".
+    - Hoje o robô voa a 18 m/s, mais que o leve (8 a 13 m/s), o andador e o cerco.
+    - No desenho mais maduro, o robô perde o voo ou fica com um voo curto (o pulo, um planar), e o caça vira o jeito
+      de voar.
+    - Conferir antes o que depende do voo: o zumbidor, os lugares nas serras e os muros.
 - **B6. Mais insetos, com medida.** Decisão dele. Alta, M.
   - Com o número da A2 e as carcaças da B1, subir os tetos e engrossar primeiro os pequenos (rastejador e saltador),
     que são baratos de desenhar. Medir de novo no PC a cada subida, com a meta de 60 fps e 30% de folga.
+
+### Os pontos que ele mandou depois do 5.6 (2026-12-06)
+
+Os três estão também na lista dele (relatório §53.4). Dois entraram em itens que já existiam (a H9 e a G6). O
+terceiro é novo:
+
+- **K6. Um prédio para as máquinas.** Pedido dele. Média, M a G.
+  - "nao gostei dos hangares soltos pras maquinas, quero uma construção nova dedicada a elas."
+  - Hoje cada máquina tem a sua vaga solta (relatório §66, §68 e §71). O prédio novo guarda as máquinas, monta as
+    compradas, conserta e rearma, e o drone o constrói como os outros.
+  - É forma nova: uma folha 2D com 3 caminhos antes do 3D.
+  - Fica para depois, como ele disse. O caça ganhou uma vaga como as outras até o prédio chegar (o buggy saiu, §82).
+  - **Depois, os veículos e o caça são construídos nele** (2026-12-06: "depois quero a construção desses veiculos e
+    caça atraves do novo predio"). O caça entra agora com a carta Máquina do drone e a vaga solta; quando o prédio
+    chegar, a compra e a montagem passam para ele.
 
 ## 5. O que não mexer
 
@@ -308,7 +337,7 @@ O game designer pediu para manter, e eu concordo:
 
 - A tela de órbita e a descida.
 - A tela da Fábrica, que vira o molde das outras.
-- As cartas do drone com miniatura (só reagrupar).
+- As miniaturas das cartas do drone. O resto do menu de construção muda (G6, a pedido dele).
 - O jeito da horda: chega, espera em arco e investe, em ondas, com os caçadores e o aviso do túnel.
 - O barulho que vira pressão, e o geotérmico barulhento.
 - O couraçado de frente dura e costas fracas. Falta só ensinar (H2 e F2).

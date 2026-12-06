@@ -12,6 +12,9 @@ extends Node3D
 ## ágil, com a arma leve na torre do teto, que gira os 360° (doc §70). A porta é a traseira inteira, que sobe por
 ## cima. Com o motor no máximo (`potencia`), ele corre mais e as luzes da potência acendem.
 ##
+## O caça (doc §79, §80) é um `Veiculo`, que estende este: o mesmo casco, porta, torre, armas e materiais,
+## sem as patas.
+##
 ## A origem é o chão embaixo do meio do casco, e a frente é -Z, como o robô.
 ##
 ## O andar (doc §47): quem pilota enche `comando` (x: virar, y: frente) e ele anda como um tanque, pesado (acelera
@@ -24,6 +27,7 @@ const CENAS := {
 	"andador": preload("res://assets/armaduras/andador.glb"),
 	"cerco": preload("res://assets/armaduras/cerco.glb"),
 	"leve": preload("res://assets/armaduras/leve.glb"),
+	"caca": preload("res://assets/armaduras/caca.glb"),
 }
 const PATAS: Array[String] = ["FE", "FD", "ME", "MD", "TE", "TD"]  # frente/meio/trás, esquerda/direita
 const TRIPE_A: Array[String] = ["FE", "MD", "TE"]  # o grupo 0; o outro tripé é o grupo 1
@@ -31,14 +35,18 @@ const TRIPE_A: Array[String] = ["FE", "MD", "TE"]  # o grupo 0; o outro tripé �
 ## cápsula abre para a frente e para cima e a soleira é o para-choque embaixo dela. O cerco (o tanque F2, doc §57 e
 ## §60) entra pela escotilha de trás, como o C (ainda não é pilotável).
 ## O leve entra por trás (doc §69): a traseira inteira sobe por cima, como a escotilha do cerco.
-const SOLEIRAS := {"andador": Vector3(0, 1.06, -1.6), "cerco": Vector3(0, 0.97, 1.9), "leve": Vector3(0, 1.02, 1.3)}
-const ENTRADAS := {"andador": -1.0, "cerco": 1.0, "leve": 1.0}  # de que lado fica a porta: -1 na frente, 1 atrás
-const BANCOS := {"andador": Vector3(0, -0.45, -1.0), "cerco": Vector3(0, -0.5, 0.35), "leve": Vector3(0, -0.15, 0.2)}  # onde o robô some (casco)
-const ABRE := {"andador": 1.3, "cerco": -1.45, "leve": -1.5}  # rad da porta aberta (a capota sobe para a frente; as de trás, para trás)
+## O caça entra pela rampa de trás, que desce até o chão.
+const SOLEIRAS := {"andador": Vector3(0, 1.06, -1.6), "cerco": Vector3(0, 0.97, 1.9), "leve": Vector3(0, 1.02, 1.3), "caca": Vector3(0, 0.06, 1.74)}
+const ENTRADAS := {"andador": -1.0, "cerco": 1.0, "leve": 1.0, "caca": 1.0}  # de que lado fica a porta: -1 na frente, 1 atrás (0: de lado)
+const SAIDAS := {}  # para fora da porta, no espaço da máquina, quando a porta é de lado (as outras: z, pela `ENTRADAS`)
+## Onde o robô some, no espaço do casco.
+const BANCOS := {"andador": Vector3(0, -0.45, -1.0), "cerco": Vector3(0, -0.5, 0.35), "leve": Vector3(0, -0.15, 0.2), "caca": Vector3(0, -0.47, 0.4)}
+const ABRE := {"andador": 1.3, "cerco": -1.45, "leve": -1.5, "caca": 0.77}  # rad da porta aberta (a capota sobe para a frente; as de trás, para trás; a rampa do caça desce)
 
 var tipo := "andador"
 var soleira := Vector3(0, 1.06, -1.6)
 var entrada := -1.0
+var saida := Vector3(0, 0, -1)  # para fora da porta, no espaço da máquina
 var banco := Vector3(0, -0.45, -1.0)
 var raio_pes := 2.9  # m do meio até o pé mais longe, parado (o robô contorna por fora disso)
 var casco_y := 1.55  # a altura do pivô do casco, parado (vem do modelo)
@@ -120,6 +128,7 @@ var _mats_meus := {}  # o material de todos -> a cópia deste andador (o estrago
 ## robô, e a mordida sai pelo sinal `mordido`.
 var raio_presa := 1.7
 var presa_ativa := false
+var no_ar := false  # o caça voando (doc §80): o enxame do chão não morde, e quem voa vem atrás
 
 ## Os pés não pisam dentro do que é sólido (doc §66): o lugar de cair que cai num muro, prédio, ninho ou pedra
 ## encolhe para perto do quadril ou gira em volta dele (até 60°) até achar chão livre. `excluir`: o robô
@@ -178,6 +187,7 @@ func _init(qual := "andador") -> void:
 	tipo = qual
 	soleira = SOLEIRAS[tipo]
 	entrada = ENTRADAS[tipo]
+	saida = SAIDAS.get(tipo, Vector3(0, 0, entrada))
 	banco = BANCOS[tipo]
 	var modelo: Node3D = (CENAS[tipo] as PackedScene).instantiate()
 	add_child(modelo)
@@ -203,19 +213,23 @@ func _init(qual := "andador") -> void:
 		armas.append(canhao)
 	else:
 		for l in ["E", "D"]:
-			foguetes.append(torre.find_child("Foguetes_" + l, true, false))
+			var f: Node3D = torre.find_child("Foguetes_" + l, true, false)
+			if f:
+				foguetes.append(f)
 	for l in ["E", "D"]:
 		var arma: Node3D = torre.find_child("Arma_" + l, true, false)
 		if arma:
 			armas.append(arma)
 			metralhas.append(arma)
 			canos.append(torre.find_child("Canos_" + l, true, false))
+	_vestir(modelo, Transform3D.IDENTITY)
+	if casco.find_child("Quadril_FE", true, false) == null:
+		return  # sem patas: o caça (`Veiculo`)
 	for p in PATAS:
 		quadris[p] = casco.find_child("Quadril_" + p, true, false)
 		coxas[p] = casco.find_child("Coxa_" + p, true, false)
 		canelas[p] = casco.find_child("Canela_" + p, true, false)
 		pes[p] = casco.find_child("Pe_" + p, true, false)
-	_vestir(modelo, Transform3D.IDENTITY)
 	var cy := casco.position.y
 	for nome in PATAS:
 		var p := Pata.new()
@@ -314,7 +328,8 @@ static func _luz(base: Color, cor: Color, forca: float) -> ShaderMaterial:
 ## ver quem está lá dentro. `x` grande (100) desliga.
 func cortar(x := 0.0) -> void:
 	for mi in [casco, porta]:
-		(mi as MeshInstance3D).set_instance_shader_parameter("corte", x if x < 99.0 else -100.0)
+		if mi != null:
+			(mi as MeshInstance3D).set_instance_shader_parameter("corte", x if x < 99.0 else -100.0)
 
 
 ## Em obra (doc §71): a máquina aparece até a altura `y` (no espaço dela parada), com a solda brilhando na beira.
@@ -619,7 +634,8 @@ func _dobrar(p: Pata) -> void:
 ## A porta: 0 fechada, 1 aberta. As duas têm a dobradiça em cima e sobem como uma asa (a capota do andador para a
 ## frente, a escotilha do cerco para trás); o robô entra embaixo.
 func abrir(quanto: float) -> void:
-	porta.rotation.x = ABRE[tipo] * clampf(quanto, 0.0, 1.0)
+	if porta != null:
+		porta.rotation.x = ABRE[tipo] * clampf(quanto, 0.0, 1.0)
 
 
 ## A torre (gira em volta do anel) e as armas (sobem e descem), em radianos.
@@ -680,6 +696,11 @@ func boca_foguete(k: int, n: int) -> Vector3:
 	var i := n / 2
 	var j := n % 2
 	return foguetes[k].to_global(Vector3(s * 0.1 + (j - 0.5) * 0.16, 0.02 + (i - 1) * 0.16, -0.5))
+
+
+## Para onde sai o foguete da caixa `k`, no mundo.
+func rumo_foguete(k: int) -> Vector3:
+	return -foguetes[k].global_basis.z.normalized()
 
 
 ## Os canos giram até `quer` rad/s (a metralhadora roda antes de atirar e para devagar).

@@ -225,8 +225,8 @@ const MARCOS := [
 		"texto": "O primeiro relatório grande: conta o que a sonda achou aqui e sobe o planeta para o estágio 2 (hordas maiores, o couraçado e o cuspidor)."},
 	{"dados": 400, "especies": 6, "relatorios": 8, "tempo": 60.0, "abre": ["antiaerea", "sensor"],
 		"texto": "O segundo relatório grande: conta o que a sonda leu do enxame e sobe o planeta para o estágio 3 (hordas maiores, o escavador, a vespa-bomba e a matriz). A colônia responde com a torre antiaérea e o sensor sísmico."},
-	{"dados": 700, "especies": 9, "relatorios": 12, "tempo": 80.0, "abre": ["torre_pesada"],
-		"texto": "O terceiro relatório grande: conta como o enxame se defende e sobe o planeta para o estágio 4 (as hordas mais fortes, as elites e mais matrizes). A colônia responde com a torre pesada."},
+	{"dados": 700, "especies": 9, "relatorios": 12, "tempo": 80.0, "abre": ["torre_pesada", "caca"],
+		"texto": "O terceiro relatório grande: conta como o enxame se defende e sobe o planeta para o estágio 4 (as hordas mais fortes, as elites e mais matrizes). A colônia responde com a torre pesada e o caça."},
 ]
 const MARCO: Dictionary = MARCOS[0]  # o primeiro (os testes da Etapa 2)
 
@@ -249,8 +249,9 @@ const PROJETOS := {
 	"antiaereo": {"titulo": "Antiaéreo", "tipo": "tropa", "texto": "o robô da tropa que derruba os voadores com mísseis"},
 	"comando": {"titulo": "Comando", "tipo": "tropa", "texto": "a tropa sobe de 8 para 16 robôs"},
 	# as máquinas (doc §71): cada projeto deixa o drone construir uma; o do andador só aparece com o leve
-	# comprado, e o do cerco com o andador
-	"leve": {"titulo": "Mecha leve", "tipo": "maquina", "texto": "o primeiro mecha: rápido, seis patas de aranha e a arma no teto"},
+	# comprado, e o do cerco com o andador. O leve (doc §82) é a primeira e a mais barata, aberta desde o começo,
+	# sem pesquisa ("livre"): não está na lista da pesquisa
+	"leve": {"titulo": "Mecha leve", "tipo": "maquina", "texto": "o primeiro mecha: rápido, seis patas de aranha e a arma no teto", "livre": true},
 	"andador": {"titulo": "Andador", "tipo": "maquina", "texto": "o mecha médio: duas metralhadoras, foguetes e a pancada"},
 	"cerco": {"titulo": "Cerco", "tipo": "maquina", "texto": "o tanque de cerco: canhão, metralhadora e morteiros, ancorado"},
 	# as respostas do estágio 3 (doc §76): não estão na lista da pesquisa; o marco 2 abre as duas
@@ -258,8 +259,11 @@ const PROJETOS := {
 	"sensor": {"titulo": "Sensor sísmico", "tipo": "predio", "texto": "ouve o escavador cavando e mostra onde ele vai sair", "marco": 2},
 	# a resposta do estágio 4 (doc §78): o marco 3 abre
 	"torre_pesada": {"titulo": "Torre pesada", "tipo": "predio", "texto": "canhão de área até 42 m: estoura no meio do bando e não olha a couraça", "marco": 3},
+	# o caça (doc §80), na linha dele, fora da fila dos mechas: abre com o marco 3, junto da torre pesada. Não está
+	# na lista da pesquisa. O buggy saiu (doc §82): o leve é a máquina do começo
+	"caca": {"titulo": "Caça", "tipo": "maquina", "texto": "paira e cruza nos dois dutos: a arma do queixo e os mísseis; esquenta pairando", "marco": 3},
 }
-const PROJETOS_ORDEM := ["geotermico", "digestor", "forja", "posto", "chassi", "motor", "dissipador", "encaixes", "sensores", "copia", "lanca_chamas", "arco", "morteiro", "antiaereo", "comando", "leve", "andador", "cerco"]
+const PROJETOS_ORDEM := ["geotermico", "digestor", "forja", "posto", "chassi", "motor", "dissipador", "encaixes", "sensores", "copia", "lanca_chamas", "arco", "morteiro", "antiaereo", "comando", "andador", "cerco"]
 
 # ---- o cilindro de montagem (doc §6.3): seis linhas de três níveis
 const LINHAS := ["chassi", "motor", "dissipador", "encaixes", "sensores", "copia"]
@@ -391,9 +395,39 @@ const LEVE_SENSOR := 2.0  # pilotando o leve, a bússola vê os ninhos ao dobro 
 
 # ---- as máquinas compradas (doc §71, a Etapa 4.1): a partida começa sem nenhuma. A pesquisa abre o projeto de cada
 # uma, e a carta Máquina da visão do drone a paga: o drone (com o guindaste) a constrói na vaga. Uma de cada.
-const MAQUINAS_ORDEM := ["leve", "andador", "cerco"]  # a ordem de compra (doc §68.4)
-const MAQUINA_CUSTO := {"leve": {"metal": 150, "bio": 20}, "andador": {"metal": 300, "bio": 40}, "cerco": {"metal": 450, "bio": 60}}
+const MAQUINAS_ORDEM := ["leve", "andador", "cerco"]  # a fila de compra dos mechas (doc §68.4)
+## Os veículos (doc §80): na linha deles, fora da fila (o caça com o marco 3; o buggy saiu na §82).
+const VEICULOS := ["caca"]
+const MAQUINAS := ["leve", "andador", "cerco", "caca"]  # todas, com uma vaga cada
+const MAQUINA_CUSTO := {"leve": {"metal": 150, "bio": 20}, "andador": {"metal": 300, "bio": 40}, "cerco": {"metal": 450, "bio": 60},
+	"caca": {"metal": 600, "bio": 80}}
 const MAQUINA_OBRA := 60.0  # s do drone soldando na vaga
+
+# ---- o caça C1 · Gavião (doc §79, §80): paira e cruza, com os rotores basculando. Pairando ele esquenta; fervendo,
+# desce até perto do chão e não sobe enquanto não esfriar. No ar, só quem voa morde. Escolhas para o usuário
+# confirmar jogando.
+const CACA_VIDA := 520.0
+const CACA_RAIO := 2.6  # como presa do enxame
+const CACA_PERTO := 3.8  # da rampa (atrás) o robô entra; a essa distância do meio a tela convida
+const CACA_VEL := 9.0  # m/s pairando, para qualquer lado
+const CACA_CRUZEIRO := 26.0  # m/s para a frente, com os rotores deitados (Shift, ou o analógico até o fim)
+const CACA_ACELERA := 7.0  # m/s²
+const CACA_SOBE := 5.0  # m/s subindo ou descendo
+const CACA_DECOLA := 7.0  # m acima do chão: a altura em que ele fica depois de decolar
+const CACA_ALTO_MAX := 35.0
+const CACA_FERVE_ALTO := 2.5  # fervendo, ele desce até aqui
+const CACA_GIRO := 1.8  # rad/s: o nariz vira para onde a câmera olha
+const CACA_AQUECE := 45.0  # s pairando até ferver
+const CACA_ESFRIA := 15.0  # s cruzando até esfriar de todo (pousado, a metade)
+const CACA_NO_AR := 2.0  # m: acima disso, o enxame do chão não morde
+const CACA_TORRE_GIRO := 3.2  # rad/s: o berço do canhão embaixo do nariz
+const CACA_CADENCIA := 6.0  # tiros por segundo da arma do queixo
+const CACA_CANHAO_DANO := 5.0  # cada granadinha; estoura em volta (o zumbidor tem 2,5)
+const CACA_CANHAO_AREA := 1.8
+const CACA_ALCANCE := 110.0
+const CACA_MISSEIS := 8  # quatro em cada casulo; o dano e o estouro são os dos foguetes do andador
+const CACA_MISSIL_ESPERA := 0.35  # s entre um míssil e o próximo
+const CACA_RECARGA := 8.0  # s para os dois casulos encherem, vazios (sem atirar, enchem um por vez)
 
 # ---- o hangar, a sucata e o conserto das máquinas (doc §66). Escolhas para o usuário confirmar jogando.
 const HANGAR_RAIO := 2.0  # m da vaga: a máquina parada ali está no hangar (o guindaste conserta e a munição enche)

@@ -37,174 +37,15 @@ import math
 import os
 import sys
 
-import bmesh
-import bpy
-from mathutils import Euler, Matrix, Vector
+sys.dont_write_bytecode = True  # sem __pycache__ em tools/
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pecas3d import *  # noqa: E402,F401,F403  (as peças de montar, os materiais, exportar e a prévia)
+from pecas3d import V, Peca, caixa, casca, cilindro, esfera, viga, mola, montar, exportar_glb, previa_folha  # noqa
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 MODO = argv[0]
 SAIDA = os.path.abspath(argv[1])
 TIPO = argv[2] if len(argv) > 2 else "andador"
-
-for ob in list(bpy.data.objects):
-    bpy.data.objects.remove(ob)
-for me in list(bpy.data.meshes):
-    bpy.data.meshes.remove(me)
-col = bpy.context.scene.collection
-R = math.radians
-
-# Godot (x, y, z) -> Blender (x, -z, y)
-G2B = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
-MATS = ["casco", "escuro", "laranja", "metal", "listras", "luz_azul", "luz_fogo", "dentro", "borracha", "luz_potencia"]
-CASCO, ESCURO, LARANJA, METAL, LISTRAS, AZUL, FOGO, DENTRO, BORRACHA, POTENCIA = range(10)
-CORES = {
-    "casco": ((0.8, 0.79, 0.75), 0.35, 0.55, 0.0),
-    "escuro": ((0.2, 0.2, 0.21), 0.6, 0.45, 0.0),
-    "laranja": ((0.92, 0.45, 0.14), 0.25, 0.5, 0.0),
-    "metal": ((0.4, 0.4, 0.42), 0.85, 0.3, 0.0),
-    "listras": ((0.95, 0.6, 0.1), 0.2, 0.55, 0.0),
-    "luz_azul": ((0.35, 0.8, 1.0), 0.0, 0.4, 4.0),
-    "luz_fogo": ((1.0, 0.45, 0.15), 0.0, 0.4, 4.0),
-    "dentro": ((0.04, 0.05, 0.06), 0.2, 0.9, 0.0),
-    "borracha": ((0.08, 0.08, 0.08), 0.0, 0.95, 0.0),
-    "luz_potencia": ((1.0, 0.55, 0.15), 0.0, 0.4, 2.0),
-}
-
-UP = Vector((0, 1, 0))
-
-
-def V(x, y, z):
-    return Vector((x, y, z))
-
-
-# ---------------------------------------------------------------- as peças (cada uma, uma malha com o pivô)
-class Peca:
-    def __init__(self, nome, pivo, pai=None):
-        self.nome = nome
-        self.pivo = Vector(pivo)
-        self.pai = pai
-        self.bm = bmesh.new()
-
-    def anexar(self, t):
-        me = bpy.data.meshes.new("tmp")
-        t.to_mesh(me)
-        t.free()
-        self.bm.from_mesh(me)
-        bpy.data.meshes.remove(me)
-
-    def mover(self, d):
-        """Leva a peça inteira (a malha e o pivô) por `d`."""
-        bmesh.ops.translate(self.bm, vec=Vector(d), verts=self.bm.verts)
-        self.pivo = self.pivo + Vector(d)
-
-
-def _mat(t, mat, liso=False):
-    for f in t.faces:
-        f.material_index = mat
-        f.smooth = liso
-
-
-def _chanfro(t, k, segs=2, angulo=35):
-    if k <= 0.0:
-        return
-    t.normal_update()
-    arestas = [e for e in t.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > R(angulo)]
-    if arestas:
-        bmesh.ops.bevel(t, geom=arestas, offset=k, offset_type="OFFSET", segments=segs, profile=0.5, affect="EDGES",
-                        clamp_overlap=True)
-
-
-def _paineis(t, borda, area_min, fundo=0.012):
-    """Os painéis rebaixados: cada face grande ganha uma moldura e o meio afunda um pouco."""
-    t.normal_update()
-    fs = [f for f in t.faces if f.calc_area() > area_min]
-    if fs:
-        bmesh.ops.inset_individual(t, faces=fs, thickness=borda, depth=-fundo, use_even_offset=True)
-
-
-def _por(t, M):
-    bmesh.ops.transform(t, matrix=M, verts=t.verts)
-
-
-def caixa(p, centro, tam, mat, k=0.03, giro=(0, 0, 0), painel=0.0, area=None):
-    t = bmesh.new()
-    bmesh.ops.create_cube(t, size=1.0)
-    bmesh.ops.scale(t, vec=Vector(tam), verts=t.verts)
-    _mat(t, mat)
-    _chanfro(t, min(k, min(tam) * 0.45))
-    if painel > 0.0:
-        _paineis(t, painel, area if area else (painel * 5.0) ** 2)
-    _por(t, Matrix.Translation(Vector(centro)) @ Euler(giro, "XYZ").to_matrix().to_4x4())
-    p.anexar(t)
-
-
-def casca(p, pontos, mat, k=0.03, painel=0.0, area=None):
-    """O casco convexo dos pontos, com as faces planas juntadas, o chanfro e os painéis."""
-    t = bmesh.new()
-    vs = [t.verts.new(Vector(q)) for q in pontos]
-    r = bmesh.ops.convex_hull(t, input=vs, use_existing_faces=False)
-    sobra = [g for g in r["geom_interior"] + r["geom_unused"] if isinstance(g, bmesh.types.BMVert)]
-    if sobra:
-        bmesh.ops.delete(t, geom=sobra, context="VERTS")
-    bmesh.ops.dissolve_limit(t, angle_limit=R(2), verts=list(t.verts), edges=list(t.edges))
-    _mat(t, mat)
-    _chanfro(t, k)
-    if painel > 0.0:
-        _paineis(t, painel, area if area else (painel * 5.0) ** 2)
-    p.anexar(t)
-
-
-def cilindro(p, a, b, r, mat, n=20, k=0.0, r2=None, liso=True):
-    a = Vector(a)
-    b = Vector(b)
-    d = b - a
-    t = bmesh.new()
-    bmesh.ops.create_cone(t, cap_ends=True, cap_tris=False, segments=n, radius1=r, radius2=r if r2 is None else r2,
-                          depth=d.length)
-    _mat(t, mat, liso)
-    t.normal_update()
-    for f in t.faces:
-        if abs(f.normal.z) > 0.95:
-            f.smooth = False
-    _chanfro(t, k, 2, 50)
-    rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
-    _por(t, Matrix.Translation((a + b) * 0.5) @ rot)
-    p.anexar(t)
-
-
-def esfera(p, c, r, mat, n=16):
-    t = bmesh.new()
-    bmesh.ops.create_uvsphere(t, u_segments=n, v_segments=max(6, n // 2), radius=r)
-    _mat(t, mat, True)
-    _por(t, Matrix.Translation(Vector(c)))
-    p.anexar(t)
-
-
-def viga(p, a, b, s0, s1, mat, lado, k=0.03, painel=0.0):
-    """Uma viga de `a` a `b` que afina de `s0` para `s1` (largura no eixo `lado`, altura no outro)."""
-    a = Vector(a)
-    b = Vector(b)
-    d = (b - a).normalized()
-    l = Vector(lado)
-    l = (l - d * l.dot(d)).normalized()
-    n = d.cross(l).normalized()
-    pts = []
-    for q, (w, h) in ((a, s0), (b, s1)):
-        for su in (-1, 1):
-            for sv in (-1, 1):
-                pts.append(q + l * su * w * 0.5 + n * sv * h * 0.5)
-    casca(p, pts, mat, k, painel)
-
-
-def mola(p, a, b, r, voltas, mat):
-    """O amortecedor: a haste e as voltas da mola (anéis finos)."""
-    a = Vector(a)
-    b = Vector(b)
-    cilindro(p, a, b, r * 0.35, METAL, 10)
-    for i in range(voltas):
-        c = a.lerp(b, (i + 0.5) / voltas)
-        d = (b - a).normalized() * 0.012
-        cilindro(p, c - d, c + d, r, ESCURO, 14)
 
 
 # ---------------------------------------------------------------- as medidas de cada tipo
@@ -888,43 +729,6 @@ def fazer_pe_leve(pp, sx, zq, ang):
 
 
 # ---------------------------------------------------------------- montar e exportar
-_mats = {}
-
-
-def material(nome):
-    if nome in _mats:
-        return _mats[nome]
-    m = bpy.data.materials.new(nome)
-    m.use_nodes = True
-    p = m.node_tree.nodes["Principled BSDF"]
-    cor, metal, aspero, luz = CORES[nome]
-    p.inputs["Base Color"].default_value = (*[c ** 2.2 for c in cor], 1)
-    p.inputs["Metallic"].default_value = metal
-    p.inputs["Roughness"].default_value = aspero
-    if luz > 0:
-        p.inputs["Emission Color"].default_value = (*cor, 1)
-        p.inputs["Emission Strength"].default_value = luz
-    _mats[nome] = m
-    return m
-
-
-def objeto(pc):
-    me = bpy.data.meshes.new(pc.nome)
-    bm = pc.bm
-    M = G2B.to_4x4() @ Matrix.Translation(-pc.pivo)
-    bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
-    bm.normal_update()
-    vivas = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > R(50)]
-    bmesh.ops.split_edges(bm, edges=vivas)
-    bm.to_mesh(me)
-    bm.free()
-    for nm in MATS:
-        me.materials.append(material(nm))
-    ob = bpy.data.objects.new(pc.nome, me)
-    col.objects.link(ob)
-    return ob
-
-
 def construir():
     pecas = []
     casco = Peca("Casco", V(0, HULL_Y, 0))
@@ -985,31 +789,11 @@ def construir():
         p = Peca("Pe_" + nome, A, k)
         (fazer_pe_leve if leve else fazer_pe)(p, sx, zq, ang)
         pecas += [q, c, k, p]
-    obs = {}
-    for pc in pecas:
-        obs[pc.nome] = objeto(pc)
-    for pc in pecas:
-        ob = obs[pc.nome]
-        if pc.pai is None:
-            ob.location = G2B @ pc.pivo
-        else:
-            ob.parent = obs[pc.pai.nome]
-            ob.location = G2B @ (pc.pivo - pc.pai.pivo)
-    return obs
+    return montar(pecas)
 
 
 def exportar():
-    os.makedirs(SAIDA, exist_ok=True)
-    obs = construir()
-    bpy.ops.object.select_all(action="DESELECT")
-    for ob in obs.values():
-        ob.select_set(True)
-    bpy.context.view_layer.objects.active = obs["Casco"]
-    caminho = os.path.join(SAIDA, TIPO + ".glb")
-    bpy.ops.export_scene.gltf(filepath=caminho, export_format="GLB", use_selection=True, export_apply=True,
-                              export_yup=True, export_image_format="NONE")
-    tris = sum(len(ob.data.polygons) for ob in obs.values())
-    print("ok %s (%d peças, %d faces)" % (caminho, len(obs), tris))
+    exportar_glb(construir(), os.path.join(SAIDA, TIPO + ".glb"))
 
 
 if MODO == "exportar":
@@ -1017,91 +801,15 @@ if MODO == "exportar":
 
 
 def previa():
-    """Quatro vistas do andador (EEVEE) com o robô do jogador ao lado, numa folha só: para ver a forma antes do jogo."""
-    import numpy as np
-    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    scene = bpy.context.scene
-    obs = construir()
-    bpy.ops.import_scene.gltf(filepath=os.path.join(raiz, "assets/vale/robo_v2.glb"))
-    for o in bpy.context.selected_objects:
-        if any(k in o.name for k in ("chama", "brasa")):
-            o.hide_render = True
-        if o.parent is None:
-            o.location = G2B @ V(3.4, 0, -0.6)
-    chao = bpy.data.objects.new("chao", bpy.data.meshes.new("chao"))
-    bm = bmesh.new()
-    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=60.0)
-    bm.to_mesh(chao.data)
-    bm.free()
-    mc = bpy.data.materials.new("chao")
-    mc.use_nodes = True
-    mc.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.21, 0.13, 0.09, 1)
-    mc.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
-    chao.data.materials.append(mc)
-    col.objects.link(chao)
-
-    def luz(nome, tipo, loc, alvo, energia, tam=1.0, cor=(1, 1, 1)):
-        d = bpy.data.lights.new(nome, tipo)
-        d.energy = energia
-        d.color = cor
-        if tipo == "AREA":
-            d.size = tam
-        o = bpy.data.objects.new(nome, d)
-        o.location = loc
-        o.rotation_euler = (Vector(alvo) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
-        col.objects.link(o)
-
-    luz("sol", "SUN", (-6, 4, 9), (0, 0, 0), 3.5, cor=(1.0, 0.9, 0.78))
-    luz("preenche", "AREA", (8, 8, 4), (0, 0, 1), 1800, 10.0, (0.7, 0.8, 1.0))
-    luz("recorte", "AREA", (0, -9, 6), (0, 0, 1), 3500, 8.0, (1.0, 0.75, 0.5))
-    world = bpy.data.worlds.new("ceu")
-    scene.world = world
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.35, 0.28, 0.24, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
-    PW, PH = 960, 720
-    scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x = PW
-    scene.render.resolution_y = PH
-    try:
-        scene.view_settings.view_transform = "AgX"
-        scene.view_settings.look = "AgX - Medium High Contrast"
-        scene.eevee.taa_render_samples = 32
-    except Exception as ex:
-        print("eevee", ex)
-    cam_d = bpy.data.cameras.new("cam")
-    cam = bpy.data.objects.new("cam", cam_d)
-    col.objects.link(cam)
-    scene.camera = cam
-    tmp = SAIDA + "_vistas"
-    os.makedirs(tmp, exist_ok=True)
+    """Quatro vistas da máquina (EEVEE) com o robô do jogador ao lado, numa folha só: para ver a forma antes do jogo."""
+    construir()
     vistas = [("frente", V(-6.5, 3.2, -9.0), V(0.4, 1.5, 0), 40),
               ("costas", V(6.0, 3.6, 8.5), V(0, 1.4, 0), 40),
               ("lado", V(-11.5, 1.6, 0.4), V(0, 1.6, 0), 40),
               ("perto", V(-2.6, 3.4, -4.2), V(0, 2.4, -0.6), 30)]
     if TIPO == "leve":
         vistas[3] = ("perto", V(-2.3, 2.2, -3.4), V(0, 1.2, -0.6), 32)
-    linhas = []
-    for nome, de, para, lente in vistas:
-        cam.location = G2B @ de
-        cam.rotation_euler = (G2B @ (para - de)).to_track_quat("-Z", "Y").to_euler()
-        cam_d.lens = lente
-        caminho = os.path.join(tmp, nome + ".png")
-        scene.render.filepath = caminho
-        bpy.ops.render.render(write_still=True)
-        img = bpy.data.images.load(caminho)
-        px = np.array(img.pixels[:], dtype=np.float32).reshape(PH, PW, 4)
-        linhas.append(px)
-    folha = np.zeros((PH * 2, PW * 2, 4), dtype=np.float32)
-    for i, px in enumerate(linhas):
-        r, c = 1 - i // 2, i % 2  # as linhas da imagem do Blender começam embaixo
-        folha[r * PH:(r + 1) * PH, c * PW:(c + 1) * PW] = px
-    out = bpy.data.images.new("folha", PW * 2, PH * 2, alpha=True)
-    out.pixels = folha.ravel()
-    out.filepath_raw = SAIDA
-    out.file_format = "PNG"
-    out.save()
-    print("FOLHA", SAIDA)
+    previa_folha(SAIDA, vistas)
 
 
 if MODO == "previa":

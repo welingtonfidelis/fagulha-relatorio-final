@@ -373,7 +373,11 @@ func _subir_degrau(delta: float) -> void:
 	# uma ladeira não é degrau: correndo depressa morro acima (logo depois de pousar do voo) cada quadro
 	# contava como um degrau, o desconto do desenho acumulava e o robô afundava no chão por uns segundos,
 	# subindo devagar depois (visto pelo usuário em 2026-11-18). Degrau é só o que barra de frente.
-	if bate.get_normal().y > 0.45:
+	# Só vale para o terreno: numa beira baixa (de uns 11 a 19 cm) de uma pedra ou de um prédio, a ponta redonda da
+	# cápsula encosta em diagonal, a normal sai entre 0,45 e 0,69 (íngreme para andar, "ladeira" para o degrau) e o
+	# robô ficava barrado diante de uma pedra quase rente ao chão (visto pelo usuário no alagado, 2026-12-06).
+	var obst := bate.get_collider()
+	if bate.get_normal().y > 0.45 and (obst == null or obst.is_class("Terrain3D")):
 		return
 	if test_move(t0, Vector3(0, Ajustes.DEGRAU, 0)):
 		return

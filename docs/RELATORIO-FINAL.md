@@ -99,6 +99,10 @@ pede resposta está na §24.
 76. O passo 5.4: o estágio 3 na partida
 77. O plano antes da história
 78. O passo 5.5: o estágio 4
+79. O 5.6: o caça C1 e o buggy S1 em 3D
+80. O 5.6: o buggy e o caça na partida
+81. O objeto invisível e o último inseto
+82. Sem o buggy, o leve no começo e o caça refeito
 
 ---
 
@@ -3581,6 +3585,34 @@ Jogando a build da §51 de novo, ele pediu:
     hoje. O desenho do estouro (`EfeitosTiro.estouro`) já segue o raio do dano: o clarão, a bola de fogo, o anel
     de choque, a fumaça e a marca de queimado crescem juntos. O tanto fica para acertar jogando. Uma ideia para
     começar: ×1,5.
+- **O robô sem voo, no desenho mais maduro** (anotado em 2026-12-06, depois da §79, a pedido): "com as maquinas
+  mecha e voador, o robo voar perde sentido e deixaria as maquinas quase desnecessárias pra locomoção".
+  - Hoje o robô voa a 18 m/s com os propulsores (o X), com o calor cheio em uns 3 min de voo reto (§6.1).
+  - As máquinas são mais lentas: o leve anda a 8 m/s (13 na potência máxima, §69), o andador e o cerco bem menos,
+    e o caça cruza a uns 25 m/s (§78.6). Voando, o robô chega a quase todo lugar antes das máquinas de chão.
+  - Entra quando formos retrabalhar o desenho dos robôs para ficar mais maduro (o item H9 do plano). Um caminho: o
+    robô perde o voo, ou fica só com um voo curto (o pulo com os propulsores, um planar). Assim o caça é o jeito de
+    voar, e as máquinas, o de ir longe.
+  - A conferir junto, o que hoje depende do voo do robô:
+    - o zumbidor, que caça quem voa;
+    - chegar aos lugares de estudo nas serras;
+    - passar por cima dos muros.
+- **Um prédio para as máquinas** (anotado junto, a pedido): "nao gostei dos hangares soltos pras maquinas, quero
+  uma construção nova dedicada a elas".
+  - Hoje cada máquina tem a sua vaga solta: as duas com o guindaste no costado do módulo e a do leve ao norte
+    (§66, §68 e §71). O caça e o buggy (§79) pediriam mais duas.
+  - O pedido é uma construção nova, só delas, que o drone constrói como os outros prédios. Ela guarda as máquinas,
+    monta as compradas, conserta e rearma. É o que a §7 chamava de hangar.
+  - Como é forma nova, vale a regra da §55: uma folha 2D com 3 caminhos antes do 3D.
+  - Depois, o buggy e o caça são construídos nele: "depois quero a construção desses veiculos e caça atraves do novo
+    predio" (2026-12-06, junto com a escolha do desbloqueio, §80).
+- **O menu de construção** (anotado junto, a pedido): "o menu de construcoes e selecao do modo construção nao esta
+  bom, apenas itens em baixo nao está intuitivo".
+  - Hoje, na visão do drone, o que se constrói é uma fileira de 21 cartas embaixo da tela, com os títulos dos grupos
+    em cima delas e uma tecla por carta.
+  - Entra quando formos trabalhar nos menus (o bloco G do plano). Só reagrupar as cartas (a G6 como estava) não
+    basta: a tela de construção muda de forma.
+  - Antes de mexer, um rascunho da tela com 3 caminhos, para ele escolher.
 - O que já estava: o hangar, a sucata e o conserto do andador, o som do motor dele e a colisão das patas (§50.5).
   Feitos na §66.
 
@@ -4945,7 +4977,7 @@ Ele mandou "commit e push. segue pra proxima etapa". A §71 foi no commit 19b497
 | 5.3 | **Os rascunhos 2D do estágio 3:** o escavador, o bombardeiro e a matriz, com três caminhos cada (a regra da §55). **Rascunhos na §74; ele escolheu G1, B1 e M1, e o 3D está na §75.** | Ele escolhe os três corpos |
 | 5.4 | **O estágio 3 na partida:** o marco 2, as três espécies, o túnel com aviso, o sensor sísmico e a torre antiaérea. **Feito na §76.** | A horda do estágio 3 pede respostas novas |
 | 5.5 | **O estágio 4:** o marco 3, as elites mais comuns, o teto e a torre pesada. **Feito na §78.** | O meio da partida tem fim |
-| 5.6 | **As outras armaduras:** o caça (voo, estágio 4) e o buggy de seis rodas guardado na §65, com rascunho 2D antes. **A folha do caça está na §78.6; ele escolhe o caça e o buggy.** | Cada armadura tem um papel que as outras não têm |
+| 5.6 | **As outras armaduras:** o caça (voo, estágio 4) e o buggy de seis rodas guardado na §65, com rascunho 2D antes. **A folha do caça está na §78.6. Ele escolheu o caça C1 e o buggy S1; o 3D está na §79.** | Cada armadura tem um papel que as outras não têm |
 
 O colosso, o estágio 5 e as sondas antigas ficam na Etapa 6, como na §22.
 
@@ -5561,9 +5593,10 @@ antiaérea e mísseis), de lado e de cima, com o robô de 1,2 m para a escala.
     bando de couraçados; se precisar, o dano (14) sobe;
   - se a torre pesada é forte demais contra o bando parado no arco de espera (no teste, 11 por estouro);
   - se o giro lento deixa o flanco dela fraco como deve.
-- **O jogo instalado no PC** (`~/Games`) é o de antes: a build nova só foi à pasta de teste (§78.10).
-- **Sem commit.**
-- **O 5.6:** ele escolhe o caça (C1, C2 ou C3) e o buggy (S1, S2 ou S3); depois vêm o 3D e a partida.
+- **O jogo instalado no PC** (`~/Games`) era o de antes: a build nova só foi à pasta de teste (§78.10). Depois ele
+  pediu a troca, feita na §79.5.
+- **O commit:** `220cec9`, com push (§79).
+- **O 5.6:** ele escolheu o caça C1 e o buggy S1. O 3D está na §79; a partida vem depois.
 
 ### 78.10 No PC
 
@@ -5572,6 +5605,457 @@ Ele ligou o PC "pra voce rodar testes quando precisar" e liberou fechar e reabri
 - **O jogo ficou aberto** pela Steam, para o PC não dormir.
 - **A .so do Linux foi refeita no PC,** com o C++ do 5.4 e do 5.5 (md5 `f5fbfe57…`). Ela tem as consultas novas.
 - **A build de teste** foi para uma pasta à parte, `~/Builds/relatorio-final/teste/`. O jogo instalado em `~/Games`
-  não mudou.
+  não mudou aqui; a troca veio depois, a pedido dele (§79.5).
 - **As baterias lá:** ESTAGIO4, ESTAGIO3 e JOGO OK, com os mesmos números do Mac. O ESTAGIO4 falhou da primeira vez,
   no teste dos couraçados (o da §78.7, que mudou).
+
+## 79. O 5.6: o caça C1 e o buggy S1 em 3D (2026-12-06)
+
+A resposta à folha da §78.6: "1- c1, s1 / 2- commit e push. / pode atualizar a versao do pc".
+
+- **O commit** do 5.5 e do plano (`220cec9`) foi com push.
+- **O jogo do PC** foi trocado pela build nova (§79.5).
+- **O caça C1 · Gavião e o buggy S1 · seis por seis** foram para o 3D, como nas folhas (§78.6 e §65).
+
+### 79.1 A ferramenta
+
+- **As peças comuns** saíram do `tools/andador.py` para o `tools/pecas3d.py`: a caixa, a casca convexa, o cilindro,
+  a viga, a mola, os materiais por nome, montar a hierarquia, exportar o .glb e tirar a prévia. O andador usa as
+  mesmas de antes.
+  - **A conferência:** o andador, o cerco e o leve saíram com a mesma geometria de antes (os mesmos triângulos, pivôs
+    e materiais em cada peça). O exportador do Blender não grava os mesmos bytes duas vezes, então a comparação foi
+    pela geometria, não pelo arquivo.
+- **Peças novas:**
+  - `torno`, o sólido de revolução, para os dutos, os pneus e o volante;
+  - `pose`, que gira uma peça a partir do descanso, para as poses da prévia.
+- **O arquivo novo** é o `tools/veiculos.py`:
+  - `blender -b --factory-startup -P tools/veiculos.py -- exportar assets/armaduras caca|buggy`
+  - `blender -b --factory-startup -P tools/veiculos.py -- previa <png> caca|buggy`
+- **Como as outras máquinas:** uma malha por peça, com a origem no pivô dela e na hierarquia em que o jogo vai mexer.
+  A origem da cena é o chão embaixo do meio da máquina, e a frente é -Z.
+
+### 79.2 O caça C1 · Gavião (`assets/armaduras/caca.glb`)
+
+Tem 4,1 m de comprimento, 6,1 m de largura de duto a duto e 2,2 m de altura até a ponta da deriva. Pousado, a
+barriga fica a 0,65 m do chão, e cada duto tem 1,48 m de diâmetro. São 14 peças e 11.257 faces.
+
+- **A fuselagem:**
+  - quatro gomos de chapa com as juntas escuras afundadas entre eles e a faixa laranja dos lados;
+  - o visor de vidro escuro que dá a volta por cima do nariz e desce para trás, como a fenda da folha, com a luz
+    azul dentro e a moldura laranja atrás;
+  - a luz azul na ponta do nariz, a de fogo na cauda e as frestas de ar.
+- **Os rotores** (`Rotor_E`, `Rotor_D`):
+  - o duto com a faixa laranja, a faixa escura e a boca arredondada em cima;
+  - o motor no meio, com quatro braços, e o pino que entra na casa da ponta da asa;
+  - a luz da ponta, de fogo à esquerda e azul à direita;
+  - ele bascula em volta do eixo da asa: em pé para pairar, deitado para a frente para cruzar;
+  - as cinco pás e o cubo laranja (`Helice_E`, `Helice_D`) giram no eixo do duto.
+- **O canhão antiaéreo duplo no queixo:**
+  - o berço (`Torre`) gira embaixo do nariz;
+  - a bola com o mantelete e a mira (`Canhao`) sobe e desce;
+  - cada cano (`Canos_E`, `Canos_D`) recua sozinho, para o tiro alternado.
+- **Os casulos de mísseis:** um em cada pilone embaixo da asa, com quatro tubos e as pontas laranja à mostra (oito
+  mísseis).
+- **A caixa do motor nas costas:**
+  - as aletas de metal em cima;
+  - embaixo delas, a luz da potência (`luz_potencia`). É o calor: o jogo pode acendê-la quando o motor esquenta
+    pairando.
+- **A rampa** (`Porta`):
+  - é a chapa embaixo da traseira, com a dobradiça na frente;
+  - aberta (uns 60°), a ponta encosta a 4 cm do chão;
+  - tem os degraus de metal por dentro, a ponta de listras, a moldura de listras na barriga e o escuro de dentro.
+- **As quatro pernas de pouso** (`Perna_FE`, `FD`, `TE`, `TD`): giram para trás para recolher no voo.
+- **Escolhas minhas, para ele ver:**
+  - as pernas de trás ficaram 0,35 m mais à frente que na folha, para a rampa caber atrás delas;
+  - a caixa escura nas costas, que na folha de cima parecia a rampa, virou a caixa do motor (a rampa é embaixo);
+  - o pivô do casco é o eixo dos rotores (1,47 m do chão): é em volta dele que o caça inclina no voo.
+
+### 79.3 O buggy S1 · seis por seis (`assets/armaduras/buggy.glb`)
+
+Tem 3,4 m de comprimento com o para-choque, 1,9 m de largura e 2,2 m de altura até a torreta. São 16 peças e
+22.474 faces, a maior parte nos gomos dos pneus.
+
+- **A banheira aberta:**
+  - o fundo escuro, o capô e o deque de trás;
+  - o poço do robô, com o banco de encosto laranja, o painel com a telinha azul e o volante;
+  - o robô fica à mostra, sentado com o quadril a 0,98 m, como na folha.
+- **As seis rodas** (`Roda_XX`, com XX de FE a TD), de 0,38 m de raio:
+  - duas fileiras de gomos desencontrados;
+  - o aro de metal com cinco raios, o miolo escuro, o cubo laranja e as porcas;
+  - cada uma no braço dela (`Braco_XX`), puxado para trás, com a mola laranja até a banheira. O braço sobe e desce
+    no pino, e a roda gira no eixo.
+- **A gaiola** de tubo, com a diagonal de trás e a chapa da torreta presa nos trilhos de cima.
+- **A torreta** (`Torre`):
+  - gira a volta toda;
+  - a metralhadora leve (`Arma_D`, com o cano em `Canos_D`, como no leve) sobe e desce no garfo;
+  - tem a luz azul atrás.
+- **O motor atrás,** com as aletas, as nervuras e os dois escapes.
+- **Na frente,** o para-choque de tubo com as listras, a faixa laranja e os faróis azuis; atrás, as luzes de fogo e o
+  gancho.
+- **Escolha minha:** a mola é do braço e gira com ele. Num curso curto, o topo dela anda uns centímetros. Se aparecer
+  no jogo, ela vira uma peça à parte.
+
+### 79.4 As prévias
+
+`tools/capturas/caca_previa.png` e `tools/capturas/buggy_previa.png`: quatro vistas cada (EEVEE), com o robô do
+jogador ao lado para a escala.
+
+- **O caça:**
+  - de frente, com o canhão virado;
+  - por trás, com a rampa aberta;
+  - de lado;
+  - voando, com os rotores deitados, as pernas recolhidas e o canhão erguido.
+- **O buggy:**
+  - de frente e por trás, com a torreta virada;
+  - de lado;
+  - de perto, no poço e na torreta.
+- **Na Godot:** os dois .glb foram importados, e as peças chegam com os nomes, a hierarquia e os materiais por nome.
+
+### 79.5 No PC
+
+- **O save** foi copiado antes para `~/Builds/relatorio-final/save-20261206-070954`.
+- **A troca:**
+  - o jogo foi fechado (o processo de `~/Games`);
+  - a build nova (o 5.5, com a .so refeita lá na §78.10) foi copiada para `~/Games/RelatorioFinal`. O executável tem o
+    md5 `ac0d60d2…` e a .so, `f5fbfe57…`;
+  - o jogo foi reaberto pela Steam e ficou aberto.
+- **O caça e o buggy** ainda não estão no jogo: só os modelos, aqui no Mac.
+
+### 79.6 Falta
+
+- **Ele ver as prévias.** Se aprovar, os dois vão para a partida:
+  - **o buggy:** dirigir derrapando como um tanque (pode girar no lugar), as molas acompanhando o chão e a torreta
+    mirando sozinha enquanto o robô dirige;
+  - **o caça:** pairar e cruzar (os rotores basculando), o calor ao pairar, o canhão antiaéreo, os mísseis, a rampa
+    e o pouso;
+  - **os dois:** comprados como as outras máquinas (§71), com vagas como as delas até o prédio das máquinas
+    (o pedido da §53.4, item K6 do plano).
+- **Os pontos que ele mandou depois:** o robô sem voo no desenho mais maduro, o prédio das máquinas e o menu de
+  construção. Estão na §53.4 e no plano (H9, K6 e G6).
+- **Sem commit.**
+
+## 80. O 5.6: o buggy e o caça na partida (2026-12-06)
+
+A resposta à pergunta de como os dois seriam desbloqueados: "opcao 1. mas depois quero a construção desses veiculos
+e caça atraves do novo predio".
+
+- **A opção 1:** cada um na linha dele, fora da fila dos mechas (leve → andador → cerco), que não mudou.
+- **O prédio novo** (o K6 do plano, §53.4) fica para depois. Até lá, os dois são comprados pela carta Máquina do
+  drone e montados em vagas como as das outras máquinas.
+
+### 80.1 O desbloqueio e a compra
+
+- **O buggy:** desde o começo, sem pesquisa. Custa 100 de metal e 10 de biomassa, o mais barato.
+- **O caça:** chega com o marco 3, junto da torre pesada (o texto do marco diz "a torre pesada e o caça"). Custa 600 de
+  metal e 80 de biomassa, o mais caro. Antes do marco, a carta diz "chega com o marco 3 (na antena)".
+- **Os dois não entram na lista da pesquisa** (como a torre pesada): não gastam crédito.
+- **A carta Máquina** agora mostra uma linha por vez: a próxima da fila dos mechas, o buggy e o caça (os que ainda
+  não foram comprados). R no teclado, △ no controle, troca a linha. Ela começa na primeira com o projeto aberto: no
+  começo da partida, o buggy. A linha fechada mostra o cadeado, como as outras cartas.
+  - O título da dica diz qual é e quantas há: "Máquina · Buggy (2 de 3 · R troca)".
+- **A obra** é a mesma (§71): o drone e o guindaste montam em uns 60 s, uma máquina por vez.
+
+### 80.2 As vagas
+
+- **O buggy:** a noroeste do módulo, de frente para o oeste (sai direto para fora). A beira por onde o robô sobe fica
+  virada para o sul.
+- **O caça:** a nordeste, de frente para o norte, com a rampa virada para o sul. A placa dele é maior (7,6 × 6,4 m):
+  ele tem 6,1 m de duto a duto.
+- **Cada vaga** tem o guindaste no costado do módulo, como as outras três (§66). São cinco agora.
+- O chão das duas fica fechado para as obras e os coletores.
+
+### 80.3 O buggy
+
+- **Entrar:** ele não tem porta. O robô vai até a beira esquerda da banheira, pula para dentro e senta no banco,
+  à mostra, na pose de cadeira (a mesma de sentar nos móveis). O enxame passa a vir no buggy, como nas outras.
+- **Dirigir:** o analógico esquerdo / WASD, como um tanque, a 14 m/s (o robô corre a 7,5; o leve no máximo, a 13).
+  - de ré, 6 m/s;
+  - ele derrapa e gira no lugar (2,4 rad/s parado; depressa, vira um pouco menos).
+- **As rodas e as molas:** cada roda acha o chão embaixo dela.
+  - o casco acompanha a média das seis (a altura, o nariz e o lado);
+  - cada braço sobe ou desce até a roda encostar no chão;
+  - as rodas giram pelo caminho do lado delas (virando, um lado anda mais que o outro);
+  - depressa, as rodas de trás levantam poeira.
+- **A torreta:** sem o R2, ela escolhe sozinha o inseto mais perto até 40 m, segue ele e atira quando o cano chega
+  nele. Segurando o R2, ela vai para a mira, como no leve. A metralhadora leve atira 8 balas por segundo.
+- **Atropelar:** acima de 6 m/s, o que está na frente da banheira leva 10 de dano (o corredor tem 8) e o resto é
+  jogado para o lado.
+- **Sem pancada:** ela é das máquinas de patas.
+- **A vida:** 260 (o leve tem 350).
+- **Sair:** △ / E; o robô levanta do banco e desce pela esquerda.
+
+### 80.4 O caça
+
+- **Entrar:** pela rampa de trás. Ela desce até o chão, o robô sobe por ela e some lá dentro, e ela fecha.
+- **Decolar e pousar:**
+  - um toque no X / espaço decola até 7 m acima do chão. O motor leva uns 0,7 s para pegar depois que o robô entra:
+    tocando antes, ele decola quando o motor pegar;
+  - segurando o X, ele sobe direto (até 35 m); segurando o ○ / C, desce. Soltando, ele para ali (freia em 1,4 m).
+    Descendo perto do chão, pousa;
+  - a altura conta do chão embaixo dele: passando um morro, ele sobe junto; saindo dele, desce devagar.
+- **Andar:**
+  - pairando, o analógico esquerdo / WASD anda para qualquer lado, a 9 m/s;
+  - o nariz vira para onde a câmera olha;
+  - no cruzeiro (Shift, ou o analógico até o fim, andando para a frente), os rotores deitam e ele vai a 26 m/s.
+- **O calor:**
+  - pairando, ele esquenta: ferve em 45 s;
+  - cruzando, esfria em 15 s; pousado, na metade disso;
+  - a luz embaixo das aletas do motor acende com o calor e pulsa fervendo;
+  - fervendo, ele desce até 2,5 m e não sobe até esfriar pela metade. É o que impede de pairar parado em cima da
+    horda para sempre.
+- **No ar** (mais de 2 m do chão), os insetos do chão não o alcançam; o zumbidor, que caça quem voa, vem nele.
+- **As armas:**
+  - R2: o canhão antiaéreo duplo no queixo. Atira 6 granadinhas por segundo, um cano de cada vez (o cano recua). Cada
+    uma estoura em 1,8 m com 5 de dano, no primeiro inseto, no ar ou no chão. O berço gira embaixo do nariz (não vira
+    para trás) e o canhão desce bastante: ele atira de cima;
+  - R1 / G: os oito mísseis dos casulos embaixo das asas, um de cada lado por vez. O dano e o estouro são os dos
+    foguetes do andador; vazios, recarregam em 8 s, e sem atirar enchem um por vez.
+- **As peças mexem:** as pernas recolhem no ar, os rotores inclinam para onde ele anda, as hélices giram, e o casco
+  inclina andando e virando. Perto do chão, os rotores levantam poeira; pousando, uma onda de poeira.
+- **A vida:** 520.
+- **Sair:** △ / E pousado sai pela rampa. No ar, ele primeiro pousa sozinho e depois sai.
+- **Sem vida:** o robô é ejetado pela rampa, e o caça cai de onde estiver e vira sucata no chão, torto. O drone
+  conserta como as outras (§66).
+
+### 80.5 A tela
+
+- **O buggy:** a vida, a velocidade (laranja quando já atropela) e o que a torreta está fazendo ("procurando",
+  "atirando sozinha" ou "na mira").
+- **O caça:** a vida, o calor (laranja esquentando, vermelho piscando fervendo), os oito mísseis, a altura e o
+  cruzeiro. Os botões mudam pousado e no ar.
+
+### 80.6 Os testes (`--teste-veiculos`, novo)
+
+| O que | O número |
+|---|---|
+| Compra | a carta começa no buggy e troca para o caça (fechado antes do marco 3) e o leve; o buggy montado em 62 s |
+| Buggy correndo | 29,9 m em 3 s (14 m/s), as rodas no chão (0,000 m), os braços até 0,08 rad |
+| Buggy girando no lugar | 4,5 rad em 2 s, sem sair do lugar |
+| Torreta sozinha | virou 1,87 rad, 29 balas, 7 mortos; no R2, foi para trás (3,14 rad) |
+| Atropelos | 5 |
+| Caça decolando | um toque: 6,9 m (pedido 7), pernas recolhidas, no ar para o enxame |
+| Caça andando | pairando 9 m/s (rotor −0,30 rad), cruzando 26 m/s (rotor −1,45 rad) |
+| Caça no ar | a 3,2 m do chão, os corredores morderam 0; os zumbidores, 40 |
+| Canhão | 19 tiros, 13 mortos |
+| Mísseis | os 8 soltos, 13 mortos, recarregando |
+| Calor | fervendo, desceu a 2,5 m e não subiu; cruzando, esfriou |
+| △ no ar | pousou sozinho e saiu pela rampa (2,2 m atrás) |
+| Sem vida no ar | o robô ejetado e a sucata caiu no chão; tentar de novo devolve o caça inteiro à vaga |
+
+- **Os erros que o teste pegou e eu consertei:**
+  - o toque de decolar logo ao entrar se perdia: o motor ainda não tinha pegado. Agora o toque fica guardado e ele
+    decola quando o motor pega;
+  - segurando ○ para descer, ele passava do ponto e pousava (a altura pedida descia mais depressa que ele). Agora,
+    segurando, ele sobe ou desce direto e, soltando, freia ali;
+  - o caça começava com 12 mísseis (o número do andador), e não 8;
+  - o pouso só contava quando a altura chegava a zero, mas o △ no ar sai antes (a 3 cm).
+- **As outras baterias seguem passando:** andador, jogo e estágio 4.
+
+### 80.7 Falta
+
+- **Ele jogar os dois.** Os números são meus, para confirmar jogando: o buggy a 14 m/s e o atropelo a partir de 6 m/s;
+  o caça a 9 m/s pairando e 26 m/s cruzando, fervendo em 45 s, e os custos (100 + 10 e 600 + 80).
+- **O prédio das máquinas (K6 do plano):** quando chegar, a compra e a montagem do buggy e do caça passam para ele.
+- **As fotos** (`--foto-veiculos`) ainda não foram tiradas.
+- **Sem commit.**
+
+## 81. O objeto invisível e o último inseto (2026-12-06)
+
+Ele jogou no PC (alagado, estágio 1, ciclo 9) e mandou dois pontos: "tem um tipo de construção/modelo no jogo que faz
+o jogador bater mas nao ve nada" e "o ultimo dos insetos da horda nao chegou ate a base e precisei sair pra
+encontrar, e nao encontrei ainda. bug da ia dele?".
+
+### 81.1 Como achei
+
+- **Os prints:** tirados com o `gamescopectl screenshot` no PC, sem mexer no jogo.
+  - No segundo print, parado "em frente ao item invisível" no campo ao norte da base, havia só uma mancha preta
+    rente ao chão.
+- **O save dele no Mac:** o save do PC (`relatorio.save`, a calma do ciclo 8) carregado aqui. Uma sonda varreu a física
+  em volta do módulo (camadas 1, 2 e 8, sem o terreno) e outra pôs o robô para andar contra as pedras.
+
+### 81.2 O que era: as pedras do alagado
+
+- **A mancha preta era uma pedra.** As do alagado são quase pretas, achatadas e enterradas quase metade (`afunda`
+  0,4): de longe, na chuva, parecem uma sombra no chão.
+- **A colisão era uma coluna de 12 m.** Toda planta grande e toda pedra ganhava um cilindro de 1 m embaixo do chão
+  até 11 m acima dele, com o raio de `colide` (1,3 vez o raio da pedra inteira).
+  - Uma pedra de 0,4 m de alto barrava o robô a uns 30 cm da beira que se vê;
+  - pular ou voar por cima batia no ar, até 11 m;
+  - o degrau do robô não subia nela: a coluna não tinha em cima.
+- **O conserto (`flora.gd`):**
+  - a coluna vai só até 80% do alto do desenho (as pedras são redondas em cima), no mínimo 0,3 m;
+  - o raio não passa da largura da malha na altura do chão (`_largura_no_chao`). A pedra de (−8; 85) foi de 1,94 m
+    de raio e 11 m de alto para 1,28 m e 0,4 m;
+  - o chão fechado do enxame e da grade da base segue o raio de antes.
+- **E o degrau do robô (`armadura.gd`, `_subir_degrau`):**
+  - mesmo com a coluna baixa, o robô parou diante dela: do lado de onde vinha, a beira tinha só 10 cm;
+  - a ponta redonda da cápsula encosta numa beira de uns 11 a 19 cm em diagonal (normal entre 0,45 e 0,69): é
+    íngreme para andar, e o degrau a descartava como ladeira;
+  - a regra da ladeira agora vale só para o terreno (era o caso dela, §"correndo morro acima"); numa pedra ou num
+    prédio, a beira baixa é degrau;
+  - na sonda, o robô passou por cima das duas pedras do caminho dele.
+
+### 81.3 Achado no caminho: o corpo dos coletores
+
+- **O robô atravessava os coletores.** A caixa de física deles (`AnimatableBody3D`, §36) tinha o `sync_to_physics`
+  ligado. Com ele, o corpo só segue mudanças dele mesmo, não as do pai, e ficava parado onde o coletor nasceu (no
+  meio do módulo, dentro dele).
+- **O conserto (`coletor.gd`):** o `sync_to_physics` desligado. Na sonda, o corpo de cada coletor ficou a uns 10 cm
+  dele (um quadro de física atrás). Agora o robô esbarra neles, como a §36 pedia.
+
+### 81.4 O último inseto: o diagnóstico (sem conserto ainda)
+
+Só lendo o código (`enxame/src/enxame.cpp`, `partida.gd`), sem rodar a horda dele.
+
+- **O mais provável: o ataque oscila numa beira côncava.** Quem investe (INVESTE) mistura 70% da reta até o alvo
+  com 30% do campo, quando as 3 células da reta (6 m) estão livres; senão, só o campo (`enxame.cpp`, perto da linha
+  1828).
+  - Numa baía, num lago fechado (`paisagem.gd`) ou atrás de uma moita de flora, o campo manda dar a volta: o inseto
+    recua, a reta fica livre de novo, ele avança e para na água, sem fim, a uns 6 m da beira;
+  - não há nada que perceba um inseto parado;
+  - pega quem está fora da trilha seca da §62, que só liga ninho e módulo: os do arco de espera e os caçadores;
+  - é o mesmo sintoma do gelo, aberto na §53.4.
+- **Também pode ser: o caçador sem caminho até o alvo.** No alagado as jazidas viram ilhas, sem trilha. Sem
+  distância no campo da caça, o caçador vai reto e para na água. O alvo nunca cai, e o campo da caça não volta a ser
+  o da base.
+- **Raros:** um bolso que o campo não alcança (passando entre duas quinas na diagonal, ou pelo pulo de muro) e os
+  guardas que voltam para casa em linha reta na calma.
+- **Como a horda acabou:** aos 300 s (`Num.HORDA_MAX`) quem sobrou recua até o ninho e some. A horda termina em no
+  máximo uns 5:40 e conta como vencida. Foi o que ele viu: a calma voltou sem ele achar o inseto.
+- **A tela não ajuda:** nada aponta 1 ou 2 insetos. A contagem de bandos (`hud_jogo.gd`, `_contar_hordas`) só mostra
+  grupos de 3 ou mais, a até 320 m do robô.
+- **O conserto proposto:**
+  - na mistura, só seguir a reta quando ela e o campo concordam (o produto escalar > 0); se o campo manda voltar, só
+    o campo;
+  - o caçador sem distância no campo da caça usa o da base;
+  - com `restam()` até 5, a bússola marca os que faltam ("restam 1 · 140 m nordeste");
+  - uma rede de segurança: até 3 restando e nenhum avançando por 60 s, o recuo vem antes dos 300 s.
+  - Pede a `.so` do Linux refeita no PC e a do Mac.
+
+## 82. Sem o buggy, o leve no começo e o caça refeito (2026-12-06)
+
+Ele pediu: "remove o buggy, o mecha rapido vai ser o mais acessivel/inicial do jogo e fica mais alinhado com a ideia
+dos robos" e "Pelo seu teste no caça parece que a camera treme enquanto sobe, desce e voa pra frente". Depois mandou
+uma folha de desenho dele, "veículo voador de reconhecimento (leve)", e pediu: "redesenha o caça baseado nesse
+rascunho que enviei".
+
+### 82.1 O buggy saiu
+
+- **Saiu de tudo:**
+  - o projeto e os números dele (`num.gd`);
+  - a vaga a noroeste do módulo e o guindaste dela (`base.gd`, `hangar.gd`). O hangar volta a ter 4 vagas;
+  - a tela dele, a pilotagem (dirigir sentado, a torreta sozinha, o atropelo), a parte dele no `--teste-veiculos`
+    e as fotos;
+  - o modelo (`buggy.glb`) e o gerador em `tools/veiculos.py`.
+- **Ficou:** a folha 2D da §65, como registro. Ficou também o assento do robô (`no_assento`), que é o mesmo de
+  sentar nos móveis.
+
+### 82.2 O leve é a primeira máquina
+
+- **Aberto desde o começo:** o projeto do leve ganhou o `"livre"` que era do buggy. Saiu da lista da pesquisa e
+  não pede projeto. A carta Máquina começa nele.
+- **O resto igual:**
+  - custa 150 de metal e 20 de biomassa (é a mais barata), e a obra leva 60 s;
+  - a fila segue leve → andador → cerco, e o andador só aparece na pesquisa com o leve comprado;
+  - o caça segue na linha dele, com o marco 3.
+- **A dica da carta:** "Os mechas vão em fila: o leve sai desde o começo; o andador e o cerco pedem o projeto deles na
+  pesquisa. O caça chega com o marco 3."
+
+### 82.3 O tremor da câmera no caça
+
+- **A causa:**
+  - a câmera segue a posição suavizada do robô (`pos_suave`, entre os dois últimos quadros de física). Pilotando, o
+    robô fica preso dentro do caça;
+  - o desenho do caça só andava nos quadros de física. Entre um e outro a câmera andava liso e o caça aos saltos: na
+    tela, ele tremia, mais quanto mais depressa (subindo, descendo, cruzando);
+  - subindo um morro, a altura copiava na hora cada dobra do terreno.
+- **O conserto (`veiculo.gd`):**
+  - o modelo do caça é desenhado entre os dois últimos quadros de física, na mesma fração que o robô usa. A física
+    segue lendo as peças onde elas estão de verdade. Num salto (a vaga, tentar de novo), o desenho não varre do lugar
+    antigo ao novo (`cortar_suave`);
+  - o chão embaixo dele é suavizado: olha 0,45 s à frente, sobe a 5/s e desce a 1,5/s. Perto do chão vale o chão de
+    verdade, para pousar certo.
+- **Visto só no teste.** Falta ele olhar na tela.
+
+### 82.4 O caça novo, pelo rascunho dele
+
+Fui direto ao 3D: a folha 2D com três caminhos é para as formas que nós inventamos, e esta é dele (como a do leve,
+§68 e §69). O modelo sai de `tools/veiculos.py` (`caca.glb`, 11 peças, 11,6 mil faces). As medidas abaixo são as do
+primeiro modelo; depois ele ficou 1,35 vez maior (§82.8).
+
+- **Do rascunho:**
+  - o casco facetado, com o chanfro largo em cima: 4,3 m com o bocal e 1,24 m de largura. Três gomos claros, a
+    traseira escura e as juntas escuras;
+  - o nariz chanfrado até a cara dos sensores: as duas óticas na moldura laranja, a lâmpada azul e a seta laranja;
+  - a caixa do dorso com a janela e as três frestas, a antena inclinada para trás e uma curta;
+  - os dois propulsores VTOL em duto (1,36 m), nos mancais do meio dos lados. De ponta a ponta são 4,4 m (o C1 tinha
+    6,1). Cada duto tem a cinta escura, as duas placas laranja, a cúpula do meio e seis pás, e bascula como antes: em
+    pé pairando, deitado no cruzeiro;
+  - a traseira escura com o bocal da propulsão principal. A luz de dentro e as frestas dos lados acendem com o calor;
+  - as duas derivas para cima (35°) e as duas asas compactas para baixo (20°), em X, com as pontas laranja;
+  - os dois esquis, com duas pernas cada, que sobem 0,5 m para a barriga no voo. O C1 tinha quatro pernas que giravam;
+  - a arma leve no queixo: um cano só, de 1 m, com a camisa e o freio de boca. O C1 tinha dois canos.
+- **Do jogo, que o rascunho não mostra:**
+  - os mísseis saem dos painéis escuros de baixo dos lados (a caixa de moldura laranja da folha), quatro bocas em cada
+    um;
+  - o robô entra pela rampa embaixo da traseira, que desce até o chão (0,77 rad).
+- **O que mudou no código:**
+  - a arma tem um cano só: os 6 tiros por segundo saem do mesmo cano, que recua;
+  - pousado, a arma não desce mais que −0,3 rad (o cano comprido entrava no chão); no ar, desce até −1,25 como antes;
+  - as esferas de colisão, a poeira dos dutos, a placa da vaga (6,4 × 6,8 m) e o chão fechado seguem o tamanho novo.
+- **Os números do voo não mudaram:** vida 520, 9 m/s pairando, 26 m/s cruzando, ferve em 45 s.
+- **As fotos:** a prévia do Blender em `tools/capturas/caca_previa.png` (a do C1 virou `caca_c1_previa.png`) e as do
+  jogo em `tools/capturas/veiculos_folha.png` (as vagas, o robô subindo a rampa, pairando e atirando, cruzando e a
+  carta Máquina).
+
+### 82.5 Os testes
+
+| Bateria | O resultado |
+|---|---|
+| VEICULOS | a carta começa no leve e troca para o caça (fechado antes do marco 3); com o marco, o caça pago e montado em 62 s; decolou 6,9 m com os esquis 0,50 m acima; 9 e 26 m/s; os corredores morderam 0 no ar; arma 19 tiros e 13 mortos; os 8 mísseis; fervendo desce a 2,5 m; pousou e saiu pela rampa; sem vida, a sucata no chão |
+| ANDADOR | a carta começa no leve aberto; sem metal não compra; com metal paga 150 + 20 e o drone o monta em 62 s; o resto igual (138 passos, IK 0,000 m) |
+| JOGO | 5 ciclos em 603 s, 254 de metal entregue |
+| ROBO | 58 pontos |
+
+- **O teste pegou:** a rampa nova abre 0,77 rad, e o teste pedia mais de 0,9 (o ângulo do C1). Agora ele lê o
+  `Andador.ABRE`.
+
+### 82.6 Falta
+
+- **Ele jogar:** o leve como a primeira máquina (os 150 + 20 dão para comprar logo?), o caça novo (o tamanho, a rampa,
+  a arma única) e se a câmera ainda treme.
+- **O último inseto** (§81.4) segue sem conserto: pede o C++ e a `.so` refeita.
+
+### 82.7 No PC
+
+Ele pediu: "pode reabrir o jogo pra aplicar, coloca o caça no save pra eu testar".
+
+- **A build:** exportei a versão Linux no Mac. O C++ não mudou desde a §78, então a `.so` é a mesma (`f5fbfe57…`).
+  O executável novo tem o md5 `4d052669…`.
+- **O teste lá,** numa pasta à parte (`~/Builds/relatorio-final/teste/`): VEICULOS OK. Parei o andador e o jogo no
+  meio quando ele começou a jogar, para não pesar no PC enquanto ele olha o tremor (os dois passaram no Mac).
+- **A troca:**
+  - o jogo foi fechado e o save guardado antes em `~/Builds/relatorio-final/save-20261206-090438`;
+  - a build nova foi para `~/Games/RelatorioFinal`;
+  - o save (a calma do ciclo 10, estágio 1, no alagado) ganhou o caça pronto na vaga dele, com a vida cheia. Ele já
+    tinha o leve, o andador e o cerco. O prédio mais perto da vaga é um digestor, a 6,1 m do meio dela: não encosta;
+  - o jogo foi reaberto pela Steam. No print, ele já estava voando no caça.
+- **Esta build leva a §80, a §81 e a §82:** o jogo dele era o do 5.5 (§79.5).
+
+### 82.8 O caça maior
+
+Ele jogou e pediu: "aumenta o tamanho do caça um pouco, esta pouco mais alto que o robo. o restante esta bom, pode
+commitar e fazer push e seguir pra proxima".
+
+- **O tamanho:** o modelo inteiro ficou 1,35 vez maior (`ESCALA` em `tools/veiculos.py`, `CACA_ESCALA` em
+  `veiculo.gd`). Agora tem 5,8 m de comprimento com o bocal e 3,4 m de altura com a antena. De duto a duto são 6 m, e
+  6,7 m da arma à traseira. Os dutos têm 1,84 m.
+- **O que acompanhou o tamanho:**
+  - os esquis sobem 0,67 m no voo, o cano tem 1,35 m e recua na mesma proporção;
+  - a rampa, a soleira e o banco do robô; a poeira dos dutos, as bocas dos mísseis e as esferas de colisão;
+  - como presa do enxame o caça tem 2,6 m de raio, e a tela convida a entrar a 3,8 m do meio;
+  - a placa da vaga foi para 7,2 × 7,8 m e o chão fechado para ±3,6 × ±3,9 m. No save dele, o digestor mais perto
+    segue fora dela.
+- **Os testes:** VEICULOS OK (os esquis 0,67 m acima, saiu 2,64 m atrás da rampa, 14 mortos pelo canhão), ANDADOR OK
+  e JOGO OK. Refiz as fotos (`tools/capturas/caca_previa.png` e `veiculos_folha.png`).
+- **No PC** ainda está o caça do tamanho antigo (§82.7).

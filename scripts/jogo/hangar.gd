@@ -1,8 +1,8 @@
 class_name Hangar
 extends Node3D
-## O hangar (doc §7, §66 e §68): as três vagas ao lado do módulo, o andador a sudeste, o cerco a sudoeste e o leve ao
-## norte. Cada vaga tem a placa de concreto no chão, com a borda laranja e as luzinhas nos cantos, e um guindaste
-## preso no costado do módulo, virado para ela.
+## O hangar (doc §7, §66 e §68): as vagas ao lado do módulo, o andador a sudeste, o cerco a sudoeste e o leve ao
+## norte; o caça a nordeste (doc §80). Cada vaga tem a placa de concreto no chão, com a borda laranja e as luzinhas
+## nos cantos, e um guindaste preso no costado do módulo, virado para ela.
 ##
 ## Parado, o guindaste fica em pé, com a lança recolhida para o céu. Com a máquina ferida parada vazia na vaga (e
 ## metal para pagar), ele baixa a lança até ela ficar deitada sobre a vaga, desce a cabeça de solda pelo cabo e
@@ -18,14 +18,15 @@ const SOBE := 1.2  # rad: a lança recolhida, quase em pé
 const GIRO := 0.5  # rad/s, baixando ou subindo
 const CABO := 1.4  # m/s: a cabeça descendo ou subindo
 const PLACA := 5.6  # m: o lado da placa de concreto da vaga
+const PLACAS := {"caca": Vector2(7.2, 7.8)}  # as maiores (x, z da vaga): o caça tem 6 m de duto a duto e 6,7 m com a arma
 
 var jogo: Jogo
-var gruas: Array[Dictionary] = []  # uma por vaga (leve, andador e cerco): as peças e o estado (`_grua`)
+var gruas: Array[Dictionary] = []  # uma por vaga (leve, andador, cerco e caça): as peças e o estado (`_grua`)
 
 
 func montar(j: Jogo) -> void:
 	jogo = j
-	for t: String in Num.MAQUINAS_ORDEM:
+	for t: String in Num.MAQUINAS:
 		gruas.append(_grua(t))
 
 
@@ -36,6 +37,8 @@ func vaga_de(t: String) -> Transform3D:
 			return jogo.base.vaga_cerco()
 		"leve":
 			return jogo.base.vaga_leve()
+		"caca":
+			return jogo.base.vaga_caca()
 	return jogo.base.vaga_andador()
 
 
@@ -207,17 +210,20 @@ func _grua(t: String) -> Dictionary:
 	var placa := Node3D.new()
 	placa.name = "Vaga_" + t
 	add_child(placa)
-	placa.global_transform = Transform3D(Basis(Vector3.UP, raiz.global_rotation.y), vaga)
-	var meia := PLACA * 0.5
-	_peca(placa, Acabamento.caixa(Vector3(PLACA, 0.14, PLACA), 0.04), cinza, Vector3(0, 0.0, 0))
+	var tam: Vector2 = PLACAS.get(t, Vector2(PLACA, PLACA))
+	# a placa alinhada com a vaga (a grande é retangular); as quadradas, viradas para o módulo como antes
+	placa.global_transform = Transform3D(Basis(Vector3.UP, vaga_de(t).basis.get_euler().y if PLACAS.has(t) else raiz.global_rotation.y), vaga)
+	var mx := tam.x * 0.5
+	var mz := tam.y * 0.5
+	_peca(placa, Acabamento.caixa(Vector3(tam.x, 0.14, tam.y), 0.04), cinza, Vector3(0, 0.0, 0))
 	var listra := Acabamento.listras(vaga.y)
 	for s in [-1.0, 1.0]:
-		_peca(placa, Acabamento.caixa(Vector3(PLACA, 0.03, 0.3), 0.01), listra, Vector3(0, 0.08, s * (meia - 0.15)))
-		_peca(placa, Acabamento.caixa(Vector3(0.3, 0.03, PLACA - 0.6), 0.01), listra, Vector3(s * (meia - 0.15), 0.08, 0))
+		_peca(placa, Acabamento.caixa(Vector3(tam.x, 0.03, 0.3), 0.01), listra, Vector3(0, 0.08, s * (mz - 0.15)))
+		_peca(placa, Acabamento.caixa(Vector3(0.3, 0.03, tam.y - 0.6), 0.01), listra, Vector3(s * (mx - 0.15), 0.08, 0))
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			_peca(placa, Acabamento.cilindro(0.1, 0.13, 0.35, 10), escuro, Vector3(sx * (meia - 0.15), 0.2, sz * (meia - 0.15)))
-			_luz_pequena(placa, Vector3(sx * (meia - 0.15), 0.42, sz * (meia - 0.15)), Color(1.0, 0.6, 0.15))
+			_peca(placa, Acabamento.cilindro(0.1, 0.13, 0.35, 10), escuro, Vector3(sx * (mx - 0.15), 0.2, sz * (mz - 0.15)))
+			_luz_pequena(placa, Vector3(sx * (mx - 0.15), 0.42, sz * (mz - 0.15)), Color(1.0, 0.6, 0.15))
 	pivo.rotation.z = SOBE
 	var som := AudioStreamPlayer3D.new()
 	som.stream = Som.laco_stream("torre_giro_loop")
