@@ -434,9 +434,13 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	const float fase = ofase_[i] + (fase_[i] - ofase_[i]) * alfa;
 	const float bob = chao ? -0.045f * s * std::fabs(std::sin(fase * 2.0f * PI_C)) * std::min(1.0f, vel * 0.5f) : 0.0f;
 	const float tonto = est == ATORDOADO ? tempo_ * 9.0f : 0.0f;
-	const float inclina = an_pit_[i] + 0.38f * erg - 0.22f * f_golpe + 0.12f * golpe_[i];
-	const Basis B = giro(h, inclina, an_rol_[i] + tonto);
-	const Vector3 O = Vector3(x, an_y_[i] + bob + 0.12f * s * erg, z) + frente * (0.28f * s * f_golpe);
+	// o tranco do acerto (doc §110, a H2): o corpo empina para trás, recua um palmo e treme, pelo dano (o `golpe_`,
+	// de 0,5 a 1, cai 4 por segundo)
+	const float g = golpe_[i];
+	const float treme = g > 0.0f ? 0.12f * g * std::sin(tempo_ * 70.0f + float(i)) : 0.0f;
+	const float inclina = an_pit_[i] + 0.38f * erg - 0.22f * f_golpe + 0.3f * g;
+	const Basis B = giro(h, inclina, an_rol_[i] + tonto + treme);
+	const Vector3 O = Vector3(x, an_y_[i] + bob + 0.12f * s * erg, z) + frente * (0.28f * s * f_golpe - 0.14f * s * g);
 	const Transform3D cs(B.scaled(Vector3(s, s, s)), O);
 	const float flash = golpe_[i], fe = elite_[i] ? 1.0f : 0.0f; // o dado livre .y: a elite (doc §78)
 

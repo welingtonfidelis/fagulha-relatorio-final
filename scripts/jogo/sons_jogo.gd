@@ -180,7 +180,11 @@ static func acerto(pai: Node, r: Dictionary, de := Vector3.INF) -> void:
 	var onde: Vector3 = r["ponto"]
 	if bool(r.get("morreu", false)):
 		morte(pai, onde)
-	elif not bool(r.get("blindado", false)) and _pode("carne", 45):
+	elif bool(r.get("blindado", false)):
+		# na couraça, o ricochete (doc §110, a H2): o tique do metal e o assobio da bala indo embora
+		if _pode("ricochete", 70):
+			Som.toque3d(pai, Som.variacao("ricochete", 3), onde, -5.0, 8.0, 80.0)
+	elif _pode("carne", 45):
 		Som.toque3d(pai, Som.variacao("carne", 4), onde, -7.0, 7.0, 70.0)
 
 

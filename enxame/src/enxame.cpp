@@ -1117,7 +1117,10 @@ void Enxame::ferir(int i, float dano) {
 		return;
 	}
 	vida_[i] -= dano;
-	golpe_[i] = 1.0f;
+	// o tranco (doc §110, a H2): pelo dano, em fração da vida da espécie. Um tiro de pistola balança bem um corredor
+	// e quase nada um couraçado; o desenho (`enxame_corpo.cpp`) empina e treme o corpo por este valor.
+	const float ref = std::max(0.5f, especies_[esp_[i]].vida * (elite_[i] ? ELITE_VIDA : 1.0f));
+	golpe_[i] = std::max(golpe_[i], std::clamp(0.5f + 2.0f * dano / ref, 0.5f, 1.0f));
 	if (modo_[i] != INVESTE && onda_[i] >= 0 && size_t(onda_[i]) < ondas_.size()) {
 		ondas_[onda_[i]].provocada = true; // mexeram com a onda antes da hora: ela investe
 	}

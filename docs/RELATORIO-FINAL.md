@@ -130,6 +130,7 @@ pede resposta está na §24.
 107. A G10: a faixa do título do drone e o inseto colado na câmera
 108. A G8: o mapa do planeta
 109. A H1: a cor dos insetos na partida
+110. A H2: a resposta de acerto
 
 ---
 
@@ -7500,3 +7501,30 @@ piso de cor e uma luz de contorno na cor da espécie, que cresce com a distânci
   os espinhos claros, como na folha `insetos_folha.png`.
 - **As do `--foto-estagio3`:** a matriz com as pernas marrons, a cabeça ocre e o saco aceso, como na folha; o
   voador ao longe se separa do céu pelo contorno. Na `jogo_horda` a horda ainda não estava no quadro.
+
+## 110. A H2: a resposta de acerto (2026-12-06)
+
+O plano: "Faísca na cor do sangue da espécie e um tranco curto no corpo, pelo dano. Na frente do couraçado, faísca
+de metal e ricochete, para ensinar a atirar nas costas."
+
+- **O tranco pelo dano** (C++, `Enxame::ferir`): o golpe guardado em cada inseto deixa de ser sempre 1. Vale
+  0,5 + 2 × dano ÷ vida da espécie (vezes a vida da elite), de 0,5 a 1, e cai 4 por segundo como antes. Um tiro de
+  pistola balança bem um corredor e quase nada um couraçado; um tiro de canhão balança todos.
+- **O corpo recebe o tranco** (`enxame_corpo.cpp`): empina para trás (0,3 rad × golpe), recua um palmo
+  (0,14 × tamanho × golpe) e treme de lado (0,12 rad × golpe, a 70 rad/s). O corpo não acende (o lampejo
+  laranja saiu a pedido na §53); o acerto se vê pelo tranco e pela faísca.
+- **A faísca da carne** (`visceral.gd`): antes da gosma, um clarão curto (0,09 s) e quatro faíscas, na cor do
+  sangue da espécie, clareada. De longe o acerto se lê pelo brilho, mesmo quando a gota não aparece.
+- **A couraça** (a frente do couraçado): o impacto de metal cresce (0,35 → 0,45), oito faíscas branco-azuladas
+  saltam para trás e para cima, e um risco claro de 3 a 5 m sai para cima e para um lado: a bala indo embora.
+  Nenhuma gosma, como antes.
+- **O som do ricochete** (`tools/sons_bloco_h.py`, três variações `ricochete_1` a `_3`): o tique seco do metal,
+  três parciais que não casam (metal, não sino) e o assobio curto descendo. Toca no lugar da carne quando a bala
+  bate na couraça, no máximo um a cada 70 ms e três juntos (`Som.LIMITE`).
+- **A versão do C++** sobe para 2026120605. A `.so` do Linux precisa ser refeita no PC antes da build.
+
+### 110.1 Os testes
+
+- `tools/teste_enxame.gd` (com a carapaça do couraçado) dá ENXAME OK; `--teste-estagio3` dá ESTAGIO3 OK (os tiros
+  pela frente da matriz e do couraçado batem na couraça); `--teste-jogo` dá JOGO OK (5 ciclos, 403 acertos na carne
+  e 146 mortes contados).

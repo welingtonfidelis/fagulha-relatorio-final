@@ -22,7 +22,8 @@ static var contagem := {}
 ## Quantos de um grupo (o nome sem o "_N" da variação) podem soar juntos: numa horda, dezenas de torres e de
 ## mortes por segundo; acima disso o toque novo não sai (a mistura não fica um chiado só).
 const LIMITE := {"metralha": 7, "capsula": 6, "carne": 6, "inseto_morre": 7, "inseto_grito": 2, "mordida": 6,
-		"laser_rajada": 5, "canhao_tiro": 4, "chama": 4, "missil_sai": 4}
+		"laser_rajada": 5, "canhao_tiro": 4, "chama": 4, "missil_sai": 4,
+		"ricochete": 3}
 static var _soando := {}
 
 

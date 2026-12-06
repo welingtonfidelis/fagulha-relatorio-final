@@ -289,6 +289,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
 - **H2. A resposta de acerto.** Avaliação 3.3. Alta, M.
   - Faísca na cor do sangue da espécie e um tranco curto no corpo, pelo dano. Na frente do couraçado, faísca de
     metal e ricochete, para ensinar a atirar nas costas.
+  - **Feito (relatório §110):** o tranco pelo dano (C++), a faísca na cor do sangue e, na couraça, faíscas de metal,
+    o risco da bala saltando e o som do ricochete.
 - **H3. As mortes animadas.** Pedido §53.4 e avaliação 3.4. Média, M.
   - Insetos: tombam (o que voa cai rodando), se debatem, encolhem as patas, e só então viram carcaça. A ideia do game
     designer: três mortes pelo peso da arma (tombo, arremesso pela explosão e queima), no C++, com as patas que já

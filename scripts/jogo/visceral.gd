@@ -267,15 +267,25 @@ func _acerto(r: Dictionary, de: Vector3) -> void:
 	if de.is_finite() and de.distance_to(p) > 0.05:
 		dir = (p - de).normalized()
 	if bool(r.get("blindado", false)):
-		# na couraça a bala bate e lasca: faísca, sem gosma
+		# na couraça a bala bate e salta (doc §110, a H2): faísca de metal, branca e azulada, e o risco da bala
+		# ricocheteando para cima e para o lado, sem gosma. Ensina a atirar nas costas.
 		_contar("couraca")
 		if _pode_esguicho(p):
-			EfeitosTiro.impacto(self, p, 0.35)
+			EfeitosTiro.impacto(self, p, 0.45)
+			EfeitosTiro._leva(self, p, "spark_06", Color(0.85, 0.92, 1.0), true, 8, 0.28, 0.32, Vector2(5.0, 11.0), Vector3(0, -12.0, 0),
+					55.0, 0.3, (-dir + Vector3(0, 0.6, 0)).normalized())
+			var lado := Vector3(-dir.z, 0.0, dir.x) * (1.0 if randf() < 0.5 else -1.0)
+			var ric := (-dir * 0.5 + Vector3.UP * 0.6 + lado * randf_range(0.4, 0.9)).normalized()
+			EfeitosTiro.risco(self, p, p + ric * randf_range(3.0, 5.0), Color(1.0, 0.92, 0.75), 0.7)
 		return
 	_contar("acerto")
 	ultimo_acerto = p
 	var cor: Color = GOSMA[clampi(int(r.get("especie", 0)), 0, GOSMA.size() - 1)]
 	if _pode_esguicho(p):
+		# a faísca do acerto (doc §110, a H2): um clarão curto na cor do sangue da espécie, que se lê de longe
+		EfeitosTiro._leva(self, p - dir * 0.1, "light_02", cor.lightened(0.35), true, 1, 0.09, 1.0, Vector2.ZERO, Vector3.ZERO, 0.0, 1.7)
+		EfeitosTiro._leva(self, p, "spark_06", cor.lightened(0.5), true, 4, 0.2, 0.28, Vector2(4.0, 8.0), Vector3(0, -10.0, 0), 60.0,
+				0.3, (-dir + Vector3(0, 0.4, 0)).normalized())
 		# o grosso sai para a frente, pelo outro lado do corpo; um pouco volta pela entrada; e uma névoa fina
 		var saida := p + dir * 0.35
 		EfeitosTiro._leva(self, saida, "visceral/gota", cor, false, 11, 0.6, 0.15, Vector2(2.5, 6.5), Vector3(0, -13, 0), 26.0,
