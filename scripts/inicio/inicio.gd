@@ -55,6 +55,7 @@ func _ready() -> void:
 	Som.limitador()
 	_args = OS.get_cmdline_user_args()
 	if FileAccess.file_exists(ProvaCarga.PEDIDO):  # a prova de carga no PC, aberto pela Steam (doc §83)
+		ProvaCarga.opcoes = FileAccess.get_file_as_string(ProvaCarga.PEDIDO).strip_edges()  # `--vivos=1000`, doc §86
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(ProvaCarga.PEDIDO))
 		ProvaCarga.pedida = true
 		get_tree().change_scene_to_file.call_deferred(JOGO)

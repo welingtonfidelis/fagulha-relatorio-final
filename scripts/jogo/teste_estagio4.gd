@@ -2,7 +2,7 @@ class_name TesteEstagio4
 extends Node
 ## A bateria do estágio 4 (doc §78, `--teste-estagio4`, sem janela):
 ## - o marco 3: pede 9 espécies e 12 relatórios, sobe o planeta para o estágio 4 e abre a torre pesada;
-## - a horda do estágio 4: o teto 650, 1,9 vez a do ciclo, as matrizes de 2 a 4 e a parte de elites (`Num.elites`);
+## - a horda do estágio 4: o teto (`Num.TETOS`), 1,9 vez a do ciclo, as matrizes de 2 a 4 e a parte de elites (`Num.elites`);
 ## - as elites (C++): só dos comuns de uma onda (nem os soltos, nem a matriz), 2,5 vezes a vida e maiores;
 ## - a torre pesada: mira o meio do bando no chão (não o mais perto, nem quem voa, nem dentro de 8 m), estoura no
 ##   meio dele, mata couraçado sem olhar a couraça e gira devagar (o que vem por trás leva tempo);
@@ -143,7 +143,7 @@ func rodar(jogo: Jogo) -> void:
 	var m4b := Num.mistura(18, 4, 12)
 	var m4c := Num.mistura(40, 4, 12)
 	_ok(h4 > h3, "o estágio 4 não aumentou a horda: %d contra %d" % [h4, h3])
-	_ok(teto4 == 650, "o teto do estágio 4 devia ser 650: %d" % teto4)
+	_ok(teto4 == int(Num.TETOS[3]), "o teto do estágio 4 devia ser %d: %d" % [int(Num.TETOS[3]), teto4])
 	_ok(m4a[9] == 2 and m4b[9] == 4 and m4c[9] <= Num.MATRIZ_MAX, "as matrizes do estágio 4: 2 na primeira, até %d: %s, %s, %s" % [Num.MATRIZ_MAX, str(m4a), str(m4b), str(m4c)])
 	var e3 := Num.elites(20, 3, 12)
 	var e4a := Num.elites(12, 4, 12)

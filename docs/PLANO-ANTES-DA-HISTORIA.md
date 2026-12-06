@@ -55,7 +55,8 @@ MultiMesh nunca sai da tela.
   - Uma malha própria para a carcaça, com 600 a 800 triângulos, sem sombra além de 30 m.
   - Um teto por orçamento, por exemplo 400 carcaças: a mais velha afunda no chão em 2 s.
   - Só os insetos de perto fazem sombra.
-- **B2. Mandar ao MultiMesh só as instâncias usadas,** e não o buffer inteiro. Avaliação 9.2 e. Média, P.
+- **B2. Mandar ao MultiMesh só as instâncias usadas,** e não o buffer inteiro. Avaliação 9.2 e. Média, P. **Feito
+  junto com a B6 (relatório §86): o desenho do enxame no PC caiu de 1,5 para 1,1 ms com 520 vivos.**
 - **B3. Os prédios param de rodar à toa.** Avaliação 4.5 e 4.6. Média, M.
   - Hoje cada muro pergunta a vida ao C++ a cada quadro (300 muros, 300 chamadas). O C++ passa a devolver, por
     tick, só as estruturas cuja vida mudou. Muro, painel e poste desligam o `_process` fora de animação.
@@ -68,6 +69,10 @@ MultiMesh nunca sai da tela.
     de desenho leva 5,3 ms no PC, e o quadro cai para 44 fps, com a GPU em 8 ms.
   - Os muros são nós soltos, cada um com as suas malhas. Desenhá-los num MultiMesh (e juntar as peças repetidas das
     torres e dos painéis) deve cortar a maior parte.
+  - **Medido e decidido (relatório §85):** no PC, os muros custam só 0,6 ms na vista do drone, e o MultiMesh ficou de
+    fora. O maior gasto é a tropa (3,2 ms com os 16 soldados). As peças dos soldados foram juntadas por junta (o drone
+    de 44 para 46 fps), e o resto fica para os modelos novos da tropa: **ele decidiu mudar os modelos da tropa na
+    revisão geral dos modelos maduros (H9).** Ainda a ver: a sombra do sol custa 3,5 ms na vista do drone.
 - **B5. Nível de detalhe completo por espécie.** Avaliação 9.2 c. Média, G.
   - Três malhas por espécie: inteira até 25 m, umas 1.500 faces até 80 m, umas 300 além disso. Só se a A2 pedir.
 
@@ -318,6 +323,17 @@ G1+G2+G3, G6+G7, H2+I2+I1 e G8+G9.
   - Uma folha 2D com 3 caminhos: endurecer o que existe (desgaste na chapa, cabeça menor, visor estreito, o
     reparador sem rosa); um robô de serviço industrial; um robô militar de colônia. Ele escolhe, e só então o 3D.
   - O robô do jogador entra na mesma folha, para os dois ficarem da mesma família.
+  - **Modelos mais simples na tropa** (pedido dele em 2026-12-06, na B7): "simplificar os modelos da tropa. talvez a
+    gente mude e use robôs diferentes bem mais simples".
+    - Hoje cada soldado tem de 72 a 116 peças soltas (53 a 60 depois da junção da B7, relatório §85), e os 16 da
+      tropa eram o maior gasto de chamadas de desenho da vista do drone (umas 2.800 de 8.000).
+    - Na folha 2D, um dos caminhos pode ser um robô bem mais simples, feito para poucas peças: poucas juntas e uma
+      ou duas cores por junta.
+    - **Decidido** (2026-12-06): "fica decidido mudar os modelos da tropa na revisão geral dos modelos maduros". A
+      tropa troca de modelo aqui, e não na B7. Pode até não ser humanoide ("robôs diferentes"); aí ela ganha uma
+      animação própria e deixa de ser da família do robô do jogador. A H4 (as armas da tropa) vem junto.
+    - O custo de hoje, para comparar (relatório §85): no PC, na vista do drone, a tropa custa 3,2 ms do quadro e
+      2.670 chamadas de desenho, mais que os muros (0,6 ms) e os insetos vivos (2,0 ms).
   - **O voo do robô** (pedido dele em 2026-12-06, relatório §53.4): "com as maquinas mecha e voador, o robo voar
     perde sentido e deixaria as maquinas quase desnecessárias pra locomoção".
     - Hoje o robô voa a 18 m/s, mais que o leve (8 a 13 m/s), o andador e o cerco.
@@ -327,6 +343,12 @@ G1+G2+G3, G6+G7, H2+I2+I1 e G8+G9.
 - **B6. Mais insetos, com medida.** Decisão dele. Alta, M.
   - Com o número da A2 e as carcaças da B1, subir os tetos e engrossar primeiro os pequenos (rastejador e saltador),
     que são baratos de desenhar. Medir de novo no PC a cada subida, com a meta de 60 fps e 30% de folga.
+  - **Feito (relatório §86):** 1.200 vivos ao mesmo tempo (eram 600), 3 rastejadores por vaga (eram 2) e os tetos em
+    160, 380, 620 e 800 vagas. No teto do estágio 4 são uns 1.030 bichos (eram 720). No PC, a vista do robô segura os
+    60 fps até 1.200 vivos, com a GPU em 8,6 ms. A meta dele: "o objetivo de jogo fluido é no pc bazzite"; o Mac é
+    a referência de PC fraco (47 fps com 1.000).
+  - A vista do drone ganhou a sombra em duas faixas (de 44 para 46 fps com 1.000), mas segue abaixo dos 60 até a
+    tropa nova da H9.
 
 ### Os pontos que ele mandou depois do 5.6 (2026-12-06)
 

@@ -5,6 +5,7 @@ extends Node
 ## No PC o jogo abre pela Steam, no Modo Jogo: um arquivo `user://prova_carga.pedido` faz o jogo rodar a prova ao
 ## abrir (o menu apaga o pedido e vem direto para cá), na tela cheia de lá. As linhas também vão para
 ## `user://carga.log`, e no fim o jogo fecha.
+## Opções: `--vivos=N` (520 por padrão; a B6, doc §86) e `--rapida` (sem as partes). No PC, o texto do pedido.
 ## Monta o pior caso razoável do estágio 3 e mede o quadro:
 ## - 520 insetos vivos na mistura do estágio 3, vindo de um lado só (os que as torres matam são repostos);
 ## - 1.500 carcaças no chão em volta da base;
@@ -13,9 +14,10 @@ extends Node
 ## - duas vistas de `FASE` s cada: o robô na beira do muro olhando a horda, e o drone sobre a base.
 ## Para a cena ficar a mesma do começo ao fim, os prédios, a tropa e as máquinas voltam à vida cheia a cada segundo
 ## (a cada 0,25 s: a horda morde e é morta, mas não passa do muro) e o robô fica de fora da caça.
-## Depois, na vista do robô, "CARGA partes": quantos nós rodam a cada quadro, por script, e quanto o quadro cai com
+## Depois, na vista do drone e na do robô, "CARGA partes <vista>": quantos nós rodam a cada quadro, por script, e quanto o quadro cai com
 ## cada grupo grande desligado por uns segundos (os scripts), e quanto cai com cada grupo escondido (o desenho: os
-## insetos vivos, as carcaças, as sombras, os prédios, a tropa e as máquinas, a flora, a paisagem de longe e o chão).
+## insetos vivos, as carcaças, as sombras, os prédios por tipo, a tropa, as máquinas, a flora, a paisagem de longe e o
+## chão), com as chamadas de desenho e os objetos de cada grupo (doc §85).
 ## O "laço" das linhas é o quadro inteiro na CPU (`TIME_PROCESS`): os scripts, o desenho e a espera da GPU.
 ## A cada 5 s imprime uma linha "CARGA t=…". No fim de cada vista, "CARGA <vista>: …" (o quadro médio, o pior 1%,
 ## a GPU, a CPU, os triângulos e as chamadas de desenho), e por último "CARGA FIM" com a meta: 60 fps com 30% de
@@ -26,7 +28,7 @@ extends Node
 ## - os picos: o pior 1% até 2 quadros da tela (33,4 ms), ou seja, sem quadro perdido em dobro.
 ## As fotos vão para `carga_<vista>.png`.
 
-const VIVOS := 520
+const VIVOS := 520  # o padrão; `--vivos=N` troca (a B6, doc §86)
 const CARCACAS := 1500
 const MUROS := 300
 const TORRES := 14
@@ -45,8 +47,27 @@ const LOG := "user://carga.log"
 
 ## O menu achou o `PEDIDO` (o PC, aberto pela Steam): o jogo roda a prova como se tivesse o `--prova-carga`.
 static var pedida := false
+## O texto do `PEDIDO`: as mesmas opções da linha de comando (`--vivos=1000 --rapida`), para o PC.
+static var opcoes := ""
+
+
+## A opção `--nome=valor` da linha de comando ou do pedido (`padrao` se não veio).
+static func opcao(nome: String, padrao: int) -> int:
+	var todas: Array = Array(OS.get_cmdline_user_args())
+	todas.append_array(opcoes.split(" ", false))
+	for a: String in todas:
+		if a.begins_with("--%s=" % nome):
+			return int(a.get_slice("=", 1))
+	return padrao
+
+
+## Se a opção `--nome` veio.
+static func tem(nome: String) -> bool:
+	return ("--" + nome) in OS.get_cmdline_user_args() or ("--" + nome) in opcoes.split(" ", false)
 
 var j: Jogo
+var _vivos := VIVOS
+var _desenho_enxame: Array[float] = []
 var _alvo: Array[int] = []  # quantos de cada espécie manter vivos
 var _repor := 0.0
 var _manter := 0.0
@@ -88,6 +109,7 @@ func _esperar(quadros: int) -> void:
 
 func rodar(jogo: Jogo) -> void:
 	j = jogo
+	_vivos = opcao("vivos", VIVOS)
 	_diz("CARGA: %s · %s · %s · tela %s" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name(),
 		RenderingServer.get_current_rendering_driver_name(), get_viewport().get_visible_rect().size])
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -121,9 +143,13 @@ func rodar(jogo: Jogo) -> void:
 	j.drone.abrir()
 	await _segundos(3.0)
 	await _medir("drone")
+	# a vista do drone vê a base toda e, no PC, fica abaixo dos 60 Hz: é nela que as partes aparecem (doc §85)
+	if not tem("rapida"):  # `--rapida`: só as duas vistas, sem as partes
+		await _partes("drone")
 	j.drone.fechar()
 	await _segundos(2.0)
-	await _partes()
+	if not tem("rapida"):
+		await _partes("robo")
 	_diz("CARGA FIM: %s. Meta: a GPU até %.1f ms (60 fps com 30%% de folga), o quadro nos 60 Hz e o pior 1%% até %.1f ms" % [
 		"PASSOU" if _passou else "NÃO PASSOU", META_MS, PIOR_MS])
 	for l in _resumo:
@@ -252,12 +278,12 @@ func _horda() -> void:
 	_alvo.clear()
 	var dado := 0
 	for e in mix.size():
-		var n := 0 if soma == 0 else roundi(float(mix[e]) * VIVOS / soma)
+		var n := 0 if soma == 0 else roundi(float(mix[e]) * _vivos / soma)
 		if e == EnxameNo.MATRIZ:
 			n = mini(mix[e], 2)
 		_alvo.append(n)
 		dado += n
-	_alvo[0] += VIVOS - dado
+	_alvo[0] += _vivos - dado
 	_diz("CARGA horda: %s (%s)" % [_alvo, ", ".join(EnxameNo.NOMES)])
 	_repor_horda()
 
@@ -266,7 +292,7 @@ func _horda() -> void:
 ## espera lá) e as crias da matriz, para não encher além de `VIVOS`.
 func _repor_horda() -> void:
 	var sim: Object = j.enxame.sim
-	var cabe := VIVOS - int(sim.vivos()) - int(sim.na_fila())
+	var cabe := _vivos - int(sim.vivos()) - int(sim.na_fila())
 	if cabe <= 0:
 		return
 	var m := j.base.modulo.centro()
@@ -331,20 +357,26 @@ func _robo_olhando() -> void:
 
 ## O quadro médio e a GPU média (ms) de `s` segundos, sem mexer em nada: [quadro, GPU]. No PC, pela Steam, o
 ## quadro fica preso nos 60 Hz da tela (16,7 ms) e quem mostra a diferença é a GPU.
-func _quadro_medio(s: float) -> Vector2:
+## O quadro médio em `s` segundos: x o quadro (ms), y a GPU (ms), z as chamadas de desenho, w os objetos.
+func _quadro_medio(s: float) -> Vector4:
 	var t0 := Time.get_ticks_usec()
 	var n := 0
 	var gpu := 0.0
+	var chamadas := 0.0
+	var objetos := 0.0
 	var vp := get_viewport().get_viewport_rid()
 	while Time.get_ticks_usec() - t0 < int(s * 1.0e6):
 		await get_tree().process_frame
 		n += 1
 		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
-	return Vector2((Time.get_ticks_usec() - t0) / 1000.0 / maxf(n, 1.0), gpu / maxf(n, 1.0))
+		chamadas += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		objetos += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+	var k := maxf(n, 1.0)
+	return Vector4((Time.get_ticks_usec() - t0) / 1000.0 / k, gpu / k, chamadas / k, objetos / k)
 
 
 ## Onde está o tempo da CPU: os nós que rodam a cada quadro, por script, e o quadro com cada grupo grande parado.
-func _partes() -> void:
+func _partes(vista: String) -> void:
 	var grupos := {}  # script → os nós que rodam
 	for n in get_tree().root.find_children("*", "", true, false):
 		if n == self or not (n.is_processing() or n.is_physics_processing()):
@@ -359,12 +391,12 @@ func _partes() -> void:
 	var censo: Array[String] = []
 	for nome: String in nomes.slice(0, 14):
 		censo.append("%s %d" % [nome, grupos[nome].size()])
-	_diz("CARGA partes, os que rodam a cada quadro: " + ", ".join(censo))
+	_diz("CARGA partes %s, os que rodam a cada quadro: %s" % [vista, ", ".join(censo)])
 	# os grupos para desligar: os mais numerosos e os grandes de um nó só
 	var testar: Array[String] = []
 	for nome: String in nomes.slice(0, 8):
 		testar.append(nome)
-	for nome in ["enxame_no.gd", "hud_jogo.gd", "base.gd", "tropa.gd", "partida.gd", "paisagem.gd", "flora.gd", "jogo.gd"]:
+	for nome in ["enxame_no.gd", "hud_jogo.gd", "base.gd", "tropa.gd", "partida.gd", "paisagem.gd", "flora.gd", "jogo.gd", "vista_drone.gd", "sons_jogo.gd"]:
 		if grupos.has(nome) and not testar.has(nome):
 			testar.append(nome)
 	var cheio := await _quadro_medio(3.0)
@@ -385,14 +417,24 @@ func _partes() -> void:
 				n.set_physics_process(antes[k][1])
 		await _esperar(20)
 		linhas.append("%s (%d) %+.1f ms" % [nome, nos.size(), sem.x - cheio.x])
-	var linha := "CARGA partes, o quadro (%.1f ms) sem cada grupo de scripts: %s" % [cheio.x, ", ".join(linhas)]
+	var linha := "CARGA partes %s, o quadro (%.1f ms) sem cada grupo de scripts: %s" % [vista, cheio.x, ", ".join(linhas)]
 	_diz(linha)
 	_resumo.append(linha)
-	await _desenho()
+	await _desenho(vista)
 
 
-## Onde está o tempo do desenho: o quadro com cada grupo escondido (e sem as sombras).
-func _desenho() -> void:
+## As malhas visíveis debaixo de `n` (ele incluído).
+func _malhas(n: Node) -> int:
+	var c := 1 if n is GeometryInstance3D else 0
+	for f in n.get_children():
+		if f is Node3D and (f as Node3D).visible:
+			c += _malhas(f)
+	return c
+
+
+## Onde está o tempo do desenho, na `vista` de agora: o quadro, as chamadas de desenho e os objetos com cada grupo
+## escondido (e sem as sombras). Os prédios vão por tipo.
+func _desenho(vista: String) -> void:
 	var vivos: Array = []
 	var carcacas: Array = []
 	for n in j.enxame.find_children("*", "MultiMeshInstance3D", true, false):
@@ -407,11 +449,22 @@ func _desenho() -> void:
 			if sc and sc.resource_path.get_file() in arquivos:
 				r.append(n)
 		return r
+	var por_tipo := {}
+	for p: Node in por_script.call(["predio.gd"]):
+		var t: String = p.get("tipo")
+		var g := "muros" if t in ["muro", "portao"] else ("torres" if t in ["torre", "antiaerea", "torre_pesada"] else ("painéis" if t == "painel" else "outros prédios"))
+		if not por_tipo.has(g):
+			por_tipo[g] = []
+		por_tipo[g].append(p)
 	var grupos := {
 		"insetos vivos": vivos,
 		"carcaças": carcacas,
-		"prédios": por_script.call(["predio.gd"]),
-		"tropa e máquinas": por_script.call(["soldado.gd", "pilotagem.gd"]),
+		"muros": por_tipo.get("muros", []),
+		"torres": por_tipo.get("torres", []),
+		"painéis": por_tipo.get("painéis", []),
+		"outros prédios": por_tipo.get("outros prédios", []),
+		"tropa": por_script.call(["soldado.gd"]),
+		"máquinas": por_script.call(["pilotagem.gd"]),
 		"flora": por_script.call(["flora.gd"]),
 		"paisagem de longe": por_script.call(["longe.gd", "paisagem.gd"]),
 		"chão": get_tree().root.find_children("*", "Terrain3D", true, false),
@@ -434,7 +487,12 @@ func _desenho() -> void:
 			if is_instance_valid(nos[k]):
 				(nos[k] as Node3D).visible = antes[k]
 		await _esperar(20)
-		linhas.append("%s (%d) quadro %+.1f, GPU %+.1f" % [nome, nos.size(), sem.x - cheio.x, sem.y - cheio.y])
+		var malhas := 0
+		for n: Variant in nos:
+			if is_instance_valid(n):
+				malhas += _malhas(n)
+		linhas.append("%s (%d, %d malhas) quadro %+.1f, GPU %+.1f, chamadas %+d, objetos %+d" % [nome, nos.size(), malhas,
+			sem.x - cheio.x, sem.y - cheio.y, roundi(sem.z - cheio.z), roundi(sem.w - cheio.w)])
 	# a sombra por grupo: as carcaças e os vivos sem fazer sombra (o resto igual)
 	for par in [["sombra das carcaças", carcacas], ["sombra dos vivos", vivos]]:
 		var mmis: Array = (par[1] as Array).filter(func(n: Variant) -> bool: return is_instance_valid(n))
@@ -448,7 +506,7 @@ func _desenho() -> void:
 			if is_instance_valid(mmis[k]):
 				(mmis[k] as GeometryInstance3D).cast_shadow = antes_s[k]
 		await _esperar(20)
-		linhas.append("%s quadro %+.1f, GPU %+.1f" % [par[0], sem_s.x - cheio.x, sem_s.y - cheio.y])
+		linhas.append("%s quadro %+.1f, GPU %+.1f, chamadas %+d" % [par[0], sem_s.x - cheio.x, sem_s.y - cheio.y, roundi(sem_s.z - cheio.z)])
 	var sombras := []
 	for l: DirectionalLight3D in luzes:
 		sombras.append(l.shadow_enabled)
@@ -457,15 +515,28 @@ func _desenho() -> void:
 	var sem_sombra := await _quadro_medio(2.5)
 	for k in luzes.size():
 		(luzes[k] as DirectionalLight3D).shadow_enabled = sombras[k]
-	linhas.append("sombras do sol (%d luz) quadro %+.1f, GPU %+.1f" % [luzes.size(), sem_sombra.x - cheio.x, sem_sombra.y - cheio.y])
-	var linha := "CARGA partes, sem cada grupo de desenho (ms; o quadro cheio %.1f, a GPU %.1f): %s" % [cheio.x, cheio.y, ", ".join(linhas)]
+	linhas.append("sombras do sol (%d luz) quadro %+.1f, GPU %+.1f, chamadas %+d" % [luzes.size(), sem_sombra.x - cheio.x,
+		sem_sombra.y - cheio.y, roundi(sem_sombra.z - cheio.z)])
+	# a sombra do sol em duas faixas em vez de quatro (o drone vê de cima: as faixas de longe pesam menos)
+	var modos := []
+	for l: DirectionalLight3D in luzes:
+		modos.append(l.directional_shadow_mode)
+		l.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	await _esperar(10)
+	var duas := await _quadro_medio(2.5)
+	for k in luzes.size():
+		(luzes[k] as DirectionalLight3D).directional_shadow_mode = modos[k]
+	await _esperar(20)
+	linhas.append("sombra em 2 faixas quadro %+.1f, GPU %+.1f, chamadas %+d" % [duas.x - cheio.x, duas.y - cheio.y, roundi(duas.z - cheio.z)])
+	var linha := "CARGA partes %s, sem cada grupo de desenho (ms; o quadro cheio %.1f, a GPU %.1f, %d chamadas, %d objetos): %s" % [
+		vista, cheio.x, cheio.y, roundi(cheio.z), roundi(cheio.w), ", ".join(linhas)]
 	_diz(linha)
 	_resumo.append(linha)
 
 
 func _medir(vista: String) -> void:
 	_vista = vista
-	for v in [_quadros, _gpu, _cpu, _proc, _fis, _tri, _chamadas, _objetos, _passo]:
+	for v in [_quadros, _gpu, _cpu, _proc, _fis, _tri, _chamadas, _objetos, _passo, _desenho_enxame]:
 		v.clear()
 	_t = 0.0
 	_linha = 5.0
@@ -503,6 +574,7 @@ func _process(delta: float) -> void:
 	_chamadas.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	_objetos.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))
 	_passo.append(j.enxame.sim.ms_passo())
+	_desenho_enxame.append(j.enxame.sim.ms_desenho())
 	if _t >= _linha:
 		_linha += 5.0
 		var ultimos := _quadros.slice(maxi(0, _quadros.size() - 300))
@@ -521,9 +593,9 @@ func _fechar_vista() -> void:
 	var n1 := maxi(1, ordem.size() / 100)
 	var pior1 := _media(ordem.slice(ordem.size() - n1))
 	var p99: float = ordem[clampi(int(ordem.size() * 0.99), 0, ordem.size() - 1)]
-	var linha := "CARGA %s: %d quadros · quadro médio %.2f ms (%d fps) · pior 1%% %.2f ms (p99 %.2f) · GPU %.2f ms · CPU de desenho %.2f ms · laço %.2f ms · física %.2f ms · enxame %.2f ms · triângulos %.2f mi · chamadas %d · objetos %d · vivos %d · carcaças %d · torres ligadas %d de 20 · memória de vídeo %d MB" % [
+	var linha := "CARGA %s: %d quadros · quadro médio %.2f ms (%d fps) · pior 1%% %.2f ms (p99 %.2f) · GPU %.2f ms · CPU de desenho %.2f ms · laço %.2f ms · física %.2f ms · enxame %.2f ms (desenho %.2f) · triângulos %.2f mi · chamadas %d · objetos %d · vivos %d · carcaças %d · torres ligadas %d de 20 · memória de vídeo %d MB" % [
 		_vista, _quadros.size(), media, roundi(1000.0 / maxf(media, 0.01)), pior1, p99, _media(_gpu), _media(_cpu),
-		_media(_proc), _media(_fis), _media(_passo), _media(_tri) / 1.0e6, roundi(_media(_chamadas)),
+		_media(_proc), _media(_fis), _media(_passo), _media(_desenho_enxame), _media(_tri) / 1.0e6, roundi(_media(_chamadas)),
 		roundi(_media(_objetos)), j.enxame.sim.vivos(), j.enxame.sim.carcacas(), _ligadas(),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576]
 	_diz(linha)

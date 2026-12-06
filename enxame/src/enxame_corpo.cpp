@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 
 using namespace godot;
 
@@ -19,6 +20,17 @@ namespace {
 
 constexpr float PI_C = 3.14159265358979f;
 constexpr int BUF = 20; // floats por instância: transform 12 + cor 4 + dado livre 4
+constexpr int ALOC_MIN = 16; // o menor MultiMesh reservado
+constexpr int ALOC_ENCOLHE = 180; // quadros com menos de 1/4 do reservado antes de encolher
+
+// O tamanho a reservar para `n` em uso: a potência de 2 acima (no mínimo ALOC_MIN), até `cap`.
+int tamanho_reserva(int n, int cap) {
+	int a = ALOC_MIN;
+	while (a < n) {
+		a *= 2;
+	}
+	return std::min(a, std::max(cap, 1));
+}
 constexpr float BATE_DUR = 0.55f; // o golpe todo, do armar à volta (o dano cai em ~55%, como o `pend_` do C++)
 
 double agora_ms_c() {
@@ -185,10 +197,28 @@ void Enxame::ligar_malha(int esp, const String &peca, const RID &multimesh, int 
 			s.buf.resize(s.cap * BUF);
 			s.buf.fill(0.0f);
 			s.n = 0;
+			s.aloc = 0;
+			s.folga = 0;
+			reservar(s, tamanho_reserva(0, s.cap)); // o GDScript reservou o espaço todo: começa pequeno
 			return;
 		}
 	}
 	ERR_PRINT(String("Enxame: peça desconhecida: ") + peca);
+}
+
+// Reserva `quantas` instâncias no MultiMesh (o RenderingServer refaz o buffer na placa de vídeo).
+void Enxame::reservar(Saida &s, int quantas) {
+	if (!s.rid.is_valid() || quantas == s.aloc) {
+		return;
+	}
+	RenderingServer *rs = RenderingServer::get_singleton();
+	rs->multimesh_allocate_data(s.rid, quantas, RenderingServer::MULTIMESH_TRANSFORM_3D, true, true);
+	rs->multimesh_set_visible_instances(s.rid, 0);
+	s.aloc = quantas;
+	s.envio.resize(quantas * BUF);
+	s.envio.fill(0.0f);
+	s.folga = 0;
+	s.vazio = true;
 }
 
 void Enxame::escrever_peca(int esp, int peca, const Transform3D &t, float c0, float c1, float c2, float c3) {
@@ -247,10 +277,21 @@ void Enxame::desenhar(float alfa, const Vector3 &camera, float dt) {
 			if (!s.rid.is_valid() || s.cap <= 0 || (s.n == 0 && s.vazio)) {
 				continue;
 			}
-			s.vazio = s.n == 0;
 			if (s.n > 0) {
-				rs->multimesh_set_buffer(s.rid, s.buf);
+				// cresce na hora; encolhe só depois de um tempo com bem menos (a horda vai e volta em ondas)
+				if (s.n > s.aloc) {
+					reservar(s, tamanho_reserva(s.n, s.cap));
+				} else if (s.n * 4 < s.aloc && s.aloc > ALOC_MIN) {
+					if (++s.folga > ALOC_ENCOLHE) {
+						reservar(s, tamanho_reserva(s.n, s.cap));
+					}
+				} else {
+					s.folga = 0;
+				}
+				memcpy(s.envio.ptrw(), s.buf.ptr(), size_t(s.n) * BUF * sizeof(float));
+				rs->multimesh_set_buffer(s.rid, s.envio);
 			}
+			s.vazio = s.n == 0;
 			rs->multimesh_set_visible_instances(s.rid, s.n);
 		}
 	}

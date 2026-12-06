@@ -93,6 +93,27 @@ func _ready() -> void:
 			_macarico()
 	for i in 8:  # as juntas chegam na pose de parado
 		corpo.atualizar(0.2, pose)
+	_juntar_pecas()
+
+
+## As peças presas na mesma junta viram uma malha por material (doc §85): o soldado tinha de 72 a 116 malhas, e
+## os 16 da tropa eram o grosso das chamadas de desenho da vista do drone. As juntas e o que o `ArmaduraVisual` mexe
+## sozinho (os olhos, os dedos, as luvas, as chamas) ficam soltos.
+const PECAS_SOLTAS := ["olho", "dedos", "luva", "boca", "punho", "chama", "lamina", "rabo", "aleta", "pod"]
+
+
+func _juntar_pecas() -> void:
+	if corpo.esqueleto != null:
+		return
+	var fora: Array = corpo.j.values()
+	fora.append_array(corpo.chamas)
+	fora.append_array(corpo.chamas_pequenas)
+	if corpo.chama_tiro:
+		fora.append(corpo.chama_tiro)
+	Acabamento.juntar_nas_juntas(corpo, fora, PECAS_SOLTAS, "tropa:" + tipo)
+	corpo._malhas.clear()  # as peças medidas para abaixar e sentar: mede de novo nas juntadas
+	corpo._pontos.clear()
+	corpo._perna.clear()
 
 
 func _process(delta: float) -> void:

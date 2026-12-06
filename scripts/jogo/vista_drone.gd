@@ -165,6 +165,7 @@ func abrir() -> void:
 	_terreno_segue(cam)
 	Engine.time_scale = Num.DRONE_TEMPO
 	_congelar(true)
+	_sombra_do_alto(true)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	visible = true
@@ -180,6 +181,7 @@ func fechar() -> void:
 	recicla_de = Vector2i(-1, -1)
 	_realcar([])
 	Engine.time_scale = 1.0
+	_sombra_do_alto(false)
 	var cam_robo := jogo.get("camera").get("cam") as Camera3D
 	cam_robo.current = true
 	_terreno_segue(cam_robo)
@@ -192,6 +194,19 @@ func fechar() -> void:
 		f.visible = false
 	for a in _aneis:
 		a.visible = false
+
+
+## A sombra do sol vista do alto (doc §86): duas faixas em vez de quatro. O drone fica a dezenas de metros do chão,
+## então a faixa de perto (os primeiros 25 m) quase não pega nada, e cada faixa desenha a base inteira de novo: no
+## PC, a sombra era 3,5 ms do quadro da vista do drone. Fechando, volta a de sempre (`CenaRobo`).
+const SOMBRA_ALTO_FAIXA := 0.3  # onde a primeira faixa acaba, da distância da sombra (75 m dos 250)
+
+func _sombra_do_alto(alto: bool) -> void:
+	var sol := jogo.get("sol") as DirectionalLight3D if jogo else null
+	if sol == null:
+		return
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if alto else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sol.directional_shadow_split_1 = SOMBRA_ALTO_FAIXA if alto else 0.1
 
 
 ## O Terrain3D detalha o chão em volta da câmera que segue: a do drone fica longe do robô.

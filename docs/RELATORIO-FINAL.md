@@ -105,6 +105,8 @@ pede resposta está na §24.
 82. Sem o buggy, o leve no começo e o caça refeito
 83. A base firme: a versão do enxame, as presas, a semente e a prova de carga
 84. A B1: a carcaça barata
+85. A B7: o desenho da vista do drone
+86. A B6: mais insetos, com medida (e a B2)
 
 ---
 
@@ -6290,3 +6292,146 @@ Ele pediu: "commit e push / segue b1". A B1 do plano: as carcaças baratas, o ma
 - **O PC** está com a build da B1 sem a sombra das carcaças tirada (é só levar a próxima build).
 - **Commit e push** a pedido dele ("faz commit e push").
 
+## 85. A B7: o desenho da vista do drone (2026-12-06)
+
+Ele pediu: "segue b7". A B7 do plano: a vista do drone, com a base cheia, ficava em 44 fps no PC, com 8.000 chamadas
+de desenho e 12 mil objetos (§84.3). A ideia era desenhar os muros num MultiMesh.
+
+### 85.1 A conta por grupo
+
+- **A prova de carga ganhou a conta por grupo na vista do drone:** esconde cada grupo por uns segundos e diz quanto
+  caem o quadro, a GPU, as chamadas de desenho e os objetos. Os prédios vão por tipo (muros, torres, painéis e o
+  resto), e a tropa e as máquinas vão separadas.
+- **No Mac, a primeira conta:** a tropa e as máquinas eram 3.005 das 8.055 chamadas (e 5.205 dos 12 mil objetos),
+  com 1.479 malhas. Os muros eram 1.454 chamadas, com 483 malhas. As sombras do sol, somadas, eram 6.255 chamadas: cada
+  malha vai para a tela, para o preparo da tela e para as quatro faixas da sombra.
+- **De onde vêm as malhas da tropa:** cada soldado é um robô do Fagulha em peças soltas, de 72 (o atirador) a 116 (o
+  chama). Os 16 soldados somam umas 1.370; as quatro máquinas, umas 110.
+
+### 85.2 Os soldados juntados por junta
+
+- **`Acabamento.juntar_nas_juntas`:** debaixo de cada junta do robô, as peças presas nela viram uma malha por
+  material. As juntas seguem mexendo as peças delas. Ficam soltas as juntas e as peças que o `ArmaduraVisual` mexe
+  sozinho: os olhos, os dedos, as luvas, as bocas, as chamas, as aletas. As peças espelhadas viram a ordem dos
+  triângulos, para a face seguir de fora.
+- **`TropaVisual._juntar_pecas`** chama a junção no fim do `_ready`. Os soldados do mesmo tipo repartem as malhas
+  juntadas (o primeiro faz a junção, e os outros reusam), cada um com os materiais dele.
+- **Rendeu pouco:** o atirador foi de 72 para 54 malhas, o chama de 116 para 53, o reparador de 96 para 60. O modelo
+  já vem com quase uma peça por material em cada junta.
+- **A foto da tropa** (`--foto-tropa`, `tools/capturas/tropa_folha.png`) saiu igual à de antes: nenhuma peça sumiu
+  nem ficou do avesso.
+
+### 85.3 O que o PC mostrou
+
+Na vista do drone, com os soldados já juntados (de 44 para 46 fps, 7.526 chamadas):
+
+| Escondido | Chamadas de desenho | O quadro cai | A GPU cai |
+|---|---|---|---|
+| a tropa e as máquinas (993 malhas) | 2.674 | 3,2 ms | 0,9 ms |
+| a sombra do sol | 5.907 | 3,5 ms | 2,4 ms |
+| os insetos vivos | 665 | 2,0 ms | 2,7 ms |
+| os muros (475 malhas) | 1.336 | 0,6 ms | 0,1 ms |
+| as torres, os painéis e o resto | umas 780 | nada que se meça | nada |
+
+- **Os muros parados custam pouco** no PC, mesmo sendo muitos. O MultiMesh ganharia no máximo 0,6 ms e ficou de
+  fora.
+- **A tropa custa mais do que as chamadas explicam:** são menos chamadas que a sombra, mas quase o mesmo tempo. A
+  suspeita é que o caro seja ela se mexer (umas mil peças mudam de lugar a cada quadro), não o desenho. A prova
+  ganhou a conta dos scripts na vista do drone (e a sombra em duas faixas) para separar isso, mas não chegou a rodar
+  no PC (85.4).
+
+### 85.4 A decisão dele
+
+- Antes de medir de novo, ele pediu para anotar: "anota pra etapa de refazer os modelos de robo pra serem mais
+  maduros, simplificar os modelos da tropa. talvez a gente mude e use robôs diferentes bem mais simples". E depois:
+  "pode parar os testes, fica decidido mudar os modelos da tropa na revisão geral dos modelos maduros".
+- Parei a segunda prova no PC e reabri o jogo lá. A decisão está no plano, na H9: um robô bem mais simples, feito
+  para poucas peças, talvez nem humanoide (aí com animação própria), com a H4 (as armas da tropa) junto.
+- A junção por junta fica: é barata, serve para qualquer modelo e já deu os 2 fps.
+
+### 85.5 Falta
+
+- **A sombra do sol na vista do drone** (3,5 ms no PC). A prova já mede a sombra em duas faixas, mas ainda não rodou
+  no PC.
+- **Os 44 a 46 fps do drone** seguem até a tropa nova.
+- **O PC** está com esta build (a tropa juntada e a prova nova); o jogo foi reaberto normalmente.
+- **Commit e push** junto com a §86, a pedido dele ("pode fazer commit e push").
+
+## 86. A B6: mais insetos, com medida (e a B2) (2026-12-06)
+
+Ele pediu: "b6". A B6 do plano: subir os tetos da horda e engrossar primeiro os pequenos, medindo no PC a cada
+subida. No meio, ele deu a meta: "o mac serve de referencia como pc baixo desempenho, mas o objetivo de jogo fluido
+é no pc bazzite".
+
+### 86.1 A prova com mais insetos
+
+- **`--vivos=N`** troca os 520 da prova, e **`--rapida`** mede só as duas vistas, sem as partes. No PC as opções vão
+  no texto do pedido (`prova_carga.pedido`), que o menu lê antes de apagar.
+- **A linha de cada vista** diz também o desenho do enxame (o C++ montando os bichos e mandando os buffers).
+- **Para caber,** o enxame abriu espaço: os vivos ao mesmo tempo no C++ foram de 600 para 1.600 na medida, e o
+  limite de desenho de cada espécie (`CABE`) cresceu.
+
+### 86.2 A primeira medida
+
+| | 520 vivos | 1.000 vivos | 1.500 vivos |
+|---|---|---|---|
+| PC, vista do robô | 60 fps, GPU 5,6 ms | 58 fps, GPU 7,1 ms | 56 fps, GPU 9,8 ms |
+| PC, vista do drone | 45 fps, GPU 7,7 ms | 44 fps, GPU 8,8 ms | 44 fps, GPU 11,6 ms |
+| Mac, vista do robô | 69 fps | 46 fps | 34 fps |
+| Mac, vista do drone | 49 fps | 34 fps | 27 fps |
+
+- **No PC, a GPU tem folga até 1.500** na vista do robô. O que tirava dos 60 fps era a CPU: o desenho do enxame ia de
+  1,5 ms (520) a 2,7 ms (1.500).
+- **A vista do drone** não passava dos 45 fps em nenhuma conta: a tropa (§85) e a sombra do sol.
+
+### 86.3 A B2 e a sombra do drone
+
+- **A B2 (C++):** cada peça de cada espécie mandava à placa de vídeo, a cada quadro, o buffer inteiro do `CABE`,
+  cheio de vagas vazias. Agora o MultiMesh reserva só a potência de 2 acima dos que estão em uso (no mínimo 16):
+  cresce na hora e encolhe depois de 3 s com menos de um quarto. A versão do enxame foi a 2026120602, e a `.so` do
+  Linux foi refeita no PC.
+- **A sombra do alto:** com a vista do drone aberta, o sol faz a sombra em duas faixas em vez de quatro (a primeira
+  até 75 m). O drone fica a dezenas de metros do chão, então a faixa de perto quase não pegava nada, e cada faixa
+  desenhava a base inteira de novo. Na foto da prova, os muros e os bichos seguem com sombra.
+
+| Depois | 520 vivos | 1.000 vivos | 1.200 vivos (o teto) |
+|---|---|---|---|
+| PC, vista do robô | 60 fps (pior 1% 21 ms) | 59 fps (pior 1% 38 ms) | 60 fps (pior 1% 21 ms) |
+| PC, vista do drone | 49 fps (era 45) | 46 fps (era 44) | 41 fps |
+| PC, desenho do enxame | 1,1 ms (era 1,5) | 1,9 ms (era 2,1) | 2,4 ms |
+| Mac, com 1.000 | | robô 47 fps, drone 42 fps (era 34) | |
+
+### 86.4 Os números novos
+
+- **Vivos ao mesmo tempo:** 1.200 (eram 600). O resto da horda espera na fila do C++ e entra quando outros morrem.
+- **O limite de desenho por espécie** (`CABE`): corredor 400, saltador 300, zumbidor 200, couraçado e cuspidor 120,
+  rastejador 800 (as crias da matriz são rastejadores), ferrão 200, escavador e bombardeiro 100, matriz 16.
+- **Os pequenos primeiro:** cada vaga de rastejador traz 3 bichos (eram 2). O rastejador tem 3 de vida, contra 8 do
+  corredor: a horda fica bem mais cheia, e a força cresce menos.
+- **Os tetos, em vagas:** 160, 380, 620 e 800 (eram 150, 320, 520 e 650).
+
+| Estágio | Bichos no teto, antes | Agora |
+|---|---|---|
+| 1 | 190 | 244 |
+| 2 | 387 | 540 |
+| 3 | 591 | 814 |
+| 4 | 722 | 1.034 |
+
+- No meio de cada estágio a horda cresce menos (no ciclo 12 do estágio 3, de 180 para 207): ela ainda leva uns 20
+  ciclos para chegar ao teto. A horda vem em até três ondas, então os vivos de uma vez ficam abaixo do total.
+
+### 86.5 Os testes
+
+- **Com os tetos novos (Mac):** JOGO OK (504 tiros das torres; eram 458), ETAPA2, ESTAGIO3 e ESTAGIO4 OK. O teste do
+  estágio 4 agora confere o teto pelo `Num.TETOS`.
+- **Com a B2 (Mac):** JOGO, ESTAGIO4 e VEICULOS OK. No PC, a prova rodou com a `.so` nova sem o aviso de versão.
+
+### 86.6 Falta
+
+- **A vista do drone no PC** segue entre 41 e 49 fps. O maior gasto que sobra é a tropa (3,2 ms), que fica para os
+  modelos novos da H9.
+- **Os picos:** com 1.000 vivos, o pior 1% da vista do robô foi a 38 ms numa rodada (21 ms nas outras duas). A prova
+  repõe a horda em levas de centenas a cada 2 s, o que pode ser parte disso; não foi separado.
+- **Jogar:** o balanço da horda maior só foi conferido pelos testes.
+- **O PC** está com esta build (a `.so` nova); o jogo foi reaberto normalmente.
+- **Commit e push** com a §85, a pedido dele ("pode fazer commit e push").

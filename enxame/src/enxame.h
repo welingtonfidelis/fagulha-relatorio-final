@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026120601;
+	static constexpr int VERSAO = 2026120602;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -255,12 +255,19 @@ private:
 		P_TORAX = 0, P_ABDOMEN, P_CABECA, P_MAND_E, P_MAND_D, P_BRACO, P_FOICE, P_ASA, P_CARCACA,
 		P_COXA0, P_CANELA0, P_COXA1, P_CANELA1, P_COXA2, P_CANELA2, P_PECAS
 	};
+	// Uma peça de uma espécie no desenho: um MultiMesh. `buf` tem o espaço todo (`cap`, o CABE do GDScript); para a
+	// placa de vídeo vai só `envio`, do tamanho reservado no MultiMesh (`aloc`, a potência de 2 acima dos que estão
+	// em uso; doc §86, a B2). Antes ia o buffer inteiro a cada quadro, cheio de vagas sem ninguém.
 	struct Saida {
 		RID rid;
 		PackedFloat32Array buf;
+		PackedFloat32Array envio;
 		int n = 0, cap = 0;
+		int aloc = 0; // instâncias reservadas no MultiMesh agora
+		int folga = 0; // quadros seguidos com bem menos que o reservado (para encolher sem ficar trocando)
 		bool vazio = false; // já mandou o buffer vazio: não precisa mandar de novo
 	};
+	void reservar(Saida &s, int quantas);
 	static constexpr int PERNAS_MAX = 6;
 	struct Cuspe {
 		Vector3 p, v;

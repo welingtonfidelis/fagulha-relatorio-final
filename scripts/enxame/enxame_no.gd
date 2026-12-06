@@ -26,14 +26,15 @@ const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (vir
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026120601
+const ENXAME_VERSAO := 2026120602
 const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
 const SACODE_DANO := 2.0  # o saltador tem 4 de vida: duas sacudidas matam
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
 	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2"]
-## Quantos de cada espécie cabem no desenho ao mesmo tempo (a horda da §28 vai de dezenas a umas centenas).
-const CABE := [360, 160, 120, 60, 80, 300, 120, 60, 60, 12]
+## Quantos de cada espécie cabem no desenho ao mesmo tempo (a horda da §28 vai de dezenas a umas centenas; a B6,
+## doc §86, abre espaço para uns 1.500, mais nos pequenos).
+const CABE := [400, 300, 200, 120, 120, 800, 200, 100, 100, 16]
 ## O material de cada superfície, pelo nome que vem do Blender: o `tipo` do inseto_corpo.gdshader.
 const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2}
 
@@ -43,7 +44,7 @@ static var atual: EnxameNo
 ## A vespa-bomba estourou em `onde` (doc §76): o jogo treme a câmera do robô perto.
 signal estourou(onde: Vector3)
 
-var max_insetos := 600
+var max_insetos := 1200  # vivos ao mesmo tempo no C++; o resto da horda espera na fila (doc §86: o PC segura uns 1.000)
 var max_carcacas := 1500
 
 ## A simulação em C++. `Object` para este script compilar mesmo se a extensão faltar (aí `montar` avisa).

@@ -17,7 +17,7 @@ const HORDA_MAX := 300.0  # depois disso, quem sobrou recua
 ## Os comuns da §29 (a parte das vagas da horda; o resto é do corredor, nunca menos de CORREDOR_MIN).
 const RASTEJADOR_PARTE := 0.25  # desde a primeira horda, crescendo um pouco a cada ciclo
 const RASTEJADOR_MAX := 0.3
-const MATILHA := 2  # rastejadores por vaga
+const MATILHA := 3  # rastejadores por vaga (era 2; a B6, doc §86: mais bichos sem dobrar a força)
 const FERRAO_PARTE := 0.08  # desde a segunda
 const FERRAO_MAX := 0.15
 const CORREDOR_MIN := 0.25
@@ -30,7 +30,7 @@ const SAIDA_RITMO_MIN := 3.0  # insetos por segundo, no mínimo
 # A horda da §28: poucos e fortes. Dezenas no começo, algumas centenas no fim.
 const HORDA_INICIAL := 12
 const HORDA_CRESCE := 1.2  # por ciclo (§13)
-const TETOS := [150, 320, 520, 650]  # o teto da horda em cada estágio (§13; o 3 na §76, o 4 na §78: modesto até a prova de carga)
+const TETOS := [160, 380, 620, 800]  # o teto da horda em cada estágio, em vagas (§13; o 3 na §76, o 4 na §78; a B6, doc §86, subiu com a prova de carga: eram 150, 320, 520 e 650)
 const ESTAGIO_SALTO := [1.0, 1.3, 1.6, 1.9]  # cada estágio multiplica a horda do ciclo
 ## O estágio 3 (doc §76). A matriz é a elite: cada uma conta como MATRIZ_VAGAS na conta da horda. Ela vem desde a
 ## segunda horda do estágio, uma; da quinta em diante, duas.
