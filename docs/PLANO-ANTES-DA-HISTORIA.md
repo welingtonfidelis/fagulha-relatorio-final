@@ -256,6 +256,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     esta bom, apenas itens em baixo nao está intuitivo". Reagrupar não basta: a tela de construção muda de forma, e
     as miniaturas dos prédios ficam.
   - Antes de mexer, um rascunho da tela com 3 caminhos, para ele escolher.
+  - **A folha (relatório §132):** `tools/capturas/rascunho2d_menu.png`, com as abas embaixo (M1), a roda (M2) e o
+    painel de comando com as ordens à parte (M3), nas miniaturas de verdade. Espera a escolha dele.
 - **G7. O terminal da antena no molde da tela da Fábrica.** Avaliação 1.3. Alta, M.
   - Hoje é uma lista de texto corrida. Em cima, as três réguas do marco e o relógio da transmissão. Embaixo, os
     projetos em cartas com miniatura, custo e o que abrem, em 4 colunas por tema.

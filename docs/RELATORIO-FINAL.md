@@ -152,6 +152,7 @@ pede resposta está na §24.
 129. A folha da K6: o prédio das máquinas em três caminhos
 130. A folha da H9: a tropa e o robô em três caminhos
 131. A folha da K1 e da K4: as silhuetas das espécies e as placas por estágio
+132. A folha da G6: a tela de construção do drone em três caminhos
 
 ---
 
@@ -8207,3 +8208,29 @@ mesma escala, como de longe: é o teste de leitura da avaliação.
   do caminho escolhido: são peças a mais no mesmo corpo, sem animação nova.
 - **Um tropeço na ferramenta:** a função de girar da folha da K6 tinha o mesmo nome da que a `VistaGirada` usa e
   quebrava as folhas dos insetos. Ela virou `_gira_em`, e as 13 folhas saíram iguais às de antes, byte a byte.
+
+## 132. A folha da G6: a tela de construção do drone em três caminhos (2026-12-06)
+
+O plano: "O menu do drone em grupos" (avaliação 1.4), e ele achou o menu ruim: "o menu de construcoes e selecao do
+modo construção nao esta bom, apenas itens em baixo nao está intuitivo". Reagrupar não basta: a tela de construção
+muda de forma, e as miniaturas dos prédios ficam. Antes de mexer, a folha com 3 caminhos.
+
+A folha é `tools/capturas/rascunho2d_menu.png` (`python3 tools/rascunhos_menu.py`). Cada caminho é a tela inteira do
+drone, desenhada à metade (1920 × 1080), com a mesma base, o mesmo topo e o fantasma da torre pesada no cursor. As
+miniaturas são as do jogo: `tools/miniaturas_png.gd` monta os prédios pela `Miniaturas`, como o menu, e salva os
+PNGs em `tools/capturas/minis/`.
+
+Os grupos, nos três: defesa (muro, portão, torre leve, antiaérea, sensor, torre pesada), energia (painel, poste,
+geotérmico), economia (extrator, coletor, digestor, posto), produção (antena, cilindro, Forja, fábrica, Máquina) e
+ordens (tropa, consertar, reciclar, horda agora, coletores). No máximo seis por grupo, e as teclas passam a ser 1 a
+6 dentro do grupo, em vez das 21 teclas espalhadas.
+
+| | M1 · Abas embaixo | M2 · A roda | M3 · O painel de comando |
+|---|---|---|---|
+| Forma | cinco abas na faixa de baixo; só as cartas da aba, maiores; a explicação fixa ao lado | fechada, nada na tela; segurar R2 (ou Tab) abre uma roda com os cinco grupos e, no anel de fora, os prédios do grupo | um painel à direita: quatro grupos de construir, as cartas em 2 × 3 e a explicação embaixo |
+| Trocar o grupo | L1/R1 ou Q/E | o analógico (ou a tecla do grupo) | L1/R1 ou Q/E |
+| As ordens | uma aba como as outras | uma fatia da roda | uma barra à parte, embaixo à esquerda, sempre à mão |
+| A favor | muda menos: a mão já sabe onde fica | o mesmo gesto da roda de armas (C8); a tela fica limpa | o jeito dos jogos de estratégia; ordens a um clique |
+| Contra | a faixa come um quarto da tela de baixo | no mouse é mais lento; as ordens a dois passos | o mapa perde a faixa da direita |
+
+- **A Máquina** fica em produção até o prédio da K6 chegar; aí a compra vai para ele.
