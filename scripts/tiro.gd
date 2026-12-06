@@ -263,7 +263,7 @@ func _chamas(delta: float, modo: Dictionary) -> void:
 	disparos += 1
 	var sim := _enxame()
 	if sim != null:
-		var n := int(sim.cone(origem, dir, deg_to_rad(float(modo["abre"])), float(modo["alcance"]), float(modo["dano"])))
+		var n := int(sim.cone(origem, dir, deg_to_rad(float(modo["abre"])), float(modo["alcance"]), float(modo["dano"]), true))
 		insetos_mortos += n
 		chamas_mortos += n
 		SonsJogo.mortes(self, origem + dir * float(modo["alcance"]) * 0.6, n)

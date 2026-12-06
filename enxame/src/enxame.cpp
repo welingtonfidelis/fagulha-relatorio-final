@@ -1143,10 +1143,67 @@ void Enxame::ferir(int i, float dano) {
 		if (c.idade >= carc_vida_) {
 			carc_ativas_++;
 		}
-		// Quem voava, pulava ou estava grudado cai no chão.
+		// Quem voava, pulava ou estava grudado cai no chão: a carcaça sai de onde o bicho estava e cai (doc §112).
 		c = { px_[i], altura(px_[i], pz_[i]), pz_[i], head_[i], esc_[i], tom_[i], 0.0f, esp_[i] };
+		nascer_queda(c, i);
 		carc_prox_ = (carc_prox_ + 1) % cap_carc_;
 	}
+}
+
+// A queda (doc §112, a H3): a carcaça sai da altura do bicho com o embalo dele e um pulinho, girando para o lado
+// (o que voava cai rodando); a explosão a joga para longe do centro, mais forte perto dele e nos pequenos.
+void Enxame::nascer_queda(Carcaca &c, int i) {
+	const float s = std::max(0.4f, esc_[i]);
+	const float lado = sorte() < 0.5f ? -1.0f : 1.0f;
+	c.ay = py_[i];
+	c.vx = vx_[i] * 0.6f;
+	c.vz = vz_[i] * 0.6f;
+	c.vy = voo_[i] ? 0.0f : 1.8f;
+	c.rol = 0.0f;
+	c.w_rol = lado * (5.0f + 3.0f * sorte());
+	c.w_head = voo_[i] ? lado * (6.0f + 4.0f * sorte()) : lado * 1.2f * sorte();
+	c.morte = uint8_t(morte_tipo_);
+	if (morte_tipo_ == MORTE_ARREMESSO) {
+		Vector3 d(px_[i] - morte_de_.x, 0.0f, pz_[i] - morte_de_.z);
+		const float l = d.length();
+		d = l > 0.05f ? d / l : Vector3(lado, 0.0f, 0.0f);
+		const float perto = std::clamp(1.0f - l / (morte_raio_ + 2.0f), 0.3f, 1.0f);
+		const float f = std::min(8.0f, morte_forca_ * perto / s);
+		c.vx += d.x * f;
+		c.vz += d.z * f;
+		c.vy += 2.5f + 0.7f * f;
+		c.w_rol = lado * (7.0f + 1.2f * f);
+		c.w_head = lado * (2.0f + 2.0f * sorte());
+	}
+	c.pousou = -1.0f;
+	c.cai = true;
+}
+
+// A carcaça no ar: a gravidade, o giro e um quique baixo; pousada, fica onde caiu.
+void Enxame::cair(Carcaca &c, float dt) {
+	c.vy -= 18.0f * dt;
+	c.x += c.vx * dt;
+	c.z += c.vz * dt;
+	c.ay += c.vy * dt;
+	c.head += c.w_head * dt;
+	c.rol += c.w_rol * dt;
+	const float chao = altura(c.x, c.z);
+	if (c.ay > chao) {
+		return;
+	}
+	c.ay = chao;
+	if (c.vy < -5.0f) {
+		c.vy *= -0.28f;
+		c.vx *= 0.45f;
+		c.vz *= 0.45f;
+		c.w_rol *= 0.5f;
+		c.w_head *= 0.4f;
+		return;
+	}
+	c.cai = false;
+	c.y = chao;
+	c.pousou = c.idade;
+	c.rol = std::remainder(c.rol, 2.0f * PI_F); // volta pela menor volta à pose da carcaça
 }
 
 void Enxame::tirar(int i) {
@@ -1463,6 +1520,9 @@ void Enxame::passo(float dt) {
 	for (auto &c : carc_) {
 		if (c.idade < carc_vida_) {
 			c.idade += dt;
+			if (c.cai) {
+				cair(c, dt);
+			}
 			if (c.idade >= carc_vida_) {
 				carc_ativas_--;
 			}
@@ -2927,6 +2987,10 @@ PackedFloat32Array Enxame::tirar_eventos() {
 
 int Enxame::area(const Vector3 &centro, float raio, float dano) {
 	int mortos = 0;
+	morte_tipo_ = MORTE_ARREMESSO; // a explosão joga os mortos para longe do centro (doc §112)
+	morte_de_ = centro;
+	morte_raio_ = raio;
+	morte_forca_ = 4.0f + std::min(raio, 4.0f);
 	const float m = raio + 2.0f;
 	na_caixa(centro.x - m, centro.z - m, centro.x + m, centro.z + m, [&](int i) {
 		const Especie &e = especies_[esp_[i]];
@@ -2941,6 +3005,7 @@ int Enxame::area(const Vector3 &centro, float raio, float dano) {
 			}
 		}
 	});
+	morte_tipo_ = MORTE_TOMBO;
 	return mortos;
 }
 
@@ -3024,8 +3089,9 @@ Vector3 Enxame::primeiro(const Vector3 &a, const Vector3 &b, float grossura) con
 	return a + (b - a) * t;
 }
 
-int Enxame::cone(const Vector3 &origem, const Vector3 &direcao, float angulo, float alcance, float dano) {
+int Enxame::cone(const Vector3 &origem, const Vector3 &direcao, float angulo, float alcance, float dano, bool fogo) {
 	const Vector3 d = direcao.normalized();
+	morte_tipo_ = fogo ? MORTE_QUEIMA : MORTE_TOMBO; // o lança-chamas deixa a carcaça queimada (doc §112)
 	const float cosmin = std::cos(angulo);
 	int mortos = 0;
 	na_caixa(origem.x - alcance, origem.z - alcance, origem.x + alcance, origem.z + alcance, [&](int i) {
@@ -3042,6 +3108,7 @@ int Enxame::cone(const Vector3 &origem, const Vector3 &direcao, float angulo, fl
 			mortos++;
 		}
 	});
+	morte_tipo_ = MORTE_TOMBO;
 	return mortos;
 }
 
@@ -3345,6 +3412,10 @@ int Enxame::sacudir(int presa, float forca, float dano) {
 // voa para fora com `forca` m/s, mais forte perto do meio, cai tonto e leva `dano`. Quem estava grudado numa
 // presa se solta. Quem voa não sente. Devolve quantos foram jogados.
 int Enxame::empurrar(const Vector3 &centro, float raio, float forca, float dano) {
+	morte_tipo_ = MORTE_ARREMESSO; // a pancada joga os mortos longe (doc §112)
+	morte_de_ = centro;
+	morte_raio_ = raio;
+	morte_forca_ = std::min(8.0f, 3.0f + forca * 0.4f);
 	int t = 0;
 	const float m = raio + 2.0f;
 	na_caixa(centro.x - m, centro.z - m, centro.x + m, centro.z + m, [&](int i) {
@@ -3372,6 +3443,7 @@ int Enxame::empurrar(const Vector3 &centro, float raio, float forca, float dano)
 		t++;
 		ferir(i, dano);
 	});
+	morte_tipo_ = MORTE_TOMBO;
 	return t;
 }
 
@@ -3502,7 +3574,7 @@ Vector3 Enxame::carcaca_perto(const Vector3 &ponto, float raio) const {
 		const float d2 = dx * dx + dz * dz;
 		if (d2 < melhor) {
 			melhor = d2;
-			r = Vector3(c.x, c.y, c.z);
+			r = Vector3(c.x, c.cai ? c.ay : c.y, c.z);
 		}
 	}
 	return r;
@@ -3596,7 +3668,7 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("area", "centro", "raio", "dano"), &Enxame::area);
 	ClassDB::bind_method(D_METHOD("segmento", "a", "b", "grossura", "dano"), &Enxame::segmento);
 	ClassDB::bind_method(D_METHOD("primeiro", "a", "b", "grossura"), &Enxame::primeiro);
-	ClassDB::bind_method(D_METHOD("cone", "origem", "direcao", "angulo", "alcance", "dano"), &Enxame::cone);
+	ClassDB::bind_method(D_METHOD("cone", "origem", "direcao", "angulo", "alcance", "dano", "fogo"), &Enxame::cone, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("perto", "ponto", "raio", "maximo"), &Enxame::perto);
 	ClassDB::bind_method(D_METHOD("mais_perto", "ponto", "raio"), &Enxame::mais_perto);
 	ClassDB::bind_method(D_METHOD("mais_perto_voa", "ponto", "raio"), &Enxame::mais_perto_voa);

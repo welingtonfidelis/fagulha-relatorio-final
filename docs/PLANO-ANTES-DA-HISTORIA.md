@@ -296,6 +296,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     designer: três mortes pelo peso da arma (tombo, arremesso pela explosão e queima), no C++, com as patas que já
     se mexem.
   - O robô e a tropa: o tranco do golpe, os joelhos cedendo, as faíscas e a luz dos olhos apagando.
+  - **Feito para os insetos (relatório §112):** a carcaça cai de onde o bicho estava, com tombo, arremesso pela
+    explosão ou queima (carvão com brasas), e se debate ao pousar. O robô e a tropa esperam a H9.
 - **H4. A tropa com as armas do robô.** Pedido §53.4. Média, M.
   - Ao mirar ou atirar, a mão entra no antebraço e a arma sai. O reparador faz igual com a ferramenta.
 - **H5. As posições da tropa pelo drone.** Pedido §53.4. Média, M.

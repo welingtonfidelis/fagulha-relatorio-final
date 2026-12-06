@@ -423,6 +423,21 @@ func fotografar(jogo: Jogo) -> void:
 		await _vista("matriz", pm + lad * 10.0 + fr * 6.0 + Vector3(0, 4.0, 0), pm + Vector3(0, 1.5, 0))
 	sim.limpar()
 	await _segundos(1.0)
+	# as mortes (doc §112): o fogo deixa carvão com brasas; a explosão joga longe, rodando
+	var de_x := _livre(rumo_e - PI * 0.5, raio_b + 30.0)
+	var fr_x := m - de_x
+	fr_x.y = 0.0
+	fr_x = fr_x.normalized()
+	var lad_x := Vector3(fr_x.z, 0, -fr_x.x)
+	sim.soltar(12, de_x, 4.0, EnxameNo.CORREDOR)
+	await _segundos(0.3)
+	sim.cone(de_x - lad_x * 7.0 + Vector3(0, 0.6, 0), lad_x, deg_to_rad(20.0), 8.0, 999.0, true)
+	sim.area(de_x + lad_x * 2.5, 4.5, 999.0)
+	await _vista("mortes_voando", de_x - fr_x * 10.0 + lad_x * 3.0 + Vector3(0, 2.5, 0), de_x + Vector3(0, 1.0, 0), 8)
+	await _segundos(1.5)
+	await _vista("mortes_chao", de_x - fr_x * 6.0 + lad_x * 2.0 + Vector3(0, 4.0, 0), de_x)
+	sim.limpar()
+	await _segundos(1.0)
 	# a tela do robô, com o aviso do sensor e a marca na bússola
 	var sensor2 := _por("sensor", m + Vector3(5, 0, 5)) if sensor == null or sensor.caido else sensor
 	if sensor2:

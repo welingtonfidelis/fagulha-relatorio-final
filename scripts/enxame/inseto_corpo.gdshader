@@ -16,6 +16,7 @@ const vec3 PISO = vec3(0.028, 0.018, 0.011);  // a cor mais escura da casca, lin
 const vec2 CONTORNO = vec2(18.0, 70.0);  // m da câmera em que a luz de contorno começa a crescer e fica inteira
 
 varying float v_golpe;
+varying vec3 v_local;  // o canto na malha: as brasas da carcaça queimada andam com ela
 varying float v_morto;
 varying float v_tom;
 varying float v_elite;
@@ -25,11 +26,26 @@ varying float v_elite;
 const float PERTO_SOME = 0.7;
 const float PERTO_INTEIRO = 1.5;
 
+// um ruído de valor 3D, suave (as brasas da carcaça queimada, doc §112)
+float hash3(vec3 p) {
+	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+float ruido3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y);
+	float b = mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y);
+	return mix(a, b, f.z);
+}
+
 void vertex() {
 	vec3 centro = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float k = smoothstep(PERTO_SOME, PERTO_INTEIRO, distance(centro, CAMERA_POSITION_WORLD));
 	VERTEX *= k;
 	v_golpe = INSTANCE_CUSTOM.x;
+	v_local = VERTEX;
 	v_morto = INSTANCE_CUSTOM.z;
 	v_tom = INSTANCE_CUSTOM.w;
 	v_elite = INSTANCE_CUSTOM.y;
@@ -77,5 +93,14 @@ void fragment() {
 		ALBEDO *= 0.5;
 		ROUGHNESS = 0.7;
 		CLEARCOAT = 0.0;
+		// a carcaça queimada pelo lança-chamas (doc §112, a H3): carvão, com brasas em pontos que apagam em 6 s
+		if (v_golpe > 0.4) {
+			ALBEDO = mix(ALBEDO, vec3(0.012, 0.01, 0.009), 0.85);
+			// veios de brasa: um ruído suave em duas escalas, só o alto dele acende
+			float n = ruido3(v_local * 9.0) * 0.65 + ruido3(v_local * 23.0 + 7.3) * 0.35;
+			float veio = smoothstep(0.6, 0.72, n);
+			float acesa = (v_golpe - 0.5) * 2.0;
+			EMISSION = brasa * veio * acesa * (1.3 + 0.5 * sin(TIME * 4.0 + n * 25.0));
+		}
 	}
 }

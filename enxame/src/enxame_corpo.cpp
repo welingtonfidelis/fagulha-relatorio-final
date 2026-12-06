@@ -313,8 +313,26 @@ void Enxame::desenhar(float alfa, const Vector3 &camera, float dt) {
 		const int e = std::clamp(c.esp, 0, ESPECIES - 1);
 		// Nos últimos 8 s a carcaça afunda no chão.
 		const float afunda = std::max(0.0f, c.idade - (carc_vida_ - 8.0f)) / 8.0f;
-		const Basis b = Basis(Vector3(0.0f, 1.0f, 0.0f), c.head).scaled(Vector3(c.esc, c.esc, c.esc));
-		escrever_peca(e, P_CARCACA, Transform3D(b, Vector3(c.x, c.y - afunda * 0.8f * c.esc, c.z)), 0.0f, 0.0f, 1.0f, c.tom);
+		// a queda e o debater (doc §112, a H3): no ar, gira; pousada, volta à pose (o `rol` some em 0,2 s) e treme
+		// por 1 s, cada vez menos
+		float rol = 0.0f, pit = 0.0f, y = c.y - afunda * 0.8f * c.esc;
+		if (c.cai) {
+			rol = c.rol;
+			y = c.ay;
+		} else if (c.pousou >= 0.0f && c.idade - c.pousou < 1.2f) {
+			const float t = c.idade - c.pousou;
+			const float k = std::exp(-t * 3.0f);
+			rol = c.rol * std::exp(-t * 14.0f) + 0.16f * k * std::sin(t * 31.0f + c.tom * 9.0f);
+			pit = 0.12f * k * std::sin(t * 23.0f + 1.3f);
+		}
+		Basis b = Basis(Vector3(0.0f, 1.0f, 0.0f), c.head);
+		if (rol != 0.0f || pit != 0.0f) {
+			b = b * Basis(Vector3(0.0f, 0.0f, 1.0f), rol) * Basis(Vector3(1.0f, 0.0f, 0.0f), pit);
+		}
+		b = b.scaled(Vector3(c.esc, c.esc, c.esc));
+		// a queimada: o dado livre .x diz o quanto (as brasas apagam em 6 s)
+		const float queima = c.morte == MORTE_QUEIMA ? 0.5f + 0.5f * std::max(0.0f, 1.0f - c.idade / 6.0f) : 0.0f;
+		escrever_peca(e, P_CARCACA, Transform3D(b, Vector3(c.x, y, c.z)), queima, 0.0f, 1.0f, c.tom);
 	}
 	RenderingServer *rs = RenderingServer::get_singleton();
 	for (int e = 0; e < ESPECIES; e++) {

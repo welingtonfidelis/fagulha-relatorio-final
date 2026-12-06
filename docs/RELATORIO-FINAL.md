@@ -132,6 +132,7 @@ pede resposta está na §24.
 109. A H1: a cor dos insetos na partida
 110. A H2: a resposta de acerto
 111. A H7: a poeira em cartões de fumaça
+112. A H3: as mortes animadas
 
 ---
 
@@ -7549,3 +7550,44 @@ O plano: "A poeira em cachos de bolas vira cartões de fumaça suave." (avaliaç
 - **`etapa2_forja`** (a chaminé da forja atrás da tela): antes (`h7_antes_etapa2_forja.png`) a fumaça eram bolas
   facetadas cinza, uma sobre a outra; depois, um fio de fumaça macia, mais escuro no meio, que se desfaz no céu.
   O `--foto-etapa2` sai sem erro de script.
+
+## 112. A H3: as mortes animadas (2026-12-06)
+
+O plano: "Insetos: tombam (o que voa cai rodando), se debatem, encolhem as patas, e só então viram carcaça. A
+ideia do game designer: três mortes pelo peso da arma (tombo, arremesso pela explosão e queima), no C++, com as
+patas que já se mexem. O robô e a tropa: o tranco do golpe, os joelhos cedendo, as faíscas e a luz dos olhos
+apagando."
+
+Antes, o bicho sumia e a carcaça (a peça com as patas encolhidas) aparecia parada no chão, no mesmo quadro. Agora a
+carcaça nasce de onde o bicho estava e cai (C++, `Enxame::nascer_queda` e `Enxame::cair`):
+
+- **O tombo** (o tiro do robô, das torres e da tropa, o arco, tudo que não fere em área): a carcaça sai com 60%
+  do embalo do bicho e um pulinho (1,8 m/s), gira de lado (5 a 8 rad/s) e cai. O que voava cai da altura em que estava, rodando também no
+  rumo (6 a 10 rad/s), e quica uma vez baixo ao bater no chão.
+- **O arremesso** (as explosões do robô, das torres, da tropa e das máquinas, e a pancada das máquinas): a
+  carcaça voa para longe do centro, mais forte perto dele e nos pequenos (até 8 m/s para o lado e 2,5 + 0,7 × isso
+  para cima), rodando mais rápido. Uma granada joga um corredor uns 3 m; o couraçado, pesado, quase não sai do lugar.
+- **A queima** (o lança-chamas do robô e o da tropa: o `cone` ganhou o parâmetro `fogo`): tomba como no tiro e a
+  carcaça fica de carvão, com brasas em pontos que pulsam e apagam em 6 s (o shader, pelo dado livre da peça).
+- **O debater:** ao pousar, a carcaça volta à pose do chão em 0,2 s pela menor volta e treme de lado e para a
+  frente por 1,2 s, cada vez menos. As patas encolhidas são as da peça da carcaça, que já existia.
+- **A carcaça no ar** conta para quem procura (`carcaca_perto` dá a altura do voo); o digestor e o escâner a acham
+  onde ela pousou, porque `x` e `z` andam com o voo.
+- **A versão do C++** sobe para 2026120606.
+
+### 112.1 Os testes e as fotos
+
+- **`tools/teste_enxame.gd`, parte nova "mortes":** a carcaça da explosão sobe (0,57 m depois de 0,15 s) e pousa
+  3,2 m para fora do centro, no chão; a do tiro tomba a 0,2 m de onde o bicho estava; a do fogo fica no chão. A
+  parte "carcaças" conta agora num raio de 16 m (antes 10), porque a explosão as espalha. ENXAME OK.
+- **`--teste-estagio3`, `--teste-jogo`, `--teste-tropa` (o lança-chamas da tropa) e `--teste-robo`** (o do robô)
+  passam.
+- **As brasas:** a primeira versão sorteava cada cubo de 14 cm e saiu um xadrez de quadrados laranja. Agora é um
+  ruído suave em duas escalas, preso à malha da carcaça, e só o alto dele acende: veios irregulares no carvão.
+- **`--foto-estagio3`** ganhou duas fotos: `estagio3_10_mortes_voando` (doze corredores mortos de uma vez, metade
+  pelo fogo e metade por uma explosão; as queimadas já de carvão com as brasas, as outras ainda no ar) e
+  `estagio3_11_mortes_chao` (1,5 s depois: as queimadas juntas, as da explosão espalhadas uns metros adiante).
+
+**O robô e a tropa ficam para depois da H9.** Os dois modelos vão mudar na folha 2D da H9 (decisão dele); animar a
+queda dos modelos de hoje seria trabalho jogado fora. O mesmo vale para a H4 (a arma saindo do antebraço da tropa)
+e a H8 (o robô sentado dentro da máquina).

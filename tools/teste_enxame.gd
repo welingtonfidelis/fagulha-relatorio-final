@@ -24,6 +24,7 @@ func _initialize() -> void:
 	_cuspidor()
 	_cadeia()
 	_carcacas()
+	_queda()
 	_ondas()
 	_provocada()
 	_cerco()
@@ -242,12 +243,49 @@ func _carcacas() -> void:
 	e.passo(0.05)
 	e.area(Vector3(0, 0.5, 20), 8.0, 50.0)
 	_rodar(e, 60.0)
-	_conferir(int(e.carcacas_em(Vector3(0, 0, 20), 10.0)) == 12, "12 carcaças ficaram depois de 60 s (%d)" % e.carcacas_em(Vector3(0, 0, 20), 10.0))
+	# a explosão joga as carcaças para longe do centro (doc §112): a conta é num raio de 16 m
+	_conferir(int(e.carcacas_em(Vector3(0, 0, 20), 16.0)) == 12, "12 carcaças ficaram depois de 60 s (%d)" % e.carcacas_em(Vector3(0, 0, 20), 16.0))
 	var c: Vector3 = e.carcaca_perto(Vector3(0, 0, 0), 50.0)
-	_conferir(c.is_finite() and c.distance_to(Vector3(0, 0, 20)) < 8.0, "a carcaça mais perto foi achada")
-	var bio: int = e.recolher_carcacas(Vector3(0, 0, 20), 10.0, 100)
+	_conferir(c.is_finite() and c.distance_to(Vector3(0, 0, 20)) < 14.0, "a carcaça mais perto foi achada")
+	var bio: int = e.recolher_carcacas(Vector3(0, 0, 20), 16.0, 100)
 	_conferir(bio == 16, "recolheu 16 de biomassa (10 corredores e 2 couraçados; %d)" % bio)
 	_conferir(int(e.carcacas()) == 0, "não sobrou carcaça (%d)" % e.carcacas())
+
+
+## As mortes (doc §112, a H3): a carcaça da explosão voa para longe do centro e pousa no chão; a do tiro tomba
+## perto de onde o bicho estava; a do fogo também (queimada).
+func _queda() -> void:
+	print("mortes")
+	var e := _novo()
+	e.definir_vida_carcaca(600.0)
+	e.definir_alvos(PackedVector3Array([Vector3(0, 0, 200)]))
+	e.soltar(1, Vector3(6, 0, 40), 0.1, 0)
+	e.passo(0.05)
+	var p: Vector3 = e.posicao(0)
+	e.area(p - Vector3(2, 0, 0), 3.0, 999.0)
+	_rodar(e, 0.15)
+	var c: Vector3 = e.carcaca_perto(p, 20.0)
+	_conferir(c.is_finite() and c.y > 0.3, "a carcaça da explosão sobe (%.2f m)" % c.y)
+	_rodar(e, 3.0)
+	c = e.carcaca_perto(p, 30.0)
+	_conferir(c.is_finite() and c.x > p.x + 1.5 and absf(c.y) < 0.05,
+			"a carcaça da explosão pousa longe do centro (%.1f m para o lado, a %.2f m do chão)" % [c.x - p.x, c.y])
+	var e2 := _novo()
+	e2.definir_vida_carcaca(600.0)
+	e2.definir_alvos(PackedVector3Array([Vector3(0, 0, 200)]))
+	e2.soltar(1, Vector3(-6, 0, 40), 0.1, 0)
+	e2.soltar(1, Vector3(-16, 0, 40), 0.1, 0)
+	e2.passo(0.05)
+	var q: Vector3 = e2.posicao(0)
+	var q2: Vector3 = e2.posicao(1)
+	e2.cone(q + Vector3(0, 0.5, -3), Vector3(0, 0, 1), 0.3, 6.0, 999.0)
+	e2.cone(q2 + Vector3(0, 0.5, -3), Vector3(0, 0, 1), 0.3, 6.0, 999.0, true)
+	_rodar(e2, 3.0)
+	c = e2.carcaca_perto(q, 4.0)
+	_conferir(c.is_finite() and Vector2(c.x - q.x, c.z - q.z).length() < 1.5 and absf(c.y) < 0.05,
+			"a carcaça do tiro tomba perto (%.1f m)" % Vector2(c.x - q.x, c.z - q.z).length())
+	c = e2.carcaca_perto(q2, 4.0)
+	_conferir(c.is_finite() and absf(c.y) < 0.05, "a carcaça do fogo fica no chão")
 
 
 ## A base num anel de muro de 10 m; a onda sai a 115 m numa frente de 70 m. Ela tem que abrir em volta da base,

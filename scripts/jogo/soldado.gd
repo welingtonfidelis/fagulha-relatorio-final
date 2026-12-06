@@ -420,7 +420,7 @@ func _agir(delta: float, parado: bool) -> void:
 			if dist > float(ficha["alcance"]) + 0.5:
 				return
 			var dir := (alvo + Vector3(0, 0.3, 0) - boca).normalized()
-			var queimou := int(sim.cone(boca, dir, deg_to_rad(float(ficha["abre"])), float(ficha["alcance"]), float(ficha["dano"])))
+			var queimou := int(sim.cone(boca, dir, deg_to_rad(float(ficha["abre"])), float(ficha["alcance"]), float(ficha["dano"]), true))
 			mortos += queimou
 			SonsJogo.mortes(self, boca + dir * float(ficha["alcance"]) * 0.6, queimou)
 			_chamas(boca, dir)

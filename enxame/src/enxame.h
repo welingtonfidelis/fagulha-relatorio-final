@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026120605;
+	static constexpr int VERSAO = 2026120606;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -118,7 +118,7 @@ public:
 	int area(const Vector3 &centro, float raio, float dano);
 	Dictionary segmento(const Vector3 &a, const Vector3 &b, float grossura, float dano);
 	Vector3 primeiro(const Vector3 &a, const Vector3 &b, float grossura) const;
-	int cone(const Vector3 &origem, const Vector3 &direcao, float angulo, float alcance, float dano);
+	int cone(const Vector3 &origem, const Vector3 &direcao, float angulo, float alcance, float dano, bool fogo = false);
 	PackedVector3Array cadeia(const Vector3 &a, const Vector3 &b, float salto, int saltos, float dano);
 	PackedInt32Array perto(const Vector3 &ponto, float raio, int maximo) const;
 	Vector3 mais_perto(const Vector3 &ponto, float raio) const;
@@ -307,7 +307,13 @@ private:
 	struct Carcaca {
 		float x, y, z, head, esc, tom, idade;
 		int esp;
+		// a queda (doc §112, a H3): enquanto `cai`, o corpo voa e gira a partir de onde o bicho estava; ao pousar,
+		// volta à pose da carcaça e se debate um instante. `x` e `z` andam com o voo (o digestor conta por eles).
+		float ay = 0.0f, vx = 0.0f, vy = 0.0f, vz = 0.0f, w_head = 0.0f, rol = 0.0f, w_rol = 0.0f, pousou = -1.0f;
+		uint8_t morte = 0; // MORTE_TOMBO, MORTE_ARREMESSO ou MORTE_QUEIMA
+		bool cai = false;
 	};
+	enum { MORTE_TOMBO = 0, MORTE_ARREMESSO = 1, MORTE_QUEIMA = 2 };
 	struct Presa {
 		Vector3 pos;
 		float raio = 0.45f;
@@ -477,6 +483,12 @@ private:
 	float ms_passo_ = 0.0f, ms_desenho_ = 0.0f, ms_campo_ = 0.0f;
 	int mortos_ = 0;
 	uint32_t rng_ = 0x9E3779B9u;
+	// o jeito da próxima morte (doc §112): quem fere em área diz de onde veio o golpe e com que força; o fogo queima
+	int morte_tipo_ = 0;
+	Vector3 morte_de_;
+	float morte_forca_ = 0.0f, morte_raio_ = 1.0f;
+	void nascer_queda(Carcaca &c, int i);
+	void cair(Carcaca &c, float dt);
 
 	// threads do movimento
 	float tick_dt_ = 0.05f;
