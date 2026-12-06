@@ -3587,6 +3587,26 @@ void Enxame::definir_vida_carcaca(float segundos) {
 }
 
 // A carcaça mais perto de `ponto` até `raio` (no plano), ou INF.
+// As carcaças paradas no chão (não as que ainda voam da morte) a até `raio` de `ponto`, de quatro em quatro
+// números: x, y, z e a espécie. O estudo de perto (doc §134) cataloga a espécie por uma delas.
+PackedFloat32Array Enxame::carcacas_perto(const Vector3 &ponto, float raio) const {
+	PackedFloat32Array r;
+	const float r2 = raio * raio;
+	for (const Carcaca &c : carc_) {
+		if (c.idade >= carc_vida_ || c.cai) {
+			continue;
+		}
+		const float dx = c.x - ponto.x, dz = c.z - ponto.z;
+		if (dx * dx + dz * dz <= r2) {
+			r.append(c.x);
+			r.append(c.y);
+			r.append(c.z);
+			r.append(float(std::clamp(c.esp, 0, ESPECIES - 1)));
+		}
+	}
+	return r;
+}
+
 Vector3 Enxame::carcaca_perto(const Vector3 &ponto, float raio) const {
 	const float inf = std::numeric_limits<float>::infinity();
 	Vector3 r(inf, inf, inf);
@@ -3663,6 +3683,7 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("estruturas_caidas"), &Enxame::estruturas_caidas);
 	ClassDB::bind_method(D_METHOD("definir_vida_carcaca", "segundos"), &Enxame::definir_vida_carcaca);
 	ClassDB::bind_method(D_METHOD("carcaca_perto", "ponto", "raio"), &Enxame::carcaca_perto);
+	ClassDB::bind_method(D_METHOD("carcacas_perto", "ponto", "raio"), &Enxame::carcacas_perto);
 	ClassDB::bind_method(D_METHOD("carcacas_em", "ponto", "raio"), &Enxame::carcacas_em);
 	ClassDB::bind_method(D_METHOD("recolher_carcacas", "ponto", "raio", "maximo"), &Enxame::recolher_carcacas);
 	ClassDB::bind_method(D_METHOD("cadeia", "a", "b", "salto", "saltos", "dano"), &Enxame::cadeia);

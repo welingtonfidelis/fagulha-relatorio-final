@@ -28,7 +28,7 @@ const EFEITOS := {
 	"amortecedores": "pula mais alto e pousa sem tranco",
 	"farol": "luz para a noite (seta para cima / L)",
 	"celulas": "esfria mais depressa no chão",
-	"scanner": "sensores: catalogam sozinhos os bichos no alcance",
+	"scanner": "sensores: apontam os lugares e as carcaças de espécies novas",
 	"mira": "mirando, o tiro trava na máquina mais perto da mira",
 	"corrida": "a arrancada esquenta a metade: prêmio das rotas do piloto de teste",
 	"couraca": "aguenta um golpe a mais antes da pane: a armadura do Capataz",

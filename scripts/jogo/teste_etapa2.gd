@@ -780,14 +780,64 @@ func _escaner() -> void:
 	await _segundos(0.3)
 	_ok(j.estudo.perto.is_empty() and not j.estudo.comecar(), "deu para estudar o mesmo lugar de novo")
 	_ok(pt.dados == dados0, "o lugar lido rendeu de novo")
+	# as espécies (doc §134): os sensores só apontam; cada uma se estuda de perto numa carcaça
+	var bando := perto + Vector3(10, 0, 0)
 	for esp in 3:
-		sim.soltar(3, perto + Vector3(10, 0, 4 * (esp - 1)), 1.5, esp)
+		sim.soltar(3, bando + Vector3(0, 0, 4 * (esp - 1)), 1.5, esp)
 	dados0 = pt.dados
 	await _segundos(Escaner.INTERVALO + 0.4)
-	_ok(pt.pesquisa.especies.size() == 3, "os sensores leram %d espécies, eram 3" % pt.pesquisa.especies.size())
+	_ok(pt.pesquisa.especies.is_empty() and pt.dados == dados0, "os sensores catalogaram %d espécies sozinhos" % pt.pesquisa.especies.size())
+	sim.area(bando, 14.0, 500.0)
+	await _segundos(3.0)  # as carcaças voam e pousam
+	for volta in 5:
+		if pt.pesquisa.especies.size() >= 3:
+			break
+		var cs: PackedFloat32Array = sim.carcacas_perto(bando, 40.0)
+		var alvo := Vector3.INF
+		for k in range(0, cs.size(), 4):
+			if not pt.pesquisa.especies.has(int(cs[k + 3])):
+				alvo = Vector3(cs[k], cs[k + 1], cs[k + 2])
+				break
+		if not alvo.is_finite():
+			_ok(false, "faltou carcaça das espécies %s no chão" % str(pt.pesquisa.especies))
+			break
+		var junto := alvo + Vector3(1.6, 0, 0)
+		junto.y = TerrenoTeste.altura(junto.x, junto.z) + 0.2
+		j.armadura.teleportar(junto, Armadura.Estado.CHAO)
+		await _segundos(0.4)
+		var c := j.estudo.perto
+		_ok(c.get("carcaca", false), "junto da carcaça o estudo não convidou")
+		if not c.get("carcaca", false):
+			break
+		_ok(j.estudo.comecar(), "o estudo da %s não começou" % c["nome"])
+		await _segundos(j.estudo.total + 0.4)
+		_ok(pt.pesquisa.especies.has(int(c["esp"])), "o estudo da %s não catalogou a espécie" % c["nome"])
+	_ok(pt.pesquisa.especies.size() == 3, "o estudo catalogou %d espécies, eram 3" % pt.pesquisa.especies.size())
 	_ok(pt.dados - dados0 == 3 * Num.DADOS_ESPECIE, "as três espécies renderam %d dados, deviam render %d" % [pt.dados - dados0, 3 * Num.DADOS_ESPECIE])
+	# uma carcaça que some no meio do estudo perde o estudo
+	sim.soltar(1, bando, 0.5, 3)
+	await _segundos(0.2)
+	sim.area(bando, 6.0, 500.0)
+	await _segundos(3.0)
+	var cs4: PackedFloat32Array = sim.carcacas_perto(bando, 40.0)
+	var c4 := Vector3.INF
+	for k in range(0, cs4.size(), 4):
+		if int(cs4[k + 3]) == 3:
+			c4 = Vector3(cs4[k], cs4[k + 1], cs4[k + 2])
+	if c4.is_finite():
+		var p4 := c4 + Vector3(1.6, 0, 0)
+		p4.y = TerrenoTeste.altura(p4.x, p4.z) + 0.2
+		j.armadura.teleportar(p4, Armadura.Estado.CHAO)
+		await _segundos(0.4)
+		var perdidos0 := j.estudo.perdidos
+		_ok(j.estudo.comecar() and j.estudo.lugar.get("carcaca", false), "o estudo da carcaça do couraçado não começou")
+		sim.recolher_carcacas(c4, 2.0, 99)
+		await _segundos(0.3)
+		_ok(j.estudo.perdidos == perdidos0 + 1 and j.estudo.ultimo_motivo == "a carcaça sumiu", "a carcaça recolhida não perdeu o estudo (%s)" % j.estudo.ultimo_motivo)
+	else:
+		_ok(false, "o couraçado não deixou carcaça")
 	sim.limpar()
-	print("  estudo: %s rendeu %d dados em %.1f s (um perdido ao mexer); as três espécies, %d" % [lugar["nome"], lugar_dados, demora, pt.dados - dados0])
+	print("  estudo: %s rendeu %d dados em %.1f s (um perdido ao mexer); as três espécies pelas carcaças, %d" % [lugar["nome"], lugar_dados, demora, pt.dados - dados0])
 
 
 # ---------------------------------------------------------------- relatórios e projetos

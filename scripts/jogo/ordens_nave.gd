@@ -96,7 +96,7 @@ static func reguas(partida: Partida) -> Array:
 	if m.is_empty():
 		return []
 	var r := []
-	for par in [[pq.especies.size(), int(m["especies"]), "espécies lidas"],
+	for par in [[pq.especies.size(), int(m["especies"]), "espécies estudadas"],
 			[pq.enviados, int(m["relatorios"]), "relatórios enviados"],
 			[partida.dados, int(m["dados"]), "dados guardados"]]:
 		r.append(["%s: %d de %d" % [par[2], mini(int(par[0]), int(par[1])), int(par[1])], int(par[0]) >= int(par[1])])

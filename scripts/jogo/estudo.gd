@@ -8,13 +8,19 @@ extends Node3D
 ## o estudo se perde e tem de começar de novo. No fim, os dados do lugar entram e o farol dele apaga.
 ##
 ## Antes, a onda do escâner (seta para a direita / T) lia os lugares no alcance. Desde a §133 não há mais onda nem
-## botão: os sensores (`Escaner`) catalogam as espécies e apontam os lugares sozinhos.
+## botão: os sensores (`Escaner`) só apontam. Desde a §134 as espécies também se estudam assim, numa carcaça parada
+## no chão de uma espécie ainda não catalogada ("estudar um item continua requerendo chegar proximo, apertar
+## triangulo e aguardar o scanner terminar"). A carcaça entra como um lugar sem desenho próprio (`carcaca` = true):
+## o raio varre ela, sem a grade; se ela some (o coletor leva, apodrece), o estudo se perde.
 
 const COR := Color(0.35, 0.85, 1.0)
 const PARAR := ["atirar", "mirar", "pular", "voar", "espada", "granada", "sentar"]
 
 var jogo: Jogo
-var perto: Dictionary = {}  # o lugar que o △ / E estudaria agora (a tela convida)
+const FEMININAS := [8, 9]  # a vespa-bomba e a matriz ("de uma")
+const CARCACA_RAIO := 0.8  # m: o meio corpo de uma carcaça, para a distância e a caixa do raio
+
+var perto: Dictionary = {}  # o lugar (ou a carcaça) que o △ / E estudaria agora (a tela convida)
 var lugar: Dictionary = {}  # o lugar sendo estudado
 var t := 0.0
 var total := 0.0
@@ -105,6 +111,9 @@ func ativo() -> bool:
 
 ## A caixa do desenho de um lugar no mundo (sem o farol), guardada na primeira vez.
 func medida(l: Dictionary) -> AABB:
+	if l.get("carcaca", false):
+		var r := CARCACA_RAIO * (2.0 if int(l["esp"]) == 9 else 1.0)
+		return AABB(l["pos"] as Vector3 - Vector3(r, 0.1, r), Vector3(2.0 * r, r, 2.0 * r))
 	var id := int(l["id"])
 	if _medidas.has(id):
 		return _medidas[id]
@@ -191,6 +200,42 @@ func _achar_perto() -> void:
 		if d <= melhor:
 			melhor = d
 			perto = l
+	# as carcaças das espécies ainda não catalogadas (doc §134); perto de um prédio de usar, o △ fica com ele
+	if jogo.perto_uso != null:
+		return
+	var sim: Object = jogo.enxame.sim if jogo.enxame else null
+	if sim == null:
+		return
+	var cs: PackedFloat32Array = sim.carcacas_perto(de, Num.ESTUDO_ALCANCE + 2.0 * CARCACA_RAIO)
+	var pesq := jogo.partida.pesquisa
+	for k in range(0, cs.size(), 4):
+		var esp := int(cs[k + 3])
+		if pesq.especies.has(esp) or esp >= Escaner.NOMES_ESPECIE.size():
+			continue
+		var c := carcaca(esp, Vector3(cs[k], cs[k + 1], cs[k + 2]))
+		var d := distancia(c, de)
+		if d <= melhor:
+			melhor = d
+			perto = c
+
+
+## A carcaça de uma espécie no formato de um lugar, para o estudo e a tela.
+static func carcaca(esp: int, pos: Vector3) -> Dictionary:
+	var nome := String(Escaner.NOMES_ESPECIE[esp])
+	return {"carcaca": true, "esp": esp, "id": -1 - esp, "pos": pos, "dados": Num.DADOS_ESPECIE,
+		"nome": "a carcaça de %s %s" % ["uma" if esp in FEMININAS else "um", nome]}
+
+
+## A carcaça estudada ainda está no chão (o coletor não levou, não apodreceu)?
+func _carcaca_existe(l: Dictionary) -> bool:
+	var sim: Object = jogo.enxame.sim if jogo.enxame else null
+	if sim == null:
+		return false
+	var cs: PackedFloat32Array = sim.carcacas_perto(l["pos"] as Vector3, 0.6)
+	for k in range(0, cs.size(), 4):
+		if int(cs[k + 3]) == int(l["esp"]):
+			return true
+	return false
 
 
 ## Começa a estudar o lugar de perto. Devolve se começou.
@@ -240,6 +285,8 @@ func _motivo_para_parar() -> String:
 		return "o robô saiu do estudo"
 	if a.estado != Armadura.Estado.CHAO or a.em_pane:
 		return "o robô saiu do chão"
+	if lugar.get("carcaca", false) and not _carcaca_existe(lugar):
+		return "a carcaça sumiu"
 	if Vector2(a.global_position.x - _de.x, a.global_position.z - _de.z).length() > Num.ESTUDO_FOLGA:
 		return "o robô se mexeu"
 	if Input.get_vector("esquerda", "direita", "frente", "tras").length() > 0.3:
@@ -302,11 +349,19 @@ func _mao() -> Vector3:
 	return a.global_position + Vector3(0, 0.9 * Armadura.porte, 0) - a.global_basis.z * 0.5
 
 
-## Terminou: os dados do lugar entram e o farol dele apaga.
+## Terminou: os dados do lugar entram e o farol dele apaga; numa carcaça, a espécie entra no catálogo.
 func concluir() -> void:
 	var l := lugar
 	_desligar()
 	var pesq := jogo.partida.pesquisa
+	if l.get("carcaca", false):
+		var esp := int(l["esp"])
+		if not pesq.especies.has(esp):
+			pesq.especies.append(esp)
+			jogo.partida.ganhar_dados(roundi(Num.DADOS_ESPECIE * Montagem.leitura()), "%s catalogado" % Escaner.NOMES_ESPECIE[esp])
+		feitos += 1
+		Som.toque3d(self, "escaneado", l["pos"] as Vector3, -4.0)
+		return
 	if not pesq.lugares.has(int(l["id"])):
 		pesq.lugares.append(int(l["id"]))
 		jogo.partida.ganhar_dados(roundi(int(l["dados"]) * Montagem.leitura()), "estudo: " + String(l["nome"]))

@@ -7,7 +7,7 @@ extends RefCounted
 const TEXTOS := {
 	"sem_energia": ["um prédio parou sem energia", "a rede sai dos painéis e chega pelos postes: mais um painel, ou um poste perto dele"],
 	"morte": ["um corpo novo custa %d de metal", "guarde esse metal: sem ele, o próximo tombo acaba a partida"],
-	"carcaca": ["as carcaças ficam no chão", "o digestor as recolhe e faz biomassa; os sensores também leem a espécie nelas"],
+	"carcaca": ["as carcaças ficam no chão", "o digestor as recolhe e faz biomassa; a de uma espécie nova se estuda de perto, como os lugares"],
 }
 ## [nome, o que ela faz e a resposta] de cada espécie, na ordem do `Enxame` (doc §29 e §76).
 const ESPECIES := [

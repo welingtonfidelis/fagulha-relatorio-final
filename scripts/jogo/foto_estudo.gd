@@ -6,7 +6,8 @@ extends Node
 ##   trás e de perto, e a tela com a barra;
 ## - a pergunta depois da horda, o drone soldando um prédio e a linha "drone consertando" embaixo do módulo;
 ## - a carta Consertar na visão do drone (a qualquer hora), escolhida e com o drone consertando;
-## - o módulo repondo as granadas do robô (doc §52).
+## - o módulo repondo as granadas do robô (doc §52);
+## - o convite e o estudo de uma carcaça de espécie nova (doc §134).
 
 var j: Jogo
 var cam: Camera3D
@@ -19,6 +20,7 @@ func fotografar(jogo: Jogo, camera: Camera3D) -> void:
 	cam = camera
 	j.partida.tempo = 99999.0
 	await _estudo()
+	await _carcaca()
 	await _conserto()
 	await _municao()
 	_folha()
@@ -71,6 +73,47 @@ func _estudo() -> void:
 	j.estudo.t = minf(j.estudo.t, 0.6)
 	await _vista("de_frente", meio + para * (meia + 3.5) + lado * 2.0 + Vector3(0, 2.4, 0), robo + Vector3(0, 0.9, 0))
 	j.estudo.cancelar()
+
+
+# ---------------------------------------------------------------- a carcaça (doc §134)
+
+func _carcaca() -> void:
+	var sim: Object = j.enxame.sim
+	var mc := j.base.modulo.centro()
+	var bando := mc + Vector3(30, 0, 30)
+	bando.y = TerrenoTeste.altura(bando.x, bando.z)
+	j.partida.pesquisa.especies.clear()
+	sim.soltar(4, bando, 2.0, 4)
+	await _segundos(0.3)
+	sim.area(bando, 8.0, 500.0)
+	await _segundos(3.0)
+	var cs: PackedFloat32Array = sim.carcacas_perto(bando, 30.0)
+	if cs.size() < 4:
+		print("  sem carcaça para a foto")
+		return
+	var alvo := Vector3(cs[0], cs[1], cs[2])
+	var de_la := Vector3(mc.x - alvo.x, 0.0, mc.z - alvo.z).normalized()
+	var onde := alvo + de_la * 2.2
+	onde.y = TerrenoTeste.altura(onde.x, onde.z) + 0.3
+	j.armadura.teleportar(onde, Armadura.Estado.CHAO)
+	j.camera.yaw = atan2(de_la.x, de_la.z)
+	j.camera.pitch = -0.22
+	j.camera.cam.make_current()
+	j.hud.visible = true
+	j.hud_jogo.visible = true
+	await _segundos(1.2)
+	await _foto("carcaca_convite")
+	j.estudo.comecar()
+	await _segundos(1.2)
+	j.hud.visible = false
+	j.hud_jogo.visible = false
+	cam.make_current()
+	var lado := de_la.cross(Vector3.UP).normalized()
+	var robo := j.armadura.global_position
+	j.estudo.t = minf(j.estudo.t, 0.8)
+	await _vista("carcaca_de_lado", (robo + alvo) * 0.5 + lado * 4.0 + Vector3(0, 1.8, 0), (robo + alvo) * 0.5 + Vector3(0, 0.4, 0))
+	j.estudo.cancelar()
+	sim.limpar()
 
 
 # ---------------------------------------------------------------- o conserto

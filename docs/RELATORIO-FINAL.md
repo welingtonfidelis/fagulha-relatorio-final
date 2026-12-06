@@ -154,6 +154,7 @@ pede resposta está na §24.
 131. A folha da K1 e da K4: as silhuetas das espécies e as placas por estágio
 132. A folha da G6: a tela de construção do drone em três caminhos
 133. Os sensores sem botão: o escâner da seta para a direita saiu
+134. As espécies pelo estudo de perto, a folha da tropa pelo rascunho dele e as fotos de todas as telas
 
 ---
 
@@ -3679,11 +3680,15 @@ Jogando a build da §51 de novo, ele pediu:
     quando a máquina cai. Hoje ele some dentro da máquina e sai por perto quando ela cai.
   - A H8 (o robô sentado na máquina) deixa de existir; as capotas, a cabine e a escada do andador, do leve e do
     cerco podem sair dos modelos, e as câmeras das máquinas não precisam mais mostrar o robô dentro.
-  - As máquinas leem como o robô: os sensores da §133 já leem em volta da máquina pilotada; falta o estudo (△ perto
-    de um lugar) de dentro dela.
+  - As máquinas leem como o robô: os sensores da §133 já apontam em volta da máquina pilotada; falta o estudo (△
+    perto de um lugar ou de uma carcaça, §134) de dentro dela.
   - Entra com a H9 ou logo depois, já que muda os modelos das máquinas.
 - **Os robôs aliados** (anotado junto, a pedido): "quando for reimaginar os robos aliados, tenho um rascunho de
-  sugestões pra te enviar". A H9 espera o rascunho dele antes de seguir da folha da §130.
+  sugestões pra te enviar". A H9 espera o rascunho dele antes de seguir da folha da §130. Chegou na §134
+  (`docs/rascunhos/h9_robos_utilitarios_dele.jpg`): robôs utilitários de quatro patas, não humanoides.
+- **Os menus e o HUD novos** (anotado em 2026-12-06, a pedido, §134): "me envia depois fotos de todos os menus e
+  hud, vou criar rascunho pra refaze-los tambem". As fotos saíram na §134 (`bash tools/fotos_telas.sh`); a G6 (a
+  tela de construção, §132) e o resto das telas esperam o rascunho dele.
 - O que já estava: o hangar, a sucata e o conserto do andador, o som do motor dele e a colisão das patas (§50.5).
   Feitos na §66.
 
@@ -8284,3 +8289,74 @@ existe mais; e solta três espécies perto e espera uma leitura, que cataloga as
 
 No Mac: ETAPA2 OK, JOGO OK, INICIO OK, TROPA OK, ESTAGIO3 OK, ESTAGIO4 OK, ANDADOR OK, CACA OK e ROBO OK, sem erro de
 script.
+
+## 134. As espécies pelo estudo de perto, a folha da tropa pelo rascunho dele e as fotos de todas as telas (2026-12-06)
+
+Três pedidos dele depois da §133:
+- "nao, estudar um item continua requerendo chegar proximo, apertar triangulo e aguardar o scanner terminar."
+- "anexei o rascunho de referencia pros robos aliados."
+- "me envia depois fotos de todos os menus e hud, vou criar rascunho pra refaze-los tambem."
+
+### 134.1 As espécies se estudam numa carcaça
+
+Na §133 os sensores passaram a catalogar as espécies sozinhos. Ele não quer: estudar continua sendo chegar perto,
+apertar △ e esperar o raio terminar. As espécies agora entram assim:
+- **A carcaça é o item.** O `Estudo` convida para a carcaça parada no chão de uma espécie ainda não catalogada,
+  como convida para um lugar ("△ estudar a carcaça de um cuspidor"), à mesma distância (`Num.ESTUDO_ALCANCE`).
+  Apertando, o robô aponta o braço e o raio varre a carcaça (sem a grade, que é do desenho dos lugares); no fim,
+  a espécie entra no catálogo com os 15 dados (com a leitura fina dos sensores 3, 25% a mais) e o aviso "cuspidor
+  catalogado". Mexer perde o estudo, como nos lugares; se a carcaça some no meio (o coletor leva, ela apodrece),
+  ele se perde com "a carcaça sumiu".
+- **Quem tem o △:** a máquina perto, depois o estudo e por último o prédio de usar. Perto da antena, da Forja, do
+  cilindro ou da fábrica, as carcaças não convidam (o △ fica com o prédio).
+- **Os sensores só apontam:** o feixe dos lugares e o aviso uma vez por lugar, como na §133, e agora também o aviso
+  da primeira carcaça de cada espécie nova no alcance ("a carcaça de um cuspidor a 30 m · chegue perto e estude").
+- **O C++** ganhou `carcacas_perto(ponto, raio)`: as carcaças paradas no chão (não as que ainda voam da morte), de
+  quatro em quatro números (x, y, z e a espécie). `VERSAO` 2026120608; as bibliotecas do Mac refeitas, a .so do
+  Linux refeita no PC com a build.
+- **Os textos:** a dica da carcaça ("a de uma espécie nova se estuda de perto, como os lugares"), as ordens da nave
+  e a melhoria dos sensores.
+
+**O teste** (`--teste-etapa2`): três espécies soltas perto do robô não entram sozinhas no catálogo; mortas, o robô
+para junto de uma carcaça de cada, o estudo convida, termina e cataloga (as três, 45 dados); uma carcaça de
+couraçado recolhida no meio do estudo o perde com "a carcaça sumiu". As fotos `estudo_7_carcaca_convite` e
+`estudo_8_carcaca_de_lado` (`--foto-base --estudo`) mostram o convite e o raio na carcaça de um cuspidor.
+
+### 134.2 A folha da tropa pelo rascunho dele
+
+O rascunho dele está em `docs/rascunhos/h9_robos_utilitarios_dele.jpg`: "Robôs utilitários (não humanoides)", os
+cinco da tropa de quatro patas, brancos com chapas laranja e juntas escuras (o plano descreve cada um na H9). Os
+caminhos da §130 (humanoides e andarilhos de duas patas) saem.
+
+A folha nova (`tools/rascunhos_tropa_patas.py`, `tools/capturas/rascunho2d_tropa_patas.png`) leva o desenho dele ao
+jogo em três caminhos, com o robô do jogador (1,2 m) em cada fileira para a escala. Cada robô é descrito em 3D
+simples (caixas, prismas e cilindros, as peças que o 3D vai usar) e desenhado em 3/4 por uma árvore BSP, que põe as
+faces na ordem certa e as corta onde se cruzam, com a luz fixa e a sombra no chão. As "juntas" (as partes que se
+mexem, cada uma um desenho na tela) saem da descrição:
+- **U1 · Como no rascunho:** cada um com o seu chassi, as suas patas e a sua arma: o atirador baixo de canhão
+  comprido e garras de âncora, o antiaéreo de torre com os canhões duplos e o radar, o lança-chamas com os dois
+  tanques e o bocal, o pesado grande com os morteiros, os escudos e as pernas hidráulicas, o reparador aranha com
+  o guindaste, o maçarico e a pinça. De 1,2 a 2 m, 10 a 12 juntas. Cinco esqueletos e cinco andares.
+- **U2 · Um chassi, cinco cargas:** o mesmo corpo e as mesmas quatro patas; a função é o módulo de cima (o pesado é o
+  chassi 1,3 vez maior). De 1,1 a 1,8 m, 10 a 12 juntas. Um esqueleto e um andar.
+- **U3 · Compactos, em bando:** o corpo a 0,4 m do chão, patas de uma peça só, a cor da função numa placa em cima
+  para ler da vista do drone. De 0,7 a 1,2 m com a arma, 6 ou 7 juntas: a tropa mais barata de desenhar.
+
+A tropa de hoje tem de 1,2 a 1,55 m e 53 a 60 peças por robô (relatório §85).
+
+### 134.3 As fotos de todas as telas
+
+Para ele desenhar os menus e o HUD novos. `bash tools/fotos_telas.sh` junta tudo em `tools/capturas/telas/` e monta
+a folha de contato `tools/capturas/telas_folha.png` (`tools/folha_telas.py`):
+- **Fora do jogo** (do `--foto-orbita` e do `--foto-ajustes`, com o prefixo `00_`): a órbita, o novo destino, as
+  quatro abas dos ajustes e a tela logo depois do pouso.
+- **No jogo** (o modo novo `--foto-telas`, `FotoTelas`, sobre a base da foto da Etapa 2 com tudo pesquisado, a
+  fábrica, quatro robôs da tropa e as quatro máquinas): o HUD na calma, o convite de um prédio, a antena, o
+  cilindro, a Forja, a fábrica, a roda de armas, a pausa e os ajustes nela, a visão do drone em quatro cartas
+  (torre, Máquina, tropa e Consertar), o mapa, o convite e a barra do estudo, o convite da máquina, as quatro
+  máquinas pilotadas, a sirene, a horda, a pergunta do conserto, o corpo destruído e a derrota (26 telas).
+- Na vaga, os guindastes do hangar seguravam a câmera da máquina contra o casco (a foto do leve saía laranja de
+  ponta a ponta); para as fotos, cada máquina vai para um campo aberto fora da base antes de o robô entrar.
+
+No Mac, depois de tudo: ETAPA2 OK, JOGO OK, INICIO OK, TROPA OK, ESTAGIO3 OK, ESTAGIO4 OK, POSTO OK, ANDADOR OK,
+CACA OK, ROBO OK e VEICULOS OK, sem erro de script.

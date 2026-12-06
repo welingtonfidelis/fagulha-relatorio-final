@@ -258,6 +258,9 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - Antes de mexer, um rascunho da tela com 3 caminhos, para ele escolher.
   - **A folha (relatório §132):** `tools/capturas/rascunho2d_menu.png`, com as abas embaixo (M1), a roda (M2) e o
     painel de comando com as ordens à parte (M3), nas miniaturas de verdade. Espera a escolha dele.
+  - **Espera o rascunho dele dos menus e do HUD** (2026-12-06, relatório §134): "me envia depois fotos de todos os
+    menus e hud, vou criar rascunho pra refaze-los tambem". As fotos: `bash tools/fotos_telas.sh`, em
+    `tools/capturas/telas/` e a folha `tools/capturas/telas_folha.png`.
 - **G7. O terminal da antena no molde da tela da Fábrica.** Avaliação 1.3. Alta, M.
   - Hoje é uma lista de texto corrida. Em cima, as três réguas do marco e o relógio da transmissão. Embaixo, os
     projetos em cartas com miniatura, custo e o que abrem, em 4 colunas por tema.
@@ -494,6 +497,22 @@ final, prioridade nas tarefas que voce pode fazer sem mim."
     colônia (T3, umas 12 peças). Espera a escolha dele.
   - **Espera o rascunho dele** (2026-12-06, relatório §53.4): "quando for reimaginar os robos aliados, tenho um
     rascunho de sugestões pra te enviar". Antes de seguir da folha, pedir o rascunho.
+  - **O rascunho dele chegou** (2026-12-06, `docs/rascunhos/h9_robos_utilitarios_dele.jpg`, relatório §134):
+    "Robôs utilitários (não humanoides)", os cinco da tropa de quatro patas, brancos com chapas laranja e juntas
+    cinza-escuras:
+    - **atirador** (longo alcance): perfil baixo e estabilizado, canhão pesado preso ao chassi (corpo único), mira e
+      óptica blindadas em cima, garras de ancoragem nos pés para o recuo;
+    - **antiaéreo:** base que gira 360° sobre quatro patas robustas, canhões rápidos duplos com elevação alta, radar
+      de rastreamento num mastro;
+    - **lança-chamas:** tanques de combustível blindados nas costas, bocal térmico na frente, placas contra o calor;
+    - **pesado:** blindagem grossa e escudos, morteiros de alto impacto em cima, pernas hidráulicas reforçadas;
+    - **reparador** (suporte): guindaste com gancho, braço de solda com maçarico, garra para peças, sensores de
+      análise de dano, kit de reparo atrás.
+    - Os caminhos T1 a T3 da §130 (humanoides e andarilhos de duas patas) saem; a folha nova traduz o rascunho dele
+      para o jogo em três caminhos (relatório §134).
+  - **A folha nova (relatório §134):** `tools/capturas/rascunho2d_tropa_patas.png`: U1 como no rascunho (cada um
+    com o seu corpo, 10 a 12 juntas), U2 um chassi e cinco cargas (um esqueleto só), U3 compactos em bando (6 ou 7
+    juntas, a mais barata). Espera a escolha dele.
 - **B6. Mais insetos, com medida.** Decisão dele. Alta, M.
   - Com o número da A2 e as carcaças da B1, subir os tetos e engrossar primeiro os pequenos (rastejador e saltador),
     que são baratos de desenhar. Medir de novo no PC a cada subida, com a meta de 60 fps e 30% de folga.
