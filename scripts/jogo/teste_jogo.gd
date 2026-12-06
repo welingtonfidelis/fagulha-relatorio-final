@@ -143,6 +143,8 @@ func rodar(jogo: Jogo) -> void:
 	var inicio_horda := 0.0
 	var caidos_antes := b.caidos
 	var tiros_antes := 0
+	var amb_calma := -99.0  # o som do planeta (doc §115): o mais alto na calma e na horda
+	var amb_horda := -99.0
 	while j.partida.ciclo < CICLOS and j.partida.fase != Partida.Fase.FIM and _t < LIMITE:
 		await get_tree().process_frame
 		_t += get_process_delta_time()
@@ -150,6 +152,11 @@ func rodar(jogo: Jogo) -> void:
 			_max_esp[esp] = maxi(_max_esp[esp], int(sim.vivos_especie(esp)))
 		var muro_min := _menor_muro()
 		_muro_min = minf(_muro_min, muro_min)
+		if j.ambiente:
+			if j.partida.fase == Partida.Fase.HORDA and _t - inicio_horda > 8.0:
+				amb_horda = maxf(amb_horda, j.ambiente.db)
+			elif j.partida.fase == Partida.Fase.CALMA:
+				amb_calma = maxf(amb_calma, j.ambiente.db)
 		if j.partida.fase != fase:
 			fase = j.partida.fase
 			if fase == Partida.Fase.HORDA:
@@ -196,6 +203,13 @@ func rodar(jogo: Jogo) -> void:
 	_ok(caps != null and caps.soltas >= _tiros_soma, "as torres não cuspiram uma cápsula por tiro")
 	_ok(caps != null and caps.tilins > 0, "nenhuma cápsula quicou no chão")
 	_ok(sj != null and sj.hordas_tocadas >= CICLOS, "a música da horda não entrou a cada horda")
+	var amb := j.ambiente
+	_ok(amb != null and amb.lugares.size() == Ambiente.LUGARES, "o som do planeta não montou")
+	_ok(amb_calma > Ambiente.PERTO_DB - 1.0, "na calma o som do planeta não tocou (%.1f dB)" % amb_calma)
+	_ok(amb_horda <= Ambiente.CALADO_DB + 1.0, "na horda o som do planeta não se calou (%.1f dB)" % amb_horda)
+	_ok(amb != null and amb.soltos_tocados > 0, "nenhum som solto do planeta tocou")
+	if amb:
+		print("  som do planeta (%s): até %.0f dB na calma, %.0f na horda, %d sons soltos" % [amb.bioma, amb_calma, amb_horda, amb.soltos_tocados])
 	# o impacto visceral (doc §49): a fila de mortes do C++ chega inteira, e cada morte e acerto deixa gosma
 	# as dicas da primeira vez (doc §98, a F2): a morte (o robô caiu no começo) e a primeira carcaça; e as espécies
 	# que chegaram depois (o saltador e o ferrão no segundo ciclo)

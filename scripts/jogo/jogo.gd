@@ -100,6 +100,7 @@ var _aviso_serra_t := -100.0
 var _sirene: AudioStreamPlayer
 var _sirene_meio := false
 var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
+var ambiente: Ambiente  # o som do planeta, que se cala antes da horda (doc §115)
 var _espera_ok := true
 var _bateria := false
 ## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
@@ -229,6 +230,13 @@ func _ready() -> void:
 	sons_jogo.name = "SonsJogo"
 	add_child(sons_jogo)
 	sons_jogo.montar(partida, enxame)
+	ambiente = Ambiente.new()
+	ambiente.name = "Ambiente"
+	add_child(ambiente)
+	ambiente.ouvinte = onde_ouve
+	var mundo_a := Mundo.atual
+	ambiente.montar(partida, mundo_a.bioma if mundo_a else "padrao", base.modulo.centro(), mundo_a.semente if mundo_a else 7,
+			func(x: float, z: float) -> float: return base.altura(x, z))
 	_marcar("sons")
 	partida.mudou.connect(_ao_mudar)
 	partida.acabou.connect(_ao_acabar)
@@ -599,9 +607,18 @@ func _process(delta: float) -> void:
 
 ## O mapa do planeta (doc §108, a G8): a cada meio segundo, o que está em volta do robô (ou da máquina que ele
 ## pilota) entra nele; chegando à marca, ela sai do mapa e da bússola.
-func _ver_mapa() -> void:
+## Onde está quem joga: a máquina pilotada ou o robô (o mapa e o som do planeta, doc §108 e §115).
+func onde_ouve() -> Vector3:
 	var p: Pilotagem = pilotada()
-	var onde := p.andador.global_position if p else armadura.global_position
+	if p:
+		return p.andador.global_position
+	return armadura.global_position if armadura else Vector3.INF
+
+
+func _ver_mapa() -> void:
+	var onde := onde_ouve()
+	if not onde.is_finite():
+		return
 	mapa_planeta.ver(onde)
 	if mapa_planeta.marca.is_finite() and Vector2(mapa_planeta.marca.x - onde.x, mapa_planeta.marca.z - onde.z).length() < MapaPlaneta.MARCA_CHEGOU:
 		mapa_planeta.marca = Vector3.INF

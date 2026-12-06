@@ -268,7 +268,8 @@ static func _barramento(nome: StringName) -> int:
 ## O barramento de um som pelo nome dele (o tocador recebe `bus = Preferencias.bus_de(nome)`).
 static func bus_de(nome: String) -> StringName:
 	var g := Som.grupo(nome)
-	return bus("alertas" if g in ALERTAS else ("ambiente" if g in AMBIENTE else "efeitos"))
+	# o som de cada planeta (doc §115): os "amb_" vão todos para o ambiente
+	return bus("alertas" if g in ALERTAS else ("ambiente" if g in AMBIENTE or g.begins_with("amb_") else "efeitos"))
 
 
 ## O barramento de uma barra ("musica", "efeitos", "alertas", "ambiente"), criado se ainda não existe.

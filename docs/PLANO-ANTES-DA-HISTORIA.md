@@ -300,6 +300,7 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
     explosão ou queima (carvão com brasas), e se debate ao pousar. O robô e a tropa esperam a H9.
 - **H4. A tropa com as armas do robô.** Pedido §53.4. Média, M.
   - Ao mirar ou atirar, a mão entra no antebraço e a arma sai. O reparador faz igual com a ferramenta.
+  - **Espera a H9** (relatório §112): a tropa vai mudar de modelo; animar a de hoje seria trabalho jogado fora.
 - **H5. As posições da tropa pelo drone.** Pedido §53.4. Média, M.
   - Na visão do drone, escolher um ou vários soldados e marcar no chão onde cada um fica de guarda.
   - **Feito (relatório §114):** na carta Tropa, o clique num robô escolhe; com escolhidos, o clique no chão marca o
@@ -313,12 +314,15 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - **Feito (relatório §111):** `Base.cartao_fumaca` (a `smoke_07` girada, com a luz da cena) no vapor da base e na
     poeira do túnel.
 - **H8. O robô sentado dentro da máquina,** que segue escondido. Pendência §50.5 e §66.11. Baixa, M.
+  - **Espera a H9** (relatório §112): o robô entra na mesma folha da H9.
 
 ### Bloco I: o som
 
 - **I1. O som de cada planeta.** Pedido §53.4 e avaliação 8.2. Alta, M.
   - Um som contínuo por bioma (vento seco, chuva e água, gelo estalando, floresta viva), mais forte longe da base,
     e de 4 a 6 sons soltos em lugares ao acaso. Antes da horda, o ambiente se cala: o silêncio vira aviso.
+  - **Feito (relatório §115):** `Ambiente` com um laço por bioma (-24 dB na base a -12 dB a 160 m), cinco lugares
+    de sons soltos pela semente, calado no aviso e na horda; os sons em `tools/sons_bloco_i.py`.
 - **I2. Um som de aviso por espécie perigosa.** Avaliação 8.3. Alta, M.
   - O gorgolejo antes do cuspe, o assobio descendo no mergulho da vespa, o ronco grave do escavador e o passo pesado
     da matriz. Hoje há 2 gritos e 4 mortes para 10 espécies.

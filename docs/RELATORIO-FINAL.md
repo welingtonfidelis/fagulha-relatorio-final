@@ -135,6 +135,7 @@ pede resposta está na §24.
 112. A H3: as mortes animadas
 113. A H6: o monte do túnel
 114. A H5: os postos de guarda da tropa pelo drone
+115. A I1: o som de cada planeta
 
 ---
 
@@ -7654,3 +7655,35 @@ solta a guarda dele; a ordem de voltar à base solta o resto.
 A foto `tropa_14_guarda_drone` (no fim do `--foto-tropa`): na vista do drone, dois robôs andando para o escudo
 amarelo do posto, com as linhas amarelas; um escolhido com o anel amarelo; o cursor em cima de outro, com o anel
 branco e "escolher este robô"; as dicas de cima da escolha; o painel da carta com "2 de guarda".
+
+## 115. A I1: o som de cada planeta (2026-12-06)
+
+O plano: "Um som contínuo por bioma (vento seco, chuva e água, gelo estalando, floresta viva), mais forte longe da
+base, e de 4 a 6 sons soltos em lugares ao acaso. Antes da horda, o ambiente se cala: o silêncio vira aviso."
+(pedido da §53.4 e avaliação 8.2)
+
+- **Os sons** (`tools/sons_bloco_i.py`, sintetizados como os outros):
+  - **deserto:** o vento seco em rajadas, com o passa-banda subindo na rajada forte e a areia chiando rente ao
+    chão; soltos: pedras rolando numa encosta e um uivo de vento passando por uma fenda;
+  - **alagado:** a chuva na água (um chiado denso e centenas de gotas com o tom caindo) e a água correndo baixo;
+    soltos: bolhas subindo do lodo e uma gota grande numa poça funda, com eco;
+  - **gelo:** um sopro fino e alto com dois assobios que vêm e vão; soltos: o gelo rachando (o estalo e o tom
+    descendo pela placa) e o gelo rangendo;
+  - **floresta:** um coro de dois insetos pulsando, as folhas mexendo e chamados distantes; soltos: um bicho
+    chamando em três notas e um galho estalando com as folhas caindo.
+  - Os laços têm 10 s e fecham sem emenda; os ritmos (rajadas, pulsos) são múltiplos inteiros do laço.
+- **O laço** (`Ambiente`, novo nó do jogo): toca o do bioma do planeta (a poeira dos testes toca o deserto), no
+  barramento do ambiente (a barra "Ambiente" dos ajustes da D1). Na base fica a -24 dB (as máquinas e as torres
+  cobrem); a 160 m dela ou mais, a -12 dB. Conta de quem ouve: a máquina pilotada ou o robô.
+- **O silêncio antes da horda:** quando a sirene toca, o laço cai a -50 dB em 5 s e fica calado na horda; volta
+  em 14 s na calma seguinte (e no começo da partida, em vez de entrar de uma vez).
+- **Os soltos:** cinco lugares sorteados pela semente do planeta, um por fatia do círculo, de 60 a 420 m da base
+  (o primeiro a menos de 140 m, para o robô ouvir logo). A cada 6 a 16 s, um lugar a menos de 150 m de quem ouve
+  toca um dos dois soltos do bioma, posicionado (cheio até 30 m). Calados no aviso e na horda.
+
+### 115.1 O teste
+
+`--teste-jogo` olha o volume do laço a cada quadro dos cinco ciclos e confere que o `Ambiente` montou os cinco
+lugares, que na calma o laço chega a -24 dB (o robô fica na base), que na horda, passados 8 s, está calado
+(-50 dB), e que algum solto tocou: "som do planeta (deserto): até -24 dB na calma, -50 na horda, 14 sons soltos".
+JOGO OK. Os sons só ele pode julgar de ouvido: ficam na lista do que jogar.
