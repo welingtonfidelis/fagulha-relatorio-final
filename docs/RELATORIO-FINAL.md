@@ -183,6 +183,7 @@ pede resposta está na §24.
 157. A munição da sonda tem fim
 158. O GDD novo, da sonda
 159. O drone de carga com a caixa de munição
+160. As armas que andam sozinhas batem menos
 
 ---
 
@@ -9861,3 +9862,22 @@ parece estar 'carreegando muniçao'."
 - **Se a luta interrompe:** ele volta com a caixa cheia; quando a base manda de novo, ele dá meia-volta (ou sai outro).
 - **O bot** (`--foto-sonda --armas`) tira a foto `armas_carga` com a caixa embaixo e conta as caixas entregues. Na
   última rodada: desceu, entregou 1, a reposição encheu tudo.
+
+## 160. As armas que andam sozinhas batem menos
+
+**O pedido dele (2026-12-07):** "o dano das armas autonomas moveis (aranha e drones) nao pode ser alto igual da sonda,
+no maximo 50% ou menos pra equilibrar."
+
+- **A bala da aranha e a dos drones de apoio** passaram de 2 para 1 (`Num.ANDADOR_DANO * 0.5`), metade da bala da
+  sonda. A cadência ficou a mesma, para o tiro parecer o mesmo.
+- **Em dano por segundo:**
+
+  | Arma | Antes | Agora | Perto de uma metralhadora da sonda (19,6) |
+  |---|---|---|---|
+  | Aranha | 12 | 6 | 31% |
+  | Cada drone de apoio | 10 | 5 | 26% |
+  | Os dois drones juntos | 20 | 10 | 51% |
+
+- **A regra** foi para o GDD (§9): o que anda e atira sozinho faz no máximo 50% do dano da bala da sonda.
+- **O bot** rodou inteiro com os números novos. Os mortos de cada arma mudam com o planeta sorteado e não dão para
+  comparar com as rodadas antes desta.

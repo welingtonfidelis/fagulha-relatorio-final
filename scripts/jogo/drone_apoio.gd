@@ -18,7 +18,9 @@ const ORBITA := 7.0  # m do meio da luta
 const ORBITA_GIRO := 0.55  # rad/s
 const ALCANCE := 30.0
 const CADENCIA := 5.0  # balas por segundo
-const DANO := 2.0  # por bala (o da metralhadora da sonda)
+## Metade da bala da sonda (pedido dele, relatório §160: as armas que andam sozinhas batem no máximo 50%): 5 de dano
+## por segundo, um quarto de uma metralhadora da sonda.
+const DANO := Num.ANDADOR_DANO * 0.5
 const COR_BALA := Color(1.0, 0.8, 0.45)
 
 # o que o `EnxameNo` procura numa presa

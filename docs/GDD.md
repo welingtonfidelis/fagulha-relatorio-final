@@ -10,7 +10,7 @@ O documento de design do jogo **como ele é hoje**. Curto de propósito: diz o q
 Marcas: **(feito)** já está no jogo, em cinza; **(P3)** a **(P6)** é a etapa em que entra; **(aberto)** espera a
 decisão dele.
 
-Atualizado em 2026-12-07 (relatório §159).
+Atualizado em 2026-12-07 (relatório §160).
 
 ## 1. A ideia
 
@@ -136,11 +136,13 @@ tem fim: as armas de bala levam muito; as que estouram em área levam pouco. O q
 | Morteiro | 300 | segurar L1 / R mostra onde cai; soltar dispara | seis tubos em arco longo | 6 nos tubos + 12 |
 | Lança-chamas | 250 | segurar ○ / C | jato curto; quem pega fogo morre depois | tanque de 6 s + 24 s |
 | Minas | 200 | seta ↓ / Q | solta uma embaixo da sonda; ela arma e estoura | 6 |
-| Torre de guarda aranha | 350 | seta → / T | desce, anda até a mira, crava e atira sozinha; outro toque, volta | 400 balas |
-| Drones de apoio | 300 | seta ↑ / Z | dois drones lutam no alto até a energia acabar | 350 balas cada |
+| Torre de guarda aranha | 350 | seta → / T | desce, anda até a mira, crava e atira sozinha (metade do dano da bala da sonda); outro toque, volta | 400 balas |
+| Drones de apoio | 300 | seta ↑ / Z | dois drones lutam no alto até a energia acabar (metade do dano da bala da sonda) | 350 balas cada |
 | Pulso do drone | 300 | seta ← / B | anel de choque em volta do drone; espera de 20 s | não gasta |
 
 - **Uma mira só:** tudo o que atira ou vai a um lugar usa o ponto para onde a câmera olha.
+- **O que anda e atira sozinho bate menos** (regra dele): a aranha e os drones de apoio fazem no máximo 50% do dano
+  da bala da sonda. Hoje, a aranha faz 6 de dano por segundo e cada drone 5; uma metralhadora da sonda faz 19,6.
 - **Os carregadores enchem sozinhos** (as caixas, os tubos, o tanque), mas da reserva da sonda.
 - **Sem munição:** um clique seco e o aviso. A aranha sem balas segue cravada, mas não atira. Os drones de apoio sem
   balas voltam ao encaixe.

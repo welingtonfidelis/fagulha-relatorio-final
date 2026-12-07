@@ -17,7 +17,8 @@ const PULO := 0.7  # s descendo do corpo (ou subindo)
 const CRAVA := 0.8  # s cravando as patas
 const ALCANCE := 35.0
 const CADENCIA := 6.0
-const DANO := 2.0
+## Metade da bala da sonda (pedido dele, relatório §160): 6 de dano por segundo, um terço de uma metralhadora da sonda.
+const DANO := Num.ANDADOR_DANO * 0.5
 const GIRO := 3.5  # rad/s da torre
 const FOLGA := 0.15  # rad: atira com a torre a menos disto do alvo
 const COR_BALA := Color(1.0, 0.72, 0.35)
