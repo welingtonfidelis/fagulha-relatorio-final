@@ -173,6 +173,7 @@ pede resposta está na §24.
 150. O retorno da P1: o saltador fora do drone, o conserto pedido e a regra da ordem
 151. A P2 da sonda: as melhorias pelos drones de manutenção e a proposta das armas
 152. A sonda com tudo instalado: o rascunho de lugar das armas
+153. O chassi mais comprido, a torre de guarda aranha e os drones de apoio
 
 ---
 
@@ -9594,3 +9595,33 @@ gera `tools/capturas/rascunho2d_sonda_armada.png`. A folha tem:
 
 O que a folha mostra para a decisão: com tudo, a torre e as costas ficam cheias. Se for por encaixes, a sonda
 leva uma peça por lugar: duas armas na torre, uma nas costas, uma embaixo e uma no drone.
+
+## 153. O chassi mais comprido, a torre de guarda aranha e os drones de apoio (2026-12-07)
+
+Ele viu a folha da §152 e pediu, no mesmo rascunho:
+
+- o chassi mais comprido, com o drone encaixado na parte de trás e os morteiros atrás ou em volta dele;
+- na traseira, a torre de guarda como uma aranha que desce da sonda, crava onde ele pedir e sobe de volta quando ele
+  mandar desmontar. Pode ser destruída na luta e é reposta quando os drones vêm consertar;
+- dois drones pequenos nas laterais de trás, uma melhoria nova: ajudam na luta, mas a energia é pouca e eles voltam
+  para carregar.
+
+### 153.1. A folha
+
+`tools/rascunho_sonda.py` foi refeito e gera de novo `tools/capturas/rascunho2d_sonda_armada.png` (1920×1620):
+
+- **O chassi:** a espinha cresceu 0,9 m para trás. Atrás da torre, o drone fica num berço. Os seis tubos do morteiro
+  fazem uma ferradura em volta dele, abertos para a frente, para o drone sair por cima. O tambor das minas foi para
+  baixo do berço.
+- **A aranha:** fica numa prateleira na traseira, com as patas dobradas. No quadro de detalhe, os três estados:
+  guardada, andando até o ponto e cravada, com o cone do lado que ela guarda.
+- **Os drones de apoio:** um de cada lado, nas laterais de trás, num encaixe de carga. O quadro de detalhe mostra o
+  drone atirando e a barra da energia, cheia e acabando.
+- **A lista:** 15 itens. A aranha vale 350 e os drones de apoio 300. Tudo junto dá 3.350: as armas 2.400 e o resto 950.
+
+### 153.2. O que entra no plano
+
+- A aranha substitui a torre de guarda fixa da proposta das armas. Os drones de apoio entram como arma nova. Os dois
+  estão na tabela da P2 em `docs/PLANO-SONDA.md`, ainda esperando a escolha dele.
+- O chassi comprido é forma, então vai para a P6, a arte, pela regra da §150.
+- Se for por encaixes, as costas ficam com uma de duas peças: o morteiro ou a aranha.

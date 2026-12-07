@@ -155,13 +155,14 @@ segunda metralhadora e os foguetes para comprar.
 | Minas | 200 | a sonda espalha minas em volta do lugar nos 8 s antes da primeira onda | preparar o lugar |
 | Morteiro | 300 | arco longo no ponto mirado; quebra a onda antes de ela chegar (o do cerco) | a onda que vem de um lado |
 | Pulso do drone | 300 | o drone solta um anel de choque que joga longe quem chega nele; espera de 20 s | os saltadores e a massa no drone |
-| Torre de guarda | 350 | a sonda crava uma metralhadora no chão; ela gira sozinha e guarda um lado até o fim do estudo | o lado que a sonda não olha |
+| Torre de guarda aranha | 350 | ideia dele (§153): uma aranha pequena guardada na traseira desce, anda até onde ele pedir, crava as patas e atira sozinha; sobe de volta quando ele mandar desmontar. Destruída, a base põe outra no conserto | o lado que a sonda não olha |
+| Drones de apoio | 300 | ideia dele (§153): dois drones pequenos nas laterais de trás que lutam em volta da sonda com uma metralhadora leve; a energia acaba e eles voltam ao encaixe para carregar | os que chegam por trás e os saltadores |
 | Lança-chamas | 250 | jato curto que queima a massa colada nas patas | rastejadores e corredores |
 | Canhão | 300 | tiro pesado e lento que atravessa a fila (o do cerco) | os couraçados |
 
 As perguntas para ele:
 
-- Quais entram, e em que ordem?
+- Quais entram, e em que ordem? (O rascunho de lugar, com todas, está na §153.)
 - Tudo se soma (quanto mais compra, mais forte), ou o corpo tem encaixes e ele escolhe o que leva (dois braços, as
   costas, a barriga)?
 
@@ -184,7 +185,9 @@ As perguntas para ele:
 
 ### P6. A cara (por último, antes dos prints e da história)
 
-- O corpo da sonda: a cabine sai; o encaixe do drone no corpo. (As pontas das patas já foram feitas, §149.1.)
+- O corpo da sonda: a cabine sai; o chassi fica 0,9 m mais comprido, com o drone num berço atrás da torre e o
+  morteiro em ferradura em volta dele; a aranha na traseira e os encaixes dos drones de apoio nas laterais de trás
+  (pedido dele, rascunho de lugar na §153). As pontas das patas já foram feitas (§149.1).
 - O drone escaneador: folha 2D com três caminhos, depois o 3D. Os drones de manutenção.
 - A tela da sonda vista de lado, no lugar da lista do conserto e das melhorias.
 - As vistas e a arte do lugar, com as referências dele.
