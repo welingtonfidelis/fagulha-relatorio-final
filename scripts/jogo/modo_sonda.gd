@@ -142,6 +142,10 @@ var parada := false  # a sonda está parada (o conserto anda)
 var conserto_feito := 0.0  # a vida devolvida pelos drones de manutenção (as contas das fotos)
 var consertos := 0  # quantos consertos terminaram
 var _manut: Array[DroneManutencao] = []
+## O drone de carga (relatório §159): vem com a caixa quando há o que repor, desce na traseira, entrega e volta.
+var _carga: DroneCarga
+var _carga_volta := false  # entregou: volta sozinho à base
+var cargas := 0  # quantas caixas foram entregues (as contas do bot)
 var _pos_antes := Vector3.INF
 var armas: SondaArmas  # as armas novas (relatório §155)
 var reposicoes := 0  # quantas vezes o conserto repôs a munição, as minas, a aranha ou os drones de apoio
@@ -647,7 +651,57 @@ func _chamar_manut() -> void:
 			_manut.append(d)
 	manut = Manut.INDO  # (os que voltavam dão meia-volta)
 	_instala_t = 0.0
+	if quer_conserto and armas.falta_repor():
+		_chamar_carga()
 	Som.ui("ui_clique")
+
+
+## O drone de carga sai da base com a caixa (ou dá meia-volta, se voltava cheio).
+func _chamar_carga() -> void:
+	if _carga != null:
+		if _carga.cheia:
+			_carga_volta = false
+		return
+	_carga = DroneCarga.new()
+	_carga.name = "DroneCarga"
+	add_child(_carga)
+	_carga.global_position = _sobre_a_base() + Vector3(0, 0.8, 2.2)
+	_carga_volta = false
+
+
+## Onde o drone de carga para: em cima da traseira da sonda (o berço do drone e a ferradura dos morteiros). Chegando,
+## alto; na hora de repor, baixo, com a caixa quase encostando no casco.
+func _vaga_carga(baixa: bool) -> Vector3:
+	var y := 1.3 + DroneCarga.ALTURA
+	return corpo.andador.casco.to_global(Vector3(0, y if baixa else y + 2.2, 1.0))
+
+
+## A caixa já desceu: a reposição pode começar.
+func _carga_pronta() -> bool:
+	return _carga != null and _carga.cheia and not _carga_volta and _carga.global_position.distance_to(_vaga_carga(true)) < 0.35
+
+
+## A vez da reposição no trabalho dos drones: as peças e o conserto vêm antes.
+func _vez_de_repor() -> bool:
+	return pendentes.is_empty() and quer_conserto and corpo != null and not corpo.destruido and not corpo.ferida() and armas.falta_repor()
+
+
+func _mover_carga(delta: float) -> void:
+	if _carga == null:
+		return
+	var vai := (manut == Manut.INDO or manut == Manut.CONSERTANDO) and not _carga_volta and corpo != null and not corpo.destruido
+	if not vai:
+		if _carga.voar(_sobre_a_base(), MANUT_VEL, delta, true, 1.5):
+			_carga.queue_free()
+			_carga = null
+			_carga_volta = false
+		return
+	var baixa := manut == Manut.CONSERTANDO and parada and _vez_de_repor()
+	var alvo := _vaga_carga(baixa)
+	var perto := _carga.global_position.distance_to(alvo) < 4.0
+	_carga.voar(alvo, 2.5 if baixa and perto else MANUT_VEL, delta, not perto, 0.3)
+	if perto:
+		_carga.rotation.y = lerp_angle(_carga.rotation.y, corpo.andador.global_rotation.y, minf(1.0, 4.0 * delta))
 
 
 ## O trabalho que falta aos drones de manutenção.
@@ -720,13 +774,20 @@ func _manutencao(delta: float) -> void:
 					corpo.consertar(q)
 					conserto_feito += q
 				elif quer_conserto and armas.falta_repor():
-					# o que se gastou: a munição (relatório §157), as minas, a aranha e os drones de apoio caídos (§155)
-					_instala_t += delta
+					# o que se gastou: a munição (relatório §157), as minas, a aranha e os drones de apoio caídos (§155).
+					# Vem na caixa do drone de carga (§159): a reposição só anda com ela embaixo.
+					if _carga == null:
+						_chamar_carga()
+					elif _carga_pronta():
+						_instala_t += delta
 					if _instala_t >= REPOE:
 						_instala_t = 0.0
 						var o_que := armas.resumo_repor()
 						armas.repor()
 						reposicoes += 1
+						cargas += 1
+						_carga.entregar()
+						_carga_volta = true
 						jogo.hud_jogo.noticia("reposto", o_que)
 						print("SONDA: reposto %s" % o_que)
 			if not _tem_trabalho():
@@ -748,6 +809,7 @@ func _manutencao(delta: float) -> void:
 					d.queue_free()
 				_manut.clear()
 				manut = Manut.NADA
+	_mover_carga(delta)
 
 
 ## Os drones de manutenção voltam à base; `parou`: no meio do trabalho, que fica para a calma.
@@ -972,6 +1034,8 @@ func _linha_conserto(hud: Control, w: float, branco: Color, azul: Color, laranja
 				hud.call("escrever", Vector2(w * 0.5, y), "INSTALANDO %s · %d s" % [String(m["nome"]).to_upper(), ceili(INSTALA - _instala_t)], 18, azul, true)
 			elif corpo.ferida() or not armas.falta_repor():
 				hud.call("escrever", Vector2(w * 0.5, y), "CONSERTANDO · %d%%" % pct, 18, azul, true)
+			elif not _carga_pronta():
+				hud.call("escrever", Vector2(w * 0.5, y), "O DRONE DE CARGA DESCE A CAIXA", 18, azul, true)
 			else:
 				hud.call("escrever", Vector2(w * 0.5, y), "REPONDO %s · %d s" % [armas.resumo_repor().to_upper(), ceili(REPOE - _instala_t)], 18, azul, true)
 		_:

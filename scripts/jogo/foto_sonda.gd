@@ -571,9 +571,18 @@ func _armas() -> void:
 	print("SONDA ARMAS: conserto com o corpo inteiro: %s" % ("pedido" if por == "" else por))
 	Engine.time_scale = 3.0
 	t0 = Time.get_ticks_msec()
+	var viu_carga := false
 	while (so.manut != ModoSonda.Manut.NADA or sa.falta_repor()) and Time.get_ticks_msec() - t0 < 40000:
 		await get_tree().process_frame
+		if not viu_carga and so._carga_pronta():
+			# o drone de carga com a caixa em cima da traseira (relatório §159)
+			viu_carga = true
+			Engine.time_scale = 1.0
+			await _segundos(0.4)
+			await _tela("armas_carga")
+			Engine.time_scale = 3.0
 	Engine.time_scale = 1.0
+	print("SONDA ARMAS: drone de carga: desceu a caixa? %s; caixas entregues %d; voltando? %s" % [viu_carga, so.cargas, so._carga != null])
 	print("SONDA ARMAS: depois do conserto: falta repor? %s; minas %d, aranha %d, apoio %s, reposições %d" % [sa.falta_repor(),
 		sa.minas, sa.aranha.estado, [sa.apoios[0].estado, sa.apoios[1].estado], so.reposicoes])
 	print("SONDA ARMAS: munição depois do conserto: balas %d, foguetes %d + %d, obuses %d, morteiros %d + %d, chama + %.0f s, aranha %d, apoio %s" % [

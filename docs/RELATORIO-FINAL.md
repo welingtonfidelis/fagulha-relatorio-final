@@ -182,6 +182,7 @@ pede resposta está na §24.
 156. O modo de teste da sonda, para jogar as armas no Mac
 157. A munição da sonda tem fim
 158. O GDD novo, da sonda
+159. O drone de carga com a caixa de munição
 
 ---
 
@@ -9840,3 +9841,23 @@ gdd novo entao".
 - **A divisão:** o GDD diz o que o jogo é; o `docs/PLANO-SONDA.md` diz a ordem das etapas; este relatório guarda o
   porquê de cada decisão e os números medidos.
 - **O topo deste relatório** agora aponta para o GDD e marca as §1 a §24 como o GDD do jogo antigo.
+
+## 159. O drone de carga com a caixa de munição
+
+**O pedido dele (2026-12-07):** "se tiver muniçao pra repor, envia um drone extra com uma caixa ou algo grande que
+parece estar 'carreegando muniçao'."
+
+- **`DroneCarga`** (`scripts/jogo/drone_carga.gd`): o drone de manutenção maior (×1,15), com uma caixa verde-oliva de
+  1,25 × 0,6 × 0,8 m pendurada em quatro cabos, com cintas escuras, faixa amarela, alças e "MUNIÇÃO" escrito dos dois
+  lados compridos. A caixa balança um pouco com o voo. Em cinza; a cara é da P6.
+- **Quando vem:** junto com os drones de manutenção, sempre que o pedido tem o que repor (a munição, as minas, a
+  aranha ou os drones de apoio). Se o pedido for só o conserto ou só peças, ele não vem. Se a reposição aparecer sem
+  ele, a base o manda.
+- **O que faz:** chega alto, em cima da traseira da sonda (o berço do drone e a ferradura dos morteiros), virado como
+  ela. Na vez da reposição (depois das peças e da solda), com a sonda parada, ele desce devagar até a caixa quase
+  encostar no casco. **A reposição só anda com a caixa embaixo** (a tela diz "O DRONE DE CARGA DESCE A CAIXA" e depois
+  "REPONDO … · 3 s"). No fim, a caixa afunda na sonda com o som da munição, os cabos somem e ele volta vazio à base,
+  sozinho, sem esperar os outros.
+- **Se a luta interrompe:** ele volta com a caixa cheia; quando a base manda de novo, ele dá meia-volta (ou sai outro).
+- **O bot** (`--foto-sonda --armas`) tira a foto `armas_carga` com a caixa embaixo e conta as caixas entregues. Na
+  última rodada: desceu, entregou 1, a reposição encheu tudo.

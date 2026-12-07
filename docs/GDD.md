@@ -10,7 +10,7 @@ O documento de design do jogo **como ele é hoje**. Curto de propósito: diz o q
 Marcas: **(feito)** já está no jogo, em cinza; **(P3)** a **(P6)** é a etapa em que entra; **(aberto)** espera a
 decisão dele.
 
-Atualizado em 2026-12-07 (relatório §158).
+Atualizado em 2026-12-07 (relatório §159).
 
 ## 1. A ideia
 
@@ -169,6 +169,9 @@ As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
   - instalam cada peça comprada (5 s cada);
   - soldam o corpo (uns 18 s de vazio a cheio);
   - repõem a munição, as minas, a aranha e os drones de apoio caídos (3 s).
+- **O drone de carga:** quando há o que repor, um terceiro drone, maior, vem junto com uma caixa de munição verde
+  pendurada em quatro cabos. Ele desce a caixa sobre a traseira da sonda parada, a reposição corre, a caixa entra na
+  sonda e ele volta vazio. A reposição só começa com a caixa embaixo **(feito, em cinza)**.
 - **Só fora da luta** e com o drone guardado. Se a luta começa no meio, o pedido fica, e a base manda de novo quando
   acalma.
 - **Sem custo:** o que custa é o tempo parado e a viagem dos drones. É o momento de calma entre as lutas.

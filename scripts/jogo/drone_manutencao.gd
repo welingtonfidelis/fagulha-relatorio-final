@@ -23,7 +23,7 @@ func _ready() -> void:
 	pa.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pa.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var raiz := Node3D.new()
-	raiz.scale = Vector3.ONE * ESCALA
+	raiz.scale = Vector3.ONE * _escala()
 	add_child(raiz)
 	var peca := func(malha: Mesh, mat: Material, pos: Vector3, pai: Node3D) -> MeshInstance3D:
 		var mi := MeshInstance3D.new()
@@ -75,6 +75,11 @@ func _ready() -> void:
 	_feixe.top_level = true
 	_feixe.visible = false
 	add_child(_feixe)
+
+
+## O tamanho do corpo (o drone de carga é maior).
+func _escala() -> float:
+	return ESCALA
 
 
 ## Um passo até `alvo` a `vel` m/s; `alto`: pelo menos 6 m acima do chão (o caminho da base). Devolve se chegou.
