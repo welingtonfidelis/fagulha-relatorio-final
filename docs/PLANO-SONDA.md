@@ -1,0 +1,157 @@
+# A sonda: o plano do jogo novo
+
+Escrito em 2026-12-07, depois de ele jogar a M1 da defesa do posto (relatório §147) e decidir mudar a ideia do
+jogo (relatório §148). Este plano toma o lugar de `docs/PLANO-DEFESA-DO-POSTO.md`, que fica parado na M1.
+
+Do que ele gostou na M1: o tom escuro, "mais adulto", e a horda grande. O que ele quer largar: o robô humanoide e a
+defesa de um lugar fixo.
+
+**A ideia em uma frase:** uma sonda aranha anda por um planeta que ninguém pisou, estuda o que encontra e segura a
+horda que cada estudo acorda.
+
+## 1. A história
+
+A Terra mandou naves para vários planetas. Cada nave solta o equipamento de uma base que se constrói e trabalha
+sozinha, para estudar o planeta e dizer se um dia ele pode receber gente. Cada partida é uma dessas naves, num
+planeta novo.
+
+- **A base** pousa num lugar sorteado, numa região segura. Robôs operários saem atrás de recursos e voltam; prédios
+  novos aparecem conforme a sonda ganha experiência. O jogador não manda em nada disso. A base nunca é atacada.
+- **A sonda** é o jogador: um robô aranha de seis patas, o andador de hoje, sem lugar para outro robô entrar. Ela
+  anda pelo planeta e estuda lugares, coisas e criaturas.
+- **O drone escaneador** sai do corpo da sonda para estudar: voa em volta do que está sendo lido. É a mente da sonda,
+  a "fagulha" que dá nome ao jogo: quando o corpo cai, ele volta à base e entra num corpo novo; quando ele cai, a
+  sonda acaba.
+- **As criaturas** se sentem ameaçadas pelo estudo e atacam em hordas.
+
+## 2. As decisões dele (2026-12-07)
+
+- **A sonda é o andador** (seis patas, corpo R1, relatório §57–§59), sem a cabine. As pontas das patas ficam como a
+  imagem que ele mandou: a perna afina e termina num bloco retangular, cor de ferrugem, sem garras
+  (`docs/referencias/pe_sonda.png`).
+- **A base** fica num lugar sorteado a cada partida e planeta, é autônoma e nunca é atacada. No começo não há nada
+  para fazer nela; ele pode voltar para ver como está. Prédios de personalização podem vir depois.
+- **O estudo:** perto de um lugar, a sonda solta o drone, que voa em volta escaneando. As criaturas atacam em hordas.
+  A sonda segura a posição e protege o drone até o fim; depois foge ou vence e vai embora.
+- **Os lugares** ficam longe uns dos outros. Cada um tem o seu tempo de estudo e os seus inimigos. Não há ordem
+  certa, mas um lugar pode ser forte demais para o nível da sonda, e ela volta depois.
+- **Dia e noite** passam durante a partida. Alguns lugares só aparecem de dia, outros só de noite.
+- **O clima:** as lutas tensas e assustadoras; a exploração quase sempre em paz, para contemplar o lugar, com sinais
+  no caminho, e um bando pequeno de vez em quando, só à noite.
+- **As armas** se abrem com a experiência. Começa com uma metralhadora rotativa; depois a segunda metralhadora,
+  mísseis, morteiros, granadas e outras (o plano das armas é à parte, com ele).
+- **As melhorias:** o botão que hoje mostra a vista do drone mostra a sonda de lado, com o que dá para pedir. O custo
+  é só experiência. Drones de manutenção vêm da base até a sonda e instalam a peça ou mudam o corpo (defesa,
+  velocidade).
+- **A morte:** se o corpo cai, a carcaça fica e o drone volta à base para entrar num corpo novo. Se o drone cai, a
+  partida acaba.
+- **O que fica entre partidas:** o que já foi enviado à Terra fica e abre coisas na próxima partida.
+- **Um planeta por partida.** O jogo novo começa em outro planeta; quem perde pode recomeçar em outro planeta.
+
+## 3. As propostas que vieram na conversa
+
+Ele viu e não recusou; mudam se ele quiser, jogando.
+
+- **Cada espécie tem um papel contra o drone:** a massa vem na sonda, os saltadores pulam no drone, os voadores
+  caçam o drone, os cuspidores atiram nele. Proteger o drone é escolher em quem atirar primeiro.
+- **Segurar, não limpar.** Uma sonda sozinha não mata milhares. A horda não acaba enquanto o estudo corre. Quando o
+  estudo termina, ela segue por um tempo e desiste se a sonda se afastar: fugir é parte da graça.
+- **Chamar o drone de volta:** para o estudo no meio, perde o progresso, e a sonda foge. É a saída de quem escolheu
+  um lugar forte demais.
+- **O perigo se lê de longe:** cada lugar mostra o nível dele antes de começar. Perto da base é fácil, longe é
+  difícil: o mapa é a curva de dificuldade.
+- **Melhorias só fora da luta:** os drones de manutenção levam um tempo para chegar, e isso é um momento de calma.
+- **Cada estudo transmite na hora.** O arquivo da Terra guarda as espécies (a próxima sonda já sabe o nome, o ponto
+  fraco e a vida de cada uma; a que ninguém estudou aparece como "desconhecida"), os lugares e os projetos novos
+  que a experiência pode comprar. O que se perde com o drone é a experiência da partida e o que foi comprado com ela.
+- **O fim do planeta:** depois de estudar o bastante, abre o último estudo, o mais longo; a sonda segura a maior
+  horda enquanto a transmissão final sobe. Depois, outro planeta. Uma partida de 1 a 2 horas.
+
+## 4. O ciclo e os primeiros números
+
+Números de partida, para ajustar jogando.
+
+1. **Explorar** (em paz). A bússola mostra os lugares que os sensores pegam, com o nível de 1 a 5.
+2. **Estudar.** △ perto do lugar: o drone sai e circula a uns 4 m dele, 3 m acima do chão.
+   - O estudo dura de 60 s (nível 1) a 180 s (nível 5).
+   - Ele só anda com a sonda a menos de 25 m do lugar; longe, para e avisa.
+   - △ de novo chama o drone de volta: o estudo para e perde o que fez.
+3. **A horda.** Começa uns 8 s depois do drone sair, de dois ou três lados, em ondas a cada 15 a 25 s, maiores
+   com o nível do lugar.
+4. **O fim do estudo.** O drone volta ao corpo, a experiência entra (nível × 100) e o estudo é transmitido. A horda
+   segue uns 20 s e desiste quando a sonda está a mais de 80 m.
+5. **Melhorar**, fora da luta.
+
+- **O drone** tem 100 de vida e não se conserta no meio do estudo.
+- **O corpo** tem 800 de vida (o andador de hoje). Morto, o drone voa sozinho até a base e um corpo novo sai em 20 s.
+- **Os níveis pelo mapa:** nível 1 até uns 300 m da base, nível 5 perto da borda.
+
+## 5. O que fica do jogo de hoje
+
+- **Fica:** o mapa de 2 km com os planetas sorteados, o enxame em C++, as espécies e as mortes, o andador com o andar
+  em tripé, a metralhadora e os foguetes, o estudo com △ e o raio, os coletores (viram os operários), os prédios
+  (viram a base que se faz sozinha), os drones, os sons e a música, o save, os menus e os ajustes.
+- **Sai:** o RECON-01, a construção pelo jogador, o metal, os créditos e os marcos, a tropa, as torres, as armaduras
+  compradas, as hordas pelo relógio.
+- **Nada se apaga.** O estado de hoje fica na marca `antes-da-sonda` do git. O Novo jogo antigo e a Missão ficam no
+  menu até a sonda ficar no lugar deles.
+
+## 6. As etapas
+
+Cada etapa termina numa build no PC que ele joga e julga. Commit e push a cada etapa.
+
+### P0. A virada
+
+- A marca `antes-da-sonda` no git e este plano.
+
+### P1. O ciclo em cinza
+
+Para saber se é divertido antes de qualquer arte.
+
+- "Sonda" no menu e `--sonda`.
+- A sonda é o andador, direto, sem sair dele. Só a metralhadora rotativa.
+- A base pronta e quieta num lugar sorteado, com os coletores saindo; nada a construir.
+- Os lugares de estudo com nível, longe uns dos outros.
+- O estudo pelo drone: sai do corpo, circula, tem vida; △ de novo chama de volta.
+- A horda que vem ao lugar, ataca a sonda e o drone, e desiste quando a sonda se afasta.
+- A morte do corpo: carcaça no chão, o drone voando para a base, o corpo novo.
+- A morte do drone: a tela do fim, com recomeçar em outro planeta.
+- A experiência e duas melhorias simples (a segunda metralhadora e a blindagem), instaladas na hora.
+
+Ele julga: segurar o drone é divertido? A fuga? O tempo entre um lugar e outro?
+
+### P2. O corpo da sonda
+
+- As pontas das patas pela imagem dele; a cabine sai; o encaixe do drone no corpo.
+- O drone escaneador: folha 2D com três caminhos, depois o 3D.
+
+### P3. As melhorias de verdade
+
+- A tela da sonda de lado com as melhorias, no botão da vista do drone.
+- Os drones de manutenção vindo da base para instalar.
+- O plano das armas, com ele: a ordem, o que cada uma faz, os encaixes no corpo.
+
+### P4. Dia e noite
+
+- O tempo passando, com o céu, o sol e a lua.
+- Lugares só de dia e só de noite.
+- Os bandos pequenos à noite; a luz da sonda.
+
+### P5. A calma
+
+- Os sinais no caminho: rastros, sons longe, um inseto olhando de uma crista.
+- Os destroços das sondas que vieram antes.
+- As vistas e a arte do lugar, com as referências dele.
+
+### P6. O arquivo da Terra e o fim do planeta
+
+- A transmissão a cada estudo e o arquivo entre partidas: espécies, lugares, projetos.
+- O estudo final e a transmissão que sobe.
+- A tela do fim da partida e recomeçar em outro planeta.
+
+## 7. Em aberto (decisões dele)
+
+- O plano das armas (P3).
+- O desenho do drone escaneador (P2, pela folha).
+- Os prédios de personalização da base, para depois.
+- Quantos planetas e quais.

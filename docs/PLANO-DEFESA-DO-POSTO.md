@@ -1,5 +1,8 @@
 # A defesa do posto: o plano da missão que tem que ser divertida
 
+> **Parado na M1 (2026-12-07).** Depois de jogar a M1 ele decidiu mudar a ideia do jogo: o plano novo é
+> `docs/PLANO-SONDA.md` (relatório §148). O que ele gostou daqui fica: o tom escuro e a horda grande.
+
 Escrito em 2026-12-07, depois do que ele disse ao ver o RECON-01 L1 (relatório §145):
 
 > "a movimentação do robô ficou boa. mas [...] o jogo não está legal. Não está divertido de se jogar, ainda parece

@@ -168,6 +168,7 @@ pede resposta está na §24.
 145. O L1 com o disco C2: o RECON-01 novo no jogo
 146. A virada para a missão da defesa do posto
 147. As decisões dele e a M1: o lugar da missão, em cinza, à noite
+148. A virada para a sonda: o andador que estuda o planeta e segura a horda
 
 ---
 
@@ -9301,3 +9302,45 @@ As contas, no Mac:
   (y 2,93); a foto põe o robô de novo antes de começar.
 
 **Ele julga:** o tamanho do lugar, a altura do muro (2,95 m, mais o parapeito), a distância da crista (215 m) e a câmera.
+
+## 148. A virada para a sonda: o andador que estuda o planeta e segura a horda (2026-12-07)
+
+Depois de jogar a M1, ele disse: "gostei da temática escura, mais adulta. Gostei muito da horda grande." E pediu
+para discutir antes de mexer em qualquer coisa: pensava em "abandonar a ideia de robô humanoide, defender sempre o
+mesmo lugar".
+
+### 148.1 A ideia dele
+
+- A Terra manda naves para vários planetas; cada uma solta o equipamento de uma base autônoma, para estudar o
+  planeta. A base pousa num lugar sorteado, solta robôs operários que buscam recursos sozinhos e nunca é atacada.
+- O jogador é um robô aranha estilo sonda, a partir do andador, sem cabine: "ele por si só é o robô". As pontas das
+  patas mais finas, de inseto, sem garras completas.
+- Estudar um lugar solta uma mini sonda do corpo, que voa em volta escaneando. As criaturas se sentem ameaçadas e
+  atacam em hordas; a sonda segura a posição e protege o drone até o fim.
+- Os lugares ficam longe uns dos outros, variam o tempo e os inimigos, não têm ordem, e alguns são fortes demais
+  para o nível do jogador. Dia e noite passam; alguns lugares só aparecem de dia ou de noite.
+- As lutas tensas e assustadoras; a exploração com paz e contemplação.
+- As armas se abrem com experiência (começa com uma metralhadora rotativa). O botão da vista do drone mostra o robô
+  de lado com as melhorias; o custo é só experiência; drones de manutenção vêm instalar.
+- O corpo morre: a carcaça fica e o drone volta à base para um corpo novo. O drone morre: acaba a partida.
+
+### 148.2 A conversa e as respostas
+
+Propus, e ele não recusou: o drone é a mente da sonda (a "fagulha"); cada espécie tem um papel contra o drone;
+segurar, não limpar; chamar o drone de volta para fugir; o perigo lido de longe; melhorias só fora da luta; um
+protótipo em cinza do ciclo antes de arte. As respostas dele:
+
+- **O que fica quando o drone morre:** "Fica e abre coisas": o que já foi enviado à Terra abre coisas na próxima
+  partida.
+- **O robô:** "vamos usar o robô andador, mas as pontas das patas você deixa como essa imagem que enviei". A imagem
+  está em `docs/referencias/pe_sonda.png`: a perna afina e termina num bloco retangular cor de ferrugem.
+- **A exploração:** quase sempre em paz, com sinais no caminho, e um bando pequeno de vez em quando, só à noite.
+- **A partida:** "um planeta por partida. Novo jogo recomeça em outro planeta ou se o jogador perder e quiser
+  recomeçar em outro planeta."
+
+### 148.3 O plano
+
+`docs/PLANO-SONDA.md`, com as etapas P0 a P6: a virada (P0), o ciclo em cinza (P1), o corpo da sonda e o drone
+(P2), as melhorias e os drones de manutenção (P3), dia e noite (P4), a calma (P5) e o arquivo da Terra com o fim do
+planeta (P6). O plano da defesa do posto para na M1. O estado de antes fica na marca `antes-da-sonda` do git.
+
