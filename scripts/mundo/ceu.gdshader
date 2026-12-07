@@ -11,6 +11,7 @@ uniform vec3 chao_fundo : source_color = vec3(0.25, 0.22, 0.2);
 uniform float curva = 0.14;
 uniform float energia = 1.0;
 uniform float sol_tamanho = 0.03;
+uniform float disco : hint_range(0.0, 1.0) = 1.0; // o disco e o halo do sol: 0 à noite, quando a luz é o luar (relatório §161)
 uniform float espaco : hint_range(0.0, 1.0) = 0.0;
 uniform float estrelas : hint_range(0.0, 1.0) = 0.0;
 uniform int luas = 0;
@@ -136,8 +137,8 @@ void sky() {
 	}
 	if (LIGHT0_ENABLED) {
 		float s = dot(d, sol_dir);
-		float disco = smoothstep(cos(sol_tamanho), cos(sol_tamanho * 0.85), s);
-		cor += LIGHT0_COLOR * LIGHT0_ENERGY * (disco * 14.0 + pow(max(s, 0.0), 220.0) * 1.2 + pow(max(s, 0.0), 10.0) * 0.18 * (1.0 - espaco));
+		float sol_disco = smoothstep(cos(sol_tamanho), cos(sol_tamanho * 0.85), s);
+		cor += LIGHT0_COLOR * LIGHT0_ENERGY * disco * (sol_disco * 14.0 + pow(max(s, 0.0), 220.0) * 1.2 + pow(max(s, 0.0), 10.0) * 0.18 * (1.0 - espaco));
 	}
 	COLOR = cor * energia;
 }

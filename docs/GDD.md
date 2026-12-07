@@ -10,7 +10,7 @@ O documento de design do jogo **como ele é hoje**. Curto de propósito: diz o q
 Marcas: **(feito)** já está no jogo, em cinza; **(P3)** a **(P6)** é a etapa em que entra; **(aberto)** espera a
 decisão dele.
 
-Atualizado em 2026-12-07 (relatório §160).
+Atualizado em 2026-12-07 (relatório §161).
 
 ## 1. A ideia
 
@@ -47,6 +47,11 @@ sozinha, para estudar o planeta e dizer se um dia ele pode receber gente. Cada p
 - **As criaturas** são insetos que se sentem ameaçados pelo estudo e atacam em hordas.
 - **O planeta** é sorteado a cada partida, com o bioma (gelo, floresta, alagado e outros) e um mapa de 2 km
   **(feito)**.
+- **O dia e a noite** **(feito)**. Um dia inteiro leva 20 min: 12 de sol e 8 de noite. A partida começa de manhã, e
+  a primeira noite vem em uns 11 min. O sol nasce, cruza o céu e se põe com o fim da tarde alaranjado. De noite, a
+  luz vira um luar fraco e azulado, o céu fica quase preto e estrelado e o chão ainda se lê de perto.
+- **As luzes da sonda** acendem sozinhas no escuro **(feito)**: um holofote em cima da torre que segue a mira
+  (60 m), dois faróis, uma luz fraca em volta do casco e a luz do drone.
 
 ## 4. O ciclo de jogo
 
@@ -90,7 +95,9 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
 - **O tempo do estudo:** 60 s no nível 1, 90 s no 2, 120 s no 3 e 150 s no 4 (180 s no 5). Com o escâner rápido,
   um quarto a menos.
 - **A experiência:** o nível × 100.
-- **Lugares só de dia ou só de noite** **(P3)**.
+- **Lugares só de dia ou só de noite** **(feito)**. Cada lugar é sempre, só de dia (20%) ou só de noite (30%),
+  pela semente do planeta. O nível 1 é sempre. Um lugar fechado fica apagado na bússola e não deixa o drone sair;
+  um estudo que começou não para se a hora virar. **Estudar um lugar da noite rende 50% a mais.**
 - **O último estudo do planeta:** o mais longo, com a maior horda, enquanto a transmissão final sobe **(P4)**.
 
 ## 8. A horda
@@ -117,7 +124,10 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
 | Escavador | cava por baixo | fora das ondas da sonda |
 
 - **O enxame** roda em C++ e aguenta 1.200 insetos vivos a 60 fps no PC.
-- **Os bandos pequenos à noite**, no caminho entre os lugares **(P3)**.
+- **Os bandos pequenos à noite** **(feito)**. De vez em quando, no caminho entre os lugares, um bando de 7, 10, 13
+  ou 16 insetos (pelo nível da área) nasce no escuro a 75 m, atrás da câmera, e caça a sonda. Um grito e a notícia
+  dizem de que lado. O primeiro vem 35 a 60 s depois de escurecer, os outros a cada 70 a 110 s. Só vem com o drone
+  guardado, sem estudo, sem os drones de manutenção e a mais de 120 m da base.
 - **As espécies no arquivo da Terra:** quem foi estudado aparece com nome, vida e ponto fraco; quem não foi aparece
   como "desconhecido" **(P4)**.
 
@@ -212,7 +222,8 @@ As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
 
 ## 15. A tela
 
-- **Em cima:** a bússola com os lugares, o nome e o nível do lugar perto, a experiência e o drone.
+- **Em cima:** a bússola com os lugares, o nome e o nível do lugar perto, a experiência, a hora ("dia · a noite em
+  6 min") e o drone.
 - **Embaixo, à esquerda:** o quadro da sonda, com a vida e uma linha por arma (o calor, a carga, a munição).
 - **Ao lado dele:** a cruz das ordens das setas, cada braço com o seu estado.
 - **No meio, durante o estudo:** a barra do estudo, as ondas e os avisos.
@@ -222,7 +233,6 @@ As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
 
 | Etapa | O que entra |
 |---|---|
-| **P3. Dia e noite** | o tempo passando, com o céu, o sol e a lua; lugares só de dia ou só de noite; bandos pequenos à noite; a luz da sonda |
 | **P4. O arquivo da Terra e o fim do planeta** | a transmissão a cada estudo; o arquivo entre partidas; o estudo final; a tela do fim; recomeçar em outro planeta |
 | **P5. A calma** | sinais no caminho (rastros, sons longe, um inseto olhando de uma crista); os destroços das sondas que vieram antes |
 | **P6. A cara** | o corpo da sonda refeito (sem a cabine, o chassi 0,9 m mais comprido, as peças no lugar); o drone escaneador pela folha 2D; os drones de manutenção; a tela da sonda de lado; a arte dos lugares |
@@ -252,6 +262,8 @@ As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
   insetos. Cada mudança nela pede refazer a biblioteca do Linux no PC.
 - **O terreno:** uma extensão em C++ (`libterrain`).
 - **Os bots de conferência:** `--foto-sonda` joga o ciclo sozinho e tira fotos; `--foto-sonda --armas` instala tudo
-  e confere cada arma, a munição e a reposição.
+  e confere cada arma, a munição e a reposição; `--foto-sonda --noite` confere o céu nas horas, os lugares
+  do dia e da noite, um bando e a experiência da noite. Para jogar: `--hora=0.8` começa de noite e `--dia-rapido`
+  passa o dia 20 vezes mais rápido.
 - **O modo de teste:** o arquivo `user://tudo_liberado` (ou `--tudo-liberado`) dá experiência para comprar tudo na
   sonda.

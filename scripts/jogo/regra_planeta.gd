@@ -147,10 +147,15 @@ func aplicar() -> void:
 	if _env:
 		_env.fog_density = _nevoa0 * lerpf(1.0, Num.TEMPESTADE_NEVOA, tempestade)
 		_env.fog_sky_affect = lerpf(_ceu0, 0.85, tempestade)
-	if jogo.sol and is_instance_valid(jogo.sol):
-		jogo.sol.light_energy = _sol0 * lerpf(1.0, Num.TEMPESTADE_SOL, tempestade)
+	if jogo.sol and is_instance_valid(jogo.sol) and not ModoSonda.ligada:  # (na sonda, o `DiaNoite` cuida do sol)
+		jogo.sol.light_energy = _sol0 * fator_sol()
 	if jogo.paisagem and is_instance_valid(jogo.paisagem):
 		jogo.paisagem.tempestade(tempestade)
+
+
+## O quanto do sol passa pela tempestade agora (1 sem ela).
+func fator_sol() -> float:
+	return lerpf(1.0, Num.TEMPESTADE_SOL, tempestade)
 
 
 func _perto_de_ligado() -> bool:

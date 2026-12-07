@@ -220,11 +220,11 @@ Os pontos para ele julgar:
 - **No teclado:** as setas ficaram com Z, B, Q e T no lugar de 1 a 4. São as teclas que as setas já tinham no robô,
   e só elas têm imagem de botão no jogo.
 
-### P3. Dia e noite
+### P3. Dia e noite (feita, relatório §161; falta ele jogar)
 
-- O tempo passando, com o céu, o sol e a lua.
-- Lugares só de dia e só de noite.
-- Os bandos pequenos à noite; a luz da sonda.
+- O tempo passando, com o céu, o sol e a lua: um dia de 20 min (12 de sol, 8 de noite).
+- Lugares só de dia e só de noite: os da noite brilham e rendem 50% a mais.
+- Os bandos pequenos à noite; a luz da sonda: holofote na torre, faróis e a luz do drone.
 
 ### P4. O arquivo da Terra e o fim do planeta
 

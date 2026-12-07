@@ -18,6 +18,10 @@ extends Node
 ## Com `--armas` (relatório §155), só as armas novas: todas instaladas de uma vez, um estudo com cada uma em uso (o
 ## canhão, a salva do morteiro, o lança-chamas, as minas, o pulso, a aranha cravada e os drones de apoio), a aranha
 ## voltando ao corpo e o conserto repondo o que se gastou.
+##
+## Com `--noite` (relatório §161), o dia e a noite: o céu ao meio-dia, no pôr do sol e à meia-noite, com as luzes da
+## sonda; os lugares que abrem e fecham com a hora; um lugar da noite brilhando; um bando no escuro vindo atrás da
+## sonda; o fps de dia e de noite; e um estudo de um lugar da noite, com a experiência a mais.
 
 var j: Jogo
 var so: ModoSonda
@@ -45,6 +49,9 @@ func fotografar(jogo: Jogo) -> void:
 	j.add_child(cam)
 	if "--armas" in OS.get_cmdline_user_args():
 		await _armas()
+		return
+	if "--noite" in OS.get_cmdline_user_args():
+		await _noite()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -657,3 +664,105 @@ func _provas_de_perto() -> void:
 	c.auto_metralha = true
 	await _segundos(3.0)
 	c.auto_metralha = false
+
+
+# ---------------------------------------------------------------- o dia e a noite (relatório §161)
+
+## Muda a hora e espera o céu se refazer (ele se refaz aos poucos, em vários quadros).
+func _hora(h: float) -> void:
+	so.dia_noite.hora = h
+	so.dia_noite.aplicar()
+	await _segundos(1.5)
+
+
+func _noite() -> void:
+	var dn := so.dia_noite
+	var conta := {"sempre": 0, "dia": 0, "noite": 0}
+	for l in j.planeta.lugares:
+		conta[String(l.get("quando", "sempre"))] += 1
+	print("SONDA NOITE: %d lugares: %s; a noite começa em %d s; %s" % [j.planeta.lugares.size(), conta, roundi(dn.falta_virar()), dn.texto()])
+	# o lugar da noite mais perto da base, e onde a sonda fica para vê-lo
+	var ln := {}
+	var dm := INF
+	for l in j.planeta.lugares:
+		var d := Vector2(l["pos"].x, l["pos"].z).length()
+		if String(l.get("quando", "")) == "noite" and d < dm:
+			dm = d
+			ln = l
+	if ln.is_empty():
+		print("SONDA NOITE: nenhum lugar da noite")
+		j.fechar(1)
+		return
+	var lp: Vector3 = ln["pos"]
+	var de_onde := Vector3(lp.x, 0, lp.z).normalized()
+	_por_sonda(lp - de_onde * 30.0, lp)
+	# o céu em quatro horas, da mesma vista
+	var fps_dia := 0.0
+	var fps_noite := 0.0
+	for h in [[0.3, "meio_dia"], [0.585, "por_do_sol"], [0.63, "anoitecendo"], [0.8, "meia_noite"]]:
+		await _hora(float(h[0]))
+		if String(h[1]) == "meio_dia":
+			fps_dia = await _medir(3.0)
+		elif String(h[1]) == "meia_noite":
+			fps_noite = await _medir(3.0)
+		print("SONDA NOITE: hora %.3f (%s): luz %.2f, sol %.2f, holofote %s, o lugar da noite aberto? %s, o mais perto: %s" % [
+			dn.hora, dn.texto(), dn.luz, j.sol.light_energy, dn._holofote.visible if is_instance_valid(dn._holofote) else "?",
+			so.aberto(ln), String(so.lugar_mais_perto().get("nome", "nenhum"))])
+		await _tela("ceu_%s" % h[1])
+	print("SONDA NOITE: fps ao meio-dia %.1f, à meia-noite %.1f (com as luzes)" % [fps_dia, fps_noite])
+	# o lugar da noite, de perto, brilhando
+	await _vista("lugar_da_noite", lp - de_onde * 14.0 + Vector3(0, 5.0, 0), lp + Vector3(0, 1.5, 0))
+	# um bando: a sonda num lugar aberto do mapa, longe da base, atirando sozinha
+	var pb := lp - de_onde * 40.0
+	if Vector2(pb.x, pb.z).length() < BandoNoite.BASE_LIVRE + 10.0:
+		pb = de_onde * (BandoNoite.BASE_LIVRE + 30.0)
+	_por_sonda(pb, pb + de_onde.rotated(Vector3.UP, 1.2) * 50.0)
+	await _segundos(1.0)
+	print("SONDA NOITE: pode vir bando? %s (a %d m da base, nível %d)" % [so.bando.pode(), roundi(Vector2(pb.x, pb.z).length()), so.bando.nivel_aqui()])
+	var mortos0 := so.mortos()
+	var vida0 := so.corpo.vida
+	so.bando.soltar()
+	_atirando = true
+	so.corpo.auto = true
+	var t0 := Time.get_ticks_msec()
+	var foto_bando := false
+	var conta_t := 0.0
+	while so.bando.ativo and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+		if (Time.get_ticks_msec() - t0) / 1000.0 >= conta_t:
+			conta_t += 1.0
+			var cp := so.corpo.andador.global_position
+			print("SONDA NOITE: %.0f s: vivos %d, na fila %d, a 90 m %d, a 30 m do ninho %d, o mais perto a %.0f m" % [conta_t - 1.0, _sim.vivos(), _sim.na_fila(),
+				_sim.contar(cp, 90.0), _sim.contar(so.bando._de, 30.0), cp.distance_to(_sim.mais_perto(cp, 300.0))])
+		if not foto_bando and int(_sim.contar(so.corpo.andador.global_position, 28.0)) >= 3:
+			foto_bando = true
+			print("SONDA NOITE: o bando chegou em %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
+			await _tela("bando_no_escuro")
+	_atirando = false
+	so.corpo.auto = false
+	so.corpo.auto_metralha = false
+	print("SONDA NOITE: o bando: %d insetos, %d mortos, corpo %d -> %d, ativo %s, em %.1f s; bandos %d" % [so.bando.insetos, so.mortos() - mortos0,
+		int(vida0), int(so.corpo.vida), so.bando.ativo, (Time.get_ticks_msec() - t0) / 1000.0, so.bando.bandos])
+	if so.bando.ativo:
+		so.bando.terminar("o bot")
+	await _segundos(2.0)
+	if "--bando" in OS.get_cmdline_user_args():
+		j.fechar(0)
+		return
+	# de dia, o lugar da noite fecha; de noite, abre e rende mais
+	await _hora(0.3)
+	_por_sonda(lp - de_onde * 20.0, lp)
+	await _segundos(0.8)
+	print("SONDA NOITE: de dia, perto do lugar da noite: pode soltar o drone? %s; dica: %s" % [not so.lugar_perto().is_empty(),
+		String(so.lugar_fechado_perto(ModoSonda.PERTO + 30.0).get("nome", "nenhuma"))])
+	await _tela("lugar_da_noite_de_dia")
+	await _hora(0.66)
+	so.corpo.vida = so.corpo.vida_max
+	so.drone.vida_max = 99999.0  # (o bot só quer ver a experiência; sem melhorias, o drone cai no nível 3)
+	so.drone.vida = so.drone.vida_max
+	var xp0 := so.xp_total
+	if not await _estudo(ln, false):
+		return
+	print("SONDA NOITE: estudo do lugar da noite (nível %d): +%d de experiência (o nível × 100 = %d)" % [so.nivel, so.xp_total - xp0, so.nivel * ModoSonda.XP_NIVEL])
+	print("SONDA NOITE OK (%d fotos)" % _n)
+	j.fechar(0)

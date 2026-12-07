@@ -81,7 +81,8 @@ func _acender() -> void:
 	var de := robo.global_position if robo else Vector3.ZERO
 	for l in lugares:
 		var p: Vector3 = l["pos"]
-		LugaresVisual.acender(l["farol"], bool(l["lido"]), Vector2(p.x - de.x, p.z - de.z).length(), realcado(l))
+		# (na sonda, o lugar fechado agora, de dia ou de noite, também apaga: relatório §161)
+		LugaresVisual.acender(l["farol"], bool(l["lido"]) or bool(l.get("dorme", false)), Vector2(p.x - de.x, p.z - de.z).length(), realcado(l))
 
 
 ## Os sensores chegaram nos lugares a até `raio` de `de` (doc §106): os feixes deles se acendem de qualquer distância

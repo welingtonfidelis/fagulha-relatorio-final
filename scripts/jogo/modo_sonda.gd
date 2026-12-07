@@ -25,7 +25,10 @@ extends Node
 ##   - o corpo não se conserta sozinho (relatório §150): pelo mesmo botão, o jogador pede o conserto; os mesmos drones
 ##     de manutenção soldam enquanto a sonda está parada. Dá para seguir sem consertar. Se a luta (ou o estudo)
 ##     interrompe, o pedido fica e a base manda os drones de novo quando acalma. O drone escaneador, guardado no corpo
-##     fora da luta, se conserta sozinho.
+##     fora da luta, se conserta sozinho;
+##   - o dia e a noite (relatório §161, `DiaNoite`): 12 min de dia e 8 de noite. Alguns lugares só se leem de dia,
+##     outros só de noite (os da noite brilham e rendem `XP_NOITE` vezes mais); fechados, saem da bússola e do △. À
+##     noite, as luzes da sonda acendem e bandos pequenos andam no escuro (`BandoNoite`).
 
 static var ligada := false
 ## O modo de teste (relatório §156): a chave do "tudo liberado" (`Jogo.TUDO_LIBERADO`) na sonda. A experiência nunca
@@ -62,6 +65,11 @@ const MISTURA := [
 	[0.6, 0.15, 0.12, 0.06, 0.08, 0.3, 0.1, 0.0, 0.05, 0.01],
 ]
 const XP_NIVEL := 100  # a experiência de um estudo: o nível vezes isto
+const XP_NOITE := 1.5  # os lugares que só se leem de noite rendem mais (relatório §161)
+## Quantos lugares de nível 2 para cima só se leem de noite e só de dia (o resto, sempre); os de nível 1, perto da
+## base, sempre se leem.
+const SO_NOITE := 0.3
+const SO_DIA := 0.2
 const SARA_DRONE := 2.0  # vida por s, guardado no corpo fora da luta
 ## O conserto do corpo (relatório §150): pedido, por drones de manutenção que vêm da base.
 const MANUT_N := 2  # drones de manutenção por conserto
@@ -149,6 +157,8 @@ var cargas := 0  # quantas caixas foram entregues (as contas do bot)
 var _pos_antes := Vector3.INF
 var armas: SondaArmas  # as armas novas (relatório §155)
 var reposicoes := 0  # quantas vezes o conserto repôs a munição, as minas, a aranha ou os drones de apoio
+var dia_noite: DiaNoite  # (relatório §161)
+var bando: BandoNoite
 
 
 func comecar(j: Jogo) -> void:
@@ -167,6 +177,14 @@ func comecar(j: Jogo) -> void:
 	_novo_corpo()
 	estado = Drone.GUARDADO
 	_docar()
+	dia_noite = DiaNoite.new()
+	dia_noite.name = "DiaNoite"
+	add_child(dia_noite)
+	dia_noite.comecar(self)
+	bando = BandoNoite.new()
+	bando.name = "BandoNoite"
+	add_child(bando)
+	bando.comecar(self)
 	var m := TerrenoTeste.mundo()
 	print("SONDA: %s (%s), %d lugares de estudo" % [m.nome, m.bioma, jogo.planeta.lugares.size()])
 
@@ -190,6 +208,73 @@ func _lugares() -> void:
 		_raio_de[id] = med.x
 		_alto_de[id] = med.y
 	p.lugares = fica
+	_horas_dos_lugares()
+
+
+## Cada lugar de nível 2 para cima pode só se ler de noite (`SO_NOITE`) ou só de dia (`SO_DIA`), pela semente do
+## planeta; os de nível 1 sempre se leem. Pelo menos dois da noite e um do dia, quando há lugares para isso.
+func _horas_dos_lugares() -> void:
+	var semente := TerrenoTeste.mundo().semente
+	var livres: Array[Dictionary] = []
+	var noite := 0
+	var dia := 0
+	for l in jogo.planeta.lugares:
+		l["quando"] = "sempre"
+		if nivel_de(l) < 2:
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = semente * 613 + int(l["id"]) * 37 + 5
+		var x := rng.randf()
+		if x < SO_NOITE:
+			l["quando"] = "noite"
+			noite += 1
+		elif x < SO_NOITE + SO_DIA:
+			l["quando"] = "dia"
+			dia += 1
+		else:
+			livres.append(l)
+	# os que faltam saem dos que sempre se leem, dos mais longe para os mais perto
+	livres.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return nivel_de(a) > nivel_de(b))
+	while noite < 2 and not livres.is_empty():
+		var ln: Dictionary = livres.pop_front()
+		ln["quando"] = "noite"
+		noite += 1
+	while dia < 1 and not livres.is_empty():
+		var ld: Dictionary = livres.pop_front()
+		ld["quando"] = "dia"
+		dia += 1
+
+
+## O lugar dá para ler agora? (os de dia só de dia, os da noite só de noite)
+func aberto(l: Dictionary) -> bool:
+	var q := String(l.get("quando", "sempre"))
+	if q == "sempre" or dia_noite == null:
+		return true
+	return (q == "noite") == dia_noite.noite()
+
+
+## Os ids dos lugares fechados agora.
+func _fechados() -> Array[int]:
+	var r: Array[int] = []
+	for l in jogo.planeta.lugares:
+		if not aberto(l):
+			r.append(int(l["id"]))
+	return r
+
+
+## O lugar não estudado e fechado agora mais perto, a até `raio` m (a dica "só se lê de noite"), ou vazio.
+func lugar_fechado_perto(raio: float) -> Dictionary:
+	var lidos := jogo.partida.pesquisa.lugares
+	var melhor := {}
+	var dm := raio
+	for l in jogo.planeta.lugares:
+		if lidos.has(int(l["id"])) or aberto(l):
+			continue
+		var d := _dist(l["pos"])
+		if d < dm:
+			dm = d
+			melhor = l
+	return melhor
 
 
 ## O raio no chão e a altura do modelo de um lugar (pela caixa das malhas).
@@ -214,9 +299,11 @@ func nivel_de(l: Dictionary) -> int:
 	return int(_nivel_de.get(int(l["id"]), 1))
 
 
-## O lugar não estudado mais perto da sonda, ou vazio.
+## O lugar não estudado e aberto agora mais perto da sonda, ou vazio.
 func lugar_mais_perto() -> Dictionary:
-	return jogo.planeta.mais_perto(onde(), jogo.partida.pesquisa.lugares)
+	var fora := jogo.partida.pesquisa.lugares.duplicate()
+	fora.append_array(_fechados())
+	return jogo.planeta.mais_perto(onde(), fora)
 
 
 ## O lugar não estudado em que dá para soltar o drone agora (a sonda a até `PERTO` m da beira dele), ou vazio.
@@ -472,6 +559,8 @@ func _estudar(delta: float) -> void:
 
 func _concluir() -> void:
 	var g := nivel * XP_NIVEL
+	if String(lugar.get("quando", "")) == "noite":
+		g = roundi(g * XP_NOITE)
 	xp += g
 	xp_total += g
 	estudados += 1
@@ -982,6 +1071,8 @@ func desenhar_tela(hud: Control) -> void:
 	# no canto: a experiência
 	hud.call("escrever", Vector2(24.0, 40.0), "EXPERIÊNCIA %d" % xp, 22, Color(0.95, 0.85, 0.6))
 	hud.call("escrever", Vector2(24.0, 64.0), "%d estudado%s · corpo %d" % [estudados, "" if estudados == 1 else "s", corpos], 15, fraco)
+	if dia_noite:
+		hud.call("escrever", Vector2(24.0, 86.0), dia_noite.texto(), 15, Color(0.6, 0.72, 1.0) if dia_noite.noite() else Color(1.0, 0.85, 0.55))
 	# o lugar mais perto, embaixo da bússola
 	var l := lugar_mais_perto()
 	var y0 := 150.0
@@ -990,13 +1081,21 @@ func desenhar_tela(hud: Control) -> void:
 	elif not l.is_empty() and estado != Drone.PARA_BASE and estado != Drone.NA_BASE:
 		var d := _dist(l["pos"])
 		var nv := nivel_de(l)
-		hud.call("escrever", Vector2(w * 0.5, y0 - 30.0), "%s · nível %d · %d m" % [l["nome"], nv, roundi(d)], 16,
+		var hora := " · da noite, +50%" if String(l.get("quando", "")) == "noite" else (" · do dia" if String(l.get("quando", "")) == "dia" else "")
+		hud.call("escrever", Vector2(w * 0.5, y0 - 30.0), "%s · nível %d%s · %d m" % [l["nome"], nv, hora, roundi(d)], 16,
 			[Color(0.7, 1.0, 0.7), Color(0.95, 0.9, 0.55), laranja, vermelho][nv - 1] if nv <= 4 else vermelho, true)
 		if not lugar_perto().is_empty() and estado == Drone.GUARDADO:
 			var t := "{agir} solta o drone · %d s de estudo" % int(tempo_estudo(nv))
 			if luta:
 				t = "a horda ainda está aqui: afaste-se %d m" % int(DESISTE)
 			hud.call("_botoes", w * 0.5, hud.size.y * 0.7, t, 20, azul if not luta else laranja)
+	# perto de um lugar fechado agora: quando ele abre
+	if estado == Drone.GUARDADO and dia_noite:
+		var f := lugar_fechado_perto(PERTO + 30.0)
+		if not f.is_empty():
+			var so_noite := String(f.get("quando", "")) == "noite"
+			hud.call("escrever", Vector2(w * 0.5, hud.size.y * 0.7), "%s só se lê %s · %s em %d min" % [f["nome"], "de noite" if so_noite else "de dia",
+				"a noite vem" if so_noite else "amanhece", ceili(dia_noite.falta_virar() / 60.0)], 18, Color(0.65, 0.75, 1.0) if so_noite else Color(1.0, 0.85, 0.55), true)
 	if luta and (estado == Drone.GUARDADO or estado == Drone.VOLTANDO) and not lugar.is_empty():
 		var falta := maxf(0.0, DESISTE - _dist(lugar["pos"]))
 		hud.call("escrever", Vector2(w * 0.5, y0), "A HORDA SEGUE NO LUGAR · %d m para ela desistir" % roundi(falta), 17, laranja, true)

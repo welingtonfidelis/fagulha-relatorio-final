@@ -844,6 +844,13 @@ func _bussola(partida: Partida) -> void:
 		if dist < 6.0 or (dist > LUGARES_PERTO and not todos):
 			continue
 		var off := _rumo_de(p, eu, rumo)
+		if bool(l.get("dorme", false)):
+			# fechado agora (a sonda, relatório §161): um losango vazado e apagado, na cor de quando ele abre
+			if absf(off) <= BUSSOLA_MEIA:
+				var pd := Vector2(cx + off * escala, ym)
+				var cor_d := Color(0.6, 0.65, 1.0, 0.55) if String(l.get("quando", "")) == "noite" else Color(1.0, 0.85, 0.5, 0.55)
+				draw_polyline(PackedVector2Array([pd + Vector2(0, -6), pd + Vector2(4.5, 0), pd + Vector2(0, 6), pd + Vector2(-4.5, 0), pd + Vector2(0, -6)]), cor_d, 1.5, true)
+			continue
 		if absf(off) > BUSSOLA_MEIA:
 			_seta_da_ponta(cx, ym, signf(off), AZUL)
 			continue

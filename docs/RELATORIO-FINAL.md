@@ -184,6 +184,7 @@ pede resposta está na §24.
 158. O GDD novo, da sonda
 159. O drone de carga com a caixa de munição
 160. As armas que andam sozinhas batem menos
+161. P3: o dia e a noite
 
 ---
 
@@ -9881,3 +9882,99 @@ no maximo 50% ou menos pra equilibrar."
 - **A regra** foi para o GDD (§9): o que anda e atira sozinho faz no máximo 50% do dano da bala da sonda.
 - **O bot** rodou inteiro com os números novos. Os mortos de cada arma mudam com o planeta sorteado e não dão para
   comparar com as rodadas antes desta.
+
+## 161. P3: o dia e a noite
+
+**O pedido dele (2026-12-07):** "depois pode começar a p3". A P3 do plano: o tempo passando, com o céu, o sol e a
+lua; lugares só de dia ou só de noite; bandos pequenos à noite; a luz da sonda.
+
+### 161.1. O relógio
+
+- **Um dia inteiro leva 20 min:** 12 min com o sol e 8 min de noite. A partida começa logo depois de o sol nascer, e
+  a primeira noite vem em uns 11 min. É um passeio por dois ou três lugares de dia antes do primeiro escuro.
+- **O sol anda.** Ele nasce a leste do rumo do meio-dia que o planeta já tinha, sobe até a altura de antes e se põe
+  do outro lado. No fim da tarde, a luz e o horizonte ficam alaranjados (foto `02_ceu_por_do_sol`).
+- **De noite, a mesma luz vira o luar.** Ela fica fraca e azulada e vem da primeira lua do céu. A troca de lugar é
+  feita com ela apagada, abaixo do horizonte, para não se ver o pulo. O céu vai para o da noite da missão (§147):
+  quase preto, com as estrelas e a névoa escura. O disco do sol some do céu à noite (`disco` no `ceu.gdshader`).
+- **O ambiente fica em 35% do dia.** O chão ainda se lê de perto, sem precisar de lanterna para andar. A névoa fecha
+  um pouco.
+- **O céu muda a cada 0,5 s, não a cada quadro.** Cada mudança faz a Godot refazer o reflexo do céu; com o sol
+  andando devagar, ninguém vê os passos.
+- **A tempestade do planeta** (§127, K2) continua valendo: o fator dela multiplica o sol e o luar
+  (`RegraPlaneta.fator_sol`). O sol fixo da regra não é mais posto no modo da sonda.
+- **Na tela:** embaixo da experiência, "dia · a noite em 6 min" (amarelo) ou "noite · amanhece em 4 min" (azul).
+  Avisos: "a noite vem em 1 min", "a noite chegou" (os lugares da noite acordam, bandos andam no escuro) e
+  "amanheceu".
+
+### 161.2. As luzes
+
+- **O holofote** fica em cima da torre, do lado direito, e segue a mira (sobe e desce com as armas): 60 m de
+  alcance, 20° de abertura.
+- **Dois faróis** na frente do casco (28 m) e **uma luz fraca em volta do casco**, para a sonda não sumir no escuro.
+- **O drone escaneador** tem uma luz própria.
+- **Elas acendem sozinhas** com o escuro, no fim da tarde, e apagam de manhã. Nenhuma faz sombra, para custar pouco.
+- **Medido no Mac:** 75 fps ao meio-dia e 75 fps à meia-noite com as luzes acesas, a mesma vista.
+
+### 161.3. Os lugares do dia e da noite
+
+- **Cada lugar tem uma hora:** sempre, só de dia ou só de noite. O sorteio é pela semente do planeta: 30% só de
+  noite, 20% só de dia, o resto sempre. **O nível 1 é sempre**, para o começo não travar. Cada planeta tem pelo menos
+  dois lugares da noite e um do dia; os que faltam saem dos mais longe.
+- **Um lugar fechado** fica apagado na bússola (um losango vazado, azul se é da noite, amarelo se é do dia), não
+  conta como "o mais perto" e não deixa soltar o drone. Perto dele, a tela diz "uma ossada grande só se lê de noite ·
+  a noite vem em 6 min".
+- **Os lugares da noite brilham** quando abrem: uma luz verde-água em volta deles (a bioluminescência), e o nome
+  ganha "da noite, +50%".
+- **Estudar de noite rende 50% a mais de experiência.** É o preço do escuro e dos bandos.
+- **Um estudo que começou não para** se o dia virar no meio: a hora só decide se o drone pode sair.
+
+### 161.4. Os bandos da noite
+
+- **No caminho entre os lugares, de noite**, de vez em quando um bando pequeno nasce no escuro a 75 m da sonda,
+  atrás de onde a câmera olha, e vem atrás dela. O primeiro vem 35 a 60 s depois de escurecer; os outros, a cada 70
+  a 110 s.
+- **Um grito avisa**, e a notícia diz de que lado: "um bando no escuro · vem de trás · 13 insetos".
+- **O tamanho segue o nível da área** (a distância da base): 7, 10, 13 ou 16 insetos. A mistura é a das ondas do
+  mesmo nível, com mais corredores e rastejadores.
+- **Só vem com a sonda andando pelo mapa:** com o drone guardado, sem a horda de um estudo, sem os drones de
+  manutenção chegando ou trabalhando e a mais de 120 m da base.
+- **O bando caça a sonda** por um campo do enxame que a segue (refeito a cada 4 s). Ele acaba quando nenhum inseto
+  fica a 90 m por 8 s, depois de 150 s, quando amanhece ou quando a sonda foge para longe. Os que sobram recuam para
+  o escuro. Se um estudo começa no meio, o bando entra na luta.
+
+### 161.5. O bot
+
+`--foto-sonda --noite` confere tudo isso e tira 7 fotos:
+
+- **O céu de uma mesma vista** em quatro horas: o meio-dia, o pôr do sol, o anoitecer e a meia-noite.
+- **O lugar da noite**, de perto, brilhando.
+- **Um bando:** a sonda longe da base, atirando sozinha. O bot conta a cada segundo os vivos, os da fila e os que
+  estão perto.
+- **O lugar da noite de dia**, fechado, com a dica.
+- **Um estudo do lugar da noite.** O drone do bot fica forte, porque sem melhorias ele cai no nível 3 e a conta da
+  experiência não sai.
+
+`--foto-sonda --noite --bando` para depois do bando.
+
+**O que a última rodada mostrou:**
+
+- **Os lugares:** 15 no planeta, 9 sempre, 2 do dia e 4 da noite. O lugar da noite fecha de dia e abre de noite.
+- **A dica:** de dia, perto dele, a tela mostra a dica.
+- **A experiência:** um lugar da noite de nível 2 deu 300 (200 × 1,5).
+- **Os bandos:** nas sete rodadas com a contagem por segundo, o bando sempre nasceu inteiro e veio. Em duas (13
+  insetos, nível 3), ele chegou a 2 a 10 m e ficou colado na sonda por 10 a 15 s. Nas outras cinco, a metralhadora do
+  bot matou todos a 30 a 45 m, sem um arranhão. **O bot mira sozinho e na hora**; o jogador precisa virar para trás
+  primeiro. Mesmo assim, os bandos podem estar fracos demais: fica para ele julgar jogando.
+- **A rodada que não chegou:** na primeira rodada, antes da contagem, o bando de 13 sumiu sem nenhum morto e sem
+  chegar perto. As sete seguintes vieram certas. Fica de olho jogando.
+
+**Os números são primeiros chutes:** o ciclo de 20 min, as frações de 30% e 20%, os 50% a mais e o tamanho dos
+bandos. Ele julga jogando.
+
+**Para ver no Mac sem esperar:**
+
+- `--hora=0.62` começa no fim da tarde, perto de escurecer.
+- `--hora=0.8` começa no meio da noite.
+- `--dia-rapido` passa o dia 20 vezes mais rápido.
+
