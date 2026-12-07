@@ -51,7 +51,7 @@ def folha_telas(pasta="telas", titulo="As telas e o HUD de hoje",
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["robo"]:
-        salvar(folha_telas("robo", "O nosso robô hoje", "Para o rascunho de uma versão mais adulta. Cada uma em tamanho "
-                           "cheio em tools/capturas/robo/."), "robo_folha")
+        salvar(folha_telas("robo", "O RECON-01 no jogo", "O robô pelo rascunho dele (doc §136). Cada uma em "
+                           "tamanho cheio em tools/capturas/robo/."), "robo_folha")
     else:
         salvar(folha_telas(), "telas_folha")

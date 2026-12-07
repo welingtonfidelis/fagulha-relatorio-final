@@ -282,7 +282,7 @@ def previa_folha(saida, vistas, robo=V(3.4, 0, -0.6), antes_da_vista=None):
     import numpy as np
     raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     scene = bpy.context.scene
-    bpy.ops.import_scene.gltf(filepath=os.path.join(raiz, "assets/vale/robo_v2.glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(raiz, "assets/robo/recon.glb"))  # o robô do jogador (doc §136)
     for o in bpy.context.selected_objects:
         if any(k in o.name for k in ("chama", "brasa")):
             o.hide_render = True

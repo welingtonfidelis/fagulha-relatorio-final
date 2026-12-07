@@ -13,7 +13,7 @@ const MERGULHO := 2.3  # quando começa a cair
 const CLARAO := 5.0  # a troca para dentro do ar
 const POUSO := 12.4  # a poeira cobre tudo
 const ALTO := 1700.0  # de onde o módulo cai, já no ar do planeta
-const RECURSOS := ["res://assets/vale/robo_v2.glb", "res://assets/vale/armas.glb"]
+const RECURSOS := [ArmaduraVisual.RECON, "res://assets/vale/armas.glb"]
 const CHAO_N := 257  # pontos de cada lado da malha do chão
 const CHAO_LONGE := 9000.0  # até onde ela vai (a névoa engole antes)
 ## A descida de quem volta (Continuar, doc §119): mais curta, sem soltar o módulo, sem fogo e sem pouso.

@@ -156,6 +156,7 @@ pede resposta está na §24.
 133. Os sensores sem botão: o escâner da seta para a direita saiu
 134. As espécies pelo estudo de perto, a folha da tropa pelo rascunho dele e as fotos de todas as telas
 135. As fotos do robô de hoje e a tropa de quatro patas (o U2) no jogo
+136. O RECON-01: o robô do jogador pelo rascunho dele
 
 ---
 
@@ -3689,7 +3690,8 @@ Jogando a build da §51 de novo, ele pediu:
   (`docs/rascunhos/h9_robos_utilitarios_dele.jpg`): robôs utilitários de quatro patas, não humanoides. Ele escolheu
   o U2 da folha da §134, feito na §135.
 - **O robô numa versão mais adulta** (anotado em 2026-12-06, a pedido, §135): "me da fotos do nosso robo hoje, vou
-  fazer um rascunho de uma versao mais adulta". As fotos foram (`--foto-robo`); o robô espera o rascunho dele.
+  fazer um rascunho de uma versao mais adulta". As fotos foram (`--foto-robo`). O rascunho chegou e virou o RECON-01
+  (§136), o robô do jogo.
 - **Os menus e o HUD novos** (anotado em 2026-12-06, a pedido, §134): "me envia depois fotos de todos os menus e
   hud, vou criar rascunho pra refaze-los tambem". As fotos saíram na §134 (`bash tools/fotos_telas.sh`); a G6 (a
   tela de construção, §132) e o resto das telas esperam o rascunho dele.
@@ -8458,3 +8460,94 @@ carta Tropa com os robôs novos).
 - **Jogar:** ver o trote de perto e de longe, a tropa em fila passando pelos portões e a queda.
 - **O robô** espera o rascunho dele da versão mais adulta.
 - **A H8 e a mente transferida** (§53.4) seguem anotadas; a tropa não depende delas.
+
+## 136. O RECON-01: o robô do jogador pelo rascunho dele (2026-12-06)
+
+O rascunho dele chegou depois da §135, em duas folhas: "UNIDADE EXPLORADORA BÍPEDE (RECON-01) • REDESIGN ADULTO",
+com as notas de cada parte, e as quatro vistas (frente, costas, direita e esquerda). O pedido: "com esses rascunhos em
+detalhe, frente costas esquerdo e direito, consegue modelar o mais fiel possivel pra usar como nosso robo jogavel?".
+As folhas estão em `docs/rascunhos/robo_recon01_dele.jpg` e `docs/rascunhos/robo_recon01_vistas_dele.jpg`.
+
+### 136.1 O modelo
+
+`tools/robo_recon.py` faz o robô no Blender, com as peças de `tools/pecas3d.py`, e o exporta em
+`assets/robo/recon.glb` (`-- exportar <glb>`). Com `-- previa <png>`, ele desenha as quatro vistas do rascunho em
+projeção paralela, com contorno. O robô tem 1,2 m até o alto da cabeça (1,33 m até a ponta do mastro), antes do porte
+do jogo. Tem as mesmas juntas do robô de antes (`robo_v2`), com os mesmos nomes, então a animação, a mira, os jatos e
+as poses servem sem mudança: 32 juntas, uma malha por junta com a origem no pivô e 26.364 triângulos. O que vem do
+rascunho:
+- **A cabeça** é um módulo de sensores: o bloco do meio com a lente grande e a do queixo, os dois blocos dos lados com
+  uma lente cada, a caixinha com alça do lado, a faixa laranja e azul do lado direito e a haste curta inclinada para
+  trás.
+- **O peito** é chanfrado e mais largo em cima. Na placa grande do meio ficam as faixas laranja e azul, as costuras e
+  os rebites. Embaixo fica a escotilha cinza com a alça. Em cima, as saídas laranja dos lados do pescoço. Dos lados,
+  as portas com a mangueira que desce. A barriga é escura e em gomos.
+- **As ombreiras** são grandes, com as faixas laranja e azul do lado de fora.
+- **Os braços** têm a junta escura larga do cotovelo e o antebraço com o painel cinza, os riscos azuis e a faixa azul
+  do pulso. A mão tem três dedos e o polegar.
+- **A mochila** tem a grade, as duas células com ponta laranja e as bolsas com a seta. Dos lados ficam as cápsulas
+  com a grade grande e as mangueiras que descem até a cintura. Em cima estão as antenas da direita: a alta é o mastro
+  da melhoria da antena. Embaixo, os jatos.
+- **As pernas** têm a coxa branca grande (a da esquerda com a faixa laranja), o pistão de trás e a joelheira laranja
+  (a da direita com a faixa azul). Na canela ficam os riscos e os amortecedores de trás. A bota tem a sola, o
+  calcanhar, os dois dedos e o bocal do jato embaixo.
+
+**A pintura gasta** do rascunho é o shader `scripts/robo_recon.gdshader`. O modelo guarda a posição de cada vértice
+com o robô parado nas UVs (UV = x, y e UV2 = z), então a poeira não escorrega quando as juntas giram. Sobre a chapa
+creme, a poeira laranja é mais grossa perto do chão e solta em manchas pelo corpo, e pega nas quinas das placas. Por
+cima vêm riscos finos. Cada cor pega a poeira de um jeito: o creme por inteiro, o escuro das juntas quase nada.
+
+### 136.2 No jogo
+
+O `ArmaduraVisual.MODELO` agora é o RECON-01 em todo lugar: no jogo, na descida (que carrega o modelo antes), no
+robô ao lado da tropa e sentado nas máquinas (`TropaVisual`) e nos nichos da cápsula. Os modelos de antes seguem no
+projeto (`robo_v2` é o do vale).
+- **As armas do punho** (`armas.glb`, medidas no punho do `robo_v2`) são levadas para o punho do RECON-01. Mirando,
+  a pistola sai do pulso direito como antes.
+- **As peças das melhorias** (radiador, bocais, asas, barbatanas, amortecedores, antena, farol, células, sensores e
+  mira) são levadas junta por junta, do corpo de antes para o novo, com uma escala por junta. A antena acende na
+  ponta do mastro da mochila e os lançadores ficam encostados nos lados da mochila.
+- **A postura:** parado e andando, o RECON-01 dobra o quadril 9° e o joelho 18°, como nas vistas de lado do rascunho
+  (lá a dobra é bem maior).
+- **A medida das malhas** (para o robô abaixado ou sentado não afundar no chão) agora usa até 160 pontos por malha,
+  guardados por malha: com 26 mil triângulos, medir todos daria um tranco.
+
+### 136.3 As fotos
+
+`--foto-robo` agora tira 14 fotos (`tools/capturas/robo/`): as 12 de antes e mais duas novas, andando no meio da
+passada e sentado no chão (a pose da espera).
+
+A folha de comparação é `docs/rascunhos/robo_recon01_comparacao.jpg`: o rascunho dele em cima, as quatro vistas do
+Blender no meio e, embaixo, quatro fotos do jogo (de frente, de costas, de lado e em 3/4). As proporções batem: a
+bacia fica a 46% da altura, de cima para baixo, nos dois, e as pontas dos dedos a 67% no modelo e 70% no rascunho.
+
+O que ficou diferente do rascunho:
+- Nas vistas de lado dele, os joelhos estão bem dobrados. No jogo a dobra é de 9° e 18°, para a passada não mudar.
+- As mãos do rascunho são um pouco mais largas e mais escuras.
+- A poeira do jogo é mais rala que a do rascunho. Mais forte, parecia camuflagem.
+
+`--foto-pilotado` mostra o robô novo sentado na cabine do andador e de pé ao lado dele.
+
+### 136.4 O custo
+
+O RECON-01 tem 32 malhas com 103 superfícies, ou seja, 103 chamadas de desenho, mais as da sombra. O `robo_v2` tinha
+83 malhas com 83 superfícies. Os triângulos passaram de 7.812 para 26.364, pouco para a GPU de qualquer um dos dois
+computadores.
+
+A prova de carga no Mac (`--prova-carga`) dá o mesmo quadro de antes, dentro do ruído: o robô em 16,4 ms (61 fps; era
+16,5 ms na §135.3) e o drone em 18,2 ms (55 fps; era 18,5 ms).
+
+No Mac, depois de tudo: ROBO OK, JOGO OK, INICIO OK, TROPA OK, ETAPA2 OK, ANDADOR OK, POSTO OK, CACA OK, ESTAGIO3 OK,
+ESTAGIO4 OK e VEICULOS OK, sem erro de script. Com as 11 baterias rodando juntas, a da tropa falhou uma vez em "o chama
+não queimou": o atirador e o pesado mataram os 14 corredores antes de eles chegarem ao alcance do chama. Sozinha, ela
+passa (o chama queimou 7 vezes). Não tem a ver com o robô, que fica a 16 m, do outro lado.
+
+### 136.5 Falta
+
+- **Jogar:** ver o robô novo andando, correndo, voando, mirando e sentado nas máquinas.
+- **O voo** (decisão dele, §53.4 e H9): com o RECON-01 os jatos continuam e o robô ainda voa. A pergunta é se ele
+  perde o voo ou fica com um voo curto (o pulo, um planar).
+- **A H3 do robô** (as mortes animadas: o tranco, os joelhos cedendo, as faíscas e os olhos apagando) esperava o
+  rascunho. Agora pode seguir.
+- **A build no PC** fica para amanhã, com o resto.
+

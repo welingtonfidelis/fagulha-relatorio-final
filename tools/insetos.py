@@ -1374,7 +1374,7 @@ def folha():
     os.makedirs(TMP, exist_ok=True)
     tudo = construir(dict(ESPECIES, **ESTAGIO3) if MODO == "estagio3" else ESPECIES)
     # o robô do jogador, para a escala
-    bpy.ops.import_scene.gltf(filepath=os.path.join(RAIZ, "assets/vale/robo_v2.glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(RAIZ, "assets/robo/recon.glb"))  # o robô do jogador (doc §136)
     robo = [o for o in bpy.context.selected_objects]
     raiz_robo = [o for o in robo if o.parent is None]
 

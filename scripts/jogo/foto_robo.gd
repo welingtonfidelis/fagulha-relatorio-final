@@ -4,7 +4,7 @@ extends Node
 ## --foto-robo`, em tools/capturas/robo/NN_nome.png (a folha: python3 tools/folha_telas.py robo). O robô de
 ## verdade (`Armadura`, o modelo do vale com as peças das melhorias), num chão plano perto do módulo:
 ## - de corpo inteiro: de frente, em 3/4, de lado, de costas e em 3/4 de costas;
-## - o rosto de perto, mirando com a pistola, no ar com o jato;
+## - o rosto de perto, mirando com a pistola, no ar com o jato, andando e sentado;
 ## - com todas as peças de melhoria (radiador, bocais, asas, antena, farol, sensores, mira...), de frente e de costas;
 ## - a escala: ao lado de um robô da tropa e de um corredor;
 ## - e na tela do jogo, pela câmera de sempre, com o HUD.
@@ -67,6 +67,22 @@ func fotografar(jogo: Jogo) -> void:
 	await _segundos(0.4)
 	var ar := j.armadura.global_position + Vector3(0, a * 0.5, 0)
 	await _vista_em("no_ar", ar + _rumo(0.8) * 4.2 + Vector3(0, -0.6, 0), ar)
+	await _por_robo()
+	# andando (no meio da passada) e sentado (doc §136: as pernas do RECON-01 são mais longas)
+	Input.action_press("frente")
+	await _segundos(0.9)
+	var anda := j.armadura.global_position + Vector3(0, a * 0.5, 0)
+	await _vista_em("andando", anda + _rumo(PI * 0.5) * 3.6 + Vector3(0, a * 0.1, 0), anda)
+	Input.action_release("frente")
+	await _por_robo()
+	# sentado no chão: a pose da espera (abaixar saiu do jogo; sentar só fica ligado durante a foto)
+	Armadura.pode_sentar = true
+	j.armadura.postura = 2
+	await _segundos(1.6)
+	await _vista("sentado", 0.9, 3.4, a * 0.45, p + Vector3(0, a * 0.3, 0))
+	j.armadura.postura = 0
+	Armadura.pode_sentar = false
+	await _segundos(1.0)
 	await _por_robo()
 	# com todas as peças das melhorias
 	j.armadura.visual.vestir_melhorias(["radiador", "bocais", "asas", "barbatanas", "amortecedores", "antena", "farol", "celulas", "scanner", "mira"])

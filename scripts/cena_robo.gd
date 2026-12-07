@@ -45,7 +45,7 @@ func _preparar(espera: bool) -> void:
 	_configurar_robo()
 
 
-## O robô como ele é no jogo do Fagulha (o robô pequeno do vale, `robo_v2`), com 1,2 m.
+## O robô do jogo, com 1,2 m: desde a §136 o RECON-01 (o de antes era o robô pequeno do vale do Fagulha, `robo_v2`).
 ## O doc (§4) chegou a pedir 2,6 m (porte 1,0), mas o modelo e o desenho dele (o balanço, as peças das
 ## melhorias) são medidos neste porte. Crescer o robô pede uma passada no ArmaduraVisual e no MelhoriasVisual.
 func _configurar_robo() -> void:
@@ -53,7 +53,7 @@ func _configurar_robo() -> void:
 	Armadura.vel_chao = 0.7
 	Armadura.vel_andar = 3.0
 	Armadura.vel_correr = 7.5
-	ArmaduraVisual.MODELO = "res://assets/vale/robo_v2.glb"
+	ArmaduraVisual.MODELO = ArmaduraVisual.RECON
 	ArmaduraVisual.toon = false  # o estilo pintado do vale depende dos shaders da ilha, que não vieram
 
 

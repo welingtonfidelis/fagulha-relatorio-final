@@ -304,7 +304,8 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - **Feito para os insetos (relatório §112):** a carcaça cai de onde o bicho estava, com tombo, arremesso pela
     explosão ou queima (carvão com brasas), e se debate ao pousar. O robô e a tropa esperam a H9.
   - **Feito para a tropa (relatório §135):** caído, o robô de quatro patas abre as patas, deita a barriga no chão,
-    tomba um pouco, a carga despenca, a chapa escurece e as lentes apagam. O robô do jogador espera o rascunho dele.
+    tomba um pouco, a carga despenca, a chapa escurece e as lentes apagam. O robô do jogador esperava o rascunho
+    dele, que virou o RECON-01 (relatório §136); a morte animada dele pode seguir.
 - **H4. A tropa com as armas do robô.** Pedido §53.4. Média, M.
   - Ao mirar ou atirar, a mão entra no antebraço e a arma sai. O reparador faz igual com a ferramenta.
   - **Espera a H9** (relatório §112): a tropa vai mudar de modelo; animar a de hoje seria trabalho jogado fora.
@@ -523,6 +524,10 @@ final, prioridade nas tarefas que voce pode fazer sem mim."
     as lentes apagadas. De 14 a 15 malhas por soldado (eram de 53 a 60).
   - **O robô espera o rascunho dele** (2026-12-06, relatório §135): "me da fotos do nosso robo hoje, vou fazer um
     rascunho de uma versao mais adulta". As fotos foram (`--foto-robo`, `tools/capturas/robo_folha.png`).
+  - **Feito para o robô (relatório §136):** o rascunho dele chegou ("UNIDADE EXPLORADORA BÍPEDE (RECON-01) •
+    REDESIGN ADULTO", `docs/rascunhos/robo_recon01_*.jpg`) e virou o robô do jogo: `tools/robo_recon.py` (Blender),
+    com as mesmas juntas do robô de antes, a pintura gasta num shader próprio e as armas e as peças das melhorias
+    levadas para o corpo novo. O voo continua até a decisão dele (abaixo).
 - **B6. Mais insetos, com medida.** Decisão dele. Alta, M.
   - Com o número da A2 e as carcaças da B1, subir os tetos e engrossar primeiro os pequenos (rastejador e saltador),
     que são baratos de desenhar. Medir de novo no PC a cada subida, com a meta de 60 fps e 30% de folga.

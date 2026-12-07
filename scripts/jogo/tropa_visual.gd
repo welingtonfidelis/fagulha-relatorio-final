@@ -28,7 +28,7 @@ const FICHAS := {
 	"reparador": {"corpo": "enfermeira", "altura": 0.0},
 	"robo": {"altura": 0.0},  # o nosso robô sem nada (as fotos de escala, como a dos rascunhos da armadura)
 }
-const ROBO := "res://assets/vale/robo_v2.glb"
+const ROBO := ArmaduraVisual.RECON  # o robô do jogador (doc §136)
 const COMBATE := "res://assets/vale/robos_inimigos/%s.glb"
 const SEM_CHAO := -1000.0  # a chapa sem a poeira que sobe do chão (é dos prédios parados)
 

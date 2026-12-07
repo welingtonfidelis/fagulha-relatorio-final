@@ -9,7 +9,10 @@ extends Node3D
 ## agora é a `cor_jatos`.
 
 ## O modelo e o estilo são escolhidos pelo mapa antes de criar a armadura.
-static var MODELO := "res://assets/vale/robo_v2.glb"  # o robô do jogo; `robo_v1` é o anterior e `robo_v3` o mergulhador
+## O robô do jogo: desde a §136 o RECON-01, do rascunho dele (`tools/robo_recon.py`); `robo_v2` é o de antes (o
+## do vale do Fagulha), `robo_v1` o anterior a ele e `robo_v3` o mergulhador.
+const RECON := "res://assets/robo/recon.glb"
+static var MODELO := RECON
 static var noite := 0.0  # 0 a 1: de noite as luzes do robô acendem mais
 ## Estilo do vale: peças com luz em faixas. Fica falso aqui: o shader dele (`vale_solido.gdshader`) depende dos
 ## globais de sombreamento da ilha e não veio.
@@ -36,6 +39,9 @@ var yaw_forcado := NAN  # a oficina vira o robô para mostrar a peça
 var previa := false  # na oficina: asas abertas e luz acesa para ver a peça
 var jatos_vitrine := 0.0  # na aba Jatos da oficina: os jatos ficam acesos com o robô parado (doc §147)
 var cor_vitrine := ""  # e na cor em foco ("" a de fábrica)
+var recon := false  # o modelo é o RECON-01: a pintura gasta dele e as peças das melhorias levadas para o corpo dele
+## RECON-01: lado -> de onde as armas do punho (medidas no robo_v2, `armas.glb`) vão para a luva dele
+var espaco_armas := {}
 const COR_CHAMA := Color(1.0, 0.62, 0.3)  # o fogo de fábrica
 static var cor_jatos := COR_CHAMA  # a cor do fogo dos pés e das costas (no Fagulha, o prêmio das rotas)
 var _fase := 0.0
@@ -57,6 +63,7 @@ var _levanta := 0.0  # abaixado ou sentado: quanto a bacia sobe para nenhuma pe�
 var espera: Espera  # as animações de espera (só o robô do jogador; doc §169)
 var _malhas: Array[MeshInstance3D] = []
 var _pontos: Array[PackedVector3Array] = []
+const POSTURA_RECON := 9.0  # graus que o RECON-01 dobra o quadril (e o dobro no joelho) parado e andando
 const ABAIXA_DESCE := 0.42  # quanto a bacia desce abaixado, em alturas de armadura de 1 m de porte
 const SENTA_DESCE := 1.1
 # Para os robôs inimigos (InimigoVisual, 2026-11-20), que são o nosso robô com outra pintura: outro modelo,
@@ -71,7 +78,7 @@ var escala_lamina := 1.0
 
 ## O modelo em uso tem o corpo novo (o robô redesenhado ou uma variante dele, como o mergulhador)?
 static func corpo_novo() -> bool:
-	return MODELO.ends_with("robo_v2.glb") or MODELO.ends_with("robo_v3.glb")
+	return MODELO.ends_with("robo_v2.glb") or MODELO.ends_with("robo_v3.glb") or MODELO == RECON
 
 
 func _ready() -> void:
@@ -83,7 +90,9 @@ func _ready() -> void:
 func preparar() -> void:
 	if modelo != null:
 		return
-	var cena: PackedScene = load(caminho_modelo if caminho_modelo != "" else MODELO)
+	var caminho := caminho_modelo if caminho_modelo != "" else MODELO
+	recon = caminho == RECON
+	var cena: PackedScene = load(caminho)
 	modelo = cena.instantiate()
 	modelo.rotation.y = PI
 	add_child(modelo)
@@ -117,6 +126,8 @@ func preparar() -> void:
 			j["luva" + lado] = luva
 	_raiz_y = (j["raiz"] as Node3D).position.y
 	_trocar_materiais(modelo)
+	if recon:
+		_espaco_armas_recon()
 	# o corpo em peças (Corpo): só o robô do jogador, no modelo de hoje (o mergulhador fica como é)
 	if caminho_modelo == "" and MODELO.ends_with("robo_v2.glb"):
 		_guardar_fabrica()
@@ -293,6 +304,9 @@ func _trocar_materiais(no: Node) -> void:
 				mt.set_shader_parameter("brilho_borda", 0.18)
 				mi.set_surface_override_material(s, mt)
 				continue
+			if recon and m is StandardMaterial3D and _da_familia(m.resource_name) and m.resource_name != "vidro":
+				mi.set_surface_override_material(s, _mat_recon(m as StandardMaterial3D))
+				continue
 			if m is StandardMaterial3D and _da_familia(m.resource_name):
 				var sm := m as StandardMaterial3D
 				sm.metallic = 0.15
@@ -325,6 +339,57 @@ func _trocar_materiais(no: Node) -> void:
 		_trocar_materiais(f)
 
 
+static var _mats_recon := {}
+const SUJEIRA_RECON := {"placa_clara": 1.0, "placa_cinza": 0.6, "laranja": 0.5, "detalhe": 0.5, "placa_escura": 0.2}
+
+
+## A pintura gasta do RECON-01 (`robo_recon.gdshader`): a cor de cada família com a poeira laranja e os riscos.
+## Uma por família, repartida entre todos.
+static func _mat_recon(m: StandardMaterial3D) -> ShaderMaterial:
+	var nome := m.resource_name
+	if not _mats_recon.has(nome):
+		var mt := ShaderMaterial.new()
+		mt.shader = load("res://scripts/robo_recon.gdshader")
+		mt.set_shader_parameter("cor", m.albedo_color)
+		mt.set_shader_parameter("metal", m.metallic)
+		mt.set_shader_parameter("aspero", m.roughness)
+		mt.set_shader_parameter("sujeira", float(SUJEIRA_RECON.get(nome, 0.6)))
+		mt.set_shader_parameter("riscos", 0.5 if nome == "placa_escura" else 1.0)
+		mt.set_shader_parameter("ruido", Acabamento.ruido())
+		_mats_recon[nome] = mt
+	return _mats_recon[nome]
+
+
+## Onde a junta fica no modelo parado (a soma dos lugares até o modelo; as juntas paradas não giram).
+func _repouso_no_modelo(no: Node3D) -> Transform3D:
+	var t := Transform3D()
+	var x: Node = no
+	while x != null and x != modelo:
+		t = (x as Node3D).transform * t
+		x = x.get_parent()
+	return t
+
+
+## As armas do punho (`armas.glb`, robo_armas.py) foram medidas no punho do robo_v2: cada uma vai do punho de lá
+## para o punho do RECON-01, no espaço da luva (que é o do modelo com a origem na luva). `MelhoriasVisual` usa.
+const PUNHO_V2 := Vector3(0.265, 0.345, 0.01)  # o punho esquerdo do robo_v2, no espaço do modelo
+const ESCALA_ARMAS_RECON := 1.0
+
+
+func _espaco_armas_recon() -> void:
+	for lado in ["E", "D"]:
+		var luva = j.get("luva" + lado)
+		var punho = j.get("punho" + lado)
+		if not (luva is Node3D and punho is Node3D):
+			continue
+		var s := 1.0 if lado == "E" else -1.0
+		var l := _repouso_no_modelo(luva).origin
+		var p := _repouso_no_modelo(punho).origin
+		var p2 := Vector3(PUNHO_V2.x * s, PUNHO_V2.y, PUNHO_V2.z)
+		espaco_armas[lado] = Transform3D(Basis(), p - l) * Transform3D(Basis.from_scale(Vector3.ONE * ESCALA_ARMAS_RECON), Vector3.ZERO) \
+			* Transform3D(Basis(), -p2)
+
+
 ## Levantar de sentado, em três tempos: encolhe as pernas e apoia as mãos no chão, sobe para a posição
 ## abaixada com o tronco à frente e então estica o corpo. `p` vai de 0 a 1; devolve a altura da bacia.
 ## (Antes ele só esticava tudo de uma vez e parecia saltar do chão sem impulso.)
@@ -355,20 +420,9 @@ func _medir_malhas() -> void:
 		var mi := n as MeshInstance3D
 		if mi.mesh == null or (mi in chamas) or (mi in chamas_pequenas) or mi.has_meta("guardada"):
 			continue
-		var faces := mi.mesh.get_faces()
-		if faces.is_empty():
+		var pts: PackedVector3Array = _pontos_da_malha(mi.mesh, dirs)
+		if pts.is_empty():
 			continue
-		var pts := PackedVector3Array()
-		for d in dirs:
-			var melhor := faces[0]
-			var md := -INF
-			for v in faces:
-				var x := v.dot(d)
-				if x > md:
-					md = x
-					melhor = v
-			if not pts.has(melhor):
-				pts.append(melhor)
 		_malhas.append(mi)
 		_pontos.append(pts)
 		var perna := false
@@ -376,6 +430,34 @@ func _medir_malhas() -> void:
 			if q.is_ancestor_of(mi):
 				perna = true
 		_perna.append(perna)
+
+
+static var _pontos_cache := {}  # Mesh -> os pontos salientes dela (a mesma malha em outro robô não mede de novo)
+
+
+## Os pontos mais salientes de uma malha nas direções `dirs`. Malha grande: vale um vértice a cada tantos (o
+## bastante para o chão: as quinas ficam a milímetros), senão o RECON-01 travava o quadro ao abaixar a primeira vez.
+static func _pontos_da_malha(malha: Mesh, dirs: Array[Vector3]) -> PackedVector3Array:
+	if _pontos_cache.has(malha):
+		return _pontos_cache[malha]
+	var vs := PackedVector3Array()
+	for s in malha.get_surface_count():
+		vs.append_array(malha.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
+	var pts := PackedVector3Array()
+	if not vs.is_empty():
+		var passo := maxi(1, vs.size() / 160)
+		for d in dirs:
+			var melhor := vs[0]
+			var md := -INF
+			for i in range(0, vs.size(), passo):
+				var x := vs[i].dot(d)
+				if x > md:
+					md = x
+					melhor = vs[i]
+			if not pts.has(melhor):
+				pts.append(melhor)
+	_pontos_cache[malha] = pts
+	return pts
 
 
 ## Sentar num móvel (sofá, poltrona, banco): pernas esticadas para a frente, como os robozinhos e o antigo, e
@@ -735,6 +817,16 @@ func atualizar(delta: float, a) -> void:
 			_soma_lados("ombro", -14.0 * _abaixa, 6.0 * _abaixa)
 			_soma_lados("cotovelo", -30.0 * _abaixa * (1.0 - _passada), 0.0)
 			bob += (-ABAIXA_DESCE * _abaixa + _levanta) * Armadura.porte
+		if recon and a.erguendo <= 0.0:
+			# o RECON-01 fica com os joelhos um pouco dobrados, como no rascunho dele (a postura de máquina pesada):
+			# a coxa à frente, a canela para trás e o pé reto; a bacia desce o que as pernas encolhem
+			var pp := (1.0 - _abaixa) * (1.0 - smoothstep(0.0, 1.0, _senta))
+			for lado in ["E", "D"]:
+				for par: Array in [["quadril", -POSTURA_RECON], ["joelho", POSTURA_RECON * 2.0], ["tornozelo", -POSTURA_RECON]]:
+					var k: String = String(par[0]) + lado
+					if _alvos.has(k):
+						_alvos[k] += Vector3(deg_to_rad(float(par[1]) * pp), 0.0, 0.0)
+			bob -= 0.0065 * pp
 		if _senta > 0.01:
 			# sentado no chão, pernas esticadas à frente, mãos nas coxas, olhando a paisagem
 			var s := smoothstep(0.0, 1.0, _senta)

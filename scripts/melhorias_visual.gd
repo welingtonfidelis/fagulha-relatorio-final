@@ -73,17 +73,61 @@ static func _mat_chama(cor: Color) -> StandardMaterial3D:
 
 
 ## Nó preso a uma junta do robô (tronco, cabeca, costas, joelhoE...) cujos filhos são postos no espaço
-## do robô. Chamar com o robô na pose de descanso (logo depois de criado).
-static func _ancora(v: ArmaduraVisual, junta: String) -> Node3D:
+## do robô. Chamar com o robô na pose de descanso (logo depois de criado). `extra_recon`: no RECON-01, quanto a peça
+## anda a mais (em metros, no espaço do robô), para as que não cabem no lugar que a junta dá.
+static func _ancora(v: ArmaduraVisual, junta: String, extra_recon := Vector3.ZERO) -> Node3D:
 	if not v.has_meta("descanso"):
 		preparar(v)
 	var pai := v.j[junta] as Node3D
 	var h := ArmaduraVisual.ALTURA_ALVO * Armadura.porte
 	var no := Node3D.new()
 	pai.add_child(no)
-	no.transform = (v.get_meta("descanso")[junta] as Transform3D) * Transform3D(Basis.from_scale(Vector3.ONE * h), _desloca(junta))
+	var descanso := v.get_meta("descanso")[junta] as Transform3D
+	var para := _para_recon(v, junta, descanso)
+	if v.recon:
+		para = Transform3D(Basis(), extra_recon) * para
+	no.transform = descanso * para * Transform3D(Basis.from_scale(Vector3.ONE * h), _desloca(junta))
 	(v.get_meta("ancoras") as Array).append(no)
 	return no
+
+
+## As peças foram postas no robo_v2 (com o `_desloca`). No RECON-01 (doc §136) cada uma vai junto com a parte dela:
+## do lugar da junta no robo_v2 para o da junta no RECON, crescendo `k` (as partes dele são maiores) e andando mais
+## `e` (no espaço do robô: x para a direita dele, y para cima, z para trás), para encostar na superfície dele.
+const JUNTAS_V2 := {  # as juntas do robo_v2 paradas, no espaço do modelo (lado esquerdo; o direito espelha x)
+	"raiz": Vector3(0, 0.42, 0), "tronco": Vector3(0, 0.46, 0), "cabeca": Vector3(0, 0.70, 0),
+	"costas": Vector3(0, 0.58, -0.11), "ombro": Vector3(0.2, 0.63, 0), "cotovelo": Vector3(0.25, 0.51, 0),
+	"luva": Vector3(0.262, 0.50, 0.005), "punho": Vector3(0.265, 0.345, 0.01), "quadril": Vector3(0.085, 0.40, 0),
+	"joelho": Vector3(0.095, 0.25, 0), "tornozelo": Vector3(0.10, 0.07, 0), "pod": Vector3(0.08, 0.60, -0.15),
+	"aleta": Vector3(0.10, 0.62, -0.15),
+}
+const RECON_PECAS := {  # junta -> [k, e]
+	"raiz": [1.2, Vector3.ZERO], "tronco": [1.1, Vector3.ZERO], "cabeca": [1.0, Vector3(-0.06, -0.14, 0.0)],
+	"costas": [1.5, Vector3(0, 0, 0.04)], "ombro": [1.4, Vector3.ZERO], "cotovelo": [1.0, Vector3.ZERO],
+	"luva": [1.0, Vector3.ZERO], "punho": [1.0, Vector3.ZERO], "quadril": [1.6, Vector3.ZERO],
+	"joelho": [1.0, Vector3.ZERO], "tornozelo": [1.15, Vector3.ZERO],
+}
+
+
+static func _para_recon(v: ArmaduraVisual, junta: String, descanso: Transform3D) -> Transform3D:
+	if not v.recon:
+		return Transform3D.IDENTITY
+	var lado := 0.0
+	var nome := junta
+	if junta.ends_with("E") or junta.ends_with("D"):
+		lado = 1.0 if junta.ends_with("E") else -1.0
+		nome = junta.substr(0, junta.length() - 1)
+	if not JUNTAS_V2.has(nome):
+		return Transform3D.IDENTITY
+	var g: Vector3 = JUNTAS_V2[nome]
+	# do modelo (virado) para o espaço do robô: x e z trocam de sinal; o lado esquerdo do modelo fica no -x do robô
+	var b := Vector3(-g.x * (lado if lado != 0.0 else 1.0), g.y, -g.z)
+	var a := descanso.affine_inverse().origin
+	var dados: Array = RECON_PECAS.get(nome, [1.0, Vector3.ZERO])
+	var k := float(dados[0])
+	var e: Vector3 = dados[1]
+	e.x *= -lado if lado != 0.0 else 1.0
+	return Transform3D(Basis(), a + e) * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO) * Transform3D(Basis(), -b)
 
 
 ## As peças foram medidas no robô anterior (`robo_v1.glb`). No de agora (`robo_v2.glb`) cada parte do corpo
@@ -468,7 +512,7 @@ static func _espaco_luva(v: ArmaduraVisual, lado: String) -> Node3D:
 			continue
 		var g := Node3D.new()
 		(luva as Node3D).add_child(g)
-		g.transform = (n as Node3D).transform
+		g.transform = (n as Node3D).transform * (v.espaco_armas.get(lado, Transform3D.IDENTITY) as Transform3D)
 		if not v.has_meta("ancoras"):
 			preparar(v)
 		(v.get_meta("ancoras") as Array).append(g)  # `limpar` tira junto
@@ -476,14 +520,15 @@ static func _espaco_luva(v: ArmaduraVisual, lado: String) -> Node3D:
 	return null
 
 
-## O mastro da antena na cabeça vestida (a malha `antena` à vista), ou null.
+## O mastro da antena na cabeça vestida (a malha `antena` à vista), ou null. No RECON-01 o mastro é o da mochila.
 static func _mastro(v: ArmaduraVisual) -> MeshInstance3D:
-	var cab = v.j.get("cabeca")
-	if not (cab is Node3D):
-		return null
-	for n in (cab as Node3D).find_children("antena*", "MeshInstance3D", true, false):
-		if (n as MeshInstance3D).visible and (n as MeshInstance3D).mesh != null:
-			return n as MeshInstance3D
+	for junta in ["cabeca", "costas"]:
+		var no = v.j.get(junta)
+		if not (no is Node3D):
+			continue
+		for n in (no as Node3D).find_children("antena*", "MeshInstance3D", true, false):
+			if (n as MeshInstance3D).visible and (n as MeshInstance3D).mesh != null:
+				return n as MeshInstance3D
 	return null
 
 
@@ -705,7 +750,8 @@ static func _minimo(v: ArmaduraVisual, nome: String) -> Array:
 			# os dois lançadores ficam para fora dos ombros, na ponta de uma barra que sai das costas, e apontam
 			# na mesma direção (para cima e um pouco para a frente): o que sai deles passa longe da cabeça
 			var s := -1.0 if nome == "lanca_misseis" else 1.0
-			var raiz := _ancora(v, "tronco")
+			# no RECON-01 eles ficam colados nos lados da mochila grande (no ombro, ficavam soltos no ar)
+			var raiz := _ancora(v, "tronco", Vector3(-0.09 * s, -0.1, 0.09))
 			_caixa(raiz, Vector3(0.03, 0.04, 0.03), Vector3(s * 0.085, 0.64, 0.088), _mat(ESCURO))
 			_caixa(raiz, Vector3(0.13, 0.022, 0.022), Vector3(s * 0.145, 0.652, 0.088), _mat(ACO))
 			_cil(raiz, 0.016, 0.016, 0.05, Vector3(s * 0.205, 0.665, 0.088), _mat(VERDE))

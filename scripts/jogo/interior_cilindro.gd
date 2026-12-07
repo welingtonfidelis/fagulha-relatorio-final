@@ -589,7 +589,7 @@ func por_tela(abre: float) -> void:
 # ------------------------------------------------------------------ os nichos com peças de reposição
 
 func _nichos() -> void:
-	var cena: PackedScene = load("res://assets/vale/robo_v2.glb")
+	var cena: PackedScene = load(ArmaduraVisual.MODELO)
 	var modelo := cena.instantiate() as Node3D
 	# [x do nicho, lado, a junta que vira peça solta, giro, altura]
 	var lista := [[-1.95, 1.0, "ombroE", 0.0, 0.05], [-1.1, 1.0, "cabeca", PI, -0.35], [-1.95, -1.0, "quadrilD", 0.0, 0.0],
