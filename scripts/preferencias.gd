@@ -17,6 +17,7 @@ const ALERTAS := ["sirene", "alarme_calor", "motor_apaga", "sinal_perdido", "est
 		"escaneado", "marcar", "religar", "transmissao", "alerta_tunel", "alerta_muro", "alerta_coletor", "alerta_energia",
 		"alerta_modulo", "alerta_vespa", "alarme_predio"]
 const AMBIENTE := ["vento_loop"]
+const SOMBRA_ALTO_FAIXA := 0.3  # vista do alto: onde a primeira faixa acaba, da distância da sombra (75 m dos 250)
 const SOMBRAS := {
 	# atlas, faixas, distância (m)
 	"baixas": [2048, 2, 150.0],
@@ -298,8 +299,8 @@ static func _janela() -> void:
 	DisplayServer.window_set_position(tela.position + (tela.size - tam) / 2)
 
 
-## A sombra do sol do jogo pelo ajuste. `alto` (a vista do drone, doc §84) junta as faixas de perto, que de lá não
-## pegam nada; vale também para o sol de quem chamou antes (guardado no nó).
+## A sombra do sol do jogo pelo ajuste. `alto` (a vista do alto, doc §84; saiu com a visão do drone) junta as faixas
+## de perto, que de lá não pegam nada; vale também para o sol de quem chamou antes (guardado no nó).
 static func sombra_do_sol(sol: DirectionalLight3D, alto: Variant = null) -> void:
 	if sol == null:
 		return
@@ -320,7 +321,7 @@ static func sombra_do_sol(sol: DirectionalLight3D, alto: Variant = null) -> void
 		sol.directional_shadow_split_1 = 0.1
 	else:
 		sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sol.directional_shadow_split_1 = VistaDrone.SOMBRA_ALTO_FAIXA if alto else 0.2
+		sol.directional_shadow_split_1 = SOMBRA_ALTO_FAIXA if alto else 0.2
 
 
 ## Quantas das miúdas de um bloco aparecem (as primeiras do sorteio: o que some é espalhado, não um canto).

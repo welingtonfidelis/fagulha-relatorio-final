@@ -13,60 +13,19 @@ extends CenaRobo
 var enxame: EnxameNo
 var partida: Partida
 var base: Base
-var drone: VistaDrone
 var hud_jogo: HudJogo
 var planeta: Planeta
 var ninhos: Ninhos
 var escaner: Escaner
-var estudo: Estudo  # estudar um lugar de pesquisa de perto, com o △ / E (doc §51)
-var terminal: Terminal
 var tropa: Tropa
-## As máquinas (doc §71): null até serem compradas. A carta Máquina da visão do drone paga, e o drone as constrói
-## na vaga (`comprar_maquina`). Os testes e as fotos ganham as três prontas (`dar_maquinas`).
+## As máquinas (doc §71): null até serem criadas (`_criar_maquina`); a sonda é o andador.
 var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
 var cerco: Pilotagem  # o tanque de cerco, na vaga do outro lado do módulo (doc §61)
 var leve: Pilotagem  # o leve aracnídeo, na vaga ao norte do módulo (doc §69)
 var caca: Pilotagem  # o caça C1, na vaga a nordeste (doc §80)
 var hangar: Hangar  # os guindastes do módulo sobre as duas vagas (doc §66)
-var perto_uso: Predio  # o prédio que o triângulo / E usaria agora (a tela convida)
-var repondo := ""  # o lançador que o módulo está enchendo agora ("" nenhum; a tela mostra, doc §52)
-var repondo_sem_metal := false
-var repondo_reserva := false  # parou para não gastar o metal de um corpo novo (doc §16)
-var repor_municao := true  # as baterias que contam o metal desligam
-var repostos := 0  # testes: quantas unidades o módulo repôs
-var maquinas_compradas := 0  # testes: as máquinas pagas na partida (doc §71)
-var municao_gasta := 0  # testes: o metal que a munição pelo módulo custou
-var repondo_de := "o módulo"  # quem repõe: o módulo ou um posto avançado (doc §72)
-var _municao_t := 0.0
-var ordens := OrdensNave.new()  # a lista de pouso, no canto da tela (doc §97)
-var _ordens_t := 0.0
-var alertas := Alertas.new()  # o trilho de alertas (doc §102)
-var _alertas_t := 0.0
-var renda := Renda.new()  # o que entrou no último minuto, para a tela (doc §101)
-var mapa_planeta := MapaPlaneta.new()  # o que o robô já viu, a marca e as últimas hordas (doc §108)
-var dicas := Dicas.new()  # as dicas da primeira vez e as espécies novas (doc §98)
-var pergunta_conserto := 0.0  # s que faltam da pergunta "mandar o drone consertar?" depois da horda (doc §51)
-var vida := Num.ROBO_VIDA
-var blindagem := 0.0
-var _sem_dano := 0.0  # para a blindagem voltar
-var acido_total := 0.0  # testes: o dano de ácido que o robô levou
-var morto := false
-var morto_t := 0.0  # quanto falta para o corpo novo
-var mortes := 0  # testes
-var tentativas := 0  # testes: quantas vezes voltou da derrota
-var _sem_mordida := 0.0
-var _retrato := {}
-var _salvo := {}  # o save lido no começo (Continuar), até a partida voltar a ele
-var de_volta := false  # a partida veio do Continuar (doc §119): entra pela `EntradaVolta`, não pelo pouso
-var entrada_feita := false  # testes: a entrada de quem volta terminou
-var tempo_jogo := 0.0  # segundos jogados nesta partida (vai para o save)
-var _gravado_t := 0.0  # segundos de calma desde o último save (doc §89)
 var paisagem: Paisagem
-var regra: RegraPlaneta
 var pausa: Pausa
-var _aviso_serra_t := -100.0
-var _sirene: AudioStreamPlayer
-var _sirene_meio := false
 var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
 var ambiente: Ambiente  # o som do planeta, que se cala antes da horda (doc §115)
 ## O modo de teste com tudo liberado (pedido dele, 2026-12-07: "coloca todas as construções, veículos e tropa liberado
@@ -84,10 +43,6 @@ const TESTE_METAL := 1500
 const TESTE_BIO := 300
 static var tudo_liberado := false
 var _espera_ok := true
-var _bateria := false
-## O jogo da sonda (docs/PLANO-SONDA.md, relatório §149): o menu (Sonda) ou `--sonda`. A sonda é o andador, pilotado
-## desde o começo; a base fica quieta; os lugares chamam a horda.
-var sonda := false
 var sonda_no: ModoSonda
 ## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
 ## jogo parado (`PROCESS_MODE_DISABLED`, posto pela descida), e a cortina do pouso mostra o andamento (`etapa`). Aberto
@@ -123,7 +78,6 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var fotografar := "--foto-sonda" in args
 	_espera_ok = not fotografar
-	sonda = true
 	ModoSonda.ligada = true
 	var pede_teste := "--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO)
 	ModoSonda.teste = _espera_ok and pede_teste
@@ -141,8 +95,7 @@ func _ready() -> void:
 	TerrenoTeste.montar(self, camera.cam)
 	_marcar("terreno")
 	await _etapa("o enxame", 0.4)
-	if not _bateria:
-		Longe.montar(self, TerrenoTeste.mundo())  # a paisagem atrás da serra (doc §31)
+	Longe.montar(self, TerrenoTeste.mundo())  # a paisagem atrás da serra (doc §31)
 	_marcar("longe")
 	_montar_enxame()
 	_marcar("enxame")
@@ -150,9 +103,9 @@ func _ready() -> void:
 	partida = Partida.new()
 	partida.name = "Partida"
 	partida.sim = enxame.sim if enxame else null
-	partida.rapido = _bateria or "--rapido" in args
+	partida.rapido = "--rapido" in args
 	add_child(partida)
-	partida.sonda = sonda
+	partida.sonda = true
 	base = Base.new()
 	base.name = "Base"
 	add_child(base)
@@ -181,36 +134,14 @@ func _ready() -> void:
 	escaner.name = "Escaner"
 	escaner.jogo = self
 	add_child(escaner)
-	estudo = Estudo.new()
-	estudo.name = "Estudo"
-	estudo.jogo = self
-	add_child(estudo)
-	drone = VistaDrone.new()
-	drone.name = "Drone"
-	drone.jogo = self
-	drone.base = base
-	drone.partida = partida
-	add_child(drone)
 	hud_jogo = HudJogo.new()
 	hud_jogo.jogo = self
 	tela.add_child(hud_jogo)
-	await _etapa("o painel do drone", 0.62)
-	drone.montar_painel(tela)
-	terminal = Terminal.new()
-	terminal.name = "Terminal"
-	terminal.jogo = self
-	add_child(terminal)
 	hangar = Hangar.new()
 	hangar.name = "Hangar"
 	add_child(hangar)
-	_marcar("drone e painéis")
 	hangar.montar(self)
 	_marcar("hangar")
-	_sirene = AudioStreamPlayer.new()
-	_sirene.stream = Som.stream("sirene")
-	_sirene.volume_db = -4.0
-	_sirene.bus = Preferencias.bus_de("sirene")
-	add_child(_sirene)
 	sons_jogo = SonsJogo.new()
 	sons_jogo.name = "SonsJogo"
 	add_child(sons_jogo)
@@ -223,21 +154,15 @@ func _ready() -> void:
 	ambiente.montar(partida, mundo_a.bioma if mundo_a else "padrao", base.modulo.centro(), mundo_a.semente if mundo_a else 7,
 			func(x: float, z: float) -> float: return base.altura(x, z))
 	_marcar("sons")
-	partida.mudou.connect(_ao_mudar)
 	partida.acabou.connect(_ao_acabar)
 	base.modulo_caiu.connect(func() -> void: partida.perder("O módulo caiu."))
 	base.noticia.connect(hud_jogo.noticia)
 	tropa.noticia.connect(hud_jogo.noticia)
-	partida.ganhou_dados.connect(func(n: int, de_onde: String) -> void: hud_jogo.noticia("+%d dados" % n, de_onde))
-	partida.transmitiu.connect(_ao_transmitir)
-	partida.estagio_subiu.connect(_ao_subir_estagio)
-	partida.onda_mudou.connect(_ao_mudar_onda)
-	partida.caca_mudou.connect(_ao_mudar_caca)
 	# o estágio 3 (doc §76): o túnel do escavador e o estouro da vespa
 	if enxame and enxame.tuneis:
 		enxame.tuneis.sensor = base.sensor_ouve
 		enxame.tuneis.robo = armadura
-		enxame.tuneis.no_drone = func() -> bool: return drone != null and drone.ativa
+		enxame.tuneis.no_drone = func() -> bool: return false
 		enxame.tuneis.novo.connect(func(id: int, saida: Vector3, visto: bool) -> void:
 			if visto:
 				_tunel_ouvido(saida, enxame.tuneis.falta(id)))
@@ -257,12 +182,7 @@ func _ready() -> void:
 	paisagem = Paisagem.new()
 	paisagem.name = "Paisagem"
 	add_child(paisagem)
-	regra = RegraPlaneta.new()  # a regra do planeta (doc §125, a K2); na missão, nenhuma
-	regra.name = "RegraPlaneta"
-	regra.jogo = self
-	if not sonda:
-		add_child(regra)
-	_marcar("sinais e save")
+	_marcar("sinais")
 	await _etapa("as plantas e as pedras", 0.76)
 	paisagem.montar(TerrenoTeste.mundo(), camera.cam, enxame.sim if enxame else null, base)
 	_marcar("paisagem")
@@ -291,8 +211,6 @@ func _ready() -> void:
 ## O planeta da partida: o que o menu sorteou (vindo da descida), o de `--bioma=` (e `--semente=`) ou um sorteado,
 ## outro que o da última partida. A sonda ainda não grava (relatório §162).
 func _escolher_mundo(args: PackedStringArray) -> void:
-	Salvo.ligado = false
-	Salvo.continuar = false
 	var b := ""
 	var sem := -1
 	for a in args:
@@ -318,16 +236,6 @@ func _comeco_do_robo() -> void:
 	Arsenal.modo = "pistola"
 	Melhorias.tudo = false
 	Montagem.zerar()
-	vida = Montagem.vida_max()
-	blindagem = Montagem.blindagem_max()
-
-
-## Depois de uma instalação no cilindro: a vida e a blindagem sobem junto com o máximo, e o corpo veste as peças.
-func aplicar_montagem() -> void:
-	vida = minf(Montagem.vida_max(), vida + 25.0) if vida < Montagem.vida_max() else Montagem.vida_max()
-	blindagem = Montagem.blindagem_max()
-	if armadura and armadura.visual:
-		armadura.visual.vestir_melhorias()
 
 
 ## O chão é o relevo do `TerrenoTeste` (o Terrain3D vem depois, com a câmera). O robô sai pela porta do módulo,
@@ -384,39 +292,11 @@ func _fechar_serra() -> void:
 				de = -1
 
 
-## O sinal do módulo não passa da serra (doc §31): o robô fica do lado de dentro, andando ou voando.
-func _segurar_na_serra() -> void:
-	var p := armadura.global_position
-	var r := Vector2(p.x, p.z).length()
-	if r < Mundo.SERRA_MIN - 20.0:
-		return
-	var lim := TerrenoTeste.mundo().limite(p.x, p.z)
-	if r <= lim:
-		return
-	var dir := Vector2(p.x, p.z) / r
-	armadura.global_position = Vector3(dir.x * lim, p.y, dir.y * lim)
-	var v := armadura.velocity
-	var sai := v.x * dir.x + v.z * dir.y
-	if sai > 0.0:
-		armadura.velocity = Vector3(v.x - dir.x * sai, v.y, v.z - dir.y * sai)
-	if tempo_jogo - _aviso_serra_t > 8.0:
-		_aviso_serra_t = tempo_jogo
-		hud_jogo.noticia("o sinal do módulo não passa da serra", "o robô para aqui")
-
-
 # ---------------------------------------------------------------- o laço
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if partida == null or enxame == null:
 		return
-	tempo_jogo += delta
-	if enxame.estagio != partida.estagio:
-		enxame.definir_estagio(partida.estagio)  # a cor dos insetos pelo estágio (doc §127): no marco, no save e na volta
-	if partida.fase == Partida.Fase.CALMA:
-		_gravado_t += delta
-		if _gravado_t >= Num.SAVE_A_CADA and terminal.instalando <= 0.0:  # (a instalação no cilindro já pagou)
-			gravar_agora()
-	_segurar_na_serra()
 	var presas: Array[Node3D] = []
 	if sonda_no and sonda_no.drone and sonda_no.drone.presa_ativa:
 		presas.append(sonda_no.drone)  # o drone da sonda fora do corpo (relatório §149), primeiro: nunca fica de fora do teto
@@ -428,40 +308,9 @@ func _process(delta: float) -> void:
 		if m.andador.presa_ativa:
 			presas.append(m.andador)  # pilotada, a máquina é a presa (o robô fica escondido dentro dela)
 	enxame.presas = presas
-	_vida_do_robo(delta)
-	_repor_municao(delta)
-	renda.amostrar(partida, delta)
-	_alertas_t -= delta / maxf(Engine.time_scale, 0.01)
-	if _alertas_t <= 0.0:
-		_alertas_t = 0.25
-		var novos := alertas.conferir(self, 0.25)
-		if not novos.is_empty() and not _sem_janela:
-			_tocar_alerta(novos[0])
-	_ordens_t -= delta / maxf(Engine.time_scale, 0.01)
-	if _ordens_t <= 0.0:
-		_ordens_t = 0.5
-		if not sonda:  # (a sonda também não: só o mapa, relatório §149)
-			if ordens.conferir(base, partida, 0.5) and not ordens.escondida and not _sem_janela:
-				_tocar_ordem()
-			_conferir_dicas()
-		_ver_mapa()
-	if pergunta_conserto > 0.0:
-		pergunta_conserto -= delta / maxf(Engine.time_scale, 0.01)
-		if base.consertando or base.custo_conserto() <= 0 or drone.ativa:
-			pergunta_conserto = 0.0
-		elif pergunta_conserto <= 0.0:  # o tempo acabou: é o "não"
-			hud_jogo.noticia("a base ficou com estragos", "conserte quando quiser: visão do drone, carta Consertar")
-	perto_uso = null
-	if not sonda and not morto and not drone.ativa and not terminal.aberto and not pilotando() and armadura.estado == Armadura.Estado.CHAO:
-		perto_uso = base.predio_perto(armadura.global_position, ["antena", "forja", "cilindro", "fabrica"])
-	if partida.fase == Partida.Fase.AVISO and not _sirene_meio and partida.tempo <= partida.aviso_total() * 0.4:
-		_sirene_meio = true
-		_tocar_sirene()
 
 
-## O mapa do planeta (doc §108, a G8): a cada meio segundo, o que está em volta do robô (ou da máquina que ele
-## pilota) entra nele; chegando à marca, ela sai do mapa e da bússola.
-## Onde está quem joga: a máquina pilotada ou o robô (o mapa e o som do planeta, doc §108 e §115).
+## Onde está quem joga: a sonda (a máquina pilotada) ou o robô escondido nela (o som do planeta, doc §115).
 func onde_ouve() -> Vector3:
 	var p: Pilotagem = pilotada()
 	if p:
@@ -469,205 +318,7 @@ func onde_ouve() -> Vector3:
 	return armadura.global_position if armadura else Vector3.INF
 
 
-func _ver_mapa() -> void:
-	var onde := onde_ouve()
-	if not onde.is_finite():
-		return
-	mapa_planeta.ver(onde)
-	if mapa_planeta.marca.is_finite() and Vector2(mapa_planeta.marca.x - onde.x, mapa_planeta.marca.z - onde.z).length() < MapaPlaneta.MARCA_CHEGOU:
-		mapa_planeta.marca = Vector3.INF
-		hud_jogo.noticia("chegou à marca", "ela saiu do mapa e da bússola")
-
-
-## As mordidas tiram vida do robô; depois de `SARA_ESPERA` sem mordida, ele sara devagar. Sem vida, cai: o
-## módulo imprime um corpo novo por `CORPO_CUSTO` de metal em `CORPO_TEMPO` (doc §16), ou a partida acaba.
-func _vida_do_robo(delta: float) -> void:
-	var dano := enxame.dano_robo
-	var acido := minf(enxame.acido_robo, dano)
-	enxame.dano_robo = 0.0
-	enxame.acido_robo = 0.0
-	acido_total += acido
-	if morto:
-		if partida.fase != Partida.Fase.FIM:
-			morto_t -= delta
-			if morto_t <= 0.0:
-				_corpo_novo()
-		return
-	if dano > 0.0:
-		vida -= _pela_blindagem(dano, acido)
-		_sem_mordida = 0.0
-		_sem_dano = 0.0
-		hud_jogo.mordida(dano)
-	if vida <= 0.0:
-		_cair()
-		return
-	_sem_mordida += delta
-	_sem_dano += delta
-	if _sem_mordida > Num.SARA_ESPERA:
-		vida = minf(Montagem.vida_max(), vida + Num.ROBO_SARA * RegraPlaneta.sara() * delta)
-	if _sem_dano > Num.BLINDAGEM_ESPERA:
-		blindagem = minf(Montagem.blindagem_max(), blindagem + Num.BLINDAGEM_VOLTA * delta)
-
-
-## A blindagem do chassi segura o dano antes da vida; o ácido do cuspidor a come em dobro. Devolve o que passa
-## para a vida.
-func _pela_blindagem(dano: float, acido: float) -> float:
-	if blindagem <= 0.0:
-		return dano
-	var mordida := dano - acido
-	var peso := mordida + acido * Num.ACIDO_BLINDAGEM
-	if blindagem >= peso:
-		blindagem -= peso
-		return 0.0
-	var passou := 1.0 - blindagem / peso
-	blindagem = 0.0
-	return dano * passou
-
-
-func _cair() -> void:
-	vida = 0.0
-	morto = true
-	mortes += 1
-	drone.fechar()
-	armadura.morrer()
-	enxame.soltar_grudados()
-	enxame.robo_ativo = false
-	terminal.fechar()
-	if not partida.gastar(Montagem.corpo_custo()):
-		partida.perder("O robô caiu e não havia metal para um corpo novo.")
-		return
-	morto_t = Montagem.corpo_tempo()
-	hud_jogo.noticia("corpo destruído", "o módulo imprime outro: %d de metal" % Montagem.corpo_custo())
-	dica("morte", Montagem.corpo_custo())
-
-
-func _corpo_novo() -> void:
-	morto = false
-	vida = Montagem.vida_max()
-	blindagem = Montagem.blindagem_max()
-	_sem_mordida = 0.0
-	var p := base.porta_modulo() + Vector3(0, 0.1, 0)
-	armadura.reviver(p, PI)
-	camera.yaw = PI
-	enxame.robo_ativo = true
-	hud_jogo.noticia("corpo novo", "saiu pela porta do módulo")
-
-
-## As dicas da primeira vez (doc §98, a F2) que o jogo confere sozinho: o primeiro prédio parado sem energia e a
-## primeira carcaça. A da morte sai no `_cair`; as espécies, na chegada da horda.
-func _conferir_dicas() -> void:
-	if not dicas.vistas.has("sem_energia"):
-		for p in base.predios:
-			if is_instance_valid(p) and p.pronto and not p.caido and p.fator <= 0.0 and int(Num.PREDIOS.get(p.tipo, {}).get("energia", 0)) < 0:
-				dica("sem_energia")
-				break
-	if not dicas.vistas.has("carcaca") and enxame.sim and int(enxame.sim.mortos()) > 0:
-		dica("carcaca")
-
-
-## Mostra a dica `chave` se ela ainda não saiu neste save (`valor` entra no título que tem um %d).
-func dica(chave: String, valor := 0) -> void:
-	if not dicas.primeira(chave):
-		return
-	var t: Array = Dicas.TEXTOS[chave]
-	hud_jogo.noticia(String(t[0]) % valor if String(t[0]).contains("%d") else String(t[0]), String(t[1]))
-
-
-## O toque curto de ordem cumprida (doc §97).
-## O som do alerta que entrou no trilho (doc §102); o mais urgente, se entraram vários juntos.
-func _tocar_alerta(tipo: String) -> void:
-	var nome: String = Alertas.TIPOS[tipo][2]
-	var s := AudioStreamPlayer.new()
-	s.stream = Som.stream(nome)
-	s.volume_db = -4.0
-	s.bus = Preferencias.bus_de(nome)
-	add_child(s)
-	s.play()
-	s.finished.connect(s.queue_free)
-
-
-func _tocar_ordem() -> void:
-	var s := AudioStreamPlayer.new()
-	s.stream = Som.stream("marcar")
-	s.volume_db = -7.0
-	s.pitch_scale = 1.25
-	s.bus = Preferencias.bus_de("marcar")
-	s.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(s)
-	s.play()
-	s.finished.connect(s.queue_free)
-
-
-func _tocar_sirene() -> void:
-	if _sirene and _sirene.stream:
-		_sirene.play()
-
-
-# ---------------------------------------------------------------- as fases
-
-func _ao_mudar(fase: int) -> void:
-	Espera.ligada = _espera_ok and fase == Partida.Fase.CALMA
-	match fase:
-		Partida.Fase.CALMA:
-			# o começo de cada calma é o ponto de volta da derrota (doc §16) e grava o save (§30.1)
-			_retrato = _tirar_retrato()
-			_gravado_t = 0.0
-			if _salvo.is_empty():  # (com Continuar, a primeira calma ainda é a da partida nova; ela grava ao voltar)
-				Salvo.gravar(TerrenoTeste.mundo(), _retrato, partida.ciclo, partida.estagio, tempo_jogo)
-			if partida.ciclo > 0 and partida.horda_total > 0:
-				hud_jogo.noticia("a horda %d acabou" % partida.ciclo, "%d insetos mortos" % partida.horda_mortos)
-			# a base ferida (doc §51): com reparador na tropa, ele sai consertando sozinho; sem, a tela pergunta se o
-			# drone deve sair consertando tudo. O robô sara sozinho fora da briga.
-			if partida.ciclo > 0 and base.custo_conserto() > 0:
-				var n := tropa.comecar_mutirao()
-				if n > 0:
-					hud_jogo.noticia("%s saiu consertando a base" % ("o reparador" if n == 1 else "%d reparadores" % n),
-						"uns %d de metal" % base.custo_predios())
-				# as máquinas feridas fora da vaga (e a sucata) ficam com o drone (doc §66)
-				if not base.consertando and (n == 0 or not base.maquinas_feridas().is_empty()):
-					pergunta_conserto = Num.PERGUNTA_CONSERTO
-		Partida.Fase.AVISO:
-			_sirene_meio = false
-			pergunta_conserto = 0.0
-			tropa.mutirao = false  # na sirene, os reparadores voltam aos postos
-			_tocar_sirene()
-			var cacam := "" if partida.caca.is_empty() else "; caçadores vão atrás %s" % Partida.com_de(partida.nome_caca(partida.caca))
-			if partida.ninho >= 0:
-				hud.avisar("SIRENE", "a horda sai do ninho do %s%s" % [partida.nome_lado(), cacam])
-			else:
-				hud.avisar("SIRENE", "a horda vem do %s%s" % [partida.nome_lado(), cacam])
-			if base.recolher_na_sirene:
-				for c in base.coletores_fora():
-					c.recolher()
-		Partida.Fase.HORDA:
-			mapa_planeta.horda(partida.lado)  # o lado de onde ela veio fica no mapa (doc §108)
-			for c in base.coletores_fora():
-				c.recolher()
-			# cada espécie nova se apresenta na chegada (doc §98, a F3)
-			for e in dicas.especies_novas(partida.mistura()):
-				hud_jogo.apresentar(String(Dicas.ESPECIES[e][0]), String(Dicas.ESPECIES[e][1]))
-
-
-## A onda parou fora do alcance das torres, ou investiu (§28).
-func _ao_mudar_onda(_qual: int, estado: int, de_onde: String) -> void:
-	if estado == 1:
-		hud.avisar("A HORDA PAROU", "esperam ao %s, fora do alcance das torres" % de_onde)
-	elif estado == 2:
-		hud.avisar("INVESTEM", "a horda do %s vem para a base" % de_onde)
-
-
-## Os caçadores (doc §73): saíram, pararam perto do alvo, investem, ou derrubaram o alvo e vêm para a base.
-func _ao_mudar_caca(estado: int, alvo: String) -> void:
-	match estado:
-		0:
-			hud.avisar("CAÇADORES", "uma parte da horda vai atrás %s" % Partida.com_de(alvo))
-		1:
-			hud.avisar("OS CAÇADORES PARARAM", "esperam perto %s, fora do alcance das torres" % Partida.com_de(alvo))
-		2:
-			hud.avisar("CAÇADORES", "atacam %s" % alvo)
-		3:
-			hud.avisar("CAÇADORES", "derrubaram %s e vêm para a base" % alvo)
-
+# ---------------------------------------------------------------- os sinais
 
 ## O sensor sísmico ouviu um escavador cavando (doc §76): onde ele vai sair e em quanto tempo.
 func _tunel_ouvido(saida: Vector3, falta: float) -> void:
@@ -690,191 +341,32 @@ func _perto_de(p: Vector3) -> String:
 	return "perto " + Partida.com_de(String(Num.NOMES_COM_ARTIGO[melhor.tipo]))
 
 
-## A vespa-bomba estourou (doc §76): perto, a câmera do robô treme.
+## A vespa-bomba estourou (doc §76): perto, a câmera treme (ela segue o robô escondido na sonda).
 func _ao_estourar(p: Vector3) -> void:
 	if armadura and is_instance_valid(armadura):
 		armadura.tremor = maxf(armadura.tremor, clampf(1.2 - armadura.global_position.distance_to(p) * 0.05, 0.0, 0.8))
 
 
-## Um ninho caiu (doc §37): a horda vem dos outros até ele crescer de novo.
+## Um ninho caiu (doc §37).
 func _ao_cair_ninho(k: int) -> void:
-	var de := partida.nome_lado(partida.angulo_ninho(k))
-	if partida.fase == Partida.Fase.AVISO and k == partida.ninho:
-		hud.avisar("NINHO DESTRUÍDO", "a horda vai sair de outro ninho")
-	else:
-		hud.avisar("NINHO DESTRUÍDO", "o do %s: a horda vem dos outros até ele crescer de novo" % de)
+	var p := ninhos.pos(k)
+	var c := base.modulo.centro()
+	hud.avisar("NINHO DESTRUÍDO", "o do %s da base" % partida.nome_lado(atan2(p.z - c.z, p.x - c.x)))
 
 
-## A antena acabou de mandar um relatório (um crédito) ou o marco (o estágio sobe: `_ao_subir_estagio`).
-func _ao_transmitir(qual: String) -> void:
-	Som.toque3d(self, "transmissao", base.modulo.centro(), -4.0, 20.0, 300.0)
-	if qual == "relatorio":
-		Som.ui("vinheta_relatorio", -6.0)  # doc §117
-		hud_jogo.noticia("relatório %d enviado" % partida.pesquisa.enviados, "a nave respondeu: um crédito para os projetos da antena")
-	if terminal.aberto:
-		terminal.refazer()
-
-
-func _ao_subir_estagio(estagio: int) -> void:
-	Som.ui("vinheta_estagio", -3.0)  # o marco foi e o planeta respondeu (doc §117)
-	if estagio >= 4:
-		hud.avisar("ESTÁGIO %d" % estagio, "o marco 3 foi: hordas maiores, com mais elites (as de brilho roxo, mais duras). A colônia mandou a torre pesada")
-	elif estagio >= 3:
-		hud.avisar("ESTÁGIO %d" % estagio, "o marco 2 foi: o escavador, a vespa-bomba e, depois, a matriz. A colônia mandou a torre antiaérea e o sensor sísmico")
-	else:
-		hud.avisar("ESTÁGIO %d" % estagio, "o marco foi: o planeta respondeu. Hordas maiores, o couraçado e o cuspidor")
-	hud_jogo.noticia("marco %d enviado" % (estagio - 1), "o planeta subiu para o estágio %d" % estagio)
-
-
+## A partida acabou (`Partida.perder`: o drone escaneador ou o módulo caiu): o som do sinal perdido e a tela do fim.
 func _ao_acabar(motivo: String) -> void:
-	estudo.cancelar()
-	drone.fechar()
-	terminal.fechar()
 	Som.toque3d(self, "sinal_perdido", camera.cam.global_position, -6.0, 20.0, 200.0)
 	if not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	print("JOGO: partida perdida no ciclo %d: %s" % [partida.ciclo, motivo])
+	print("JOGO: partida perdida: %s" % motivo)
 
 
-func _tirar_retrato() -> Dictionary:
-	var maqs := {}
-	for m in maquinas():
-		maqs[m.tipo] = m.retrato()
-	return {"base": base.retrato(), "partida": partida.retrato(), "montagem": Montagem.retrato(), "arsenal": Arsenal.retrato(),
-		"ninhos": ninhos.retrato(), "tropa": tropa.retrato(), "maquinas": maqs, "ordens": ordens.retrato(), "dicas": dicas.retrato(),
-		"mapa": mapa_planeta.retrato()}
-
-
-## Grava a partida como está agora (doc §89): só na calma e com o save ligado. As obras pela metade voltam a ser
-## metal (o retrato da base só leva os prédios prontos), a transmissão em curso volta a ser dados e a partida guarda
-## quanto faltava da calma. O ponto de volta da derrota segue o do começo da calma. False se não gravou.
-func gravar_agora() -> bool:
-	_gravado_t = 0.0
-	if not pronto or partida == null or partida.fase != Partida.Fase.CALMA or not _salvo.is_empty() or not Salvo.ligado:
-		return false
-	var r := _tirar_retrato()
-	r["partida"]["metal"] = int(r["partida"]["metal"]) + base.custo_obras()
-	r["partida"]["dados"] = int(r["partida"]["dados"]) + partida.dados_transmitindo()
-	return Salvo.gravar(TerrenoTeste.mundo(), r, partida.ciclo, partida.estagio, tempo_jogo)
-
-
-## Fechar a janela (o X, Alt+F4, Cmd+Q) na calma grava antes de sair.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		gravar_agora()
-
-
-## Volta ao começo da última calma: os prédios, o metal, os coletores e o sorteio dos lados como eram.
+## A partida perdida recomeça em outro planeta (relatório §149).
 func tentar_de_novo() -> void:
-	# a sonda recomeça em outro planeta (relatório §149)
 	ModoSonda.ultimo_bioma = TerrenoTeste.mundo().bioma
 	Mundo.atual = null
 	get_tree().reload_current_scene()
-	return
-	if _retrato.is_empty():
-		return
-	tentativas += 1
-	_restaurar(_retrato)
-
-
-## Volta a partida a um retrato (o da última calma, ou o do save): os prédios, o metal, os coletores, o sorteio dos
-## lados, o cilindro e as armas. O robô sai de novo pela porta do módulo.
-func _restaurar(r: Dictionary) -> void:
-	_retrato = r
-	estudo.cancelar()
-	pergunta_conserto = 0.0
-	drone.fechar()
-	terminal.fechar()
-	enxame.sim.limpar()
-	enxame.dano_robo = 0.0
-	Montagem.restaurar(r["montagem"])
-	Arsenal.restaurar(r["arsenal"])
-	base.restaurar(r["base"])
-	tropa.restaurar(r.get("tropa", {}))
-	ninhos.restaurar(r.get("ninhos", []))
-	ordens.restaurar(r.get("ordens", {}))
-	dicas.restaurar(r.get("dicas", []))
-	renda.zerar()
-	alertas.zerar()
-	mapa_planeta.restaurar(r.get("mapa", {}))
-	# as máquinas antes da partida: a calma que ela chama tira o retrato de novo, com elas já como eram
-	restaurar_maquinas(r.get("maquinas", {}))
-	partida.restaurar(r["partida"])  # chama a calma: guarda o retrato de novo (e grava o save)
-	planeta.atualizar(partida.pesquisa.lugares)
-	morto = true
-	morto_t = 0.0
-	_corpo_novo()
-	if not _sem_janela:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-
-## A munição pelo módulo (doc §52): o robô perto do módulo (a pé, fora do andador) repõe as granadas, os mísseis e
-## os morteiros sozinho, um por vez, pagando metal. Sem metal (ou só com o de um corpo novo), a tela avisa e ele espera.
-## O posto avançado também repõe (doc §72).
-func _repor_municao(delta: float) -> void:
-	repondo = ""
-	repondo_sem_metal = false
-	repondo_reserva = false
-	var m := base.deposito_perto(armadura.global_position) if base and armadura else null
-	repondo_de = "o posto" if m and m.tipo == "posto" else "o módulo"
-	if not repor_municao or morto or pilotando() or drone.ativa or terminal.aberto or partida.fase == Partida.Fase.FIM or m == null or m.caido:
-		_municao_t = 0.0
-		return
-	var c := m.centro()
-	if Vector2(armadura.global_position.x - c.x, armadura.global_position.z - c.z).length() > Num.MUNICAO_RAIO:
-		_municao_t = 0.0
-		return
-	for q: String in ["granadas", "misseis", "morteiros"]:
-		if Arsenal.municao(q) < Arsenal.municao_max(q):
-			repondo = q
-			break
-	if repondo == "":
-		_municao_t = 0.0
-		return
-	var preco := int(Num.MUNICAO_PRECO[repondo])
-	# sozinho, ele não gasta o metal de um corpo novo (a mesma reserva da visão do drone, doc §16)
-	if partida.metal < preco or partida.metal - preco < Montagem.corpo_custo():
-		repondo_sem_metal = true
-		repondo_reserva = partida.metal >= preco
-		_municao_t = 0.0
-		return
-	_municao_t += delta
-	if _municao_t < Num.MUNICAO_PASSO:
-		return
-	_municao_t = 0.0
-	if partida.gastar(preco):
-		Arsenal.por_municao(repondo, Arsenal.municao(repondo) + 1)
-		repostos += 1
-		municao_gasta += preco
-		Som.toque3d(self, "municao_repor", armadura.global_position + Vector3(0, 1.2, 0), -4.0, 6.0, 40.0)
-
-
-## Sim na pergunta depois da horda (doc §51): o drone sai consertando tudo.
-func aceitar_conserto() -> void:
-	pergunta_conserto = 0.0
-	var falta := base.custo_conserto()
-	var motivo := base.pedir_conserto()
-	if motivo != "":
-		hud_jogo.noticia(motivo)
-	else:
-		hud_jogo.noticia("o drone saiu consertando", "uns %d de metal; obra nova passa na frente" % falta)
-
-
-## As máquinas do retrato `maqs` (doc §66 e §71): as que estão nele voltam como eram (criadas, se preciso, e em obra
-## se estavam); as que não estão (compradas depois do retrato) somem, e o metal volta com a partida.
-func restaurar_maquinas(maqs: Dictionary) -> void:
-	for t: String in Num.MAQUINAS:
-		var m := maquina(t)
-		if maqs.has(t):
-			if m == null:
-				m = _criar_maquina(t)
-			m.restaurar(maqs[t])
-		elif m != null:
-			_tirar_maquina(t)
-	base.maquina_obra = null
-	for m in maquinas():
-		if not m.pronta():
-			base.maquina_obra = m
 
 
 ## A máquina do `tipo` ("leve", "andador", "cerco" ou "caca"), ou null se ainda não foi comprada.
@@ -889,87 +381,6 @@ func maquina(t: String) -> Pilotagem:
 		"caca":
 			return caca
 	return null
-
-
-## O que a carta Máquina oferece agora (doc §80): a próxima da fila dos mechas e cada veículo ainda não comprado, na
-## linha dele.
-func linhas_maquina() -> Array[String]:
-	var l: Array[String] = []
-	if tudo_liberado:  # o modo de teste: todos os mechas à venda, fora da fila
-		for t: String in Num.MAQUINAS_ORDEM:
-			if maquina(t) == null:
-				l.append(t)
-	elif proxima_maquina() != "":
-		l.append(proxima_maquina())
-	for t: String in Num.VEICULOS:
-		if maquina(t) == null:
-			l.append(t)
-	return l
-
-
-## A máquina `t` já tem o projeto (ou não precisa dele: o leve, doc §82)?
-func maquina_aberta(t: String) -> bool:
-	return bool(Num.PROJETOS[t].get("livre", false)) or partida.pesquisa.aberto(t)
-
-
-## A próxima máquina a comprar, na ordem (doc §68.4), ou "" com as três compradas.
-func proxima_maquina() -> String:
-	for t: String in Num.MAQUINAS_ORDEM:
-		if maquina(t) == null:
-			return t
-	return ""
-
-
-## O projeto da máquina aparece na pesquisa: o do leve sempre, os outros com a anterior comprada. Os veículos têm a
-## linha deles (doc §80): não esperam a fila.
-func maquina_liberada(t: String) -> bool:
-	if tudo_liberado:
-		return true
-	var i := Num.MAQUINAS_ORDEM.find(t)
-	return i <= 0 or maquina(Num.MAQUINAS_ORDEM[i - 1]) != null
-
-
-## "" se a máquina `t` pode ser comprada agora; senão, o que falta.
-func falta_maquina(t: String) -> String:
-	if t == "":
-		return "todas as máquinas já foram compradas"
-	if maquina(t) != null:
-		return "%s já foi comprado" % Num.PROJETOS[t]["titulo"].to_lower()
-	if not maquina_liberada(t):
-		var antes: String = Num.MAQUINAS_ORDEM[Num.MAQUINAS_ORDEM.find(t) - 1]
-		return "pede o %s construído antes" % String(Num.PROJETOS[antes]["titulo"]).to_lower()
-	if not maquina_aberta(t):
-		if Num.PROJETOS[t].has("marco"):
-			return "chega com o marco %d (na antena)" % int(Num.PROJETOS[t]["marco"])  # o caça (doc §80)
-		return "pede o projeto %s na pesquisa (na antena)" % Num.PROJETOS[t]["titulo"]
-	var c: Dictionary = Num.MAQUINA_CUSTO[t]
-	if partida.metal < int(c["metal"]):
-		return "falta metal: %d de %d" % [partida.metal, int(c["metal"])]
-	if partida.biomassa < int(c["bio"]):
-		return "falta biomassa: %d de %d" % [partida.biomassa, int(c["bio"])]
-	return ""
-
-
-## Compra a máquina `t` (doc §71): paga o metal e a biomassa, e ela aparece na vaga em obra; o drone vai montar.
-## Devolve "" ou o que falta.
-func comprar_maquina(t: String) -> String:
-	var falta := falta_maquina(t)
-	if falta != "":
-		return falta
-	var c: Dictionary = Num.MAQUINA_CUSTO[t]
-	if not partida.pagar(int(c["metal"]), int(c["bio"])):
-		return "falta metal ou biomassa"
-	var m := _criar_maquina(t, 0.0)
-	base.maquina_obra = m
-	maquinas_compradas += 1
-	return ""
-
-
-## Todas prontas nas vagas, de graça (os testes e as fotos).
-func dar_maquinas() -> void:
-	for t: String in Num.MAQUINAS:
-		if maquina(t) == null:
-			_criar_maquina(t)
 
 
 func _criar_maquina(t: String, obra := 1.0) -> Pilotagem:
@@ -990,26 +401,6 @@ func _criar_maquina(t: String, obra := 1.0) -> Pilotagem:
 			pilotagem = m
 	base.maquinas = maquinas()
 	return m
-
-
-func _tirar_maquina(t: String) -> void:
-	var m := maquina(t)
-	if m == null:
-		return
-	m.restaurar()  # (o robô sai, se estava nela)
-	match t:
-		"leve":
-			leve = null
-		"cerco":
-			cerco = null
-		"caca":
-			caca = null
-		_:
-			pilotagem = null
-	if base.maquina_obra == m:
-		base.maquina_obra = null
-	base.maquinas = maquinas()
-	m.queue_free()
 
 
 ## As máquinas pilotáveis, na ordem de compra (doc §68): o leve, o andador (o médio) e o cerco; depois os veículos
@@ -1065,8 +456,7 @@ func ordem_rapida(o: int) -> void:
 	hud_jogo.noticia("tropa: " + ("segue o robô" if o == Tropa.Ordem.SEGUIR else "segura aqui"), "%d robô%s" % [n, "" if n == 1 else "s"])
 
 
-## Pela pausa: de volta ao menu na órbita. Na calma, a pausa grava antes (`gravar_agora`); fora dela, o save fica
-## como a calma deixou.
+## Pela pausa: de volta ao menu na órbita.
 func voltar_a_orbita() -> void:
 	for tipo in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
 		for p in get_tree().root.find_children("*", tipo, true, false):
@@ -1085,7 +475,7 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if partida == null:
 		return
-	if event.is_action_pressed("menu") and not drone.ativa and not terminal.aberto and not _sem_janela and not _bateria:
+	if event.is_action_pressed("menu") and not _sem_janela:
 		pausa.abrir()
 		get_viewport().set_input_as_handled()
 		return
@@ -1094,46 +484,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			tentar_de_novo()
 			get_viewport().set_input_as_handled()
 		return
-	if terminal.aberto:
-		return
 	if event.is_action_pressed("medidor"):
 		HudTeste.canto = not HudTeste.canto
-	if sonda:
-		# o △ e o botão da vista do drone são da sonda (relatório §149); o resto (a pausa, o F3) segue igual
-		if sonda_no and sonda_no.entrada(event):
-			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("agir") or event.is_action_pressed("drone"):
-			get_viewport().set_input_as_handled()
-		if not (_sem_janela or _bateria):
-			_prender_mouse(event)
-		return
-	if event.is_action_pressed("agir") and pergunta_conserto > 0.0 and not drone.ativa and not morto:
-		aceitar_conserto()
+	# o △ e o botão da vista do drone são da sonda (relatório §149); a pausa e o F3 ficam aqui
+	if sonda_no and sonda_no.entrada(event):
 		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("agir") and not drone.ativa and not morto and _agir_maquina():
+	elif event.is_action_pressed("agir") or event.is_action_pressed("drone"):
 		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("agir") and not drone.ativa and not morto and not estudo.ativo() and estudo.comecar():
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("agir") and perto_uso and not drone.ativa and not morto:
-		terminal.abrir(perto_uso)
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("drone") and not drone.ativa and not morto and not pilotando():
-		drone.abrir()
-		get_viewport().set_input_as_handled()
-		return
-	if not drone.ativa and not morto:
-		if event.is_action_pressed("ordem_seguir"):
-			ordem_rapida(Tropa.Ordem.SEGUIR)
-			get_viewport().set_input_as_handled()
-			return
-		if event.is_action_pressed("ordem_segurar"):
-			ordem_rapida(Tropa.Ordem.SEGURAR)
-			get_viewport().set_input_as_handled()
-			return
-	if _sem_janela or _bateria:
-		return
-	_prender_mouse(event)
+	if not _sem_janela:
+		_prender_mouse(event)

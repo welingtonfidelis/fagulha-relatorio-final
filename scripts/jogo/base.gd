@@ -9,7 +9,7 @@ extends Node3D
 ## é o `fator_rede`: abaixo de 1 tudo anda mais devagar, e abaixo de `Num.ENERGIA_PARA` para. O barulho dos
 ## prédios prontos vai para a `Partida` (a pressão da horda, §13).
 ##
-## Construir (pela `VistaDrone`): o metal sai na hora, o prédio aparece em obra e o drone voa até ele e monta,
+## Construir: o metal sai na hora, o prédio aparece em obra e o drone voa até ele e monta,
 ## um de cada vez, na ordem pedida. Os coletores são impressos pelo módulo.
 
 signal noticia(titulo: String, sub: String)

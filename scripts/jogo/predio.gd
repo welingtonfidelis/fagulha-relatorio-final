@@ -36,9 +36,6 @@ var base: Base
 var na_rede := true
 var fator := 1.0  # a rede: 1 cheia, 0 parado
 
-# o cilindro de montagem
-var interior: InteriorCilindro
-
 # extrator
 var jazida: Dictionary = {}
 var deposito := 0.0
@@ -111,7 +108,6 @@ var _porta_fabrica: Node3D
 var _porta_t := 0.0  # quanto falta com a porta aberta (um robô saindo)
 var _solda_fabrica: OmniLight3D
 var _luz_fila: StandardMaterial3D
-var miniatura := false  # a miniatura do menu do drone (doc §33): sem base, sem interior, o muro em linha
 var _reciclado := 0.0  # o drone desmontando (doc §33): o tempo da animação, em segundos de verdade
 
 
@@ -987,8 +983,6 @@ func _posto() -> void:
 
 ## O muro que liga com o vizinho (muro, portão ou torre) daquele lado.
 func _liga(d: Vector2i) -> bool:
-	if miniatura:
-		return d.y == 0  # a miniatura do muro: um trecho em linha
 	if base == null:
 		return false
 	var p := base.predio_em(cel + d)
@@ -1811,9 +1805,9 @@ func _antena() -> void:
 	_colisao(volta, Vector3(0, 7.75, 0))
 
 
-## O cilindro de montagem: o tubo deitado, enferrujado por fora, com a boca para +X; por dentro, a sala do
-## Fagulha (`InteriorCilindro`), onde o robô é preso no berço e os braços do teto trocam as peças.
+## O cilindro de montagem: o tubo deitado, enferrujado por fora, com a boca escura para +X.
 const CILINDRO_ALTO := 2.5  # o meio do tubo, acima do chão (mais, se o chão embaixo sobe)
+const CILINDRO_PISO := -1.605  # o piso de dentro, abaixo do meio do tubo (o terreno não fura o tubo)
 
 func _cilindro_montagem() -> void:
 	var ferrugem := _mat_corpo(Color(0.46, 0.27, 0.16), 0.35, 0.85, 1.2)
@@ -1823,7 +1817,7 @@ func _cilindro_montagem() -> void:
 	var eixo := Node3D.new()
 	eixo.rotation.y = giro
 	_visual.add_child(eixo)
-	# o piso de dentro fica acima do chão mais alto embaixo do tubo (o terreno não fura o piso)
+	# o piso de dentro fica acima do chão mais alto embaixo do tubo
 	var alto := CILINDRO_ALTO
 	if base:
 		var meia := Vector2(tam.x, tam.y) * Num.CELULA * 0.5 + Vector2(0.5, 0.5)
@@ -1833,7 +1827,7 @@ func _cilindro_montagem() -> void:
 				var x := global_position.x - meia.x + meia.x * 2.0 * i / 8.0
 				var z := global_position.z - meia.y + meia.y * 2.0 * k / 8.0
 				mais = maxf(mais, base.altura(x, z) - global_position.y)
-		alto = maxf(CILINDRO_ALTO, mais - InteriorCilindro.PISO + 0.12)
+		alto = maxf(CILINDRO_ALTO, mais - CILINDRO_PISO + 0.12)
 	_peca(_cilindro(2.24, 2.24, 6.0, 28), ferrugem, Vector3(0, alto, 0), eixo, Vector3(0, 0, PI * 0.5))
 	for x in [-2.6, -0.9, 0.9, 2.6]:
 		var anel := TorusMesh.new()
@@ -1858,26 +1852,8 @@ func _cilindro_montagem() -> void:
 	_cano(Vector3(-2.0, alto + 2.0, -0.6), Vector3(2.0, alto + 2.0, -0.6), 0.08, escuro, eixo)
 	for k in 3:
 		_luzinha(Vector3(3.08, alto + 1.0 - k * 0.5, 2.0), LAMPADA if k > 0 else Color(0.3, 1.0, 0.45), 0.1, eixo)
-	if not miniatura:
-		interior = InteriorCilindro.montar(eixo, eixo.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, alto, 0)))  # pede o transform global
 	var alto_col := alto + 2.1
 	_caixa_colisao(Vector3(6.0, alto_col, 4.0) if largo else Vector3(4.0, alto_col, 6.0), Vector3(0, alto_col * 0.5, 0))
-
-
-## Onde o robô fica no berço e para onde ele olha (a boca), no mundo.
-func berco() -> Transform3D:
-	if interior == null:
-		return global_transform
-	return interior.global_transform * Transform3D(Basis.IDENTITY, InteriorCilindro.PARADA)
-
-
-## Na frente da boca do cilindro, do lado de fora (de onde o robô entra e para onde sai).
-func frente_boca() -> Vector3:
-	if interior == null:
-		return global_position
-	var p := interior.global_transform * Vector3(5.2, 0, 0)
-	p.y = base.altura(p.x, p.z) if base else p.y
-	return p
 
 
 ## A Forja: a sapata listrada, o bloco escuro em placas com o teto de ferro, a boca acesa na frente com a luz,

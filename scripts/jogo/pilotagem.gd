@@ -328,7 +328,7 @@ func dentro() -> bool:
 
 ## O robô pode entrar agora (a tela convida)?
 func pode_entrar() -> bool:
-	if not pronta() or estado != Estado.FORA or destruido or jogo.morto or jogo.drone.ativa or jogo.terminal.aberto:
+	if not pronta() or estado != Estado.FORA or destruido:
 		return false
 	var a := jogo.armadura
 	if a.estado != Armadura.Estado.CHAO or a.em_pane or a.travado:
@@ -470,13 +470,6 @@ func _da_reserva(n: int) -> int:
 
 func _entrando(delta: float) -> void:
 	var a := jogo.armadura
-	if jogo.morto:
-		# caiu no caminho (o enxame ainda morde o robô até ele entrar): desiste
-		_soltar_robo(a.global_position, a.estado, a.velocity)
-		estado = Estado.FORA
-		andador.agacha = 0.0
-		andador.abrir(0.0)
-		return
 	_t += delta
 	andador.comando = Vector2.ZERO
 	var t1 := _chega
@@ -653,7 +646,7 @@ func _soltar_robo(onde: Vector3, como: int, vel: Vector3) -> void:
 	a.visual.yaw_forcado = NAN
 	a.travado = false
 	a.teleportar(onde + Vector3(0, 0.05, 0), como, vel)
-	jogo.enxame.robo_ativo = not jogo.morto
+	jogo.enxame.robo_ativo = true
 	andador.presa_ativa = false
 	if _camera_longe:
 		HudTeste.so_mira = false

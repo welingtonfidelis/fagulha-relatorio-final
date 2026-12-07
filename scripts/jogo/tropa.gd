@@ -279,7 +279,7 @@ func _process(delta: float) -> void:
 		return
 	_caiu_t -= delta
 	var robo := _robo()
-	var robo_vivo := robo != null and not bool(jogo.get("morto"))
+	var robo_vivo := robo != null
 	# marcar com a tropa perto: "ataquem aqui" (doc §17)
 	var marca := robo_vivo and bool(robo.get("tem_marcador"))
 	if marca and not _marca_antes and not vivos().is_empty():
