@@ -164,6 +164,7 @@ pede resposta está na §24.
 141. A mecânica do RECON-01 andando, correndo e pulando
 142. A arma de perto do RECON-01: a folha 2D com três caminhos
 143. O RECON-01 mais magro, com arma de verdade na mão: a folha 2D
+144. O RECON-01 leve, de pernas de gente, com duas armas nas costas: a folha 2D
 
 ---
 
@@ -9035,4 +9036,59 @@ do robô de 2,6 m). Todos ficam com a cabeça de sensores, a pintura, a mochila 
   - a munição e a recarga no `Arsenal`. Fica a decisão dele sobre o calor: sai de vez ou fica só nas armas de
     energia.
 - **A arma de perto (§142):** com mão de verdade, ela pode ser segurada na mão. A folha dela é revista junto.
+
+## 144. O RECON-01 leve, de pernas de gente, com duas armas nas costas: a folha 2D (2026-12-07)
+
+O pedido dele:
+- **A referência:** "vamos usar o modelo do filme Chappie como referência pro nosso robô (ele parece ser do tipo
+  leve, batedor ou algo assim)".
+- **O andar:** "tudo bem mudar a forma de andar pra ser mais próximo de humano, mas sem perder o peso de um robô".
+- **As armas grandes:** duas nas costas, "presas magneticamente ou com algum dispositivo mecânico", para trocar entre
+  uma e outra ou guardar as duas.
+- **A pistola:** fica na perna direita, como na §143.
+
+Do filme saem as proporções, as juntas à mostra e as placas por cima. A cara e as antenas dele, que são o desenho de
+outro, não entram. Ficam a nossa cabeça de sensores, a pintura e a mochila.
+
+Com pernas de gente, as pernas de lobo da §137 saem, e a mecânica das pernas da §141 é refeita nelas: os pistões, o
+amortecedor, os dedos e o tranco do pouso. O andar e a corrida da Mixamo passam a servir também, mais lentos e com o
+tranco por cima.
+
+### 144.1 A folha
+
+`tools/capturas/rascunho2d_recon_leve.png` (`python3 tools/rascunhos_2d.py recon_leve`). Na faixa de cima, três
+corpos, de frente (com a cota de ombro a ombro e a pistola na coxa direita) e de lado, andando:
+- **L1, o patrulheiro:** ombros a 18% da altura, a espinha à mostra na cintura e placas finas por cima das juntas. É
+  o mais perto da referência.
+- **L2, o operário:**
+  - um pouco mais largo (21%), com a barriga blindada e as botas grandes;
+  - os pistões laranja nas canelas mostram o peso de máquina.
+- **L3, o corredor:**
+  - o mais esguio (17%), com braços e pernas longos e placas mínimas;
+  - o tronco inclinado para a frente.
+
+Na faixa de baixo, três jeitos de levar as duas armas grandes nas costas, guardadas e trocando. O corpo aparece em
+cinza para o suporte se destacar:
+- **C1, placas magnéticas em X:**
+  - as armas cruzadas na mochila;
+  - uma sai por cima do ombro direito e a outra pela cintura, como espada nas costas;
+  - não tem peça móvel.
+- **C2, disco giratório:**
+  - um disco com duas travas no meio da mochila, com as armas em pé, coronha para cima;
+  - na troca, o disco gira 180° e põe a escolhida atrás do ombro direito.
+- **C3, braço de entrega:**
+  - um braço curto de duas juntas, com as armas deitadas uma sobre a outra;
+  - na troca, ele leva a escolhida para o lado e entrega o cabo na mão, na cintura.
+
+**O andar:** de gente, com o pé inteiro no chão, mas com peso. A passada é mais curta e firme, a bacia afunda a cada
+pisada, os braços balançam pouco e o tronco quase não gira.
+
+### 144.2 Falta
+
+- **A escolha dele:** um corpo (L1, L2 ou L3) e um suporte (C1, C2 ou C3).
+- **Depois:**
+  - o modelo novo no `robo_recon.py`, já como esqueleto humano (para a Mixamo);
+  - as pernas de gente com a mecânica da §141;
+  - o suporte das costas, a pistola na coxa, as mãos presas por IK e a munição.
+- **Antes:** a arma de perto (§142) é revista com a mão de verdade.
 
