@@ -6,7 +6,13 @@ extends Node3D
 ##   - nos gatilhos e nos ombros, o que se usa andando: o canhão (L2), o morteiro (segurar L1 mostra onde cai, soltar
 ##     dispara a salva) e o lança-chamas (segurar ○, com tanque);
 ##   - nas setas, as ordens: o pulso do drone (←), os drones de apoio (↑), a torre de guarda aranha (→) e as minas (↓).
-## O que se gasta a base repõe no conserto: as minas, a aranha e os drones de apoio caídos.
+## O que se gasta a base repõe no conserto: a munição, as minas, a aranha e os drones de apoio caídos.
+##
+## A munição contada (relatório §157; o pedido dele: "a munição precisa ter fim e ser reposta pelos drones quando o
+## jogador chamar"). O que atira bala leva muito; o que estoura em área leva pouco, para não facilitar. Os carregadores
+## de cada arma (as caixas dos foguetes, os seis tubos, o tanque do lança-chamas) seguem enchendo sozinhos, mas da
+## reserva da sonda; vazia a reserva, só a base repõe, e o conserto não sai no meio da luta. O pulso não gasta nada:
+## é a energia do drone.
 
 const CANHAO_ESPERA := 2.5  # s entre um tiro e o próximo (o dano e a área são os do cerco)
 const MORTEIROS := 6
@@ -34,6 +40,14 @@ const PULSO_RAIO := 7.5
 const PULSO_DANO := 10.0
 const PULSO_FORCA := 14.0
 const ARANHA_LONGE := 45.0  # m da sonda: a mira mais longe que isto, ela vai até aqui
+const BALAS := 1500  # a metralhadora: 150 s de fogo com uma, 77 s com as duas
+const FOGUETES_RESERVA := 24  # além dos 12 nas caixas: três cargas
+const OBUSES := 30  # o canhão
+const MORTEIROS_RESERVA := 12  # além dos 6 nos tubos: três salvas
+const CHAMA_RESERVA := 24.0  # s de jato além do tanque cheio: cinco tanques
+const ARANHA_BALAS := 400  # uns 67 s de fogo
+const APOIO_BALAS := 350  # cada drone de apoio: duas saídas de carga cheia
+const AVISO_ESPERA := 4.0  # s entre dois avisos de "sem munição" da mesma arma
 const ORDENS := ["sonda_pulso", "sonda_apoio", "sonda_aranha", "sonda_mina"]
 const PECA_DA_ORDEM := {"sonda_pulso": "pulso", "sonda_apoio": "apoio", "sonda_aranha": "aranha", "sonda_mina": "minas"}
 const NOME_DA_PECA := {"pulso": "pulso do drone", "apoio": "drones de apoio", "aranha": "torre de guarda aranha", "minas": "minas"}
@@ -59,6 +73,9 @@ var tanque := 1.0  # o lança-chamas, 0 a 1
 var seco := false
 var queimando := false
 var minas := MINAS
+var obuses := OBUSES
+var reserva_morteiros := MORTEIROS_RESERVA
+var reserva_chama := CHAMA_RESERVA
 var pulso_espera := 0.0
 var aranha: AranhaGuarda
 var apoios: Array[DroneApoio] = []
@@ -95,6 +112,7 @@ var _chama_som := 0.0
 var _minas: Array[Dictionary] = []  # {"no", "luz", "t"}
 var _minas_t := 0.0
 var _t := 0.0
+var _avisos := {}  # arma -> quando avisou que acabou
 
 
 func comecar(m: ModoSonda) -> void:
@@ -128,6 +146,13 @@ func novo_corpo(c: Pilotagem) -> void:
 	tanque = 1.0
 	seco = false
 	minas = MINAS
+	# o corpo novo sai da base carregado
+	obuses = OBUSES
+	reserva_morteiros = MORTEIROS_RESERVA
+	reserva_chama = CHAMA_RESERVA
+	corpo.balas_estoque = BALAS
+	corpo.reserva_foguetes = FOGUETES_RESERVA
+	corpo.sem_municao.connect(_sem_municao)
 
 
 ## Liga uma peça comprada (e põe as caixas cinza no corpo).
@@ -181,6 +206,7 @@ func instalar(id: String) -> void:
 			aranha.name = "AranhaGuarda"
 			add_child(aranha)
 			aranha.global_transform = _doca_aranha()
+			aranha.sem_balas.connect(_sem_municao.bind("aranha"))
 		"apoio":
 			for lado in [-1.0, 1.0]:
 				var d := DroneApoio.new()
@@ -188,6 +214,7 @@ func instalar(id: String) -> void:
 				d.lado = lado
 				add_child(d)
 				apoios.append(d)
+				d.sem_balas.connect(_sem_municao.bind("drones de apoio"))
 				d.global_position = an.casco.to_global(Vector3(APOIO_EM.x * lado, APOIO_EM.y, APOIO_EM.z))
 
 
@@ -218,8 +245,10 @@ func corpo_caiu() -> void:
 		d.cair()
 
 
-## O que a base tem de repor no conserto: minas gastas, a aranha ou os drones de apoio caídos.
+## O que a base tem de repor no conserto: a munição, minas gastas, a aranha ou os drones de apoio caídos.
 func falta_repor() -> bool:
+	if falta_municao() < 1.0:
+		return true
 	if tem.has("minas") and minas < MINAS:
 		return true
 	if aranha and aranha.estado == AranhaGuarda.E.CAIU:
@@ -230,9 +259,41 @@ func falta_repor() -> bool:
 	return false
 
 
-## "4 minas, a aranha"
+## Quanto há da munição que mais se gastou, de 0 (acabou) a 1 (cheia), entre as armas instaladas.
+func falta_municao() -> float:
+	var m := 1.0
+	if corpo == null:
+		return m
+	if corpo.balas_estoque >= 0:
+		m = minf(m, float(corpo.balas_estoque) / BALAS)
+	if not corpo.sem_foguetes and corpo.reserva_foguetes >= 0:
+		m = minf(m, float(corpo.foguetes + corpo.reserva_foguetes) / (Num.ANDADOR_FOGUETES + FOGUETES_RESERVA))
+	if tem.has("canhao"):
+		m = minf(m, float(obuses) / OBUSES)
+	if tem.has("morteiro"):
+		m = minf(m, float(morteiros + reserva_morteiros) / (MORTEIROS + MORTEIROS_RESERVA))
+	if tem.has("lanca_chamas"):
+		m = minf(m, minf(1.0, (tanque * CHAMA_TANQUE + reserva_chama) / (CHAMA_TANQUE + CHAMA_RESERVA - 0.05)))
+	if aranha and aranha.estado != AranhaGuarda.E.CAIU:
+		m = minf(m, float(aranha.balas) / ARANHA_BALAS)
+	for d in apoios:
+		if d.estado != DroneApoio.E.CAIU:
+			m = minf(m, float(d.balas) / APOIO_BALAS)
+	return m
+
+
+## O que pede a base agora (o convite na tela): algo caído, minas gastas ou uma munição abaixo da metade.
+func pede_repor() -> bool:
+	if not falta_repor():
+		return false
+	return falta_municao() < 0.5 or resumo_repor() != "a munição"
+
+
+## "a munição, 4 minas, a aranha"
 func resumo_repor() -> String:
 	var partes: Array[String] = []
+	if falta_municao() < 1.0:
+		partes.append("a munição")
 	if tem.has("minas") and minas < MINAS:
 		partes.append("%d mina%s" % [MINAS - minas, "" if MINAS - minas == 1 else "s"])
 	if aranha and aranha.estado == AranhaGuarda.E.CAIU:
@@ -247,6 +308,24 @@ func resumo_repor() -> String:
 
 
 func repor() -> void:
+	obuses = OBUSES
+	morteiros = MORTEIROS
+	morteiro_recarga = 0.0
+	reserva_morteiros = MORTEIROS_RESERVA
+	tanque = 1.0
+	seco = false
+	reserva_chama = CHAMA_RESERVA
+	if corpo:
+		corpo.balas_estoque = BALAS
+		corpo.reserva_foguetes = FOGUETES_RESERVA
+		if not corpo.sem_foguetes:
+			corpo.foguetes = corpo.foguetes_max()
+			corpo.recarga = 0.0
+	if aranha:
+		aranha.balas = ARANHA_BALAS
+	for d in apoios:
+		d.balas = APOIO_BALAS
+	_avisos.clear()
 	if tem.has("minas"):
 		minas = MINAS
 	if aranha and aranha.estado == AranhaGuarda.E.CAIU:
@@ -265,6 +344,17 @@ func presas() -> Array[Node3D]:
 		if d.presa_ativa:
 			r.append(d)
 	return r
+
+
+## Uma arma ficou sem munição: o clique seco e o aviso (no máximo a cada `AVISO_ESPERA` s por arma).
+func _sem_municao(arma: String) -> void:
+	if _t - float(_avisos.get(arma, -100.0)) < AVISO_ESPERA:
+		return
+	_avisos[arma] = _t
+	if corpo and not corpo.destruido:
+		Som.toque3d(corpo, "sem_municao", corpo.andador.global_position, -3.0)
+	modo.jogo.hud_jogo.noticia("%s sem munição" % arma, "fora da luta, peça a reposição à base no menu do drone")
+	print("SONDA: %s sem munição" % arma)
 
 
 # ---------------------------------------------------------------- o laço
@@ -337,6 +427,10 @@ func _meio_luta() -> Vector3:
 func _atirar_canhao() -> void:
 	if canhao_espera > 0.0 or _canhao == null:
 		return
+	if obuses <= 0:
+		_sem_municao("canhão")
+		return
+	obuses -= 1
 	canhao_espera = CANHAO_ESPERA
 	tiros_canhao += 1
 	corpo.tiros_canhao += 1
@@ -365,7 +459,9 @@ func _morteiro(delta: float, livre: bool) -> void:
 	if morteiro_recarga > 0.0:
 		morteiro_recarga = maxf(0.0, morteiro_recarga - delta)
 		if morteiro_recarga <= 0.0:
-			morteiros = MORTEIROS
+			var k := mini(MORTEIROS - morteiros, reserva_morteiros)
+			morteiros += k
+			reserva_morteiros -= k
 	if _salva > 0:
 		_salva_t -= delta
 		if _salva_t <= 0.0 and not corpo.destruido:
@@ -385,6 +481,9 @@ func _morteiro(delta: float, livre: bool) -> void:
 		if _salva > 0:
 			return  # a salva de antes ainda está saindo
 		if morteiros <= 0:
+			if morteiro_recarga <= 0.0:
+				_sem_municao("morteiro")
+				return
 			Som.ui("ui_negado")
 			modo.jogo.hud_jogo.noticia("morteiro", "recarregando · %d s" % ceili(morteiro_recarga))
 			return
@@ -417,7 +516,7 @@ func _soltar_morteiro() -> void:
 	morteiros_soltos += 1
 	corpo.morteiros_soltos += 1
 	if morteiros <= 0:
-		morteiro_recarga = MORTEIRO_RECARGA
+		morteiro_recarga = MORTEIRO_RECARGA if reserva_morteiros > 0 else 0.0
 		_salva = 0
 	var de := tubo.to_global(Vector3(0, 0.44, 0))
 	var ang := randf() * TAU
@@ -488,13 +587,18 @@ func _chamas(delta: float, quer: bool) -> void:
 		_bico.rotation.y = rotate_toward(_bico.rotation.y, rumo, 3.0 * delta)
 	if seco and tanque >= CHAMA_VOLTA:
 		seco = false
+	if quer and seco and reserva_chama <= 0.0 and tanque < CHAMA_VOLTA:
+		_sem_municao("lança-chamas")
 	queimando = quer and not seco and _bico != null
 	if _fogo:
 		_fogo.emitting = queimando
 	if not queimando:
 		_chama_parada += delta
-		if _chama_parada >= 0.6:
-			tanque = minf(1.0, tanque + delta / CHAMA_ENCHE)
+		if _chama_parada >= 0.6 and tanque < 1.0 and reserva_chama > 0.0:
+			# o tanque enche da reserva
+			var q := minf(minf(1.0 - tanque, delta / CHAMA_ENCHE), reserva_chama / CHAMA_TANQUE)
+			tanque += q
+			reserva_chama = maxf(0.0, reserva_chama - q * CHAMA_TANQUE)
 		return
 	_chama_parada = 0.0
 	tanque = maxf(0.0, tanque - delta / CHAMA_TANQUE)
@@ -659,7 +763,16 @@ func _apoio() -> void:
 		for d in apoios:
 			if d.estado == DroneApoio.E.CAIU:
 				caidos += 1
-		modo.jogo.hud_jogo.noticia("drones de apoio", "caídos: a base repõe no conserto" if caidos == apoios.size() else "carregando no encaixe")
+		var sem_balas := 0
+		for d in apoios:
+			if d.estado != DroneApoio.E.CAIU and d.balas <= 0:
+				sem_balas += 1
+		var por_que := "carregando no encaixe"
+		if caidos == apoios.size():
+			por_que = "caídos: a base repõe no conserto"
+		elif caidos + sem_balas == apoios.size():
+			por_que = "sem balas: a base repõe no conserto"
+		modo.jogo.hud_jogo.noticia("drones de apoio", por_que)
 		return
 	Som.toque3d(corpo.andador, "religar", corpo.andador.global_position, -6.0, 8.0, 60.0)
 
@@ -759,17 +872,32 @@ func _estourar_mina(p: Vector3, sim: Object) -> void:
 func linhas() -> Array[Dictionary]:
 	var r: Array[Dictionary] = []
 	var creme := Color(0.95, 0.85, 0.6)
+	var fraco := Color(1, 1, 1, 0.35)
+	var nota := Color(1, 1, 1, HudTeste.ALFA_MIN)
+	var pouca := Color(1, 0.6, 0.5)
 	if tem.has("canhao"):
-		var pronto := canhao_espera <= 0.0
-		r.append({"b": "{mirar} canhão", "barra": 1.0 - clampf(canhao_espera / CANHAO_ESPERA, 0.0, 1.0),
-			"cor": creme if pronto else Color(1, 1, 1, 0.35), "nota": "pronto" if pronto else ""})
+		var pronto := canhao_espera <= 0.0 and obuses > 0
+		r.append({"b": "{mirar} canhão", "barra": 1.0 - clampf(canhao_espera / CANHAO_ESPERA, 0.0, 1.0) if obuses > 0 else 0.0,
+			"cor": creme if pronto else fraco, "nota": "acabou" if obuses <= 0 else "%d obuses" % obuses,
+			"cor_nota": pouca if obuses <= OBUSES / 5 else nota})
 	if tem.has("morteiro"):
-		var cheios := morteiros if morteiro_recarga <= 0.0 else floori(MORTEIROS * (1.0 - morteiro_recarga / MORTEIRO_RECARGA))
-		r.append({"b": "{roda} morteiro", "marcas": [cheios, MORTEIROS], "cor": Color(1.0, 0.62, 0.25),
-			"nota": "recarregando" if morteiro_recarga > 0.0 else ("solte para atirar" if mirando_morteiro else "segure e solte")})
+		var cabe := mini(MORTEIROS, morteiros + reserva_morteiros)
+		var cheios := morteiros if morteiro_recarga <= 0.0 else floori(cabe * (1.0 - morteiro_recarga / MORTEIRO_RECARGA))
+		var t := "reserva %d" % reserva_morteiros
+		if morteiro_recarga > 0.0:
+			t = "recarregando"
+		elif mirando_morteiro and morteiros > 0:
+			t = "solte para atirar"
+		elif morteiros + reserva_morteiros == 0:
+			t = "acabou"
+		r.append({"b": "{roda} morteiro", "marcas": [cheios, MORTEIROS], "cor": Color(1.0, 0.62, 0.25), "nota": t,
+			"cor_nota": pouca if reserva_morteiros == 0 else nota})
 	if tem.has("lanca_chamas"):
-		r.append({"b": "{soltar} lança-chamas", "barra": tanque, "cor": Color(1.0, 0.5, 0.15) if not seco else Color(1, 1, 1, 0.35),
-			"nota": "seco: espere" if seco else ""})
+		var t := "reserva %d s" % ceili(reserva_chama)
+		if seco:
+			t = "sem combustível" if reserva_chama <= 0.0 else "seco: espere"
+		r.append({"b": "{soltar} lança-chamas", "barra": tanque, "cor": Color(1.0, 0.5, 0.15) if not seco else fraco,
+			"nota": t, "cor_nota": pouca if reserva_chama <= 0.0 else nota})
 	return r
 
 
@@ -793,6 +921,8 @@ func desenhar_cruz(hud: Control) -> void:
 				t = "lutando"
 		if caidos == apoios.size():
 			t = "caídos"
+		elif apoios.all(func(d: DroneApoio) -> bool: return d.estado == DroneApoio.E.CAIU or d.balas <= 0):
+			t = "sem balas"
 		hud.call("_botoes", c.x, c.y - 40.0, "{sonda_apoio} apoio %s%d%%" % [t + " " if t != "" else "", roundi(carga * 100.0)], 15, laranja if caidos == apoios.size() else branco)
 	if tem.has("minas"):
 		hud.call("_botoes", c.x, c.y + 40.0, "{sonda_mina} minas %d" % minas, 15, branco if minas > 0 else fraco)
@@ -803,4 +933,6 @@ func desenhar_cruz(hud: Control) -> void:
 		var nomes := {AranhaGuarda.E.GUARDADA: "guardada", AranhaGuarda.E.DESCENDO: "descendo", AranhaGuarda.E.ANDANDO: "andando",
 			AranhaGuarda.E.CRAVANDO: "cravando", AranhaGuarda.E.CRAVADA: "cravada %d%%" % roundi(aranha.vida / AranhaGuarda.VIDA * 100.0),
 			AranhaGuarda.E.VOLTANDO: "voltando", AranhaGuarda.E.SUBINDO: "subindo", AranhaGuarda.E.CAIU: "caída"}
-		hud.call("_botoes", c.x + 125.0, c.y, "{sonda_aranha} aranha " + String(nomes[aranha.estado]), 15, laranja if aranha.estado == AranhaGuarda.E.CAIU else branco)
+		var sem := aranha.balas <= 0 and aranha.estado != AranhaGuarda.E.CAIU
+		hud.call("_botoes", c.x + 125.0, c.y, "{sonda_aranha} aranha " + String(nomes[aranha.estado]) + (" · sem balas" if sem else ""), 15,
+			laranja if aranha.estado == AranhaGuarda.E.CAIU or sem else branco)

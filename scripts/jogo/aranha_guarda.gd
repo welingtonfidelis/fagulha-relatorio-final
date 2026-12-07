@@ -29,8 +29,12 @@ var raio_presa := 0.9
 var no_ar := false
 var sem_grudar := true
 
+## As balas acabaram (relatório §157): ela segue cravada, mas não atira até a base repor.
+signal sem_balas
+
 var estado := E.GUARDADA
 var vida := VIDA
+var balas := SondaArmas.ARANHA_BALAS
 var alvo_chao := Vector3.INF  # aonde ela vai (ou volta)
 var tiros := 0  # (as contas do bot)
 var mortos := 0
@@ -270,9 +274,12 @@ func _atirar(delta: float, sim: Object) -> void:
 	var local := _corpo.global_transform.affine_inverse() * _alvo - _torre.position
 	var quer := atan2(-local.x, -local.z)
 	_torre.rotation.y = rotate_toward(_torre.rotation.y, quer, GIRO * delta)
-	if _espera > 0.0 or absf(wrapf(quer - _torre.rotation.y, -PI, PI)) > FOLGA:
+	if _espera > 0.0 or absf(wrapf(quer - _torre.rotation.y, -PI, PI)) > FOLGA or balas <= 0:
 		return
 	_espera = 1.0 / CADENCIA
+	balas -= 1
+	if balas == 0:
+		sem_balas.emit()
 	var boca := _torre.to_global(Vector3(0, 0.15, -0.78))
 	var dir := (_alvo - boca).normalized()
 	dir = (dir + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.015).normalized()
@@ -320,6 +327,7 @@ func cair() -> void:
 func repor() -> void:
 	estado = E.GUARDADA
 	vida = VIDA
+	balas = SondaArmas.ARANHA_BALAS
 	visible = true
 	presa_ativa = false
 	_abre = 0.0

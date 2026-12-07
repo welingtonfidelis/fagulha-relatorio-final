@@ -44,6 +44,8 @@ enum Estado { FORA, ENTRANDO, DENTRO, SAINDO }
 
 ## O jogo da sonda (`ModoSonda`, relatório §149): sem vida, a máquina vira sucata sem soltar o robô, e avisa aqui.
 signal destruida
+## A munição contada da sonda acabou (relatório §157): "metralhadora" ou "foguetes".
+signal sem_municao(arma: String)
 
 const CHEGA_MIN := 0.7  # s: o robô vai até a frente da porta (enquanto o andador agacha e abre)
 const CHEGA_VEL := 3.2  # m/s, indo até lá
@@ -79,6 +81,10 @@ var sem_foguetes := false  # a sonda sem a melhoria dos foguetes (relatório §1
 var recarga := 0.0  # s até as caixas encherem de novo
 var _sem_foguete := 0.0  # s desde o último foguete (parado de atirar, as caixas enchem aos poucos)
 var _repoe_t := 0.0
+## A munição contada (relatório §157): só a sonda leva estoque, reposto pelos drones de manutenção (`SondaArmas`).
+## -1 é sem fim: as máquinas da base enchem na vaga.
+var balas_estoque := -1  # a metralhadora (as duas somam no mesmo cofre)
+var reserva_foguetes := -1  # além dos que estão nas caixas
 var mira := Vector3.INF  # o ponto mirado agora, no mundo
 ## O cerco: o canhão e os morteiros.
 var canhao_espera := 0.0  # s até o canhão atirar de novo
@@ -441,16 +447,25 @@ func _physics_process(delta: float) -> void:
 		recarga -= delta
 		if recarga <= 0.0:
 			recarga = 0.0
-			foguetes = foguetes_max()
+			foguetes += _da_reserva(foguetes_max() - foguetes)
 	# sem atirar por um instante, as caixas pela metade enchem um foguete por vez (antes só enchiam vazias)
 	_sem_foguete += delta
-	if recarga <= 0.0 and foguetes < foguetes_max() and _sem_foguete >= Num.ANDADOR_REPOE_APOS:
+	if recarga <= 0.0 and foguetes < foguetes_max() and reserva_foguetes != 0 and _sem_foguete >= Num.ANDADOR_REPOE_APOS:
 		_repoe_t += delta
 		if _repoe_t >= Num.ANDADOR_REPOE:
 			_repoe_t = 0.0
-			foguetes += 1
+			foguetes += _da_reserva(1)
 	else:
 		_repoe_t = 0.0
+
+
+## Tira `n` foguetes da reserva (os que houver); sem conta (-1), dá todos.
+func _da_reserva(n: int) -> int:
+	if reserva_foguetes < 0:
+		return n
+	var k := mini(n, reserva_foguetes)
+	reserva_foguetes -= k
+	return k
 
 
 func _entrando(delta: float) -> void:
@@ -705,6 +720,10 @@ func _metralha(delta: float) -> void:
 	var quer := auto_metralha if auto else Input.is_action_pressed("atirar")  # o R2 nas três (doc §70)
 	if fervendo:
 		quer = false
+	if quer and balas_estoque == 0:
+		quer = false
+		if not auto and Input.is_action_just_pressed("atirar"):
+			sem_municao.emit("metralhadora")
 	if quer and _gira <= 0.0 and tipo != "leve":
 		var s := Som.toque3d(self, "metralha_gira", andador.ponta(0), -4.0, 12.0, 120.0)
 		if s:
@@ -728,7 +747,13 @@ func _metralha(delta: float) -> void:
 		# a sonda (relatório §149): cada metralhadora com a sua cadência, e a segunda melhoria dobra o fogo
 		cadencia *= Num.SONDA_CADENCIA * andador.canos.size()
 	while _espera_bala <= 0.0:
+		if balas_estoque == 0:
+			_espera_bala = 0.0
+			sem_municao.emit("metralhadora")
+			break
 		_bala()
+		if balas_estoque > 0:
+			balas_estoque -= 1
 		_espera_bala += 1.0 / cadencia
 
 
@@ -808,12 +833,17 @@ func _capsula(k: int) -> void:
 func _foguetes(delta: float) -> void:
 	_espera_foguete -= delta
 	var quer := auto_foguete if auto else Input.is_action_pressed("granada")  # R1 / G (doc §67)
+	if quer and not auto and not sem_foguetes and foguetes <= 0 and reserva_foguetes == 0 and recarga <= 0.0 and Input.is_action_just_pressed("granada"):
+		sem_municao.emit("foguetes")
 	if not quer or sem_foguetes or foguetes <= 0 or recarga > 0.0 or _espera_foguete > 0.0:
 		return
 	_lancar()
 	_espera_foguete = Num.CACA_MISSIL_ESPERA if tipo == "caca" else Num.ANDADOR_FOGUETE_ESPERA
 	if foguetes <= 0:
-		recarga = Num.CACA_RECARGA if tipo == "caca" else Num.ANDADOR_RECARGA
+		if reserva_foguetes == 0:
+			sem_municao.emit("foguetes")  # as caixas vazias e nada na reserva: só a base repõe
+		else:
+			recarga = Num.CACA_RECARGA if tipo == "caca" else Num.ANDADOR_RECARGA
 
 
 ## Um foguete de uma das caixas (elas se revezam): sai para a frente e um pouco para cima e faz a curva até a mira.
@@ -1347,7 +1377,7 @@ func _hangar(delta: float) -> void:
 	if not na_vaga():
 		_hangar_resto = 0.0
 		return
-	if not destruido and (foguetes < foguetes_max() or recarga > 0.0 or morteiros < Num.CERCO_MORTEIROS or recarga_morteiros > 0.0):
+	if not destruido and not ModoSonda.ligada and (foguetes < foguetes_max() or recarga > 0.0 or morteiros < Num.CERCO_MORTEIROS or recarga_morteiros > 0.0):
 		foguetes = foguetes_max()
 		recarga = 0.0
 		morteiros = Num.CERCO_MORTEIROS

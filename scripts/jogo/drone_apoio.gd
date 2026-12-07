@@ -27,8 +27,12 @@ var raio_presa := 0.4
 var no_ar := true
 var sem_grudar := true
 
+## As balas acabaram (relatório §157): ele volta ao encaixe e só sai de novo depois que a base repuser.
+signal sem_balas
+
 var estado := E.GUARDADO
 var vida := VIDA
+var balas := SondaArmas.APOIO_BALAS
 var energia := 1.0  # 0 a 1
 var lado := -1.0  # -1 o da esquerda, 1 o da direita
 var tiros := 0  # (as contas do bot)
@@ -83,7 +87,7 @@ func _peca(malha: Mesh, mat: Material, pos: Vector3, pai: Node3D) -> MeshInstanc
 
 
 func pode_sair() -> bool:
-	return estado == E.GUARDADO and energia >= SAI_MIN
+	return estado == E.GUARDADO and energia >= SAI_MIN and balas > 0
 
 
 func sair() -> void:
@@ -168,9 +172,13 @@ func _atirar(delta: float, sim: Object) -> void:
 	if _busca_t <= 0.0:
 		_busca_t = 0.15
 		_alvo = sim.mais_perto(global_position, ALCANCE)
-	if not _alvo.is_finite() or _espera > 0.0:
+	if not _alvo.is_finite() or _espera > 0.0 or balas <= 0:
 		return
 	_espera = 1.0 / CADENCIA
+	balas -= 1
+	if balas == 0:
+		estado = E.VOLTANDO
+		sem_balas.emit()
 	var boca := _arma.to_global(Vector3(0, 0, -0.42))
 	var dir := (_alvo - boca).normalized()
 	dir = (dir + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.02).normalized()
@@ -214,6 +222,7 @@ func repor() -> void:
 	estado = E.GUARDADO
 	vida = VIDA
 	energia = 1.0
+	balas = SondaArmas.APOIO_BALAS
 	visible = true
 	rotation = Vector3.ZERO
 	presa_ativa = false

@@ -661,8 +661,15 @@ func _linhas_maquina(p: Pilotagem) -> Array[Dictionary]:
 					"nota": "recarregando" if p.recarga_morteiros > 0.0 else ("" if ancorado else "só ancorado"),
 					"cor_nota": Color(1, 1, 1, HudTeste.ALFA_MIN) if ancorado else Color(1, 0.85, 0.6)})
 			elif not p.sem_foguetes:
+				var nota_f := "recarregando" if p.recarga > 0.0 else ""
+				var cor_f := Color(1, 1, 1, HudTeste.ALFA_MIN)
+				if p.reserva_foguetes >= 0 and p.recarga <= 0.0:
+					# a sonda (relatório §157): a reserva que ainda enche as caixas
+					nota_f = "acabaram" if p.foguetes + p.reserva_foguetes == 0 else "reserva %d" % p.reserva_foguetes
+					if p.reserva_foguetes == 0:
+						cor_f = Color(1, 0.6, 0.5)
 				r.append({"b": "{granada} foguetes", "marcas": [_municao(p.foguetes, Num.ANDADOR_FOGUETES, p.recarga, Num.ANDADOR_RECARGA), Num.ANDADOR_FOGUETES],
-					"nota": "recarregando" if p.recarga > 0.0 else ""})
+					"nota": nota_f, "cor_nota": cor_f})
 			if ModoSonda.ligada and p.jogo and p.jogo.sonda_no and p.jogo.sonda_no.armas:
 				r.append_array(p.jogo.sonda_no.armas.linhas())  # o canhão, o morteiro e o lança-chamas (relatório §155)
 	# a pancada (doc §67): a barra enche até a próxima
@@ -677,8 +684,15 @@ func _linha_metralha(p: Pilotagem) -> Dictionary:
 	var cor := Color(0.95, 0.85, 0.6).lerp(LARANJA, smoothstep(0.45, 0.75, p.calor)).lerp(VERMELHO, smoothstep(0.82, 0.98, p.calor))
 	if p.fervendo:
 		cor = VERMELHO if fmod(_t, 0.4) < 0.2 else VERMELHO.darkened(0.45)
-	return {"b": "{atirar} metralhadora", "barra": p.calor, "cor": cor, "nota": "fervendo: solte" if p.fervendo else ("quente" if p.calor > 0.7 else ""),
-		"cor_nota": Color(1, 0.6, 0.5) if p.fervendo else Color(1, 1, 1, HudTeste.ALFA_MIN)}
+	var nota := "fervendo: solte" if p.fervendo else ("quente" if p.calor > 0.7 else "")
+	var cor_nota := Color(1, 0.6, 0.5) if p.fervendo else Color(1, 1, 1, HudTeste.ALFA_MIN)
+	if p.balas_estoque >= 0 and not p.fervendo:
+		# a sonda conta as balas (relatório §157)
+		var balas := "sem balas" if p.balas_estoque == 0 else "%d balas" % p.balas_estoque
+		nota = balas if nota == "" else "%s · %d" % [nota, p.balas_estoque]
+		if p.balas_estoque < SondaArmas.BALAS * 0.2:
+			cor_nota = Color(1, 0.6, 0.5)
+	return {"b": "{atirar} metralhadora", "barra": p.calor, "cor": cor, "nota": nota, "cor_nota": cor_nota}
 
 
 ## Quantas marquinhas de munição cheias: as que há ou, recarregando, as que a recarga já encheu.

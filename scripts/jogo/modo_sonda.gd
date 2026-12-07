@@ -70,7 +70,7 @@ const MANUT_CONSERTA := 45.0  # vida por s, os dois juntos, com a sonda parada (
 const PARADA := 0.6  # m/s: mais devagar que isto, a sonda está parada e os drones soldam
 const INSTALA := 5.0  # s de solda por peça nova, com a sonda parada (relatório §151)
 const RETOMA := 4.0  # s de calma até a base mandar de novo o pedido que a luta interrompeu
-const REPOE := 3.0  # s de trabalho para repor o que se gastou (relatório §155)
+const REPOE := 3.0  # s de trabalho para repor o que se gastou: a munição (§157), as minas, a aranha, os drones de apoio (§155)
 ## As melhorias (relatório §151) e as armas (§155: todas, e tudo se soma; `SondaArmas`).
 ## `parte`: onde a peça vai (o título da lista; as armas numa coluna, o corpo e o drone na outra).
 const MELHORIAS := [
@@ -144,7 +144,7 @@ var consertos := 0  # quantos consertos terminaram
 var _manut: Array[DroneManutencao] = []
 var _pos_antes := Vector3.INF
 var armas: SondaArmas  # as armas novas (relatório §155)
-var reposicoes := 0  # quantas vezes o conserto repôs minas, a aranha ou os drones de apoio
+var reposicoes := 0  # quantas vezes o conserto repôs a munição, as minas, a aranha ou os drones de apoio
 
 
 func comecar(j: Jogo) -> void:
@@ -720,7 +720,7 @@ func _manutencao(delta: float) -> void:
 					corpo.consertar(q)
 					conserto_feito += q
 				elif quer_conserto and armas.falta_repor():
-					# o que se gastou (relatório §155): as minas, a aranha e os drones de apoio caídos
+					# o que se gastou: a munição (relatório §157), as minas, a aranha e os drones de apoio caídos (§155)
 					_instala_t += delta
 					if _instala_t >= REPOE:
 						_instala_t = 0.0
@@ -979,8 +979,8 @@ func _linha_conserto(hud: Control, w: float, branco: Color, azul: Color, laranja
 				hud.call("escrever", Vector2(w * 0.5, y), "pedido esperando a calma: %s" % _resumo_pedido(), 16, laranja, true)
 			elif pct < 90 and not luta and estado == Drone.GUARDADO and not menu:
 				hud.call("_botoes", w * 0.5, y, "corpo a %d%% · {drone} pede conserto à base" % pct, 16, Color(1, 1, 1, 0.75))
-			elif armas.falta_repor() and not luta and estado == Drone.GUARDADO and not menu:
-				hud.call("_botoes", w * 0.5, y, "faltam %s · {drone} pede à base" % armas.resumo_repor(), 16, Color(1, 1, 1, 0.75))
+			elif armas.pede_repor() and not luta and estado == Drone.GUARDADO and not menu:
+				hud.call("_botoes", w * 0.5, y, "repor %s · {drone} pede à base" % armas.resumo_repor(), 16, Color(1, 1, 1, 0.75))
 
 
 func _quadro_estudo(hud: Control, w: float, y: float, branco: Color, azul: Color, laranja: Color, vermelho: Color) -> void:
@@ -1073,14 +1073,14 @@ func _menu(hud: Control, branco: Color, fraco: Color, azul: Color, laranja: Colo
 	if ferida:
 		valor = "%d de %d" % [roundi(corpo.vida), roundi(corpo.vida_max)]
 	elif falta:
-		valor = "faltam peças"
+		valor = "falta repor"
 	if quer_conserto:
 		valor = {Manut.INDO: "a caminho", Manut.CONSERTANDO: "soldando"}.get(manut, "pedido")
 	var precisa := (ferida or falta) and not quer_conserto
 	var texto := "os drones vêm da base e soldam com a sonda parada · sem custo"
 	if falta:
 		texto = "repõe %s · sem custo" % armas.resumo_repor()
-	_linha_menu(hud, 0, xs[0], xs[0] + COLUNA, ys[0], "Conserto do corpo", valor, ouro if precisa else verde, texto, branco if precisa else fraco, azul)
+	_linha_menu(hud, 0, xs[0], xs[0] + COLUNA, ys[0], "Conserto e reposição", valor, ouro if precisa else verde, texto, branco if precisa else fraco, azul)
 	ys[0] += LINHA
 	ultima = ["", ""]
 	for i in MELHORIAS.size():

@@ -526,6 +526,9 @@ func _armas() -> void:
 	sa.auto_morteiro = false
 	print("SONDA ARMAS: fim do estudo: estado %d, drone %d%%, corpo %d de %d, %d mortos no total" % [so.estado,
 		roundi(so.drone.vida / so.drone.vida_max * 100.0), int(c.vida), int(c.vida_max), so.mortos()])
+	print("SONDA ARMAS: munição que sobrou: balas %d, foguetes %d + %d, obuses %d, morteiros %d + %d, chama %.0f%% + %.1f s, aranha %d, apoio %s (a menor %d%%)" % [
+		so.corpo.balas_estoque, so.corpo.foguetes, so.corpo.reserva_foguetes, sa.obuses, sa.morteiros, sa.reserva_morteiros,
+		sa.tanque * 100.0, sa.reserva_chama, sa.aranha.balas, [sa.apoios[0].balas, sa.apoios[1].balas], roundi(sa.falta_municao() * 100.0)])
 	print("SONDA ARMAS: canhão %d tiros, %d mortos; morteiro %d salvas, %d tubos, %d mortos; lança-chamas %d mortos" % [
 		sa.tiros_canhao, c.mortos_canhao, sa.salvas, sa.morteiros_soltos, c.mortos_morteiro, sa.mortos_chama])
 	print("SONDA ARMAS: minas %d soltas, %d estouradas, %d mortos; pulso %d vezes, %d mortos, %d jogados longe" % [
@@ -573,6 +576,9 @@ func _armas() -> void:
 	Engine.time_scale = 1.0
 	print("SONDA ARMAS: depois do conserto: falta repor? %s; minas %d, aranha %d, apoio %s, reposições %d" % [sa.falta_repor(),
 		sa.minas, sa.aranha.estado, [sa.apoios[0].estado, sa.apoios[1].estado], so.reposicoes])
+	print("SONDA ARMAS: munição depois do conserto: balas %d, foguetes %d + %d, obuses %d, morteiros %d + %d, chama + %.0f s, aranha %d, apoio %s" % [
+		so.corpo.balas_estoque, so.corpo.foguetes, so.corpo.reserva_foguetes, sa.obuses, sa.morteiros, sa.reserva_morteiros,
+		sa.reserva_chama, sa.aranha.balas, [sa.apoios[0].balas, sa.apoios[1].balas]])
 	await _segundos(0.5)
 	await _tela("armas_reposto")
 	print("SONDA ARMAS OK (%d fotos)" % _n)
