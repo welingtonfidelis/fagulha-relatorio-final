@@ -23,6 +23,11 @@ extends RefCounted
 ## Ligada no jogo (rascunho aprovado pelo usuário em 2026-11-28); o `Main` desliga nos testes e nas fotos, e a
 ## bateria do vale liga num ponto só.
 static var ligada := true
+## Com o RECON-01 (doc §139, pedido dele: "as animações do robô parado deixa apenas aquele olha em volta e a que
+## checa a arma"), o sorteio só tem o `olhar` e a `arma`, e ele não cochila. As outras ficam no código, para o
+## rascunho (`forcada`) e para um robô que volte a pedi-las.
+const SORTEIO := ["arma", "olhar"]
+static var cochila := false
 static var forcada := ""  # o rascunho toca esta, do começo, sem sorteio e sem olhar os botões
 
 const COMECA := 8.0  # segundos parado até a primeira
@@ -178,7 +183,7 @@ func passo(delta: float, a, v: ArmaduraVisual) -> void:
 			_ultima = atual
 			atual = ""
 			_espera = parado + _rng.randf_range(PAUSA_MIN, PAUSA_MAX)
-	if atual == "" and parado >= COCHILO_EM:
+	if atual == "" and cochila and parado >= COCHILO_EM:
 		_comecar("cochilo")
 	elif atual == "" and parado >= _espera:
 		var n := _sortear(a, v)
@@ -236,6 +241,9 @@ func _sortear(a, v: ArmaduraVisual) -> String:
 		op["chuva"] = 3.0
 	if not v._rabo.is_empty():
 		op["rabo"] = 1.5
+	for k in op.keys():
+		if not k in SORTEIO:
+			op.erase(k)
 	if op.size() > 1:
 		op.erase(_ultima)
 	var total := 0.0

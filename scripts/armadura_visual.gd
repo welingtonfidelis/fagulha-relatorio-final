@@ -133,7 +133,7 @@ func preparar() -> void:
 	_raiz_y = (j["raiz"] as Node3D).position.y
 	_trocar_materiais(modelo)
 	if recon:
-		_espaco_armas_recon()
+		_medir_atuadores()  # as armas do punho do RECON-01 já vêm no espaço da luva (recon_armas.glb, doc §139)
 	# o corpo em peças (Corpo): só o robô do jogador, no modelo de hoje (o mergulhador fica como é)
 	if caminho_modelo == "" and MODELO.ends_with("robo_v2.glb"):
 		_guardar_fabrica()
@@ -380,24 +380,38 @@ func _repouso_no_modelo(no: Node3D) -> Transform3D:
 	return t
 
 
-## As armas do punho (`armas.glb`, robo_armas.py) foram medidas no punho do robo_v2: cada uma vai do punho de lá
-## para o punho do RECON-01, no espaço da luva (que é o do modelo com a origem na luva). `MelhoriasVisual` usa.
-const PUNHO_V2 := Vector3(0.265, 0.345, 0.01)  # o punho esquerdo do robo_v2, no espaço do modelo
-const ESCALA_ARMAS_RECON := 1.0
+## O atuador de cada joelho do RECON-01 (doc §139): [corpo, haste, rumo do corpo, rumo da haste]. O corpo
+## (`atuadorE/D`, preso à coxa) e a haste (`emboloE/D`, presa ao joelho) apontam um para o outro a cada quadro, então
+## a haste entra e sai do corpo quando o joelho dobra.
+var _atuadores := []
 
 
-func _espaco_armas_recon() -> void:
+func _medir_atuadores() -> void:
 	for lado in ["E", "D"]:
-		var luva = j.get("luva" + lado)
-		var punho = j.get("punho" + lado)
-		if not (luva is Node3D and punho is Node3D):
+		var c := modelo.find_child("atuador" + lado, true, false) as Node3D
+		var h := modelo.find_child("embolo" + lado, true, false) as Node3D
+		if c == null or h == null:
 			continue
-		var s := 1.0 if lado == "E" else -1.0
-		var l := _repouso_no_modelo(luva).origin
-		var p := _repouso_no_modelo(punho).origin
-		var p2 := Vector3(PUNHO_V2.x * s, PUNHO_V2.y, PUNHO_V2.z)
-		espaco_armas[lado] = Transform3D(Basis(), p - l) * Transform3D(Basis.from_scale(Vector3.ONE * ESCALA_ARMAS_RECON), Vector3.ZERO) \
-			* Transform3D(Basis(), -p2)
+		var d := _repouso_no_modelo(h).origin - _repouso_no_modelo(c).origin
+		_atuadores.append([c, h, d.normalized(), -d.normalized()])
+
+
+func _apontar_atuadores() -> void:
+	for at: Array in _atuadores:
+		var c := at[0] as Node3D
+		var h := at[1] as Node3D
+		var d := h.global_position - c.global_position
+		if d.length_squared() < 1.0e-10:
+			continue
+		_apontar(c, at[2], d)
+		_apontar(h, at[3], -d)
+
+
+## Gira `no` (no espaço da mãe) para o eixo `eixo` dele, que no descanso aponta para a outra ponta, apontar para
+## `rumo` (no mundo).
+func _apontar(no: Node3D, eixo: Vector3, rumo: Vector3) -> void:
+	var r := ((no.get_parent() as Node3D).global_basis.inverse() * rumo).normalized()
+	no.basis = Basis(Quaternion(eixo, r))
 
 
 ## Levantar de sentado, em três tempos: encolhe as pernas e apoia as mãos no chão, sobe para a posição
@@ -912,6 +926,7 @@ func atualizar(delta: float, a) -> void:
 	var no_chao_baixo: bool = a.estado == Armadura.Estado.CHAO and not a.em_pane and not a.no_assento and (_abaixa > 0.01 or _senta > 0.01 or a.erguendo > 0.0)
 	if not no_chao_baixo:
 		_levanta = 0.0
+	_pose_tiro = {"E": false, "D": false}
 	# estudando (doc §51): o braço direito aponta para o lugar, e o raio do escâner sai do cano da luva
 	if estudo.is_finite() and not a.em_pane:
 		var el := _elevacao_ate(estudo)
@@ -920,6 +935,7 @@ func atualizar(delta: float, a) -> void:
 		_alvo("cabeca", -el * 0.6)
 	# mirando: o braço direito aponta para onde a câmera olha (sem arma ainda)
 	elif (_mira_braco(a) or (a.atirando > 0.0 and a.atirando > a.atirando_e - 10.0 and not a.em_voo() and not a.em_pane)) and a.camera and not (a.atirando <= 0.0 and a.atirando_e > 0.0):
+		_pose_tiro["D"] = true
 		var p: float = rad_to_deg(a.camera.pitch)
 		_alvo("ombroD", -88.0 - p, 0.0, -4.0)
 		_alvo("cotoveloD", -4.0)
@@ -929,6 +945,7 @@ func atualizar(delta: float, a) -> void:
 		_alvo("cabeca", -rad_to_deg(a.camera.pitch) * 0.5)
 	# o braço esquerdo aponta do mesmo jeito quando é ele que atira (tiro duplo, no L2)
 	if a.atirando_e > 0.0 and not a.em_voo() and not a.em_pane and a.camera:
+		_pose_tiro["E"] = true
 		var pe := rad_to_deg(a.camera.pitch)
 		_alvo("ombroE", -88.0 - pe, 0.0, 4.0)
 		_alvo("cotoveloE", -4.0)
@@ -992,6 +1009,7 @@ func atualizar(delta: float, a) -> void:
 			no.rotation = no.rotation.lerp(alvo, t)
 		_torcer_luvas(delta, a)
 		_armas_do_punho(delta, a)
+		_apontar_atuadores()
 		_olhos(delta, a)
 		_animar_rabo(delta, a)
 		(j["raiz"] as Node3D).position.y = lerpf((j["raiz"] as Node3D).position.y, _raiz_y + bob, t)
@@ -1180,6 +1198,29 @@ func _elevacao_ate(p: Vector3) -> float:
 	var de: Vector3 = (om as Node3D).global_position if om is Node3D else global_position + Vector3(0, 0.9 * Armadura.porte, 0)
 	var d := p - de
 	return clampf(rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length())), -60.0, 55.0)
+
+
+## O braço chegou na pose de tiro (doc §139, pedido dele: "o tiro sai antes do braço estar na posição de tiro"): a
+## pose de tiro ligada, o ombro a menos de 15° dela e a arma do punho quase toda para fora. O `Tiro` segura o
+## disparo até aqui (no máximo `Tiro.PRONTO_MAX`).
+func braco_pronto(esquerda: bool) -> bool:
+	var lado := "E" if esquerda else "D"
+	if esqueleto:
+		return true
+	if not bool(_pose_tiro.get(lado, false)):
+		return false
+	var o = j.get("ombro" + lado)
+	if o is Node3D and _alvos.has("ombro" + lado):
+		var alvo: Vector3 = _alvos["ombro" + lado]
+		if absf(wrapf((o as Node3D).rotation.x - alvo.x, -PI, PI)) > deg_to_rad(15.0):
+			return false
+	var dados: Dictionary = armas_punho.get(lado, {})
+	if not dados.is_empty() and is_instance_valid(dados["arma"]) and float(_arma_k[lado]) < 0.9:
+		return false
+	return true
+
+
+var _pose_tiro := {"E": false, "D": false}  # a pose de tiro de cada braço ligada neste quadro
 
 
 ## Mirando com o braço direito: no modo de mísseis a mira é a do lançador do ombro, e o braço fica parado.

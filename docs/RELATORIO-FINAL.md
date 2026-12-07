@@ -159,6 +159,7 @@ pede resposta está na §24.
 136. O RECON-01: o robô do jogador pelo rascunho dele
 137. O RECON-01 com as pernas de lobo, só as armas e o corpo mais leve
 138. O robô sem voo: os jatos só no pulo duplo
+139. O RECON-01 mais robusto: pescoço, pernas, pés, atuador do joelho, armas novas e o tiro que espera o braço
 
 ---
 
@@ -8693,4 +8694,150 @@ Não rodaram: a bateria fica para quando ele fechar os pedidos.
 ### 138.5 Falta
 
 - **Jogar:** o pulo duplo por cima do muro na horda, o tiro no ar, o zumbidor sem o voo e a saída da água.
+- **A bateria de testes**, quando ele aprovar o RECON-01 e o robô sem voo, e depois **a build no PC**.
+
+## 139. O RECON-01 mais robusto: pescoço, pernas, pés, atuador do joelho, armas novas e o tiro que espera o braço (2026-12-06)
+
+O que ele disse das fotos da §137 ("Melhorou, mas acho que ainda falta algumas mudanças"), em dez pontos:
+1. "as animações do robô parado deixa apenas aquele olha em volta e a que checa a arma";
+2. "a cabeça está muito colada ao corpo, a imagem que enviei tem um tipo de pescoço mecânico";
+3. "as pernas estão muito magras, adicione alguns detalhes no acabamento pra parecerem mais robustas";
+4. "os pés parecem uma chapa reta, coloca ele bipartido e com o detalhe do calcanhar e peito/dedos do pé tocando o
+   chão enquanto o meio fica um pouco elevado";
+5. "curva um pouco mais esses protetores na frente dos joelhos pra acompanhar mais o rolamento que faz a dobra";
+6. "os equipamentos dos ombros e armas estão infantis demais ainda";
+7. "o tiro sai antes do braço estar na posição de tiro";
+8. "o acabamento no antebraço pode melhorar um pouco pra acompanhar o estilo novo do robô";
+9. "falta um pistão na parte da perna seguinte ao joelho, conectada à parte da coxa pra dar sustentação e força pra
+   perna mover e saltar. Tem um pistão atrás da coxa mas não parece conectado a nada";
+10. "na parte do abdômen coloca mais cor preta nas peças pra dar o estilo do modelo que enviei".
+
+### 139.1 O corpo (`tools/robo_recon.py`)
+
+- **O pescoço (2):** a cabeça subiu 7 cm (`PESCOCO`) e o vão virou um pescoço mecânico:
+  - a coluna preta com as vértebras;
+  - dois pistões na frente e as mangueiras atrás;
+  - a placa de encaixe embaixo da cabeça.
+- **A coxa (3):** virou um bloco branco grosso do quadril ao joelho:
+  - a placa da frente saltada, com a faixa laranja na da esquerda;
+  - a placa de fora com os parafusos e a de dentro escura;
+  - os riscos atrás e a mangueira.
+- **A placa do jarrete (3):** a "canela" do rascunho ficou mais grossa:
+  - a placa da frente com os riscos e as nervuras dos lados;
+  - o amortecedor e a mangueira atrás;
+  - o bloco escuro do tornozelo embaixo.
+
+  As bochechas cinza do joelho saíram (pareciam chapas soltas). As do tornozelo ficaram escuras e menores.
+- **A joelheira (5):** é uma placa curva em volta do eixo do rolamento do joelho (`arco`), que acompanha a dobra. A da
+  direita tem as faixas azuis na diagonal.
+- **O pé bipartido (4):**
+  - o calcanhar com o esporão atrás;
+  - o arco escuro no meio, erguido do chão, com a dobradiça dos dedos e o bocal do jato embaixo;
+  - dois dedos na frente.
+
+  O calcanhar e os dedos tocam o chão, cada um com a sua sola de borracha; o meio fica no ar.
+- **A barriga (10):** cinco gomos pretos, a coluna, dois pistões na frente e placas pretas dos lados. De frente, a
+  cintura agora é preta, como no rascunho.
+- **As ombreiras (6):** em camadas, de quinas retas:
+  - a casca de cima e a lâmina de baixo, com o friso escuro entre elas;
+  - a nervura cinza em cima e o friso escuro na borda de dentro.
+
+  As faixas laranja e azul foram para as superfícies novas.
+- **O antebraço (8):**
+  - de fora, a placa saltada com o painel, as linhas azuis, a faixa e a grade embaixo;
+  - de dentro, os dois pistões do punho;
+  - dos lados, as nervuras escuras;
+  - no punho, a cinta azul e o anel escuro com os parafusos.
+
+### 139.2 O atuador do joelho (9)
+
+O pistão que ficava solto atrás da coxa saiu. No lugar dele há um atuador de verdade, ligando a coxa à haste do
+joelho:
+- **O corpo** (junta `atuadorE/D`, filha do quadril) fica preso num olhal atrás da coxa, no alto.
+- **A haste** (junta `emboloE/D`, filha do joelho) fica presa num olhal na haste do joelho, a 55% do caminho até o
+  jarrete, atrás.
+- **A cada quadro**, `ArmaduraVisual._apontar_atuadores` aponta um para o outro. As direções de repouso são medidas
+  uma vez em `_medir_atuadores`. Quando o joelho dobra, a haste entra e sai do corpo, e os dois ficam sempre
+  ligados.
+
+### 139.3 As armas e os lançadores (6)
+
+As armas do punho (`assets/vale/armas.glb`) e os lançadores do robô do Fagulha tinham as bocas coloridas e as formas
+redondas. O RECON-01 ganhou as dele, num glb à parte:
+
+```
+blender -b --factory-startup -P tools/robo_recon.py -- armas assets/robo/recon_armas.glb
+```
+
+Todas são em chapa branca gasta e metal escuro, sem as bocas coloridas:
+
+| Peça | Como é |
+|---|---|
+| Pistola | O anel escuro com os parafusos, o corpo coberto de chapas brancas com as fendas escuras e a faixa laranja dos lados, o cano com três anéis e o freio de boca |
+| Rajada | Seis canos com duas braçadeiras e o eixo, girando em volta do braço (`giro*`) |
+| Canhão | O bloco escuro com as chapas brancas, as quatro argolas do recuo, o cano grosso e a boca com quatro respiros |
+| Precisão | O cano longo com a camisa e o freio, a luneta em cima e as quatro aletas que abrem perto da boca (`aletas*`) |
+| Casulo de mísseis | A caixa blindada com quatro tampas em cima, a placa de fora com os riscos e o aviso, a base que gira e o braço até a mochila |
+| Lançador de granadas | Três tubos curtos em feixe com duas cintas, o escudo branco de fora e a culatra escura |
+
+Os nomes seguem o contrato do `MelhoriasVisual`:
+- `arma_<nome>_<lado>`, com a `boca_arma*` na ponta;
+- `vao_<lado>`, a boca escura do punho quando a mão entra;
+- `lanca_misseis` e `lanca_granadas`.
+
+As armas ficam no espaço da luva e saem do punho como antes. Os lançadores ficam no tronco, nos lados da mochila,
+inclinados 20° para a frente. São 14.628 triângulos no glb, mas só as peças vestidas aparecem.
+
+`MelhoriasVisual._instanciar_armas` escolhe o glb pelo robô. `_lancador_recon` tira o lançador do glb e o prende no
+tronco. A arma dupla (uma em cada punho) usa a mesma pistola.
+
+### 139.4 O tiro espera o braço (7)
+
+Antes, o tiro saía no quadro do aperto, com o braço ainda subindo. Agora o `Tiro` pede a pose e espera o braço:
+- **`ArmaduraVisual.braco_pronto(esquerda)`:** o braço está na pose de tiro, o ombro a menos de 15° do alvo e a arma
+  pelo menos 90% fora do punho.
+- **`Tiro._aprontar`:** liga o `atirando` (que levanta o braço) e espera até o braço ficar pronto, por no máximo 0,35
+  s (`PRONTO_MAX`). Depois disso atira de qualquer jeito, para um braço preso numa pose estranha não travar o tiro.
+- **Mirando com o L2**, o braço já está na pose, e o tiro sai na hora.
+- **Vale para** a arma de sempre, o braço esquerdo da dupla, o arco e as chamas. O tiro carregado do canhão
+  continua como era: carrega enquanto o braço sobe.
+- **O aperto é guardado** enquanto espera, então um toque curto no gatilho não se perde.
+
+### 139.5 As animações do robô parado (1)
+
+O sorteio da `Espera` ficou só com `olhar` (olha em volta) e `arma` (confere a arma). O cochilo também saiu
+(`Espera.cochila = false`). As outras animações continuam no código: o rascunho as força pelo nome (`forcada`), e
+um robô que volte a pedi-las só precisa mudar a lista `SORTEIO`.
+
+### 139.6 Números
+
+| | §137 | §139 |
+|---|---|---|
+| Juntas (vazios) | 34 | 38 (+ `atuadorE/D` e `emboloE/D`) |
+| Malhas do corpo | 34 | 38 |
+| Triângulos do corpo | 26.132 | 37.892 |
+| Armas e lançadores (`recon_armas.glb`) | – | 14.628 (só as vestidas aparecem) |
+
+O corpo ainda é um só robô na tela, e o B1 (§84) mostrou que a GPU não sofre com isso. A conferir no PC na build.
+
+### 139.7 As fotos e os testes
+
+- **`--foto-robo`:** 21 fotos agora:
+  - a perna de perto, de lado (`04_pernas_lado`) e andando (`11_andando_pernas`);
+  - os lançadores de perto (`15_lancadores`);
+  - cada arma do punho com o braço na pose de tiro (`16_arma_pistola` a `19_arma_precisao`).
+
+  A câmera dessas últimas usa a frente de verdade do robô (`visual.rotation.y`).
+- **A folha de comparação** (`docs/rascunhos/robo_recon01_comparacao.jpg`) foi refeita: o rascunho dele em cima, as
+  quatro vistas, e a perna, o rosto e a rajada de perto.
+- **O `TesteRobo`** ganhou uma conferência: logo depois do aperto, com o braço ainda embaixo, não sai tiro, e 0,4 s
+  depois sai um. As esperas da pistola, da dupla e da precisão passaram de 0,1 para 0,4 s.
+
+Os testes não rodaram: a bateria fica para quando ele fechar os pedidos.
+
+### 139.8 Falta
+
+- **A opinião dele** sobre o pescoço, as pernas, os pés, o atuador, as armas e o tiro.
+- **Jogar:** sentir a espera do braço no tiro sem mirar (até 0,35 s) e ver se o atuador acompanha bem a passada e o
+  pulo.
 - **A bateria de testes**, quando ele aprovar o RECON-01 e o robô sem voo, e depois **a build no PC**.

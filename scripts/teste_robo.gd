@@ -232,7 +232,7 @@ func _sem_voo() -> void:
 	_ok(a.estado == Armadura.Estado.AR and not a.motor_ligado(), "F, Shift e mira no ar não ligam os jatos (%s)" % a.nome_estado())
 	var d0 := tiro.disparos
 	await _apertar("atirar")
-	await _esperar(0.05)
+	await _esperar(0.1)
 	_ok(tiro.disparos == d0 + 1, "no ar, mirando, a pistola atira (%d tiro)" % (tiro.disparos - d0))
 	await _ate_o_chao(3.0)
 	Input.action_release("mirar")
@@ -289,8 +289,15 @@ func _armas() -> void:
 	# pistola: um tiro por aperto
 	var d := tiro.disparos
 	await _apertar("atirar")
-	await _esperar(0.1)
+	await _esperar(0.4)  # o tiro espera o braço chegar na pose (doc §139)
 	_ok(tiro.disparos == d + 1, "pistola: 1 tiro por aperto (%d)" % (tiro.disparos - d))
+	# o tiro espera o braço (doc §139): logo depois do aperto, com o braço ainda embaixo, nada saiu
+	await _esperar(0.8)
+	d = tiro.disparos
+	await _apertar("atirar")
+	var cedo := tiro.disparos - d
+	await _esperar(0.4)
+	_ok(cedo == 0 and tiro.disparos == d + 1, "o tiro só sai com o braço na pose (%d no aperto, %d depois)" % [cedo, tiro.disparos - d])
 	# um toque no L1 passa para a próxima arma
 	await _apertar("roda")
 	await _esperar(0.1)
@@ -300,7 +307,7 @@ func _armas() -> void:
 	Input.action_press("mirar")
 	await _esperar(0.05)
 	_soltar_tudo()
-	await _esperar(0.1)
+	await _esperar(0.4)
 	_ok(tiro.disparos == d + 2, "tiro duplo: R2 e L2, um tiro em cada braço (%d)" % (tiro.disparos - d))
 	# a roda: segurar o L1 abre, o analógico direito aponta, soltar troca
 	await _esperar(0.3)
@@ -316,7 +323,7 @@ func _armas() -> void:
 		"segurar o L1 abre a roda em câmera lenta; o analógico escolhe e soltar troca (%s)" % Arsenal.modo)
 	d = tiro.disparos
 	await _apertar("atirar")
-	await _esperar(0.1)
+	await _esperar(0.4)
 	_ok(tiro.disparos == d + 1, "precisão: 1 tiro (%d)" % (tiro.disparos - d))
 	await _esperar(1.2)  # a precisão demora 1,15 s para o próximo tiro, e a espera vale para qualquer arma
 	# as teclas de 1 a 6 trocam direto

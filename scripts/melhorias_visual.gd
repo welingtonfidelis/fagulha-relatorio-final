@@ -526,7 +526,11 @@ static func _mastro(v: ArmaduraVisual) -> MeshInstance3D:
 
 
 const ARMAS_PUNHO := "res://assets/vale/armas.glb"
+## As armas do RECON-01 (doc §139, tools/robo_recon.py -- armas): as do punho, já no espaço da luva dele, e os dois
+## lançadores das costas, no espaço do tronco.
+const ARMAS_RECON := "res://assets/robo/recon_armas.glb"
 static var _cena_armas: PackedScene
+static var _cena_armas_recon: PackedScene
 ## Onde termina o antebraço de cada conjunto no eixo do punho (z do gerador; o de fábrica, 0,345), medido por
 ## tools/vale/medir_punhos.py: a boca do punho e a arma andam até a ponta de cada luva.
 const PUNHO_Z := 0.345
@@ -547,9 +551,7 @@ static func _arma_punho(v: ArmaduraVisual, arma: String, lado: String) -> Node3D
 	var g := _espaco_luva(v, lado)
 	if g == null:
 		return null
-	if _cena_armas == null:
-		_cena_armas = load(ARMAS_PUNHO) as PackedScene
-	var cena := _cena_armas.instantiate()
+	var cena := _instanciar_armas(v.recon)
 	var raiz := cena.find_child("arma_%s_%s" % [arma, lado], true, false) as Node3D
 	var vao := cena.find_child("vao_" + lado, true, false) as Node3D
 	if raiz == null or vao == null:
@@ -579,6 +581,37 @@ static func _arma_punho(v: ArmaduraVisual, arma: String, lado: String) -> Node3D
 		"aletas": raiz.find_child("aletas*", true, false),
 	}
 	return raiz
+
+
+static func _instanciar_armas(recon: bool) -> Node:
+	if recon:
+		if _cena_armas_recon == null:
+			_cena_armas_recon = load(ARMAS_RECON) as PackedScene
+		return _cena_armas_recon.instantiate()
+	if _cena_armas == null:
+		_cena_armas = load(ARMAS_PUNHO) as PackedScene
+	return _cena_armas.instantiate()
+
+
+## O lançador do RECON-01 (doc §139), preso no tronco ao lado da mochila, ou null.
+static func _lancador_recon(v: ArmaduraVisual, nome: String) -> Node3D:
+	var tronco = v.j.get("tronco")
+	if not (tronco is Node3D):
+		return null
+	var cena := _instanciar_armas(true)
+	var no := cena.find_child(nome, true, false) as Node3D
+	if no == null:
+		cena.free()
+		return null
+	ArmaduraVisual._sem_dono(no)
+	no.get_parent().remove_child(no)
+	cena.free()
+	(tronco as Node3D).add_child(no)
+	v._trocar_materiais(no)
+	if not v.has_meta("ancoras"):
+		preparar(v)
+	(v.get_meta("ancoras") as Array).append(no)  # `limpar` tira junto
+	return no
 
 
 ## As armas no robô anterior (sem luva): os canos de antes, medidos nele.
@@ -743,6 +776,12 @@ static func _minimo(v: ArmaduraVisual, nome: String) -> Array:
 			# os dois lançadores ficam para fora dos ombros, na ponta de uma barra que sai das costas, e apontam
 			# na mesma direção (para cima e um pouco para a frente): o que sai deles passa longe da cabeça
 			var s := -1.0 if nome == "lanca_misseis" else 1.0
+			if v.recon:
+				# o RECON-01 tem os dele (doc §139): o casulo de mísseis e o feixe de granadas, nos lados da mochila
+				var lr := _lancador_recon(v, nome)
+				if lr != null:
+					nos.append(lr)
+					return nos
 			# no RECON-01 eles ficam colados nos lados da mochila grande (no ombro, ficavam soltos no ar)
 			var raiz := _ancora(v, "tronco", Vector3(-0.07 * s, -0.1, 0.09))
 			_caixa(raiz, Vector3(0.03, 0.04, 0.03), Vector3(s * 0.085, 0.64, 0.088), _mat(ESCURO))

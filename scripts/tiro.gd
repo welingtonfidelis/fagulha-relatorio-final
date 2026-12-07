@@ -130,6 +130,29 @@ func _amigo_na_mira() -> Node3D:
 	return null
 
 
+## O tiro espera o braço chegar na pose de tiro (doc §139), mas não mais que isto (s).
+const PRONTO_MAX := 0.35
+var _apronta := {"D": [0, 0], "E": [0, 0]}  # [quadro em que começou a esperar, último quadro que pediu]
+
+
+## Ergue o braço que vai atirar e diz se ele já chegou na pose de tiro (doc §139, pedido dele: "o tiro sai antes
+## do braço estar na posição de tiro"). Sem o visual, ou esperando mais que `PRONTO_MAX`, atira assim mesmo.
+func _aprontar(esquerda: bool) -> bool:
+	if esquerda:
+		armadura.atirando_e = maxf(armadura.atirando_e, 0.6)
+	else:
+		armadura.atirando = maxf(armadura.atirando, 0.6)
+	var v = armadura.visual
+	if v == null or not v.has_method("braco_pronto") or v.braco_pronto(esquerda):
+		return true
+	var reg: Array = _apronta["E" if esquerda else "D"]
+	var f := Engine.get_physics_frames()
+	if f - int(reg[1]) > 2:
+		reg[0] = f
+	reg[1] = f
+	return float(f - int(reg[0])) / float(Engine.physics_ticks_per_second) >= PRONTO_MAX
+
+
 func _physics_process(delta: float) -> void:
 	_espera = maxf(0.0, _espera - delta)
 	_aviso_amigo = maxf(0.0, _aviso_amigo - delta)
@@ -176,8 +199,11 @@ func _physics_process(delta: float) -> void:
 			_espera_e = maxf(0.0, _espera_e - delta)
 			if Input.is_action_just_pressed("mirar"):
 				_pedido_e = 0.14
+			if _pedido_e > 0.0 and _apronta["E"][1] == Engine.get_physics_frames() - 1:
+				_pedido_e = maxf(_pedido_e, 0.05 + delta)  # esperando o braço: o pedido não vence
 			_pedido_e = maxf(0.0, _pedido_e - delta)
-			if _pedido_e > 0.0 and _espera_e <= 0.0 and not RodaArmas.aberta and _pode_atirar() and not _amigo_na_mira():
+			if _pedido_e > 0.0 and _espera_e <= 0.0 and not RodaArmas.aberta and _pode_atirar() and not _amigo_na_mira() \
+					and _aprontar(true):
 				_pedido_e = 0.0
 				_espera_e = float(modo["cadencia"])
 				armadura.atirando_e = 0.6
@@ -197,6 +223,9 @@ func _physics_process(delta: float) -> void:
 				_pedido = 0.14
 			_pedido = maxf(0.0, _pedido - delta)
 			if _pedido > 0.0 and _espera <= 0.0 and not RodaArmas.aberta and _pode_atirar():
+				if String(modo["gatilho"]) == "arco" and not _aprontar(false):
+					_pedido = maxf(_pedido, 0.05)  # o raio sai da mão: espera o braço
+					return
 				_pedido = 0.0
 				if String(modo["gatilho"]) == "arco":
 					_arco_eletrico(modo)
@@ -229,6 +258,9 @@ func _physics_process(delta: float) -> void:
 		elif amigo.has_meta("levou_mira"):
 			(amigo.get_meta("levou_mira") as Callable).call(amigo)
 		return
+	if String(modo["gatilho"]) != "carga" and not _aprontar(false):
+		_pedido = maxf(_pedido, 0.05)  # esperando o braço: o pedido não vence (o canhão já ergue carregando)
+		return
 	_espera = float(modo["cadencia"])
 	_pedido = 0.0
 	armadura.atirando = 0.6
@@ -242,6 +274,7 @@ func _physics_process(delta: float) -> void:
 func _chamas(delta: float, modo: Dictionary) -> void:
 	_fogo_preparar()
 	var quer := Input.is_action_pressed("atirar") and not RodaArmas.aberta and _pode_atirar() and not chamas_quente
+	quer = quer and _aprontar(false)  # o fogo sai da mão: espera o braço chegar (doc §139)
 	if Input.is_action_just_pressed("atirar") and chamas_quente:
 		Som.toque3d(self, "sem_municao", armadura.global_position, -6.0)
 	var origem := _mao(false)

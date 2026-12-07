@@ -531,8 +531,9 @@ final, prioridade nas tarefas que voce pode fazer sem mim."
   - **Feito para o robô (relatório §136):** o rascunho dele chegou ("UNIDADE EXPLORADORA BÍPEDE (RECON-01) •
     REDESIGN ADULTO", `docs/rascunhos/robo_recon01_*.jpg`) e virou o robô do jogo: `tools/robo_recon.py` (Blender),
     com as mesmas juntas do robô de antes, a pintura gasta num shader próprio e as armas e as peças das melhorias
-    levadas para o corpo novo. Depois, as pernas de lobo, só as armas e o corpo mais leve (§137) e o
-    robô sem voo (§138).
+    levadas para o corpo novo. Depois, as pernas de lobo, só as armas e o corpo mais leve (§137), o
+    robô sem voo (§138) e os dez pontos dele sobre o corpo (§139): o pescoço, as pernas e os pés, o atuador do joelho,
+    as armas e os lançadores próprios e o tiro que espera o braço.
 - **B6. Mais insetos, com medida.** Decisão dele. Alta, M.
   - Com o número da A2 e as carcaças da B1, subir os tetos e engrossar primeiro os pequenos (rastejador e saltador),
     que são baratos de desenhar. Medir de novo no PC a cada subida, com a meta de 60 fps e 30% de folga.

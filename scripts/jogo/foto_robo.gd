@@ -5,7 +5,8 @@ extends Node
 ## verdade (`Armadura`, o modelo do vale com as peças das melhorias), num chão plano perto do módulo:
 ## - de corpo inteiro: de frente, em 3/4, de lado, de costas e em 3/4 de costas;
 ## - o rosto de perto, mirando com a pistola, no pulo duplo com os jatos, andando e sentado;
-## - com as armas (os lançadores e a arma dupla), de frente e de costas;
+## - com as armas (os lançadores e a arma dupla), de frente e de costas; os lançadores de perto e cada arma do
+##   punho para fora (doc §139);
 ## - a escala: ao lado de um robô da tropa e de um corredor;
 ## - e na tela do jogo, pela câmera de sempre, com o HUD.
 
@@ -52,6 +53,8 @@ func fotografar(jogo: Jogo) -> void:
 	await _vista("frente", 0.0, 3.6, a * 0.55, meio)
 	await _vista("tres_quartos", 0.7, 3.6, a * 0.65, meio)
 	await _vista("lado", PI * 0.5, 3.6, a * 0.5, meio)
+	# as pernas de perto, de lado (doc §139): o pé bipartido, a joelheira curva e o atuador do joelho
+	await _vista("pernas_lado", PI * 0.5 + 0.25, 1.5, a * 0.22, p + Vector3(0, a * 0.24, 0))
 	await _vista("costas", PI, 3.6, a * 0.6, meio)
 	await _vista("tres_quartos_costas", PI - 0.7, 3.6, a * 0.75, meio)
 	await _vista("rosto", 0.35, 1.7, a * 0.84, p + Vector3(0, a * 0.78, 0))
@@ -75,6 +78,8 @@ func fotografar(jogo: Jogo) -> void:
 	await _segundos(0.9)
 	var anda := j.armadura.global_position + Vector3(0, a * 0.5, 0)
 	await _vista_em("andando", anda + _rumo(PI * 0.5) * 3.6 + Vector3(0, a * 0.1, 0), anda)
+	var joelhos := j.armadura.global_position + Vector3(0, a * 0.24, 0)
+	await _vista_em("andando_pernas", joelhos + _rumo(PI * 0.5) * 1.5, joelhos)
 	Input.action_release("frente")
 	await _por_robo()
 	# sentado no chão: a pose da espera (abaixar saiu do jogo; sentar só fica ligado durante a foto)
@@ -92,7 +97,23 @@ func fotografar(jogo: Jogo) -> void:
 	await _segundos(0.6)
 	await _vista("armas_frente", 0.6, 3.6, a * 0.65, meio)
 	await _vista("armas_costas", PI - 0.6, 3.6, a * 0.75, meio)
-	j.armadura.visual.vestir_melhorias()
+	# de perto (doc §139): os lançadores nas costas e cada arma do punho para fora, com o braço parado; a câmera pela
+	# frente de verdade do robô (depois de andar e sentar ele pode ter ficado um pouco virado)
+	giro = j.armadura.visual.rotation.y
+	var ombros := p + Vector3(0, a * 0.8, 0)
+	await _vista_em("lancadores", ombros + _rumo(PI - 0.8) * 1.6 + Vector3(0, a * 0.25, 0), ombros)
+	# as armas com o L2 segurado: o braço na pose de tiro, a arma apontada para a frente, vista de lado
+	var v := j.armadura.visual
+	v.arma_vitrine = 1.0
+	j.camera.yaw = giro
+	Input.action_press("mirar")
+	for arma: String in ["pistola", "rajada", "canhao", "precisao"]:
+		v.vestir_melhorias(["arma_" + arma])
+		await _segundos(0.6)
+		var mao := (v.j["punhoD"] as Node3D).global_position
+		await _vista_em("arma_" + arma, mao + _rumo(-1.2) * 1.2 + Vector3(0, a * 0.08, 0), mao + _rumo(0) * 0.25)
+	Input.action_release("mirar")
+	v.arma_vitrine = -1.0
 	await _segundos(0.3)
 	# a escala: um robô da tropa (o atirador) e um corredor ao lado
 	var lado := _rumo(PI * 0.5)
