@@ -284,7 +284,7 @@ func _desenhar(malha: Mesh, xs: Array[Transform3D], o: Dictionary) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		if not o.has("colide") and not o.get("arco", false):
-			Preferencias.flora_no(mi)  # as que não seguram o robô seguem o ajuste da densidade (doc §91)
+			Preferencias.flora_no(mi)  # as que não seguram a sonda seguem o ajuste da densidade (doc §91)
 	instancias += xs.size()
 
 
@@ -331,7 +331,7 @@ func _largura_no_chao(malha: Mesh, afunda: float) -> float:
 	return _larguras[chave]
 
 
-## Colisão para o robô e chão fechado para o enxame e para a grade da base. A coluna do robô vai de 1 m embaixo do
+## Colisão para a sonda e chão fechado para o enxame e para a grade da base. A coluna vai de 1 m embaixo do
 ## chão até `topo` acima dele, com o raio `r` (no máximo `largo`, a meia largura do desenho).
 func _fechar(x: float, z: float, r: float, topo := 11.0, largo := INF) -> void:
 	if so_desenho:

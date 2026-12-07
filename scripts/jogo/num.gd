@@ -112,40 +112,9 @@ const ALAGADO_GEOTERMICO := 1.4
 
 # ---- os sensores (doc §10 e §11)
 const ESCANER_ALCANCE := 25.0  # m em volta da sonda
-# ---- o cilindro de montagem (doc §6.3): seis linhas de três níveis
-const LINHA_CUSTO := [{"metal": 90, "bio": 0}, {"metal": 160, "bio": 25}, {"metal": 260, "bio": 60}]
-const CHASSI_VIDA := [120.0, 145.0, 170.0, 200.0]
-const CHASSI_BLINDAGEM := [0.0, 25.0, 50.0, 80.0]
-const MOTOR_PECAS := ["bocais", "amortecedores", "jatos"]  # as melhorias do Fagulha, uma por nível (as asas saíram com o voo)
-const DISSIPADOR_PECAS := ["radiador", "celulas", "radiador2"]
-const ENCAIXES := [2, 3, 4, 6]
-# o corpo novo (doc §128, a K5): a morte fica mais cara no fim. O preço é o da base mais o do chassi (um
-# corpo melhor custa mais para imprimir), e a cópia tira uma parte dele. Sem chassi e sem cópia, 50, como antes.
-const COPIA_BASE := 50
-const COPIA_FATOR := [1.0, 0.8, 0.6, 0.4]  # pelo nível da cópia (eram 50, 40, 30 e 20 de metal)
-const CORPO_CHASSI := [0, 40, 90, 150]  # de metal a mais, pelo nível do chassi
-const COPIA_TEMPO := [15.0, 12.0, 9.0, 7.0]
-const CORPO_CHASSI_TEMPO := [0.0, 2.0, 4.0, 6.0]  # s a mais, pelo nível do chassi
-const SENSORES_FINO := 1.25  # o terceiro nível dos sensores lê mais dados de cada lugar
-## O que cada nível faz, para a tela do cilindro.
-const LINHA_TEXTO := {
-	"chassi": ["vida 145 e blindagem 25; o corpo novo custa 40 a mais", "vida 170 e blindagem 50; o corpo novo custa 90 a mais",
-		"vida 200 e blindagem 80; o corpo novo custa 150 a mais"],
-	"motor": ["bocais largos: a esquiva vai mais longe", "molas: pula mais alto e pousa sem tranco", "jatos de salto: o pulo duplo sobe mais"],
-	"dissipador": ["radiador de aletas: esfria mais depressa", "células: esfria o dobro no chão", "radiador duplo: os golpes esquentam a metade"],
-	"encaixes": ["3 armas na roda", "4 armas na roda", "6 armas na roda"],
-	"sensores": ["sensores até 40 m", "sensores até 60 m e todos os lugares na bússola", "sensores até 90 m e leitura fina (+25% de dados)"],
-	"copia": ["corpo novo 20% mais barato, em 12 s", "corpo novo 40% mais barato, em 9 s", "corpo novo 60% mais barato, em 7 s"],
-}
 
-# ---- a Forja (doc §6.2 e §8.2)
-const FORJA_MUNICAO := {
-	"granadas": {"titulo": "Granadas", "leva": 3, "metal": 10, "bio": 6, "max": 9},
-	"misseis": {"titulo": "Mísseis", "leva": 8, "metal": 15, "bio": 10, "max": 24},
-	"morteiros": {"titulo": "Morteiros", "leva": 6, "metal": 15, "bio": 12, "max": 18},
-}
 # ---- o andador, o corpo da sonda (doc §50; relatório §149).
-const ANDADOR_VIDA := 800.0  # o robô tem 120; o corredor morde 6
+const ANDADOR_VIDA := 800.0  # o corredor morde 6
 const ANDADOR_RAIO := 1.9  # o raio dele como presa do enxame (o casco de seis patas vai a 1,6 m do meio)
 const ANDADOR_ALCANCE := 70.0  # m: a metralhadora dupla
 const ANDADOR_DANO := 2.0  # por bala (o corredor tem 8: quatro balas)

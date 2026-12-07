@@ -3,7 +3,7 @@ extends MeshInstance3D
 ## A paisagem ao longe (doc §31): o relevo do planeta de fora do Terrain3D até 8 km, numa malha em anéis em volta
 ## da base (mais fina perto, mais larga longe). Atrás da serra vêm vales e outras serras, sumindo na névoa: o mundo
 ## não acaba na borda do mapa. Por dentro do quadrado do Terrain3D ela afunda e fica escondida por baixo dele,
-## então a emenda não abre fresta. É só desenho: o robô não passa da serra.
+## então a emenda não abre fresta. É só desenho: a sonda não passa da serra.
 ##
 ## O cálculo vai numa thread durante a descida (`preparar`, chamado pelo `TerrenoTeste.preparar`); `montar` espera
 ## por ele, ou calcula na hora.

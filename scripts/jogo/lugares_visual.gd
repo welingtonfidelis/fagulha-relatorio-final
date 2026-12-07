@@ -2,7 +2,7 @@ class_name LugaresVisual
 ## Como os lugares de pesquisa aparecem (doc §51): os modelos feitos no Blender (`tools/lugares.py`, um .glb por tipo
 ## em assets/lugares/) com os materiais do jogo trocados pelo nome, e o farol de cada um: a faixa de luz que sobe do
 ## lugar e a marca que flutua em cima, as duas vistas de qualquer canto do mapa (a névoa não as apaga), que somem
-## com o robô perto e apagam quando o lugar é lido (o `Planeta` acende: `acender`).
+## com a sonda perto e apagam quando o lugar é lido (o `Planeta` acende: `acender`).
 
 const CENAS := {
 	"sonda": preload("res://assets/lugares/sonda.glb"),
@@ -13,7 +13,7 @@ const CENAS := {
 	"resina": preload("res://assets/lugares/resina.glb"),
 }
 const AZUL := Color(0.42, 0.88, 1.0)
-const SOME_PERTO := Vector2(18.0, 32.0)  # a faixa some com o robô a menos de 18 m (inteira a mais de 32 m)
+const SOME_PERTO := Vector2(18.0, 32.0)  # a faixa some com a sonda a menos de 18 m (inteira a mais de 32 m)
 const MARCA_PERTO := Vector2(6.0, 16.0)  # a marca só fica fraca bem em cima
 ## O feixe de longe (doc §106, a G9): inteiro até 120 m, enfraquecendo até 300 m e apagado depois (a não ser nos
 ## 20 s depois de um escâner que chegou nele). Antes ele se via do mapa todo e os feixes enchiam o céu.
@@ -223,7 +223,7 @@ static func _faixa() -> ArrayMesh:
 	return _malha_faixa
 
 
-## Acende o farol pela distância do robô (0 a faixa toda apagada, perto; 1 inteira) e apaga o do lugar lido. De
+## Acende o farol pela distância da sonda (0 a faixa toda apagada, perto; 1 inteira) e apaga o do lugar lido. De
 ## longe ele enfraquece e apaga (doc §106); `realce` (o escâner chegou nele há pouco) o acende de qualquer distância.
 static func acender(f: Node3D, lido: bool, d: float, realce := false) -> void:
 	var longe := 1.0 - (1.0 - FEIXE_FRACO) * smoothstep(FEIXE_LONGE.x, FEIXE_LONGE.y, d)

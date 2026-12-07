@@ -1,33 +1,11 @@
 class_name Controles
 extends RefCounted
-## Ações de teclado, mouse e controle. Os nomes de botão seguem o controle de Xbox; no DualSense:
-## A = X, B = círculo, X = quadrado, Y = triângulo, LEFT_STICK = L3, START = Options, BACK = Create/Share.
-##
-## Revisão de 2026-11-20 (para depender menos do clique dos analógicos): voar é segurar o X (do chão ou do
-## ar), correr é empurrar o analógico até o fim, parar no ar é puxá-lo todo para trás, a espada foi para o
-## quadrado e o "interagir" para o triângulo. O L3 e o R3 continuam fazendo o que faziam.
-## Ainda em 2026-11-20 o L3 e o R3 ficaram sem ação (pedido do usuário): tudo o que faziam tem outro jeito no
-## controle (correr e nadar rápido: analógico até o fim; parar no ar: L2 ou toque no X; cancelar o voo parado
-## e ligar o voo no ar: segurar o X; cortar os jatos voando: toque no X e segurar o X). No teclado nada muda.
+## Ações de teclado, mouse e controle da sonda (a lista está na pausa, `Pausa`). Os nomes de botão seguem o controle
+## de Xbox; no DualSense: A = X, B = círculo, X = quadrado, Y = triângulo, START = Options, BACK = Create/Share.
+## Os nomes das ações vêm do robô do Fagulha (`espada` é a pancada, `soltar` o lança-chamas, `granada` os foguetes,
+## `roda` o morteiro, `mirar` o canhão): as imagens dos botões (`Botoes`) e os textos usam os mesmos nomes.
 
 static var _feito := false
-static var _acorde := false
-static var _acorde_quadro := -1
-
-
-## L1 e R1 apertados juntos (o atalho do medidor). Vale desde que os dois estão apertados até soltar os dois,
-## para a roda de armas e a granada não agirem no meio (nem ao soltar um antes do outro).
-static func acorde() -> bool:
-	var q := Engine.get_process_frames()
-	if q != _acorde_quadro:
-		_acorde_quadro = q
-		var l := Input.is_action_pressed("roda")
-		var r := Input.is_action_pressed("granada")
-		if l and r:
-			_acorde = true
-		elif not l and not r:
-			_acorde = false
-	return _acorde
 
 
 static func configurar() -> void:
@@ -52,68 +30,39 @@ static func configurar() -> void:
 	for a in ["frente", "tras", "esquerda", "direita"]:
 		InputMap.action_set_deadzone(a, 0.12)
 
-	# Pular / decolar / ligar o voo.
+	# Espaço / X: andando, também corre (a sonda não pula); no menu do drone, pede; no fim, recomeça.
 	_tecla("pular", [KEY_SPACE])
 	_botao("pular", JOY_BUTTON_A)
-	# Correr no chão e arrancada no voo: Shift segurado (no controle, o analógico até o fim). A ação de alternar
-	# a corrida fica sem botão (era o L3), mas existe para as fotos.
+	# Correr: Shift segurado (no controle, o analógico até o fim, que a `Pilotagem` lê).
 	_tecla("correr", [KEY_SHIFT])
-	_garantir("correr_alternar")
-	# Ligar e desligar o voo, só no ar: Shift (no controle, segurar o X liga; toque e segurar o X desliga).
-	_tecla("voar", [KEY_SHIFT])
-	# Voo parado: F (no controle, o L2 ou um toque no X). Mergulho com impacto: triângulo / V.
-	_tecla("pairar", [KEY_F])
-	_tecla("golpe", [KEY_V])
-	_botao("golpe", JOY_BUTTON_Y)
-	# Apreciar a vista e sentar nos móveis: seta para a esquerda / Ctrl. Espada de laser: quadrado / X.
-	_tecla("sentar", [KEY_CTRL])  # (no controle, a seta para a esquerda virou ordem da tropa, doc §41)
+	# A pancada: quadrado / X.
 	_tecla("espada", [KEY_X])
-	_botao("espada", JOY_BUTTON_X)  # quadrado (era o R3 no chão, que mexia a câmera na hora do golpe)
-	# No voo, freia e desliga o motor; no chão, no ar e pairando, esquiva.
+	_botao("espada", JOY_BUTTON_X)
+	# O lança-chamas: círculo / C.
 	_tecla("soltar", [KEY_C])
 	_botao("soltar", JOY_BUTTON_B)
-	# Mirar (pairar no ar) e marcar um ponto: L2 / botão direito e R2 / botão esquerdo.
+	# O canhão: L2 / botão direito.
 	_mouse("mirar", MOUSE_BUTTON_RIGHT)
 	_eixo("mirar", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	InputMap.action_set_deadzone("mirar", 0.3)
-	# Atirar pelas mãos: R2 / botão esquerdo (mirando ou pairando). Marcar um ponto: R1 / Q / botão do meio.
+	# As metralhadoras: R2 / botão esquerdo.
 	_mouse("atirar", MOUSE_BUTTON_LEFT)
 	_eixo("atirar", JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	InputMap.action_set_deadzone("atirar", 0.3)
-	# Marcar um ponto passou para a seta para baixo (o R1 agora joga granada).
-	_tecla("marcar", [KEY_Q])
-	_mouse("marcar", MOUSE_BUTTON_MIDDLE)
-	_botao("marcar", JOY_BUTTON_DPAD_DOWN)
-	# Roda de armas: segurar L1 / R (as teclas 1 a 6 trocam direto). Granada: R1 / G.
+	# O morteiro: L1 / R. Os foguetes: R1 / G.
 	_tecla("roda", [KEY_R])
 	_botao("roda", JOY_BUTTON_LEFT_SHOULDER)
 	_tecla("granada", [KEY_G])
 	_botao("granada", JOY_BUTTON_RIGHT_SHOULDER)
-	# A luz do peito (melhoria): L (no controle, a seta para cima virou ordem da tropa, doc §41).
-	_tecla("luz", [KEY_L])
-	# As ordens rápidas da tropa (doc §41): seguir o robô / segurar aqui. Seta para cima / Z e seta para a
-	# esquerda / B (as teclas 1 a 6 trocam as armas).
-	_tecla("ordem_seguir", [KEY_Z])
-	_botao("ordem_seguir", JOY_BUTTON_DPAD_UP)
-	_tecla("ordem_segurar", [KEY_B])
-	_botao("ordem_segurar", JOY_BUTTON_DPAD_LEFT)
-	# Entrar na oficina da base e acordar robôs: triângulo no chão / E. O escâner da seta para a direita / T saiu
-	# (relatório §133): os sensores leem sozinhos.
+	# Soltar e chamar o drone escaneador: triângulo / E.
 	_tecla("agir", [KEY_E])
-	_botao("agir", JOY_BUTTON_Y)  # triângulo no chão (no ar o triângulo é o mergulho com impacto)
-	# O caderno (mapa, memórias e o que os sensores leram) tem botão próprio, fora da pausa (pedido do usuário,
-	# 2026-11-20): o Create (Select) / M, e também o clique no touchpad. No PC, com o Steam Input ligado, a Steam
-	# troca o DualSense por um controle de Xbox sem touchpad (a metade direita do touch vira Start e abria a
-	# pausa); por isso o Create, que lá vira Select (2026-11-21, pedido do usuário).
-	_tecla("caderno", [KEY_M])
-	_botao("caderno", JOY_BUTTON_BACK)
-	_botao("caderno", JOY_BUTTON_TOUCHPAD)
-	# A visão do drone (Etapa 1): Create / M, e o touchpad. O caderno do Fagulha não existe aqui.
+	_botao("agir", JOY_BUTTON_Y)
+	# O menu do drone (conserto e melhorias): Create / M, e também o clique no touchpad. No PC, com o Steam Input
+	# ligado, a Steam troca o DualSense por um controle de Xbox sem touchpad; por isso o Create, que lá vira Select.
 	_tecla("drone", [KEY_M])
 	_botao("drone", JOY_BUTTON_BACK)
 	_botao("drone", JOY_BUTTON_TOUCHPAD)
-	# A sonda (relatório §155): as ordens nas setas; no teclado, as teclas que as setas já tinham no robô (Z ↑, B ←,
-	# Q ↓ e o T da antiga seta → do escâner). Só a `ModoSonda` lê.
+	# A sonda (relatório §155): as ordens nas setas; no teclado, Z ↑, B ←, Q ↓ e T →. Só a `ModoSonda` lê.
 	_tecla("sonda_apoio", [KEY_Z])
 	_botao("sonda_apoio", JOY_BUTTON_DPAD_UP)
 	_tecla("sonda_pulso", [KEY_B])
@@ -122,7 +71,7 @@ static func configurar() -> void:
 	_botao("sonda_mina", JOY_BUTTON_DPAD_DOWN)
 	_tecla("sonda_aranha", [KEY_T])
 	_botao("sonda_aranha", JOY_BUTTON_DPAD_RIGHT)
-	# Pausa e medidor de desempenho. No controle, o medidor é L1 e R1 juntos por 2 s (`acorde`, o Hud conta).
+	# Pausa e medidor de desempenho (o fps no canto, F3).
 	_tecla("menu", [KEY_ESCAPE, KEY_TAB])
 	_botao("menu", JOY_BUTTON_START)
 	_tecla("medidor", [KEY_F3])

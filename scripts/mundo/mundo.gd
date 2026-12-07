@@ -211,7 +211,7 @@ static func teto_serra(a: float) -> float:
 	return minf(SERRA_MAX, (LADO * 0.5 - SERRA_BORDA) / pow(c * c * c * c + s * s * s * s, 0.25))
 
 
-## Até onde o robô vai: o sinal do módulo não passa da serra.
+## Até onde a sonda vai: o sinal do módulo não passa da serra.
 func limite(x: float, z: float) -> float:
 	return raio_serra(x, z) + 6.0
 
