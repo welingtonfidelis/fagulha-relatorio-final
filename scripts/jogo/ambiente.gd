@@ -3,13 +3,13 @@ extends Node
 ## O som de cada planeta (doc §115, a I1): um laço contínuo pelo bioma (o vento seco do deserto, a chuva e a água
 ## do alagado, o vento fino do gelo, a floresta viva), mais forte longe da base, e sons soltos que tocam de uns
 ## lugares ao acaso do mapa (pedras rolando, um uivo, bolhas, gotas, o gelo rachando e rangendo, um bicho chamando,
-## um galho). Antes da horda o ambiente se cala: o silêncio vira aviso. Os WAV saem de tools/sons_bloco_i.py.
+## um galho). Na horda o ambiente se cala. Os WAV saem de tools/sons_bloco_i.py.
 
 const PERTO_DB := -24.0  # na base (as máquinas e as torres cobrem o vento)
 const LONGE_DB := -12.0  # a `LONGE` m da base ou mais
 const LONGE := 160.0
-const CALADO_DB := -50.0  # no aviso e na horda
-const CALAR := 5.0  # segundos para calar quando o aviso começa
+const CALADO_DB := -50.0  # na horda
+const CALAR := 5.0  # segundos para calar quando a horda começa
 const VOLTAR := 14.0  # segundos para voltar depois da horda (e no começo da partida)
 const LUGARES := 5  # de onde os sons soltos tocam
 const LUGAR_DIST := Vector2(60.0, 420.0)  # m da base
@@ -30,7 +30,7 @@ var centro := Vector3.ZERO  # o meio da base
 var bioma := "deserto"
 var lugares: Array[Vector3] = []
 var soltos_tocados := 0  # testes
-var calado := false  # testes: calado pela horda (ou pelo aviso)
+var calado := false  # testes: calado pela horda
 var db := CALADO_DB  # o volume de agora do laço
 var _laco: AudioStreamPlayer
 var _solto_t := 4.0
@@ -68,9 +68,9 @@ func _onde() -> Vector3:
 	return centro
 
 
-## O volume que o laço busca: calado no aviso e na horda; fora disso, mais forte longe da base.
+## O volume que o laço busca: calado na horda; fora dela, mais forte longe da base.
 func alvo_db() -> float:
-	if partida and (partida.fase == Partida.Fase.AVISO or partida.fase == Partida.Fase.HORDA):
+	if partida and partida.fase == Partida.Fase.HORDA:
 		return CALADO_DB
 	var p := _onde()
 	var k := clampf(Vector2(p.x - centro.x, p.z - centro.z).length() / LONGE, 0.0, 1.0)

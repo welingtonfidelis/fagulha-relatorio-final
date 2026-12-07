@@ -5,24 +5,18 @@ extends Node3D
 ## - a toca: um buraco fundo no chão, com a cratera de terra revirada e espinhos de quitina por cima da boca;
 ## - a colmeia: um monte torto de carne e resina, com três bocas no pé e respiros acesos no alto;
 ## - a planta gigante: um tronco torcido de 20 m com sacos de ovos na copa e tocas entre as raízes.
-## Na sirene, o ninho de onde a horda vai sair acorda (as bocas acendem e soltam esporos); na horda, os insetos saem
-## das bocas aos poucos (`Enxame.soltar_ninho`). O robô pode destruir um ninho: mexido, ele solta guardas que caçam
-## longe e rondam a boca; caído, rende biomassa e dados, e a horda vem dos outros até ele crescer de novo, umas
-## hordas depois.
+## A sonda pode destruir um ninho: mexido, ele acorda (as bocas acendem e soltam esporos) e solta guardas que caçam
+## longe e rondam a boca; caído, rende biomassa. O ciclo antigo (a sirene, a horda saindo de um ninho e o ninho
+## caído crescendo de novo) saiu na limpeza do relatório §162.
 
 signal caiu(k: int)
-signal voltou(k: int)
 
 const VIDA := 180.0
-const VOLTA := 3  # hordas até um ninho caído crescer de novo
 const GUARDAS := 5  # os guardas que saem quando mexem no ninho (e outra leva na metade da vida)
-const GUARDAS_CICLO := 1  # mais por horda já vencida
-const GUARDAS_MAX := 14
 const GUARDA_RITMO := 3.0  # por segundo
 const EXPLOSAO := 3.0  # o que estoura (granada, míssil, morteiro, canhão, a pancada no chão) fere o ninho 3× (doc §37)
 const GOLPE_MAX := 0.5  # um golpe só tira até metade da vida: o canhão do cerco não derruba um ninho inteiro (doc §66)
 const BIOMASSA := 25
-const DADOS := 12
 const COR_BRILHO := Color(1.0, 0.38, 0.12)
 ## O raio de acerto em volta do meio (os tiros na cratera contam) e a altura de cada tipo.
 const RAIO := {"toca": 8.0, "colmeia": 6.5, "planta": 4.0}
@@ -32,7 +26,7 @@ var mundo: Mundo
 var sim: Object
 var partida: Partida
 var base: Base
-## Um por ninho: {k, tipo, pos (o chão no meio), bocas: Array[Vector3], vida, morto, volta, guardas (levas soltas),
+## Um por ninho: {k, tipo, pos (o chão no meio), bocas: Array[Vector3], vida, morto, guardas (levas soltas),
 ## acorda (0..1, o alvo), brilho (o de agora), mat, mat_folha, visual, corpo, luzes, esporos, alvo}
 var lista: Array[Dictionary] = []
 var _ruido: FastNoiseLite
@@ -72,7 +66,7 @@ func _montar_ninho(k: int, d: Dictionary) -> void:
 	for b: Vector2 in d["bocas"]:
 		bocas.append(Vector3(b.x, mundo.altura(b.x, b.y), b.y))
 	var n := {"k": k, "tipo": String(d["tipo"]), "pos": raiz.position, "ang": float(d["ang"]), "bocas": bocas,
-		"vida": VIDA, "morto": false, "volta": -1, "guardas": 0, "acorda": 0.0, "brilho": 0.1, "acorda_t": 0.0,
+		"vida": VIDA, "morto": false, "guardas": 0, "acorda": 0.0, "brilho": 0.1, "acorda_t": 0.0,
 		"raiz": raiz, "visual": visual, "luzes": [], "dano_t": 0.0}
 	n["mat"] = _material(_shader)
 	n["mat_folha"] = _material(_shader_folha)
@@ -151,21 +145,13 @@ func morto(k: int) -> bool:
 	return lista[k]["morto"]
 
 
-## O ninho acorda: `forca` 0,6 na sirene, 1 soltando a horda (por `segundos`; depois volta a meio acordado até a
-## horda acabar).
+## O ninho acorda: `forca` 1 soltando os guardas (por `segundos`; depois volta a meio acordado até a horda acabar).
 func acordar(k: int, forca: float, segundos := 0.0) -> void:
 	if k < 0 or k >= lista.size():
 		return
 	var n: Dictionary = lista[k]
 	n["acorda"] = maxf(float(n["acorda"]), forca) if segundos <= 0.0 else forca
 	n["acorda_t"] = segundos
-
-
-## Todos dormem de novo (o começo da calma).
-func dormir() -> void:
-	for n in lista:
-		n["acorda"] = 0.0
-		n["acorda_t"] = 0.0
 
 
 # ---------------------------------------------------------------- o dano
@@ -202,19 +188,11 @@ func _soltar_guardas(k: int) -> void:
 	if sim == null:
 		return
 	var n: Dictionary = lista[k]
-	var ciclo := partida.ciclo if partida else 0
-	var total := mini(GUARDAS + GUARDAS_CICLO * ciclo, GUARDAS_MAX)
-	var rast := int(total * 0.3) if ciclo >= 1 else 0
-	var ferrao := int(total * 0.15) if ciclo >= 2 else 0
-	var corredor := total - rast - ferrao
 	var bs: Array[Vector3] = n["bocas"]
-	var partes := [[0, corredor], [5, rast], [6, ferrao]]
-	for q: Array in partes:
-		var quantos: int = q[1]
-		for b in bs.size():
-			var aqui := quantos / bs.size() + (1 if b < quantos % bs.size() else 0)
-			if aqui > 0:
-				sim.soltar_guarda(aqui, bs[b], raio_boca(k), int(q[0]), k, GUARDA_RITMO / bs.size())
+	for b in bs.size():  # os corredores (espécie 0)
+		var aqui := GUARDAS / bs.size() + (1 if b < GUARDAS % bs.size() else 0)
+		if aqui > 0:
+			sim.soltar_guarda(aqui, bs[b], raio_boca(k), 0, k, GUARDA_RITMO / bs.size())
 	acordar(k, 1.0, 6.0)
 
 
@@ -222,7 +200,6 @@ func _cair(k: int) -> void:
 	var n: Dictionary = lista[k]
 	n["morto"] = true
 	n["vida"] = 0.0
-	n["volta"] = (partida.ciclo if partida else 0) + VOLTA
 	n["acorda"] = 0.0
 	(n["alvo"] as Alvo).desligada = true
 	var p: Vector3 = n["pos"]
@@ -231,42 +208,7 @@ func _cair(k: int) -> void:
 	_queimar(n, true)
 	if partida:
 		partida.biomassa += BIOMASSA
-		partida.ganhar_dados(DADOS, "o ninho do %s caiu" % partida.nome_lado(atan2(p.z - partida.centro.z, p.x - partida.centro.x)))
 	caiu.emit(k)
-
-
-## Começo da calma: os ninhos caídos há `VOLTA` hordas crescem de novo.
-func crescer() -> void:
-	if partida == null:
-		return
-	for n in lista:
-		if n["morto"] and partida.ciclo >= int(n["volta"]):
-			_reviver(n)
-			voltou.emit(int(n["k"]))
-
-
-## Sem ninho vivo nenhum, o que caiu primeiro volta já (a horda tem de sair de algum lugar).
-func garantir_um() -> int:
-	if not vivos().is_empty():
-		return -1
-	var melhor: Dictionary = {}
-	for n in lista:
-		if melhor.is_empty() or int(n["volta"]) < int(melhor["volta"]):
-			melhor = n
-	if melhor.is_empty():
-		return -1
-	_reviver(melhor)
-	voltou.emit(int(melhor["k"]))
-	return int(melhor["k"])
-
-
-func _reviver(n: Dictionary) -> void:
-	n["morto"] = false
-	n["vida"] = VIDA
-	n["volta"] = -1
-	n["guardas"] = 0
-	(n["alvo"] as Alvo).desligada = false
-	_queimar(n, false)
 
 
 ## O desenho do ninho caído (queimado, afundado) ou vivo de novo.
@@ -312,28 +254,6 @@ func _process(delta: float) -> void:
 			l.light_energy = b * 2.4 * pulso
 			l.visible = b > 0.05
 		(n["esporos"] as GPUParticles3D).emitting = b > 0.45
-
-
-# ---------------------------------------------------------------- o retrato (a volta da derrota e o save)
-
-func retrato() -> Array:
-	var r := []
-	for n in lista:
-		r.append({"vida": n["vida"], "morto": n["morto"], "volta": n["volta"], "guardas": n["guardas"]})
-	return r
-
-
-func restaurar(r: Array) -> void:
-	for k in mini(r.size(), lista.size()):
-		var n: Dictionary = lista[k]
-		var d: Dictionary = r[k]
-		n["vida"] = float(d.get("vida", VIDA))
-		n["morto"] = bool(d.get("morto", false))
-		n["volta"] = int(d.get("volta", -1))
-		n["guardas"] = int(d.get("guardas", 0))
-		n["acorda"] = 0.0
-		(n["alvo"] as Alvo).desligada = n["morto"]
-		_queimar(n, n["morto"], true)
 
 
 # ---------------------------------------------------------------- o desenho

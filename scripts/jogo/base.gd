@@ -50,7 +50,6 @@ var conserto_gasto := 0  # o metal desta rodada de consertos
 var conserto_feito := 0.0  # testes: a vida devolvida pelo drone
 var _conserto_resto := 0.0
 var _obra_interrompeu := false
-var recolher_na_sirene := true  # os coletores voltam na sirene (ou só quando a horda sai)
 var fila_coletores := 0
 var coletores_feitos := 0
 var metal_entregue := 0  # testes
@@ -60,9 +59,6 @@ var fissuras: Array[Dictionary] = []
 var energia_prod := 0
 var energia_cons := 0
 var fator_rede := 1.0
-## A missão da defesa do posto (relatório §147): o posto já vem montado (`por_pronto`), sem jazidas, fissuras nem
-## coletores, e a energia sobra para todos os prédios.
-var ruido := 0.0
 var tanque_bio := 0.0  # carcaças trazidas, esperando o digestor
 var campos: Array[Dictionary] = []  # onde há carcaças juntas: {pos, n}
 
@@ -117,7 +113,6 @@ func meio(c0: Vector2i, tam: Vector2i) -> Vector3:
 func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	sim = sim_
 	partida = partida_
-	partida.base = self
 	funcao_altura = altura_
 	_astar.region = Rect2i(0, 0, N, N)
 	_astar.cell_size = Vector2(1, 1)
@@ -207,16 +202,9 @@ func coletores_fora() -> Array[Coletor]:
 	return r
 
 
-## Os coletores podem sair agora? Na calma, sim; no aviso, só sem o recolher; na horda, não.
+## Os coletores podem sair agora? Na calma, sim; na horda e no fim, não.
 func pode_sair() -> bool:
-	if partida == null:
-		return true
-	match partida.fase:
-		Partida.Fase.CALMA:
-			return true
-		Partida.Fase.AVISO:
-			return not recolher_na_sirene
-	return false
+	return partida == null or partida.fase == Partida.Fase.CALMA
 
 
 ## A porta do módulo, para o sul: de onde sai o robô.
@@ -613,12 +601,6 @@ func nos_rede() -> Array:
 
 ## Pode pôr um `tipo` com o canto em `c0` e o tamanho `tam`? Devolve "" ou o motivo.
 func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
-	var d_tipo: Dictionary = Num.PREDIOS[tipo]
-	if d_tipo.has("projeto") and partida and not partida.pesquisa.aberto(String(d_tipo["projeto"])):
-		var pr: Dictionary = Num.PROJETOS[d_tipo["projeto"]]
-		if pr.has("marco"):
-			return "chega com o marco %d (na antena)" % int(pr["marco"])  # doc §76
-		return "pede a pesquisa: " + String(pr["titulo"]).to_lower()
 	var jz := {}
 	if tipo == "geotermico":
 		var fs := {}
@@ -787,7 +769,6 @@ func consertar_tudo() -> int:
 	for p: Predio in lista:
 		var g := p.consertar_com(partida.metal)
 		partida.metal -= g
-		partida.gasto["metal"] += g
 		gasto += g
 	return gasto
 
@@ -921,8 +902,7 @@ func _ao_cair(p: Predio) -> void:
 			noticia.emit("%s destruído" % p.nome().to_lower(), _direcao(p.centro()))
 
 
-## A rede: liga os nós a partir do módulo, mede o que rende e o que gasta, dá a cada prédio o fator dele e
-## passa o barulho e a antena para a partida.
+## A rede: liga os nós a partir do módulo, mede o que rende e o que gasta e dá a cada prédio o fator dele.
 func _rede() -> void:
 	_rede_suja = false
 	_rede_t = 0.25
@@ -930,20 +910,12 @@ func _rede() -> void:
 	_nos_plano = _ligar(false)
 	var prod := 0
 	var cons := 0
-	var r := 0.0
-	var r_centro := Vector3.ZERO
 	for p in predios:
 		if not is_instance_valid(p) or p.caido:
 			continue
 		var d: Dictionary = Num.PREDIOS[p.tipo]
 		p.na_rede = Num.SEM_REDE.has(p.tipo) or _cobre(_nos_vivos, p.centro())
-		if not p.pronto:
-			continue
-		var ru := float(d.get("ruido", 0))
-		if ru > 0.0:
-			r += ru
-			r_centro += p.centro() * ru
-		if not p.na_rede:
+		if not p.pronto or not p.na_rede:
 			continue
 		var e := RegraPlaneta.energia(p.tipo, int(d.get("energia", 0)))
 		if e > 0:
@@ -957,24 +929,11 @@ func _rede() -> void:
 		f = 0.0
 	fator_rede = f
 	_ligar_cabos()
-	var antena := 0.0
 	for p in predios:
 		if not is_instance_valid(p) or p.caido:
 			continue
 		var e := int(Num.PREDIOS[p.tipo].get("energia", 0))
 		p.fator = 0.0 if not p.na_rede else (f if e < 0 else 1.0)
-		if p.tipo == "antena" and p.pronto:
-			antena = maxf(antena, p.fator)
-	# floresta (doc §125): o cheiro das carcaças no chão perto da base conta como barulho, do módulo
-	var cheiro := RegraPlaneta.cheiro(sim, modulo.centro())
-	if cheiro > 0.0:
-		r += cheiro
-		r_centro += modulo.centro() * cheiro
-	ruido = r
-	if partida:
-		partida.ruido = r
-		partida.ruido_centro = r_centro / r if r > 0.0 else modulo.centro()
-		partida.antena_fator = antena
 
 
 func _ligar(so_prontos: bool) -> Array:

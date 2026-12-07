@@ -4,18 +4,15 @@ extends Node
 ## mordidas. E os atalhos dos acertos (estáticos, para quem atira chamar): a bala na carne e o inseto que morre.
 ## Os WAV são sintetizados por tools/sons_etapa4.py e tools/sons_bloco_i.py.
 ##
-## A música em camadas (doc §118, a I4), todas a 120 bpm: a calma e a percussão do aviso tocam juntas (64 s, um
-## AudioStreamSynchronized); a percussão entra quando a sirene toca e cresce até a horda. Na horda, a música dela e
-## a camada que sobe com os insetos perto (32 s, outro AudioStreamSynchronized), que entra no compasso da calma.
-## Quando a horda acaba, um acorde de alívio, e a calma volta do começo, devagar.
+## A música em camadas (doc §118, a I4), todas a 120 bpm: a calma (64 s); na horda, a música dela e a camada que sobe
+## com os insetos perto (32 s, um AudioStreamSynchronized), que entra no compasso da calma. Quando a horda acaba, um
+## acorde de alívio, e a calma volta do começo, devagar. A percussão do aviso (a sirene do ciclo antigo) saiu na
+## limpeza do relatório §162.
 
 const MUSICA_DB := -5.0  # a música por baixo dos tiros, da sirene e das transmissões; a -11 sumia junto do motor (doc §53)
 const TROCA := 4.0  # segundos para a calma dar lugar à horda
 const VOLTA := 10.0  # segundos para a calma voltar depois da horda, por baixo do alívio
 const COMPASSO := 2.0  # 4 tempos a 120 bpm: a horda entra na mesma fase do compasso da calma
-const AVISO_DE := 0.3  # a percussão do aviso começa a 30% (-10 dB) e chega inteira no fim do aviso
-const AVISO_ENTRA := 4.0  # segundos para a percussão chegar ao nível dela (e sair)
-const AVISO_CALMA := 0.35  # quanto a calma baixa com a percussão inteira
 const CAMADA_RAIO := 60.0  # m em volta de quem ouve em que os insetos contam para a camada da horda
 const CAMADA_CHEIA := 70  # insetos nesse raio para a camada soar inteira
 const CAMADA_DB := 1.0
@@ -29,16 +26,13 @@ const MATRIZ_OUVE := 90.0
 var partida: Partida
 var enxame: EnxameNo
 
-var _calma: AudioStreamPlayer  # a calma e a percussão do aviso
+var _calma: AudioStreamPlayer
 var _horda: AudioStreamPlayer  # a horda e a camada dos insetos perto
-var _calma_sync: AudioStreamSynchronized
 var _horda_sync: AudioStreamSynchronized
 var _mistura := 0.0  # 0 calma, 1 horda
 var _na_horda := false
-## Os níveis das camadas (0 a 1), e o máximo de cada um, para os testes.
-var aviso_nivel := 0.0
+## O nível da camada da horda (0 a 1), e o máximo dele, para os testes.
 var camada_nivel := 0.0
-var aviso_max := 0.0
 var camada_max := 0.0
 var alivios := 0  # quantas vezes o acorde de alívio tocou
 var perto_musica := 0  # os insetos a até CAMADA_RAIO de quem ouve, na última olhada
@@ -64,9 +58,8 @@ static var _ultimo := {}  # grupo -> Time.get_ticks_msec() do último toque
 func montar(p: Partida, e: EnxameNo) -> void:
 	partida = p
 	enxame = e
-	_calma_sync = _camadas(["musica_calma", "musica_aviso"])
 	_horda_sync = _camadas(["musica_horda", "musica_horda_mais"])
-	_calma = _musica("Calma", _calma_sync)
+	_calma = _musica("Calma", Som.laco_stream("musica_calma"))
 	_horda = _musica("Horda", _horda_sync)
 	_calma.volume_db = MUSICA_DB
 	_calma.play()
@@ -155,8 +148,7 @@ func _passos_matriz(delta: float) -> void:
 			break
 
 
-## Na calma (e no fim) a calma; no aviso, a percussão cresce por cima dela; na horda, a música da horda, com a
-## camada pelos insetos perto; quando a horda acaba, o alívio e a calma de volta (doc §118).
+## Na calma (e no fim) a calma; na horda, a música da horda, com a camada pelos insetos perto; quando a horda acaba, o alívio e a calma de volta (doc §118).
 func _tocar_musica(delta: float) -> void:
 	var horda := partida.fase == Partida.Fase.HORDA
 	if horda and not _na_horda:
@@ -179,17 +171,8 @@ func _tocar_musica(delta: float) -> void:
 		_calma.stop()
 	if _mistura <= 0.0 and _horda.playing:
 		_horda.stop()
-	# a percussão do aviso: entra com a sirene e cresce até a horda
-	var alvo := 0.0
-	if partida.fase == Partida.Fase.AVISO:
-		var feito := 1.0 - partida.tempo / maxf(partida.aviso_total(), 0.01)
-		alvo = lerpf(AVISO_DE, 1.0, clampf(feito, 0.0, 1.0))
-	aviso_nivel = move_toward(aviso_nivel, alvo, delta / AVISO_ENTRA)
-	aviso_max = maxf(aviso_max, aviso_nivel)
-	_calma_sync.set_sync_stream_volume(0, linear_to_db(1.0 - AVISO_CALMA * aviso_nivel))
-	_calma_sync.set_sync_stream_volume(1, _db(aviso_nivel))
 	# a camada da horda: sobe com os insetos perto de quem ouve
-	alvo = 0.0
+	var alvo := 0.0
 	if horda:
 		alvo = clampf(log(1.0 + float(perto_musica)) / log(1.0 + float(CAMADA_CHEIA)), 0.0, 1.0)
 	camada_nivel = move_toward(camada_nivel, alvo, delta / CAMADA_MUDA)

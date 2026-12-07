@@ -95,7 +95,6 @@ var _holo: StandardMaterial3D
 var _caido_t := 0.0
 var _t := 0.0
 var _prato: Node3D  # a antena
-var _feixe: MeshInstance3D  # a antena transmitindo
 var _lampada: StandardMaterial3D  # o poste
 var _janela: StandardMaterial3D  # o digestor
 var _boca_forja: StandardMaterial3D
@@ -285,10 +284,6 @@ func _process(delta: float) -> void:
 			_janela.emission_energy_multiplier = (0.3 + 1.4 * cheio) * (0.4 + 0.6 * fator)
 		"antena":
 			_prato.rotation.y += delta * 0.35 * fator
-			var vai := fator > 0.0 and base.partida and base.partida.pesquisa.transmitindo != ""
-			_feixe.visible = vai
-			if vai:
-				(_feixe.material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.15 * sin(_t * 9.0)
 		"poste":
 			var cor := Color(0.4, 0.9, 1.0) if na_rede else Color(1.0, 0.25, 0.15)
 			_lampada.emission = cor
@@ -659,7 +654,7 @@ func piso(x: float, z: float) -> float:
 ## Junta as peças paradas (doc §32): as do corpo numa malha por material, e dentro de cada parte que mexe (a
 ## cabeça da torre, a folha do portão, a broca, o prato da antena...) as que mexem junto com ela.
 func _juntar_pecas() -> void:
-	var mexem: Array = [_cabeca, _boca, _porta, _broca, _minerio, _cabecote, _prato, _feixe, _porta_garagem, _porta_fabrica, _ergue, _radar, _onda_sensor]
+	var mexem: Array = [_cabeca, _boca, _porta, _broca, _minerio, _cabecote, _prato, _porta_garagem, _porta_fabrica, _ergue, _radar, _onda_sensor]
 	mexem.append_array(_canos)
 	mexem = mexem.filter(func(n: Node) -> bool: return n != null)
 	Acabamento.juntar(_visual, mexem)
@@ -1764,26 +1759,6 @@ func _antena() -> void:
 	bola.radius = 0.1
 	bola.height = 0.2
 	_peca(bola, topo, Vector3(0, 8.4, 0))
-	_feixe = MeshInstance3D.new()
-	var fm := CylinderMesh.new()
-	fm.top_radius = 0.6
-	fm.bottom_radius = 0.15
-	fm.height = 120.0
-	fm.radial_segments = 10
-	_feixe.mesh = fm
-	var mf := StandardMaterial3D.new()
-	mf.albedo_color = Color(0.45, 0.9, 1.0, 0.3)
-	mf.emission_enabled = true
-	mf.emission = Color(0.4, 0.85, 1.0)
-	mf.emission_energy_multiplier = 1.5
-	mf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mf.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mf.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_feixe.material_override = mf
-	_feixe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_feixe.position = Vector3(0, 8.4 + 60.0, 0)
-	_feixe.visible = false
-	_visual.add_child(_feixe)
 	var casca := ConvexPolygonShape3D.new()  # a treliça, sólida por fora
 	var pts := PackedVector3Array()
 	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:

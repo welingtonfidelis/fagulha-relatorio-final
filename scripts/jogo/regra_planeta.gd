@@ -119,10 +119,6 @@ func _process(delta: float) -> void:
 	var p := jogo.partida
 	var r := qual()
 	if r == "deserto" and p:
-		if p.fase == Partida.Fase.AVISO and _ciclo_visto != p.ciclo:
-			_ciclo_visto = p.ciclo
-			if tem_tempestade(p.ciclo, Mundo.atual.semente if Mundo.atual else 7):
-				comecar_tempestade()
 		_tempestade_t = maxf(0.0, _tempestade_t - delta)
 	else:
 		_tempestade_t = 0.0

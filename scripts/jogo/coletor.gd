@@ -2,7 +2,7 @@ class_name Coletor
 extends Node3D
 ## O coletor (doc §9.1): um robozinho de carga que anda sozinho entre o módulo e os extratores. Sai pela porta
 ## do módulo, vai pelo caminho da grade (passa pelos portões, não pelo muro), carrega e volta com o metal.
-## Na sirene, larga o trabalho e volta. Fora do muro ele é presa do enxame (`EnxameNo.presas`): os insetos
+## Na horda, não sai do módulo (`Base.pode_sair`). Fora do muro ele é presa do enxame (`EnxameNo.presas`): os insetos
 ## vêm nele e mordem, e ele não corre mais que um corredor. A aposta do Outpost 7 (a rolagem de pânico) virou
 ## perseguição de verdade aqui.
 ## Na Etapa 2, com um digestor pronto e lugar no tanque, o coletor também sai para os montes de carcaça que a
@@ -111,26 +111,6 @@ func fora() -> bool:
 ## Com a caçamba virada em cima da tremonha (a luz dela acende).
 func despejando() -> bool:
 	return estado == Estado.DESCARREGANDO and _fase == 3
-
-
-## Na sirene (ou na horda, sem o recolher): volta para o módulo com o que tiver.
-func recolher() -> void:
-	match estado:
-		Estado.INDO, Estado.CARREGANDO:
-			_soltar_reserva()
-			_voltar()
-		Estado.SAINDO:
-			_soltar_reserva()
-			campo = Vector3.INF
-			if not visible:
-				_guardar()  # ainda atrás da porta: nem sai
-			else:
-				estado = Estado.ENTRANDO  # na porta: dá ré e entra de novo
-				destino = _casa()
-				_fase = 2
-				_caminho = PackedVector3Array([base.garagem_dentro(destino)])
-				_passo = 0
-				_re = true
 
 
 func levar_mordida(dano: float) -> void:

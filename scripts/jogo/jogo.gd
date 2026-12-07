@@ -22,20 +22,10 @@ var paisagem: Paisagem
 var pausa: Pausa
 var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
 var ambiente: Ambiente  # o som do planeta, que se cala antes da horda (doc §115)
-## O modo de teste com tudo liberado (pedido dele, 2026-12-07: "coloca todas as construções, veículos e tropa liberado
-## pra eu testar"):
-## - todos os projetos da pesquisa contam como abertos: os prédios (com os que os marcos trazem), as armas da Forja,
-##   as linhas do cilindro e a tropa (o Comando sobe o teto para 16);
-## - as máquinas saem da fila: o leve, o andador, o cerco e o caça ficam à venda desde o começo, na carta Máquina;
-## - o metal e a biomassa nunca ficam abaixo de `TESTE_METAL` e `TESTE_BIO`.
-## Nada disso entra no save: é só o `Pesquisa.aberto`, a fila e o piso dos recursos olhando a chave. Liga com o
-## arquivo `TUDO_LIBERADO` (o PC, aberto pela Steam) ou com `--tudo-liberado`; nunca nas baterias, nas fotos e nas
-## provas. Na sonda, a mesma chave liga `ModoSonda.teste`: a experiência nunca fica abaixo de `ModoSonda.TESTE_XP`
-## (relatório §156, pedido dele para jogar as armas no Mac).
+## O modo de teste (relatório §156, pedido dele para jogar as armas no Mac): o arquivo `TUDO_LIBERADO` (o PC, aberto
+## pela Steam) ou `--tudo-liberado` liga `ModoSonda.teste`, e a experiência nunca fica abaixo de
+## `ModoSonda.TESTE_XP`. Nunca no bot das fotos.
 const TUDO_LIBERADO := "user://tudo_liberado"
-const TESTE_METAL := 1500
-const TESTE_BIO := 300
-static var tudo_liberado := false
 var _espera_ok := true
 var sonda_no: ModoSonda
 ## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
@@ -96,9 +86,7 @@ func _ready() -> void:
 	partida = Partida.new()
 	partida.name = "Partida"
 	partida.sim = enxame.sim if enxame else null
-	partida.rapido = "--rapido" in args
 	add_child(partida)
-	partida.sonda = true
 	base = Base.new()
 	base.name = "Base"
 	add_child(base)
@@ -116,7 +104,6 @@ func _ready() -> void:
 	ninhos.name = "Ninhos"
 	add_child(ninhos)
 	ninhos.montar(TerrenoTeste.mundo(), enxame.sim if enxame else null, partida, base)
-	partida.ninhos = ninhos
 	_marcar("ninhos")
 	escaner = Escaner.new()
 	escaner.name = "Escaner"
@@ -158,9 +145,6 @@ func _ready() -> void:
 			hud.avisar("TÚNEL ABERTO", "o escavador saiu %s" % _perto_de(saida)))
 		enxame.estourou.connect(_ao_estourar)
 	ninhos.caiu.connect(_ao_cair_ninho)
-	ninhos.voltou.connect(func(k: int) -> void:
-		hud_jogo.noticia("um ninho cresceu de novo", "ao %s da base" % partida.nome_lado(partida.angulo_ninho(k))))
-	partida.comecar_calma()
 	paisagem = Paisagem.new()
 	paisagem.name = "Paisagem"
 	add_child(paisagem)

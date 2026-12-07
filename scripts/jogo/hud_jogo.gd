@@ -210,11 +210,11 @@ static func botoes_andar(p: Pilotagem) -> String:
 
 ## A bússola no alto, como a do Fagulha: 120° de horizonte em volta da câmera (norte = -Z, leste = +X). Na faixa:
 ## - a casa: o módulo, sempre (some com o robô ao lado dele);
-## - as hordas: na sirene, o lado de onde a horda vem, piscando; depois, cada bando de insetos em volta do robô,
-##   com quantos são;
+## - as hordas: cada bando de insetos em volta da sonda, com quantos são, e os últimos de uma horda;
 ## - os lugares de pesquisa ainda não lidos a até 200 m (com os sensores 2, todos), o mais perto com a distância;
 ## - os coletores sendo mordidos;
-## - os ninhos vivos a até 450 m (doc §37); o da sirene pisca.
+## - os ninhos vivos a até 450 m (doc §37);
+## - o corpo da sonda que virou sucata.
 ## O que está fora dos 120° vira uma setinha na ponta do lado em que está.
 func _bussola(partida: Partida) -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -300,14 +300,10 @@ func _bussola(partida: Partida) -> void:
 			var p := ns.pos(k)
 			if Vector2(p.x - eu.x, p.z - eu.z).length() > NINHOS_PERTO:
 				continue
-			var ativo := k == partida.ninho and (partida.fase == Partida.Fase.AVISO or partida.fase == Partida.Fase.HORDA)
-			var cor_n := Color(VERMELHO, 0.6 + 0.4 * sin(_t * TAU * 1.5)) if ativo else NINHO
 			var off := _rumo_de(p, eu, rumo)
 			if absf(off) > BUSSOLA_MEIA:
-				if ativo:
-					_seta_da_ponta(cx, ym, signf(off), cor_n)
 				continue
-			_icone_ninho(Vector2(cx + off * escala, ym + 1.0), cor_n)
+			_icone_ninho(Vector2(cx + off * escala, ym + 1.0), NINHO)
 	# o corpo da sonda que virou sucata, enquanto o drone volta à base (doc §66)
 	for mq: Pilotagem in j.maquinas():
 		if not mq.destruido:
