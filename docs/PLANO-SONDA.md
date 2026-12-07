@@ -134,7 +134,10 @@ para o fim (P6). Pedido que fira a regra: eu pergunto antes de fazer.
 - O corpo não se conserta sozinho: o jogador pede, e dois drones de manutenção vêm da base e soldam com a sonda
   parada. Dá para seguir sem consertar. O drone escaneador segue se consertando guardado no corpo.
 
-### P2. As armas e as melhorias
+### P2. As armas e as melhorias (aprovada jogando no Mac, 2026-12-07)
+
+- **O retorno dele:** "ficaram boas as armas e equipamentos, o desing está bem feio ainda, mas depois melhoramos".
+  A força e os controles ficam como estão; a cara das peças vai para a P6.
 
 - Feito (relatório §151): os drones de manutenção trazem e instalam as melhorias, uma a uma, com a sonda parada.
   A luta interrompe; o pedido fica e a base manda de novo na calma. Melhorias novas: pernas rápidas, marcha de
@@ -240,7 +243,6 @@ Os pontos para ele julgar:
 
 ## 7. Em aberto (decisões dele)
 
-- As armas da P2: ele joga e julga a força de cada uma, porque com todas a sonda segura o nível 2 sem levar dano.
 - O desenho do drone escaneador (P6, pela folha).
 - Os prédios de personalização da base, para depois.
 - Quantos planetas e quais.
