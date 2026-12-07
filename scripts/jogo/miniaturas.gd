@@ -83,22 +83,24 @@ func _vista(tipo: String) -> SubViewport:
 
 
 func _montar(pai: Node3D, tipo: String, de: Vector3) -> void:
-	if tipo.begins_with("tropa_"):  # um robô da tropa, em pé e mirando, virado um pouco para o lado da câmera
-		var r := TropaVisual.new(tipo.substr(6))
+	if tipo.begins_with("tropa_"):  # um robô da tropa, em pé e com a carga pronta, virado um pouco para o lado da câmera
+		var r := TropaPatas.new(tipo.substr(6))
 		r.process_mode = Node.PROCESS_MODE_DISABLED
+		r.sem_chao = true
 		pai.add_child(r)
 		r.rumo = atan2(-de.x, -de.z) - 0.4
 		r.mira_pitch = 0.05
-		r.mirando = true
-		for i in 24:  # as juntas chegam na pose (o _process está parado)
+		r.mirando = r.tipo in ["atirador", "chama"]  # os canhões do antiaéreo e os morteiros ficam para o alto
+		for i in 24:  # as juntas e a carga chegam na pose (o _process está parado)
 			r._process(0.1)
 		return
-	if tipo == "tropa":  # a carta Tropa (doc §41): o pesado, o atirador e o chama, lado a lado
+	if tipo == "tropa":  # a carta Tropa (doc §41, §135): o pesado, o atirador e o chama, lado a lado
 		for k in 3:
-			var t := TropaVisual.new(["atirador", "pesado", "chama"][k])
+			var t := TropaPatas.new(["atirador", "pesado", "chama"][k])
 			t.process_mode = Node.PROCESS_MODE_DISABLED
+			t.sem_chao = true
 			pai.add_child(t)
-			t.position = Vector3((k - 1) * 1.15, 0, -0.5 if k == 1 else 0.0)
+			t.position = Vector3((k - 1) * 1.75, 0, -0.7 if k == 1 else 0.0)
 			t.rotation.y = PI + 0.55  # de frente para a câmera da miniatura
 		return
 	if tipo.begins_with("maq_"):  # a carta Máquina (doc §71): a próxima máquina a comprar, parada

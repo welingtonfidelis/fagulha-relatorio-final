@@ -393,7 +393,11 @@ func _animar(d: Dictionary, delta: float) -> void:
 			rot.text = "TÚNEL  %d s" % ceili(f)
 		else:
 			rot.text = "TÚNEL ABERTO"
-	var ronco: AudioStreamPlayer3D = d.get("ronco_laco")
+	# o laço pode já ter saído da árvore (o estágio 4 da bateria às vezes o pega liberado): sem ele, só não ronca
+	var ronco_v: Variant = d.get("ronco_laco")
+	var ronco: AudioStreamPlayer3D = ronco_v if is_instance_valid(ronco_v) else null
+	if ronco == null and ronco_v != null:
+		d.erase("ronco_laco")
 	if bool(d["abriu"]):
 		if ronco and ronco.playing:
 			ronco.volume_db -= delta * 25.0

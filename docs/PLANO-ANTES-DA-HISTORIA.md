@@ -303,9 +303,13 @@ São quase todos números em `num.gd` e `arsenal.gd`. Cada um muda a sensação 
   - O robô e a tropa: o tranco do golpe, os joelhos cedendo, as faíscas e a luz dos olhos apagando.
   - **Feito para os insetos (relatório §112):** a carcaça cai de onde o bicho estava, com tombo, arremesso pela
     explosão ou queima (carvão com brasas), e se debate ao pousar. O robô e a tropa esperam a H9.
+  - **Feito para a tropa (relatório §135):** caído, o robô de quatro patas abre as patas, deita a barriga no chão,
+    tomba um pouco, a carga despenca, a chapa escurece e as lentes apagam. O robô do jogador espera o rascunho dele.
 - **H4. A tropa com as armas do robô.** Pedido §53.4. Média, M.
   - Ao mirar ou atirar, a mão entra no antebraço e a arma sai. O reparador faz igual com a ferramenta.
   - **Espera a H9** (relatório §112): a tropa vai mudar de modelo; animar a de hoje seria trabalho jogado fora.
+  - **Feito com a tropa nova (relatório §135):** na tropa de quatro patas a arma é a carga de cima, que sobe e desce
+    até a mira e volta ao descanso; o tiro sai da boca dela.
 - **H5. As posições da tropa pelo drone.** Pedido §53.4. Média, M.
   - Na visão do drone, escolher um ou vários soldados e marcar no chão onde cada um fica de guarda.
   - **Feito (relatório §114):** na carta Tropa, o clique num robô escolhe; com escolhidos, o clique no chão marca o
@@ -513,6 +517,12 @@ final, prioridade nas tarefas que voce pode fazer sem mim."
   - **A folha nova (relatório §134):** `tools/capturas/rascunho2d_tropa_patas.png`: U1 como no rascunho (cada um
     com o seu corpo, 10 a 12 juntas), U2 um chassi e cinco cargas (um esqueleto só), U3 compactos em bando (6 ou 7
     juntas, a mais barata). Espera a escolha dele.
+  - **Feito para a tropa (relatório §135):** ele escolheu o U2 ("depois segue a tropa u2"). `tools/tropa.py` (Blender)
+    faz os cinco no mesmo chassi de quatro patas, cada um com a sua carga, e o `TropaPatas` os põe no jogo: o trote
+    em diagonal com os pés no chão, a carga que mira (o tiro sai da boca de cada uma) e a queda com as patas abertas e
+    as lentes apagadas. De 14 a 15 malhas por soldado (eram de 53 a 60).
+  - **O robô espera o rascunho dele** (2026-12-06, relatório §135): "me da fotos do nosso robo hoje, vou fazer um
+    rascunho de uma versao mais adulta". As fotos foram (`--foto-robo`, `tools/capturas/robo_folha.png`).
 - **B6. Mais insetos, com medida.** Decisão dele. Alta, M.
   - Com o número da A2 e as carcaças da B1, subir os tetos e engrossar primeiro os pequenos (rastejador e saltador),
     que são baratos de desenhar. Medir de novo no PC a cada subida, com a meta de 60 fps e 30% de folga.

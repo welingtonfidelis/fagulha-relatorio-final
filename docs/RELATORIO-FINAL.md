@@ -155,6 +155,7 @@ pede resposta está na §24.
 132. A folha da G6: a tela de construção do drone em três caminhos
 133. Os sensores sem botão: o escâner da seta para a direita saiu
 134. As espécies pelo estudo de perto, a folha da tropa pelo rascunho dele e as fotos de todas as telas
+135. As fotos do robô de hoje e a tropa de quatro patas (o U2) no jogo
 
 ---
 
@@ -3685,7 +3686,10 @@ Jogando a build da §51 de novo, ele pediu:
   - Entra com a H9 ou logo depois, já que muda os modelos das máquinas.
 - **Os robôs aliados** (anotado junto, a pedido): "quando for reimaginar os robos aliados, tenho um rascunho de
   sugestões pra te enviar". A H9 espera o rascunho dele antes de seguir da folha da §130. Chegou na §134
-  (`docs/rascunhos/h9_robos_utilitarios_dele.jpg`): robôs utilitários de quatro patas, não humanoides.
+  (`docs/rascunhos/h9_robos_utilitarios_dele.jpg`): robôs utilitários de quatro patas, não humanoides. Ele escolheu
+  o U2 da folha da §134, feito na §135.
+- **O robô numa versão mais adulta** (anotado em 2026-12-06, a pedido, §135): "me da fotos do nosso robo hoje, vou
+  fazer um rascunho de uma versao mais adulta". As fotos foram (`--foto-robo`); o robô espera o rascunho dele.
 - **Os menus e o HUD novos** (anotado em 2026-12-06, a pedido, §134): "me envia depois fotos de todos os menus e
   hud, vou criar rascunho pra refaze-los tambem". As fotos saíram na §134 (`bash tools/fotos_telas.sh`); a G6 (a
   tela de construção, §132) e o resto das telas esperam o rascunho dele.
@@ -8360,3 +8364,97 @@ a folha de contato `tools/capturas/telas_folha.png` (`tools/folha_telas.py`):
 
 No Mac, depois de tudo: ETAPA2 OK, JOGO OK, INICIO OK, TROPA OK, ESTAGIO3 OK, ESTAGIO4 OK, POSTO OK, ANDADOR OK,
 CACA OK, ROBO OK e VEICULOS OK, sem erro de script.
+
+## 135. As fotos do robô de hoje e a tropa de quatro patas (o U2) no jogo (2026-12-06)
+
+O pedido dele depois da §134: "me da fotos do nosso robo hoje, vou fazer um rascunho de uma versao mais adulta. depois
+segue a tropa u2". Da folha da §134 ele escolheu o U2, "um chassi, cinco cargas".
+
+### 135.1 As fotos do robô
+
+O modo novo `--foto-robo` (`FotoRobo`) põe o robô de verdade (a `Armadura`, o modelo do vale com as peças das
+melhorias) num chão plano a 30 m do módulo e tira 12 fotos em `tools/capturas/robo/`: de frente, em 3/4, de lado,
+de costas e em 3/4 de costas; o rosto de perto; mirando com a pistola; no ar com o jato; com todas as peças de
+melhoria (radiador, bocais, asas, barbatanas, amortecedores, antena, farol, células, sensores e mira) de frente e de
+costas; a escala, ao lado de um robô da tropa e de um corredor; e na tela do jogo, pela câmera de sempre, com o HUD.
+A folha de contato é `tools/capturas/robo_folha.png` (`python3 tools/folha_telas.py robo`). Foram para ele junto com
+o pedido. O robô ele refaz pelo rascunho dele; até lá fica como está (a lista, §53.4).
+
+### 135.2 A tropa U2 no 3D
+
+**O modelo** (`tools/tropa.py`, no Blender, com as peças de `tools/pecas3d.py`, como as máquinas) sai em
+`assets/tropa/<tipo>.glb`, uma malha por junta, cada uma com a origem no próprio pivô. As medidas são as da folha:
+- **O chassi dos cinco:** o corpo octogonal branco de 0,72 por 0,36 por 0,92 m, a 0,7 m do chão, com os painéis
+  rebaixados; na cara, a placa cinza, o visor escuro e as duas lentes azuis acesas; atrás, a grade escura; as faixas
+  laranja dos lados, a barriga escura e, em cima, os dois trilhos do berço onde a fábrica prende a carga.
+- **As quatro patas:** o quadril escuro, a coxa branca subindo até o joelho alto (acima do corpo) com um pistão por
+  baixo, o joelho escuro com as tampas laranja, a canela descendo com uma cinta laranja e o pé redondo laranja com a
+  sola de borracha. O pé sai para o lado e um pouco para a frente (ou para trás).
+- **As cargas:** o atirador com o canhão comprido e a ótica em cima (1,11 m); o chama com os dois tanques deitados,
+  as cintas e o bocal embaixo do nariz, com a chama piloto (1,19 m); o antiaéreo com a torre baixa, os dois canhões
+  de três canos a 38° e o radar que gira atrás (1,73 m); o pesado com o chassi 1,3 vez maior, as placas dos lados e
+  os dois morteiros a 58° (1,82 m); o reparador com o guindaste e o gancho, o braço de solda na frente e o kit
+  laranja atrás (1,50 m).
+- **O que mudou da folha:** as placas do pesado foram para o meio dos lados (na frente, a coxa passaria por dentro
+  delas); as mangueiras do chama descem pelas quinas da cara (na folha, tapavam o visor); e vieram os detalhes que a
+  folha não mostrava (os painéis, o pistão, a sola, o berço).
+
+**O corpo no jogo** é o `TropaPatas`, no lugar do `TropaVisual` (que fica para o nosso robô nas fotos de escala e
+sentado nas máquinas). O `Soldado` enche as mesmas coisas de antes (`vel`, `rumo`, `mira_pitch`, `mirando`,
+`caido`) e lê `altura`, `boca()` e `costas()`:
+- **As peças:** cada malha do Blender (uma superfície por material) vira, uma vez por tipo, uma superfície de chapa
+  com as cores nos vértices, mais uma para as luzes; os soldados do mesmo tipo repartem as malhas e os materiais. Cada
+  soldado tem 14 ou 15 malhas (eram de 53 a 60 depois da junção da §85) e de 7 a 8 mil triângulos.
+- **O trote:** as patas em diagonal andam juntas (a da frente à esquerda com a de trás à direita), meio ciclo no
+  chão e meio no ar. O pé no chão anda para trás junto com o chão (a velocidade do corpo mais o giro, para não
+  escorregar quando ele vira no lugar) e o do ar volta num arco. A passada cresce com a velocidade (de 0,25 a 0,8 m)
+  e o ciclo encurta (de 0,8 a 0,26 s): o atirador a 5,2 m/s corre a umas três passadas e meia por segundo. Parado, as
+  patas assentam no descanso.
+- **O chão:** cada pé pisa na altura do chão embaixo dele (com o piso dos portões, pela `Base.altura_piso`), a pata
+  se dobra até ele (a IK de duas juntas do `Andador`, com o quadril e a coxa numa junta só) e o corpo acompanha a
+  média dos pés (a altura e a inclinação), afunda um pouco a cada passada e deita o nariz para a frente correndo.
+- **A carga mira:** a junta da carga sobe e desce até a mira e volta ao descanso sem alvo. Os canhões do antiaéreo
+  (38°) e os morteiros do pesado (58°) partem do alto e giram o que falta: o pesado baixa os morteiros para o tiro
+  reto do canhão de estouro. O tiro sai da boca de verdade: o canhão do atirador, o bocal do chama, um morteiro de
+  cada vez no pesado e um canhão de cada vez no antiaéreo (os mísseis saem deles, não mais das costas). O reparador
+  mexe o braço de solda enquanto solda, e as faíscas saem da ponta do maçarico. O antiaéreo agora também "mira" (o
+  `Soldado` só o deixava de fora porque os mísseis eram das costas).
+- **Caído:** as patas abrem para fora, a barriga vai ao chão, o corpo tomba um pouco para um lado, a carga despenca,
+  a chapa escurece com as manchas do estrago e as lentes apagam (materiais repartidos por todos os caídos). Depois
+  ele afunda e some, como antes.
+- **O espaço entre eles:** com as patas abertas (uns 1,5 m de pé a pé; 2 m no pesado), cada um se afasta do vizinho
+  mais perto que 1,45 m (era 1,15 m). Os postos da roda e das fileiras já ficam a uns 2 m.
+
+**As fotos e as cartas:**
+- `--foto-tropa` (`tools/capturas/tropa_folha.png`): a fila dos cinco com o robô na ponta (agora a 2,4 m um do outro:
+  o pesado tem 2 m de pé a pé), cada um de perto pela frente e por trás com a carga apontada, e duas fotos novas: o
+  trote do atirador e do pesado lado a lado em quatro quadros seguidos (`tools/capturas/tropa_andando.png`) e o
+  atirador caído.
+- As miniaturas da fábrica (`tropa_<tipo>`) e a da carta Tropa (o atirador, o pesado e o chama, agora mais
+  separados) usam o corpo novo, num chão plano.
+- **O teste** (`--teste-tropa`): o soldado tem o corpo de quatro patas; andando até o posto, os pés sobem (até
+  0,15 m); parado, os quatro pés ficam no chão (o mais longe a menos de 1 mm).
+
+### 135.3 O custo
+
+A prova de carga no Mac (`--prova-carga`, os 16 soldados e as quatro máquinas, 520 insetos vivos e 1.500
+carcaças), na vista do drone: a tropa tem 230 malhas e custa 262 chamadas de desenho (na §85.1, antes da junção,
+eram umas 1.370 malhas só da tropa, e a tropa com as máquinas dava 3.005 chamadas). O script do trote
+(`tropa_patas.gd`, 16 nós) não aparece no quadro (dentro do ruído de ±0,4 ms). O quadro do drone no Mac ficou em
+18,5 ms (54 fps) e o do robô em 16,5 ms (61 fps).
+
+### 135.4 Um erro antigo do túnel
+
+A bateria do estágio 4 saiu uma vez com 21 erros de script em `Tuneis._animar`: o laço do ronco do escavador (da
+§116) às vezes já foi liberado quando o monte é animado, e a variável com tipo não aceita a instância morta. Agora o
+monte só deixa de roncar.
+
+No Mac, depois de tudo: TROPA OK, JOGO OK, ETAPA2 OK, ESTAGIO3 OK, ESTAGIO4 OK, POSTO OK, INICIO OK, ROBO OK,
+ANDADOR OK, CACA OK e VEICULOS OK, sem erro de script. As fotos: `--foto-tropa` e `--foto-telas` (a fábrica e a
+carta Tropa com os robôs novos).
+
+### 135.5 Falta
+
+- **Jogar:** ver o trote de perto e de longe, a tropa em fila passando pelos portões e a queda.
+- **O robô** espera o rascunho dele da versão mais adulta.
+- **A H8 e a mente transferida** (§53.4) seguem anotadas; a tropa não depende delas.

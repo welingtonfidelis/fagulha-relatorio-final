@@ -1,17 +1,18 @@
 class_name FotoTropa
 extends Node
 ## Fotos da tropa (doc §41): `godot --path . -- --foto-tropa [--bioma=<nome> --semente=N]` põe os cinco robôs da
-## tropa (`TropaVisual`, os robôs do Fagulha) em fila no chão perto do módulo, com o robô do jogador na ponta para a escala, e tira a
+## tropa (`TropaPatas`, o chassi de quatro patas com a carga, doc §135) em fila no chão perto do módulo, com o robô do jogador na ponta para a escala, e tira a
 ## fila de frente, de costas e de cima (a altura do drone), mais cada um de perto pela frente e por trás, em
 ## tools/capturas/tropa_<n>_<nome>.png, e junta tudo numa folha (tropa_folha.png). Depois fecha.
 
-const PASSO := 1.9  # metros entre um robô e o outro na fila
+const PASSO := 2.4  # metros entre um robô e o outro na fila (o pesado tem 2 m de pata a pata)
 
 var j: Jogo
 var cam: Camera3D
 var _n := 0
 var _fotos: Array[String] = []
 var _nomes: Array[Label3D] = []
+var _andam: Array = []  # [TropaPatas, direção, m/s]: os que trotam na foto do andar
 
 
 func fotografar(jogo: Jogo) -> void:
@@ -53,14 +54,14 @@ func fotografar(jogo: Jogo) -> void:
 	j.armadura.teleportar(postos[0] + Vector3(0, 0.05, 0), Armadura.Estado.CHAO)
 	j.armadura.visual.yaw_forcado = atan2(-fora.x, -fora.z)
 	_nome("Você", postos[0] + Vector3(0, 1.55, 0))
-	var tropa: Array[TropaVisual] = []
-	for i in TropaVisual.TIPOS.size():
-		var t := TropaVisual.new(TropaVisual.TIPOS[i])
+	var tropa: Array[TropaPatas] = []
+	for i in TropaPatas.TIPOS.size():
+		var t := TropaPatas.new(TropaPatas.TIPOS[i])
 		j.add_child(t)
 		t.global_position = postos[i + 1]
 		t.rotation.y = giro
 		tropa.append(t)
-		_nome(TropaVisual.NOMES[t.tipo], postos[i + 1] + Vector3(0, 1.95, 0))
+		_nome(TropaPatas.NOMES[t.tipo], postos[i + 1] + Vector3(0, 2.05, 0))
 	await _esperar(60)
 
 	var alvo := meio + Vector3(0, 0.6, 0)
@@ -75,7 +76,8 @@ func fotografar(jogo: Jogo) -> void:
 	for t in tropa:
 		for u in tropa:
 			u.visible = u == t
-		t.mirando = t.tipo != "antiaereo"  # de perto, com a arma apontada (os mísseis do antiaéreo são das costas)
+		t.mirando = t.tipo != "reparador"  # de perto, com a arma apontada um pouco para cima
+		t.mira_pitch = 0.9 if t.tipo == "antiaereo" else 0.08
 		var q := t.global_position
 		var alto: float = t.altura * 0.5
 		var longe: float = t.altura / 1.2
@@ -83,6 +85,7 @@ func fotografar(jogo: Jogo) -> void:
 		await _vista("%s_frente" % t.tipo, q + (fora * 2.3 + lado * 1.4) * longe + Vector3(0, alto + 0.6, 0), foco)
 		await _vista("%s_costas" % t.tipo, q - (fora * 2.3 + lado * 1.5) * longe + Vector3(0, alto + 0.8, 0), foco)
 	_folha()
+	await _andando(meio, fora, lado, tropa)
 	# a guarda pela visão do drone (doc §114): dois de guarda num posto, um escolhido, o cursor em cima de outro
 	for t in tropa:
 		t.visible = false
@@ -106,6 +109,64 @@ func fotografar(jogo: Jogo) -> void:
 	j.drone.fechar()
 	print("FOTO TROPA OK (%d fotos)" % _n)
 	j.fechar(0)
+
+
+## O trote (doc §135): o atirador e o pesado andando lado a lado, de lado, em quatro quadros seguidos (uma tira em
+## tropa_andando.png), e o atirador caído.
+func _andando(meio: Vector3, fora: Vector3, lado: Vector3, tropa: Array[TropaPatas]) -> void:
+	for u in tropa:
+		u.visible = false
+		u.mirando = false
+	var dir := lado
+	var pares := [[tropa[0], fora * 1.4, 3.2], [tropa[3], -fora * 1.6, 2.4]]
+	for par: Array in pares:
+		var t: TropaPatas = par[0]
+		t.visible = true
+		t.rotation.y = 0.0
+		t.rumo = atan2(-dir.x, -dir.z)
+		t.global_position = meio - dir * 4.0 + (par[1] as Vector3)
+		_andam.append([t, dir, par[2]])
+	await _esperar(70)
+	var quadros: Array[Image] = []
+	for i in 4:
+		var c := (tropa[0].global_position + tropa[3].global_position) * 0.5
+		cam.global_position = c + fora * 6.5 + Vector3(0, 1.1, 0)
+		cam.look_at(c + Vector3(0, 0.6, 0), Vector3.UP)
+		await _esperar(2)
+		_n += 1
+		var caminho := await j.foto("tropa_%d_andando_%d" % [_n, i + 1])
+		var img := Image.load_from_file(caminho) if caminho != "" else null
+		if img:
+			img.resize(640, int(img.get_height() * 640.0 / img.get_width()), Image.INTERPOLATE_LANCZOS)
+			quadros.append(img)
+	if quadros.size() == 4:
+		var tira := Image.create(640 * 4, quadros[0].get_height(), false, quadros[0].get_format())
+		for i in 4:
+			tira.blit_rect(quadros[i], Rect2i(Vector2i.ZERO, quadros[i].get_size()), Vector2i(i * 640, 0))
+		tira.save_png(ProjectSettings.globalize_path("res://tools/capturas/tropa_andando.png"))
+	_andam.clear()
+	for t: TropaPatas in [tropa[0], tropa[3]]:
+		t.vel = Vector3.ZERO
+	tropa[0].caido = true
+	await _esperar(60)
+	var q := tropa[0].global_position
+	cam.global_position = q + fora * 2.6 + lado * 1.4 + Vector3(0, 1.2, 0)
+	cam.look_at(q + Vector3(0, 0.3, 0), Vector3.UP)
+	await _esperar(4)
+	_n += 1
+	await j.foto("tropa_%d_caido" % _n)
+	tropa[3].visible = false
+	tropa[0].visible = false
+
+
+func _process(delta: float) -> void:
+	for a: Array in _andam:
+		var t: TropaPatas = a[0]
+		var v: Vector3 = (a[1] as Vector3) * float(a[2])
+		var p := t.global_position + v * delta
+		p.y = TerrenoTeste.altura(p.x, p.z)
+		t.global_position = p
+		t.vel = v
 
 
 func _nome(texto: String, pos: Vector3) -> void:

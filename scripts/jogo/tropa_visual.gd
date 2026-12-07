@@ -11,6 +11,9 @@ extends Node3D
 ## - pesado: a Couraça, de canhão, que aguenta mais;
 ## - reparador: o nosso robô de Enfermeira, com um maçarico de solda no punho.
 ## O robô do jogador tem 1,2 m; os de combate ficam um pouco maiores e os de armadura, do tamanho dele.
+##
+## Desde a §135 a tropa é o `TropaPatas` (o chassi de quatro patas com a carga); este fica para o nosso robô ("robo")
+## nas fotos de escala e sentado nas máquinas, e guarda os `TIPOS` e os `NOMES` da tropa.
 
 const TIPOS := ["atirador", "chama", "antiaereo", "pesado", "reparador"]
 const NOMES := {"atirador": "Atirador", "chama": "Chama", "antiaereo": "Antiaéreo", "pesado": "Pesado",

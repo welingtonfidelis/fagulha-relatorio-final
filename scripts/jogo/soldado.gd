@@ -1,6 +1,6 @@
 class_name Soldado
 extends Node3D
-## Um robô da tropa (doc §41). O corpo é um `TropaVisual` (os robôs do Fagulha); quem diz para onde ir é a `Tropa`
+## Um robô da tropa (doc §41). O corpo é um `TropaPatas` (o chassi de quatro patas com a carga, doc §135); quem diz para onde ir é a `Tropa`
 ## (o `posto` na roda da ordem e o `centro`, o ponto da ordem). Ele se vira sozinho, sem controle miúdo:
 ## - anda até o posto pelo caminho da grade (passa pelos portões, desvia de muro e prédio);
 ## - luta com o que entrar no alcance, se não estiver a mais de `TROPA_COLEIRA` do centro da ordem; para para atirar;
@@ -14,6 +14,7 @@ const COR_TIRO := Color(1.0, 0.78, 0.35)
 const COR_CANHAO := Color(1.0, 0.45, 0.18)
 const PENSA := 0.15  # s entre uma olhada em volta e outra
 const VOADOR := 1.8  # m acima do chão: daí para cima o inseto conta como voador
+const AFASTA := 1.45  # m: mais perto que isso de um vizinho, ele se afasta (as patas abertas têm uns 1,5 m)
 
 var tipo := "atirador"
 var ficha: Dictionary
@@ -29,7 +30,7 @@ var centro := Vector3.ZERO  # o ponto da ordem (a coleira conta daqui)
 var guarda := Vector3.INF
 var recuando := false
 var morto := false
-var visual: TropaVisual
+var visual: TropaPatas
 var alvo := Vector3.INF
 var ferido: Node = null  # o reparador: o prédio ou o robô que ele está soldando
 # testes
@@ -69,7 +70,7 @@ func _ready() -> void:
 	vida_max = float(ficha["vida"])
 	vida = vida_max if vida <= 0.0 else minf(vida, vida_max)
 	raio_presa = float(ficha["raio"])
-	visual = TropaVisual.new(tipo)
+	visual = TropaPatas.new(tipo)
 	add_child(visual)
 	_destino = global_position
 	_pensar_t = randf() * PENSA
@@ -109,6 +110,8 @@ func _process(delta: float) -> void:
 		return
 	if base == null:
 		return
+	if not visual.piso.is_valid():
+		visual.piso = base.altura_piso  # os pés pisam no piso dos portões, como ele
 	_sem_mordida += delta
 	if _sem_mordida > Num.TROPA_SARA_ESPERA:
 		vida = minf(vida_max, vida + Num.TROPA_SARA * delta)
@@ -122,7 +125,7 @@ func _process(delta: float) -> void:
 	_agir(delta, parado)
 	visual.vel = _vel
 	visual.rumo = _rumo
-	visual.mirando = alvo.is_finite() and tipo != "antiaereo" and tipo != "reparador" or (tipo == "reparador" and ferido != null and parado)
+	visual.mirando = alvo.is_finite() and tipo != "reparador" or (tipo == "reparador" and ferido != null and parado)
 
 
 # ---------------------------------------------------------------- pensar: o alvo e para onde ir
@@ -335,8 +338,8 @@ func _afastar(delta: float) -> void:
 		var d := global_position - p
 		d.y = 0.0
 		var l := d.length()
-		if l < 1.15 and l > 0.001:
-			empurra += d / l * (1.15 - l)
+		if l < AFASTA and l > 0.001:
+			empurra += d / l * (AFASTA - l)
 	if empurra.length() > 0.0:
 		global_position += empurra.limit_length(1.0) * minf(1.0, delta * 6.0)
 

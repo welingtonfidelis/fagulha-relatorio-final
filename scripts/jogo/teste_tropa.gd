@@ -204,14 +204,37 @@ func _producao() -> void:
 	_ok(s.presa_ativa and j.enxame.presas.has(s), "o robô da tropa não virou presa do enxame")
 	# sai pela porta e vai para o posto dele na frente do módulo (a ordem do começo)
 	var base_p := tropa.ponto
+	# o trote (doc §135): andando, os pés sobem; o corpo é o de quatro patas
+	_ok(s.visual is TropaPatas and s.visual.patas.size() == 4, "o robô da tropa não tem o corpo de quatro patas")
+	var subiu := [0.0]
+	var amostra := func() -> void:
+		if is_instance_valid(s):
+			subiu[0] = maxf(subiu[0], _pe_fora(s.visual, true))
+	get_tree().process_frame.connect(amostra)
 	ok = await _ate(func() -> bool: return s.andou > 2.0 and Vector2(s.global_position.x - s.posto.x, s.global_position.z - s.posto.z).length() < 1.0, 25.0)
+	get_tree().process_frame.disconnect(amostra)
 	_ok(ok, "o primeiro robô não chegou ao posto na frente do módulo (andou %.1f m, a %.1f m do posto)" % [s.andou, Vector2(s.global_position.x - s.posto.x, s.global_position.z - s.posto.z).length()])
+	_ok(subiu[0] > 0.03, "andando, as patas do robô não subiram (%.3f m)" % subiu[0])
+	await _segundos(1.5)
+	var fora := _pe_fora(s.visual, false)
+	_ok(fora < 0.1, "parado no posto, um pé ficou %.2f m fora do chão" % fora)
+	print("  trote: os pés subiram até %.2f m andando; parado, o mais longe do chão a %.3f m" % [subiu[0], fora])
 	_ok(Vector2(s.posto.x - base_p.x, s.posto.z - base_p.z).length() < 6.0, "o posto do primeiro robô não fica na frente do módulo")
 	# o resto da fila sai (o pesado leva 24 s)
 	ok = await _ate(func() -> bool: return tropa.vivos().size() >= 8, 75.0)
 	_ok(ok, "a fila não acabou: %d vivos, %d na fila" % [tropa.vivos().size(), tropa.na_fila()])
 	_ok(fab.feitos + fab2.feitos == tropa.feitos, "a conta das fábricas não bate com a da tropa")
 	print("  produção: %d robôs, o primeiro andou %.0f m, todos a até %.1f m da frente do módulo" % [tropa.vivos().size(), s.andou, _longe_max(base_p)])
+
+
+## O pé mais longe do chão (só para cima, com `acima`), em metros: o tornozelo fica a 0,09 m (vezes o tamanho).
+func _pe_fora(v: TropaPatas, acima: bool) -> float:
+	var m := 0.0
+	for p: TropaPatas.Pata in v.patas:
+		var q := p.pe.global_position
+		var d := q.y - TropaPatas.TORNOZELO * v.k - v._chao(q.x, q.z)
+		m = maxf(m, d if acima else absf(d))
+	return m
 
 
 # ---------------------------------------------------------------- as ordens
