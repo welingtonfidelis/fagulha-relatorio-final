@@ -112,6 +112,16 @@ static func configurar() -> void:
 	_tecla("drone", [KEY_M])
 	_botao("drone", JOY_BUTTON_BACK)
 	_botao("drone", JOY_BUTTON_TOUCHPAD)
+	# A sonda (relatório §155): as ordens nas setas; no teclado, as teclas que as setas já tinham no robô (Z ↑, B ←,
+	# Q ↓ e o T da antiga seta → do escâner). Só a `ModoSonda` lê: fora dela, as setas seguem com a tropa.
+	_tecla("sonda_apoio", [KEY_Z])
+	_botao("sonda_apoio", JOY_BUTTON_DPAD_UP)
+	_tecla("sonda_pulso", [KEY_B])
+	_botao("sonda_pulso", JOY_BUTTON_DPAD_LEFT)
+	_tecla("sonda_mina", [KEY_Q])
+	_botao("sonda_mina", JOY_BUTTON_DPAD_DOWN)
+	_tecla("sonda_aranha", [KEY_T])
+	_botao("sonda_aranha", JOY_BUTTON_DPAD_RIGHT)
 	# Pausa e medidor de desempenho. No controle, o medidor é L1 e R1 juntos por 2 s (`acorde`, o Hud conta).
 	_tecla("menu", [KEY_ESCAPE, KEY_TAB])
 	_botao("menu", JOY_BUTTON_START)

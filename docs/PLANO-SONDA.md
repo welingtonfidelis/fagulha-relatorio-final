@@ -140,8 +140,10 @@ para o fim (P6). Pedido que fira a regra: eu pergunto antes de fazer.
   A luta interrompe; o pedido fica e a base manda de novo na calma. Melhorias novas: pernas rápidas, marcha de
   corrida, drone reforçado, escâner rápido.
 - Decidido por ele (2026-12-07, relatório §154): entram todas as armas da tabela abaixo, e tudo se soma ("pra
-  enfrentar os desafios mais difíceis futuros"). Antes de fazer, ele quer discutir os controles: a proposta está
-  logo depois da tabela.
+  enfrentar os desafios mais difíceis futuros"). Antes de fazer, ele quis discutir os controles; eles estão logo
+  depois da tabela.
+- Feito (relatório §155): as dez armas, pelos controles abaixo, em cinza. O menu de conserto e melhorias ficou em
+  duas colunas. O conserto também repõe as minas, a aranha e os drones de apoio. Esperando ele jogar.
 
 #### As armas (aprovadas)
 
@@ -164,7 +166,7 @@ segunda metralhadora e os foguetes para comprar.
 
 O rascunho de lugar, com todas, está na §153.
 
-#### Os controles: a proposta (em discussão com ele)
+#### Os controles (aprovados por ele: "Serve, pode seguir"; feitos na §155)
 
 As regras da proposta:
 
@@ -186,10 +188,10 @@ As regras da proposta:
 | □ | X | Pancada | toque (como hoje) |
 | ○ | C | Lança-chamas | segurar: um jato curto para a frente |
 | △ | E | Drone escaneador | toque: solta perto de um lugar e chama de volta (como hoje) |
-| seta ← | 1 | Pulso do drone | toque: o anel de choque em volta do drone; espera de 20 s |
-| seta ↑ | 2 | Drones de apoio | toque: saem e lutam; outro toque: voltam. Sem energia, voltam sozinhos |
-| seta → | 3 | Torre de guarda aranha | toque: desce, anda até a mira e crava; outro toque: volta e sobe |
-| seta ↓ | 4 | Minas | toque: solta uma embaixo da sonda; leva 6 |
+| seta ← | B | Pulso do drone | toque: o anel de choque em volta do drone; espera de 20 s |
+| seta ↑ | Z | Drones de apoio | toque: saem e lutam; outro toque: voltam. Sem energia, voltam sozinhos |
+| seta → | T | Torre de guarda aranha | toque: desce, anda até a mira e crava; outro toque: volta e sobe |
+| seta ↓ | Q | Minas | toque: solta uma embaixo da sonda; leva 6 |
 | X | espaço | Marcha de corrida | segurar andando para a frente, ou o analógico até o fim (como hoje) |
 | Create / touchpad | M | Conserto e melhorias | como hoje |
 
@@ -205,8 +207,10 @@ Os pontos para ele julgar:
   que se usam andando, ficaram todas nos gatilhos e nos ombros.
 - **O pulso pode ser sozinho:** ele sai quando o drone está cercado. A proposta é o botão, porque ver o drone
   apertado e salvá-lo é uma decisão boa.
-- **O medidor de desempenho:** é L1 e R1 juntos por 2 s. Na sonda isso trava o morteiro com os foguetes. A proposta
-  é, na sonda, deixar o medidor só no F3 e na pausa.
+- **O medidor de desempenho:** a conferência no código mostrou que, no jogo, o medidor já é só o F3. L1 e R1
+  juntos só valem na tela do robô. Na sonda, nada conflita.
+- **No teclado:** as setas ficaram com Z, B, Q e T no lugar de 1 a 4. São as teclas que as setas já tinham no robô,
+  e só elas têm imagem de botão no jogo.
 
 ### P3. Dia e noite
 
@@ -236,7 +240,7 @@ Os pontos para ele julgar:
 
 ## 7. Em aberto (decisões dele)
 
-- Os controles das armas (P2): a proposta está na P2, em discussão com ele.
+- As armas da P2: ele joga e julga a força de cada uma, porque com todas a sonda segura o nível 2 sem levar dano.
 - O desenho do drone escaneador (P6, pela folha).
 - Os prédios de personalização da base, para depois.
 - Quantos planetas e quais.

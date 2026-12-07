@@ -14,6 +14,10 @@ extends Node
 ##     a corrida e as pernas rápidas medidas;
 ##   - a morte do corpo: a sucata, o drone voando para a base e o corpo novo, com as melhorias;
 ##   - a morte do drone: a tela do fim.
+##
+## Com `--armas` (relatório §155), só as armas novas: todas instaladas de uma vez, um estudo com cada uma em uso (o
+## canhão, a salva do morteiro, o lança-chamas, as minas, o pulso, a aranha cravada e os drones de apoio), a aranha
+## voltando ao corpo e o conserto repondo o que se gastou.
 
 var j: Jogo
 var so: ModoSonda
@@ -23,6 +27,7 @@ var _sim: Object
 var _atirando := false
 var _sem_tiro := false
 var _grudados_max := 0  # o mais de insetos grudados no drone num quadro (relatório §150: tem de ser 0)
+var _mira_fixa := Vector3.INF  # o bot mira aqui em vez do inseto mais perto (o morteiro e a aranha, relatório §155)
 
 
 func fotografar(jogo: Jogo) -> void:
@@ -38,6 +43,9 @@ func fotografar(jogo: Jogo) -> void:
 	cam.far = 4000.0
 	cam.fov = 45.0
 	j.add_child(cam)
+	if "--armas" in OS.get_cmdline_user_args():
+		await _armas()
+		return
 	await _tela("comeco")
 	var a := c.andador.global_position
 	var fr := -c.andador.global_basis.z
@@ -76,7 +84,7 @@ func fotografar(jogo: Jogo) -> void:
 	await _segundos(1.0)
 	await _conserto()
 	print("SONDA FOTO: pode abrir as melhorias? %s" % ("sim" if so._pode_menu() == "" else so._pode_menu()))
-	so.xp += 1400
+	so.xp += 3400  # tudo (relatório §155: as armas novas também)
 	so.abrir_menu()
 	await _segundos(0.4)
 	await _tela("melhorias")
@@ -251,6 +259,8 @@ func _physics_process(_delta: float) -> void:
 		melhor = _mais_perto(so.drone.global_position, 45.0)
 	so.corpo.auto_mira = melhor + Vector3(0, 0.3, 0) if melhor.is_finite() else Vector3.INF
 	so.corpo.auto_metralha = melhor.is_finite()
+	if _mira_fixa.is_finite():
+		so.corpo.auto_mira = _mira_fixa
 	if (_sim.perto(corpo_p, 4.0, 8) as PackedInt32Array).size() >= 3 and so.corpo.pancada_espera <= 0.0:
 		so.corpo.auto_pancada = true
 	so.corpo.auto_foguete = not so.corpo.sem_foguetes and (_sim.perto(corpo_p, 25.0, 32) as PackedInt32Array).size() >= 10
@@ -393,3 +403,242 @@ func _estudo(l: Dictionary, fotos: bool) -> bool:
 		return false
 	return true
 
+
+# ---------------------------------------------------------------- as armas (relatório §155)
+
+func _armas() -> void:
+	var sa := so.armas
+	for m in ModoSonda.MELHORIAS:
+		var id := String(m["id"])
+		so.compradas.append(id)
+		so._aplicar(id)
+	var c := so.corpo
+	var an := c.andador
+	print("SONDA ARMAS: instaladas %s; minas %d, aranha %s, drones de apoio %d, vida %d" % [sa.tem.keys(), sa.minas,
+		sa.aranha != null, sa.apoios.size(), int(c.vida_max)])
+	await _segundos(1.0)
+	var a := an.global_position
+	var fr := -an.global_basis.z
+	await _vista("armas_de_lado", a + an.global_basis.x * 8.5 + fr * 1.0 + Vector3(0, 3.0, 0), a + Vector3(0, 1.3, 0))
+	await _vista("armas_de_tras", a - fr * 8.0 + an.global_basis.x * 3.5 + Vector3(0, 4.5, 0), a + Vector3(0, 1.0, 0))
+	so.xp = 500
+	so.abrir_menu()
+	await _segundos(0.4)
+	await _tela("armas_menu")
+	so.fechar_menu()
+	# um estudo de nível 2, com tudo
+	var l := _lugar_nivel(2)
+	if l.is_empty():
+		l = _lugar_nivel(1)
+	var lp: Vector3 = l["pos"]
+	var de_onde := Vector3(lp.x, 0, lp.z).normalized()
+	_por_sonda(lp - de_onde * (ModoSonda.PERTO * 0.5 + float(so._raio_de.get(int(l["id"]), 2.0))), lp)
+	await _segundos(1.2)
+	so._comecar_estudo(so.lugar_perto())
+	await _segundos(1.0)
+	c.auto = true
+	sa.auto = true
+	# a aranha vai para um lado do lugar; os drones de apoio saem; três minas em volta
+	var lado := an.global_basis.x.normalized()
+	_mira_fixa = lp + lado * 16.0
+	_atirando = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	sa.ordem("sonda_aranha")
+	sa.ordem("sonda_apoio")
+	var casa := an.global_position
+	for k in 3:
+		an.global_position = casa + lado * (k - 1) * 5.0 - fr * 2.0
+		await get_tree().physics_frame
+		sa.ordem("sonda_mina")
+	an.global_position = casa
+	_mira_fixa = Vector3.INF
+	await _segundos(4.0)
+	print("SONDA ARMAS: aranha %d a %d m do alvo; apoio %s; minas no chão %d" % [sa.aranha.estado,
+		roundi(sa.aranha.global_position.distance_to(sa.aranha.alvo_chao)), [sa.apoios[0].estado, sa.apoios[1].estado], sa._minas.size()])
+	await _vista("aranha_indo", sa.aranha.global_position + lado * 4.0 + Vector3(0, 2.5, 0) - fr * 3.0, sa.aranha.global_position)
+	Engine.time_scale = 2.0
+	var t0 := Time.get_ticks_msec()
+	var foto_aranha := false
+	var foto_apoio := false
+	var foto_tela := false
+	var foto_mira := false
+	var mirando_t := -1.0
+	var aranha_minima := 1.0
+	while so.estado == ModoSonda.Drone.SAINDO or so.estado == ModoSonda.Drone.ESTUDANDO:
+		await get_tree().physics_frame
+		var dt := get_physics_process_delta_time()
+		var p := an.global_position
+		var vivos := int(_sim.vivos())
+		sa.auto_canhao = c.auto_mira.is_finite() and c.auto_mira.distance_to(p) > 12.0
+		sa.auto_chama = int(_sim.contar(p - an.global_basis.z * 4.0, 5.0)) >= 2
+		if int(_sim.contar(so.drone.global_position, 6.0)) >= 4 and sa.pulso_espera <= 0.0:
+			sa.ordem("sonda_pulso")
+		if sa.apoios[0].pode_sair() and sa.apoios[1].pode_sair() and vivos > 8:
+			sa.ordem("sonda_apoio")
+		# o morteiro: segura mirando no grupo mais denso, longe, e solta depois de meio segundo
+		if mirando_t < 0.0 and sa.morteiros == SondaArmas.MORTEIROS and sa.morteiro_recarga <= 0.0 and sa._salva == 0 and vivos > 10:
+			var denso: Vector3 = _sim.mais_denso(p, 90.0, 20.0, 6.0)
+			if denso.is_finite():
+				# na frente do grupo: ele vem para o lugar enquanto a salva voa
+				_mira_fixa = denso + (lp - denso).normalized() * minf(denso.distance_to(lp) * 0.3, 12.0)
+				sa.auto_morteiro = true
+				mirando_t = 0.0
+		elif mirando_t >= 0.0:
+			mirando_t += dt
+			if mirando_t >= 0.5 and not foto_mira:
+				foto_mira = true
+				Engine.time_scale = 1.0
+				await _tela_olhando("armas_morteiro_mirando", _mira_fixa)
+				Engine.time_scale = 2.0
+			if mirando_t >= 0.6:
+				sa.auto_morteiro = false
+				_mira_fixa = Vector3.INF
+				mirando_t = -1.0
+		if sa.aranha.estado == AranhaGuarda.E.CRAVADA:
+			aranha_minima = minf(aranha_minima, sa.aranha.vida / AranhaGuarda.VIDA)
+		if not foto_aranha and sa.aranha.estado == AranhaGuarda.E.CRAVADA and sa.aranha.tiros > 20:
+			foto_aranha = true
+			Engine.time_scale = 1.0
+			var ap := sa.aranha.global_position
+			await _vista("aranha_cravada", ap + lado * 5.0 + Vector3(0, 3.0, 0) + (ap - lp).normalized() * 3.0, ap + Vector3(0, 0.4, 0))
+			Engine.time_scale = 2.0
+		if not foto_apoio and sa.apoios[0].estado == DroneApoio.E.LUTANDO and sa.apoios[0].tiros > 10:
+			foto_apoio = true
+			Engine.time_scale = 1.0
+			var dp := sa.apoios[0].global_position
+			await _vista("apoio_lutando", dp + Vector3(5.0, 2.0, 5.0), dp)
+			Engine.time_scale = 2.0
+		if not foto_tela and vivos > 20 and _perto_do_lugar(lp, 30.0) > 6:
+			foto_tela = true
+			Engine.time_scale = 1.0
+			print("SONDA ARMAS: a horda chegou: %d vivos; fps %.1f" % [vivos, await _medir(2.0)])
+			await _vista("armas_luta_de_cima", lp + Vector3(26.0, 28.0, 26.0), lp)
+			await _tela_olhando("armas_tela_luta", lp)
+			Engine.time_scale = 2.0
+		if Time.get_ticks_msec() - t0 > 150000:
+			print("SONDA ARMAS: o estudo não acabou em 150 s")
+			break
+	Engine.time_scale = 1.0
+	_atirando = false
+	sa.auto_canhao = false
+	sa.auto_chama = false
+	sa.auto_morteiro = false
+	print("SONDA ARMAS: fim do estudo: estado %d, drone %d%%, corpo %d de %d, %d mortos no total" % [so.estado,
+		roundi(so.drone.vida / so.drone.vida_max * 100.0), int(c.vida), int(c.vida_max), so.mortos()])
+	print("SONDA ARMAS: canhão %d tiros, %d mortos; morteiro %d salvas, %d tubos, %d mortos; lança-chamas %d mortos" % [
+		sa.tiros_canhao, c.mortos_canhao, sa.salvas, sa.morteiros_soltos, c.mortos_morteiro, sa.mortos_chama])
+	print("SONDA ARMAS: minas %d soltas, %d estouradas, %d mortos; pulso %d vezes, %d mortos, %d jogados longe" % [
+		sa.minas_soltas, sa.minas_estouradas, sa.mortos_mina, sa.pulsos, sa.mortos_pulso, sa.jogados_pulso])
+	print("SONDA ARMAS: aranha estado %d, cravou %d vez(es), %d tiros, %d mortos, vida %d%% (a menor cravada %d%%)" % [
+		sa.aranha.estado, sa.aranha.cravadas, sa.aranha.tiros, sa.aranha.mortos, roundi(sa.aranha.vida / AranhaGuarda.VIDA * 100.0), roundi(aranha_minima * 100.0)])
+	for d in sa.apoios:
+		print("SONDA ARMAS: drone de apoio %s: estado %d, %d tiros, %d mortos, energia %d%%, vida %d" % [
+			"E" if d.lado < 0.0 else "D", d.estado, d.tiros, d.mortos, roundi(d.energia * 100.0), int(d.vida)])
+	await _tela("armas_fim_estudo")
+	if j.partida.fase == Partida.Fase.FIM:
+		print("SONDA ARMAS: o drone caiu")
+		j.fechar(1)
+		return
+	await _provas_de_perto()
+	# a aranha volta e sobe; os drones de apoio voltam
+	if sa.aranha.ativa():
+		sa.ordem("sonda_aranha")
+	for d in sa.apoios:
+		d.voltar()
+	t0 = Time.get_ticks_msec()
+	while (sa.aranha.ativa() or sa.apoios[0].fora() or sa.apoios[1].fora()) and Time.get_ticks_msec() - t0 < 25000:
+		await get_tree().process_frame
+	print("SONDA ARMAS: voltaram? aranha %d (guardada %s), apoio %s, em %.1f s" % [sa.aranha.estado, sa.aranha.guardada(),
+		[sa.apoios[0].estado, sa.apoios[1].estado], (Time.get_ticks_msec() - t0) / 1000.0])
+	# a reposição no conserto: a aranha e um drone de apoio caídos, minas gastas
+	if so.luta:
+		_por_sonda(lp - de_onde * (ModoSonda.DESISTE + 20.0), lp - de_onde * 200.0)
+		await _segundos(1.0)
+	t0 = Time.get_ticks_msec()
+	while so.luta and Time.get_ticks_msec() - t0 < 15000:
+		await get_tree().process_frame
+	sa.aranha.cair()
+	sa.apoios[0].cair()
+	c.auto = false
+	await _segundos(0.5)
+	print("SONDA ARMAS: falta repor? %s (%s); minas %d" % [sa.falta_repor(), sa.resumo_repor(), sa.minas])
+	c.vida = c.vida_max
+	var por := so.pedir_conserto()
+	print("SONDA ARMAS: conserto com o corpo inteiro: %s" % ("pedido" if por == "" else por))
+	Engine.time_scale = 3.0
+	t0 = Time.get_ticks_msec()
+	while (so.manut != ModoSonda.Manut.NADA or sa.falta_repor()) and Time.get_ticks_msec() - t0 < 40000:
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	print("SONDA ARMAS: depois do conserto: falta repor? %s; minas %d, aranha %d, apoio %s, reposições %d" % [sa.falta_repor(),
+		sa.minas, sa.aranha.estado, [sa.apoios[0].estado, sa.apoios[1].estado], so.reposicoes])
+	await _segundos(0.5)
+	await _tela("armas_reposto")
+	print("SONDA ARMAS OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+
+
+## O que a luta não mostrou (a sonda mata longe): insetos soltos de perto para o lança-chamas, uma mina e o pulso.
+func _provas_de_perto() -> void:
+	var sa := so.armas
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_metralha = false
+	c.auto_foguete = false
+	c.auto_comando = Vector2.ZERO
+	var fr := -an.global_basis.z.normalized()
+	# o lança-chamas: doze na frente, a 6 m
+	var p := an.global_position + fr * 6.0
+	p.y = TerrenoTeste.altura(p.x, p.z)
+	c.auto_mira = p + Vector3(0, 0.5, 0)
+	var m0 := sa.mortos_chama
+	_sim.soltar(12, p, 1.5, 0)
+	await _segundos(0.3)
+	sa.auto_chama = true
+	# como um jogador: a mira no inseto mais perto (o bico do queixo vira atrás dela)
+	var t1 := Time.get_ticks_msec()
+	var foto := false
+	while Time.get_ticks_msec() - t1 < 2600:
+		await get_tree().physics_frame
+		var alvo := _mais_perto(an.global_position, 10.0)
+		if alvo.is_finite():
+			c.auto_mira = alvo + Vector3(0, 0.3, 0)
+		if not foto and Time.get_ticks_msec() - t1 > 700:
+			foto = true
+			await _tela("armas_chamas")
+	sa.auto_chama = false
+	print("SONDA ARMAS: lança-chamas de perto: %d mortos, tanque %d%%, vivos %d" % [sa.mortos_chama - m0, roundi(sa.tanque * 100.0), int(_sim.vivos())])
+	await _segundos(1.0)
+	# uma mina: solta, a sonda sai de cima, ela arma e seis chegam nela
+	var e0 := sa.minas_estouradas
+	sa.ordem("sonda_mina")
+	var mina := (sa._minas.back()["no"] as Node3D).global_position
+	an.global_position += fr * 14.0
+	an.cravar()
+	await _segundos(1.6)
+	var lado := an.global_basis.x.normalized()
+	_sim.soltar(6, mina + lado * 5.0, 1.0, 0)
+	var t0 := Time.get_ticks_msec()
+	while sa.minas_estouradas == e0 and Time.get_ticks_msec() - t0 < 6000:
+		await get_tree().process_frame
+	print("SONDA ARMAS: mina: estourou? %s (%d estouradas, %d mortos por minas)" % [sa.minas_estouradas > e0, sa.minas_estouradas, sa.mortos_mina])
+	await _segundos(1.5)
+	# o pulso: dez em volta do drone guardado nas costas
+	var d := so.drone.global_position
+	var chao := Vector3(d.x, TerrenoTeste.altura(d.x, d.z), d.z)
+	_sim.soltar(10, chao + lado * 3.5, 1.5, 0)
+	await _segundos(0.4)
+	var perto := int(_sim.contar(d, SondaArmas.PULSO_RAIO))
+	sa.ordem("sonda_pulso")
+	await get_tree().physics_frame
+	await _tela("armas_pulso")
+	print("SONDA ARMAS: pulso com %d perto: %d mortos, %d jogados longe; espera %d s" % [perto, sa.mortos_pulso, sa.jogados_pulso, ceili(sa.pulso_espera)])
+	# a pancada e a metralhadora limpam o resto
+	c.auto_pancada = true
+	c.auto_metralha = true
+	await _segundos(3.0)
+	c.auto_metralha = false

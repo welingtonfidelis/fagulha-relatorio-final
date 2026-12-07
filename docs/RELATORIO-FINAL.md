@@ -175,6 +175,7 @@ pede resposta está na §24.
 152. A sonda com tudo instalado: o rascunho de lugar das armas
 153. O chassi mais comprido, a torre de guarda aranha e os drones de apoio
 154. Todas as armas, tudo se soma; a proposta dos controles
+155. As armas novas da sonda, em cinza
 
 ---
 
@@ -9661,3 +9662,88 @@ A proposta está em `docs/PLANO-SONDA.md`, na P2. Em resumo:
 - No conserto, a base repõe as minas e a aranha.
 
 Esperando ele julgar.
+
+## 155. As armas novas da sonda, em cinza (2026-12-07)
+
+Ele aprovou os controles da §154: "Serve, pode seguir". Agora as dez armas estão no jogo. As peças são caixas e
+cilindros cinza, porque pela regra da §150 a arte fica para a P6.
+
+### 155.1. Onde está
+
+- `scripts/jogo/sonda_armas.gd` (`SondaArmas`): o canhão, o morteiro, o lança-chamas, as minas e o pulso. Também
+  manda nas ordens das setas, cuida da reposição no conserto e desenha a cruz das ordens na tela.
+- `scripts/jogo/aranha_guarda.gd` (`AranhaGuarda`): a torre de guarda aranha.
+- `scripts/jogo/drone_apoio.gd` (`DroneApoio`): os dois drones de apoio.
+- `ModoSonda`:
+  - sete melhorias novas na lista;
+  - o pulso fica no drone, então um corpo novo não o perde;
+  - o conserto também repõe o que se gastou;
+  - o menu em duas colunas.
+- `Pilotagem.lancar_obus`: as granadas do canhão e os morteiros voam e estouram como as do cerco.
+- `Controles` e `Botoes`: as ações `sonda_apoio`, `sonda_pulso`, `sonda_mina` e `sonda_aranha`.
+- `Jogo`: a aranha e os drones de apoio são presas do enxame.
+- A tela (`HudJogo`): o canhão, o morteiro e o lança-chamas entram no quadro da máquina.
+
+### 155.2. Como cada uma funciona
+
+| Peça | Botão | Custo | Como |
+|---|---|---|---|
+| Canhão | L2 / botão direito | 300 | Um tiro pesado onde está a mira, a cada 2,5 s. O dano e a área são os do cerco. |
+| Morteiro | segurar L1 / R | 300 | Segurando, aparecem no chão um anel e um poste de luz onde a salva cai, entre 15 e 110 m. Soltando, os seis tubos saem um a um. Vazios, recarregam em 10 s. |
+| Lança-chamas | segurar ○ / C | 250 | Jato curto (8 m, 32° para cada lado) que põe fogo. O bico do queixo vira atrás da mira até 75° para cada lado. O tanque dura 6 s e enche em 10 s. |
+| Minas | ↓ / Q | 200 | Solta uma embaixo da traseira. Ela arma em 1,2 s e estoura com um inseto a menos de 2,4 m. Leva seis; no chão ficam no máximo doze. |
+| Pulso do drone | ← / B | 300 | Um anel de choque em volta do drone, onde ele estiver, que fere e joga longe. Espera de 20 s. |
+| Torre de guarda aranha | → / T | 350 | Desce da traseira, anda até a mira (no máximo 45 m) e crava. Cravada, atira sozinha no mais perto. Outro toque: volta e sobe. Tem 260 de vida e os insetos do chão a mordem. |
+| Drones de apoio | ↑ / Z | 300 | Os dois saem e lutam a 4 m do chão, onde só quem voa os alcança. Ficam em volta do drone escaneador, ou da sonda, puxados para o lado da onda que vem. A energia dura 35 s e eles voltam sozinhos. No encaixe, carregam em 18 s. |
+
+Três coisas que decidi no caminho:
+
+- **Os drones de apoio vão ao encontro da onda.** Rodando o drone, eles nunca atiravam, porque o resto das armas
+  matava tudo antes de chegar perto.
+- **O bico do lança-chamas segue a mira.** Preso para a frente, os insetos que cercam as patas ficavam fora do cone.
+- **O morteiro voa mais rápido que o do cerco.** Leva 1 s mais 1 s a cada 60 m; o do cerco leva 1,4 s mais 1 s a
+  cada 45 m. Com o tempo do cerco, os corredores já tinham saído do lugar quando a salva caía.
+
+### 155.3. O conserto repõe
+
+O pedido de conserto vale também com o corpo inteiro, desde que falte alguma coisa: minas, a aranha ou um drone de
+apoio caídos. Os drones de manutenção vêm, e com a sonda parada repõem tudo em 3 s. Na tela, com o corpo inteiro,
+aparece o aviso "faltam 4 minas · pede à base".
+
+### 155.4. A tela
+
+- **O quadro da máquina:** ganha uma linha para o canhão, uma para o morteiro (com as marquinhas dos tubos) e uma
+  para o lança-chamas (com o tanque).
+- **A cruz das ordens:** fica ao lado do quadro, com uma seta para cada peça e o estado dela: apoio lutando 62%,
+  pulso 20 s, aranha cravada 99%, minas 2. Só aparecem as peças instaladas.
+- **O menu de conserto e melhorias:** ficou em duas colunas, com o conserto e as armas à esquerda e o corpo e o
+  drone à direita. O ← → troca de coluna. Com ele aberto, o quadro da máquina sai, porque cobria o canto.
+
+### 155.5. O que o bot mostrou
+
+`--foto-sonda --armas` instala tudo de uma vez e faz um estudo de nível 2 com as armas em uso. Depois força o que a
+luta não mostrou e confere a volta e a reposição. Na última rodada:
+
+- **No estudo** (3 ondas, 133 insetos), o corpo e o drone terminaram inteiros, com 1.200 de vida e 100%:
+
+  | Arma | O que fez |
+  |---|---|
+  | Canhão | 9 tiros, 24 mortos |
+  | Morteiro | 3 salvas, 44 mortos (na rodada anterior, 4 salvas e 79) |
+  | Drones de apoio | 116 tiros, 35 mortos |
+  | Aranha | foi, cravou, atirou e voltou ao corpo em 1,4 s |
+
+- **De perto:**
+  - lança-chamas: os 12 insetos soltos na frente queimaram;
+  - mina: estourou com os seis que chegaram;
+  - pulso: matou os 10 que estavam em volta do drone.
+- **A reposição:** com a aranha e um drone de apoio caídos e 4 minas gastas, o conserto com o corpo inteiro foi
+  aceito e repôs tudo.
+
+Com todas as armas, a sonda segura o nível 2 sem levar dano. É esperado: é o equipamento de 3.350 de experiência.
+O equilíbrio é para ele julgar jogando. Ainda falta:
+
+- a aranha anda reto e atravessa pedras e cristais (não desvia);
+- as peças são cinza.
+
+Os testes completos não rodaram, pela regra dele. Não houve build para o PC: ele avisa quando ligar.

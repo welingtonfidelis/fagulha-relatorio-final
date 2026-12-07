@@ -159,8 +159,8 @@ func _tela_sonda(partida: Partida) -> void:
 	var so: Node = jogo.get("sonda_no")
 	if so and not fim:
 		so.call("desenhar_tela", self)
-	if (jogo as Jogo).pilotando() and not fim:
-		_andador()
+	if (jogo as Jogo).pilotando() and not fim and not (so and bool(so.get("menu"))):
+		_andador()  # (com a lista de conserto e melhorias aberta, o quadro da máquina sai: ela cobre o canto)
 	_lista_noticias()
 	if fim:
 		_derrota(partida)
@@ -663,6 +663,8 @@ func _linhas_maquina(p: Pilotagem) -> Array[Dictionary]:
 			elif not p.sem_foguetes:
 				r.append({"b": "{granada} foguetes", "marcas": [_municao(p.foguetes, Num.ANDADOR_FOGUETES, p.recarga, Num.ANDADOR_RECARGA), Num.ANDADOR_FOGUETES],
 					"nota": "recarregando" if p.recarga > 0.0 else ""})
+			if ModoSonda.ligada and p.jogo and p.jogo.sonda_no and p.jogo.sonda_no.armas:
+				r.append_array(p.jogo.sonda_no.armas.linhas())  # o canhão, o morteiro e o lança-chamas (relatório §155)
 	# a pancada (doc §67): a barra enche até a próxima
 	var pronta := p.pancada_espera <= 0.0
 	r.append({"b": "{espada} pancada", "barra": 1.0 - clampf(p.pancada_espera / Num.MAQUINA_PANCADA_ESPERA, 0.0, 1.0),

@@ -919,6 +919,15 @@ func _morteiros(delta: float) -> void:
 	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.15)
 
 
+## Uma granada do canhão ou um morteiro que outro solta (as armas da sonda, relatório §155): voa pela curva de `de`
+## até `fim` (puxada por `meio`) em `dur` s e estoura como as do cerco (`qual`: "canhao" ou "morteiro").
+func lancar_obus(de: Vector3, meio: Vector3, fim: Vector3, dur: float, qual: String, escala := 1.0) -> void:
+	var no := _corpo_obus(escala)
+	add_child(no)
+	no.global_position = de
+	_voando.append({"no": no, "de": de, "meio": meio, "fim": fim, "t": 0.0, "dur": maxf(0.05, dur), "pos": de, "tipo": qual})
+
+
 ## Vazios, os tubos recarregam inteiros; pela metade e sem atirar por um instante, enchem um por vez.
 func _recarregar_morteiros(delta: float) -> void:
 	if tipo != "cerco":

@@ -674,6 +674,8 @@ func _process(delta: float) -> void:
 	var presas: Array[Node3D] = []
 	if sonda_no and sonda_no.drone and sonda_no.drone.presa_ativa:
 		presas.append(sonda_no.drone)  # o drone da sonda fora do corpo (relatório §149), primeiro: nunca fica de fora do teto
+	if sonda_no and sonda_no.armas:
+		presas.append_array(sonda_no.armas.presas())  # a aranha e os drones de apoio (relatório §155)
 	presas.append_array(base.coletores)
 	presas.append_array(tropa.soldados)
 	for m in maquinas():
