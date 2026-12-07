@@ -2,7 +2,7 @@ class_name Partida
 extends Node
 ## A partida da sonda (relatório §149): a fase (a `ModoSonda` põe a horda enquanto a luta de um estudo dura e a
 ## calma depois; o fim quando o drone escaneador ou o módulo caem, `perder`), o metal e a biomassa que os coletores
-## trazem para a base e os lugares já estudados (`pesquisa`). O ciclo de calma, aviso e horda do jogo antigo saiu na
+## e os ninhos rendem (a sonda não gasta) e os lugares já estudados (`pesquisa`). O ciclo de calma, aviso e horda do jogo antigo saiu na
 ## limpeza do relatório §162.
 
 enum Fase { CALMA, HORDA, FIM }
@@ -15,14 +15,6 @@ var biomassa := 0
 var pesquisa := Pesquisa.new()
 var motivo := ""
 var sim: Object  # o Enxame
-var centro := Vector3.ZERO  # o módulo
-
-
-func gastar(custo: int) -> bool:
-	if metal < custo:
-		return false
-	metal -= custo
-	return true
 
 
 func perder(por: String) -> void:

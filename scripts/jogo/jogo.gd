@@ -93,7 +93,6 @@ func _ready() -> void:
 	base.montar(enxame.sim, partida, TerrenoTeste.altura_rapida)
 	_fechar_serra()
 	_marcar("base")
-	partida.centro = base.modulo.centro()
 	planeta = Planeta.new()
 	planeta.name = "Planeta"
 	add_child(planeta)
