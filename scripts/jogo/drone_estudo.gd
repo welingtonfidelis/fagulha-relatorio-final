@@ -16,6 +16,7 @@ const DANO := 0.3  # quanto de cada mordida passa para a vida dele (a do andador
 var presa_ativa := false
 var raio_presa := 0.45
 var no_ar := false
+var sem_grudar := true  # o saltador não sobe nele (doc §150): morde de baixo, como os outros
 var vida := VIDA
 var mordidas := 0  # (as contas das fotos)
 

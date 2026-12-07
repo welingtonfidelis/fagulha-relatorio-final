@@ -7,6 +7,8 @@ extends Node
 ##   - o começo: o andador pilotado, o drone guardado nas costas, as pontas das patas novas;
 ##   - o estudo de um lugar de nível 1: o drone sai e circula; a horda vem e a sonda atira sozinha no inseto mais
 ##     perto do drone; no fim, a experiência; longe do lugar, a horda desiste;
+##   - o conserto (relatório §150): o corpo ferido não sara sozinho; pedido, os drones de manutenção vêm da base,
+##     não soldam com a sonda andando e soldam com ela parada;
 ##   - as melhorias: a lista aberta e as três compradas (a segunda metralhadora, os foguetes, a blindagem);
 ##   - a morte do corpo: a sucata, o drone voando para a base e o corpo novo, com as melhorias;
 ##   - a morte do drone: a tela do fim.
@@ -18,6 +20,7 @@ var _n := 0
 var _sim: Object
 var _atirando := false
 var _sem_tiro := false
+var _grudados_max := 0  # o mais de insetos grudados no drone num quadro (relatório §150: tem de ser 0)
 
 
 func fotografar(jogo: Jogo) -> void:
@@ -66,13 +69,17 @@ func fotografar(jogo: Jogo) -> void:
 	var t1 := Time.get_ticks_msec()
 	while (so.estado != ModoSonda.Drone.GUARDADO or so.luta) and Time.get_ticks_msec() - t1 < 15000:
 		await get_tree().process_frame
+	# o conserto no campo: 60 m além do lugar, do lado de fora da base
+	_por_sonda(lp + de_onde * 60.0, lp + de_onde * 200.0)
+	await _segundos(1.0)
+	await _conserto()
 	print("SONDA FOTO: pode abrir as melhorias? %s" % ("sim" if so._pode_menu() == "" else so._pode_menu()))
 	so.xp += 600
 	so.abrir_menu()
 	await _segundos(0.4)
 	await _tela("melhorias")
 	for i in ModoSonda.MELHORIAS.size():
-		so.sel = i
+		so.sel = i + 1  # (a linha 0 é o conserto)
 		so.comprar()
 	so.fechar_menu()
 	var an := so.corpo.andador
@@ -134,6 +141,52 @@ func fotografar(jogo: Jogo) -> void:
 	await _tela("fim")
 	print("SONDA FOTO OK (%d fotos)" % _n)
 	j.fechar(0)
+
+
+## O conserto pedido (relatório §150): o corpo ferido não sara sozinho; os drones vêm da base; andando, não soldam;
+## parada, soldam até o fim e voltam.
+func _conserto() -> void:
+	var c := so.corpo
+	c.vida = c.vida_max * 0.5 + 10.0
+	c._mordido(10.0)  # (as marcas do estrago)
+	var v0 := c.vida
+	await _segundos(3.0)
+	print("SONDA FOTO: conserto: corpo ferido %d de %d; sarou sozinho em 3 s? %s" % [int(v0), int(c.vida_max), "sim" if c.vida > v0 + 0.5 else "não"])
+	so.sel = 0
+	so.comprar()
+	print("SONDA FOTO: conserto pedido: drones %d, estado %d, a %d m" % [so._manut.size(), so.manut, roundi(so._falta_manut())])
+	var t0 := Time.get_ticks_msec()
+	Engine.time_scale = 3.0
+	while so.manut == ModoSonda.Manut.INDO and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	print("SONDA FOTO: os drones chegaram em %.1f s de jogo (estado %d)" % [(Time.get_ticks_msec() - t0) / 1000.0 * 3.0, so.manut])
+	# andando: não soldam
+	c.auto = true
+	c.auto_comando = Vector2(0, 1)
+	await _segundos(0.6)
+	var v1 := c.vida
+	await _segundos(1.5)
+	print("SONDA FOTO: andando: parada %s, soldou? %s" % [so.parada, "sim" if c.vida > v1 + 0.5 else "não"])
+	await _tela("conserto_andando")
+	c.auto_comando = Vector2.ZERO
+	await _segundos(1.5)
+	var a := c.andador.global_position
+	var fr := -c.andador.global_basis.z
+	await _vista("consertando", a + c.andador.global_basis.x * 6.0 + fr * 5.0 + Vector3(0, 3.5, 0), a + Vector3(0, 2.0, 0))
+	await _tela("conserto_tela")
+	t0 = Time.get_ticks_msec()
+	while so.manut == ModoSonda.Manut.CONSERTANDO and Time.get_ticks_msec() - t0 < 40000:
+		await get_tree().process_frame
+	c.auto = false
+	print("SONDA FOTO: conserto: corpo %d de %d em %.1f s, %d devolvidos, consertos %d, estado %d" % [int(c.vida), int(c.vida_max),
+		(Time.get_ticks_msec() - t0) / 1000.0, roundi(so.conserto_feito), so.consertos, so.manut])
+	Engine.time_scale = 3.0
+	t0 = Time.get_ticks_msec()
+	while so.manut != ModoSonda.Manut.NADA and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	print("SONDA FOTO: os drones de manutenção voltaram: estado %d, drones %d" % [so.manut, so._manut.size()])
 
 
 func _physics_process(_delta: float) -> void:
@@ -250,6 +303,7 @@ func _estudo(l: Dictionary, fotos: bool) -> bool:
 		var meio := lp + Vector3(0, 2.0, 0)
 		await _vista("drone_estudando", meio + (so.corpo.andador.global_position - lp).normalized() * -9.0 + Vector3(0, 4.0, 0), meio)
 	_atirando = true
+	_grudados_max = 0
 	so.corpo.auto = true
 	Engine.time_scale = 2.0
 	var fotos_luta := 0 if fotos else 1
@@ -257,6 +311,9 @@ func _estudo(l: Dictionary, fotos: bool) -> bool:
 	var pior_fps := 999.0
 	while so.estado == ModoSonda.Drone.SAINDO or so.estado == ModoSonda.Drone.ESTUDANDO:
 		await get_tree().process_frame
+		var ip := j.enxame.indice_presa(so.drone)
+		if ip >= 0:
+			_grudados_max = maxi(_grudados_max, int(_sim.presos(ip)))
 		var vivos := int(_sim.vivos())
 		if fotos_luta == 0 and vivos > 20 and _perto_do_lugar(lp, 30.0) > 6:
 			fotos_luta += 1
@@ -275,8 +332,9 @@ func _estudo(l: Dictionary, fotos: bool) -> bool:
 	Engine.time_scale = 1.0
 	_atirando = false
 	so.corpo.auto = false
-	print("SONDA FOTO: fim do estudo de nível %d: estado %d, estudados %d, experiência %d, drone %d%%, corpo %d de %d, %d ondas, %d insetos, %d mortos, pior fps %d" % [
-		so.nivel, so.estado, so.estudados, so.xp, roundi(so.drone.vida), int(so.corpo.vida), int(so.corpo.vida_max), so.ondas, so.insetos, so.mortos(), int(pior_fps)])
+	print("SONDA FOTO: fim do estudo de nível %d: estado %d, estudados %d, experiência %d, drone %d%%, corpo %d de %d, %d ondas, %d insetos, %d mortos, pior fps %d, grudados no drone %d, mordidas no drone %d" % [
+		so.nivel, so.estado, so.estudados, so.xp, roundi(so.drone.vida), int(so.corpo.vida), int(so.corpo.vida_max), so.ondas, so.insetos, so.mortos(), int(pior_fps),
+		_grudados_max, so.drone.mordidas])
 	await _tela("estudo_acabou_nivel_%d" % so.nivel)
 	if j.partida.fase == Partida.Fase.FIM:
 		await _segundos(1.0)

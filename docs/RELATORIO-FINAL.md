@@ -170,6 +170,7 @@ pede resposta está na §24.
 147. As decisões dele e a M1: o lugar da missão, em cinza, à noite
 148. A virada para a sonda: o andador que estuda o planeta e segura a horda
 149. A P1 da sonda: o ciclo em cinza e as patas novas
+150. O retorno da P1: o saltador fora do drone, o conserto pedido e a regra da ordem
 
 ---
 
@@ -9436,3 +9437,77 @@ O bot mira perfeito; um jogador acha mais difícil. Os números são de partida,
 - A base ainda é a de antes, sem os prédios que crescem sozinhos.
 
 **Ele julga:** segurar o drone é divertido? A fuga? O tempo entre um lugar e outro? O nível 1 está fácil ou difícil?
+
+## 150. O retorno da P1: o saltador fora do drone, o conserto pedido e a regra da ordem (2026-12-07)
+
+Ele jogou a P1 e disse "ficou legal". Os pedidos:
+
+- "O inseto que salta e fica em cima do robô, não consegui matar ele quando ele subiu em cima do drone scanner. E
+  achei muito estranho um inseto 3x maior ficar equilibrado em cima de um drone voando, acho que devia remover."
+- "Consertar o drone dentro do nosso robô faz sentido, mas o próprio robô precisa da ação do jogador de parar e
+  pedir conserto que vem em drones da base. Ele pode inclusive continuar jogando sem arrumar o seu robô."
+
+E uma regra para o resto do projeto:
+
+- "Detalhes de acabamento, design de modelos e ambiente ou coisas que não impactam diretamente a jogabilidade devem
+  ficar por último e vir apenas antes de precisarmos tirar prints ou montar algo na história, a PRIORIDADE é fazer
+  o jogo divertido e interessante antes de lustrar." Pediu que eu o questione sempre que um pedido dele ferir a
+  regra.
+
+### 150.1 O saltador não sobe no drone
+
+O saltador dá o bote e gruda na presa até ser sacudido. Grudado, o tiro não pega nele: no robô, a pancada sacode;
+no drone, nada sacudia, e ele ficava lá.
+
+- No C++, cada presa ganhou um jeito: o byte que já dizia "no ar" virou bits. O bit 1 segue "no ar"; o bit 2 é
+  "ninguém gruda". Numa presa assim o saltador não dá o bote e chega andando para morder de baixo, como os outros.
+- O `DroneEstudo` tem `sem_grudar` e o `EnxameNo` manda o bit. O andador segue aceitando os grudados.
+- `Enxame::VERSAO` 2026120701. A biblioteca do Mac foi refeita; a do Linux é refeita no PC quando ele acordar.
+
+### 150.2 O conserto pedido
+
+- **O corpo não sara mais sozinho.** Antes ele voltava 6 de vida por segundo fora da luta. Na vaga da base, o
+  guindaste também deixou de consertar a sonda (a munição dos foguetes ainda enche ali).
+- **O pedido:** o botão da vista do drone abre "CONSERTO E MELHORIAS". A primeira linha é o conserto do corpo, sem
+  custo. Ele só sai com o drone guardado e fora da luta.
+- **Os drones de manutenção:** dois saem de cima da base e voam a 16 m/s, a 6 m do chão, até a sonda. São o drone
+  construtor da base, menores, com um bico de solda laranja (`DroneManutencao`). Chegando, ficam um de cada lado
+  do casco.
+- **Parada, eles soldam:** um feixe laranja até o casco, faíscas e o som da solda; 45 de vida por segundo, os dois
+  juntos. As marcas do estrago somem com a vida, como no conserto do jogo antigo. Andando, eles seguem a sonda sem
+  soldar, e a tela pede "PARE A SONDA".
+- **O fim:** inteiro, eles voltam à base e somem. Se a horda vem, o drone sai para estudar ou o corpo cai, eles
+  voltam antes, e o conserto para onde estava.
+- **Na tela**, embaixo do lugar mais perto: a chegada em segundos, "CONSERTANDO" com a porcentagem, ou, com o corpo
+  abaixo de 90%, o convite "{drone} pede conserto à base".
+- O drone escaneador segue como estava: guardado no corpo, fora da luta, se conserta sozinho.
+
+### 150.3 Uma sobra do jogo antigo
+
+Os sensores ainda convidavam a estudar carcaças ("a carcaça de um corredor a 25 m, chegue perto e estude"), o que na
+sonda não existe. Na sonda os sensores só avisam dos lugares, com "chegue perto e solte o drone". O estudo das
+espécies volta no arquivo da Terra.
+
+### 150.4 A prova
+
+`--foto-sonda` ganhou o conserto e conta os grudados no drone. Deserto, semente 4242, 19 fotos:
+
+- **Grudados no drone:** nenhum nos dois estudos. Mordidas no drone: 8 no nível 1 e 13 no nível 3.
+- **Sem pedir:** o corpo a 406 de 800 seguiu em 406 depois de 3 s.
+- **O pedido no campo**, a 181 m da base: os drones chegaram em 11,5 s.
+- **Andando:** não soldaram.
+- **Parada:** de 406 a 800 em uns 8 s, e os drones voltaram à base.
+- **O resto do ciclo** seguiu igual: as melhorias, o nível 3 com 573 insetos, o corpo novo e o fim.
+
+### 150.5 A regra e as etapas
+
+A regra está na memória do projeto e no `docs/PLANO-SONDA.md`, que foi reordenado:
+
+1. P2: as armas e as melhorias. As melhorias passam a vir pelos drones de manutenção.
+2. P3: dia e noite.
+3. P4: o arquivo da Terra e o fim do planeta.
+4. P5: a calma.
+5. P6: a cara, por último. Ali ficam o corpo sem cabine, o encaixe e a folha 2D do drone, a tela da sonda de lado
+   e a arte do lugar.
+
+Os drones de manutenção deste retorno reaproveitam o modelo do drone da base: só o necessário para testar.

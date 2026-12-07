@@ -81,7 +81,7 @@ Números de partida, para ajustar jogando.
    com o nível do lugar.
 4. **O fim do estudo.** O drone volta ao corpo, a experiência entra (nível × 100) e o estudo é transmitido. A horda
    segue uns 20 s e desiste quando a sonda está a mais de 80 m.
-5. **Melhorar**, fora da luta.
+5. **Consertar e melhorar**, fora da luta. O corpo não sara sozinho: o conserto é pedido e vem da base (§150).
 
 - **O drone** tem 100 de vida e não se conserta no meio do estudo.
 - **O corpo** tem 800 de vida (o andador de hoje) e leva 40% das mordidas. Morto, o drone voa sozinho até a base e um corpo novo sai em 20 s.
@@ -121,38 +121,53 @@ Para saber se é divertido antes de qualquer arte.
 
 Ele julga: segurar o drone é divertido? A fuga? O tempo entre um lugar e outro?
 
-### P2. O corpo da sonda
+### A regra da ordem (dele, 2026-12-07)
 
-- As pontas das patas pela imagem dele (feitas junto com a P1, §149.1); a cabine sai; o encaixe do drone no corpo.
-- O drone escaneador: folha 2D com três caminhos, depois o 3D.
+"Detalhes de acabamento, design de modelos e ambiente, ou coisas que não impactam diretamente a jogabilidade, devem
+ficar por último e vir apenas antes de precisarmos tirar prints ou montar algo na história. A prioridade é fazer o
+jogo divertido e interessante antes de lustrar." Por isso as etapas foram reordenadas: a arte, que era a P2, foi
+para o fim (P6). Pedido que fira a regra: eu pergunto antes de fazer.
 
-### P3. As melhorias de verdade
+### P1.1. O retorno da P1 (feita, relatório §150)
 
-- A tela da sonda de lado com as melhorias, no botão da vista do drone.
-- Os drones de manutenção vindo da base para instalar.
-- O plano das armas, com ele: a ordem, o que cada uma faz, os encaixes no corpo.
+- O saltador não gruda mais no drone escaneador: morde de baixo, como os outros (C++).
+- O corpo não se conserta sozinho: o jogador pede, e dois drones de manutenção vêm da base e soldam com a sonda
+  parada. Dá para seguir sem consertar. O drone escaneador segue se consertando guardado no corpo.
 
-### P4. Dia e noite
+### P2. As armas e as melhorias
+
+- O plano das armas, com ele: a ordem, o que cada uma faz, os encaixes no corpo, o custo em experiência.
+- Os drones de manutenção (os do conserto, §150) trazem e instalam as melhorias: a melhoria pedida leva um tempo
+  para chegar, longe da luta.
+- Melhorias do corpo: defesa, velocidade.
+
+### P3. Dia e noite
 
 - O tempo passando, com o céu, o sol e a lua.
 - Lugares só de dia e só de noite.
 - Os bandos pequenos à noite; a luz da sonda.
 
-### P5. A calma
-
-- Os sinais no caminho: rastros, sons longe, um inseto olhando de uma crista.
-- Os destroços das sondas que vieram antes.
-- As vistas e a arte do lugar, com as referências dele.
-
-### P6. O arquivo da Terra e o fim do planeta
+### P4. O arquivo da Terra e o fim do planeta
 
 - A transmissão a cada estudo e o arquivo entre partidas: espécies, lugares, projetos.
 - O estudo final e a transmissão que sobe.
 - A tela do fim da partida e recomeçar em outro planeta.
 
+### P5. A calma
+
+- Os sinais no caminho: rastros, sons longe, um inseto olhando de uma crista.
+- Os destroços das sondas que vieram antes.
+
+### P6. A cara (por último, antes dos prints e da história)
+
+- O corpo da sonda: a cabine sai; o encaixe do drone no corpo. (As pontas das patas já foram feitas, §149.1.)
+- O drone escaneador: folha 2D com três caminhos, depois o 3D. Os drones de manutenção.
+- A tela da sonda vista de lado, no lugar da lista do conserto e das melhorias.
+- As vistas e a arte do lugar, com as referências dele.
+
 ## 7. Em aberto (decisões dele)
 
-- O plano das armas (P3).
-- O desenho do drone escaneador (P2, pela folha).
+- O plano das armas (P2).
+- O desenho do drone escaneador (P6, pela folha).
 - Os prédios de personalização da base, para depois.
 - Quantos planetas e quais.

@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026120608;
+	static constexpr int VERSAO = 2026120701;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -319,6 +319,7 @@ private:
 		Vector3 pos;
 		float raio = 0.45f;
 		bool ar = false;
+		bool gruda = true; // o saltador pode grudar nela (o drone da sonda não: doc §150)
 	};
 	struct Estrutura {
 		int i0 = 0, j0 = 0, i1 = -1, j1 = -1;

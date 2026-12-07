@@ -1345,8 +1345,8 @@ func _hangar(delta: float) -> void:
 		recarga_morteiros = 0.0
 		recarregadas += 1
 		Som.toque3d(self, "municao_repor", andador.casco.global_position, -2.0, 8.0, 50.0)
-	if not ferida() or jogo.partida == null:
-		return
+	if not ferida() or jogo.partida == null or ModoSonda.ligada:
+		return  # (a sonda só se conserta pedindo, relatório §150)
 	if jogo.partida.metal <= 0 or jogo.partida.metal - 1 < Montagem.corpo_custo():
 		hangar_sem_metal = true
 		return

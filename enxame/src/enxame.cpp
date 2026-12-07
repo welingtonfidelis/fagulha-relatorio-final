@@ -424,7 +424,7 @@ void Enxame::definir_especie(int esp, float vida, float velocidade, float raio, 
 }
 
 void Enxame::definir_robo(const Vector3 &pos, bool no_ar) {
-	presas_[0] = { pos, robo_raio_, no_ar };
+	presas_[0] = { pos, robo_raio_, no_ar, true };
 	n_presas_ = std::max(n_presas_, 1);
 }
 
@@ -438,13 +438,16 @@ void Enxame::definir_perseguicao(float raio) {
 }
 
 // Todas as presas de uma vez (a 0 é o robô). Chamado a cada quadro: quem está grudado é desenhado em cima da
-// posição daqui, sem atraso.
+// posição daqui, sem atraso. Cada byte de `no_ar` é um jeito: o bit 1 é "no ar" (só quem voa alcança) e o bit 2 é
+// "ninguém gruda" (o drone da sonda, doc §150: o saltador morde de baixo, como os outros).
 void Enxame::definir_presas(const PackedVector3Array &posicoes, const PackedFloat32Array &raios, const PackedByteArray &no_ar) {
 	const int n = std::min(int(posicoes.size()), PRESAS_MAX);
 	for (int k = 0; k < n; k++) {
+		const int jeito = k < no_ar.size() ? int(no_ar[k]) : 0;
 		presas_[k].pos = posicoes[k];
 		presas_[k].raio = k < raios.size() ? raios[k] : 0.45f;
-		presas_[k].ar = k < no_ar.size() && no_ar[k] != 0;
+		presas_[k].ar = (jeito & 1) != 0;
+		presas_[k].gruda = (jeito & 2) == 0;
 	}
 	n_presas_ = n;
 }
@@ -1760,7 +1763,7 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 			const float rx = pr.pos.x - x, rz = pr.pos.z - z;
 			const float dh = std::sqrt(rx * rx + rz * rz);
 			if (dh <= raio + pr.raio + 0.35f && std::fabs(y - pr.pos.y) < 1.8f) {
-				if (presos_n_[p] < PRESOS_MAX) {
+				if (pr.gruda && presos_n_[p] < PRESOS_MAX) {
 					const float a = std::atan2(x - pr.pos.x, z - pr.pos.z) + (ruido(i, 6) - 0.5f) * 0.8f;
 					const float r = pr.raio + raio * 0.3f;
 					est_[i] = PRESO;
@@ -1886,7 +1889,7 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 					dx = rx / d;
 					dz = rz / d;
 				}
-			} else if (e.salta && espera_[i] <= 0.0f && d < BOTE_ALCANCE && d > 2.0f && !pr.ar && presos_n_[alvo_p] < PRESOS_MAX) {
+			} else if (e.salta && espera_[i] <= 0.0f && d < BOTE_ALCANCE && d > 2.0f && !pr.ar && pr.gruda && presos_n_[alvo_p] < PRESOS_MAX) {
 				est_[i] = BOTE;
 				t_est_[i] = 0.0f;
 				presa_[i] = uint8_t(alvo_p);

@@ -49,7 +49,7 @@ func ler(de: Vector3) -> int:
 		achados.append_array(jogo.planeta.perto(de, alcance, pesq.lugares))
 		jogo.planeta.realcar(de, alcance)
 	var sim: Object = jogo.enxame.sim if jogo.enxame else null
-	if sim:
+	if sim and not jogo.sonda:  # (na sonda, carcaça não se estuda ainda: o arquivo das espécies é da P4, relatório §150)
 		var cs: PackedFloat32Array = sim.carcacas_perto(de, alcance)
 		for k in range(0, cs.size(), 4):
 			var esp := int(cs[k + 3])
@@ -62,6 +62,7 @@ func ler(de: Vector3) -> int:
 		_avisados[id] = true
 		if jogo.hud_jogo:
 			var d := roundi(Vector2((l["pos"] as Vector3).x - de.x, (l["pos"] as Vector3).z - de.z).length())
-			jogo.hud_jogo.noticia("%s a %d m" % [String(l["nome"]), d], "chegue perto e estude: {agir}".format({"agir": "△" if Botoes.controle else "E"}))
+			var convite := "chegue perto e solte o drone: {agir}" if jogo.sonda else "chegue perto e estude: {agir}"
+			jogo.hud_jogo.noticia("%s a %d m" % [String(l["nome"]), d], convite.format({"agir": "△" if Botoes.controle else "E"}))
 		return 1
 	return 0
