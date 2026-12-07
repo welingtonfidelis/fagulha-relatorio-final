@@ -177,7 +177,7 @@ func aplicar() -> void:
 		cor = _m.sol_cor.lerp(CREPUSCULO, tarde * 0.8)
 	if _sol and is_instance_valid(_sol):
 		_sol.global_basis = Basis.looking_at(-fonte, Vector3.UP if absf(fonte.y) < 0.99 else Vector3.FORWARD)
-		_sol.light_energy = energia * (RegraPlaneta.atual.fator_sol() if RegraPlaneta.atual else 1.0)
+		_sol.light_energy = energia
 		_sol.light_color = cor
 	# o céu
 	var topo := NOITE_TOPO.lerp(_m.ceu_topo, dia)
@@ -202,8 +202,7 @@ func aplicar() -> void:
 	if _env:
 		_env.ambient_light_energy = _m.ambiente * lerpf(NOITE_AMBIENTE, 1.0, dia)
 		_env.fog_light_color = NOITE_NEVOA.lerp(_m.nevoa, dia).lerp(CREPUSCULO * 0.5, tarde * dia * 0.3)
-		if not (RegraPlaneta.atual and RegraPlaneta.atual.tempestade > 0.0):
-			_env.fog_density = _m.nevoa_densidade * lerpf(NOITE_NEVOA_MAIS, 1.0, dia)
+		_env.fog_density = _m.nevoa_densidade * lerpf(NOITE_NEVOA_MAIS, 1.0, dia)
 	_luzes()
 	_lugares_abertos()
 

@@ -212,19 +212,9 @@ const DIGESTOR_RITMO := 0.5  # biomassa por segundo, com a rede cheia
 const DIGESTOR_TANQUE := 80
 
 # ---- a regra de cada planeta (doc §125, a K2; `RegraPlaneta`)
-const TEMPESTADE_ALCANCE := 0.7  # deserto: o alcance das torres com a tempestade cheia
-const TEMPESTADE_DURA := 150.0  # s: começa com a sirene e pega boa parte da horda
-const TEMPESTADE_SOBE := 8.0  # s para chegar e para passar
-const TEMPESTADE_NEVOA := 8.0  # a névoa fica tantas vezes mais densa
-const TEMPESTADE_SOL := 0.55  # e o sol, tanto mais fraco
 const FLORESTA_CARGA := 1.5  # floresta: a biomassa de cada carcaça
-const CHEIRO_POR_CARCACA := 0.05  # floresta: o barulho de cada carcaça no chão perto da base (20 = 1 de barulho)
-const CHEIRO_MAX := 4.0  # o de um geotérmico
-const CHEIRO_RAIO := 120.0  # m do módulo
 const ALAGADO_PAINEL := 0.6
 const ALAGADO_GEOTERMICO := 1.4
-const GELO_SARA := 0.33  # gelo: o robô sara a tanto longe de um prédio ligado
-const GELO_PERTO := 30.0  # m da borda do prédio
 
 # ---- os dados (doc §10 e §11)
 const DADOS_ESPECIE := 15  # a primeira leitura de cada espécie
