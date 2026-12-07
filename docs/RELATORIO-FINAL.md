@@ -172,6 +172,7 @@ pede resposta está na §24.
 149. A P1 da sonda: o ciclo em cinza e as patas novas
 150. O retorno da P1: o saltador fora do drone, o conserto pedido e a regra da ordem
 151. A P2 da sonda: as melhorias pelos drones de manutenção e a proposta das armas
+152. A sonda com tudo instalado: o rascunho de lugar das armas
 
 ---
 
@@ -9568,3 +9569,28 @@ soma ou se o corpo tem encaixes para escolher o que leva.
 - O tempo de entrega e instalação (16 m/s de voo, 5 s por peça): pesa bem parar no campo, ou é demora à toa?
 - A corrida a 7 m/s: a travessia ficou boa?
 - A proposta das armas.
+
+## 152. A sonda com tudo instalado: o rascunho de lugar das armas (2026-12-07)
+
+Ele pediu: "faz um rascunho de desenho como ficaria a sonda com todas as armas e equipamentos instalados?"
+
+Pela regra dele (§150), desenho de modelo fica por último. Este rascunho foi feito assim mesmo porque serve a uma
+decisão de jogo que está com ele: quais armas entram e se o corpo tem encaixes. Por isso é um rascunho de lugar,
+não de arte. É o andador como está no jogo (o corpo R1 da §58, com as pontas de ferrugem da §149) e as peças novas
+em blocos simples, numeradas.
+
+`tools/rascunho_sonda.py` reaproveita o desenho do R1 de `tools/rascunhos_2d.py`. Ele troca os pés pelos da sonda e
+gera `tools/capturas/rascunho2d_sonda_armada.png`. A folha tem:
+
+- **As vistas:** de lado, com o robô de 1,2 m e a régua, e de cima, com o que fica embaixo do corpo tracejado.
+- **As armas e onde ficam:** na torre, as duas metralhadoras e os foguetes, com o canhão por cima. Nas costas, os
+  seis tubos do morteiro, três de cada lado do drone guardado. Embaixo da traseira, o tambor das minas. Embaixo da
+  cápsula, o tanque do lança-chamas, com o bico no queixo. Na traseira, a torre de guarda dobrada. No anel do drone,
+  a bobina do pulso.
+- **As melhorias do corpo e do drone:** as placas da blindagem por cima do motor e da cápsula, as luzes da marcha
+  de corrida na espinha, a casca do drone reforçado e o prato do escâner rápido.
+- **Os detalhes:** o drone com o anel de choque do pulso, e a torre de guarda cravada no chão com minas em volta.
+- **A lista:** onde cada peça fica e quanto custa. Tudo junto dá 3.050 de experiência: as armas 2.100 e o resto 950.
+
+O que a folha mostra para a decisão: com tudo, a torre e as costas ficam cheias. Se for por encaixes, a sonda
+leva uma peça por lugar: duas armas na torre, uma nas costas, uma embaixo e uma no drone.
