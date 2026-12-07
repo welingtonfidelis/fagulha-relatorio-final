@@ -41,6 +41,7 @@ sys.dont_write_bytecode = True  # sem __pycache__ em tools/
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pecas3d import *  # noqa: E402,F401,F403  (as peças de montar, os materiais, exportar e a prévia)
 from pecas3d import V, Peca, caixa, casca, cilindro, esfera, viga, mola, montar, exportar_glb, previa_folha  # noqa
+from pecas3d import FERRUGEM  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 MODO = argv[0]
@@ -463,6 +464,19 @@ def fazer_canela(pc, sx, zq, ang):
 def fazer_pe(pp, sx, zq, ang):
     H, J, K, A, d, lado = pata(sx, zq, ang)
     chao = V(A.x, 0.0, A.z)
+    if TIPO == "andador":
+        # a ponta da sonda (doc §148, a imagem dele em docs/referencias/pe_sonda.png): a perna afina e termina num
+        # bloco retangular cor de ferrugem, sem garras
+        fora = Vector((d.x, 0, d.z)).normalized()
+        cilindro(pp, A - lado * 0.13 * G, A + lado * 0.13 * G, 0.1 * G, ESCURO, 20, 0.012)  # o tornozelo
+        viga(pp, A + V(0, 0.05, 0), chao + V(0, 0.15, 0), (0.2 * G, 0.24 * G), (0.15 * G, 0.18 * G), CASCO, lado, 0.02)
+        # o risco escuro na face de fora, logo acima do bloco
+        viga(pp, chao + V(0, 0.27, 0) + fora * 0.086 * G, chao + V(0, 0.22, 0) + fora * 0.083 * G,
+             (0.07 * G, 0.012), (0.07 * G, 0.012), ESCURO, lado, 0.004)
+        # o bloco: um pouco mais estreito que a perna, com uma junta escura em cima
+        viga(pp, chao + V(0, 0.165, 0), chao + V(0, 0.15, 0), (0.15 * G, 0.18 * G), (0.15 * G, 0.18 * G), ESCURO, lado, 0.004)
+        viga(pp, chao + V(0, 0.15, 0), chao, (0.135 * G, 0.165 * G), (0.135 * G, 0.165 * G), FERRUGEM, lado, 0.015)
+        return
     esfera(pp, A, 0.11 * G, ESCURO, 18)
     cilindro(pp, A, chao + V(0, 0.2, 0), 0.075 * G, METAL, 14)
     cilindro(pp, chao + V(0, 0.18, 0), chao + V(0, 0.23, 0), 0.2 * G, ESCURO, 24, 0.012)

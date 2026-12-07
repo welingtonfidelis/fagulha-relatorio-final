@@ -1,0 +1,721 @@
+class_name ModoSonda
+extends Node
+## O jogo da sonda (docs/PLANO-SONDA.md, relatório §149), etapa P1: o ciclo em cinza, para saber se é divertido
+## antes de qualquer arte. Abre pelo menu (Sonda) ou com `--sonda`.
+##
+## O jogador é a sonda: o andador de seis patas, pilotado desde o começo e sem sair dele (o robô fica escondido
+## dentro, só para a câmera seguir). A base fica quieta no meio do mapa, com os coletores trabalhando sozinhos; não
+## há construção, metal, ciclo de hordas nem tropa. O planeta é sorteado a cada partida.
+##
+## O ciclo:
+##   - os lugares do planeta (`Planeta.lugares`) têm um nível pela distância da base (1 perto, 4 longe). Os que ficam
+##     além de `LONGE_MAX` saem: o enxame não passa do território (`Num.TERRITORIO`);
+##   - perto de um lugar, △ / E solta o drone escaneador (`DroneEstudo`), que voa em volta dele com o raio. O estudo
+##     leva `TEMPO` s pelo nível e só anda com a sonda a menos de `SEGURAR` m; △ / E de novo chama o drone de volta e
+##     o estudo se perde;
+##   - `ONDA_PRIMEIRA` s depois de o drone sair, e depois a cada 15 a 22 s, uma onda nasce a `SAIDA` m do lugar, de
+##     dois ou três lados, e vai até ele (um campo do enxame só para o lugar). Os insetos mordem a sonda e o drone;
+##   - acabado o estudo, o drone volta ao corpo, a experiência entra e o lugar apaga. A horda que sobrou segue no
+##     lugar e desiste quando a sonda se afasta `DESISTE` m (ou depois de `DESISTE_T` s);
+##   - o corpo sem vida vira sucata onde caiu; o drone voa sozinho até a base e, `CORPO_TEMPO` s depois, sai um corpo
+##     novo, com as melhorias compradas. O drone sem vida acaba a partida; ela recomeça em outro planeta;
+##   - a experiência compra as melhorias (`MELHORIAS`), pelo botão da vista do drone, fora da luta e com o drone no
+##     corpo. Na P1 elas entram na hora (os drones de manutenção são da P3).
+
+static var ligada := false
+## O bioma da partida que acabou: a próxima sorteia outro (recomeçar em outro planeta).
+static var ultimo_bioma := ""
+
+const PERTO := 12.0  # m além da beira do lugar: △ solta o drone
+const SEGURAR := 25.0  # m do meio do lugar: mais longe, o estudo para
+const DESISTE := 80.0  # m: a horda desiste quando a sonda se afasta tanto do lugar
+const DESISTE_T := 150.0  # s depois do estudo: a horda vai embora de qualquer jeito
+const LONGE_MAX := 455.0  # m da base: os lugares mais longe ficam de fora na P1
+const ORBITA_GIRO := 0.3  # rad/s do drone em volta do lugar
+const ORBITA_ALTO := 2.0  # m acima do chão: ao alcance dos insetos do chão (mais alto, só quem voa morde)
+const VOO := 11.0  # m/s do drone indo e voltando
+const VOO_BASE := 15.0  # m/s do drone voltando à base sem corpo
+const CORPO_TEMPO := 20.0
+const DOCA := Vector3(0, 0.72, 1.0)  # onde o drone se guarda, no espaço do casco: em cima, atrás da torre
+const ONDA_PRIMEIRA := 8.0
+const ONDA_A_CADA := Vector2(15.0, 22.0)
+const SAIDA := 85.0  # m do lugar: onde cada onda nasce
+const TEMPO := [60.0, 90.0, 120.0, 150.0, 180.0]  # s de estudo por nível
+const ONDA := [16, 30, 48, 72, 100]  # insetos na primeira onda de cada nível; cada onda seguinte, 15% a mais
+## A mistura de cada nível, em fração da onda, na ordem do `EnxameNo.NOMES`: corredor, saltador, zumbidor,
+## couraçado, cuspidor, rastejador, ferrão, escavador, vespa-bomba, matriz.
+const MISTURA := [
+	[1.0, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	[0.8, 0.15, 0.06, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0],
+	[0.7, 0.15, 0.08, 0.03, 0.05, 0.3, 0.05, 0.0, 0.0, 0.0],
+	[0.65, 0.15, 0.1, 0.05, 0.07, 0.3, 0.08, 0.0, 0.03, 0.0],
+	[0.6, 0.15, 0.12, 0.06, 0.08, 0.3, 0.1, 0.0, 0.05, 0.01],
+]
+const XP_NIVEL := 100  # a experiência de um estudo: o nível vezes isto
+const SARA_DRONE := 2.0  # vida por s, guardado no corpo fora da luta
+const SARA_CORPO := 6.0  # vida por s do corpo fora da luta
+## As melhorias da P1 (o plano das armas é da P3, com ele).
+const MELHORIAS := [
+	{"id": "metralhadora2", "nome": "Segunda metralhadora", "custo": 150, "texto": "a outra metralhadora rotativa, do lado da primeira"},
+	{"id": "foguetes", "nome": "Foguetes", "custo": 250, "texto": "as duas caixas de foguetes da torre, no {granada}"},
+	{"id": "blindagem", "nome": "Blindagem", "custo": 150, "texto": "metade a mais de vida no corpo"},
+]
+
+enum Drone { GUARDADO, SAINDO, ESTUDANDO, VOLTANDO, PARA_BASE, NA_BASE, CAIU }
+
+var jogo: Jogo
+var corpo: Pilotagem
+var drone: DroneEstudo
+var estado := Drone.GUARDADO
+var xp := 0
+var xp_total := 0
+var compradas: Array[String] = []
+var estudados := 0
+var corpos := 1  # quantos corpos a sonda já teve
+var lugar := {}  # o lugar do estudo de agora (ou do último)
+var nivel := 1
+var progresso := 0.0  # s estudados
+var total := 60.0
+var longe := false  # a sonda longe do lugar: o estudo parou
+var luta := false  # a horda do último estudo ainda está no lugar
+var menu := false
+var sel := 0
+var ondas := 0  # as ondas do estudo de agora
+var insetos := 0  # quantos insetos o estudo de agora soltou
+var _sim: Object
+var _campo := -1
+var _ondas_t := 0.0
+var _lados: Array[Vector3] = []
+var _luta_t := 0.0
+var _ang := 0.0
+var _t := 0.0
+var _corpo_t := 0.0  # s até o corpo novo (o drone já na base)
+var _laco: AudioStreamPlayer3D
+var _mortos0 := 0
+var _arma_e: Node3D
+var _canos_e: Node3D
+var _nivel_de := {}  # id do lugar -> nível
+var _raio_de := {}  # id do lugar -> raio do modelo (m)
+var _alto_de := {}  # id do lugar -> altura do modelo (m)
+
+
+func comecar(j: Jogo) -> void:
+	jogo = j
+	_sim = j.enxame.sim if j.enxame else null
+	_mortos0 = int(_sim.mortos()) if _sim else 0
+	_lugares()
+	drone = DroneEstudo.new()
+	drone.name = "DroneEstudo"
+	add_child(drone)
+	drone.mordido.connect(_drone_mordido)
+	_novo_corpo()
+	estado = Drone.GUARDADO
+	_docar()
+	var m := TerrenoTeste.mundo()
+	print("SONDA: %s (%s), %d lugares de estudo" % [m.nome, m.bioma, jogo.planeta.lugares.size()])
+
+
+# ---------------------------------------------------------------- os lugares
+
+## Tira os lugares além de `LONGE_MAX` (o enxame não chega neles) e dá a cada um o nível e as medidas do modelo.
+func _lugares() -> void:
+	var p := jogo.planeta
+	var fica: Array[Dictionary] = []
+	for l in p.lugares:
+		var pos: Vector3 = l["pos"]
+		var d := Vector2(pos.x, pos.z).length()
+		if d > LONGE_MAX:
+			(l["visual"] as Node).queue_free()
+			continue
+		fica.append(l)
+		var id := int(l["id"])
+		_nivel_de[id] = clampi(1 + int((d - 60.0) / 100.0), 1, 4)
+		var med := _medidas(l["visual"])
+		_raio_de[id] = med.x
+		_alto_de[id] = med.y
+	p.lugares = fica
+
+
+## O raio no chão e a altura do modelo de um lugar (pela caixa das malhas).
+func _medidas(v: Node3D) -> Vector2:
+	var r := 1.5
+	var y := 1.5
+	var inv := v.global_transform.affine_inverse()
+	for mi in v.find_children("*", "MeshInstance3D", true, false):
+		var g := mi as MeshInstance3D
+		if g.mesh == null:
+			continue
+		var bb := g.get_aabb()
+		var xf := inv * g.global_transform
+		for i in 8:
+			var q := xf * bb.get_endpoint(i)
+			r = maxf(r, Vector2(q.x, q.z).length())
+			y = maxf(y, q.y)
+	return Vector2(minf(r, 8.0), minf(y, 8.0))
+
+
+func nivel_de(l: Dictionary) -> int:
+	return int(_nivel_de.get(int(l["id"]), 1))
+
+
+## O lugar não estudado mais perto da sonda, ou vazio.
+func lugar_mais_perto() -> Dictionary:
+	return jogo.planeta.mais_perto(onde(), jogo.partida.pesquisa.lugares)
+
+
+## O lugar não estudado em que dá para soltar o drone agora (a sonda a até `PERTO` m da beira dele), ou vazio.
+func lugar_perto() -> Dictionary:
+	var l := lugar_mais_perto()
+	if l.is_empty():
+		return {}
+	return l if _dist(l["pos"]) <= PERTO + float(_raio_de.get(int(l["id"]), 2.0)) else {}
+
+
+## Onde a sonda está: o corpo, ou o drone sem corpo.
+func onde() -> Vector3:
+	if corpo and not corpo.destruido:
+		return corpo.andador.global_position
+	return drone.global_position if drone else Vector3.ZERO
+
+
+func _dist(p: Vector3) -> float:
+	var o := onde()
+	return Vector2(p.x - o.x, p.z - o.z).length()
+
+
+# ---------------------------------------------------------------- o corpo
+
+## Um corpo novo na vaga do andador, com o robô já dentro e as melhorias compradas.
+func _novo_corpo() -> void:
+	corpo = jogo._criar_maquina("andador")
+	corpo.destruida.connect(_corpo_caiu.bind(corpo))
+	corpo.nome = "sonda"
+	var an := corpo.andador
+	_arma_e = an.metralhas[0]
+	_canos_e = an.canos[0]
+	if not compradas.has("metralhadora2"):
+		an.metralhas.erase(_arma_e)
+		an.canos.erase(_canos_e)
+		an.armas.erase(_arma_e)
+		_arma_e.visible = false
+	if not compradas.has("foguetes"):
+		corpo.sem_foguetes = true
+		for f in an.foguetes:
+			f.visible = false
+	if compradas.has("blindagem"):
+		corpo.vida_max = Num.ANDADOR_VIDA * 1.5
+		corpo.vida = corpo.vida_max
+	corpo.entrar_ja()
+
+
+func _aplicar(id: String) -> void:
+	var an := corpo.andador
+	match id:
+		"metralhadora2":
+			if not an.metralhas.has(_arma_e):
+				an.metralhas.insert(0, _arma_e)
+				an.canos.insert(0, _canos_e)
+				an.armas.insert(0, _arma_e)
+				_arma_e.rotation = an.metralhas[1].rotation
+			_arma_e.visible = true
+		"foguetes":
+			corpo.sem_foguetes = false
+			corpo.foguetes = corpo.foguetes_max()
+			for f in an.foguetes:
+				f.visible = true
+		"blindagem":
+			var mais := Num.ANDADOR_VIDA * 0.5
+			corpo.vida_max += mais
+			corpo.vida += mais
+
+
+func _corpo_caiu(m: Pilotagem) -> void:
+	if m != corpo or estado == Drone.CAIU:
+		return
+	fechar_menu()
+	var estudando := estado == Drone.SAINDO or estado == Drone.ESTUDANDO
+	if estado == Drone.GUARDADO or estado == Drone.VOLTANDO:
+		drone.global_position = corpo.andador.casco.to_global(DOCA) + Vector3(0, 0.4, 0)
+	if estudando:
+		_fim_das_ondas()
+		Som.toque3d(drone, "estudo_perdido", drone.global_position, -4.0, 10.0, 80.0)
+	_parar_laco()
+	estado = Drone.PARA_BASE
+	drone.presa_ativa = true
+	drone.raio_ligado = false
+	progresso = 0.0
+	jogo.hud.avisar("CORPO DESTRUÍDO", "o drone volta à base para um corpo novo" + (": o estudo se perdeu" if estudando else ""))
+	print("SONDA: corpo %d destruído; o drone volta à base" % corpos)
+
+
+# ---------------------------------------------------------------- o laço
+
+func _physics_process(delta: float) -> void:
+	if jogo == null or drone == null or corpo == null or jogo.partida.fase == Partida.Fase.FIM:
+		return
+	_t += delta
+	match estado:
+		Drone.GUARDADO:
+			_docar()
+			if not luta:
+				drone.vida = minf(DroneEstudo.VIDA, drone.vida + SARA_DRONE * delta)
+		Drone.SAINDO:
+			_ondas(delta)
+			if _voar(_na_orbita(delta), VOO, delta, false, 3.0):  # (a órbita anda: chegar perto basta)
+				estado = Drone.ESTUDANDO
+				drone.raio_ligado = true
+		Drone.ESTUDANDO:
+			_ondas(delta)
+			_estudar(delta)
+		Drone.VOLTANDO:
+			if _voar(corpo.andador.casco.to_global(DOCA), VOO, delta):
+				estado = Drone.GUARDADO
+				drone.presa_ativa = false
+		Drone.PARA_BASE:
+			if _voar(_sobre_a_base(), VOO_BASE, delta, true):
+				estado = Drone.NA_BASE
+				drone.presa_ativa = false
+				_corpo_t = CORPO_TEMPO
+		Drone.NA_BASE:
+			drone.global_position = _sobre_a_base() + Vector3(0, sin(_t * 1.6) * 0.15, 0)
+			_corpo_t -= delta
+			if _corpo_t <= 0.0:
+				corpos += 1
+				_novo_corpo()
+				estado = Drone.VOLTANDO
+				drone.presa_ativa = false
+				print("SONDA: corpo novo (%d)" % corpos)
+	# no estudo, os insetos do chão alcançam o drone; indo à base, alto, só quem voa
+	drone.no_ar = estado == Drone.PARA_BASE or drone.global_position.y - TerrenoTeste.altura(drone.global_position.x, drone.global_position.z) > 3.5
+	if not corpo.destruido and not luta and estado == Drone.GUARDADO:
+		corpo.vida = minf(corpo.vida_max, corpo.vida + SARA_CORPO * delta)
+	if corpo.destruido:
+		# sem corpo, a câmera vai com o drone (ela segue o robô escondido)
+		var a := jogo.armadura
+		a.global_position = drone.global_position + Vector3(0, -0.9, 0)
+		a.velocity = Vector3.ZERO
+	_horda(delta)
+	if menu and _pode_menu() != "":
+		fechar_menu()
+
+
+func _docar() -> void:
+	if corpo and not corpo.destruido:
+		drone.global_position = corpo.andador.casco.to_global(DOCA)
+		drone.rotation.y = corpo.andador.global_rotation.y
+
+
+## Um passo do drone até `alvo`; devolve se chegou (a até `chega` m). `alto`: voa pelo menos 5 m acima do chão.
+func _voar(alvo: Vector3, vel: float, delta: float, alto := false, chega := 0.12) -> bool:
+	var p := drone.global_position
+	var d := alvo - p
+	var l := d.length()
+	if l < chega:
+		drone.global_position = alvo
+		return true
+	var passo := minf(l, vel * delta * clampf(l / 3.0, 0.3, 1.0))
+	var q := p + d / l * passo
+	if alto:
+		q.y = maxf(q.y, TerrenoTeste.altura(q.x, q.z) + 5.0)
+	drone.global_position = q
+	if Vector2(d.x, d.z).length() > 0.3:
+		drone.rotation.y = lerp_angle(drone.rotation.y, atan2(-d.x, -d.z), minf(1.0, 6.0 * delta))
+	return false
+
+
+func _sobre_a_base() -> Vector3:
+	return jogo.base.modulo.centro() + Vector3(0, 7.0, 0)
+
+
+## O ponto da órbita agora (gira com o tempo): fora do modelo, um pouco acima do meio dele.
+func _na_orbita(delta: float) -> Vector3:
+	_ang += ORBITA_GIRO * delta
+	var id := int(lugar["id"])
+	var r := float(_raio_de.get(id, 2.0)) + 2.5
+	var c: Vector3 = lugar["pos"]
+	var x := c.x + cos(_ang) * r
+	var z := c.z + sin(_ang) * r
+	var y := TerrenoTeste.altura(x, z) + ORBITA_ALTO + sin(_t * 1.3) * 0.2
+	return Vector3(x, y, z)
+
+
+# ---------------------------------------------------------------- o estudo
+
+func _comecar_estudo(l: Dictionary) -> void:
+	lugar = l
+	nivel = nivel_de(l)
+	total = TEMPO[nivel - 1]
+	progresso = 0.0
+	ondas = 0
+	insetos = 0
+	longe = false
+	estado = Drone.SAINDO
+	drone.presa_ativa = true
+	var c: Vector3 = l["pos"]
+	_ang = atan2(drone.global_position.z - c.z, drone.global_position.x - c.x)
+	_ondas_t = ONDA_PRIMEIRA
+	_escolher_lados(c)
+	if _sim:
+		_campo = _sim.novo_campo(PackedVector3Array([c]), c, 6.0)
+	Som.toque3d(drone, "escaner", drone.global_position, -4.0, 10.0, 80.0)
+	_laco = Som.laco3d(drone, "estudo_loop", -9.0, 4.0, 40.0)
+	jogo.hud_jogo.noticia("o drone saiu: %s, nível %d" % [l["nome"], nivel], "segure perto dele por %d s" % int(total))
+	print("SONDA: estudo de %s, nível %d, %d s, a %d m da base" % [l["nome"], nivel, int(total), int(Vector2(c.x, c.z).length())])
+
+
+func _estudar(delta: float) -> void:
+	drone.global_position = drone.global_position.lerp(_na_orbita(delta), 1.0 - exp(-5.0 * delta))
+	drone.alvo = (lugar["pos"] as Vector3) + Vector3(0, float(_alto_de.get(int(lugar["id"]), 1.5)) * 0.4, 0)
+	var d := Vector2(drone.alvo.x - drone.global_position.x, drone.alvo.z - drone.global_position.z)
+	drone.rotation.y = atan2(-d.x, -d.y)
+	longe = _dist(lugar["pos"]) > SEGURAR
+	if longe:
+		return
+	progresso += delta
+	if progresso >= total:
+		_concluir()
+
+
+func _concluir() -> void:
+	var g := nivel * XP_NIVEL
+	xp += g
+	xp_total += g
+	estudados += 1
+	jogo.partida.pesquisa.lugares.append(int(lugar["id"]))
+	jogo.planeta.atualizar(jogo.partida.pesquisa.lugares)
+	estado = Drone.VOLTANDO
+	drone.raio_ligado = false
+	_parar_laco()
+	_fim_das_ondas()
+	Som.toque3d(drone, "escaneado", drone.global_position, -2.0, 12.0, 90.0)
+	jogo.hud.avisar("ESTUDO TRANSMITIDO", "%s · +%d de experiência" % [lugar["nome"], g])
+	print("SONDA: estudo concluído (%s, nível %d), +%d de experiência; %d ondas, %d insetos" % [lugar["nome"], nivel, g, ondas, insetos])
+
+
+## △ / E com o drone fora: ele volta e o estudo se perde.
+func _chamar_de_volta() -> void:
+	estado = Drone.VOLTANDO
+	drone.raio_ligado = false
+	progresso = 0.0
+	_parar_laco()
+	_fim_das_ondas()
+	Som.toque3d(drone, "estudo_perdido", drone.global_position, -4.0, 10.0, 80.0)
+	jogo.hud_jogo.noticia("o drone voltou", "o estudo se perdeu")
+	print("SONDA: drone chamado de volta; o estudo se perdeu")
+
+
+func _parar_laco() -> void:
+	if is_instance_valid(_laco):
+		_laco.stop()
+		_laco.queue_free()
+	_laco = null
+
+
+# ---------------------------------------------------------------- a horda
+
+## Os lados de onde as ondas vêm: dois (níveis 1 e 2) ou três, longe da base e dentro do território.
+func _escolher_lados(c: Vector3) -> void:
+	_lados.clear()
+	var n := 2 if nivel <= 2 else 3
+	var a0 := randf() * TAU
+	for k in n:
+		var a := a0 + TAU * k / n
+		for tentativa in 12:
+			var dir := Vector3(cos(a), 0, sin(a))
+			var p := c + dir * SAIDA
+			var r := Vector2(p.x, p.z).length()
+			var lim := minf(TerrenoTeste.mundo().raio_serra(p.x, p.z) - 15.0, Num.TERRITORIO - 20.0)
+			if r < lim and r > 90.0:
+				_lados.append(dir)
+				break
+			a += 0.5
+	if _lados.is_empty():
+		var para_fora := Vector3(c.x, 0, c.z).normalized()
+		_lados.append(-para_fora if para_fora.length() > 0.1 else Vector3.FORWARD)
+
+
+func _ondas(delta: float) -> void:
+	_ondas_t -= delta
+	if _ondas_t > 0.0 or _sim == null:
+		return
+	_ondas_t = randf_range(ONDA_A_CADA.x, ONDA_A_CADA.y)
+	var n := roundi(ONDA[nivel - 1] * pow(1.15, ondas))
+	var dir := _lados[ondas % _lados.size()]
+	var c: Vector3 = lugar["pos"]
+	var de := c + dir * SAIDA
+	de.y = TerrenoTeste.altura(de.x, de.z)
+	var id: int = _sim.nova_onda(de, _campo)
+	var mist: Array = MISTURA[nivel - 1]
+	var soltos := 0
+	for esp in mist.size():
+		var k := roundi(n * float(mist[esp]))
+		if k > 0:
+			_sim.soltar_frente(k, de, Vector3(-dir.z, 0, dir.x), 22.0, 10.0, esp)
+			soltos += k
+	_sim.investir(id)
+	ondas += 1
+	insetos += soltos
+	luta = true
+	_luta_t = 0.0
+	if jogo.partida.fase != Partida.Fase.HORDA:
+		jogo.partida.fase = Partida.Fase.HORDA  # (a música da horda; sem `mudou`: nada do ciclo do jogo grande)
+	if ondas == 1:
+		jogo.hud.avisar("ELES VIERAM", "segure o drone")
+	print("SONDA: onda %d, %d insetos" % [ondas, soltos])
+
+
+## Acabou o estudo (pronto, chamado de volta ou o corpo caiu): não vêm mais ondas; a que veio fica no lugar.
+func _fim_das_ondas() -> void:
+	_ondas_t = INF
+	_luta_t = 0.0
+	if not luta:
+		_campo_fora()
+
+
+## A horda depois do estudo: desiste quando a sonda se afasta, quando acaba ou com o tempo.
+func _horda(delta: float) -> void:
+	if not luta or estado == Drone.SAINDO or estado == Drone.ESTUDANDO:
+		return
+	_luta_t += delta
+	var restam := int(_sim.vivos()) + int(_sim.na_fila()) if _sim else 0
+	var fugiu := _dist(lugar["pos"]) > DESISTE
+	if restam == 0 or fugiu or _luta_t > DESISTE_T:
+		luta = false
+		if restam > 0 and _sim:
+			_sim.recuar((lugar["pos"] as Vector3) + _lados[0] * (SAIDA + 40.0))
+		_campo_fora()
+		jogo.hud_jogo.noticia("a horda desistiu" if restam > 0 else "o lugar ficou quieto", "%d insetos mortos até aqui" % mortos())
+		print("SONDA: a horda acabou (%s)" % ("fugiu" if fugiu else ("todos mortos" if restam == 0 else "tempo")))
+
+
+func _campo_fora() -> void:
+	if _sim and _campo >= 0:
+		_sim.apagar_campos()
+	_campo = -1
+	if jogo.partida.fase == Partida.Fase.HORDA:
+		jogo.partida.fase = Partida.Fase.CALMA
+
+
+func _drone_mordido(_dano: float) -> void:
+	if drone.vida > 0.0 or estado == Drone.CAIU:
+		return
+	estado = Drone.CAIU
+	drone.presa_ativa = false
+	drone.raio_ligado = false
+	_parar_laco()
+	_ondas_t = INF
+	fechar_menu()
+	EfeitosTiro.explosao(self, drone.global_position, 0.9)
+	Som.toque3d(self, Som.variacao("explosao", 2), drone.global_position, 0.0, 14.0, 160.0)
+	drone.visible = false
+	print("SONDA: o drone caiu; a sonda acabou (%s)" % resumo())
+	jogo.partida.perder("O drone escaneador caiu: a sonda acabou.")
+
+
+func mortos() -> int:
+	return (int(_sim.mortos()) - _mortos0) if _sim else 0
+
+
+func resumo() -> String:
+	return "%d lugar%s estudado%s · %d de experiência · %d corpo%s · %d insetos mortos" % [estudados, "" if estudados == 1 else "es",
+		"" if estudados == 1 else "s", xp_total, corpos, "" if corpos == 1 else "s", mortos()]
+
+
+# ---------------------------------------------------------------- as melhorias
+
+## "" se dá para abrir as melhorias agora; senão, por que não.
+func _pode_menu() -> String:
+	if corpo == null or corpo.destruido:
+		return "sem corpo: espere o corpo novo"
+	if estado != Drone.GUARDADO:
+		return "só com o drone guardado no corpo"
+	if luta:
+		return "não no meio da luta"
+	return ""
+
+
+func abrir_menu() -> void:
+	menu = true
+	sel = 0
+	corpo.auto = true  # a sonda para enquanto escolhe (o controle vai para a lista)
+	corpo.auto_comando = Vector2.ZERO
+	corpo.auto_mira = Vector3.INF
+	corpo.auto_metralha = false
+	corpo.auto_foguete = false
+	Som.ui("ui_clique")
+
+
+func fechar_menu() -> void:
+	if not menu:
+		return
+	menu = false
+	if corpo:
+		corpo.auto = false
+
+
+func comprar() -> void:
+	var m: Dictionary = MELHORIAS[sel]
+	var id := String(m["id"])
+	if compradas.has(id):
+		Som.ui("ui_negado")
+		return
+	if xp < int(m["custo"]):
+		Som.ui("ui_negado")
+		jogo.hud_jogo.noticia("falta experiência", "%s pede %d; você tem %d" % [m["nome"], int(m["custo"]), xp])
+		return
+	xp -= int(m["custo"])
+	compradas.append(id)
+	_aplicar(id)
+	Som.toque3d(corpo.andador, "obra_pronta", corpo.andador.global_position, -6.0, 10.0, 80.0)
+	jogo.hud_jogo.noticia("instalado: %s" % String(m["nome"]).to_lower(), String(m["texto"]))
+	print("SONDA: comprou %s; sobram %d de experiência" % [id, xp])
+
+
+## △ / E e o botão da vista do drone, antes do resto do jogo. Devolve se usou o evento.
+func entrada(event: InputEvent) -> bool:
+	if estado == Drone.CAIU:
+		return false
+	if menu:
+		if event.is_action_pressed("ui_up") or event.is_action_pressed("frente"):
+			sel = posmod(sel - 1, MELHORIAS.size())
+			Som.ui("ui_clique", -14.0)
+			return true
+		if event.is_action_pressed("ui_down") or event.is_action_pressed("tras"):
+			sel = posmod(sel + 1, MELHORIAS.size())
+			Som.ui("ui_clique", -14.0)
+			return true
+		if event.is_action_pressed("pular") or event.is_action_pressed("ui_accept"):
+			comprar()
+			return true
+		if event.is_action_pressed("drone") or event.is_action_pressed("soltar") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("agir"):
+			fechar_menu()
+			return true
+		return false
+	if event.is_action_pressed("agir"):
+		if estado == Drone.SAINDO or estado == Drone.ESTUDANDO:
+			_chamar_de_volta()
+			return true
+		if estado == Drone.GUARDADO:
+			var l := lugar_perto()
+			if not l.is_empty():
+				if luta:
+					jogo.hud_jogo.noticia("a horda ainda está aqui", "afaste-se %d m do lugar e ela desiste" % int(DESISTE))
+				else:
+					_comecar_estudo(l)
+				return true
+		return false
+	if event.is_action_pressed("drone"):
+		var por := _pode_menu()
+		if por == "":
+			abrir_menu()
+		else:
+			Som.ui("ui_negado")
+			jogo.hud_jogo.noticia("melhorias", por)
+		return true
+	return false
+
+
+## A linha de baixo da tela, pilotando (no lugar do "{agir} sair").
+func botoes() -> String:
+	if estado == Drone.SAINDO or estado == Drone.ESTUDANDO:
+		return "{agir} chama o drone de volta   {drone} melhorias"
+	return "{agir} solta o drone perto de um lugar   {drone} melhorias"
+
+
+# ---------------------------------------------------------------- a tela
+
+func desenhar_tela(hud: Control) -> void:
+	var w := hud.size.x
+	var branco := Color(1, 1, 1, 0.95)
+	var fraco := Color(1, 1, 1, 0.7)
+	var azul := Color(0.5, 0.9, 1.0)
+	var laranja := Color(1.0, 0.62, 0.25)
+	var vermelho := Color(1.0, 0.3, 0.22)
+	# no canto: a experiência
+	hud.call("escrever", Vector2(24.0, 40.0), "EXPERIÊNCIA %d" % xp, 22, Color(0.95, 0.85, 0.6))
+	hud.call("escrever", Vector2(24.0, 64.0), "%d estudado%s · corpo %d" % [estudados, "" if estudados == 1 else "s", corpos], 15, fraco)
+	# o lugar mais perto, embaixo da bússola
+	var l := lugar_mais_perto()
+	var y0 := 150.0
+	if estado == Drone.SAINDO or estado == Drone.ESTUDANDO:
+		_quadro_estudo(hud, w, y0, branco, azul, laranja, vermelho)
+	elif not l.is_empty() and estado != Drone.PARA_BASE and estado != Drone.NA_BASE:
+		var d := _dist(l["pos"])
+		var nv := nivel_de(l)
+		hud.call("escrever", Vector2(w * 0.5, y0 - 30.0), "%s · nível %d · %d m" % [l["nome"], nv, roundi(d)], 16,
+			[Color(0.7, 1.0, 0.7), Color(0.95, 0.9, 0.55), laranja, vermelho][nv - 1] if nv <= 4 else vermelho, true)
+		if not lugar_perto().is_empty() and estado == Drone.GUARDADO:
+			var t := "{agir} solta o drone · %d s de estudo" % int(TEMPO[nv - 1])
+			if luta:
+				t = "a horda ainda está aqui: afaste-se %d m" % int(DESISTE)
+			hud.call("_botoes", w * 0.5, hud.size.y * 0.7, t, 20, azul if not luta else laranja)
+	if luta and (estado == Drone.GUARDADO or estado == Drone.VOLTANDO) and not lugar.is_empty():
+		var falta := maxf(0.0, DESISTE - _dist(lugar["pos"]))
+		hud.call("escrever", Vector2(w * 0.5, y0), "A HORDA SEGUE NO LUGAR · %d m para ela desistir" % roundi(falta), 17, laranja, true)
+	# o drone: a vida, quando fora ou ferido
+	if estado != Drone.GUARDADO or drone.vida < DroneEstudo.VIDA - 0.5:
+		_barra_drone(hud, Vector2(w - 316.0, 36.0), branco, azul, vermelho)
+	# sem corpo
+	if estado == Drone.PARA_BASE or estado == Drone.NA_BASE:
+		hud.call("escrever", Vector2(w * 0.5, hud.size.y * 0.4), "CORPO DESTRUÍDO", 34, vermelho, true)
+		var sub := "o drone volta à base" if estado == Drone.PARA_BASE else "o corpo novo sai em %d s" % ceili(_corpo_t)
+		hud.call("escrever", Vector2(w * 0.5, hud.size.y * 0.4 + 30.0), sub, 18, branco, true)
+	if menu:
+		_menu(hud, branco, fraco, azul, laranja)
+
+
+func _quadro_estudo(hud: Control, w: float, y: float, branco: Color, azul: Color, laranja: Color, vermelho: Color) -> void:
+	var titulo := "ESTUDANDO %s · nível %d" % [String(lugar["nome"]).to_upper(), nivel] if estado == Drone.ESTUDANDO else "O DRONE VAI ATÉ %s" % String(lugar["nome"]).to_upper()
+	hud.call("escrever", Vector2(w * 0.5, y - 32.0), titulo, 20, branco, true)
+	var bw := 460.0
+	var r := Rect2(Vector2(w * 0.5 - bw * 0.5, y - 20.0), Vector2(bw, 12.0))
+	hud.draw_rect(r.grow(2.0), Color(0, 0, 0, 0.55))
+	hud.draw_rect(Rect2(r.position, Vector2(bw * clampf(progresso / total, 0.0, 1.0), r.size.y)), azul)
+	hud.call("escrever", Vector2(w * 0.5, y + 14.0), "%d s" % ceili(total - progresso), 16, branco, true)
+	if longe:
+		var pisca := fmod(_t, 0.6) < 0.35
+		hud.call("escrever", Vector2(w * 0.5, y + 40.0), "LONGE DO DRONE: o estudo parou · volte a %d m" % int(SEGURAR), 18, laranja if pisca else vermelho, true)
+
+
+func _barra_drone(hud: Control, p: Vector2, branco: Color, azul: Color, vermelho: Color) -> void:
+	var q := clampf(drone.vida / DroneEstudo.VIDA, 0.0, 1.0)
+	var cor := azul.lerp(vermelho, smoothstep(0.6, 0.25, q))
+	if q < 0.3 and fmod(_t, 0.5) < 0.25:
+		cor = cor.darkened(0.4)
+	hud.call("escrever", Vector2(p.x, p.y), "DRONE", 18, branco)
+	hud.call("escrever", Vector2(p.x + 292.0, p.y), "%d%%" % roundi(q * 100.0), 16, cor, false, true)
+	var r := Rect2(Vector2(p.x, p.y + 10.0), Vector2(292.0, 10.0))
+	hud.draw_rect(r.grow(1.5), Color(0, 0, 0, 0.55))
+	hud.draw_rect(Rect2(r.position, Vector2(r.size.x * q, r.size.y)), cor)
+	if drone.vida < DroneEstudo.VIDA and estado == Drone.GUARDADO:
+		hud.call("escrever", Vector2(p.x, p.y + 40.0), "guardado, ele se conserta", 14, Color(1, 1, 1, 0.6))
+
+
+## A lista das melhorias (a P3 troca pela sonda vista de lado).
+func _menu(hud: Control, branco: Color, fraco: Color, azul: Color, laranja: Color) -> void:
+	var w := 560.0
+	var h := 120.0 + 64.0 * MELHORIAS.size()
+	var r := Rect2(Vector2(hud.size.x * 0.5 - w * 0.5, hud.size.y * 0.5 - h * 0.5), Vector2(w, h))
+	hud.draw_rect(r, Color(0.03, 0.04, 0.05, 0.88))
+	hud.draw_rect(r, Color(1, 1, 1, 0.2), false, 1.0)
+	var x := r.position.x + 24.0
+	var fim := r.end.x - 24.0
+	var y := r.position.y + 40.0
+	hud.call("escrever", Vector2(x, y), "MELHORIAS", 24, branco)
+	hud.call("escrever", Vector2(fim, y), "experiência %d" % xp, 18, Color(0.95, 0.85, 0.6), false, true)
+	y += 34.0
+	for i in MELHORIAS.size():
+		var m: Dictionary = MELHORIAS[i]
+		var tem := compradas.has(String(m["id"]))
+		var da := xp >= int(m["custo"])
+		var linha := Rect2(Vector2(x - 10.0, y - 4.0), Vector2(fim - x + 20.0, 56.0))
+		if i == sel:
+			hud.draw_rect(linha, Color(azul, 0.16))
+			hud.draw_rect(linha, Color(azul, 0.7), false, 1.5)
+		var cor := fraco if tem else (branco if da else Color(1, 1, 1, 0.5))
+		hud.call("escrever", Vector2(x, y + 20.0), String(m["nome"]), 19, cor)
+		var estado_t := "instalada" if tem else ("%d" % int(m["custo"]) if da else "%d · falta %d" % [int(m["custo"]), int(m["custo"]) - xp])
+		hud.call("escrever", Vector2(fim, y + 20.0), estado_t, 17, Color(0.6, 1.0, 0.6) if tem else (Color(0.95, 0.85, 0.6) if da else laranja), false, true)
+		hud.call("_botoes", x + (fim - x) * 0.5, y + 44.0, String(m["texto"]), 14, Color(1, 1, 1, 0.6))
+		y += 64.0
+	hud.call("_botoes", r.get_center().x, r.end.y - 18.0, "↑ ↓ escolhe   {pular} instala   {drone} fecha", 16, fraco)

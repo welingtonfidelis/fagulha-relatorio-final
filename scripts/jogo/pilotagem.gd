@@ -42,6 +42,9 @@ extends Node3D
 
 enum Estado { FORA, ENTRANDO, DENTRO, SAINDO }
 
+## O jogo da sonda (`ModoSonda`, relatório §149): sem vida, a máquina vira sucata sem soltar o robô, e avisa aqui.
+signal destruida
+
 const CHEGA_MIN := 0.7  # s: o robô vai até a frente da porta (enquanto o andador agacha e abre)
 const CHEGA_VEL := 3.2  # m/s, indo até lá
 const ENTRA := 0.8  # s: abaixado, da soleira até o banco
@@ -72,6 +75,7 @@ var estado := Estado.FORA
 var vida := Num.ANDADOR_VIDA
 var destruido := false
 var foguetes := Num.ANDADOR_FOGUETES
+var sem_foguetes := false  # a sonda sem a melhoria dos foguetes (relatório §149): as caixas não saem
 var recarga := 0.0  # s até as caixas encherem de novo
 var _sem_foguete := 0.0  # s desde o último foguete (parado de atirar, as caixas enchem aos poucos)
 var _repoe_t := 0.0
@@ -334,8 +338,10 @@ func distancia_robo() -> float:
 	return Vector2(a.global_position.x - andador.global_position.x, a.global_position.z - andador.global_position.z).length()
 
 
-## △ / E: entra, ou sai. Devolve se fez alguma coisa.
+## △ / E: entra, ou sai. Devolve se fez alguma coisa. Na sonda não se sai: o △ é do drone.
 func agir() -> bool:
+	if ModoSonda.ligada:
+		return false
 	if pode_entrar():
 		entrar()
 		return true
@@ -362,6 +368,19 @@ func entrar() -> void:
 	a.travado = true
 	a.mirando = false
 	a.postura = 0
+
+
+## A sonda (relatório §149): o robô já dentro, sem andar até a porta; a máquina parada onde está.
+func entrar_ja() -> void:
+	var a := jogo.armadura
+	a.travado = true
+	a.mirando = false
+	a.postura = 0
+	estado = Estado.DENTRO
+	andador.agacha = 0.0
+	andador.abrir(0.0)
+	_esconder_robo()
+	a.global_position = _ancora()
 
 
 func sair() -> void:
@@ -704,9 +723,13 @@ func _metralha(delta: float) -> void:
 			fervendo = true
 			fervidas += 1
 			Som.toque3d(self, "metralha_ferve", andador.ponta(0), -2.0, 10.0, 90.0)
+	var cadencia: float = {"cerco": Num.CERCO_CADENCIA, "leve": Num.LEVE_CADENCIA}.get(tipo, Num.ANDADOR_CADENCIA)
+	if tipo == "andador" and ModoSonda.ligada:
+		# a sonda (relatório §149): cada metralhadora com a sua cadência, e a segunda melhoria dobra o fogo
+		cadencia *= Num.SONDA_CADENCIA * andador.canos.size()
 	while _espera_bala <= 0.0:
 		_bala()
-		_espera_bala += 1.0 / {"cerco": Num.CERCO_CADENCIA, "leve": Num.LEVE_CADENCIA}.get(tipo, Num.ANDADOR_CADENCIA)
+		_espera_bala += 1.0 / cadencia
 
 
 ## Depois de cada quadro: a metralhadora esfria parada, e o som contínuo liga ou solta a cauda (doc §95).
@@ -785,7 +808,7 @@ func _capsula(k: int) -> void:
 func _foguetes(delta: float) -> void:
 	_espera_foguete -= delta
 	var quer := auto_foguete if auto else Input.is_action_pressed("granada")  # R1 / G (doc §67)
-	if not quer or foguetes <= 0 or recarga > 0.0 or _espera_foguete > 0.0:
+	if not quer or sem_foguetes or foguetes <= 0 or recarga > 0.0 or _espera_foguete > 0.0:
 		return
 	_lancar()
 	_espera_foguete = Num.CACA_MISSIL_ESPERA if tipo == "caca" else Num.ANDADOR_FOGUETE_ESPERA
@@ -1157,6 +1180,8 @@ func _canhao_aa(delta: float) -> void:
 func _mordido(dano: float) -> void:
 	if destruido or not andador.presa_ativa:
 		return
+	if ModoSonda.ligada:
+		dano *= Num.SONDA_MORDIDA  # a sonda luta sozinha (relatório §149)
 	vida -= dano
 	mordido += dano
 	jogo.hud_jogo.mordida(dano * 0.5)
@@ -1181,6 +1206,10 @@ func _destruir() -> void:
 	var fora := (andador.global_basis * andador.saida).normalized()
 	var de := _soleira() + fora * 0.7 + Vector3.UP * 0.4
 	estado = Estado.FORA
+	if ModoSonda.ligada:
+		# a sonda: o robô segue escondido (a câmera vai com o drone) e a `ModoSonda` cuida do resto
+		destruida.emit()
+		return
 	_soltar_robo(de, Armadura.Estado.AR, fora * 5.5 + Vector3.UP * 6.5)
 	jogo.hud_jogo.noticia(nome + " destruído", "virou sucata: o drone conserta (visão do drone, carta Consertar)")
 

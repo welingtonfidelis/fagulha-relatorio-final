@@ -126,6 +126,10 @@ var _bateria := false
 ## A missão da defesa do posto (relatório §147): o menu (Missão) ou `--missao`. O jogo grande fica como está.
 var missao := false
 var missao_no: Missao
+## O jogo da sonda (docs/PLANO-SONDA.md, relatório §149): o menu (Sonda) ou `--sonda`. A sonda é o andador, pilotado
+## desde o começo; a base fica quieta; os lugares chamam a horda.
+var sonda := false
+var sonda_no: ModoSonda
 ## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
 ## jogo parado (`PROCESS_MODE_DISABLED`, posto pela descida), e a cortina do pouso mostra o andamento (`etapa`). Aberto
 ## direto (as baterias, as fotos, a prova de carga), monta tudo de uma vez, como antes.
@@ -163,12 +167,14 @@ func _ready() -> void:
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
 	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args or "--teste-estagio3" in args or "--teste-estagio4" in args or "--teste-veiculos" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args or "--foto-telas" in args or "--foto-robo" in args or "--filme-robo" in args or "--foto-missao" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args or "--foto-telas" in args or "--foto-robo" in args or "--filme-robo" in args or "--foto-missao" in args or "--foto-sonda" in args
 	var carga := "--prova-carga" in args or ProvaCarga.pedida  # a prova de carga (doc §83): a cena inteira, com janela
 	_espera_ok = not (_bateria or fotografar or carga)
 	missao = "--missao" in args or "--foto-missao" in args or Missao.ligada
 	Missao.ligada = missao
-	tudo_liberado = _espera_ok and ("--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO) or missao)
+	sonda = not missao and ("--sonda" in args or "--foto-sonda" in args or ModoSonda.ligada)
+	ModoSonda.ligada = sonda
+	tudo_liberado = _espera_ok and not sonda and ("--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO) or missao)
 	_montagem_t = Time.get_ticks_usec()
 	_escolher_mundo(args, _bateria or fotografar or carga)
 	_preparar(_espera_ok)
@@ -195,6 +201,7 @@ func _ready() -> void:
 	partida.rapido = _bateria or "--rapido" in args
 	add_child(partida)
 	partida.missao = missao
+	partida.sonda = sonda
 	base = Base.new()
 	base.name = "Base"
 	base.missao = missao
@@ -309,7 +316,7 @@ func _ready() -> void:
 	regra = RegraPlaneta.new()  # a regra do planeta (doc §125, a K2); na missão, nenhuma
 	regra.name = "RegraPlaneta"
 	regra.jogo = self
-	if not missao:
+	if not missao and not sonda:
 		add_child(regra)
 	_marcar("sinais e save")
 	await _etapa("as plantas e as pedras", 0.76)
@@ -324,6 +331,11 @@ func _ready() -> void:
 		missao_no.name = "Missao"
 		add_child(missao_no)
 		missao_no.comecar(self)
+	if sonda:
+		sonda_no = ModoSonda.new()
+		sonda_no.name = "ModoSonda"
+		add_child(sonda_no)
+		sonda_no.comecar(self)
 	if "--foto-mundo" in args:
 		var fm := FotoMundo.new()
 		add_child(fm)
@@ -459,6 +471,10 @@ func _ready() -> void:
 		var fmi := FotoMissao.new()
 		add_child(fmi)
 		fmi.fotografar(self)
+	elif "--foto-sonda" in args:
+		var fso := FotoSonda.new()
+		add_child(fso)
+		fso.fotografar(self)
 	elif _bateria:
 		var t := TesteJogo.new()
 		add_child(t)
@@ -470,7 +486,9 @@ func _ready() -> void:
 	elif not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		var m := TerrenoTeste.mundo()
-		if not de_volta:  # quem volta tem o aviso da entrada dele
+		if sonda:
+			hud_jogo.noticia("a sonda pousou em %s" % m.nome, "ande até um farol e solte o drone perto do lugar")
+		elif not de_volta:  # quem volta tem o aviso da entrada dele
 			hud_jogo.noticia("o módulo pousou em %s" % m.nome, "a nave mandou as ordens: no canto de cima, à direita")
 			if RegraPlaneta.nome_de(m.bioma) != "":  # a regra do planeta (doc §125)
 				hud_jogo.noticia("%s: %s" % [m.nome_bioma(), RegraPlaneta.nome_de(m.bioma)], RegraPlaneta.texto_de(m.bioma))
@@ -495,6 +513,22 @@ func _escolher_mundo(args: PackedStringArray, teste: bool) -> void:
 		Salvo.ligado = false  # a missão não grava nem mexe no save do jogo grande
 		Salvo.continuar = false
 		Mundo.atual = Mundo.da_missao()
+		return
+	if sonda:
+		# a sonda não grava (a P6 faz o arquivo da Terra) e cada partida é um planeta sorteado, outro que o da última
+		Salvo.ligado = false
+		Salvo.continuar = false
+		var b := ""
+		var sem := -1
+		for a in args:
+			if a.begins_with("--bioma="):
+				b = a.get_slice("=", 1)
+			elif a.begins_with("--semente="):
+				sem = int(a.get_slice("=", 1))
+		if b != "":
+			Mundo.atual = Mundo.novo(sem if sem >= 0 else randi() & 0x7fffffff, b)
+		else:
+			Mundo.atual = Mundo.sortear(ModoSonda.ultimo_bioma)
 		return
 	var bioma := ""
 	var semente := -1
@@ -638,6 +672,8 @@ func _process(delta: float) -> void:
 			gravar_agora()
 	_segurar_na_serra()
 	var presas: Array[Node3D] = []
+	if sonda_no and sonda_no.drone and sonda_no.drone.presa_ativa:
+		presas.append(sonda_no.drone)  # o drone da sonda fora do corpo (relatório §149), primeiro: nunca fica de fora do teto
 	presas.append_array(base.coletores)
 	presas.append_array(tropa.soldados)
 	for m in maquinas():
@@ -656,9 +692,10 @@ func _process(delta: float) -> void:
 	_ordens_t -= delta / maxf(Engine.time_scale, 0.01)
 	if _ordens_t <= 0.0 and not missao:  # na missão, nem ordens da nave nem dicas do jogo grande (relatório §147)
 		_ordens_t = 0.5
-		if ordens.conferir(base, partida, 0.5) and not ordens.escondida and not _sem_janela:
-			_tocar_ordem()
-		_conferir_dicas()
+		if not sonda:  # (a sonda também não: só o mapa, relatório §149)
+			if ordens.conferir(base, partida, 0.5) and not ordens.escondida and not _sem_janela:
+				_tocar_ordem()
+			_conferir_dicas()
 		_ver_mapa()
 	if pergunta_conserto > 0.0:
 		pergunta_conserto -= delta / maxf(Engine.time_scale, 0.01)
@@ -667,7 +704,7 @@ func _process(delta: float) -> void:
 		elif pergunta_conserto <= 0.0:  # o tempo acabou: é o "não"
 			hud_jogo.noticia("a base ficou com estragos", "conserte quando quiser: visão do drone, carta Consertar")
 	perto_uso = null
-	if not morto and not drone.ativa and not terminal.aberto and not pilotando() and armadura.estado == Armadura.Estado.CHAO:
+	if not sonda and not morto and not drone.ativa and not terminal.aberto and not pilotando() and armadura.estado == Armadura.Estado.CHAO:
 		perto_uso = base.predio_perto(armadura.global_position, ["antena", "forja", "cilindro", "fabrica"])
 	if partida.fase == Partida.Fase.AVISO and not _sirene_meio and partida.tempo <= partida.aviso_total() * 0.4:
 		_sirene_meio = true
@@ -983,6 +1020,12 @@ func _notification(what: int) -> void:
 func tentar_de_novo() -> void:
 	if missao:
 		get_tree().reload_current_scene()  # a missão começa de novo do zero
+		return
+	if sonda:
+		# a sonda recomeça em outro planeta (relatório §149)
+		ModoSonda.ultimo_bioma = TerrenoTeste.mundo().bioma
+		ModoSonda.ligada = true
+		get_tree().reload_current_scene()
 		return
 	if _retrato.is_empty():
 		return
@@ -1311,6 +1354,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("medidor"):
 		HudTeste.canto = not HudTeste.canto
+	if sonda:
+		# o △ e o botão da vista do drone são da sonda (relatório §149); o resto (a pausa, o F3) segue igual
+		if sonda_no and sonda_no.entrada(event):
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("agir") or event.is_action_pressed("drone"):
+			get_viewport().set_input_as_handled()
+		if not (_sem_janela or _bateria):
+			_prender_mouse(event)
+		return
 	if event.is_action_pressed("agir") and pergunta_conserto > 0.0 and not drone.ativa and not morto:
 		aceitar_conserto()
 		get_viewport().set_input_as_handled()

@@ -111,6 +111,9 @@ func _draw() -> void:
 	if bool(jogo.get("missao")):
 		_tela_missao(partida, no_drone)
 		return
+	if bool(jogo.get("sonda")):
+		_tela_sonda(partida)
+		return
 	_mordida_borda()
 	if partida.fase == Partida.Fase.AVISO:
 		_borda_aviso()
@@ -142,6 +145,24 @@ func _draw() -> void:
 	if bool(jogo.get("morto")) and partida.fase != Partida.Fase.FIM:
 		_corpo_novo()
 	if partida.fase == Partida.Fase.FIM:
+		_derrota(partida)
+
+
+## A tela da sonda (relatório §149): a bússola com os lugares, o corpo, a experiência, o estudo e o drone (a
+## `ModoSonda` desenha) e as notícias; nada de recursos, ciclo, marcos nem ordens.
+func _tela_sonda(partida: Partida) -> void:
+	_mordida_borda()
+	var fim := partida.fase == Partida.Fase.FIM
+	HudTeste.aviso_y = 90.0 + DESCE + 48.0
+	if not fim:
+		_bussola(partida)
+	var so: Node = jogo.get("sonda_no")
+	if so and not fim:
+		so.call("desenhar_tela", self)
+	if (jogo as Jogo).pilotando() and not fim:
+		_andador()
+	_lista_noticias()
+	if fim:
 		_derrota(partida)
 
 
@@ -639,7 +660,7 @@ func _linhas_maquina(p: Pilotagem) -> Array[Dictionary]:
 					"cor": LARANJA if ancorado else Color(0.75, 0.6, 0.4),
 					"nota": "recarregando" if p.recarga_morteiros > 0.0 else ("" if ancorado else "só ancorado"),
 					"cor_nota": Color(1, 1, 1, HudTeste.ALFA_MIN) if ancorado else Color(1, 0.85, 0.6)})
-			else:
+			elif not p.sem_foguetes:
 				r.append({"b": "{granada} foguetes", "marcas": [_municao(p.foguetes, Num.ANDADOR_FOGUETES, p.recarga, Num.ANDADOR_RECARGA), Num.ANDADOR_FOGUETES],
 					"nota": "recarregando" if p.recarga > 0.0 else ""})
 	# a pancada (doc §67): a barra enche até a próxima
@@ -683,6 +704,8 @@ func _faixa_ancora(p: Pilotagem, r: Rect2) -> void:
 
 ## Os botões que não são de arma, embaixo do quadro (doc §104): andar, voar e sair.
 static func botoes_andar(p: Pilotagem) -> String:
+	if ModoSonda.ligada and p.jogo and p.jogo.sonda_no:
+		return p.jogo.sonda_no.botoes()
 	match p.tipo:
 		"caca":
 			if p.veiculo.pousado():
@@ -1205,6 +1228,11 @@ func _derrota(partida: Partida) -> void:
 	var y := size.y * 0.38
 	_texto(Vector2(size.x * 0.5, y), "SINAL PERDIDO", 44, VERMELHO, true)
 	_texto(Vector2(size.x * 0.5, y + 40.0), partida.motivo, 20, Color(1, 1, 1, 0.9), true)
+	var so: Node = jogo.get("sonda_no")
+	if so:
+		_texto(Vector2(size.x * 0.5, y + 70.0), String(so.call("resumo")), 16, Color(1, 1, 1, 0.7), true)
+		_botoes(size.x * 0.5, y + 120.0, "{pular} recomeça em outro planeta", 18, Color(1, 1, 1, 0.95))
+		return
 	var mi: Node = jogo.get("missao_no")
 	if mi:
 		_texto(Vector2(size.x * 0.5, y + 70.0), String(mi.call("resumo")), 16, Color(1, 1, 1, 0.7), true)

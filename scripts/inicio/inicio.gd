@@ -13,7 +13,7 @@ extends Node3D
 
 const JOGO := "res://scenes/jogo.tscn"
 const PARA_JOGO := ["--teste", "--medir", "--foto", "--teste-robo", "--caixas", "--teste-jogo", "--teste-etapa2", "--teste-tropa",
-	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--foto-ninhos", "--foto-tropa", "--foto-etapa3", "--foto-armadura", "--teste-andador", "--foto-andador", "--video-andador", "--foto-pilotado", "--foto-cerco", "--foto-hangar", "--teste-posto", "--foto-posto", "--teste-caca", "--foto-caca", "--teste-estagio3", "--foto-estagio3", "--teste-estagio4", "--foto-estagio4", "--teste-veiculos", "--foto-veiculos", "--foto-telas", "--foto-robo", "--filme-robo", "--sonda-horda", "--prova-carga", "--direto", "--missao", "--foto-missao"]
+	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--foto-ninhos", "--foto-tropa", "--foto-etapa3", "--foto-armadura", "--teste-andador", "--foto-andador", "--video-andador", "--foto-pilotado", "--foto-cerco", "--foto-hangar", "--teste-posto", "--foto-posto", "--teste-caca", "--foto-caca", "--teste-estagio3", "--foto-estagio3", "--teste-estagio4", "--foto-estagio4", "--teste-veiculos", "--foto-veiculos", "--foto-telas", "--foto-robo", "--filme-robo", "--sonda-horda", "--prova-carga", "--direto", "--missao", "--foto-missao", "--sonda", "--foto-sonda"]
 const RAIO := 100.0  # o planeta
 const CENTRO := Vector3(62.0, -92.0, -150.0)  # embaixo e à direita de quem olha
 const SOL := Vector3(-0.55, 0.45, 0.55)  # para onde está o sol
@@ -54,6 +54,8 @@ var _rodape_trocas := -1
 func _ready() -> void:
 	Som.limitador()
 	Missao.ligada = false
+	ModoSonda.ligada = false
+	ModoSonda.ultimo_bioma = ""
 	CameraVoo.no_muro = 0.0  # de volta ao menu, o jogo grande volta a ser o de sempre (a missão liga pelo botão)
 	_args = OS.get_cmdline_user_args()
 	if FileAccess.file_exists(ProvaCarga.PEDIDO):  # a prova de carga no PC, aberto pela Steam (doc §83)
@@ -275,6 +277,10 @@ func _montar_menu() -> void:
 	var novo := Estilo.botao("Novo jogo")
 	novo.pressed.connect(_novo)
 	_lista.add_child(novo)
+	# o jogo da sonda (relatório §149): o protótipo em cinza do ciclo novo, sem save, num planeta sorteado
+	var sonda := Estilo.botao("Sonda: o protótipo")
+	sonda.pressed.connect(_sonda)
+	_lista.add_child(sonda)
 	# a missão da defesa do posto (relatório §147): à parte do jogo grande, sem save
 	var missao := Estilo.botao("Missão: a defesa do posto")
 	missao.pressed.connect(_missao)
@@ -285,7 +291,7 @@ func _montar_menu() -> void:
 	var sair := Estilo.botao("Sair")
 	sair.pressed.connect(func() -> void: get_tree().quit())
 	_lista.add_child(sair)
-	_botoes = [continuar, novo, missao, ajustes, sair]
+	_botoes = [continuar, novo, sonda, missao, ajustes, sair]
 	# o jogo novo com save, no lugar da lista: o aviso de que o save se perde (sem save, Novo jogo já salta)
 	_confirma = VBoxContainer.new()
 	_confirma.visible = false
@@ -383,7 +389,15 @@ func _ajustes() -> void:
 		sol.shadow_enabled = Preferencias.valor("sombras") != "desligadas"
 		_menu.visible = true
 		Estilo.encadear(_botoes)
-		_botoes[3].grab_focus.call_deferred())
+		_botoes[4].grab_focus.call_deferred())
+
+
+## O jogo da sonda (relatório §149): direto para o jogo, sem órbita nem descida; o planeta é sorteado lá.
+func _sonda() -> void:
+	if descida or _saltando:
+		return
+	ModoSonda.ligada = true
+	get_tree().change_scene_to_file.call_deferred(JOGO)
 
 
 ## A missão da defesa do posto (relatório §147): direto para o jogo, sem órbita nem descida.

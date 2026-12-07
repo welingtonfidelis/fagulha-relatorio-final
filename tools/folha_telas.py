@@ -3,7 +3,7 @@
 nome de cada uma, para ele ver todas de uma vez antes de desenhar os menus novos.
 
 Com `robo`, as do `--foto-robo` (tools/capturas/robo/, robo_folha.png); com `missao`, as do `--foto-missao`
-(tools/capturas/missao/, missao_folha.png). Rodar depois do `--foto-telas` (e do tools/fotos_telas.sh, que junta a órbita e os ajustes):
+(tools/capturas/missao/, missao_folha.png); com `sonda`, as do `--foto-sonda` (tools/capturas/sonda/, sonda_folha.png). Rodar depois do `--foto-telas` (e do tools/fotos_telas.sh, que junta a órbita e os ajustes):
 python3 tools/folha_telas.py. Sai em tools/capturas/telas_folha.png (e .svg). Usa o `sips` do macOS para as
 miniaturas.
 """
@@ -54,6 +54,9 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["robo"]:
         salvar(folha_telas("robo", "O RECON-01 no jogo", "O robô pelo rascunho dele (doc §136). Cada uma em "
                            "tamanho cheio em tools/capturas/robo/."), "robo_folha")
+    elif sys.argv[1:] == ["sonda"]:
+        salvar(folha_telas("sonda", "A sonda: o ciclo em cinza", "A etapa P1 (relatório §149). Cada uma em "
+                           "tamanho cheio em tools/capturas/sonda/."), "sonda_folha")
     elif sys.argv[1:] == ["missao"]:
         salvar(folha_telas("missao", "A missão da defesa do posto", "A etapa M1 em cinza (relatório §147). Cada uma em "
                            "tamanho cheio em tools/capturas/missao/."), "missao_folha")

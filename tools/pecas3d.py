@@ -16,8 +16,9 @@ R = math.radians
 
 # Godot (x, y, z) -> Blender (x, -z, y)
 G2B = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
-MATS = ["casco", "escuro", "laranja", "metal", "listras", "luz_azul", "luz_fogo", "dentro", "borracha", "luz_potencia"]
-CASCO, ESCURO, LARANJA, METAL, LISTRAS, AZUL, FOGO, DENTRO, BORRACHA, POTENCIA = range(10)
+MATS = ["casco", "escuro", "laranja", "metal", "listras", "luz_azul", "luz_fogo", "dentro", "borracha", "luz_potencia",
+        "ferrugem"]
+CASCO, ESCURO, LARANJA, METAL, LISTRAS, AZUL, FOGO, DENTRO, BORRACHA, POTENCIA, FERRUGEM = range(11)
 CORES = {
     "casco": ((0.8, 0.79, 0.75), 0.35, 0.55, 0.0),
     "escuro": ((0.2, 0.2, 0.21), 0.6, 0.45, 0.0),
@@ -28,6 +29,7 @@ CORES = {
     "luz_fogo": ((1.0, 0.45, 0.15), 0.0, 0.4, 4.0),
     "dentro": ((0.04, 0.05, 0.06), 0.2, 0.9, 0.0),
     "borracha": ((0.08, 0.08, 0.08), 0.0, 0.95, 0.0),
+    "ferrugem": ((0.56, 0.29, 0.15), 0.3, 0.6, 0.0),  # a ponta das patas da sonda (doc §148)
     "luz_potencia": ((1.0, 0.55, 0.15), 0.0, 0.4, 2.0),
 }
 

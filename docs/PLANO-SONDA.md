@@ -72,7 +72,8 @@ Ele viu e não recusou; mudam se ele quiser, jogando.
 Números de partida, para ajustar jogando.
 
 1. **Explorar** (em paz). A bússola mostra os lugares que os sensores pegam, com o nível de 1 a 5.
-2. **Estudar.** △ perto do lugar: o drone sai e circula a uns 4 m dele, 3 m acima do chão.
+2. **Estudar.** △ perto do lugar: o drone sai e circula em volta dele, 2 m acima do chão (mais alto, só os
+   voadores alcançam).
    - O estudo dura de 60 s (nível 1) a 180 s (nível 5).
    - Ele só anda com a sonda a menos de 25 m do lugar; longe, para e avisa.
    - △ de novo chama o drone de volta: o estudo para e perde o que fez.
@@ -83,7 +84,7 @@ Números de partida, para ajustar jogando.
 5. **Melhorar**, fora da luta.
 
 - **O drone** tem 100 de vida e não se conserta no meio do estudo.
-- **O corpo** tem 800 de vida (o andador de hoje). Morto, o drone voa sozinho até a base e um corpo novo sai em 20 s.
+- **O corpo** tem 800 de vida (o andador de hoje) e leva 40% das mordidas. Morto, o drone voa sozinho até a base e um corpo novo sai em 20 s.
 - **Os níveis pelo mapa:** nível 1 até uns 300 m da base, nível 5 perto da borda.
 
 ## 5. O que fica do jogo de hoje
@@ -100,11 +101,11 @@ Números de partida, para ajustar jogando.
 
 Cada etapa termina numa build no PC que ele joga e julga. Commit e push a cada etapa.
 
-### P0. A virada
+### P0. A virada (feita, commit 5dd2bca)
 
 - A marca `antes-da-sonda` no git e este plano.
 
-### P1. O ciclo em cinza
+### P1. O ciclo em cinza (feita, relatório §149)
 
 Para saber se é divertido antes de qualquer arte.
 
@@ -116,13 +117,13 @@ Para saber se é divertido antes de qualquer arte.
 - A horda que vem ao lugar, ataca a sonda e o drone, e desiste quando a sonda se afasta.
 - A morte do corpo: carcaça no chão, o drone voando para a base, o corpo novo.
 - A morte do drone: a tela do fim, com recomeçar em outro planeta.
-- A experiência e duas melhorias simples (a segunda metralhadora e a blindagem), instaladas na hora.
+- A experiência e melhorias simples (a segunda metralhadora, os foguetes e a blindagem), instaladas na hora.
 
 Ele julga: segurar o drone é divertido? A fuga? O tempo entre um lugar e outro?
 
 ### P2. O corpo da sonda
 
-- As pontas das patas pela imagem dele; a cabine sai; o encaixe do drone no corpo.
+- As pontas das patas pela imagem dele (feitas junto com a P1, §149.1); a cabine sai; o encaixe do drone no corpo.
 - O drone escaneador: folha 2D com três caminhos, depois o 3D.
 
 ### P3. As melhorias de verdade

@@ -305,6 +305,8 @@ static func _material(nome: String, liso: bool) -> ShaderMaterial:
 			m = Acabamento.listras(0.0)
 		"borracha":
 			m = Acabamento.chapa(Color(0.08, 0.08, 0.08), 0.0, 0.95, 0.0, 0.0, 1.3)
+		"ferrugem":  # a ponta das patas da sonda (doc §148)
+			m = Acabamento.chapa(Color(0.56, 0.29, 0.15), 0.3, 0.6, 0.0, 0.0, 0.8)
 		# as luzes também na chapa (com brilho), para sumirem junto nas fotos em corte
 		"luz_azul":
 			m = _luz(Color(0.1, 0.1, 0.1), Color(0.35, 0.8, 1.0), 2.6)

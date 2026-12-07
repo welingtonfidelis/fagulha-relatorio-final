@@ -169,6 +169,7 @@ pede resposta está na §24.
 146. A virada para a missão da defesa do posto
 147. As decisões dele e a M1: o lugar da missão, em cinza, à noite
 148. A virada para a sonda: o andador que estuda o planeta e segura a horda
+149. A P1 da sonda: o ciclo em cinza e as patas novas
 
 ---
 
@@ -9344,3 +9345,94 @@ protótipo em cinza do ciclo antes de arte. As respostas dele:
 (P2), as melhorias e os drones de manutenção (P3), dia e noite (P4), a calma (P5) e o arquivo da Terra com o fim do
 planeta (P6). O plano da defesa do posto para na M1. O estado de antes fica na marca `antes-da-sonda` do git.
 
+## 149. A P1 da sonda: o ciclo em cinza e as patas novas (2026-12-07)
+
+A primeira etapa do `docs/PLANO-SONDA.md` que dá para jogar: o ciclo inteiro (andar, estudar, segurar a horda,
+fugir, melhorar, morrer) com o que já existia, sem arte nova, para saber se é divertido. Junto, as patas que ele
+pediu, que eram da P2.
+
+### 149.1 As patas
+
+A ponta de cada pata da sonda segue a imagem dele (`docs/referencias/pe_sonda.png`): no tornozelo, um cilindro
+escuro; a perna desce numa viga do casco que afina (de 0,20 × 0,24 m para 0,15 × 0,18 m), com um rasgo escuro na
+face de fora; uma junta escura; e um bloco retangular cor de ferrugem que pisa no chão. Sem garras. O cerco segue
+com as garras dele.
+
+- `tools/pecas3d.py` ganhou o material `ferrugem`; `tools/andador.py` faz o pé novo só no andador.
+- `assets/armaduras/andador.glb` refeito: 33 peças, 19.965 faces.
+
+### 149.2 Como se joga
+
+- **No menu:** "Sonda: o protótipo" (ou `--sonda`). A partida sorteia um planeta; a base fica no meio do mapa com os
+  coletores trabalhando sozinhos. O Novo jogo antigo e a Missão seguem no menu.
+- **A sonda** é o andador, por dentro, sem sair dele: anda, corre, a metralhadora no gatilho e a pancada.
+- **Os lugares** são os que o planeta já tinha (ossadas, poças de resina, cristais, ninhos abandonados, pedras
+  marcadas, uma sonda antiga), cada um com o nível pela distância da base: até 160 m nível 1, depois um a cada
+  100 m, até o 4. Os que ficam a mais de 455 m saem na P1, porque o enxame não chega lá (o território dele é de
+  470 m). A bússola mostra o mais perto, com o nível e a distância.
+- **{agir} perto de um lugar** (a 12 m da beira) solta o drone. Ele voa até o lugar, gira em volta dele a 2 m do
+  chão e acende o raio do estudo. O estudo dura 60 s no nível 1 e 30 s a mais por nível. Ele só anda com a sonda a
+  menos de 25 m do meio do lugar; mais longe, para e avisa. {agir} de novo chama o drone de volta e perde o estudo.
+- **A horda** vem 8 s depois, de dois ou três lados, em ondas a cada 15 a 22 s, nascendo a 85 m. A primeira onda
+  tem 16 insetos no nível 1 e 30, 48, 72 e 100 nos outros; cada onda seguinte tem 15% a mais. A mistura muda com o
+  nível: só corredores e saltadores no 1; rastejadores e zumbidores no 2; couraçados, cuspidores e ferrões no 3;
+  vespas-bomba no 4.
+- **O drone é presa.** Os insetos do chão escolhem entre a sonda e o drone, o que estiver mais perto, e mordem os
+  dois. A mordida no drone passa 30%; ele tem 100 de vida e só sara guardado no corpo, fora da luta.
+- **O fim do estudo:** o drone volta, entram nível × 100 de experiência e o aviso "ESTUDO TRANSMITIDO". A horda segue
+  no lugar e desiste quando a sonda passa de 80 m dele (ou 150 s depois do fim). A tela mostra quanto falta.
+- **As melhorias:** o botão da vista do drone abre a lista, fora da luta e com o drone guardado. Na P1 são três, e
+  entram na hora (os drones de manutenção são da P3): a segunda metralhadora (150), os foguetes (250) e a blindagem,
+  metade a mais de vida (150).
+- **O corpo cai:** a carcaça fica, o drone voa sozinho até a base, 20 s depois sai um corpo novo com as melhorias, e
+  o drone volta para ele.
+- **O drone cai:** "SINAL PERDIDO", o resumo da partida (lugares, experiência, corpos, insetos mortos) e
+  "{pular} recomeça em outro planeta", que sorteia um bioma diferente do que acabou.
+
+### 149.3 Os números que mudaram jogando
+
+O andador vinha do jogo antigo, onde tinha torres e tropa ao lado. Sozinho, morria no nível 1.
+
+- A mordida na sonda passa 40% (`Num.SONDA_MORDIDA`).
+- A cadência é por metralhadora: 0,7 da do andador em cada uma, então a segunda dobra o tiro (antes as duas
+  dividiam a mesma cadência e a segunda não somava nada).
+- As ondas ficaram menores do que no primeiro rascunho (de 22 a 130 para de 16 a 100).
+- O drone gira mais devagar (0,3 rad/s) e mais baixo (2 m acima do chão). A 3,5 m ou mais ele conta como "no ar" e
+  só os voadores mordem; foi por isso que no começo nenhum inseto chegava nele.
+
+### 149.4 Os consertos no caminho
+
+- O drone ficava preso saindo do corpo: o ponto da órbita anda, e ele freava perto dele sem nunca chegar. Agora
+  conta como chegado a 3 m.
+- O drone não era mordido: o `Jogo` refaz a lista de presas do enxame a cada quadro, e ele não estava nela.
+- As melhorias podiam ser compradas com o corpo morto: agora só com o drone guardado e fora da luta.
+
+### 149.5 A prova
+
+`--foto-sonda` (com `--bioma=`, `--semente=` e `--sem-tiro`) joga sozinho e tira 14 fotos em `tools/capturas/sonda/`
+(a folha é `tools/capturas/sonda_folha.png`, de `tools/folha_telas.py sonda`). Ele mira primeiro no inseto mais
+perto do drone, depois no mais perto da sonda, solta a pancada com três ou mais insetos encostados e os foguetes
+com dez ou mais por perto. No deserto, semente 4242:
+
+| Momento | Drone | Corpo | Insetos | Mortos |
+|---|---|---|---|---|
+| Nível 1, uma metralhadora | 98% | 785 de 800 | 87 em 4 ondas | 60 |
+| Nível 3, com as três melhorias | 87% | 1.085 de 1.200 | 573 em 6 ondas | 507 |
+
+- Até uns 180 insetos vivos ao mesmo tempo, a 75 fps no Mac.
+- Depois de cada estudo a horda desistiu com a sonda longe.
+- O corpo morto: o drone foi à base e o corpo novo saiu com as melhorias. O drone morto: a tela do fim.
+- Sem atirar, o drone caiu em uns 30 s no nível 1: a sonda precisa defender.
+
+O bot mira perfeito; um jogador acha mais difícil. Os números são de partida, para ele ajustar jogando.
+
+### 149.6 O que fica para depois
+
+- A noite, os bandos pequenos e os lugares só de dia ou de noite (P4).
+- Os drones de manutenção e a tela da sonda de lado (P3).
+- O drone escaneador de verdade: hoje é uma esfera cinza com um anel e um olho azul. A folha 2D com três caminhos é
+  da P2 e espera ele escolher.
+- Os lugares além de 455 m e o nível 5: precisam do enxame no mapa inteiro.
+- A base ainda é a de antes, sem os prédios que crescem sozinhos.
+
+**Ele julga:** segurar o drone é divertido? A fuga? O tempo entre um lugar e outro? O nível 1 está fácil ou difícil?
