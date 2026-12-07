@@ -3700,6 +3700,12 @@ Jogando a build da §51 de novo, ele pediu:
 - **Os menus e o HUD novos** (anotado em 2026-12-06, a pedido, §134): "me envia depois fotos de todos os menus e
   hud, vou criar rascunho pra refaze-los tambem". As fotos saíram na §134 (`bash tools/fotos_telas.sh`); a G6 (a
   tela de construção, §132) e o resto das telas esperam o rascunho dele.
+- **O som de telefone tocando ao carregar no planeta** (anotado em 2026-12-07, depois da build da §140, a pedido):
+  "tirar esse som de telefone tocando quando carrega o jogo no planeta".
+  - O suspeito, ainda não conferido: a entrada de quem volta pelo Continuar (`entrada_volta.gd`, a J2) toca o
+    `transmissao` (`Som.ui("transmissao", -8.0)`), uns bipes de rádio que podem soar como telefone.
+  - A conferir antes: se ele ouve no Continuar, no Novo jogo ou nos dois. No Novo jogo, os sons da descida e do
+    pouso (`descida.gd`) e os primeiros avisos da base também entram na conta.
 - O que já estava: o hangar, a sucata e o conserto do andador, o som do motor dele e a colisão das patas (§50.5).
   Feitos na §66.
 
