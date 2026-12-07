@@ -1,6 +1,6 @@
 # Créditos
 
-O que é do próprio projeto (código, insetos, robô, as texturas do chão feitas por `tools/texturas_chao.gd` e textos) está sob a licença MIT: veja `LICENSE`. O material
+O que é do próprio projeto (código, insetos, sonda, as texturas do chão feitas por `tools/texturas_chao.gd` e textos) está sob a licença MIT: veja `LICENSE`. O material
 de terceiros segue a licença dele.
 
 ## Código e ferramentas
@@ -15,8 +15,8 @@ de terceiros segue a licença dele.
 
 ## Do Fagulha
 
-O robô, a câmera, as armas e a interface vêm do jogo *Fagulha: Em Busca do Sossego*, do mesmo autor, sob a
-licença MIT. Os sons e as texturas de terceiros que vieram com eles estão listados abaixo.
+A câmera, os efeitos das armas e a interface vêm do jogo *Fagulha: Em Busca do Sossego*, do mesmo autor, sob a
+licença MIT (o robô de lá saiu do jogo). Os sons e as texturas de terceiros que vieram com eles estão listados abaixo.
 
 ### Sons com crédito obrigatório (CC-BY)
 
@@ -47,8 +47,6 @@ Os outros sons são do próprio Fagulha, feitos por síntese, sem gravação de 
 
 ### Modelos e imagens
 
-- O robô (`assets/vale/robo_v2.glb`) e as armas (`assets/vale/armas.glb`) são do próprio Fagulha, modelados
-  por script no Blender.
 - O andador pesado (`assets/armaduras/andador.glb`) é do próprio projeto, modelado por script no Blender
   (`tools/andador.py`).
 - Os lugares de pesquisa (`assets/lugares/sonda.glb`, `ossada.glb`, `cristal.glb`, `ninho.glb`, `pedra.glb` e
