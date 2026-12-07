@@ -14,7 +14,7 @@ const BUSSOLA_MEIA := PI / 3.0  # a faixa mostra 120° de horizonte
 const BUSSOLA_LADO := 260.0  # metade da largura da faixa, em pixels
 const NINHO := Color(0.78, 0.45, 0.3)  # os ninhos na bússola (doc §37)
 const NINHOS_PERTO := 450.0
-const LUGARES_PERTO := 200.0  # sem os sensores 2, os lugares entram na bússola a essa distância
+const LUGARES_PERTO := 200.0  # os lugares entram na bússola a essa distância
 const DESCE := 54.0  # quanto o título da fase desce com a bússola em cima
 
 var jogo: Node  # o Jogo
@@ -22,7 +22,7 @@ var _fonte: Font
 var _noticias: Array = []  # [título, linha de baixo, tempo que falta]
 var _flash := 0.0
 var _t := 0.0
-var _hordas: Array = []  # [rumo, quantos]: os bandos de insetos em volta do robô, contados de tempos em tempos
+var _hordas: Array = []  # [rumo, quantos]: os bandos de insetos em volta da sonda, contados de tempos em tempos
 const ULTIMOS := 5  # com até tantos restando na horda (e ninguém mais para sair), a bússola marca cada um (doc §90)
 var _ultimos: Array[Vector3] = []
 var _hordas_t := 0.0
@@ -209,9 +209,9 @@ static func botoes_andar(p: Pilotagem) -> String:
 # ---------------------------------------------------------------- a bússola (doc §36)
 
 ## A bússola no alto, como a do Fagulha: 120° de horizonte em volta da câmera (norte = -Z, leste = +X). Na faixa:
-## - a casa: o módulo, sempre (some com o robô ao lado dele);
+## - a casa: o módulo, sempre (some com a sonda ao lado dele);
 ## - as hordas: cada bando de insetos em volta da sonda, com quantos são, e os últimos de uma horda;
-## - os lugares de pesquisa ainda não lidos a até 200 m (com os sensores 2, todos), o mais perto com a distância;
+## - os lugares de pesquisa ainda não lidos a até 200 m, o mais perto com a distância;
 ## - os coletores sendo mordidos;
 ## - os ninhos vivos a até 450 m (doc §37);
 ## - o corpo da sonda que virou sucata.
@@ -229,7 +229,7 @@ func _bussola(partida: Partida) -> void:
 		if frente.length() < 0.001:
 			return
 	var rumo := atan2(frente.x, -frente.z)
-	var eu := j.armadura.global_position if j.armadura and is_instance_valid(j.armadura) else cam.global_position
+	var eu := j.onde()
 	var cx := size.x * 0.5
 	var y0 := BUSSOLA_Y
 	var escala := BUSSOLA_LADO / BUSSOLA_MEIA  # pixels por radiano
@@ -250,7 +250,6 @@ func _bussola(partida: Partida) -> void:
 			draw_string(_fonte, Vector2(x - w * 0.5, y0 - 4.0), letra, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, (1.0 if letra == "N" else 0.8) * f))
 	var ym := y0 + 12.0  # a linha dos marcadores
 	# os lugares de pesquisa
-	var todos := Montagem.bussola()
 	var lidos := partida.pesquisa.lugares
 	var perto := INF
 	var x_perto := 0.0
@@ -260,7 +259,7 @@ func _bussola(partida: Partida) -> void:
 			continue
 		var p: Vector3 = l["pos"]
 		var dist := Vector2(p.x - eu.x, p.z - eu.z).length()
-		if dist < 6.0 or (dist > LUGARES_PERTO and not todos):
+		if dist < 6.0 or dist > LUGARES_PERTO:
 			continue
 		var off := _rumo_de(p, eu, rumo)
 		if bool(l.get("dorme", false)):
@@ -404,16 +403,16 @@ func _icone_coletor(c: Vector2, cor: Color) -> void:
 		draw_circle(c + Vector2(x, 4.0), 2.3, Color(0.1, 0.1, 0.1))
 
 
-## Os bandos em volta do robô: os insetos vivos a até 320 m (menos os que já estão nele, que a tela mostra),
+## Os bandos em volta da sonda: os insetos vivos a até 320 m (menos os que já estão nela, que a tela mostra),
 ## juntados pelo rumo em fatias de 10°. Fatias vizinhas com gente viram um bando só; bandos de menos de 3 ficam
 ## de fora. Com até ULTIMOS restando na horda, guarda também onde está cada um (doc §90).
 func _contar_hordas() -> void:
 	_hordas.clear()
 	_ultimos.clear()
 	var j := jogo as Jogo
-	if j == null or j.enxame == null or j.enxame.sim == null or j.armadura == null or not is_instance_valid(j.armadura):
+	if j == null or j.enxame == null or j.enxame.sim == null:
 		return
-	var eu := j.armadura.global_position
+	var eu := j.onde()
 	var sim = j.enxame.sim
 	if j.partida and j.partida.fase == Partida.Fase.HORDA and int(sim.na_fila()) == 0 and int(sim.vivos()) <= ULTIMOS:
 		for i in sim.perto(eu, 5000.0, ULTIMOS):

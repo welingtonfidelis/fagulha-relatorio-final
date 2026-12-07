@@ -41,8 +41,8 @@ func fotografar(jogo: Jogo) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/sonda"))
 	await _segundos(2.5)
 	var c := so.corpo
-	print("SONDA FOTO: pilotando %s, estado %d, vida %d, metralhadoras %d, foguetes %s" % [j.pilotando(), c.estado,
-		int(c.vida), c.andador.metralhas.size(), "não" if c.sem_foguetes else "sim"])
+	print("SONDA FOTO: pilotando %s, vida %d, metralhadoras %d, foguetes %s" % [j.pilotando(), int(c.vida),
+		c.andador.metralhas.size(), "não" if c.sem_foguetes else "sim"])
 	cam = Camera3D.new()
 	cam.far = 4000.0
 	cam.fov = 45.0

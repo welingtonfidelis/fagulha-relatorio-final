@@ -5,7 +5,7 @@ extends RefCounted
 ## (as carcaças, na próxima descida). A tela é o `MenuAjustes`, na órbita e na pausa.
 ## Nas baterias, nas fotos e nas provas (qualquer opção na linha de comando, ou a prova pedida pelo arquivo) vale o
 ## padrão, e nada é lido nem gravado: o resultado não depende do que o jogador escolheu.
-## (As constantes de ajuste fino do robô, da câmera e do voo são outra coisa: `Ajustes`.)
+## (As medidas da câmera são outra coisa: ficam na `CameraSonda`.)
 
 const ARQUIVO := "user://ajustes.cfg"
 const SECAO := "ajustes"
@@ -49,7 +49,7 @@ const ITENS := [
 	{"chave": "sombras", "aba": "Vídeo", "nome": "Sombras",
 		"escolhas": [["desligadas", "Desligadas"], ["baixas", "Baixas"], ["medias", "Médias"], ["altas", "Altas"]]},
 	{"chave": "flora", "aba": "Vídeo", "nome": "Plantas e pedras miúdas",
-		"dica": "Só as que não seguram o robô: as que barram ficam todas, em qualquer escolha.",
+		"dica": "Só as que não seguram a sonda: as que barram ficam todas, em qualquer escolha.",
 		"escolhas": [[0.25, "25%"], [0.5, "50%"], [0.75, "75%"], [1.0, "100%"]]},
 	{"chave": "carcacas", "aba": "Vídeo", "nome": "Carcaças no chão",
 		"dica": "Quantas ficam no chão antes das mais velhas sumirem. Vale na próxima descida.",
@@ -58,12 +58,9 @@ const ITENS := [
 		"dica": "No mouse e no analógico direito."},
 	{"chave": "inverter_y", "aba": "Controle", "nome": "Inverter o vertical da câmera", "escolhas": [[false, "Não"], [true, "Sim"]]},
 	{"chave": "zona_morta", "aba": "Controle", "nome": "Zona morta dos analógicos",
-		"dica": "Quanto o analógico anda antes de contar. Suba se o robô ou a câmera andam sozinhos.",
+		"dica": "Quanto o analógico anda antes de contar. Suba se a sonda ou a câmera andam sozinhas.",
 		"escolhas": [[0.05, "5%"], [0.08, "8%"], [0.12, "12%"], [0.16, "16%"], [0.2, "20%"], [0.25, "25%"]]},
 	{"chave": "vibracao", "aba": "Controle", "nome": "Força da vibração", "barra": [0.0, 1.0, 0.1]},
-	{"chave": "mira", "aba": "Controle", "nome": "Mirar (L2, botão direito)",
-		"dica": "Segurar: mira enquanto aperta. Alternar: um toque mira, outro solta.",
-		"escolhas": [["segurar", "Segurar"], ["alternar", "Alternar"]]},
 	{"chave": "texto", "aba": "Leitura", "nome": "Tamanho do texto da tela", "escolhas": [[1.0, "100%"], [1.25, "125%"], [1.5, "150%"]]},
 	{"chave": "tremor", "aba": "Leitura", "nome": "Tremor da câmera", "barra": [0.0, 1.0, 0.1],
 		"dica": "Os tiros, as explosões, as máquinas e a descida."},
@@ -73,8 +70,6 @@ const ABAS := ["Áudio", "Vídeo", "Controle", "Leitura"]
 static var valores := {}
 ## Onde ler e gravar ("" = nem um nem outro: o padrão das baterias e das provas).
 static var arquivo := ARQUIVO
-## Mirar alternando (um toque liga, outro solta), lido pela `Armadura` a cada quadro.
-static var mira_alterna := false
 ## Quantas vezes o arquivo foi gravado (testes).
 static var gravacoes := 0
 static var _iniciado := false
@@ -109,7 +104,7 @@ const PADROES := {
 	"geral": 1.0, "musica": 1.0, "efeitos": 1.0, "alertas": 1.0, "ambiente": 1.0,
 	"tela": "janela", "resolucao": "1600x900", "escala_3d": 1.0, "vsync": true, "fps": 0, "sombras": "altas", "flora": 1.0,
 	"carcacas": 1500,
-	"sensibilidade": 1.0, "inverter_y": false, "zona_morta": 0.12, "vibracao": 1.0, "mira": "segurar",
+	"sensibilidade": 1.0, "inverter_y": false, "zona_morta": 0.12, "vibracao": 1.0,
 	"texto": 1.0, "tremor": 1.0,
 }
 
@@ -227,9 +222,9 @@ static func aplicar(chave: String) -> void:
 		"carcacas":
 			pass  # o `EnxameNo` lê ao configurar a simulação: vale na próxima descida
 		"sensibilidade":
-			CameraVoo.fator_sens = float(v)
+			CameraSonda.fator_sens = float(v)
 		"inverter_y":
-			CameraVoo.inverter_y = bool(v)
+			CameraSonda.inverter_y = bool(v)
 		"zona_morta":
 			Controles.configurar()
 			for a in ["olhar_esquerda", "olhar_direita", "olhar_cima", "olhar_baixo", "frente", "tras", "esquerda", "direita"]:
@@ -237,13 +232,11 @@ static func aplicar(chave: String) -> void:
 					InputMap.action_set_deadzone(a, float(v))
 		"vibracao":
 			Vibra.forca = float(v)
-		"mira":
-			mira_alterna = v == "alternar"
 		"texto":
 			if raiz:
 				raiz.content_scale_factor = float(v)
 		"tremor":
-			CameraVoo.tremor_fator = float(v)
+			CameraSonda.tremor_fator = float(v)
 
 
 static func _volume(bus: int, v: float) -> void:

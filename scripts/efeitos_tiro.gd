@@ -7,8 +7,8 @@ extends RefCounted
 const PASTA := "res://assets/fx/kenney/%s.png"
 
 static var _mats := {}
-## O robô (o `CenaRobo` põe): os estouros tremem a câmera dele pela distância (doc §96).
-static var robo: Node3D
+## A câmera do jogo (o `Jogo` põe): os estouros a tremem pela distância (doc §96).
+static var camera: CameraSonda
 static var contagem := {}  # nome do efeito -> quantas vezes saiu (testes)
 
 
@@ -260,8 +260,8 @@ static func estouro(pai: Node, onde: Vector3, raio: float) -> void:
 
 
 ## O que faz o estouro ser visto (doc §96, a E2): o clarão de dois quadros (uma luz forte que cai depressa e uma
-## estrela branca do tamanho do estouro), o anel de poeira que corre rente ao chão e o tremor da câmera do robô
-## pela distância. `forca` é 1 no estouro das armas de mão e 0,8 nos das máquinas.
+## estrela branca do tamanho do estouro), o anel de poeira que corre rente ao chão e o tremor da câmera pela
+## distância do que ela segue. `forca` é 1 no estouro das armas de mão e 0,8 nos das máquinas.
 static func _mais_visto(pai: Node, onde: Vector3, raio: float, forca: float) -> void:
 	_leva(pai, onde + Vector3(0, 0.6, 0), "flare_01", Color(1.0, 1.0, 0.95), true, 1, 0.035, raio * 3.2, Vector2.ZERO, Vector3.ZERO, 0.0, 1.0)
 	_leva(pai, onde + Vector3(0, 0.3, 0), "smoke_10", Color(0.6, 0.55, 0.48, 0.7), false, 18, 1.8, raio * 0.55, Vector2(raio * 2.0, raio * 3.4), Vector3(0, 0.3, 0), 88.0, 2.6)
@@ -277,10 +277,10 @@ static func _mais_visto(pai: Node, onde: Vector3, raio: float, forca: float) -> 
 	tl.tween_property(luz, "light_energy", 6.0 * forca, 0.035)
 	tl.tween_property(luz, "light_energy", 0.0, 0.4)
 	tl.tween_callback(luz.queue_free)
-	if robo != null and is_instance_valid(robo) and robo.is_inside_tree():
-		var d := robo.global_position.distance_to(onde)
+	if camera != null and is_instance_valid(camera) and camera.is_inside_tree():
+		var d := camera.foco.distance_to(onde)
 		var t := 0.2 * sqrt(raio) * forca * clampf(1.0 - d / (20.0 + raio * 4.0), 0.0, 1.0)
-		robo.set("tremor", maxf(float(robo.get("tremor")), minf(t, 0.8)))
+		camera.tremer(minf(t, 0.8))
 
 
 ## A pancada de uma máquina no chão (doc §67): a poeira que corre em roda rente ao chão, os torrões que saltam,
@@ -314,138 +314,6 @@ static func onda_poeira(pai: Node, onde: Vector3, raio: float) -> void:
 			tw.tween_property(m, "albedo_color:a", 0.0, 5.0).set_delay(1.5)
 		tw.set_parallel(false)
 		tw.tween_callback(chao.queue_free)
-
-
-## O rastro do golpe de espada: um arco de luz deitado na frente do robô, que varre de um lado ao outro e some.
-static func arco_espada(pai: Node, onde: Vector3, frente: Vector3, lado: float, raio: float, cor: Color) -> void:
-	if pai == null or not pai.is_inside_tree() or frente.length() < 0.01:
-		return
-	_contar("espada")
-	var no := Node3D.new()
-	no.top_level = true
-	pai.add_child(no)
-	no.look_at_from_position(onde, onde + frente, Vector3.UP)
-	var mi := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(raio * 2.2, raio * 1.5)
-	q.orientation = PlaneMesh.FACE_Y
-	mi.mesh = q
-	# o rastro é um leque parado e fraco, que só acende e apaga: a lâmina de verdade é a que vai na mão do
-	# robô (girando junto, o rastro parecia uma segunda espada)
-	var m := mat("slash_02", Color(cor.r, cor.g, cor.b, 0.0), true, false).duplicate() as StandardMaterial3D
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = Vector3(0, 0, -raio * 0.5)
-	mi.scale.x = lado
-	no.add_child(mi)
-	var tw := no.create_tween()
-	tw.tween_property(m, "albedo_color:a", 0.38, 0.12)
-	tw.tween_property(m, "albedo_color:a", 0.0, 0.2)
-	tw.tween_callback(no.queue_free)
-	var luz := OmniLight3D.new()
-	luz.light_color = cor
-	luz.light_energy = 1.2
-	luz.omni_range = raio * 2.0
-	luz.shadow_enabled = false
-	luz.position = Vector3(0, 0.2, -raio * 0.5)
-	no.add_child(luz)
-
-
-## A aura de subir de nível: presa ao robô por uns dois segundos e meio. Uma coluna de luz que sobe e apaga,
-## três anéis que sobem dos pés à cabeça um atrás do outro, um círculo aceso no chão, estrelinhas subindo
-## em espiral e um clarão. `alt` é a altura do robô.
-static func aura_nivel(robo: Node3D, alt: float) -> void:
-	if robo == null or not robo.is_inside_tree():
-		return
-	_contar("aura")
-	var cor := Color(0.4, 1.0, 0.85)
-	var dourado := Color(1.0, 0.85, 0.4)
-	var no := Node3D.new()
-	robo.add_child(no)
-	# a coluna de luz
-	var coluna := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = alt * 0.42
-	cm.bottom_radius = alt * 0.5
-	cm.height = alt * 2.6
-	cm.cap_top = false
-	cm.cap_bottom = false
-	cm.radial_segments = 20
-	coluna.mesh = cm
-	var mc := StandardMaterial3D.new()
-	mc.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mc.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mc.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mc.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mc.albedo_color = Color(cor.r, cor.g, cor.b, 0.0)
-	mc.albedo_texture = load(PASTA % "trace_02")
-	coluna.material_override = mc
-	coluna.position.y = alt * 1.3
-	coluna.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	no.add_child(coluna)
-	var tc := coluna.create_tween()
-	tc.tween_property(mc, "albedo_color:a", 0.55, 0.25)
-	tc.tween_property(mc, "albedo_color:a", 0.3, 1.5)
-	tc.tween_property(mc, "albedo_color:a", 0.0, 0.7)
-	# os anéis que sobem
-	for i in 3:
-		var anel := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = alt * 0.4
-		tm.outer_radius = alt * 0.46
-		tm.rings = 32
-		tm.ring_segments = 6
-		anel.mesh = tm
-		var ma := StandardMaterial3D.new()
-		ma.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ma.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		ma.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		ma.albedo_color = Color(dourado.r, dourado.g, dourado.b, 0.0)
-		anel.material_override = ma
-		anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		no.add_child(anel)
-		var ta := anel.create_tween()
-		ta.tween_interval(i * 0.4)
-		ta.tween_property(ma, "albedo_color:a", 0.95, 0.1)
-		ta.parallel().tween_property(anel, "position:y", alt * 1.25, 0.9).from(0.05)
-		ta.parallel().tween_property(anel, "scale", Vector3(0.6, 1.0, 0.6), 0.9).from(Vector3(1.25, 1.0, 1.25))
-		ta.tween_property(ma, "albedo_color:a", 0.0, 0.25)
-	# o círculo no chão
-	var chao := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * alt * 2.6
-	q.orientation = PlaneMesh.FACE_Y
-	chao.mesh = q
-	var mch := mat("magic_03", cor, true, false).duplicate() as StandardMaterial3D
-	chao.material_override = mch
-	chao.position.y = 0.06
-	chao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	no.add_child(chao)
-	var tch := chao.create_tween()
-	tch.tween_property(chao, "rotation:y", TAU * 0.6, 2.4)
-	tch.parallel().tween_property(mch, "albedo_color:a", 0.0, 0.8).set_delay(1.6)
-	# estrelinhas e brilhos subindo
-	var estrelas := _leva(no, robo.global_position + Vector3(0, 0.2, 0), "star_04", dourado, true, 26, 1.6, alt * 0.22, Vector2(alt * 0.9, alt * 1.9), Vector3(0, 1.0, 0), 28.0, 0.4)
-	estrelas.explosiveness = 0.25
-	estrelas.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-	estrelas.emission_ring_axis = Vector3.UP
-	estrelas.emission_ring_radius = alt * 0.45
-	estrelas.emission_ring_inner_radius = alt * 0.3
-	estrelas.emission_ring_height = 0.1
-	estrelas.orbit_velocity_min = 0.4
-	estrelas.orbit_velocity_max = 0.8
-	_leva(no, robo.global_position + Vector3(0, alt * 0.5, 0), "flare_01", Color(1.0, 0.97, 0.85), true, 1, 0.3, alt * 3.2, Vector2.ZERO, Vector3.ZERO, 0.0, 1.5)
-	var luz := OmniLight3D.new()
-	luz.light_color = cor
-	luz.light_energy = 0.0
-	luz.omni_range = alt * 5.0
-	luz.shadow_enabled = false
-	luz.position.y = alt * 0.7
-	no.add_child(luz)
-	var tl := luz.create_tween()
-	tl.tween_property(luz, "light_energy", 4.0, 0.2)
-	tl.tween_property(luz, "light_energy", 0.0, 2.2)
-	_soltar(no, 2.8)
 
 
 ## Fumaça contínua atrás de um míssil (filha dele; as partículas ficam para trás no mundo).

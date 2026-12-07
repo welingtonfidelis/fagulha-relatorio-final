@@ -247,7 +247,7 @@ func _ligar(p: AudioStreamPlayer3D) -> void:
 		p.stop()
 
 
-## Uma mordida a cada leva de dentes nas presas (o robô, os coletores, a tropa), no máximo umas 8 por segundo.
+## Uma mordida a cada leva de dentes nas presas (a sonda, o drone, os coletores), no máximo umas 8 por segundo.
 func _mordidas(delta: float) -> void:
 	_mordida_t -= delta
 	if enxame.mordidas == _mordidas_vistas:

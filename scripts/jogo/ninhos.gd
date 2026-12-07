@@ -693,7 +693,7 @@ func _folha(st: SurfaceTool, pts: Array[Vector3], larg: Array[float], lado: Vect
 class Alvo extends Node3D:
 	var dono: Ninhos
 	var k := 0
-	var desligada := false  # (a `Espera` olha isto: perto de um ninho vivo o robô não se distrai)
+	var desligada := false  # morto: a trava (`ponto_de_trava`) não o acha mais
 
 	func _ready() -> void:
 		add_to_group("maquinas")

@@ -1,7 +1,7 @@
 class_name Mundo
 extends RefCounted
 ## O planeta de uma partida (doc §30): sai de uma semente e dá o bioma, o nome, o relevo, as cores do chão, o céu,
-## o clima e as cores vistas da órbita. O `TerrenoTeste`, o `Mapa`, o enxame e a órbita perguntam tudo aqui.
+## o clima e as cores vistas da órbita. O `TerrenoTeste`, o enxame e a órbita perguntam tudo aqui.
 ##
 ## `padrao` é o relevo de sempre (o da Etapa 0 em diante): as baterias usam ele, para os números não mudarem.
 

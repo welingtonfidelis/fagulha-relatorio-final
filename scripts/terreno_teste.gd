@@ -2,8 +2,8 @@ class_name TerrenoTeste
 extends RefCounted
 ## O chão (doc §14.1, §22 e §31): 1 km de lado no Terrain3D, com a base plana no meio e a serra em volta. O relevo
 ## e as cores são do planeta (`Mundo.atual`, doc §30); sem ele, o relevo de sempre. O mesmo relevo vai para o
-## Terrain3D (desenho e colisão), para o `Mapa` (altura do robô, pela função `altura`) e para o enxame e a base
-## (pela `altura_rapida`, que lê a grade já calculada).
+## Terrain3D (desenho e colisão), para quem pergunta a altura de um ponto (a função `altura`) e para o enxame e a
+## base (pela `altura_rapida`, que lê a grade já calculada).
 
 const LADO := 2048.0  # o mapa de 2 km (doc §37); a grade da base e a do enxame ficam em 1 km (`Base.LADO`)
 const ORIGEM := -1024.0

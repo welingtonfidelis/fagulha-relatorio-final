@@ -1,8 +1,7 @@
 class_name Pilotagem
 extends Node3D
-## A máquina pilotável da sonda (relatório §149): o andador de seis patas (doc §50), o corpo da `ModoSonda`. Ele
-## nasce na vaga ao lado do módulo com o robô já dentro (`entrar_ja`), escondido e travado: as armas do robô não
-## atiram (todas checam `travado`) e a câmera segue ele, que vai junto com o andador. Pilotando:
+## O corpo da sonda (relatório §149): o andador de seis patas (doc §50), pilotado pela `ModoSonda`. Ele nasce na vaga
+## ao lado do módulo, já pilotado, e a câmera (`CameraSonda`) segue um ponto no meio do casco (`FOCO`). Pilotando:
 ##   o analógico esquerdo / WASD anda (`Andador.comando`, como um tanque);
 ##   a mira (mouse / analógico direito) gira a torre e as armas, à parte do casco;
 ##   R2 / botão esquerdo é a metralhadora (os canos giram antes da primeira bala; ela esquenta e, fervendo, para);
@@ -11,19 +10,18 @@ extends Node3D
 ##   □ / X é a pancada (doc §67); com a marcha de corrida (`Andador.vel_potencia`), ele corre;
 ##   os pés esmagam os insetos embaixo deles (o sinal `pisou`).
 ## O enxame morde o andador (ele entra nas presas, com o raio dele) e a vida é dele. Sem vida, ele vira sucata onde
-## caiu (agachado, queimado, soltando fumaça e faísca) e avisa a `ModoSonda` (`destruida`). As granadas do canhão e
+## caiu (agachado, queimado, soltando fumaça e faísca) e avisa a `ModoSonda` (`destruida`), que passa a câmera ao
+## drone. As granadas do canhão e
 ## os morteiros das armas da sonda voam e estouram por aqui (`lancar_obus`).
 
-enum Estado { FORA, DENTRO }
-
-## Sem vida, a máquina vira sucata com o robô dentro, e avisa a `ModoSonda` aqui.
+## Sem vida, a máquina vira sucata e avisa a `ModoSonda` aqui.
 signal destruida
 ## A munição contada da sonda acabou (relatório §157): "metralhadora" ou "foguetes".
 signal sem_municao(arma: String)
 
-const AFASTA := 2.0  # `CameraVoo.afasta` pilotando: a câmera sobe e recua (1 é a da granada)
-const ANCORA := Vector3(0, 0.75, 0.2)  # o robô escondido, no espaço do andador (a câmera segue ele)
+const FOCO := Vector3(0, 0.75, 0.2)  # o ponto que a câmera segue, no espaço do andador
 const COR_BALA := Color(1.0, 0.72, 0.35)
+const ANALOGICO_CHEIO := 0.93  # daqui para cima o analógico esquerdo conta como "até o fim" (a marcha de corrida)
 const COLISAO := 0.95  # o raio do casco que esbarra nos prédios, muros, ninhos e pedras
 const CASCO_ALTO := 1.9  # o meio dessas esferas, acima da origem
 const CASCO_PONTAS := 0.7  # m à frente e atrás do meio: o casco de seis patas é comprido (doc §57), são duas
@@ -32,7 +30,6 @@ var jogo: Jogo
 var andador: Andador  # a máquina
 var nome := "andador"  # na tela
 var vida_max := Num.ANDADOR_VIDA
-var estado := Estado.FORA
 var vida := Num.ANDADOR_VIDA
 var destruido := false
 var foguetes := Num.ANDADOR_FOGUETES
@@ -67,7 +64,6 @@ var mortos_pisao := 0
 var mordido := 0.0
 var esbarroes := 0
 
-var _camera_longe := false
 var _gira := 0.0  # 0 a 1: a metralhadora pegando velocidade
 ## O calor da metralhadora (doc §95): 0 a 1. Cheia, ferve e para até esfriar (`Num.METRALHA_*`).
 var calor := 0.0
@@ -112,8 +108,7 @@ static var _malha_obus: Mesh
 
 func montar(j: Jogo) -> void:
 	jogo = j
-	process_priority = -1  # antes da câmera: a `afasta` daqui vale no mesmo quadro
-	process_physics_priority = -1  # antes do robô (ele guarda a posição que a câmera segue)
+	process_physics_priority = -1  # antes da câmera (ela guarda o ponto que segue, `CameraSonda.seguir`)
 	andador = Andador.new()
 	andador.name = "Andador"
 	andador.process_physics_priority = -2  # anda primeiro; depois a pilotagem lê onde ele ficou
@@ -124,11 +119,11 @@ func montar(j: Jogo) -> void:
 	vida = vida_max
 	foguetes = foguetes_max()
 	add_child(andador)
-	if jogo.armadura:
-		andador.excluir = [jogo.armadura.get_rid()]
 	andador.mordido.connect(_mordido)
 	andador.pisou.connect(_pisou)
 	estacionar()
+	andador.presa_ativa = true  # o enxame vem nele, com o raio dele
+	jogo.camera.seguir(_foco(), Vector3.ZERO)
 
 
 ## Na vaga, inteiro e parado.
@@ -146,45 +141,14 @@ func estacionar() -> void:
 	andador.cravar()
 
 
-func dentro() -> bool:
-	return estado != Estado.FORA
-
-
-## O robô já dentro, sem andar até a porta (relatório §149); a máquina parada onde está.
-func entrar_ja() -> void:
-	var a := jogo.armadura
-	a.travado = true
-	a.mirando = false
-	a.postura = 0
-	estado = Estado.DENTRO
-	andador.agacha = 0.0
-	andador.abrir(0.0)
-	_esconder_robo()
-	a.global_position = _ancora()
-
-
 # ---------------------------------------------------------------- o quadro
-
-func _process(_delta: float) -> void:
-	# só quem está sendo pilotada mexe na câmera e na tela (a outra máquina não desliga o que esta ligou)
-	if _camera_longe:
-		CameraVoo.afasta = AFASTA  # o tiro do robô zera a cada quadro de física; aqui é depois dele
-		HudTeste.so_mira = true
-
-
-func _exit_tree() -> void:
-	# os dois são estáticos: saindo da partida pilotando, o próximo jogo não pode começar com eles
-	if _camera_longe:
-		HudTeste.so_mira = false
-		CameraVoo.afasta = 0.0
-
 
 func _physics_process(delta: float) -> void:
 	if jogo == null or delta <= 0.0:
 		return
 	_voar(delta)
 	_esbarrar()
-	if estado == Estado.DENTRO:
+	if not destruido:
 		_pilotando(delta)
 	else:
 		andador.comando = Vector2.ZERO
@@ -220,35 +184,15 @@ func _da_reserva(n: int) -> int:
 
 
 func _pilotando(delta: float) -> void:
-	var a := jogo.armadura
 	andador.comando = auto_comando if auto else Input.get_vector("esquerda", "direita", "tras", "frente")
 	_mirar(delta)
 	_foguetes(delta)
 	_metralha(delta)
-	a.global_position = _ancora()
-	a.velocity = andador.vel
+	jogo.camera.seguir(_foco(), andador.vel)
 
 
-# ---------------------------------------------------------------- o robô escondido
-
-func _ancora() -> Vector3:
-	return andador.global_transform * ANCORA
-
-
-func _esconder_robo() -> void:
-	var a := jogo.armadura
-	a.visible = false
-	a.postura = 0
-	a.velocity = Vector3.ZERO
-	_passar_ao_enxame()
-
-
-## O enxame deixa o robô e passa a vir na máquina; a câmera vai para mais longe.
-func _passar_ao_enxame() -> void:
-	jogo.enxame.soltar_grudados()
-	jogo.enxame.robo_ativo = false
-	andador.presa_ativa = true
-	_camera_longe = true
+func _foco() -> Vector3:
+	return andador.global_transform * FOCO
 
 
 # ---------------------------------------------------------------- a mira e as armas
@@ -260,7 +204,7 @@ func _ponto_mirado() -> Vector3:
 	var de := cam.global_position
 	var dir := cam.mira()
 	var ate := de + dir * 160.0
-	var q := PhysicsRayQueryParameters3D.create(de, ate, 1 | 2, [jogo.armadura.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(de, ate, 1 | 2)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var fim: Vector3 = ate if hit.is_empty() else hit["position"]
 	var sim := _sim()
@@ -361,7 +305,7 @@ func _bala() -> void:
 		dir = cano
 	dir = (dir + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.012).normalized()
 	var fim := de + dir * Num.ANDADOR_ALCANCE
-	var q := PhysicsRayQueryParameters3D.create(de, fim, 1 | 2, [jogo.armadura.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(de, fim, 1 | 2)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		fim = hit["position"]
@@ -382,7 +326,7 @@ func _bala() -> void:
 	SonsJogo.acerto(self, r, de)  # na carne: a gosma sai de dentro dela (doc §49)
 	_capsula(k)
 	balas += 1  # (o som é o laço contínuo, doc §95; o estampido solto ficou para as torres)
-	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.05)
+	jogo.camera.tremer(0.05)
 
 
 ## A cápsula sai pelo lado de fora de cada arma, para o lado e para cima, girando.
@@ -433,7 +377,7 @@ func _lancar() -> void:
 	EfeitosTiro.clarao(self, de, frente, 0.7, "muzzle_01", Color(1.0, 0.7, 0.35))
 	EfeitosTiro.fumaca_boca(self, de, frente, 1.6)
 	Som.toque3d(self, "missil_sai", de, -2.0, 12.0, 150.0)
-	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.12)
+	jogo.camera.tremer(0.12)
 
 
 ## Uma granada do canhão ou um morteiro das armas da sonda (relatório §155): voa pela curva de `de` até `fim`
@@ -462,7 +406,7 @@ func _voar(delta: float) -> void:
 		var bate := Vector3.INF
 		if sim != null:
 			bate = sim.primeiro(antes, p, 0.35)
-		var q := PhysicsRayQueryParameters3D.create(antes, p, 1 | 2, [jogo.armadura.get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(antes, p, 1 | 2)
 		var hit := espaco.intersect_ray(q)
 		if not hit.is_empty() and (not bate.is_finite() or antes.distance_to(hit["position"]) < antes.distance_to(bate)):
 			bate = hit["position"]
@@ -493,7 +437,7 @@ func _estourar(p: Vector3, qual := "foguete") -> void:
 	var sim := _sim()
 	if sim != null:
 		n = int(sim.area(p, area, dano))
-	# os ninhos e o que mais estiver no grupo, como nas armas do robô (`Tiro._estouro`; doc §66)
+	# os ninhos e o que mais estiver no grupo (doc §66)
 	get_tree().call_group("maquinas", "levar_tiro", p, dano, area)
 	match qual:
 		"canhao":
@@ -507,8 +451,8 @@ func _estourar(p: Vector3, qual := "foguete") -> void:
 	Visceral.cratera(self, p, area)
 	Som.toque3d(self, Som.variacao("explosao", 2), p, 3.0 if qual == "foguete" else 5.0, 20.0, 240.0)
 	get_tree().call_group("bichos", "assustar", p)
-	var a := jogo.armadura
-	a.tremor = maxf(a.tremor, clampf(0.9 - a.global_position.distance_to(p) * 0.03, 0.0, 0.6))
+	var c := jogo.camera
+	c.tremer(clampf(0.9 - c.foco.distance_to(p) * 0.03, 0.0, 0.6))
 
 
 ## O pé que cai crava no chão e esmaga o que estiver embaixo; um baque grave e a poeira.
@@ -525,23 +469,22 @@ func _pisou(_pata: String, onde: Vector3) -> void:
 	if s:
 		s.pitch_scale = randf_range(0.55, 0.68)
 	EfeitosTiro.fumaca_boca(self, chao + Vector3.UP * 0.05, Vector3.UP, 1.5)
-	if estado == Estado.DENTRO:
-		jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.06)
+	if not destruido:
+		jogo.camera.tremer(0.06)
 
 
-## A marcha de corrida (relatório §151, a melhoria): com o analógico todo para a frente (o mesmo do robô correr), ou
+## A marcha de corrida (relatório §151, a melhoria): com o analógico todo para a frente (`ANALOGICO_CHEIO`), ou
 ## com o Shift / espaço segurado andando para a frente, a `potencia` sobe e ele corre até `vel_potencia`, com o motor
 ## mais agudo. Não gasta nada: é só a marcha alta. Soltou, ela desce.
 func _potencia(delta: float) -> void:
 	if andador.vel_potencia <= 0.0:  # sem a melhoria
 		return
 	var quer := false
-	if estado == Estado.DENTRO and not destruido and andador.comando.y > 0.5:
+	if not destruido and andador.comando.y > 0.5:
 		if auto:
 			quer = auto_potencia
 		else:
-			quer = Input.is_action_pressed("correr") or Input.is_action_pressed("pular") \
-					or jogo.armadura.analogico().length() > Armadura.ANALOGICO_CHEIO
+			quer = Input.is_action_pressed("correr") or Input.is_action_pressed("pular") or _analogico().length() > ANALOGICO_CHEIO
 	if quer and not _no_maximo:
 		potencias += 1
 		var s := Som.toque3d(self, "religar", andador.global_position, -10.0, 6.0, 50.0)
@@ -550,7 +493,17 @@ func _potencia(delta: float) -> void:
 	_no_maximo = quer
 	andador.potencia = move_toward(andador.potencia, 1.0 if quer else 0.0, delta * (2.5 if quer else 1.6))
 	if quer:
-		jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.03 * andador.potencia)
+		jogo.camera.tremer(0.03 * andador.potencia)
+
+
+## O analógico esquerdo do controle, sem o teclado (x: direita, y: para trás): o mais inclinado dos ligados.
+func _analogico() -> Vector2:
+	var melhor := Vector2.ZERO
+	for id: int in Input.get_connected_joypads():
+		var v := Vector2(Input.get_joy_axis(id, JOY_AXIS_LEFT_X), Input.get_joy_axis(id, JOY_AXIS_LEFT_Y))
+		if v.length() > melhor.length():
+			melhor = v
+	return melhor
 
 
 ## A pancada (□ / X, doc §67): para quem cerca a máquina de perto. O casco sobe e desce batendo as patas no
@@ -564,7 +517,7 @@ func _pancada(delta: float) -> void:
 			_pancada_t = -1.0
 			_bater()
 		return
-	if estado != Estado.DENTRO or destruido or pancada_espera > 0.0:
+	if destruido or pancada_espera > 0.0:
 		return
 	var quer := auto_pancada if auto else Input.is_action_just_pressed("espada")
 	if not quer:
@@ -597,10 +550,8 @@ func _bater() -> void:
 		var s := Som.toque3d(self, som[0], c, som[1], 22.0, 220.0)
 		if s:
 			s.pitch_scale = som[2]
-	jogo.armadura.tremor = maxf(jogo.armadura.tremor, 0.55)
-	var vibra: Variant = jogo.get("vibra")
-	if vibra != null:
-		vibra.call("tranco", "golpe_chao")
+	jogo.camera.tremer(0.55)
+	Vibra.tranco("golpe_chao")
 
 
 ## Os foguetes cheios: seis em cada caixa.
@@ -626,15 +577,14 @@ func _mordido(dano: float) -> void:
 		_destruir()
 
 
-## Sem vida: um estouro no casco e a sucata onde está, agachada, queimada e soltando fumaça. O robô segue escondido
-## (a câmera vai com o drone) e a `ModoSonda` cuida do resto.
+## Sem vida: um estouro no casco e a sucata onde está, agachada, queimada e soltando fumaça. A `ModoSonda` cuida do
+## resto (a câmera vai com o drone).
 func _destruir() -> void:
 	vida = 0.0
 	_virar_sucata()
 	var meio := andador.casco.global_position
 	EfeitosTiro.explosao(self, meio, 2.2)
 	Som.toque3d(self, Som.variacao("explosao", 2), meio, 4.0, 20.0, 240.0)
-	estado = Estado.FORA
 	destruida.emit()
 
 
@@ -698,7 +648,7 @@ func _sons(delta: float) -> void:
 		_servo = _laco("torre_giro_loop")
 	if not is_instance_valid(_motor) or not is_instance_valid(_servo):
 		return  # (o `fechar` dos testes solta todos os sons antes de sair)
-	var ligado := estado != Estado.FORA and not destruido
+	var ligado := not destruido
 	var corre := clampf(andador.vel.length() / andador.vel_frente + absf(andador.giro) / andador.giro_max * 0.5, 0.0, 1.0)
 	var pot := andador.potencia  # no máximo, o motor sobe
 	_ajustar(_motor, ligado, lerpf(-15.0, -5.0, corre) + 3.0 * pot, lerpf(0.85, 1.15, corre) + 0.3 * pot, delta)
@@ -793,7 +743,7 @@ func _esbarrar() -> void:
 			andador.global_position = Vector3(p.x / r * lim, p.y, p.z / r * lim)
 			andador.vel = Vector3.ZERO
 			p = andador.global_position
-	if estado == Estado.FORA:
+	if destruido:
 		_livre = Vector3.INF
 		return
 	if not _livre.is_finite():
@@ -815,7 +765,6 @@ func _bate(p: Vector3) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _esfera
 	q.collision_mask = 1 | 2
-	q.exclude = [jogo.armadura.get_rid()]
 	var xf := Transform3D(andador.global_basis, p)
 	for ponto in _pontos_colisao:
 		q.transform = Transform3D(Basis(), xf * ponto)

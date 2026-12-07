@@ -1,0 +1,140 @@
+class_name CameraSonda
+extends Node3D
+## A câmera atrás e acima da sonda (relatório §149). Segue um ponto, o `foco`, que quem joga põe a cada passo da
+## física (`seguir`): o meio do casco do corpo (`Pilotagem.FOCO`) ou, sem corpo, o drone (`ModoSonda`); e o desenha
+## entre os dois últimos passos, para não dar trancos. O mouse e o analógico direito giram e inclinam; andando, a
+## câmera fica um pouco para trás; não atravessa o chão nem o que for sólido; abre um pouco o campo de visão correndo
+## e treme (`tremer`) nos tiros, nos estouros e na pancada.
+## Veio da câmera do robô do Fagulha (`CameraVoo`), com as medidas de quando o robô ia escondido dentro da sonda e a
+## câmera recuava para ver a máquina; o voo, a mira e a vista saíram com o robô.
+
+## Do foco: o pivô fica `ALTO` m acima e `OMBRO` m à direita, e a câmera `LONGE` m atrás do pivô.
+const ALTO := 4.34
+const OMBRO := 0.509
+const LONGE := 8.071
+## No começo da partida a câmera sai de perto e sobe até a vista da sonda (em meio segundo, `SOBE`).
+const ALTO_COMECO := 1.867
+const LONGE_COMECO := 3.127
+const SOBE := 7.0  # 1/s
+const ACOMPANHA := 3.0  # 1/s: a distância chega na de agora
+## Andando, a câmera fica para trás a velocidade sobre `ATRASO` (m), alisado no mesmo ritmo (1/s). O foco que pula
+## mais de `CORTE` m (o corpo novo) corta o atraso.
+const ATRASO := 16.0
+const CORTE := 12.0
+const FOV := 70.0
+const FOV_CORRENDO := 3.0  # graus a mais acima de `CORRENDO` m/s (as pernas rápidas e a marcha de corrida)
+const CORRENDO := 4.0
+const SENS_MOUSE := 0.0025  # rad por pixel
+const SENS_ANALOGICO := 2.8  # rad/s com o analógico no fim
+const PITCH_MIN := deg_to_rad(-85.0)
+const PITCH_MAX := deg_to_rad(75.0)
+const TREMOR_CAI := 1.5  # por segundo
+
+## Os ajustes do jogador (`Preferencias`, doc §91): o multiplicador da sensibilidade, o vertical invertido e a força
+## do tremor.
+static var fator_sens := 1.0
+static var inverter_y := false
+static var tremor_fator := 1.0
+
+var cam: Camera3D
+var yaw := 0.0
+var pitch := -0.12
+## O ponto seguido e a velocidade dele, do último passo da física (`seguir`).
+var foco := Vector3.ZERO
+var foco_vel := Vector3.ZERO
+var tremor := 0.0  # some sozinho; `tremer` sobe
+
+var _foco_ant := Vector3.ZERO
+var _foco_fis := Vector3.ZERO
+var _corte := true  # antes do primeiro passo da física não há de onde suavizar
+var _pivo := Vector3.ZERO
+var _pivo_ant := Vector3.ZERO
+var _atraso := Vector3.ZERO  # quanto a câmera fica para trás, pela velocidade do foco
+var _dist := LONGE_COMECO
+var _subida := 0.0  # 0 a 1: a subida do começo
+var _t := 0.0
+
+
+func _ready() -> void:
+	cam = Camera3D.new()
+	cam.near = 0.15
+	cam.far = 14000.0
+	cam.fov = FOV
+	add_child(cam)
+	cam.current = true
+
+
+## O ponto que a câmera segue e a velocidade dele; quem joga chama a cada passo da física.
+func seguir(ponto: Vector3, vel: Vector3) -> void:
+	foco = ponto
+	foco_vel = vel
+
+
+## A câmera treme pelo menos `q` (some em `TREMOR_CAI` por segundo).
+func tremer(q: float) -> void:
+	tremor = maxf(tremor, q)
+
+
+## Para onde o meio da tela aponta.
+func mira() -> Vector3:
+	return -Basis.from_euler(Vector3(pitch, yaw, 0.0)).z
+
+
+## Onde o foco aparece neste quadro: entre os dois últimos passos da física.
+func foco_suave() -> Vector3:
+	if _corte:
+		return foco
+	return _foco_ant.lerp(_foco_fis, Engine.get_physics_interpolation_fraction())
+
+
+func _physics_process(delta: float) -> void:
+	tremor = maxf(0.0, tremor - delta * TREMOR_CAI)
+	_foco_ant = foco if _corte else _foco_fis
+	_foco_fis = foco
+	_corte = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var mm := event as InputEventMouseMotion
+		var sens := SENS_MOUSE * fator_sens
+		yaw -= mm.relative.x * sens
+		pitch -= mm.relative.y * sens * (-1.0 if inverter_y else 1.0)
+		pitch = clampf(pitch, PITCH_MIN, PITCH_MAX)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	var olhar := Input.get_vector("olhar_esquerda", "olhar_direita", "olhar_cima", "olhar_baixo")
+	olhar *= olhar.length()  # curva: precisão no meio, rapidez no fim
+	var sens := SENS_ANALOGICO * fator_sens
+	yaw -= olhar.x * sens * delta
+	pitch -= olhar.y * sens * 0.75 * delta * (-1.0 if inverter_y else 1.0)
+	pitch = clampf(pitch, PITCH_MIN, PITCH_MAX)
+	_subida = lerpf(_subida, 1.0, 1.0 - exp(-SOBE * delta))
+	var alvo_pivo := foco_suave() + Vector3(0.0, lerpf(ALTO_COMECO, ALTO, _subida), 0.0)
+	# O atraso é o que a velocidade pede, alisado. Seguindo a posição com `lerp`, a distância do atraso mudava com o
+	# tempo de cada quadro, e o que a câmera segue dava trancos na tela (visto no PC e no Mac, 2026-11-18).
+	_atraso = _atraso.lerp(foco_vel / ATRASO, 1.0 - exp(-ATRASO * delta))
+	if alvo_pivo.distance_to(_pivo_ant) > CORTE:
+		_atraso = Vector3.ZERO
+	_pivo_ant = alvo_pivo
+	_pivo = alvo_pivo - _atraso
+	_dist = lerpf(_dist, lerpf(LONGE_COMECO, LONGE, _subida), 1.0 - exp(-ACOMPANHA * delta))
+	var b := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	var origem := _pivo + b * Vector3(OMBRO, 0.0, 0.0)
+	var desejado := origem + b * Vector3(0.0, 0.0, _dist)
+	# o chão e o que for sólido (prédios, ninhos, pedras) seguram a câmera
+	var q := PhysicsRayQueryParameters3D.create(origem, desejado, 1 | 2)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		var ponto: Vector3 = hit["position"]
+		var dir := (desejado - origem).normalized()
+		desejado = origem + dir * maxf(0.4, origem.distance_to(ponto) - 0.35)
+	desejado.y = maxf(desejado.y, TerrenoTeste.altura(desejado.x, desejado.z) + 0.6)
+	global_position = desejado
+	global_basis = b
+	var fov_alvo := FOV + (FOV_CORRENDO if foco_vel.length() > CORRENDO else 0.0)
+	cam.fov = lerpf(cam.fov, fov_alvo, 1.0 - exp(-3.0 * delta))
+	var tr := Vector3(sin(_t * 37.0) + sin(_t * 23.0) * 0.5, cos(_t * 31.0) + sin(_t * 17.0) * 0.5, 0.0)
+	cam.position = tr * tremor * tremor_fator * 0.12

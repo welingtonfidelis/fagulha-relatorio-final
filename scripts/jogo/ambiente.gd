@@ -24,7 +24,7 @@ const SOLTOS := {
 }
 
 var partida: Partida
-## () -> Vector3: onde está quem ouve (o robô, ou a máquina pilotada).
+## () -> Vector3: onde está quem ouve (a sonda, `Jogo.onde`).
 var ouvinte: Callable
 var centro := Vector3.ZERO  # o meio da base
 var bioma := "deserto"
@@ -46,7 +46,7 @@ func montar(p: Partida, bioma_: String, centro_: Vector3, semente: int, altura: 
 	lugares.clear()
 	for k in LUGARES:
 		var a := TAU * (k + _rng.randf_range(0.1, 0.9)) / LUGARES  # um por fatia, para não juntarem num lado
-		# o primeiro fica perto da base, para o robô ouvir logo; os outros, por todo o mapa
+		# o primeiro fica perto da base, para a sonda ouvir logo; os outros, por todo o mapa
 		var d := _rng.randf_range(LUGAR_DIST.x, 140.0 if k == 0 else LUGAR_DIST.y)
 		var q := centro + Vector3(sin(a), 0, cos(a)) * d
 		q.y = float(altura.call(q.x, q.z)) + 1.0

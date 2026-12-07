@@ -3,8 +3,8 @@ extends Node
 ## O jogo da sonda (docs/PLANO-SONDA.md, relatório §149), etapa P1: o ciclo em cinza, para saber se é divertido
 ## antes de qualquer arte. Abre pelo menu (Sonda) ou com `--sonda`.
 ##
-## O jogador é a sonda: o andador de seis patas, pilotado desde o começo e sem sair dele (o robô fica escondido
-## dentro, só para a câmera seguir). A base fica quieta no meio do mapa, com os coletores trabalhando sozinhos; não
+## O jogador é a sonda: o andador de seis patas, pilotado desde o começo e sem sair dele; a câmera (`CameraSonda`)
+## segue o corpo ou, sem ele, o drone. A base fica quieta no meio do mapa, com os coletores trabalhando sozinhos; não
 ## há construção, metal, ciclo de hordas nem tropa. O planeta é sorteado a cada partida.
 ##
 ## O ciclo:
@@ -327,8 +327,8 @@ func _dist(p: Vector3) -> float:
 
 # ---------------------------------------------------------------- o corpo
 
-## Um corpo novo na vaga do andador, com o robô já dentro e as melhorias compradas. As peças pedidas que os drones
-## não chegaram a instalar a base põe nele.
+## Um corpo novo na vaga do andador, já pilotado, com as melhorias compradas. As peças pedidas que os drones não
+## chegaram a instalar a base põe nele.
 func _novo_corpo() -> void:
 	corpo = jogo._criar_maquina()
 	corpo.destruida.connect(_corpo_caiu.bind(corpo))
@@ -354,7 +354,6 @@ func _novo_corpo() -> void:
 	pendentes.clear()
 	quer_conserto = false
 	corpo.vida = corpo.vida_max
-	corpo.entrar_ja()
 
 
 func _aplicar(id: String) -> void:
@@ -465,10 +464,7 @@ func _physics_process(delta: float) -> void:
 	drone.no_ar = estado == Drone.PARA_BASE or drone.global_position.y - TerrenoTeste.altura(drone.global_position.x, drone.global_position.z) > 3.5
 	_manutencao(delta)
 	if corpo.destruido:
-		# sem corpo, a câmera vai com o drone (ela segue o robô escondido)
-		var a := jogo.armadura
-		a.global_position = drone.global_position + Vector3(0, -0.9, 0)
-		a.velocity = Vector3.ZERO
+		jogo.camera.seguir(drone.global_position + Vector3(0, -0.9, 0), Vector3.ZERO)  # sem corpo, a câmera vai com o drone
 	_horda(delta)
 	if menu and _pode_menu() != "":
 		fechar_menu()

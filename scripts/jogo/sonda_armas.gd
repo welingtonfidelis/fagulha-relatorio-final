@@ -363,7 +363,7 @@ func _physics_process(delta: float) -> void:
 	if modo == null or corpo == null or delta <= 0.0:
 		return
 	_t += delta
-	var vivo := not corpo.destruido and corpo.estado == Pilotagem.Estado.DENTRO
+	var vivo := not corpo.destruido
 	var livre := vivo and not modo.menu
 	var sim := _sim()
 	canhao_espera = maxf(0.0, canhao_espera - delta)
@@ -448,7 +448,7 @@ func _atirar_canhao() -> void:
 	EfeitosTiro.clarao(corpo, de, dir, 1.5, "muzzle_01", Color(1.0, 0.75, 0.4))
 	EfeitosTiro.fumaca_boca(corpo, de, dir, 2.4)
 	Som.toque3d(corpo, "cerco_canhao", de, 2.0, 22.0, 280.0)
-	modo.jogo.armadura.tremor = maxf(modo.jogo.armadura.tremor, 0.3)
+	modo.jogo.camera.tremer(0.3)
 
 
 # ---------------------------------------------------------------- o morteiro (L1)
@@ -530,7 +530,7 @@ func _soltar_morteiro() -> void:
 	EfeitosTiro.clarao(corpo, de, sai, 0.9, "muzzle_01", Color(1.0, 0.7, 0.35))
 	EfeitosTiro.fumaca_boca(corpo, de, sai, 1.6)
 	Som.toque3d(corpo, "morteiro_tubo", de, 0.0, 16.0, 200.0)
-	modo.jogo.armadura.tremor = maxf(modo.jogo.armadura.tremor, 0.12)
+	modo.jogo.camera.tremer(0.12)
 
 
 func _mostrar_anel(p: Vector3) -> void:
@@ -625,7 +625,7 @@ func _chamas(delta: float, quer: bool) -> void:
 	get_tree().call_group("bichos", "assustar", origem)
 
 
-## As partículas do fogo do robô (`Tiro._fogo_preparar`), maiores.
+## As partículas do fogo do lança-chamas (as do robô de antes, maiores).
 func _preparar_fogo() -> void:
 	_fogo = CPUParticles3D.new()
 	_fogo.top_level = true
@@ -862,8 +862,8 @@ func _estourar_mina(p: Vector3, sim: Object) -> void:
 	Visceral.cratera(self, p, MINA_AREA)
 	Som.toque3d(self, Som.variacao("explosao", 2), p, 4.0, 20.0, 240.0)
 	get_tree().call_group("bichos", "assustar", p)
-	var a := modo.jogo.armadura
-	a.tremor = maxf(a.tremor, clampf(0.9 - a.global_position.distance_to(p) * 0.03, 0.0, 0.6))
+	var cam := modo.jogo.camera
+	cam.tremer(clampf(0.9 - cam.foco.distance_to(p) * 0.03, 0.0, 0.6))
 
 
 # ---------------------------------------------------------------- a tela

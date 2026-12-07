@@ -4,7 +4,7 @@ extends Node3D
 ## Os tipos: a sonda antiga, a ossada, o cristal de veio, o ninho abandonado, a pedra marcada e a poça de resina (a
 ## história de cada um é da §24, em aberto). Onde ficam é do planeta (`Mundo.lugares`, sorteados pelo mapa todo).
 ## Os modelos e o farol são da `LugaresVisual` (doc §51): o farol de um lugar não lido se vê de qualquer canto do
-## mapa, some com o robô perto e apaga quando o lugar é lido.
+## mapa, some com a sonda perto e apaga quando o lugar é lido.
 const NOMES := {
 	"sonda": "uma sonda antiga", "ossada": "uma ossada grande", "cristal": "um cristal de veio",
 	"ninho": "um ninho abandonado", "pedra": "uma pedra marcada", "resina": "uma poça de resina",
@@ -12,7 +12,7 @@ const NOMES := {
 
 var lugares: Array[Dictionary] = []  # {id, pos, tipo, dados, nome, visual, farol, lido}
 var funcao_altura := Callable()
-var robo: Node3D  # de onde se mede a distância dos faróis
+var onde: Callable  # () -> Vector3: de onde se mede a distância dos faróis (a sonda, `Jogo.onde`)
 var _farois_t := 0.0
 var _t := 0.0  # s de jogo (o realce do escâner, doc §106)
 
@@ -75,10 +75,10 @@ func _process(delta: float) -> void:
 		_acender()
 
 
-## O farol de cada lugar (doc §51): aceso enquanto não lido; perto do robô a faixa some e, desde a §106, de longe
+## O farol de cada lugar (doc §51): aceso enquanto não lido; perto da sonda a faixa some e, desde a §106, de longe
 ## também, a não ser nos 20 s depois de o escâner chegar nele.
 func _acender() -> void:
-	var de := robo.global_position if robo else Vector3.ZERO
+	var de: Vector3 = onde.call() if onde.is_valid() else Vector3.ZERO
 	for l in lugares:
 		var p: Vector3 = l["pos"]
 		# (na sonda, o lugar fechado agora, de dia ou de noite, também apaga: relatório §161)

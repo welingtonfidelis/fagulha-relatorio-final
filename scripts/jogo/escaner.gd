@@ -1,7 +1,7 @@
 class_name Escaner
 extends Node
 ## Os sensores da sonda (doc §10), sem botão desde a §133: sozinhos, a cada `INTERVALO` s, em volta da sonda, até
-## `Montagem.escaner_alcance`. Eles só apontam; ler é com o drone escaneador (△ / E, `ModoSonda`): os lugares do
+## `Num.ESCANER_ALCANCE`. Eles só apontam; ler é com o drone escaneador (△ / E, `ModoSonda`): os lugares do
 ## `Planeta` no alcance acendem o feixe por uns segundos (doc §106), e o primeiro encontro com um lugar não lido dá o
 ## aviso "chegue perto e solte o drone".
 
@@ -23,12 +23,9 @@ func _process(delta: float) -> void:
 	ler(origem())
 
 
-## De onde os sensores leem: a sonda (a máquina pilotada), ou o robô escondido nela.
+## De onde os sensores leem: a sonda, ou o drone sem corpo (`Jogo.onde`).
 func origem() -> Vector3:
-	var m := jogo.pilotada()
-	if m and m.andador:
-		return m.andador.global_position
-	return jogo.armadura.global_position
+	return jogo.onde()
 
 
 ## Uma leitura em volta de `de`: o feixe dos lugares no alcance e o aviso do primeiro lugar não lido que aparece.
@@ -36,7 +33,7 @@ func origem() -> Vector3:
 func ler(de: Vector3) -> int:
 	leituras += 1
 	var pesq := jogo.partida.pesquisa
-	var alcance := Montagem.escaner_alcance()
+	var alcance := Num.ESCANER_ALCANCE
 	var achados: Array[Dictionary] = []
 	if jogo.planeta:
 		achados.append_array(jogo.planeta.perto(de, alcance, pesq.lugares))

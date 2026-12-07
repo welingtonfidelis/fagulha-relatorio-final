@@ -75,16 +75,15 @@ var _pancada_y := 0.0  # o quanto a pancada pôs no casco no quadro anterior
 var _giro_canos := 0.0  # rad/s dos canos (a metralhadora gira antes de atirar)
 var _mats_meus := {}  # o material de todos -> a cópia deste andador (o estrago é só dele)
 
-## Presa do enxame (doc §50): quem pilota liga `presa_ativa`; o enxame persegue e morde num raio maior que o do
-## robô, e a mordida sai pelo sinal `mordido`.
+## Presa do enxame (doc §50): quem pilota liga `presa_ativa`; o enxame persegue e morde no `raio_presa`, e a
+## mordida sai pelo sinal `mordido`.
 var raio_presa := 1.7
 var presa_ativa := false
 
 ## Os pés não pisam dentro do que é sólido (doc §66): o lugar de cair que cai num muro, prédio, ninho ou pedra
-## encolhe para perto do quadril ou gira em volta dele (até 60°) até achar chão livre. `excluir`: o robô
-## (escondido dentro dela). Desligado nas fotos e rascunhos sem mundo.
+## encolhe para perto do quadril ou gira em volta dele (até 60°) até achar chão livre. Desligado nas fotos e
+## rascunhos sem mundo.
 var pes_desviam := true
-var excluir: Array[RID] = []
 var desvios := 0  # testes: os pés que encolheram ou giraram para não pisar num sólido
 var _livres := {}  # o lugar (arredondado a 10 cm) -> livre?, neste quadro de física
 var _livres_quadro := -1
@@ -358,7 +357,6 @@ func _livre(q: Vector3) -> bool:
 		esfera.radius = 0.32
 		_consulta.shape = esfera
 		_consulta.collision_mask = 1 | 2
-	_consulta.exclude = excluir
 	_consulta.transform = Transform3D(Basis(), q + Vector3.UP * 0.15)
 	var livre := true
 	for h in get_world_3d().direct_space_state.intersect_shape(_consulta, 6):

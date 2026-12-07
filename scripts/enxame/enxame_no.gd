@@ -5,8 +5,7 @@ extends Node3D
 ## uma malha por peça (o tórax, a cabeça, as mandíbulas, o abdome, as patas, as foices, as asas, a carcaça), e o
 ## `esqueletos.json` com as juntas. Cada peça de cada espécie é um MultiMesh; o C++ monta os bichos (as patas
 ## por IK, com os pés presos no chão) e escreve os buffers.
-## As presas: o robô (a presa 0) e quem mais estiver em `presas` (os coletores, na Etapa 1). A esquiva do robô
-## sacode os saltadores grudados nele.
+## As presas são quem estiver em `presas` (a sonda, o drone, os coletores; `Jogo._process`).
 
 const TICK := 0.05
 const PASSOS_MAX := 3  # passos por quadro, no máximo, para não afundar quando o quadro demora
@@ -27,8 +26,6 @@ const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
 const ENXAME_VERSAO := 2026120701
-const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
-const SACODE_DANO := 2.0  # o saltador tem 4 de vida: duas sacudidas matam
 ## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto (a decisão D5 do plano da defesa do posto,
 ## relatório §147): com o robô de 1,70 m, os comuns ficam com o lombo na altura do peito dele, para a horda ser lida
 ## como massa; o couraçado e a matriz continuam grandes, para assustar quando aparecem.
@@ -46,7 +43,7 @@ const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2}
 ## O enxame da cena, para o tiro achar sem procurar na árvore.
 static var atual: EnxameNo
 
-## A vespa-bomba estourou em `onde` (doc §76): o jogo treme a câmera do robô perto.
+## A vespa-bomba estourou em `onde` (doc §76): o jogo treme a câmera perto.
 signal estourou(onde: Vector3)
 
 var max_insetos := 1200  # vivos ao mesmo tempo no C++; o resto da horda espera na fila (doc §86: o PC segura uns 1.000)
@@ -54,21 +51,15 @@ var max_carcacas := int(Preferencias.valor("carcacas"))  # 1500, ou o do ajuste 
 
 ## A simulação em C++. `Object` para este script compilar mesmo se a extensão faltar (aí `montar` avisa).
 var sim: Object
-## Quem o enxame persegue e morde. Acima de `altura_voo` do chão, ninguém do chão morde (doc §12.2).
-var robo: Node3D
-var robo_ativo := true  # morto, o robô sai da lista (os insetos param de vir nele)
-var altura_voo := 1.5  # o robô tem 1,2 m
-## As outras presas: nós com `raio_presa` (float) e `levar_mordida(dano)`. Quem tem `presa_ativa` falso fica de fora.
+## Quem o enxame persegue e morde: nós com `raio_presa` (float) e `levar_mordida(dano)`. Quem tem `presa_ativa` falso
+## fica de fora.
 var presas: Array[Node3D] = []
-var dano_robo := 0.0
-var acido_robo := 0.0  # a parte de `dano_robo` que veio do ácido do cuspidor (come a blindagem)
 var mordidas := 0  # quantas levas de mordida as presas levaram até agora (o som, `SonsJogo`)
 var mordida_onde := Vector3.ZERO  # onde foi a última
 var mortos_vistos := 0  # as mortes que a fila do C++ entregou (a gosma, `Visceral`)
 var respingos := 0  # testes
 var dano_alvo := 0.0
 var saltos_muro := 0
-var sacudidos := 0  # testes
 var estouros := 0  # testes: as vespas que estouraram
 var cavadas := 0  # testes: os escavadores que entraram na terra
 var saidas := 0  # e os que saíram
@@ -79,10 +70,9 @@ var avisos_mergulho := 0  # e os assobios do mergulho da vespa
 static var versao_errada := ""
 
 var _acc := 0.0
-var _vistas: Array[Node3D] = []  # as presas mandadas no último passo, na ordem (a 0 é o robô)
+var _vistas: Array[Node3D] = []  # as presas mandadas no último passo, na ordem
 var _presas_max := 32  # o teto do C++ (`presas_max`); a .so antiga não diz e tem 32
 var _cortadas_max := 0  # o maior corte já anotado no log (doc §83)
-var _esquiva_antes := false
 var _mm: Array[MultiMeshInstance3D] = []
 var _cuspes: MultiMeshInstance3D
 
@@ -197,7 +187,6 @@ func _multimesh(malha: Mesh, n: int, mat: Material, sombra: bool) -> MultiMeshIn
 func _process(delta: float) -> void:
 	if sim == null:
 		return
-	_sacudir()
 	_acc += delta
 	var passos := 0
 	while _acc >= TICK and passos < PASSOS_MAX:
@@ -210,13 +199,7 @@ func _process(delta: float) -> void:
 			if is_instance_valid(_vistas[k]):
 				mordidas += 1
 				mordida_onde = _vistas[k].global_position + Vector3(0, 0.6, 0)
-			if k == 0:
-				dano_robo += danos[k]
-			elif is_instance_valid(_vistas[k]):
 				_vistas[k].call("levar_mordida", danos[k])
-		var acido: PackedFloat32Array = sim.tirar_acido_presas()
-		if acido.size() > 0:
-			acido_robo += acido[0]
 		dano_alvo += sim.tirar_dano_alvo()
 		saltos_muro += sim.tirar_saltos_muro()
 		_acc -= TICK
@@ -326,21 +309,13 @@ func _conferir_versao() -> void:
 	fundo.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
-## As presas para o C++: o robô primeiro (longe de tudo se estiver morto) e depois as outras ativas. Passando do teto
-## do C++, as do fim da lista ficam de fora: o log anota cada vez que o corte cresce (doc §83).
+## As presas ativas para o C++. Passando do teto do C++, as do fim da lista ficam de fora: o log anota cada vez que o
+## corte cresce (doc §83).
 func _mandar_presas() -> void:
 	var pos := PackedVector3Array()
 	var raios := PackedFloat32Array()
 	var ar := PackedByteArray()
 	_vistas.clear()
-	if is_instance_valid(robo):
-		var p: Vector3 = robo.call("pos_suave") if robo.has_method("pos_suave") else robo.global_position
-		if not robo_ativo:
-			p = Vector3(1e5, -1000.0, 1e5)
-		pos.append(p)
-		raios.append(0.45)
-		ar.append(1 if (not robo_ativo or p.y - sim.altura(p.x, p.z) > altura_voo) else 0)
-		_vistas.append(robo)
 	var cortadas := 0
 	for n in presas:
 		if not is_instance_valid(n) or not bool(n.get("presa_ativa")):
@@ -360,44 +335,7 @@ func _mandar_presas() -> void:
 	sim.definir_presas(pos, raios, ar)
 
 
-## A esquiva (no chão) e a manobra (no voo) sacodem quem está grudado no robô (doc §12.1).
-func _sacudir() -> void:
-	if not is_instance_valid(robo) or not "esquivando" in robo:
-		return
-	var agora := float(robo.get("esquivando")) > 0.0 or float(robo.get("manobra")) > 0.0
-	if agora and not _esquiva_antes:
-		var n: int = sim.sacudir(0, SACODE_FORCA, SACODE_DANO)
-		sacudidos += n
-	_esquiva_antes = agora
-
-
-## O índice de `n` entre as presas mandadas ao C++ neste quadro (-1 se ele não é presa agora): o que o
-## `sacudir` e o `presos` do enxame pedem.
+## O índice de `n` entre as presas mandadas ao C++ neste quadro (-1 se ele não é presa agora): o que o `presos` do
+## enxame pede.
 func indice_presa(n: Node) -> int:
 	return _vistas.find(n)
-
-
-## Larga todos os grudados no robô (ele morreu ou foi teleportado).
-func soltar_grudados() -> void:
-	if sim:
-		sim.sacudir(0, 3.0, 0.0)
-
-
-## Os números para a tela de teste (doc §22, Etapa 0).
-func numeros() -> Dictionary:
-	if sim == null:
-		return {}
-	return {
-		"vivos": sim.vivos(),
-		"fila": sim.na_fila(),
-		"mortos": sim.mortos(),
-		"desenhados": sim.desenhados(),
-		"esperando": sim.esperando(),
-		"atacando": sim.atacantes(0),
-		"carcaças": sim.carcacas(),
-		"grudados": sim.presos(0),
-		"ms passo": snappedf(sim.ms_passo(), 0.01),
-		"ms desenho": snappedf(sim.ms_desenho(), 0.01),
-		"ms campo": snappedf(sim.ms_campo(), 0.01),
-		"presos que cavaram": sim.fugas() if sim.has_method("fugas") else 0,
-	}

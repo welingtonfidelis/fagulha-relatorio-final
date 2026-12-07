@@ -235,7 +235,7 @@ func _sortear(malha: Mesh, qtd: int, o: Dictionary, fechos: Array) -> Array[Tran
 		# baixa, o robô batia no ar) e não passa da largura dele na altura do chão (2026-12-06: as pedras do alagado,
 		# escuras e meio enterradas, barravam o robô sem ele ver nada)
 		# o topo da coluna a 80% do alto do desenho (as pedras são redondas em cima): as baixas, até uns 60 cm, viram
-		# degrau (Ajustes.DEGRAU) e o robô passa por cima, como parece que passaria
+		# degrau e a sonda passa por cima, como parece que passaria
 		var topo := maxf(0.3, 0.8 * (malha.get_aabb().end.y - afunda) * s - desce)
 		var largo := _largura_no_chao(malha, afunda) * s
 		if o.has("colide"):

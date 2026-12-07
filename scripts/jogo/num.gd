@@ -111,7 +111,7 @@ const ALAGADO_PAINEL := 0.6
 const ALAGADO_GEOTERMICO := 1.4
 
 # ---- os sensores (doc §10 e §11)
-const ESCANER_ALCANCE := [25.0, 40.0, 60.0, 90.0]  # pelo nível dos sensores
+const ESCANER_ALCANCE := 25.0  # m em volta da sonda
 # ---- o cilindro de montagem (doc §6.3): seis linhas de três níveis
 const LINHA_CUSTO := [{"metal": 90, "bio": 0}, {"metal": 160, "bio": 25}, {"metal": 260, "bio": 60}]
 const CHASSI_VIDA := [120.0, 145.0, 170.0, 200.0]

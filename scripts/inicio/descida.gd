@@ -4,7 +4,7 @@ extends Node
 ## mergulha; o escudo esquenta e a tela pega fogo; num clarão a cena troca para dentro do ar do planeta, onde o
 ## módulo cai em brasa, atravessa as nuvens, acende os retrofoguetes e some na poeira do pouso. Enquanto isso,
 ## o jogo carrega: os scripts (um por quadro, na linha principal: a Godot não os compila fora dela), os modelos
-## (numa thread), o relevo do Terrain3D (`TerrenoTeste.preparar`, numa thread) e a malha do chão da descida.
+## dos insetos (numa thread), o relevo do Terrain3D (`TerrenoTeste.preparar`, numa thread) e a malha do chão da descida.
 ## Qualquer botão pula para o pouso depois que tudo carregou.
 
 const JOGO := "res://scenes/jogo.tscn"
@@ -13,7 +13,6 @@ const MERGULHO := 2.3  # quando começa a cair
 const CLARAO := 5.0  # a troca para dentro do ar
 const POUSO := 12.4  # a poeira cobre tudo
 const ALTO := 1700.0  # de onde o módulo cai, já no ar do planeta
-const RECURSOS := [ArmaduraVisual.RECON, "res://assets/vale/armas.glb"]
 const CHAO_N := 257  # pontos de cada lado da malha do chão
 const CHAO_LONGE := 9000.0  # até onde ela vai (a névoa engole antes)
 
@@ -248,7 +247,7 @@ func _no_ar_passo() -> void:
 
 
 func _tremor(q: float) -> Vector3:
-	q *= CameraVoo.tremor_fator
+	q *= CameraSonda.tremor_fator
 	if q <= 0.0:
 		return Vector3.ZERO
 	return Vector3(sin(t * 61.0) * 0.6 + sin(t * 37.0) * 0.4, sin(t * 53.0) * 0.5 + sin(t * 29.0) * 0.5, sin(t * 47.0)) * q
@@ -479,7 +478,6 @@ func _comecar_carga() -> void:
 		if arq.begins_with("res://scripts/"):
 			_scripts.append(arq)
 	var pedidos: Array[String] = []
-	pedidos.append_array(RECURSOS)
 	for nome in EnxameNo.NOMES:
 		pedidos.append("res://assets/insetos/%s.glb" % nome)
 	for p in pedidos:

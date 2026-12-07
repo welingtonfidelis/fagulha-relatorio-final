@@ -127,8 +127,6 @@ func fechar() -> void:
 		return
 	visible = false
 	get_tree().paused = false
-	if jogo.armadura:
-		jogo.armadura.engolir_soltar()  # o ○ que fechou a pausa não é esquiva
 	if jogo.partida.fase != Partida.Fase.FIM:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 

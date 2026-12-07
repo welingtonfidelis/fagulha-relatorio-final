@@ -1,7 +1,8 @@
 class_name Jogo
-extends CenaRobo
-## O jogo da sonda (docs/GDD.md; relatório §149 em diante): o planeta, o enxame em C++, a base quieta no meio do mapa
-## e a `ModoSonda`, que é o jogo. Vem da descida (Novo jogo, no menu) ou direto:
+extends Node3D
+## O jogo da sonda (docs/GDD.md; relatório §149 em diante): o planeta, o céu e o sol, o enxame em C++, a base quieta no
+## meio do mapa, a câmera (`CameraSonda`), a tela e a `ModoSonda`, que é o jogo. Vem da descida (Novo jogo, no menu)
+## ou direto:
 ##
 ##   godot --path . -- --sonda [--bioma=<nome>] [--semente=N]   joga num planeta sorteado (ou nesse)
 ##   godot --path . -- --sonda --hora=0.8 [--dia-rapido]         começa de noite (relatório §161)
@@ -22,11 +23,15 @@ var paisagem: Paisagem
 var pausa: Pausa
 var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
 var ambiente: Ambiente  # o som do planeta, que se cala na horda (doc §115)
+var camera: CameraSonda
+var sol: DirectionalLight3D  # (a `DiaNoite` gira e tinge; o WorldEnvironment fica ao lado dele)
+var tela: CanvasLayer
+var hud: HudTeste  # a mira e os avisos curtos (`avisar`); o resto da tela é a `hud_jogo`
+var _sem_janela := false
 ## O modo de teste (relatório §156, pedido dele para jogar as armas no Mac): o arquivo `TUDO_LIBERADO` (o PC, aberto
 ## pela Steam) ou `--tudo-liberado` liga `ModoSonda.teste`, e a experiência nunca fica abaixo de
 ## `ModoSonda.TESTE_XP`. Nunca no bot das fotos.
 const TUDO_LIBERADO := "user://tudo_liberado"
-var _espera_ok := true
 var sonda_no: ModoSonda
 ## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
 ## jogo parado (`PROCESS_MODE_DISABLED`, posto pela descida), e a cortina do pouso mostra o andamento (`etapa`). Aberto
@@ -61,19 +66,16 @@ func _ready() -> void:
 	Som.limitador()
 	var args := OS.get_cmdline_user_args()
 	var fotografar := "--foto-sonda" in args
-	_espera_ok = not fotografar
 	var pede_teste := "--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO)
-	ModoSonda.teste = _espera_ok and pede_teste
+	ModoSonda.teste = not fotografar and pede_teste
 	_montagem_t = Time.get_ticks_usec()
 	_escolher_mundo(args)
-	_preparar(_espera_ok)
+	_preparar()
 	_marcar("preparar")
-	_comeco_do_robo()
 	_ambiente()
-	_chao()
-	_montar_robo()
-	_marcar("robô")
-	HudTeste.canto = false  # o fps e o estado do robô só com o F3
+	_montar_camera()
+	_marcar("câmera")
+	HudTeste.canto = false  # o fps só com o F3
 	await _etapa("o chão", 0.02)
 	TerrenoTeste.montar(self, camera.cam)
 	_marcar("terreno")
@@ -96,7 +98,7 @@ func _ready() -> void:
 	planeta = Planeta.new()
 	planeta.name = "Planeta"
 	add_child(planeta)
-	planeta.robo = armadura
+	planeta.onde = onde
 	planeta.montar(TerrenoTeste.altura, TerrenoTeste.mundo())
 	_marcar("planeta")
 	ninhos = Ninhos.new()
@@ -118,7 +120,7 @@ func _ready() -> void:
 	ambiente = Ambiente.new()
 	ambiente.name = "Ambiente"
 	add_child(ambiente)
-	ambiente.ouvinte = onde_ouve
+	ambiente.ouvinte = onde
 	var mundo_a := Mundo.atual
 	ambiente.montar(partida, mundo_a.bioma if mundo_a else "padrao", base.modulo.centro(), mundo_a.semente if mundo_a else 7,
 			func(x: float, z: float) -> float: return base.altura(x, z))
@@ -174,31 +176,76 @@ func _escolher_mundo(args: PackedStringArray) -> void:
 		Mundo.atual = Mundo.sortear(ModoSonda.ultimo_bioma)
 
 
-## O robô do começo da partida (doc §6.2 e §6.3): a pistola e a rajada na roda (dois encaixes), três granadas no
-## ombro, a espada, e nenhuma linha do cilindro. A cena de teste da Etapa 0 liga tudo; aqui não.
-func _comeco_do_robo() -> void:
-	Arsenal.zerar()
-	Arsenal.tudo = false
-	Arsenal.usar_roda = true
-	Arsenal.fabricados = ["rajada", "granadas"]
-	Arsenal.roda = ["pistola", "rajada"]
-	Arsenal.granadas = 3
-	Arsenal.modo = "pistola"
-	Melhorias.tudo = false
-	Montagem.zerar()
+## O começo comum com a órbita: os controles, as figuras dos botões e os ajustes do jogador.
+func _preparar() -> void:
+	_sem_janela = DisplayServer.get_name() == "headless"
+	Controles.configurar()
+	Preferencias.iniciar()
+	Botoes.comecar()
+	# a câmera desenha o que segue entre dois passos da física (`CameraSonda.foco_suave`): sem o ajuste de tremor do
+	# motor
+	Engine.physics_jitter_fix = 0.0
 
 
-## O chão é o relevo do `TerrenoTeste` (o Terrain3D vem depois, com a câmera). O robô sai pela porta do módulo,
-## de costas para ele (o módulo fica no meio do mapa; a porta, ao sul).
-func _chao() -> void:
-	mapa = Mapa.new()
-	mapa.name = "Mapa"
-	mapa.funcao_altura = TerrenoTeste.altura
-	if TerrenoTeste.mundo().agua_nivel > -INF and not TerrenoTeste.mundo().lagos_de_gelo:
-		mapa.funcao_agua = TerrenoTeste.mundo().agua
-	mapa.spawn = Vector3(0.0, TerrenoTeste.altura(0.0, 7.0) + 0.1, 7.0)
-	mapa.spawn_yaw = PI  # olhando para +Z, para fora da porta
-	add_child(mapa)
+func _input(event: InputEvent) -> void:
+	Botoes.observar(event)  # qual aparelho o jogador está usando: as imagens de botão acompanham
+
+
+## O céu, a névoa e o sol do planeta (a `DiaNoite` gira o sol e tinge o céu pela hora).
+func _ambiente() -> void:
+	var m := TerrenoTeste.mundo()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	if m.bioma == "padrao":
+		var ceu := ProceduralSkyMaterial.new()
+		# um céu de planeta estranho, mas simples: alto cinza-azulado, horizonte de poeira quente
+		ceu.sky_top_color = m.ceu_topo
+		ceu.sky_horizon_color = m.ceu_horizonte
+		ceu.ground_horizon_color = m.chao_horizonte
+		ceu.ground_bottom_color = m.chao_fundo
+		ceu.sky_curve = 0.14
+		ceu.sun_angle_max = 25.0
+		sky.sky_material = ceu
+	else:
+		sky.sky_material = m.material_ceu()  # o céu do planeta (doc §30): luas, anel, o tom do ar
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = m.ambiente
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.fog_enabled = true  # névoa leve: some o fim do chão
+	env.fog_light_color = m.nevoa
+	env.fog_density = m.nevoa_densidade
+	env.fog_aerial_perspective = 0.5
+	env.fog_sky_affect = 0.25
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	env.glow_bloom = 0.03
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	sol = DirectionalLight3D.new()
+	sol.name = "Sol"
+	sol.rotation_degrees = m.sol_rotacao  # no relevo de sempre: por trás e à direita de quem olha para -Z
+	sol.light_color = m.sol_cor
+	sol.light_energy = m.sol_energia
+	Preferencias.sombra_do_sol(sol, false)  # 4 faixas até 250 m, ou o ajuste do jogador (doc §91)
+	add_child(sol)
+
+
+## A câmera (olhando para +Z, para fora da porta do módulo, que fica ao sul) e a tela: a mira e os avisos.
+func _montar_camera() -> void:
+	camera = CameraSonda.new()
+	camera.name = "Camera"
+	camera.yaw = PI
+	add_child(camera)
+	EfeitosTiro.camera = camera  # os estouros tremem a câmera pela distância (doc §96)
+	tela = CanvasLayer.new()
+	tela.name = "Tela"
+	add_child(tela)
+	hud = HudTeste.new()
+	tela.add_child(hud)
 
 
 func _montar_enxame() -> void:
@@ -209,9 +256,7 @@ func _montar_enxame() -> void:
 	var n := int(Base.LADO / passo)
 	if not enxame.montar(Vector2(Base.ORIGEM, Base.ORIGEM), passo, n, n, TerrenoTeste.altura_rapida):
 		return
-	enxame.robo = armadura
 	EnxameNo.atual = enxame
-	enxame.sim.definir_raio_robo(0.45)  # o robô de 1,2 m tem uns 0,9 m de largura
 
 
 ## O território do enxame (doc §37) fecha o chão de fora dele: os insetos não passam e a base não constrói lá (antes
@@ -255,24 +300,21 @@ func _process(_delta: float) -> void:
 	presas.append_array(base.coletores)
 	for m in maquinas():
 		if m.andador.presa_ativa:
-			presas.append(m.andador)  # pilotada, a máquina é a presa (o robô fica escondido dentro dela)
+			presas.append(m.andador)  # o corpo da sonda (sem ele, a sucata não é presa)
 	enxame.presas = presas
 
 
-## Onde está quem joga: a sonda (a máquina pilotada) ou o robô escondido nela (o som do planeta, doc §115).
-func onde_ouve() -> Vector3:
-	var p: Pilotagem = pilotada()
-	if p:
-		return p.andador.global_position
-	return armadura.global_position if armadura else Vector3.INF
+## Onde está quem joga: o corpo da sonda ou, sem ele, o drone (`ModoSonda.onde`). O som do planeta (doc §115), os
+## faróis dos lugares, a bússola e os sensores medem daqui.
+func onde() -> Vector3:
+	return sonda_no.onde() if sonda_no else camera.foco
 
 
 # ---------------------------------------------------------------- os sinais
 
-## A vespa-bomba estourou (doc §76): perto, a câmera treme (ela segue o robô escondido na sonda).
+## A vespa-bomba estourou (doc §76): perto, a câmera treme.
 func _ao_estourar(p: Vector3) -> void:
-	if armadura and is_instance_valid(armadura):
-		armadura.tremor = maxf(armadura.tremor, clampf(1.2 - armadura.global_position.distance_to(p) * 0.05, 0.0, 0.8))
+	camera.tremer(clampf(1.2 - camera.foco.distance_to(p) * 0.05, 0.0, 0.8))
 
 
 ## Um ninho caiu (doc §37).
@@ -315,15 +357,12 @@ func maquinas() -> Array[Pilotagem]:
 	return l
 
 
-## O corpo com o robô dentro, ou null (a sucata, ou antes do primeiro).
+## O corpo da sonda de pé, ou null (virou sucata, ou antes do primeiro).
 func pilotada() -> Pilotagem:
-	for m in maquinas():
-		if m.dentro():
-			return m
-	return null
+	return pilotagem if pilotagem != null and not pilotagem.destruido else null
 
 
-## O robô está num corpo?
+## A sonda tem corpo?
 func pilotando() -> bool:
 	return pilotada() != null
 
@@ -342,6 +381,31 @@ func _exit_tree() -> void:
 	if EnxameNo.atual == enxame:
 		EnxameNo.atual = null
 	TerrenoTeste.terreno = null
+
+
+## Fecha o jogo com `codigo`, calando os sons antes: fechando com um som tocando, a Godot avisa na saída que
+## ele vazou (o áudio só solta o que tocava no passo seguinte dele).
+func fechar(codigo: int) -> void:
+	for tipo in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for p in get_tree().root.find_children("*", tipo, true, false):
+			p.call("stop")
+			p.queue_free()
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	get_tree().quit(codigo)
+
+
+## Salva a tela em tools/capturas/<nome>.png (no editor) ou em user://capturas (numa build). Devolve o caminho.
+func foto(nome: String) -> String:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var pasta := "user://capturas"
+	if OS.has_feature("editor"):
+		pasta = "res://tools/capturas"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(pasta))
+	var caminho := ProjectSettings.globalize_path(pasta.path_join(nome + ".png"))
+	var erro := img.save_png(caminho)
+	print("FOTO %s (%dx%d) %s" % [caminho, img.get_width(), img.get_height(), "ok" if erro == OK else "erro %d" % erro])
+	return caminho if erro == OK else ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -365,3 +429,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	if not _sem_janela:
 		_prender_mouse(event)
+
+
+## Esc solta o mouse; um clique na janela prende de novo.
+func _prender_mouse(event: InputEvent) -> void:
+	if event.is_action_pressed("menu"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
