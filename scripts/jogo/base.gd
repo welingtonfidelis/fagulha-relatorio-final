@@ -6,11 +6,11 @@ extends Node3D
 ##
 ## A rede de energia (doc §10, Etapa 2): o módulo cobre 44 m e cada poste 20 m, encadeados a partir do módulo.
 ## Fora do muro e do portão, todo prédio precisa estar na rede. O que os prédios ligados rendem sobre o que gastam
-## é o `fator_rede`: abaixo de 1 tudo anda mais devagar, e abaixo de `Num.ENERGIA_PARA` para. O barulho dos
-## prédios prontos vai para a `Partida` (a pressão da horda, §13).
+## é o `fator_rede`: abaixo de 1 tudo anda mais devagar, e abaixo de `Num.ENERGIA_PARA` para.
 ##
-## Construir: o metal sai na hora, o prédio aparece em obra e o drone voa até ele e monta,
-## um de cada vez, na ordem pedida. Os coletores são impressos pelo módulo.
+## Na sonda a base é só o módulo, com os coletores e o drone pousado nas costas dele: construir, o drone
+## consertando, imprimir coletores e raspar sucata saíram na limpeza do relatório §162. Os tipos de prédio, a rede
+## e os muros ficam por ora (`Predio`).
 
 signal noticia(titulo: String, sub: String)
 signal modulo_caiu
@@ -41,16 +41,6 @@ var modulo: Predio
 var predios: Array[Predio] = []
 var coletores: Array[Coletor] = []
 var jazidas: Array[Dictionary] = []
-var obras: Array[Predio] = []
-## O drone consertando (doc §51): pedido depois da horda (ou na visão do drone), ele voa de prédio ferido em
-## prédio ferido e solda, pagando o conserto aos poucos. Obra nova passa na frente; acabada, ele volta aos consertos.
-var consertando := false
-var conserto_alvo: Predio = null
-var conserto_gasto := 0  # o metal desta rodada de consertos
-var conserto_feito := 0.0  # testes: a vida devolvida pelo drone
-var _conserto_resto := 0.0
-var _obra_interrompeu := false
-var fila_coletores := 0
 var coletores_feitos := 0
 var metal_entregue := 0  # testes
 var bio_entregue := 0  # testes
@@ -67,9 +57,6 @@ var _por_estr := {}  # id no enxame -> Predio
 var _astar := AStarGrid2D.new()
 var _chao_fechado := {}  # Vector2i -> true: o chão que o planeta fechou (pedra grande, lago)
 var _drone: Node3D
-var _feixe: MeshInstance3D
-var _coletor_t := 0.0
-var _faisca_t := 0.0
 var _rede_t := 0.0
 var _rede_suja := true
 var _nos_vivos: Array = []  # [centro, raio] dos nós da rede prontos (o módulo e os postes ligados)
@@ -78,8 +65,6 @@ var _campos_t := 0.0
 var _cabos: MeshInstance3D  # os cabos da rede (doc §32)
 var _cabos_chave := ""
 var _bio_resto := 0.0
-var raspa_ate := 0  # o metal até onde o módulo está raspando sucata (0: não está), doc §37
-var _sucata := 0.0
 
 
 func altura(x: float, z: float) -> float:
@@ -149,51 +134,6 @@ func extratores() -> Array[Predio]:
 	return r
 
 
-## O metal que falta para a base voltar a ganhar metal: um extrator, se nenhum ainda tira metal (pronto com estoque
-## ou depósito, ou em obra), e um coletor, se não há nenhum para trazer. 0 se ela já ganha (doc §37).
-func falta_para_sair() -> int:
-	var falta := 0
-	var tem := false
-	for p in predios:
-		if p.tipo == "extrator" and not p.caido and (not p.pronto or int(p.jazida.get("estoque", 0)) > 0 or p.deposito >= 1.0):
-			tem = true
-			break
-	if not tem:
-		falta += int(Num.PREDIOS["extrator"]["custo"])
-	if coletores_vivos() + fila_coletores == 0:
-		falta += Num.COLETOR_CUSTO
-	return falta
-
-
-## Se o jogador gastou o metal todo sem extrator, a base travava (só o extrator dá metal): o módulo raspa sucata,
-## `Num.SUCATA_RITMO` por segundo, até dar para o que falta, e para.
-func _raspar(delta: float) -> void:
-	var falta := falta_para_sair()
-	if falta <= 0 or partida.metal >= falta:
-		raspa_ate = 0
-		_sucata = 0.0
-		return
-	if raspa_ate == 0:
-		noticia.emit("o módulo raspa sucata", "sem extrator não entra metal: %.1f por segundo até %d" % [Num.SUCATA_RITMO, falta])
-	raspa_ate = falta
-	_sucata += Num.SUCATA_RITMO * delta
-	var m := floori(_sucata)
-	if m <= 0:
-		return
-	_sucata -= m
-	partida.metal = mini(partida.metal + m, falta)
-	if partida.metal >= falta:
-		noticia.emit("o módulo juntou %d de metal" % falta, "dá para um extrator" if falta == int(Num.PREDIOS["extrator"]["custo"]) else "dá para o que falta")
-
-
-func coletores_vivos() -> int:
-	var n := 0
-	for c in coletores:
-		if is_instance_valid(c) and c.estado != Coletor.Estado.MORTO:
-			n += 1
-	return n
-
-
 func coletores_fora() -> Array[Coletor]:
 	var r: Array[Coletor] = []
 	for c in coletores:
@@ -205,13 +145,6 @@ func coletores_fora() -> Array[Coletor]:
 ## Os coletores podem sair agora? Na calma, sim; na horda e no fim, não.
 func pode_sair() -> bool:
 	return partida == null or partida.fase == Partida.Fase.CALMA
-
-
-## A porta do módulo, para o sul: de onde sai o robô.
-func porta_modulo() -> Vector3:
-	var p := modulo.centro() + Vector3(0, 0, 6.0)
-	p.y = altura(p.x, p.z)
-	return p
 
 
 ## A vaga do andador, o corpo da sonda (doc §50): a sudeste da porta do módulo, de frente para o leste. O chão da
@@ -244,65 +177,6 @@ func deposito_perto(p: Vector3) -> Predio:
 	return melhor
 
 
-## Os grupos de prédios fora da base que a horda caça (doc §73), o de mais barulho primeiro. Fora é a mais de
-## `CACA_LONGE` m do módulo; um grupo são os prédios prontos a até `CACA_JUNTA` m uns dos outros (os muros não). O
-## alvo são os barulhentos do grupo. Cada um: {"ruido", "predios" (os alvos), "alvos" (os centros deles), "centro",
-## "raio" (até onde vão o grupo e os muros em volta), "nome" ("o posto", "o extrator"...)}.
-func alvos_de_caca() -> Array:
-	var c0 := modulo.centro()
-	var fora: Array[Predio] = []
-	for p in predios:
-		if not is_instance_valid(p) or p.caido or not p.pronto or p.tipo in ["modulo", "muro", "portao"]:
-			continue
-		if Vector2(p.centro().x - c0.x, p.centro().z - c0.z).length() > Num.CACA_LONGE:
-			fora.append(p)
-	var visto := {}
-	var r: Array = []
-	for p in fora:
-		if visto.has(p):
-			continue
-		var g: Array[Predio] = [p]
-		visto[p] = true
-		var k := 0
-		while k < g.size():
-			var q := g[k]
-			for o in fora:
-				if not visto.has(o) and Vector2(o.centro().x - q.centro().x, o.centro().z - q.centro().z).length() <= Num.CACA_JUNTA:
-					visto[o] = true
-					g.append(o)
-			k += 1
-		var ru := 0.0
-		var alvo: Array[Predio] = []
-		var forte: Predio = null
-		for q in g:
-			var x := float(Num.PREDIOS[q.tipo].get("ruido", 0))
-			if x <= 0.0:
-				continue
-			ru += x
-			alvo.append(q)
-			if forte == null or q.tipo == "posto" or (forte.tipo != "posto" and x > float(Num.PREDIOS[forte.tipo].get("ruido", 0))):
-				forte = q
-		if alvo.is_empty():
-			continue
-		var centro := Vector3.ZERO
-		var pts := PackedVector3Array()
-		for q in alvo:
-			centro += q.centro()
-			pts.append(q.centro())
-		centro /= float(alvo.size())
-		var raio := 6.0
-		for q in predios:
-			if not is_instance_valid(q) or q.caido or q.tipo == "modulo":
-				continue
-			var d := Vector2(q.centro().x - centro.x, q.centro().z - centro.z).length()
-			if d <= Num.CACA_JUNTA:
-				raio = maxf(raio, d + maxf(q.tam.x, q.tam.y) * Num.CELULA * 0.5)
-		r.append({"ruido": ru, "predios": alvo, "alvos": pts, "centro": centro, "raio": raio,
-			"nome": String(Num.CACA_NOMES.get(forte.tipo, "a obra"))})
-	r.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["ruido"]) > float(b["ruido"]))
-	return r
-
-
 ## Os postos avançados de pé (prontos ou em obra).
 func postos() -> Array[Predio]:
 	var r: Array[Predio] = []
@@ -310,14 +184,6 @@ func postos() -> Array[Predio]:
 		if p.tipo == "posto" and not p.caido:
 			r.append(p)
 	return r
-
-
-## O ponto `p` fica a até `raio` m de um posto (pronto ou em obra)?
-func perto_de_posto(p: Vector3, raio: float) -> bool:
-	for q in postos():
-		if Vector2(q.centro().x - p.x, q.centro().z - p.z).length() <= raio:
-			return true
-	return false
 
 
 ## A garagem e a tremonha de cada depósito, a partir do meio dele: [dentro, soleira, espera] e [doca, espera]. No
@@ -384,30 +250,6 @@ func livre_tremonha(quem: Coletor, d: Predio = null) -> bool:
 	if o == null or not is_instance_valid(o) or o.estado == Coletor.Estado.MORTO:
 		dep.tremonha_de = null
 	return dep.tremonha_de == null or dep.tremonha_de == quem
-
-
-## As células que ficam livres em volta do módulo (o motivo, ou ""): a porta e a rampa, a frente da garagem e
-## a da tremonha.
-func _reservada(c: Vector2i) -> String:
-	var m := cel(modulo.centro())
-	var porta := celula_porta()
-	if c == porta or c == porta + Vector2i(0, 1) or c == m + Vector2i(-1, 2) or c == m + Vector2i(0, 2):
-		return "na frente da porta do módulo"
-	if c == m + Vector2i(-4, 0) or c == m + Vector2i(-3, 0):
-		return "na frente da garagem dos coletores"
-	if c == m + Vector2i(2, 0) or c == m + Vector2i(3, 0):
-		return "na frente da tremonha do módulo"
-	for p in postos():
-		var mp := p.cel + Vector2i(1, 1)
-		if c == mp + Vector2i(-2, 0) or c == mp + Vector2i(-3, 0):
-			return "na frente da garagem do posto"
-		if c == mp + Vector2i(2, 0) or c == mp + Vector2i(3, 0):
-			return "na frente da tremonha do posto"
-	return ""
-
-
-func celula_porta() -> Vector2i:
-	return cel(porta_modulo())
 
 
 ## Onde o coletor para, do lado de um extrator: a célula livre da borda mais perto do módulo.
@@ -491,51 +333,12 @@ func predio_em(c: Vector2i) -> Predio:
 	return p if p and is_instance_valid(p) else null
 
 
-func jazida_perto(p: Vector3, raio: float) -> Dictionary:
-	var melhor := {}
-	var md := raio
-	for j in jazidas:
-		var d := Vector2(j["pos"].x - p.x, j["pos"].z - p.z).length()
-		if d < md:
-			md = d
-			melhor = j
-	return melhor
-
-
-func fissura_perto(p: Vector3, raio: float) -> Dictionary:
-	var melhor := {}
-	var md := raio
-	for f in fissuras:
-		var d := Vector2(f["pos"].x - p.x, f["pos"].z - p.z).length()
-		if d < md:
-			md = d
-			melhor = f
-	return melhor
-
-
-## Os prédios prontos de um tipo.
 func prontos(tipo: String) -> Array[Predio]:
 	var r: Array[Predio] = []
 	for p in predios:
 		if p.tipo == tipo and p.pronto and not p.caido:
 			r.append(p)
 	return r
-
-
-## O prédio pronto (de um dos `tipos`) mais perto de `p`, com a borda a até `folga` m. Null se nenhum.
-func predio_perto(p: Vector3, tipos: Array, folga := Num.PERTO_PREDIO) -> Predio:
-	var melhor: Predio = null
-	var md := folga
-	for q in predios:
-		if not q.pronto or q.caido or not tipos.has(q.tipo):
-			continue
-		var meia := Vector2(q.tam.x, q.tam.y) * Num.CELULA * 0.5
-		var d := Vector2(absf(p.x - q.centro().x), absf(p.z - q.centro().z)) - meia
-		var fora := Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length()
-		if fora <= md:
-			md = fora
-			melhor = q
-	return melhor
 
 
 ## Há digestor pronto e lugar no tanque? (os coletores só buscam carcaça assim)
@@ -570,252 +373,7 @@ func na_rede(p: Vector3, plano := false) -> bool:
 	return _cobre(_nos_plano if plano else _nos_vivos, p)
 
 
-## Os nós da rede, para a visão do drone desenhar: [centro, raio, pronto].
-func nos_rede() -> Array:
-	if _rede_suja:
-		_rede()
-	var r: Array = []
-	for n in _nos_plano:
-		var vivo := false
-		for v in _nos_vivos:
-			if (v[0] as Vector3).distance_to(n[0]) < 0.1:
-				vivo = true
-		r.append([n[0], n[1], vivo])
-	return r
-
-
-# ---------------------------------------------------------------- construir
-
-## Pode pôr um `tipo` com o canto em `c0` e o tamanho `tam`? Devolve "" ou o motivo.
-func cabe(tipo: String, c0: Vector2i, tam: Vector2i) -> String:
-	var jz := {}
-	if tipo == "geotermico":
-		var fs := {}
-		for f in fissuras:
-			if f["cel"] == c0:
-				fs = f
-		if fs.is_empty():
-			return "o gerador vai numa fissura"
-		if fs["gerador"] != null and is_instance_valid(fs["gerador"]):
-			return "a fissura já tem gerador"
-	elif tipo == "extrator":
-		for j in jazidas:
-			if j["cel"] == c0:
-				jz = j
-		if jz.is_empty():
-			return "o extrator vai numa jazida"
-		if jz["extrator"] != null and is_instance_valid(jz["extrator"]):
-			return "a jazida já tem extrator"
-		if int(jz["estoque"]) <= 0:
-			return "a jazida acabou"
-	elif tipo == "muro" or tipo == "portao":
-		var d := Vector2(meio(c0, tam).x - modulo.centro().x, meio(c0, tam).z - modulo.centro().z).length()
-		if d > Num.BASE_RAIO and not perto_de_posto(meio(c0, tam), Num.POSTO_MURO):
-			return "longe demais do módulo (ou de um posto avançado)"
-	elif tipo == "posto":
-		var pm := meio(c0, tam)
-		if Vector2(pm.x - modulo.centro().x, pm.z - modulo.centro().z).length() < Num.POSTO_LONGE:
-			return "perto demais do módulo: o posto vai a %d m ou mais" % int(Num.POSTO_LONGE)
-		for q in postos():
-			if Vector2(q.centro().x - pm.x, q.centro().z - pm.z).length() < Num.POSTO_ENTRE:
-				return "perto demais de outro posto"
-		var mc := c0 + Vector2i(1, 1)
-		for dx in [-3, -2, 2, 3]:
-			var c := mc + Vector2i(dx, 0)
-			if not _astar.is_in_boundsv(c) or _ocupado.has(c) or _chao_fechado.has(c) or _reservada(c) != "":
-				return "a frente da garagem e a da tremonha do posto precisam de chão livre"
-	if not Num.SEM_REDE.has(tipo) and tipo != "posto" and not na_rede(meio(c0, tam), true):
-		return "fora da rede de energia: ponha um poste perto"
-	var hmin := INF
-	var hmax := -INF
-	for j in range(c0.y, c0.y + tam.y):
-		for i in range(c0.x, c0.x + tam.x):
-			var c := Vector2i(i, j)
-			if not _astar.is_in_boundsv(c):
-				return "fora do mapa"
-			if _ocupado.has(c):
-				return "já tem algo aqui"
-			if _chao_fechado.has(c):
-				return "o chão aqui não dá (pedra, planta ou água)"
-			var reservada := _reservada(c)
-			if reservada != "":
-				return reservada
-			if tipo != "extrator":
-				for jj in jazidas:
-					var jc: Vector2i = jj["cel"]
-					if i >= jc.x and i < jc.x + 2 and j >= jc.y and j < jc.y + 2:
-						return "em cima de uma jazida"
-			if tipo != "geotermico":
-				for ff in fissuras:
-					var fc: Vector2i = ff["cel"]
-					if i >= fc.x and i < fc.x + 2 and j >= fc.y and j < fc.y + 2:
-						return "em cima de uma fissura"
-			var h := altura(ORIGEM + (i + 0.5) * Num.CELULA, ORIGEM + (j + 0.5) * Num.CELULA)
-			hmin = minf(hmin, h)
-			hmax = maxf(hmax, h)
-	if tipo != "extrator" and tipo != "geotermico" and hmax - hmin > 1.4:
-		return "chão torto demais"
-	return ""
-
-
-## Põe um prédio em obra (pagando) e o manda para a fila do drone. Null se não deu.
-func colocar(tipo: String, c0: Vector2i, tam: Vector2i) -> Predio:
-	if cabe(tipo, c0, tam) != "":
-		return null
-	var custo := int(Num.PREDIOS[tipo]["custo"])
-	if not partida.gastar(custo):
-		return null
-	var p := _novo(tipo, c0, tam, false)
-	obras.append(p)
-	_rede_suja = true
-	return p
-
-
-## As células de muro numa linha de `a` até `b`, andando só de lado (sem diagonal: o enxame passaria na quina).
-static func linha(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
-	var r: Array[Vector2i] = [a]
-	var c := a
-	var sx := signi(b.x - a.x)
-	var sz := signi(b.y - a.y)
-	var guarda := 0
-	while c != b and guarda < 400:
-		guarda += 1
-		var ex := absi((c.x + sx - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) if c.x != b.x else 1 << 30
-		var ez := absi((c.x - a.x) * (b.y - a.y) - (c.y + sz - a.y) * (b.x - a.x)) if c.y != b.y else 1 << 30
-		if ex <= ez:
-			c.x += sx
-		else:
-			c.y += sz
-		r.append(c)
-	return r
-
-
-## Tira um prédio (o jogador desmontou): devolve o metal (todo, se ainda nem começou; metade, se pronto).
-func demolir(p: Predio) -> int:
-	if p == null or p == modulo or p.caido:
-		return 0
-	var volta := volta_de(p)
-	partida.metal += volta
-	_tirar(p)
-	p.desmontar()
-	return volta
-
-
-## Quanto metal volta ao reciclar `p` (doc §33): tudo se a obra nem começou, metade numa obra começada, e
-## metade do que sobra de vida num prédio pronto.
-func volta_de(p: Predio) -> int:
-	if p == null or p == modulo or p.caido:
-		return 0
-	if p.obra <= 0.0:
-		return p.custo
-	return roundi(p.custo * Num.DEMOLIR_VOLTA * (p.vida / p.vida_max if p.pronto else 1.0))
-
-
-## O metal do conserto da base inteira. Os prédios somam o valor exato e arredondam uma vez só (doc §96): o drone
-## paga assim, e com muitos muros pouco mordidos (meio metal cada) a conta não sobe 1 por muro.
-func custo_conserto() -> int:
-	return custo_predios()
-
-
-## Só os prédios.
-func custo_predios() -> int:
-	var t := 0.0
-	for p in predios:
-		t += p.conserto_exato()
-	return ceili(t - 0.0001)
-
-
-## "módulo 62% · 3 prédios feridos".
-func resumo_estragos() -> String:
-	var partes: Array[String] = []
-	if is_instance_valid(modulo) and modulo.custo_conserto() > 0:
-		partes.append("módulo %d%%" % roundi(modulo.vida / modulo.vida_max * 100.0))
-	var feridos := 0
-	for p in predios:
-		if is_instance_valid(p) and p.custo_conserto() > 0:
-			feridos += 1
-	if feridos > 0:
-		partes.append("%d prédio%s ferido%s" % [feridos, "" if feridos == 1 else "s", "" if feridos == 1 else "s"])
-	return " · ".join(partes)
-
-
-## "a 34 m, ao norte do módulo"
-func direcao(p: Vector3) -> String:
-	return _direcao(p)
-
-
-## Conserta tudo o que der com o metal que há: o módulo primeiro (sem ele a partida acaba), depois do mais barato ao
-## mais caro; o último que o metal não paga inteiro fica consertado em parte (doc §38.4). Devolve o que gastou.
-func consertar_tudo() -> int:
-	var lista := predios.filter(func(p: Predio) -> bool: return p.custo_conserto() > 0)
-	lista.sort_custom(func(a: Predio, b: Predio) -> bool:
-		if a == modulo or b == modulo:
-			return a == modulo and b != modulo
-		return a.custo_conserto() < b.custo_conserto())
-	var gasto := 0
-	for p: Predio in lista:
-		var g := p.consertar_com(partida.metal)
-		partida.metal -= g
-		gasto += g
-	return gasto
-
-
-## Manda o drone consertar tudo o que está ferido (doc §51). "" se ele saiu; senão, o motivo.
-func pedir_conserto() -> String:
-	if custo_conserto() <= 0:
-		return "nada para consertar"
-	if partida.metal <= 0:
-		return "sem metal para consertar (%d)" % custo_conserto()
-	if not consertando:
-		conserto_gasto = 0
-	consertando = true
-	return ""
-
-
-## O jogador mandou parar (a carta Consertar da visão do drone, doc §51): o drone larga o conserto e volta ao
-## módulo; o metal já gasto fica no que foi consertado.
-func parar_conserto() -> void:
-	if not consertando:
-		return
-	_feixe.visible = false
-	_fim_dos_consertos("o drone parou o conserto", "%d de metal gastos; faltam %d" % [conserto_gasto, custo_conserto()])
-
-
-## O próximo prédio a consertar: o módulo primeiro; depois o ferido mais perto do drone.
-func _proximo_conserto() -> Predio:
-	if is_instance_valid(conserto_alvo) and _ferido(conserto_alvo):
-		return conserto_alvo
-	if _ferido(modulo):
-		return modulo
-	var melhor: Predio = null
-	var md := INF
-	for p in predios:
-		if not _ferido(p):
-			continue
-		var d := _drone.global_position.distance_squared_to(p.centro())
-		if d < md:
-			md = d
-			melhor = p
-	return melhor
-
-
-## Onde o drone para para soldar: por cima do prédio, a uns 2,5 m do topo dele (o módulo é alto).
-func _sobre_o_conserto(p: Predio) -> Vector3:
-	return p.centro() + Vector3(0, maxf(Num.DRONE_ALTURA * 0.8, p.topo() + 2.5), 0)
-
-
-func _ferido(p: Predio) -> bool:
-	return is_instance_valid(p) and p.pronto and not p.caido and p.estr_id >= 0 and p.vida < p.vida_max - 0.01
-
-
-func pedir_coletor() -> String:
-	if coletores_vivos() + fila_coletores >= Num.COLETORES_MAX:
-		return "o módulo já cuida de %d coletores" % Num.COLETORES_MAX
-	if not partida.gastar(Num.COLETOR_CUSTO):
-		return "falta metal"
-	fila_coletores += 1
-	return ""
-
+# ---------------------------------------------------------------- o prédio pronto
 
 ## Chamado pelo prédio quando a obra acaba.
 func ao_concluir(p: Predio) -> void:
@@ -848,11 +406,9 @@ func _process(delta: float) -> void:
 		var p: Predio = _por_estr.get(id)
 		if p and is_instance_valid(p):
 			_ao_cair(p)
-	_obras(delta)
+	_pousar_drone(delta)
 	for k in _helices.size():
 		_helices[k].rotation.y += delta * (40.0 if k % 2 == 0 else -40.0) * _giro
-	_imprimir_coletores(delta)
-	_raspar(delta)
 	_rede_t -= delta
 	if _rede_suja or _rede_t <= 0.0:
 		_rede()
@@ -1096,36 +652,16 @@ func _direcao(p: Vector3) -> String:
 	return "a %d m, %s do módulo" % [roundi(Vector2(d.x, d.z).length()), "ao " + nomes[roundi(graus / 45.0) % 8]]
 
 
-## O drone voa até a primeira obra da fila e monta; sem obra, conserta o que foi pedido (doc §51); sem nada,
-## pousa na plataforma nas costas do módulo e desliga as hélices (doc §53).
+## O drone construtor: sem obra nem conserto na sonda, pousa na plataforma nas costas do módulo e desliga as
+## hélices (doc §53).
 var pousado := false
 var _giro := 1.0  # as hélices: 1 girando, 0 paradas
 
-func _obras(delta: float) -> void:
-	while not obras.is_empty() and (not is_instance_valid(obras[0]) or obras[0].pronto or obras[0].caido):
-		obras.pop_front()
+func _pousar_drone(delta: float) -> void:
 	var pad := modulo.pouso() + Vector3(0, 0.25, 0)
 	var acima := pad + Vector3(0, Num.DRONE_SOBE, 0)
 	var no_pad := Vector2(_drone.global_position.x - pad.x, _drone.global_position.z - pad.z).length() < 0.3
 	var alvo := pad if no_pad else acima
-	var obra: Predio = obras[0] if not obras.is_empty() else null
-	if obra:
-		alvo = obra.centro() + Vector3(0, Num.DRONE_ALTURA, 0)
-		if consertando and is_instance_valid(conserto_alvo) and not _obra_interrompeu:
-			_obra_interrompeu = true
-			noticia.emit("o drone foi construir", "depois volta aos consertos")
-		conserto_alvo = null
-	elif consertando:
-		conserto_alvo = _proximo_conserto()
-		if conserto_alvo == null:
-			_fim_dos_consertos("o drone consertou tudo", "%d de metal" % conserto_gasto)
-		else:
-			_obra_interrompeu = false
-			alvo = _sobre_o_conserto(conserto_alvo)
-	var para_o_pad := alvo == pad or alvo == acima
-	# saindo do pad para trabalhar: sobe reto antes, para não atravessar o módulo
-	if not para_o_pad and no_pad and _drone.global_position.y < acima.y - 0.2:
-		alvo = Vector3(pad.x, acima.y, pad.z)
 	var falta := alvo - _drone.global_position
 	var passo := (Num.DRONE_POUSA if (alvo == pad or (no_pad and alvo.y > pad.y)) else Num.DRONE_VEL) * delta
 	if falta.length() > passo:
@@ -1136,77 +672,11 @@ func _obras(delta: float) -> void:
 	var plano := Vector2(falta.x, falta.z)
 	if plano.length() > 0.5:
 		_drone.rotation.y = lerp_angle(_drone.rotation.y, atan2(falta.x, falta.z), minf(1.0, delta * 4.0))
-	elif no_pad and para_o_pad:
+	elif no_pad:
 		_drone.rotation.y = lerp_angle(_drone.rotation.y, PI, minf(1.0, delta * 3.0))
 	_giro = move_toward(_giro, 0.0 if pousado else 1.0, delta * (0.6 if pousado else 2.5))
 	if not pousado and not (alvo == pad and falta.length() < 0.6):
 		_drone.position.y += sin(Time.get_ticks_msec() * 0.003) * 0.004
-	var montando := obra != null and falta.length() < 1.0
-	var soldando := obra == null and consertando and conserto_alvo != null and falta.length() < 1.0
-	_feixe.visible = montando or soldando
-	if soldando:
-		_soldar(conserto_alvo, delta)
-	if montando:
-		obra.avancar(delta)
-		var topo := obra.centro() + Vector3(0, 0.5, 0)
-		var meio_feixe := (_drone.global_position + topo) * 0.5
-		var comp := _drone.global_position.distance_to(topo)
-		_feixe.global_transform = Transform3D(Basis(), meio_feixe)
-		(_feixe.mesh as CylinderMesh).height = comp
-		_faisca_t -= delta
-		if _faisca_t <= 0.0:
-			_faisca_t = 0.35
-			EfeitosTiro.impacto_laser(self, topo + Vector3(randf_range(-0.6, 0.6), 0.0, randf_range(-0.6, 0.6)), Color(0.4, 0.85, 1.0), 0.4)
-		if obra.pronto:
-			Som.toque3d(self, "obra_pronta", obra.centro(), -12.0, 10.0, 80.0)
-
-
-## O drone em cima de um prédio ferido: devolve `DRONE_CONSERTA` de vida por segundo e paga o conserto aos poucos
-## (o mesmo preço da §38.4). Sem metal, para.
-func _soldar(p: Predio, delta: float) -> void:
-	var q := minf(Num.DRONE_CONSERTA * delta, p.vida_max - p.vida)
-	_conserto_resto += q * p.metal_por_vida()
-	var paga := floori(_conserto_resto)
-	if paga > 0:
-		if not partida.gastar(paga):
-			_fim_dos_consertos("o drone parou de consertar", "sem metal: faltam %d" % custo_conserto())
-			return
-		_conserto_resto -= paga
-		conserto_gasto += paga
-	p.vida = minf(p.vida_max, p.vida + q)
-	sim.definir_vida_estrutura(p.estr_id, p.vida)
-	p.atualizar_estrago()
-	conserto_feito += q
-	var topo := p.centro() + Vector3(0, p.topo() * 0.85, 0)
-	var meio_feixe := (_drone.global_position + topo) * 0.5
-	_feixe.global_transform = Transform3D(Basis(), meio_feixe)
-	(_feixe.mesh as CylinderMesh).height = _drone.global_position.distance_to(topo)
-	_faisca_t -= delta
-	if _faisca_t <= 0.0:
-		_faisca_t = 0.25
-		var meia := Vector2(p.tam.x, p.tam.y) * Num.CELULA * 0.4
-		EfeitosTiro.impacto(self, topo + Vector3(randf_range(-meia.x, meia.x) * 0.5, randf_range(-0.4, 0.3), randf_range(-meia.y, meia.y) * 0.5), 0.6)
-		Som.toque3d(self, "solda", topo, -14.0, 6.0, 50.0)
-
-
-func _fim_dos_consertos(titulo: String, sub: String) -> void:
-	consertando = false
-	conserto_alvo = null
-	_conserto_resto = 0.0
-	_obra_interrompeu = false
-	noticia.emit(titulo, sub)
-
-
-func _imprimir_coletores(delta: float) -> void:
-	if fila_coletores <= 0:
-		_coletor_t = 0.0
-		return
-	_coletor_t += delta
-	if _coletor_t >= Num.COLETOR_OBRA:
-		_coletor_t = 0.0
-		fila_coletores -= 1
-		_novo_coletor()
-		noticia.emit("coletor %s pronto" % coletores[coletores.size() - 1].nome(), "")
 
 
 # ---------------------------------------------------------------- peças
@@ -1223,18 +693,6 @@ func _novo(tipo: String, c0: Vector2i, tam: Vector2i, pronto: bool) -> Predio:
 	_refazer_muros(c0, tam)
 	if tipo == "posto":
 		_astar.set_point_solid(c0 + Vector2i(3, 1), true)  # a tremonha: o coletor entra reto, de ré
-	return p
-
-
-## Um prédio já pronto, sem obra nem custo (a missão monta o posto assim, relatório §147). Null se o lugar está
-## ocupado ou fora da grade.
-func por_pronto(tipo: String, c0: Vector2i, tam: Vector2i) -> Predio:
-	for j in range(c0.y, c0.y + tam.y):
-		for i in range(c0.x, c0.x + tam.x):
-			if not _astar.is_in_boundsv(Vector2i(i, j)) or _ocupado.has(Vector2i(i, j)):
-				return null
-	var p := _novo(tipo, c0, tam, true)
-	_rede_suja = true
 	return p
 
 
@@ -1263,7 +721,6 @@ func _tirar(p: Predio) -> void:
 		sim.remover_estrutura(p.estr_id)
 		_por_estr.erase(p.estr_id)
 	predios.erase(p)
-	obras.erase(p)
 	if p.tipo == "extrator" and not p.jazida.is_empty():
 		p.jazida["extrator"] = null
 		(p.jazida["nucleo"] as Node3D).visible = true
@@ -1546,21 +1003,3 @@ func _montar_drone() -> void:
 	luz.omni_range = 5.0
 	luz.position.y = -0.3
 	_drone.add_child(luz)
-	_feixe = MeshInstance3D.new()
-	var fm := CylinderMesh.new()
-	fm.top_radius = 0.06
-	fm.bottom_radius = 0.18
-	fm.height = 6.0
-	fm.radial_segments = 8
-	_feixe.mesh = fm
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(0.4, 0.85, 1.0, 0.4)
-	fmat.emission_enabled = true
-	fmat.emission = Color(0.4, 0.85, 1.0)
-	fmat.emission_energy_multiplier = 2.0
-	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_feixe.material_override = fmat
-	_feixe.top_level = true
-	_feixe.visible = false
-	add_child(_feixe)

@@ -7,8 +7,9 @@ extends Node3D
 ## estrago. O `fator` é o da rede de energia (a
 ## `Base` dá): a torre atira e o extrator tira metal nesse ritmo; sem rede, param.
 ##
-## Em obra, o prédio aparece como um holograma que sobe; o drone construtor (`Base`) chama `avancar`. Pronto,
-## ele vira estrutura no enxame e ganha colisão. Caído, vira entulho e some.
+## Pronto, ele vira estrutura no enxame e ganha colisão. Caído, vira entulho e some. Na sonda todo prédio nasce
+## pronto: a obra que o drone construtor montava, o conserto pelo drone e a reciclagem saíram na limpeza do
+## relatório §162 (o holograma da obra ainda está em `montar`).
 
 signal caiu(p: Predio)
 
@@ -101,7 +102,6 @@ var _boca_forja: StandardMaterial3D
 var _sem_energia: OmniLight3D  # pisca vermelho no prédio parado por falta de rede
 # a fábrica de combate (doc §41): a porta de enrolar
 var _porta_fabrica: Node3D
-var _reciclado := 0.0  # o drone desmontando (doc §33): o tempo da animação, em segundos de verdade
 
 
 ## Monta o prédio parado, em obra (ou pronto, com `pronto_ja`). `cel` e `tam` já vêm girados.
@@ -190,33 +190,6 @@ func centro() -> Vector3:
 	return global_position
 
 
-var _topo := -1.0
-
-
-## Quantos metros o desenho do prédio sobe acima do chão (o drone conserta por cima dele, doc §51). Medido uma vez.
-func topo() -> float:
-	if _topo >= 0.0 or _visual == null:
-		return maxf(_topo, 2.0)
-	var alto := 0.0
-	for n in _visual.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		var a: AABB = mi.global_transform * mi.get_aabb()
-		alto = maxf(alto, a.end.y - global_position.y)
-	_topo = clampf(alto, 1.0, 14.0)
-	return _topo
-
-
-## O drone constrói: `segundos` de obra.
-func avancar(segundos: float) -> void:
-	if pronto or caido:
-		return
-	var total: float = Num.PREDIOS[tipo]["obra"]
-	obra = minf(1.0, obra + segundos / maxf(total, 0.01))
-	_visual.scale.y = lerpf(0.05, 1.0, obra)
-	if obra >= 1.0:
-		concluir()
-
-
 ## A obra acabou: tira o holograma, liga a colisão e vira estrutura no enxame.
 func concluir() -> void:
 	pronto = true
@@ -232,13 +205,6 @@ func concluir() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if _reciclado > 0.0:
-		_reciclado += delta / maxf(Engine.time_scale, 0.05)
-		var k := clampf(_reciclado / 0.7, 0.0, 1.0)
-		_visual.scale = Vector3(1.0 - 0.2 * k, lerpf(1.0, 0.02, k * k), 1.0 - 0.2 * k)
-		if _reciclado >= 1.0:
-			queue_free()
-		return
 	if caido:
 		_caido_t += delta
 		_visual.position.y = -minf(_caido_t * 0.4, 1.2)
@@ -307,46 +273,6 @@ func _process(delta: float) -> void:
 			_lampada.emission_energy_multiplier = 2.5 if fmod(_t, 0.9) < 0.12 else 0.6
 
 
-## Quanto falta de vida, em metal, para o drone consertar.
-func custo_conserto() -> int:
-	return ceili(conserto_exato() - 0.0001)
-
-
-## O mesmo, sem arredondar (a base soma assim, doc §96).
-func conserto_exato() -> float:
-	if not pronto or caido:
-		return 0.0
-	return (vida_max - vida) * metal_por_vida()
-
-
-## O metal de um ponto de vida: o `Num.CONSERTO`, mas a vida inteira não passa de metade do custo (doc §96).
-func metal_por_vida() -> float:
-	if custo <= 0:
-		return Num.CONSERTO
-	return minf(Num.CONSERTO, custo * Num.CONSERTO_TETO / vida_max)
-
-
-func consertar() -> void:
-	if pronto and not caido and estr_id >= 0 and base:
-		base.sim.definir_vida_estrutura(estr_id, vida_max)
-		vida = vida_max
-		_estrago()
-
-
-## Conserta o quanto der com `metal` (inteiro, se der; senão, a parte que o metal paga). Devolve o que gastou (doc §38.4).
-func consertar_com(metal: int) -> int:
-	var custo := custo_conserto()
-	if custo <= 0 or metal <= 0 or estr_id < 0 or base == null:
-		return 0
-	if metal >= custo:
-		consertar()
-		return custo
-	vida = minf(vida_max, vida + metal / metal_por_vida())
-	base.sim.definir_vida_estrutura(estr_id, vida)
-	_estrago()
-	return metal
-
-
 ## O enxame derrubou: vira entulho, afunda e some.
 func cair() -> void:
 	if caido:
@@ -362,61 +288,6 @@ func cair() -> void:
 	EfeitosTiro.estouro(get_parent(), global_position + Vector3(0, 1.0, 0), 1.5 + tam.x * 0.5)
 	Som.toque3d(get_parent(), "golpe_chao", global_position, -2.0, 12.0, 160.0)
 	caiu.emit(self)
-
-
-## Desmontado pelo jogador: some sem entulho.
-## Reciclado (doc §33): o prédio já saiu da grade, da rede e do enxame; aqui o corpo fica laranja, solta faíscas e
-## afunda em menos de um segundo (de verdade, mesmo com o tempo lento da visão do drone).
-func desmontar() -> void:
-	caido = true
-	_reciclado = 0.001
-	_corpo.collision_layer = 0
-	_corpo.process_mode = Node.PROCESS_MODE_DISABLED
-	if _sem_energia:
-		_sem_energia.visible = false
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.55, 0.15, 0.4)
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.5, 0.12)
-	m.emission_energy_multiplier = 1.2
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_sobre(_visual, m)
-	var f := CPUParticles3D.new()
-	f.amount = 24 + 12 * tam.x * tam.y
-	f.one_shot = true
-	f.explosiveness = 0.7
-	f.lifetime = 0.9
-	f.speed_scale = 1.0 / maxf(Engine.time_scale, 0.05)
-	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	f.emission_box_extents = Vector3(tam.x * Num.CELULA * 0.45, 1.2, tam.y * Num.CELULA * 0.45)
-	f.position.y = 1.4
-	f.direction = Vector3.UP
-	f.spread = 35.0
-	f.initial_velocity_min = 2.5
-	f.initial_velocity_max = 6.0
-	f.gravity = Vector3(0, -9.0, 0)
-	f.scale_amount_min = 0.6
-	f.scale_amount_max = 1.3
-	var faisca := BoxMesh.new()
-	faisca.size = Vector3(0.07, 0.07, 0.07)
-	faisca.material = Acabamento.luz(Color(1.0, 0.62, 0.2), 3.0)
-	f.mesh = faisca
-	add_child(f)
-	f.emitting = true
-
-
-## A marca da reciclagem na visão do drone (doc §33): um material por cima do corpo todo (null tira).
-func realcar(mat: Material) -> void:
-	if caido or _visual == null:
-		return
-	_sobre(_visual, mat if mat else _holo)
-
-
-## O drone soldando (doc §51): o desenho do estrago acompanha a vida que volta.
-func atualizar_estrago() -> void:
-	if not caido and _visual:
-		_estrago()
 
 
 ## Com o estrago o corpo queima em manchas e entorta um pouco.
