@@ -202,14 +202,6 @@ func raio_serra(x: float, z: float) -> float:
 	return lerpf(_raios[k % DIRECOES], _raios[(k + 1) % DIRECOES], f - k)
 
 
-## O pé da serra mais longe do módulo (o fundo do vale mais fundo).
-func raio_maior() -> float:
-	var m := 0.0
-	for r in _raios:
-		m = maxf(m, r)
-	return m
-
-
 ## Até onde o pé da serra pode ir na direção `a`: um quadrado de cantos redondos dentro do Terrain3D (|x|⁴ + |z|⁴ =
 ## r⁴), a SERRA_BORDA dele no meio dos lados e a uns 1.146 m do módulo nos cantos. Com um quadrado de verdade, os
 ## vales que batiam nele viravam retas, e o quadrado aparecia de novo.
