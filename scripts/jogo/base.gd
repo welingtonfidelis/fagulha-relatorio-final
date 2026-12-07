@@ -304,19 +304,6 @@ func alvos_de_caca() -> Array:
 
 
 ## Os postos avançados de pé (prontos ou em obra).
-## O sensor sísmico (doc §76): algum sensor pronto, com energia, ouve o ponto `p` (a saída de um túnel)? Os que
-## ouvem acendem (a luz vermelha e a onda no chão).
-func sensor_ouve(p: Vector3) -> bool:
-	var ouve := false
-	for q in predios:
-		if q.tipo != "sensor" or not q.pronto or q.caido or q.fator <= 0.0:
-			continue
-		if Vector2(q.global_position.x - p.x, q.global_position.z - p.z).length() <= Num.SENSOR_ALCANCE:
-			q.ouvindo = 0.3
-			ouve = true
-	return ouve
-
-
 func postos() -> Array[Predio]:
 	var r: Array[Predio] = []
 	for p in predios:

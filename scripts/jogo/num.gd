@@ -49,9 +49,6 @@ const ELITE_CRESCE := 0.02  # por ciclo do estágio
 const ELITE_MAX := 0.4
 const ELITE_TETO := 0.5  # cada 100% que a horda passaria do teto vira 50 pontos de elite
 const MATRIZ_MAX := 4
-## O túnel (doc §76): o monte estufa no chão tanto antes de o primeiro escavador sair (o aviso de todos). O sensor
-## sísmico ouve desde que ele cava, a até SENSOR_ALCANCE da saída.
-const TUNEL_AVISO := 6.0
 const ONDA_INTERVALO := 45.0  # a horda vem em ondas, uma depois da outra, por lados diferentes
 const FRENTE_LARGURA := 70.0  # a onda sai numa frente larga, não em fila
 const FRENTE_FUNDO := 18.0
@@ -155,7 +152,6 @@ const ANTIAEREA_DANO := 3.5  # cada estilhaço; o zumbidor tem 2,5 e a vespa 12:
 ## (os raios dos estouros cresceram 1,5 vez na E2, doc §96)
 const ANTIAEREA_AREA := 2.4  # o raio do estilhaço
 const ANTIAEREA_GIRO := 4.0  # rad/s
-const SENSOR_ALCANCE := 70.0  # m: ouve a saída de um túnel até aí
 
 # ---- a torre pesada (doc §78): chega com o marco 3
 ## Um canhão de área: gira devagar, mira onde os insetos do chão estão mais juntos e solta uma granada em arco

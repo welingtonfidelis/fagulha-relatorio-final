@@ -39,12 +39,3 @@ func nome_lado(a: float) -> String:
 	var graus := fposmod(rad_to_deg(a) + 90.0, 360.0)  # 0 = norte, 90 = leste
 	var nomes := ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"]
 	return nomes[roundi(graus / 45.0) % 8]
-
-
-## "de" junto do nome: "do posto", "da forja".
-static func com_de(alvo: String) -> String:
-	if alvo.begins_with("o "):
-		return "do " + alvo.substr(2)
-	if alvo.begins_with("a "):
-		return "da " + alvo.substr(2)
-	return "de " + alvo

@@ -127,22 +127,7 @@ func _ready() -> void:
 	partida.acabou.connect(_ao_acabar)
 	base.modulo_caiu.connect(func() -> void: partida.perder("O módulo caiu."))
 	base.noticia.connect(hud_jogo.noticia)
-	# o estágio 3 (doc §76): o túnel do escavador e o estouro da vespa
-	if enxame and enxame.tuneis:
-		enxame.tuneis.sensor = base.sensor_ouve
-		enxame.tuneis.robo = armadura
-		enxame.tuneis.no_drone = func() -> bool: return false
-		enxame.tuneis.novo.connect(func(id: int, saida: Vector3, visto: bool) -> void:
-			if visto:
-				_tunel_ouvido(saida, enxame.tuneis.falta(id)))
-		enxame.tuneis.revelado.connect(func(_id: int, saida: Vector3, falta: float) -> void: _tunel_ouvido(saida, falta))
-		enxame.tuneis.estufou.connect(func(_id: int, saida: Vector3, visto: bool) -> void:
-			if visto:
-				hud_jogo.noticia("o túnel vai abrir", "%s, em %d s" % [_perto_de(saida), roundi(Num.TUNEL_AVISO)])
-			else:
-				hud.avisar("O CHÃO TREME", "um escavador vai sair dentro da base: procure o monte de terra"))
-		enxame.tuneis.abriu.connect(func(_id: int, saida: Vector3, _visto: bool) -> void:
-			hud.avisar("TÚNEL ABERTO", "o escavador saiu %s" % _perto_de(saida)))
+	if enxame:  # o estouro da vespa (doc §76)
 		enxame.estourou.connect(_ao_estourar)
 	ninhos.caiu.connect(_ao_cair_ninho)
 	paisagem = Paisagem.new()
@@ -284,27 +269,6 @@ func onde_ouve() -> Vector3:
 
 
 # ---------------------------------------------------------------- os sinais
-
-## O sensor sísmico ouviu um escavador cavando (doc §76): onde ele vai sair e em quanto tempo.
-func _tunel_ouvido(saida: Vector3, falta: float) -> void:
-	hud.avisar("TÚNEL", "o sensor ouviu um escavador cavando: sai %s em %d s" % [_perto_de(saida), maxi(1, roundi(falta))])
-
-
-## "perto da torre", pelo prédio mais perto de `p` (sem contar o muro), ou "dentro da base".
-func _perto_de(p: Vector3) -> String:
-	var melhor: Predio = null
-	var d_min := 18.0
-	for q in base.predios:
-		if not is_instance_valid(q) or q.caido or not Num.NOMES_COM_ARTIGO.has(q.tipo):
-			continue
-		var d := Vector2(q.global_position.x - p.x, q.global_position.z - p.z).length()
-		if d < d_min:
-			d_min = d
-			melhor = q
-	if melhor == null:
-		return "dentro da base"
-	return "perto " + Partida.com_de(String(Num.NOMES_COM_ARTIGO[melhor.tipo]))
-
 
 ## A vespa-bomba estourou (doc §76): perto, a câmera treme (ela segue o robô escondido na sonda).
 func _ao_estourar(p: Vector3) -> void:

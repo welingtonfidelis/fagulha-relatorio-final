@@ -74,8 +74,6 @@ var cavadas := 0  # testes: os escavadores que entraram na terra
 var saidas := 0  # e os que saíram
 var avisos_cuspe := 0  # testes: os gorgolejos do cuspidor (doc §116)
 var avisos_mergulho := 0  # e os assobios do mergulho da vespa
-## O que o jogador vê dos túneis do escavador (doc §76): o monte no chão, a marca do sensor.
-var tuneis: Tuneis
 
 ## O aviso de biblioteca errada (vazio se a versão bate). Fica para os testes e o HUD lerem.
 static var versao_errada := ""
@@ -114,10 +112,6 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 	sim.definir_chao(origem.x, origem.y, passo, nx, nz, alturas)
 	sim.definir_vida_carcaca(CARCACA_VIDA)
 	_montar_corpos()
-	tuneis = Tuneis.new()
-	tuneis.name = "Tuneis"
-	tuneis.enxame = self
-	add_child(tuneis)
 	# o ácido no ar: bolhas verdes acesas
 	var bolha := SphereMesh.new()
 	bolha.radius = 0.16
