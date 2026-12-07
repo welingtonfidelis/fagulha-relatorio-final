@@ -116,7 +116,8 @@ var ambiente: Ambiente  # o som do planeta, que se cala antes da horda (doc §11
 ## - o metal e a biomassa nunca ficam abaixo de `TESTE_METAL` e `TESTE_BIO`.
 ## Nada disso entra no save: é só o `Pesquisa.aberto`, a fila e o piso dos recursos olhando a chave. Liga com o
 ## arquivo `TUDO_LIBERADO` (o PC, aberto pela Steam) ou com `--tudo-liberado`; nunca nas baterias, nas fotos e nas
-## provas.
+## provas. Na sonda, a mesma chave liga `ModoSonda.teste`: a experiência nunca fica abaixo de `ModoSonda.TESTE_XP`
+## (relatório §156, pedido dele para jogar as armas no Mac).
 const TUDO_LIBERADO := "user://tudo_liberado"
 const TESTE_METAL := 1500
 const TESTE_BIO := 300
@@ -174,7 +175,9 @@ func _ready() -> void:
 	Missao.ligada = missao
 	sonda = not missao and ("--sonda" in args or "--foto-sonda" in args or ModoSonda.ligada)
 	ModoSonda.ligada = sonda
-	tudo_liberado = _espera_ok and not sonda and ("--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO) or missao)
+	var pede_teste := "--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO)
+	tudo_liberado = _espera_ok and not sonda and (pede_teste or missao)
+	ModoSonda.teste = _espera_ok and sonda and pede_teste
 	_montagem_t = Time.get_ticks_usec()
 	_escolher_mundo(args, _bateria or fotografar or carga)
 	_preparar(_espera_ok)

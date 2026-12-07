@@ -176,6 +176,7 @@ pede resposta está na §24.
 153. O chassi mais comprido, a torre de guarda aranha e os drones de apoio
 154. Todas as armas, tudo se soma; a proposta dos controles
 155. As armas novas da sonda, em cinza
+156. O modo de teste da sonda, para jogar as armas no Mac
 
 ---
 
@@ -9747,3 +9748,19 @@ O equilíbrio é para ele julgar jogando. Ainda falta:
 - as peças são cinza.
 
 Os testes completos não rodaram, pela regra dele. Não houve build para o PC: ele avisa quando ligar.
+
+## 156. O modo de teste da sonda, para jogar as armas no Mac
+
+**O pedido dele (2026-12-07):** "vou jogar aqui no mac, adiciona um modo teste que desbloqueie experiencia
+suficiente pra eu colocar os modulos e armas novas".
+
+- **A chave é a mesma do "tudo liberado"** (§140): o arquivo `user://tudo_liberado` ou o `--tudo-liberado`. Fora da
+  sonda, ela continua liberando prédios, máquinas e tropa. Na sonda, liga `ModoSonda.teste`.
+- **A experiência nunca fica abaixo de 4.000** (`ModoSonda.TESTE_XP`). Todas as melhorias e armas juntas custam
+  3.350, então dá para comprar tudo de uma vez, e o que se gasta volta no quadro seguinte. Ao entrar, aparece o
+  aviso "modo de teste: experiência liberada".
+- **Nunca nas baterias, nas fotos e nas provas** (`_espera_ok`), como o "tudo liberado".
+- **No Mac:** o arquivo foi criado em `~/Library/Application Support/Godot/app_userdata/Fagulha- Relatório Final/`.
+  Ele vale para o editor e para a build. Apagar o arquivo desliga o modo.
+- **A build do Mac foi refeita** em `build/mac/RelatorioFinal.app`. Aberta com `--sonda`, entrou com 4.000 de
+  experiência só pelo arquivo.

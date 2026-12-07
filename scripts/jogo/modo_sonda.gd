@@ -28,6 +28,11 @@ extends Node
 ##     fora da luta, se conserta sozinho.
 
 static var ligada := false
+## O modo de teste (relatório §156): a chave do "tudo liberado" (`Jogo.TUDO_LIBERADO`) na sonda. A experiência nunca
+## fica abaixo de `TESTE_XP`, que paga todas as melhorias e armas juntas (3.350).
+static var teste := false
+const TESTE_XP := 4000
+var _teste_avisado := false
 ## O bioma da partida que acabou: a próxima sorteia outro (recomeçar em outro planeta).
 static var ultimo_bioma := ""
 
@@ -329,6 +334,12 @@ func _physics_process(delta: float) -> void:
 	if jogo == null or drone == null or corpo == null or jogo.partida.fase == Partida.Fase.FIM:
 		return
 	_t += delta
+	if teste:
+		xp = maxi(xp, TESTE_XP)  # sempre sobra para comprar
+		if not _teste_avisado and jogo.hud_jogo:
+			_teste_avisado = true
+			print("SONDA: modo de teste, experiência %d" % xp)
+			jogo.hud_jogo.noticia("modo de teste: experiência liberada", "dá para comprar todas as melhorias e armas no menu do drone")
 	match estado:
 		Drone.GUARDADO:
 			_docar()
