@@ -29,6 +29,11 @@ const COR_ACIDO := Color(0.45, 1.0, 0.2)
 const ENXAME_VERSAO := 2026120608
 const SACODE_FORCA := 9.0  # m/s com que a esquiva joga longe quem está grudado
 const SACODE_DANO := 2.0  # o saltador tem 4 de vida: duas sacudidas matam
+## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto (a decisão D5 do plano da defesa do posto,
+## relatório §147): com o robô de 1,70 m, os comuns ficam com o lombo na altura do peito dele, para a horda ser lida
+## como massa; o couraçado e a matriz continuam grandes, para assustar quando aparecem.
+const TAMANHO := {"corredor": 0.8, "saltador": 0.82, "zumbidor": 0.85, "couracado": 1.0, "cuspidor": 0.82,
+	"rastejador": 0.85, "ferrao": 0.8, "escavador": 0.82, "bombardeiro": 0.9, "matriz": 1.0}
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
 	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2"]
@@ -152,6 +157,8 @@ func _montar_corpos() -> void:
 		if dados.is_empty() or cena == null:
 			push_error("Enxame: falta o corpo do %s" % nome)
 			continue
+		dados = dados.duplicate()
+		dados["escala"] = float(dados.get("escala", 1.0)) * float(TAMANHO.get(nome, 1.0))
 		sim.definir_corpo(esp, dados)
 		var raiz := cena.instantiate()
 		var asas := (dados.get("asas", []) as Array).size()

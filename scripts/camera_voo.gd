@@ -21,6 +21,7 @@ var _roll := 0.0
 var _iniciado := false
 var _t := 0.0
 var _afasta := 0.0
+var _no_muro := 0.0
 var _mergulho := 0.0  # 0 a 1: no mergulho com impacto a câmera sobe e olha o robô de cima, até depois da batida
 var _mergulho_fica := 0.0
 var pitch_visto := -0.12  # o ângulo usado no último quadro, com a inclinação do mergulho (testes)
@@ -79,6 +80,7 @@ static var fator_sens := 1.0
 static var inverter_y := false
 static var tremor_fator := 1.0
 static var afasta := 0.0  # 0 a 1: a câmera sobe e recua (segurando a granada, para ver o arco e onde cai)
+static var no_muro := 0.0  # 0 a 1: na missão, com o robô no alto do muro, a câmera fica mais alta e mais longe (relatório §147)
 static var travada := false  # a roda de armas está aberta: o analógico direito escolhe a arma, não gira a câmera
 static var fov_mira := Ajustes.FOV_MIRA  # o zoom ao mirar (a arma de precisão fecha)
 
@@ -139,6 +141,8 @@ func _process(delta: float) -> void:
 	alvo_pivo.y -= [0.0, 0.45, 0.85][alvo.postura] * Armadura.porte  # abaixado e sentado, a câmera desce junto
 	_afasta = lerpf(_afasta, afasta, 1.0 - exp(-7.0 * delta))
 	alvo_pivo.y += _afasta * 1.7 * kp
+	_no_muro = lerpf(_no_muro, no_muro, 1.0 - exp(-2.5 * delta))
+	alvo_pivo.y += _no_muro * 0.8 * kp
 	# Mergulho com impacto (triângulo no ar): o robô desce a 42 m/s e saía por baixo do quadro, e a batida no
 	# chão não se via. A câmera inclina para olhar de cima, recua um pouco e deixa de ficar para trás na
 	# vertical; fica assim meio segundo depois da batida e então volta ao ângulo do jogador.
@@ -163,7 +167,7 @@ func _process(delta: float) -> void:
 	_pivo_ant = alvo_pivo
 	_pivo = alvo_pivo - _atraso * Vector3(1.0, 1.0 - 0.85 * mg, 1.0)
 	var dist_alvo := lerpf(Ajustes.CAM_DIST_CHAO, Ajustes.CAM_DIST_VOO, m) + clampf(v - Ajustes.VOO_ALVO, 0.0, 30.0) * 0.03 * m
-	dist_alvo = (lerpf(dist_alvo, Ajustes.CAM_DIST_MIRA, mi) + _afasta * 3.4) * kp * (1.0 + 0.55 * mg)
+	dist_alvo = (lerpf(dist_alvo, Ajustes.CAM_DIST_MIRA, mi) + _afasta * 3.4 + _no_muro * 1.8 * (1.0 - mi)) * kp * (1.0 + 0.55 * mg)
 	_dist = lerpf(_dist, dist_alvo, 1.0 - exp(-(3.0 + 6.0 * mi + 5.0 * mg) * delta))
 	pitch_visto = lerpf(pitch, minf(pitch, deg_to_rad(-52.0)), mg)
 	var b := Basis.from_euler(Vector3(pitch_visto, yaw, 0.0))

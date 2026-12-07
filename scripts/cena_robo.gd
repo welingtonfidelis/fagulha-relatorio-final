@@ -45,11 +45,11 @@ func _preparar(espera: bool) -> void:
 	_configurar_robo()
 
 
-## O robô do jogo, com 1,2 m: desde a §136 o RECON-01 (o de antes era o robô pequeno do vale do Fagulha, `robo_v2`).
-## O doc (§4) chegou a pedir 2,6 m (porte 1,0), mas o modelo e o desenho dele (o balanço, as peças das
-## melhorias) são medidos neste porte. Crescer o robô pede uma passada no ArmaduraVisual e no MelhoriasVisual.
+## O robô do jogo: desde a §136 o RECON-01 (o de antes era o robô pequeno do vale do Fagulha, `robo_v2`). Tinha
+## 1,25 m (porte 0,48); com a decisão D5 do plano da defesa do posto (doc §147) foi para 1,70 m, a altura de um
+## soldado, para não sumir no meio da horda. O modelo, a câmera e a cápsula seguem o porte.
 func _configurar_robo() -> void:
-	Armadura.porte = 0.48
+	Armadura.porte = 1.70 / ArmaduraVisual.ALTURA_ALVO
 	Armadura.vel_chao = 0.7
 	Armadura.vel_andar = 3.0
 	Armadura.vel_correr = 7.5

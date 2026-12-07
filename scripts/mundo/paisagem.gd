@@ -30,7 +30,7 @@ func montar(m: Mundo, camera: Camera3D, sim: Object, base: Object = null) -> voi
 		_neve(m.neve)
 	if m.poeira > 0.0:
 		_poeira(m.poeira)
-	if m.bioma == "deserto":
+	if m.bioma == "deserto" and not m.missao:  # a missão é à noite: sem os fiapos de areia (relatório §147)
 		_areia()
 	if m.esporos > 0.0:
 		_esporos(m.esporos)

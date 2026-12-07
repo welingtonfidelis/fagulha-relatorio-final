@@ -31,6 +31,7 @@ extends CenaRobo
 ##   godot --path . -- --foto-telas               todas as telas e o HUD (doc §134, `FotoTelas`): telas/NN_*.png
 ##   godot --path . -- --foto-robo                o nosso robô de todos os lados (doc §135, `FotoRobo`): robo/NN_*.png
 ##   godot --path . --write-movie q.png --fixed-fps 30 -- --filme-robo   o robô andando, correndo e pulando (doc §141)
+##   godot --path . -- --foto-missao              a missão da defesa do posto (relatório §147, `FotoMissao`): missao/NN_*.png
 ##   godot --path . -- --foto-tropa               os cinco robôs da tropa em fila e de perto (`FotoTropa`): tropa_*.png
 ##   godot --headless --path . -- --teste-posto   os anéis e o posto avançado (doc §72, `TestePosto`): "POSTO OK"
 ##   godot --path . -- --foto-posto               o posto de perto, os coletores nele e a visão do drone: posto_*.png
@@ -122,6 +123,9 @@ const TESTE_BIO := 300
 static var tudo_liberado := false
 var _espera_ok := true
 var _bateria := false
+## A missão da defesa do posto (relatório §147): o menu (Missão) ou `--missao`. O jogo grande fica como está.
+var missao := false
+var missao_no: Missao
 ## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
 ## jogo parado (`PROCESS_MODE_DISABLED`, posto pela descida), e a cortina do pouso mostra o andamento (`etapa`). Aberto
 ## direto (as baterias, as fotos, a prova de carga), monta tudo de uma vez, como antes.
@@ -159,10 +163,12 @@ func _ready() -> void:
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
 	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args or "--teste-estagio3" in args or "--teste-estagio4" in args or "--teste-veiculos" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args or "--foto-telas" in args or "--foto-robo" in args or "--filme-robo" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args or "--foto-telas" in args or "--foto-robo" in args or "--filme-robo" in args or "--foto-missao" in args
 	var carga := "--prova-carga" in args or ProvaCarga.pedida  # a prova de carga (doc §83): a cena inteira, com janela
 	_espera_ok = not (_bateria or fotografar or carga)
-	tudo_liberado = _espera_ok and ("--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO))
+	missao = "--missao" in args or "--foto-missao" in args or Missao.ligada
+	Missao.ligada = missao
+	tudo_liberado = _espera_ok and ("--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO) or missao)
 	_montagem_t = Time.get_ticks_usec()
 	_escolher_mundo(args, _bateria or fotografar or carga)
 	_preparar(_espera_ok)
@@ -188,8 +194,10 @@ func _ready() -> void:
 	partida.sim = enxame.sim if enxame else null
 	partida.rapido = _bateria or "--rapido" in args
 	add_child(partida)
+	partida.missao = missao
 	base = Base.new()
 	base.name = "Base"
+	base.missao = missao
 	add_child(base)
 	base.montar(enxame.sim, partida, TerrenoTeste.altura_rapida)
 	_fechar_serra()
@@ -298,10 +306,11 @@ func _ready() -> void:
 	paisagem = Paisagem.new()
 	paisagem.name = "Paisagem"
 	add_child(paisagem)
-	regra = RegraPlaneta.new()  # a regra do planeta (doc §125, a K2)
+	regra = RegraPlaneta.new()  # a regra do planeta (doc §125, a K2); na missão, nenhuma
 	regra.name = "RegraPlaneta"
 	regra.jogo = self
-	add_child(regra)
+	if not missao:
+		add_child(regra)
 	_marcar("sinais e save")
 	await _etapa("as plantas e as pedras", 0.76)
 	paisagem.montar(TerrenoTeste.mundo(), camera.cam, enxame.sim if enxame else null, base)
@@ -310,6 +319,11 @@ func _ready() -> void:
 	pausa = Pausa.new()
 	pausa.jogo = self
 	add_child(pausa)
+	if missao:
+		missao_no = Missao.new()
+		missao_no.name = "Missao"
+		add_child(missao_no)
+		missao_no.comecar(self)
 	if "--foto-mundo" in args:
 		var fm := FotoMundo.new()
 		add_child(fm)
@@ -441,6 +455,10 @@ func _ready() -> void:
 		var fm := FotoRobo.new()
 		add_child(fm)
 		fm.filmar(self)
+	elif "--foto-missao" in args:
+		var fmi := FotoMissao.new()
+		add_child(fmi)
+		fmi.fotografar(self)
 	elif _bateria:
 		var t := TesteJogo.new()
 		add_child(t)
@@ -473,6 +491,11 @@ func _escolher_mundo(args: PackedStringArray, teste: bool) -> void:
 	# só grava o jogo que desceu da órbita: abrir direto (--direto, --bioma=) não mexe no save de verdade
 	var da_orbita := Mundo.atual != null
 	Salvo.ligado = da_orbita and not teste and not ("--sem-save" in args) and not ("--foto-orbita" in args)
+	if missao:
+		Salvo.ligado = false  # a missão não grava nem mexe no save do jogo grande
+		Salvo.continuar = false
+		Mundo.atual = Mundo.da_missao()
+		return
 	var bioma := ""
 	var semente := -1
 	for a in args:
@@ -567,7 +590,10 @@ func _fechar_serra() -> void:
 			var fora := false
 			if i < n:
 				var x := o + (i + 0.5) * passo
-				fora = sqrt(x * x + z * z) > minf(m.raio_serra(x, z) + 2.0, Num.TERRITORIO)
+				if m.missao:
+					fora = not m.aberto_na_missao(x, z)  # só o platô e o vale (relatório §147)
+				else:
+					fora = sqrt(x * x + z * z) > minf(m.raio_serra(x, z) + 2.0, Num.TERRITORIO)
 			if fora and de < 0:
 				de = i
 			elif not fora and de >= 0:
@@ -628,7 +654,7 @@ func _process(delta: float) -> void:
 		if not novos.is_empty() and not _sem_janela:
 			_tocar_alerta(novos[0])
 	_ordens_t -= delta / maxf(Engine.time_scale, 0.01)
-	if _ordens_t <= 0.0:
+	if _ordens_t <= 0.0 and not missao:  # na missão, nem ordens da nave nem dicas do jogo grande (relatório §147)
 		_ordens_t = 0.5
 		if ordens.conferir(base, partida, 0.5) and not ordens.escondida and not _sem_janela:
 			_tocar_ordem()
@@ -955,6 +981,9 @@ func _notification(what: int) -> void:
 
 ## Volta ao começo da última calma: os prédios, o metal, os coletores e o sorteio dos lados como eram.
 func tentar_de_novo() -> void:
+	if missao:
+		get_tree().reload_current_scene()  # a missão começa de novo do zero
+		return
 	if _retrato.is_empty():
 		return
 	tentativas += 1

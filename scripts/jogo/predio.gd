@@ -1016,11 +1016,21 @@ func _muro() -> void:
 	var s := _liga(Vector2i(0, 1))
 	var em_x := l and o and not n and not s
 	var em_z := n and s and not l and not o
-	if (em_x or em_z) and posmod(cel.x + cel.y, 4) != 0:
+	# na missão (relatório §147) o alto do muro é uma passarela: sem os pilares no meio do trecho reto, com um
+	# parapeito de 0,85 m do lado de fora e uma lâmpada nele a cada 8 m
+	var passarela := Missao.ligada and not miniatura
+	if (em_x or em_z) and (passarela or posmod(cel.x + cel.y, 4) != 0):
 		var t := Vector3(2.0, 2.5, 1.5) if em_x else Vector3(1.5, 2.5, 2.0)
 		_solido(_peca(Acabamento.caixa(t, 0.05, placa), corpo, Vector3(0, 1.55, 0)))
 		_peca(Acabamento.caixa(Vector3(0.16, 2.3, 1.58) if em_x else Vector3(1.58, 2.3, 0.16), 0.03, nervura), corpo, Vector3(0, 1.45, 0))
 		_solido(_peca(Acabamento.caixa(Vector3(2.0, 0.18, 1.7) if em_x else Vector3(1.7, 0.18, 2.0), 0.03, escuro), corpo, Vector3(0, 2.86, 0)))
+		if passarela:
+			var w := base.meio(cel, Vector2i.ONE) if base else global_position
+			var fora := Vector3(0, 0, signf(w.z)) if em_x else Vector3(signf(w.x), 0, 0)
+			_solido(_peca(Acabamento.caixa(Vector3(2.0, 0.85, 0.3) if em_x else Vector3(0.3, 0.85, 2.0), 0.03, placa), corpo, fora * 0.7 + Vector3(0, 3.375, 0)))
+			_peca(Acabamento.caixa(Vector3(2.0, 0.1, 0.4) if em_x else Vector3(0.4, 0.1, 2.0), 0.02, escuro), corpo, fora * 0.7 + Vector3(0, 3.83, 0))
+			if posmod(cel.x + cel.y, 4) == 0:
+				_luzinha(fora * 0.85 + Vector3(0, 3.6, 0), LAMPADA, 0.12)  # do lado de fora: ilumina o pé do muro
 		return
 	_solido(_peca(Acabamento.caixa(Vector3(1.8, 3.0, 1.8), 0.09, placa), corpo, Vector3(0, 1.8, 0)))
 	_solido(_peca(Acabamento.caixa(Vector3(1.95, 0.2, 1.95), 0.05, escuro), corpo, Vector3(0, 3.35, 0)))

@@ -167,6 +167,7 @@ pede resposta está na §24.
 144. O RECON-01 leve, de pernas de gente, com duas armas nas costas: a folha 2D
 145. O L1 com o disco C2: o RECON-01 novo no jogo
 146. A virada para a missão da defesa do posto
+147. As decisões dele e a M1: o lugar da missão, em cinza, à noite
 
 ---
 
@@ -9217,3 +9218,86 @@ ser divertida e bonita. O plano está em `docs/PLANO-DEFESA-DO-POSTO.md`, com:
 
 O envio da build da §145 para o PC foi parado a pedido dele. A build está exportada em `build/linux`, mas não foi
 para o PC.
+
+## 147. As decisões dele e a M1: o lugar da missão, em cinza, à noite (2026-12-07)
+
+Ele aceitou as recomendações da §6 do plano, menos a altura do robô: "acho que podemos aumentar pra 1.70m ou dar a
+impressão de que os 1.25m do robô é mais alto". Ficou assim:
+- **D1:** robôs da tropa no muro.
+- **D2:** os insetos perdem patas e racham.
+- **D3:** pacotes livres de arte, com o ok dele a cada download.
+- **D4:** pacotes livres de som de tiro, do mesmo jeito.
+- **D5:** o robô vai a 1,70 m. Os insetos comuns encolhem, para o alto do corpo ficar perto de 1,2 m; os grandes ficam
+  como estão.
+- **D6:** a missão é um modo à parte; o jogo grande fica congelado.
+
+### 147.1 O robô de 1,70 m e os insetos menores
+
+- `CenaRobo._configurar_robo`: `Armadura.porte = 1,70 / ArmaduraVisual.ALTURA_ALVO` (0,654; era 0,48, 1,25 m). A
+  cápsula, o modelo e a câmera vêm do porte.
+- `EnxameNo.TAMANHO` multiplica a `escala` de cada espécie no `definir_corpo`: corredor 0,8, saltador 0,82, zumbidor
+  0,85, cuspidor 0,82, rastejador 0,85, ferrão 0,8, escavador 0,82, vespa-bomba 0,9. O couraçado e a matriz ficam em
+  1. O raio de colisão acompanha a escala.
+- As fotos da escala estão em `tools/capturas/robo/20_escala.png` e `21_na_tela_do_jogo.png`.
+
+### 147.2 A M0
+
+O "antes" são as fotos e o filme da §145 (`tools/capturas/robo/` e `robo_145.webp`). Faltam as 5 a 10 imagens ou
+trechos dele.
+
+### 147.3 A M1: o modo Missão
+
+- **A entrada:** no menu, **Missão: a defesa do posto** (logo depois de Novo jogo), ou `--missao`. Ela não grava nem
+  mexe no save. Morreu, ou a nave chegou: o pulo começa a missão de novo (a cena recarrega).
+- **O lugar** (`Mundo.da_missao()`, semente 4747, deserto):
+  - um platô de uns 100 m em volta do posto, na altura 0;
+  - o vale ao norte (-Z), que desce e alarga até a crista, a 215 m;
+  - fora disso, morros de 20 a 68 m.
+
+  O enxame só anda no platô e no vale: `Mundo.aberto_na_missao` fecha o resto como a serra.
+- **O posto** (`Missao._montar_posto`), já pronto e com energia de graça:
+  - um muro em quadrado de 60 m, com o portão no meio do lado norte;
+  - quatro torres leves nos cantos, duas pesadas atrás do portão e duas antiaéreas perto do módulo;
+  - duas rampas por dentro do muro norte, até o alto dele.
+- **O muro da missão:** o alto é uma passarela contínua, sem os pilares do meio do trecho reto. Tem um parapeito de
+  0,85 m do lado de fora, com uma lâmpada a cada 8 m. No jogo grande o muro não muda.
+- **A noite:**
+  - céu escuro com estrelas;
+  - a lua atrás de quem olha o vale, para ele ficar de frente para a luz;
+  - névoa baixa e névoa de volume, que mostra os fachos;
+  - quatro holofotes: os dois do portão seguem o bando (`mais_denso`), os dois dos cantos rodam em volta dele e,
+    sem bando, os quatro varrem o vale;
+  - sinalizadores que acendem a 70 m e descem devagar sobre o bando, um a cada 7 s, até quatro.
+- **A horda:** sete ondas, de 12 s a 500 s, uns 4.400 insetos. Nascem atrás da crista, a 300 m, e vêm direto pelo
+  vale (`investir`, sem a espera em arco).
+- **A tela:**
+  - "A NAVE CHEGA EM m:ss", com os mortos e quantos estão no vale;
+  - na chegada, "A NAVE CHEGOU" e os mortos.
+
+  Ficam fora as ordens da nave, as dicas do jogo grande, o escâner e os fiapos de areia.
+- **A câmera:** com o robô no alto do muro (ou na rampa, já alto), ela sobe 0,8 m e recua 1,8 m (`CameraVoo.no_muro`).
+
+### 147.4 As fotos e as contas
+
+`godot --path . -- --foto-missao` tira 13 fotos em `tools/capturas/missao/`. A folha sai com `python3
+tools/folha_telas.py missao`, em `tools/capturas/missao_folha.png`. As fotos:
+- o lugar parado;
+- a subida pela rampa até a passarela;
+- três ondas juntas (510 insetos) com o tempo 4 vezes mais rápido: o bando na crista, no meio do vale e no portão.
+
+As contas, no Mac:
+- **Fora do vale:** 0 insetos.
+- **A rampa:** leva ao patamar (y 2,98) e à passarela (y 2,93).
+- **Fps:** 75 parado, uns 58 com 430 vivos no vale e 75 com a pilha no portão (já com poucos vivos).
+- **As torres:** matam quase todos antes do muro (das 510, umas 490), mas a pilha ainda derruba o portão. A M2 traz
+  mais insetos e a pilha; a força das torres se acerta no roteiro (M6).
+
+### 147.5 O que fica para as próximas etapas
+
+- **Os sinalizadores:** por ora caem sozinhos; o robô chamar é da M4.
+- **O fogo das explosões no chão:** é da M3.
+- **A névoa:** deixa a vista de cima cinza e a crista apagada a 230 m. A luz final é da M5.
+- **No modo de fotos,** o robô às vezes fica parado no ar logo depois de montar. No jogo ele pousa no muro em 1 s
+  (y 2,93); a foto põe o robô de novo antes de começar.
+
+**Ele julga:** o tamanho do lugar, a altura do muro (2,95 m, mais o parapeito), a distância da crista (215 m) e a câmera.

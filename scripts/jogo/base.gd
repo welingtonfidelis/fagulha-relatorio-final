@@ -66,6 +66,9 @@ var fissuras: Array[Dictionary] = []
 var energia_prod := 0
 var energia_cons := 0
 var fator_rede := 1.0
+## A missão da defesa do posto (relatório §147): o posto já vem montado (`por_pronto`), sem jazidas, fissuras nem
+## coletores, e a energia sobra para todos os prédios.
+var missao := false
 var ruido := 0.0
 var tanque_bio := 0.0  # carcaças trazidas, esperando o digestor
 var campos: Array[Dictionary] = []  # onde há carcaças juntas: {pos, n}
@@ -146,6 +149,9 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	vaga = vaga_caca().origin
 	fechar_chao(vaga.x - 3.6, vaga.z - 3.9, vaga.x + 3.6, vaga.z + 3.9)  # o caça, de duto a duto (doc §80, §82)
 	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
+	if missao:
+		_montar_drone()
+		return
 	for j in JAZIDAS + mundo.jazidas_longe:  # o anel de fora é sorteado pelo planeta (doc §72)
 		_jazida(Vector3(j[0], 0, j[1]), int(j[2]))
 	for f in FISSURAS + mundo.fissuras_longe:
@@ -980,7 +986,8 @@ func _process(delta: float) -> void:
 	for k in _helices.size():
 		_helices[k].rotation.y += delta * (40.0 if k % 2 == 0 else -40.0) * _giro
 	_imprimir_coletores(delta)
-	_raspar(delta)
+	if not missao:
+		_raspar(delta)
 	_rede_t -= delta
 	if _rede_suja or _rede_t <= 0.0:
 		_rede()
@@ -989,7 +996,7 @@ func _process(delta: float) -> void:
 		_campos_t = 3.0
 		_achar_campos()
 	# os portões abrem para os coletores (o enxame não passa por eles de jeito nenhum) e para a tropa que chega perto
-	var aberto := partida.fase == Partida.Fase.CALMA or not coletores_fora().is_empty()
+	var aberto := (partida.fase == Partida.Fase.CALMA and not missao) or not coletores_fora().is_empty()
 	for p in predios:
 		if p.tipo == "portao":
 			p.aberto = aberto or (tropa != null and tropa.perto_de(p.centro(), 5.5))
@@ -1032,7 +1039,7 @@ func _rede() -> void:
 		if not is_instance_valid(p) or p.caido:
 			continue
 		var d: Dictionary = Num.PREDIOS[p.tipo]
-		p.na_rede = Num.SEM_REDE.has(p.tipo) or _cobre(_nos_vivos, p.centro())
+		p.na_rede = missao or Num.SEM_REDE.has(p.tipo) or _cobre(_nos_vivos, p.centro())
 		if not p.pronto:
 			continue
 		var ru := float(d.get("ruido", 0))
@@ -1048,7 +1055,7 @@ func _rede() -> void:
 			cons -= e
 	energia_prod = prod
 	energia_cons = cons
-	var f := 1.0 if cons == 0 else minf(1.0, float(prod) / cons)
+	var f := 1.0 if cons == 0 or missao else minf(1.0, float(prod) / cons)
 	if f < Num.ENERGIA_PARA:
 		f = 0.0
 	fator_rede = f
@@ -1441,6 +1448,18 @@ func _novo(tipo: String, c0: Vector2i, tam: Vector2i, pronto: bool) -> Predio:
 	_refazer_muros(c0, tam)
 	if tipo == "posto":
 		_astar.set_point_solid(c0 + Vector2i(3, 1), true)  # a tremonha: o coletor entra reto, de ré
+	return p
+
+
+## Um prédio já pronto, sem obra nem custo (a missão monta o posto assim, relatório §147). Null se o lugar está
+## ocupado ou fora da grade.
+func por_pronto(tipo: String, c0: Vector2i, tam: Vector2i) -> Predio:
+	for j in range(c0.y, c0.y + tam.y):
+		for i in range(c0.x, c0.x + tam.x):
+			if not _astar.is_in_boundsv(Vector2i(i, j)) or _ocupado.has(Vector2i(i, j)):
+				return null
+	var p := _novo(tipo, c0, tam, true)
+	_rede_suja = true
 	return p
 
 

@@ -25,6 +25,13 @@ const PONTO_FOLGA := 45.0  # um ponto do jogo (jazida, fissura, lugar, ninho) fi
 ## O planeta da partida que está montando ou rodando. Sem ele, o relevo de sempre.
 static var atual: Mundo
 
+## A missão da defesa do posto (docs/PLANO-DEFESA-DO-POSTO.md, relatório §147): o deserto à noite, com um relevo
+## feito à mão no lugar do sorteado: o platô do posto, a ponte de terra até o portão, o vale ao norte (-Z) e a crista
+## por onde a horda aparece. Sem ninhos, lugares nem jazidas.
+var missao := false
+## As estrelas do céu (0 a 1): na missão, à noite.
+var estrelas := 0.0
+
 var semente := 7
 var bioma := "padrao"
 var nome := "Poeira"
@@ -114,6 +121,16 @@ static func padrao() -> Mundo:
 	return m
 
 
+## O mundo da missão da defesa do posto (relatório §147): sempre o mesmo, para o lugar ser desenhado e afinado.
+static func da_missao() -> Mundo:
+	var m := Mundo.new()
+	m.semente = 4747
+	m.bioma = "deserto"
+	m.missao = true
+	m._montar()
+	return m
+
+
 static func novo(semente_: int, bioma_: String) -> Mundo:
 	var m := Mundo.new()
 	m.semente = semente_
@@ -147,12 +164,70 @@ func nome_bioma() -> String:
 ## A altura do chão em (x, z). A clareira da base é plana em 0; fora dela o chão é o do bioma; em volta, a serra, e
 ## atrás dela a paisagem ao longe (doc §31).
 func altura(x: float, z: float) -> float:
+	if missao:
+		return _altura_missao(x, z)
 	var d := sqrt(x * x + z * z)
 	var sobe := _suave(BASE_RAIO, BASE_RAIO + 60.0, d)
 	var h := relevo(x, z) * sobe + serra(x, z, d)
 	if d > NINHO_R.x - 20.0 and d < NINHO_R.y + 20.0:
 		h += cratera(x, z)
 	return h
+
+
+# ---------------------------------------------------------------- a missão da defesa do posto (relatório §147)
+
+## O platô do posto fica em 0 e vai até `MISSAO_PLATO` m (um quadrado de cantos redondos); em volta, a ravina e, mais
+## longe, as montanhas. Ao norte (-Z) sai a ponte de terra até o portão, que vira o vale; o vale desce, corre plano e
+## sobe até a crista a `MISSAO_CRISTA` m, por onde a horda aparece; atrás dela, o chão onde a horda nasce, escondido.
+const MISSAO_PLATO := 46.0
+const MISSAO_CRISTA := 215.0
+const MISSAO_FUNDO := 420.0  # até onde o vale vai
+
+
+## O meio do vale na distância `zz` ao norte do módulo: reto até a ponte acabar, depois numa curva suave.
+static func missao_vale_x(zz: float) -> float:
+	return 22.0 * sin(maxf(0.0, zz - 90.0) * 0.012) * _suave(90.0, 140.0, zz)
+
+
+## A meia largura do chão do vale: 12 m na ponte, 45 m no meio, 65 m na crista e 85 m atrás dela.
+static func missao_vale_largura(zz: float) -> float:
+	return 12.0 + 33.0 * _suave(60.0, 140.0, zz) + 20.0 * _suave(140.0, MISSAO_CRISTA, zz) + 20.0 * _suave(MISSAO_CRISTA, 300.0, zz)
+
+
+## A altura do chão do vale: desce da ponte até -6 m, corre plano, sobe até +10 m na crista e desce para -2 m atrás.
+static func missao_piso(zz: float) -> float:
+	return -6.0 * _suave(MISSAO_PLATO, 95.0, zz) + 16.0 * _suave(160.0, MISSAO_CRISTA, zz) - 12.0 * _suave(MISSAO_CRISTA, 255.0, zz)
+
+
+func _altura_missao(x: float, z: float) -> float:
+	var ax := absf(x)
+	var az := absf(z)
+	var dp := sqrt(sqrt(ax * ax * ax * ax + az * az * az * az))  # o quadrado de cantos redondos
+	var n := _nm.get_noise_2d(x, z) * 0.5 + 0.5
+	# fora do vale: a ravina em volta do platô e, mais longe, as montanhas
+	var fora := lerpf(-14.0 + 3.0 * n, 34.0 + 34.0 * n, _suave(80.0, 170.0, dp))
+	var h := fora
+	var zz := -z
+	if zz > 20.0:
+		var cx := missao_vale_x(zz)
+		var w := missao_vale_largura(zz)
+		var piso := missao_piso(zz) + _n2.get_noise_2d(x, z) * 0.7
+		# a ponte tem as beiras íngremes (a ravina dos dois lados); o vale, encostas mais longas
+		var borda := lerpf(9.0, 30.0, _suave(90.0, 170.0, zz))
+		h = lerpf(piso, fora, _suave(w, w + borda, absf(x - cx)))
+		h = lerpf(h, fora, _suave(MISSAO_FUNDO - 40.0, MISSAO_FUNDO, zz))
+	return lerpf(h, 0.0, 1.0 - _suave(MISSAO_PLATO, MISSAO_PLATO + 9.0, dp))
+
+
+## Na missão, o chão aberto ao enxame: o platô e o vale; o resto fica fechado (a ravina e as montanhas), e a horda só
+## chega pelo vale e pela ponte.
+func aberto_na_missao(x: float, z: float) -> bool:
+	var ax := absf(x)
+	var az := absf(z)
+	if sqrt(sqrt(ax * ax * ax * ax + az * az * az * az)) <= MISSAO_PLATO + 4.0:
+		return true
+	var zz := -z
+	return zz > 20.0 and zz < MISSAO_FUNDO - 30.0 and absf(x - missao_vale_x(zz)) <= missao_vale_largura(zz) + 3.0
 
 
 ## A cratera das bocas dos ninhos (doc §37): fundo no meio, uma borda de terra cavada em volta. 0 longe delas.
@@ -426,6 +501,7 @@ func material_ceu(espaco := 0.0) -> ShaderMaterial:
 	mat.set_shader_parameter("chao_horizonte", chao_horizonte)
 	mat.set_shader_parameter("chao_fundo", chao_fundo)
 	mat.set_shader_parameter("espaco", espaco)
+	mat.set_shader_parameter("estrelas", estrelas)
 	var dirs := PackedVector3Array()
 	var cores := PackedVector4Array()
 	var raios := PackedFloat32Array()
@@ -478,6 +554,12 @@ func _montar() -> void:
 		orbita = _orbita_padrao()
 		return
 	_sortear_ninhos_e_lugares()
+	if missao:
+		ninhos.clear()
+		_bocas.clear()
+		lugares.clear()
+		jazidas_longe.clear()
+		fissuras_longe.clear()
 	_preparar_pontos()
 	_n1.seed = rng.randi()
 	_n2.seed = rng.randi()
@@ -601,8 +683,38 @@ func _montar() -> void:
 			neve = 1.0
 			luas.append({"dir": _dir_ceu(rng, 15.0, 40.0), "raio": 0.12, "cor": Color(0.8, 0.85, 0.95), "faixas": 0.0})
 			luas.append({"dir": _dir_ceu(rng, 25.0, 55.0), "raio": 0.07, "cor": Color(0.95, 0.75, 0.65), "faixas": 0.0})
+	if missao:
+		_noite()
 	_preparar_serra()
 	orbita = _orbita(rng)
+
+
+## A noite da missão (relatório §147): o céu quase preto com estrelas e uma lua grande, a luz dela fria e baixa, a
+## névoa escura. A luz de verdade vem dos holofotes, dos sinalizadores e do fogo (a `Missao` põe).
+func _noite() -> void:
+	nome = "Posto Avançado 7"
+	ceu_topo = Color(0.012, 0.016, 0.035)
+	ceu_horizonte = Color(0.16, 0.13, 0.17)  # mais claro que a crista: o bando aparece recortado contra ele
+	chao_horizonte = Color(0.05, 0.035, 0.04)
+	chao_fundo = Color(0.015, 0.012, 0.012)
+	nevoa = Color(0.06, 0.055, 0.075)
+	nevoa_densidade = 0.0024
+	sol_cor = Color(0.58, 0.68, 1.0)
+	sol_energia = 0.6
+	sol_rotacao = Vector3(-32.0, -30.0, 0.0)  # a lua atrás e à esquerda de quem olha o vale (-Z): o vale de frente para ela
+	ambiente = 0.3
+	estrelas = 1.0
+	poeira = 0.0
+	# a lua no céu, do lado de onde a luz vem (o +Z da luz)
+	var dir := Basis.from_euler(sol_rotacao * PI / 180.0).z
+	luas.clear()
+	luas.append({"dir": dir.normalized(), "raio": 0.11, "cor": Color(0.88, 0.9, 1.0), "faixas": 0.0})
+	# o chão: rocha cinza-avermelhada, mais clara no platô
+	cor_plano = Color(0.46, 0.36, 0.31)
+	cor_mancha = Color(0.38, 0.28, 0.24)
+	cor_alto = Color(0.42, 0.34, 0.3)
+	cor_encosta = Color(0.24, 0.17, 0.15)
+	cor_serra = Color(0.3, 0.22, 0.19)
 
 
 ## Os ninhos e os lugares deste planeta (doc §37), de um sorteio só deles (o resto do planeta não muda).

@@ -128,6 +128,8 @@ A meta de desempenho continua: 60 fps no PC Bazzite. O tamanho é o do plano de 
 - **Ele:** manda de 5 a 10 imagens ou trechos de vídeo do que quer sentir (a luz, a massa, o tiro, o muro, a tela).
   Não precisa explicar: "quero isto" basta.
 - **Juntos:** respondemos às decisões da §6.
+- **Feito (relatório §147):** o "antes" são as fotos e o filme da §145; as decisões estão respondidas. Faltam as
+  imagens dele.
 
 ### M1. O lugar, em cinza, com a luz da noite (M)
 
@@ -144,6 +146,8 @@ A meta de desempenho continua: 60 fps no PC Bazzite. O tamanho é o do plano de 
 - **A horda de hoje,** solta da crista por `soltar_frente`, sem ninhos e sem a espera em arco.
 - **A câmera em cima do muro,** um pouco mais alta e mais longe, para ver a horda de cima.
 - **Ele julga:** o tamanho do lugar, a altura do muro, a distância da crista e a câmera.
+- **Feito (relatório §147):** o modo Missão, o lugar, o posto com a passarela no muro, a noite, as ondas e a câmera
+  no muro. Os sinalizadores caem sozinhos (o robô chamar fica para a M4) e o fogo no chão fica para a M3.
 
 ### M2. A parede (G)
 
@@ -220,7 +224,17 @@ voltar como um chamado da nave.
 
 ## 6. As decisões dele
 
-Com a minha recomendação em cada uma.
+**Respondidas em 2026-12-07** (relatório §147): ele concordou com as recomendações, menos a altura do robô:
+"acho que podemos aumentar pra 1.70m ou dar a impressão de que os 1.25m do robô é mais alto". Ficou assim:
+- **D1:** robôs no muro.
+- **D2:** os insetos perdem patas e partem.
+- **D3:** a arte vem de pacotes livres, com o ok dele a cada download.
+- **D4:** os sons de arma de fogo vêm de pacotes livres, com o mesmo ok.
+- **D5:** **o robô tem 1,70 m**, a altura de um soldado. Os insetos comuns ficam na altura do peito dele (uns
+  1,2 m), e os grandes continuam grandes.
+- **D6:** a missão é um modo à parte.
+
+As recomendações, como foram propostas:
 
 - **D1. Quem segura o muro.** O robô e a tropa de robôs, como hoje, ou entram soldados de gente? **Recomendo
   robôs.** A história é de uma sonda sozinha num planeta. A tropa ganha mais presença: em fila no muro, com luzes e
