@@ -226,6 +226,12 @@ Os pontos para ele julgar:
 - Lugares só de dia e só de noite: os da noite brilham e rendem 50% a mais.
 - Os bandos pequenos à noite; a luz da sonda: holofote na torre, faróis e a luz do drone.
 
+### A limpeza do jogo antigo (feita, relatório §162)
+
+- Pedido dele antes da P4: o menu com Continuar e Novo jogo, só a sonda no jogo. O robô, a base que se constrói, a
+  tropa, as máquinas e a missão saíram; o jogo antigo fica na marca `antes-da-limpeza`.
+- O save da sonda ainda não existe (Continuar apagado): fica para depois, com ele.
+
 ### P4. O arquivo da Terra e o fim do planeta
 
 - A transmissão a cada estudo e o arquivo entre partidas: espécies, lugares, projetos.

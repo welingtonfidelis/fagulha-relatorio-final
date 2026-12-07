@@ -185,6 +185,7 @@ pede resposta está na §24.
 159. O drone de carga com a caixa de munição
 160. As armas que andam sozinhas batem menos
 161. P3: o dia e a noite
+162. A limpeza do jogo antigo: só a sonda fica
 
 ---
 
@@ -9978,3 +9979,90 @@ bandos. Ele julga jogando.
 - `--hora=0.8` começa no meio da noite.
 - `--dia-rapido` passa o dia 20 vezes mais rápido.
 
+## 162. A limpeza do jogo antigo: só a sonda fica
+
+**O pedido dele (2026-12-07):** "Antes de ir para P4, faz uma limpeza do jogo antigo, remove tudo que era da base
+antiga do jogo que a gente não vai precisar mais e coloca só o jogo novo no lugar. Continuar, novo jogo. Se precisar
+alterar alguma coisa como save game que não está implementado ainda, deixa pra gente fazer depois."
+
+**O jogo antigo inteiro está na marca `antes-da-limpeza` do git** (com push). Nada se perdeu: para olhar ou trazer
+alguma peça de volta, é só partir dela.
+
+### 162.1. O menu
+
+- **Continuar · Novo jogo · Ajustes · Sair.** Saíram "Sonda: o protótipo" e "Missão: a defesa do posto".
+- **Novo jogo** sorteia o planeta, salta até ele ("NOVO DESTINO") e desce. A descida é a tela de carga, como era no
+  jogo antigo, e o jogo que carrega por trás dela agora é a sonda.
+- **Continuar fica na lista, apagado, com "nenhum jogo salvo ainda".** O save da sonda ainda não existe; quando ele
+  vier, o botão acende sozinho. O save antigo não abre mais: a versão do arquivo subiu para 4 e ninguém grava.
+- **As regras dos planetas** (tempestades de areia, o cheiro das carcaças, o frio que não sara) só valiam no jogo
+  antigo e saíram do menu.
+
+### 162.2. O que saiu
+
+A limpeza foi em três passadas, cada uma conferida com os bots antes do push:
+
+1. **A entrada:** a missão da defesa do posto, a descida de quem voltava pelo Continuar, a prova de carga e a do
+   pouso, e as baterias e fotos do jogo antigo (`--teste-*`, `--foto-*` menos as da sonda e da órbita). Commit
+   f8dfea6.
+2. **Os sistemas do jogo antigo:**
+   - as telas e as máquinas: o terminal e as telas da antena, da fábrica e do cilindro; a visão do drone com as
+     cartas; o estudo antigo do △; as ordens da nave, os alertas, a renda, as dicas e o mapa; a tropa; o hangar e as
+     máquinas leve, cerco e caça (fica o andador, que é a sonda);
+   - o ciclo e a base: o ciclo de calma, aviso e horda; os dados, os relatórios e os marcos; os caçadores; os túneis
+     do escavador; a base que se constrói, se conserta e imprime coletores;
+   - as sobras: cerca de 90 números do `Num` que nada mais lia.
+
+   Commits a9ebd6a a 3654fa9.
+3. **O robô escondido:** a sonda ainda criava o robô RECON escondido dentro dela, só para a câmera segui-lo. Saíram:
+   - o robô, as armas e a roda dele, as melhorias, a montagem e a espera;
+   - os modelos `assets/robo/` e `assets/vale/`;
+   - dez ações de controle só do robô e o ajuste "Mirar segurar/alternar".
+
+   A câmera nova (`CameraSonda`, `scripts/jogo/camera_sonda.gd`) segue o meio do casco direto, com os números da
+   câmera de antes. As fotos do bot saem com o mesmo enquadramento. Com o corpo caído, ela segue o drone, como antes.
+   Commits c35e4c8 a 5ec4e16.
+
+**Também saíram** as ferramentas de `tools/` que só serviam ao jogo antigo: as miniaturas e a folha da tela de
+construção, a folha das telas, o RECON, a tropa e os veículos em 3D.
+
+**Em números:**
+
+| | Antes | Agora |
+|---|---|---|
+| Scripts do jogo | 120 | 54 |
+| Linhas de GDScript | ~55 mil | ~19 mil |
+| `assets/` | 67 MB | 40 MB |
+
+### 162.3. O que ficou, mesmo parecendo do jogo antigo
+
+- **O escâner** (`escaner.gd`): acende os faróis dos lugares no alcance e dá o aviso "chegue perto e solte o drone".
+- **Os ninhos:** a bússola, os guardas que saem quando um é baleado e a notícia de quando cai.
+- **A base:** o módulo no meio do mapa, os coletores e o pouso do drone de obra. Os drones de manutenção saem dela.
+- **Os nomes de algumas ações de controle** (`espada`, `soltar`, `granada`, `roda`, `mirar`): são da época do robô,
+  mas hoje movem as armas da sonda.
+- **O enxame em C++ ficou igual.** Mexer nele pede refazer a biblioteca do Linux no PC. As chamadas que eram só do
+  robô (`sacudir`, `tirar_acido_presas`) só pararam de ser feitas.
+
+### 162.4. O que ficou enrolado, para depois
+
+- **Os coletores não saem da garagem:** sem extratores e sem digestor construídos, não têm o que buscar. Isso já era
+  assim na sonda antes da limpeza.
+- **O metal e a biomassa** ainda são contados, mas ninguém os lê.
+- **A base ainda tem os ramos dos prédios antigos** (extrator, digestor, posto, geotérmico, portão) que a sonda nunca
+  constrói.
+
+Tudo isso conversa com a decisão aberta da base crescendo com a experiência (GDD §17). Fica para quando ela vier.
+
+**A conferência:**
+
+- `--foto-sonda` OK, com os dois estudos;
+- `--foto-sonda --armas` OK;
+- `--foto-sonda --noite --bando`: o bando veio;
+- `--foto-orbita`: o menu, a descida e o pouso, e o jogo montou em 2,1 s;
+- nenhum erro de script.
+
+Isso não substitui ele jogar: o que mais pode ter mudado é a sensação da câmera nos primeiros segundos e em volta de
+obstáculos.
+
+**O que a build do PC vai pedir:** a `.so` do Linux não muda, porque o C++ ficou igual.

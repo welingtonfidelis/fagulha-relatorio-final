@@ -53,7 +53,7 @@ func _initialize() -> void:
 	if not _no.montar(Vector2(-200, -200), 2.0, 200, 200, func(_x: float, _z: float) -> float: return 0.0):
 		quit(1)
 		return
-	_no.robo = robo  # a presa 0 (o EnxameNo manda a posição dela a cada passo)
+	_no.presas = [robo]  # a presa 0 (o EnxameNo manda a posição dela a cada passo)
 	# de lado: cada espécie na sua faixa, andando para +X (o alvo está longe, a leste)
 	_no.sim.definir_alvos(PackedVector3Array([Vector3(300, 0, 0)]))
 	# [espécie, onde estará na foto (x), velocidade]: todos na mesma faixa, uns 5 m um do outro

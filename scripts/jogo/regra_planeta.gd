@@ -4,19 +4,12 @@ extends RefCounted
 ##   floresta: as carcaças que os coletores trazem rendem 50% mais biomassa;
 ##   alagado: os painéis rendem 40% menos e o geotérmico 40% mais.
 ## A tempestade de areia do deserto (que chegava com a sirene), o cheiro das carcaças da floresta (o barulho que
-## puxava a horda) e o frio do gelo (o robô sarava menos) eram do jogo antigo e saíram na limpeza do relatório §162;
-## os nomes delas ainda aparecem no menu (`nome_de`).
-
-const NOMES := {"deserto": "tempestades de areia", "floresta": "o cheiro das carcaças", "alagado": "sol fraco, chão quente",
-	"gelo": "o frio que não sara"}
+## puxava a horda) e o frio do gelo (o robô sarava menos) eram do jogo antigo e saíram na limpeza do relatório §162,
+## e com elas os nomes das regras no menu.
 
 
 static func qual() -> String:
 	return Mundo.atual.bioma if Mundo.atual != null else "padrao"
-
-
-static func nome_de(bioma: String) -> String:
-	return String(NOMES.get(bioma, ""))
 
 
 ## A energia de um prédio do tipo `tipo` que rende ou gasta `e` (alagado: painel e geotérmico).

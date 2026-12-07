@@ -69,8 +69,7 @@ montadas por código (`scripts/jogo/`).
 Os sons da Etapa 2 também são do projeto, sintetizados por `tools/sons_etapa2.py`: o ácido do cuspidor
 (`acido.wav`), o lança-chamas (`chama.wav`), o arco elétrico (`arco.wav`), o morteiro (`morteiro.wav`), o
 escâner (`escaner.wav` e `escaneado.wav`), a transmissão da antena (`transmissao.wav`), a Forja (`forja.wav`) e
-a solda do cilindro (`solda.wav`). O interior do cilindro de montagem (`scripts/jogo/interior_cilindro.gd`)
-veio do Fagulha; os prédios novos são formas simples montadas por código (os lugares do planeta também eram, até
+a solda do cilindro (`solda.wav`). Os prédios novos são formas simples montadas por código (os lugares do planeta também eram, até
 a §51 do doc).
 
 Os sons e a música do doc §48 também são do projeto, sintetizados por `tools/sons_etapa4.py` (só Python, sem

@@ -10,7 +10,7 @@ O documento de design do jogo **como ele é hoje**. Curto de propósito: diz o q
 Marcas: **(feito)** já está no jogo, em cinza; **(P3)** a **(P6)** é a etapa em que entra; **(aberto)** espera a
 decisão dele.
 
-Atualizado em 2026-12-07 (relatório §161).
+Atualizado em 2026-12-07 (relatório §162).
 
 ## 1. A ideia
 
@@ -38,9 +38,10 @@ acorda.**
 A Terra mandou naves para vários planetas. Cada nave solta o equipamento de uma base que se monta e trabalha
 sozinha, para estudar o planeta e dizer se um dia ele pode receber gente. Cada partida é uma dessas naves.
 
-- **A base** fica num lugar seguro e nunca é atacada. Robôs operários (os coletores) saem atrás de recursos e
-  voltam. O jogador não manda nela. Hoje ela fica no meio do mapa **(feito)**; um lugar sorteado a cada planeta e os
-  prédios crescendo com a experiência vêm depois **(aberto)**.
+- **A base** fica num lugar seguro e nunca é atacada. O jogador não manda nela. Hoje ela é o módulo no meio do mapa,
+  e os drones de manutenção saem dele **(feito)**. Os robôs operários (os coletores) moram nela, mas ainda não saem:
+  não há extratores para eles buscarem. Um lugar sorteado a cada planeta e os prédios crescendo com a experiência
+  vêm depois **(aberto)**.
 - **A sonda** é o jogador: um robô aranha de seis patas.
 - **O drone escaneador** sai do corpo da sonda para estudar. É a mente dela, a "fagulha" do nome: o corpo pode cair
   e ser trocado; o drone, não.
@@ -198,8 +199,10 @@ As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
   é a experiência da partida e o que foi comprado com ela **(P4)**.
 - **O fim do planeta:** depois de estudar o bastante, abre o último estudo. Vencido, vem outro planeta **(P4)**.
 
-## 13. A derrota e o recomeço
+## 13. O começo, a derrota e o recomeço
 
+- **O menu:** Continuar, Novo jogo, Ajustes e Sair. Novo jogo sorteia o planeta, salta até ele e desce; a descida é
+  a tela de carga **(feito)**. Continuar fica apagado até o save da sonda existir **(aberto)**.
 - **O corpo cai:** a partida segue, com um corpo novo em 20 s **(feito)**.
 - **O drone cai:** a tela do fim, e o recomeço num planeta de outro bioma **(feito)**.
 
@@ -265,5 +268,7 @@ As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
   e confere cada arma, a munição e a reposição; `--foto-sonda --noite` confere o céu nas horas, os lugares
   do dia e da noite, um bando e a experiência da noite. Para jogar: `--hora=0.8` começa de noite e `--dia-rapido`
   passa o dia 20 vezes mais rápido.
+- **O jogo antigo** (o robô, a base que se constrói, a tropa, as máquinas e a missão) saiu na limpeza do relatório
+  §162. Ele está inteiro na marca `antes-da-limpeza` do git.
 - **O modo de teste:** o arquivo `user://tudo_liberado` (ou `--tudo-liberado`) dá experiência para comprar tudo na
   sonda.
