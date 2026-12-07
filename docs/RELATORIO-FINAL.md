@@ -166,6 +166,7 @@ pede resposta está na §24.
 143. O RECON-01 mais magro, com arma de verdade na mão: a folha 2D
 144. O RECON-01 leve, de pernas de gente, com duas armas nas costas: a folha 2D
 145. O L1 com o disco C2: o RECON-01 novo no jogo
+146. A virada para a missão da defesa do posto
 
 ---
 
@@ -9194,3 +9195,25 @@ As antigas armas do punho ficaram em `_fotos_punho` para o modelo de antes. A fo
 - **As decisões dele:**
   - as armas e animações de fora (Quaternius, Mixamo) dependem de ele baixar ou autorizar;
   - fica para ele jogar e dizer se o andar está pesado o bastante.
+
+## 146. A virada para a missão da defesa do posto (2026-12-07)
+
+Ele disse, depois da §145: "a movimentação do robô ficou boa. mas [...] não está divertido de se jogar, ainda
+parece feio e amador demais". As referências dele são a cena do filme Tropas Estelares de soldados defendendo uma
+base contra milhares de insetos, e o Helldivers 2, com o jogador enfrentando hordas. O jogo não lembra nenhuma das
+duas.
+
+A resposta é parar de abrir frentes e fazer uma missão só, de uns 10 minutos: a defesa de um posto à noite, até ela
+ser divertida e bonita. O plano está em `docs/PLANO-DEFESA-DO-POSTO.md`, com:
+- o que falta e o que fica, pelo levantamento do código;
+- as três frases-guia:
+  - a horda é uma parede;
+  - cada tiro pesa;
+  - segurar a linha, junto;
+- o lugar e o roteiro da missão;
+- as etapas M0 a M6, cada uma com uma build que ele joga e julga;
+- o que fica congelado;
+- as decisões dele (D1 a D6), com a minha recomendação.
+
+O envio da build da §145 para o PC foi parado a pedido dele. A build está exportada em `build/linux`, mas não foi
+para o PC.
