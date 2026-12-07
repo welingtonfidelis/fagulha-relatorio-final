@@ -21,7 +21,7 @@ var pilotagem: Pilotagem  # o corpo da sonda: o andador (`_criar_maquina`), null
 var paisagem: Paisagem
 var pausa: Pausa
 var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
-var ambiente: Ambiente  # o som do planeta, que se cala antes da horda (doc §115)
+var ambiente: Ambiente  # o som do planeta, que se cala na horda (doc §115)
 ## O modo de teste (relatório §156, pedido dele para jogar as armas no Mac): o arquivo `TUDO_LIBERADO` (o PC, aberto
 ## pela Steam) ou `--tudo-liberado` liga `ModoSonda.teste`, e a experiência nunca fica abaixo de
 ## `ModoSonda.TESTE_XP`. Nunca no bot das fotos.
@@ -30,7 +30,7 @@ var _espera_ok := true
 var sonda_no: ModoSonda
 ## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
 ## jogo parado (`PROCESS_MODE_DISABLED`, posto pela descida), e a cortina do pouso mostra o andamento (`etapa`). Aberto
-## direto (as baterias, as fotos, a prova de carga), monta tudo de uma vez, como antes.
+## direto (`--sonda`, as fotos), monta tudo de uma vez, como antes.
 signal etapa(nome: String, parte: float)
 signal montado
 var em_etapas := false
