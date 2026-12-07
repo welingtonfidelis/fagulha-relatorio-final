@@ -366,30 +366,6 @@ const FORJA_MUNICAO := {
 const FORJA_TEMPO := 3.0
 const PERTO_PREDIO := 4.5  # quão perto da borda do prédio o robô usa (triângulo / E)
 
-# ---- a tropa (doc §41). `alcance` em m, `dano` por tiro, `cadencia` em s entre tiros, `vel` em m/s; `mordida`: a
-# parte da mordida que passa (o pesado aguenta mais); `projeto`: a pesquisa que abre o tipo (sem ele, desde o começo).
-const TROPA := {
-	"atirador": {"metal": 35, "bio": 0, "tempo": 12.0, "vida": 50.0, "alcance": 20.0, "dano": 1.1, "cadencia": 0.4, "vel": 5.2, "raio": 0.45,
-		"texto": "fuzil de alcance médio; o grosso da tropa"},
-	"chama": {"metal": 55, "bio": 10, "tempo": 16.0, "vida": 75.0, "alcance": 7.0, "dano": 0.9, "cadencia": 0.125, "vel": 5.0, "raio": 0.5,
-		"abre": 15.0, "projeto": "lanca_chamas", "texto": "cone de fogo curto: limpa a massa que chega perto"},
-	"antiaereo": {"metal": 60, "bio": 0, "tempo": 16.0, "vida": 45.0, "alcance": 32.0, "dano": 3.0, "cadencia": 0.6, "vel": 5.0, "raio": 0.45,
-		"area": 2.25, "projeto": "antiaereo", "texto": "mísseis só nos voadores"},
-	"pesado": {"metal": 90, "bio": 20, "tempo": 24.0, "vida": 180.0, "alcance": 18.0, "dano": 6.0, "cadencia": 1.6, "vel": 3.8, "raio": 0.7,
-		"area": 3.75, "mordida": 0.5, "texto": "canhão de estouro; aguenta a mordida e segura a brecha"},
-	"reparador": {"metal": 50, "bio": 0, "tempo": 16.0, "vida": 45.0, "alcance": 14.0, "dano": 0.0, "cadencia": 0.0, "vel": 5.2, "raio": 0.45,
-		"conserta": 15.0, "cura": 6.0, "texto": "solda prédios (ao preço do conserto) e a tropa (de graça); sem arma"},
-}
-const TROPA_ORDEM := ["atirador", "chama", "antiaereo", "pesado", "reparador"]
-const TROPA_TETO := [8, 16]  # sem e com o projeto Comando
-const TROPA_FILA := 5  # por fábrica
-const TROPA_COLEIRA := 14.0  # o quanto um robô da tropa se afasta do ponto da ordem para lutar
-const TROPA_SARA := 2.0  # vida por segundo, depois de TROPA_SARA_ESPERA s sem mordida
-const TROPA_SARA_ESPERA := 6.0
-const TROPA_SEGUE_REFAZ := 4.5  # m que o robô anda antes de a tropa que o segue refazer os postos (doc §53)
-const TROPA_MARCA := 40.0  # marcar com a tropa a até isso do robô manda ela para a marca
-const TROPA_SOME := 20.0  # o robô caído afunda e some
-
 # ---- o andador pesado pilotável (doc §50). Escolhas para o usuário confirmar jogando.
 const ANDADOR_VIDA := 800.0  # o robô tem 120; o corredor morde 6
 const ANDADOR_RAIO := 1.9  # o raio dele como presa do enxame (o casco de seis patas vai a 1,6 m do meio)

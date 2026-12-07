@@ -100,14 +100,8 @@ var _lampada: StandardMaterial3D  # o poste
 var _janela: StandardMaterial3D  # o digestor
 var _boca_forja: StandardMaterial3D
 var _sem_energia: OmniLight3D  # pisca vermelho no prédio parado por falta de rede
-# a fábrica de combate (doc §41): a fila de robôs da tropa e quanto do primeiro já saiu
-var fila: Array[String] = []
-var fila_t := 0.0
-var feitos := 0  # testes
+# a fábrica de combate (doc §41): a porta de enrolar
 var _porta_fabrica: Node3D
-var _porta_t := 0.0  # quanto falta com a porta aberta (um robô saindo)
-var _solda_fabrica: OmniLight3D
-var _luz_fila: StandardMaterial3D
 var _reciclado := 0.0  # o drone desmontando (doc §33): o tempo da animação, em segundos de verdade
 
 
@@ -301,8 +295,6 @@ func _process(delta: float) -> void:
 			_lampada.albedo_color = cor
 		"forja":
 			_boca_forja.emission_energy_multiplier = (1.2 + 0.4 * sin(_t * 7.0) + 0.3 * sin(_t * 13.0)) * maxf(fator, 0.15)
-		"fabrica":
-			_produzir(delta)
 		"portao":
 			_porta.position.y = move_toward(_porta.position.y, -2.9 if aberto else 0.0, delta * 3.0)
 			_porta_corpo.collision_layer = 0 if aberto else 1
@@ -1934,7 +1926,7 @@ func _fabrica() -> void:
 	_peca(_caixa(Vector3(2.38, 0.22, 0.1), 0.02), _mat_listras(), Vector3(0, 0.27 - 2.24, 0.02), _porta_fabrica)
 	_peca(_cilindro(0.16, 0.16, 2.5, 12), escuro, Vector3(0, 2.36, 1.9), eixo, Vector3(0, 0, PI * 0.5))  # o rolo
 	_peca(_caixa(Vector3(2.6, 0.16, 0.2), 0.03), laranja, Vector3(0, 2.62, 1.82), eixo)
-	_luz_fila = _luzinha(Vector3(1.6, 2.2, 1.86), Color(0.3, 1.0, 0.45), 0.16, eixo)
+	_luzinha(Vector3(1.6, 2.2, 1.86), Color(0.25, 0.3, 0.3), 0.16, eixo)
 	_luzinha(Vector3(-1.6, 2.2, 1.86), LAMPADA, 0.16, eixo)
 	# a rampa da porta
 	_solido(_peca(_caixa(Vector3(2.6, 0.12, 1.0), 0.03), escuro, Vector3(0, 0.12, 2.35), eixo, Vector3(-0.12, 0, 0)))
@@ -1952,70 +1944,9 @@ func _fabrica() -> void:
 	_peca(_caixa(Vector3(0.22, 0.14, 0.22), 0.03), escuro, Vector3(0.6, 3.05, -0.6), eixo)
 	_cano(Vector3(-2.8, 0.7, 0.8), Vector3(-2.8, 2.2, 0.8), 0.07, escuro, eixo)
 	_cano(Vector3(-2.8, 2.2, 0.8), Vector3(-2.2, 2.9, 0.8), 0.07, escuro, eixo)
-	# a solda lá dentro: pisca azul quando produz (passa pela porta aberta e pelas janelas)
-	_solda_fabrica = OmniLight3D.new()
-	_solda_fabrica.light_color = Color(0.6, 0.8, 1.0)
-	_solda_fabrica.light_energy = 0.0
-	_solda_fabrica.omni_range = 4.5
-	_solda_fabrica.position = Vector3(0.3, 1.4, 0.2)
-	eixo.add_child(_solda_fabrica)
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(1.0, 0.6, 0.25)
 	luz.light_energy = 0.8
 	luz.omni_range = 5.0
 	luz.position = Vector3(0, 2.5, 2.6)
 	eixo.add_child(luz)
-
-
-## Na frente da porta da fábrica, do lado de fora (onde o robô da tropa aparece andando).
-func porta_fabrica(fora := 1.4) -> Vector3:
-	var frente := Vector3(0, 0, 1) if tam.x >= tam.y else Vector3(1, 0, 0)
-	var p := global_position + frente * (tam.y if tam.x >= tam.y else tam.x) * Num.CELULA * 0.5 + frente * fora
-	p.y = base.altura_piso(p.x, p.z) if base else p.y
-	return p
-
-
-## Põe um robô na fila (já pago). Devolve "" ou o motivo.
-func pedir_tropa(t: String) -> String:
-	if fila.size() >= Num.TROPA_FILA:
-		return "a fila está cheia (%d)" % Num.TROPA_FILA
-	fila.append(t)
-	return ""
-
-
-## Tira o último da fila; devolve o tipo (vazio se não havia).
-func tirar_da_fila() -> String:
-	if fila.is_empty():
-		return ""
-	if fila.size() == 1:
-		fila_t = 0.0
-	return fila.pop_back()
-
-
-## Quanto falta (0 a 1) do robô que está saindo agora.
-func progresso() -> float:
-	if fila.is_empty():
-		return 0.0
-	return clampf(fila_t / float(Num.TROPA[fila[0]]["tempo"]), 0.0, 1.0)
-
-
-func _produzir(delta: float) -> void:
-	_porta_t = maxf(0.0, _porta_t - delta)
-	_porta_fabrica.scale.y = move_toward(_porta_fabrica.scale.y, 0.05 if _porta_t > 0.0 else 1.0, delta * (1.4 if _porta_t > 0.0 else 0.7))
-	var faz := not fila.is_empty() and fator > 0.0
-	_solda_fabrica.light_energy = (1.4 if fmod(_t * 7.3, 1.0) < 0.35 else 0.15) if faz else 0.0
-	_luz_fila.emission = Color(0.3, 1.0, 0.45) if faz else (Color(1.0, 0.25, 0.15) if not fila.is_empty() else Color(0.25, 0.3, 0.3))
-	if not faz:
-		return
-	fila_t += delta * fator
-	var tempo := float(Num.TROPA[fila[0]]["tempo"])
-	if fila_t < tempo:
-		return
-	var t := fila[0]
-	if base and base.tropa and base.tropa.nascer(t, self):
-		fila.pop_front()
-		fila_t = 0.0
-		feitos += 1
-		_porta_t = 3.0
-	else:
-		fila_t = tempo  # não coube agora: tenta de novo no próximo quadro

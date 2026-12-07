@@ -113,7 +113,7 @@ static func configurar() -> void:
 	_botao("drone", JOY_BUTTON_BACK)
 	_botao("drone", JOY_BUTTON_TOUCHPAD)
 	# A sonda (relatório §155): as ordens nas setas; no teclado, as teclas que as setas já tinham no robô (Z ↑, B ←,
-	# Q ↓ e o T da antiga seta → do escâner). Só a `ModoSonda` lê: fora dela, as setas seguem com a tropa.
+	# Q ↓ e o T da antiga seta → do escâner). Só a `ModoSonda` lê.
 	_tecla("sonda_apoio", [KEY_Z])
 	_botao("sonda_apoio", JOY_BUTTON_DPAD_UP)
 	_tecla("sonda_pulso", [KEY_B])

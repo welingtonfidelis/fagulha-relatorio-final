@@ -17,7 +17,6 @@ var hud_jogo: HudJogo
 var planeta: Planeta
 var ninhos: Ninhos
 var escaner: Escaner
-var tropa: Tropa
 ## As máquinas (doc §71): null até serem criadas (`_criar_maquina`); a sonda é o andador.
 var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
 var cerco: Pilotagem  # o tanque de cerco, na vaga do outro lado do módulo (doc §61)
@@ -112,11 +111,6 @@ func _ready() -> void:
 	base.montar(enxame.sim, partida, TerrenoTeste.altura_rapida)
 	_fechar_serra()
 	_marcar("base")
-	tropa = Tropa.new()
-	tropa.name = "Tropa"
-	add_child(tropa)
-	tropa.montar(self, base)
-	_marcar("tropa")
 	partida.centro = base.modulo.centro()
 	planeta = Planeta.new()
 	planeta.name = "Planeta"
@@ -157,7 +151,6 @@ func _ready() -> void:
 	partida.acabou.connect(_ao_acabar)
 	base.modulo_caiu.connect(func() -> void: partida.perder("O módulo caiu."))
 	base.noticia.connect(hud_jogo.noticia)
-	tropa.noticia.connect(hud_jogo.noticia)
 	# o estágio 3 (doc §76): o túnel do escavador e o estouro da vespa
 	if enxame and enxame.tuneis:
 		enxame.tuneis.sensor = base.sensor_ouve
@@ -303,7 +296,6 @@ func _process(_delta: float) -> void:
 	if sonda_no and sonda_no.armas:
 		presas.append_array(sonda_no.armas.presas())  # a aranha e os drones de apoio (relatório §155)
 	presas.append_array(base.coletores)
-	presas.append_array(tropa.soldados)
 	for m in maquinas():
 		if m.andador.presa_ativa:
 			presas.append(m.andador)  # pilotada, a máquina é a presa (o robô fica escondido dentro dela)
@@ -441,19 +433,6 @@ func _agir_maquina() -> bool:
 	if m == null:
 		m = maquina_perto()
 	return m != null and m.agir()
-
-
-## A ordem rápida, a pé (doc §41): seguir o robô, ou segurar onde ele está.
-func ordem_rapida(o: int) -> void:
-	var n := tropa.vivos().size()
-	if n == 0:
-		hud_jogo.noticia("sem tropa", "a fábrica de combate faz os robôs (△ / E perto dela)" if Botoes.controle else "a fábrica de combate faz os robôs (E perto dela)")
-		return
-	var onde := armadura.global_position
-	onde.y = base.altura(onde.x, onde.z)
-	tropa.mandar(o, onde)
-	Som.toque3d(self, "marcar", armadura.global_position, -8.0)
-	hud_jogo.noticia("tropa: " + ("segue o robô" if o == Tropa.Ordem.SEGUIR else "segura aqui"), "%d robô%s" % [n, "" if n == 1 else "s"])
 
 
 ## Pela pausa: de volta ao menu na órbita.
