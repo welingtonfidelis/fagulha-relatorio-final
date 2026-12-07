@@ -171,6 +171,7 @@ pede resposta está na §24.
 148. A virada para a sonda: o andador que estuda o planeta e segura a horda
 149. A P1 da sonda: o ciclo em cinza e as patas novas
 150. O retorno da P1: o saltador fora do drone, o conserto pedido e a regra da ordem
+151. A P2 da sonda: as melhorias pelos drones de manutenção e a proposta das armas
 
 ---
 
@@ -9511,3 +9512,59 @@ A regra está na memória do projeto e no `docs/PLANO-SONDA.md`, que foi reorden
    e a arte do lugar.
 
 Os drones de manutenção deste retorno reaproveitam o modelo do drone da base: só o necessário para testar.
+
+## 151. A P2 da sonda: as melhorias pelos drones de manutenção e a proposta das armas (2026-12-07)
+
+Ele disse "sim, siga a P2". A P2 do plano reordenado (§150.5) tem duas partes. A que não depende dele está feita:
+as melhorias chegam pelos drones de manutenção e há quatro novas. A que depende dele, o plano das armas, está
+escrita como proposta no `docs/PLANO-SONDA.md`.
+
+### 151.1 As melhorias chegam pelos drones
+
+- **Pedir:** a lista do botão da vista do drone segue a mesma, agora em três partes (armas, corpo, drone). Pedida,
+  a melhoria gasta a experiência na hora e entra nos pedidos. Os mesmos dois drones do conserto (§150) saem da base
+  com a peça.
+- **Instalar:** com a sonda parada, eles soldam uma peça a cada 5 s. A tela mostra "INSTALANDO FOGUETES · 3 s".
+  Andando, esperam. Se o conserto também foi pedido, ele vem depois das peças, na mesma viagem.
+- **A luta interrompe:** se a horda vem, o drone sai para estudar ou o corpo cai, os drones voltam à base com o
+  que falta. O pedido fica: depois de 4 s de calma (sem luta, com o drone guardado) a base os manda de novo,
+  sozinha. A tela avisa "pedido esperando a calma".
+- **Corpo novo:** as peças pedidas que não chegaram a base põe no corpo novo, junto com as já instaladas.
+
+### 151.2 As melhorias novas
+
+Nenhuma é arma; são as do corpo e do drone que o plano pedia.
+
+- **Pernas rápidas (150):** anda a 4,6 m/s em vez de 3,4, vira e acelera um terço mais.
+- **Marcha de corrida (200):** {correr} andando para a frente: corre a 7 m/s. É a marcha alta do leve (§69) ligada
+  no andador. A travessia entre os lugares é longa a 3,4 m/s, e a corrida também é a fuga da horda.
+- **Drone reforçado (200):** o drone escaneador vai de 100 a 150 de vida.
+- **Escâner rápido (250):** o estudo leva um quarto a menos (60 s viram 45 s no nível 1, 120 s viram 90 s no 3).
+
+Com as três de antes, as sete somam 1.350 de experiência. Um estudo dá 100 no nível 1 e 400 no nível 4.
+
+### 151.3 A proposta das armas (esperando ele)
+
+Está no `docs/PLANO-SONDA.md`, na P2. Cada arma responde a uma ameaça ao drone: minas (preparar o lugar antes da
+primeira onda), morteiro (quebrar a onda antes de chegar), pulso do drone (jogar longe quem chega nele), torre de
+guarda (o lado que a sonda não olha), lança-chamas (a massa colada nas patas) e canhão (os couraçados), com a
+segunda metralhadora e os foguetes que já existem. As perguntas para ele: quais entram e em que ordem; e se tudo se
+soma ou se o corpo tem encaixes para escolher o que leva.
+
+### 151.4 A prova
+
+`--foto-sonda` pede as sete e espera a entrega; no meio, uma luta de mentira. Deserto, semente 4242, 20 fotos:
+
+- **A entrega:** as 7 peças pedidas a 190 m da base. A primeira (a segunda metralhadora) foi instalada.
+- **A luta no meio:** os drones voltaram com 6 peças, e 4 s depois a base os mandou de novo. As 6 foram instaladas
+  e eles voltaram à base.
+- **Depois:** 2 metralhadoras, foguetes, 1.200 de vida no corpo e 150 no drone, estudo de nível 3 em 90 s.
+- **A velocidade:** 4,6 m/s andando e 7,0 m/s correndo.
+- **O resto do ciclo:** o conserto, o nível 3 (440 insetos em 5 ondas, nenhum grudado no drone), o corpo novo e o
+  fim seguiram iguais.
+
+### 151.5 O que ele julga
+
+- O tempo de entrega e instalação (16 m/s de voo, 5 s por peça): pesa bem parar no campo, ou é demora à toa?
+- A corrida a 7 m/s: a travessia ficou boa?
+- A proposta das armas.

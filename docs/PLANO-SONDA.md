@@ -136,10 +136,34 @@ para o fim (P6). Pedido que fira a regra: eu pergunto antes de fazer.
 
 ### P2. As armas e as melhorias
 
-- O plano das armas, com ele: a ordem, o que cada uma faz, os encaixes no corpo, o custo em experiência.
-- Os drones de manutenção (os do conserto, §150) trazem e instalam as melhorias: a melhoria pedida leva um tempo
-  para chegar, longe da luta.
-- Melhorias do corpo: defesa, velocidade.
+- Feito (relatório §151): os drones de manutenção trazem e instalam as melhorias, uma a uma, com a sonda parada.
+  A luta interrompe; o pedido fica e a base manda de novo na calma. Melhorias novas: pernas rápidas, marcha de
+  corrida, drone reforçado, escâner rápido.
+- Esperando ele: o plano das armas, abaixo.
+
+#### As armas: a proposta (esperando ele)
+
+A pergunta de cada arma: que ameaça ao drone ela resolve? Hoje há a metralhadora rotativa e a pancada no começo, e a
+segunda metralhadora e os foguetes para comprar.
+
+| Arma | Custo | O que faz | Contra o quê |
+|---|---|---|---|
+| Metralhadora rotativa | começo | a linha de tiro principal, na torre | tudo, um de cada vez |
+| Pancada | começo | as patas batem no chão e jogam longe quem encosta | quem morde a sonda |
+| Segunda metralhadora | 150 | dobra o tiro (já no jogo) | a massa |
+| Foguetes | 250 | rajada de 12 em área (já no jogo) | os grupos que chegam |
+| Minas | 200 | a sonda espalha minas em volta do lugar nos 8 s antes da primeira onda | preparar o lugar |
+| Morteiro | 300 | arco longo no ponto mirado; quebra a onda antes de ela chegar (o do cerco) | a onda que vem de um lado |
+| Pulso do drone | 300 | o drone solta um anel de choque que joga longe quem chega nele; espera de 20 s | os saltadores e a massa no drone |
+| Torre de guarda | 350 | a sonda crava uma metralhadora no chão; ela gira sozinha e guarda um lado até o fim do estudo | o lado que a sonda não olha |
+| Lança-chamas | 250 | jato curto que queima a massa colada nas patas | rastejadores e corredores |
+| Canhão | 300 | tiro pesado e lento que atravessa a fila (o do cerco) | os couraçados |
+
+As perguntas para ele:
+
+- Quais entram, e em que ordem?
+- Tudo se soma (quanto mais compra, mais forte), ou o corpo tem encaixes e ele escolhe o que leva (dois braços, as
+  costas, a barriga)?
 
 ### P3. Dia e noite
 
@@ -167,7 +191,7 @@ para o fim (P6). Pedido que fira a regra: eu pergunto antes de fazer.
 
 ## 7. Em aberto (decisões dele)
 
-- O plano das armas (P2).
+- O plano das armas (P2): a proposta está na P2, esperando ele.
 - O desenho do drone escaneador (P6, pela folha).
 - Os prédios de personalização da base, para depois.
 - Quantos planetas e quais.

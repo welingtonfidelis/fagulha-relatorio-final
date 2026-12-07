@@ -20,10 +20,11 @@ extends Node
 ##   - o corpo sem vida vira sucata onde caiu; o drone voa sozinho até a base e, `CORPO_TEMPO` s depois, sai um corpo
 ##     novo, com as melhorias compradas. O drone sem vida acaba a partida; ela recomeça em outro planeta;
 ##   - a experiência compra as melhorias (`MELHORIAS`), pelo botão da vista do drone, fora da luta e com o drone no
-##     corpo. Na P1 elas entram na hora (os drones de manutenção são da P3);
-##   - o corpo não se conserta sozinho (relatório §150): pelo mesmo botão, o jogador pede o conserto; dois drones de
-##     manutenção vêm da base e soldam enquanto a sonda está parada. Dá para seguir sem consertar. O drone escaneador,
-##     guardado no corpo fora da luta, se conserta sozinho.
+##     corpo. Os drones de manutenção trazem a peça da base e instalam com a sonda parada (relatório §151);
+##   - o corpo não se conserta sozinho (relatório §150): pelo mesmo botão, o jogador pede o conserto; os mesmos drones
+##     de manutenção soldam enquanto a sonda está parada. Dá para seguir sem consertar. Se a luta (ou o estudo)
+##     interrompe, o pedido fica e a base manda os drones de novo quando acalma. O drone escaneador, guardado no corpo
+##     fora da luta, se conserta sozinho.
 
 static var ligada := false
 ## O bioma da partida que acabou: a próxima sorteia outro (recomeçar em outro planeta).
@@ -61,12 +62,23 @@ const MANUT_N := 2  # drones de manutenção por conserto
 const MANUT_VEL := 16.0  # m/s (o do drone construtor da base)
 const MANUT_CONSERTA := 45.0  # vida por s, os dois juntos, com a sonda parada (800 em uns 18 s)
 const PARADA := 0.6  # m/s: mais devagar que isto, a sonda está parada e os drones soldam
-## As melhorias da P1 (o plano das armas é da P3, com ele).
+const INSTALA := 5.0  # s de solda por peça nova, com a sonda parada (relatório §151)
+const RETOMA := 4.0  # s de calma até a base mandar de novo o pedido que a luta interrompeu
+## As melhorias (relatório §151). As armas ainda são as da P1; o plano delas é com ele (docs/PLANO-SONDA.md).
+## `parte`: onde a peça vai (o título da lista).
 const MELHORIAS := [
-	{"id": "metralhadora2", "nome": "Segunda metralhadora", "custo": 150, "texto": "a outra metralhadora rotativa, do lado da primeira"},
-	{"id": "foguetes", "nome": "Foguetes", "custo": 250, "texto": "as duas caixas de foguetes da torre, no {granada}"},
-	{"id": "blindagem", "nome": "Blindagem", "custo": 150, "texto": "metade a mais de vida no corpo"},
+	{"id": "metralhadora2", "parte": "armas", "nome": "Segunda metralhadora", "custo": 150, "texto": "a outra metralhadora rotativa, do lado da primeira"},
+	{"id": "foguetes", "parte": "armas", "nome": "Foguetes", "custo": 250, "texto": "as duas caixas de foguetes da torre, no {granada}"},
+	{"id": "blindagem", "parte": "corpo", "nome": "Blindagem", "custo": 150, "texto": "metade a mais de vida no corpo"},
+	{"id": "pernas", "parte": "corpo", "nome": "Pernas rápidas", "custo": 150, "texto": "anda a 4,6 m/s em vez de 3,4 e vira mais rápido"},
+	{"id": "corrida", "parte": "corpo", "nome": "Marcha de corrida", "custo": 200, "texto": "{correr} andando para a frente: corre a 7 m/s"},
+	{"id": "drone_forte", "parte": "drone", "nome": "Drone reforçado", "custo": 200, "texto": "metade a mais de vida no drone escaneador"},
+	{"id": "escaner_rapido", "parte": "drone", "nome": "Escâner rápido", "custo": 250, "texto": "o estudo leva um quarto a menos de tempo"},
 ]
+const SO_DRONE := ["drone_forte", "escaner_rapido"]  # ficam no drone: um corpo novo não as perde nem repete
+const PERNAS := 1.35  # a velocidade e a aceleração com as pernas rápidas
+const CORRIDA := 7.0  # m/s com a marcha de corrida
+const ESCANER_RAPIDO := 0.75  # o tempo do estudo com o escâner rápido
 
 enum Drone { GUARDADO, SAINDO, ESTUDANDO, VOLTANDO, PARA_BASE, NA_BASE, CAIU }
 enum Manut { NADA, INDO, CONSERTANDO, VOLTANDO }
@@ -106,6 +118,12 @@ var _nivel_de := {}  # id do lugar -> nível
 var _raio_de := {}  # id do lugar -> raio do modelo (m)
 var _alto_de := {}  # id do lugar -> altura do modelo (m)
 var manut := Manut.NADA  # os drones de manutenção (relatório §150)
+var pendentes: Array[String] = []  # compradas, esperando os drones de manutenção trazerem (relatório §151)
+var quer_conserto := false  # o jogador pediu o conserto e ele ainda não acabou
+var instaladas := 0  # quantas peças os drones de manutenção instalaram
+var retomadas := 0  # quantas vezes a base mandou de novo um pedido interrompido
+var _instala_t := 0.0
+var _retomar_t := -1.0  # s de calma até a base mandar de novo o que ficou (o pedido parou no meio)
 var parada := false  # a sonda está parada (o conserto anda)
 var conserto_feito := 0.0  # a vida devolvida pelos drones de manutenção (as contas das fotos)
 var consertos := 0  # quantos consertos terminaram
@@ -199,7 +217,8 @@ func _dist(p: Vector3) -> float:
 
 # ---------------------------------------------------------------- o corpo
 
-## Um corpo novo na vaga do andador, com o robô já dentro e as melhorias compradas.
+## Um corpo novo na vaga do andador, com o robô já dentro e as melhorias compradas. As peças pedidas que os drones
+## não chegaram a instalar a base põe nele.
 func _novo_corpo() -> void:
 	corpo = jogo._criar_maquina("andador")
 	corpo.destruida.connect(_corpo_caiu.bind(corpo))
@@ -207,18 +226,23 @@ func _novo_corpo() -> void:
 	var an := corpo.andador
 	_arma_e = an.metralhas[0]
 	_canos_e = an.canos[0]
-	if not compradas.has("metralhadora2"):
-		an.metralhas.erase(_arma_e)
-		an.canos.erase(_canos_e)
-		an.armas.erase(_arma_e)
-		_arma_e.visible = false
-	if not compradas.has("foguetes"):
-		corpo.sem_foguetes = true
-		for f in an.foguetes:
-			f.visible = false
-	if compradas.has("blindagem"):
-		corpo.vida_max = Num.ANDADOR_VIDA * 1.5
-		corpo.vida = corpo.vida_max
+	# cru: uma metralhadora, sem foguetes; o que foi comprado entra em seguida
+	an.metralhas.erase(_arma_e)
+	an.canos.erase(_canos_e)
+	an.armas.erase(_arma_e)
+	_arma_e.visible = false
+	corpo.sem_foguetes = true
+	for f in an.foguetes:
+		f.visible = false
+	for id in compradas:
+		if not SO_DRONE.has(id):
+			_aplicar(id)
+	for id in pendentes:
+		compradas.append(id)
+		_aplicar(id)
+	pendentes.clear()
+	quer_conserto = false
+	corpo.vida = corpo.vida_max
 	corpo.entrar_ja()
 
 
@@ -241,6 +265,24 @@ func _aplicar(id: String) -> void:
 			var mais := Num.ANDADOR_VIDA * 0.5
 			corpo.vida_max += mais
 			corpo.vida += mais
+		"pernas":
+			an.vel_frente = Andador.VEL_FRENTE * PERNAS
+			an.vel_re = Andador.VEL_RE * PERNAS
+			an.giro_max = Andador.GIRO * PERNAS
+			an.acelera = Andador.ACELERA * PERNAS
+		"corrida":
+			an.vel_potencia = CORRIDA
+			an.acelera_potencia = Andador.ACELERA * 2.0
+		"drone_forte":
+			drone.vida_max = DroneEstudo.VIDA * 1.5
+			drone.vida += DroneEstudo.VIDA * 0.5
+
+
+func melhoria(id: String) -> Dictionary:
+	for m in MELHORIAS:
+		if m["id"] == id:
+			return m
+	return {}
 
 
 func _corpo_caiu(m: Pilotagem) -> void:
@@ -272,7 +314,7 @@ func _physics_process(delta: float) -> void:
 		Drone.GUARDADO:
 			_docar()
 			if not luta:
-				drone.vida = minf(DroneEstudo.VIDA, drone.vida + SARA_DRONE * delta)
+				drone.vida = minf(drone.vida_max, drone.vida + SARA_DRONE * delta)
 		Drone.SAINDO:
 			_ondas(delta)
 			if _voar(_na_orbita(delta), VOO, delta, false, 3.0):  # (a órbita anda: chegar perto basta)
@@ -357,7 +399,7 @@ func _na_orbita(delta: float) -> Vector3:
 func _comecar_estudo(l: Dictionary) -> void:
 	lugar = l
 	nivel = nivel_de(l)
-	total = TEMPO[nivel - 1]
+	total = tempo_estudo(nivel)
 	progresso = 0.0
 	ondas = 0
 	insetos = 0
@@ -374,6 +416,11 @@ func _comecar_estudo(l: Dictionary) -> void:
 	_laco = Som.laco3d(drone, "estudo_loop", -9.0, 4.0, 40.0)
 	jogo.hud_jogo.noticia("o drone saiu: %s, nível %d" % [l["nome"], nivel], "segure perto dele por %d s" % int(total))
 	print("SONDA: estudo de %s, nível %d, %d s, a %d m da base" % [l["nome"], nivel, int(total), int(Vector2(c.x, c.z).length())])
+
+
+## Os segundos do estudo de um nível (o escâner rápido encurta, relatório §151).
+func tempo_estudo(n: int) -> float:
+	return float(TEMPO[n - 1]) * (ESCANER_RAPIDO if compradas.has("escaner_rapido") else 1.0)
 
 
 func _estudar(delta: float) -> void:
@@ -536,7 +583,7 @@ func resumo() -> String:
 
 # ---------------------------------------------------------------- o conserto (relatório §150)
 
-## Manda os drones de manutenção da base consertar o corpo. "" se eles saíram; senão, por quê.
+## Pede o conserto do corpo aos drones de manutenção. "" se o pedido saiu; senão, por quê.
 func pedir_conserto() -> String:
 	if corpo == null or corpo.destruido:
 		return "sem corpo"
@@ -546,8 +593,20 @@ func pedir_conserto() -> String:
 		return "não no meio da luta"
 	if estado != Drone.GUARDADO:
 		return "só com o drone guardado no corpo"
+	if quer_conserto:
+		return "o conserto já foi pedido"
+	quer_conserto = true
+	_chamar_manut()
+	jogo.hud_jogo.noticia("conserto pedido", "os drones de manutenção vêm da base · uns %d s" % ceili(_falta_manut() / MANUT_VEL))
+	print("SONDA: conserto pedido (corpo %d de %d), os drones a %d m" % [int(corpo.vida), int(corpo.vida_max), roundi(_falta_manut())])
+	return ""
+
+
+## Manda os drones de manutenção à sonda (se já não vêm), com o que estiver pedido: as peças e o conserto.
+func _chamar_manut() -> void:
+	_retomar_t = -1.0
 	if manut == Manut.INDO or manut == Manut.CONSERTANDO:
-		return "os drones de manutenção já vêm"
+		return
 	if _manut.is_empty():
 		var b := _sobre_a_base()
 		for k in MANUT_N:
@@ -556,11 +615,14 @@ func pedir_conserto() -> String:
 			add_child(d)
 			d.global_position = b + Vector3((k - 0.5) * 1.8, 0.0, 0.0)
 			_manut.append(d)
-	manut = Manut.INDO
+	manut = Manut.INDO  # (os que voltavam dão meia-volta)
+	_instala_t = 0.0
 	Som.ui("ui_clique")
-	jogo.hud_jogo.noticia("conserto pedido", "dois drones de manutenção vêm da base · uns %d s" % ceili(_falta_manut() / MANUT_VEL))
-	print("SONDA: conserto pedido (corpo %d de %d), os drones a %d m" % [int(corpo.vida), int(corpo.vida_max), roundi(_falta_manut())])
-	return ""
+
+
+## O trabalho que falta aos drones de manutenção.
+func _tem_trabalho() -> bool:
+	return not pendentes.is_empty() or (quer_conserto and corpo != null and not corpo.destruido and corpo.ferida())
 
 
 func _manutencao(delta: float) -> void:
@@ -568,8 +630,7 @@ func _manutencao(delta: float) -> void:
 	var p := corpo.andador.global_position if not corpo.destruido else Vector3.INF
 	parada = p.is_finite() and _pos_antes.is_finite() and Vector2(p.x - _pos_antes.x, p.z - _pos_antes.z).length() / maxf(delta, 0.0001) < PARADA
 	_pos_antes = p
-	if manut == Manut.NADA:
-		return
+	var calmo := not corpo.destruido and not luta and estado == Drone.GUARDADO
 	if manut == Manut.INDO or manut == Manut.CONSERTANDO:
 		var por := ""
 		if corpo.destruido:
@@ -579,7 +640,20 @@ func _manutencao(delta: float) -> void:
 		elif estado != Drone.GUARDADO:
 			por = "o drone saiu para estudar"
 		if por != "":
-			_manut_volta("os drones de manutenção voltaram à base", por + ": o conserto parou")
+			_manut_volta("os drones de manutenção voltaram à base", por + (": o pedido fica para quando acalmar" if _tem_trabalho() else ""), true)
+	# o pedido que parou no meio: com a calma, a base manda de novo
+	if _retomar_t >= 0.0 and (manut == Manut.NADA or manut == Manut.VOLTANDO):
+		if not _tem_trabalho():
+			_retomar_t = -1.0
+		elif calmo:
+			_retomar_t -= delta
+			if _retomar_t <= 0.0:
+				retomadas += 1
+				_chamar_manut()
+				jogo.hud_jogo.noticia("a base manda os drones de novo", _resumo_pedido())
+				print("SONDA: a base manda os drones de novo (%s)" % _resumo_pedido())
+		else:
+			_retomar_t = RETOMA
 	match manut:
 		Manut.INDO:
 			var todos := true
@@ -588,7 +662,8 @@ func _manutencao(delta: float) -> void:
 					todos = false
 			if todos:
 				manut = Manut.CONSERTANDO
-				jogo.hud_jogo.noticia("os drones de manutenção chegaram", "com a sonda parada, eles soldam")
+				_instala_t = 0.0
+				jogo.hud_jogo.noticia("os drones de manutenção chegaram", "com a sonda parada, eles trabalham")
 		Manut.CONSERTANDO:
 			var c := corpo.andador.casco.global_position
 			for k in _manut.size():
@@ -598,13 +673,30 @@ func _manutencao(delta: float) -> void:
 				d.soldando = parada
 				d.ponto_solda = _solda_manut(k)
 			if parada:
-				var q := minf(MANUT_CONSERTA * delta, corpo.vida_max - corpo.vida)
-				corpo.consertar(q)
-				conserto_feito += q
-			if not corpo.ferida():
-				consertos += 1
-				Som.toque3d(corpo.andador, "obra_pronta", corpo.andador.global_position, -6.0, 10.0, 80.0)
-				_manut_volta("corpo consertado", "%d de %d de vida" % [roundi(corpo.vida), roundi(corpo.vida_max)])
+				if not pendentes.is_empty():
+					_instala_t += delta
+					if _instala_t >= INSTALA:
+						_instala_t = 0.0
+						var id: String = pendentes.pop_front()
+						compradas.append(id)
+						_aplicar(id)
+						instaladas += 1
+						var m := melhoria(id)
+						Som.toque3d(corpo.andador, "obra_pronta", corpo.andador.global_position, -6.0, 10.0, 80.0)
+						jogo.hud_jogo.noticia("instalado: %s" % String(m["nome"]).to_lower(), String(m["texto"]))
+						print("SONDA: instalado %s" % id)
+				elif quer_conserto and corpo.ferida():
+					var q := minf(MANUT_CONSERTA * delta, corpo.vida_max - corpo.vida)
+					corpo.consertar(q)
+					conserto_feito += q
+			if not _tem_trabalho():
+				var sub := "pronto"
+				if quer_conserto:
+					consertos += 1
+					sub = "corpo consertado: %d de %d de vida" % [roundi(corpo.vida), roundi(corpo.vida_max)]
+					Som.toque3d(corpo.andador, "obra_pronta", corpo.andador.global_position, -6.0, 10.0, 80.0)
+				quer_conserto = false
+				_manut_volta("os drones de manutenção voltam à base", sub)
 		Manut.VOLTANDO:
 			var todos := true
 			for d in _manut:
@@ -618,12 +710,26 @@ func _manutencao(delta: float) -> void:
 				manut = Manut.NADA
 
 
-func _manut_volta(titulo: String, sub: String) -> void:
+## Os drones de manutenção voltam à base; `parou`: no meio do trabalho, que fica para a calma.
+func _manut_volta(titulo: String, sub: String, parou := false) -> void:
 	manut = Manut.VOLTANDO
+	_instala_t = 0.0
 	for d in _manut:
 		d.soldando = false
+	if parou and _tem_trabalho():
+		_retomar_t = RETOMA
 	jogo.hud_jogo.noticia(titulo, sub)
-	print("SONDA: %s (%s); %d de vida devolvidos até aqui" % [titulo, sub, roundi(conserto_feito)])
+	print("SONDA: %s (%s); %d de vida devolvidos, %d peças instaladas até aqui" % [titulo, sub, roundi(conserto_feito), instaladas])
+
+
+## "2 peças e o conserto"
+func _resumo_pedido() -> String:
+	var partes: Array[String] = []
+	if not pendentes.is_empty():
+		partes.append("%d peça%s" % [pendentes.size(), "" if pendentes.size() == 1 else "s"])
+	if quer_conserto:
+		partes.append("o conserto")
+	return " e ".join(partes)
 
 
 ## Onde o drone de manutenção `k` fica soldando: um de cada lado do casco, acima dele.
@@ -679,7 +785,8 @@ func fechar_menu() -> void:
 		corpo.auto = false
 
 
-## A linha `sel` da lista: a 0 é o conserto; as outras, as melhorias.
+## A linha `sel` da lista: a 0 é o conserto; as outras, as melhorias. Comprada, a peça entra nos pedidos e os
+## drones de manutenção a trazem da base (relatório §151).
 func comprar() -> void:
 	if sel == 0:
 		var por := pedir_conserto()
@@ -691,7 +798,7 @@ func comprar() -> void:
 		return
 	var m: Dictionary = MELHORIAS[sel - 1]
 	var id := String(m["id"])
-	if compradas.has(id):
+	if compradas.has(id) or pendentes.has(id):
 		Som.ui("ui_negado")
 		return
 	if xp < int(m["custo"]):
@@ -699,11 +806,10 @@ func comprar() -> void:
 		jogo.hud_jogo.noticia("falta experiência", "%s pede %d; você tem %d" % [m["nome"], int(m["custo"]), xp])
 		return
 	xp -= int(m["custo"])
-	compradas.append(id)
-	_aplicar(id)
-	Som.toque3d(corpo.andador, "obra_pronta", corpo.andador.global_position, -6.0, 10.0, 80.0)
-	jogo.hud_jogo.noticia("instalado: %s" % String(m["nome"]).to_lower(), String(m["texto"]))
-	print("SONDA: comprou %s; sobram %d de experiência" % [id, xp])
+	pendentes.append(id)
+	_chamar_manut()
+	jogo.hud_jogo.noticia("pedido: %s" % String(m["nome"]).to_lower(), "os drones de manutenção trazem a peça; parada, a sonda recebe")
+	print("SONDA: pediu %s; sobram %d de experiência" % [id, xp])
 
 
 ## △ / E e o botão da vista do drone, antes do resto do jogo. Devolve se usou o evento.
@@ -780,7 +886,7 @@ func desenhar_tela(hud: Control) -> void:
 		hud.call("escrever", Vector2(w * 0.5, y0 - 30.0), "%s · nível %d · %d m" % [l["nome"], nv, roundi(d)], 16,
 			[Color(0.7, 1.0, 0.7), Color(0.95, 0.9, 0.55), laranja, vermelho][nv - 1] if nv <= 4 else vermelho, true)
 		if not lugar_perto().is_empty() and estado == Drone.GUARDADO:
-			var t := "{agir} solta o drone · %d s de estudo" % int(TEMPO[nv - 1])
+			var t := "{agir} solta o drone · %d s de estudo" % int(tempo_estudo(nv))
 			if luta:
 				t = "a horda ainda está aqui: afaste-se %d m" % int(DESISTE)
 			hud.call("_botoes", w * 0.5, hud.size.y * 0.7, t, 20, azul if not luta else laranja)
@@ -789,7 +895,7 @@ func desenhar_tela(hud: Control) -> void:
 		hud.call("escrever", Vector2(w * 0.5, y0), "A HORDA SEGUE NO LUGAR · %d m para ela desistir" % roundi(falta), 17, laranja, true)
 	_linha_conserto(hud, w, branco, azul, laranja)
 	# o drone: a vida, quando fora ou ferido
-	if estado != Drone.GUARDADO or drone.vida < DroneEstudo.VIDA - 0.5:
+	if estado != Drone.GUARDADO or drone.vida < drone.vida_max - 0.5:
 		_barra_drone(hud, Vector2(w - 316.0, 36.0), branco, azul, vermelho)
 	# sem corpo
 	if estado == Drone.PARA_BASE or estado == Drone.NA_BASE:
@@ -800,7 +906,7 @@ func desenhar_tela(hud: Control) -> void:
 		_menu(hud, branco, fraco, azul, laranja)
 
 
-## O conserto na tela: os drones vindo, soldando, ou o convite com o corpo ferido.
+## Os drones de manutenção na tela: vindo, trabalhando, o pedido esperando a calma, ou o convite com o corpo ferido.
 func _linha_conserto(hud: Control, w: float, branco: Color, azul: Color, laranja: Color) -> void:
 	if corpo == null or corpo.destruido:
 		return
@@ -808,15 +914,21 @@ func _linha_conserto(hud: Control, w: float, branco: Color, azul: Color, laranja
 	var pct := roundi(corpo.vida / corpo.vida_max * 100.0)
 	match manut:
 		Manut.INDO:
-			hud.call("escrever", Vector2(w * 0.5, y), "os drones de manutenção vêm da base · %d s" % ceili(_falta_manut() / MANUT_VEL), 17, azul, true)
+			hud.call("escrever", Vector2(w * 0.5, y), "os drones de manutenção vêm da base com %s · %d s" % [_resumo_pedido(),
+				ceili(_falta_manut() / MANUT_VEL)], 17, azul, true)
 		Manut.CONSERTANDO:
-			if parada:
-				hud.call("escrever", Vector2(w * 0.5, y), "CONSERTANDO · %d%%" % pct, 18, azul, true)
-			else:
+			if not parada:
 				var pisca := fmod(_t, 0.6) < 0.35
-				hud.call("escrever", Vector2(w * 0.5, y), "PARE A SONDA para os drones soldarem · %d%%" % pct, 18, laranja if pisca else branco, true)
-		Manut.NADA:
-			if pct < 90 and not luta and estado == Drone.GUARDADO and not menu:
+				hud.call("escrever", Vector2(w * 0.5, y), "PARE A SONDA para os drones trabalharem", 18, laranja if pisca else branco, true)
+			elif not pendentes.is_empty():
+				var m := melhoria(pendentes[0])
+				hud.call("escrever", Vector2(w * 0.5, y), "INSTALANDO %s · %d s" % [String(m["nome"]).to_upper(), ceili(INSTALA - _instala_t)], 18, azul, true)
+			else:
+				hud.call("escrever", Vector2(w * 0.5, y), "CONSERTANDO · %d%%" % pct, 18, azul, true)
+		_:
+			if _retomar_t >= 0.0 and _tem_trabalho():
+				hud.call("escrever", Vector2(w * 0.5, y), "pedido esperando a calma: %s" % _resumo_pedido(), 16, laranja, true)
+			elif pct < 90 and not luta and estado == Drone.GUARDADO and not menu:
 				hud.call("_botoes", w * 0.5, y, "corpo a %d%% · {drone} pede conserto à base" % pct, 16, Color(1, 1, 1, 0.75))
 
 
@@ -834,7 +946,7 @@ func _quadro_estudo(hud: Control, w: float, y: float, branco: Color, azul: Color
 
 
 func _barra_drone(hud: Control, p: Vector2, branco: Color, azul: Color, vermelho: Color) -> void:
-	var q := clampf(drone.vida / DroneEstudo.VIDA, 0.0, 1.0)
+	var q := clampf(drone.vida / drone.vida_max, 0.0, 1.0)
 	var cor := azul.lerp(vermelho, smoothstep(0.6, 0.25, q))
 	if q < 0.3 and fmod(_t, 0.5) < 0.25:
 		cor = cor.darkened(0.4)
@@ -843,49 +955,64 @@ func _barra_drone(hud: Control, p: Vector2, branco: Color, azul: Color, vermelho
 	var r := Rect2(Vector2(p.x, p.y + 10.0), Vector2(292.0, 10.0))
 	hud.draw_rect(r.grow(1.5), Color(0, 0, 0, 0.55))
 	hud.draw_rect(Rect2(r.position, Vector2(r.size.x * q, r.size.y)), cor)
-	if drone.vida < DroneEstudo.VIDA and estado == Drone.GUARDADO:
+	if drone.vida < drone.vida_max and estado == Drone.GUARDADO:
 		hud.call("escrever", Vector2(p.x, p.y + 40.0), "guardado, ele se conserta", 14, Color(1, 1, 1, 0.6))
 
 
-## A lista: o conserto e as melhorias (a P3 troca pela sonda vista de lado).
+## A lista: o conserto e as melhorias, por parte (a P6 troca pela sonda vista de lado).
+const LINHA := 50.0
+
+
 func _menu(hud: Control, branco: Color, fraco: Color, azul: Color, laranja: Color) -> void:
-	var w := 560.0
-	var h := 120.0 + 64.0 * (MELHORIAS.size() + 1)
+	var w := 600.0
+	var partes := 0
+	var ultima := ""
+	for m in MELHORIAS:
+		if m["parte"] != ultima:
+			partes += 1
+			ultima = m["parte"]
+	var h := 112.0 + LINHA * (MELHORIAS.size() + 1) + 24.0 * partes
 	var r := Rect2(Vector2(hud.size.x * 0.5 - w * 0.5, hud.size.y * 0.5 - h * 0.5), Vector2(w, h))
-	hud.draw_rect(r, Color(0.03, 0.04, 0.05, 0.88))
+	hud.draw_rect(r, Color(0.03, 0.04, 0.05, 0.9))
 	hud.draw_rect(r, Color(1, 1, 1, 0.2), false, 1.0)
 	var x := r.position.x + 24.0
 	var fim := r.end.x - 24.0
-	var y := r.position.y + 40.0
+	var y := r.position.y + 38.0
 	var verde := Color(0.6, 1.0, 0.6)
 	var ouro := Color(0.95, 0.85, 0.6)
-	hud.call("escrever", Vector2(x, y), "CONSERTO E MELHORIAS", 24, branco)
+	hud.call("escrever", Vector2(x, y), "CONSERTO E MELHORIAS", 22, branco)
 	hud.call("escrever", Vector2(fim, y), "experiência %d" % xp, 18, ouro, false, true)
-	y += 34.0
+	y += 26.0
 	# a linha 0: o conserto, sem custo
 	var ferida := corpo.ferida()
-	var vindo := manut == Manut.INDO or manut == Manut.CONSERTANDO
-	var valor := "a caminho" if manut == Manut.INDO else ("soldando" if manut == Manut.CONSERTANDO else
-		("%d de %d" % [roundi(corpo.vida), roundi(corpo.vida_max)] if ferida else "inteiro"))
-	_linha_menu(hud, 0, x, fim, y, "Conserto do corpo", valor, verde if not ferida or vindo else ouro,
-		"dois drones vêm da base e soldam com a sonda parada · sem custo", branco if ferida and not vindo else fraco, azul)
-	y += 64.0
+	var valor := "%d de %d" % [roundi(corpo.vida), roundi(corpo.vida_max)] if ferida else "inteiro"
+	if quer_conserto:
+		valor = {Manut.INDO: "a caminho", Manut.CONSERTANDO: "soldando"}.get(manut, "pedido")
+	_linha_menu(hud, 0, x, fim, y, "Conserto do corpo", valor, verde if not ferida or quer_conserto else ouro,
+		"os drones vêm da base e soldam com a sonda parada · sem custo", branco if ferida and not quer_conserto else fraco, azul)
+	y += LINHA
+	ultima = ""
 	for i in MELHORIAS.size():
 		var m: Dictionary = MELHORIAS[i]
+		if m["parte"] != ultima:
+			ultima = m["parte"]
+			hud.call("escrever", Vector2(x, y + 16.0), String(ultima).to_upper(), 13, Color(1, 1, 1, 0.45))
+			y += 24.0
 		var tem := compradas.has(String(m["id"]))
+		var vem := pendentes.has(String(m["id"]))
 		var da := xp >= int(m["custo"])
-		var cor := fraco if tem else (branco if da else Color(1, 1, 1, 0.5))
-		var estado_t := "instalada" if tem else ("%d" % int(m["custo"]) if da else "%d · falta %d" % [int(m["custo"]), int(m["custo"]) - xp])
-		_linha_menu(hud, i + 1, x, fim, y, String(m["nome"]), estado_t, verde if tem else (ouro if da else laranja), String(m["texto"]), cor, azul)
-		y += 64.0
-	hud.call("_botoes", r.get_center().x, r.end.y - 18.0, "↑ ↓ escolhe   {pular} pede   {drone} fecha", 16, fraco)
+		var cor := fraco if tem or vem else (branco if da else Color(1, 1, 1, 0.5))
+		var estado_t := "instalada" if tem else ("a caminho" if vem else ("%d" % int(m["custo"]) if da else "%d · falta %d" % [int(m["custo"]), int(m["custo"]) - xp]))
+		_linha_menu(hud, i + 1, x, fim, y, String(m["nome"]), estado_t, verde if tem or vem else (ouro if da else laranja), String(m["texto"]), cor, azul)
+		y += LINHA
+	hud.call("_botoes", r.get_center().x, r.end.y - 16.0, "↑ ↓ escolhe   {pular} pede   {drone} fecha", 15, fraco)
 
 
 func _linha_menu(hud: Control, i: int, x: float, fim: float, y: float, nome: String, valor: String, cor_valor: Color, texto: String, cor: Color, azul: Color) -> void:
-	var linha := Rect2(Vector2(x - 10.0, y - 4.0), Vector2(fim - x + 20.0, 56.0))
+	var linha := Rect2(Vector2(x - 10.0, y - 2.0), Vector2(fim - x + 20.0, LINHA - 4.0))
 	if i == sel:
 		hud.draw_rect(linha, Color(azul, 0.16))
 		hud.draw_rect(linha, Color(azul, 0.7), false, 1.5)
-	hud.call("escrever", Vector2(x, y + 20.0), nome, 19, cor)
-	hud.call("escrever", Vector2(fim, y + 20.0), valor, 17, cor_valor, false, true)
-	hud.call("_botoes", x + (fim - x) * 0.5, y + 44.0, texto, 14, Color(1, 1, 1, 0.6))
+	hud.call("escrever", Vector2(x, y + 18.0), nome, 18, cor)
+	hud.call("escrever", Vector2(fim, y + 18.0), valor, 16, cor_valor, false, true)
+	hud.call("_botoes", x + (fim - x) * 0.5, y + 37.0, texto, 13, Color(1, 1, 1, 0.6))

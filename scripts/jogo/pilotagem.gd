@@ -1028,7 +1028,7 @@ func _pisou(_pata: String, onde: Vector3) -> void:
 ## Shift / espaço segurado andando para a frente, a `potencia` sobe e ele corre até `vel_potencia`, com as luzes
 ## da potência acesas e o motor mais agudo. Não gasta nada: é só a marcha alta. Soltou, ela desce.
 func _potencia(delta: float) -> void:
-	if tipo != "leve":
+	if tipo != "leve" and andador.vel_potencia <= 0.0:  # (a sonda com a marcha de corrida também, relatório §151)
 		return
 	var quer := false
 	if estado == Estado.DENTRO and not destruido and andador.comando.y > 0.5:

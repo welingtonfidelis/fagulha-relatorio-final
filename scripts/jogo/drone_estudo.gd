@@ -18,6 +18,7 @@ var raio_presa := 0.45
 var no_ar := false
 var sem_grudar := true  # o saltador não sobe nele (doc §150): morde de baixo, como os outros
 var vida := VIDA
+var vida_max := VIDA  # o drone reforçado (relatório §151) tem mais
 var mordidas := 0  # (as contas das fotos)
 
 var raio_ligado := false  # o raio do estudo, do drone até `alvo`
@@ -104,7 +105,7 @@ func _process(delta: float) -> void:
 	_pisca = maxf(0.0, _pisca - delta * 3.0)
 	var vermelho := Color(1.0, 0.25, 0.15)
 	var azul := Color(0.35, 0.85, 1.0)
-	var ferido := 1.0 - clampf(vida / VIDA, 0.0, 1.0)
+	var ferido := 1.0 - clampf(vida / vida_max, 0.0, 1.0)
 	# ferido, o olho pisca vermelho; mordido agora, acende vermelho
 	var cor := azul.lerp(vermelho, maxf(_pisca, ferido * (0.5 + 0.5 * sin(_t * 9.0)) if ferido > 0.5 else 0.0))
 	_mat_olho.emission = cor

@@ -55,7 +55,7 @@ if __name__ == "__main__":
         salvar(folha_telas("robo", "O RECON-01 no jogo", "O robô pelo rascunho dele (doc §136). Cada uma em "
                            "tamanho cheio em tools/capturas/robo/."), "robo_folha")
     elif sys.argv[1:] == ["sonda"]:
-        salvar(folha_telas("sonda", "A sonda: o ciclo em cinza", "As etapas P1 e P1.1 (relatório §149 e §150). Cada uma em "
+        salvar(folha_telas("sonda", "A sonda: o ciclo em cinza", "As etapas P1, P1.1 e P2 (relatório §149 a §151). Cada uma em "
                            "tamanho cheio em tools/capturas/sonda/."), "sonda_folha")
     elif sys.argv[1:] == ["missao"]:
         salvar(folha_telas("missao", "A missão da defesa do posto", "A etapa M1 em cinza (relatório §147). Cada uma em "
