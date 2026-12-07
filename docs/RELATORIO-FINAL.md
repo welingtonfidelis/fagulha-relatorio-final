@@ -177,6 +177,7 @@ pede resposta está na §24.
 154. Todas as armas, tudo se soma; a proposta dos controles
 155. As armas novas da sonda, em cinza
 156. O modo de teste da sonda, para jogar as armas no Mac
+157. A munição da sonda tem fim
 
 ---
 
@@ -9764,3 +9765,58 @@ suficiente pra eu colocar os modulos e armas novas".
   Ele vale para o editor e para a build. Apagar o arquivo desliga o modo.
 - **A build do Mac foi refeita** em `build/mac/RelatorioFinal.app`. Aberta com `--sonda`, entrou com 4.000 de
   experiência só pelo arquivo.
+
+## 157. A munição da sonda tem fim
+
+**O retorno dele (2026-12-07), jogando no Mac:** "ficaram boas as armas e equipamentos, o desing está bem feio ainda,
+mas depois melhoramos". A P2 ficou aprovada; a cara das peças vai para a P6.
+
+**O pedido:** "a muniçao precisa ter fim e ser reposta pelos drones quando jogador chamar, pra dar mais ar realista.
+Armas como metralhadora e canhao podem ter uma carga de muniçao grande, mas foguetes, morteiros, etc precisa ser
+limitador pra nao facilitar demais." Ele disse que vai sentir jogando se atrapalha.
+
+### 157.1. O que cada arma leva
+
+Os carregadores seguem enchendo sozinhos (as caixas dos foguetes, os seis tubos, o tanque do lança-chamas), mas agora
+da reserva da sonda. Vazia a reserva, só a base repõe.
+
+| Arma | Carga | Quanto dura |
+|---|---|---|
+| Metralhadora | 1.500 balas (as duas no mesmo cofre) | 150 s de fogo com uma, 77 s com as duas |
+| Canhão | 30 obuses | |
+| Foguetes | 12 nas caixas + 24 de reserva | três cargas |
+| Morteiro | 6 nos tubos + 12 de reserva | três salvas |
+| Lança-chamas | o tanque (6 s) + 24 s de reserva | cinco tanques |
+| Minas | 6 (já era assim) | |
+| Aranha | 400 balas | uns 67 s de fogo |
+| Drones de apoio | 350 balas cada | duas saídas de carga cheia |
+| Pulso do drone | não gasta: é a energia do drone | |
+
+- **Sem munição:** o clique seco e o aviso "X sem munição · fora da luta, peça a reposição à base no menu do drone"
+  (no máximo um a cada 4 s por arma). A aranha sem balas segue cravada (ainda chama os insetos), mas não atira; os
+  drones de apoio sem balas voltam ao encaixe e não saem mais.
+- **A reposição** é o mesmo pedido do conserto (§150 e §155): a linha do menu virou "Conserto e reposição", os
+  drones de manutenção vêm da base e, com a sonda parada, repõem tudo em 3 s, sem custo. O pedido não sai no meio da
+  luta: é aí que a munição pesa. O convite na tela ("repor a munição · {drone} pede à base") aparece quando alguma
+  munição está abaixo da metade ou algo caiu.
+- **O corpo novo** sai da base carregado. A vaga do hangar não enche mais a sonda (as máquinas da base seguem
+  enchendo lá).
+- **Na tela:** o quadro da máquina mostra as balas, os obuses e a reserva de cada arma; fica vermelho quando está no
+  fim. A cruz das ordens diz "sem balas" na aranha e nos drones de apoio.
+
+### 157.2. O que o bot mostrou
+
+Num estudo de nível 2 (3 ondas, 133 insetos), com tudo instalado e o bot atirando sempre que pode:
+
+| Arma | Gastou |
+|---|---|
+| Metralhadora | 371 das 1.500 balas (dá uns 4 estudos) |
+| Canhão | 14 dos 30 obuses (uns 2 estudos) |
+| Morteiro | as 18 granadas (3 salvas, 50 mortos): acabou no primeiro estudo |
+| Foguetes | 3 (o bot quase não usa) |
+| Aranha | 35 das 400 balas |
+| Drones de apoio | uns 110 dos 350 cada |
+
+O conserto com o corpo inteiro repôs tudo ("a munição, 4 minas, a aranha, 1 drone de apoio"). O morteiro, a arma que
+mais mata, é a que mais limita, como ele pediu. Os números são para ele sentir jogando. O código está no commit
+ec5b0e9; este texto veio no seguinte.

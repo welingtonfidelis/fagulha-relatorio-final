@@ -138,6 +138,9 @@ para o fim (P6). Pedido que fira a regra: eu pergunto antes de fazer.
 
 - **O retorno dele:** "ficaram boas as armas e equipamentos, o desing está bem feio ainda, mas depois melhoramos".
   A força e os controles ficam como estão; a cara das peças vai para a P6.
+- **A munição tem fim (pedido dele, relatório §157):** a metralhadora e o canhão levam muito; foguetes, morteiro,
+  lança-chamas e minas levam pouco. A base repõe pelo pedido de conserto, fora da luta. Ele vai sentir jogando se
+  atrapalha.
 
 - Feito (relatório §151): os drones de manutenção trazem e instalam as melhorias, uma a uma, com a sonda parada.
   A luta interrompe; o pedido fica e a base manda de novo na calma. Melhorias novas: pernas rápidas, marcha de
