@@ -162,6 +162,7 @@ pede resposta está na §24.
 139. O RECON-01 mais robusto: pescoço, pernas, pés, atuador do joelho, armas novas e o tiro que espera o braço
 140. O modo de teste com tudo liberado e a build no PC
 141. A mecânica do RECON-01 andando, correndo e pulando
+142. A arma de perto do RECON-01: a folha 2D com três caminhos
 
 ---
 
@@ -8939,4 +8940,33 @@ sobe com o pulo, sem entrar no morro. A animação de conferência ficou em `too
 
 - **Jogar:** ver se o peso da passada e o tranco do pouso ficaram bons no controle (não só no filme).
 - **A bateria de testes:** quando ele fechar os pedidos do robô.
+
+## 142. A arma de perto do RECON-01: a folha 2D com três caminhos (2026-12-07)
+
+O pedido dele: "a arma de ataque próximo também não parece ter o estilo atual do jogo, vamos reimaginar ela".
+
+Hoje a arma de perto é a espada de laser: uma cápsula de luz azul de 0,8 m que acende no punho direito
+(`ArmaduraVisual._lamina`). É a única peça de ficção num robô de obra. O golpe é um arco de 160° com 1,4 m de
+alcance, no quadrado (X no teclado), só no chão (`Tiro._espada`, `Arsenal.ESPADA`).
+
+Pela regra do rascunho 2D antes do 3D, a folha `tools/capturas/rascunho2d_arma_perto.png`
+(`python3 tools/rascunhos_2d.py arma_perto`) tem três caminhos. Cada um aparece guardado e no golpe, no antebraço de
+lado, e com o alcance visto de cima.
+
+- **A. Facão térmico dobrável:**
+  - uma folha de aço de 0,6 m deitada em cima do antebraço;
+  - uma dobradiça com motor no pulso a vira 180° para a frente do punho;
+  - o fio esquenta até o laranja das faixas do robô.
+  - Jogo: igual ao de hoje.
+- **B. Bate-estaca de pulso:**
+  - um pistão embaixo do antebraço dispara uma estaca de aço 0,5 m;
+  - o cilindro recua, sai vapor, o cartucho vazio voa e o tambor gira.
+  - Jogo: muda para uma estocada reta (cone de 25°, 2 m), com mais dano num alvo só e um empurrão.
+- **C. Serra de disco:**
+  - um disco dentado de 0,34 m guardado de lado no antebraço, sob a capa;
+  - um braço curto o leva para a frente da mão, ele acelera e varre em arco com um leque de fagulhas.
+  - Jogo: quase igual ao de hoje, com 1,6 m de alcance.
+
+**Falta:** a escolha dele. Depois vêm o 3D no `robo_recon.py` (o modo `armas`), a animação no `ArmaduraVisual` e os
+ajustes no `Arsenal`.
 

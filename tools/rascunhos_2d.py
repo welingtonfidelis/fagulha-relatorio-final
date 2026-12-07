@@ -19,8 +19,10 @@ Desenha duas folhas em SVG, com a pintura da base (chapa clara, juntas escuras, 
   lado e de cima.
 - tools/capturas/rascunho2d_predio_maquinas.svg/.png (doc §129): três caminhos para o prédio das máquinas (K6), em
   corte e de cima, com as quatro máquinas em silhueta.
+- tools/capturas/rascunho2d_arma_perto.svg/.png (doc §142): três caminhos para a arma de perto do RECON-01 (no lugar
+  da lâmina de luz): guardada e no golpe, no antebraço de lado, e o alcance de cima.
 
-O PNG sai pelo Chrome sem janela (`--headless`). Rodar: python3 tools/rascunhos_2d.py [assalto] [cerco] [seis] [robotico] [rodas] [tres_rodas] [seis_rodas] [caca] [predio_maquinas]
+O PNG sai pelo Chrome sem janela (`--headless`). Rodar: python3 tools/rascunhos_2d.py [assalto] [cerco] [seis] [robotico] [rodas] [tres_rodas] [seis_rodas] [caca] [predio_maquinas] [arma_perto]
 (sem nome, faz todas as folhas).
 Medidas em metros, y para cima, o chão em 0. De lado, a frente fica à esquerda (-x).
 """
@@ -2927,6 +2929,331 @@ def folha_predio_maquinas():
     return f
 
 
+# ---------------------------------------------------------------- a arma de perto do RECON-01 (doc §142)
+
+AZUL_FAIXA = "#3f7fd8"
+LATAO = "#c9a043"
+INSETO = "#4b3a35"
+
+
+def _gira(pt, piv, ang):
+    r = math.radians(ang)
+    dx, dy = pt[0] - piv[0], pt[1] - piv[1]
+    return piv[0] + dx * math.cos(r) - dy * math.sin(r), piv[1] + dx * math.sin(r) + dy * math.cos(r)
+
+
+def _canto(cx, cy, w, h, k):
+    a, b = w / 2, h / 2
+    return [(cx - a + k, cy - b), (cx + a - k, cy - b), (cx + a, cy - b + k), (cx + a, cy + b - k),
+            (cx + a - k, cy + b), (cx - a + k, cy + b), (cx - a, cy + b - k), (cx - a, cy - b + k)]
+
+
+def _poli_g(v, pts, piv, ang, c, contorno=True, brilho=False):
+    v.poli([_gira(q, piv, ang) for q in pts], c, contorno, brilho)
+
+
+def _transparente(v, pts, c, opac):
+    v.f.add(f'<polygon points="{v._pts(pts)}" fill="{c}" fill-opacity="{opac}" stroke="{c}" stroke-opacity="0.7" '
+            f'stroke-width="1.5"/>')
+
+
+def mao_recon(v, ang=0.0):
+    """O punho fechado do RECON-01, depois do pulso (x = -0,33), girado `ang` graus em volta do pulso."""
+    piv = (-0.33, 0.005)
+    _poli_g(v, _canto(-0.37, 0.01, 0.075, 0.1, 0.018), piv, ang, COR["casco"])
+    for k in range(3):
+        y = 0.035 - k * 0.028
+        _poli_g(v, _canto(-0.418, y, 0.04, 0.022, 0.008), piv, ang, COR["escuro"])
+    _poli_g(v, _canto(-0.36, -0.052, 0.05, 0.022, 0.008), piv, ang, COR["escuro"])  # o polegar
+
+
+def antebraco_recon(v, mao=True, ang_mao=0.0):
+    """O antebraço direito do RECON-01 de lado, esticado para a frente (a frente à esquerda): o cotovelo em
+    (0, 0), o pulso em x = -0,32. Medidas em metros."""
+    v.barra((0.2, 0.13), (0.0, 0.0), 0.11, COR["casco2"], 0.025)  # o braço, saindo do quadro
+    v.barra((0.17, 0.2), (0.03, 0.06), 0.022, COR["escuro"], 0.008)  # o tríceps (pistão)
+    v.barra((0.05, 0.08), (-0.03, 0.05), 0.012, COR["aco"], 0.004)
+    v.poli([(-0.02, -0.058), (-0.295, -0.052), (-0.312, -0.032), (-0.312, 0.048), (-0.292, 0.068),
+            (-0.05, 0.072), (0.012, 0.05)], COR["casco"])
+    v.poli([(-0.115, -0.052), (-0.14, -0.052), (-0.1, 0.07), (-0.075, 0.07)], AZUL_FAIXA, contorno=False)
+    v.poli([(-0.148, -0.052), (-0.173, -0.052), (-0.133, 0.07), (-0.108, 0.07)], COR["laranja"], contorno=False)
+    v.caixa(-0.235, 0.008, 0.07, 0.055, COR["escuro"], 0.008)
+    for k in range(3):
+        v.linha((-0.258 + k * 0.022, -0.01), (-0.258 + k * 0.022, 0.026), COR["metal"], 2)
+    v.junta((0.0, 0.0), 0.058)
+    v.caixa(-0.322, 0.006, 0.026, 0.09, COR["escuro"], 0.008)
+    if mao:
+        mao_recon(v, ang_mao)
+
+
+def faiscas(v, de, rumo, abre, n, comp, semente=1):
+    """Um leque de fagulhas saindo de `de` para `rumo` (graus), com `abre` graus de abertura."""
+    k = semente
+    for i in range(n):
+        k = (k * 1103515245 + 12345) % 2147483648
+        a = math.radians(rumo + (k / 2147483648.0 - 0.5) * abre)
+        k = (k * 1103515245 + 12345) % 2147483648
+        r0 = comp * (0.15 + 0.6 * k / 2147483648.0)
+        r1 = r0 + comp * 0.25
+        v.linha((de[0] + math.cos(a) * r0, de[1] + math.sin(a) * r0),
+                (de[0] + math.cos(a) * r1, de[1] + math.sin(a) * r1), COR["fogo"], 2.2, brilho=True)
+
+
+def recon_de_cima(v, giro_braco, comp_braco=0.62, arma=None):
+    """O RECON-01 visto de cima, olhando para cima (+y), o braço direito (+x) girado `giro_braco` graus da frente
+    para a direita. `arma(v, mao, rumo)` desenha a arma na ponta do braço."""
+    v.caixa(0.0, -0.21, 0.34, 0.16, COR["casco2"], 0.03)  # a mochila
+    v.caixa(0.0, 0.0, 0.46, 0.3, COR["casco"], 0.05)
+    v.poli([(-0.2, 0.06), (-0.17, 0.06), (-0.12, -0.1), (-0.15, -0.1)], AZUL_FAIXA, contorno=False)
+    v.poli([(-0.15, 0.06), (-0.12, 0.06), (-0.07, -0.1), (-0.1, -0.1)], COR["laranja"], contorno=False)
+    v.caixa(-0.29, 0.0, 0.14, 0.2, COR["casco"], 0.03)  # o ombro esquerdo
+    v.caixa(0.0, 0.07, 0.2, 0.17, COR["casco"], 0.03)  # a cabeça
+    for s in (-1, 1):
+        v.circ((s * 0.05, 0.16), 0.025, COR["escuro2"])
+    ombro = (0.29, 0.0)
+    a = math.radians(giro_braco)
+    rumo = (math.sin(a), math.cos(a))
+    mao = (ombro[0] + rumo[0] * comp_braco, ombro[1] + rumo[1] * comp_braco)
+    v.barra(ombro, mao, 0.11, COR["casco"], 0.025)
+    v.caixa(0.29, 0.0, 0.15, 0.21, COR["casco"], 0.03)  # o ombro direito, por cima do braço
+    if arma:
+        arma(v, mao, rumo)
+    return mao
+
+
+def leque(v, r, a0, a1, c, opac=0.18, de=(0.0, 0.0), r0=0.0):
+    """Um leque de `a0` a `a1` graus (0 é a frente, +y; positivo para a direita), de `r0` a `r`."""
+    pts = []
+    for i in range(25):
+        a = math.radians(a0 + (a1 - a0) * i / 24)
+        pts.append((de[0] + math.sin(a) * r, de[1] + math.cos(a) * r))
+    for i in range(25):
+        a = math.radians(a1 + (a0 - a1) * i / 24)
+        pts.append((de[0] + math.sin(a) * r0, de[1] + math.cos(a) * r0))
+    _transparente(v, pts, c, opac)
+
+
+def inseto_de_cima(v, c, ang, tam=0.5):
+    """Um inseto pequeno visto de cima, em silhueta, com a cabeça para `ang` graus (0 = +y)."""
+    def g(q):
+        a = math.radians(-ang)
+        return c[0] + q[0] * math.cos(a) - q[1] * math.sin(a), c[1] + q[0] * math.sin(a) + q[1] * math.cos(a)
+    k = tam / 0.5
+    for s in (-1, 1):
+        for dy, dx in ((0.08, 0.2), (0.0, 0.23), (-0.08, 0.2)):
+            v.linha(g((s * 0.05 * k, dy * k)), g((s * dx * k, (dy + 0.06 * (1 if dy >= 0 else -1)) * k)), INSETO, 2)
+    elipse(v, g((0, -0.07 * k)), 0.075 * k, 0.12 * k, INSETO, rot=-ang + 90)
+    elipse(v, g((0, 0.1 * k)), 0.06 * k, 0.07 * k, INSETO, rot=-ang + 90)
+    v.circ(g((0.03 * k, 0.15 * k)), 0.012 * k, "#e8a33c", contorno=False)
+    v.circ(g((-0.03 * k, 0.15 * k)), 0.012 * k, "#e8a33c", contorno=False)
+
+
+# ---- caminho A: o facão térmico, dobrado em cima do antebraço; uma dobradiça no pulso o vira para a frente
+
+def facao(v, aberto):
+    H = (-0.3, 0.078)
+    lamina = [(0.0, -0.004), (0.5, -0.004), (0.6, 0.03), (0.55, 0.07), (0.03, 0.07)]
+    fio = [(0.03, 0.058), (0.55, 0.058), (0.6, 0.03), (0.55, 0.072), (0.03, 0.072)]
+    ang = 180.0 if aberto else 0.0
+    pts = [(H[0] + x, H[1] + y) for x, y in lamina]
+    _poli_g(v, pts, H, ang, COR["metal"])
+    _poli_g(v, [(H[0] + x, H[1] + y) for x, y in [(0.06, 0.012), (0.46, 0.012), (0.46, 0.03), (0.06, 0.03)]], H, ang,
+            COR["metal2"], contorno=False)
+    _poli_g(v, [(H[0] + x, H[1] + y) for x, y in fio], H, ang, COR["fogo"] if aberto else COR["laranja2"],
+            contorno=not aberto, brilho=aberto)
+    v.circ(H, 0.03, COR["escuro"])
+    v.circ(H, 0.013, COR["laranja"])
+    if aberto:
+        # as fagulhas da ponta e o caminho da virada (por cima, de trás para a frente)
+        faiscas(v, (H[0] - 0.6, H[1] - 0.03), 200.0, 70.0, 7, 0.16, 3)
+        v.traco([(H[0] + 0.36 * math.cos(math.radians(a)), H[1] + 0.36 * math.sin(math.radians(a)))
+                 for a in range(15, 166, 10)], "#9aa0a8", 1.6, tracejado=True, opac=0.8)
+        fim = (H[0] + 0.36 * math.cos(math.radians(168)), H[1] + 0.36 * math.sin(math.radians(168)))
+        v.poli([(fim[0] - 0.025, fim[1] + 0.03), (fim[0], fim[1] - 0.02), (fim[0] + 0.025, fim[1] + 0.035)],
+               "#9aa0a8", contorno=False)
+
+
+def facao_cima(v, mao, rumo):
+    fim = (mao[0] + rumo[0] * 0.62, mao[1] + rumo[1] * 0.62)
+    v.barra(mao, fim, 0.05, COR["metal"], 0.01)
+    v.barra((mao[0] + rumo[0] * 0.05, mao[1] + rumo[1] * 0.05), fim, 0.016, COR["fogo"], 0.005, brilho=True)
+
+
+# ---- caminho B: o bate-estaca, um pistão pesado embaixo do antebraço que dispara uma estaca de aço
+
+def bate_estaca(v, aberto):
+    recua = 0.035 if aberto else 0.0
+    y = -0.105
+    # o tambor dos cartuchos, atrás
+    v.circ((0.03 + recua, y), 0.052, COR["escuro"])
+    for k in range(5):
+        a = math.radians(k * 72 + (36 if aberto else 0))
+        v.circ((0.03 + recua + math.cos(a) * 0.03, y + math.sin(a) * 0.03), 0.011, LATAO)
+    # o cilindro
+    v.caixa(-0.17 + recua, y, 0.34, 0.085, COR["escuro"], 0.02)
+    v.caixa(-0.17 + recua, y + 0.02, 0.22, 0.03, COR["casco"], 0.008)
+    v.poli([(-0.1 + recua, y + 0.005), (-0.12 + recua, y + 0.005), (-0.09 + recua, y + 0.035),
+            (-0.07 + recua, y + 0.035)], COR["laranja"], contorno=False)
+    for x in (-0.33, -0.015):
+        v.caixa(x + recua, y, 0.022, 0.1, COR["laranja"], 0.006)
+    # a estaca
+    ponta = -0.88 if aberto else -0.39
+    v.barra((-0.33 + recua, y), (ponta + 0.06, y), 0.036, COR["aco"], 0.006)
+    v.poli([(ponta + 0.06, y - 0.024), (ponta, y), (ponta + 0.06, y + 0.024)], COR["aco2"])
+    if aberto:
+        # o tranco: o anel de choque na ponta, o vapor atrás e o cartucho vazio voando
+        for r in (0.05, 0.085, 0.12):
+            v.traco([(ponta - r * math.cos(math.radians(a)) * 0.6, y + r * math.sin(math.radians(a)))
+                     for a in range(-60, 61, 10)], "#d6e4f0", 2.0, opac=0.8 - r * 3)
+        for k, (dx, dy, r) in enumerate(((0.1, 0.02, 0.035), (0.15, 0.06, 0.045), (0.2, 0.0, 0.04),
+                                         (0.24, 0.07, 0.05))):
+            v.f.add(f'<circle cx="{v.p(dx, y + dy)[0]:.1f}" cy="{v.p(dx, y + dy)[1]:.1f}" r="{r * v.S:.1f}" '
+                    f'fill="#b8bec6" fill-opacity="{0.45 - k * 0.07:.2f}"/>')
+        v.caixa(0.13, 0.03, 0.045, 0.02, LATAO, 0.005, rot=35)
+        v.traco([(0.06, -0.06), (0.09, -0.01), (0.12, 0.02)], LATAO, 1.4, tracejado=True)
+        v.linha((0.02, -0.175), (0.1, -0.175), "#9aa0a8", 2)
+        v.poli([(0.1, -0.165), (0.12, -0.175), (0.1, -0.185)], "#9aa0a8", contorno=False)
+
+
+def estaca_cima(v, mao, rumo):
+    fim = (mao[0] + rumo[0] * 0.55, mao[1] + rumo[1] * 0.55)
+    v.barra(mao, fim, 0.035, COR["aco"], 0.006)
+    for r in (0.08, 0.15):
+        v.traco([(fim[0] + rumo[0] * r * 0.5 + rumo[1] * r * t, fim[1] + rumo[1] * r * 0.5 - rumo[0] * r * t)
+                 for t in (-1, -0.5, 0, 0.5, 1)], "#d6e4f0", 2.0, opac=0.7)
+
+
+# ---- caminho C: a serra de disco, guardada de lado no antebraço; um braço curto a leva para a frente da mão
+
+def serra(v, aberto):
+    c = (-0.6, -0.005) if aberto else (-0.16, 0.0)
+    r = 0.17
+    if aberto:
+        # o braço da serra, da dobradiça do pulso ao eixo do disco, com o motor
+        v.barra((-0.3, 0.0), c, 0.05, COR["escuro"], 0.012)
+        v.barra((-0.29, 0.02), (c[0] + 0.05, c[1] + 0.03), 0.014, COR["aco"], 0.004)
+    dentes = []
+    for i in range(48):
+        a = math.tau * i / 48
+        rr = r if i % 2 == 0 else r * 0.93
+        dentes.append((c[0] + math.cos(a) * rr, c[1] + math.sin(a) * rr))
+    v.poli(dentes, COR["metal"])
+    v.circ(c, r * 0.8, COR["aco2"], contorno=False)
+    for k in range(6):
+        a = math.tau * k / 6 + 0.3
+        v.circ((c[0] + math.cos(a) * r * 0.5, c[1] + math.sin(a) * r * 0.5), 0.022, COR["metal2"], contorno=False)
+    v.circ(c, 0.045, COR["escuro"])
+    v.circ(c, 0.02, COR["laranja"])
+    # a capa: em cima do disco, guardada; atrás dele (o lado da mão), aberta
+    a0, a1 = (20, 200) if not aberto else (-40, 110)
+    capa = [(c[0] + math.cos(math.radians(a)) * (r + 0.02), c[1] + math.sin(math.radians(a)) * (r + 0.02))
+            for a in range(a0, a1 + 1, 10)]
+    capa += [(c[0] + math.cos(math.radians(a)) * (r - 0.05), c[1] + math.sin(math.radians(a)) * (r - 0.05))
+             for a in range(a1, a0 - 1, -10)]
+    v.poli(capa, COR["casco"])
+    meio = math.radians((a0 + a1) / 2)
+    v.barra((c[0] + math.cos(meio - 0.25) * (r - 0.015), c[1] + math.sin(meio - 0.25) * (r - 0.015)),
+            (c[0] + math.cos(meio + 0.05) * (r - 0.015), c[1] + math.sin(meio + 0.05) * (r - 0.015)),
+            0.02, COR["laranja"], 0.005, contorno=False)
+    if aberto:
+        for k in range(3):
+            rr = r + 0.04 + k * 0.025
+            v.traco([(c[0] + math.cos(math.radians(a)) * rr, c[1] + math.sin(math.radians(a)) * rr)
+                     for a in range(150 + k * 10, 260 - k * 10, 8)], "#c7ccd3", 1.6, opac=0.7 - k * 0.15)
+        faiscas(v, (c[0] - r * 0.7, c[1] - r * 0.7), 200.0, 50.0, 12, 0.2, 7)
+
+
+def serra_cima(v, mao, rumo):
+    c = (mao[0] + rumo[0] * 0.3, mao[1] + rumo[1] * 0.3)
+    v.barra(mao, c, 0.05, COR["escuro"], 0.012)
+    elipse(v, c, 0.17, 0.035, COR["metal"], rot=math.degrees(math.atan2(rumo[1], rumo[0])) + 90)
+
+
+def folha_arma_perto():
+    f = Folha(1800, 1160)
+    f.texto(40, 50, "RECON-01: a arma de perto, três caminhos (doc §142)", 28, "#ffffff", "bold")
+    f.texto(40, 82, "Hoje: uma lâmina de luz azul de 0,8 m que sai do punho direito, a única peça de ficção num robô de "
+            "obra. O golpe continua no quadrado (X no teclado), só no chão; a arma de tiro do mesmo braço sai do antebraço.",
+            15, "#9a9ea8")
+    caminhos = [
+        ("A. Facão térmico dobrável", facao, facao_cima, (-80, 80), 1.4, 0.0, [
+            "Uma folha de aço de 0,6 m deitada em cima do antebraço, presa",
+            "por uma dobradiça com motor no pulso. No golpe ela vira 180° para",
+            "a frente do punho e o fio esquenta até ficar laranja vivo (as",
+            "faixas do robô); depois esfria e volta a deitar.",
+            "Mexe: a dobradiça, o fio que acende e apaga, as fagulhas.",
+            "Jogo: igual ao de hoje, golpe em arco de 160°, 1,4 m.",
+            "Melhoria: uma segunda folha encaixa e a lâmina fica mais longa."]),
+        ("B. Bate-estaca de pulso", bate_estaca, estaca_cima, (-12, 12), 2.0, 0.0, [
+            "Um pistão pesado embaixo do antebraço, com um tambor de",
+            "cartuchos atrás. No golpe o braço estica e a estaca de aço",
+            "dispara 0,5 m num tranco: o cilindro recua, sai vapor e o",
+            "cartucho vazio voa; o tambor gira para o próximo.",
+            "Mexe: a estaca, o recuo, o tambor, o vapor e o cartucho.",
+            "Jogo: muda. Estocada reta (cone de 25°, 2 m), mais dano num",
+            "alvo só e um empurrão. Melhoria: curso maior, dois tiros seguidos."]),
+        ("C. Serra de disco", serra, serra_cima, (-80, 80), 1.6, 0.0, [
+            "Um disco dentado de 0,34 m guardado de lado no antebraço, meio",
+            "coberto pela capa. No golpe um braço curto o leva para a frente",
+            "da mão, ele acelera (o zumbido) e varre em arco soltando um leque",
+            "de fagulhas; ainda gira um instante depois e volta para a capa.",
+            "Mexe: o braço da serra, o disco girando, a capa, as fagulhas.",
+            "Jogo: quase igual ao de hoje, arco de 160°, 1,6 m.",
+            "Melhoria: disco maior e mais rápido (mais dano)."]),
+    ]
+    for i, (titulo, desenho, de_cima, arco, alcance, _, linhas) in enumerate(caminhos):
+        x0 = 40 + i * 590
+        f.add(f'<rect x="{x0 - 14}" y="108" width="570" height="1030" rx="10" fill="#26292f" stroke="#33363d"/>')
+        f.texto(x0, 140, titulo, 22, "#ffffff", "bold")
+        S = 420
+        v = Vista(f, x0 + 420, 290, S)
+        f.texto(x0, 180, "guardada", 15, "#9a9ea8")
+        if desenho is bate_estaca:
+            desenho(v, False)
+            antebraco_recon(v)
+        elif desenho is serra:
+            antebraco_recon(v)
+            desenho(v, False)
+        else:
+            antebraco_recon(v)
+            desenho(v, False)
+        v = Vista(f, x0 + 420, 500, S)
+        f.texto(x0, 390, "no golpe", 15, "#9a9ea8")
+        if desenho is bate_estaca:
+            desenho(v, True)
+            antebraco_recon(v)
+        elif desenho is serra:
+            antebraco_recon(v, ang_mao=-70)
+            desenho(v, True)
+        else:
+            antebraco_recon(v)
+            desenho(v, True)
+        Vista(f, x0 + 30, 600, S).linha((0, 0), (0.25, 0), "#5d626c", 1.5)
+        f.texto(x0 + 30 + 0.25 * S + 8, 605, "25 cm", 13, "#7d828c")
+        # de cima: o alcance do golpe e os insetos em volta
+        v = Vista(f, x0 + 270, 880, 105)
+        f.texto(x0, 640, "de cima, no golpe", 15, "#9a9ea8")
+        de = (0.29, 0.0) if desenho is bate_estaca else (0.0, 0.0)
+        leque(v, alcance, arco[0], arco[1], COR["laranja"] if desenho is not bate_estaca else "#9cc8ff", 0.16, de)
+        v.traco([(de[0] + math.sin(math.radians(a)) * alcance, de[1] + math.cos(math.radians(a)) * alcance)
+                 for a in range(arco[0], arco[1] + 1, 4)], "#c9ccd3", 1.5, tracejado=True)
+        insetos = [(-0.8, 1.15, 160), (1.05, 0.9, 230), (-1.3, 0.35, 110), (-0.3, 2.25, 175)]
+        insetos.append((0.31, 1.95, 185) if desenho is bate_estaca else (0.2, 1.45, 190))
+        for x, y, a in insetos:
+            inseto_de_cima(v, (x, y), a, 0.45)
+        giro = 0.0 if desenho is bate_estaca else arco[1] * 0.45
+        recon_de_cima(v, giro, 0.55, de_cima)
+        if desenho is bate_estaca:
+            v.linha((0.31, 2.2), (0.31, 2.45), "#9cc8ff", 2.4)
+            v.poli([(0.27, 2.42), (0.31, 2.5), (0.35, 2.42)], "#9cc8ff", contorno=False)
+            rotulo(v, 0.75, 2.4, "empurra", 13, "#9cc8ff")
+        rotulo(v, 0.0, -0.55, ("alcance %.1f m" % alcance).replace(".", ","), 14, "#c9ccd3")
+        escala(v, -2.3, -0.5)
+        for k, t in enumerate(linhas):
+            f.texto(x0, 985 + k * 21, t, 15)
+    return f
+
+
 def salvar(folha, nome):
     os.makedirs(SAIDA, exist_ok=True)
     svg = os.path.join(SAIDA, nome + ".svg")
@@ -2946,7 +3273,8 @@ if __name__ == "__main__":
               "rodas": (folha_rodas, "rascunho2d_rodas"),
               "tres_rodas": (folha_tres_rodas, "rascunho2d_tres_rodas"),
               "seis_rodas": (folha_seis_rodas, "rascunho2d_seis_rodas"), "caca": (folha_caca, "rascunho2d_caca"),
-              "predio_maquinas": (folha_predio_maquinas, "rascunho2d_predio_maquinas")}
+              "predio_maquinas": (folha_predio_maquinas, "rascunho2d_predio_maquinas"),
+              "arma_perto": (folha_arma_perto, "rascunho2d_arma_perto")}
     for nome in sys.argv[1:] or list(FOLHAS):
         fazer, arquivo = FOLHAS[nome]
         salvar(fazer(), arquivo)
