@@ -104,18 +104,16 @@ func escrever(p: Vector2, t: String, tam: int, cor: Color, meio := false, direit
 
 # ---------------------------------------------------------------- a sonda
 
-## Pilotando (doc §50, §61), embaixo à esquerda: a vida da máquina, as armas e os botões dela.
-## A tela da máquina pilotada (doc §104, a G5): um quadro embaixo à esquerda com o nome e a vida e uma linha por
-## gatilho, cada uma com o botão, a arma e o estado dela na ponta (o calor, a recarga, as marquinhas da munição); no
-## cerco, o "ancorado" em destaque. Embaixo do quadro, os botões de andar e sair.
+## O quadro da sonda (doc §104, a G5): embaixo à esquerda, o nome e a vida e uma linha por gatilho, cada uma com o
+## botão, a arma e o estado dela na ponta (o calor, a recarga, as marquinhas da munição). Embaixo do quadro, os
+## botões que não são de arma (`ModoSonda.botoes`).
 func _andador() -> void:
 	var p: Pilotagem = (jogo as Jogo).pilotada()
 	if p == null:
 		return
 	var linhas := _linhas_maquina(p)
 	var w := 400.0
-	var faixa := 34.0 if p.tipo == "cerco" else 0.0
-	var h := 58.0 + 27.0 * linhas.size() + faixa
+	var h := 58.0 + 27.0 * linhas.size()
 	var r := Rect2(Vector2(16.0, size.y - 38.0 - h), Vector2(w, h))
 	draw_rect(r, Color(0.03, 0.04, 0.04, 0.66))
 	draw_rect(r, Color(1, 1, 1, 0.16), false, 1.0)
@@ -150,58 +148,27 @@ func _andador() -> void:
 		if String(ln.get("nota", "")) != "":
 			_texto(Vector2(xi, y), String(ln["nota"]), HudTeste.TEXTO_MIN, ln.get("cor_nota", Color(1, 1, 1, HudTeste.ALFA_MIN)), false, true)
 		y += 27.0
-	if p.tipo == "cerco":
-		_faixa_ancora(p, Rect2(Vector2(x, y - 14.0), Vector2(fim - x, 28.0)))
 	Botoes.desenhar(self, _fonte, Vector2(24.0, size.y - 14.0), botoes_andar(p), HudTeste.TEXTO_MIN, Color(1, 1, 1, 0.85), -1, 4)
 
 
-## As linhas do quadro de cada máquina: "b" o botão e a arma; na ponta "barra" (0 a 1) ou "marcas" ([tem, cabe]),
-## com a "cor"; e a "nota" antes delas.
+## As linhas do quadro: "b" o botão e a arma; na ponta "barra" (0 a 1) ou "marcas" ([tem, cabe]), com a "cor"; e a
+## "nota" antes delas.
 func _linhas_maquina(p: Pilotagem) -> Array[Dictionary]:
 	var r: Array[Dictionary] = []
 	var creme := Color(0.95, 0.85, 0.6)
-	match p.tipo:
-		"caca":
-			var v := p.veiculo
-			var cor_c := creme.lerp(LARANJA, smoothstep(0.3, 0.7, v.calor))
-			if v.fervendo:
-				cor_c = VERMELHO if fmod(_t, 0.5) < 0.3 else VERMELHO.darkened(0.4)
-			r.append({"b": "{atirar} canhão", "barra": v.calor, "cor": cor_c,
-				"nota": "fervendo: desça e esfrie" if v.fervendo else ("cruze para esfriar" if v.calor >= 0.7 else ""),
-				"cor_nota": Color(1, 0.6, 0.5) if v.fervendo else Color(1, 1, 1, HudTeste.ALFA_MIN)})
-			r.append({"b": "{granada} mísseis", "marcas": [_municao(p.foguetes, Num.CACA_MISSEIS, p.recarga, Num.CACA_RECARGA), Num.CACA_MISSEIS],
-				"nota": "recarregando" if p.recarga > 0.0 else ""})
-			r.append({"b": "altura", "nota": "%d m%s" % [roundi(v.altura_chao()), " · cruzeiro" if v.cruzeiro > 0.5 else ""]})
-			return r
-		"leve":
-			r.append({"b": "{atirar} arma leve", "nota": "gira 360°"})
-			var k := clampf(p.andador.potencia, 0.0, 1.0)
-			var corre := clampf(p.andador.vel.length() / p.andador.vel_potencia, 0.0, 1.0)
-			r.append({"b": "{correr} potência máxima", "barra": maxf(corre, k * 0.15), "cor": LARANJA if k > 0.5 else creme,
-				"nota": "no máximo" if k > 0.5 else ""})
-		_:
-			r.append(_linha_metralha(p))
-			if p.tipo == "cerco":
-				var pronto := p.canhao_espera <= 0.0
-				r.append({"b": "{mirar} canhão", "barra": 1.0 - clampf(p.canhao_espera / Num.CERCO_CANHAO_ESPERA, 0.0, 1.0),
-					"cor": creme if pronto else Color(1, 1, 1, 0.35), "nota": "pronto" if pronto else ""})
-				var ancorado := p.andador.ancorado()
-				r.append({"b": "{granada} morteiros", "marcas": [_municao(p.morteiros, Num.CERCO_MORTEIROS, p.recarga_morteiros, Num.CERCO_MORTEIRO_RECARGA), Num.CERCO_MORTEIROS],
-					"cor": LARANJA if ancorado else Color(0.75, 0.6, 0.4),
-					"nota": "recarregando" if p.recarga_morteiros > 0.0 else ("" if ancorado else "só ancorado"),
-					"cor_nota": Color(1, 1, 1, HudTeste.ALFA_MIN) if ancorado else Color(1, 0.85, 0.6)})
-			elif not p.sem_foguetes:
-				var nota_f := "recarregando" if p.recarga > 0.0 else ""
-				var cor_f := Color(1, 1, 1, HudTeste.ALFA_MIN)
-				if p.reserva_foguetes >= 0 and p.recarga <= 0.0:
-					# a sonda (relatório §157): a reserva que ainda enche as caixas
-					nota_f = "acabaram" if p.foguetes + p.reserva_foguetes == 0 else "reserva %d" % p.reserva_foguetes
-					if p.reserva_foguetes == 0:
-						cor_f = Color(1, 0.6, 0.5)
-				r.append({"b": "{granada} foguetes", "marcas": [_municao(p.foguetes, Num.ANDADOR_FOGUETES, p.recarga, Num.ANDADOR_RECARGA), Num.ANDADOR_FOGUETES],
-					"nota": nota_f, "cor_nota": cor_f})
-			if ModoSonda.ligada and p.jogo and p.jogo.sonda_no and p.jogo.sonda_no.armas:
-				r.append_array(p.jogo.sonda_no.armas.linhas())  # o canhão, o morteiro e o lança-chamas (relatório §155)
+	r.append(_linha_metralha(p))
+	if not p.sem_foguetes:
+		var nota_f := "recarregando" if p.recarga > 0.0 else ""
+		var cor_f := Color(1, 1, 1, HudTeste.ALFA_MIN)
+		if p.reserva_foguetes >= 0 and p.recarga <= 0.0:
+			# a reserva que ainda enche as caixas (relatório §157)
+			nota_f = "acabaram" if p.foguetes + p.reserva_foguetes == 0 else "reserva %d" % p.reserva_foguetes
+			if p.reserva_foguetes == 0:
+				cor_f = Color(1, 0.6, 0.5)
+		r.append({"b": "{granada} foguetes", "marcas": [_municao(p.foguetes, Num.ANDADOR_FOGUETES, p.recarga, Num.ANDADOR_RECARGA), Num.ANDADOR_FOGUETES],
+			"nota": nota_f, "cor_nota": cor_f})
+	if p.jogo and p.jogo.sonda_no and p.jogo.sonda_no.armas:
+		r.append_array(p.jogo.sonda_no.armas.linhas())  # o canhão, o morteiro e o lança-chamas (relatório §155)
 	# a pancada (doc §67): a barra enche até a próxima
 	var pronta := p.pancada_espera <= 0.0
 	r.append({"b": "{espada} pancada", "barra": 1.0 - clampf(p.pancada_espera / Num.MAQUINA_PANCADA_ESPERA, 0.0, 1.0),
@@ -209,7 +176,7 @@ func _linhas_maquina(p: Pilotagem) -> Array[Dictionary]:
 	return r
 
 
-## A metralhadora do andador e do cerco (doc §95): a barra do calor, do creme ao vermelho; fervendo, pisca.
+## A metralhadora (doc §95): a barra do calor, do creme ao vermelho; fervendo, pisca.
 func _linha_metralha(p: Pilotagem) -> Dictionary:
 	var cor := Color(0.95, 0.85, 0.6).lerp(LARANJA, smoothstep(0.45, 0.75, p.calor)).lerp(VERMELHO, smoothstep(0.82, 0.98, p.calor))
 	if p.fervendo:
@@ -217,7 +184,7 @@ func _linha_metralha(p: Pilotagem) -> Dictionary:
 	var nota := "fervendo: solte" if p.fervendo else ("quente" if p.calor > 0.7 else "")
 	var cor_nota := Color(1, 0.6, 0.5) if p.fervendo else Color(1, 1, 1, HudTeste.ALFA_MIN)
 	if p.balas_estoque >= 0 and not p.fervendo:
-		# a sonda conta as balas (relatório §157)
+		# as balas contadas (relatório §157)
 		var balas := "sem balas" if p.balas_estoque == 0 else "%d balas" % p.balas_estoque
 		nota = balas if nota == "" else "%s · %d" % [nota, p.balas_estoque]
 		if p.balas_estoque < SondaArmas.BALAS * 0.2:
@@ -232,34 +199,11 @@ static func _municao(tem: int, cabe: int, recarga: float, total: float) -> int:
 	return tem
 
 
-## A faixa do cerco: ancorado em laranja cheio; ancorando, piscando; solto, o botão de ancorar.
-func _faixa_ancora(p: Pilotagem, r: Rect2) -> void:
-	var ancorado := p.andador.ancorado()
-	var indo := not ancorado and p.andador.ancora > 0.5
-	if ancorado:
-		draw_rect(r, Color(LARANJA, 0.9))
-		_texto(r.get_center() + Vector2(0, 6.0), "ANCORADO · os morteiros saem", 17, Color(0.08, 0.05, 0.02), true)
-	elif indo:
-		draw_rect(r, Color(LARANJA, 0.45 if fmod(_t, 0.5) < 0.25 else 0.2))
-		_texto(r.get_center() + Vector2(0, 6.0), "ANCORANDO…", 17, Color(1, 1, 1, 0.95), true)
-	else:
-		draw_rect(r, Color(1, 1, 1, 0.3), false, 1.0)
-		var t := "solto: {pular} ancora"
-		Botoes.desenhar(self, _fonte, Vector2(r.get_center().x - Botoes.largura(t, _fonte, HudTeste.TEXTO_MIN) * 0.5, r.get_center().y + 6.0), t, HudTeste.TEXTO_MIN, Color(1, 0.85, 0.6), -1, 4)
-
-
-## Os botões que não são de arma, embaixo do quadro (doc §104): andar, voar e sair.
+## Os botões que não são de arma, embaixo do quadro (doc §104), os da `ModoSonda`.
 static func botoes_andar(p: Pilotagem) -> String:
-	if ModoSonda.ligada and p.jogo and p.jogo.sonda_no:
+	if p.jogo and p.jogo.sonda_no:
 		return p.jogo.sonda_no.botoes()
-	match p.tipo:
-		"caca":
-			if p.veiculo.pousado():
-				return "{pular} decola   {agir} sair"
-			return "{pular} sobe   {soltar} desce   {correr} cruzeiro   {agir} pousa e sai"
-		"cerco":
-			return "{pular} %s   {agir} sair" % ("desancorar" if p.andador.ancora > 0.5 else "ancorar")
-	return "{agir} sair"
+	return ""
 
 
 # ---------------------------------------------------------------- a bússola (doc §36)
@@ -306,10 +250,7 @@ func _bussola(partida: Partida) -> void:
 			draw_string(_fonte, Vector2(x - w * 0.5, y0 - 4.0), letra, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, (1.0 if letra == "N" else 0.8) * f))
 	var ym := y0 + 12.0  # a linha dos marcadores
 	# os lugares de pesquisa
-	# o sensor do teto do leve (doc §68): pilotando ele, todos os lugares e os ninhos ao dobro da distância
-	var pil: Pilotagem = j.pilotada()
-	var sensor := pil != null and pil.tipo == "leve" and pil.estado == Pilotagem.Estado.DENTRO
-	var todos := Montagem.bussola() or sensor
+	var todos := Montagem.bussola()
 	var lidos := partida.pesquisa.lugares
 	var perto := INF
 	var x_perto := 0.0
@@ -357,7 +298,7 @@ func _bussola(partida: Partida) -> void:
 	if ns:
 		for k in ns.vivos():
 			var p := ns.pos(k)
-			if Vector2(p.x - eu.x, p.z - eu.z).length() > NINHOS_PERTO * (Num.LEVE_SENSOR if sensor else 1.0):
+			if Vector2(p.x - eu.x, p.z - eu.z).length() > NINHOS_PERTO:
 				continue
 			var ativo := k == partida.ninho and (partida.fase == Partida.Fase.AVISO or partida.fase == Partida.Fase.HORDA)
 			var cor_n := Color(VERMELHO, 0.6 + 0.4 * sin(_t * TAU * 1.5)) if ativo else NINHO
@@ -367,18 +308,17 @@ func _bussola(partida: Partida) -> void:
 					_seta_da_ponta(cx, ym, signf(off), cor_n)
 				continue
 			_icone_ninho(Vector2(cx + off * escala, ym + 1.0), cor_n)
-	# as máquinas fora da vaga, e a sucata (doc §66)
+	# o corpo da sonda que virou sucata, enquanto o drone volta à base (doc §66)
 	for mq: Pilotagem in j.maquinas():
-		if mq.dentro() or (mq.na_vaga() and not mq.destruido):
+		if not mq.destruido:
 			continue
 		var pq := mq.andador.global_position
 		if Vector2(pq.x - eu.x, pq.z - eu.z).length() < 12.0:
 			continue
-		var cor_q := Color(LARANJA, 0.55 + 0.45 * sin(_t * TAU)) if mq.destruido else CASA
+		var cor_q := Color(LARANJA, 0.55 + 0.45 * sin(_t * TAU))
 		var off_q := _rumo_de(pq, eu, rumo)
 		if absf(off_q) > BUSSOLA_MEIA:
-			if mq.destruido:
-				_seta_da_ponta(cx, ym, signf(off_q), cor_q)
+			_seta_da_ponta(cx, ym, signf(off_q), cor_q)
 			continue
 		_icone_maquina(Vector2(cx + off_q * escala, ym), cor_q)
 	# as hordas

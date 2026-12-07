@@ -30,7 +30,6 @@ extends Node
 ##     outros só de noite (os da noite brilham e rendem `XP_NOITE` vezes mais); fechados, saem da bússola e do △. À
 ##     noite, as luzes da sonda acendem e bandos pequenos andam no escuro (`BandoNoite`).
 
-static var ligada := false
 ## O modo de teste (relatório §156): a chave do "tudo liberado" (`Jogo.TUDO_LIBERADO`) na sonda. A experiência nunca
 ## fica abaixo de `TESTE_XP`, que paga todas as melhorias e armas juntas (3.350).
 static var teste := false
@@ -331,7 +330,7 @@ func _dist(p: Vector3) -> float:
 ## Um corpo novo na vaga do andador, com o robô já dentro e as melhorias compradas. As peças pedidas que os drones
 ## não chegaram a instalar a base põe nele.
 func _novo_corpo() -> void:
-	corpo = jogo._criar_maquina("andador")
+	corpo = jogo._criar_maquina()
 	corpo.destruida.connect(_corpo_caiu.bind(corpo))
 	corpo.nome = "sonda"
 	armas.novo_corpo(corpo)

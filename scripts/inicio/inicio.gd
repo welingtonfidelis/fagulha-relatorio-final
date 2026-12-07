@@ -396,7 +396,6 @@ func _comecar_novo() -> void:
 
 func _descer(m: Mundo, continuar: bool) -> void:
 	Mundo.atual = m
-	ModoSonda.ligada = true
 	Salvo.continuar = continuar
 	_parada = false
 	var tw := create_tween()

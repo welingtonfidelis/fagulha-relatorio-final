@@ -46,12 +46,6 @@ var obras: Array[Predio] = []
 ## prédio ferido e solda, pagando o conserto aos poucos. Obra nova passa na frente; acabada, ele volta aos consertos.
 var consertando := false
 var conserto_alvo: Predio = null
-## As máquinas (o `Jogo` põe as compradas, doc §66 e §71): o drone também conserta a máquina ferida ou a sucata,
-## onde ela estiver, depois dos prédios. Na vaga dela, quem conserta é o guindaste do hangar (`Pilotagem._hangar`).
-var maquinas: Array[Pilotagem] = []
-var conserto_maquina: Pilotagem = null
-## A máquina comprada em obra na vaga (doc §71): o drone a monta depois das obras dos prédios e antes dos consertos.
-var maquina_obra: Pilotagem = null
 var conserto_gasto := 0  # o metal desta rodada de consertos
 var conserto_feito := 0.0  # testes: a vida devolvida pelo drone
 var _conserto_resto := 0.0
@@ -140,12 +134,6 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 		_astar.set_point_solid(c, true)
 	var vaga := vaga_andador().origin
 	fechar_chao(vaga.x - 2.4, vaga.z - 2.4, vaga.x + 2.4, vaga.z + 2.4)  # o andador de seis patas (doc §57)
-	vaga = vaga_cerco().origin
-	fechar_chao(vaga.x - 2.6, vaga.z - 2.6, vaga.x + 2.6, vaga.z + 2.6)  # o cerco, mais comprido (doc §61)
-	vaga = vaga_leve().origin
-	fechar_chao(vaga.x - 2.4, vaga.z - 2.4, vaga.x + 2.4, vaga.z + 2.4)  # o leve (doc §68)
-	vaga = vaga_caca().origin
-	fechar_chao(vaga.x - 3.6, vaga.z - 3.9, vaga.x + 3.6, vaga.z + 3.9)  # o caça, de duto a duto (doc §80, §82)
 	sim.definir_alvos(PackedVector3Array([modulo.centro()]))
 	for j in JAZIDAS + mundo.jazidas_longe:  # o anel de fora é sorteado pelo planeta (doc §72)
 		_jazida(Vector3(j[0], 0, j[1]), int(j[2]))
@@ -238,29 +226,10 @@ func porta_modulo() -> Vector3:
 	return p
 
 
-## A vaga do andador pesado (doc §50): a sudeste da porta do módulo, de frente para o leste. A porta dele é a
-## capota da frente (doc §59): o robô que vem do módulo contorna o andador até ela. O chão da vaga fica fechado para
-## as obras e os coletores (`montar`).
+## A vaga do andador, o corpo da sonda (doc §50): a sudeste da porta do módulo, de frente para o leste. O chão da
+## vaga fica fechado para as obras e os coletores (`montar`).
 func vaga_andador() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -PI * 0.5), _no_modulo(Vector3(7.5, 0, 8.5)))
-
-
-## A vaga do cerco (doc §61): do outro lado da porta do módulo, a sudoeste, de frente para o oeste, com a escotilha
-## (atrás) virada para a porta. O chão dela também fica fechado.
-func vaga_cerco() -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, PI * 0.5), _no_modulo(Vector3(-7.5, 0, 9.0)))
-
-
-## A vaga do leve (doc §68): ao norte do módulo, de frente para o norte (sai correndo para fora da base). A porta
-## dele é a viseira da frente: o robô que vem do módulo contorna o leve até ela. O chão dela também fica fechado.
-func vaga_leve() -> Transform3D:
-	return Transform3D(Basis(), _no_modulo(Vector3(0.0, 0, -9.5)))
-
-
-## A vaga do caça (doc §80): a nordeste do módulo, de frente para o norte, a rampa virada para o sul. É a maior
-## (6 m de duto a duto e 6,7 m com a arma, doc §82). O chão dela também fica fechado.
-func vaga_caca() -> Transform3D:
-	return Transform3D(Basis(), _no_modulo(Vector3(11.0, 0, -10.0)))
 
 
 ## Os depósitos dos coletores (doc §72): o módulo e os postos avançados prontos. Cada um tem a garagem a oeste e a
@@ -776,13 +745,10 @@ func volta_de(p: Predio) -> int:
 ## O metal do conserto da base inteira. Os prédios somam o valor exato e arredondam uma vez só (doc §96): o drone
 ## paga assim, e com muitos muros pouco mordidos (meio metal cada) a conta não sobe 1 por muro.
 func custo_conserto() -> int:
-	var t := custo_predios()
-	for m in maquinas_feridas():
-		t += m.custo_conserto()
-	return t
+	return custo_predios()
 
 
-## Só os prédios (as máquinas ficam com o drone e o hangar).
+## Só os prédios.
 func custo_predios() -> int:
 	var t := 0.0
 	for p in predios:
@@ -790,16 +756,7 @@ func custo_predios() -> int:
 	return ceili(t - 0.0001)
 
 
-## As máquinas que o drone conserta: feridas (ou sucata), vazias e fora da vaga (na vaga, o hangar cuida, doc §66).
-func maquinas_feridas() -> Array[Pilotagem]:
-	var l: Array[Pilotagem] = []
-	for m in maquinas:
-		if is_instance_valid(m) and m.ferida() and m.estado == Pilotagem.Estado.FORA and not m.na_vaga():
-			l.append(m)
-	return l
-
-
-## "módulo 62% · 3 prédios feridos · andador: sucata" (a pergunta depois da horda e a carta Consertar).
+## "módulo 62% · 3 prédios feridos".
 func resumo_estragos() -> String:
 	var partes: Array[String] = []
 	if is_instance_valid(modulo) and modulo.custo_conserto() > 0:
@@ -810,8 +767,6 @@ func resumo_estragos() -> String:
 			feridos += 1
 	if feridos > 0:
 		partes.append("%d prédio%s ferido%s" % [feridos, "" if feridos == 1 else "s", "" if feridos == 1 else "s"])
-	for m in maquinas_feridas():
-		partes.append(m.estado_texto())
 	return " · ".join(partes)
 
 
@@ -856,26 +811,6 @@ func parar_conserto() -> void:
 		return
 	_feixe.visible = false
 	_fim_dos_consertos("o drone parou o conserto", "%d de metal gastos; faltam %d" % [conserto_gasto, custo_conserto()])
-
-
-## A próxima máquina a consertar (depois dos prédios, doc §66): a que já estava, ou a mais perto do drone.
-func _proxima_maquina() -> Pilotagem:
-	var l := maquinas_feridas()
-	if conserto_maquina in l:
-		return conserto_maquina
-	var melhor: Pilotagem = null
-	var md := INF
-	for m in l:
-		var d := _drone.global_position.distance_squared_to(m.andador.global_position)
-		if d < md:
-			md = d
-			melhor = m
-	return melhor
-
-
-## Onde o drone para para soldar uma máquina: por cima do casco.
-func _sobre_a_maquina(m: Pilotagem) -> Vector3:
-	return m.andador.casco.global_position + Vector3(0, 3.0, 0)
 
 
 ## O próximo prédio a consertar: o módulo primeiro; depois o ferido mais perto do drone.
@@ -1228,28 +1163,19 @@ func _obras(delta: float) -> void:
 	var no_pad := Vector2(_drone.global_position.x - pad.x, _drone.global_position.z - pad.z).length() < 0.3
 	var alvo := pad if no_pad else acima
 	var obra: Predio = obras[0] if not obras.is_empty() else null
-	if is_instance_valid(maquina_obra) and maquina_obra.pronta():
-		maquina_obra = null
-	var monta_maquina := obra == null and is_instance_valid(maquina_obra)
 	if obra:
 		alvo = obra.centro() + Vector3(0, Num.DRONE_ALTURA, 0)
-		if consertando and (is_instance_valid(conserto_alvo) or is_instance_valid(conserto_maquina)) and not _obra_interrompeu:
+		if consertando and is_instance_valid(conserto_alvo) and not _obra_interrompeu:
 			_obra_interrompeu = true
 			noticia.emit("o drone foi construir", "depois volta aos consertos")
 		conserto_alvo = null
-		conserto_maquina = null
-	elif monta_maquina:
-		alvo = _sobre_a_obra(maquina_obra)
-		conserto_alvo = null
-		conserto_maquina = null
 	elif consertando:
 		conserto_alvo = _proximo_conserto()
-		conserto_maquina = _proxima_maquina() if conserto_alvo == null else null
-		if conserto_alvo == null and conserto_maquina == null:
+		if conserto_alvo == null:
 			_fim_dos_consertos("o drone consertou tudo", "%d de metal" % conserto_gasto)
 		else:
 			_obra_interrompeu = false
-			alvo = _sobre_o_conserto(conserto_alvo) if conserto_alvo else _sobre_a_maquina(conserto_maquina)
+			alvo = _sobre_o_conserto(conserto_alvo)
 	var para_o_pad := alvo == pad or alvo == acima
 	# saindo do pad para trabalhar: sobe reto antes, para não atravessar o módulo
 	if not para_o_pad and no_pad and _drone.global_position.y < acima.y - 0.2:
@@ -1270,18 +1196,10 @@ func _obras(delta: float) -> void:
 	if not pousado and not (alvo == pad and falta.length() < 0.6):
 		_drone.position.y += sin(Time.get_ticks_msec() * 0.003) * 0.004
 	var montando := obra != null and falta.length() < 1.0
-	var soldando := obra == null and not monta_maquina and consertando and (conserto_alvo != null or conserto_maquina != null) and falta.length() < 1.0
-	var montando_maquina := monta_maquina and falta.length() < 1.0
-	for m in maquinas:
-		m.construindo = montando_maquina and m == maquina_obra
-	_feixe.visible = montando or soldando or montando_maquina
-	if montando_maquina:
-		_construir_maquina(maquina_obra, delta)
+	var soldando := obra == null and consertando and conserto_alvo != null and falta.length() < 1.0
+	_feixe.visible = montando or soldando
 	if soldando:
-		if conserto_alvo:
-			_soldar(conserto_alvo, delta)
-		else:
-			_soldar_maquina(conserto_maquina, delta)
+		_soldar(conserto_alvo, delta)
 	if montando:
 		obra.avancar(delta)
 		var topo := obra.centro() + Vector3(0, 0.5, 0)
@@ -1325,60 +1243,9 @@ func _soldar(p: Predio, delta: float) -> void:
 		Som.toque3d(self, "solda", topo, -14.0, 6.0, 50.0)
 
 
-## O drone monta a máquina comprada (doc §71): de lado da vaga, um pouco acima do topo dela, soldando a beira da
-## obra (a altura que já apareceu), com o guindaste do hangar ajudando por cima.
-func _sobre_a_obra(m: Pilotagem) -> Vector3:
-	var a := m.andador
-	return a.global_position + a.global_basis.x * 2.2 + Vector3(0, a.topo + 2.2, 0)
-
-
-func _construir_maquina(m: Pilotagem, delta: float) -> void:
-	var pronta := m.avancar_obra(delta)
-	var a := m.andador
-	var beira := a.global_position + Vector3(0, m.altura_obra(), 0)
-	var ponto := beira + a.global_basis.x * 0.4
-	_feixe.global_transform = Transform3D(Basis(), (_drone.global_position + ponto) * 0.5)
-	(_feixe.mesh as CylinderMesh).height = _drone.global_position.distance_to(ponto)
-	_faisca_t -= delta
-	if _faisca_t <= 0.0:
-		_faisca_t = 0.22
-		EfeitosTiro.impacto(self, beira + Vector3(randf_range(-0.9, 0.9), 0.0, randf_range(-0.9, 0.9)), 0.6)
-		Som.toque3d(self, "solda", beira, -13.0, 6.0, 50.0)
-	if pronta:
-		maquina_obra = null
-		m.construindo = false
-		Som.toque3d(self, "obra_pronta", a.global_position, -10.0, 10.0, 80.0)
-		noticia.emit("o %s está pronto" % m.nome, "na vaga, ao lado do módulo: chegue perto e entre")
-
-
-## O drone em cima de uma máquina ferida (ou da sucata, mais devagar e mais cara, doc §66).
-func _soldar_maquina(m: Pilotagem, delta: float) -> void:
-	var q := minf(Num.DRONE_CONSERTA * (Num.SUCATA_SOLDA if m.destruido else 1.0) * delta, m.vida_max - m.vida)
-	_conserto_resto += q * m.preco_vida()
-	var paga := floori(_conserto_resto)
-	if paga > 0:
-		if not partida.gastar(paga):
-			_fim_dos_consertos("o drone parou de consertar", "sem metal: faltam %d" % custo_conserto())
-			return
-		_conserto_resto -= paga
-		conserto_gasto += paga
-	m.consertar(q)
-	conserto_feito += q
-	var topo := m.andador.casco.global_position + Vector3(0, 0.7, 0)
-	var meio_feixe := (_drone.global_position + topo) * 0.5
-	_feixe.global_transform = Transform3D(Basis(), meio_feixe)
-	(_feixe.mesh as CylinderMesh).height = _drone.global_position.distance_to(topo)
-	_faisca_t -= delta
-	if _faisca_t <= 0.0:
-		_faisca_t = 0.25
-		EfeitosTiro.impacto(self, topo + Vector3(randf_range(-0.8, 0.8), randf_range(-0.4, 0.2), randf_range(-0.8, 0.8)), 0.6)
-		Som.toque3d(self, "solda", topo, -14.0, 6.0, 50.0)
-
-
 func _fim_dos_consertos(titulo: String, sub: String) -> void:
 	consertando = false
 	conserto_alvo = null
-	conserto_maquina = null
 	_conserto_resto = 0.0
 	_obra_interrompeu = false
 	noticia.emit(titulo, sub)

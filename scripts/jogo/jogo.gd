@@ -17,12 +17,7 @@ var hud_jogo: HudJogo
 var planeta: Planeta
 var ninhos: Ninhos
 var escaner: Escaner
-## As máquinas (doc §71): null até serem criadas (`_criar_maquina`); a sonda é o andador.
-var pilotagem: Pilotagem  # o andador pesado, estacionado ao lado do módulo e pilotável (doc §50)
-var cerco: Pilotagem  # o tanque de cerco, na vaga do outro lado do módulo (doc §61)
-var leve: Pilotagem  # o leve aracnídeo, na vaga ao norte do módulo (doc §69)
-var caca: Pilotagem  # o caça C1, na vaga a nordeste (doc §80)
-var hangar: Hangar  # os guindastes do módulo sobre as duas vagas (doc §66)
+var pilotagem: Pilotagem  # o corpo da sonda: o andador (`_criar_maquina`), null até a `ModoSonda` pedir um
 var paisagem: Paisagem
 var pausa: Pausa
 var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
@@ -77,7 +72,6 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var fotografar := "--foto-sonda" in args
 	_espera_ok = not fotografar
-	ModoSonda.ligada = true
 	var pede_teste := "--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO)
 	ModoSonda.teste = _espera_ok and pede_teste
 	_montagem_t = Time.get_ticks_usec()
@@ -131,11 +125,6 @@ func _ready() -> void:
 	hud_jogo = HudJogo.new()
 	hud_jogo.jogo = self
 	tela.add_child(hud_jogo)
-	hangar = Hangar.new()
-	hangar.name = "Hangar"
-	add_child(hangar)
-	hangar.montar(self)
-	_marcar("hangar")
 	sons_jogo = SonsJogo.new()
 	sons_jogo.name = "SonsJogo"
 	add_child(sons_jogo)
@@ -361,51 +350,25 @@ func tentar_de_novo() -> void:
 	get_tree().reload_current_scene()
 
 
-## A máquina do `tipo` ("leve", "andador", "cerco" ou "caca"), ou null se ainda não foi comprada.
-func maquina(t: String) -> Pilotagem:
-	match t:
-		"leve":
-			return leve
-		"cerco":
-			return cerco
-		"andador":
-			return pilotagem
-		"caca":
-			return caca
-	return null
-
-
-func _criar_maquina(t: String, obra := 1.0) -> Pilotagem:
+## Um corpo novo para a sonda (`ModoSonda`): o andador na vaga ao lado do módulo. O de antes (a sucata) fica onde caiu.
+func _criar_maquina() -> Pilotagem:
 	var m := Pilotagem.new()
-	m.name = {"andador": "Pilotagem", "cerco": "PilotagemCerco", "leve": "PilotagemLeve", "caca": "PilotagemCaca"}[t]
+	m.name = "Pilotagem"
 	add_child(m)
-	m.montar(self, t)
-	m.obra = obra
-	m._mostrar_obra()
-	match t:
-		"leve":
-			leve = m
-		"cerco":
-			cerco = m
-		"caca":
-			caca = m
-		_:
-			pilotagem = m
-	base.maquinas = maquinas()
+	m.montar(self)
+	pilotagem = m
 	return m
 
 
-## As máquinas pilotáveis, na ordem de compra (doc §68): o leve, o andador (o médio) e o cerco; depois os veículos
-## (doc §80): o caça.
+## O corpo da sonda, numa lista (vazia antes do primeiro).
 func maquinas() -> Array[Pilotagem]:
 	var l: Array[Pilotagem] = []
-	for m in [leve, pilotagem, cerco, caca]:
-		if m != null:
-			l.append(m)
+	if pilotagem != null:
+		l.append(pilotagem)
 	return l
 
 
-## A máquina com o robô dentro (entrando, pilotando ou saindo), ou null.
+## O corpo com o robô dentro, ou null (a sucata, ou antes do primeiro).
 func pilotada() -> Pilotagem:
 	for m in maquinas():
 		if m.dentro():
@@ -413,26 +376,9 @@ func pilotada() -> Pilotagem:
 	return null
 
 
-## A máquina mais perto em que o robô pode entrar agora, ou null (a tela convida).
-func maquina_perto() -> Pilotagem:
-	var melhor: Pilotagem = null
-	for m in maquinas():
-		if m.pode_entrar() and (melhor == null or m.distancia_robo() < melhor.distancia_robo()):
-			melhor = m
-	return melhor
-
-
-## O robô está numa máquina (entrando, pilotando ou saindo)?
+## O robô está num corpo?
 func pilotando() -> bool:
 	return pilotada() != null
-
-
-## △ / E com as máquinas: sai da pilotada, ou entra na mais perto. Devolve se fez alguma coisa.
-func _agir_maquina() -> bool:
-	var m := pilotada()
-	if m == null:
-		m = maquina_perto()
-	return m != null and m.agir()
 
 
 ## Pela pausa: de volta ao menu na órbita.

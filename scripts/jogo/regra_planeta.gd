@@ -30,7 +30,6 @@ var _ciclo_visto := -1
 var _env: Environment
 var _nevoa0 := 0.0
 var _ceu0 := 0.0
-var _sol0 := 1.0
 var _conta := 0.0
 
 
@@ -97,8 +96,6 @@ func _ready() -> void:
 	if _env:
 		_nevoa0 = _env.fog_density
 		_ceu0 = _env.fog_sky_affect
-	if jogo.sol:
-		_sol0 = jogo.sol.light_energy
 
 
 func _exit_tree() -> void:
@@ -142,13 +139,11 @@ func _process(delta: float) -> void:
 		sara_fator = 1.0 if r != "gelo" else (1.0 if _perto_de_ligado() else Num.GELO_SARA)
 
 
-## A névoa, o céu, o sol e a areia pela força da tempestade agora.
+## A névoa, o céu e a areia pela força da tempestade agora (o sol é do `DiaNoite`, pelo `fator_sol`).
 func aplicar() -> void:
 	if _env:
 		_env.fog_density = _nevoa0 * lerpf(1.0, Num.TEMPESTADE_NEVOA, tempestade)
 		_env.fog_sky_affect = lerpf(_ceu0, 0.85, tempestade)
-	if jogo.sol and is_instance_valid(jogo.sol) and not ModoSonda.ligada:  # (na sonda, o `DiaNoite` cuida do sol)
-		jogo.sol.light_energy = _sol0 * fator_sol()
 	if jogo.paisagem and is_instance_valid(jogo.paisagem):
 		jogo.paisagem.tempestade(tempestade)
 

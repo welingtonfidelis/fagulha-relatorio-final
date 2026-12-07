@@ -366,10 +366,9 @@ const FORJA_MUNICAO := {
 const FORJA_TEMPO := 3.0
 const PERTO_PREDIO := 4.5  # quão perto da borda do prédio o robô usa (triângulo / E)
 
-# ---- o andador pesado pilotável (doc §50). Escolhas para o usuário confirmar jogando.
+# ---- o andador, o corpo da sonda (doc §50; relatório §149).
 const ANDADOR_VIDA := 800.0  # o robô tem 120; o corredor morde 6
 const ANDADOR_RAIO := 1.9  # o raio dele como presa do enxame (o casco de seis patas vai a 1,6 m do meio)
-const ANDADOR_PERTO := 3.2  # a essa distância do meio dele o robô pode entrar
 const ANDADOR_ALCANCE := 70.0  # m: a metralhadora dupla
 const ANDADOR_DANO := 2.0  # por bala (o corredor tem 8: quatro balas)
 const ANDADOR_CADENCIA := 14.0  # balas por segundo, somando os dois canos
@@ -387,92 +386,22 @@ const ANDADOR_REPOE := 0.5  # s por foguete, enchendo aos poucos (as 12 em 6 s, 
 const ANDADOR_PISAO_RAIO := 1.1
 const ANDADOR_PISAO_DANO := 40.0  # o couraçado tem 40
 const ANDADOR_TORRE_GIRO := 1.8  # rad/s: a torre segue a mira (era 2,4; mais devagar na E1, doc §95: o robô é o herói)
-## O calor da metralhadora do andador e do cerco (doc §95, a E1; o pedido da §53.4, "com um limite de temperatura
-## maior"): a rajada do robô ferve em uns 3 s de gatilho; esta, em 8. Fervendo, ela para até esfriar até
-## METRALHA_VOLTA (uns 2,4 s). A arma leve do leve não esquenta: é fraca e de um cano só.
+## O calor da metralhadora do andador (doc §95, a E1; o pedido da §53.4, "com um limite de temperatura maior"): a
+## rajada do robô ferve em uns 3 s de gatilho; esta, em 8. Fervendo, ela para até esfriar até METRALHA_VOLTA (uns
+## 2,4 s).
 const METRALHA_CALOR := 8.0  # s de fogo seguido, de fria a fervendo
 const METRALHA_ESFRIA := 3.0  # s de fervendo a fria, sem atirar
 const METRALHA_VOLTA := 0.2  # fervendo, volta a atirar abaixo disto
 const METRALHA_PAUSA := 0.3  # s depois do último tiro até começar a esfriar
-## O cerco (doc §57, §61): mais vida e mais lento para mirar. O canhão atira devagar e forte, de longe, em qualquer
-## hora; os morteiros sobem em arco e só ancorado.
-const CERCO_VIDA := 1200.0
-const CERCO_RAIO := 2.1  # como presa do enxame (o casco vai a 1,85 m do meio)
-const CERCO_PERTO := 3.6
-const CERCO_TORRE_GIRO := 1.4  # rad/s
+## O canhão e o morteiro das armas da sonda (relatório §155): os números do cerco de antes (doc §61).
 const CERCO_CANHAO_ALCANCE := 160.0  # m
 const CERCO_CANHAO_DANO := 60.0  # o couraçado tem 40
 const CERCO_CANHAO_AREA := 4.5
-const CERCO_CANHAO_ESPERA := 2.2  # s entre um tiro e o próximo
 const CERCO_CANHAO_VEL := 140.0  # m/s, a granada
-const CERCO_MORTEIROS := 6  # um em cada tubo
 const CERCO_MORTEIRO_DANO := 35.0
 const CERCO_MORTEIRO_AREA := 7.5
-const CERCO_MORTEIRO_MIN := 18.0  # m: mais perto que isto, cai em 18 m
-const CERCO_MORTEIRO_MAX := 140.0
-const CERCO_MORTEIRO_ESPALHA := 4.0  # m em volta da mira
-const CERCO_MORTEIRO_ESPERA := 0.25  # s entre um tubo e o próximo
-const CERCO_MORTEIRO_RECARGA := 8.0  # s para os seis tubos encherem de novo, depois de esvaziar
-const CERCO_MORTEIRO_REPOE_APOS := 3.0  # s sem atirar para os tubos pela metade começarem a encher
-const CERCO_MORTEIRO_REPOE := 1.3  # s por morteiro, enchendo aos poucos
-const CERCO_CADENCIA := 7.0  # balas por segundo da metralhadora do cerco (doc §67): uma só, a metade do andador
 
-# ---- o leve aracnídeo (doc §69; a ordem de compra no §68): o primeiro mecha que o jogador compra (§67.1). Rápido e
-# frágil, seis patas de aranha, a arma leve na torre do teto (360°, doc §70) e o sensor na cabeça; o motor no máximo e as luzes da potência
-# são do `Andador` (`vel_potencia`). Escolhas para o usuário confirmar jogando.
-const LEVE_VIDA := 350.0  # menos da metade do andador (800); o robô tem 120
-const LEVE_RAIO := 1.3  # como presa do enxame (o casco vai a 1 m do meio)
-const LEVE_PERTO := 2.9  # a essa distância do meio dele o robô pode entrar
-const LEVE_TORRE_GIRO := 4.5  # rad/s: a arma do teto segue a mira depressa, os 360° (doc §70)
-const LEVE_CADENCIA := 9.0  # balas por segundo da arma leve: um cano, quase sem esperar
-const LEVE_GIRA := 0.06  # s até a primeira bala
-const LEVE_PISAO_RAIO := 0.6
-const LEVE_PISAO_DANO := 12.0  # as garras pequenas: o corredor (8) morre, o couraçado (40) não
-const LEVE_SENSOR := 2.0  # pilotando o leve, a bússola vê os ninhos ao dobro e todos os lugares de pesquisa
-
-# ---- as máquinas compradas (doc §71, a Etapa 4.1): a partida começa sem nenhuma. A pesquisa abre o projeto de cada
-# uma, e a carta Máquina da visão do drone a paga: o drone (com o guindaste) a constrói na vaga. Uma de cada.
-const MAQUINAS_ORDEM := ["leve", "andador", "cerco"]  # a fila de compra dos mechas (doc §68.4)
-## Os veículos (doc §80): na linha deles, fora da fila (o caça com o marco 3; o buggy saiu na §82).
-const VEICULOS := ["caca"]
-const MAQUINAS := ["leve", "andador", "cerco", "caca"]  # todas, com uma vaga cada
-const MAQUINA_CUSTO := {"leve": {"metal": 150, "bio": 20}, "andador": {"metal": 300, "bio": 40}, "cerco": {"metal": 450, "bio": 60},
-	"caca": {"metal": 600, "bio": 80}}
-const MAQUINA_OBRA := 60.0  # s do drone soldando na vaga
-
-# ---- o caça C1 · Gavião (doc §79, §80): paira e cruza, com os rotores basculando. Pairando ele esquenta; fervendo,
-# desce até perto do chão e não sobe enquanto não esfriar. No ar, só quem voa morde. Escolhas para o usuário
-# confirmar jogando.
-const CACA_VIDA := 520.0
-const CACA_RAIO := 2.6  # como presa do enxame
-const CACA_PERTO := 3.8  # da rampa (atrás) o robô entra; a essa distância do meio a tela convida
-const CACA_VEL := 9.0  # m/s pairando, para qualquer lado
-const CACA_CRUZEIRO := 26.0  # m/s para a frente, com os rotores deitados (Shift, ou o analógico até o fim)
-const CACA_ACELERA := 7.0  # m/s²
-const CACA_SOBE := 5.0  # m/s subindo ou descendo
-const CACA_DECOLA := 7.0  # m acima do chão: a altura em que ele fica depois de decolar
-const CACA_ALTO_MAX := 35.0
-const CACA_FERVE_ALTO := 2.5  # fervendo, ele desce até aqui
-const CACA_GIRO := 1.8  # rad/s: o nariz vira para onde a câmera olha
-const CACA_AQUECE := 45.0  # s pairando até ferver
-const CACA_ESFRIA := 15.0  # s cruzando até esfriar de todo (pousado, a metade)
-const CACA_NO_AR := 2.0  # m: acima disso, o enxame do chão não morde
-const CACA_TORRE_GIRO := 3.2  # rad/s: o berço do canhão embaixo do nariz
-const CACA_CADENCIA := 6.0  # tiros por segundo da arma do queixo
-const CACA_CANHAO_DANO := 5.0  # cada granadinha; estoura em volta (o zumbidor tem 2,5)
-const CACA_CANHAO_AREA := 2.7
-const CACA_ALCANCE := 110.0
-const CACA_MISSEIS := 8  # quatro em cada casulo; o dano e o estouro são os dos foguetes do andador
-const CACA_MISSIL_ESPERA := 0.35  # s entre um míssil e o próximo
-const CACA_RECARGA := 8.0  # s para os dois casulos encherem, vazios (sem atirar, enchem um por vez)
-
-# ---- o hangar, a sucata e o conserto das máquinas (doc §66). Escolhas para o usuário confirmar jogando.
-const HANGAR_RAIO := 2.0  # m da vaga: a máquina parada ali está no hangar (o guindaste conserta e a munição enche)
-const HANGAR_CONSERTA := 80.0  # vida por segundo que o guindaste devolve (o andador inteiro em 10 s)
-const SUCATA_CONSERTO := 5.0  # a sucata custa 5 vezes o conserto por ponto de vida (o andador 80 de metal, o cerco 120)
-const SUCATA_SOLDA := 0.25  # e solda a um quarto do ritmo (pelo drone, o andador leva 20 s e o cerco 30 s)
-
-# ---- a pancada das máquinas (□ / X, doc §67): o casco sobe e bate as patas no chão, em roda
+# ---- a pancada do andador (□ / X, doc §67): o casco sobe e bate as patas no chão, em roda
 const MAQUINA_PANCADA_ESPERA := 8.0  # s entre uma e outra
 const MAQUINA_PANCADA_DANO := 12.0  # o corredor tem 8: os pequenos morrem; os grandes voam para fora, tontos
 const MAQUINA_PANCADA_FOLGA := 1.3  # m além dos pés que a onda ainda pega
