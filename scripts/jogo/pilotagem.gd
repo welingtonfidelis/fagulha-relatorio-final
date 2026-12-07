@@ -11,8 +11,7 @@ extends Node3D
 ##   os pés esmagam os insetos embaixo deles (o sinal `pisou`).
 ## O enxame morde o andador (ele entra nas presas, com o raio dele) e a vida é dele. Sem vida, ele vira sucata onde
 ## caiu (agachado, queimado, soltando fumaça e faísca) e avisa a `ModoSonda` (`destruida`), que passa a câmera ao
-## drone. As granadas do canhão e
-## os morteiros das armas da sonda voam e estouram por aqui (`lancar_obus`).
+## drone. As granadas do canhão e os morteiros das armas da sonda voam e estouram por aqui (`lancar_obus`).
 
 ## Sem vida, a máquina vira sucata e avisa a `ModoSonda` aqui.
 signal destruida

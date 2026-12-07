@@ -12,9 +12,11 @@ extends Node3D
 const ALTO := 4.34
 const OMBRO := 0.509
 const LONGE := 8.071
-## No começo da partida a câmera sai de perto e sobe até a vista da sonda (em meio segundo, `SOBE`).
+## No começo da partida a câmera sai de perto e sobe até a vista da sonda (em meio segundo, `SOBE`). Ela nasce a
+## `LONGE_NASCE` m do pivô e corre para a distância da subida.
 const ALTO_COMECO := 1.867
 const LONGE_COMECO := 3.127
+const LONGE_NASCE := 4.3
 const SOBE := 7.0  # 1/s
 const ACOMPANHA := 3.0  # 1/s: a distância chega na de agora
 ## Andando, a câmera fica para trás a velocidade sobre `ATRASO` (m), alisado no mesmo ritmo (1/s). O foco que pula
@@ -50,7 +52,7 @@ var _corte := true  # antes do primeiro passo da física não há de onde suaviz
 var _pivo := Vector3.ZERO
 var _pivo_ant := Vector3.ZERO
 var _atraso := Vector3.ZERO  # quanto a câmera fica para trás, pela velocidade do foco
-var _dist := LONGE_COMECO
+var _dist := LONGE_NASCE
 var _subida := 0.0  # 0 a 1: a subida do começo
 var _t := 0.0
 
