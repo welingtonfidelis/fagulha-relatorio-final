@@ -5,7 +5,7 @@ extends Node
 ## verdade (`Armadura`, o modelo do vale com as peças das melhorias), num chão plano perto do módulo:
 ## - de corpo inteiro: de frente, em 3/4, de lado, de costas e em 3/4 de costas;
 ## - o rosto de perto, mirando com a pistola, no ar com o jato, andando e sentado;
-## - com todas as peças de melhoria (radiador, bocais, asas, antena, farol, sensores, mira...), de frente e de costas;
+## - com as armas (os lançadores e a arma dupla), de frente e de costas;
 ## - a escala: ao lado de um robô da tropa e de um corredor;
 ## - e na tela do jogo, pela câmera de sempre, com o HUD.
 
@@ -84,11 +84,12 @@ func fotografar(jogo: Jogo) -> void:
 	Armadura.pode_sentar = false
 	await _segundos(1.0)
 	await _por_robo()
-	# com todas as peças das melhorias
-	j.armadura.visual.vestir_melhorias(["radiador", "bocais", "asas", "barbatanas", "amortecedores", "antena", "farol", "celulas", "scanner", "mira"])
+	# com as armas: os dois lançadores da mochila e a arma dupla, uma em cada punho (o RECON-01 só veste as armas,
+	# doc §137)
+	j.armadura.visual.vestir_melhorias(["lanca_misseis", "lanca_granadas", "arma_duplo"])
 	await _segundos(0.6)
-	await _vista("melhorias_frente", 0.6, 3.6, a * 0.65, meio)
-	await _vista("melhorias_costas", PI - 0.6, 3.6, a * 0.75, meio)
+	await _vista("armas_frente", 0.6, 3.6, a * 0.65, meio)
+	await _vista("armas_costas", PI - 0.6, 3.6, a * 0.75, meio)
 	j.armadura.visual.vestir_melhorias()
 	await _segundos(0.3)
 	# a escala: um robô da tropa (o atirador) e um corredor ao lado

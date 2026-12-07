@@ -116,9 +116,15 @@ func preparar() -> void:
 			j[nome + lado] = modelo.find_child(nome + lado, true, false)
 		for i in 3:
 			j["aleta%s%d" % [lado, i]] = modelo.find_child("aleta%s%d" % [lado, i], true, false)
+	if recon:
+		# a perna de lobo do RECON-01 (doc §137): o jarrete entre o joelho e o tornozelo
+		for lado in ["E", "D"]:
+			j["jarrete" + lado] = modelo.find_child("jarrete" + lado, true, false)
 	for k in j:
 		if j[k] == null:
 			push_warning("junta não achada: " + k)
+	if recon:
+		_medir_pernas_lobo()
 	# o robô novo tem a junta da luva, que torce em torno do antebraço: as peças do antebraço vão presas nela
 	for lado in ["E", "D"]:
 		var luva := modelo.find_child("luva" + lado, true, false)
@@ -167,6 +173,10 @@ func vestir_melhorias(extra: Array = []) -> void:
 	# sem outra arma, é a pistola que sai do punho direito
 	if not lista.any(func(n): return String(n).begins_with("arma_")):
 		lista.append("arma_pistola")
+	# o RECON-01 só veste as armas (as do punho e os lançadores): as peças das melhorias eram do robô do Fagulha
+	# (radiador, asas, barbatanas, antena...), e o corpo dele já tem os detalhes dele (doc §137)
+	if recon:
+		lista = lista.filter(func(n): return String(n).begins_with("arma_") or String(n).begins_with("lanca_"))
 	pecas = MelhoriasVisual.vestir(self, lista)
 	if pecas.has("asas"):
 		MelhoriasVisual.por_asas(pecas["asas"], 0.0)
@@ -531,6 +541,61 @@ func _erguer(p: float) -> float:
 	_lados("ombro", q[7], q[8])
 	_lados("cotovelo", q[9], 0.0)
 	return float(q[10]) + _levanta
+
+
+## As pernas de lobo do RECON-01 (doc §137), como nas vistas de lado do rascunho dele: a coxa desce para a frente até
+## o joelho, a haste escura volta até o jarrete, alto atrás, e a placa branca desce para a frente até o tornozelo.
+## As poses do jogo são de perna humana (quadril, joelho e tornozelo); aqui elas viram pose de lobo:
+## - a perna humana de mentira tem o comprimento da de lobo parada (quadril ao tornozelo), metade coxa e metade canela;
+## - o tornozelo vai para onde ela o poria, com a placa de baixo sempre paralela à coxa (o jarrete dobra o contrário do
+##   joelho, como num pantógrafo), o que deixa só o quadril e o joelho para achar (uma IK de dois braços);
+## - e o pé fica com a inclinação que teria.
+## Tudo no plano de lado da perna (y, z), em torno do x das juntas. Parado (as poses em zero), a perna fica como no
+## modelo.
+var _lobo := {}  # lado -> {a, s: os dois braços (Vector2 em y, z), meio: o comprimento de cada metade de mentira}
+
+
+func _medir_pernas_lobo() -> void:
+	_lobo.clear()
+	for lado in ["E", "D"]:
+		var k = j.get("joelho" + lado)
+		var h = j.get("jarrete" + lado)
+		var t = j.get("tornozelo" + lado)
+		if k == null or h == null or t == null:
+			_lobo.clear()
+			return
+		# as juntas não giram no descanso: a posição de cada uma é o osso até ela, no espaço do quadril
+		var coxa := Vector2((k as Node3D).position.y, (k as Node3D).position.z)
+		var haste := Vector2((h as Node3D).position.y, (h as Node3D).position.z)
+		var placa := Vector2((t as Node3D).position.y, (t as Node3D).position.z)
+		_lobo[lado] = {"a": coxa + placa, "s": haste, "meio": (coxa + haste + placa).length() * 0.5,
+			"rumo": (coxa + haste + placa).angle()}
+
+
+func _pernas_de_lobo() -> void:
+	for lado in ["E", "D"]:
+		var p: Dictionary = _lobo[lado]
+		var qh: Vector3 = _alvos.get("quadril" + lado, Vector3.ZERO)
+		var jh: Vector3 = _alvos.get("joelho" + lado, Vector3.ZERO)
+		var th: Vector3 = _alvos.get("tornozelo" + lado, Vector3.ZERO)
+		# o tornozelo da perna humana de mentira (o giro em x soma ao ângulo no plano y, z)
+		var meio: float = p["meio"]
+		var rumo: float = p["rumo"]
+		var alvo := Vector2.from_angle(rumo + qh.x) * meio + Vector2.from_angle(rumo + qh.x + jh.x) * meio
+		var va: Vector2 = p["a"]
+		var vs: Vector2 = p["s"]
+		# o joelho: o quanto a haste gira para a perna ter o comprimento pedido
+		var cos_d := clampf((alvo.length_squared() - va.length_squared() - vs.length_squared()) / (2.0 * va.length() * vs.length()), -1.0, 1.0)
+		var d0 := wrapf(vs.angle() - va.angle(), -PI, PI)
+		var joelho := signf(d0) * acos(cos_d) - d0
+		# o quadril: o quanto a perna inteira gira para o tornozelo chegar lá
+		var perna := va + vs.rotated(joelho)
+		var quadril := wrapf(alvo.angle() - perna.angle(), -PI, PI)
+		_alvos["quadril" + lado] = Vector3(quadril, qh.y, qh.z)
+		_alvos["joelho" + lado] = Vector3(joelho, jh.y, jh.z)
+		_alvos["jarrete" + lado] = Vector3(-joelho, 0.0, 0.0)
+		# o pé: a placa de baixo gira com o quadril (a soma do joelho e do jarrete é zero)
+		_alvos["tornozelo" + lado] = Vector3(qh.x + jh.x + th.x - quadril, th.y, th.z)
 
 
 ## Pulso macio de 0 a 1, com o pico em x = 0 e período de uma volta; `fino` maior = pulso mais estreito.
@@ -910,6 +975,8 @@ func atualizar(delta: float, a) -> void:
 	for k in sobrepor:
 		var g: Vector3 = sobrepor[k]
 		_alvos[k] = Vector3(deg_to_rad(g.x), deg_to_rad(g.y), deg_to_rad(g.z))
+	if not _lobo.is_empty():
+		_pernas_de_lobo()
 	# juntas vão até o alvo
 	# andando as juntas seguem de perto (senão a suavização come a passada); nas outras poses, mais macio
 	var t := 1.0 - exp(-maxf(lerpf(12.0, 34.0, _passada), espera.vel_juntas if espera else 0.0) * delta)

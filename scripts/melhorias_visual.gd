@@ -93,19 +93,13 @@ static func _ancora(v: ArmaduraVisual, junta: String, extra_recon := Vector3.ZER
 
 ## As peças foram postas no robo_v2 (com o `_desloca`). No RECON-01 (doc §136) cada uma vai junto com a parte dela:
 ## do lugar da junta no robo_v2 para o da junta no RECON, crescendo `k` (as partes dele são maiores) e andando mais
-## `e` (no espaço do robô: x para a direita dele, y para cima, z para trás), para encostar na superfície dele.
+## `e` (no espaço do robô: x para a direita dele, y para cima, z para trás), para encostar na superfície dele. Desde a
+## §137 o RECON só veste as armas: as do punho vão pelo `espaco_armas` e os lançadores ficam no tronco.
 const JUNTAS_V2 := {  # as juntas do robo_v2 paradas, no espaço do modelo (lado esquerdo; o direito espelha x)
-	"raiz": Vector3(0, 0.42, 0), "tronco": Vector3(0, 0.46, 0), "cabeca": Vector3(0, 0.70, 0),
-	"costas": Vector3(0, 0.58, -0.11), "ombro": Vector3(0.2, 0.63, 0), "cotovelo": Vector3(0.25, 0.51, 0),
-	"luva": Vector3(0.262, 0.50, 0.005), "punho": Vector3(0.265, 0.345, 0.01), "quadril": Vector3(0.085, 0.40, 0),
-	"joelho": Vector3(0.095, 0.25, 0), "tornozelo": Vector3(0.10, 0.07, 0), "pod": Vector3(0.08, 0.60, -0.15),
-	"aleta": Vector3(0.10, 0.62, -0.15),
+	"tronco": Vector3(0, 0.46, 0),
 }
 const RECON_PECAS := {  # junta -> [k, e]
-	"raiz": [1.2, Vector3.ZERO], "tronco": [1.1, Vector3.ZERO], "cabeca": [1.0, Vector3(-0.06, -0.14, 0.0)],
-	"costas": [1.5, Vector3(0, 0, 0.04)], "ombro": [1.4, Vector3.ZERO], "cotovelo": [1.0, Vector3.ZERO],
-	"luva": [1.0, Vector3.ZERO], "punho": [1.0, Vector3.ZERO], "quadril": [1.6, Vector3.ZERO],
-	"joelho": [1.0, Vector3.ZERO], "tornozelo": [1.15, Vector3.ZERO],
+	"tronco": [1.1, Vector3.ZERO],
 }
 
 
@@ -520,15 +514,14 @@ static func _espaco_luva(v: ArmaduraVisual, lado: String) -> Node3D:
 	return null
 
 
-## O mastro da antena na cabeça vestida (a malha `antena` à vista), ou null. No RECON-01 o mastro é o da mochila.
+## O mastro da antena na cabeça vestida (a malha `antena` à vista), ou null.
 static func _mastro(v: ArmaduraVisual) -> MeshInstance3D:
-	for junta in ["cabeca", "costas"]:
-		var no = v.j.get(junta)
-		if not (no is Node3D):
-			continue
-		for n in (no as Node3D).find_children("antena*", "MeshInstance3D", true, false):
-			if (n as MeshInstance3D).visible and (n as MeshInstance3D).mesh != null:
-				return n as MeshInstance3D
+	var cab = v.j.get("cabeca")
+	if not (cab is Node3D):
+		return null
+	for n in (cab as Node3D).find_children("antena*", "MeshInstance3D", true, false):
+		if (n as MeshInstance3D).visible and (n as MeshInstance3D).mesh != null:
+			return n as MeshInstance3D
 	return null
 
 
@@ -751,7 +744,7 @@ static func _minimo(v: ArmaduraVisual, nome: String) -> Array:
 			# na mesma direção (para cima e um pouco para a frente): o que sai deles passa longe da cabeça
 			var s := -1.0 if nome == "lanca_misseis" else 1.0
 			# no RECON-01 eles ficam colados nos lados da mochila grande (no ombro, ficavam soltos no ar)
-			var raiz := _ancora(v, "tronco", Vector3(-0.09 * s, -0.1, 0.09))
+			var raiz := _ancora(v, "tronco", Vector3(-0.07 * s, -0.1, 0.09))
 			_caixa(raiz, Vector3(0.03, 0.04, 0.03), Vector3(s * 0.085, 0.64, 0.088), _mat(ESCURO))
 			_caixa(raiz, Vector3(0.13, 0.022, 0.022), Vector3(s * 0.145, 0.652, 0.088), _mat(ACO))
 			_cil(raiz, 0.016, 0.016, 0.05, Vector3(s * 0.205, 0.665, 0.088), _mat(VERDE))

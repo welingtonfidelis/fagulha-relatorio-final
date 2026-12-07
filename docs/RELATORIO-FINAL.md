@@ -157,6 +157,7 @@ pede resposta está na §24.
 134. As espécies pelo estudo de perto, a folha da tropa pelo rascunho dele e as fotos de todas as telas
 135. As fotos do robô de hoje e a tropa de quatro patas (o U2) no jogo
 136. O RECON-01: o robô do jogador pelo rascunho dele
+137. O RECON-01 com as pernas de lobo, só as armas e o corpo mais leve
 
 ---
 
@@ -8550,4 +8551,80 @@ passa (o chama queimou 7 vezes). Não tem a ver com o robô, que fica a 16 m, do
 - **A H3 do robô** (as mortes animadas: o tranco, os joelhos cedendo, as faíscas e os olhos apagando) esperava o
   rascunho. Agora pode seguir.
 - **A build no PC** fica para amanhã, com o resto.
+
+## 137. O RECON-01 com as pernas de lobo, só as armas e o corpo mais leve (2026-12-06)
+
+O que ele disse das fotos da §136:
+- "a dobra dos joelhos e pernas esta diferente do modelo que enviei, acho que as pernas é estilo pernas de lobos";
+- "remove as aletas, dissipador, asas e outros detelhaes do modelo do fagulha mantendo apenas as armas";
+- "o corpo no geral parece pesado demais";
+- "roda os testes apenas quando tivermos fechado os pedidos e eu achar que esta bom sem pedir mudancas, rodar todos
+  os testes demora".
+
+### 137.1 As pernas de lobo
+
+Nas vistas de lado do rascunho, a perna tem três partes: a coxa desce para a frente até o joelho (a junta escura com
+a joelheira laranja na frente), uma haste escura volta para trás até o jarrete, alto atrás, e a placa branca longa
+desce para a frente até o tornozelo, embaixo do quadril.
+
+**O modelo** (`tools/robo_recon.py`) ganhou a junta `jarreteE/D` entre o joelho e o tornozelo:
+- **O quadril** fica a 0,615 m, o joelho a 0,392 m e 0,108 m à frente, e o tornozelo a 0,085 m, embaixo do quadril.
+- **O jarrete** fica a 0,279 m e 0,094 m atrás. A placa dele até o tornozelo é paralela à coxa.
+- **A coxa** é a placa branca do quadril ao joelho, mais estreita embaixo, com a faixa laranja na da esquerda, os
+  riscos e o pistão atrás. O quadril tem o disco escuro do lado de fora. A joelheira laranja segue a coxa (a da
+  direita com a faixa azul).
+- **A haste** do joelho ao jarrete tem duas barras escuras e o pistão no meio.
+- **A placa do jarrete** tem os riscos na frente, o amortecedor atrás e o bloco escuro do tornozelo embaixo.
+
+**No jogo**, as poses continuam as de perna humana: a passada, o pulo, o pouso, sentado e na cabine das máquinas. O
+`ArmaduraVisual._pernas_de_lobo` as converte a cada quadro:
+- imagina uma perna humana do comprimento da de lobo parada, metade coxa e metade canela;
+- põe o tornozelo onde ela o poria;
+- dobra o jarrete o contrário do joelho, como um pantógrafo, para a placa de baixo ficar sempre paralela à coxa;
+- com isso sobram só o quadril e o joelho para achar, uma IK de dois braços no plano de lado da perna;
+- o pé fica com a inclinação que teria na perna humana.
+
+Parado, a perna fica como no modelo. Andando, a perna da frente avança dobrando o joelho e a de trás dobra no jarrete,
+como a de um bicho. O `TropaVisual` (o robô sentado nas máquinas) passa pelo mesmo caminho.
+
+### 137.2 Só as armas
+
+O RECON-01 só veste as armas: as do punho (a pistola, a rajada, o canhão, a precisão e a dupla) e os dois lançadores
+nos lados da mochila. As outras peças das melhorias eram do robô do Fagulha e saíram: o radiador, os bocais, as asas,
+as barbatanas, os amortecedores, a antena, o farol, as células, o sensor, a mira, as ombreiras da vida e o disco do
+escudo. As melhorias continuam valendo no jogo; só não aparecem no corpo.
+
+O filtro fica no `ArmaduraVisual.vestir_melhorias`, por onde todas passam. O remapeamento das peças do robo_v2 para o
+corpo novo (`MelhoriasVisual._para_recon`) ficou só com o tronco, onde ficam os lançadores, que se afastaram 2 cm para
+fora com a mochila mais estreita. As fotos `--foto-robo` com as melhorias viraram fotos com as armas
+(`11_armas_frente`, `12_armas_costas`).
+
+### 137.3 O corpo mais leve
+
+Cada malha encolhe em volta da própria junta (`AFINAR` em `tools/robo_recon.py`), em largura e fundura:
+
+| Parte | Encolhe para |
+|---|---|
+| Mochila | 86% |
+| Ombreiras e braço de cima | 86% de largura, 90% no resto |
+| Cotovelo | 88% de largura, 92% no resto |
+| Antebraço | 86% |
+| Peito | 94% |
+| Bacia | 90 a 92% |
+| Pés | 90% |
+
+A cintura escura em gomos passou de 22 para 19 cm. A cabeça e as mãos ficaram como estavam, e as pernas já são mais
+finas com a haste escura à mostra. São 34 juntas e 34 malhas, com 26.132 triângulos.
+
+### 137.4 As fotos e os testes
+
+`--foto-robo` (14 fotos), `--foto-pilotado` e a folha de comparação
+(`docs/rascunhos/robo_recon01_comparacao.jpg`) refeitas com a perna nova. A bateria de testes fica para quando ele
+fechar os pedidos.
+
+### 137.5 Falta
+
+- **A opinião dele** sobre a perna, as armas e o corpo, e se precisa mudar mais alguma coisa.
+- **O voo** (§136.5) continua esperando a decisão dele.
+- **A bateria de testes**, quando ele aprovar, e depois **a build no PC**.
 

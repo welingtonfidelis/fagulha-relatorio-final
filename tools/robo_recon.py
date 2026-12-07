@@ -11,12 +11,12 @@
 # Mesmas juntas do robô de antes (`assets/vale/robo_v2.glb`), com os mesmos nomes e a mesma árvore, para o
 # `ArmaduraVisual` animar igual (andar, mirar, a luva que torce, os dedos que fecham, as armas do punho e as peças
 # das melhorias):
-#   raiz > quadrilE/D > joelhoE/D > tornozeloE/D
+#   raiz > quadrilE/D > joelhoE/D > jarreteE/D > tornozeloE/D (o jarrete é da perna de lobo, doc §137)
 #   raiz > tronco > cabeca, costas (> podE/D, aletaE/D > aletaE0..2), ombroE/D > cotoveloE/D > luvaE/D >
 #          punhoE/D > dedosE/D; luvaE/D > bocaE/D
 # Cada junta é um nó vazio; a malha dela é a filha `casco_<junta>`, com a origem na junta. As malhas com nome que o
-# jogo procura: chama_pe e brasa_pe (o jato dos pés), chama_estab e brasa_estab (os das costas), antena (o mastro
-# da mochila, onde a melhoria da antena encaixa).
+# jogo procura: chama_pe e brasa_pe (o jato dos pés), chama_estab e brasa_estab (os das costas). A antena é o
+# mastro da mochila.
 #
 # Coordenadas do modelo do jogo (y para cima, a FRENTE EM +Z, como o robo_v2; o jogo vira o modelo), com o lado
 # esquerdo dele (E) em +X. Em metros; a cabeça acaba em 1,20 m (o robô de antes tinha 1,22 com a antena).
@@ -71,14 +71,24 @@ def junta(nome, pos, mae=None):
     JUNTAS[nome] = (V(*pos), mae)
 
 
+QUADRIL = V(0.13, 0.615, 0.0)  # as juntas da perna esquerda
+JOELHO = V(0.142, 0.392, 0.108)
+TORNOZELO = V(0.142, 0.085, 0.0)
+# o jarrete: a placa de baixo, paralela à coxa (do quadril ao joelho), com 0,215 m
+JARRETE = TORNOZELO + V(0, JOELHO.y - QUADRIL.y, JOELHO.z - QUADRIL.z).normalized() * -0.215
+JARRETE.x = 0.142
+
 junta("raiz", (0, 0.64, 0))
 junta("tronco", (0, 0.715, 0), "raiz")
 junta("cabeca", (0, 1.03, 0.0), "tronco")
 junta("costas", (0, 0.92, -0.15), "tronco")
 for s, l in LADOS:
+    # a perna de lobo (doc §137): o joelho à frente, o jarrete alto atrás e o tornozelo embaixo do quadril; a placa
+    # do jarrete ao tornozelo é paralela à coxa (o jogo dobra as duas juntas juntas, como um pantógrafo)
     junta("quadril" + l, (s * 0.13, 0.615, 0.0), "raiz")
-    junta("joelho" + l, (s * 0.142, 0.335, 0.01), "quadril" + l)
-    junta("tornozelo" + l, (s * 0.142, 0.085, -0.005), "joelho" + l)
+    junta("joelho" + l, (s * JOELHO.x, JOELHO.y, JOELHO.z), "quadril" + l)
+    junta("jarrete" + l, (s * JARRETE.x, JARRETE.y, JARRETE.z), "joelho" + l)
+    junta("tornozelo" + l, (s * TORNOZELO.x, TORNOZELO.y, TORNOZELO.z), "jarrete" + l)
     junta("ombro" + l, (s * 0.225, 0.935, -0.015), "tronco")
     junta("cotovelo" + l, (s * 0.245, 0.74, -0.015), "ombro" + l)
     junta("luva" + l, (s * 0.27, 0.715, -0.015), "cotovelo" + l)
@@ -247,65 +257,102 @@ def bacia():
 
 
 # ---------------------------------------------------------------- as pernas
+def face(a, b, h0, h1, u, lado=1.0):
+    """O plano da face de uma viga de `a` (em cima) a `b` (embaixo), de altura `h0` a `h1` no eixo que não é `u`:
+    `lado` 1 a face da frente (para onde a viga olha com u para a direita), -1 a de trás. v sobe pela viga."""
+    a, b, u = Vector(a), Vector(b), Vector(u)
+    n = u.cross((a - b).normalized())
+    pa, pb = a + n * (h0 * 0.5 * lado), b + n * (h1 * 0.5 * lado)
+    return Plano((pa + pb) * 0.5, u * lado, pa - pb)
+
+
 def pernas():
     for s, l in LADOS:
-        # coxa: o bloco branco grande, a faixa laranja na da esquerda, os riscos atrás e o pistão de trás
+        # a junta redonda do quadril, do lado de fora (o disco escuro grande do rascunho)
         q = malha("quadril" + l)
-        caixa(q, X(s, 0.135, 0.524, 0.006), (0.126, 0.248, 0.135), CLARA, k=0.025)
-        cilindro(q, X(s, 0.07, 0.645, 0.0), X(s, 0.07, 0.56, 0.0), 0.028, ESCURA, 14)
-        for y in (0.625, 0.6, 0.575):
-            cilindro(q, X(s, 0.07, y, 0.0), X(s, 0.07, y - 0.006, 0.0), 0.033, ESCURA, 14)
-        pf = Plano(X(s, 0.135, 0.524, 0.0735), (1, 0, 0), (0, 1, 0))
+        cilindro(q, X(s, 0.06, 0.615, 0.0), X(s, 0.2, 0.615, 0.0), 0.05, ESCURA, 22)
+        cilindro(q, X(s, 0.2, 0.615, 0.0), X(s, 0.208, 0.615, 0.0), 0.034, CINZA, 18)
+        cilindro(q, X(s, 0.2, 0.615, 0.0), X(s, 0.212, 0.615, 0.0), 0.012, ESCURA, 10)
+        # a coxa: a placa branca grande, do quadril até o joelho, mais estreita embaixo; a faixa laranja na da
+        # esquerda, os riscos atrás e o pistão de trás
+        cima = X(s, 0.142, 0.66, -0.024)
+        baixo = X(s, JOELHO.x, JOELHO.y + 0.03, JOELHO.z - 0.015)
+        viga(q, cima, baixo, (0.104, 0.118), (0.086, 0.096), CLARA, (1, 0, 0), k=0.02)
+        pf = face(cima, baixo, 0.118, 0.096, (1, 0, 0))
         if s > 0:
-            faixa(q, pf, (-0.032, -0.105), (0.05, -0.02), 0.03, LARANJA)
-            faixa(q, pf, (-0.006, -0.112), (0.05, -0.054), 0.009, LARANJA)
-        pt = Plano(X(s, 0.135, 0.524, -0.0615), (-1, 0, 0), (0, 1, 0))
-        linhas(q, pt, -0.035, 0.035, 0.085, 3, 0.012)
-        cilindro(q, X(s, 0.135, 0.465, -0.078), X(s, 0.135, 0.36, -0.078), 0.02, ESCURA, 14)
-        cilindro(q, X(s, 0.135, 0.47, -0.078), X(s, 0.135, 0.455, -0.078), 0.026, CINZA, 14)
-        caixa(q, X(s, 0.135, 0.475, -0.07), (0.05, 0.02, 0.03), ESCURA, k=0.005)
-        for x in (0.077, 0.197):
-            caixa(q, X(s, x, 0.37, 0.008), (0.018, 0.075, 0.06), ESCURA, k=0.006)
-
-        # joelho: a junta escura, a joelheira laranja (a da direita com a faixa azul), a canela e a panturrilha
-        j = malha("joelho" + l)
-        cilindro(j, X(s, 0.085, 0.335, 0.01), X(s, 0.2, 0.335, 0.01), 0.045, ESCURA, 22)
-        for x0, x1 in ((0.2, 0.209), (0.076, 0.085)):
-            cilindro(j, X(s, x0, 0.335, 0.01), X(s, x1, 0.335, 0.01), 0.03, CINZA, 18)
-            cilindro(j, X(s, x0, 0.335, 0.01), X(s, x1 + (0.003 if x0 > 0.1 else -0.003), 0.335, 0.01), 0.012,
-                     ESCURA, 10)
-        caixa(j, X(s, 0.142, 0.335, 0.062), (0.1, 0.112, 0.022), ESCURA, k=0.006, giro=(R(-6), 0, 0))
-        caixa(j, X(s, 0.142, 0.336, 0.077), (0.088, 0.098, 0.02), LARANJA, k=0.009, giro=(R(-6), 0, 0))
-        pj = Plano(X(s, 0.142, 0.337, 0.087), (1, 0, 0), (0, math.cos(R(6)), -math.sin(R(6))))
+            faixa(q, pf, (-0.03, -0.085), (0.04, -0.005), 0.028, LARANJA)
+            faixa(q, pf, (-0.004, -0.095), (0.04, -0.045), 0.009, LARANJA)
+        pt = face(cima, baixo, 0.118, 0.096, (1, 0, 0), -1)
+        linhas(q, pt, -0.03, 0.03, 0.06, 3, 0.012)
+        sobe = (cima - baixo).normalized()
+        frente = Vector((1, 0, 0)).cross(sobe)
+        p0 = cima - sobe * 0.06 - frente * 0.066
+        cilindro(q, p0, p0 - sobe * 0.1, 0.017, ESCURA, 14)
+        cilindro(q, p0 + sobe * 0.004, p0 - sobe * 0.012, 0.022, CINZA, 14)
+        cilindro(q, p0 - sobe * 0.1, p0 - sobe * 0.15, 0.007, ACO, 10)
+        # a joelheira laranja na frente do joelho, deitada com a coxa (a da direita com a faixa azul)
+        giro = math.atan2(sobe.z, sobe.y)  # o y da caixa vai para o `sobe`
+        jp = X(s, JOELHO.x, JOELHO.y, JOELHO.z) - sobe * 0.028
+        caixa(q, jp + frente * 0.044, (0.098, 0.11, 0.022), ESCURA, k=0.006, giro=(giro, 0, 0))
+        caixa(q, jp + frente * 0.06, (0.086, 0.096, 0.02), LARANJA, k=0.009, giro=(giro, 0, 0))
+        pj = Plano(jp + frente * 0.07, (1, 0, 0), sobe)
         if s < 0:
-            faixa(j, pj, (-0.036, -0.038), (0.036, 0.03), 0.026, AZUL)
-            faixa(j, pj, (-0.036, -0.004), (0.01, 0.04), 0.012, AZUL)
-        caixa(j, X(s, 0.142, 0.2, 0.024), (0.11, 0.17, 0.088), CLARA, k=0.02)
-        pc = Plano(X(s, 0.142, 0.2, 0.068), (1, 0, 0), (0, 1, 0))
-        placa(j, pc, retangulo(-0.035, 0.0, 0.035, 0.028), ESCURA, 0.003)
-        linhas(j, pc, -0.028, 0.028, 0.022, 3, 0.008, CINZA, 0.0025, 0.0035, 0.003)
-        caixa(j, X(s, 0.142, 0.262, -0.052), (0.092, 0.11, 0.04), CLARA, k=0.012)
-        # os amortecedores de trás: a haste que entra no pistão da coxa e o pistão de baixo, até o calcanhar
-        cilindro(j, X(s, 0.135, 0.41, -0.078), X(s, 0.135, 0.3, -0.078), 0.0085, ACO, 10)
-        caixa(j, X(s, 0.135, 0.3, -0.07), (0.04, 0.018, 0.03), ESCURA, k=0.004)
-        cilindro(j, X(s, 0.142, 0.198, -0.064), X(s, 0.142, 0.105, -0.064), 0.019, ESCURA, 14)
-        cilindro(j, X(s, 0.142, 0.198, -0.064), X(s, 0.142, 0.185, -0.064), 0.024, CINZA, 14)
-        cilindro(j, X(s, 0.142, 0.105, -0.064), X(s, 0.142, 0.045, -0.064), 0.008, ACO, 10)
-        for dx in (-0.032, 0.032):
-            cilindro(j, X(s, 0.142 + dx, 0.2, -0.05), X(s, 0.142 + dx, 0.11, -0.05), 0.007, ESCURA, 8)
-        caixa(j, X(s, 0.142, 0.115, -0.005), (0.118, 0.04, 0.085), ESCURA, k=0.008)
+            faixa(q, pj, (-0.034, -0.036), (0.034, 0.028), 0.024, AZUL)
+            faixa(q, pj, (-0.034, -0.004), (0.008, 0.038), 0.011, AZUL)
+
+        # joelho: a junta escura e a haste que volta até o jarrete (duas barras e o pistão no meio)
+        kj = X(s, JOELHO.x, JOELHO.y, JOELHO.z)
+        hj = X(s, JARRETE.x, JARRETE.y, JARRETE.z)
+        j = malha("joelho" + l)
+        cilindro(j, X(s, 0.088, kj.y, kj.z), X(s, 0.196, kj.y, kj.z), 0.043, ESCURA, 22)
+        for x0, x1 in ((0.196, 0.205), (0.079, 0.088)):
+            cilindro(j, X(s, x0, kj.y, kj.z), X(s, x1, kj.y, kj.z), 0.029, CINZA, 18)
+            cilindro(j, X(s, x0, kj.y, kj.z), X(s, x1 + (0.003 if x0 > 0.1 else -0.003), kj.y, kj.z), 0.012,
+                     ESCURA, 10)
+        for dx in (-0.034, 0.034):
+            viga(j, kj + Vector((dx, 0, 0)), hj + Vector((dx, 0, 0)), (0.016, 0.046), (0.016, 0.04), ESCURA,
+                 (1, 0, 0), k=0.005)
+        vai = (hj - kj).normalized()
+        embaixo = Vector((0, vai.z, -vai.y))  # de lado à haste, para baixo
+        if embaixo.y > 0:
+            embaixo = -embaixo
+        p0 = kj + vai * 0.04 + embaixo * 0.012
+        cilindro(j, p0, p0 + vai * 0.1, 0.017, CINZA, 14)
+        cilindro(j, p0 + vai * 0.1, hj - vai * 0.03 + embaixo * 0.012, 0.008, ACO, 10)
+
+        # o jarrete: a junta redonda e a placa branca longa até o tornozelo (a "canela" do rascunho), com os
+        # riscos na frente, o amortecedor atrás e o bloco escuro do tornozelo embaixo
+        h = malha("jarrete" + l)
+        cilindro(h, X(s, 0.092, hj.y, hj.z), X(s, 0.192, hj.y, hj.z), 0.038, ESCURA, 20)
+        for x0, x1 in ((0.192, 0.199), (0.085, 0.092)):
+            cilindro(h, X(s, x0, hj.y, hj.z), X(s, x1, hj.y, hj.z), 0.026, CINZA, 16)
+        tz = X(s, TORNOZELO.x, TORNOZELO.y, TORNOZELO.z)
+        sobe2 = (hj - tz).normalized()
+        frente2 = Vector((1, 0, 0)).cross(sobe2)
+        c0 = hj + sobe2 * 0.03 + frente2 * 0.012
+        c1 = tz + sobe2 * 0.052 + frente2 * 0.014
+        viga(h, c0, c1, (0.094, 0.068), (0.084, 0.058), CLARA, (1, 0, 0), k=0.016)
+        pc = face(c0, c1, 0.068, 0.058, (1, 0, 0))
+        placa(h, pc, retangulo(-0.03, 0.0, 0.03, 0.026), ESCURA, 0.003)
+        linhas(h, pc, -0.024, 0.024, 0.06, 3, 0.009, CINZA, 0.0025, 0.0035, 0.003)
+        a0 = hj - frente2 * 0.03 - sobe2 * 0.03
+        cilindro(h, a0, a0 - sobe2 * 0.09, 0.015, ESCURA, 14)
+        cilindro(h, a0, a0 - sobe2 * 0.012, 0.02, CINZA, 14)
+        cilindro(h, a0 - sobe2 * 0.09, tz - frente2 * 0.03 + sobe2 * 0.02, 0.007, ACO, 10)
+        caixa(h, tz + sobe2 * 0.036 + frente2 * 0.008, (0.106, 0.032, 0.07), ESCURA, k=0.007,
+              giro=(math.atan2(sobe2.z, sobe2.y), 0, 0))
 
         # tornozelo e pé: a junta, a sola, o calcanhar, os dois dedos e o bocal do jato embaixo
         t = malha("tornozelo" + l)
-        cilindro(t, X(s, 0.09, 0.085, -0.005), X(s, 0.195, 0.085, -0.005), 0.034, ESCURA, 20)
-        for x0, x1 in ((0.195, 0.202), (0.083, 0.09)):
-            cilindro(t, X(s, x0, 0.085, -0.005), X(s, x1, 0.085, -0.005), 0.022, CINZA, 16)
+        cilindro(t, X(s, 0.092, 0.085, 0.0), X(s, 0.192, 0.085, 0.0), 0.032, ESCURA, 20)
+        for x0, x1 in ((0.192, 0.199), (0.085, 0.092)):
+            cilindro(t, X(s, x0, 0.085, 0.0), X(s, x1, 0.085, 0.0), 0.021, CINZA, 16)
         caixa(t, X(s, 0.142, 0.009, 0.035), (0.138, 0.018, 0.255), ESCURA, k=0.006)
         casca(t, [X(s, x, 0.018, z) for x in (0.078, 0.206) for z in (-0.092, 0.0)] +
-              [X(s, x, 0.072, z) for x in (0.084, 0.2) for z in (-0.075, -0.012)], CLARA, k=0.012)
+              [X(s, x, 0.064, z) for x in (0.084, 0.2) for z in (-0.075, -0.012)], CLARA, k=0.012)
         for x0, x1 in ((0.077, 0.122), (0.162, 0.207)):
             casca(t, [X(s, x, 0.018, z) for x in (x0, x1) for z in (0.0, 0.163)] +
-                  [X(s, x, 0.074, 0.004) for x in (x0, x1)] + [X(s, x, 0.046, 0.15) for x in (x0, x1)],
+                  [X(s, x, 0.068, 0.01) for x in (x0, x1)] + [X(s, x, 0.046, 0.15) for x in (x0, x1)],
                   CLARA, k=0.009)
         caixa(t, X(s, 0.142, 0.033, 0.07), (0.04, 0.03, 0.15), ESCURA, k=0.006)
         cilindro(t, X(s, 0.142, -0.001, 0.0), X(s, 0.142, 0.004, 0.0), 0.046, ESCURA, 18)
@@ -320,7 +367,7 @@ def tronco():
     pc = malha("tronco")
     # a barriga escura de gomos e a coluna
     for i, y in enumerate((0.7, 0.725, 0.75)):
-        caixa(pc, (0, y, -0.005), (0.22 - 0.02 * (i % 2), 0.018, 0.165), ESCURA, k=0.006)
+        caixa(pc, (0, y, -0.005), (0.19 - 0.02 * (i % 2), 0.018, 0.15), ESCURA, k=0.006)
     cilindro(pc, (0, 0.69, -0.02), (0, 0.78, -0.02), 0.05, CINZA, 16)
     # o peito: placas chanfradas, mais largo em cima
     aneis = ((0.745, 0.1, 0.105, -0.1), (0.83, 0.165, 0.14, -0.125), (0.965, 0.165, 0.125, -0.125),
@@ -548,6 +595,30 @@ def bracos():
 
 
 # ---------------------------------------------------------------- montar, exportar e a prévia
+# o corpo mais leve (doc §137: "o corpo no geral parece pesado demais"): cada malha encolhe em volta da junta dela,
+# em x (a largura), y e z; a cabeça, as mãos e as pernas (já finas) ficam como estão
+AFINAR = {
+    "costas": (0.86, 0.94, 0.86),
+    "ombro": (0.86, 0.9, 0.9),
+    "cotovelo": (0.88, 0.92, 0.92),
+    "luva": (0.86, 1.0, 0.86),
+    "tronco": (0.94, 1.0, 0.94),
+    "raiz": (0.9, 1.0, 0.92),
+    "tornozelo": (0.9, 1.0, 0.9),
+}
+
+
+def afinar():
+    for nome, pc in list(PECAS.items()) + [(n, pc) for pc, n in EXTRAS]:
+        k = AFINAR.get(nome.rstrip("ED"))
+        if k is None:
+            continue
+        piv = JUNTAS[nome][0]
+        for v in pc.bm.verts:
+            d = v.co - piv
+            v.co = piv + Vector((d.x * k[0], d.y * k[1], d.z * k[2]))
+
+
 def construir():
     bacia()
     pernas()
@@ -555,6 +626,7 @@ def construir():
     cabeca()
     mochila()
     bracos()
+    afinar()
 
 
 def montar():
