@@ -762,12 +762,13 @@ func _missil(origem: Vector3, destino: Vector3, guia: Node3D, dano: float, area:
 	tw.tween_callback(proj.queue_free)
 
 
-## No chão atira mirando ou não; no ar, só no voo parado (voando ou caindo, não).
+## No chão atira mirando ou não; no ar, no pulo (o voo saiu, doc §138: antes era só no voo parado) e não no
+## mergulho.
 func _pode_atirar() -> bool:
 	var e := armadura.estado
 	if armadura.em_pane or armadura.travado or armadura.superaquecido:
 		return false
-	return e == Armadura.Estado.CHAO or e == Armadura.Estado.PAIRAR
+	return e == Armadura.Estado.CHAO or e == Armadura.Estado.PAIRAR or (e == Armadura.Estado.AR and not armadura.mergulhando)
 
 
 ## A espada de laser (quadrado no chão / X): um golpe em arco na frente do robô, que alterna de lado a cada vez

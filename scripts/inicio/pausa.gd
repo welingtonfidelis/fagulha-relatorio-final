@@ -9,7 +9,7 @@ extends CanvasLayer
 
 ## Os botões do robô a pé, no mapa da pausa (doc §94). Os da máquina vêm de `HudJogo.botoes_maquina`.
 const BOTOES_ROBO := [
-	"{mover} andar", "{olhar} câmera", "{correr} correr", "{pular} pular e decolar", "{pairar} pairar",
+	"{mover} andar", "{olhar} câmera", "{correr} correr", "{pular} pular (no ar: o pulo duplo, com os jatos)",
 	"{golpe} mergulho (no ar)", "{mirar} mirar", "{atirar} atirar", "{roda} trocar de arma (segure: a roda)",
 	"{granada} granada", "{espada} espada", "{soltar} esquiva", "{agir} entrar, usar e estudar",
 	"{marcar} marcar um ponto", "{ordem_seguir} tropa: siga", "{ordem_segurar} tropa: segure aqui",

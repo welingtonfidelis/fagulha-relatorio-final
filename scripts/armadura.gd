@@ -29,6 +29,11 @@ static var vel_chao := 1.0  # robô pequeno anda e corre mais devagar (a passada
 ## 2026-11-19: 3,0 e 7,5 m/s (eram 2,1 e 6,3).
 ## Sentar saiu do jogo em 2026-11-19; a lógica fica, desligada, até haver outra coisa para "aproveitar a vista".
 static var pode_sentar := false
+## O voo saiu do jogo (doc §138, pedido dele: "pode remover o voo, jatos apenas pra pulo duplo"): com as máquinas
+## (o leve, o andador, o cerco e o caça), o robô voando deixava as máquinas quase sem uso para andar longe. Os
+## jatos ficam só no pulo duplo (e no arranque da esquiva). A lógica do voo (decolar, voar, planar, pairar, frear)
+## fica, desligada aqui: nenhuma entrada leva a ela.
+static var pode_voar := false
 static var vel_andar := 0.0
 static var vel_correr := 0.0
 
@@ -307,7 +312,7 @@ func levar_golpe(direcao: Vector3, forca: float, dano := 1.0) -> void:
 		return
 	velocity += direcao.normalized() * forca + Vector3(0, forca * 0.35, 0)
 	_desde_golpe = 0.0
-	calor = minf(100.0, calor + Ajustes.GOLPE_CALOR * dano)
+	calor = minf(100.0, calor + Ajustes.GOLPE_CALOR * dano * Melhorias.golpe_calor())
 	tremor = maxf(tremor, 0.3 + 0.5 * minf(dano, 1.0))
 	golpes += 1
 	levou_golpe.emit()
@@ -433,6 +438,8 @@ func teleportar(pos: Vector3, novo: int, vel := Vector3.ZERO) -> void:
 		dir_voo = vel.normalized()
 	elif camera:
 		dir_voo = camera.mira()
+	if not pode_voar and novo in [Estado.DECOLAGEM, Estado.VOO, Estado.PLANAR, Estado.PAIRAR, Estado.FREAR]:
+		novo = Estado.AR  # sem o voo (doc §138), quem pede o robô no ar o recebe caindo
 	_mudar(novo)
 	_pulo_vivo = false
 	_arrancada_alt = false
@@ -853,12 +860,14 @@ func _ar(delta: float, mov: Vector2, mira: Vector3) -> void:
 		_pairar_travado = false
 	var mira_paira := mirando and not _pairar_travado and (not _ar_sem_querer or Input.is_action_just_pressed("mirar"))
 	var quer_pairar := mira_paira or Input.is_action_just_pressed("pairar")
-	if quer_pairar and not superaquecido and not caido:
+	if quer_pairar and pode_voar and not superaquecido and not caido:
 		_solto = false
 		_mudar(Estado.PAIRAR)
 		return
 	# segurar o pulo (o do chão ou o duplo) decola: sobe reto uns 10 m e sai voando para a frente
-	if Input.is_action_just_pressed("pular"):
+	if not pode_voar:
+		_pulo_seg = -1.0
+	elif Input.is_action_just_pressed("pular"):
 		_pulo_seg = 0.0
 	elif Input.is_action_pressed("pular") and _pulo_seg >= 0.0:
 		_pulo_seg += delta
@@ -875,14 +884,15 @@ func _ar(delta: float, mov: Vector2, mira: Vector3) -> void:
 	else:
 		_pulo_seg = -1.0
 	if _pulo_vivo:
-		# segurando o pulo, os jatos estendem a subida por um instante
-		if Input.is_action_pressed("pular") and _segurando < Ajustes.PULO_SEGURA_TEMPO and velocity.y > 0.0:
+		# segurando o pulo, os jatos estendem a subida por um instante (sem o voo, os jatos são só do pulo duplo:
+		# o primeiro pulo é das pernas)
+		if pode_voar and Input.is_action_pressed("pular") and _segurando < Ajustes.PULO_SEGURA_TEMPO and velocity.y > 0.0:
 			_segurando += delta
 			velocity.y += Ajustes.PULO_SEGURA * delta
 			impulso = maxf(impulso, 0.5)
 		else:
 			_pulo_vivo = false
-	if Input.is_action_just_pressed("voar") and not superaquecido and not caido:
+	if pode_voar and Input.is_action_just_pressed("voar") and not superaquecido and not caido:
 		# o botão de voo no ar liga os jatos: o robô deita e acelera para onde a câmera aponta
 		_pulo_vivo = false
 		_ligar_voo(mira)
@@ -893,8 +903,8 @@ func _ar(delta: float, mov: Vector2, mira: Vector3) -> void:
 		_pulo_guardado = 0.14
 	elif Input.is_action_just_pressed("pular") and not superaquecido and not caido and not _duplo_usado:
 		_duplo_usado = true
-		_ar_sem_querer = false  # o pulo duplo é de propósito: mirando, paira como sempre
-		velocity.y = maxf(velocity.y, Ajustes.PULO_DUPLO * Melhorias.pulo())
+		_ar_sem_querer = false  # o pulo duplo é de propósito (com o voo, mirando, pairava)
+		velocity.y = maxf(velocity.y, Ajustes.PULO_DUPLO * Melhorias.pulo() * Melhorias.pulo_duplo())
 		calor = minf(100.0, calor + Ajustes.CALOR_PULO_DUPLO)
 		impulso = 1.0
 		_pulo_vivo = false
@@ -1215,6 +1225,14 @@ func _nado(delta: float, mov: Vector2) -> void:
 		_x_agua = 0.0
 		boiando = false
 		saidas_da_agua += 1
+		if not pode_voar:
+			# sem o voo (doc §138), segurar o X é o salto de jato para fora d'água: gasta o pulo duplo
+			velocity = Vector3(velocity.x, Ajustes.PULO_DUPLO * Melhorias.pulo() * Melhorias.pulo_duplo(), velocity.z)
+			calor = minf(100.0, calor + Ajustes.CALOR_PULO_DUPLO)
+			impulso = 1.0
+			_mudar(Estado.AR)
+			_duplo_usado = true
+			return
 		_fora_dagua = 1.0
 		_decolar()
 		return
@@ -1227,6 +1245,15 @@ func _nado(delta: float, mov: Vector2) -> void:
 			saidas_da_agua += 1
 			# sai no rumo em que o jogador aponta, com um mínimo de subida para livrar a superfície
 			var sai_r := (dir.normalized() + Vector3.UP * 0.25).normalized()
+			if not pode_voar:
+				# sem o voo (doc §138): rompe a lâmina num salto, com o pulo duplo ainda guardado
+				_graca = 0.0
+				_fora_dagua = 0.0
+				velocity = Vector3(velocity.x, maxf(velocity.y, Ajustes.PULO * Melhorias.pulo()), velocity.z)
+				boiando = false
+				_mudar(Estado.AR)
+				_duplo_usado = false
+				return
 			velocity = sai_r * maxf(velocity.length(), 14.0)
 			dir_voo = sai_r
 			boiando = false
@@ -1314,7 +1341,7 @@ func _tentar_esquiva(mov: Vector2) -> void:
 	esquiva_dir = dir.normalized()
 	esquivando = Ajustes.ESQUIVA_TEMPO
 	# arranque de jato: um empurrão só, que o chão e o ar vão freando (nada de velocidade forçada)
-	var v0 := esquiva_dir * Ajustes.ESQUIVA_VEL * vel_chao
+	var v0 := esquiva_dir * Ajustes.ESQUIVA_VEL * vel_chao * Melhorias.esquiva()
 	velocity.x = v0.x
 	velocity.z = v0.z
 	velocity.y = maxf(velocity.y, Ajustes.ESQUIVA_SALTO if estado == Estado.CHAO else 1.5)
@@ -1435,7 +1462,7 @@ func _agua_e_calor(delta: float) -> void:
 		Estado.CHAO, Estado.POUSO:
 			taxa = -Melhorias.esfria_chao()
 		Estado.AR:
-			taxa = -Ajustes.ESFRIA_AR
+			taxa = -Melhorias.esfria_ar()
 		Estado.DECOLAGEM:
 			taxa = 0.0
 		Estado.VOO:

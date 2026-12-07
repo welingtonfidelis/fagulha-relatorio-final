@@ -13,7 +13,7 @@ const TEXTOS := {
 const ESPECIES := [
 	["corredor", "rápido e em bando: qualquer arma o derruba"],
 	["saltador", "pula o muro e gruda no robô: a esquiva o sacode"],
-	["zumbidor", "voa em nuvem e caça quem voa: rajada, arco elétrico, antiaérea"],
+	["zumbidor", "voa em nuvem e pega quem está no ar, no pulo ou no caça: rajada, arco elétrico, antiaérea"],
 	["couraçado", "a frente é blindada e as costas não: atire nas costas, ou use estouros"],
 	["cuspidor", "para longe e cospe ácido, que corrói blindagem e prédio: mire nele primeiro"],
 	["rastejador", "pequeno e chato, vem em matilha: estouros e o lança-chamas"],

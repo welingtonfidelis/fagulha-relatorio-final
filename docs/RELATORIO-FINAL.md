@@ -158,6 +158,7 @@ pede resposta está na §24.
 135. As fotos do robô de hoje e a tropa de quatro patas (o U2) no jogo
 136. O RECON-01: o robô do jogador pelo rascunho dele
 137. O RECON-01 com as pernas de lobo, só as armas e o corpo mais leve
+138. O robô sem voo: os jatos só no pulo duplo
 
 ---
 
@@ -3642,7 +3643,8 @@ Jogando a build da §51 de novo, ele pediu:
     hoje. O desenho do estouro (`EfeitosTiro.estouro`) já segue o raio do dano: o clarão, a bola de fogo, o anel
     de choque, a fumaça e a marca de queimado crescem juntos. O tanto fica para acertar jogando. Uma ideia para
     começar: ×1,5.
-- **O robô sem voo, no desenho mais maduro** (anotado em 2026-12-06, depois da §79, a pedido): "com as maquinas
+- **O robô sem voo, no desenho mais maduro** (anotado em 2026-12-06, depois da §79, a pedido; **feito na §138**: o voo
+  saiu e os jatos ficaram só no pulo duplo): "com as maquinas
   mecha e voador, o robo voar perde sentido e deixaria as maquinas quase desnecessárias pra locomoção".
   - Hoje o robô voa a 18 m/s com os propulsores (o X), com o calor cheio em uns 3 min de voo reto (§6.1).
   - As máquinas são mais lentas: o leve anda a 8 m/s (13 na potência máxima, §69), o andador e o cerco bem menos,
@@ -8628,3 +8630,67 @@ fechar os pedidos.
 - **O voo** (§136.5) continua esperando a decisão dele.
 - **A bateria de testes**, quando ele aprovar, e depois **a build no PC**.
 
+## 138. O robô sem voo: os jatos só no pulo duplo (2026-12-06)
+
+A decisão dele, que a §53.4 e a H9 esperavam: "pode remover o voo, jatos apenas pra pulo duplo". Com as máquinas (o
+leve, o andador, o cerco e o caça), o robô voando a 18 m/s chegava antes delas a quase todo lugar. Agora o caça é o
+jeito de voar e as máquinas, o de ir longe.
+
+### 138.1 O que mudou no robô
+
+- **O voo está desligado** (`Armadura.pode_voar = false`). Nenhuma entrada leva mais à decolagem, ao voo, ao planar,
+  ao parar no ar ou ao freio:
+  - segurar o X (o pulo) não decola: o primeiro pulo é só das pernas (1,6 m), sem os jatos estendendo a subida;
+  - o Shift no ar (voar) e o F (pairar) não fazem nada;
+  - mirar no ar não para o robô: ele mira caindo.
+- **O pulo duplo é o único uso dos jatos** (e o arranque da esquiva). Subiu de 9,5 para 11,5 m/s: uns 3 m a mais em
+  cima do pulo das pernas, 4,6 m ao todo. Passa por cima do muro da base (as placas a 2,95 m e os postes a 3,45 m),
+  que era o que o voo fazia na horda, com o portão fechado.
+- **Atira no ar.** Antes, no ar, só atirava parado no voo. Agora atira no pulo e na queda, mirando ou não; no
+  mergulho, não.
+- **A água:** segurar o X na superfície vira um salto de jato para fora (gasta o pulo duplo), e subir nadando
+  rompe a lâmina num pulo, com o pulo duplo ainda guardado. Antes os dois decolavam.
+- **Quem põe o robô no ar** (`teleportar` com um estado de voo, como a ejeção do caça no alto) o recebe caindo.
+- A lógica do voo fica no código, desligada: o enum, as constantes, as ações "voar" e "pairar" (lidas em vários
+  lugares) e os estados que a câmera, o som e o desenho conhecem. Voltar é trocar uma linha.
+
+### 138.2 As linhas do Motor e do Dissipador
+
+As duas linhas da pesquisa (o par da §126) davam peças de voo. Ficaram com o que sobra sem ele:
+
+| Linha | Nível | Antes | Agora |
+|---|---|---|---|
+| Motor | 1 | bocais largos: arrancada mais rápida | bocais largos: a esquiva vai 25% mais longe |
+| Motor | 2 | molas: pula mais alto | molas: pula mais alto e pousa sem tranco (igual) |
+| Motor | 3 | asas: no voo, segure para planar | jatos de salto: o pulo duplo sobe uns 40% mais |
+| Dissipador | 1 | radiador de aletas: voa mais tempo | radiador de aletas: esfria 50% mais depressa no ar e +7 %/s no chão |
+| Dissipador | 2 | células: esfria mais depressa no chão | células: esfria o dobro no chão (igual) |
+| Dissipador | 3 | radiador duplo: voa três vezes mais | radiador duplo: os golpes que ele leva esquentam a metade |
+
+A peça nova (`jatos`, "Jatos de salto") tem ícone próprio: dois bocais com a chama. As peças saem do nível da linha
+(`Montagem.aplicar`), então um save antigo com as asas passa a ter os jatos sozinho. O par continua: o Motor é o do
+salto e o Dissipador, o do calor.
+
+### 138.3 Textos
+
+- A pausa: "{pular} pular (no ar: o pulo duplo, com os jatos)", no lugar de "pular e decolar" e "pairar".
+- O menu de ajustes: o ambiente é "o vento e o ronco da descida"; o tremor, "os tiros, as explosões, as máquinas e a
+  descida".
+- A ficha do zumbidor: "pega quem está no ar, no pulo ou no caça" (ele prefere quem está no ar, §26).
+- O projeto do Motor é "esquiva, pulo e pulo duplo"; o do Dissipador, "esfria mais depressa e os golpes esquentam
+  menos".
+- A foto `08_no_ar` virou `08_pulo_duplo`: o robô subindo com os jatos dos dois pés acesos.
+
+### 138.4 Os testes
+
+O `TesteRobo` trocou o voo e o calor do voo por dois blocos novos:
+- **sem voo:** segurar o pulo não decola, o pulo duplo sobe mais de 3,6 m, o F, o Shift e a mira no ar não ligam os
+  jatos e, mirando no ar, a pistola atira;
+- **calor:** com 99%, o pulo duplo trava o motor; travado, o pulo duplo não sai; esfria e religa.
+
+Não rodaram: a bateria fica para quando ele fechar os pedidos.
+
+### 138.5 Falta
+
+- **Jogar:** o pulo duplo por cima do muro na horda, o tiro no ar, o zumbidor sem o voo e a saída da água.
+- **A bateria de testes**, quando ele aprovar o RECON-01 e o robô sem voo, e depois **a build no PC**.

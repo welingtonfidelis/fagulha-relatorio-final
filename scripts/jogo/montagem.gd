@@ -65,7 +65,8 @@ static func subir(linha: String) -> void:
 	aplicar()
 
 
-## As peças de voo do Fagulha que o motor e o dissipador vestem (`Melhorias` lê `instaladas`).
+## As peças do Fagulha que o motor e o dissipador vestem (`Melhorias` lê `instaladas`); saem do nível, então um save
+## antigo com as asas passa a ter os jatos de salto (doc §138).
 static func aplicar() -> void:
 	var pecas: Array = []
 	for k in nivel("motor"):

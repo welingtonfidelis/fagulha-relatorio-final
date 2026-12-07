@@ -6,12 +6,13 @@ extends RefCounted
 ## Veio do Fagulha (2026-12-02). Os avisos de peça nova (`CartaoPeca`) e a experiência das descobertas
 ## (`Experiencia`) eram da ilha e foram cortados. As melhorias de verdade deste jogo saem do cilindro (doc §6.3).
 
-const NOMES := ["antena", "radiador", "radiador2", "bocais", "asas", "barbatanas", "amortecedores", "farol", "celulas", "scanner"]
+## As asas (planar) saíram com o voo (doc §138); os jatos de salto entraram no lugar delas, no nível 3 do Motor.
+const NOMES := ["antena", "radiador", "radiador2", "bocais", "jatos", "barbatanas", "amortecedores", "farol", "celulas", "scanner"]
 const CUSTO := 100.0  # energia da base que uma instalação gasta: a carga inteira
 const RECARGA := 100.0 / 300.0  # energia por segundo: a base recarrega em 5 minutos de jogo
 const TITULOS := {
 	"antena": "Antena de busca", "radiador": "Radiador de aletas", "radiador2": "Radiador duplo", "bocais": "Bocais largos",
-	"asas": "Asas de planar", "barbatanas": "Barbatanas", "amortecedores": "Molas",
+	"asas": "Asas de planar", "jatos": "Jatos de salto", "barbatanas": "Barbatanas", "amortecedores": "Molas",
 	"farol": "Luz do peito", "celulas": "Células de reserva", "scanner": "Scanner", "mira": "Mira assistida",
 	"corrida": "Bocal de corrida",
 	"couraca": "Couraça do Capataz",
@@ -20,10 +21,11 @@ const TITULOS := {
 }
 const EFEITOS := {
 	"antena": "a bússola mostra peças que estiverem por perto",
-	"radiador": "voa mais tempo: uns 100 segundos",
-	"radiador2": "voa três vezes mais tempo que o básico",
-	"bocais": "arrancada mais rápida",
+	"radiador": "esfria mais depressa, no chão e no ar",
+	"radiador2": "os golpes esquentam a metade",
+	"bocais": "a esquiva vai mais longe",
 	"asas": "no voo, segure X para trocar o jato pelo planador",
+	"jatos": "o pulo duplo sobe mais",
 	"barbatanas": "nado rápido mais veloz",
 	"amortecedores": "pula mais alto e pousa sem tranco",
 	"farol": "luz para a noite (seta para cima / L)",
@@ -157,6 +159,27 @@ static func giro_planar() -> float:
 	return 1.35 if tem("asas") else 1.0
 
 
+## Sem o voo (doc §138), as linhas do Motor e do Dissipador mudam estes:
+## a esquiva com os bocais largos vai 25% mais longe;
+static func esquiva() -> float:
+	return 1.25 if tem("bocais") else 1.0
+
+
+## o pulo duplo com os jatos de salto sobe 40% mais (a velocidade, 18% mais);
+static func pulo_duplo() -> float:
+	return 1.18 if tem("jatos") else 1.0
+
+
+## o radiador esfria o ar meio a meio mais depressa;
+static func esfria_ar() -> float:
+	return Ajustes.ESFRIA_AR * (1.5 if tem("radiador") else 1.0)
+
+
+## e o radiador duplo corta pela metade o calor de cada golpe.
+static func golpe_calor() -> float:
+	return 0.5 if tem("radiador2") else 1.0
+
+
 static func nado_rapido() -> bool:
 	return tem("barbatanas")
 
@@ -172,4 +195,4 @@ static func tranco() -> float:
 
 
 static func esfria_chao() -> float:
-	return 30.0 if tem("celulas") else 15.0
+	return (30.0 if tem("celulas") else 15.0) + (7.0 if tem("radiador") else 0.0)

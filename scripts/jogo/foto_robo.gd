@@ -4,7 +4,7 @@ extends Node
 ## --foto-robo`, em tools/capturas/robo/NN_nome.png (a folha: python3 tools/folha_telas.py robo). O robô de
 ## verdade (`Armadura`, o modelo do vale com as peças das melhorias), num chão plano perto do módulo:
 ## - de corpo inteiro: de frente, em 3/4, de lado, de costas e em 3/4 de costas;
-## - o rosto de perto, mirando com a pistola, no ar com o jato, andando e sentado;
+## - o rosto de perto, mirando com a pistola, no pulo duplo com os jatos, andando e sentado;
 ## - com as armas (os lançadores e a arma dupla), de frente e de costas;
 ## - a escala: ao lado de um robô da tropa e de um corredor;
 ## - e na tela do jogo, pela câmera de sempre, com o HUD.
@@ -62,11 +62,13 @@ func fotografar(jogo: Jogo) -> void:
 	await _vista("mirando", 0.9, 3.4, a * 0.7, meio)
 	Input.action_release("mirar")
 	await _segundos(0.5)
-	# no ar: pairando, com o jato
-	j.armadura.teleportar(p + Vector3(0, 3.0, 0), Armadura.Estado.PAIRAR)
-	await _segundos(0.4)
+	# no pulo duplo: subindo com os jatos dos pés acesos (o voo saiu, doc §138)
+	j.armadura.teleportar(p + Vector3(0, 1.6, 0), Armadura.Estado.AR, Vector3(0, Ajustes.PULO_DUPLO, 0))
+	j.armadura.impulso = 1.0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 	var ar := j.armadura.global_position + Vector3(0, a * 0.5, 0)
-	await _vista_em("no_ar", ar + _rumo(0.8) * 4.2 + Vector3(0, -0.6, 0), ar)
+	await _vista_em("pulo_duplo", ar + _rumo(0.8) * 4.2 + Vector3(0, -0.6, 0), ar)
 	await _por_robo()
 	# andando (no meio da passada) e sentado (doc §136: as pernas do RECON-01 são mais longas)
 	Input.action_press("frente")

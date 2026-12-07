@@ -36,7 +36,9 @@ const ERGUER_TEMPO := 0.95  # s para levantar de sentado (encolhe as pernas, apo
 const DECOLAGEM_GRACA := 1.6  # depois de decolar, o voo não aponta abaixo do horizonte por este tempo
 
 # --- pulo duplo, esquiva e pairar ---
-const PULO_DUPLO := 9.5  # m/s para cima no segundo pulo
+## m/s para cima no segundo pulo, o dos jatos. Era 9,5; sem o voo (doc §138) e sem os jatos no primeiro pulo, 11,5
+## sobe uns 3 m: com o pulo das pernas (1,6 m) passa o muro da base (as placas a 2,95 m e os postes a 3,45 m).
+const PULO_DUPLO := 11.5
 const CALOR_PULO_DUPLO := 3.0
 const ESQUIVA_VEL := 18.0
 const ESQUIVA_TEMPO := 0.28

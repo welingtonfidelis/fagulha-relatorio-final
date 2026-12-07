@@ -261,8 +261,8 @@ const PROJETOS := {
 	"forja": {"titulo": "Forja", "tipo": "predio", "texto": "armas novas e munição pesada"},
 	"posto": {"titulo": "Posto avançado", "tipo": "predio", "texto": "uma base menor longe do módulo: rede própria, garagem e tremonha dos coletores, munição"},
 	"chassi": {"titulo": "Chassi", "tipo": "linha", "texto": "vida e blindagem do robô"},
-	"motor": {"titulo": "Motor", "tipo": "linha", "texto": "arrancada, pulo e o planador"},
-	"dissipador": {"titulo": "Dissipador", "tipo": "linha", "texto": "voa mais tempo e esfria mais depressa"},
+	"motor": {"titulo": "Motor", "tipo": "linha", "texto": "esquiva, pulo e pulo duplo"},
+	"dissipador": {"titulo": "Dissipador", "tipo": "linha", "texto": "esfria mais depressa e os golpes esquentam menos"},
 	"encaixes": {"titulo": "Encaixes", "tipo": "linha", "texto": "mais armas na roda (de 2 até 6)"},
 	"sensores": {"titulo": "Sensores", "tipo": "linha", "texto": "os sensores alcançam mais longe"},
 	"copia": {"titulo": "Cópia", "tipo": "linha", "texto": "o corpo novo sai mais barato e mais depressa"},
@@ -293,7 +293,7 @@ const PROJETO_CREDITOS := {"geotermico": 1, "digestor": 1, "chassi": 1, "sensore
 	"forja": 2, "posto": 2, "motor": 2, "dissipador": 2, "encaixes": 2, "morteiro": 2, "antiaereo": 2, "andador": 2,
 	"copia": 3, "comando": 3, "cerco": 3}
 ## Os pares de escolha (doc §126): abrir um tranca o outro até o fim da partida. A arma do bando (o fogo ou o raio),
-## o corpo do robô (o pulo e o planador, ou o voo longo) e o fim da partida (o corpo barato, ou a tropa de 16).
+## o corpo do robô (o salto, ou o calor: o voo saiu na §138) e o fim da partida (o corpo barato, ou a tropa de 16).
 const PARES := [["lanca_chamas", "arco"], ["motor", "dissipador"], ["copia", "comando"]]
 
 
@@ -320,7 +320,7 @@ const CHASSI_BLINDAGEM := [0.0, 25.0, 50.0, 80.0]
 const BLINDAGEM_ESPERA := 8.0  # sem levar dano, a blindagem volta
 const BLINDAGEM_VOLTA := 10.0  # por segundo
 const ACIDO_BLINDAGEM := 2.0  # o ácido come a blindagem em dobro
-const MOTOR_PECAS := ["bocais", "amortecedores", "asas"]  # as melhorias do Fagulha, uma por nível
+const MOTOR_PECAS := ["bocais", "amortecedores", "jatos"]  # as melhorias do Fagulha, uma por nível (as asas saíram com o voo)
 const DISSIPADOR_PECAS := ["radiador", "celulas", "radiador2"]
 const ENCAIXES := [2, 3, 4, 6]
 # o corpo novo (doc §128, a K5): a morte fica mais cara no fim. O preço é o da base mais o do chassi (um
@@ -335,8 +335,8 @@ const SENSORES_FINO := 1.25  # o terceiro nível dos sensores lê mais dados de 
 const LINHA_TEXTO := {
 	"chassi": ["vida 145 e blindagem 25; o corpo novo custa 40 a mais", "vida 170 e blindagem 50; o corpo novo custa 90 a mais",
 		"vida 200 e blindagem 80; o corpo novo custa 150 a mais"],
-	"motor": ["bocais largos: arrancada mais rápida", "molas: pula mais alto", "asas: no voo, segure para planar"],
-	"dissipador": ["radiador de aletas: voa mais tempo", "células: esfria mais depressa no chão", "radiador duplo: voa três vezes mais"],
+	"motor": ["bocais largos: a esquiva vai mais longe", "molas: pula mais alto e pousa sem tranco", "jatos de salto: o pulo duplo sobe mais"],
+	"dissipador": ["radiador de aletas: esfria mais depressa", "células: esfria o dobro no chão", "radiador duplo: os golpes esquentam a metade"],
 	"encaixes": ["3 armas na roda", "4 armas na roda", "6 armas na roda"],
 	"sensores": ["sensores até 40 m", "sensores até 60 m e todos os lugares na bússola", "sensores até 90 m e leitura fina (+25% de dados)"],
 	"copia": ["corpo novo 20% mais barato, em 12 s", "corpo novo 40% mais barato, em 9 s", "corpo novo 60% mais barato, em 7 s"],

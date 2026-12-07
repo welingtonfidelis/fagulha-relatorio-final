@@ -34,7 +34,7 @@ const ITENS := [
 	{"chave": "alertas", "aba": "Áudio", "nome": "Alertas", "barra": [0.0, 1.0, 0.05],
 		"dica": "A sirene da horda, o motor quente, o sinal perdido, a obra pronta e os outros avisos."},
 	{"chave": "ambiente", "aba": "Áudio", "nome": "Ambiente", "barra": [0.0, 1.0, 0.05],
-		"dica": "O vento no voo e o ronco da descida."},
+		"dica": "O vento e o ronco da descida."},
 	{"chave": "tela", "aba": "Vídeo", "nome": "Tela", "escolhas": [["janela", "Janela"], ["cheia", "Tela cheia"]]},
 	{"chave": "resolucao", "aba": "Vídeo", "nome": "Tamanho da janela", "dica": "Na tela cheia vale o tamanho da tela.",
 		"escolhas": [["1280x720", "1280 × 720"], ["1600x900", "1600 × 900"], ["1920x1080", "1920 × 1080"], ["2560x1440", "2560 × 1440"]]},
@@ -65,7 +65,7 @@ const ITENS := [
 		"escolhas": [["segurar", "Segurar"], ["alternar", "Alternar"]]},
 	{"chave": "texto", "aba": "Leitura", "nome": "Tamanho do texto da tela", "escolhas": [[1.0, "100%"], [1.25, "125%"], [1.5, "150%"]]},
 	{"chave": "tremor", "aba": "Leitura", "nome": "Tremor da câmera", "barra": [0.0, 1.0, 0.1],
-		"dica": "Os tiros, as explosões, o voo rápido e a descida."},
+		"dica": "Os tiros, as explosões, as máquinas e a descida."},
 ]
 const ABAS := ["Áudio", "Vídeo", "Controle", "Leitura"]
 

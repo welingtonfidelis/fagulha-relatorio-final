@@ -497,6 +497,10 @@ final, prioridade nas tarefas que voce pode fazer sem mim."
     - No desenho mais maduro, o robô perde o voo ou fica com um voo curto (o pulo, um planar), e o caça vira o jeito
       de voar.
     - Conferir antes o que depende do voo: o zumbidor, os lugares nas serras e os muros.
+    - **Decidido e feito** (2026-12-06, relatório §138): "pode remover o voo, jatos apenas pra pulo duplo". O voo
+      saiu; os jatos ficaram no pulo duplo (11,5 m/s, uns 4,6 m com o pulo das pernas, passa o muro) e na esquiva.
+      O robô atira no ar. As linhas do Motor e do Dissipador trocaram as peças de voo (as asas viraram os jatos de
+      salto).
   - **A folha (relatório §130):** `tools/capturas/rascunho2d_tropa.png`, com os cinco da tropa e o robô em três
     caminhos: endurecer o que existe (T1), andarilhos industriais de duas patas (T2, umas 8 peças) e a infantaria da
     colônia (T3, umas 12 peças). Espera a escolha dele.
@@ -527,7 +531,8 @@ final, prioridade nas tarefas que voce pode fazer sem mim."
   - **Feito para o robô (relatório §136):** o rascunho dele chegou ("UNIDADE EXPLORADORA BÍPEDE (RECON-01) •
     REDESIGN ADULTO", `docs/rascunhos/robo_recon01_*.jpg`) e virou o robô do jogo: `tools/robo_recon.py` (Blender),
     com as mesmas juntas do robô de antes, a pintura gasta num shader próprio e as armas e as peças das melhorias
-    levadas para o corpo novo. O voo continua até a decisão dele (abaixo).
+    levadas para o corpo novo. Depois, as pernas de lobo, só as armas e o corpo mais leve (§137) e o
+    robô sem voo (§138).
 - **B6. Mais insetos, com medida.** Decisão dele. Alta, M.
   - Com o número da A2 e as carcaças da B1, subir os tetos e engrossar primeiro os pequenos (rastejador e saltador),
     que são baratos de desenhar. Medir de novo no PC a cada subida, com a meta de 60 fps e 30% de folga.

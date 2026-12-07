@@ -26,7 +26,7 @@ func rodar(c: Node) -> void:
 	await _chao()
 	await _blocos()
 	await _pulo_e_esquiva()
-	await _decolar_e_voar()
+	await _sem_voo()
 	await _calor()
 	await _armas()
 	print("")
@@ -191,83 +191,72 @@ func _pulo_e_esquiva() -> void:
 	_mostrar_estados()
 
 
-func _decolar_e_voar() -> void:
-	print("decolar, voar, parar no ar e cair")
+## Sem o voo (doc §138): segurar o pulo, o F, o Shift e a mira no ar não ligam os jatos; o pulo duplo é o único uso
+## deles e passa por cima do muro.
+func _sem_voo() -> void:
+	print("sem voo: os jatos são só do pulo duplo")
 	await _recomecar()
 	cam.pitch = 0.05
 	var chao := a.global_position.y
 	var topo := 0.0
-	var decolou := false
+	var voou := false
 	Input.action_press("pular")
 	for i in 120:
 		await get_tree().physics_frame
 		topo = maxf(topo, a.global_position.y - chao)
-		decolou = decolou or a.estado == Armadura.Estado.DECOLAGEM
+		voou = voou or a.motor_ligado()
 	Input.action_release("pular")
-	_ok(decolou and topo > 9.0 and a.estado == Armadura.Estado.VOO, "segurar o pulo decola, sobe %.1f m e sai voando (%s)" % [topo, a.nome_estado()])
-	var calor0 := a.calor
-	await _esperar(3.0)
-	_ok(a.estado == Armadura.Estado.VOO and a.altura_do_chao() > 3.0, "voa 3 s sem cair (%s, %.1f m do chão, %.1f m/s)" % [a.nome_estado(), a.altura_do_chao(), a.velocity.length()])
-	_ok(a.calor > calor0 + 2.0, "o motor esquenta no voo (%.1f → %.1f)" % [calor0, a.calor])
-	var v0 := a.velocity.length()
-	Input.action_press("frente")  # no voo, o analógico para a frente é o acelerador
-	var arrancou := false
+	_ok(not voou and topo < 2.5, "segurar o pulo não decola: só o pulo das pernas (%.1f m, %s)" % [topo, a.nome_estado()])
+	await _ate_o_chao(3.0)
+	_ok(a.estado == Armadura.Estado.CHAO, "voltou ao chão (%s)" % a.nome_estado())
+	_mostrar_estados()
+	# o pulo duplo perto do alto do pulo (8,5 m/s contra 22 m/s²: uns 0,39 s)
+	topo = 0.0
+	await _apertar("pular")
+	await _esperar(0.34)
+	await _apertar("pular")
 	for i in 120:
 		await get_tree().physics_frame
-		arrancou = arrancou or a.arrancada
-	Input.action_release("frente")
-	_ok(arrancou and a.velocity.length() > v0 + 2.0, "a arrancada acelera (%.1f → %.1f m/s)" % [v0, a.velocity.length()])
-	# um toque no X freia e para no ar
+		topo = maxf(topo, a.global_position.y - chao)
+		voou = voou or a.motor_ligado()
+	_ok(not voou and topo > 3.6, "o pulo duplo sobe %.1f m: passa por cima do muro (placas de 2,95 m, postes de 3,45 m)" % topo)
+	await _ate_o_chao(3.0)
+	_mostrar_estados()
+	# no ar: o F, o Shift e a mira não param o robô no ar; mirando, a pistola atira
 	await _apertar("pular")
-	await _esperar(1.2)
-	_ok(a.estado == Armadura.Estado.PAIRAR and _hv() < 2.0, "toque no X no voo para no ar (%s, %.1f m/s)" % [a.nome_estado(), _hv()])
+	await _esperar(0.15)
+	await _apertar("pairar")
+	await _apertar("voar")
+	Input.action_press("mirar")
+	await _esperar(0.2)
+	_ok(a.estado == Armadura.Estado.AR and not a.motor_ligado(), "F, Shift e mira no ar não ligam os jatos (%s)" % a.nome_estado())
 	var d0 := tiro.disparos
 	await _apertar("atirar")
-	await _esperar(0.1)
-	_ok(tiro.disparos == d0 + 1, "parado no ar, a pistola atira (%d tiro)" % (tiro.disparos - d0))
-	# esquiva parado no ar (o tranco de lado)
-	Input.action_press("direita")
-	await _apertar("soltar")
 	await _esperar(0.05)
-	_ok(a.esquivando > 0.0 and a.manobras > 0, "esquiva parado no ar (tranco de lado, %d manobra)" % a.manobras)
-	_soltar_tudo()
-	await _esperar(0.6)
-	# segurar o X desliga os jatos e o robô cai
-	var alto := a.altura_do_chao()
-	await _segurar("pular", 0.5)
-	await _esperar(0.1)
-	_ok(a.estado == Armadura.Estado.AR, "segurar o X corta os jatos e cai (%s, de %.1f m)" % [a.nome_estado(), alto])
-	for i in 300:
-		await get_tree().physics_frame
-		if a.estado == Armadura.Estado.CHAO:
-			break
-	_ok(a.estado == Armadura.Estado.CHAO and a.is_on_floor(), "pousou e voltou a andar (%s, queda de %.1f m)" % [a.nome_estado(), a.queda_altura])
-	_mostrar_estados()
-	# pairar com o F (e com o L2) a partir de um pulo
-	await _recomecar()
-	await _apertar("pular")
-	await _esperar(0.2)
-	await _apertar("pairar")
-	await _esperar(0.3)
-	_ok(a.estado == Armadura.Estado.PAIRAR, "pulo e F: fica parado no ar (%s)" % a.nome_estado())
-	await _apertar("pairar")
-	await _esperar(1.0)
-	_ok(a.estado == Armadura.Estado.CHAO or a.estado == Armadura.Estado.POUSO, "F de novo cancela e cai (%s)" % a.nome_estado())
+	_ok(tiro.disparos == d0 + 1, "no ar, mirando, a pistola atira (%d tiro)" % (tiro.disparos - d0))
+	await _ate_o_chao(3.0)
+	Input.action_release("mirar")
+	_ok(a.estado == Armadura.Estado.CHAO, "caiu e voltou ao chão (%s)" % a.nome_estado())
 	_mostrar_estados()
 
 
+## O calor: o pulo duplo e a esquiva esquentam; a 100% o motor trava, o pulo duplo não sai e o robô esfria no chão.
 func _calor() -> void:
 	print("calor do motor")
 	await _recomecar()
-	cam.pitch = 0.05
-	await _segurar("pular", 1.6)
-	_ok(a.estado == Armadura.Estado.VOO, "no ar de novo (%s)" % a.nome_estado())
-	a.calor = 99.0  # quase cheio: o próximo segundo de voo trava o motor
-	var travou := false
-	for i in 120:
-		await get_tree().physics_frame
-		travou = travou or a.superaquecido
-	_ok(travou and a.estado != Armadura.Estado.VOO, "a 100%% o motor trava e o robô cai (%s, calor %.0f)" % [a.nome_estado(), a.calor])
+	a.calor = 99.0
+	await _apertar("pular")
+	await _esperar(0.3)
+	await _apertar("pular")
+	await _esperar(0.05)
+	_ok(a.superaquecido, "o pulo duplo com o calor em 99%% trava o motor (calor %.0f)" % a.calor)
+	await _ate_o_chao(3.0)
+	await _apertar("pular")
+	await _esperar(0.3)
+	var vy0 := a.velocity.y
+	await _apertar("pular")
+	await _esperar(0.03)
+	_ok(not a.superaquecido or a.velocity.y < vy0 + 1.0, "travado, o pulo duplo não sai (vy %.1f → %.1f)" % [vy0, a.velocity.y])
 	var religou := false
 	for i in 900:
 		await get_tree().physics_frame
@@ -276,6 +265,14 @@ func _calor() -> void:
 			break
 	_ok(religou and a.calor <= Ajustes.RELIGA_EM, "esfria e religa (%s, calor %.1f)" % [a.nome_estado(), a.calor])
 	_mostrar_estados()
+
+
+## Espera o robô pousar (até `seg` segundos).
+func _ate_o_chao(seg: float) -> void:
+	for i in roundi(seg * 60.0):
+		await get_tree().physics_frame
+		if a.estado == Armadura.Estado.CHAO and a.is_on_floor():
+			return
 
 
 # ---------------------------------------------------------------- armas
