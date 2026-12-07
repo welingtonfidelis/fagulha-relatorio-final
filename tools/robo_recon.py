@@ -1,32 +1,35 @@
-# O robô do jogador redesenhado (doc §136): a Unidade Exploradora Bípede RECON-01, do rascunho dele "redesign
-# adulto" (docs/rascunhos/robo_recon01_dele.jpg e as quatro vistas em robo_recon01_vistas_dele.jpg). Sem o rosto de
-# criança: a cabeça é um módulo de sensores comprido com as lentes do LiDAR; o chassi blindado de placas com as
-# faixas laranja e azul; ombreiras grandes; braços de garra; pernas com os amortecedores à mostra atrás; pés de
-# dois dedos; a mochila de suporte com as grades, as células, as bolsas, as antenas e as mangueiras. Branco gasto
-# com poeira laranja (a poeira é do jogo, no shader `robo_recon.gdshader`).
+# O robô do jogador (doc §145): o RECON-01 leve "L1, o patrulheiro" da folha da §144, com o suporte "C2, disco
+# giratório" nas costas. Referência dele: o robô batedor do filme Chappie, nas proporções (ombros a 18 % da altura,
+# braços e pernas de gente), nas juntas escuras à mostra e nas placas brancas finas por cima; a cara e as antenas
+# dele não: a cabeça é o nosso módulo de sensores (as lentes do LiDAR), com a pintura gasta, as faixas laranja e
+# azul e a mochila. As armas ficam do jeito convencional (gatilho, carregador): a pistola no coldre da coxa direita
+# e as duas armas grandes em pé nas costas, a coronha para cima, presas nas duas travas do disco; na troca o disco
+# gira e as travas giram ao contrário (como numa roda-gigante), então a arma escolhida chega em pé atrás do ombro
+# direito. As mãos têm três dedos e o polegar, cada um com duas falanges, e o indicador fica no gatilho.
 #
 #   blender -b --factory-startup -P tools/robo_recon.py -- exportar assets/robo/recon.glb
 #   blender -b --factory-startup -P tools/robo_recon.py -- previa /caminho/folha.png
 #
-# Mesmas juntas do robô de antes (`assets/vale/robo_v2.glb`), com os mesmos nomes e a mesma árvore, para o
-# `ArmaduraVisual` animar igual (andar, mirar, a luva que torce, os dedos que fecham, as armas do punho e as peças
-# das melhorias):
-#   raiz > quadrilE/D > joelhoE/D > jarreteE/D > tornozeloE/D (o jarrete é da perna de lobo, doc §137)
-#   raiz > tronco > cabeca, costas (> podE/D, aletaE/D > aletaE0..2), ombroE/D > cotoveloE/D > luvaE/D >
-#          punhoE/D > dedosE/D; luvaE/D > bocaE/D
+# As juntas têm os nomes que o `ArmaduraVisual` anima (andar, mirar, pular, sentar):
+#   raiz > quadrilE/D > joelhoE/D > tornozeloE/D > pontaE/D (a perna de gente; o jarrete da perna de lobo saiu)
+#   raiz > tronco > cabeca; costas (> podE/D, aletaE/D, disco > travaE/D > pesada, fuzil); ombroE/D > cotoveloE/D >
+#          luvaE/D > punhoE/D > indE/D, medE/D, anelE/D (> ind2, med2, anel2), polE/D (> pol2), pegaE/D, bocaE/D
+#   quadrilD > coldre > pistola > boca_pistola
+# A `pega` é o meio do cabo na mão fechada: a arma na mão fica presa nela, na mesma orientação em que fica no coldre
+# (o cano para baixo, o topo da arma para a frente), então o braço levantado para a frente aponta o cano.
 # As peças que funcionam (doc §141), cada uma na sua junta, que o jogo move a cada quadro:
 #   - os pistões: o corpo em `pc_<nome>` e a haste em `ph_<nome>`, presos em juntas diferentes e apontados um para o
-#     outro (o do joelho, §139, é `atuadorE/D` e `emboloE/D`); a mola do amortecedor em `pm_<nome>`, que encolhe;
+#     outro; a mola do amortecedor em `pm_<nome>`, que encolhe;
 #   - os dedos dos pés em `pontaE/D` (filha do tornozelo), que dobram na dobradiça;
 #   - as antenas em `mastro`, `mastro2` (da mochila) e `mastro3` (a haste da cabeça), que balançam.
 # Cada junta é um nó vazio; a malha dela é a filha `casco_<junta>`, com a origem na junta. As malhas com nome que o
 # jogo procura: chama_pe e brasa_pe (o jato dos pés), chama_estab e brasa_estab (os das costas). A antena é o
 # mastro da mochila.
 #
-# Coordenadas do modelo do jogo (y para cima, a FRENTE EM +Z, como o robo_v2; o jogo vira o modelo), com o lado
-# esquerdo dele (E) em +X. Em metros; a cabeça acaba em 1,20 m (o robô de antes tinha 1,22 com a antena).
-# Materiais por família, como os do robo_v2 (o jogo troca pelos dele): placa_clara, placa_escura, placa_cinza,
-# laranja, detalhe (o azul), vidro, lente, calor, chama, borracha e aco.
+# Coordenadas do modelo do jogo (y para cima, a FRENTE EM +Z; o jogo vira o modelo), com o lado esquerdo dele (E)
+# em +X. Em metros do modelo (o jogo não escala: com o porte de 0,48 o robô tem 1,25 m; a folha da §144 media em
+# "2,6 m", a metade disto). Materiais por família, como os do robo_v2 (o jogo troca pelos dele): placa_clara,
+# placa_escura, placa_cinza, laranja, detalhe (o azul), vidro, lente, calor, chama, borracha e aco.
 import math
 import os
 import sys
@@ -76,36 +79,80 @@ def junta(nome, pos, mae=None):
     JUNTAS[nome] = (V(*pos), mae)
 
 
-QUADRIL = V(0.13, 0.615, 0.0)  # as juntas da perna esquerda
-JOELHO = V(0.142, 0.392, 0.108)
-TORNOZELO = V(0.142, 0.085, 0.0)
-# o jarrete: a placa de baixo, paralela à coxa (do quadril ao joelho), com 0,215 m
-JARRETE = TORNOZELO + V(0, JOELHO.y - QUADRIL.y, JOELHO.z - QUADRIL.z).normalized() * -0.215
-JARRETE.x = 0.142
-ATRAS_AMORT = 0.062  # o amortecedor do tornozelo, atrás do eixo do jarrete (doc §141)
+QUADRIL = V(0.072, 0.6, 0.0)  # as juntas do lado esquerdo (o direito espelha x)
+JOELHO = V(0.078, 0.33, 0.006)
+TORNOZELO = V(0.08, 0.062, -0.006)
+PONTA = V(0.08, 0.016, 0.072)  # a dobradiça dos dedos do pé
+OMBRO = V(0.138, 0.935, -0.012)
+COTOVELO = V(0.162, 0.722, -0.022)
+ANTEBRACO = V(0.163, 0.706, -0.022)  # a luva: o antebraço, que pode torcer
+PUNHO = V(0.178, 0.515, -0.012)
+NOS = 0.467  # a altura dos nós dos dedos
+DEDO_X = 0.171  # os dedos saem do lado de dentro da palma (a palma olha para o corpo)
+DEDOS = (("ind", 0.006), ("med", -0.012), ("anel", -0.03))  # o indicador na frente: é o do gatilho
+FALANGE = (0.024, 0.021)
+POLEGAR = (V(0.166, 0.498, 0.018), V(0.159, 0.479, 0.033), V(0.152, 0.463, 0.04))  # a base, a junta e a ponta
+PEGA = V(0.159, 0.4825, -0.012)  # o meio do cabo na mão fechada (lado esquerdo)
+# o saque da pistola (doc §145): o braço direito desce um pouco para trás e para dentro até o cabo da pistola no
+# coldre; o jogo usa estes mesmos ângulos (`ArmaduraVisual.SAQUE`), então a mão chega onde o cabo está
+SAQUE_OMBRO = (4.0, 3.0)  # graus em x e em z do ombro direito
+SAQUE_COTOVELO = 0.0
+DISCO = V(0, 0.86, -0.178)
+TRAVA = (V(0.076, 0.86, -0.24), V(-0.076, 0.86, -0.205))  # a da esquerda mais funda: as armas passam uma pela outra
+PRESA = 0.33  # onde a trava abraça a arma, da coronha (entre a mira e a proteção do cano)
 
-junta("raiz", (0, 0.64, 0))
-junta("tronco", (0, 0.715, 0), "raiz")
-junta("cabeca", (0, 1.03, 0.0), "tronco")
-junta("costas", (0, 0.92, -0.15), "tronco")
+
+def _rx(g):
+    return Matrix.Rotation(R(g), 3, "X")
+
+
+def _rz(g):
+    return Matrix.Rotation(R(g), 3, "Z")
+
+
+def no_saque(p):
+    """Onde o ponto `p` da mão direita fica com o braço na pose do saque (a rotação das juntas é Rx·Rz, a da Godot)."""
+    om = X(-1, OMBRO.x, OMBRO.y, OMBRO.z)
+    co = X(-1, COTOVELO.x, COTOVELO.y, COTOVELO.z)
+    p1 = co + _rx(SAQUE_COTOVELO) @ (Vector(p) - co)
+    return om + _rx(SAQUE_OMBRO[0]) @ _rz(SAQUE_OMBRO[1]) @ (p1 - om)
+
+
+COLDRE = no_saque(X(-1, PEGA.x, PEGA.y, PEGA.z))  # o meio do cabo da pistola guardada
+
+junta("raiz", (0, 0.62, 0))
+junta("tronco", (0, 0.68, -0.005), "raiz")
+junta("cabeca", (0, 0.995, 0.002), "tronco")
+junta("costas", (0, 0.905, -0.09), "tronco")
+junta("disco", tuple(DISCO), "costas")
 for s, l in LADOS:
-    # a perna de lobo (doc §137): o joelho à frente, o jarrete alto atrás e o tornozelo embaixo do quadril; a placa
-    # do jarrete ao tornozelo é paralela à coxa (o jogo dobra as duas juntas juntas, como um pantógrafo)
-    junta("quadril" + l, (s * 0.13, 0.615, 0.0), "raiz")
-    junta("joelho" + l, (s * JOELHO.x, JOELHO.y, JOELHO.z), "quadril" + l)
-    junta("jarrete" + l, (s * JARRETE.x, JARRETE.y, JARRETE.z), "joelho" + l)
-    junta("tornozelo" + l, (s * TORNOZELO.x, TORNOZELO.y, TORNOZELO.z), "jarrete" + l)
-    junta("ombro" + l, (s * 0.225, 0.935, -0.015), "tronco")
-    junta("cotovelo" + l, (s * 0.245, 0.74, -0.015), "ombro" + l)
-    junta("luva" + l, (s * 0.27, 0.715, -0.015), "cotovelo" + l)
-    junta("punho" + l, (s * 0.275, 0.535, -0.01), "luva" + l)
-    junta("dedos" + l, (s * 0.279, 0.468, 0.0), "punho" + l)
-    # a boca do tiro: o mesmo lugar em relação ao punho que no robo_v2 (na frente da luva reta)
-    junta("boca" + l, (s * 0.272, 0.52, 0.072), "luva" + l)
-    junta("pod" + l, (s * 0.1, 0.79, -0.22), "costas")
-    junta("aleta" + l, (s * 0.142, 1.07, -0.205), "costas")
+    junta("quadril" + l, tuple(X(s, QUADRIL.x, QUADRIL.y, QUADRIL.z)), "raiz")
+    junta("joelho" + l, tuple(X(s, JOELHO.x, JOELHO.y, JOELHO.z)), "quadril" + l)
+    junta("tornozelo" + l, tuple(X(s, TORNOZELO.x, TORNOZELO.y, TORNOZELO.z)), "joelho" + l)
+    junta("ponta" + l, tuple(X(s, PONTA.x, PONTA.y, PONTA.z)), "tornozelo" + l)
+    junta("ombro" + l, tuple(X(s, OMBRO.x, OMBRO.y, OMBRO.z)), "tronco")
+    junta("cotovelo" + l, tuple(X(s, COTOVELO.x, COTOVELO.y, COTOVELO.z)), "ombro" + l)
+    junta("luva" + l, tuple(X(s, ANTEBRACO.x, ANTEBRACO.y, ANTEBRACO.z)), "cotovelo" + l)
+    junta("punho" + l, tuple(X(s, PUNHO.x, PUNHO.y, PUNHO.z)), "luva" + l)
+    junta("pega" + l, tuple(X(s, PEGA.x, PEGA.y, PEGA.z)), "punho" + l)
+    # de onde o tiro sai sem arma na mão: na frente do punho fechado
+    junta("boca" + l, tuple(X(s, 0.162, 0.43, 0.0)), "punho" + l)
+    for nome, z in DEDOS:
+        junta(nome + l, tuple(X(s, DEDO_X, NOS, z)), "punho" + l)
+        junta(nome + "2" + l, tuple(X(s, DEDO_X, NOS - FALANGE[0], z)), nome + l)
+    junta("pol" + l, tuple(X(s, POLEGAR[0].x, POLEGAR[0].y, POLEGAR[0].z)), "punho" + l)
+    junta("pol2" + l, tuple(X(s, POLEGAR[1].x, POLEGAR[1].y, POLEGAR[1].z)), "pol" + l)
+    junta("pod" + l, tuple(X(s, 0.068, 0.792, -0.13)), "costas")
+    junta("aleta" + l, tuple(X(s, 0.08, 1.0, -0.13)), "costas")
     for i in range(3):
-        junta("aleta%s%d" % (l, i), (s * 0.142, 1.07, -0.205), "aleta" + l)
+        junta("aleta%s%d" % (l, i), tuple(X(s, 0.08, 1.0, -0.13)), "aleta" + l)
+for (s, l), t in zip(LADOS, TRAVA):
+    junta("trava" + l, tuple(t), "disco")
+junta("pesada", tuple(TRAVA[0] + V(0, 0, -0.024)), "travaE")
+junta("fuzil", tuple(TRAVA[1] + V(0, 0, -0.024)), "travaD")
+junta("coldre", tuple(COLDRE), "quadrilD")
+junta("pistola", tuple(COLDRE), "coldre")
+
 
 PECAS = {}  # nome da junta -> Peca da malha dela
 EXTRAS = []  # (Peca, junta mãe): as malhas com nome (jatos, antena)
@@ -236,37 +283,8 @@ def girar_z(v, graus):
     return Vector((v.x * math.cos(a) - v.y * math.sin(a), v.x * math.sin(a) + v.y * math.cos(a), v.z))
 
 
-# ---------------------------------------------------------------- a bacia
-def bacia():
-    pc = malha("raiz")
-    caixa(pc, (0, 0.625, -0.005), (0.2, 0.1, 0.17), ESCURA, k=0.02)
-    # o cinto e a placa da frente, pendurada
-    caixa(pc, (0, 0.668, 0.0), (0.22, 0.04, 0.2), ESCURA, k=0.012)
-    for y in (0.656, 0.68):
-        caixa(pc, (0, y, 0.0), (0.226, 0.006, 0.206), CINZA, k=0.002)
-    for s, _ in LADOS:
-        caixa(pc, X(s, 0.1, 0.632, 0.0), (0.03, 0.07, 0.13), ESCURA, k=0.006)
-    casca(pc, [V(sx * 0.06, 0.66, z) for sx in (-1, 1) for z in (0.05, 0.102)] +
-          [V(sx * 0.05, 0.505, z) for sx in (-1, 1) for z in (0.045, 0.086)], CLARA, k=0.01)
-    pl = Plano((0, 0.585, 0.094), (1, 0, 0), (0, 0.155, 0.016))
-    placa(pc, pl, retangulo(-0.022, 0.04, 0.022, 0.05), ESCURA, 0.003)
-    placa(pc, pl, retangulo(-0.038, -0.07, 0.038, 0.005), CINZA, 0.004, k=0.002)
-    for u in (-0.03, 0.03):
-        parafuso(pc, pl, u, 0.022, 0.0045)
-    # atrás: a placa de baixo das costas
-    casca(pc, [V(sx * 0.1, 0.70, z) for sx in (-1, 1) for z in (-0.08, -0.112)] +
-          [V(sx * 0.075, 0.53, z) for sx in (-1, 1) for z in (-0.07, -0.1)], CLARA, k=0.012)
-    pt = Plano((0, 0.61, -0.106), (-1, 0, 0), (0, 0.17, -0.012))
-    placa(pc, pt, retangulo(-0.05, -0.06, 0.05, 0.03), CINZA, 0.004, k=0.002)
-    # os encaixes escuros das coxas
-    for s, _ in LADOS:
-        cilindro(pc, X(s, 0.05, 0.615, 0), X(s, 0.075, 0.615, 0), 0.055, ESCURA, 20)
-        for i in range(3):
-            x = 0.055 + i * 0.008
-            cilindro(pc, X(s, x, 0.615, 0), X(s, x + 0.004, 0.615, 0), 0.06, ESCURA, 20)
 
-
-# ---------------------------------------------------------------- as pernas
+# ---------------------------------------------------------------- ajudas de forma
 def face(a, b, h0, h1, u, lado=1.0):
     """O plano da face de uma viga de `a` (em cima) a `b` (embaixo), de altura `h0` a `h1` no eixo que não é `u`:
     `lado` 1 a face da frente (para onde a viga olha com u para a direita), -1 a de trás. v sobe pela viga."""
@@ -364,543 +382,548 @@ def pistao(nome, a, mae_a, b, mae_b, r=0.01, rh=0.0055, corpo=0.55, entra=0.4, m
         mangueira(m, pts, 0.0026, mola, lados=6, passo=0.006, gomos=False)
 
 
-# o atuador do joelho (doc §139, pedido dele: "falta um pistão na parte da perna seguinte ao joelho, conectada à
-# parte da coxa, pra dar sustentação e força"): o corpo preso atrás da coxa, no alto, e a haste presa na haste do
-# joelho, atrás; cada um numa junta própria (`atuadorE/D` filha do quadril, `emboloE/D` filha do joelho), que o
-# jogo aponta uma para a outra a cada quadro, então a haste entra e sai do corpo quando o joelho dobra
-_COXA_CIMA = V(0.142, 0.66, -0.024)
-_COXA_BAIXO = V(JOELHO.x, JOELHO.y + 0.03, JOELHO.z - 0.015)
-_SOBE = (_COXA_CIMA - _COXA_BAIXO).normalized()
-_FRENTE = Vector((1, 0, 0)).cross(_SOBE)
-ATUADOR = _COXA_CIMA - _SOBE * 0.02 - _FRENTE * 0.075
-_VAI = (JARRETE - JOELHO).normalized()
-_ATRAS_HASTE = Vector((0, -_VAI.z, _VAI.y))
-if _ATRAS_HASTE.y < 0:
-    _ATRAS_HASTE = -_ATRAS_HASTE
-EMBOLO = JOELHO + (JARRETE - JOELHO) * 0.55 + _ATRAS_HASTE * 0.036
-ATUADOR.x = EMBOLO.x = 0.142
-for _s, _l in LADOS:
-    junta("atuador" + _l, (_s * ATUADOR.x, ATUADOR.y, ATUADOR.z), "quadril" + _l)
-    junta("embolo" + _l, (_s * EMBOLO.x, EMBOLO.y, EMBOLO.z), "joelho" + _l)
+# ---------------------------------------------------------------- o corpo L1 (doc §145)
+def _no_membro(a, b, y):
+    """O ponto do eixo de um membro de `a` a `b` na altura `y` (os membros são quase em pé)."""
+    a, b = Vector(a), Vector(b)
+    t = (y - a.y) / (b.y - a.y)
+    return a + (b - a) * t
+
+
+def _casca_membro(pc, a, b, secoes, mat, k=0.008, s=1):
+    """Uma placa em volta de um membro de `a` a `b`: cada seção é (y, meia largura de fora, meia largura de dentro,
+    frente, trás), medidas do eixo; `s` é o lado (a largura de fora vai para +x no esquerdo)."""
+    pts = []
+    for y, fora, dentro, fr, tr in secoes:
+        c = _no_membro(a, b, y)
+        for dx in (s * fora, -s * dentro):
+            for dz in (fr, -tr):
+                pts.append(c + Vector((dx, 0, dz)))
+    casca(pc, pts, mat, k)
+
+
+def _junta_x(pc, c, x0, x1, r, s=1, tampa=True):
+    """Uma junta redonda em x (o eixo de um joelho, de um cotovelo): o cilindro escuro, a tampa cinza do lado de fora
+    e o ponto laranja no meio dela."""
+    c = Vector(c)
+    cilindro(pc, V(s * x0, c.y, c.z), V(s * x1, c.y, c.z), r, ESCURA, 18)
+    if tampa:
+        cilindro(pc, V(s * x1, c.y, c.z), V(s * (x1 + 0.004), c.y, c.z), r * 0.72, CINZA, 16)
+        cilindro(pc, V(s * x1, c.y, c.z), V(s * (x1 + 0.006), c.y, c.z), r * 0.3, LARANJA, 10)
+
+
+def bacia():
+    pc = malha("raiz")
+    # o núcleo escuro e o cinto com os frisos cinza
+    caixa(pc, (0, 0.61, -0.004), (0.112, 0.072, 0.096), ESCURA, k=0.014)
+    caixa(pc, (0, 0.655, -0.004), (0.13, 0.024, 0.112), ESCURA, k=0.007)
+    for y in (0.645, 0.665):
+        caixa(pc, (0, y, -0.004), (0.134, 0.004, 0.116), CINZA, k=0.0015)
+    # a placa branca da frente, pendurada no cinto, e a de trás
+    casca(pc, [V(sx * 0.046, 0.646, z) for sx in (-1, 1) for z in (0.05, 0.062)] +
+          [V(sx * 0.024, 0.566, z) for sx in (-1, 1) for z in (0.043, 0.055)], CLARA, k=0.007)
+    pf = Plano((0, 0.606, 0.06), (1, 0, 0), (0, 0.08, 0.007))
+    placa(pc, pf, retangulo(-0.016, -0.004, 0.016, 0.02), CINZA, 0.003, k=0.001)
+    for u in (-0.024, 0.024):
+        parafuso(pc, pf, u, 0.03, 0.0032)
+    casca(pc, [V(sx * 0.05, 0.648, z) for sx in (-1, 1) for z in (-0.054, -0.066)] +
+          [V(sx * 0.032, 0.575, z) for sx in (-1, 1) for z in (-0.048, -0.06)], CLARA, k=0.007)
+    # as caixas dos motores das coxas
+    for s, _ in LADOS:
+        cilindro(pc, X(s, 0.03, QUADRIL.y, 0), X(s, 0.05, QUADRIL.y, 0), 0.033, ESCURA, 20)
+        cilindro(pc, X(s, 0.046, QUADRIL.y, 0), X(s, 0.051, QUADRIL.y, 0), 0.037, CINZA, 20)
 
 
 def pernas():
     for s, l in LADOS:
-        # a junta redonda do quadril, do lado de fora (o disco escuro grande do rascunho)
+        h = X(s, QUADRIL.x, QUADRIL.y, QUADRIL.z)
+        k = X(s, JOELHO.x, JOELHO.y, JOELHO.z)
+        t = X(s, TORNOZELO.x, TORNOZELO.y, TORNOZELO.z)
+        # ---- a coxa: o motor do quadril do lado de fora, o osso escuro e a placa branca por cima (aberta atrás)
         q = malha("quadril" + l)
-        cilindro(q, X(s, 0.06, 0.615, 0.0), X(s, 0.205, 0.615, 0.0), 0.054, ESCURA, 22)
-        cilindro(q, X(s, 0.205, 0.615, 0.0), X(s, 0.213, 0.615, 0.0), 0.037, CINZA, 18)
-        cilindro(q, X(s, 0.205, 0.615, 0.0), X(s, 0.217, 0.615, 0.0), 0.013, ESCURA, 10)
+        cilindro(q, X(s, 0.053, h.y, 0), X(s, 0.11, h.y, 0), 0.029, ESCURA, 20)
+        cilindro(q, X(s, 0.11, h.y, 0), X(s, 0.115, h.y, 0), 0.021, CINZA, 16)
+        cilindro(q, X(s, 0.11, h.y, 0), X(s, 0.118, h.y, 0), 0.008, ESCURA, 10)
+        pq = Plano(X(s, 0.115, h.y, 0), (0, 0, s), (0, 1, 0))
         for i in range(6):
-            a = R(i * 60)
-            parafuso(q, Plano(X(s, 0.213, 0.615, 0.0), (0, 0, s), (0, 1, 0)), 0.026 * math.cos(a),
-                     0.026 * math.sin(a), 0.004)
-        # a coxa: o bloco branco grosso, do quadril até o joelho, com a placa da frente saltada (a faixa laranja na
-        # da esquerda), a placa de fora com os parafusos, a de dentro escura, os riscos atrás e a mangueira
-        cima = X(s, _COXA_CIMA.x, _COXA_CIMA.y, _COXA_CIMA.z)
-        baixo = X(s, _COXA_BAIXO.x, _COXA_BAIXO.y, _COXA_BAIXO.z)
-        viga(q, cima, baixo, (0.118, 0.13), (0.1, 0.108), CLARA, (1, 0, 0), k=0.022)
-        sobe, frente = _SOBE, _FRENTE
-        pf = face(cima, baixo, 0.13, 0.108, (1, 0, 0))
-        placa(q, pf, [(-0.048, -0.07), (0.048, -0.07), (0.052, 0.06), (0.04, 0.115), (-0.04, 0.115),
-                      (-0.052, 0.06)], CLARA, 0.012, k=0.005)
-        placa(q, pf, retangulo(-0.03, -0.098, 0.03, -0.084), ESCURA, 0.004)
+            a = R(i * 60 + 30)
+            parafuso(q, pq, 0.0155 * math.cos(a), 0.0155 * math.sin(a), 0.0024)
+        viga(q, h + V(0, -0.025, 0), k + V(0, 0.022, 0), (0.034, 0.036), (0.03, 0.032), ESCURA, (1, 0, 0), k=0.006)
+        _casca_membro(q, h, k, ((0.57, 0.04, 0.036, 0.042, 0.012), (0.47, 0.038, 0.034, 0.045, 0.014),
+                                (0.39, 0.03, 0.028, 0.036, 0.006)), CLARA, k=0.01, s=s)
+        # a placa da frente saltada, com a faixa laranja na esquerda, e os riscos de fora
+        fr = _no_membro(h, k, 0.48)
+        pf = Plano(fr + Vector((0, 0, 0.045)), (1, 0, 0), (k - h).normalized() * -1)
+        placa(q, pf, [(-0.026, -0.05), (0.026, -0.05), (0.03, 0.04), (0.02, 0.062), (-0.02, 0.062), (-0.03, 0.04)],
+              CLARA, 0.005, k=0.002)
         if s > 0:
-            faixa(q, pf, (-0.034, -0.055), (0.04, 0.035), 0.03, LARANJA, base=0.012)
-            faixa(q, pf, (-0.006, -0.066), (0.044, -0.012), 0.009, LARANJA, base=0.012)
-        meio = (cima + baixo) * 0.5
-        po = Plano(meio + Vector((s * 0.056, 0, 0)), -frente * s, sobe)
-        placa(q, po, [(-0.042, -0.09), (0.03, -0.09), (0.044, -0.07), (0.044, 0.1), (-0.036, 0.11),
-                      (-0.046, 0.09)], CLARA, 0.009, k=0.004)
-        placa(q, po, retangulo(-0.03, 0.02, 0.03, 0.032), ESCURA, 0.003, 0.009)
-        linhas(q, po, -0.026, 0.006, -0.02, 3, 0.011, CINZA, 0.002, 0.0035, 0.009)
-        for u, v in ((-0.034, 0.096), (0.034, 0.088), (-0.034, -0.078), (0.034, -0.078)):
-            parafuso(q, po, u, v, 0.0045, 0.009)
-        pd = Plano(meio - Vector((s * 0.053, 0, 0)), frente * s, sobe)
-        placa(q, pd, retangulo(-0.035, -0.08, 0.035, 0.07), ESCURA, 0.005, k=0.003)
-        pt = face(cima, baixo, 0.13, 0.108, (1, 0, 0), -1)
-        linhas(q, pt, -0.03, 0.03, 0.02, 3, 0.012)
-        mangueira(q, [X(s, 0.19, 0.6, -0.062), X(s, 0.2, 0.5, -0.036), X(s, 0.2, 0.43, 0.02),
-                      X(s, 0.19, 0.4, 0.05)], 0.008)
-        # o olhal do atuador atrás da coxa, no alto
-        at = X(s, ATUADOR.x, ATUADOR.y, ATUADOR.z)
-        for dx in (-0.024, 0.024):
-            viga(q, at + Vector((dx, 0, 0)) + frente * 0.045, at + Vector((dx, 0, 0)), (0.008, 0.04), (0.008, 0.03),
-                 CINZA, (1, 0, 0), k=0.003)
-        cilindro(q, at - Vector((0.03, 0, 0)), at + Vector((0.03, 0, 0)), 0.009, ACO, 10)
-        # a joelheira laranja curva em volta do rolamento do joelho (doc §139: "curva um pouco mais esses
-        # protetores na frente dos joelhos pra acompanhar mais o rolamento que faz a dobra"); a da direita com as
-        # faixas azuis na diagonal
-        kj = X(s, JOELHO.x, JOELHO.y, JOELHO.z)
-        arco(q, kj, frente, sobe, 0.05, 0.063, [(-0.049, -64), (0.049, -64), (0.049, 50), (-0.049, 50)], ESCURA)
-        arco(q, kj, frente, sobe, 0.062, 0.074, [(-0.045, -58), (0.045, -58), (0.045, 44), (-0.045, 44)], LARANJA)
-        if s < 0:
-            arco(q, kj, frente, sobe, 0.073, 0.0765, [(-0.042, -44), (0.042, -14), (0.042, 2), (-0.042, -28)], AZUL)
-            arco(q, kj, frente, sobe, 0.073, 0.0765, [(-0.042, -20), (0.042, 10), (0.042, 17), (-0.042, -13)], AZUL)
+            faixa(q, pf, (-0.024, -0.034), (0.026, 0.03), 0.016, LARANJA, base=0.005)
         else:
-            arco(q, kj, frente, sobe, 0.073, 0.0755, [(-0.03, 22), (0.03, 22), (0.03, 30), (-0.03, 30)], ESCURA)
-
-        # joelho: a junta escura e a haste grossa que volta até o jarrete (duas barras, a espinha do meio, as
-        # bochechas de fora e o pistão de baixo) e o olhal da haste do atuador
-        hj = X(s, JARRETE.x, JARRETE.y, JARRETE.z)
-        j = malha("joelho" + l)
-        cilindro(j, X(s, 0.084, kj.y, kj.z), X(s, 0.2, kj.y, kj.z), 0.045, ESCURA, 22)
-        for x0, x1 in ((0.2, 0.209), (0.075, 0.084)):
-            cilindro(j, X(s, x0, kj.y, kj.z), X(s, x1, kj.y, kj.z), 0.031, CINZA, 18)
-            cilindro(j, X(s, x0, kj.y, kj.z), X(s, x1 + (0.003 if x0 > 0.1 else -0.003), kj.y, kj.z), 0.012,
-                     ESCURA, 10)
-        for dx in (-0.038, 0.038):
-            viga(j, kj + Vector((dx, 0, 0)), hj + Vector((dx, 0, 0)), (0.022, 0.058), (0.022, 0.05), ESCURA,
-                 (1, 0, 0), k=0.006)
-        vai = (hj - kj).normalized()
-        embaixo = Vector((0, vai.z, -vai.y))  # de lado à haste, para baixo
-        if embaixo.y > 0:
-            embaixo = -embaixo
-        viga(j, kj + vai * 0.03 + embaixo * 0.008, hj - vai * 0.03 + embaixo * 0.008, (0.05, 0.03), (0.046, 0.028),
-             CINZA, (1, 0, 0), k=0.005)
-        pe_ = Plano((kj + hj) * 0.5 + embaixo * 0.023, (1, 0, 0), -vai)
-        linhas(j, pe_, -0.016, 0.016, 0.04, 4, 0.02, ESCURA, 0.002, 0.005)
-        # o pistão de baixo, da haste ao jarrete (doc §141): encolhe quando o jarrete dobra
-        p0 = kj + vai * 0.04 + embaixo * 0.032
-        p1 = hj - vai * 0.03 + embaixo * 0.03
-        pistao("haste" + l, p0, "joelho" + l, p1, "jarrete" + l, r=0.014, rh=0.007, corpo=0.5, entra=0.45)
-        em = X(s, EMBOLO.x, EMBOLO.y, EMBOLO.z)
-        base_em = em - _ATRAS_HASTE * 0.03
-        for dx in (-0.02, 0.02):
-            viga(j, base_em + Vector((dx, 0, 0)), em + Vector((dx, 0, 0)), (0.007, 0.034), (0.007, 0.026), CINZA,
-                 (1, 0, 0), k=0.003)
-        cilindro(j, em - Vector((0.026, 0, 0)), em + Vector((0.026, 0, 0)), 0.008, ACO, 10)
-
-        # o atuador: o corpo (no atuador, preso à coxa) e a haste (no êmbolo, presa ao joelho), apontados um para
-        # o outro no robô parado; o jogo os mantém apontados quando o joelho dobra
-        rumo = (em - at).normalized()
-        dist = (em - at).length
-        a_ = malha("atuador" + l)
-        cilindro(a_, at - Vector((0.017, 0, 0)), at + Vector((0.017, 0, 0)), 0.014, ESCURA, 14)
-        cilindro(a_, at + rumo * 0.006, at + rumo * 0.15, 0.019, ESCURA, 16)
-        cilindro(a_, at + rumo * 0.012, at + rumo * 0.03, 0.022, CINZA, 16)
-        cilindro(a_, at + rumo * 0.13, at + rumo * 0.15, 0.022, CINZA, 16)
-        cilindro(a_, at + rumo * 0.15, at + rumo * 0.158, 0.012, ESCURA, 12)
-        mangueira(a_, [at + rumo * 0.022 + Vector((s * 0.02, 0, 0)), at + rumo * 0.06 + Vector((s * 0.034, 0, 0)),
-                       at + rumo * 0.14 + Vector((s * 0.024, 0, 0))], 0.005, passo=0.008)
-        e_ = malha("embolo" + l)
-        cilindro(e_, em - Vector((0.014, 0, 0)), em + Vector((0.014, 0, 0)), 0.013, ESCURA, 14)
-        cilindro(e_, em, em - rumo * (dist - 0.1), 0.0085, ACO, 12)
-        cilindro(e_, em - rumo * 0.008, em - rumo * 0.026, 0.012, CINZA, 12)
-
-        # o jarrete: a junta redonda e a placa branca longa até o tornozelo (a "canela" do rascunho), mais grossa,
-        # com a placa da frente e os riscos, as nervuras dos lados, o amortecedor e a mangueira atrás e o bloco
-        # escuro do tornozelo embaixo
-        h = malha("jarrete" + l)
-        cilindro(h, X(s, 0.088, hj.y, hj.z), X(s, 0.196, hj.y, hj.z), 0.041, ESCURA, 20)
-        for x0, x1 in ((0.196, 0.204), (0.08, 0.088)):
-            cilindro(h, X(s, x0, hj.y, hj.z), X(s, x1, hj.y, hj.z), 0.028, CINZA, 16)
-        tz = X(s, TORNOZELO.x, TORNOZELO.y, TORNOZELO.z)
-        sobe2 = (hj - tz).normalized()
-        frente2 = Vector((1, 0, 0)).cross(sobe2)
-        c0 = hj + sobe2 * 0.03 + frente2 * 0.014
-        c1 = tz + sobe2 * 0.052 + frente2 * 0.016
-        viga(h, c0, c1, (0.108, 0.08), (0.096, 0.066), CLARA, (1, 0, 0), k=0.018)
-        pc = face(c0, c1, 0.08, 0.066, (1, 0, 0))
-        placa(h, pc, [(-0.042, -0.05), (0.042, -0.05), (0.046, 0.04), (0.03, 0.07), (-0.03, 0.07), (-0.046, 0.04)],
-              CLARA, 0.008, k=0.004)
-        placa(h, pc, retangulo(-0.03, -0.004, 0.03, 0.022), ESCURA, 0.003, 0.008)
-        linhas(h, pc, -0.024, 0.024, 0.056, 3, 0.009, CINZA, 0.0025, 0.0035, 0.011)
-        for sx in (1, -1):
-            viga(h, c0 + Vector((sx * 0.055, 0, 0)) + frente2 * 0.01, c1 + Vector((sx * 0.049, 0, 0)) + frente2 * 0.01,
-                 (0.008, 0.03), (0.008, 0.026), ESCURA, (1, 0, 0), k=0.003)
-        # o amortecedor (doc §141): do jarrete ao calcanhar, com a mola laranja, que encolhe quando o pé pisa e
-        # dobra; atrás da placa (`ATRAS_AMORT`), para a mola aparecer de lado
-        a0 = hj - frente2 * ATRAS_AMORT - sobe2 * 0.03
-        b0 = tz - frente2 * ATRAS_AMORT + sobe2 * 0.02
-        pistao("amortecedor" + l, a0, "jarrete" + l, b0, "tornozelo" + l, r=0.016, rh=0.008, corpo=0.5, entra=0.5,
-               mola=LARANJA)
-        mangueira(h, [hj + Vector((s * 0.06, 0, 0)) - frente2 * 0.02, hj + Vector((s * 0.062, 0, 0)) - sobe2 * 0.08,
-                      tz + Vector((s * 0.058, 0, 0)) + sobe2 * 0.05 - frente2 * 0.01], 0.007)
-        caixa(h, tz + sobe2 * 0.036 + frente2 * 0.008, (0.112, 0.034, 0.076), ESCURA, k=0.007,
-              giro=(math.atan2(sobe2.z, sobe2.y), 0, 0))
-
-        # tornozelo e pé (doc §139: "coloca ele bipartido, com o detalhe do calcanhar e o peito/dedos do pé
-        # tocando o chão enquanto o meio fica um pouco elevado"): o calcanhar com o esporão atrás, o arco escuro
-        # erguido no meio com a dobradiça dos dedos, e os dois dedos na frente, cada um com a sola de borracha;
-        # o bocal do jato embaixo do arco
-        t = malha("tornozelo" + l)
-        cilindro(t, X(s, 0.092, 0.085, 0.0), X(s, 0.192, 0.085, 0.0), 0.032, ESCURA, 20)
-        for x0, x1 in ((0.192, 0.199), (0.085, 0.092)):
-            cilindro(t, X(s, x0, 0.085, 0.0), X(s, x1, 0.085, 0.0), 0.021, CINZA, 16)
-        for sx in (1, -1):
-            casca(t, [X(s, 0.142 + sx * x, y, z) for x in (0.05, 0.056) for y, z in
-                      ((0.085, -0.018), (0.085, 0.018), (0.04, -0.034), (0.04, 0.03))], ESCURA, k=0.003)
-        # o olhal do amortecedor, em cima do calcanhar (doc §141)
-        hjb = X(s, JARRETE.x, JARRETE.y, JARRETE.z)
-        sb = (hjb - X(s, TORNOZELO.x, TORNOZELO.y, TORNOZELO.z)).normalized()
-        fb = Vector((1, 0, 0)).cross(sb)
-        ob = X(s, TORNOZELO.x, TORNOZELO.y, TORNOZELO.z) - fb * ATRAS_AMORT + sb * 0.02
+            placa(q, pf, retangulo(-0.016, -0.044, 0.016, -0.036), ESCURA, 0.002, 0.005)
+        po = Plano(fr + Vector((s * 0.038, 0, 0)), (0, 0, -s), (0, 1, 0))
+        linhas(q, po, -0.015, 0.012, 0.03, 3, 0.01, CINZA, 0.002, 0.003)
+        # a mangueira de fora, do motor do quadril para o joelho
+        mangueira(q, [X(s, 0.112, 0.575, -0.02), X(s, 0.122, 0.48, -0.018), X(s, 0.112, 0.39, -0.012),
+                      X(s, 0.1, 0.355, -0.01)], 0.0055, passo=0.008)
+        # o pistão do joelho (doc §145): o corpo atrás da coxa e a haste num ressalto da canela atrás do joelho;
+        # encolhe quando o joelho dobra
+        pistao("joelho" + l, X(s, JOELHO.x, 0.53, -0.04), "quadril" + l, X(s, JOELHO.x, k.y + 0.008, -0.05),
+               "joelho" + l, r=0.011, rh=0.006, corpo=0.5, entra=0.42)
         for dx in (-0.016, 0.016):
-            viga(t, desafinado("tornozelo" + l, Vector((ob.x + dx, 0.05, ob.z - 0.008))),
-                 desafinado("tornozelo" + l, ob + Vector((dx, 0, 0))), (0.006, 0.03), (0.006, 0.022), ESCURA,
-                 (1, 0, 0), k=0.002)
-        # o calcanhar
-        caixa(t, X(s, 0.142, 0.008, -0.062), (0.118, 0.016, 0.078), BORRACHA, k=0.005)
-        casca(t, [X(s, x, 0.016, z) for x in (0.086, 0.198) for z in (-0.104, -0.024)] +
-              [X(s, x, 0.058, z) for x in (0.092, 0.192) for z in (-0.084, -0.03)], CLARA, k=0.011)
-        casca(t, [X(s, x, y, z) for x in (0.118, 0.166) for y, z in
-                  ((0.02, -0.104), (0.05, -0.096), (0.016, -0.124), (0.034, -0.124))], ESCURA, k=0.004)
-        # o arco do meio, erguido do chão, e a dobradiça dos dedos
-        casca(t, [X(s, x, y, z) for x in (0.1, 0.184) for y, z in
-                  ((0.03, -0.03), (0.028, 0.05), (0.06, -0.03), (0.05, 0.05))], ESCURA, k=0.006)
-        cilindro(t, X(s, 0.082, 0.034, 0.056), X(s, 0.202, 0.034, 0.056), 0.016, ESCURA, 14)
-        for x0, x1 in ((0.202, 0.208), (0.076, 0.082)):
-            cilindro(t, X(s, x0, 0.034, 0.056), X(s, x1, 0.034, 0.056), 0.011, CINZA, 12)
-        # os dois dedos, na junta `ponta` (doc §141), que dobra na dobradiça: ficam no chão quando o calcanhar sobe
-        t_pe = t
-        junta("ponta" + l, tuple(afinado("tornozelo" + l, X(s, 0.142, 0.034, 0.056))), "tornozelo" + l)
-        t = malha("ponta" + l)
-        for x0, x1 in ((0.078, 0.137), (0.147, 0.206)):
-            caixa(t, X(s, (x0 + x1) * 0.5, 0.008, 0.118), (x1 - x0 - 0.004, 0.016, 0.104), BORRACHA, k=0.005)
-            casca(t, [X(s, x, 0.016, z) for x in (x0, x1) for z in (0.062, 0.17)] +
-                  [X(s, x, 0.052, 0.058) for x in (x0 + 0.004, x1 - 0.004)] +
-                  [X(s, x, 0.036, 0.156) for x in (x0 + 0.004, x1 - 0.004)], CLARA, k=0.009)
-            pdd = Plano(X(s, (x0 + x1) * 0.5, 0.045, 0.11), (1, 0, 0), (0, 0.3, -1))
-            placa(t, pdd, retangulo(-0.018, -0.012, 0.018, -0.004), CINZA, 0.003)
-        t = t_pe
-        cilindro(t, X(s, 0.142, 0.022, 0.012), X(s, 0.142, 0.03, 0.012), 0.032, ESCURA, 18)
+            viga(q, X(s, JOELHO.x + dx, 0.552, -0.012), X(s, JOELHO.x + dx, 0.53, -0.04), (0.005, 0.02), (0.005, 0.016),
+                 CINZA, (1, 0, 0), k=0.002)
+
+        # ---- o joelho e a canela: a junta, a joelheira laranja, o osso, a placa da frente, o amortecedor atrás
+        j = malha("joelho" + l)
+        _junta_x(j, k, JOELHO.x - 0.03, JOELHO.x + 0.03, 0.023, s)
+        arco(j, k, (0, 0, 1), (0, 1, 0), 0.026, 0.034, [(-0.026, -62), (0.026, -62), (0.026, 38), (-0.026, 38)],
+             LARANJA)
+        if s < 0:
+            arco(j, k, (0, 0, 1), (0, 1, 0), 0.0335, 0.0355, [(-0.024, -30), (0.024, -10), (0.024, 0), (-0.024, -20)],
+                 AZUL)
+        viga(j, k + V(0, -0.02, 0), t + V(0, 0.026, 0), (0.028, 0.03), (0.024, 0.026), ESCURA, (1, 0, 0), k=0.005)
+        _casca_membro(j, k, t, ((0.3, 0.032, 0.03, 0.036, -0.004), (0.2, 0.031, 0.029, 0.034, -0.006),
+                                (0.12, 0.028, 0.026, 0.03, -0.008)), CLARA, k=0.009, s=s)
+        pc_ = Plano(_no_membro(k, t, 0.21) + Vector((0, 0, 0.035)), (1, 0, 0), (0, 1, 0))
+        placa(j, pc_, [(-0.02, -0.07), (0.02, -0.07), (0.024, 0.06), (0.012, 0.08), (-0.012, 0.08), (-0.024, 0.06)],
+              CLARA, 0.004, k=0.0015)
+        linhas(j, pc_, -0.012, 0.012, 0.05, 3, 0.008, CINZA, 0.0018, 0.003, 0.004)
+        # o ressalto atrás do joelho, onde a haste do pistão prende
+        alca = X(s, JOELHO.x, k.y + 0.008, -0.05)
+        for dx in (-0.014, 0.014):
+            viga(j, X(s, JOELHO.x + dx, k.y - 0.012, -0.012), alca + Vector((dx, 0, 0)), (0.005, 0.022),
+                 (0.005, 0.016), CINZA, (1, 0, 0), k=0.002)
+        cilindro(j, alca - Vector((0.018, 0, 0)), alca + Vector((0.018, 0, 0)), 0.006, ACO, 10)
+        # o amortecedor do tornozelo (doc §141), atrás da canela, com a mola laranja: encolhe quando o calcanhar sobe
+        pistao("amortecedor" + l, X(s, TORNOZELO.x, 0.27, -0.034), "joelho" + l,
+               X(s, TORNOZELO.x, 0.078, -0.05), "tornozelo" + l, r=0.012, rh=0.006, corpo=0.5, entra=0.5,
+               mola=LARANJA)
+        for dx in (-0.014, 0.014):
+            viga(j, X(s, TORNOZELO.x + dx, 0.29, -0.008), X(s, TORNOZELO.x + dx, 0.27, -0.034), (0.005, 0.02),
+                 (0.005, 0.016), CINZA, (1, 0, 0), k=0.002)
+        mangueira(j, [X(s, 0.105, 0.31, -0.008), X(s, 0.112, 0.22, -0.016), X(s, 0.104, 0.1, -0.012)], 0.005,
+                  passo=0.008)
+
+        # ---- o pé (doc §139: bipartido, o calcanhar e os dedos no chão e o meio erguido), com o jato no meio
+        p = malha("tornozelo" + l)
+        _junta_x(p, t, TORNOZELO.x - 0.026, TORNOZELO.x + 0.026, 0.019, s)
+        for sx in (1, -1):
+            casca(p, [X(s, TORNOZELO.x + sx * x, y, z) for x in (0.028, 0.033) for y, z in
+                      ((0.068, -0.02), (0.068, 0.012), (0.03, -0.03), (0.03, 0.026))], ESCURA, k=0.003)
+        caixa(p, X(s, TORNOZELO.x, 0.006, -0.03), (0.06, 0.012, 0.052), BORRACHA, k=0.004)
+        casca(p, [X(s, TORNOZELO.x + sx * 0.031, y, z) for sx in (-1, 1) for y, z in
+                  ((0.012, -0.058), (0.012, -0.004), (0.046, -0.05), (0.05, -0.01))], CLARA, k=0.008)
+        casca(p, [X(s, TORNOZELO.x + sx * 0.028, y, z) for sx in (-1, 1) for y, z in
+                  ((0.018, -0.004), (0.016, 0.066), (0.048, -0.006), (0.036, 0.066))], ESCURA, k=0.005)
+        pe_ = Plano(X(s, TORNOZELO.x, 0.044, 0.03), (1, 0, 0), (0, 0.4, -1))
+        placa(p, pe_, retangulo(-0.022, -0.02, 0.022, 0.016), CLARA, 0.004, k=0.0015)
+        if s > 0:
+            faixa(p, pe_, (-0.02, -0.004), (0.02, 0.0), 0.006, LARANJA, base=0.004)
+        # o olhal do amortecedor, em cima do calcanhar
+        ob = X(s, TORNOZELO.x, 0.078, -0.05)
+        for dx in (-0.013, 0.013):
+            viga(p, X(s, TORNOZELO.x + dx, 0.046, -0.04), ob + Vector((dx, 0, 0)), (0.005, 0.02), (0.005, 0.014),
+                 ESCURA, (1, 0, 0), k=0.002)
+        cilindro(p, ob - Vector((0.017, 0, 0)), ob + Vector((0.017, 0, 0)), 0.0055, ACO, 10)
+        # a dobradiça dos dedos e os dedos (na junta `ponta`, que dobra)
+        pt = X(s, PONTA.x, PONTA.y, PONTA.z)
+        cilindro(p, pt - Vector((0.03, 0, 0)), pt + Vector((0.03, 0, 0)), 0.0105, ESCURA, 14)
+        d = malha("ponta" + l)
+        caixa(d, X(s, PONTA.x, 0.005, 0.102), (0.058, 0.01, 0.058), BORRACHA, k=0.003)
+        casca(d, [X(s, PONTA.x + sx * 0.029, y, z) for sx in (-1, 1) for y, z in
+                  ((0.01, 0.07), (0.01, 0.132), (0.032, 0.07), (0.022, 0.128))], CLARA, k=0.007)
+        pd = Plano(X(s, PONTA.x, 0.03, 0.1), (1, 0, 0), (0, 0.3, -1))
+        for i in range(3):
+            placa(d, pd, retangulo(-0.02, -0.014 + i * 0.008, 0.02, -0.011 + i * 0.008), CINZA, 0.002)
+        # o jato embaixo do meio erguido
+        jp = X(s, TORNOZELO.x, 0.016, 0.03)
+        cilindro(p, jp + V(0, 0.008, 0), jp, 0.016, ESCURA, 16)
         b = extra("brasa_pe", "tornozelo" + l)
-        cilindro(b, X(s, 0.142, 0.0205, 0.012), X(s, 0.142, 0.024, 0.012), 0.024, CALOR, 16)
+        cilindro(b, jp + V(0, 0.001, 0), jp + V(0, -0.002, 0), 0.012, CALOR, 14)
         c = extra("chama_pe", "tornozelo" + l)
-        cilindro(c, X(s, 0.142, 0.022, 0.012), X(s, 0.142, -0.28, 0.012), 0.036, CHAMA, 14, r2=0.0)
+        cilindro(c, jp, jp + V(0, -0.24, 0), 0.02, CHAMA, 14, r2=0.0)
 
 
-# ---------------------------------------------------------------- o tronco
 def tronco():
     pc = malha("tronco")
-    # a barriga preta de gomos (doc §139: "na parte do abdômen coloca mais cor preta nas peças"): cinco gomos
-    # pretos, a coluna, os dois pistões da frente e as placas pretas dos lados
-    for i, y in enumerate((0.692, 0.708, 0.724, 0.74, 0.756)):
-        caixa(pc, (0, y, -0.008), (0.2 - 0.022 * (i % 2), 0.013, 0.16 - 0.014 * (i % 2)), ESCURA, k=0.004)
-    cilindro(pc, (0, 0.69, -0.02), (0, 0.78, -0.02), 0.05, ESCURA, 16)
+    # a espinha à mostra na cintura (o Chappie): a coluna escura, as vértebras e os dois pistões da frente
+    cilindro(pc, (0, 0.66, -0.026), (0, 0.79, -0.026), 0.016, ESCURA, 14)
+    for i, y in enumerate((0.684, 0.705, 0.726, 0.747)):
+        caixa(pc, (0, y, -0.026), (0.064 - 0.012 * (i % 2), 0.011, 0.05 - 0.01 * (i % 2)), CINZA if i % 2 == 0 else
+              ESCURA, k=0.003)
     for s, l in LADOS:
-        # os pistões da frente (doc §141): o corpo na bacia e a haste no peito; o tronco que inclina e gira os
-        # encolhe e estica
-        pistao("barriga" + l, X(s, 0.047, 0.686, 0.074), "raiz", X(s, 0.047, 0.784, 0.079), "tronco", r=0.009,
-               rh=0.005, corpo=0.5, entra=0.45)
-        caixa(pc, X(s, 0.1, 0.725, -0.01), (0.026, 0.06, 0.13), ESCURA, k=0.005)
-        caixa(pc, X(s, 0.112, 0.725, -0.01), (0.004, 0.04, 0.09), CINZA, k=0.001)
-    # o peito: placas chanfradas, mais largo em cima
-    aneis = ((0.745, 0.1, 0.105, -0.1), (0.83, 0.165, 0.14, -0.125), (0.965, 0.165, 0.125, -0.125),
-             (1.04, 0.12, 0.075, -0.1))
-    casca(pc, [V(sx * x, y, z) for y, x, zf, zt in aneis for sx in (-1, 1) for z in (zf, zt)], CLARA, k=0.02)
-    # a face do meio: a placa grande com as faixas laranja e azul, as costuras e os rebites
-    pa = Plano((0, 0.8975, 0.1325), (1, 0, 0), (0, 0.135, -0.015))
-    placa(pc, pa, [(-0.15, -0.062), (0.15, -0.062), (0.158, -0.02), (0.158, 0.05), (0.14, 0.063), (-0.14, 0.063),
-                   (-0.158, 0.05), (-0.158, -0.02)], CLARA, 0.006, k=0.003)
-    for u in (-0.058, 0.058):
-        placa(pc, pa, retangulo(u - 0.0015, -0.06, u + 0.0015, 0.06), ESCURA, 0.0015, 0.006)
-    faixa(pc, pa, (-0.056, -0.045), (0.05, 0.042), 0.03, LARANJA, base=0.006)
-    faixa(pc, pa, (0.022, -0.045), (0.13, 0.045), 0.03, AZUL, base=0.006)
-    for u, v in ((-0.14, -0.048), (0.14, -0.048), (-0.142, 0.048), (0.142, 0.048), (-0.075, 0.052), (0.075, 0.052)):
-        parafuso(pc, pa, u, v, 0.0045, 0.006)
-    # a face de baixo: a escotilha cinza com a alça
-    pb = Plano((0, 0.7875, 0.1225), (1, 0, 0), (0, 0.085, 0.035))
-    placa(pc, pb, retangulo(-0.067, -0.042, 0.067, 0.04), CINZA, 0.016, k=0.006)
-    placa(pc, pb, retangulo(-0.026, 0.01, 0.026, 0.024), ESCURA, 0.004, 0.016)
-    for u in (-0.055, 0.055):
-        for v in (-0.032, 0.03):
-            parafuso(pc, pb, u, v, 0.004, 0.016)
-    # a face de cima: as saídas laranja dos lados do pescoço e a gola
-    pcima = Plano((0, 1.0025, 0.1), (1, 0, 0), (0, 0.075, -0.05))
+        pistao("barriga" + l, X(s, 0.03, 0.672, 0.034), "raiz", X(s, 0.032, 0.772, 0.04), "tronco", r=0.0075,
+               rh=0.0042, corpo=0.5, entra=0.45)
+        mangueira(pc, [X(s, 0.046, 0.668, -0.03), X(s, 0.058, 0.72, -0.042), X(s, 0.05, 0.78, -0.04)], 0.0065,
+                  LARANJA if s > 0 else BORRACHA, passo=0.008)
+    # o peito: em V, largo nos ombros e fino na cintura
+    aneis = ((0.762, 0.058, 0.048, -0.062), (0.815, 0.096, 0.076, -0.08), (0.905, 0.116, 0.08, -0.086),
+             (0.962, 0.11, 0.058, -0.08), (0.988, 0.074, 0.034, -0.064))
+    casca(pc, [V(sx * x, y, z) for y, x, zf, zt in aneis for sx in (-1, 1) for z in (zf, zt)], CLARA, k=0.014)
+    caixa(pc, (0, 0.763, -0.008), (0.09, 0.012, 0.096), ESCURA, k=0.004)
+    # a placa do meio com as faixas laranja e azul na diagonal, as costuras e os rebites
+    pa = Plano((0, 0.866, 0.079), (1, 0, 0), (0, 0.09, 0.004))
+    placa(pc, pa, [(-0.08, -0.036), (0.08, -0.036), (0.088, 0.0), (0.088, 0.03), (0.074, 0.04), (-0.074, 0.04),
+                   (-0.088, 0.03), (-0.088, 0.0)], CLARA, 0.005, k=0.002)
+    for u in (-0.034, 0.034):
+        placa(pc, pa, retangulo(u - 0.001, -0.034, u + 0.001, 0.038), ESCURA, 0.0012, 0.005)
+    faixa(pc, pa, (-0.03, -0.028), (0.03, 0.03), 0.018, LARANJA, base=0.005)
+    faixa(pc, pa, (0.014, -0.028), (0.074, 0.03), 0.018, AZUL, base=0.005)
+    for u, v in ((-0.078, -0.028), (0.078, -0.028), (-0.08, 0.026), (0.08, 0.026)):
+        parafuso(pc, pa, u, v, 0.0032, 0.005)
+    # embaixo: a escotilha cinza
+    pb = Plano((0, 0.79, 0.067), (1, 0, 0), (0, 0.053, 0.028))
+    placa(pc, pb, retangulo(-0.036, -0.016, 0.036, 0.018), CINZA, 0.008, k=0.003)
+    placa(pc, pb, retangulo(-0.014, 0.004, 0.014, 0.011), ESCURA, 0.003, 0.008)
+    # em cima: as saídas laranja dos lados do pescoço e a gola escura
+    pcima = Plano((0, 0.977, 0.046), (1, 0, 0), (0, 0.026, -0.024))
     for s, _ in LADOS:
-        u0, u1 = sorted((s * 0.088, s * 0.14))
-        placa(pc, pcima, retangulo(u0, -0.016, u1, 0.016), LARANJA, 0.012, k=0.003)
-        for i in range(3):
-            placa(pc, pcima, retangulo(u0 + 0.008, -0.01 + i * 0.009, u1 - 0.008, -0.006 + i * 0.009), ESCURA,
-                  0.002, 0.012)
-        caixa(pc, X(s, 0.085, 1.045, -0.012), (0.04, 0.03, 0.16), CLARA, k=0.01)
-    caixa(pc, (0, 1.035, -0.012), (0.13, 0.03, 0.13), ESCURA, k=0.008)
-    cilindro(pc, (0, 1.04, -0.005), (0, 1.052, -0.005), 0.044, CINZA, 18)
-    # as portas dos lados do peito, com a mangueira que desce e volta para dentro
+        u0, u1 = sorted((s * 0.04, s * 0.078))
+        placa(pc, pcima, retangulo(u0, -0.008, u1, 0.008), LARANJA, 0.006, k=0.002)
+        for i in range(2):
+            placa(pc, pcima, retangulo(u0 + 0.005, -0.005 + i * 0.007, u1 - 0.005, -0.002 + i * 0.007), ESCURA,
+                  0.0015, 0.006)
+    caixa(pc, (0, 0.99, -0.01), (0.07, 0.016, 0.07), ESCURA, k=0.005)
+    cilindro(pc, (0, 0.996, -0.006), (0, 1.004, -0.006), 0.026, CINZA, 16)
+    # os encaixes dos ombros e a placa das costas (onde a mochila prende)
     for s, _ in LADOS:
-        d = Vector((s * 0.6, 0, 0.8)).normalized()
-        c = X(s, 0.152, 0.815, 0.11)
-        cilindro(pc, c - d * 0.01, c + d * 0.012, 0.024, ESCURA, 16)
-        cilindro(pc, c + d * 0.008, c + d * 0.014, 0.028, CINZA, 16)
-        mangueira(pc, [c + d * 0.01, X(s, 0.172, 0.76, 0.09), X(s, 0.162, 0.718, 0.045), X(s, 0.12, 0.715, -0.01)],
-                  0.014, LARANJA if s > 0 else BORRACHA)
-        # o encaixe do ombro e a placa das costas
-        cilindro(pc, X(s, 0.15, 0.935, -0.015), X(s, 0.19, 0.935, -0.015), 0.05, ESCURA, 18)
-    caixa(pc, (0, 0.92, -0.13), (0.2, 0.2, 0.02), CINZA, k=0.006)
+        cilindro(pc, X(s, 0.098, OMBRO.y, OMBRO.z), X(s, 0.118, OMBRO.y, OMBRO.z), 0.03, ESCURA, 18)
+        for z in (-0.04, 0.026):
+            parafuso(pc, Plano(X(s, 0.112, 0.86, z), (0, 0, -s), (0, 1, 0)), 0.0, 0.0, 0.003)
+    caixa(pc, (0, 0.89, -0.086), (0.13, 0.15, 0.01), CINZA, k=0.004)
 
 
-# ---------------------------------------------------------------- a cabeça: o módulo de sensores
-PESCOCO = 0.07  # quanto a cabeça subiu para o pescoço aparecer (doc §139)
+PESCOCO = 0.0  # (a cabeça nova já nasce com o pescoço à mostra)
 
 
 def cabeca():
     pc = malha("cabeca")
-    # o pescoço mecânico: a coluna preta com as vértebras, os dois pistões da frente, as mangueiras de trás e a
-    # placa de encaixe embaixo da cabeça
-    topo = 1.03 + PESCOCO  # onde a cabeça começa
-    cilindro(pc, (0, 1.0, -0.008), (0, topo + 0.01, -0.008), 0.026, ESCURA, 14)
-    for i in range(5):
-        y = 1.052 + (topo - 1.062) * i / 4
-        caixa(pc, (0, y, -0.008), (0.086 - 0.012 * (i % 2), 0.009, 0.064 - 0.008 * (i % 2)),
-              ESCURA if i % 2 else CINZA, k=0.002)
+    # o pescoço mecânico: a coluna, as vértebras, os dois pistões da frente e as mangueiras de trás
+    cilindro(pc, (0, 0.99, -0.006), (0, 1.07, -0.006), 0.014, ESCURA, 12)
+    for i in range(4):
+        y = 1.012 + i * 0.016
+        caixa(pc, (0, y, -0.006), (0.05 - 0.008 * (i % 2), 0.007, 0.04 - 0.006 * (i % 2)), ESCURA if i % 2 else CINZA,
+              k=0.0015)
     for sx, l in LADOS:
-        # os pistões da frente (doc §141): o corpo no peito e a haste na cabeça
-        pistao("pescoco" + l, V(sx * 0.035, 1.044, 0.034), "tronco", V(sx * 0.034, topo + 0.002, 0.04), "cabeca",
-               r=0.009, rh=0.005, corpo=0.5, entra=0.45)
-        mangueira(pc, [V(sx * 0.026, 1.03, -0.042), V(sx * 0.04, 1.075, -0.05), V(sx * 0.026, topo, -0.042)], 0.0065,
-                  passo=0.008)
-    caixa(pc, (0, topo + 0.004, 0.0), (0.09, 0.012, 0.12), CINZA, k=0.003)
-    n0 = len(pc.bm.verts)
-    # o bloco do meio (alto, com a lente grande e a do queixo) e os dois blocos dos lados (com uma lente cada)
-    caixa(pc, (0, 1.115, 0.015), (0.094, 0.17, 0.25), CLARA, k=0.014)
-    caixa(pc, (0, 1.19, -0.005), (0.104, 0.03, 0.2), CLARA, k=0.008)
-    for z in (-0.06, -0.015, 0.03):
-        caixa(pc, (0, 1.206, z), (0.07, 0.004, 0.012), ESCURA, k=0.0)
-    pf = Plano((0, 1.105, 0.14), (1, 0, 0), (0, 1, 0))
-    placa(pc, pf, retangulo(-0.04, -0.075, 0.04, 0.035), ESCURA, 0.004, k=0.002)
-    placa(pc, pf, retangulo(-0.03, 0.045, 0.03, 0.06), CINZA, 0.004, k=0.001)
-    lente(pc, (0, 1.105, 0.148), (0, 0, 1), 0.026)
-    lente(pc, (0, 1.05, 0.148), (0, 0, 1), 0.016)
+        pistao("pescoco" + l, V(sx * 0.022, 0.996, 0.028), "tronco", V(sx * 0.022, 1.066, 0.032), "cabeca",
+               r=0.0068, rh=0.0038, corpo=0.5, entra=0.45)
+        mangueira(pc, [V(sx * 0.02, 0.99, -0.034), V(sx * 0.03, 1.03, -0.04), V(sx * 0.02, 1.068, -0.032)], 0.0048,
+                  passo=0.007)
+    caixa(pc, (0, 1.07, 0.006), (0.066, 0.008, 0.086), CINZA, k=0.0025)
+    # o módulo de sensores: o bloco do meio, alto, com a lente grande e a do queixo; os dois dos lados, com uma
+    # lente cada; a tampa de cima com as fendas
+    caixa(pc, (0, 1.123, 0.016), (0.078, 0.1, 0.146), CLARA, k=0.011)
+    caixa(pc, (0, 1.178, 0.004), (0.084, 0.014, 0.11), CLARA, k=0.005)
+    for z in (-0.03, 0.0, 0.03):
+        caixa(pc, (0, 1.186, z), (0.052, 0.003, 0.008), ESCURA, k=0.0)
+    pf = Plano((0, 1.115, 0.089), (1, 0, 0), (0, 1, 0))
+    placa(pc, pf, retangulo(-0.028, -0.042, 0.028, 0.026), ESCURA, 0.003, k=0.0015)
+    placa(pc, pf, retangulo(-0.02, 0.032, 0.02, 0.04), CINZA, 0.003, k=0.001)
+    lente(pc, (0, 1.122, 0.093), (0, 0, 1), 0.017)
+    lente(pc, (0, 1.083, 0.093), (0, 0, 1), 0.0105)
     for s, _ in LADOS:
-        caixa(pc, X(s, 0.0735, 1.105, 0.0), (0.053, 0.09, 0.21), CLARA, k=0.012)
-        pl = Plano(X(s, 0.0735, 1.105, 0.105), (1, 0, 0), (0, 1, 0))
-        placa(pc, pl, retangulo(-0.022, -0.03, 0.022, 0.03), ESCURA, 0.004, k=0.002)
-        lente(pc, X(s, 0.0735, 1.105, 0.113), (0, 0, 1), 0.017)
-        # a caixinha com a alça do lado
-        caixa(pc, X(s, 0.103, 1.11, -0.025), (0.012, 0.05, 0.045), CINZA, k=0.003)
-        caixa(pc, X(s, 0.11, 1.11, -0.025), (0.004, 0.034, 0.008), ESCURA, k=0.0)
-        # atrás: a tampa escura
-        caixa(pc, X(s, 0.0735, 1.105, -0.107), (0.04, 0.06, 0.006), ESCURA, k=0.002)
-    # a faixa laranja e azul do lado direito, perto da frente
-    pd = Plano((-0.1, 1.105, 0.0), (0, 0, 1), (0, 1, 0))
-    faixa(pc, pd, (0.005, -0.03), (0.06, 0.03), 0.026, LARANJA)
-    faixa(pc, pd, (0.03, -0.03), (0.085, 0.03), 0.014, AZUL)
-    pc.bm.verts.ensure_lookup_table()
-    for i in range(n0, len(pc.bm.verts)):
-        pc.bm.verts[i].co.y += PESCOCO
-    # a haste curta da cabeça, para trás (não é a "antena" das melhorias, que fica na mochila)
-    junta("mastro3", (-0.058, 1.2 + PESCOCO, -0.045), "cabeca")  # (doc §141) a haste balança como mola
-    h = extra("haste", "mastro3")
-    caixa(h, (-0.058, 1.199 + PESCOCO, -0.045), (0.02, 0.012, 0.02), ESCURA, k=0.003)
-    cilindro(h, (-0.058, 1.2 + PESCOCO, -0.045), (-0.065, 1.235 + PESCOCO, -0.14), 0.0035, ACO, 8)
-    esfera(h, (-0.065, 1.235 + PESCOCO, -0.14), 0.006, ESCURA, 8)
+        caixa(pc, X(s, 0.064, 1.122, 0.004), (0.05, 0.066, 0.124), CLARA, k=0.009)
+        pl = Plano(X(s, 0.064, 1.122, 0.066), (1, 0, 0), (0, 1, 0))
+        placa(pc, pl, retangulo(-0.016, -0.02, 0.016, 0.02), ESCURA, 0.003, k=0.0015)
+        lente(pc, X(s, 0.064, 1.122, 0.07), (0, 0, 1), 0.011)
+        caixa(pc, X(s, 0.091, 1.124, -0.016), (0.008, 0.034, 0.03), CINZA, k=0.002)
+        caixa(pc, X(s, 0.096, 1.124, -0.016), (0.003, 0.024, 0.006), ESCURA, k=0.0)
+        caixa(pc, X(s, 0.064, 1.122, -0.059), (0.03, 0.04, 0.004), ESCURA, k=0.0015)
+    pd = Plano((-0.089, 1.122, 0.004), (0, 0, 1), (0, 1, 0))
+    faixa(pc, pd, (0.004, -0.02), (0.04, 0.02), 0.017, LARANJA)
+    faixa(pc, pd, (0.02, -0.02), (0.056, 0.02), 0.009, AZUL)
+    # a haste da cabeça, para cima e para trás (doc §141: balança como mola)
+    junta("mastro3", (-0.045, 1.184, -0.034), "cabeca")
+    hs = extra("haste", "mastro3")
+    caixa(hs, (-0.045, 1.184, -0.034), (0.014, 0.01, 0.014), ESCURA, k=0.002)
+    cilindro(hs, (-0.045, 1.186, -0.034), (-0.05, 1.29, -0.094), 0.0026, ACO, 8)
+    esfera(hs, (-0.05, 1.292, -0.095), 0.0045, ESCURA, 8)
 
 
-# ---------------------------------------------------------------- a mochila
 def mochila():
     pc = malha("costas")
-    caixa(pc, (0, 0.9475, -0.205), (0.28, 0.335, 0.135), CLARA, k=0.03)
-    caixa(pc, (0, 1.12, -0.2), (0.2, 0.012, 0.11), CINZA, k=0.003)
-    caixa(pc, (0, 1.155, -0.195), (0.168, 0.07, 0.1), CLARA, k=0.012)
-    pt = Plano((0, 1.155, -0.245), (-1, 0, 0), (0, 1, 0))
-    placa(pc, pt, retangulo(-0.06, -0.012, 0.06, 0.012), ESCURA, 0.003, k=0.001)
-    for i in range(4):
-        placa(pc, pt, retangulo(-0.05 + i * 0.026, -0.003, -0.034 + i * 0.026, 0.003), CINZA, 0.0015, 0.003)
-    # as costas: a grade da esquerda, os riscos, as duas células com a ponta laranja, as tampas e as bolsas
-    pb = Plano((0, 0.9475, -0.2725), (-1, 0, 0), (0, 1, 0))
-    grade(pc, pb, -0.095, 0.0, -0.04, 0.11, 7)
-    linhas(pc, pb, -0.01, 0.015, 0.07, 3, 0.012)
-    for u in (0.03, 0.068):
-        placa(pc, pb, retangulo(u, 0.0, u + 0.032, 0.11), ESCURA, 0.016, k=0.003)
-        placa(pc, pb, [(u + 0.004, 0.07), (u + 0.028, 0.1), (u + 0.004, 0.1)], LARANJA, 0.003, 0.016)
-        placa(pc, pb, retangulo(u + 0.006, 0.104, u + 0.026, 0.112), CINZA, 0.004, 0.016)
-    for u0, u1 in ((-0.125, -0.005), (0.015, 0.135)):
-        placa(pc, pb, retangulo(u0, -0.06, u1, -0.005), CLARA, 0.035, k=0.006)
+    caixa(pc, (0, 0.905, -0.132), (0.19, 0.228, 0.072), CLARA, k=0.018)
+    caixa(pc, (0, 1.023, -0.128), (0.15, 0.01, 0.06), CINZA, k=0.003)
+    caixa(pc, (0, 1.036, -0.13), (0.11, 0.018, 0.05), CLARA, k=0.006)
+    pt = Plano((0, 1.036, -0.156), (-1, 0, 0), (0, 1, 0))
+    placa(pc, pt, retangulo(-0.04, -0.005, 0.04, 0.005), ESCURA, 0.002, k=0.0008)
+    # a placa de trás: a base escura do disco, as grades dos cantos, os riscos e os rebites
+    pb = Plano((0, 0.905, -0.168), (-1, 0, 0), (0, 1, 0))
+    cilindro(pc, DISCO + V(0, 0, 0.012), DISCO + V(0, 0, 0.002), 0.066, ESCURA, 32)
+    for u in (-0.068, 0.068):
+        grade(pc, pb, u - 0.014, 0.05, u + 0.014, 0.096, 5)
+        grade(pc, pb, u - 0.014, -0.098, u + 0.014, -0.06, 4)
+    for u, v in ((-0.084, 0.0), (0.084, 0.0)):
+        parafuso(pc, pb, u, v, 0.0035)
+    # os lados: a grade grande e as mangueiras que descem para a cintura
     for s, _ in LADOS:
-        caixa(pc, X(s, 0.07, 0.83, -0.29), (0.072, 0.095, 0.04), CLARA, k=0.008)
-        pv = Plano(X(s, 0.07, 0.83, -0.31), (-1, 0, 0), (0, 1, 0))
-        placa(pc, pv, retangulo(-0.026, 0.026, 0.026, 0.034), CINZA, 0.003)
-        for su in (-1, 1):
-            faixa(pc, pv, (su * 0.012, -0.002), (0.0, -0.014), 0.005, ESCURA, 0.002)
-    caixa(pc, (0, 0.86, -0.285), (0.052, 0.03, 0.03), ESCURA, k=0.004)
-    # os lados: a cápsula com a grade grande e as duas saídas das mangueiras
-    for s, _ in LADOS:
-        pl = Plano(X(s, 0.14, 0.99, -0.2), (0, 0, -s), (0, 1, 0))
-        grade(pc, pl, -0.022, -0.07, 0.022, 0.07, 9)
-        for z in (-0.218, -0.19):
-            cilindro(pc, X(s, 0.135, 0.875, z), X(s, 0.152, 0.875, z), 0.012, ESCURA, 12)
-        # as mangueiras: das saídas dos lados para a cintura, e do engate do meio, em U, para os lados
-        mangueira(pc, [X(s, 0.15, 0.875, -0.218), X(s, 0.175, 0.81, -0.2), X(s, 0.165, 0.74, -0.13),
-                       X(s, 0.125, 0.715, -0.07)], 0.011)
-        mangueira(pc, [X(s, 0.15, 0.875, -0.19), X(s, 0.168, 0.83, -0.17), X(s, 0.15, 0.77, -0.12),
-                       X(s, 0.11, 0.73, -0.085)], 0.009)
-        mangueira(pc, [X(s, 0.016, 0.85, -0.29), X(s, 0.05, 0.77, -0.305), X(s, 0.12, 0.755, -0.27),
-                       X(s, 0.158, 0.8, -0.215)], 0.011)
-        mangueira(pc, [X(s, 0.008, 0.85, -0.292), X(s, 0.03, 0.74, -0.29), X(s, 0.1, 0.72, -0.24),
-                       X(s, 0.152, 0.765, -0.17), X(s, 0.17, 0.85, -0.13)], 0.01)
-    # as antenas da direita: a alta é o mastro da melhoria da antena
-    # (doc §141) cada uma na sua junta, na base, que o jogo balança como mola
-    junta("mastro", tuple(afinado("costas", (-0.09, 1.13, -0.235))), "costas")
-    junta("mastro2", tuple(afinado("costas", (-0.062, 1.2, -0.215))), "costas")
+        pl = Plano(X(s, 0.095, 0.915, -0.132), (0, 0, -s), (0, 1, 0))
+        grade(pc, pl, -0.018, -0.06, 0.018, 0.06, 8)
+        cilindro(pc, X(s, 0.09, 0.82, -0.115), X(s, 0.1, 0.82, -0.115), 0.009, ESCURA, 12)
+        mangueira(pc, [X(s, 0.098, 0.82, -0.115), X(s, 0.108, 0.77, -0.1), X(s, 0.09, 0.72, -0.07),
+                       X(s, 0.06, 0.7, -0.04)], 0.0075)
+    # as antenas (doc §141): cada uma na sua junta, na base, que o jogo balança como mola
+    junta("mastro", (0.052, 1.045, -0.124), "costas")
+    junta("mastro2", (0.022, 1.045, -0.142), "costas")
     a = extra("antena", "mastro")
-    caixa(a, (-0.09, 1.122, -0.235), (0.026, 0.02, 0.026), ESCURA, k=0.003)
-    cilindro(a, (-0.09, 1.13, -0.235), (-0.09, 1.33, -0.235), 0.004, ACO, 8)
-    esfera(a, (-0.09, 1.333, -0.235), 0.0065, ESCURA, 8)
-    caixa(pc, (-0.062, 1.198, -0.215), (0.016, 0.014, 0.016), ESCURA, k=0.002)
+    caixa(a, (0.052, 1.04, -0.124), (0.016, 0.014, 0.016), ESCURA, k=0.002)
+    cilindro(a, (0.052, 1.045, -0.124), (0.052, 1.24, -0.124), 0.0028, ACO, 8)
+    esfera(a, (0.052, 1.243, -0.124), 0.0048, ESCURA, 8)
     a2 = extra("antena2", "mastro2")
-    cilindro(a2, (-0.062, 1.2, -0.215), (-0.062, 1.27, -0.215), 0.0035, ACO, 8)
-    esfera(a2, (-0.062, 1.272, -0.215), 0.005, ESCURA, 8)
+    cilindro(a2, (0.022, 1.045, -0.142), (0.022, 1.11, -0.142), 0.0025, ACO, 8)
+    esfera(a2, (0.022, 1.112, -0.142), 0.004, ESCURA, 8)
     # os jatos de baixo (o jogo inclina os pods para trás): o bocal aberto um pouco para fora
     for s, l in LADOS:
         p = malha("pod" + l)
         c0 = JUNTAS["pod" + l][0]
         d = girar_z(Vector((0, -1, 0)), s * 20)
-        cilindro(p, c0 + d * 0.0, c0 + d * 0.022, 0.018, ESCURA, 14)
-        cilindro(p, c0 + d * 0.02, c0 + d * 0.028, 0.023, LARANJA, 14)
-        cilindro(p, c0 + d * 0.028, c0 + d * 0.062, 0.016, CINZA, 16, r2=0.027)
+        cilindro(p, c0, c0 + d * 0.016, 0.014, ESCURA, 14)
+        cilindro(p, c0 + d * 0.015, c0 + d * 0.021, 0.018, LARANJA, 14)
+        cilindro(p, c0 + d * 0.021, c0 + d * 0.046, 0.012, CINZA, 16, r2=0.02)
         b = extra("brasa_estab", "pod" + l)
-        cilindro(b, c0 + d * 0.054, c0 + d * 0.057, 0.021, CALOR, 14)
+        cilindro(b, c0 + d * 0.04, c0 + d * 0.042, 0.016, CALOR, 14)
         c = extra("chama_estab", "pod" + l)
-        cilindro(c, c0 + d * 0.06, c0 + d * 0.2, 0.023, CHAMA, 14, r2=0.0)
+        cilindro(c, c0 + d * 0.045, c0 + d * 0.16, 0.017, CHAMA, 14, r2=0.0)
 
 
-# ---------------------------------------------------------------- os braços
+# ---------------------------------------------------------------- as armas de verdade (doc §145)
+def _arma(pc, o, cano, cima, pesada=False):
+    """A arma grande, do jeito convencional, na nossa pintura: a coronha em `o`, o cano para `cano` e o topo (a
+    mira) para `cima`. 0,6 m da coronha à boca. Devolve a boca."""
+    cano, cima = Vector(cano).normalized(), Vector(cima).normalized()
+    lado = cano.cross(cima)
+
+    def P(u, w, e=0.0):
+        return Vector(o) + cano * u + cima * w + lado * e
+
+    def perfil(pts, e, mat, k=0.003, e0=None):
+        e0 = -e if e0 is None else e0
+        casca(pc, [P(u, w, ee) for u, w in pts for ee in (e0, e)], mat, k)
+
+    # a coronha e a soleira
+    perfil([(0.0, -0.04), (0.024, -0.046), (0.166, -0.024), (0.166, 0.028), (0.0, 0.028)], 0.009, CINZA, k=0.004)
+    perfil([(-0.003, -0.045), (0.014, -0.045), (0.014, 0.031), (-0.003, 0.031)], 0.0105, ESCURA, k=0.002)
+    # o cabo, o gatilho e o guarda-mato
+    perfil([(0.183, -0.024), (0.222, -0.024), (0.207, -0.09), (0.176, -0.086)], 0.0085, ESCURA, k=0.003)
+    perfil([(0.226, -0.026), (0.231, -0.026), (0.229, -0.045), (0.225, -0.043)], 0.0025, CINZA, k=0.0)
+    perfil([(0.208, -0.055), (0.262, -0.055), (0.262, -0.05), (0.208, -0.05)], 0.004, ESCURA, k=0.0)
+    perfil([(0.256, -0.05), (0.262, -0.05), (0.262, -0.026), (0.256, -0.026)], 0.004, ESCURA, k=0.0)
+    # o corpo, com as faixas dos dois lados
+    perfil([(0.157, -0.028), (0.378, -0.028), (0.378, 0.037), (0.166, 0.046), (0.157, 0.028)], 0.012, CLARA, k=0.004)
+    for e0, e1 in ((0.0118, 0.0136), (-0.0136, -0.0118)):
+        perfil([(0.277, -0.028), (0.3, -0.028), (0.328, 0.037), (0.305, 0.037)], e1, LARANJA, k=0.0, e0=e0)
+        perfil([(0.314, -0.028), (0.327, -0.028), (0.354, 0.037), (0.341, 0.037)], e1, AZUL, k=0.0, e0=e0)
+        perfil([(0.17, 0.0), (0.26, 0.0), (0.26, 0.004), (0.17, 0.004)], e1, ESCURA, k=0.0, e0=e0)
+    # a mira em cima, com a lente azul na frente
+    perfil([(0.208, 0.046), (0.322, 0.046), (0.322, 0.077), (0.208, 0.077)], 0.009, ESCURA, k=0.003)
+    cilindro(pc, P(0.322, 0.0615), P(0.326, 0.0615), 0.0085, LENTE, 14)
+    cilindro(pc, P(0.204, 0.0615), P(0.208, 0.0615), 0.0075, VIDRO, 14)
+    if pesada:
+        # o tambor da munição e a alça de carregar
+        c = P(0.282, -0.062)
+        cilindro(pc, c - lado * 0.015, c + lado * 0.015, 0.036, ESCURA, 24)
+        for sl in (-1, 1):
+            cilindro(pc, c + lado * sl * 0.015, c + lado * sl * 0.017, 0.016, LARANJA, 16)
+        perfil([(0.222, 0.046), (0.238, 0.072), (0.33, 0.072), (0.346, 0.046)], 0.0055, ESCURA, k=0.002)
+    else:
+        # o carregador, com a ponta das balas aparecendo
+        perfil([(0.254, -0.028), (0.302, -0.028), (0.294, -0.112), (0.254, -0.106)], 0.0085, ESCURA, k=0.003)
+        perfil([(0.253, -0.1), (0.295, -0.106), (0.294, -0.114), (0.253, -0.108)], 0.0092, CINZA, k=0.001)
+    # a proteção do cano com as fendas e a empunhadura da frente
+    gr = 0.013 if pesada else 0.011
+    perfil([(0.37, -0.023), (0.482, -0.018), (0.482, 0.028), (0.37, 0.032)], gr, CINZA, k=0.003)
+    for i in range(3):
+        u = 0.392 + i * 0.028
+        perfil([(u, -0.01), (u + 0.014, -0.01), (u + 0.014, 0.017), (u, 0.017)], gr + 0.0006, ESCURA, k=0.0)
+    perfil([(0.388, -0.023), (0.414, -0.023), (0.406, -0.078), (0.389, -0.078)], 0.0075, ESCURA, k=0.002)
+    # o cano e o freio da boca
+    rc = 0.0105 if pesada else 0.0072
+    cilindro(pc, P(0.48, 0.0), P(0.6, 0.0), rc, ACO, 12)
+    cilindro(pc, P(0.56, 0.0), P(0.6, 0.0), rc * 1.7, ESCURA, 12)
+    return P(0.6, 0.0)
+
+
+def _pistola(pc, g):
+    """A pistola, do jeito convencional: `g` é o meio do cabo. No coldre e na mão ela fica igual: o cano para baixo
+    (-y), o topo para a frente (+z) e o cabo inclinado para trás. 0,12 m. Devolve a boca."""
+    g = Vector(g)
+    cabo = Vector((0, math.sin(R(15)), -math.cos(R(15))))  # de cima (do ferrolho) para baixo (a base)
+    viga(pc, g - cabo * 0.024, g + cabo * 0.027, (0.0125, 0.024), (0.012, 0.022), ESCURA, (1, 0, 0), k=0.003)
+    caixa(pc, g + cabo * 0.029, (0.0135, 0.006, 0.026), CINZA, k=0.0015, giro=(R(-15), 0, 0))
+    # o ferrolho branco por cima, com a faixa laranja e os riscos de trás
+    caixa(pc, g + V(0, -0.033, 0.036), (0.0155, 0.118, 0.021), CLARA, k=0.003)
+    for sx in (1, -1):
+        caixa(pc, g + V(sx * 0.0081, -0.022, 0.036), (0.0012, 0.012, 0.02), LARANJA, k=0.0)
+        for i in range(3):
+            caixa(pc, g + V(sx * 0.0081, 0.012 + i * 0.006, 0.036), (0.0012, 0.0024, 0.016), ESCURA, k=0.0)
+    # a armação escura embaixo, o guarda-mato e o gatilho
+    caixa(pc, g + V(0, -0.038, 0.021), (0.0135, 0.076, 0.009), ESCURA, k=0.002)
+    for a, b in ((V(0, -0.012, 0.016), V(0, -0.017, 0.001)), (V(0, -0.017, 0.001), V(0, -0.042, 0.001)),
+                 (V(0, -0.042, 0.001), V(0, -0.046, 0.016))):
+        viga(pc, g + a, g + b, (0.005, 0.0035), (0.005, 0.0035), ESCURA, (1, 0, 0), k=0.0)
+    viga(pc, g + V(0, -0.024, 0.016), g + V(0, -0.022, 0.005), (0.0025, 0.004), (0.0025, 0.003), CINZA, (1, 0, 0),
+         k=0.0)
+    # a mira e a ponta do cano
+    caixa(pc, g + V(0, 0.022, 0.048), (0.008, 0.006, 0.005), ESCURA, k=0.0)
+    caixa(pc, g + V(0, -0.088, 0.048), (0.004, 0.005, 0.004), ESCURA, k=0.0)
+    cilindro(pc, g + V(0, -0.092, 0.038), g + V(0, -0.098, 0.038), 0.0048, ACO, 10)
+    return g + V(0, -0.098, 0.038)
+
+
+def disco():
+    d = malha("disco")
+    c = DISCO
+    cilindro(d, c + V(0, 0, 0.002), c + V(0, 0, -0.008), 0.058, ESCURA, 32)
+    cilindro(d, c + V(0, 0, -0.008), c + V(0, 0, -0.011), 0.047, LARANJA, 32)
+    cilindro(d, c + V(0, 0, -0.011), c + V(0, 0, -0.014), 0.035, ESCURA, 28)
+    cilindro(d, c + V(0, 0, -0.014), c + V(0, 0, -0.022), 0.015, CINZA, 16)
+    for i in range(8):
+        a = R(i * 45 + 22.5)
+        cilindro(d, c + V(0.052 * math.cos(a), 0.052 * math.sin(a), -0.008),
+                 c + V(0.052 * math.cos(a), 0.052 * math.sin(a), -0.011), 0.0032, CINZA, 8)
+    # o braço das duas travas, de um lado ao outro
+    caixa(d, c + V(0, 0, -0.018), (0.18, 0.026, 0.01), CINZA, k=0.003)
+    for s, l in LADOS:
+        t = JUNTAS["trava" + l][0]
+        cilindro(d, V(t.x, t.y, c.z - 0.012), V(t.x, t.y, c.z - 0.024), 0.017, ESCURA, 16)
+        # a trava: o eixo (que gira ao contrário do disco), a placa magnética com a luz azul e as duas garras
+        tr = malha("trava" + l)
+        cilindro(tr, V(t.x, t.y, c.z - 0.022), t + V(0, 0, 0.004), 0.011, ACO, 12)
+        caixa(tr, t + V(0, 0, -0.002), (0.074, 0.05, 0.008), ESCURA, k=0.002)
+        caixa(tr, t + V(0, 0, -0.0065), (0.05, 0.008, 0.002), AZUL, k=0.0)
+        for w in (-0.032, 0.045):  # nas bordas do corpo da arma (w é para dentro)
+            caixa(tr, t + V(-s * w, 0, -0.016), (0.006, 0.04, 0.026), ESCURA, k=0.0015)
+    # as duas armas grandes, em pé, a coronha para cima, o topo para dentro (o cabo e o carregador para fora: a mão
+    # direita pega o cabo da que está atrás do ombro direito)
+    for nome, (s, l), t in (("pesada", LADOS[0], TRAVA[0]), ("fuzil", LADOS[1], TRAVA[1])):
+        a = malha(nome)
+        o = t + V(0, PRESA, -0.024)
+        boca = _arma(a, o, (0, -1, 0), (-s, 0, 0), pesada=nome == "pesada")
+        junta("boca_" + nome, tuple(boca), nome)
+
+
+def coldre():
+    """O coldre na coxa direita, com a pistola dentro (o cabo para fora, para trás)."""
+    c = malha("coldre")
+    g = COLDRE
+    # o corpo do coldre em volta do ferrolho e a tampa de cima
+    caixa(c, g + V(0, -0.046, 0.036), (0.022, 0.092, 0.03), ESCURA, k=0.004)
+    caixa(c, g + V(0, -0.002, 0.036), (0.024, 0.006, 0.032), CINZA, k=0.0015)
+    caixa(c, g + V(0.011, -0.05, 0.036), (0.002, 0.03, 0.018), LARANJA, k=0.0)
+    # a placa que prende na coxa e as duas cintas
+    q = X(-1, QUADRIL.x, 0, 0)
+    caixa(c, V((g.x + q.x - 0.036) * 0.5, g.y - 0.04, 0.016), (abs(g.x - q.x) - 0.036, 0.05, 0.014), ESCURA, k=0.003)
+    p = malha("pistola")
+    boca = _pistola(p, g)
+    junta("boca_pistola", tuple(boca), "pistola")
+
+
 def bracos():
     for s, l in LADOS:
-        # ombro: a junta, a ombreira grande com as faixas do lado de fora e o braço de cima
+        om = X(s, OMBRO.x, OMBRO.y, OMBRO.z)
+        co = X(s, COTOVELO.x, COTOVELO.y, COTOVELO.z)
+        an = X(s, ANTEBRACO.x, ANTEBRACO.y, ANTEBRACO.z)
+        pu = X(s, PUNHO.x, PUNHO.y, PUNHO.z)
+        # ---- o ombro: a bola escura, a ombreira fina por cima e por fora, o osso e a placa do braço
         o = malha("ombro" + l)
-        cilindro(o, X(s, 0.17, 0.935, -0.015), X(s, 0.255, 0.935, -0.015), 0.048, ESCURA, 20)
-        # a ombreira em camadas, de quinas retas: a casca de cima, a lâmina de baixo com o friso escuro entre
-        # elas, a nervura cinza em cima e o friso escuro da borda de dentro
-        perfil = ((0.296, 0.9, 0.08), (0.296, 0.99, 0.084), (0.27, 1.022, 0.084), (0.165, 1.022, 0.08),
-                  (0.15, 0.995, 0.076), (0.165, 0.93, 0.072), (0.23, 0.892, 0.078))
-        casca(o, [X(s, x, y, -0.015 + sz * dz) for x, y, dz in perfil for sz in (-1, 1)], CLARA, k=0.008)
-        casca(o, [X(s, x, y, -0.015 + sz * dz) for x, y, dz in
-                  ((0.292, 0.856, 0.074), (0.294, 0.9, 0.076), (0.225, 0.896, 0.072), (0.215, 0.862, 0.07))
-                  for sz in (-1, 1)], CLARA, k=0.006)
-        caixa(o, X(s, 0.256, 0.893, -0.015), (0.074, 0.008, 0.158), ESCURA, k=0.002)
-        caixa(o, X(s, 0.218, 1.026, -0.015), (0.09, 0.008, 0.11), CINZA, k=0.003)
-        caixa(o, X(s, 0.152, 0.965, -0.015), (0.01, 0.06, 0.15), ESCURA, k=0.003)
-        pf = Plano(X(s, 0.297, 0.945, -0.015), (0, 0, -s), (0, 1, 0))
-        faixa(o, pf, (0.062, -0.035), (-0.062, 0.025), 0.032, LARANJA)
-        faixa(o, pf, (0.062, -0.006), (-0.062, 0.044), 0.012, AZUL)
-        pfr = Plano(X(s, 0.22, 0.95, 0.0665), (1, 0, 0), (0, 1, 0))
-        parafuso(o, pfr, s * 0.022, -0.035, 0.011)
-        if s > 0:
-            for i in range(2):
-                faixa(o, pfr, (0.012 + i * 0.016, 0.0), (0.027 + i * 0.016, 0.035), 0.012, AZUL, 0.002)
-        caixa(o, X(s, 0.235, 0.825, -0.015), (0.088, 0.1, 0.096), CLARA, k=0.015)
-        pb = Plano(X(s, 0.279, 0.825, -0.015), (0, 0, -s), (0, 1, 0))
-        placa(o, pb, retangulo(-0.03, -0.03, 0.02, 0.035), CINZA, 0.003, k=0.002)
-        linhas(o, pb, -0.022, 0.012, 0.022, 3, 0.011, ESCURA, 0.002, 0.004, 0.003)
-        cilindro(o, X(s, 0.232, 0.93, -0.015), X(s, 0.236, 0.86, -0.015), 0.035, ESCURA, 14)
-        cilindro(o, X(s, 0.238, 0.79, -0.015), X(s, 0.243, 0.745, -0.015), 0.03, ESCURA, 14)
-        mangueira(o, [X(s, 0.262, 0.885, -0.065), X(s, 0.292, 0.83, -0.06), X(s, 0.288, 0.765, -0.04),
-                      X(s, 0.268, 0.735, -0.02)], 0.009)
+        esfera(o, om, 0.026, ESCURA, 18)
+        d = (co - om).normalized()
+        viga(o, om + d * 0.02, co - d * 0.018, (0.026, 0.028), (0.022, 0.024), ESCURA, (1, 0, 0), k=0.005)
+        perfil = ((0.186, 0.9, 0.036), (0.19, 0.95, 0.04), (0.177, 0.978, 0.041), (0.128, 0.984, 0.037),
+                  (0.114, 0.966, 0.033), (0.13, 0.91, 0.034))
+        casca(o, [X(s, x, y, OMBRO.z + sz * dz) for x, y, dz in perfil for sz in (-1, 1)], CLARA, k=0.007)
+        caixa(o, X(s, 0.158, 0.9, OMBRO.z), (0.062, 0.006, 0.074), ESCURA, k=0.0015)
+        caixa(o, X(s, 0.152, 0.987, OMBRO.z), (0.05, 0.005, 0.05), CINZA, k=0.0015)
+        pf = Plano(X(s, 0.19, 0.94, OMBRO.z), (0, 0, -s), (0, 1, 0))
+        faixa(o, pf, (0.032, -0.024), (-0.032, 0.016), 0.016, LARANJA)
+        faixa(o, pf, (0.032, -0.006), (-0.032, 0.03), 0.006, AZUL)
+        _casca_membro(o, om, co, ((0.872, 0.026, 0.017, 0.026, 0.012), (0.775, 0.024, 0.015, 0.024, 0.01)), CLARA,
+                      k=0.007, s=s)
+        pb = Plano(_no_membro(om, co, 0.825) + Vector((s * 0.026, 0, 0)), (0, 0, -s), (0, 1, 0))
+        placa(o, pb, retangulo(-0.014, -0.022, 0.012, 0.022), CINZA, 0.002, k=0.001)
+        linhas(o, pb, -0.01, 0.008, 0.014, 3, 0.009, ESCURA, 0.0015, 0.0028, 0.002)
+        mangueira(o, [X(s, 0.166, 0.905, -0.045), X(s, 0.182, 0.85, -0.044), X(s, 0.18, 0.77, -0.036),
+                      X(s, 0.17, 0.735, -0.03)], 0.0052, passo=0.007)
+        # o pistão de trás do braço (doc §141): estica quando o cotovelo dobra
+        pistao("triceps" + l, X(s, 0.15, 0.885, -0.042), "ombro" + l, X(s, 0.163, 0.705, -0.05), "cotovelo" + l,
+               r=0.0075, rh=0.0042, corpo=0.5, entra=0.35)
+        for dx in (-0.011, 0.011):
+            viga(o, X(s, 0.15 + dx, 0.902, -0.02), X(s, 0.15 + dx, 0.885, -0.042), (0.004, 0.016), (0.004, 0.012),
+                 CINZA, (1, 0, 0), k=0.0015)
 
-        # o pistão de trás do braço (doc §141): do braço de cima ao cotovelo, estica quando o cotovelo dobra
-        pistao("triceps" + l, X(s, 0.226, 0.85, -0.066), "ombro" + l, X(s, 0.229, 0.716, -0.057), "cotovelo" + l,
-               r=0.0085, rh=0.005, corpo=0.5, entra=0.35)
-        # cotovelo: a junta escura larga, com o cubo do lado de fora
+        # ---- o cotovelo: a junta escura com a tampa e o ressalto de trás (onde a haste do pistão prende)
         c = malha("cotovelo" + l)
-        viga(c, desafinado("cotovelo" + l, X(s, 0.229, 0.733, -0.036)), desafinado("cotovelo" + l, X(s, 0.229, 0.716, -0.057)),
-             (0.014, 0.016), (0.014, 0.012), ESCURA, (1, 0, 0), k=0.002)
-        cilindro(c, X(s, 0.2, 0.74, -0.015), X(s, 0.29, 0.74, -0.015), 0.042, ESCURA, 20)
-        cilindro(c, X(s, 0.29, 0.74, -0.015), X(s, 0.299, 0.74, -0.015), 0.028, CINZA, 18)
-        cilindro(c, X(s, 0.29, 0.74, -0.015), X(s, 0.303, 0.74, -0.015), 0.011, ESCURA, 10)
-        for x in (0.215, 0.235, 0.255, 0.275):
-            cilindro(c, X(s, x, 0.74, -0.015), X(s, x + 0.006, 0.74, -0.015), 0.046, ESCURA, 20)
+        _junta_x(c, co, COTOVELO.x - 0.024, COTOVELO.x + 0.024, 0.02, s)
+        al = X(s, 0.163, 0.705, -0.05)
+        for dx in (-0.01, 0.01):
+            viga(c, X(s, 0.163 + dx, 0.714, -0.026), al + Vector((dx, 0, 0)), (0.004, 0.016), (0.004, 0.012), CINZA,
+                 (1, 0, 0), k=0.0015)
+        cilindro(c, al - Vector((0.013, 0, 0)), al + Vector((0.013, 0, 0)), 0.0045, ACO, 8)
 
-        # antebraço (na luva, que torce: o +z da luva reta é o lado de fora do braço parado): a placa grande, o
-        # painel cinza e os riscos azuis de fora, a faixa azul do pulso e o pulso escuro
+        # ---- o antebraço (como no rascunho dele): a casca branca em bloco, o painel de fora com os riscos azuis, a
+        # faixa azul do pulso e, por dentro, os dois pistões do punho à mostra
         u = malha("luva" + l)
-        cx = 0.27
-        cilindro(u, X(s, cx, 0.728, -0.015), X(s, cx, 0.7, -0.015), 0.036, ESCURA, 16)
-        casca(u, [X(s, cx + sx * 0.054, 0.708, -0.015 + sz * 0.047) for sx in (-1, 1) for sz in (-1, 1)] +
-              [X(s, cx + sx * 0.061, 0.646, -0.015 + sz * 0.056) for sx in (-1, 1) for sz in (-1, 1)], CLARA,
-              k=0.013)
-        caixa(u, X(s, cx, 0.637, -0.015), (0.112, 0.016, 0.1), ESCURA, k=0.004)
-        casca(u, [X(s, cx + sx * 0.059, 0.628, -0.015 + sz * 0.054) for sx in (-1, 1) for sz in (-1, 1)] +
-              [X(s, cx + sx * 0.062, 0.578, -0.015 + sz * 0.057) for sx in (-1, 1) for sz in (-1, 1)], CLARA,
-              k=0.012)
-        # de fora (o +z da luva reta): a placa saltada com o painel, as linhas azuis e a faixa, e a grade embaixo
-        pu = Plano(X(s, cx, 0.677, 0.038), (1, 0, 0), (0, 0.062, -0.009))
-        placa(u, pu, [(-0.04, -0.026), (0.04, -0.026), (0.044, 0.02), (0.03, 0.03), (-0.03, 0.03), (-0.044, 0.02)],
-              CLARA, 0.007, k=0.003)
-        placa(u, pu, retangulo(-0.022, -0.006, 0.022, 0.016), CINZA, 0.003, 0.007)
-        placa(u, pu, retangulo(-0.01, 0.0, 0.01, 0.01), ESCURA, 0.002, 0.01)
+        cilindro(u, an + V(0, 0.01, 0), an + V(0, -0.012, 0), 0.02, ESCURA, 14)
+        viga(u, an + V(0, -0.01, 0), pu + V(0, 0.03, 0), (0.022, 0.026), (0.022, 0.026), ESCURA, (1, 0, 0), k=0.004)
+        _casca_membro(u, an, pu, ((0.69, 0.024, 0.016, 0.027, 0.025), (0.61, 0.027, 0.018, 0.03, 0.028),
+                                  (0.565, 0.026, 0.018, 0.029, 0.027)), CLARA, k=0.008, s=s)
+        po = Plano(_no_membro(an, pu, 0.628) + Vector((s * 0.027, 0, 0)), (0, 0, -s), (0, 1, 0))
+        placa(u, po, [(-0.02, -0.036), (0.02, -0.036), (0.022, 0.03), (0.014, 0.04), (-0.014, 0.04), (-0.022, 0.03)],
+              CLARA, 0.004, k=0.0015)
+        placa(u, po, retangulo(-0.013, -0.004, 0.013, 0.022), CINZA, 0.002, 0.004)
+        for i in range(3):
+            faixa(u, po, (-0.012 + i * 0.008, -0.03), (-0.004 + i * 0.008, -0.012), 0.003, AZUL, esp=0.0015, base=0.004)
+        for v in (-0.026, 0.032):
+            parafuso(u, po, -0.016 if v > 0 else 0.016, v, 0.0026, 0.004)
         if s > 0:
-            faixa(u, pu, (-0.04, -0.022), (0.0, 0.02), 0.012, LARANJA, base=0.007)
-        for u0 in (-0.03, 0.03):
-            parafuso(u, pu, u0, -0.019, 0.004, 0.007)
-        pg = Plano(X(s, cx, 0.603, 0.0425), (1, 0, 0), (0, 0.05, -0.003))
-        grade(u, pg, -0.028, -0.012, 0.028, 0.012, 4)
-        linhas(u, pg, -0.03, 0.03, -0.018, 2, 0.006, AZUL, 0.002, 0.004)
-        # de dentro (o -z): os dois pistões do punho; dos lados, as nervuras escuras
-        for dx in (-0.024, 0.024):
-            cilindro(u, X(s, cx + dx, 0.705, -0.072), X(s, cx + dx, 0.64, -0.075), 0.008, ESCURA, 10)
-            cilindro(u, X(s, cx + dx, 0.64, -0.075), X(s, cx + dx, 0.585, -0.077), 0.0045, ACO, 8)
-        for sx in (-1, 1):
-            viga(u, X(s, cx + sx * 0.062, 0.7, -0.015), X(s, cx + sx * 0.066, 0.584, -0.015), (0.008, 0.03),
-                 (0.008, 0.034), ESCURA, (1, 0, 0), k=0.002)
-        # o punho: a cinta azul, o anel escuro com os parafusos e o pulso
-        caixa(u, X(s, cx, 0.566, -0.015), (0.13, 0.022, 0.118), AZUL, k=0.006)
-        caixa(u, X(s, cx, 0.552, -0.015), (0.118, 0.008, 0.106), ESCURA, k=0.003)
-        for i in range(4):
-            a = R(45 + i * 90)
-            cilindro(u, X(s, cx + 0.06 * math.cos(a), 0.566, -0.015 + 0.054 * math.sin(a)),
-                     X(s, cx + 0.066 * math.cos(a), 0.566, -0.015 + 0.06 * math.sin(a)), 0.004, CINZA, 8)
-        cilindro(u, X(s, cx + 0.002, 0.553, -0.013), X(s, cx + 0.004, 0.534, -0.012), 0.04, ESCURA, 16)
+            faixa(u, po, (-0.02, 0.008), (0.02, 0.03), 0.008, LARANJA, esp=0.0015, base=0.006)
+        caixa(u, _no_membro(an, pu, 0.551), (0.06, 0.016, 0.064), AZUL, k=0.004)
+        caixa(u, _no_membro(an, pu, 0.539), (0.054, 0.007, 0.058), ESCURA, k=0.002)
+        for dz in (-0.014, 0.012):
+            a0 = _no_membro(an, pu, 0.672) + Vector((-s * 0.022, 0, dz))
+            a1 = _no_membro(an, pu, 0.6) + Vector((-s * 0.024, 0, dz))
+            a2 = _no_membro(an, pu, 0.553) + Vector((-s * 0.024, 0, dz))
+            cilindro(u, a0, a1, 0.0055, ESCURA, 10)
+            cilindro(u, a1, a2, 0.003, ACO, 8)
 
-        # mão: a palma escura com a placa branca nas costas (o +z) e o polegar do lado de dentro
+        # ---- a mão: o pulso, a palma escura (olhando para o corpo), a placa branca das costas e a barra dos nós
         m = malha("punho" + l)
-        px = 0.275
-        casca(m, [X(s, px + sx * 0.036, 0.535, -0.01 + sz * 0.03) for sx in (-1, 1) for sz in (-1, 1)] +
-              [X(s, px + sx * 0.04, 0.475, -0.01 + sz * 0.032) for sx in (-1, 1) for sz in (-1, 1)], ESCURA,
-              k=0.01)
-        pm = Plano(X(s, px, 0.505, 0.022), (1, 0, 0), (0, 1, 0))
-        placa(m, pm, retangulo(-0.03, -0.026, 0.03, 0.022), CLARA, 0.008, k=0.003)
-        placa(m, pm, retangulo(-0.018, 0.004, 0.018, 0.01), ESCURA, 0.002, 0.008)
-        viga(m, X(s, px - 0.034, 0.52, -0.026), X(s, px - 0.042, 0.478, -0.038), (0.022, 0.024), (0.02, 0.022),
-             ESCURA, (0, 0, 1), k=0.005)
-        viga(m, X(s, px - 0.042, 0.478, -0.038), X(s, px - 0.038, 0.448, -0.03), (0.02, 0.021), (0.014, 0.014),
-             CINZA, (0, 0, 1), k=0.004)
-        caixa(m, X(s, px - 0.04, 0.5, -0.024), (0.012, 0.03, 0.02), CLARA, k=0.003)
-
-        # dedos: três garras de duas falanges, um pouco curvas para a palma (o -z), na junta que fecha
-        d = malha("dedos" + l)
-        cilindro(d, X(s, px - 0.035, 0.468, 0.0), X(s, px + 0.04, 0.468, 0.0), 0.011, ESCURA, 12)
-        for dx in (-0.022, 0.003, 0.028):
-            fx = px + dx
-            viga(d, X(s, fx, 0.47, 0.0), X(s, fx, 0.433, -0.005), (0.018, 0.022), (0.016, 0.02), ESCURA, (1, 0, 0),
-                 k=0.004)
-            caixa(d, X(s, fx, 0.452, 0.012), (0.017, 0.026, 0.006), CLARA, k=0.002)
-            viga(d, X(s, fx, 0.433, -0.005), X(s, fx, 0.404, -0.017), (0.016, 0.019), (0.013, 0.015), CINZA,
-                 (1, 0, 0), k=0.003)
-            viga(d, X(s, fx, 0.404, -0.017), X(s, fx, 0.388, -0.032), (0.012, 0.014), (0.005, 0.006), ESCURA,
-                 (1, 0, 0), k=0.0)
+        cilindro(m, pu + V(0, 0, -0.026), pu + V(0, 0, 0.004), 0.012, ESCURA, 14)
+        casca(m, [X(s, x, y, z) for x in (0.164, 0.19) for y, z0, z1 in ((0.512, -0.036, 0.012), (0.472, -0.041, 0.017))
+                  for z in (z0, z1)], ESCURA, k=0.005)
+        pm = Plano(X(s, 0.19, 0.492, -0.012), (0, 0, -s), (0, 1, 0))
+        placa(m, pm, retangulo(-0.022, -0.017, 0.022, 0.014), CLARA, 0.0045, k=0.0018)
+        placa(m, pm, retangulo(-0.012, 0.004, 0.012, 0.008), ESCURA, 0.0015, 0.0045)
+        cilindro(m, X(s, DEDO_X, NOS + 0.002, -0.042), X(s, DEDO_X, NOS + 0.002, 0.016), 0.0072, CINZA, 12)
+        p0 = X(s, POLEGAR[0].x, POLEGAR[0].y, POLEGAR[0].z)
+        viga(m, X(s, 0.172, 0.506, 0.006), p0, (0.012, 0.014), (0.011, 0.012), ESCURA, (1, 0, 0), k=0.002)
+        # os três dedos, cada um com duas falanges (as juntas fecham em volta do cabo)
+        for nome, z in DEDOS:
+            k0 = X(s, DEDO_X, NOS, z)
+            k1 = k0 + V(0, -FALANGE[0], 0)
+            k2 = k1 + V(0, -FALANGE[1], 0)
+            f = malha(nome + l)
+            cilindro(f, k0 + V(0, 0, -0.0066), k0 + V(0, 0, 0.0066), 0.0068, ESCURA, 12)
+            viga(f, k0 + V(0, -0.004, 0), k1 + V(0, 0.003, 0), (0.0125, 0.012), (0.0115, 0.011), CINZA, (0, 0, 1),
+                 k=0.002)
+            caixa(f, k0 + V(s * 0.0062, -0.012, 0), (0.002, 0.013, 0.0085), CLARA, k=0.0005)
+            f2 = malha(nome + "2" + l)
+            cilindro(f2, k1 + V(0, 0, -0.006), k1 + V(0, 0, 0.006), 0.0058, ESCURA, 10)
+            viga(f2, k1 + V(0, -0.003, 0), k2, (0.011, 0.0105), (0.0085, 0.008), ESCURA, (0, 0, 1), k=0.0018)
+            caixa(f2, k1 + V(-s * 0.0048, -FALANGE[1] * 0.62, 0), (0.002, 0.009, 0.0075), BORRACHA, k=0.0)
+        # o polegar, na frente da palma, por dentro
+        p1 = X(s, POLEGAR[1].x, POLEGAR[1].y, POLEGAR[1].z)
+        p2 = X(s, POLEGAR[2].x, POLEGAR[2].y, POLEGAR[2].z)
+        t1 = malha("pol" + l)
+        esfera(t1, p0, 0.0072, ESCURA, 10)
+        viga(t1, p0, p1, (0.0125, 0.012), (0.0115, 0.011), CINZA, (1, 0, 0), k=0.002)
+        t2 = malha("pol2" + l)
+        esfera(t2, p1, 0.006, ESCURA, 10)
+        viga(t2, p1, p2, (0.011, 0.0105), (0.0085, 0.008), ESCURA, (1, 0, 0), k=0.0018)
 
 
 # ---------------------------------------------------------------- montar, exportar e a prévia
-# o corpo mais leve (doc §137: "o corpo no geral parece pesado demais"): cada malha encolhe em volta da junta dela,
-# em x (a largura), y e z; a cabeça, as mãos e as pernas (já finas) ficam como estão
-AFINAR = {
-    "costas": (0.86, 0.94, 0.86),
-    "ombro": (0.86, 0.9, 0.9),
-    "cotovelo": (0.88, 0.92, 0.92),
-    "luva": (0.86, 1.0, 0.86),
-    "tronco": (0.94, 1.0, 0.94),
-    "raiz": (0.9, 1.0, 0.92),
-    "tornozelo": (0.9, 1.0, 0.9),
-}
-
-
-# as peças que saíram de uma malha afinada para a junta delas (doc §141) encolhem em volta da junta de antes
-AFINAR_PIVO = {"pontaE": "tornozeloE", "pontaD": "tornozeloD", "mastro": "costas", "mastro2": "costas"}
-
-
-def afinar():
-    for nome, pc in list(PECAS.items()) + [(n, pc) for pc, n in EXTRAS]:
-        pivo = AFINAR_PIVO.get(nome, nome)
-        k = AFINAR.get(pivo.rstrip("ED"))
-        if k is None:
-            continue
-        piv = JUNTAS[pivo][0]
-        for v in pc.bm.verts:
-            d = v.co - piv
-            v.co = piv + Vector((d.x * k[0], d.y * k[1], d.z * k[2]))
+AFINAR = {}  # (a §137 afinava o corpo de antes; o L1 já nasce na medida)
 
 
 def construir():
@@ -909,8 +932,9 @@ def construir():
     tronco()
     cabeca()
     mochila()
+    disco()
     bracos()
-    afinar()
+    coldre()
 
 
 def montar():
@@ -1163,7 +1187,7 @@ def lancador_granadas(pc, c, s):
 
 
 LANCADORES = {"lanca_misseis": (1, lancador_misseis), "lanca_granadas": (-1, lancador_granadas)}
-LANCA_POS = V(0.19, 1.0, -0.2)  # o meio do lançador da esquerda, no modelo (o da direita espelha x)
+LANCA_POS = V(0.158, 1.08, -0.07)  # o meio do lançador da esquerda (o da direita espelha x): em cima da omoplata, à frente das armas das costas (doc §145)
 LANCA_INCLINA = 20.0  # graus para a frente: os mísseis e as granadas saem para cima e um pouco para a frente
 
 
@@ -1299,6 +1323,12 @@ def previa():
     vistas = list(VISTAS)
     if os.environ.get("PREVIA_3_4"):
         vistas.append(("tres_quartos", V(3.2, 1.6, 4.2), V(0, 0.66, 0)))
+    if os.environ.get("PREVIA_DE"):
+        # PREVIA_DE e PREVIA_PARA ("x,y,z;x,y,z..."): as vistas livres, no lugar das quatro
+        des = [V(*(float(x) for x in d.split(","))) for d in os.environ["PREVIA_DE"].split(";")]
+        paras = [V(*(float(x) for x in d.split(","))) for d in os.environ["PREVIA_PARA"].split(";")]
+        vistas = [("livre%d" % i, d, p - V(0, meio_y - 0.66, 0)) for i, (d, p) in enumerate(zip(des, paras))]
+        vistas = [(n, d - V(0, meio_y - 0.66, 0), p) for n, d, p in vistas]
     imgs = []
     for nome, de, para in vistas:
         de, para = de + V(0, meio_y - 0.66, 0), para + V(0, meio_y - 0.66, 0)

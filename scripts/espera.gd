@@ -391,7 +391,14 @@ func _arma(delta: float, v: ArmaduraVisual) -> void:
 	luva = 0.85 * gira
 	_mais("ombroD", Vector3(0, 10.0 * gira, 0))
 	var mao: Vector3
-	if tem:
+	if v.maos_de_gente:
+		# o L1 (doc §145): saca a pistola do coldre, confere de pé ao lado do rosto e guarda
+		arma = smoothstep(0.2, 0.6, t) * (1.0 - smoothstep(5.85, 6.2, t))
+		var boca := v.boca_da_arma(false)
+		mao = boca.global_position if boca else v.global_position
+		if _uma_vez("sopro", 5.45) and boca:
+			_soprar(v, mao, Vector3.UP * 0.5 + _frente(v) * 0.2, 0.45)
+	elif tem:
 		arma = smoothstep(0.7, 1.5, t) * (1.0 - smoothstep(5.85, 6.35, t))
 		reta = arma > 0.2
 		var boca := dados.get("boca") as Node3D

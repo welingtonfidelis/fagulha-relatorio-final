@@ -63,7 +63,7 @@ var _levanta := 0.0  # abaixado ou sentado: quanto a bacia sobe para nenhuma pe�
 var espera: Espera  # as animações de espera (só o robô do jogador; doc §169)
 var _malhas: Array[MeshInstance3D] = []
 var _pontos: Array[PackedVector3Array] = []
-const POSTURA_RECON := 9.0  # graus que o RECON-01 dobra o quadril (e o dobro no joelho) parado e andando
+const POSTURA_RECON := 6.0  # graus que o RECON-01 dobra o quadril (e o dobro no joelho) parado e andando
 const ABAIXA_DESCE := 0.42  # quanto a bacia desce abaixado, em alturas de armadura de 1 m de porte
 const SENTA_DESCE := 1.1
 # Para os robôs inimigos (InimigoVisual, 2026-11-20), que são o nosso robô com outra pintura: outro modelo,
@@ -116,14 +116,15 @@ func preparar() -> void:
 			j[nome + lado] = modelo.find_child(nome + lado, true, false)
 		for i in 3:
 			j["aleta%s%d" % [lado, i]] = modelo.find_child("aleta%s%d" % [lado, i], true, false)
-	if recon:
-		# a perna de lobo do RECON-01 (doc §137): o jarrete entre o joelho e o tornozelo
+	if recon and modelo.find_child("jarreteE", true, false) != null:
+		# a perna de lobo do RECON-01 de antes (doc §137): o jarrete entre o joelho e o tornozelo; o L1 (doc §145)
+		# tem a perna de gente
 		for lado in ["E", "D"]:
 			j["jarrete" + lado] = modelo.find_child("jarrete" + lado, true, false)
 	for k in j:
 		if j[k] == null:
 			push_warning("junta não achada: " + k)
-	if recon:
+	if recon and j.has("jarreteE"):
 		_medir_pernas_lobo()
 	# o robô novo tem a junta da luva, que torce em torno do antebraço: as peças do antebraço vão presas nela
 	for lado in ["E", "D"]:
@@ -136,6 +137,7 @@ func preparar() -> void:
 		_medir_atuadores()  # as armas do punho do RECON-01 já vêm no espaço da luva (recon_armas.glb, doc §139)
 		_medir_molas()
 		_medir_pontas()
+		_preparar_maos()
 	# o corpo em peças (Corpo): só o robô do jogador, no modelo de hoje (o mergulhador fica como é)
 	if caminho_modelo == "" and MODELO.ends_with("robo_v2.glb"):
 		_guardar_fabrica()
@@ -179,6 +181,9 @@ func vestir_melhorias(extra: Array = []) -> void:
 	# (radiador, asas, barbatanas, antena...), e o corpo dele já tem os detalhes dele (doc §137)
 	if recon:
 		lista = lista.filter(func(n): return String(n).begins_with("arma_") or String(n).begins_with("lanca_"))
+	# o L1 (doc §145) leva as armas de verdade (a pistola no coldre, as grandes nas costas): nada sai do punho
+	if maos_de_gente:
+		lista = lista.filter(func(n): return String(n).begins_with("lanca_"))
 	pecas = MelhoriasVisual.vestir(self, lista)
 	if pecas.has("asas"):
 		MelhoriasVisual.por_asas(pecas["asas"], 0.0)
@@ -436,7 +441,7 @@ var _molas := []
 const MOLA_K := 170.0
 const MOLA_C := 5.5
 const MOLA_MAX := deg_to_rad(32.0)
-const MASTROS := {"mastro": Vector3.UP, "mastro2": Vector3.UP, "mastro3": Vector3(-0.007, 0.035, -0.095)}
+const MASTROS := {"mastro": Vector3.UP, "mastro2": Vector3.UP, "mastro3": Vector3(-0.005, 0.104, -0.06)}
 
 
 func _medir_molas() -> void:
@@ -909,13 +914,16 @@ func atualizar(delta: float, a) -> void:
 				var hvn := hv / Armadura.vel_chao
 				var corrida := smoothstep(0.0, 1.0, clampf((hvn - Ajustes.ANDAR) / (Ajustes.CORRER - Ajustes.ANDAR), 0.0, 1.0))
 				var w := smoothstep(0.15, 1.1, hvn)  # 0 parado, 1 andando: mistura sem estalo
-				var ciclo := Armadura.porte * lerpf(2.0, 4.0, corrida)
+				# o L1 (doc §145) anda de gente, mas pesado: a passada mais longa e mais lenta (o pé fica mais tempo
+				# no chão) e a perna de trás sobe pouco, quase arrastando, em vez do chute alto de quem corre leve
+				var longo := lerpf(1.3, 1.1, corrida) if maos_de_gente else 1.0
+				var ciclo := Armadura.porte * lerpf(2.0, 4.0, corrida) * longo
 				_fase = fposmod(_fase + delta * hv * TAU / ciclo * (-1.0 if _re else 1.0), TAU)
 				_passada = w
-				var amp := lerpf(25.0, 40.0, corrida) * w
+				var amp := lerpf(25.0, 40.0, corrida) * w * longo
 				var frente := lerpf(6.0, 12.0, corrida) * w
 				var k_base := lerpf(5.0, 14.0, corrida) * w
-				var k_ida := lerpf(46.0, 88.0, corrida) * w
+				var k_ida := lerpf(46.0, 88.0, corrida) * w * (lerpf(0.68, 0.9, corrida) if maos_de_gente else 1.0)
 				var k_peso := lerpf(9.0, 16.0, corrida) * w
 				var pe_emp := lerpf(20.0, 34.0, corrida) * w
 				var pe_calc := lerpf(12.0, 8.0, corrida) * w
@@ -926,14 +934,15 @@ func atualizar(delta: float, a) -> void:
 					_alvo("joelho" + lado, k_base + k_ida * _pulso(f + 0.35, 2.0) + k_peso * _pulso(f - 2.3, 6.0))
 					_alvo("tornozelo" + lado, pe_emp * _pulso(f - 4.4, 4.0) - pe_calc * _pulso(f - 1.2, 4.0))
 				var sf := sin(_fase)
-				var braco := lerpf(15.0, 36.0, corrida) * w
+				# o L1 balança pouco os braços e quase não gira o tronco (a folha da §144)
+				var braco := lerpf(15.0, 36.0, corrida) * w * (0.7 if maos_de_gente else 1.0)
 				var cot0 := lerpf(12.0, 58.0, corrida * w)
 				var cot1 := lerpf(10.0, 22.0, corrida) * w
 				_alvo("ombroE", braco * sf, 0.0, 6.0)
 				_alvo("ombroD", -braco * sf, 0.0, -6.0)
 				_alvo("cotoveloE", -(cot0 + cot1 * (0.5 - 0.5 * sf)))
 				_alvo("cotoveloD", -(cot0 + cot1 * (0.5 + 0.5 * sf)))
-				var giro := lerpf(5.0, 9.0, corrida) * w
+				var giro := lerpf(5.0, 9.0, corrida) * w * (0.6 if maos_de_gente else 1.0)
 				var inclina := lerpf(3.0, 13.0, corrida) * w + clampf(_acel * 0.7, -9.0, 10.0)
 				_alvo("raiz", 0.0, -giro * sf)
 				_alvo("tronco", inclina, giro * 1.7 * sf)
@@ -944,7 +953,7 @@ func atualizar(delta: float, a) -> void:
 					# o peso da máquina (doc §141): cada pisada afunda a bacia num tranco curto (os amortecedores
 					# encolhem) e o tronco acena junto; o tronco pende para o lado do pé de apoio
 					var pisa := _pulso(_fase - 2.1, 7.0) + _pulso(_fase + PI - 2.1, 7.0)
-					bob -= lerpf(0.016, 0.026, corrida) * pisa * w * Armadura.porte
+					bob -= lerpf(0.016, 0.026, corrida) * pisa * w * Armadura.porte * (1.4 if maos_de_gente else 1.0)
 					_alvos["tronco"] += Vector3(deg_to_rad(2.5 * pisa * w), 0.0, deg_to_rad(lerpf(3.0, 1.5, corrida) * w * sf))
 					_alvos["cabeca"] += Vector3(deg_to_rad(-1.5 * pisa * w), 0.0, deg_to_rad(-lerpf(2.0, 1.0, corrida) * w * sf))
 				if w < 0.99:
@@ -1159,6 +1168,8 @@ func atualizar(delta: float, a) -> void:
 		_lados("cotovelo", -6.0, 0.0)
 		bob = -0.5 * Armadura.porte
 		chama = 0.0
+	if maos_de_gente:
+		_pistola_passo(delta, a)
 	if absf(_torcao) > 0.001 and _alvos.has("tronco"):
 		_alvos["tronco"] += Vector3(0.0, _torcao, 0.0)
 	chama = maxf(chama, a.impulso * 1.3)
@@ -1188,6 +1199,8 @@ func atualizar(delta: float, a) -> void:
 				continue
 			var alvo: Vector3 = _alvos.get(k, Vector3.ZERO)
 			no.rotation = no.rotation.lerp(alvo, t)
+		if maos_de_gente:
+			_braco_do_saque(delta)
 		_torcer_luvas(delta, a)
 		_armas_do_punho(delta, a)
 		_dobrar_pontas(delta, a)
@@ -1269,6 +1282,156 @@ func atualizar(delta: float, a) -> void:
 		espera.depois(self, delta)
 
 
+# ---------------------------------------------------------------- as mãos de gente e a pistola (doc §145)
+## O RECON-01 L1 tem a mão de três dedos e o polegar, cada um com duas falanges (`indE`, `ind2E`, `medE`...), e a
+## pistola no coldre da coxa direita. Para atirar, a mão direita desce até o coldre (a pose `SAQUE`, a mesma do
+## gerador `tools/robo_recon.py`), fecha no cabo e levanta com a pistola; sem mirar nem atirar por `GUARDA_DEPOIS`
+## s, ela guarda do mesmo jeito. A pistola fica presa na `pegaD`, na orientação em que fica no coldre (o cano para
+## baixo, o topo para a frente), então o braço que aponta para a frente aponta o cano.
+var maos_de_gente := false
+var _falanges := {}  # lado -> {dedo: [junta da 1ª falange, junta da 2ª]}
+var _curva := {}  # lado -> {dedo: Vector2, os graus de agora das duas falanges}
+var _pistola: Node3D
+var _coldre: Node3D
+var _pega: Node3D
+var _boca_pistola: Node3D
+var _pistola_coldre := Transform3D()  # a pistola no coldre, no espaço dele
+var _na_mao := false  # a pistola está presa na mão direita
+var _troca := -1.0  # o tempo da troca em andamento (sacando ou guardando); -1 sem troca
+var _troca_para := false  # true sacando, false guardando
+var _soltou := 0.0  # guardando: quando a mão soltou o cabo
+var _rapido := 0.0  # s em que o braço direito anda mais rápido (logo depois de pegar a pistola)
+var _sem_uso := 0.0  # segundos sem mirar nem atirar
+const SAQUE := [4.0, 3.0, 0.0]  # graus: o ombro direito em x e em z e o cotovelo (os do gerador)
+const SAQUE_PEGA := 0.16  # s: no máximo, quanto a mão leva até o cabo (pega antes se já chegou)
+const SAQUE_SOLTA := 0.07  # s: guardando, a mão fica no coldre depois de soltar
+const GUARDA_DEPOIS := 2.5
+const DEDOS_NOMES := ["ind", "med", "anel", "pol"]
+## As poses da mão: graus da 1ª e da 2ª falange de cada dedo (no polegar, o quanto ele fecha sobre a palma).
+const MAO_SOLTA := {"ind": Vector2(10, 14), "med": Vector2(14, 18), "anel": Vector2(17, 22), "pol": Vector2(10, 10)}
+const MAO_ABERTA := {"ind": Vector2(2, 4), "med": Vector2(3, 5), "anel": Vector2(4, 6), "pol": Vector2(0, 0)}
+const MAO_CABO := {"ind": Vector2(56, 44), "med": Vector2(92, 98), "anel": Vector2(96, 100), "pol": Vector2(55, 35)}
+const MAO_PUNHO := {"ind": Vector2(88, 100), "med": Vector2(92, 100), "anel": Vector2(95, 100), "pol": Vector2(50, 40)}
+const MAO_APONTA := {"ind": Vector2(0, 2), "med": Vector2(90, 100), "anel": Vector2(95, 100), "pol": Vector2(40, 30)}
+
+
+func _preparar_maos() -> void:
+	_pega = modelo.find_child("pegaD", true, false) as Node3D
+	maos_de_gente = _pega != null
+	if not maos_de_gente:
+		return
+	for lado in ["E", "D"]:
+		var f := {}
+		for d: String in DEDOS_NOMES:
+			f[d] = [modelo.find_child(d + lado, true, false), modelo.find_child(d + "2" + lado, true, false)]
+		_falanges[lado] = f
+		_curva[lado] = {}
+	_pistola = modelo.find_child("pistola", true, false) as Node3D
+	_coldre = modelo.find_child("coldre", true, false) as Node3D
+	_boca_pistola = modelo.find_child("boca_pistola", true, false) as Node3D
+	if _pistola:
+		_pistola_coldre = _pistola.transform
+
+
+## A pistola está na mão e o saque acabou (o `Tiro` espera por isto, como espera o braço).
+func pistola_pronta() -> bool:
+	return _na_mao and _troca < 0.0
+
+
+## Saca e guarda a pistola: decide a troca e, enquanto a mão vai até o coldre, põe o braço direito na pose do saque
+## (chamado depois das poses de mira, que ele troca).
+func _pistola_passo(delta: float, a) -> void:
+	if _pistola == null or _pega == null:
+		return
+	_rapido = maxf(0.0, _rapido - delta)
+	var conferindo: bool = espera != null and espera.arma >= 0.0
+	var quer: bool = ((a.atirando > 0.0 or _mira_braco(a)) and a.espada_t <= 0.0 and not a.em_pane) or (conferindo and espera.arma > 0.05)
+	_sem_uso = 0.0 if quer else _sem_uso + delta
+	var alvo_mao: bool = quer or (_na_mao and _sem_uso < GUARDA_DEPOIS and not a.em_pane and not conferindo)
+	if _troca < 0.0 and alvo_mao != _na_mao:
+		_troca = 0.0
+		_troca_para = alvo_mao
+	if _troca >= 0.0:
+		_troca += delta
+		if _troca_para != _na_mao:
+			# a mão vai até o cabo; pega quando chega (ou quando o tempo acaba)
+			_alvo("ombroD", SAQUE[0], 0.0, SAQUE[1])
+			_alvo("cotoveloD", SAQUE[2])
+			if _pega.global_position.distance_to(_pistola.global_position) < 0.02 or _troca >= SAQUE_PEGA:
+				_pistola.reparent(_pega if _troca_para else _coldre, true)
+				_na_mao = _troca_para
+				_soltou = _troca
+				if _na_mao:
+					_troca = -1.0  # sacou: o braço já pode ir para a mira
+					_rapido = 0.18
+		elif _troca - _soltou < SAQUE_SOLTA:
+			_alvo("ombroD", SAQUE[0], 0.0, SAQUE[1])
+			_alvo("cotoveloD", SAQUE[2])
+		else:
+			_troca = -1.0
+	# a pistola encaixa na mão (ou no coldre) de leve: a mão chega perto, não no lugar exato
+	var fim := Transform3D.IDENTITY if _na_mao else _pistola_coldre
+	_pistola.transform = _pistola.transform.interpolate_with(fim, 1.0 - exp(-22.0 * delta))
+
+
+## Enquanto a mão vai até o coldre, e logo depois de pegar, o braço direito anda mais rápido que as outras juntas.
+func _braco_do_saque(delta: float) -> void:
+	if _troca < 0.0 and _rapido <= 0.0:
+		return
+	var k := 1.0 - exp(-30.0 * delta)
+	for nome: String in ["ombroD", "cotoveloD"]:
+		var no = j.get(nome)
+		if no is Node3D and _alvos.has(nome):
+			(no as Node3D).rotation = (no as Node3D).rotation.lerp(_alvos[nome], k)
+
+
+static func _mistura(p: Dictionary, q: Dictionary, k: float) -> Dictionary:
+	var r := {}
+	for d in p:
+		r[d] = (p[d] as Vector2).lerp(q[d] as Vector2, k)
+	return r
+
+
+## Os dedos das duas mãos: soltos andando, abertos indo pegar a pistola, fechados no cabo com o indicador no
+## gatilho, o indicador apontando no estudo (doc §51) e o punho fechado no tiro da esquerda. A luva não torce mais
+## (a mão já nasce com a palma para o corpo, do jeito de segurar).
+func _maos(delta: float, a) -> void:
+	var esp := espera != null
+	var k := 1.0 - exp(-18.0 * delta)
+	for lado: String in ["E", "D"]:
+		var luva = j.get("luva" + lado)
+		if luva is Node3D:
+			(luva as Node3D).rotation = Vector3(0.0, espera.luva if (esp and lado == "D") else 0.0, 0.0)
+		var pose: Dictionary = MAO_SOLTA
+		if a.em_pane:
+			pose = MAO_ABERTA
+		elif lado == "D":
+			if _na_mao:
+				pose = MAO_CABO
+			elif _troca >= 0.0:
+				pose = MAO_ABERTA
+			elif _estudo(a).is_finite():
+				pose = MAO_APONTA
+			elif esp and espera.dedos >= 0.0:
+				pose = _mistura(MAO_ABERTA, MAO_PUNHO, espera.dedos)
+		elif a.atirando_e > 0.0:
+			pose = MAO_PUNHO
+		var s := 1.0 if lado == "E" else -1.0
+		for d: String in DEDOS_NOMES:
+			var alvo: Vector2 = pose[d]
+			var atual: Vector2 = (_curva[lado] as Dictionary).get(d, alvo)
+			atual = atual.lerp(alvo, k)
+			_curva[lado][d] = atual
+			var par: Array = _falanges[lado][d]
+			if par[0] is Node3D:
+				var r1 := Vector3(0.0, 0.0, -s * deg_to_rad(atual.x))
+				if d == "pol":
+					r1.x = deg_to_rad(atual.x * 0.45)
+				(par[0] as Node3D).rotation = r1
+			if par[1] is Node3D:
+				(par[1] as Node3D).rotation = Vector3(0.0, 0.0, -s * deg_to_rad(atual.y))
+
+
 var _lamina_no: MeshInstance3D
 
 
@@ -1347,6 +1510,9 @@ var _luva_k := {"E": 1.0, "D": 1.0}
 
 
 func _torcer_luvas(delta: float, a) -> void:
+	if maos_de_gente:
+		_maos(delta, a)
+		return
 	for lado: String in ["E", "D"]:
 		var no := modelo.find_child("luva" + lado, true, false) as Node3D if not _luvas.has(lado) else _luvas[lado] as Node3D
 		_luvas[lado] = no
@@ -1390,6 +1556,8 @@ func braco_pronto(esquerda: bool) -> bool:
 	var lado := "E" if esquerda else "D"
 	if esqueleto:
 		return true
+	if maos_de_gente and not esquerda and not pistola_pronta():
+		return false
 	if not bool(_pose_tiro.get(lado, false)):
 		return false
 	var o = j.get("ombro" + lado)
@@ -1461,6 +1629,8 @@ func _armas_do_punho(delta: float, a) -> void:
 ## De onde o tiro sai: a ponta da arma do punho; no robô sem ela, a junta `boca` da luva; sem as duas, `null`.
 func boca_da_arma(esquerda: bool) -> Node3D:
 	var lado := "E" if esquerda else "D"
+	if maos_de_gente and not esquerda and _na_mao and is_instance_valid(_boca_pistola):
+		return _boca_pistola
 	var dados: Dictionary = armas_punho.get(lado, {})
 	if not dados.is_empty() and is_instance_valid(dados["boca"]):
 		return dados["boca"] as Node3D

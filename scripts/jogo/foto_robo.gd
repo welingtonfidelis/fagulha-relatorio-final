@@ -118,17 +118,10 @@ func _fotos() -> void:
 	await _vista_em("lancadores", ombros + _rumo(PI - 0.8) * 1.6 + Vector3(0, a * 0.25, 0), ombros)
 	# as armas com o L2 segurado: o braço na pose de tiro, a arma apontada para a frente, vista de lado
 	var v := j.armadura.visual
-	v.arma_vitrine = 1.0
-	j.camera.yaw = giro
-	Input.action_press("mirar")
-	for arma: String in ["pistola", "rajada", "canhao", "precisao"]:
-		v.vestir_melhorias(["arma_" + arma])
-		await _segundos(0.6)
-		var mao := (v.j["punhoD"] as Node3D).global_position
-		await _vista_em("arma_" + arma, mao + _rumo(-1.2) * 1.2 + Vector3(0, a * 0.08, 0), mao + _rumo(0) * 0.25)
-	Input.action_release("mirar")
-	v.arma_vitrine = -1.0
-	await _segundos(0.3)
+	if v.maos_de_gente:
+		await _fotos_l1(a)
+	else:
+		await _fotos_punho(a)
 	# a escala: um robô da tropa (o atirador) e um corredor ao lado
 	var lado := _rumo(PI * 0.5)
 	var fab := _fabrica()
@@ -155,6 +148,42 @@ func _fotos() -> void:
 	var caminho := await j.foto("robo/%02d_na_tela_do_jogo" % _n)
 	print("FOTO ROBO OK (%d fotos)" % _n)
 	j.fechar(0 if caminho != "" else 1)
+
+
+## As armas que saem do punho (o robô antes do L1): cada uma apontada para a frente, vista de lado.
+func _fotos_punho(a: float) -> void:
+	var v := j.armadura.visual
+	v.arma_vitrine = 1.0
+	j.camera.yaw = giro
+	Input.action_press("mirar")
+	for arma: String in ["pistola", "rajada", "canhao", "precisao"]:
+		v.vestir_melhorias(["arma_" + arma])
+		await _segundos(0.6)
+		var mao := (v.j["punhoD"] as Node3D).global_position
+		await _vista_em("arma_" + arma, mao + _rumo(-1.2) * 1.2 + Vector3(0, a * 0.08, 0), mao + _rumo(0) * 0.25)
+	Input.action_release("mirar")
+	v.arma_vitrine = -1.0
+	await _segundos(0.3)
+
+
+## As armas do L1 (doc §145): a pistola sacada e apontada, a mão de perto (o indicador no gatilho), a pistola de
+## volta no coldre da coxa direita e o disco das costas com as duas armas grandes em pé.
+func _fotos_l1(a: float) -> void:
+	var v := j.armadura.visual
+	j.camera.yaw = giro
+	Input.action_press("mirar")
+	await _segundos(0.9)
+	var mao := (v.j["punhoD"] as Node3D).global_position
+	await _vista_em("pistola_na_mao", mao + _rumo(-1.2) * 1.2 + Vector3(0, a * 0.08, 0), mao + _rumo(0) * 0.25)
+	# por dentro, do lado esquerdo dele um pouco à frente: o polegar, o indicador no gatilho e o cano
+	await _vista_em("mao", mao + _rumo(PI * 0.5 - 0.5) * 0.5 + Vector3(0, a * 0.05, 0), mao)
+	Input.action_release("mirar")
+	# sem mirar, a pistola volta para o coldre depois de uns segundos (ArmaduraVisual.GUARDA_DEPOIS)
+	await _segundos(3.6)
+	var coldre := (v.modelo.find_child("coldre", true, false) as Node3D).global_position
+	await _vista_em("coldre", coldre + _rumo(-PI * 0.5 - 0.35) * 0.8 + Vector3(0, a * 0.1, 0), coldre)
+	var disco := (v.modelo.find_child("disco", true, false) as Node3D).global_position
+	await _vista_em("disco", disco + _rumo(PI - 0.5) * 1.2 + Vector3(0, a * 0.14, 0), disco + Vector3(0, a * 0.06, 0))
 
 
 func filmar(jogo: Jogo) -> void:

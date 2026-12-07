@@ -165,6 +165,7 @@ pede resposta está na §24.
 142. A arma de perto do RECON-01: a folha 2D com três caminhos
 143. O RECON-01 mais magro, com arma de verdade na mão: a folha 2D
 144. O RECON-01 leve, de pernas de gente, com duas armas nas costas: a folha 2D
+145. O L1 com o disco C2: o RECON-01 novo no jogo
 
 ---
 
@@ -9092,3 +9093,104 @@ pisada, os braços balançam pouco e o tronco quase não gira.
   - o suporte das costas, a pistola na coxa, as mãos presas por IK e a munição.
 - **Antes:** a arma de perto (§142) é revista com a mão de verdade.
 
+## 145. O L1 com o disco C2: o RECON-01 novo no jogo (2026-12-07)
+
+A escolha dele na folha da §144: "l1 com c2". O corpo é o **L1, o patrulheiro**, e o suporte das costas é o **C2, o
+disco giratório**. O modelo novo está em `tools/robo_recon.py` (que gera `assets/robo/recon.glb`), já no jogo, com a
+pintura de poeira, a mecânica da §141 e as poses de sempre (mirar, pular, sentar, a espera).
+
+### 145.1 O corpo
+
+- **As proporções:** as do robô batedor da referência, com ombros a 18% da altura e braços e pernas de gente. Com o
+  porte de 0,48 ele tem 1,25 m, como antes.
+- **As juntas escuras à mostra:** a espinha na cintura, as vértebras, os motores do quadril e as bolas dos ombros. Por
+  cima ficam placas brancas finas, com as faixas laranja e azul.
+- **O que é nosso e ficou:** a cabeça de sensores (as lentes do LiDAR, os blocos dos lados, a haste com a antena), a
+  mochila com as grades, as mangueiras, as duas antenas e os jatos das costas. A cara e as antenas da referência não
+  entram.
+- **As pernas de gente:** a perna de lobo da §137 saiu. A mecânica da §141 foi refeita nelas:
+  - o pistão atrás do joelho;
+  - o amortecedor laranja da canela, que encolhe;
+  - a joelheira laranja;
+  - o pé bipartido (o calcanhar, o arco escuro e os dedos que dobram);
+  - o jato do pé debaixo do arco.
+- **O antebraço:** pelo rascunho dele (`docs/rascunhos/robo_recon01_dele.jpg`). É de bloco, com o painel de fora, as
+  linhas azuis, a pulseira azul e dois pistões finos por dentro do punho.
+- **O tamanho:** o modelo tem 38,9 mil triângulos e 163 nós (as armas da mochila estão em `recon_armas.glb`).
+
+### 145.2 A mão
+
+- **Os dedos:** três dedos e o polegar, cada um com duas falanges. O indicador vai na frente: é o do gatilho.
+- **A palma:** escura, olhando para o corpo, com a placa branca nas costas da mão e a barra dos nós.
+- **As poses** (`ArmaduraVisual._maos`, misturadas suave):
+  - **solta,** de pé ou andando;
+  - **aberta,** durante o saque;
+  - **no cabo,** com o indicador esticado no gatilho e o polegar do outro lado;
+  - **punho fechado,** na mão esquerda quando atira com ela;
+  - **apontando,** no estudo △.
+
+### 145.3 A pistola no coldre da coxa direita
+
+- **O coldre:** preso na coxa direita (ele anda com a perna), com a aba laranja. O cabo fica para cima, onde a mão
+  cai com o braço parado.
+- **O saque:** ao mirar ou atirar com a direita, o braço desce um pouco (4° e 3° no ombro) e a mão fecha no cabo. Leva
+  0,16 s no máximo, menos se a mão já estava em cima. Então a pistola passa do coldre para a mão e o braço sobe
+  apontando.
+- **O tiro:** espera a pistola na mão, pela mesma regra da §139 (`Tiro.PRONTO_MAX`, 0,35 s). A bala sai da boca da
+  pistola (`boca_pistola`).
+- **Guardar:** sem mirar nem atirar por 2,5 s, a mão leva a pistola de volta ao coldre e solta.
+- **A espera:** quando o robô fica parado, ele também saca a pistola, confere e guarda.
+
+### 145.4 As duas armas nas costas, no disco
+
+- **O disco:** fica no meio da mochila, com o aro laranja e o cubo. A barra dele leva as duas travas.
+- **As armas:** ficam em pé, com a coronha para cima. As garras de cada trava abraçam a arma entre a mira e a
+  proteção do cano.
+  - **Na trava esquerda, a pesada:** tem o tambor e a alça de carregar.
+  - **Na trava direita, o fuzil:** tem o carregador reto.
+- **O desenho das armas:** convencionais, com coronha cinza, cabo, gatilho, a caixa branca com as faixas, a mira com
+  lente, a proteção do cano com fendas, a empunhadura da frente, o cano e o freio de boca. O cabo e o carregador ficam
+  para fora; o topo da arma fica para dentro, contra a mochila.
+- **A troca:**
+  - as duas travas estão em fundos diferentes (a esquerda 3,5 cm mais atrás), para as armas passarem uma pela outra
+    quando o disco gira 180°;
+  - o giro em si (o disco e as travas ao contrário, como roda-gigante) ainda não está animado: hoje as duas só ficam
+    guardadas.
+- **Os lançadores:** os de mísseis e granadas da mochila subiram para cima dos ombros, para não bater nas coronhas.
+- **As armas do punho:** a rajada, o canhão e a precisão, que saíam do antebraço, não aparecem mais no L1.
+
+### 145.5 O andar de gente, com peso
+
+A folha pedia uma passada mais curta e firme. No jogo, porém, o robô anda a 3 m/s. Para um robô de 1,25 m, isso com
+passada curta faz o pé bater 5 vezes por segundo, o que lê como um bicho leve correndo. Por isso, no L1:
+- **A passada:** fica 30% mais longa andando (10% correndo) e mais lenta, cerca de 4 pisadas por segundo. O pé passa
+  mais tempo no chão.
+- **A perna de trás:** sobe 32% menos andando (10% correndo). Ela passa baixa, quase arrastando, sem o chute alto da
+  foto de antes.
+- **Os braços e o tronco:** os braços balançam 30% menos e o tronco gira 40% menos.
+- **A bacia:** afunda 40% mais em cada pisada (o tranco dos amortecedores da §141).
+
+### 145.6 As fotos e o filme
+
+`--foto-robo` tira as 21 fotos de sempre. As do fim agora mostram as armas do L1:
+- a pistola na mão e a mão de perto;
+- a pistola no coldre;
+- o disco das costas.
+
+As antigas armas do punho ficaram em `_fotos_punho` para o modelo de antes. A folha está em
+`tools/capturas/robo_folha.png`. O filme é `--filme-robo`: andar, correr e pular, de longe e com as pernas de perto.
+
+### 145.7 Falta
+
+- **A troca no disco:** o giro de 180° com as travas ao contrário.
+- **Sacar as armas grandes:**
+  - a mão direita tira a escolhida por cima do ombro direito;
+  - a esquerda vai na empunhadura da frente (IK das duas mãos).
+- **Os modos de arma:** ligar os do jogo (rajada, canhão, precisão, dupla) à pistola, ao fuzil e à pesada.
+- **A munição e a recarga:** o carregador sai e entra no `Arsenal`.
+- **A arma dupla:** a segunda pistola, na mão esquerda.
+- **A espada:** com a pistola na mão.
+- **A arma de perto** (§142), revista com a mão de verdade.
+- **As decisões dele:**
+  - as armas e animações de fora (Quaternius, Mixamo) dependem de ele baixar ou autorizar;
+  - fica para ele jogar e dizer se o andar está pesado o bastante.
