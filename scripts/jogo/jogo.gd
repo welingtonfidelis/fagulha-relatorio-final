@@ -30,6 +30,7 @@ extends CenaRobo
 ##   godot --path . -- --foto-hangar              os guindastes, a sucata e o drone soldando (doc §66): hangar_*.png
 ##   godot --path . -- --foto-telas               todas as telas e o HUD (doc §134, `FotoTelas`): telas/NN_*.png
 ##   godot --path . -- --foto-robo                o nosso robô de todos os lados (doc §135, `FotoRobo`): robo/NN_*.png
+##   godot --path . --write-movie q.png --fixed-fps 30 -- --filme-robo   o robô andando, correndo e pulando (doc §141)
 ##   godot --path . -- --foto-tropa               os cinco robôs da tropa em fila e de perto (`FotoTropa`): tropa_*.png
 ##   godot --headless --path . -- --teste-posto   os anéis e o posto avançado (doc §72, `TestePosto`): "POSTO OK"
 ##   godot --path . -- --foto-posto               o posto de perto, os coletores nele e a visão do drone: posto_*.png
@@ -158,7 +159,7 @@ func _ready() -> void:
 			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
 			return
 	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args or "--teste-estagio3" in args or "--teste-estagio4" in args or "--teste-veiculos" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args or "--foto-telas" in args or "--foto-robo" in args
+	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args or "--foto-telas" in args or "--foto-robo" in args or "--filme-robo" in args
 	var carga := "--prova-carga" in args or ProvaCarga.pedida  # a prova de carga (doc §83): a cena inteira, com janela
 	_espera_ok = not (_bateria or fotografar or carga)
 	tudo_liberado = _espera_ok and ("--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO))
@@ -436,6 +437,10 @@ func _ready() -> void:
 		var fr := FotoRobo.new()
 		add_child(fr)
 		fr.fotografar(self)
+	elif "--filme-robo" in args:
+		var fm := FotoRobo.new()
+		add_child(fm)
+		fm.filmar(self)
 	elif _bateria:
 		var t := TesteJogo.new()
 		add_child(t)

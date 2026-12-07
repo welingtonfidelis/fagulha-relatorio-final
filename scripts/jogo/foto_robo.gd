@@ -9,6 +9,12 @@ extends Node
 ##   punho para fora (doc §139);
 ## - a escala: ao lado de um robô da tropa e de um corredor;
 ## - e na tela do jogo, pela câmera de sempre, com o HUD.
+##
+## O filme do movimento (doc §141), com o Movie Maker da Godot (um quadro por vez, no tempo certo):
+##   godot --path . --write-movie /pasta/q.png --fixed-fps 30 --resolution 960x540 -- --filme-robo
+##   img2webp -loop 0 -lossy -q 70 -d 33 /pasta/q*.png -o robo.webp
+## Primeiro de longe e depois as pernas de perto, com a câmera de lado seguindo: parado, andando, correndo, parando,
+## o pulo, o pulo duplo e o pulo correndo (os pistões, as molas, os dedos dos pés e as antenas trabalhando).
 
 var j: Jogo
 var cam: Camera3D
@@ -18,6 +24,11 @@ var p := Vector3.ZERO  # onde ele está
 
 
 func fotografar(jogo: Jogo) -> void:
+	await _preparar(jogo)
+	await _fotos()
+
+
+func _preparar(jogo: Jogo) -> void:
 	j = jogo
 	j.partida.tempo = 99999.0
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/robo"))
@@ -48,6 +59,9 @@ func fotografar(jogo: Jogo) -> void:
 	j.hud.visible = false
 	j.hud_jogo.visible = false
 	await _segundos(1.5)
+
+
+func _fotos() -> void:
 	var a := Porte.alto()
 	var meio := p + Vector3(0, a * 0.5, 0)
 	await _vista("frente", 0.0, 3.6, a * 0.55, meio)
@@ -141,6 +155,49 @@ func fotografar(jogo: Jogo) -> void:
 	var caminho := await j.foto("robo/%02d_na_tela_do_jogo" % _n)
 	print("FOTO ROBO OK (%d fotos)" % _n)
 	j.fechar(0 if caminho != "" else 1)
+
+
+func filmar(jogo: Jogo) -> void:
+	await _preparar(jogo)
+	cam.fov = 40.0
+	var a := Porte.alto()
+	# [segundos, ações seguradas, ações tocadas no começo]
+	var roteiro := [[1.2, [], []], [3.0, ["frente"], []], [3.0, ["frente", "correr"], []], [1.4, [], []],
+		[1.7, [], ["pular"]], [0.32, [], ["pular"]], [2.2, [], ["pular"]], [1.4, ["frente", "correr"], []],
+		[1.6, ["frente", "correr"], ["pular"]], [1.4, [], []]]
+	# de longe e depois as pernas de perto: [distância, altura da câmera, altura do alvo]
+	for vista: Array in [[5.6, a * 0.55, a * 0.5], [2.4, a * 0.22, a * 0.26]]:
+		await _por_robo()
+		var olho := Vector3.INF
+		for passo: Array in roteiro:
+			for acao: String in passo[2]:
+				Input.action_press(acao)
+			for acao: String in passo[1]:
+				Input.action_press(acao)
+			var t := 0.0
+			var tocou := false
+			while t < float(passo[0]):
+				await get_tree().process_frame
+				var dt := get_process_delta_time()
+				t += dt
+				if not tocou and t > 0.06:
+					tocou = true
+					for acao: String in passo[2]:
+						if not acao in passo[1]:
+							Input.action_release(acao)
+				# a câmera de lado, um pouco à frente, seguindo (na altura também, para o pulo caber no quadro)
+				var r := j.armadura.global_position
+				var alvo := Vector3(r.x, p.y + float(vista[2]), r.z).lerp(r + Vector3(0, float(vista[2]), 0), 0.8)
+				var quer := alvo + _rumo(PI * 0.5) * float(vista[0]) + _rumo(0.0) * float(vista[0]) * 0.22 \
+						+ Vector3(0, float(vista[1]) - float(vista[2]), 0)
+				olho = quer if not olho.is_finite() else olho.lerp(quer, 1.0 - exp(-6.0 * dt))
+				olho.y = maxf(olho.y, TerrenoTeste.altura(olho.x, olho.z) + 0.4)  # num morro, não entra no chão
+				cam.global_position = olho
+				cam.look_at(alvo, Vector3.UP)
+			for acao: String in passo[1]:
+				Input.action_release(acao)
+	print("FILME ROBO OK")
+	j.fechar(0)
 
 
 ## O robô no lugar, olhando para `giro`: ele guarda o rumo de quando andou ou mirou, então mira um instante com a

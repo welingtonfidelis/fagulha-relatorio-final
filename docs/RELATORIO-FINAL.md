@@ -161,6 +161,7 @@ pede resposta está na §24.
 138. O robô sem voo: os jatos só no pulo duplo
 139. O RECON-01 mais robusto: pescoço, pernas, pés, atuador do joelho, armas novas e o tiro que espera o braço
 140. O modo de teste com tudo liberado e a build no PC
+141. A mecânica do RECON-01 andando, correndo e pulando
 
 ---
 
@@ -8884,3 +8885,58 @@ os pedidos.
 - **Jogar:** o RECON-01 da §139, o robô sem voo da §138, os prédios, as máquinas e a tropa.
 - **Para voltar ao normal:** apagar `tudo_liberado` da pasta de dados do jogo
   (`~/.local/share/godot/app_userdata/Fagulha- Relatório Final/`).
+
+## 141. A mecânica do RECON-01 andando, correndo e pulando (2026-12-07)
+
+O pedido dele: "melhora os movimentos do robo, falta mecânica funcionando nas peças enquanto caminha, corre e salta".
+
+### 141.1 As peças que trabalham
+
+Cada pistão é um par de juntas no `recon.glb`: o corpo `pc_<nome>` e a haste `ph_<nome>`. A cada quadro, uma aponta
+para a outra (`_apontar_atuadores`). A haste entra e sai do corpo quando a junta dobra. Quando o pistão tem mola
+(`pm_<nome>`), ela encolhe e estica junto.
+
+- **Pernas:**
+  - a haste de baixo, do joelho ao jarrete;
+  - o amortecedor do tornozelo, do jarrete ao calcanhar, com a mola laranja. Ele fica atrás da placa do jarrete
+    (`ATRAS_AMORT`), e a mola encolhe a cada pisada e no pouso;
+  - o olhal dele, em cima do calcanhar.
+- **Barriga:** dois pistões, da bacia ao tronco, que abrem e fecham quando o tronco inclina.
+- **Pescoço:** dois pistões, do tronco à cabeça.
+- **Braços:** o tríceps, do ombro ao cotovelo, com o olhal no cotovelo.
+- **Dedos dos pés:** são uma junta (`pontaE/D`) que dobra sozinha:
+  - no chão, ficam retos quando o calcanhar sobe e o pé empurra;
+  - no ar, pendem 12°;
+  - chegando ao chão, se erguem para pisar.
+- **Antenas:** as das costas (`mastro`, e a curta nova `mastro2`) e a da cabeça (`mastro3`) são molas. Cada ponta
+  persegue a direção rígida com atraso e balança na passada, na corrida, no pulo e no pouso (até 32°).
+
+`AFINAR_PIVO` faz as peças novas, separadas de malhas já afinadas, encolherem em volta da junta de antes. O modelo
+ficou com 65 juntas, 63 malhas e 43.076 triângulos.
+
+### 141.2 O peso da máquina
+
+- **A passada:** cada pisada afunda a bacia num tranco curto e o tronco acena junto. O tronco pende para o lado do pé
+  de apoio. Correndo, o tranco é maior e o balanço, menor.
+- **O pé de lobo:** andando e no ar, a inclinação do pé fica entre 25° para cima e 40° para baixo (`PE_SOBE`,
+  `PE_DESCE`). A perna humana de trás, convertida, deixava o pé pendurado em pé. Sentado, abaixado, em pane,
+  levantando e no pouso, o pé fica livre.
+- **O pulo:** a pose segue a velocidade de subida (`_pose_do_pulo`):
+  - saindo do chão: as pernas esticadas e os pés apontados, os pistões todos abertos;
+  - no alto: as pernas encolhidas;
+  - caindo: as pernas esticando para o chão e os braços abertos;
+  - no pulo duplo, enquanto os jatos empurram: as pernas juntas e esticadas, os pés para baixo.
+- **O pouso:** todo pouso dá um tranco nas pernas, que encolhem e voltam como uma mola (`_tranco_do_pouso`), até no
+  pulo pequeno. A força vem da velocidade da queda. Os amortecedores encolhem junto.
+
+### 141.3 O filme de conferência
+
+`--filme-robo` grava (com o Movie Maker do Godot, `--write-movie`) um roteiro: parado, andando, correndo, parado,
+pulo, pulo duplo, correndo e pulando. Ele grava duas vezes: de longe e as pernas de perto. A câmera fica de lado e
+sobe com o pulo, sem entrar no morro. A animação de conferência ficou em `tools/capturas/robo_141.webp`.
+
+### 141.4 Falta
+
+- **Jogar:** ver se o peso da passada e o tranco do pouso ficaram bons no controle (não só no filme).
+- **A bateria de testes:** quando ele fechar os pedidos do robô.
+

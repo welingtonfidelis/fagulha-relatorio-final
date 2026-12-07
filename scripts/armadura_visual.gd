@@ -134,6 +134,8 @@ func preparar() -> void:
 	_trocar_materiais(modelo)
 	if recon:
 		_medir_atuadores()  # as armas do punho do RECON-01 já vêm no espaço da luva (recon_armas.glb, doc §139)
+		_medir_molas()
+		_medir_pontas()
 	# o corpo em peças (Corpo): só o robô do jogador, no modelo de hoje (o mergulhador fica como é)
 	if caminho_modelo == "" and MODELO.ends_with("robo_v2.glb"):
 		_guardar_fabrica()
@@ -380,20 +382,31 @@ func _repouso_no_modelo(no: Node3D) -> Transform3D:
 	return t
 
 
-## O atuador de cada joelho do RECON-01 (doc §139): [corpo, haste, rumo do corpo, rumo da haste]. O corpo
-## (`atuadorE/D`, preso à coxa) e a haste (`emboloE/D`, presa ao joelho) apontam um para o outro a cada quadro, então
-## a haste entra e sai do corpo quando o joelho dobra.
+## Os pistões do RECON-01: [corpo, haste, rumo do corpo, rumo da haste, mola, comprimento parado, boca do corpo]. O
+## corpo e a haste, cada um numa junta, apontam um para o outro a cada quadro, então a haste entra e sai do corpo
+## quando as juntas em que estão presos se mexem:
+## - o atuador do joelho (doc §139): `atuadorE/D`, preso à coxa, e `emboloE/D`, preso ao joelho;
+## - os outros (doc §141): `pc_<nome>` e `ph_<nome>` (o de baixo da haste do joelho, o amortecedor do tornozelo, os
+##   da barriga, os do pescoço e os de trás do braço). O amortecedor tem a mola (`pm_<nome>`, na boca do corpo), que
+##   encolhe e estica junto.
 var _atuadores := []
 
 
 func _medir_atuadores() -> void:
+	var pares := []
 	for lado in ["E", "D"]:
-		var c := modelo.find_child("atuador" + lado, true, false) as Node3D
-		var h := modelo.find_child("embolo" + lado, true, false) as Node3D
+		pares.append([modelo.find_child("atuador" + lado, true, false), modelo.find_child("embolo" + lado, true, false), null])
+	for c: Node in modelo.find_children("pc_*", "Node3D", true, false):
+		var nome := String(c.name).substr(3)
+		pares.append([c, modelo.find_child("ph_" + nome, true, false), c.find_child("pm_" + nome, false, false)])
+	for par: Array in pares:
+		var c := par[0] as Node3D
+		var h := par[1] as Node3D
 		if c == null or h == null:
 			continue
 		var d := _repouso_no_modelo(h).origin - _repouso_no_modelo(c).origin
-		_atuadores.append([c, h, d.normalized(), -d.normalized()])
+		var m := par[2] as Node3D
+		_atuadores.append([c, h, d.normalized(), -d.normalized(), m, d.length(), m.position.length() if m else 0.0])
 
 
 func _apontar_atuadores() -> void:
@@ -405,6 +418,115 @@ func _apontar_atuadores() -> void:
 			continue
 		_apontar(c, at[2], d)
 		_apontar(h, at[3], -d)
+		var m := at[4] as Node3D
+		if m:
+			# a mola vai da boca do corpo ao olhal da haste: encolhe ao longo do pistão (no espaço do corpo, o eixo
+			# dele é o de repouso)
+			var perto := (c.get_parent() as Node3D).to_local(h.global_position).distance_to(c.position)
+			var boca: float = at[6]
+			var k := clampf((perto - boca) / maxf(float(at[5]) - boca, 0.001), 0.2, 2.0)
+			var r := Basis(Quaternion(Vector3.UP, at[2] as Vector3))
+			m.basis = r * Basis.from_scale(Vector3(1.0, k, 1.0)) * r.inverse()
+
+
+## As antenas que balançam (doc §141): [junta, rumo parado (no modelo), ponta, velocidade da ponta]. A ponta (a 1 m
+## da base, uma conta) corre atrás de onde a antena apontaria dura, com mola e amortecimento: arrancar, frear, girar,
+## pisar e pousar fazem a antena chicotear e voltar.
+var _molas := []
+const MOLA_K := 170.0
+const MOLA_C := 5.5
+const MOLA_MAX := deg_to_rad(32.0)
+const MASTROS := {"mastro": Vector3.UP, "mastro2": Vector3.UP, "mastro3": Vector3(-0.007, 0.035, -0.095)}
+
+
+func _medir_molas() -> void:
+	for nome: String in MASTROS:
+		var no := modelo.find_child(nome, true, false) as Node3D
+		if no:
+			_molas.append([no, (MASTROS[nome] as Vector3).normalized(), Vector3.INF, Vector3.ZERO])
+
+
+func _molejar(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var dt := minf(delta, 1.0 / 30.0)
+	for m: Array in _molas:
+		var no := m[0] as Node3D
+		var base := no.global_position
+		var dura := ((no.get_parent() as Node3D).global_basis * (m[1] as Vector3)).normalized()
+		var ponta: Vector3 = m[2]
+		var vel: Vector3 = m[3]
+		if not ponta.is_finite() or base.distance_to(ponta) > 4.0:  # a primeira vez, ou o robô foi levado
+			ponta = base + dura
+			vel = Vector3.ZERO
+		vel += ((base + dura - ponta) * MOLA_K - vel * MOLA_C) * dt
+		ponta += vel * dt
+		var rumo := (ponta - base).normalized()
+		var ang := dura.angle_to(rumo)
+		if ang > MOLA_MAX:
+			rumo = dura.slerp(rumo, MOLA_MAX / ang)
+		m[2] = base + rumo
+		m[3] = vel
+		_apontar(no, m[1], rumo)
+
+
+## Os dedos dos pés (doc §141), na dobradiça da frente do pé: no chão, quando o calcanhar sobe (o pé inclina para a
+## frente), eles dobram para ficar no chão, e o pé rola por cima deles; no ar, pendem um pouco; chegando ao chão,
+## erguem para pisar.
+var _pontas := {}  # lado -> [junta, dobra atual (rad)]
+var _tornozelo_y := 0.0  # a altura do tornozelo no modelo parado
+
+
+func _medir_pontas() -> void:
+	for lado in ["E", "D"]:
+		var no := modelo.find_child("ponta" + lado, true, false) as Node3D
+		if no:
+			_pontas[lado] = [no, 0.0]
+	if j.get("tornozeloE") is Node3D:
+		_tornozelo_y = _repouso_no_modelo(j["tornozeloE"] as Node3D).origin.y
+
+
+func _dobrar_pontas(delta: float, a) -> void:
+	if _pontas.is_empty():
+		return
+	var escala := modelo.global_basis.get_scale().y
+	for lado: String in _pontas:
+		var p: Array = _pontas[lado]
+		var pe := j["tornozelo" + lado] as Node3D
+		# para onde a frente do pé aponta (a frente do modelo é o +z dele): abaixo do horizonte, o calcanhar subiu
+		var fr := (pe.global_basis * Vector3(0, 0, 1)).normalized()
+		var incl := asin(clampf(fr.y, -1.0, 1.0))
+		var alto: float = (pe.global_position.y - (a.global_position.y as float)) / maxf(escala, 0.001) - _tornozelo_y
+		var apoio := 1.0 - smoothstep(0.03, 0.1, alto)  # 1 com o pé no chão, 0 com ele erguido
+		var alvo := 0.0
+		if a.estado == Armadura.Estado.CHAO or a.estado == Armadura.Estado.POUSO:
+			alvo = clampf(incl, -1.05, 0.0) * apoio + deg_to_rad(10.0) * (1.0 - apoio)
+		elif a.chegando_ao_chao():
+			alvo = deg_to_rad(-12.0)
+		else:
+			alvo = deg_to_rad(12.0)
+		p[1] = lerpf(float(p[1]), alvo, 1.0 - exp(-24.0 * delta))
+		(p[0] as Node3D).rotation = Vector3(float(p[1]), 0.0, 0.0)
+
+
+## O tranco do pouso (doc §141): todo pouso, até o de um pulo pequeno (que não tem a pose de pouso), dá um tranco
+## nas pernas, que encolhem e voltam como uma mola, e os pistões e amortecedores encolhem junto.
+var _tranco := 0.0
+var _tranco_v := 0.0
+var _no_ar := false
+var _vy := 0.0
+
+
+func _tranco_do_pouso(delta: float, a) -> void:
+	var no_ar: bool = a.estado == Armadura.Estado.AR or a.em_voo() or a.estado == Armadura.Estado.PAIRAR
+	if _no_ar and (a.estado == Armadura.Estado.CHAO or a.estado == Armadura.Estado.POUSO):
+		_tranco_v += clampf(-_vy / 13.0, 0.15, 1.0) * 10.0
+	_no_ar = no_ar
+	_vy = a.velocity.y
+	if delta > 0.0:
+		var dt := minf(delta, 1.0 / 30.0)
+		_tranco_v += (-_tranco * 150.0 - _tranco_v * 13.0) * dt
+		_tranco += _tranco_v * dt
 
 
 ## Gira `no` (no espaço da mãe) para o eixo `eixo` dele, que no descanso aponta para a outra ponta, apontar para
@@ -586,6 +708,11 @@ func _medir_pernas_lobo() -> void:
 			"rumo": (coxa + haste + placa).angle()}
 
 
+var _pe_limite := false  # andando ou no ar (não sentado, em pane, erguendo ou pousando)
+const PE_SOBE := deg_to_rad(-25.0)  # a ponta do pé para cima, no máximo
+const PE_DESCE := deg_to_rad(40.0)  # e para baixo
+
+
 func _pernas_de_lobo() -> void:
 	for lado in ["E", "D"]:
 		var p: Dictionary = _lobo[lado]
@@ -608,8 +735,39 @@ func _pernas_de_lobo() -> void:
 		_alvos["quadril" + lado] = Vector3(quadril, qh.y, qh.z)
 		_alvos["joelho" + lado] = Vector3(joelho, jh.y, jh.z)
 		_alvos["jarrete" + lado] = Vector3(-joelho, 0.0, 0.0)
-		# o pé: a placa de baixo gira com o quadril (a soma do joelho e do jarrete é zero)
-		_alvos["tornozelo" + lado] = Vector3(qh.x + jh.x + th.x - quadril, th.y, th.z)
+		# o pé: a placa de baixo gira com o quadril (a soma do joelho e do jarrete é zero); andando e no ar, a
+		# inclinação dele fica num limite (a perna humana de trás deixava o pé de lobo pendurado em pé, doc §141)
+		var pe := qh.x + jh.x + th.x
+		if _pe_limite:
+			pe = clampf(pe, PE_SOBE, PE_DESCE)
+		_alvos["tornozelo" + lado] = Vector3(pe - quadril, th.y, th.z)
+
+
+## O pulo do RECON-01 (doc §141), em perna humana (as `_pernas_de_lobo` convertem): a pose vai com a velocidade de
+## subida. Saindo do chão, as pernas esticadas para baixo e os pés apontados (os pistões todos abertos, o empurrão);
+## no alto, encolhidas; caindo, esticando para o chão, com os braços abertos. No pulo duplo, o chute dos jatos: as
+## pernas juntas e esticadas, os pés apontados para baixo, enquanto o `impulso` dura.
+## Cada pose: quadril x, quadril z, joelho, tornozelo, ombro x, ombro z, cotovelo, tronco.
+const PULO_SAI := [6.0, 3.0, 6.0, 34.0, -30.0, 14.0, -22.0, 4.0]
+const PULO_ALTO := [-36.0, 7.0, 66.0, 16.0, 8.0, 30.0, -36.0, 8.0]
+const PULO_CAI := [-12.0, 6.0, 22.0, -6.0, -8.0, 42.0, -16.0, 2.0]
+const PULO_CHUTE := [4.0, 1.5, 4.0, 40.0, 26.0, 20.0, -10.0, 6.0]
+
+
+func _pose_do_pulo(a) -> void:
+	var s := clampf(a.velocity.y / Ajustes.PULO, -1.0, 1.0)
+	var pose: Array = PULO_ALTO.duplicate()
+	var outra: Array = PULO_SAI if s > 0.0 else PULO_CAI
+	var k := smoothstep(0.0, 1.0, absf(s))
+	var chute := clampf(float(a.impulso), 0.0, 1.0)
+	for i in pose.size():
+		pose[i] = lerpf(lerpf(float(pose[i]), float(outra[i]), k), float(PULO_CHUTE[i]), chute)
+	_lados("quadril", pose[0], pose[1])
+	_lados("joelho", pose[2], 0.0)
+	_lados("tornozelo", pose[3], 0.0)
+	_lados("ombro", pose[4], pose[5])
+	_lados("cotovelo", pose[6], 0.0)
+	_alvo("tronco", pose[7])
 
 
 ## Pulso macio de 0 a 1, com o pico em x = 0 e período de uma volta; `fino` maior = pulso mais estreito.
@@ -688,6 +846,8 @@ func atualizar(delta: float, a) -> void:
 		yaw_alvo = atan2(-a.velocity.x, -a.velocity.z)
 	_torcao = lerp_angle(_torcao, torcao_alvo, 1.0 - exp(-10.0 * delta))
 	var no_chao: bool = a.estado == Armadura.Estado.CHAO
+	if recon:
+		_tranco_do_pouso(delta, a)
 	if delta > 0.0:
 		_acel = lerpf(_acel, (hv - _hv_ant) / delta if no_chao else 0.0, 1.0 - exp(-8.0 * delta))
 	_hv_ant = hv
@@ -780,6 +940,13 @@ func atualizar(delta: float, a) -> void:
 				_alvo("cabeca", -inclina * 0.7, -giro * 0.7 * sf)
 				# andando o corpo sobe no meio do apoio; correndo sobe no ar, entre um pé e outro
 				bob = cos(2.0 * _fase) * lerpf(0.03, -0.07, corrida) * w * Armadura.porte
+				if recon:
+					# o peso da máquina (doc §141): cada pisada afunda a bacia num tranco curto (os amortecedores
+					# encolhem) e o tronco acena junto; o tronco pende para o lado do pé de apoio
+					var pisa := _pulso(_fase - 2.1, 7.0) + _pulso(_fase + PI - 2.1, 7.0)
+					bob -= lerpf(0.016, 0.026, corrida) * pisa * w * Armadura.porte
+					_alvos["tronco"] += Vector3(deg_to_rad(2.5 * pisa * w), 0.0, deg_to_rad(lerpf(3.0, 1.5, corrida) * w * sf))
+					_alvos["cabeca"] += Vector3(deg_to_rad(-1.5 * pisa * w), 0.0, deg_to_rad(-lerpf(2.0, 1.0, corrida) * w * sf))
 				if w < 0.99:
 					# parado: respira de leve
 					var resp := sin(Time.get_ticks_msec() * 0.0015) * (1.0 - w)
@@ -787,10 +954,13 @@ func atualizar(delta: float, a) -> void:
 					_alvos["cotoveloE"] += Vector3(deg_to_rad(-12.0 * (1.0 - w)), 0, 0)
 					_alvos["cotoveloD"] += Vector3(deg_to_rad(-12.0 * (1.0 - w)), 0, 0)
 		Armadura.Estado.AR:
-			_lados("quadril", -18.0, 6.0)
-			_lados("joelho", 32.0, 0.0)
-			_lados("ombro", 10.0, 32.0)
-			_lados("cotovelo", -30.0, 0.0)
+			if recon:
+				_pose_do_pulo(a)
+			else:
+				_lados("quadril", -18.0, 6.0)
+				_lados("joelho", 32.0, 0.0)
+				_lados("ombro", 10.0, 32.0)
+				_lados("cotovelo", -30.0, 0.0)
 			if a.mergulhando:
 				# mergulho com impacto: pernas recolhidas, punho direito armado para baixo
 				_alvo("raiz", 20.0)
@@ -906,6 +1076,15 @@ func atualizar(delta: float, a) -> void:
 					if _alvos.has(k):
 						_alvos[k] += Vector3(deg_to_rad(float(par[1]) * pp), 0.0, 0.0)
 			bob -= 0.0065 * pp
+			# o tranco do pouso (doc §141): as pernas encolhem e voltam
+			var tr := _tranco * (0.4 if a.estado == Armadura.Estado.POUSO else 1.0)
+			if absf(tr) > 0.002:
+				_soma_lados("quadril", -26.0 * tr, 0.0)
+				_soma_lados("joelho", 50.0 * tr, 0.0)
+				_soma_lados("tornozelo", -24.0 * tr, 0.0)
+				_soma("tronco", 9.0 * tr)
+				_soma("cabeca", -5.0 * tr)
+				bob -= 0.09 * tr * Armadura.porte
 		if _senta > 0.01:
 			# sentado no chão, pernas esticadas à frente, mãos nas coxas, olhando a paisagem
 			var s := smoothstep(0.0, 1.0, _senta)
@@ -993,6 +1172,8 @@ func atualizar(delta: float, a) -> void:
 		var g: Vector3 = sobrepor[k]
 		_alvos[k] = Vector3(deg_to_rad(g.x), deg_to_rad(g.y), deg_to_rad(g.z))
 	if not _lobo.is_empty():
+		_pe_limite = recon and not a.em_pane and not a.no_assento and a.erguendo <= 0.0 and _senta < 0.01 \
+				and _abaixa < 0.01 and a.estado != Armadura.Estado.POUSO
 		_pernas_de_lobo()
 	# juntas vão até o alvo
 	# andando as juntas seguem de perto (senão a suavização come a passada); nas outras poses, mais macio
@@ -1009,7 +1190,9 @@ func atualizar(delta: float, a) -> void:
 			no.rotation = no.rotation.lerp(alvo, t)
 		_torcer_luvas(delta, a)
 		_armas_do_punho(delta, a)
+		_dobrar_pontas(delta, a)
 		_apontar_atuadores()
+		_molejar(delta)
 		_olhos(delta, a)
 		_animar_rabo(delta, a)
 		(j["raiz"] as Node3D).position.y = lerpf((j["raiz"] as Node3D).position.y, _raiz_y + bob, t)

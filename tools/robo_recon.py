@@ -14,6 +14,11 @@
 #   raiz > quadrilE/D > joelhoE/D > jarreteE/D > tornozeloE/D (o jarrete é da perna de lobo, doc §137)
 #   raiz > tronco > cabeca, costas (> podE/D, aletaE/D > aletaE0..2), ombroE/D > cotoveloE/D > luvaE/D >
 #          punhoE/D > dedosE/D; luvaE/D > bocaE/D
+# As peças que funcionam (doc §141), cada uma na sua junta, que o jogo move a cada quadro:
+#   - os pistões: o corpo em `pc_<nome>` e a haste em `ph_<nome>`, presos em juntas diferentes e apontados um para o
+#     outro (o do joelho, §139, é `atuadorE/D` e `emboloE/D`); a mola do amortecedor em `pm_<nome>`, que encolhe;
+#   - os dedos dos pés em `pontaE/D` (filha do tornozelo), que dobram na dobradiça;
+#   - as antenas em `mastro`, `mastro2` (da mochila) e `mastro3` (a haste da cabeça), que balançam.
 # Cada junta é um nó vazio; a malha dela é a filha `casco_<junta>`, com a origem na junta. As malhas com nome que o
 # jogo procura: chama_pe e brasa_pe (o jato dos pés), chama_estab e brasa_estab (os das costas). A antena é o
 # mastro da mochila.
@@ -77,6 +82,7 @@ TORNOZELO = V(0.142, 0.085, 0.0)
 # o jarrete: a placa de baixo, paralela à coxa (do quadril ao joelho), com 0,215 m
 JARRETE = TORNOZELO + V(0, JOELHO.y - QUADRIL.y, JOELHO.z - QUADRIL.z).normalized() * -0.215
 JARRETE.x = 0.142
+ATRAS_AMORT = 0.062  # o amortecedor do tornozelo, atrás do eixo do jarrete (doc §141)
 
 junta("raiz", (0, 0.64, 0))
 junta("tronco", (0, 0.715, 0), "raiz")
@@ -299,6 +305,65 @@ def arco(pc, c, u, w, r0, r1, cantos, mat, n=8):
     pc.anexar(t)
 
 
+# ---------------------------------------------------------------- as peças que funcionam (doc §141)
+# o pedido dele: "falta mecânica funcionando nas peças enquanto caminha, corre e salta". Os pistões que eram só
+# desenho (o de baixo da haste do joelho, o amortecedor do tornozelo, os da barriga e os do pescoço) e os novos do
+# cotovelo viram pistões de verdade: o corpo preso numa junta e a haste na outra, e o jogo aponta um para o outro.
+def afinado(nome_junta, p):
+    """O ponto `p` de uma malha da junta `nome_junta` depois do `afinar` (onde a peça fica no robô de verdade)."""
+    k = AFINAR.get(nome_junta.rstrip("ED"))
+    if k is None:
+        return Vector(p)
+    piv = JUNTAS[nome_junta][0]
+    d = Vector(p) - piv
+    return piv + Vector((d.x * k[0], d.y * k[1], d.z * k[2]))
+
+
+def desafinado(nome_junta, p):
+    """O contrário do `afinado`: onde desenhar, na malha afinada da junta, para a peça ficar em `p` depois do
+    `afinar` (o olhal de um pistão, que não afina, preso numa malha que afina)."""
+    k = AFINAR.get(nome_junta.rstrip("ED"))
+    if k is None:
+        return Vector(p)
+    piv = JUNTAS[nome_junta][0]
+    d = Vector(p) - piv
+    return piv + Vector((d.x / k[0], d.y / k[1], d.z / k[2]))
+
+
+def pistao(nome, a, mae_a, b, mae_b, r=0.01, rh=0.0055, corpo=0.55, entra=0.4, mola=None):
+    """Um pistão que funciona: o corpo (a camisa escura com os dois colares cinza e o olhal de trás) na junta
+    `pc_<nome>`, filha de `mae_a`, e a haste de aço com o olhal da ponta na `ph_<nome>`, filha de `mae_b`; `a` e `b`
+    são os olhais, no robô parado. O corpo vai até `corpo` do caminho e a haste entra `entra` do corpo: a haste
+    some dentro dele de 1 - 0,6 x `corpo`... até 1 + 0,4 x `corpo` do comprimento parado. Com `mola` (a cor), a mola
+    em volta da haste, na junta `pm_<nome>` (filha do corpo, na boca dele), que o jogo encolhe e estica."""
+    a, b = Vector(a), Vector(b)
+    junta("pc_" + nome, tuple(a), mae_a)
+    junta("ph_" + nome, tuple(b), mae_b)
+    u = (b - a).normalized()
+    comp = (b - a).length
+    eixo = Vector((1, 0, 0)) if abs(u.x) < 0.9 else Vector((0, 0, 1))  # o pino dos olhais
+    c = malha("pc_" + nome)
+    cilindro(c, a - eixo * r * 0.95, a + eixo * r * 0.95, r * 0.85, ESCURA, 12)
+    cilindro(c, a + u * r * 0.5, a + u * comp * corpo, r, ESCURA, 14)
+    cilindro(c, a + u * r * 0.5, a + u * (r * 0.5 + 0.007), r * 1.2, CINZA, 14)
+    cilindro(c, a + u * (comp * corpo - 0.008), a + u * comp * corpo, r * 1.18, CINZA, 14)
+    h = malha("ph_" + nome)
+    cilindro(h, b - eixo * rh * 1.7, b + eixo * rh * 1.7, rh * 1.55, ESCURA, 10)
+    cilindro(h, b - u * rh * 1.2, b - u * (comp * (1.0 - corpo) + comp * corpo * entra), rh, ACO, 10)
+    if mola is not None:
+        g = a + u * comp * corpo
+        junta("pm_" + nome, tuple(g), "pc_" + nome)
+        m = malha("pm_" + nome)
+        fim = b - u * rh * 2.2
+        voltas = 6
+        n = voltas * 12
+        lado1 = u.cross(eixo).normalized()
+        rm = r * 1.05
+        pts = [g + (fim - g) * (i / n) + (eixo * math.cos(i / 12 * math.tau) + lado1 * math.sin(i / 12 * math.tau)) * rm
+               for i in range(n + 1)]
+        mangueira(m, pts, 0.0026, mola, lados=6, passo=0.006, gomos=False)
+
+
 # o atuador do joelho (doc §139, pedido dele: "falta um pistão na parte da perna seguinte ao joelho, conectada à
 # parte da coxa, pra dar sustentação e força"): o corpo preso atrás da coxa, no alto, e a haste presa na haste do
 # joelho, atrás; cada um numa junta própria (`atuadorE/D` filha do quadril, `emboloE/D` filha do joelho), que o
@@ -395,9 +460,10 @@ def pernas():
              CINZA, (1, 0, 0), k=0.005)
         pe_ = Plano((kj + hj) * 0.5 + embaixo * 0.023, (1, 0, 0), -vai)
         linhas(j, pe_, -0.016, 0.016, 0.04, 4, 0.02, ESCURA, 0.002, 0.005)
+        # o pistão de baixo, da haste ao jarrete (doc §141): encolhe quando o jarrete dobra
         p0 = kj + vai * 0.04 + embaixo * 0.032
-        cilindro(j, p0, p0 + vai * 0.1, 0.014, ESCURA, 14)
-        cilindro(j, p0 + vai * 0.1, hj - vai * 0.03 + embaixo * 0.03, 0.007, ACO, 10)
+        p1 = hj - vai * 0.03 + embaixo * 0.03
+        pistao("haste" + l, p0, "joelho" + l, p1, "jarrete" + l, r=0.014, rh=0.007, corpo=0.5, entra=0.45)
         em = X(s, EMBOLO.x, EMBOLO.y, EMBOLO.z)
         base_em = em - _ATRAS_HASTE * 0.03
         for dx in (-0.02, 0.02):
@@ -443,10 +509,12 @@ def pernas():
         for sx in (1, -1):
             viga(h, c0 + Vector((sx * 0.055, 0, 0)) + frente2 * 0.01, c1 + Vector((sx * 0.049, 0, 0)) + frente2 * 0.01,
                  (0.008, 0.03), (0.008, 0.026), ESCURA, (1, 0, 0), k=0.003)
-        a0 = hj - frente2 * 0.034 - sobe2 * 0.03
-        cilindro(h, a0, a0 - sobe2 * 0.09, 0.017, ESCURA, 14)
-        cilindro(h, a0, a0 - sobe2 * 0.012, 0.022, CINZA, 14)
-        cilindro(h, a0 - sobe2 * 0.09, tz - frente2 * 0.034 + sobe2 * 0.02, 0.008, ACO, 10)
+        # o amortecedor (doc §141): do jarrete ao calcanhar, com a mola laranja, que encolhe quando o pé pisa e
+        # dobra; atrás da placa (`ATRAS_AMORT`), para a mola aparecer de lado
+        a0 = hj - frente2 * ATRAS_AMORT - sobe2 * 0.03
+        b0 = tz - frente2 * ATRAS_AMORT + sobe2 * 0.02
+        pistao("amortecedor" + l, a0, "jarrete" + l, b0, "tornozelo" + l, r=0.016, rh=0.008, corpo=0.5, entra=0.5,
+               mola=LARANJA)
         mangueira(h, [hj + Vector((s * 0.06, 0, 0)) - frente2 * 0.02, hj + Vector((s * 0.062, 0, 0)) - sobe2 * 0.08,
                       tz + Vector((s * 0.058, 0, 0)) + sobe2 * 0.05 - frente2 * 0.01], 0.007)
         caixa(h, tz + sobe2 * 0.036 + frente2 * 0.008, (0.112, 0.034, 0.076), ESCURA, k=0.007,
@@ -463,6 +531,15 @@ def pernas():
         for sx in (1, -1):
             casca(t, [X(s, 0.142 + sx * x, y, z) for x in (0.05, 0.056) for y, z in
                       ((0.085, -0.018), (0.085, 0.018), (0.04, -0.034), (0.04, 0.03))], ESCURA, k=0.003)
+        # o olhal do amortecedor, em cima do calcanhar (doc §141)
+        hjb = X(s, JARRETE.x, JARRETE.y, JARRETE.z)
+        sb = (hjb - X(s, TORNOZELO.x, TORNOZELO.y, TORNOZELO.z)).normalized()
+        fb = Vector((1, 0, 0)).cross(sb)
+        ob = X(s, TORNOZELO.x, TORNOZELO.y, TORNOZELO.z) - fb * ATRAS_AMORT + sb * 0.02
+        for dx in (-0.016, 0.016):
+            viga(t, desafinado("tornozelo" + l, Vector((ob.x + dx, 0.05, ob.z - 0.008))),
+                 desafinado("tornozelo" + l, ob + Vector((dx, 0, 0))), (0.006, 0.03), (0.006, 0.022), ESCURA,
+                 (1, 0, 0), k=0.002)
         # o calcanhar
         caixa(t, X(s, 0.142, 0.008, -0.062), (0.118, 0.016, 0.078), BORRACHA, k=0.005)
         casca(t, [X(s, x, 0.016, z) for x in (0.086, 0.198) for z in (-0.104, -0.024)] +
@@ -475,7 +552,10 @@ def pernas():
         cilindro(t, X(s, 0.082, 0.034, 0.056), X(s, 0.202, 0.034, 0.056), 0.016, ESCURA, 14)
         for x0, x1 in ((0.202, 0.208), (0.076, 0.082)):
             cilindro(t, X(s, x0, 0.034, 0.056), X(s, x1, 0.034, 0.056), 0.011, CINZA, 12)
-        # os dois dedos
+        # os dois dedos, na junta `ponta` (doc §141), que dobra na dobradiça: ficam no chão quando o calcanhar sobe
+        t_pe = t
+        junta("ponta" + l, tuple(afinado("tornozelo" + l, X(s, 0.142, 0.034, 0.056))), "tornozelo" + l)
+        t = malha("ponta" + l)
         for x0, x1 in ((0.078, 0.137), (0.147, 0.206)):
             caixa(t, X(s, (x0 + x1) * 0.5, 0.008, 0.118), (x1 - x0 - 0.004, 0.016, 0.104), BORRACHA, k=0.005)
             casca(t, [X(s, x, 0.016, z) for x in (x0, x1) for z in (0.062, 0.17)] +
@@ -483,6 +563,7 @@ def pernas():
                   [X(s, x, 0.036, 0.156) for x in (x0 + 0.004, x1 - 0.004)], CLARA, k=0.009)
             pdd = Plano(X(s, (x0 + x1) * 0.5, 0.045, 0.11), (1, 0, 0), (0, 0.3, -1))
             placa(t, pdd, retangulo(-0.018, -0.012, 0.018, -0.004), CINZA, 0.003)
+        t = t_pe
         cilindro(t, X(s, 0.142, 0.022, 0.012), X(s, 0.142, 0.03, 0.012), 0.032, ESCURA, 18)
         b = extra("brasa_pe", "tornozelo" + l)
         cilindro(b, X(s, 0.142, 0.0205, 0.012), X(s, 0.142, 0.024, 0.012), 0.024, CALOR, 16)
@@ -498,9 +579,11 @@ def tronco():
     for i, y in enumerate((0.692, 0.708, 0.724, 0.74, 0.756)):
         caixa(pc, (0, y, -0.008), (0.2 - 0.022 * (i % 2), 0.013, 0.16 - 0.014 * (i % 2)), ESCURA, k=0.004)
     cilindro(pc, (0, 0.69, -0.02), (0, 0.78, -0.02), 0.05, ESCURA, 16)
-    for s, _ in LADOS:
-        cilindro(pc, X(s, 0.05, 0.69, 0.076), X(s, 0.05, 0.74, 0.08), 0.009, ESCURA, 12)
-        cilindro(pc, X(s, 0.05, 0.74, 0.08), X(s, 0.05, 0.78, 0.084), 0.005, ACO, 10)
+    for s, l in LADOS:
+        # os pistões da frente (doc §141): o corpo na bacia e a haste no peito; o tronco que inclina e gira os
+        # encolhe e estica
+        pistao("barriga" + l, X(s, 0.047, 0.686, 0.074), "raiz", X(s, 0.047, 0.784, 0.079), "tronco", r=0.009,
+               rh=0.005, corpo=0.5, entra=0.45)
         caixa(pc, X(s, 0.1, 0.725, -0.01), (0.026, 0.06, 0.13), ESCURA, k=0.005)
         caixa(pc, X(s, 0.112, 0.725, -0.01), (0.004, 0.04, 0.09), CINZA, k=0.001)
     # o peito: placas chanfradas, mais largo em cima
@@ -562,9 +645,10 @@ def cabeca():
         y = 1.052 + (topo - 1.062) * i / 4
         caixa(pc, (0, y, -0.008), (0.086 - 0.012 * (i % 2), 0.009, 0.064 - 0.008 * (i % 2)),
               ESCURA if i % 2 else CINZA, k=0.002)
-    for sx in (-1, 1):
-        cilindro(pc, V(sx * 0.036, 1.04, 0.034), V(sx * 0.035, topo - 0.03, 0.038), 0.009, ESCURA, 12)
-        cilindro(pc, V(sx * 0.035, topo - 0.03, 0.038), V(sx * 0.034, topo + 0.004, 0.04), 0.005, ACO, 10)
+    for sx, l in LADOS:
+        # os pistões da frente (doc §141): o corpo no peito e a haste na cabeça
+        pistao("pescoco" + l, V(sx * 0.035, 1.044, 0.034), "tronco", V(sx * 0.034, topo + 0.002, 0.04), "cabeca",
+               r=0.009, rh=0.005, corpo=0.5, entra=0.45)
         mangueira(pc, [V(sx * 0.026, 1.03, -0.042), V(sx * 0.04, 1.075, -0.05), V(sx * 0.026, topo, -0.042)], 0.0065,
                   passo=0.008)
     caixa(pc, (0, topo + 0.004, 0.0), (0.09, 0.012, 0.12), CINZA, k=0.003)
@@ -597,7 +681,8 @@ def cabeca():
     for i in range(n0, len(pc.bm.verts)):
         pc.bm.verts[i].co.y += PESCOCO
     # a haste curta da cabeça, para trás (não é a "antena" das melhorias, que fica na mochila)
-    h = extra("haste", "cabeca")
+    junta("mastro3", (-0.058, 1.2 + PESCOCO, -0.045), "cabeca")  # (doc §141) a haste balança como mola
+    h = extra("haste", "mastro3")
     caixa(h, (-0.058, 1.199 + PESCOCO, -0.045), (0.02, 0.012, 0.02), ESCURA, k=0.003)
     cilindro(h, (-0.058, 1.2 + PESCOCO, -0.045), (-0.065, 1.235 + PESCOCO, -0.14), 0.0035, ACO, 8)
     esfera(h, (-0.065, 1.235 + PESCOCO, -0.14), 0.006, ESCURA, 8)
@@ -646,12 +731,17 @@ def mochila():
         mangueira(pc, [X(s, 0.008, 0.85, -0.292), X(s, 0.03, 0.74, -0.29), X(s, 0.1, 0.72, -0.24),
                        X(s, 0.152, 0.765, -0.17), X(s, 0.17, 0.85, -0.13)], 0.01)
     # as antenas da direita: a alta é o mastro da melhoria da antena
-    a = extra("antena", "costas")
+    # (doc §141) cada uma na sua junta, na base, que o jogo balança como mola
+    junta("mastro", tuple(afinado("costas", (-0.09, 1.13, -0.235))), "costas")
+    junta("mastro2", tuple(afinado("costas", (-0.062, 1.2, -0.215))), "costas")
+    a = extra("antena", "mastro")
     caixa(a, (-0.09, 1.122, -0.235), (0.026, 0.02, 0.026), ESCURA, k=0.003)
     cilindro(a, (-0.09, 1.13, -0.235), (-0.09, 1.33, -0.235), 0.004, ACO, 8)
     esfera(a, (-0.09, 1.333, -0.235), 0.0065, ESCURA, 8)
     caixa(pc, (-0.062, 1.198, -0.215), (0.016, 0.014, 0.016), ESCURA, k=0.002)
-    cilindro(pc, (-0.062, 1.2, -0.215), (-0.062, 1.27, -0.215), 0.0035, ACO, 8)
+    a2 = extra("antena2", "mastro2")
+    cilindro(a2, (-0.062, 1.2, -0.215), (-0.062, 1.27, -0.215), 0.0035, ACO, 8)
+    esfera(a2, (-0.062, 1.272, -0.215), 0.005, ESCURA, 8)
     # os jatos de baixo (o jogo inclina os pods para trás): o bocal aberto um pouco para fora
     for s, l in LADOS:
         p = malha("pod" + l)
@@ -700,8 +790,13 @@ def bracos():
         mangueira(o, [X(s, 0.262, 0.885, -0.065), X(s, 0.292, 0.83, -0.06), X(s, 0.288, 0.765, -0.04),
                       X(s, 0.268, 0.735, -0.02)], 0.009)
 
+        # o pistão de trás do braço (doc §141): do braço de cima ao cotovelo, estica quando o cotovelo dobra
+        pistao("triceps" + l, X(s, 0.226, 0.85, -0.066), "ombro" + l, X(s, 0.229, 0.716, -0.057), "cotovelo" + l,
+               r=0.0085, rh=0.005, corpo=0.5, entra=0.35)
         # cotovelo: a junta escura larga, com o cubo do lado de fora
         c = malha("cotovelo" + l)
+        viga(c, desafinado("cotovelo" + l, X(s, 0.229, 0.733, -0.036)), desafinado("cotovelo" + l, X(s, 0.229, 0.716, -0.057)),
+             (0.014, 0.016), (0.014, 0.012), ESCURA, (1, 0, 0), k=0.002)
         cilindro(c, X(s, 0.2, 0.74, -0.015), X(s, 0.29, 0.74, -0.015), 0.042, ESCURA, 20)
         cilindro(c, X(s, 0.29, 0.74, -0.015), X(s, 0.299, 0.74, -0.015), 0.028, CINZA, 18)
         cilindro(c, X(s, 0.29, 0.74, -0.015), X(s, 0.303, 0.74, -0.015), 0.011, ESCURA, 10)
@@ -792,12 +887,17 @@ AFINAR = {
 }
 
 
+# as peças que saíram de uma malha afinada para a junta delas (doc §141) encolhem em volta da junta de antes
+AFINAR_PIVO = {"pontaE": "tornozeloE", "pontaD": "tornozeloD", "mastro": "costas", "mastro2": "costas"}
+
+
 def afinar():
     for nome, pc in list(PECAS.items()) + [(n, pc) for pc, n in EXTRAS]:
-        k = AFINAR.get(nome.rstrip("ED"))
+        pivo = AFINAR_PIVO.get(nome, nome)
+        k = AFINAR.get(pivo.rstrip("ED"))
         if k is None:
             continue
-        piv = JUNTAS[nome][0]
+        piv = JUNTAS[pivo][0]
         for v in pc.bm.verts:
             d = v.co - piv
             v.co = piv + Vector((d.x * k[0], d.y * k[1], d.z * k[2]))
