@@ -21,8 +21,10 @@ Desenha duas folhas em SVG, com a pintura da base (chapa clara, juntas escuras, 
   corte e de cima, com as quatro máquinas em silhueta.
 - tools/capturas/rascunho2d_arma_perto.svg/.png (doc §142): três caminhos para a arma de perto do RECON-01 (no lugar
   da lâmina de luz): guardada e no golpe, no antebraço de lado, e o alcance de cima.
+- tools/capturas/rascunho2d_recon_magro.svg/.png (doc §143): três corpos mais magros para o RECON-01 segurar armas de
+  verdade (de frente e de lado, mirando), o antebraço novo com a mão no cabo e onde as armas ficam guardadas.
 
-O PNG sai pelo Chrome sem janela (`--headless`). Rodar: python3 tools/rascunhos_2d.py [assalto] [cerco] [seis] [robotico] [rodas] [tres_rodas] [seis_rodas] [caca] [predio_maquinas] [arma_perto]
+O PNG sai pelo Chrome sem janela (`--headless`). Rodar: python3 tools/rascunhos_2d.py [assalto] [cerco] [seis] [robotico] [rodas] [tres_rodas] [seis_rodas] [caca] [predio_maquinas] [arma_perto] [recon_magro]
 (sem nome, faz todas as folhas).
 Medidas em metros, y para cima, o chão em 0. De lado, a frente fica à esquerda (-x).
 """
@@ -3254,6 +3256,347 @@ def folha_arma_perto():
     return f
 
 
+# ---------------------------------------------------------------- o RECON-01 mais magro, com arma na mão (doc §143)
+# Medidas do jogo (o robô tem 2,6 m). De frente, x para a direita de quem olha (a direita do robô fica à esquerda);
+# de lado, a frente à esquerda (-x). O fuzil é o de um pacote humano (como o da Quaternius) na escala de 1,44.
+
+CORPOS = {
+    # ombro: meia distância entre as juntas dos ombros; peito: largura e fundura; ombreira: largura e altura
+    "hoje": {"titulo": "Hoje", "ombro": 0.45, "peito": (0.9, 0.55), "cintura": 0.5, "quadril": 0.26,
+             "ombreira": (0.38, 0.34), "braco": 0.39, "ante": 0.41, "mao": 0.2, "coxa": 0.25, "canela": 0.2,
+             "mochila": (0.72, 0.62, 0.3), "cabeca": (0.5, 0.3), "ante_larg": 0.17},
+    "m1": {"titulo": "M1. O atleta", "ombro": 0.25, "peito": (0.56, 0.36), "cintura": 0.28, "quadril": 0.15,
+           "ombreira": (0.2, 0.17), "braco": 0.42, "ante": 0.4, "mao": 0.15, "coxa": 0.17, "canela": 0.13,
+           "mochila": (0.46, 0.5, 0.22), "cabeca": (0.42, 0.26), "ante_larg": 0.11},
+    "m2": {"titulo": "M2. O blindado enxuto", "ombro": 0.29, "peito": (0.7, 0.46), "cintura": 0.34, "quadril": 0.17,
+           "ombreira": (0.34, 0.28), "braco": 0.44, "ante": 0.42, "mao": 0.16, "coxa": 0.21, "canela": 0.16,
+           "mochila": (0.6, 0.58, 0.26), "cabeca": (0.46, 0.28), "ante_larg": 0.14, "ombreira_no_peito": True},
+    "m3": {"titulo": "M3. O batedor", "ombro": 0.22, "peito": (0.48, 0.32), "cintura": 0.22, "quadril": 0.13,
+           "ombreira": (0.15, 0.12), "braco": 0.46, "ante": 0.44, "mao": 0.15, "coxa": 0.14, "canela": 0.11,
+           "mochila": (0.38, 0.44, 0.2), "cabeca": (0.4, 0.24), "ante_larg": 0.1, "espinha": True},
+}
+Y_OMBRO, Y_CINTURA, Y_QUADRIL, Y_JOELHO = 1.87, 1.32, 1.23, 0.78
+
+
+def _ik(S, T, a, b, dobra):
+    """O cotovelo e a mão de um braço de `a` + `b` do ombro `S` até `T` (no plano), dobrando para o lado `dobra`.
+    Se não alcança, o braço estica para lá e a mão fica no fim."""
+    dx, dy = T[0] - S[0], T[1] - S[1]
+    d = math.hypot(dx, dy)
+    alcanca = d <= a + b - 1e-6
+    if not alcanca:
+        d = a + b - 1e-6
+    T2 = (S[0] + dx / max(math.hypot(dx, dy), 1e-6) * d, S[1] + dy / max(math.hypot(dx, dy), 1e-6) * d)
+    cos_a = max(-1.0, min(1.0, (a * a + d * d - b * b) / (2 * a * d)))
+    ang = math.atan2(T2[1] - S[1], T2[0] - S[0]) + dobra * math.acos(cos_a)
+    E = (S[0] + math.cos(ang) * a, S[1] + math.sin(ang) * a)
+    return E, T2, alcanca
+
+
+def fuzil(v, coronha, ang, longe=False):
+    """O fuzil de lado (um do pacote, com a nossa pintura): a coronha em `coronha`, o cano para `ang` graus (180 é
+    para a esquerda). Devolve o cabo e a empunhadura da frente. 1,3 m da coronha à boca."""
+    piv = coronha
+    vira = ang > 90 or ang < -90
+
+    def P(u, w):
+        w = -w if vira else w
+        r = math.radians(ang)
+        return (piv[0] + u * math.cos(r) - w * math.sin(r), piv[1] + u * math.sin(r) + w * math.cos(r))
+
+    def pol(pts, c, contorno=True, brilho=False):
+        v.poli([P(u, w) for u, w in pts], c, contorno, brilho)
+    claro, escuro = cor("casco", longe), cor("escuro", longe)
+    pol([(1.0, -0.016), (1.3, -0.016), (1.3, 0.026), (1.0, 0.026)], cor("aco", longe))  # o cano
+    pol([(1.22, -0.03), (1.3, -0.03), (1.3, 0.04), (1.22, 0.04)], escuro)  # o freio da boca
+    pol([(0.8, -0.05), (1.04, -0.04), (1.04, 0.06), (0.8, 0.07)], cor("metal", longe))  # a proteção do cano
+    for k in range(3):
+        u = 0.85 + k * 0.06
+        pol([(u, -0.02), (u + 0.03, -0.02), (u + 0.03, 0.035), (u, 0.035)], cor("metal2", longe), contorno=False)
+    pol([(0.84, -0.04), (0.9, -0.04), (0.88, -0.17), (0.84, -0.17)], escuro)  # a empunhadura da frente
+    pol([(0.55, -0.05), (0.66, -0.05), (0.64, -0.3), (0.55, -0.28)], escuro)  # o carregador
+    pol([(0.555, -0.06), (0.655, -0.06), (0.65, -0.09), (0.56, -0.09)], LATAO, contorno=False)  # as balas
+    pol([(0.4, -0.05), (0.48, -0.05), (0.44, -0.22), (0.37, -0.21)], escuro)  # o cabo
+    pol([(0.34, -0.06), (0.82, -0.06), (0.82, 0.08), (0.36, 0.1), (0.34, 0.06)], claro)  # o corpo
+    pol([(0.6, -0.06), (0.65, -0.06), (0.71, 0.08), (0.66, 0.08)], cor("laranja", longe), contorno=False)
+    pol([(0.68, -0.06), (0.71, -0.06), (0.77, 0.08), (0.74, 0.08)], AZUL_FAIXA, contorno=False)
+    pol([(0.45, 0.1), (0.7, 0.1), (0.7, 0.17), (0.45, 0.17)], escuro)  # a mira
+    pol([(0.69, 0.11), (0.72, 0.11), (0.72, 0.16), (0.69, 0.16)], COR["azul"], contorno=False, brilho=not longe)
+    pol([(0.0, -0.09), (0.05, -0.11), (0.36, -0.05), (0.36, 0.07), (0.0, 0.07)], claro)  # a coronha
+    pol([(0.0, -0.1), (0.04, -0.1), (0.04, 0.07), (0.0, 0.07)], escuro)
+    return P(0.43, -0.13), P(0.87, -0.11)
+
+
+def braco_recon(v, P, S, T, dobra, longe=False, mao_ang=None):
+    """Um braço do ombro `S` à mão em `T` (o cabo da arma). Devolve se alcançou."""
+    E, H, alcanca = _ik(S, T, P["braco"], P["ante"] + P["mao"] * 0.35, dobra)
+    claro, escuro = cor("casco", longe), cor("escuro", longe)
+    v.barra(S, E, P["ante_larg"] * 1.05, claro, 0.03)
+    v.circ(E, P["ante_larg"] * 0.55, escuro)
+    v.circ(E, P["ante_larg"] * 0.25, cor("laranja", longe))
+    # o antebraço até o pulso (a mão é o resto do comprimento)
+    dx, dy = H[0] - E[0], H[1] - E[1]
+    d = math.hypot(dx, dy)
+    W = (E[0] + dx / d * P["ante"], E[1] + dy / d * P["ante"])
+    v.barra(E, W, P["ante_larg"] * 1.15, claro, 0.03)
+    faixa = (E[0] + dx / d * (P["ante"] - 0.05), E[1] + dy / d * (P["ante"] - 0.05))
+    v.barra(faixa, W, P["ante_larg"] * 1.2, AZUL_FAIXA if not longe else "#33598f", 0.01)
+    # a mão fechada no cabo: a palma e os dedos
+    v.circ(H, P["mao"] * 0.42, escuro)
+    v.barra(W, H, P["mao"] * 0.6, escuro, 0.02)
+    if not alcanca:
+        v.traco([H, T], "#ff6b6b", 2.0, tracejado=True)
+    return alcanca
+
+
+def perna_lobo_lado(v, P, x, longe=False):
+    k = P["coxa"]
+    quadril, joelho = (x, Y_QUADRIL), (x - 0.22, Y_JOELHO)
+    n = ((joelho[0] - quadril[0]), (joelho[1] - quadril[1]))
+    nl = math.hypot(*n)
+    tornoz = (x, 0.17)
+    jarrete = (tornoz[0] - n[0] / nl * 0.43, tornoz[1] - n[1] / nl * 0.43)
+    claro, escuro = cor("casco", longe), cor("escuro", longe)
+    v.barra(quadril, joelho, k, claro, 0.04)
+    v.barra(joelho, jarrete, k * 0.55, escuro, 0.02)
+    v.barra(jarrete, tornoz, k * 0.8, claro, 0.03)
+    v.barra((jarrete[0] + 0.07, jarrete[1] - 0.02), (tornoz[0] + 0.08, tornoz[1] + 0.06), 0.035, COR["laranja"]
+            if not longe else COR["laranja2"], 0.01)  # o amortecedor
+    v.circ(joelho, k * 0.42, escuro)
+    v.circ(joelho, k * 0.2, cor("laranja", longe))
+    v.circ(jarrete, k * 0.3, escuro)
+    v.poli([(x + 0.16, 0.0), (x + 0.12, 0.14), (x - 0.04, 0.17), (x - 0.24, 0.06), (x - 0.26, 0.0)], claro)
+    v.circ(tornoz, k * 0.3, escuro)
+
+
+def corpo_lado(v, P, x0):
+    """O corpo de lado, mirando o fuzil para a esquerda: o tronco virado 25° (o ombro de apoio à frente)."""
+    sx, (pw, pd) = P["ombro"], P["peito"]
+    th = math.radians(25)
+    S_tiro = (x0 + sx * math.sin(th), Y_OMBRO)  # o ombro do gatilho, atrás (longe)
+    S_apoio = (x0 - sx * math.sin(th), Y_OMBRO)
+    rx = 0.08
+    coronha_z = -sx * math.sin(th) + pd * 0.35
+    y_f = Y_OMBRO + 0.06
+    coronha = (x0 - coronha_z, y_f)
+    mw, mh, md = P["mochila"]
+    # o braço do gatilho, longe
+    dz_t = sx * math.cos(th) - rx
+    a_t = math.sqrt(max(P["braco"] ** 2 - (dz_t * 0.5) ** 2, 0.01))
+    cabo, frente = (coronha[0] - 0.43, y_f - 0.13), (coronha[0] - 0.87, y_f - 0.11)
+    perna_lobo_lado(v, P, x0 + 0.03, longe=True)
+    Pl = dict(P)
+    Pl["braco"] = a_t
+    ok_t = braco_recon(v, Pl, S_tiro, cabo, 1, longe=True)
+    # a mochila, o tronco e a perna de cá
+    v.caixa(x0 + pd / 2 + md / 2, 1.82, md, mh, COR["casco2"], 0.04)
+    v.poli([(x0 - pd / 2, 1.45), (x0 - pd / 2 - 0.02, 1.9), (x0 - pd * 0.3, 1.98), (x0 + pd / 2, 1.98),
+            (x0 + pd / 2, 1.45), (x0 + P["cintura"] * 0.4, Y_CINTURA), (x0 - P["cintura"] * 0.4, Y_CINTURA)],
+           COR["casco"])
+    v.poli([(x0 - pd / 2 + 0.05, 1.5), (x0 - pd / 2 + 0.12, 1.5), (x0 + 0.02, 1.88), (x0 - 0.05, 1.88)],
+           COR["laranja"], contorno=False)
+    if P.get("espinha"):
+        for k in range(4):
+            v.caixa(x0 + 0.06, Y_CINTURA - 0.02 - k * 0.05, 0.1, 0.035, COR["escuro"], 0.01)
+    else:
+        v.caixa(x0, Y_CINTURA - 0.05, P["cintura"] * 0.75, 0.14, COR["escuro"], 0.03)
+    v.caixa(x0, Y_QUADRIL, P["cintura"] * 0.8, 0.14, COR["casco"], 0.03)
+    perna_lobo_lado(v, P, x0 - 0.03)
+    ow, oh = P["ombreira"]
+    oc = (x0 + (0.04 if P.get("ombreira_no_peito") else 0.0), Y_OMBRO + 0.08)
+    ok_a = braco_recon(v, P, S_apoio, frente, 1)
+    fuzil(v, coronha, 180.0)
+    v.circ(frente, P["mao"] * 0.42, COR["escuro"])  # a mão de apoio, embaixo da proteção do cano
+    # a cabeça olhando pela mira
+    cw, ch = P["cabeca"]
+    v.barra((x0 + 0.02, 1.98), (x0 - 0.02, 2.13), 0.09, COR["escuro"], 0.02)
+    v.caixa(x0 - 0.04, 2.24, cw * 0.95, ch, COR["casco"], 0.04, rot=-6)
+    v.circ((x0 - 0.04 - cw * 0.47, 2.22), ch * 0.24, COR["escuro2"])
+    v.circ((x0 - 0.04 - cw * 0.47, 2.22), ch * 0.1, COR["azul"], brilho=True)
+    v.linha((x0 + 0.1, 2.36), (x0 + 0.16, 2.6), "#8a8d94", 2)
+    v.caixa(oc[0], oc[1], ow * 0.9, oh, COR["casco"], 0.05)
+    v.poli([(oc[0] - ow * 0.3, oc[1] - oh * 0.4), (oc[0] - ow * 0.15, oc[1] - oh * 0.4),
+            (oc[0] + ow * 0.05, oc[1] + oh * 0.4), (oc[0] - ow * 0.1, oc[1] + oh * 0.4)], AZUL_FAIXA, contorno=False)
+    return ok_t and ok_a
+
+
+def corpo_frente(v, P, x0):
+    """O corpo de frente, com o fuzil em diagonal na frente do peito (pronto para mirar), as duas mãos nele."""
+    sx, (pw, pd) = P["ombro"], P["peito"]
+    mw, mh, md = P["mochila"]
+    v.caixa(x0, 1.84, mw, mh, COR["casco2"], 0.05)  # a mochila, atrás
+    v.linha((x0 + mw * 0.35, 2.1), (x0 + mw * 0.38, 2.5), "#8a8d94", 2)
+    for s in (-1, 1):
+        q = x0 + s * P["quadril"]
+        v.caixa(q, 1.0, P["coxa"], 0.5, COR["casco"], 0.05)
+        v.circ((q, Y_JOELHO), P["coxa"] * 0.42, COR["escuro"])
+        v.caixa(q, Y_JOELHO, P["coxa"] * 0.7, 0.14, COR["laranja"], 0.02)
+        v.caixa(q, 0.45, P["canela"], 0.5, COR["casco"], 0.04)
+        v.caixa(q, 0.6, P["canela"] * 0.35, 0.3, COR["escuro"], 0.01)
+        v.caixa(q + s * 0.01, 0.07, P["canela"] * 1.5, 0.14, COR["casco"], 0.04)
+    v.caixa(x0, Y_QUADRIL, P["cintura"] * 1.1, 0.16, COR["casco"], 0.04)
+    if P.get("espinha"):
+        for k in range(3):
+            v.caixa(x0, Y_CINTURA + 0.02 + k * 0.05, P["cintura"] * (0.45 - k * 0.04), 0.035, COR["escuro"], 0.01)
+    else:
+        v.caixa(x0, Y_CINTURA + 0.05, P["cintura"], 0.14, COR["escuro"], 0.03)
+    v.poli([(x0 - pw / 2, 1.95), (x0 + pw / 2, 1.95), (x0 + pw / 2, 1.62), (x0 + P["cintura"] / 2, 1.44),
+            (x0 - P["cintura"] / 2, 1.44), (x0 - pw / 2, 1.62)], COR["casco"])
+    v.poli([(x0 - pw * 0.3, 1.5), (x0 - pw * 0.18, 1.5), (x0 + pw * 0.12, 1.9), (x0 + 0.0, 1.9)], COR["laranja"],
+           contorno=False)
+    v.poli([(x0 - pw * 0.14, 1.5), (x0 - pw * 0.02, 1.5), (x0 + pw * 0.28, 1.9), (x0 + pw * 0.16, 1.9)], AZUL_FAIXA,
+           contorno=False)
+    cw, ch = P["cabeca"]
+    v.barra((x0, 1.95), (x0, 2.12), 0.12, COR["escuro"], 0.02)
+    v.caixa(x0, 2.24, cw, ch, COR["casco"], 0.05)
+    for dx, dy, r in ((0.0, 2.24, 0.07), (-0.13, 2.25, 0.045), (0.13, 2.25, 0.045), (0.0, 2.14, 0.04)):
+        v.circ((x0 + dx * cw / 0.5, dy), r, COR["escuro2"])
+        v.circ((x0 + dx * cw / 0.5, dy), r * 0.4, COR["azul"], brilho=True)
+    # os braços soltos, um pouco dobrados para fora
+    ok = True
+    for s in (-1, 1):
+        L = P["braco"] + P["ante"]
+        alvo = (x0 + s * (sx + 0.07), Y_OMBRO - L * 0.97)
+        ok = braco_recon(v, P, (x0 + s * sx, Y_OMBRO), alvo, s) and ok
+    # a cota de ombro a ombro, em cima
+    y = 2.55
+    v.linha((x0 - sx, y), (x0 + sx, y), "#c9ccd3", 1.5)
+    for s in (-1, 1):
+        v.linha((x0 + s * sx, y - 0.05), (x0 + s * sx, y + 0.05), "#c9ccd3", 1.5)
+        v.linha((x0 + s * sx, Y_OMBRO + 0.1), (x0 + s * sx, y - 0.06), "#5d626c", 1.0)
+    rotulo(v, x0, y + 0.07, "%d%%" % round(200 * sx / 2.6), 14, "#c9ccd3")
+    ow, oh = P["ombreira"]
+    for s in (-1, 1):
+        ox = x0 + s * (sx + (0.06 if P.get("ombreira_no_peito") else 0.0))
+        v.caixa(ox, Y_OMBRO + 0.06, ow, oh, COR["casco"], 0.05)
+        v.poli([(ox - ow * 0.35, Y_OMBRO + 0.06 - oh * 0.35), (ox - ow * 0.2, Y_OMBRO + 0.06 - oh * 0.35),
+                (ox + ow * 0.05, Y_OMBRO + 0.06 + oh * 0.35), (ox - ow * 0.1, Y_OMBRO + 0.06 + oh * 0.35)],
+               AZUL_FAIXA if s > 0 else COR["laranja"], contorno=False)
+    return ok
+
+
+def mao_no_cabo(v, c):
+    """O antebraço novo e a mão de três dedos e polegar fechada no cabo de uma pistola, de lado, em escala grande:
+    `c` é o pulso; o antebraço vem da direita."""
+    # o antebraço: a casca blindada com o painel cinza e os riscos, o pistão por dentro e a faixa azul do pulso
+    v.barra((c[0] + 0.42, c[1] + 0.03), (c[0] + 0.02, c[1]), 0.15, COR["casco"], 0.03)
+    v.barra((c[0] + 0.36, c[1] - 0.075), (c[0] + 0.08, c[1] - 0.07), 0.025, COR["escuro"], 0.008)
+    v.barra((c[0] + 0.2, c[1] - 0.072), (c[0] + 0.06, c[1] - 0.068), 0.012, COR["aco"], 0.004)
+    v.caixa(c[0] + 0.24, c[1] + 0.025, 0.14, 0.06, COR["casco2"], 0.01)
+    for k in range(3):
+        v.linha((c[0] + 0.19 + k * 0.03, c[1] + 0.008), (c[0] + 0.21 + k * 0.03, c[1] + 0.045), AZUL_FAIXA, 2.5)
+    v.caixa(c[0] + 0.035, c[1] + 0.002, 0.05, 0.16, AZUL_FAIXA, 0.01)
+    v.circ((c[0] + 0.44, c[1] + 0.03), 0.07, COR["escuro"])
+    v.circ((c[0] + 0.44, c[1] + 0.03), 0.03, COR["laranja"])
+    # a pistola: o cabo inclinado, o gatilho, o corpo para a esquerda e o carregador no cabo
+    g = (c[0] - 0.08, c[1] - 0.02)
+    v.poli([(g[0] - 0.03, g[1] + 0.06), (g[0] + 0.04, g[1] + 0.06), (g[0] + 0.0, g[1] - 0.16),
+            (g[0] - 0.07, g[1] - 0.15)], COR["escuro"])
+    v.caixa(g[0] - 0.06, g[1] - 0.175, 0.07, 0.03, LATAO, 0.005)
+    v.poli([(g[0] + 0.06, g[1] + 0.06), (g[0] - 0.32, g[1] + 0.06), (g[0] - 0.33, g[1] + 0.15),
+            (g[0] + 0.06, g[1] + 0.15)], COR["casco"])
+    v.poli([(g[0] - 0.1, g[1] + 0.06), (g[0] - 0.13, g[1] + 0.06), (g[0] - 0.1, g[1] + 0.15),
+            (g[0] - 0.07, g[1] + 0.15)], COR["laranja"], contorno=False)
+    v.barra((g[0] - 0.33, g[1] + 0.105), (g[0] - 0.4, g[1] + 0.105), 0.03, COR["aco"], 0.005)
+    v.traco([(g[0] - 0.05, g[1] + 0.06), (g[0] - 0.08, g[1] + 0.0), (g[0] - 0.12, g[1] + 0.0),
+             (g[0] - 0.12, g[1] + 0.06)], COR["escuro"], 3)
+    # a palma e os dedos: o indicador no gatilho, os outros dois e o polegar fechados no cabo
+    v.caixa(c[0] - 0.035, c[1] - 0.005, 0.1, 0.13, COR["escuro"], 0.025)
+    v.barra((c[0] - 0.07, c[1] + 0.02), (c[0] - 0.13, c[1] + 0.02), 0.028, COR["metal"], 0.008)
+    v.barra((c[0] - 0.13, c[1] + 0.02), (c[0] - 0.155, c[1] - 0.01), 0.024, COR["metal"], 0.008)
+    for k in range(2):
+        y = c[1] - 0.04 - k * 0.045
+        v.barra((c[0] - 0.07, y), (c[0] - 0.115, y), 0.032, COR["metal"], 0.008)
+        v.barra((c[0] - 0.115, y), (c[0] - 0.115, y - 0.03), 0.028, COR["metal"], 0.008)
+        v.circ((c[0] - 0.07, y), 0.014, COR["escuro2"])
+    v.barra((c[0] - 0.02, c[1] + 0.05), (c[0] - 0.085, c[1] + 0.085), 0.03, COR["metal"], 0.008)  # o polegar
+    rotulo(v, c[0] - 0.12, c[1] - 0.28, "o dedo no gatilho", 13)
+
+
+def guardadas(v, x0):
+    """De costas: o fuzil preso na mochila, em diagonal, e a pistola no coldre da coxa direita."""
+    P = CORPOS["m1"]
+    mw, mh, md = P["mochila"]
+    for s in (-1, 1):
+        q = x0 + s * P["quadril"]
+        v.caixa(q, 1.0, P["coxa"], 0.5, COR["casco"], 0.05)
+        v.caixa(q, 0.45, P["canela"], 0.5, COR["casco"], 0.04)
+        v.caixa(q, 0.07, P["canela"] * 1.5, 0.14, COR["casco"], 0.04)
+        v.barra((x0 + s * P["ombro"], Y_OMBRO), (x0 + s * (P["ombro"] + 0.08), 1.1), 0.11, COR["casco"], 0.03)
+    v.poli([(x0 - 0.28, 1.95), (x0 + 0.28, 1.95), (x0 + 0.28, 1.62), (x0 + 0.14, 1.44), (x0 - 0.14, 1.44),
+            (x0 - 0.28, 1.62)], COR["casco"])
+    v.caixa(x0, 2.24, 0.42, 0.26, COR["casco"], 0.05)
+    v.caixa(x0, 1.84, mw, mh, COR["casco2"], 0.05)
+    d = (0.8, -0.6)
+    fuzil(v, (x0 - 0.42, 2.18), math.degrees(math.atan2(d[1], d[0])))
+    for y in (1.98, 1.72):
+        v.caixa(x0 + (y - 1.85) * -0.9, y, 0.1, 0.05, COR["escuro"], 0.01)
+    # o coldre na coxa direita do robô (de costas, à direita de quem olha)
+    q = x0 + P["quadril"] + 0.1
+    v.caixa(q, 1.02, 0.1, 0.26, COR["escuro"], 0.02)
+    v.caixa(q, 1.14, 0.12, 0.08, COR["casco"], 0.02)
+
+
+def folha_recon_magro():
+    f = Folha(1900, 1260)
+    f.texto(40, 50, "RECON-01 mais magro, com arma de verdade na mão: três caminhos (doc §143)", 28, "#ffffff", "bold")
+    f.texto(40, 82, "Armas com gatilho, carregador e bala; a mão não entra mais no antebraço. O fuzil é o de um pacote "
+            "humano (como o da Quaternius) na escala do robô de 2,6 m, com a nossa pintura. As pernas de lobo ficam.",
+            15, "#9a9ea8")
+    notas = {
+        "hoje": ["Ombros a 35% da altura (humano: 18%)", "e mãos 50% maiores que as de gente.",
+                 "A animação humana (Mixamo) e a arma do", "pacote pedem muita correção."],
+        "m1": ["Ombros a 19% da altura, quase humano.", "Peito e ombreiras pequenos, cintura fina.",
+               "A animação humana cai quase sem correção;", "o mais leve dos três."],
+        "m2": ["Ombros a 22%; as ombreiras grandes presas", "no peito, por cima da junta: a silhueta",
+               "pesada do seu rascunho, mas o braço mexe", "como o de gente. Braços um pouco mais longos."],
+        "m3": ["Ombros a 17%, braços e pernas longos,", "a espinha à mostra e a placa só no peito,",
+               "antebraço e canela. Ágil e rápido; a", "mochila menor e mais alta."],
+    }
+    for i, nome in enumerate(["hoje", "m1", "m2", "m3"]):
+        P = CORPOS[nome]
+        x0 = 30 + i * 468
+        f.add(f'<rect x="{x0 - 10}" y="104" width="456" height="600" rx="10" '
+              f'fill="{"#2a2528" if nome == "hoje" else "#26292f"}" stroke="#33363d"/>')
+        f.texto(x0 + 4, 136, P["titulo"], 21, "#ffffff", "bold")
+        S = 126
+        v = Vista(f, x0 + 95, 520, S)
+        v.chao(-0.62, 0.62, "de frente")
+        ok_f = corpo_frente(v, P, 0.0)
+        v = Vista(f, x0 + 330, 520, S)
+        v.chao(-1.0, 0.85, "de lado, mirando")
+        ok_l = corpo_lado(v, P, 0.0)
+        if nome == "hoje":
+            Vista(f, x0 + 2, 520, S).regua(0, 2.6)
+        for k, t in enumerate(notas[nome]):
+            f.texto(x0 + 4, 590 + k * 21, t, 15, "#ffb0b0" if nome == "hoje" else "#d6d8dd")
+    # embaixo: o antebraço novo e a mão, e onde as armas ficam guardadas (vale para os três)
+    f.add('<rect x="20" y="720" width="1860" height="520" rx="10" fill="#26292f" stroke="#33363d"/>')
+    f.texto(40, 755, "Para os três: o antebraço do seu rascunho e a mão que segura", 21, "#ffffff", "bold")
+    v = Vista(f, 330, 930, 470)
+    mao_no_cabo(v, (0.0, 0.0))
+    v.linha((-0.55, -0.33), (-0.3, -0.33), "#5d626c", 1.5)
+    X, Y = v.p(-0.3, -0.33)
+    f.texto(X + 8, Y + 5, "25 cm", 13, "#7d828c")
+    linhas = ["Antebraço maciço, blindado: o painel cinza com os riscos azuis,",
+              "a faixa azul do pulso e o pistão por dentro, à mostra.",
+              "Mão de três dedos e polegar, cada dedo com duas juntas: fecha",
+              "no cabo, o indicador vai ao gatilho e a outra mão apoia na frente.",
+              "A mão fica do tamanho certo para as armas do pacote."]
+    for k, t in enumerate(linhas):
+        f.texto(40, 1110 + k * 22, t, 15)
+    f.texto(40, 790, "o antebraço e a mão, de lado", 15, "#9a9ea8")
+    f.texto(1000, 790, "guardadas, de costas", 15, "#9a9ea8")
+    v = Vista(f, 1180, 1160, 150)
+    guardadas(v, 0.0)
+    v.chao(-0.7, 0.7, "")
+    linhas = ["O fuzil preso na mochila, em diagonal (trava", "magnética); a pistola no coldre da coxa direita.",
+              "Trocar de arma: a mão vai às costas ou à coxa.", "Os lançadores dos ombros continuam onde estão."]
+    for k, t in enumerate(linhas):
+        f.texto(1430, 930 + k * 22, t, 15)
+    return f
+
+
 def salvar(folha, nome):
     os.makedirs(SAIDA, exist_ok=True)
     svg = os.path.join(SAIDA, nome + ".svg")
@@ -3274,7 +3617,8 @@ if __name__ == "__main__":
               "tres_rodas": (folha_tres_rodas, "rascunho2d_tres_rodas"),
               "seis_rodas": (folha_seis_rodas, "rascunho2d_seis_rodas"), "caca": (folha_caca, "rascunho2d_caca"),
               "predio_maquinas": (folha_predio_maquinas, "rascunho2d_predio_maquinas"),
-              "arma_perto": (folha_arma_perto, "rascunho2d_arma_perto")}
+              "arma_perto": (folha_arma_perto, "rascunho2d_arma_perto"),
+              "recon_magro": (folha_recon_magro, "rascunho2d_recon_magro")}
     for nome in sys.argv[1:] or list(FOLHAS):
         fazer, arquivo = FOLHAS[nome]
         salvar(fazer(), arquivo)

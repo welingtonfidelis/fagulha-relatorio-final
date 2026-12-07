@@ -163,6 +163,7 @@ pede resposta está na §24.
 140. O modo de teste com tudo liberado e a build no PC
 141. A mecânica do RECON-01 andando, correndo e pulando
 142. A arma de perto do RECON-01: a folha 2D com três caminhos
+143. O RECON-01 mais magro, com arma de verdade na mão: a folha 2D
 
 ---
 
@@ -8969,4 +8970,69 @@ lado, e com o alcance visto de cima.
 
 **Falta:** a escolha dele. Depois vêm o 3D no `robo_recon.py` (o modo `armas`), a animação no `ArmaduraVisual` e os
 ajustes no `Arsenal`.
+
+## 143. O RECON-01 mais magro, com arma de verdade na mão: a folha 2D (2026-12-07)
+
+**A ideia dele:** abandonar as mãos que entram no antebraço para a arma sair. Em vez disso, armas convencionais com
+gatilho, carregador e munição física. As armas viriam do pacote "Sci-Fi Modular Guns" da Quaternius e as animações,
+da Mixamo. Depois: "acho que vamos precisar mudar o modelo do robô então, pra ele ser mais magro, talvez uma forma
+mais ágil que uma arma possa ser usada de forma esperada".
+
+### 143.1 O que foi conferido
+
+- **As armas da Quaternius:**
+  - 78 modelos (armas montadas e peças soltas), em glTF, FBX, OBJ e Blend, sem textura e sem animação;
+  - licença CC0;
+  - pelas fotos, branco e cinza com laranja, quase a paleta do RECON-01. A pintura gasta do robô cabe nelas.
+- **As animações da Mixamo:**
+  - o FAQ da Adobe diz que são grátis com uma conta Adobe, livres de royalties em jogos comerciais, e só para
+    humanoides de duas pernas;
+  - o FAQ não fala em redistribuir os arquivos crus. Como o repositório é público, os FBX ficam fora do git até isso
+    ser conferido nos termos.
+- **O Godot 4.7:** tem `Skeleton3D`, `BoneMap` e `SkeletonProfileHumanoid` (o retarget), `TwoBoneIK3D` (prender as
+  mãos na arma), `AimModifier3D` (mirar) e `SpringBoneSimulator3D`.
+- **O robô de hoje:** não tem esqueleto (são 128 nós sem nenhum `Skeleton3D`). Para usar a Mixamo, ele precisa virar
+  um esqueleto com as peças presas nos ossos.
+
+### 143.2 As proporções
+
+No RECON-01 de hoje:
+- **Ombros:** a distância de um ombro ao outro é 35% da altura (num corpo humano, 18%).
+- **Mãos:** são cerca de 50% maiores que as de uma pessoa na mesma escala.
+- **Consequência:** a animação humana e as armas de um pacote feito para gente pedem muita correção.
+
+### 143.3 A folha
+
+`tools/capturas/rascunho2d_recon_magro.png` (`python3 tools/rascunhos_2d.py recon_magro`) mostra o de hoje e três
+corpos, de frente (com a cota de ombro a ombro) e de lado, mirando um fuzil de 1,3 m (um fuzil humano na escala 1,44
+do robô de 2,6 m). Todos ficam com a cabeça de sensores, a pintura, a mochila e as pernas de lobo.
+
+- **M1, o atleta:** ombros a 19%, peito e ombreiras pequenos e cintura fina. A animação humana cai quase sem correção.
+- **M2, o blindado enxuto:**
+  - ombros a 22%;
+  - as ombreiras grandes ficam presas no peito, por cima da junta. Assim a silhueta pesada do rascunho dele fica, mas
+    o braço mexe como o de gente;
+  - braços um pouco mais longos.
+- **M3, o batedor:**
+  - ombros a 17%, braços e pernas longos;
+  - a espinha à mostra e placas só no peito, no antebraço e na canela;
+  - a mochila menor e mais alta.
+
+**Para os três:**
+- **O antebraço:** é o do rascunho dele, maciço e blindado, com o painel cinza e os riscos azuis, a faixa azul do
+  pulso e o pistão por dentro.
+- **A mão:** tem três dedos e polegar, com duas juntas em cada dedo. O indicador vai ao gatilho.
+- **Onde as armas ficam:** o fuzil fica preso na mochila, em diagonal, e a pistola no coldre da coxa direita. Os
+  lançadores dos ombros continuam.
+
+### 143.4 Falta
+
+- **A escolha do corpo.**
+- **Depois:**
+  - o modelo novo no `robo_recon.py`, já como esqueleto;
+  - as armas do pacote com a pintura do robô;
+  - as mãos presas por IK, a mira, o recuo, a cápsula e o carregador;
+  - a munição e a recarga no `Arsenal`. Fica a decisão dele sobre o calor: sai de vez ou fica só nas armas de
+    energia.
+- **A arma de perto (§142):** com mão de verdade, ela pode ser segurada na mão. A folha dela é revista junto.
 
