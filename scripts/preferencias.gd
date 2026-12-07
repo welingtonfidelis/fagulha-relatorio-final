@@ -87,9 +87,8 @@ static func iniciar() -> void:
 	if _so_padrao():
 		arquivo = ""
 	carregar()
-	# `--ajuste=chave:valor` (as fotos e as provas no PC: `--ajuste=texto:1.5`, `--ajuste=sombras:baixas`), na linha de
-	# comando ou no pedido da prova
-	var opcoes := Array(OS.get_cmdline_user_args()) + Array(ProvaCarga.opcoes.split(" ")) + Array(ProvaPouso.opcoes.split(" "))
+	# `--ajuste=chave:valor` (as fotos: `--ajuste=texto:1.5`, `--ajuste=sombras:baixas`), na linha de comando
+	var opcoes := Array(OS.get_cmdline_user_args())
 	for a: String in opcoes:
 		if a.begins_with("--ajuste="):
 			var par := a.trim_prefix("--ajuste=").split(":", true, 1)
@@ -99,9 +98,9 @@ static func iniciar() -> void:
 	aplicar_tudo()
 
 
-## Nas baterias, nas fotos e nas provas vale o padrão (e o que vier em `--ajuste=`).
+## Nas fotos vale o padrão (e o que vier em `--ajuste=`).
 static func _so_padrao() -> bool:
-	return not OS.get_cmdline_user_args().is_empty() or ProvaCarga.pedida or ProvaPouso.ativa
+	return not OS.get_cmdline_user_args().is_empty()
 
 
 ## O padrão de cada ajuste (o jogo de antes do D1).

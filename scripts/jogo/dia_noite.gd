@@ -26,7 +26,7 @@ const LUA_ENERGIA := 0.55
 const LUA_COR := Color(0.58, 0.68, 1.0)
 const CREPUSCULO := Color(1.0, 0.55, 0.3)
 const HORIZONTE_TARDE := Color(0.85, 0.45, 0.25)
-## A noite da missão (relatório §147, `Mundo._noite`).
+## A noite: o céu da missão antiga (relatório §147).
 const NOITE_TOPO := Color(0.012, 0.016, 0.035)
 const NOITE_HORIZONTE := Color(0.16, 0.13, 0.17)
 const NOITE_CHAO_H := Color(0.05, 0.035, 0.04)

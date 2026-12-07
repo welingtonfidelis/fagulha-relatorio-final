@@ -1,19 +1,16 @@
 class_name Inicio
 extends Node3D
-## A primeira cena (doc §30): a nave na órbita do planeta e o menu ao lado. Continuar (só com save) desce no
-## planeta do save e volta à calma guardada; Novo jogo sorteia o planeta (doc §93: a escolha do bioma da §40.2 saiu;
-## com save, antes avisa que ele se perde), salta até ele e desce. A descida (`Descida`) é a tela de carga: o jogo
-## carrega por trás dela.
+## A primeira cena (doc §30): a nave na órbita do planeta e o menu ao lado. Novo jogo sorteia o planeta, salta até ele
+## e desce: a descida (`Descida`) é a tela de carga, e o jogo da sonda (`ModoSonda`) carrega por trás dela.
+## Continuar fica apagado até o save da sonda existir (relatório §162).
 ##
 ##   godot --path .                               abre aqui
 ##   godot --path . -- --foto-orbita              fotos do menu, da descida e do pouso (tools/capturas/inicio_*)
 ##   godot --path . -- --foto-ajustes             fotos da tela dos ajustes, uma por aba (tools/capturas/ajustes_*)
-##   godot --path . -- --teste-inicio             bateria: novo jogo, save, volta à órbita, continuar ("INICIO OK")
-## As opções das baterias e fotos do jogo (e `--bioma=`) vão direto para o jogo, sem passar pela órbita.
+## `--sonda`, `--foto-sonda` e `--bioma=` vão direto para o jogo, sem passar pela órbita.
 
 const JOGO := "res://scenes/jogo.tscn"
-const PARA_JOGO := ["--teste", "--medir", "--foto", "--teste-robo", "--caixas", "--teste-jogo", "--teste-etapa2", "--teste-tropa",
-	"--foto-jogo", "--foto-etapa2", "--foto-mundo", "--foto-base", "--foto-ninhos", "--foto-tropa", "--foto-etapa3", "--foto-armadura", "--teste-andador", "--foto-andador", "--video-andador", "--foto-pilotado", "--foto-cerco", "--foto-hangar", "--teste-posto", "--foto-posto", "--teste-caca", "--foto-caca", "--teste-estagio3", "--foto-estagio3", "--teste-estagio4", "--foto-estagio4", "--teste-veiculos", "--foto-veiculos", "--foto-telas", "--foto-robo", "--filme-robo", "--sonda-horda", "--prova-carga", "--direto", "--missao", "--foto-missao", "--sonda", "--foto-sonda"]
+const PARA_JOGO := ["--sonda", "--foto-sonda"]
 const RAIO := 100.0  # o planeta
 const CENTRO := Vector3(62.0, -92.0, -150.0)  # embaixo e à direita de quem olha
 const SOL := Vector3(-0.55, 0.45, 0.55)  # para onde está o sol
@@ -53,17 +50,9 @@ var _rodape_trocas := -1
 
 func _ready() -> void:
 	Som.limitador()
-	Missao.ligada = false
-	ModoSonda.ligada = false
 	ModoSonda.ultimo_bioma = ""
-	CameraVoo.no_muro = 0.0  # de volta ao menu, o jogo grande volta a ser o de sempre (a missão liga pelo botão)
+	Mundo.atual = null
 	_args = OS.get_cmdline_user_args()
-	if FileAccess.file_exists(ProvaCarga.PEDIDO):  # a prova de carga no PC, aberto pela Steam (doc §83)
-		ProvaCarga.opcoes = FileAccess.get_file_as_string(ProvaCarga.PEDIDO).strip_edges()  # `--vivos=1000`, doc §86
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(ProvaCarga.PEDIDO))
-		ProvaCarga.pedida = true
-		get_tree().change_scene_to_file.call_deferred(JOGO)
-		return
 	for a in _args:
 		if a in PARA_JOGO or a.begins_with("--horda=") or a.begins_with("--bioma="):
 			get_tree().change_scene_to_file.call_deferred(JOGO)
@@ -72,9 +61,8 @@ func _ready() -> void:
 	Botoes.comecar()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
-	if "--teste-inicio" in _args or "--foto-orbita" in _args or "--foto-ajustes" in _args:
+	if "--foto-orbita" in _args or "--foto-ajustes" in _args:
 		Salvo.arquivo = "user://teste_inicio.save"
-	ProvaPouso.ligar(_args)  # a prova do pouso (doc §87): um save só dela, apagado
 	Preferencias.iniciar()  # os ajustes do jogador (doc §91)
 	salvo = Salvo.ler()
 	mundo = Mundo.de_retrato(salvo["mundo"]) if not salvo.is_empty() else Mundo.sortear()
@@ -82,19 +70,10 @@ func _ready() -> void:
 	_montar_planeta()
 	_montar_nave()
 	_montar_menu()
-	if ProvaPouso.ativa:
-		var pp := ProvaPouso.new()
-		pp.name = "ProvaPouso"
-		add_child(pp)
-		pp.rodar(self)
-	elif "--foto-orbita" in _args:
+	if "--foto-orbita" in _args:
 		_fotografar()
 	elif "--foto-ajustes" in _args:
 		_fotografar_ajustes()
-	elif "--teste-inicio" in _args and not TesteInicio.ativo:
-		var t := TesteInicio.new()
-		add_child(t)
-		t.rodar(self)
 
 
 func _process(delta: float) -> void:
@@ -277,21 +256,13 @@ func _montar_menu() -> void:
 	var novo := Estilo.botao("Novo jogo")
 	novo.pressed.connect(_novo)
 	_lista.add_child(novo)
-	# o jogo da sonda (relatório §149): o protótipo em cinza do ciclo novo, sem save, num planeta sorteado
-	var sonda := Estilo.botao("Sonda: o protótipo")
-	sonda.pressed.connect(_sonda)
-	_lista.add_child(sonda)
-	# a missão da defesa do posto (relatório §147): à parte do jogo grande, sem save
-	var missao := Estilo.botao("Missão: a defesa do posto")
-	missao.pressed.connect(_missao)
-	_lista.add_child(missao)
 	var ajustes := Estilo.botao("Ajustes")
 	ajustes.pressed.connect(_ajustes)
 	_lista.add_child(ajustes)
 	var sair := Estilo.botao("Sair")
 	sair.pressed.connect(func() -> void: get_tree().quit())
 	_lista.add_child(sair)
-	_botoes = [continuar, novo, sonda, missao, ajustes, sair]
+	_botoes = [continuar, novo, ajustes, sair]
 	# o jogo novo com save, no lugar da lista: o aviso de que o save se perde (sem save, Novo jogo já salta)
 	_confirma = VBoxContainer.new()
 	_confirma.visible = false
@@ -347,20 +318,20 @@ func _atualizar_menu() -> void:
 	_info.text = "Em órbita de %s · %s" % [mundo.nome, mundo.nome_bioma()]
 	if RegraPlaneta.nome_de(mundo.bioma) != "":  # a regra do planeta (doc §125)
 		_info.text += " · " + RegraPlaneta.nome_de(mundo.bioma)
+	# o Continuar fica sempre na lista; sem save (e o da sonda ainda não existe), apagado
 	var tem := not salvo.is_empty()
-	_botoes[0].visible = tem
-	_sub_continuar.get_parent().visible = tem
+	_botoes[0].disabled = not tem
+	_botoes[0].focus_mode = Control.FOCUS_ALL if tem else Control.FOCUS_NONE
 	if tem:
 		var quando := String(salvo.get("quando", "")).replace("T", " ")
-		var data := ""
-		if quando.length() >= 16:
-			data = " · salvo em %s/%s %s" % [quando.substr(8, 2), quando.substr(5, 2), quando.substr(11, 5)]
-		_sub_continuar.text = "horda %d · estágio %d%s" % [int(salvo.get("ciclo", 0)) + 1, int(salvo.get("estagio", 1)), data]
+		_sub_continuar.text = "salvo em %s/%s %s" % [quando.substr(8, 2), quando.substr(5, 2), quando.substr(11, 5)] if quando.length() >= 16 else ""
+	else:
+		_sub_continuar.text = "nenhum jogo salvo ainda"
 	Estilo.encadear(_botoes)
 
 
 func _continuar() -> void:
-	if descida:
+	if descida or salvo.is_empty():
 		return
 	_descer(mundo, true)
 
@@ -389,23 +360,7 @@ func _ajustes() -> void:
 		sol.shadow_enabled = Preferencias.valor("sombras") != "desligadas"
 		_menu.visible = true
 		Estilo.encadear(_botoes)
-		_botoes[4].grab_focus.call_deferred())
-
-
-## O jogo da sonda (relatório §149): direto para o jogo, sem órbita nem descida; o planeta é sorteado lá.
-func _sonda() -> void:
-	if descida or _saltando:
-		return
-	ModoSonda.ligada = true
-	get_tree().change_scene_to_file.call_deferred(JOGO)
-
-
-## A missão da defesa do posto (relatório §147): direto para o jogo, sem órbita nem descida.
-func _missao() -> void:
-	if descida or _saltando:
-		return
-	Missao.ligada = true
-	get_tree().change_scene_to_file.call_deferred(JOGO)
+		_botoes[2].grab_focus.call_deferred())
 
 
 func _fechar_confirma() -> void:
@@ -441,6 +396,7 @@ func _comecar_novo() -> void:
 
 func _descer(m: Mundo, continuar: bool) -> void:
 	Mundo.atual = m
+	ModoSonda.ligada = true
 	Salvo.continuar = continuar
 	_parada = false
 	var tw := create_tween()

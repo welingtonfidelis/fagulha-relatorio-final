@@ -1,53 +1,14 @@
 class_name Jogo
 extends CenaRobo
-## O jogo (Etapas 1 e 2, doc §22): o robô na base, o módulo, os prédios, os coletores, o enxame em C++ e o ciclo
-## calma → aviso → horda → rescaldo. Na Etapa 2: a rede de energia, a biomassa, os dados (o escâner e os lugares
-## do `Planeta`), os relatórios e os projetos na antena, o estágio 2, o cilindro de montagem e a Forja (o
-## `Terminal`). A partida acaba quando o módulo cai, ou quando o robô cai sem metal para um corpo novo; aí dá
-## para tentar de novo do começo da última calma (guardada na memória, sem save).
+## O jogo da sonda (docs/GDD.md; relatório §149 em diante): o planeta, o enxame em C++, a base quieta no meio do mapa
+## e a `ModoSonda`, que é o jogo. Vem da descida (Novo jogo, no menu) ou direto:
 ##
-##   godot --path .                               joga (teclado e mouse ou DualSense; Esc solta o mouse)
-##   godot --path . -- --rapido                   calmas e avisos curtos (45/35 s e 20 s)
-##   godot --headless --path . -- --teste-jogo    bateria de 5 ciclos com uma base pronta (`TesteJogo`): "JOGO OK"
-##   godot --path . -- --foto-jogo                a horda no muro e a visão do drone: tools/capturas/jogo_*.png
-##   godot --headless --path . -- --teste-etapa2  bateria da Etapa 2 (`TesteEtapa2`): "ETAPA2 OK"
-##   godot --headless --path . -- --teste-tropa   bateria da Etapa 3, a tropa (`TesteTropa`): "TROPA OK"
-##   godot --path . -- --foto-etapa3               fotos da Etapa 3 (`TesteTropa.fotografar`): etapa3_*.png
-##   godot --path . -- --foto-etapa2              os prédios novos, o cilindro por dentro e as armas: etapa2_*.png
-##   godot --path . -- --foto-mundo --bioma=gelo  quatro vistas do planeta (`FotoMundo`): mundo_<bioma>_*.png
-##   godot --path . -- --foto-base                os prédios, as jazidas e os coletores de perto (`FotoBase`): base_*.png
-##   godot --path . -- --foto-ninhos              os ninhos de perto, acordados e caídos (`FotoNinhos`): ninho_*.png
-##   godot --path . -- --foto-armadura            os rascunhos do andador pesado (`FotoArmadura`): armadura_*.png
-##   godot --path . -- --foto-armadura --novas    os rascunhos do assalto e do cerco (doc §54): mechas_*.png
-##   godot --path . -- --foto-armadura --seis     o andador e o cerco de seis patas (doc §57): seis_*.png
-##   godot --headless --path . -- --teste-andador o andar do andador pesado (`TesteAndador`): "ANDADOR OK"
-##   godot --path . -- --foto-andador             a passada do andador (`TesteAndador.fotografar`): andador_*.png
-##   godot --path . --write-movie q.png -- --video-andador   o andador andando, quadro a quadro (`TesteAndador.filmar`)
-##   godot --path . -- --foto-pilotado            o andador pilotado, atirando e ejetando (doc §50): pilotado_*.png
-##   godot --headless --path . -- --sonda-horda --bioma=… --semente=…   quem para atrás da horda (lista da §53.4)
-##   godot --path . -- --prova-carga [--bioma=…]   a prova de carga, com janela e sem vsync (doc §83)
-##   godot --path . -- --foto-cerco               o cerco pilotado: canhão, ancorado e morteiros (doc §61): cerco_*.png
-##   godot --path . -- --foto-hangar              os guindastes, a sucata e o drone soldando (doc §66): hangar_*.png
-##   godot --path . -- --foto-telas               todas as telas e o HUD (doc §134, `FotoTelas`): telas/NN_*.png
-##   godot --path . -- --foto-robo                o nosso robô de todos os lados (doc §135, `FotoRobo`): robo/NN_*.png
-##   godot --path . --write-movie q.png --fixed-fps 30 -- --filme-robo   o robô andando, correndo e pulando (doc §141)
-##   godot --path . -- --foto-missao              a missão da defesa do posto (relatório §147, `FotoMissao`): missao/NN_*.png
-##   godot --path . -- --foto-tropa               os cinco robôs da tropa em fila e de perto (`FotoTropa`): tropa_*.png
-##   godot --headless --path . -- --teste-posto   os anéis e o posto avançado (doc §72, `TestePosto`): "POSTO OK"
-##   godot --path . -- --foto-posto               o posto de perto, os coletores nele e a visão do drone: posto_*.png
-##   godot --headless --path . -- --teste-caca    os caçadores atrás do posto (doc §73, `TesteCaca`): "CACA OK"
-##   godot --path . -- --foto-caca                os caçadores esperando e atacando o posto, e a tela: caca_*.png
-##   godot --headless --path . -- --teste-veiculos  o caça na partida (doc §80, §82, `TesteVeiculos`): "VEICULOS OK"
-##   godot --path . -- --foto-veiculos            as vagas, o caça pilotado e a carta Máquina: veiculos_*.png
-##   godot --headless --path . -- --teste-estagio3  o marco 2 e as três espécies do estágio 3 (doc §76): "ESTAGIO3 OK"
-##   godot --path . -- --foto-estagio3            o túnel, a vespa, a antiaérea, a matriz e a tela: estagio3_*.png
-##   godot --headless --path . -- --teste-estagio4  o marco 3, as elites e a torre pesada (doc §78): "ESTAGIO4 OK"
-##   godot --path . -- --foto-estagio4            a torre pesada, a granada, o estouro, as elites e o menu: estagio4_*.png
-##   godot --path . -- --bioma=<nome> [--semente=N]  joga num planeta (deserto, floresta, alagado, gelo)
-## As opções da cena de teste da Etapa 0 (--teste, --medir, --foto, --teste-robo, --caixas, --horda=) passam
-## para ela (`teste.tscn`).
-
-const PARA_TESTE := ["--teste", "--medir", "--foto", "--teste-robo", "--caixas"]
+##   godot --path . -- --sonda [--bioma=<nome>] [--semente=N]   joga num planeta sorteado (ou nesse)
+##   godot --path . -- --sonda --hora=0.8 [--dia-rapido]         começa de noite (relatório §161)
+##   godot --path . -- --foto-sonda [--armas|--noite]            o bot da sonda (`FotoSonda`): tools/capturas/sonda/
+##
+## O jogo antigo (o robô, a base que se constrói, a tropa, as máquinas e a missão) saiu na limpeza do relatório §162;
+## ele está inteiro na marca `antes-da-limpeza` do git.
 
 var enxame: EnxameNo
 var partida: Partida
@@ -124,9 +85,6 @@ const TESTE_BIO := 300
 static var tudo_liberado := false
 var _espera_ok := true
 var _bateria := false
-## A missão da defesa do posto (relatório §147): o menu (Missão) ou `--missao`. O jogo grande fica como está.
-var missao := false
-var missao_no: Missao
 ## O jogo da sonda (docs/PLANO-SONDA.md, relatório §149): o menu (Sonda) ou `--sonda`. A sonda é o andador, pilotado
 ## desde o começo; a base fica quieta; os lugares chamam a horda.
 var sonda := false
@@ -163,23 +121,14 @@ func _etapa(nome: String, parte: float) -> void:
 func _ready() -> void:
 	Som.limitador()
 	var args := OS.get_cmdline_user_args()
-	for a in args:
-		if a in PARA_TESTE or a.begins_with("--horda="):
-			get_tree().change_scene_to_file.call_deferred("res://scenes/teste.tscn")
-			return
-	_bateria = "--teste-jogo" in args or "--teste-etapa2" in args or "--teste-tropa" in args or "--teste-andador" in args or "--sonda-horda" in args or "--teste-posto" in args or "--teste-caca" in args or "--teste-estagio3" in args or "--teste-estagio4" in args or "--teste-veiculos" in args
-	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args or "--foto-telas" in args or "--foto-robo" in args or "--filme-robo" in args or "--foto-missao" in args or "--foto-sonda" in args
-	var carga := "--prova-carga" in args or ProvaCarga.pedida  # a prova de carga (doc §83): a cena inteira, com janela
-	_espera_ok = not (_bateria or fotografar or carga)
-	missao = "--missao" in args or "--foto-missao" in args or Missao.ligada
-	Missao.ligada = missao
-	sonda = not missao and ("--sonda" in args or "--foto-sonda" in args or ModoSonda.ligada)
-	ModoSonda.ligada = sonda
+	var fotografar := "--foto-sonda" in args
+	_espera_ok = not fotografar
+	sonda = true
+	ModoSonda.ligada = true
 	var pede_teste := "--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO)
-	tudo_liberado = _espera_ok and not sonda and (pede_teste or missao)
-	ModoSonda.teste = _espera_ok and sonda and pede_teste
+	ModoSonda.teste = _espera_ok and pede_teste
 	_montagem_t = Time.get_ticks_usec()
-	_escolher_mundo(args, _bateria or fotografar or carga)
+	_escolher_mundo(args)
 	_preparar(_espera_ok)
 	_marcar("preparar")
 	_comeco_do_robo()
@@ -203,11 +152,9 @@ func _ready() -> void:
 	partida.sim = enxame.sim if enxame else null
 	partida.rapido = _bateria or "--rapido" in args
 	add_child(partida)
-	partida.missao = missao
 	partida.sonda = sonda
 	base = Base.new()
 	base.name = "Base"
-	base.missao = missao
 	add_child(base)
 	base.montar(enxame.sim, partida, TerrenoTeste.altura_rapida)
 	_fechar_serra()
@@ -307,198 +254,33 @@ func _ready() -> void:
 	ninhos.voltou.connect(func(k: int) -> void:
 		hud_jogo.noticia("um ninho cresceu de novo", "ao %s da base" % partida.nome_lado(partida.angulo_ninho(k))))
 	partida.comecar_calma()
-	if not _salvo.is_empty():
-		de_volta = true
-		await _etapa("o jogo salvo", 0.72)
-		_restaurar(_salvo["retrato"])
-		tempo_jogo = float(_salvo.get("tempo", 0.0))
-	_salvo = {}
 	paisagem = Paisagem.new()
 	paisagem.name = "Paisagem"
 	add_child(paisagem)
 	regra = RegraPlaneta.new()  # a regra do planeta (doc §125, a K2); na missão, nenhuma
 	regra.name = "RegraPlaneta"
 	regra.jogo = self
-	if not missao and not sonda:
+	if not sonda:
 		add_child(regra)
 	_marcar("sinais e save")
 	await _etapa("as plantas e as pedras", 0.76)
 	paisagem.montar(TerrenoTeste.mundo(), camera.cam, enxame.sim if enxame else null, base)
 	_marcar("paisagem")
-	ProvaPouso.nota("JOGO: montado em %d ms (%s)" % [_montagem_soma / 1000, ", ".join(_montagem)])
+	print("JOGO: montado em %d ms (%s)" % [_montagem_soma / 1000, ", ".join(_montagem)])
 	pausa = Pausa.new()
 	pausa.jogo = self
 	add_child(pausa)
-	if missao:
-		missao_no = Missao.new()
-		missao_no.name = "Missao"
-		add_child(missao_no)
-		missao_no.comecar(self)
-	if sonda:
-		sonda_no = ModoSonda.new()
-		sonda_no.name = "ModoSonda"
-		add_child(sonda_no)
-		sonda_no.comecar(self)
-	if "--foto-mundo" in args:
-		var fm := FotoMundo.new()
-		add_child(fm)
-		fm.fotografar(self)
-	elif "--foto-base" in args:
-		var fb := FotoBase.new()
-		add_child(fb)
-		fb.fotografar(self)
-	elif "--foto-ninhos" in args:
-		var fn := FotoNinhos.new()
-		add_child(fn)
-		fn.fotografar(self)
-	elif "--foto-tropa" in args:
-		var ft := FotoTropa.new()
-		add_child(ft)
-		ft.fotografar(self)
-	elif "--foto-armadura" in args:
-		var fa := FotoArmadura.new()
-		add_child(fa)
-		if "--seis" in args:
-			fa.fotografar_seis(self)  # o andador e o cerco de seis patas (doc §57)
-		elif "--novas" in args:
-			fa.fotografar_novas(self)  # o assalto e o cerco (doc §54)
-		else:
-			fa.fotografar(self)
-	elif "--teste-andador" in args:
-		var ta := TesteAndador.new()
-		add_child(ta)
-		ta.rodar(self)
-	elif carga:
-		var pc := ProvaCarga.new()
-		pc.name = "ProvaCarga"
-		add_child(pc)
-		pc.rodar(self)
-	elif "--sonda-horda" in args:
-		var sh := SondaHorda.new()
-		add_child(sh)
-		sh.rodar(self)
-	elif "--foto-andador" in args:
-		dar_maquinas()  # as fotos querem as três prontas (doc §71)
-		var fa2 := TesteAndador.new()
-		add_child(fa2)
-		fa2.fotografar(self)
-	elif "--video-andador" in args:
-		dar_maquinas()  # as fotos querem as três prontas (doc §71)
-		var va := TesteAndador.new()
-		add_child(va)
-		va.filmar(self)
-	elif "--foto-pilotado" in args:
-		dar_maquinas()  # as fotos querem as três prontas (doc §71)
-		var fp := TesteAndador.new()
-		add_child(fp)
-		fp.fotografar_pilotado(self)
-	elif "--foto-cerco" in args:
-		dar_maquinas()  # as fotos querem as três prontas (doc §71)
-		var fc := TesteAndador.new()
-		add_child(fc)
-		fc.fotografar_cerco(self)
-	elif "--foto-hangar" in args:
-		dar_maquinas()  # as fotos querem as três prontas (doc §71)
-		var fh := TesteAndador.new()
-		add_child(fh)
-		fh.fotografar_hangar(self)
-	elif "--foto-etapa3" in args:
-		var ft3 := TesteTropa.new()
-		add_child(ft3)
-		ft3.fotografar(self)
-	elif "--teste-tropa" in args:
-		var tt := TesteTropa.new()
-		add_child(tt)
-		tt.rodar(self)
-	elif "--teste-posto" in args:
-		var tp := TestePosto.new()
-		add_child(tp)
-		tp.rodar(self)
-	elif "--foto-posto" in args:
-		var fpo := TestePosto.new()
-		add_child(fpo)
-		fpo.fotografar(self)
-	elif "--teste-veiculos" in args:
-		var tv := TesteVeiculos.new()
-		add_child(tv)
-		tv.rodar(self)
-	elif "--foto-veiculos" in args:
-		var fv := TesteVeiculos.new()
-		add_child(fv)
-		fv.fotografar(self)
-	elif "--teste-caca" in args:
-		var tc := TesteCaca.new()
-		add_child(tc)
-		tc.rodar(self)
-	elif "--foto-caca" in args:
-		var fc := TesteCaca.new()
-		add_child(fc)
-		fc.fotografar(self)
-	elif "--teste-estagio3" in args:
-		var te3 := TesteEstagio3.new()
-		add_child(te3)
-		te3.rodar(self)
-	elif "--foto-estagio3" in args:
-		var fe3 := TesteEstagio3.new()
-		add_child(fe3)
-		fe3.fotografar(self)
-	elif "--teste-estagio4" in args:
-		var te4 := TesteEstagio4.new()
-		add_child(te4)
-		te4.rodar(self)
-	elif "--foto-estagio4" in args:
-		var fe4 := TesteEstagio4.new()
-		add_child(fe4)
-		fe4.fotografar(self)
-	elif "--teste-etapa2" in args:
-		var t2 := TesteEtapa2.new()
-		add_child(t2)
-		t2.rodar(self)
-	elif "--foto-etapa2" in args:
-		var t2 := TesteEtapa2.new()
-		add_child(t2)
-		t2.fotografar(self)
-	elif "--foto-telas" in args:
-		var ft := FotoTelas.new()
-		add_child(ft)
-		ft.fotografar(self)
-	elif "--foto-robo" in args:
-		var fr := FotoRobo.new()
-		add_child(fr)
-		fr.fotografar(self)
-	elif "--filme-robo" in args:
-		var fm := FotoRobo.new()
-		add_child(fm)
-		fm.filmar(self)
-	elif "--foto-missao" in args:
-		var fmi := FotoMissao.new()
-		add_child(fmi)
-		fmi.fotografar(self)
-	elif "--foto-sonda" in args:
+	sonda_no = ModoSonda.new()
+	sonda_no.name = "ModoSonda"
+	add_child(sonda_no)
+	sonda_no.comecar(self)
+	if "--foto-sonda" in args:
 		var fso := FotoSonda.new()
 		add_child(fso)
 		fso.fotografar(self)
-	elif _bateria:
-		var t := TesteJogo.new()
-		add_child(t)
-		t.rodar(self)
-	elif fotografar:
-		var t := TesteJogo.new()
-		add_child(t)
-		t.fotografar(self)
 	elif not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		var m := TerrenoTeste.mundo()
-		if sonda:
-			hud_jogo.noticia("a sonda pousou em %s" % m.nome, "ande até um farol e solte o drone perto do lugar")
-		elif not de_volta:  # quem volta tem o aviso da entrada dele
-			hud_jogo.noticia("o módulo pousou em %s" % m.nome, "a nave mandou as ordens: no canto de cima, à direita")
-			if RegraPlaneta.nome_de(m.bioma) != "":  # a regra do planeta (doc §125)
-				hud_jogo.noticia("%s: %s" % [m.nome_bioma(), RegraPlaneta.nome_de(m.bioma)], RegraPlaneta.texto_de(m.bioma))
-		if tudo_liberado:
-			hud_jogo.noticia("modo de teste: tudo liberado", "prédios, máquinas e tropa sem pesquisa; metal e biomassa sempre sobrando")
-	if de_volta and not (_bateria or fotografar):
-		EntradaVolta.comecar(self)  # (doc §119, a J2)
+		hud_jogo.noticia("a sonda pousou em %s" % TerrenoTeste.mundo().nome, "ande até um farol e solte o drone perto do lugar")
 	if em_etapas:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		etapa.emit("", 1.0)
@@ -506,58 +288,22 @@ func _ready() -> void:
 	montado.emit()
 
 
-## O planeta da partida (doc §30): o do save, o que o menu sorteou, o de `--bioma=` ou, nas baterias e fotos, o
-## relevo de sempre. O save só grava fora delas.
-func _escolher_mundo(args: PackedStringArray, teste: bool) -> void:
-	# só grava o jogo que desceu da órbita: abrir direto (--direto, --bioma=) não mexe no save de verdade
-	var da_orbita := Mundo.atual != null
-	Salvo.ligado = da_orbita and not teste and not ("--sem-save" in args) and not ("--foto-orbita" in args)
-	if missao:
-		Salvo.ligado = false  # a missão não grava nem mexe no save do jogo grande
-		Salvo.continuar = false
-		Mundo.atual = Mundo.da_missao()
-		return
-	if sonda:
-		# a sonda não grava (a P6 faz o arquivo da Terra) e cada partida é um planeta sorteado, outro que o da última
-		Salvo.ligado = false
-		Salvo.continuar = false
-		var b := ""
-		var sem := -1
-		for a in args:
-			if a.begins_with("--bioma="):
-				b = a.get_slice("=", 1)
-			elif a.begins_with("--semente="):
-				sem = int(a.get_slice("=", 1))
-		if b != "":
-			Mundo.atual = Mundo.novo(sem if sem >= 0 else randi() & 0x7fffffff, b)
-		else:
-			Mundo.atual = Mundo.sortear(ModoSonda.ultimo_bioma)
-		return
-	var bioma := ""
-	var semente := -1
+## O planeta da partida: o que o menu sorteou (vindo da descida), o de `--bioma=` (e `--semente=`) ou um sorteado,
+## outro que o da última partida. A sonda ainda não grava (relatório §162).
+func _escolher_mundo(args: PackedStringArray) -> void:
+	Salvo.ligado = false
+	Salvo.continuar = false
+	var b := ""
+	var sem := -1
 	for a in args:
 		if a.begins_with("--bioma="):
-			bioma = a.get_slice("=", 1)
+			b = a.get_slice("=", 1)
 		elif a.begins_with("--semente="):
-			semente = int(a.get_slice("=", 1))
-	if Salvo.continuar:
-		Salvo.continuar = false
-		_salvo = Salvo.ler()
-		if not _salvo.is_empty():
-			# o menu já fez este planeta, do mesmo save: fica o mesmo objeto, com o relevo e a paisagem ao longe que a
-			# descida calculou nas threads (doc §87). Um objeto novo fazia o `TerrenoTeste` e o `Longe` calcularem tudo
-			# de novo debaixo da cortina (5,7 s no Mac).
-			var r: Dictionary = _salvo["mundo"]
-			var a := Mundo.atual
-			if a == null or a.semente != int(r.get("semente", 7)) or a.bioma != String(r.get("bioma", "padrao")):
-				Mundo.atual = Mundo.de_retrato(r)
-			return
-	if bioma != "":
-		if semente < 0:
-			semente = randi() & 0x7fffffff
-		Mundo.atual = Mundo.novo(semente, bioma)
-	elif teste or Mundo.atual == null:
-		Mundo.atual = Mundo.padrao()
+			sem = int(a.get_slice("=", 1))
+	if b != "":
+		Mundo.atual = Mundo.novo(sem if sem >= 0 else randi() & 0x7fffffff, b)
+	elif Mundo.atual == null:
+		Mundo.atual = Mundo.sortear(ModoSonda.ultimo_bioma)
 
 
 ## O robô do começo da partida (doc §6.2 e §6.3): a pistola e a rajada na roda (dois encaixes), três granadas no
@@ -627,10 +373,7 @@ func _fechar_serra() -> void:
 			var fora := false
 			if i < n:
 				var x := o + (i + 0.5) * passo
-				if m.missao:
-					fora = not m.aberto_na_missao(x, z)  # só o platô e o vale (relatório §147)
-				else:
-					fora = sqrt(x * x + z * z) > minf(m.raio_serra(x, z) + 2.0, Num.TERRITORIO)
+				fora = sqrt(x * x + z * z) > minf(m.raio_serra(x, z) + 2.0, Num.TERRITORIO)
 			if fora and de < 0:
 				de = i
 			elif not fora and de >= 0:
@@ -695,7 +438,7 @@ func _process(delta: float) -> void:
 		if not novos.is_empty() and not _sem_janela:
 			_tocar_alerta(novos[0])
 	_ordens_t -= delta / maxf(Engine.time_scale, 0.01)
-	if _ordens_t <= 0.0 and not missao:  # na missão, nem ordens da nave nem dicas do jogo grande (relatório §147)
+	if _ordens_t <= 0.0:
 		_ordens_t = 0.5
 		if not sonda:  # (a sonda também não: só o mapa, relatório §149)
 			if ordens.conferir(base, partida, 0.5) and not ordens.escondida and not _sem_janela:
@@ -1023,15 +766,11 @@ func _notification(what: int) -> void:
 
 ## Volta ao começo da última calma: os prédios, o metal, os coletores e o sorteio dos lados como eram.
 func tentar_de_novo() -> void:
-	if missao:
-		get_tree().reload_current_scene()  # a missão começa de novo do zero
-		return
-	if sonda:
-		# a sonda recomeça em outro planeta (relatório §149)
-		ModoSonda.ultimo_bioma = TerrenoTeste.mundo().bioma
-		ModoSonda.ligada = true
-		get_tree().reload_current_scene()
-		return
+	# a sonda recomeça em outro planeta (relatório §149)
+	ModoSonda.ultimo_bioma = TerrenoTeste.mundo().bioma
+	Mundo.atual = null
+	get_tree().reload_current_scene()
+	return
 	if _retrato.is_empty():
 		return
 	tentativas += 1

@@ -1018,7 +1018,7 @@ func _muro() -> void:
 	var em_z := n and s and not l and not o
 	# na missão (relatório §147) o alto do muro é uma passarela: sem os pilares no meio do trecho reto, com um
 	# parapeito de 0,85 m do lado de fora e uma lâmpada nele a cada 8 m
-	var passarela := Missao.ligada and not miniatura
+	var passarela := false
 	if (em_x or em_z) and (passarela or posmod(cel.x + cel.y, 4) != 0):
 		var t := Vector3(2.0, 2.5, 1.5) if em_x else Vector3(1.5, 2.5, 2.0)
 		_solido(_peca(Acabamento.caixa(t, 0.05, placa), corpo, Vector3(0, 1.55, 0)))

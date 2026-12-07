@@ -40,8 +40,6 @@ func origem() -> Vector3:
 ## primeira carcaça de espécie nova) que aparece. Devolve quantos avisos deu.
 func ler(de: Vector3) -> int:
 	leituras += 1
-	if jogo.missao:  # na missão não há estudo nem lugares (relatório §147)
-		return 0
 	var pesq := jogo.partida.pesquisa
 	var alcance := Montagem.escaner_alcance()
 	var achados: Array[Dictionary] = []

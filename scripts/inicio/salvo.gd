@@ -5,7 +5,9 @@ extends RefCounted
 ## O save de antes fica ao lado (".anterior"): se o arquivo não abre, a leitura volta a ele. As baterias e as fotos
 ## nunca gravam.
 
-const VERSAO := 3  # 2: o mapa de 1 km (doc §31); 3: o de 2 km, com ninhos (doc §37). Os antigos não abrem
+## 2: o mapa de 1 km (doc §31); 3: o de 2 km, com ninhos (doc §37); 4: o jogo da sonda (relatório §162). Os antigos
+## não abrem. O save da sonda ainda não existe: por ora ninguém grava, e o Continuar do menu fica apagado.
+const VERSAO := 4
 
 ## Onde fica o save (a bateria da abertura troca por um de teste).
 static var arquivo := "user://relatorio.save"

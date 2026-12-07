@@ -108,9 +108,6 @@ func _draw() -> void:
 		return
 	var drone: VistaDrone = jogo.get("drone")
 	var no_drone := drone != null and drone.ativa
-	if bool(jogo.get("missao")):
-		_tela_missao(partida, no_drone)
-		return
 	if bool(jogo.get("sonda")):
 		_tela_sonda(partida)
 		return
@@ -166,28 +163,7 @@ func _tela_sonda(partida: Partida) -> void:
 		_derrota(partida)
 
 
-## A tela da missão da defesa do posto (relatório §147): só o que importa na luta. O tempo até a nave e os mortos (a
-## `Missao` desenha), o módulo, o corpo do robô e as notícias; nada de recursos, bússola, marcos nem ordens.
-func _tela_missao(partida: Partida, no_drone: bool) -> void:
-	_mordida_borda()
-	var mi: Node = jogo.get("missao_no")
-	if mi:
-		mi.call("desenhar_tela", self)
-	_modulo()
-	if not no_drone:
-		if (jogo as Jogo).pilotando():
-			_andador()
-		else:
-			_robo()
-			_grudados()
-	_lista_noticias()
-	if bool(jogo.get("morto")) and partida.fase != Partida.Fase.FIM:
-		_corpo_novo()
-	if partida.fase == Partida.Fase.FIM:
-		_derrota(partida)
-
-
-## Para a `Missao` escrever na tela com a mesma letra.
+## Para a `ModoSonda` e a `DiaNoite` escreverem na tela com a mesma letra.
 func escrever(p: Vector2, t: String, tam: int, cor: Color, meio := false, direita := false) -> void:
 	_texto(p, t, tam, cor, meio, direita)
 
@@ -1255,11 +1231,6 @@ func _derrota(partida: Partida) -> void:
 	if so:
 		_texto(Vector2(size.x * 0.5, y + 70.0), String(so.call("resumo")), 16, Color(1, 1, 1, 0.7), true)
 		_botoes(size.x * 0.5, y + 120.0, "{pular} recomeça em outro planeta", 18, Color(1, 1, 1, 0.95))
-		return
-	var mi: Node = jogo.get("missao_no")
-	if mi:
-		_texto(Vector2(size.x * 0.5, y + 70.0), String(mi.call("resumo")), 16, Color(1, 1, 1, 0.7), true)
-		_botoes(size.x * 0.5, y + 120.0, "{pular} começa a missão de novo", 18, Color(1, 1, 1, 0.95))
 		return
 	_texto(Vector2(size.x * 0.5, y + 70.0), "a base aguentou %d horda%s" % [partida.ciclo, "" if partida.ciclo == 1 else "s"], 16, Color(1, 1, 1, 0.7), true)
 	_botoes(size.x * 0.5, y + 120.0, "{pular} tenta de novo do começo da última calma", 18, Color(1, 1, 1, 0.95))

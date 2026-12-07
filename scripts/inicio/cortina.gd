@@ -80,7 +80,7 @@ func abrir(quadros: int, segundos: float, fotografar := false) -> void:
 	var tw := create_tween()
 	tw.tween_property(_rect, "modulate:a", 0.0, segundos)
 	await tw.finished
-	if fotografar and "--foto-orbita" in OS.get_cmdline_user_args() and not bool(Descida.ultima.get("volta", false)):
+	if fotografar and "--foto-orbita" in OS.get_cmdline_user_args():
 		await get_tree().create_timer(2.5).timeout
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()

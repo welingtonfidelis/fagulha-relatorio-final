@@ -39,9 +39,6 @@ var horda_total := 0
 var horda_mortos := 0  # da horda atual
 var motivo := ""
 var rapido := false  # testes: calmas e avisos curtos
-## A missão da defesa do posto (relatório §147): a `Missao` solta as ondas e muda a fase; o ciclo de calma, aviso e
-## horda fica parado.
-var missao := false
 var sonda := false  # o jogo da sonda (relatório §149): sem o ciclo de calma, aviso e horda
 var ultima_calma := 0.0  # quanto durou a calma em curso, para a tela mostrar o rescaldo
 
@@ -230,7 +227,7 @@ func _process(delta: float) -> void:
 				ciclo_estagio = ciclo
 				estagio_subiu.emit(estagio)
 			transmitiu.emit(foi)
-	if missao or sonda:
+	if sonda:
 		return
 	match fase:
 		Fase.CALMA:
