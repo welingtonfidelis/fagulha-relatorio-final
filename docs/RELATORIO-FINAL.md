@@ -174,6 +174,7 @@ pede resposta está na §24.
 151. A P2 da sonda: as melhorias pelos drones de manutenção e a proposta das armas
 152. A sonda com tudo instalado: o rascunho de lugar das armas
 153. O chassi mais comprido, a torre de guarda aranha e os drones de apoio
+154. Todas as armas, tudo se soma; a proposta dos controles
 
 ---
 
@@ -9625,3 +9626,38 @@ Ele viu a folha da §152 e pediu, no mesmo rascunho:
   estão na tabela da P2 em `docs/PLANO-SONDA.md`, ainda esperando a escolha dele.
 - O chassi comprido é forma, então vai para a P6, a arte, pela regra da §150.
 - Se for por encaixes, as costas ficam com uma de duas peças: o morteiro ou a aranha.
+
+## 154. Todas as armas, tudo se soma; a proposta dos controles (2026-12-07)
+
+Ele respondeu à proposta das armas (§151, com a §153): "ok com a proposta, acho que vamos manter tudo se soma pra
+enfrentar os desafios mais difíceis futuros". Entram as dez armas: as que já existem e as novas. A sonda não tem
+encaixes: quanto mais o jogador compra, mais forte ela fica.
+
+Antes de fazer, ele quis discutir os controles: "queria discutir os controles que vão dar acesso a todos esses
+equipamentos". Também pediu para parar a espera da build do PC; ele avisa quando ligar o PC.
+
+### 154.1. O que está livre hoje na sonda
+
+| Botão | Uso hoje |
+|---|---|
+| R2 | metralhadoras |
+| R1 | foguetes |
+| □ | pancada |
+| △ | o drone |
+| Create e touchpad | o conserto e as melhorias |
+| X | a marcha de corrida, andando para a frente |
+
+Sobram L2, L1, ○ e as quatro setas. As ordens da tropa não valem na sonda, porque lá não há tropa.
+
+### 154.2. A proposta
+
+A proposta está em `docs/PLANO-SONDA.md`, na P2. Em resumo:
+
+- Uma mira só, a da câmera.
+- As armas ficam nos gatilhos e nos ombros: R2 metralhadoras, L2 canhão (como no cerco), R1 foguetes e L1 morteiro
+  (segurar mostra onde cai e soltar dispara).
+- De perto: □ pancada e ○ lança-chamas.
+- As ordens ficam nas setas: ← pulso do drone, ↑ drones de apoio, → aranha e ↓ minas.
+- No conserto, a base repõe as minas e a aranha.
+
+Esperando ele julgar.

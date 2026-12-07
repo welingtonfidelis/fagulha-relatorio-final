@@ -139,9 +139,11 @@ para o fim (P6). Pedido que fira a regra: eu pergunto antes de fazer.
 - Feito (relatório §151): os drones de manutenção trazem e instalam as melhorias, uma a uma, com a sonda parada.
   A luta interrompe; o pedido fica e a base manda de novo na calma. Melhorias novas: pernas rápidas, marcha de
   corrida, drone reforçado, escâner rápido.
-- Esperando ele: o plano das armas, abaixo.
+- Decidido por ele (2026-12-07, relatório §154): entram todas as armas da tabela abaixo, e tudo se soma ("pra
+  enfrentar os desafios mais difíceis futuros"). Antes de fazer, ele quer discutir os controles: a proposta está
+  logo depois da tabela.
 
-#### As armas: a proposta (esperando ele)
+#### As armas (aprovadas)
 
 A pergunta de cada arma: que ameaça ao drone ela resolve? Hoje há a metralhadora rotativa e a pancada no começo, e a
 segunda metralhadora e os foguetes para comprar.
@@ -160,11 +162,51 @@ segunda metralhadora e os foguetes para comprar.
 | Lança-chamas | 250 | jato curto que queima a massa colada nas patas | rastejadores e corredores |
 | Canhão | 300 | tiro pesado e lento que atravessa a fila (o do cerco) | os couraçados |
 
-As perguntas para ele:
+O rascunho de lugar, com todas, está na §153.
 
-- Quais entram, e em que ordem? (O rascunho de lugar, com todas, está na §153.)
-- Tudo se soma (quanto mais compra, mais forte), ou o corpo tem encaixes e ele escolhe o que leva (dois braços, as
-  costas, a barriga)?
+#### Os controles: a proposta (em discussão com ele)
+
+As regras da proposta:
+
+1. **Uma mira só.** A torre olha para onde a câmera olha (o analógico direito). Tudo o que atira ou vai a um lugar
+   usa esse ponto.
+2. **Cada tipo de ação tem o seu grupo de botões.** Gatilhos e ombros disparam as armas. As setas dão as ordens:
+   aos aliados, às minas e ao pulso do drone. Os botões da frente cuidam do corpo de perto e do drone.
+3. **Cada peça tem o seu botão desde o começo.** Comprar não muda um botão que ele já sabe. O botão sem peça não
+   faz nada e não aparece na tela.
+4. **O que não pede decisão acontece sozinho.** Os drones de apoio voltam sozinhos para carregar, e a aranha atira
+   sozinha.
+
+| Controle | Teclado e mouse | Peça | Como |
+|---|---|---|---|
+| R2 | clique esquerdo | Metralhadoras | segurar; a segunda atira junto (como hoje) |
+| L2 | clique direito | Canhão | toque: um tiro pesado onde está a mira, com espera (o L2 do cerco) |
+| R1 | G | Foguetes | segurar: a rajada de 12 (como hoje) |
+| L1 | R | Morteiro | segurar: aparece no chão o círculo onde cai; soltar: os tubos disparam em arco |
+| □ | X | Pancada | toque (como hoje) |
+| ○ | C | Lança-chamas | segurar: um jato curto para a frente |
+| △ | E | Drone escaneador | toque: solta perto de um lugar e chama de volta (como hoje) |
+| seta ← | 1 | Pulso do drone | toque: o anel de choque em volta do drone; espera de 20 s |
+| seta ↑ | 2 | Drones de apoio | toque: saem e lutam; outro toque: voltam. Sem energia, voltam sozinhos |
+| seta → | 3 | Torre de guarda aranha | toque: desce, anda até a mira e crava; outro toque: volta e sobe |
+| seta ↓ | 4 | Minas | toque: solta uma embaixo da sonda; leva 6 |
+| X | espaço | Marcha de corrida | segurar andando para a frente, ou o analógico até o fim (como hoje) |
+| Create / touchpad | M | Conserto e melhorias | como hoje |
+
+O que se gasta a base repõe no conserto: as minas, a aranha destruída e o corpo. Os drones de manutenção trazem
+tudo junto. Assim, parar para pedir o conserto também é reabastecer.
+
+Na tela, a lista da direita fica com as armas dos gatilhos e dos ombros, cada uma com a sua barra. As ordens das
+setas aparecem numa cruz pequena no canto, cada braço com a sua carga ou espera.
+
+Os pontos para ele julgar:
+
+- **As setas pedem o polegar esquerdo:** a sonda para por um instante. Para dar uma ordem, isso serve. As armas,
+  que se usam andando, ficaram todas nos gatilhos e nos ombros.
+- **O pulso pode ser sozinho:** ele sai quando o drone está cercado. A proposta é o botão, porque ver o drone
+  apertado e salvá-lo é uma decisão boa.
+- **O medidor de desempenho:** é L1 e R1 juntos por 2 s. Na sonda isso trava o morteiro com os foguetes. A proposta
+  é, na sonda, deixar o medidor só no F3 e na pausa.
 
 ### P3. Dia e noite
 
@@ -194,7 +236,7 @@ As perguntas para ele:
 
 ## 7. Em aberto (decisões dele)
 
-- O plano das armas (P2): a proposta está na P2, esperando ele.
+- Os controles das armas (P2): a proposta está na P2, em discussão com ele.
 - O desenho do drone escaneador (P6, pela folha).
 - Os prédios de personalização da base, para depois.
 - Quantos planetas e quais.
