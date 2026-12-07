@@ -1,5 +1,7 @@
 # A sonda: o plano do jogo novo
 
+O que o jogo é hoje está no `docs/GDD.md` (relatório §158); este plano guarda a história da virada e as etapas.
+
 Escrito em 2026-12-07, depois de ele jogar a M1 da defesa do posto (relatório §147) e decidir mudar a ideia do
 jogo (relatório §148). Este plano toma o lugar de `docs/PLANO-DEFESA-DO-POSTO.md`, que fica parado na M1.
 

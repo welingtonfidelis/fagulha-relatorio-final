@@ -1,5 +1,8 @@
 # Fagulha: Relatório Final
 
+**O GDD que vale é o `docs/GDD.md` (§158).** As §1 a §24 abaixo são o GDD do jogo antigo (robô, base e tropa),
+que deixou de valer na virada para a sonda (§148). Este arquivo segue como o diário do projeto.
+
 Documento único do projeto: ideia, decisões, desenho do jogo, tecnologia e etapas. Segue o jeito do
 Fagulha (`../fagulha/docs/JOGO-VOO.md`) e do Outpost 7 (`../posto-avancado/docs/POSTO-AVANCADO.md`): uma
 seção por assunto agora e, depois, uma seção nova por data. **A seção mais nova vale.**
@@ -178,6 +181,7 @@ pede resposta está na §24.
 155. As armas novas da sonda, em cinza
 156. O modo de teste da sonda, para jogar as armas no Mac
 157. A munição da sonda tem fim
+158. O GDD novo, da sonda
 
 ---
 
@@ -9820,3 +9824,19 @@ Num estudo de nível 2 (3 ondas, 133 insetos), com tudo instalado e o bot atiran
 O conserto com o corpo inteiro repôs tudo ("a munição, 4 minas, a aranha, 1 drone de apoio"). O morteiro, a arma que
 mais mata, é a que mais limita, como ele pediu. Os números são para ele sentir jogando. O código está no commit
 ec5b0e9; este texto veio no seguinte.
+
+## 158. O GDD novo, da sonda
+
+**A pergunta dele (2026-12-07):** "precisamos criar o arquivo gdd do jogo? vi uma pessoa dizendo que é uma das
+primeiras coisas que precisa antes de criar". O GDD existia (§1 a §24, escrito antes da Etapa 0), mas descrevia o jogo
+antigo; depois da virada (§148), o design da sonda ficou espalhado entre o `docs/PLANO-SONDA.md` e as seções novas
+deste diário. A recomendação foi um GDD curto e atual, que muda junto com cada decisão. Ele aprovou: "pode escrever o
+gdd novo entao".
+
+- **`docs/GDD.md`:** o jogo como é hoje, em 19 seções curtas: a ideia, os pilares, a história, o ciclo, a sonda, o
+  drone, os lugares, a horda, as armas e a munição (§157), as melhorias, a base e o conserto, o progresso, a derrota,
+  os controles, a tela, o que vem (P3 a P6), o que está em aberto, as regras de produção e a tecnologia. Cada item diz
+  se já está no jogo ou em que etapa entra.
+- **A divisão:** o GDD diz o que o jogo é; o `docs/PLANO-SONDA.md` diz a ordem das etapas; este relatório guarda o
+  porquê de cada decisão e os números medidos.
+- **O topo deste relatório** agora aponta para o GDD e marca as §1 a §24 como o GDD do jogo antigo.

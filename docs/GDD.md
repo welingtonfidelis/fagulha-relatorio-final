@@ -1,0 +1,252 @@
+# Fagulha: Relatório Final: o GDD
+
+O documento de design do jogo **como ele é hoje**. Curto de propósito: diz o que o jogo é, não como chegamos aqui.
+
+- **Este arquivo vale.** A cada decisão dele, ele muda junto. O que saiu do jogo sai daqui.
+- **O diário** é o `docs/RELATORIO-FINAL.md`: o porquê de cada decisão, os números medidos, os erros. As seções §1 a
+  §24 de lá são o GDD do jogo antigo (robô, base e tropa) e não valem mais desde a virada da §148.
+- **O plano das etapas** é o `docs/PLANO-SONDA.md`.
+
+Marcas: **(feito)** já está no jogo, em cinza; **(P3)** a **(P6)** é a etapa em que entra; **(aberto)** espera a
+decisão dele.
+
+Atualizado em 2026-12-07 (relatório §158).
+
+## 1. A ideia
+
+**Uma sonda aranha anda por um planeta que ninguém pisou, estuda o que encontra e segura a horda que cada estudo
+acorda.**
+
+- **Gênero:** ação em terceira pessoa com horda grande, exploração e progresso dentro da partida.
+- **Partida:** um planeta, de 1 a 2 horas. Perder ou terminar leva a outro planeta.
+- **Plataforma:** PC (a referência é o PC Bazzite com controle) e Mac. Joga-se com controle ou teclado e mouse.
+- **Tom:** escuro e adulto. A exploração é calma e bonita; a luta é tensa e assusta.
+
+## 2. Os pilares
+
+1. **Proteger a mente.** O drone escaneador é a vida da partida. Toda luta é sobre mantê-lo inteiro enquanto o
+   estudo corre. Escolher em quem atirar primeiro é a decisão central.
+2. **Segurar, não limpar.** Uma sonda sozinha não mata milhares. A horda não acaba enquanto o estudo corre, e fugir
+   faz parte do jogo.
+3. **A calma e o susto.** Entre um lugar e outro há paz para olhar o planeta. A luta chega de vários lados e aperta.
+4. **Crescer somando.** Cada estudo dá experiência. Cada peça comprada soma uma ferramenta nova: nada substitui
+   nada.
+5. **Escolher o perigo.** O nível de cada lugar aparece de longe. O jogador decide o que encarar e quando voltar.
+
+## 3. A história e o mundo
+
+A Terra mandou naves para vários planetas. Cada nave solta o equipamento de uma base que se monta e trabalha
+sozinha, para estudar o planeta e dizer se um dia ele pode receber gente. Cada partida é uma dessas naves.
+
+- **A base** fica num lugar seguro e nunca é atacada. Robôs operários (os coletores) saem atrás de recursos e
+  voltam. O jogador não manda nela. Hoje ela fica no meio do mapa **(feito)**; um lugar sorteado a cada planeta e os
+  prédios crescendo com a experiência vêm depois **(aberto)**.
+- **A sonda** é o jogador: um robô aranha de seis patas.
+- **O drone escaneador** sai do corpo da sonda para estudar. É a mente dela, a "fagulha" do nome: o corpo pode cair
+  e ser trocado; o drone, não.
+- **As criaturas** são insetos que se sentem ameaçados pelo estudo e atacam em hordas.
+- **O planeta** é sorteado a cada partida, com o bioma (gelo, floresta, alagado e outros) e um mapa de 2 km
+  **(feito)**.
+
+## 4. O ciclo de jogo
+
+```
+explorar (em paz) → achar um lugar → estudar (o drone sai, a horda vem) → segurar até o fim
+   ↑                                                                          ↓
+consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo transmite e dá experiência
+```
+
+1. **Explorar.** A bússola mostra os lugares que os sensores pegam, com o nível e a distância **(feito)**.
+2. **Estudar.** Perto do lugar, o drone sai e circula em volta dele, escaneando **(feito)**.
+3. **Segurar.** A horda chega em ondas enquanto o estudo corre. A sonda fica perto e protege o drone **(feito)**.
+4. **Terminar.** O drone volta ao corpo e a experiência entra. A horda que sobrou desiste se a sonda se afastar
+   **(feito)**.
+5. **Cuidar da sonda.** Fora da luta, o jogador pede à base o conserto, a reposição da munição e as peças novas
+   **(feito)**.
+
+## 5. A sonda
+
+- **O corpo:** o andador de seis patas, com andar em tripé e uma torre que gira 360°. A câmera é a mira.
+- **A vida:** 800 (1.200 com a blindagem). Leva 40% de cada mordida e não sara sozinha.
+- **O andar:** 3,4 m/s, 4,6 m/s com as pernas rápidas, e corrida a 7 m/s com a marcha de corrida.
+- **A pancada:** as patas batem no chão e jogam longe quem encosta.
+- **Quando cai:** a carcaça fica onde caiu, o drone voa sozinho até a base e um corpo novo sai 20 s depois. O corpo
+  novo já vem com as peças compradas e a munição cheia.
+
+## 6. O drone escaneador
+
+- **O estudo:** a menos de 12 m da beira do lugar, △ (ou E) solta o drone. Ele voa em volta do lugar a 2 m do chão:
+  os insetos do chão alcançam, e quem voa também.
+- **A sonda perto:** o estudo só anda com a sonda a menos de 25 m do meio do lugar. Mais longe, ele para e avisa.
+- **Desistir:** △ de novo chama o drone de volta. O estudo se perde, e a sonda foge.
+- **A vida:** 100 (150 com o drone reforçado). Não se conserta no meio do estudo. Guardado no corpo, fora da luta,
+  ele sara sozinho.
+- **Quando cai:** a partida acaba.
+
+## 7. Os lugares de estudo
+
+- **O nível** vem da distância à base: perto é nível 1, longe é nível 4 **(feito)**. O nível 5 espera o mapa maior
+  **(aberto)**.
+- **O tempo do estudo:** 60 s no nível 1, 90 s no 2, 120 s no 3 e 150 s no 4 (180 s no 5). Com o escâner rápido,
+  um quarto a menos.
+- **A experiência:** o nível × 100.
+- **Lugares só de dia ou só de noite** **(P3)**.
+- **O último estudo do planeta:** o mais longo, com a maior horda, enquanto a transmissão final sobe **(P4)**.
+
+## 8. A horda
+
+- **As ondas:** a primeira vem 8 s depois de o drone sair. As outras chegam a cada 15 a 22 s, nascem a 85 m do
+  lugar e vêm de dois ou três lados **(feito)**.
+- **O tamanho:** a primeira onda tem 16, 30, 48, 72 ou 100 insetos, conforme o nível. Cada onda seguinte tem 15% a
+  mais.
+- **O fim:** acabado o estudo, a horda segue no lugar. Ela desiste quando a sonda se afasta 80 m, ou depois de
+  150 s.
+- **As espécies e a mistura:** o nível 1 só tem corredores e alguns saltadores. As outras entram com o nível:
+
+| Espécie | O que faz | A partir do nível |
+|---|---|---|
+| Corredor | rápido e em bando: a massa que vem na sonda | 1 |
+| Saltador | pula para alcançar o drone | 1 |
+| Rastejador | pequeno, vem em matilha colado nas patas: estouros e o lança-chamas | 2 |
+| Zumbidor | voa em nuvem e pega o drone no alto | 2 |
+| Couraçado | a frente é blindada e as costas não: o canhão ou os estouros | 3 |
+| Cuspidor | para longe e cospe ácido: mirar nele primeiro | 3 |
+| Ferrão | pica com a cauda, de mais longe que os outros | 3 |
+| Vespa-bomba | voa e estoura | 4 |
+| Matriz | lenta e dura de frente, solta crias | 5 (ainda não aparece) |
+| Escavador | cava por baixo | fora das ondas da sonda |
+
+- **O enxame** roda em C++ e aguenta 1.200 insetos vivos a 60 fps no PC.
+- **Os bandos pequenos à noite**, no caminho entre os lugares **(P3)**.
+- **As espécies no arquivo da Terra:** quem foi estudado aparece com nome, vida e ponto fraco; quem não foi aparece
+  como "desconhecido" **(P4)**.
+
+## 9. As armas e a munição
+
+Todas se somam, e cada uma tem o seu botão desde o começo. Sem a peça, o botão não faz nada e some da tela. A munição
+tem fim: as armas de bala levam muito; as que estouram em área levam pouco. O que acaba, só a base repõe.
+
+| Arma | Custo | Controle | O que faz | Munição |
+|---|---|---|---|---|
+| Metralhadora rotativa | começo | R2 / clique esquerdo | a linha de tiro principal; esquenta e ferve | 1.500 balas |
+| Segunda metralhadora | 150 | junto da primeira | dobra o tiro | as mesmas 1.500 |
+| Pancada | começo | □ / X | as patas jogam longe quem encosta | não gasta |
+| Foguetes | 250 | segurar R1 / G | rajada de 12 em área | 12 nas caixas + 24 |
+| Canhão | 300 | L2 / clique direito | tiro pesado e lento que atravessa a fila | 30 obuses |
+| Morteiro | 300 | segurar L1 / R mostra onde cai; soltar dispara | seis tubos em arco longo | 6 nos tubos + 12 |
+| Lança-chamas | 250 | segurar ○ / C | jato curto; quem pega fogo morre depois | tanque de 6 s + 24 s |
+| Minas | 200 | seta ↓ / Q | solta uma embaixo da sonda; ela arma e estoura | 6 |
+| Torre de guarda aranha | 350 | seta → / T | desce, anda até a mira, crava e atira sozinha; outro toque, volta | 400 balas |
+| Drones de apoio | 300 | seta ↑ / Z | dois drones lutam no alto até a energia acabar | 350 balas cada |
+| Pulso do drone | 300 | seta ← / B | anel de choque em volta do drone; espera de 20 s | não gasta |
+
+- **Uma mira só:** tudo o que atira ou vai a um lugar usa o ponto para onde a câmera olha.
+- **Os carregadores enchem sozinhos** (as caixas, os tubos, o tanque), mas da reserva da sonda.
+- **Sem munição:** um clique seco e o aviso. A aranha sem balas segue cravada, mas não atira. Os drones de apoio sem
+  balas voltam ao encaixe.
+- **A força de cada arma** ficou boa para ele, jogando (2026-12-07). Se a munição atrapalha, ele vai sentir jogando
+  **(aberto)**.
+
+## 10. As melhorias
+
+O custo é só experiência. Com tudo, armas e melhorias somam 3.350.
+
+| Melhoria | Custo | O que faz |
+|---|---|---|
+| Blindagem | 150 | metade a mais de vida no corpo |
+| Pernas rápidas | 150 | anda a 4,6 m/s e vira mais rápido |
+| Marcha de corrida | 200 | corre a 7 m/s |
+| Drone reforçado | 200 | metade a mais de vida no drone |
+| Escâner rápido | 250 | o estudo leva um quarto a menos |
+
+As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
+
+## 11. A base, o conserto e a reposição
+
+- **Um menu só** ("Conserto e melhorias", no botão da vista do drone), em duas colunas: o conserto e as armas à
+  esquerda, o corpo e o drone à direita.
+- **Os drones de manutenção** vêm da base e trabalham com a sonda parada:
+  - instalam cada peça comprada (5 s cada);
+  - soldam o corpo (uns 18 s de vazio a cheio);
+  - repõem a munição, as minas, a aranha e os drones de apoio caídos (3 s).
+- **Só fora da luta** e com o drone guardado. Se a luta começa no meio, o pedido fica, e a base manda de novo quando
+  acalma.
+- **Sem custo:** o que custa é o tempo parado e a viagem dos drones. É o momento de calma entre as lutas.
+- **A sonda escolhe quando parar:** dá para seguir ferida ou com pouca munição. A tela lembra quando algo está
+  abaixo da metade.
+
+## 12. O progresso
+
+- **Na partida:** a experiência dos estudos compra as armas e as melhorias **(feito)**.
+- **Entre partidas:** cada estudo transmite na hora para o arquivo da Terra. O arquivo guarda as espécies, os lugares
+  e os projetos novos que a experiência pode comprar. Ele fica de uma partida para a outra. O que se perde com o drone
+  é a experiência da partida e o que foi comprado com ela **(P4)**.
+- **O fim do planeta:** depois de estudar o bastante, abre o último estudo. Vencido, vem outro planeta **(P4)**.
+
+## 13. A derrota e o recomeço
+
+- **O corpo cai:** a partida segue, com um corpo novo em 20 s **(feito)**.
+- **O drone cai:** a tela do fim, e o recomeço num planeta de outro bioma **(feito)**.
+
+## 14. Os controles
+
+| Controle | Teclado e mouse | O que faz |
+|---|---|---|
+| Analógico esquerdo | WASD | anda e vira |
+| Analógico direito | mouse | a câmera e a mira |
+| R2 | clique esquerdo | metralhadoras |
+| L2 | clique direito | canhão |
+| R1 | G | foguetes |
+| L1 | R | morteiro (segurar mira, soltar dispara) |
+| □ | X | pancada |
+| ○ | C | lança-chamas |
+| △ | E | solta e chama de volta o drone escaneador |
+| X | espaço | marcha de corrida |
+| Setas ← ↑ → ↓ | B, Z, T, Q | pulso, drones de apoio, aranha, minas |
+| Create / touchpad | M | conserto e melhorias |
+
+## 15. A tela
+
+- **Em cima:** a bússola com os lugares, o nome e o nível do lugar perto, a experiência e o drone.
+- **Embaixo, à esquerda:** o quadro da sonda, com a vida e uma linha por arma (o calor, a carga, a munição).
+- **Ao lado dele:** a cruz das ordens das setas, cada braço com o seu estado.
+- **No meio, durante o estudo:** a barra do estudo, as ondas e os avisos.
+- **A sonda vista de lado** no lugar da lista do menu **(P6)**.
+
+## 16. O que vem
+
+| Etapa | O que entra |
+|---|---|
+| **P3. Dia e noite** | o tempo passando, com o céu, o sol e a lua; lugares só de dia ou só de noite; bandos pequenos à noite; a luz da sonda |
+| **P4. O arquivo da Terra e o fim do planeta** | a transmissão a cada estudo; o arquivo entre partidas; o estudo final; a tela do fim; recomeçar em outro planeta |
+| **P5. A calma** | sinais no caminho (rastros, sons longe, um inseto olhando de uma crista); os destroços das sondas que vieram antes |
+| **P6. A cara** | o corpo da sonda refeito (sem a cabine, o chassi 0,9 m mais comprido, as peças no lugar); o drone escaneador pela folha 2D; os drones de manutenção; a tela da sonda de lado; a arte dos lugares |
+
+## 17. Em aberto (decisões dele)
+
+- Se a munição contada atrapalha a diversão (ele vai sentir jogando).
+- O desenho do drone escaneador (P6, pela folha 2D com três caminhos).
+- A base num lugar sorteado e os prédios dela crescendo com a experiência; os prédios de personalização.
+- O nível 5 e um mapa maior que 2 km.
+- Quantos planetas e quais.
+
+## 18. As regras de produção
+
+- **Diversão antes de lustrar** (regra dele): acabamento, modelos e ambiente vêm por último, só antes de prints ou da
+  história. Um pedido que fira a regra é questionado antes de ser feito.
+- **Forma nova:** primeiro uma folha 2D com três caminhos; o 3D só depois da escolha dele.
+- **Assets e sons de fora:** só com o ok dele, cada vez.
+- **Desempenho:** o jogo fluido é 60 fps no PC Bazzite; o Mac é a referência de PC fraco.
+- **Testes:** a bateria completa roda só quando ele fecha os pedidos e aprova.
+- **Commit e push a cada etapa.** A build no PC só quando ele avisar que ligou.
+
+## 19. A tecnologia
+
+- **Motor:** Godot 4.7, GDScript.
+- **O enxame:** uma extensão em C++ (`libenxame`) faz o campo de caminho, o movimento e as mordidas de milhares de
+  insetos. Cada mudança nela pede refazer a biblioteca do Linux no PC.
+- **O terreno:** uma extensão em C++ (`libterrain`).
+- **Os bots de conferência:** `--foto-sonda` joga o ciclo sozinho e tira fotos; `--foto-sonda --armas` instala tudo
+  e confere cada arma, a munição e a reposição.
+- **O modo de teste:** o arquivo `user://tudo_liberado` (ou `--tudo-liberado`) dá experiência para comprar tudo na
+  sonda.
