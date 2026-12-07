@@ -290,8 +290,8 @@ func _lugar_nivel(n: int) -> Dictionary:
 	var melhor := {}
 	var dm := INF
 	for l in j.planeta.lugares:
-		if j.partida.pesquisa.lugares.has(int(l["id"])) or so.nivel_de(l) != n:
-			continue
+		if j.partida.pesquisa.lugares.has(int(l["id"])) or so.nivel_de(l) != n or not so.aberto(l):
+			continue  # (fechado agora, de dia ou de noite, o drone não sai: relatório §161)
 		var d := Vector2(l["pos"].x, l["pos"].z).length()
 		if d < dm:
 			dm = d
