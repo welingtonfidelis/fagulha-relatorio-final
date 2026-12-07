@@ -21,7 +21,7 @@ var transmissao := 0.0  # 0 a 1
 
 
 func aberto(projeto: String) -> bool:
-	return projeto == "" or abertos.has(projeto)
+	return projeto == "" or Jogo.tudo_liberado or abertos.has(projeto)  # (o modo de teste abre todos)
 
 
 func custo_relatorio() -> int:

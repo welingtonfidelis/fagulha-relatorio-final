@@ -215,6 +215,9 @@ func _sortear_lado() -> void:
 
 
 func _process(delta: float) -> void:
+	if Jogo.tudo_liberado:  # o modo de teste: sempre sobra para comprar
+		metal = maxi(metal, Jogo.TESTE_METAL)
+		biomassa = maxi(biomassa, Jogo.TESTE_BIO)
 	if fase != Fase.FIM and pesquisa.transmitindo != "":
 		var foi := pesquisa.avancar(delta, antena_fator)
 		if foi != "":

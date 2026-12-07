@@ -160,6 +160,7 @@ pede resposta está na §24.
 137. O RECON-01 com as pernas de lobo, só as armas e o corpo mais leve
 138. O robô sem voo: os jatos só no pulo duplo
 139. O RECON-01 mais robusto: pescoço, pernas, pés, atuador do joelho, armas novas e o tiro que espera o braço
+140. O modo de teste com tudo liberado e a build no PC
 
 ---
 
@@ -8841,3 +8842,39 @@ Os testes não rodaram: a bateria fica para quando ele fechar os pedidos.
 - **Jogar:** sentir a espera do braço no tiro sem mirar (até 0,35 s) e ver se o atuador acompanha bem a passada e o
   pulo.
 - **A bateria de testes**, quando ele aprovar o RECON-01 e o robô sem voo, e depois **a build no PC**.
+
+## 140. O modo de teste com tudo liberado e a build no PC (2026-12-07)
+
+O pedido dele: "envia uma build pro pc, coloca todas as construções, veículos e tropa liberado pra eu testar".
+
+### 140.1 O modo de teste
+
+`Jogo.tudo_liberado` libera tudo sem mexer no save:
+- **A pesquisa:** `Pesquisa.aberto` dá todos os projetos como abertos. Isso inclui:
+  - os prédios, com os que os marcos trazem (a torre antiaérea, o sensor sísmico e a torre pesada);
+  - as armas da Forja e as linhas do cilindro;
+  - a tropa: o antiaéreo, o de chamas e o Comando, que sobe o teto para 16.
+- **As máquinas:** saem da fila (`maquina_liberada`, `linhas_maquina`). A carta Máquina oferece o leve, o andador,
+  o cerco e o caça desde o começo. O drone continua montando uma de cada vez.
+- **O metal e a biomassa:** nunca ficam abaixo de 1.500 e 300 (`TESTE_METAL`, `TESTE_BIO`, no `Partida._process`).
+  Sempre sobra para comprar.
+- **O aviso:** ao entrar no jogo, uma notícia na esquerda: "modo de teste: tudo liberado".
+
+**Como liga:**
+- o arquivo `user://tudo_liberado` (no PC, ao lado do save, para o jogo aberto pela Steam), ou `--tudo-liberado`;
+- nunca nas baterias, nas fotos e nas provas.
+
+Como nada disso vai para o save, apagar o arquivo devolve a partida como era. Os projetos comprados com crédito, as
+máquinas já feitas e o metal juntado continuam.
+
+### 140.2 A build no PC
+
+A build Linux foi para `~/Games/RelatorioFinal`, com o arquivo do modo de teste na pasta de dados do jogo. O save foi
+copiado antes para `~/Builds/relatorio-final/save-<data>`. A bateria de testes não rodou: fica para quando ele fechar
+os pedidos.
+
+### 140.3 Falta
+
+- **Jogar:** o RECON-01 da §139, o robô sem voo da §138, os prédios, as máquinas e a tropa.
+- **Para voltar ao normal:** apagar `tudo_liberado` da pasta de dados do jogo
+  (`~/.local/share/godot/app_userdata/Fagulha- Relatório Final/`).

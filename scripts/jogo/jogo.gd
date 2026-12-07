@@ -106,6 +106,19 @@ var _sirene: AudioStreamPlayer
 var _sirene_meio := false
 var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
 var ambiente: Ambiente  # o som do planeta, que se cala antes da horda (doc §115)
+## O modo de teste com tudo liberado (pedido dele, 2026-12-07: "coloca todas as construções, veículos e tropa liberado
+## pra eu testar"):
+## - todos os projetos da pesquisa contam como abertos: os prédios (com os que os marcos trazem), as armas da Forja,
+##   as linhas do cilindro e a tropa (o Comando sobe o teto para 16);
+## - as máquinas saem da fila: o leve, o andador, o cerco e o caça ficam à venda desde o começo, na carta Máquina;
+## - o metal e a biomassa nunca ficam abaixo de `TESTE_METAL` e `TESTE_BIO`.
+## Nada disso entra no save: é só o `Pesquisa.aberto`, a fila e o piso dos recursos olhando a chave. Liga com o
+## arquivo `TUDO_LIBERADO` (o PC, aberto pela Steam) ou com `--tudo-liberado`; nunca nas baterias, nas fotos e nas
+## provas.
+const TUDO_LIBERADO := "user://tudo_liberado"
+const TESTE_METAL := 1500
+const TESTE_BIO := 300
+static var tudo_liberado := false
 var _espera_ok := true
 var _bateria := false
 ## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
@@ -148,6 +161,7 @@ func _ready() -> void:
 	var fotografar := "--foto-jogo" in args or "--foto-etapa2" in args or "--foto-mundo" in args or "--foto-base" in args or "--foto-ninhos" in args or "--foto-tropa" in args or "--foto-etapa3" in args or "--foto-armadura" in args or "--foto-andador" in args or "--video-andador" in args or "--foto-pilotado" in args or "--foto-cerco" in args or "--foto-hangar" in args or "--foto-posto" in args or "--foto-caca" in args or "--foto-estagio3" in args or "--foto-estagio4" in args or "--foto-veiculos" in args or "--foto-telas" in args or "--foto-robo" in args
 	var carga := "--prova-carga" in args or ProvaCarga.pedida  # a prova de carga (doc §83): a cena inteira, com janela
 	_espera_ok = not (_bateria or fotografar or carga)
+	tudo_liberado = _espera_ok and ("--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO))
 	_montagem_t = Time.get_ticks_usec()
 	_escolher_mundo(args, _bateria or fotografar or carga)
 	_preparar(_espera_ok)
@@ -437,6 +451,8 @@ func _ready() -> void:
 			hud_jogo.noticia("o módulo pousou em %s" % m.nome, "a nave mandou as ordens: no canto de cima, à direita")
 			if RegraPlaneta.nome_de(m.bioma) != "":  # a regra do planeta (doc §125)
 				hud_jogo.noticia("%s: %s" % [m.nome_bioma(), RegraPlaneta.nome_de(m.bioma)], RegraPlaneta.texto_de(m.bioma))
+		if tudo_liberado:
+			hud_jogo.noticia("modo de teste: tudo liberado", "prédios, máquinas e tropa sem pesquisa; metal e biomassa sempre sobrando")
 	if de_volta and not (_bateria or fotografar):
 		EntradaVolta.comecar(self)  # (doc §119, a J2)
 	if em_etapas:
@@ -1058,7 +1074,11 @@ func maquina(t: String) -> Pilotagem:
 ## linha dele.
 func linhas_maquina() -> Array[String]:
 	var l: Array[String] = []
-	if proxima_maquina() != "":
+	if tudo_liberado:  # o modo de teste: todos os mechas à venda, fora da fila
+		for t: String in Num.MAQUINAS_ORDEM:
+			if maquina(t) == null:
+				l.append(t)
+	elif proxima_maquina() != "":
 		l.append(proxima_maquina())
 	for t: String in Num.VEICULOS:
 		if maquina(t) == null:
@@ -1082,6 +1102,8 @@ func proxima_maquina() -> String:
 ## O projeto da máquina aparece na pesquisa: o do leve sempre, os outros com a anterior comprada. Os veículos têm a
 ## linha deles (doc §80): não esperam a fila.
 func maquina_liberada(t: String) -> bool:
+	if tudo_liberado:
+		return true
 	var i := Num.MAQUINAS_ORDEM.find(t)
 	return i <= 0 or maquina(Num.MAQUINAS_ORDEM[i - 1]) != null
 
