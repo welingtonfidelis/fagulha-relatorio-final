@@ -6,7 +6,12 @@ extends Node3D
 ##
 ##   godot --path . -- --sonda [--bioma=<nome>] [--semente=N]   joga num planeta sorteado (ou nesse)
 ##   godot --path . -- --sonda --hora=0.8 [--dia-rapido]         começa de noite (relatório §161)
-##   godot --path . -- --foto-sonda [--armas|--noite|--arquivo]  o bot da sonda (`FotoSonda`): tools/capturas/sonda/
+##   godot --path . -- --foto-sonda [--armas|--noite|--arquivo|--calma|--save]  o bot da sonda (`FotoSonda`):
+##                                                                tools/capturas/sonda/
+##
+## O save (relatório §166, `Salvo`): só grava a partida que desceu da órbita (o menu), nunca a aberta direto nem a dos
+## bots (o `--save` usa um arquivo de teste). O Continuar do menu chega com `Salvo.continuar` e a `ModoSonda` volta ao
+## retrato.
 ##
 ## O jogo antigo (o robô, a base que se constrói, a tropa, as máquinas e a missão) saiu na limpeza do relatório §162;
 ## ele está inteiro na marca `antes-da-limpeza` do git.
@@ -44,6 +49,7 @@ var pronto := false
 var _montagem: Array[String] = []
 var _montagem_t := 0
 var _montagem_soma := 0
+var _salvo := {}  # o save lido pelo Continuar (vazio numa partida nova)
 
 
 func _marcar(parte: String) -> void:
@@ -69,7 +75,7 @@ func _ready() -> void:
 	var pede_teste := "--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO)
 	ModoSonda.teste = not fotografar and pede_teste
 	if fotografar or "--foto-orbita" in args:
-		ArquivoTerra.usar_bot()  # (o arquivo da Terra dos bots, zerado: nunca o do jogador)
+		ArquivoTerra.usar_bot(not FotoSonda.volta_do_save)  # (o arquivo da Terra dos bots, zerado: nunca o do jogador)
 	_montagem_t = Time.get_ticks_usec()
 	_escolher_mundo(args)
 	_preparar()
@@ -147,14 +153,18 @@ func _ready() -> void:
 	sonda_no = ModoSonda.new()
 	sonda_no.name = "ModoSonda"
 	add_child(sonda_no)
-	sonda_no.comecar(self)
+	sonda_no.comecar(self, _salvo.get("retrato", {}))
+	_salvo = {}
 	if "--foto-sonda" in args:
 		var fso := FotoSonda.new()
 		add_child(fso)
 		fso.fotografar(self)
 	elif not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		hud_jogo.noticia("a sonda pousou em %s" % TerrenoTeste.mundo().nome, "ande até um farol e solte o drone perto do lugar")
+		if sonda_no.de_volta:
+			hud_jogo.noticia("de volta a %s" % TerrenoTeste.mundo().nome, sonda_no.resumo())
+		else:
+			hud_jogo.noticia("a sonda pousou em %s" % TerrenoTeste.mundo().nome, "ande até um farol e solte o drone perto do lugar")
 	if em_etapas:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		etapa.emit("", 1.0)
@@ -162,8 +172,8 @@ func _ready() -> void:
 	montado.emit()
 
 
-## O planeta da partida: o que o menu sorteou (vindo da descida), o de `--bioma=` (e `--semente=`) ou um sorteado,
-## outro que o da última partida. A sonda ainda não grava (relatório §162).
+## O planeta da partida: o do save (Continuar), o que o menu sorteou (vindo da descida), o de `--bioma=` (e
+## `--semente=`) ou um sorteado, outro que o da última partida. Liga o save só na partida que veio da órbita.
 func _escolher_mundo(args: PackedStringArray) -> void:
 	var b := ""
 	var sem := -1
@@ -172,6 +182,24 @@ func _escolher_mundo(args: PackedStringArray) -> void:
 			b = a.get_slice("=", 1)
 		elif a.begins_with("--semente="):
 			sem = int(a.get_slice("=", 1))
+	var da_orbita := Mundo.atual != null and b == ""
+	Salvo.ligado = da_orbita and not ("--foto-sonda" in args) and not ("--sem-save" in args) and not ("--foto-orbita" in args)
+	if "--foto-sonda" in args and "--save" in args:
+		Salvo.arquivo = FotoSonda.SAVE_TESTE  # o bot do save grava no dele, nunca no do jogador
+		Salvo.ligado = true
+	var continuar := Salvo.continuar
+	Salvo.continuar = false
+	# (a foto da órbita lê o save de teste dela, sem gravar: confere o Continuar pelo menu)
+	if continuar and (Salvo.ligado or "--foto-orbita" in args):
+		_salvo = Salvo.ler()
+		if not _salvo.is_empty():
+			# o menu já fez este planeta, do mesmo save: fica o mesmo objeto, com o relevo e a paisagem ao longe que a
+			# descida calculou nas threads (doc §87)
+			var r: Dictionary = _salvo["mundo"]
+			var at := Mundo.atual
+			if at == null or at.semente != int(r.get("semente", 7)) or at.bioma != String(r.get("bioma", "padrao")):
+				Mundo.atual = Mundo.de_retrato(r)
+			return
 	if b != "":
 		Mundo.atual = Mundo.novo(sem if sem >= 0 else randi() & 0x7fffffff, b)
 	elif Mundo.atual == null:
@@ -390,6 +418,17 @@ func pilotada() -> Pilotagem:
 ## A sonda tem corpo?
 func pilotando() -> bool:
 	return pilotada() != null
+
+
+## Grava o save, se for calma (a pausa, ao sair; fechar a janela). True se gravou.
+func gravar_agora() -> bool:
+	return pronto and sonda_no != null and sonda_no.gravar()
+
+
+## Fechar a janela (o X, Alt+F4, Cmd+Q) na calma grava antes de sair.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		gravar_agora()
 
 
 ## Pela pausa: de volta ao menu na órbita.

@@ -379,6 +379,26 @@ func revelar(k: int) -> Dictionary:
 	return melhor
 
 
+## O save (relatório §166): os vistos, os lidos e a linha do diário de cada um, e os lugares conhecidos.
+func retrato() -> Dictionary:
+	var r := []
+	for d in lista:
+		r.append({"visto": d["visto"], "lido": d["lido"], "diario": int(d.get("diario", -1))})
+	return {"lista": r, "conhecidos": conhecidos.keys()}
+
+
+func restaurar(r: Dictionary) -> void:
+	var l: Array = r.get("lista", [])
+	for k in mini(l.size(), lista.size()):
+		var d: Dictionary = l[k]
+		lista[k]["visto"] = bool(d.get("visto", false))
+		lista[k]["lido"] = bool(d.get("lido", false))
+		if int(d.get("diario", -1)) >= 0:
+			lista[k]["diario"] = int(d["diario"])
+	for id in r.get("conhecidos", []):
+		conhecidos[int(id)] = true
+
+
 ## Quantos foram lidos.
 func lidos() -> int:
 	return lista.filter(func(d: Dictionary) -> bool: return bool(d["lido"])).size()

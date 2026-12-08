@@ -37,7 +37,10 @@ extends Node
 ##     final subindo. Vencido, o planeta está estudado e a partida acaba;
 ##   - a calma (P5, relatório §165): os destroços das sondas que vieram antes (`Destrocos`), com a caixa-preta que o
 ##     drone lê como uma carcaça (`LER` vira `Destrocos.LER`); os rastros dos ninhos aos lugares (`Rastros`); os sons
-##     de longe que apontam para onde há o que estudar (`SonsLonge`); e o vigia na crista (`Vigia`).
+##     de longe que apontam para onde há o que estudar (`SonsLonge`); e o vigia na crista (`Vigia`);
+##   - o save (relatório §166, `Salvo`): grava só na calma, a cada `GRAVA_A_CADA` s e ao sair (`gravar`); o Continuar
+##     do menu monta o jogo e volta a partida ao retrato (`retrato`, `comecar` com ele). Perdida a partida, o save
+##     some; vencida, grava a sonda já ficando no planeta estudado.
 
 ## O modo de teste (relatório §156): a chave do "tudo liberado" (`Jogo.TUDO_LIBERADO`) na sonda. A experiência nunca
 ## fica abaixo de `TESTE_XP`, que paga todas as melhorias e armas juntas (3.350).
@@ -127,6 +130,8 @@ const CALMA_LIVRE := 60.0  # m: com um inseto vivo mais perto que isto da sonda,
 const FINAL_DEPOIS := 8  # estudos na partida até a Terra pedir o último
 const FINAL_NIVEL := 5  # o tempo e a horda dele
 const FEIXE_ALTO := 900.0  # m: até onde o feixe da transmissão final sobe
+## O save (relatório §166).
+const GRAVA_A_CADA := 30.0  # s de calma entre um save e o próximo
 
 enum Drone { GUARDADO, SAINDO, ESTUDANDO, VOLTANDO, PARA_BASE, NA_BASE, CAIU, LENDO }
 enum Manut { NADA, INDO, CONSERTANDO, VOLTANDO }
@@ -207,16 +212,26 @@ var sons_longe: SonsLonge
 var vigia: Vigia
 var caixas_lidas := 0
 var _caixa := {}  # o destroço de caixa-preta não lida perto da sonda (a dica e o △), revisto com a carcaça
+var _grava_t := GRAVA_A_CADA  # (cheio: a partida nova grava já na primeira calma)
+var gravados := 0  # quantas vezes gravou (as contas do bot)
+var de_volta := false  # a partida veio do save (o Continuar)
 
 
-func comecar(j: Jogo) -> void:
+## Começa a partida; com `r` (o retrato do save, `retrato`), volta a ela como estava.
+func comecar(j: Jogo, r := {}) -> void:
 	jogo = j
+	de_volta = not r.is_empty()
 	_sim = j.enxame.sim if j.enxame else null
 	_mortos0 = int(_sim.mortos()) if _sim else 0
 	ArquivoTerra.ler()
-	ArquivoTerra.comecar_partida(TerrenoTeste.mundo().nome, TerrenoTeste.mundo().bioma)
+	if de_volta:
+		ArquivoTerra.continuar_partida(int(r.get("arquivo", -1)), TerrenoTeste.mundo().nome, TerrenoTeste.mundo().bioma)
+	else:
+		ArquivoTerra.comecar_partida(TerrenoTeste.mundo().nome, TerrenoTeste.mundo().bioma)
 	jogo.partida.acabou.connect(_acabou)
 	_lugares()
+	if de_volta:
+		_restaurar_partida(r)
 	drone = DroneEstudo.new()
 	drone.name = "DroneEstudo"
 	add_child(drone)
@@ -252,8 +267,125 @@ func comecar(j: Jogo) -> void:
 	vigia.name = "Vigia"
 	add_child(vigia)
 	vigia.comecar(self)
+	if de_volta:
+		_restaurar_sonda(r)
 	var m := TerrenoTeste.mundo()
 	print("SONDA: %s (%s), %d lugares de estudo" % [m.nome, m.bioma, jogo.planeta.lugares.size()])
+	if de_volta:
+		print("SONDA: de volta do save: %s" % resumo())
+
+
+# ---------------------------------------------------------------- o save (relatório §166)
+
+## A partida como está agora, para o save. Só faz sentido na calma: o drone guardado, sem horda nem leitura.
+func retrato() -> Dictionary:
+	var an := corpo.andador
+	var z := an.global_basis.z
+	var revelados: Array[int] = []
+	for l in jogo.planeta.lugares:
+		if bool(l.get("revelado", false)):
+			revelados.append(int(l["id"]))
+	return {
+		"xp": xp, "xp_total": xp_total, "compradas": compradas.duplicate(), "pendentes": pendentes.duplicate(),
+		"estudados": estudados, "corpos": corpos, "corpos_perdidos": corpos_perdidos, "mortos": mortos(), "tempo": _t,
+		"especies_vistas": especies_vistas.duplicate(), "especies_lidas": especies_lidas.duplicate(),
+		"projetos_abertos": projetos_abertos.duplicate(), "final_id": final_id, "caixas_lidas": caixas_lidas,
+		"consertos": consertos, "quer_conserto": quer_conserto,
+		"lugares": jogo.partida.pesquisa.lugares.duplicate(), "revelados": revelados,
+		# vencida e ainda na tela do fim, a sonda vai para o save já ficando no planeta (relatório §164)
+		"estudado": jogo.partida.estudado or jogo.partida.venceu,
+		"arquivo": ArquivoTerra.partida_atual(),
+		"pos": an.global_position, "rumo": atan2(z.x, z.z), "olhar": Vector2(jogo.camera.yaw, jogo.camera.pitch),
+		"vida": corpo.vida, "drone": drone.vida, "municao": armas.retrato(),
+		"hora": dia_noite.hora, "noites": dia_noite.noites,
+		"ninhos": jogo.ninhos.retrato() if jogo.ninhos else [], "destrocos": destrocos.retrato(),
+	}
+
+
+## Grava o save (`Salvo`), se ele está ligado e é calma (`forcar`: a vitória, na tela do fim). True se gravou.
+func gravar(forcar := false) -> bool:
+	_grava_t = 0.0
+	if not Salvo.ligado or jogo == null or corpo == null or corpo.destruido:
+		return false
+	if not forcar and not calma():
+		return false
+	if not Salvo.gravar(TerrenoTeste.mundo(), retrato(), {"estudos": estudados, "tempo": _t}):
+		return false
+	gravados += 1
+	print("SONDA: salvo (%s)" % resumo())
+	return true
+
+
+## A cada `GRAVA_A_CADA` s, grava se for calma; sem ela, tenta de novo a cada segundo.
+func _vigiar_save(delta: float) -> void:
+	if not Salvo.ligado:
+		return
+	_grava_t += delta
+	if _grava_t >= GRAVA_A_CADA:
+		_grava_t = GRAVA_A_CADA - 1.0
+		if calma():
+			gravar()
+
+
+## Do save, antes do corpo: o que ele leva (as compradas) e a partida (os lugares, o último estudo, a experiência).
+func _restaurar_partida(r: Dictionary) -> void:
+	xp = int(r.get("xp", 0))
+	xp_total = int(r.get("xp_total", 0))
+	compradas.assign(r.get("compradas", []))
+	estudados = int(r.get("estudados", 0))
+	corpos = int(r.get("corpos", 1))
+	corpos_perdidos = int(r.get("corpos_perdidos", 0))
+	_t = float(r.get("tempo", 0.0))
+	if _sim:
+		_mortos0 = int(_sim.mortos()) - int(r.get("mortos", 0))
+	especies_vistas.assign(r.get("especies_vistas", []))
+	especies_lidas.assign(r.get("especies_lidas", []))
+	projetos_abertos.assign(r.get("projetos_abertos", []))
+	final_id = int(r.get("final_id", -1))
+	caixas_lidas = int(r.get("caixas_lidas", 0))
+	consertos = int(r.get("consertos", 0))
+	var pa := jogo.partida
+	pa.pesquisa.lugares.assign(r.get("lugares", []))
+	pa.estudado = bool(r.get("estudado", false))
+	var revelados: Array = r.get("revelados", [])
+	for l in jogo.planeta.lugares:
+		if revelados.has(int(l["id"])):
+			l["revelado"] = true
+	jogo.planeta.atualizar(pa.pesquisa.lugares)
+
+
+## Do save, com o corpo e o resto montados: onde a sonda está, a vida, a munição, as peças ainda por instalar, a hora,
+## os ninhos e os destroços.
+func _restaurar_sonda(r: Dictionary) -> void:
+	for id in compradas:
+		if SO_DRONE.has(id):
+			_aplicar(id)  # (as do drone: o `_novo_corpo` não as põe)
+	corpo.vida = clampf(float(r.get("vida", corpo.vida_max)), 1.0, corpo.vida_max)
+	drone.vida = clampf(float(r.get("drone", drone.vida_max)), 1.0, drone.vida_max)
+	armas.restaurar(r.get("municao", {}))
+	pendentes.assign(r.get("pendentes", []))
+	quer_conserto = bool(r.get("quer_conserto", false))
+	if _tem_trabalho():
+		_retomar_t = RETOMA  # a base manda os drones de manutenção quando a calma se firmar
+	var an := corpo.andador
+	var p: Vector3 = r.get("pos", an.global_position)
+	p.y = TerrenoTeste.altura(p.x, p.z)
+	an.global_transform = Transform3D(Basis(Vector3.UP, float(r.get("rumo", 0.0))), p)
+	an.vel = Vector3.ZERO
+	an.cravar()
+	corpo._livre = Vector3.INF  # (o esbarrão não a puxa de volta para a vaga)
+	var olhar: Vector2 = r.get("olhar", Vector2(jogo.camera.yaw, jogo.camera.pitch))
+	jogo.camera.yaw = olhar.x
+	jogo.camera.pitch = olhar.y
+	_docar()
+	dia_noite.retomar(float(r.get("hora", dia_noite.hora)), int(r.get("noites", 0)))
+	if jogo.ninhos:
+		jogo.ninhos.restaurar(r.get("ninhos", []))
+	destrocos.restaurar(r.get("destrocos", {}))
+	if jogo.partida.estudado and final_id >= 0:
+		lugar = _lugar_id(final_id)
+		if not lugar.is_empty():
+			_acender_feixe()  # o feixe do planeta estudado, de pé
 
 
 # ---------------------------------------------------------------- os lugares
@@ -522,6 +654,7 @@ func _physics_process(delta: float) -> void:
 	if jogo == null or drone == null or corpo == null or jogo.partida.fase == Partida.Fase.FIM:
 		return
 	_t += delta
+	_vigiar_save(delta)
 	if teste:
 		xp = maxi(xp, TESTE_XP)  # sempre sobra para comprar
 		if not _teste_avisado and jogo.hud_jogo:
@@ -867,6 +1000,11 @@ func _acabou(_motivo: String) -> void:
 	ArquivoTerra.anotar_partida(r)
 	if not jogo.partida.venceu:
 		_apagar_feixe()
+	# o save (relatório §166): perdida, some; vencida, a sonda vai para ele já ficando no planeta estudado
+	if jogo.partida.venceu:
+		gravar(true)
+	elif Salvo.ligado:
+		Salvo.apagar()
 	print("SONDA: a partida acabou %s: %s" % ["vencida" if jogo.partida.venceu else "perdida", resumo()])
 
 

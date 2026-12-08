@@ -219,6 +219,14 @@ func cair() -> void:
 	Som.toque3d(self, Som.variacao("explosao", 2), global_position, -6.0, 10.0, 120.0)
 
 
+## Do save (relatório §166): já caído, sem a queda nem a explosão, esperando o conserto.
+func ja_caida() -> void:
+	estado = E.CAIU
+	presa_ativa = false
+	_caiu_t = 100.0
+	visible = false
+
+
 ## A base pôs outro no encaixe (o conserto).
 func repor() -> void:
 	estado = E.GUARDADO

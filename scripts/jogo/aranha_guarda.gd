@@ -325,6 +325,14 @@ func cair() -> void:
 
 
 ## A base pôs outra no corpo (o conserto).
+## Do save (relatório §166): já caída, sem a queda nem a explosão, esperando o conserto.
+func ja_caida() -> void:
+	estado = E.CAIU
+	presa_ativa = false
+	_caiu_t = 100.0
+	visible = false
+
+
 func repor() -> void:
 	estado = E.GUARDADA
 	vida = VIDA

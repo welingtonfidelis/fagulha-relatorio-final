@@ -1,12 +1,12 @@
 class_name Salvo
 extends RefCounted
-## O save em disco (doc §30.1, §89): um só, gravado pelo jogo no começo de cada calma, de tempos em tempos na calma e
-## ao sair nela. Guarda o planeta (`Mundo.retrato`) e o retrato da partida (base, partida, montagem, arsenal).
-## O save de antes fica ao lado (".anterior"): se o arquivo não abre, a leitura volta a ele. As baterias e as fotos
-## nunca gravam.
+## O save em disco (doc §30.1, §89; o da sonda no relatório §166): um só, gravado pela sonda na calma, de tempos em
+## tempos e ao sair nela (`ModoSonda.gravar`). Guarda o planeta (`Mundo.retrato`) e o retrato da partida
+## (`ModoSonda.retrato`). O save de antes fica ao lado (".anterior"): se o arquivo não abre, a leitura volta a ele. Os
+## bots nunca gravam no do jogador.
 
-## 2: o mapa de 1 km (doc §31); 3: o de 2 km, com ninhos (doc §37); 4: o jogo da sonda (relatório §162). Os antigos
-## não abrem. O save da sonda ainda não existe: por ora ninguém grava, e o Continuar do menu fica apagado.
+## 2: o mapa de 1 km (doc §31); 3: o de 2 km, com ninhos (doc §37); 4: o jogo da sonda (relatório §166). Os antigos
+## não abrem.
 const VERSAO := 4
 
 ## Onde fica o save (a bateria da abertura troca por um de teste).
@@ -57,13 +57,15 @@ static func idade() -> float:
 	return maxf(0.0, float(agora - Time.get_unix_time_from_datetime_string(quando)))
 
 
-## Grava; false se o save está desligado ou não deu.
-static func gravar(mundo: Mundo, retrato: Dictionary, ciclo: int, estagio: int, tempo_jogo: float) -> bool:
+## Grava; false se o save está desligado ou não deu. `capa` vai solta no save, para o menu ler sem abrir o retrato
+## (os estudos, o tempo).
+static func gravar(mundo: Mundo, retrato: Dictionary, capa := {}) -> bool:
 	if not ligado:
 		return false
 	var agora := Time.get_datetime_string_from_system(false, true)
 	var d := {"versao": VERSAO, "mundo": mundo.retrato(), "nome": mundo.nome, "bioma": mundo.bioma, "retrato": retrato,
-		"ciclo": ciclo, "estagio": estagio, "tempo": tempo_jogo, "quando": agora}
+		"quando": agora}
+	d.merge(capa)
 	# grava ao lado, confere lendo de volta e só então troca: um jogo fechado (ou um disco cheio) no meio da gravação
 	# não estraga o save. O de antes vira a cópia anterior.
 	var tmp := arquivo + ".novo"

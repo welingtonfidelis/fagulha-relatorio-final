@@ -34,6 +34,18 @@ extends Node
 ## aparece na bússola); os rastros de um ninho, vistos da sonda; os sons de longe, de dia e de noite, com o rumo
 ## deles e o do alvo; e o vigia na crista: o que foge de dia, o que grita de noite e chama um bando, e o que morre
 ## antes de gritar (a carcaça dele para ler). No fim, o fps com os sinais à mostra e escondidos.
+##
+## Com `--save` (relatório §166), o save, num arquivo de teste (`SAVE_TESTE`): a partida nova grava logo; um estudo de
+## nível 1 com a horda, e o save não grava na luta; a partida mexida (compradas e uma pendente, munição gasta, a
+## aranha caída, um ninho caído e outro ferido, uma caixa-preta lida, a hora, a sonda longe da base); grava na calma, e
+## o jogo é montado de novo pelo save (o Continuar). Na volta, o retrato tem de ser o mesmo, campo por campo; a peça
+## pendente chega pelos drones; a vitória grava a sonda ficando; a derrota apaga o save.
+
+const SAVE_TESTE := "user://teste_sonda.save"
+## O bot do save: o retrato de antes de montar o jogo de novo (a volta compara com ele).
+static var volta_do_save := false
+static var _save_antes := {}
+static var _save_extra := {}
 
 var j: Jogo
 var so: ModoSonda
@@ -51,6 +63,9 @@ func fotografar(jogo: Jogo) -> void:
 	so = j.sonda_no
 	_sim = j.enxame.sim
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/sonda"))
+	if volta_do_save:
+		await _save_volta()  # (antes de qualquer passo: o retrato logo depois de montado)
+		return
 	await _segundos(2.5)
 	var c := so.corpo
 	print("SONDA FOTO: pilotando %s, vida %d, metralhadoras %d, foguetes %s" % [j.pilotando(), int(c.vida),
@@ -70,6 +85,9 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--calma" in OS.get_cmdline_user_args():
 		await _calma()
+		return
+	if "--save" in OS.get_cmdline_user_args():
+		await _save()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -1371,3 +1389,136 @@ func _mirante(p: Vector3, dist: float) -> Vector3:
 			alto = h
 			melhor = q
 	return melhor if melhor.is_finite() else p + Vector3(dist, 0, 0)
+
+
+# ---------------------------------------------------------------- o save (relatório §166)
+
+func _save() -> void:
+	print("SONDA SAVE: arquivo %s, ligado %s; a partida nova gravou? %s (%d vezes, existe %s)" % [Salvo.arquivo, Salvo.ligado,
+		so.gravados > 0, so.gravados, Salvo.existe()])
+	# um estudo de nível 1: na luta, o save não grava
+	var l := _lugar_nivel(1)
+	if l.is_empty():
+		print("SONDA SAVE: nenhum lugar de nível 1")
+		j.fechar(1)
+		return
+	var g0 := so.gravados
+	if not await _estudo(l, false):
+		return
+	var g1 := so.gravados
+	print("SONDA SAVE: depois do estudo (luta %s, estado %d): gravou na luta? %s" % [so.luta, so.estado, g1 > g0])
+	# longe do lugar, a horda desiste; a calma grava
+	var lp: Vector3 = l["pos"]
+	var de_onde := Vector3(lp.x, 0, lp.z).normalized()
+	_por_sonda(lp - de_onde * (ModoSonda.DESISTE + 20.0), lp - de_onde * 200.0)
+	var t0 := Time.get_ticks_msec()
+	Engine.time_scale = 3.0
+	while so.gravados == g1 and Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	print("SONDA SAVE: na calma gravou? %s (luta %s, %.1f s de jogo)" % [so.gravados > g1, so.luta, (Time.get_ticks_msec() - t0) * 3.0 / 1000.0])
+	# a partida mexida
+	var sa := so.armas
+	for id in ["foguetes", "minas", "aranha", "apoio", "drone_forte", "pernas"]:
+		so.compradas.append(id)
+		so._aplicar(id)
+	so.pendentes.append("blindagem")
+	so.xp = 777
+	so.corpo.vida = so.corpo.vida_max * 0.6
+	so.drone.vida = so.drone.vida_max * 0.7
+	so.corpo.balas_estoque = 123
+	so.corpo.foguetes = 4
+	so.corpo.reserva_foguetes = 5
+	sa.minas = 2
+	sa.aranha.ja_caida()
+	sa.apoios[0].balas = 17
+	j.ninhos._cair(0)
+	j.ninhos.lista[1]["vida"] = Ninhos.VIDA * 0.4
+	j.ninhos.lista[1]["guardas"] = 1
+	so.destrocos.ler(0)
+	var rev := so.destrocos.revelar(0)
+	so.caixas_lidas += 1
+	so.dia_noite.hora = 0.42
+	_por_sonda(_ponto_calmo(5, 260.0), Vector3.ZERO)
+	await _segundos(1.5)
+	var ok := j.gravar_agora()  # (como a pausa, ao sair)
+	# uma cópia para a foto da órbita (`--foto-orbita`), que confere o Continuar pelo menu
+	DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE_TESTE), ProjectSettings.globalize_path("user://teste_inicio.save"))
+	_save_antes = so.retrato()
+	var an := so.corpo.andador
+	_save_extra = {"metralhas": an.metralhas.size(), "foguetes": an.foguetes[0].visible, "vida_max": so.corpo.vida_max,
+		"drone_max": so.drone.vida_max, "vel_frente": an.vel_frente, "sondas": int(ArquivoTerra.dados["sondas"]),
+		"revelado": int(rev.get("id", -1)), "planeta": TerrenoTeste.mundo().nome}
+	print("SONDA SAVE: gravou ao sair? %s (calma %s); %s; extra %s" % [ok, so.calma(), so.resumo(), _save_extra])
+	await _tela("save_antes")
+	# o Continuar: o jogo montado de novo, pelo save
+	volta_do_save = true
+	Salvo.continuar = true
+	Engine.time_scale = 1.0
+	for tipo in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for pl in get_tree().root.find_children("*", tipo, true, false):
+			pl.call("stop")
+	get_tree().reload_current_scene()
+
+
+## A volta pelo save: o retrato tem de ser o mesmo, campo por campo, e o que se vê também.
+func _save_volta() -> void:
+	volta_do_save = false
+	var r := so.retrato()
+	var erros: Array[String] = []
+	for k: String in _save_antes:
+		if not r.has(k):
+			erros.append("%s faltou" % k)
+		elif not _save_igual(k, _save_antes[k], r[k]):
+			erros.append("%s: %s -> %s" % [k, str(_save_antes[k]), str(r[k])])
+	print("SONDA SAVE: de volta (%s): %d campos, %d diferentes%s" % ["sim" if so.de_volta else "NÃO", _save_antes.size(), erros.size(),
+		(": " + "; ".join(erros)) if not erros.is_empty() else ""])
+	var an := so.corpo.andador
+	var sa := so.armas
+	var agora := {"metralhas": an.metralhas.size(), "foguetes": an.foguetes[0].visible, "vida_max": so.corpo.vida_max,
+		"drone_max": so.drone.vida_max, "vel_frente": an.vel_frente, "sondas": int(ArquivoTerra.dados["sondas"]),
+		"revelado": int(_save_extra["revelado"]), "planeta": TerrenoTeste.mundo().nome}
+	var lr := so._lugar_id(int(_save_extra["revelado"]))
+	print("SONDA SAVE: o que se vê igual? %s (antes %s, agora %s); ninho 0 caído %s, ninho 1 vida %d; caixa 0 lida %s; o lugar revelado marcado %s; aranha caída %s, apoio 0 com %d balas; hora %.2f; registro %d" % [
+		str(agora) == str(_save_extra), _save_extra, agora, j.ninhos.morto(0), int(j.ninhos.lista[1]["vida"]),
+		so.destrocos.lista[0]["lido"], bool(lr.get("revelado", false)), sa.aranha.estado == AranhaGuarda.E.CAIU, sa.apoios[0].balas,
+		so.dia_noite.hora, ArquivoTerra.partida_atual()])
+	await _segundos(2.0)
+	cam = Camera3D.new()
+	j.add_child(cam)
+	await _tela("save_volta")
+	# a peça pendente: a base manda os drones quando a calma se firma
+	var vm := so.corpo.vida_max
+	var t0 := Time.get_ticks_msec()
+	Engine.time_scale = 3.0
+	while not so.pendentes.is_empty() and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	print("SONDA SAVE: a blindagem pendente chegou? %s (instaladas %d, vida máxima %d -> %d)" % [so.pendentes.is_empty() and so.compradas.has("blindagem"),
+		so.instaladas, int(vm), int(so.corpo.vida_max)])
+	# a vitória grava a sonda ficando no planeta; ficando, a partida segue; a derrota apaga o save
+	j.partida.vencer("o bot do save")
+	await _segundos(0.5)
+	var s := Salvo.ler()
+	print("SONDA SAVE: vencida: o save tem a sonda ficando? %s" % bool(s.get("retrato", {}).get("estudado", false)))
+	j.ficar_no_planeta()
+	await _segundos(1.0)
+	so.drone.presa_ativa = true  # (guardado no corpo, o drone não leva mordida)
+	so.drone.vida = 1.0
+	so.drone.levar_mordida(10.0)
+	await _segundos(0.5)
+	print("SONDA SAVE: perdida: o save sumiu? %s (fase %d)" % [not Salvo.existe(), j.partida.fase])
+	Salvo.apagar()
+	print("SONDA SAVE OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+func _save_igual(k: String, a: Variant, b: Variant) -> bool:
+	match k:
+		"pos":
+			var pa: Vector3 = a
+			var pb: Vector3 = b
+			return Vector2(pa.x - pb.x, pa.z - pb.z).length() < 0.05 and absf(pa.y - pb.y) < 1.0
+		"rumo":
+			return absf(angle_difference(float(a), float(b))) < 0.05
+	return var_to_str(a) == var_to_str(b)

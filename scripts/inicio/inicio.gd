@@ -2,8 +2,8 @@ class_name Inicio
 extends Node3D
 ## A primeira cena (doc §30): a nave na órbita do planeta e o menu ao lado. Novo jogo sorteia o planeta, salta até ele
 ## e desce: a descida (`Descida`) é a tela de carga, e o jogo da sonda (`ModoSonda`) carrega por trás dela.
-## Continuar fica apagado até o save da sonda existir (relatório §162). O Arquivo da Terra (P4) mostra o que as sondas
-## mandaram até aqui (`TelaArquivo`).
+## Continuar desce no planeta do save e volta à partida da sonda (relatório §166); sem save, fica apagado. O Arquivo
+## da Terra (P4) mostra o que as sondas mandaram até aqui (`TelaArquivo`).
 ##
 ##   godot --path .                               abre aqui
 ##   godot --path . -- --foto-orbita              fotos do menu, da descida e do pouso (tools/capturas/inicio_*)
@@ -336,7 +336,7 @@ func _montar_menu() -> void:
 
 func _atualizar_menu() -> void:
 	_info.text = "Em órbita de %s · %s" % [mundo.nome, mundo.nome_bioma()]
-	# o Continuar fica sempre na lista; sem save (e o da sonda ainda não existe), apagado
+	# o Continuar fica sempre na lista; sem save, apagado
 	var tem := not salvo.is_empty()
 	_botoes[0].disabled = not tem
 	_botoes[0].focus_mode = Control.FOCUS_ALL if tem else Control.FOCUS_NONE
@@ -363,7 +363,8 @@ func _novo() -> void:
 		return
 	_lista.visible = false
 	_confirma.visible = true
-	_confirma_texto.text = "O jogo salvo em %s (horda %d) será perdido.\nO planeta novo é sorteado." % [String(salvo.get("nome", mundo.nome)), int(salvo.get("ciclo", 0)) + 1]
+	var est := int(salvo.get("estudos", 0))
+	_confirma_texto.text = "O jogo salvo em %s (%d estudo%s) será perdido.\nO planeta novo é sorteado." % [String(salvo.get("nome", mundo.nome)), est, "" if est == 1 else "s"]
 	Estilo.encadear(_confirma.get_meta("botoes"))
 
 
@@ -400,11 +401,13 @@ func _fechar_confirma() -> void:
 	Estilo.encadear(_botoes)
 
 
-## Salta até um planeta novo, sorteado (nunca o mesmo bioma do que está na tela), e desce.
+## Salta até um planeta novo, sorteado (nunca o mesmo bioma do que está na tela), e desce. O save de antes se perde
+## (o Novo jogo avisou; o próximo planeta vem de uma partida que acabou).
 func _comecar_novo() -> void:
 	if descida or _saltando:
 		return
 	_saltando = true
+	Salvo.apagar()
 	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
 	var novo := Mundo.sortear(mundo.bioma)
 	var tw := create_tween()

@@ -189,6 +189,7 @@ pede resposta está na §24.
 163. P4: o arquivo da Terra e o fim do planeta
 164. Ficar no planeta estudado
 165. P5: a calma
+166. O save da sonda
 
 ---
 
@@ -10333,5 +10334,90 @@ Isso não substitui ele jogar.
 - **O volume dos sons de longe.**
 - **Se o vigia se vê na crista:** ele é pequeno contra o céu. O destroço e os rastros são cinza da P5; a cara vem na
   P6.
+
+**O que a build do PC vai pedir:** a `.so` do Linux não muda, porque o C++ ficou igual.
+
+## 166. O save da sonda
+
+Pedido dele depois da P5 (2026-12-08): "pode fazer o save". O Continuar do menu agora volta à partida da sonda. O
+plano está em docs/PLANO-SONDA.md ("O save da sonda").
+
+### 166.1. Quando grava
+
+- **Só na calma** (`ModoSonda.calma`): sem luta nem bando, o drone guardado, os drones de manutenção parados e
+  nenhum inseto vivo a 60 m da sonda. Fora da calma, os insetos que estão perto não iriam para o save, e voltar
+  seria uma fuga.
+- **A cada 30 s de calma** (`GRAVA_A_CADA`). Sem calma, tenta de novo a cada segundo.
+- **Logo no começo da partida nova**, na primeira calma.
+- **Ao sair**, pela pausa (Voltar à órbita ou Sair do jogo) ou fechando a janela, se for calma.
+- **A pausa diz de quando é o save:**
+  - na calma: "Salvo há 4 min. Sair agora grava de novo.";
+  - fora dela: "Salvo há 4 min, na calma. Sair agora volta a ele: o que veio depois se perde.";
+  - antes do primeiro: "Ainda sem save: ele grava na calma. Sair agora perde a partida.".
+- **Só a partida que desceu da órbita grava.** A aberta direto (`--sonda`) e a dos bots não mexem no save do jogador.
+
+### 166.2. O que volta
+
+O retrato da partida (`ModoSonda.retrato`) leva:
+
+- os lugares estudados, o último estudo pedido e o planeta estudado (a sonda ficando);
+- a experiência, as compradas e as pendentes; os estudos, os corpos, os mortos e o tempo;
+- as espécies vistas e lidas, os projetos abertos e as caixas-pretas lidas;
+- onde a sonda está, para onde ela e a câmera olham;
+- a vida do corpo e do drone;
+- a munição de cada arma (`SondaArmas.retrato`): as balas, os foguetes e a reserva, os obuses, os morteiros, o
+  tanque e a reserva do lança-chamas, as minas no tambor, as balas da aranha e dos drones de apoio;
+- a aranha e os drones de apoio caídos: voltam caídos, esperando o conserto (`ja_caida`, sem a explosão);
+- a hora do dia e as noites (`DiaNoite.retomar`, sem o aviso de "a noite chegou");
+- os ninhos caídos (já queimados) e os feridos (`Ninhos.retrato`);
+- os destroços vistos e lidos, a linha do diário de cada um e os lugares que eles mostraram na bússola.
+
+A peça pendente continua pendente: com a calma, a base manda os drones de manutenção de novo, como depois de uma luta
+(`RETOMA`). O pedido de conserto também.
+
+**O que não volta:** os insetos (a calma não tem nenhum perto), a sucata dos corpos de antes, as minas no chão
+(gastas, como se tivessem estourado) e a aranha cravada (volta ao corpo).
+
+### 166.3. O fim da partida e o menu
+
+- **Perdida** (o drone caiu): o save é apagado, e o Continuar fica apagado.
+- **Vencida:** grava na hora a sonda já ficando no planeta estudado. Fechando o jogo na tela da vitória, o Continuar
+  volta a ele, com o feixe de pé.
+- **O próximo planeta e o Novo jogo** apagam o save. O aviso do Novo jogo agora diz "O jogo salvo em <planeta> (N
+  estudos) será perdido".
+- **O arquivo da Terra:** o Continuar segue no mesmo registro de partida (`ArquivoTerra.continuar_partida`), sem
+  contar uma sonda nova.
+- **O arquivo do save** é o de antes (`user://relatorio.save`, com a cópia `.anterior`), na versão 4. Os saves do
+  jogo antigo não abrem.
+
+### 166.4. A conferência
+
+`--foto-sonda --save` (novo) grava em `user://teste_sonda.save`, nunca no do jogador. Rodou no deserto 11 e no
+alagado 23:
+
+- a partida nova gravou logo;
+- no estudo de nível 1, com a horda, não gravou; longe, com a horda desistindo, gravou em uns 9 s de jogo;
+- a partida mexida (seis compradas e uma pendente, munição gasta, a aranha caída, um ninho caído e outro ferido, uma
+  caixa-preta lida, a tarde, a sonda a 260 m da base) gravou ao sair, e o jogo foi montado de novo pelo save;
+- **na volta, os 30 campos do retrato saíram iguais**, e o que se vê também: as metralhadoras, os foguetes, a vida
+  máxima do corpo e do drone, a velocidade das pernas, o ninho caído, a caixa lida, o lugar revelado, a aranha
+  caída, a hora, o mesmo registro no arquivo da Terra (as sondas não contaram de novo). As duas fotos (antes e
+  depois) mostram o mesmo lugar e a mesma tela;
+- a blindagem pendente chegou pelos drones (vida máxima de 800 para 1.200);
+- vencida, o save tem a sonda ficando; ficando e com o drone caído, o save sumiu.
+
+- **O Continuar pelo menu de verdade:** o bot do save deixa uma cópia para a foto da órbita (`--foto-orbita`), que lê
+  o save de teste sem gravar. O menu mostrou "Continuar · salvo em 08/12 07:57"; o aviso do Novo jogo mostrou "O jogo
+  salvo em Brethun II (1 estudo) será perdido"; e o Continuar desceu pela cortina até a sonda no mesmo lugar, com "de
+  volta a Brethun II" na tela.
+- **O custo:** a calma é olhada uma vez por segundo, só quando o save está para sair; o arquivo tem uns 2,5 kB. O fps
+  não foi medido.
+
+Isso não substitui ele jogar.
+
+### 166.5. Para ele julgar jogando
+
+- Se 30 s entre um save e outro está bom.
+- Se a sonda voltando no mesmo lugar, sem os insetos de longe, parece certo.
 
 **O que a build do PC vai pedir:** a `.so` do Linux não muda, porque o C++ ficou igual.

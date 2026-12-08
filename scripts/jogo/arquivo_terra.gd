@@ -48,9 +48,11 @@ static var dados := {}
 static var _partida := -1  # o registro da partida de agora em `dados.planetas`
 
 
-## Os bots: o arquivo deles, zerado.
-static func usar_bot() -> void:
+## Os bots: o arquivo deles, zerado (sem `zerar`, o que já está nele: a volta do bot do save).
+static func usar_bot(zerar := true) -> void:
 	caminho = ARQUIVO_BOT
+	if not zerar:
+		return
 	if FileAccess.file_exists(caminho):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(caminho))
 	dados = _vazio()
@@ -189,6 +191,23 @@ static func comecar_partida(nome: String, bioma: String) -> void:
 		"corpos": 1, "tempo": 0, "venceu": false, "acabou": false})
 	_partida = (dados["planetas"] as Array).size() - 1
 	gravar()
+
+
+## A partida do save (Continuar, relatório §166): segue no registro `i`, se ele é desta partida (o mesmo planeta e
+## ainda sem fim; vencida e ficando, também). Sem ele, conta uma sonda nova, como `comecar_partida`.
+static func continuar_partida(i: int, nome: String, bioma: String) -> void:
+	var ps := planetas()
+	if i >= 0 and i < ps.size():
+		var p: Dictionary = ps[i]
+		if String(p.get("nome", "")) == nome and String(p.get("bioma", "")) == bioma and (not bool(p.get("acabou", false)) or bool(p.get("venceu", false))):
+			_partida = i
+			return
+	comecar_partida(nome, bioma)
+
+
+## O índice do registro da partida de agora (o save guarda).
+static func partida_atual() -> int:
+	return _partida
 
 
 ## Junta `campos` ao registro da partida de agora e grava.

@@ -108,6 +108,15 @@ func comecar(m: ModoSonda) -> void:
 		roundi(_alto), roundi(falta_virar()) if not noite() else 0])
 
 
+## O save (relatório §166): a hora e as noites de antes. Sem o aviso de "a noite chegou" (a noite já estava).
+func retomar(h: float, n: int) -> void:
+	hora = fposmod(h, 1.0)
+	noites = n
+	_noite_antes = noite()
+	_avisou = not noite() and falta_virar() <= AVISO
+	aplicar()
+
+
 ## A altura do sol de -1 (meia-noite) a 1 (meio-dia); 0 no horizonte.
 static func elevacao(h: float) -> float:
 	h = fposmod(h, 1.0)

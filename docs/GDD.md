@@ -10,7 +10,7 @@ O documento de design do jogo **como ele é hoje**. Curto de propósito: diz o q
 Marcas: **(feito)** já está no jogo, em cinza; **(P3)** a **(P6)** é a etapa em que entra; **(aberto)** espera a
 decisão dele.
 
-Atualizado em 2026-12-07 (relatório §165).
+Atualizado em 2026-12-08 (relatório §166).
 
 ## 1. A ideia
 
@@ -246,7 +246,13 @@ com a experiência da partida. Os fechados aparecem apagados, com o tipo de luga
 ## 13. O começo, a derrota e o recomeço
 
 - **O menu:** Continuar, Novo jogo, Arquivo da Terra, Ajustes e Sair. Novo jogo sorteia o planeta, salta até ele e
-  desce; a descida é a tela de carga **(feito)**. Continuar fica apagado até o save da sonda existir **(aberto)**.
+  desce; a descida é a tela de carga **(feito)**. Continuar desce no planeta do save e volta à partida **(feito)**.
+- **O save** **(feito)**: um só. Grava na calma (sem luta nem bando, drone guardado, nenhum inseto a 60 m), a cada
+  30 s e ao sair pela pausa ou fechar a janela. Fora da calma, sair volta ao último save, e a pausa diz de quando ele
+  é. Guarda a partida inteira: os lugares estudados, a experiência, as compradas e as pendentes, onde a sonda está, a
+  vida do corpo e do drone, a munição de cada arma, a hora, os ninhos caídos e os destroços lidos. Os insetos, a
+  sucata e as minas no chão não voltam. A partida perdida apaga o save; a vencida grava a sonda ficando no planeta.
+  O próximo planeta e o Novo jogo também apagam.
 - **O Arquivo da Terra** no menu **(feito)**: as sondas mandadas, as dez espécies (lidas com a vida, as balas, onde e
   quando; as outras "desconhecida"), os lugares estudados por tipo, os seis projetos e os planetas.
 - **O corpo cai:** a partida segue, com um corpo novo em 20 s **(feito)**.

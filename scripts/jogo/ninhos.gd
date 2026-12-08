@@ -230,6 +230,29 @@ func _queimar(n: Dictionary, sim_: bool, na_hora := false) -> void:
 	tw.tween_property(visual, "rotation:z", inclina, 3.0 if sim_ else 6.0)
 
 
+# ---------------------------------------------------------------- o save (relatório §166)
+
+func retrato() -> Array:
+	var r := []
+	for n in lista:
+		r.append({"vida": n["vida"], "morto": n["morto"], "guardas": n["guardas"]})
+	return r
+
+
+## Os ninhos como estavam: os caídos voltam já queimados (sem a explosão).
+func restaurar(r: Array) -> void:
+	for k in mini(r.size(), lista.size()):
+		var n: Dictionary = lista[k]
+		var d: Dictionary = r[k]
+		n["vida"] = float(d.get("vida", VIDA))
+		n["morto"] = bool(d.get("morto", false))
+		n["guardas"] = int(d.get("guardas", 0))
+		n["acorda"] = 0.0
+		(n["alvo"] as Alvo).desligada = n["morto"]
+		if n["morto"]:
+			_queimar(n, true, true)
+
+
 # ---------------------------------------------------------------- o laço
 
 func _process(delta: float) -> void:

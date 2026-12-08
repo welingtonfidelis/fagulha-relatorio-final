@@ -232,6 +232,27 @@ Os pontos para ele julgar:
   tropa, as máquinas e a missão saíram; o jogo antigo fica na marca `antes-da-limpeza`.
 - O save da sonda ainda não existe (Continuar apagado): fica para depois, com ele.
 
+### O save da sonda (feito, relatório §166; falta ele jogar)
+
+O Continuar do menu volta à partida da sonda. Um save só, no mesmo arquivo de antes (`user://relatorio.save`, com a
+cópia `.anterior`); os saves do jogo antigo não abrem.
+
+1. **Quando grava:** só na calma (`ModoSonda.calma`: sem luta nem bando, drone guardado, os drones de manutenção
+   parados e nenhum inseto a 60 m). Grava a cada 30 s de calma, logo no começo da partida, e ao sair pela pausa ou
+   fechar a janela, se for calma. Fora da calma, sair volta ao último save, e a pausa diz de quando ele é.
+2. **O que guarda:** o planeta; os lugares estudados e o último estudo pedido; a experiência, as compradas e as
+   pendentes; os contadores da partida (estudos, corpos, mortos, tempo); as espécies vistas e lidas; os projetos
+   abertos; onde a sonda está e para onde olha; a vida do corpo e do drone; a munição de todas as armas, as minas, a
+   aranha e os drones de apoio (caídos ficam caídos, esperando o conserto); a hora do dia; os ninhos caídos e
+   feridos; os destroços lidos e os lugares que eles mostraram.
+3. **O que não guarda:** os insetos (a calma não tem nenhum perto), a sucata dos corpos de antes, as minas no chão
+   (gastas, como se tivessem estourado), a aranha cravada (volta ao corpo).
+4. **O fim da partida:** perdida, o save some (o Continuar apaga). Vencida, grava a sonda já ficando no planeta
+   estudado: fechando o jogo na tela da vitória, o Continuar volta a ele. O próximo planeta e o Novo jogo apagam o
+   save.
+5. **O arquivo da Terra:** o Continuar segue no mesmo registro de partida (não conta uma sonda nova).
+6. **O bot:** `--foto-sonda --save` joga um pouco, grava, monta o jogo de novo pelo save e confere que tudo voltou.
+
 ### P4. O arquivo da Terra e o fim do planeta (feita, relatório §163; falta ele jogar)
 
 - A transmissão a cada estudo e o arquivo entre partidas: espécies, lugares, projetos.

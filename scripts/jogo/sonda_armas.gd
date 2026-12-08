@@ -335,6 +335,48 @@ func repor() -> void:
 			d.repor()
 
 
+## O save (relatório §166): a munição de todas as armas, as minas no tambor, a aranha e os drones de apoio. As minas
+## no chão se perdem (gastas); a aranha cravada volta ao corpo.
+func retrato() -> Dictionary:
+	var r := {"obuses": obuses, "morteiros": morteiros, "reserva_morteiros": reserva_morteiros, "tanque": tanque,
+		"seco": seco, "reserva_chama": reserva_chama, "minas": minas}
+	if corpo:
+		r.merge({"balas": corpo.balas_estoque, "foguetes": corpo.foguetes, "reserva_foguetes": corpo.reserva_foguetes})
+	if aranha:
+		r["aranha"] = {"balas": aranha.balas, "caiu": aranha.estado == AranhaGuarda.E.CAIU}
+	var ds := []
+	for d in apoios:
+		ds.append({"balas": d.balas, "caiu": d.estado == DroneApoio.E.CAIU})
+	r["apoios"] = ds
+	return r
+
+
+## Depois das peças instaladas (`ModoSonda._aplicar`).
+func restaurar(r: Dictionary) -> void:
+	obuses = int(r.get("obuses", obuses))
+	morteiros = int(r.get("morteiros", morteiros))
+	reserva_morteiros = int(r.get("reserva_morteiros", reserva_morteiros))
+	tanque = float(r.get("tanque", tanque))
+	seco = bool(r.get("seco", false))
+	reserva_chama = float(r.get("reserva_chama", reserva_chama))
+	minas = int(r.get("minas", minas))
+	if corpo:
+		corpo.balas_estoque = int(r.get("balas", corpo.balas_estoque))
+		corpo.reserva_foguetes = int(r.get("reserva_foguetes", corpo.reserva_foguetes))
+		if not corpo.sem_foguetes:
+			corpo.foguetes = clampi(int(r.get("foguetes", corpo.foguetes)), 0, corpo.foguetes_max())
+	var ra: Dictionary = r.get("aranha", {})
+	if aranha and not ra.is_empty():
+		aranha.balas = int(ra.get("balas", aranha.balas))
+		if bool(ra.get("caiu", false)):
+			aranha.ja_caida()
+	var ds: Array = r.get("apoios", [])
+	for k in mini(ds.size(), apoios.size()):
+		apoios[k].balas = int(ds[k].get("balas", apoios[k].balas))
+		if bool(ds[k].get("caiu", false)):
+			apoios[k].ja_caida()
+
+
 ## As presas do enxame que são daqui: a aranha fora e os drones de apoio no ar.
 func presas() -> Array[Node3D]:
 	var r: Array[Node3D] = []

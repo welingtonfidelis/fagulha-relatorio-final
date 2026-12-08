@@ -1,8 +1,8 @@
 class_name Pausa
 extends CanvasLayer
 ## A pausa (doc §30.1): Options no controle, Esc no teclado. Voltar ao jogo, os ajustes (doc §91), voltar à órbita (o
-## menu) ou sair. A sonda ainda não grava (relatório §162): sair perde a partida. Com o planeta estudado e a sonda
-## ficando nele (relatório §164), aparece também "Partir para o próximo planeta".
+## menu) ou sair. Sair na calma grava o save (relatório §166); fora dela, volta ao último, e a pausa diz de quando ele
+## é. Com o planeta estudado e a sonda ficando nele (relatório §164), aparece também "Partir para o próximo planeta".
 ## À direita (doc §94, a D2): os botões da sonda, no aparelho em uso.
 
 ## Os botões da sonda, no mapa da pausa (GDD §14).
@@ -17,6 +17,7 @@ const LADO_LARGURA := 520.0
 var jogo: Jogo
 var _painel: Control
 var _info: Label
+var _save: Label  # de quando é o save e o que sair agora faz (relatório §166)
 var _botoes: Array[Button] = []
 var _partir: Button  # só com o planeta estudado
 var _b_ajustes: Button
@@ -46,6 +47,10 @@ func _ready() -> void:
 	caixa.add_child(Estilo.rotulo("PAUSA", 44, Estilo.LARANJA))
 	_info = Estilo.rotulo("", 18, Estilo.APAGADO)
 	caixa.add_child(_info)
+	_save = Estilo.rotulo("", 16, Estilo.APAGADO)
+	_save.custom_minimum_size = Vector2(560, 0)
+	_save.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	caixa.add_child(_save)
 	var vao := Control.new()
 	vao.custom_minimum_size = Vector2(0, 18)
 	caixa.add_child(vao)
@@ -82,8 +87,35 @@ func abrir() -> void:
 	_partir.visible = jogo.partida.estudado and jogo.partida.fase != Partida.Fase.FIM
 	if _partir.visible:
 		_info.text += " · estudado"
+	_save.text = _texto_save()
 	_montar_lado()
 	Estilo.encadear(_botoes)  # (só os botões à mostra entram na corrente)
+
+
+## O que a pausa diz do save: de quando ele é e o que sair agora faz.
+func _texto_save() -> String:
+	if not Salvo.ligado:
+		return "Esta partida não grava (aberta direto, sem passar pela órbita)."
+	var ha := Pausa.ha(Salvo.idade())
+	if jogo.partida.fase == Partida.Fase.FIM:
+		return "Salvo %s, com a sonda ficando no planeta estudado." % ha if jogo.partida.venceu else "A partida acabou: o save foi apagado."
+	if jogo.sonda_no and jogo.sonda_no.calma():
+		return "Salvo %s. Sair agora grava de novo." % ha if ha != "" else "Sair agora grava a partida."
+	if ha == "":
+		return "Ainda sem save: ele grava na calma. Sair agora perde a partida."
+	return "Salvo %s, na calma. Sair agora volta a ele: o que veio depois se perde." % ha
+
+
+## "agora há pouco", "há 4 min", "há 1 h 05 min" (ou "" sem save).
+static func ha(segundos: float) -> String:
+	if segundos < 0.0:
+		return ""
+	if segundos < 60.0:
+		return "agora há pouco"
+	var m := int(segundos / 60.0)
+	if m < 60:
+		return "há %d min" % m
+	return "há %d h %02d min" % [floori(m / 60.0), m % 60]
 
 
 ## A coluna da direita, refeita a cada abertura.
@@ -149,11 +181,13 @@ func _partir_agora() -> void:
 
 func _orbita() -> void:
 	get_tree().paused = false
+	jogo.gravar_agora()
 	jogo.voltar_a_orbita()
 
 
 func _sair() -> void:
 	get_tree().paused = false
+	jogo.gravar_agora()
 	jogo.fechar(0)
 
 
