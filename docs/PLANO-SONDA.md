@@ -297,6 +297,38 @@ Os pontos para ele julgar:
 - Os sinais no caminho: rastros, sons longe, um inseto olhando de uma crista.
 - Os destroços das sondas que vieram antes.
 
+**Os passos (2026-12-07, relatório §165).** A regra: cada sinal diz alguma coisa a quem joga (para onde ir, o que
+vem), não é só enfeite. Os números são primeiros chutes, para ele julgar jogando. O visual é em cinza, com o que já
+existe; a cara fica para a P6.
+
+1. **Os destroços das sondas que vieram antes:** a Terra já mandou sondas a este planeta, e elas caíram.
+   - **Onde:** 4 por planeta, pela semente. Ficam entre os lugares, a mais de 150 m da base e a mais de 60 m dos
+     lugares e dos ninhos.
+   - **Como são:** o corpo da própria sonda (`andador.glb`), escuro de ferrugem, tombado e meio enterrado. Uma luz
+     vermelha pisca devagar: de noite, ela se vê de longe e chama a explorar.
+   - **Na bússola:** só depois de visto (a menos de 80 m), como um sinal apagado, diferente dos lugares.
+   - **Ler a caixa-preta:** △ perto (até 10 m), com o drone guardado, sem estudo e sem lugar perto. O drone lê em 5 s,
+     sem horda. Uma vez por destroço. O que dá:
+     - **o diário dela:** uma linha do que ela viu, de uns 12 textos curtos (o planeta, os bichos, o medo do drone);
+     - **o que sobrou nela:** a munição, as minas e o resto repostos na hora, sem chamar os drones da base;
+     - **para onde ela ia:** o lugar mais perto que a sonda ainda não conhece aparece na bússola.
+2. **Os rastros:** trilhas de pegadas no chão, que saem de cada ninho para os dois lugares mais perto dele.
+   - Pares de marcas escuras, como passos de inseto, seguindo o chão; mais fortes perto do ninho.
+   - Seguir uma trilha leva a um lugar, mesmo além do alcance dos sensores.
+3. **Os sons de longe:** na calma (sem luta e com o drone guardado), a cada 25 a 50 s, um som de inseto vem da
+   direção do lugar não lido ou do ninho vivo mais perto (até 350 m).
+   - De dia é um estalo ou um zumbido fraco; de noite, um grito baixo.
+   - Ele toca a uns 70 m da sonda, naquela direção: o ouvido aponta para onde há o que estudar.
+4. **O vigia na crista:** de vez em quando, um inseto sozinho para num ponto alto, a 60–110 m da sonda, e fica
+   olhando. Um estalo da direção dele avisa que apareceu; a tela não diz nada.
+   - **Quando:** um a cada 3–5 min de calma andando; de noite, mais vezes.
+   - **A espécie:** a do nível da área.
+   - **Se a sonda chega a menos de 45 m, ou atira perto e não o mata,** ele grita e some.
+   - **De noite, o grito chama um bando:** ele vem do lado do vigia, uns 10 s depois.
+   - **Morto antes de gritar:** não chama nada, e a carcaça dele pode ser lida.
+5. **O bot:** `--foto-sonda --calma` confere tudo isso com fotos: um destroço de dia e de noite, a leitura dele, os
+   rastros, um som de longe e o vigia (o que foge e o que morre).
+
 ### P6. A cara (por último, antes dos prints e da história)
 
 - O corpo da sonda: a cabine sai; o chassi fica 0,9 m mais comprido, com o drone num berço atrás da torre e o
