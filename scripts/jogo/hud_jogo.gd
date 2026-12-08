@@ -567,6 +567,9 @@ func _fim(partida: Partida) -> void:
 	_texto(Vector2(cx, y), "PLANETA ESTUDADO" if venceu else "SINAL PERDIDO", 48, OURO if venceu else VERMELHO, true)
 	y += 40.0
 	_texto(Vector2(cx, y), partida.motivo, 20, Color(1, 1, 1, 0.9), true)
+	if not venceu and partida.estudado:
+		y += 26.0
+		_texto(Vector2(cx, y), "o planeta já estava estudado: o arquivo da Terra o guarda", 17, Color(OURO, 0.85), true)
 	var so: Node = jogo.get("sonda_no")
 	if so:
 		var r: Dictionary = so.call("fim_resumo")
@@ -587,4 +590,5 @@ func _fim(partida: Partida) -> void:
 		for l in linhas:
 			y += 28.0
 			_texto(Vector2(cx, y), l, 19, Color(1, 1, 1, 0.9), true)
-	_botoes(cx, y + 70.0, "{pular} próximo planeta", 22, Color(1, 1, 1, 0.95))
+	var t := "{pular} próximo planeta" + ("        {agir} ficar neste planeta" if venceu else "")
+	_botoes(cx, y + 70.0, t, 22, Color(1, 1, 1, 0.95))

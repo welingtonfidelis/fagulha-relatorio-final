@@ -907,6 +907,26 @@ func _arquivo() -> void:
 	await _segundos(1.5)
 	print("SONDA ARQUIVO: fim: fase %d, venceu %s, %s; %s" % [j.partida.fase, j.partida.venceu, j.partida.motivo, so.fim_resumo()])
 	await _tela("arquivo_fim_vitoria")
+	# 5. ficar no planeta (relatório §164): a partida volta a correr, o feixe fica de pé, a pausa leva ao próximo
+	j.ficar_no_planeta()
+	await _segundos(4.0)
+	print("SONDA ARQUIVO: ficou: fase %d, estudado %s, venceu %s, drone %d, feixe %s, mortos %d" % [j.partida.fase, j.partida.estudado,
+		j.partida.venceu, so.estado, is_instance_valid(so._feixe), so.mortos()])
+	await _tela_olhando("arquivo_ficou_feixe", pf)
+	for k in 3:  # a horda do último estudo recua: quantos ainda estão em volta da sonda
+		var cp := so.corpo.andador.global_position
+		print("SONDA ARQUIVO: ficou, %d s depois: %d vivos, %d a menos de 30 m da sonda, vida do corpo %d" % [4 + k * 10, int(_sim.vivos()),
+			int(_sim.contar(cp, 30.0)), int(so.corpo.vida)])
+		await _segundos(10.0)
+	j.pausa.abrir()
+	print("SONDA ARQUIVO: a pausa: partir à mostra? %s" % j.pausa._partir.visible)
+	await _tela("arquivo_pausa_partir")
+	j.pausa._partir_agora()
+	await _segundos(1.0)
+	print("SONDA ARQUIVO: partiu: fase %d, venceu %s, %s; no disco venceu %s" % [j.partida.fase, j.partida.venceu, j.partida.motivo,
+		ArquivoTerra.planetas()[-1].get("venceu")])
+	await _tela("arquivo_fim_partiu")
+	# a derrota depois de ficar: o sinal perdido, com o planeta que já estava estudado
 	j.partida.venceu = false
 	j.partida.motivo = "O drone escaneador caiu: a sonda acabou."
 	await _tela("arquivo_fim_derrota")

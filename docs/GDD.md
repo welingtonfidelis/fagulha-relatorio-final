@@ -10,7 +10,7 @@ O documento de design do jogo **como ele é hoje**. Curto de propósito: diz o q
 Marcas: **(feito)** já está no jogo, em cinza; **(P3)** a **(P6)** é a etapa em que entra; **(aberto)** espera a
 decisão dele.
 
-Atualizado em 2026-12-07 (relatório §163).
+Atualizado em 2026-12-07 (relatório §164).
 
 ## 1. A ideia
 
@@ -237,6 +237,10 @@ com a experiência da partida. Os fechados aparecem apagados, com o tipo de luga
   ESTUDADO"). A tela é a mesma: o planeta, o tempo, os estudos, a experiência, os insetos mortos, os corpos perdidos
   e o que foi à Terra nesta partida (espécies lidas e projetos abertos). {pular} vai ao próximo planeta, de outro
   bioma, pelo salto e pela descida do menu.
+- **Ficar no planeta estudado** **(feito)**: na vitória, {agir} fica no planeta. A partida segue com tudo o que foi
+  comprado, os lugares que sobraram, as noites e os bandos; o feixe fica de pé como marco. No arquivo, o planeta já
+  conta como estudado. "Partir para o próximo planeta", na pausa, traz de volta a tela do fim com o resumo de tudo.
+  Se o drone cair depois, é o sinal perdido, mas o planeta segue estudado.
 
 ## 14. Os controles
 

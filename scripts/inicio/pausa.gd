@@ -1,7 +1,8 @@
 class_name Pausa
 extends CanvasLayer
 ## A pausa (doc §30.1): Options no controle, Esc no teclado. Voltar ao jogo, os ajustes (doc §91), voltar à órbita (o
-## menu) ou sair. A sonda ainda não grava (relatório §162): sair perde a partida.
+## menu) ou sair. A sonda ainda não grava (relatório §162): sair perde a partida. Com o planeta estudado e a sonda
+## ficando nele (relatório §164), aparece também "Partir para o próximo planeta".
 ## À direita (doc §94, a D2): os botões da sonda, no aparelho em uso.
 
 ## Os botões da sonda, no mapa da pausa (GDD §14).
@@ -17,6 +18,8 @@ var jogo: Jogo
 var _painel: Control
 var _info: Label
 var _botoes: Array[Button] = []
+var _partir: Button  # só com o planeta estudado
+var _b_ajustes: Button
 var ajustes: MenuAjustes  # a tela dos ajustes, aberta por cima
 var _lado: VBoxContainer  # a coluna da direita (doc §94)
 
@@ -46,12 +49,15 @@ func _ready() -> void:
 	var vao := Control.new()
 	vao.custom_minimum_size = Vector2(0, 18)
 	caixa.add_child(vao)
-	for par in [["Voltar ao jogo", fechar], ["Ajustes", _ajustes], ["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
+	for par in [["Voltar ao jogo", fechar], ["Partir para o próximo planeta", _partir_agora], ["Ajustes", _ajustes],
+			["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
 		var b := Estilo.botao(par[0])
 		b.pressed.connect(func() -> void: Som.ui("ui_clique", -8.0))  # doc §117
 		b.pressed.connect(par[1])
 		caixa.add_child(b)
 		_botoes.append(b)
+	_partir = _botoes[1]
+	_b_ajustes = _botoes[2]
 	_lado = VBoxContainer.new()
 	_lado.anchor_left = 1.0
 	_lado.anchor_right = 1.0
@@ -73,8 +79,11 @@ func abrir() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var m := TerrenoTeste.mundo()
 	_info.text = "%s · %s" % [m.nome, m.nome_bioma()]
+	_partir.visible = jogo.partida.estudado and jogo.partida.fase != Partida.Fase.FIM
+	if _partir.visible:
+		_info.text += " · estudado"
 	_montar_lado()
-	Estilo.encadear(_botoes)
+	Estilo.encadear(_botoes)  # (só os botões à mostra entram na corrente)
 
 
 ## A coluna da direita, refeita a cada abertura.
@@ -119,7 +128,7 @@ func _ajustes() -> void:
 		ajustes = null
 		_painel.visible = true
 		Estilo.encadear(_botoes)
-		_botoes[1].grab_focus.call_deferred())
+		_b_ajustes.grab_focus.call_deferred())
 
 
 func fechar() -> void:
@@ -129,6 +138,13 @@ func fechar() -> void:
 	get_tree().paused = false
 	if jogo.partida.fase != Partida.Fase.FIM:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## O planeta estudado (relatório §164): a sonda o deixa; a tela do fim volta, e dela sai o próximo planeta.
+func _partir_agora() -> void:
+	visible = false
+	get_tree().paused = false
+	jogo.partir()
 
 
 func _orbita() -> void:

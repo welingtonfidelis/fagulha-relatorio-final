@@ -15,6 +15,7 @@ var biomassa := 0
 var pesquisa := Pesquisa.new()
 var motivo := ""
 var venceu := false  # o fim foi o planeta estudado (P4), não o sinal perdido
+var estudado := false  # o planeta foi estudado e a sonda ficou nele (relatório §164): a partida segue
 var sim: Object  # o Enxame
 
 
@@ -32,6 +33,17 @@ func vencer(por: String) -> void:
 		return
 	venceu = true
 	perder(por)
+
+
+## Da tela da vitória (relatório §164): a sonda fica no planeta estudado e a partida volta a correr. No arquivo da
+## Terra o planeta segue vencido; se o drone cair depois, a tela é a do sinal perdido.
+func ficar() -> void:
+	if fase != Fase.FIM or not venceu:
+		return
+	estudado = true
+	venceu = false
+	motivo = ""
+	fase = Fase.CALMA
 
 
 ## O lado de um ângulo visto do módulo, em palavras, para a tela: "norte", "nordeste"...

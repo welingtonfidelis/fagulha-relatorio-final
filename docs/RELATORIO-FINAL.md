@@ -187,6 +187,7 @@ pede resposta está na §24.
 161. P3: o dia e a noite
 162. A limpeza do jogo antigo: só a sonda fica
 163. P4: o arquivo da Terra e o fim do planeta
+164. Ficar no planeta estudado
 
 ---
 
@@ -10197,3 +10198,47 @@ Isso não substitui ele jogar.
 - **O feixe e os cartões** estão em cinza.
 
 **O que a build do PC vai pedir:** a `.so` do Linux não muda, porque o C++ ficou igual.
+
+## 164. Ficar no planeta estudado
+
+**A pergunta dele (2026-12-07):** "se o jogador quiser continuar jogando no mesmo planeta com os recursos que ele
+desbloqueou, como ele faria?" Não tinha como: a vitória acabava a partida, e a tela do fim só levava ao próximo
+planeta. Propus a opção de ficar; ele: "pode fazer agora".
+
+**Na mesma conversa ele anotou um defeito** para quando houver espaço: a câmera treme atrás do drone voltando à base.
+Está no `docs/PLANO-SONDA.md` §8, a lista nova dos defeitos da sonda.
+
+### 164.1. Como ficou
+
+- **A tela da vitória** tem duas saídas: {pular} próximo planeta e {agir} ficar neste planeta. A derrota segue só com o
+  próximo planeta: a sonda acabou.
+- **Ficando** (`Partida.ficar`, `Jogo.ficar_no_planeta`, `ModoSonda.ficar`):
+  - a partida volta a correr com tudo o que foi comprado e a experiência que sobrou;
+  - os lugares que sobraram, as noites, os bandos e as carcaças seguem como antes;
+  - a conta dos mortos volta a andar;
+  - o feixe da transmissão final fica de pé e pulsando, como marco: chamar o drone de volta ou perder um corpo não o
+    apaga mais;
+  - no canto, no lugar do "último estudo", fica "PLANETA ESTUDADO · o próximo, pela pausa".
+- **O arquivo da Terra** já guarda o planeta como estudado na vitória. Se o drone cair depois, o registro segue
+  vencido; o resto (estudos, experiência, mortos) continua sendo anotado a cada transmissão.
+- **Partir:** a pausa ganha "Partir para o próximo planeta", só com o planeta estudado. Ele traz de volta a tela do fim,
+  "PLANETA ESTUDADO", com o resumo de tudo o que se fez no planeta, e as duas saídas de novo.
+- **Cair depois de ficar:** a tela é a do "SINAL PERDIDO", com a linha "o planeta já estava estudado: o arquivo da
+  Terra o guarda".
+
+### 164.2. O que ficar não muda
+
+- **O save da sonda ainda não existe:** fechar o jogo ou voltar à órbita perde a partida, estudado ou não.
+- **Não há mais nada a vencer** no planeta depois do último estudo. É um modo livre: os estudos que sobram dão
+  experiência para comprar o que faltou.
+
+### 164.3. A conferência
+
+O bot `--foto-sonda --arquivo` ganhou o fim novo: vence, fica, confere a partida correndo com o feixe, abre a pausa
+com o "Partir", parte, e fotografa a tela do fim de novo e a do sinal perdido depois de ficar.
+
+- **A horda do último estudo vai embora:** na vitória ela recebe a ordem de recuar. Ficando logo em seguida, havia 442
+  insetos a menos de 30 m da sonda aos 4 s, 19 aos 14 s e 15 aos 24 s. A vida do corpo não mudou nesse tempo:
+  quem recua não morde.
+- **No disco**, depois de partir, o planeta segue `venceu: true`.
+- `SONDA ARQUIVO OK (16 fotos)`, sem erro de script.

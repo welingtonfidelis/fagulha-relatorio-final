@@ -195,6 +195,7 @@ var _carcaca := {}  # a carcaça de espécie desconhecida perto da sonda (a dica
 var _carcaca_t := 0.0
 var _feixe: MeshInstance3D  # a transmissão final, subindo do lugar
 var _feixe_mat: StandardMaterial3D
+var _feixe_em := Vector3.ZERO  # o lugar de onde ele sobe
 
 
 func comecar(j: Jogo) -> void:
@@ -530,6 +531,8 @@ func _physics_process(delta: float) -> void:
 		jogo.camera.seguir(drone.global_position + Vector3(0, -0.9, 0), Vector3.ZERO)  # sem corpo, a câmera vai com o drone
 	_horda(delta)
 	_base_fora_do_enxame()
+	if jogo.partida.estudado:
+		_feixe_subir()
 	_carcaca_t -= delta
 	if _carcaca_t <= 0.0:
 		_carcaca_t = 0.25
@@ -822,7 +825,7 @@ func _acabou(_motivo: String) -> void:
 	_mortos_fim = mortos()
 	var r := _registro()
 	r["acabou"] = true
-	r["venceu"] = jogo.partida.venceu
+	r["venceu"] = jogo.partida.venceu or jogo.partida.estudado  # (ficou e caiu depois: o planeta segue vencido)
 	ArquivoTerra.anotar_partida(r)
 	if not jogo.partida.venceu:
 		_apagar_feixe()
@@ -958,6 +961,14 @@ func _pedir_final() -> void:
 		int(_nivel_de.get(final_id, 1)), roundi(Vector2(pf.x, pf.z).length())])
 
 
+## Da tela da vitória (relatório §164): a sonda fica no planeta. A conta dos mortos volta a andar, o feixe fica de pé
+## como marco e o drone termina de voltar ao corpo.
+func ficar() -> void:
+	_mortos_fim = -1
+	jogo.hud_jogo.noticia("a sonda fica no planeta estudado", "o feixe fica de pé; a pausa leva ao próximo planeta")
+	print("SONDA: fica no planeta estudado: %s" % resumo())
+
+
 ## O último estudo vencido: o planeta está estudado. A horda que sobrou recua e a partida acaba bem.
 func _vencer() -> void:
 	progresso = total
@@ -1007,6 +1018,7 @@ func _acender_feixe() -> void:
 	mat.set("disable_fog", true)  # (de longe, a névoa não come o feixe)
 	_feixe.material_override = mat
 	_feixe_mat = mat
+	_feixe_em = lugar["pos"]
 	_feixe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_feixe.top_level = true
 	add_child(_feixe)
@@ -1014,17 +1026,20 @@ func _acender_feixe() -> void:
 
 
 func _feixe_subir() -> void:
-	if _feixe == null or not final():
+	var estudado := jogo.partida.estudado  # (a sonda ficou no planeta: o feixe é um marco, no alto e pulsando)
+	if _feixe == null or not (final() or estudado):
 		return
-	var k := clampf(progresso / maxf(total, 1.0), 0.0, 1.0)
+	var k := 1.0 if estudado else clampf(progresso / maxf(total, 1.0), 0.0, 1.0)
 	var alto := lerpf(4.0, FEIXE_ALTO, k)
-	var c: Vector3 = lugar["pos"]
+	var c := _feixe_em
 	var larg := 1.0 + 0.08 * sin(_t * 9.0)
 	_feixe.global_transform = Transform3D(Basis.from_scale(Vector3(larg, alto, larg)), c + Vector3(0, alto * 0.5, 0))
 	_feixe_mat.albedo_color.a = 0.4 + 0.15 * sin(_t * 5.0)
 
 
 func _apagar_feixe() -> void:
+	if jogo and jogo.partida.estudado:
+		return  # o feixe do planeta estudado fica de pé
 	if is_instance_valid(_feixe):
 		_feixe.queue_free()
 	_feixe = null
@@ -1418,7 +1433,9 @@ func desenhar_tela(hud: Control) -> void:
 	if dia_noite:
 		hud.call("escrever", Vector2(24.0, 86.0), dia_noite.texto(), 15, Color(0.6, 0.72, 1.0) if dia_noite.noite() else Color(1.0, 0.85, 0.55))
 	# o último estudo, pedido pela Terra (P4)
-	if final_id >= 0 and not final():
+	if jogo.partida.estudado:
+		hud.call("escrever", Vector2(24.0, 110.0), "PLANETA ESTUDADO · o próximo, pela pausa", 16, HudJogo.OURO)
+	elif final_id >= 0 and not final():
 		var lf := _lugar_id(final_id)
 		if not lf.is_empty():
 			hud.call("escrever", Vector2(24.0, 110.0), "ÚLTIMO ESTUDO: %s · %d m" % [lf["nome"], roundi(_dist(lf["pos"]))], 16, HudJogo.OURO)

@@ -344,6 +344,26 @@ func proximo_planeta() -> void:
 	voltar_a_orbita()
 
 
+## Da tela da vitória (relatório §164): a sonda fica no planeta estudado, com tudo o que comprou. O próximo planeta
+## fica na pausa (`partir`).
+func ficar_no_planeta() -> void:
+	partida.ficar()
+	if sonda_no:
+		sonda_no.ficar()
+	if not _sem_janela:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	print("JOGO: a sonda fica no planeta estudado")
+
+
+## Da pausa, com o planeta já estudado (relatório §164): a sonda deixa o planeta. A tela do fim volta, com o resumo
+## de tudo, e dela sai o próximo planeta.
+func partir() -> void:
+	if not partida.estudado or partida.fase == Partida.Fase.FIM:
+		return
+	print("JOGO: a sonda deixa o planeta estudado")
+	partida.vencer("A sonda deixou o planeta estudado.")
+
+
 ## Um corpo novo para a sonda (`ModoSonda`): o andador na vaga ao lado do módulo. O de antes (a sucata) fica onde caiu.
 func _criar_maquina() -> Pilotagem:
 	var m := Pilotagem.new()
@@ -423,6 +443,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if partida.fase == Partida.Fase.FIM:
 		if event.is_action_pressed("pular") or event.is_action_pressed("ui_accept"):
 			proximo_planeta()
+			get_viewport().set_input_as_handled()
+		elif partida.venceu and event.is_action_pressed("agir"):
+			ficar_no_planeta()
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("medidor"):
