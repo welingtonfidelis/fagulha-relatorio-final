@@ -186,6 +186,7 @@ pede resposta está na §24.
 160. As armas que andam sozinhas batem menos
 161. P3: o dia e a noite
 162. A limpeza do jogo antigo: só a sonda fica
+163. P4: o arquivo da Terra e o fim do planeta
 
 ---
 
@@ -10064,5 +10065,135 @@ Tudo isso conversa com a decisão aberta da base crescendo com a experiência (G
 
 Isso não substitui ele jogar: o que mais pode ter mudado é a sensação da câmera nos primeiros segundos e em volta de
 obstáculos.
+
+**O que a build do PC vai pedir:** a `.so` do Linux não muda, porque o C++ ficou igual.
+
+## 163. P4: o arquivo da Terra e o fim do planeta
+
+**O pedido dele (2026-12-07):** "pode seguir", isto é, a P4 do plano depois da limpeza da §162. Os passos estão no
+`docs/PLANO-SONDA.md` (P4). Os números são primeiros chutes, para ele julgar jogando (§163.10).
+
+### 163.1. O arquivo da Terra
+
+- **Onde fica:** `ArquivoTerra` (`scripts/jogo/arquivo_terra.gd`) grava em `user://arquivo_terra.json`, fora do save
+  da partida. Ele fica de uma partida para a outra e é gravado a cada transmissão.
+- **O que guarda:**
+  - as espécies lidas, com o planeta e a data;
+  - os lugares estudados de cada tipo;
+  - os projetos abertos;
+  - um registro por planeta: nome, bioma, estudos, experiência, mortos, corpos, tempo e se venceu;
+  - quantas sondas a Terra já mandou.
+- **Os bots** usam `user://arquivo_terra_bot.json`, zerado no começo de cada um. O arquivo dele nunca é tocado.
+
+### 163.2. Ler uma carcaça
+
+- **Quando:** com o drone guardado, sem estudo correndo e sem lugar perto, a menos de 10 m de uma carcaça de uma
+  espécie que o arquivo ainda não tem. A tela avisa: "carcaça de uma espécie desconhecida · △ lê".
+- **A leitura:** △ solta o drone, que para 1,6 m acima da carcaça e a lê em 8 s. Não vêm ondas novas, mas a horda que
+  ficou ainda morde. Vale a regra dos 25 m do estudo, e △ de novo cancela.
+- **O fim:** "ESPÉCIE CATALOGADA", com a vida, as balas e o ponto fraco, e 50 de experiência.
+
+### 163.3. As espécies na horda
+
+- **O cartão:** quando uma onda ou um bando da noite traz uma espécie pela primeira vez na partida, um cartão à
+  direita a apresenta.
+  - **Lida:** o nome, a vida em balas ("vida 8 · 4 balas") e o ponto fraco.
+  - **Não lidas:** todas juntas num cartão só ("3 espécies desconhecidas · leia uma carcaça depois da luta").
+- **As balas:** a conta usa a bala da metralhadora (2 de dano). O couraçado e a matriz mostram também de frente e por
+  trás.
+
+### 163.4. Os projetos da Terra
+
+- **Como abrem:** o primeiro estudo de cada tipo de lugar, em qualquer partida, abre um projeto. Ele aparece na hora
+  no menu do conserto e das melhorias, numa parte nova, "PROJETOS DA TERRA", e daí em diante em todas as partidas. Os
+  fechados aparecem apagados, com o tipo de lugar que os abre.
+- **Como se compram:** com a experiência da partida. Os drones de manutenção os instalam, como as outras peças.
+
+| Lugar | Projeto | Custo | O que faz |
+|---|---|---|---|
+| Sonda antiga | Casco das sondas antigas | 200 | +25% de vida no corpo |
+| Ossada | Pontos fracos | 250 | +15% de dano das metralhadoras |
+| Cristal de veio | Bateria de cristal | 200 | +25% de vida no drone |
+| Ninho abandonado | Cheiro de ninho | 150 | os bandos da noite vêm com metade dos insetos |
+| Pedra marcada | Tripé firme | 250 | as mordidas tiram 15% menos do corpo |
+| Poça de resina | Solda de resina | 150 | o conserto e a reposição na metade do tempo |
+
+- **No bot:** corpo 800 → 1.000, drone +25, bala 2,00 → 2,30, mordida 1,00 → 0,85, conserto 1× → 2×. Um projeto
+  fechado não se compra.
+- **O drone reforçado passou a somar** metade da vida de base, para se somar à bateria. Sozinho, dá o mesmo de antes
+  (150). Os dois juntos dão 175; no corpo, a blindagem e o casco juntos dão 1.400.
+
+### 163.5. O último estudo
+
+- **Quando abre:** depois de 8 estudos na partida, a Terra pede o último. É o lugar não lido de nível mais alto, o
+  mais longe da base, com outra cor na bússola e aberto a qualquer hora. Se todos já foram lidos, reabre o de nível
+  mais alto.
+- **Como é:** vale nível 5 no tempo e na horda: 180 s, a primeira onda de 100 insetos e a mistura do nível 5, com a
+  vespa-bomba e uma matriz de vez em quando.
+- **O feixe:** um cilindro de luz que sobe do lugar com o progresso, até 900 m. É a transmissão final.
+- **Se perder:** com o drone chamado de volta ou o estudo perdido, o pedido continua de pé.
+- **Se vencer:** "PLANETA ESTUDADO".
+
+### 163.6. A tela do fim
+
+- **A mesma** para "PLANETA ESTUDADO" e "SINAL PERDIDO".
+- **O resumo:** o planeta e o bioma, o tempo, os estudos, a experiência, os insetos mortos e os corpos perdidos. A
+  conta dos mortos para quando a partida acaba.
+- **O que foi à Terra:** as espécies lidas e os projetos abertos nesta partida.
+- **{pular}: "próximo planeta".** Volta ao menu, que salta sozinho para um planeta de outro bioma e desce. Conferido
+  uma vez à mão: floresta → alagado, e o jogo montou.
+
+### 163.7. O Arquivo da Terra no menu
+
+- **O botão** fica entre Novo jogo e Ajustes.
+- **A tela mostra:**
+  - as sondas mandadas e os planetas;
+  - as dez espécies: as lidas com a vida, as balas, onde e quando; as outras como "Desconhecida";
+  - os lugares estudados por tipo;
+  - os seis projetos: os abertos com o efeito e o custo, os fechados com o lugar que os abre;
+  - a lista dos planetas, com o resultado de cada um.
+- **Voltar** fica numa barra embaixo.
+
+### 163.8. A vespa-bomba ia na base
+
+**O achado:** numa rodada do bot, o último estudo acabou com "O módulo caiu".
+
+- **A causa:** no C++, a vespa-bomba mira o prédio mais perto do mapa todo. Na sonda, o único é o módulo, a 400 m da
+  luta, então as bombas dos estudos de nível 4 e 5 voavam até lá. Umas 27 delas derrubam o módulo (4.000 de vida).
+- **Já era assim antes da P4:** a vespa nunca ameaçou a sonda. Isso fere o GDD §2 ("a base nunca é atacada").
+- **O conserto, sem mexer no C++:** na sonda, o módulo sai do enxame (`Base.tirar_do_enxame`). Ele continua sólido na
+  grade, e os insetos o contornam. Sem prédio para mirar, a bomba vai ao alvo da onda: a sonda e o drone.
+- **O efeito:** os estudos de nível 4 e 5 ficam mais duros que antes, porque agora as bombas caem em cima da luta. No
+  bot, com o corpo de 99.999 de vida, a sonda tomou 2.713 no último estudo.
+
+### 163.9. A conferência
+
+- **`--foto-sonda --arquivo`** (novo), 13 fotos:
+  - começa com o arquivo vazio;
+  - estuda uma sonda antiga e o casco abre;
+  - lê a carcaça de um corredor;
+  - mostra os cartões;
+  - compra os seis projetos;
+  - faz o último estudo com o feixe e mostra a tela da vitória.
+  - Resultado: `SONDA ARQUIVO OK`. Com 40% do último estudo, o enxame chegou ao teto de 1.200 vivos, a 29 fps no Mac.
+- **`--foto-arquivo`** (novo): a tela do arquivo no menu, vazia e cheia.
+- **Sem regressão:** `--foto-sonda`, `--foto-sonda --armas`, `--foto-sonda --noite --bando` e `--foto-orbita`
+  continuam OK. Nenhum erro de script.
+- **As fotos** ficam em `tools/capturas/p4_arquivo/`, fora do git.
+
+Isso não substitui ele jogar.
+
+### 163.10. Para ele julgar jogando
+
+- **Os números:**
+  - 8 estudos até o último;
+  - o último com 180 s e a horda do nível 5;
+  - 8 s e 50 de experiência por carcaça;
+  - os custos e os efeitos dos seis projetos.
+- **Se o último dá para vencer:** o bot só venceu com o corpo de 99.999 de vida. Foram 7 ondas, uns 1.600 insetos no
+  total, e agora com as bombas na sonda. A 29 fps no Mac, é a luta mais pesada do jogo.
+- **O som da transmissão** (`transmissao`) toca a cada estudo e a cada leitura. É o suspeito do "som de telefone"
+  de que ele não gostou.
+- **O feixe e os cartões** estão em cinza.
 
 **O que a build do PC vai pedir:** a `.so` do Linux não muda, porque o C++ ficou igual.

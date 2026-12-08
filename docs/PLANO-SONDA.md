@@ -232,11 +232,65 @@ Os pontos para ele julgar:
   tropa, as máquinas e a missão saíram; o jogo antigo fica na marca `antes-da-limpeza`.
 - O save da sonda ainda não existe (Continuar apagado): fica para depois, com ele.
 
-### P4. O arquivo da Terra e o fim do planeta
+### P4. O arquivo da Terra e o fim do planeta (feita, relatório §163; falta ele jogar)
 
 - A transmissão a cada estudo e o arquivo entre partidas: espécies, lugares, projetos.
 - O estudo final e a transmissão que sobe.
 - A tela do fim da partida e recomeçar em outro planeta.
+
+**Os passos (2026-12-07, relatório §163).** Os números são primeiros chutes, para ele julgar jogando.
+
+1. **O arquivo da Terra** (`ArquivoTerra`, em `user://arquivo_terra.json`, fora do save da partida). Ele fica de uma
+   partida para a outra e é gravado na hora de cada transmissão. Guarda:
+   - as espécies lidas, com o planeta e a data;
+   - os lugares estudados de cada tipo;
+   - os projetos abertos;
+   - os planetas, um registro por partida (nome, bioma, estudos, experiência, mortos, corpos, se venceu);
+   - quantas sondas a Terra já mandou.
+
+   Os bots usam outro arquivo, zerado no começo.
+2. **Ler uma carcaça:** é assim que uma espécie entra no arquivo.
+   - **Quando:** com o drone guardado, sem estudo correndo e sem lugar perto, △ perto de uma carcaça (até 10 m) de
+     uma espécie que o arquivo ainda não tem.
+   - **A leitura:** o drone sai, para em cima da carcaça e a lê em 8 s. Não chamam ondas novas, mas a horda que
+     ficou do estudo pode morder. Vale a mesma regra de longe do estudo (25 m), e △ de novo cancela.
+   - **O fim:** a espécie entra no arquivo ("ESPÉCIE CATALOGADA", com a vida e o ponto fraco) e dá 50 de
+     experiência.
+   - **A dica:** perto de uma carcaça dessas, a tela diz "carcaça de uma espécie desconhecida · △ lê".
+3. **A espécie na horda:** a primeira vez que cada espécie vem numa partida, a tela a apresenta.
+   - **Lida:** o nome, a vida ("4 balas") e o ponto fraco.
+   - **Não lida:** "espécie desconhecida · leia uma carcaça depois da luta".
+4. **Os projetos da Terra:** o primeiro estudo de cada tipo de lugar, em qualquer partida, faz a Terra responder com
+   um projeto.
+   - **Onde aparece:** na hora na lista do conserto e das melhorias, e daí em diante em todas as partidas, comprado
+     com a experiência da partida. Os ainda fechados aparecem apagados, com o tipo de lugar que os abre.
+   - **Os seis:**
+
+     | Lugar | Projeto | Custo | O que faz |
+     |---|---|---|---|
+     | Sonda antiga | Casco das sondas antigas | 200 | +25% de vida no corpo |
+     | Ossada | Pontos fracos | 250 | +15% de dano das metralhadoras |
+     | Cristal de veio | Bateria de cristal | 200 | +25% de vida no drone |
+     | Ninho abandonado | Cheiro de ninho | 150 | os bandos da noite vêm com metade dos insetos |
+     | Pedra marcada | Tripé firme | 250 | as mordidas tiram 15% menos do corpo |
+     | Poça de resina | Solda de resina | 150 | o conserto e a reposição na metade do tempo |
+5. **O último estudo:**
+   - **Quando abre:** depois de 8 estudos na partida, a Terra pede o último. É o lugar não lido de nível mais alto,
+     o mais longe da base, marcado na bússola com outra cor. Ele se lê a qualquer hora.
+   - **Como é:** 180 s, com a horda do nível 5. Enquanto ele corre, um feixe sobe do lugar até o céu: é a
+     transmissão final.
+   - **Se perder:** com o drone chamado de volta ou o estudo perdido, o último estudo continua lá.
+   - **Se vencer:** o planeta está estudado.
+6. **A tela do fim:** a mesma para a vitória ("PLANETA ESTUDADO") e para a derrota ("SINAL PERDIDO").
+   - **O resumo:** o planeta, o tempo, os estudos, a experiência, os mortos e os corpos perdidos.
+   - **O que foi à Terra:** as espécies lidas e os projetos abertos nesta partida.
+   - **Depois:** {pular} vai para o próximo planeta pelo salto e pela descida do menu.
+7. **O arquivo no menu:** o botão "Arquivo da Terra", entre Novo jogo e Ajustes, mostra:
+   - as sondas mandadas e os planetas;
+   - as dez espécies (lidas com vida e ponto fraco; as outras como "desconhecida");
+   - os lugares estudados por tipo;
+   - os projetos, abertos e fechados.
+8. **O bot:** `--foto-sonda --arquivo` confere tudo isso com fotos.
 
 ### P5. A calma
 

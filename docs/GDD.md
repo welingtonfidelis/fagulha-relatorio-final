@@ -10,7 +10,7 @@ O documento de design do jogo **como ele é hoje**. Curto de propósito: diz o q
 Marcas: **(feito)** já está no jogo, em cinza; **(P3)** a **(P6)** é a etapa em que entra; **(aberto)** espera a
 decisão dele.
 
-Atualizado em 2026-12-07 (relatório §162).
+Atualizado em 2026-12-07 (relatório §163).
 
 ## 1. A ideia
 
@@ -69,11 +69,13 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
    **(feito)**.
 5. **Cuidar da sonda.** Fora da luta, o jogador pede à base o conserto, a reposição da munição e as peças novas
    **(feito)**.
+6. **Fechar o planeta.** Depois de 8 estudos, a Terra pede o último. Vencido, o planeta está estudado e vem outro
+   **(feito)**.
 
 ## 5. A sonda
 
 - **O corpo:** o andador de seis patas, com andar em tripé e uma torre que gira 360°. A câmera é a mira.
-- **A vida:** 800 (1.200 com a blindagem). Leva 40% de cada mordida e não sara sozinha.
+- **A vida:** 800 (1.200 com a blindagem, 1.000 com o casco das sondas antigas, 1.400 com os dois). Leva 40% de cada mordida e não sara sozinha.
 - **O andar:** 3,4 m/s, 4,6 m/s com as pernas rápidas, e corrida a 7 m/s com a marcha de corrida.
 - **A pancada:** as patas batem no chão e jogam longe quem encosta.
 - **Quando cai:** a carcaça fica onde caiu, o drone voa sozinho até a base e um corpo novo sai 20 s depois. O corpo
@@ -85,21 +87,26 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
   os insetos do chão alcançam, e quem voa também.
 - **A sonda perto:** o estudo só anda com a sonda a menos de 25 m do meio do lugar. Mais longe, ele para e avisa.
 - **Desistir:** △ de novo chama o drone de volta. O estudo se perde, e a sonda foge.
-- **A vida:** 100 (150 com o drone reforçado). Não se conserta no meio do estudo. Guardado no corpo, fora da luta,
+- **A vida:** 100 (150 com o drone reforçado, 125 com a bateria de cristal, 175 com os dois). Não se conserta no meio do estudo. Guardado no corpo, fora da luta,
   ele sara sozinho.
 - **Quando cai:** a partida acaba.
 
 ## 7. Os lugares de estudo
 
-- **O nível** vem da distância à base: perto é nível 1, longe é nível 4 **(feito)**. O nível 5 espera o mapa maior
-  **(aberto)**.
+- **O nível** vem da distância à base: perto é nível 1, longe é nível 4 **(feito)**. Pela distância, o nível 5 espera
+  o mapa maior **(aberto)**; hoje só o último estudo vale nível 5.
 - **O tempo do estudo:** 60 s no nível 1, 90 s no 2, 120 s no 3 e 150 s no 4 (180 s no 5). Com o escâner rápido,
   um quarto a menos.
 - **A experiência:** o nível × 100.
 - **Lugares só de dia ou só de noite** **(feito)**. Cada lugar é sempre, só de dia (20%) ou só de noite (30%),
   pela semente do planeta. O nível 1 é sempre. Um lugar fechado fica apagado na bússola e não deixa o drone sair;
   um estudo que começou não para se a hora virar. **Estudar um lugar da noite rende 50% a mais.**
-- **O último estudo do planeta:** o mais longo, com a maior horda, enquanto a transmissão final sobe **(P4)**.
+- **O primeiro estudo de cada tipo de lugar** (sonda antiga, ossada, cristal de veio, ninho abandonado, pedra
+  marcada, poça de resina), em qualquer partida, abre um projeto da Terra (§10) **(feito)**.
+- **O último estudo do planeta** **(feito)**. Depois de 8 estudos na partida, a Terra pede o último: o lugar não lido
+  de nível mais alto, o mais longe da base, com outra cor na bússola e aberto a qualquer hora. Ele vale nível 5:
+  180 s e a horda do nível 5. Enquanto ele corre, um feixe de luz sobe do lugar até o céu: é a transmissão final.
+  Perdido, o pedido continua de pé; vencido, o planeta está estudado.
 
 ## 8. A horda
 
@@ -120,8 +127,8 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
 | Couraçado | a frente é blindada e as costas não: o canhão ou os estouros | 3 |
 | Cuspidor | para longe e cospe ácido: mirar nele primeiro | 3 |
 | Ferrão | pica com a cauda, de mais longe que os outros | 3 |
-| Vespa-bomba | voa e estoura | 4 |
-| Matriz | lenta e dura de frente, solta crias | 5 (ainda não aparece) |
+| Vespa-bomba | voa alto e mergulha para estourar em cima da sonda e do drone | 4 |
+| Matriz | lenta e dura de frente, solta crias | 5 (só no último estudo) |
 | Escavador | cava por baixo | fora das ondas da sonda |
 
 - **O enxame** roda em C++ e aguenta 1.200 insetos vivos a 60 fps no PC.
@@ -129,8 +136,13 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
   ou 16 insetos (pelo nível da área) nasce no escuro a 75 m, atrás da câmera, e caça a sonda. Um grito e a notícia
   dizem de que lado. O primeiro vem 35 a 60 s depois de escurecer, os outros a cada 70 a 110 s. Só vem com o drone
   guardado, sem estudo, sem os drones de manutenção e a mais de 120 m da base.
-- **As espécies no arquivo da Terra:** quem foi estudado aparece com nome, vida e ponto fraco; quem não foi aparece
-  como "desconhecido" **(P4)**.
+- **Ler as espécies** **(feito)**. Uma espécie só se conhece lendo uma carcaça dela. Com o drone guardado, sem
+  estudo e sem lugar perto, a tela avisa perto de uma carcaça de espécie nova ("△ lê"). O drone para em cima dela e
+  a lê em 8 s: não vêm ondas novas, mas a horda que ficou ainda morde. A espécie entra no arquivo da Terra e dá 50 de
+  experiência.
+- **A espécie na horda** **(feito)**. Quando uma onda ou um bando traz uma espécie pela primeira vez na partida, um
+  cartão à direita a apresenta: a lida com o nome, a vida em balas ("vida 8 · 4 balas") e o ponto fraco; as não
+  lidas juntas, como "espécies desconhecidas".
 
 ## 9. As armas e a munição
 
@@ -174,6 +186,19 @@ O custo é só experiência. Com tudo, armas e melhorias somam 3.350.
 
 As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
 
+**Os projetos da Terra** **(feito)**. O primeiro estudo de cada tipo de lugar, em qualquer partida, abre um projeto.
+Ele aparece na hora no menu, numa parte "Projetos da Terra", e fica aberto em todas as partidas seguintes, comprado
+com a experiência da partida. Os fechados aparecem apagados, com o tipo de lugar que os abre.
+
+| Lugar | Projeto | Custo | O que faz |
+|---|---|---|---|
+| Sonda antiga | Casco das sondas antigas | 200 | +25% de vida no corpo |
+| Ossada | Pontos fracos | 250 | +15% de dano das metralhadoras |
+| Cristal de veio | Bateria de cristal | 200 | +25% de vida no drone |
+| Ninho abandonado | Cheiro de ninho | 150 | os bandos da noite vêm com metade dos insetos |
+| Pedra marcada | Tripé firme | 250 | as mordidas tiram 15% menos do corpo |
+| Poça de resina | Solda de resina | 150 | o conserto e a reposição na metade do tempo |
+
 ## 11. A base, o conserto e a reposição
 
 - **Um menu só** ("Conserto e melhorias", no botão da vista do drone), em duas colunas: o conserto e as armas à
@@ -193,18 +218,25 @@ As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
 
 ## 12. O progresso
 
-- **Na partida:** a experiência dos estudos compra as armas e as melhorias **(feito)**.
-- **Entre partidas:** cada estudo transmite na hora para o arquivo da Terra. O arquivo guarda as espécies, os lugares
-  e os projetos novos que a experiência pode comprar. Ele fica de uma partida para a outra. O que se perde com o drone
-  é a experiência da partida e o que foi comprado com ela **(P4)**.
-- **O fim do planeta:** depois de estudar o bastante, abre o último estudo. Vencido, vem outro planeta **(P4)**.
+- **Na partida:** a experiência dos estudos e das carcaças lidas compra as armas, as melhorias e os projetos
+  **(feito)**.
+- **Entre partidas** **(feito)**: cada estudo e cada leitura transmitem na hora para o arquivo da Terra
+  (`user://arquivo_terra.json`, fora do save da partida). Ele guarda as espécies lidas, os lugares estudados por
+  tipo, os projetos abertos, um registro por planeta e quantas sondas a Terra já mandou. O que se perde com o drone é
+  a experiência da partida e o que foi comprado com ela.
+- **O fim do planeta** **(feito)**: depois de 8 estudos, o último estudo (§7). Vencido, vem outro planeta.
 
 ## 13. O começo, a derrota e o recomeço
 
-- **O menu:** Continuar, Novo jogo, Ajustes e Sair. Novo jogo sorteia o planeta, salta até ele e desce; a descida é
-  a tela de carga **(feito)**. Continuar fica apagado até o save da sonda existir **(aberto)**.
+- **O menu:** Continuar, Novo jogo, Arquivo da Terra, Ajustes e Sair. Novo jogo sorteia o planeta, salta até ele e
+  desce; a descida é a tela de carga **(feito)**. Continuar fica apagado até o save da sonda existir **(aberto)**.
+- **O Arquivo da Terra** no menu **(feito)**: as sondas mandadas, as dez espécies (lidas com a vida, as balas, onde e
+  quando; as outras "desconhecida"), os lugares estudados por tipo, os seis projetos e os planetas.
 - **O corpo cai:** a partida segue, com um corpo novo em 20 s **(feito)**.
-- **O drone cai:** a tela do fim, e o recomeço num planeta de outro bioma **(feito)**.
+- **O fim da partida** **(feito)**: o drone cai ("SINAL PERDIDO") ou o último estudo é vencido ("PLANETA
+  ESTUDADO"). A tela é a mesma: o planeta, o tempo, os estudos, a experiência, os insetos mortos, os corpos perdidos
+  e o que foi à Terra nesta partida (espécies lidas e projetos abertos). {pular} vai ao próximo planeta, de outro
+  bioma, pelo salto e pela descida do menu.
 
 ## 14. Os controles
 
@@ -230,13 +262,13 @@ As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
 - **Embaixo, à esquerda:** o quadro da sonda, com a vida e uma linha por arma (o calor, a carga, a munição).
 - **Ao lado dele:** a cruz das ordens das setas, cada braço com o seu estado.
 - **No meio, durante o estudo:** a barra do estudo, as ondas e os avisos.
+- **À direita:** os cartões das espécies novas na horda.
 - **A sonda vista de lado** no lugar da lista do menu **(P6)**.
 
 ## 16. O que vem
 
 | Etapa | O que entra |
 |---|---|
-| **P4. O arquivo da Terra e o fim do planeta** | a transmissão a cada estudo; o arquivo entre partidas; o estudo final; a tela do fim; recomeçar em outro planeta |
 | **P5. A calma** | sinais no caminho (rastros, sons longe, um inseto olhando de uma crista); os destroços das sondas que vieram antes |
 | **P6. A cara** | o corpo da sonda refeito (sem a cabine, o chassi 0,9 m mais comprido, as peças no lugar); o drone escaneador pela folha 2D; os drones de manutenção; a tela da sonda de lado; a arte dos lugares |
 
@@ -246,6 +278,8 @@ As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
 - O desenho do drone escaneador (P6, pela folha 2D com três caminhos).
 - A base num lugar sorteado e os prédios dela crescendo com a experiência; os prédios de personalização.
 - O nível 5 e um mapa maior que 2 km.
+- Os números da P4: 8 estudos até o último; o último com 180 s e a horda do nível 5; 8 s e 50 de experiência por
+  carcaça; os custos e os efeitos dos seis projetos.
 - Quantos planetas e quais.
 
 ## 18. As regras de produção
@@ -267,7 +301,9 @@ As melhorias do drone ficam com ele. As do corpo vão para cada corpo novo.
 - **Os bots de conferência:** `--foto-sonda` joga o ciclo sozinho e tira fotos; `--foto-sonda --armas` instala tudo
   e confere cada arma, a munição e a reposição; `--foto-sonda --noite` confere o céu nas horas, os lugares
   do dia e da noite, um bando e a experiência da noite. Para jogar: `--hora=0.8` começa de noite e `--dia-rapido`
-  passa o dia 20 vezes mais rápido.
+  passa o dia 20 vezes mais rápido. `--foto-sonda --arquivo` confere o arquivo da Terra, a leitura de carcaça, os
+  projetos, o último estudo e as telas do fim, num arquivo próprio dos bots (`user://arquivo_terra_bot.json`);
+  `--foto-arquivo` fotografa a tela do arquivo no menu.
 - **O jogo antigo** (o robô, a base que se constrói, a tropa, as máquinas e a missão) saiu na limpeza do relatório
   §162. Ele está inteiro na marca `antes-da-limpeza` do git.
 - **O modo de teste:** o arquivo `user://tudo_liberado` (ou `--tudo-liberado`) dá experiência para comprar tudo na
