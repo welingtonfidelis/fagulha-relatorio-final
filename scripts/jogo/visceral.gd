@@ -40,6 +40,9 @@ const ESCURA := Color(0.17, 0.1, 0.06)
 
 ## Para os testes: quantas vezes cada coisa saiu.
 static var contagem := {}
+## O quanto as partículas claras (a poeira, o respingo da água) acendem: elas não pegam luz, e de noite brilhavam
+## no escuro. O `DiaNoite` põe: 1 de dia, menos à noite.
+static var claro := 1.0
 
 var altura: Callable  # (x, z) -> o chão, quando o raio não acha nada embaixo
 var ultimo_acerto := Vector3.INF  # para as fotos
@@ -187,6 +190,28 @@ static func bateu(pai: Node, ponto: Vector3, dir: Vector3, forca := 1.0) -> void
 	var v := da_cena(pai)
 	if v and ponto.is_finite():
 		v._bateu(ponto, dir, forca)
+
+
+## Se `p` está embaixo da água de um lago, o ponto na superfície acima dele; senão, o próprio `p` (P6): a explosão
+## que pega no fundo do lago sai na água, não no fundo.
+static func na_superficie(p: Vector3) -> Vector3:
+	var m := Mundo.atual
+	if m == null or not p.is_finite() or m.agua_nivel == -INF or p.y >= m.agua_nivel:
+		return p
+	if m.agua(p.x, p.z) == -INF:
+		return p
+	return Vector3(p.x, m.agua_nivel, p.z)
+
+
+## Onde o segmento de `a` a `b` (um passo de uma granada ou de um foguete) entra na água de um lago; INF se não
+## entra (P6): a espoleta pega na água, e o estouro sai nela, não no fundo.
+static func cruza_agua(a: Vector3, b: Vector3) -> Vector3:
+	var m := Mundo.atual
+	if m == null or m.agua_nivel == -INF or not (a.y >= m.agua_nivel and b.y < m.agua_nivel):
+		return Vector3.INF
+	var c := a.lerp(b, (a.y - m.agua_nivel) / maxf(1e-4, a.y - b.y))
+	c.y = m.agua_nivel
+	return c if m.agua(c.x, c.z) > -INF else Vector3.INF
 
 
 ## Uma explosão perto do chão deixa a terra queimada.
@@ -368,6 +393,10 @@ func _morte(p: Vector3, esp: int) -> void:
 
 func _bateu(ponto: Vector3, dir: Vector3, f := 1.0) -> void:
 	dir = dir.normalized() if dir.length() > 0.01 else Vector3.DOWN
+	var agua := _superficie_no_caminho(ponto, dir)
+	if agua.is_finite():
+		_agua(agua, dir, f)
+		return
 	var hit := get_world_3d().direct_space_state.intersect_ray(
 			PhysicsRayQueryParameters3D.create(ponto - dir * 0.6, ponto + dir * 0.6, 1 | 2 | 4))
 	var pos := ponto
@@ -391,7 +420,7 @@ func _bateu(ponto: Vector3, dir: Vector3, f := 1.0) -> void:
 			EfeitosTiro._leva(self, pos + n * 0.15, "light_02", Color(1.0, 0.86, 0.62), true, 1, 0.06, 1.0 * f, Vector2.ZERO,
 					Vector3.ZERO, 0.0, 1.4)
 			# (a poeira é mais clara que o chão: pega sol e se destaca dele; o jato é mais escuro, a terra de baixo)
-			var clara := terra.lightened(0.3)
+			var clara := terra.lightened(0.3) * claro
 			EfeitosTiro._leva(self, pos, "dirt_02", Color(terra.r, terra.g, terra.b, 1.0).darkened(0.15), false, 6, 0.85, 1.7 * f,
 					Vector2(6.0, 12.0) * sqrt(f), Vector3(0, -10.0, 0), 12.0, 2.0, sobe)
 			EfeitosTiro._leva(self, pos + n * 0.2, "smoke_02", Color(clara.r, clara.g, clara.b, 0.75), false, 3, 1.2, 1.4 * f,
@@ -414,6 +443,53 @@ func _bateu(ponto: Vector3, dir: Vector3, f := 1.0) -> void:
 		_marca(pos, n, Color(0.16, 0.15, 0.14), randf_range(0.45, 0.6) * f, 2 + randi() % 2)
 
 
+## Onde a bala que terminou em `ponto` (no fundo de um lago) cruzou a água; INF se ela não passou por água.
+func _superficie_no_caminho(ponto: Vector3, dir: Vector3) -> Vector3:
+	var m := Mundo.atual
+	if m == null or m.agua_nivel == -INF or ponto.y >= m.agua_nivel - 0.02:
+		return Vector3.INF
+	var s := Vector3(ponto.x, m.agua_nivel, ponto.z)
+	if dir.y < -0.02:
+		s = ponto - dir * ((m.agua_nivel - ponto.y) / -dir.y)
+		s.y = m.agua_nivel
+	if m.agua(s.x, s.z) == -INF:
+		return Vector3.INF
+	return s
+
+
+## A bala na água (P6, pedido dele): a coluna branca do respingo, as gotas, a névoa baixa e o anel que abre na
+## superfície. Nada fica: sem buraco e sem torrões.
+func _agua(s: Vector3, dir: Vector3, f: float) -> void:
+	_contar("agua")
+	if not _pode_esguicho(s):
+		return
+	var branca := Color(0.86, 0.93, 0.97) * claro
+	var sobe := (Vector3.UP + (-dir).slide(Vector3.UP) * 0.35).normalized()
+	EfeitosTiro._leva(self, s, "dirt_02", Color(branca.r, branca.g, branca.b, 0.8), false, 6, 0.75, 1.2 * f,
+			Vector2(5.0, 10.0) * sqrt(f), Vector3(0, -12.0, 0), 8.0, 1.7, sobe)
+	EfeitosTiro._leva(self, s, "visceral/gota", Color(branca.r, branca.g, branca.b, 1.0), false, 14, 0.7, 0.08 * f,
+			Vector2(3.0, 8.0), Vector3(0, -14, 0), 30.0, 1.0, sobe)
+	EfeitosTiro._leva(self, s + Vector3(0, 0.3, 0), "smoke_07", Color(branca.r, branca.g, branca.b, 0.35), false, 2, 1.3,
+			1.4 * f, Vector2(0.3, 1.2), Vector3(0, -0.3, 0), 50.0, 2.0, Vector3.UP)
+	EfeitosTiro.anel_agua(self, s, 1.6 * f, 0.9, claro)
+
+
+## A explosão na água: a coluna alta, a chuva de gotas, a névoa que fica e dois anéis que correm pela superfície.
+func _agua_grande(s: Vector3, raio: float) -> void:
+	_contar("agua_grande")
+	if not _perto(s):
+		return
+	var branca := Color(0.86, 0.93, 0.97) * claro
+	EfeitosTiro._leva(self, s, "dirt_02", Color(branca.r, branca.g, branca.b, 0.85), false, 14, 1.6, clampf(raio * 0.6, 1.0, 3.5),
+			Vector2(8.0, 16.0), Vector3(0, -12.0, 0), 15.0, 1.8, Vector3.UP)
+	EfeitosTiro._leva(self, s, "visceral/gota", Color(branca.r, branca.g, branca.b, 1.0), false, 30, 1.4, 0.14,
+			Vector2(5.0, 12.0), Vector3(0, -14, 0), 35.0, 1.0, Vector3.UP)
+	EfeitosTiro._leva(self, s + Vector3(0, 0.6, 0), "smoke_10", Color(branca.r, branca.g, branca.b, 0.45), false, 4, 3.0,
+			clampf(raio * 1.4, 1.6, 7.0), Vector2(0.4, 1.6), Vector3(0, -0.2, 0), 80.0, 2.2, Vector3.UP)
+	EfeitosTiro.anel_agua(self, s, raio * 2.5, 1.4, claro)
+	EfeitosTiro.anel_agua(self, s, raio * 4.0, 2.4, claro * 0.7)
+
+
 ## Os torrões (ou as lascas de pedra) que um tiro arranca: voam em leque para o lado de `sobe` e ficam no chão como
 ## os cacos de casca.
 func _torroes(p: Vector3, sobe: Vector3, cor: Color, quantos: int, f: float) -> void:
@@ -428,6 +504,12 @@ func _torroes(p: Vector3, sobe: Vector3, cor: Color, quantos: int, f: float) -> 
 
 
 func _cratera(ponto: Vector3, raio: float) -> void:
+	var sup := na_superficie(Vector3(ponto.x, minf(ponto.y, _chao(ponto.x, ponto.z)), ponto.z))
+	var m := Mundo.atual
+	# (a altura no Vector3 tem menos casas que o nível: comparar com folga)
+	if m != null and m.agua_nivel > -INF and absf(sup.y - m.agua_nivel) < 0.01 and ponto.y - m.agua_nivel < raio * 0.8:
+		_agua_grande(sup, raio)
+		return
 	var h := _chao(ponto.x, ponto.z)
 	if ponto.y - h > raio * 0.8:
 		return  # estourou no ar

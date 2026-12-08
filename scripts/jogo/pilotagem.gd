@@ -413,6 +413,9 @@ func _voar(delta: float) -> void:
 		var hit := espaco.intersect_ray(q)
 		if not hit.is_empty() and (not bate.is_finite() or antes.distance_to(hit["position"]) < antes.distance_to(bate)):
 			bate = hit["position"]
+		var agua := Visceral.cruza_agua(antes, p)  # (a espoleta pega na água, P6)
+		if agua.is_finite() and (not bate.is_finite() or antes.distance_to(agua) < antes.distance_to(bate)):
+			bate = agua
 		if bate.is_finite() or k >= 1.0:
 			_voando.erase(f)
 			no.queue_free()

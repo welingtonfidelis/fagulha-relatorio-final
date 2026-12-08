@@ -46,7 +46,8 @@ extends Node
 ## quadro para o outro, desenhado entre os passos (o de agora) e nos passos (o de antes).
 
 ## Com `--impacto` (P6), onde os tiros batem: a metralhadora no chão aberto, numa pedra de um lugar e nos insetos de
-## uma horda, e o canhão no chão; cada um com a foto da câmera do jogo no meio do fogo e uma de perto.
+## uma horda, e o canhão no chão; num planeta com água (`--bioma=alagado`), a metralhadora e o canhão num lago; cada
+## um com a foto da câmera do jogo no meio do fogo e uma de perto.
 
 const SAVE_TESTE := "user://teste_sonda.save"
 ## O bot do save: o retrato de antes de montar o jogo de novo (a volta compara com ele).
@@ -1710,6 +1711,8 @@ func _impacto() -> void:
 	await _vista_ja("impacto_canhao_perto", alvo2 - fr * 9.0 + an.global_basis.x * 5.0 + Vector3(0, 3.5, 0), alvo2)
 	await _segundos(1.5)
 	await _vista_ja("impacto_canhao_depois", alvo2 - fr * 7.0 + an.global_basis.x * 3.0 + Vector3(0, 3.0, 0), alvo2)
+	# 2b. na água (pedido dele): um lago a 18 a 45 m da sonda, se o planeta tiver
+	await _impacto_agua()
 	# 3. numa pedra do chão (a flora sólida, camada 2): a primeira que um raio acha em volta da sonda, de 12 a 45 m
 	var na_pedra := Vector3.INF
 	var de_onde := fr
@@ -1762,6 +1765,63 @@ func _impacto() -> void:
 		Visceral.da_cena(self).numeros() if Visceral.da_cena(self) else {}])
 	print("SONDA IMPACTO OK")
 	j.fechar(0)
+
+
+## A metralhadora e o canhão num lago perto (P6): o respingo, e não a terra no fundo.
+func _impacto_agua() -> void:
+	var m := TerrenoTeste.mundo()
+	if m.agua_nivel == -INF or m.lagos_de_gelo:
+		print("SONDA IMPACTO: este planeta não tem água aberta")
+		return
+	var an := so.corpo.andador
+	var c := so.corpo
+	var sa: SondaArmas = so.armas
+	# um lago: procura em volta da sonda; sem nenhum perto, vai para a beira do mais perto que achar
+	var agua := Vector3.INF
+	for raio in [25.0, 35.0, 45.0, 80.0, 140.0, 220.0, 320.0]:
+		for k in 36:
+			var ang := k * TAU / 36.0
+			var p: Vector3 = an.global_position + Vector3(sin(ang), 0, cos(ang)) * float(raio)
+			if m.agua(p.x, p.z) > -INF and m.agua_nivel - m.altura(p.x, p.z) > 0.6:
+				agua = Vector3(p.x, m.agua_nivel, p.z)
+				break
+		if agua.is_finite():
+			break
+	if not agua.is_finite():
+		print("SONDA IMPACTO: nenhum lago achado")
+		return
+	var de_onde := Vector3(agua.x - an.global_position.x, 0, agua.z - an.global_position.z).normalized()
+	if an.global_position.distance_to(agua) > 50.0:
+		# a sonda a 28 m do lago, num ponto seco do caminho
+		var p := agua - de_onde * 28.0
+		for k in 20:
+			if m.agua(p.x, p.z) == -INF:
+				break
+			p -= de_onde * 4.0
+		_por_sonda(p, agua)
+		await _segundos(1.0)
+	var antes := int(Visceral.contagem.get("agua", 0))
+	await _impacto_fogo("agua", agua, de_onde)
+	print("SONDA IMPACTO: na água, %d balas respingaram (a %d m)" % [int(Visceral.contagem.get("agua", 0)) - antes,
+		roundi(an.global_position.distance_to(agua))])
+	var alvo := agua + de_onde * 6.0
+	if m.agua(alvo.x, alvo.z) == -INF:
+		alvo = agua
+	_olhar_para(alvo)
+	c.auto_mira = Vector3(alvo.x, m.altura(alvo.x, alvo.z), alvo.z)  # (a mira pega o fundo, como a do jogador)
+	await _segundos(1.2)
+	var obuses0 := sa.obuses
+	var grandes := int(Visceral.contagem.get("agua_grande", 0))
+	sa.auto_canhao = true
+	var t1 := Time.get_ticks_msec()
+	while sa.obuses == obuses0 and Time.get_ticks_msec() - t1 < 3000:
+		await get_tree().physics_frame
+	sa.auto_canhao = false
+	await _segundos(an.global_position.distance_to(alvo) / Num.CERCO_CANHAO_VEL + 0.5)  # (a coluna sobe)
+	await _foto_ja("impacto_agua_canhao_jogo")
+	await _vista_ja("impacto_agua_canhao_perto", alvo - de_onde * 14.0 + Vector3(0, 4.0, 0), alvo + Vector3(0, 3.0, 0))
+	print("SONDA IMPACTO: o canhão na água: %d coluna(s) d'água" % (int(Visceral.contagem.get("agua_grande", 0)) - grandes))
+	await _segundos(1.5)
 
 
 ## A metralhadora em `alvo` por 1,2 s, com as fotos no meio do fogo e logo depois.

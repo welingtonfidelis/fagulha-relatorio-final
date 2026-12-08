@@ -193,6 +193,7 @@ pede resposta está na §24.
 167. O retorno da jogada de 2026-12-08: a água, a horda que girava e o ✕ que fechou o jogo
 168. O impacto dos tiros vai para a P6; a câmera atrás do drone e o destaque do menu
 169. P6, o primeiro passo: o impacto dos tiros
+170. Os tiros na água
 
 ---
 
@@ -10592,4 +10593,43 @@ drones de apoio.
 - **O que não mudou:**
   - o som do impacto no chão (não há um; fica com a sessão dos sons);
   - cavar o relevo de verdade (§7 do plano: caro e fora da grade do enxame).
+
+## 170. Os tiros na água
+
+2026-12-08. O pedido dele: "não esquece do efeito de tiros na água".
+
+### 170.1. O que acontecia
+
+A água dos lagos é só um plano desenhado, sem colisão. A bala atravessava a água e o efeito saía no fundo do lago:
+terra, torrões e buraco embaixo d'água. A granada do canhão, o morteiro e o foguete também passavam pela água e
+estouravam no fundo ou na margem.
+
+### 170.2. O que mudou
+
+- **A bala na água:** o efeito sai onde a bala cruzou a superfície, e não no fundo.
+  - a coluna branca do respingo e as gotas;
+  - uma névoa baixa;
+  - o anel que abre na água;
+  - nada fica: sem buraco e sem torrões.
+- **Granada, morteiro e foguete:** a espoleta pega na água (`Visceral.cruza_agua`, no voo da `Pilotagem`), e o
+  estouro sai na superfície.
+- **A explosão na água:**
+  - o fogo sobe para a superfície (`Visceral.na_superficie`, em `EfeitosTiro.explosao`);
+  - no lugar da cratera, uma coluna d'água alta;
+  - uma chuva de gotas e a névoa que fica;
+  - dois anéis que correm pela água.
+- **A poeira clara e o respingo não acendem mais no escuro.** As partículas não pegam luz e brilhavam à noite. Agora o
+  `DiaNoite` baixa o brilho delas (`Visceral.claro`: 1 de dia, 0,3 de noite).
+- **O lago de gelo conta como chão.** Lá, a bala faz o buraco de sempre.
+
+### 170.3. No bot
+
+- **Mundo:** alagado, semente 23 (`--foto-sonda --impacto --bioma=alagado`). O bot procura um lago com mais de 60 cm
+  de fundo perto da sonda.
+- **Resultado:**
+  - 20 balas respingaram na água, a 48 m;
+  - a granada do canhão estourou na superfície e fez a coluna d'água;
+  - o fps não mudou (76 parado, 75 com a rajada).
+- **Um erro achado no caminho:** a altura no `Vector3` tem menos casas decimais que o nível da água. A comparação exata
+  dava falso, e a explosão na água fazia a cratera de chão. Agora a comparação tem folga.
 

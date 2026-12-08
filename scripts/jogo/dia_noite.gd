@@ -173,6 +173,7 @@ func aplicar() -> void:
 	var dia := smoothstep(-0.12, 0.1, e)  # 1 de dia, 0 de noite
 	var tarde := 1.0 - smoothstep(0.0, 0.3, absf(e))  # 1 com o sol no horizonte: o crepúsculo
 	luz = dia
+	Visceral.claro = lerpf(0.3, 1.0, dia)  # a poeira e o respingo não acendem no escuro (P6)
 	# o sol ou a lua
 	var fonte := _lua_dir
 	var energia := LUA_ENERGIA * smoothstep(0.0, 0.12, -e)

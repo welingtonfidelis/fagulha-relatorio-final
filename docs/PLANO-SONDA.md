@@ -363,6 +363,8 @@ existe; a cara fica para a P6.
     pela grade dele. A marca no chão (decal) dá a mesma impressão sem esse custo.
   - **A decisão dele (2026-12-08):** fica na P6. Como mexe no jogar (saber que acertou e onde), é o primeiro passo
     da P6, antes do que é só cara.
+  - **Na água** (ele, 2026-12-08; feito no relatório §170): o respingo, o anel e a coluna d'água das explosões, na
+    superfície e não no fundo do lago.
 - O corpo da sonda: a cabine sai; o chassi fica 0,9 m mais comprido, com o drone num berço atrás da torre e o
   morteiro em ferradura em volta dele; a aranha na traseira e os encaixes dos drones de apoio nas laterais de trás
   (pedido dele, rascunho de lugar na §153). As pontas das patas já foram feitas (§149.1).

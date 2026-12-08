@@ -202,10 +202,12 @@ static func impacto(pai: Node, onde: Vector3, tam := 1.0) -> void:
 	_leva(pai, onde, "smoke_07", Color(0.55, 0.55, 0.57, 0.5), false, 3, 0.9, 0.7 * tam, Vector2(0.4, 1.0), Vector3(0, 0.8, 0), 40.0, 2.2)
 
 
-## Explosão: bola de fogo que abre e apaga, faíscas, um anel de calor e fumaça escura que sobe.
+## Explosão: bola de fogo que abre e apaga, faíscas, um anel de calor e fumaça escura que sobe. No fundo de um
+## lago, ela sai na superfície (P6).
 static func explosao(pai: Node, onde: Vector3, raio: float) -> void:
 	if pai == null or not pai.is_inside_tree() or not onde.is_finite():
 		return
+	onde = Visceral.na_superficie(onde)
 	_contar("explosao")
 	_leva(pai, onde, "scorch_02", Color(1.0, 0.95, 0.8), false, 1, 0.16, raio * 1.6, Vector2.ZERO, Vector3.ZERO, 0.0, 2.2)
 	_leva(pai, onde + Vector3(0, 0.3, 0), "fire_01", Color(1.0, 0.5, 0.12), false, 9, 0.6, raio * 1.05, Vector2(0.8, raio * 1.5), Vector3(0, 1.5, 0), 180.0, 1.9)
@@ -314,6 +316,31 @@ static func onda_poeira(pai: Node, onde: Vector3, raio: float) -> void:
 			tw.tween_property(m, "albedo_color:a", 0.0, 5.0).set_delay(1.5)
 		tw.set_parallel(false)
 		tw.tween_callback(chao.queue_free)
+
+
+## O anel que abre na superfície da água (P6): um círculo deitado que cresce até `raio` em `tempo` s e apaga.
+static func anel_agua(pai: Node, onde: Vector3, raio: float, tempo: float, claro := 1.0) -> void:
+	if pai == null or not pai.is_inside_tree() or not onde.is_finite():
+		return
+	_contar("anel_agua")
+	var chao := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	q.orientation = PlaneMesh.FACE_Y
+	chao.mesh = q
+	var m := mat("circle_02", Color(0.85 * claro, 0.93 * claro, 1.0 * claro, 0.5), false, false).duplicate() as StandardMaterial3D
+	chao.material_override = m
+	chao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chao.top_level = true
+	chao.position = onde + Vector3(0, 0.04, 0)
+	chao.scale = Vector3.ONE * raio * 0.15
+	pai.add_child(chao)
+	var tw := chao.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(chao, "scale", Vector3.ONE * raio * 2.0, tempo).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(m, "albedo_color:a", 0.0, tempo).set_ease(Tween.EASE_IN)
+	tw.set_parallel(false)
+	tw.tween_callback(chao.queue_free)
 
 
 ## Fumaça contínua atrás de um míssil (filha dele; as partículas ficam para trás no mundo).
