@@ -2,11 +2,13 @@ class_name Inicio
 extends Node3D
 ## A primeira cena (doc §30): a nave na órbita do planeta e o menu ao lado. Novo jogo sorteia o planeta, salta até ele
 ## e desce: a descida (`Descida`) é a tela de carga, e o jogo da sonda (`ModoSonda`) carrega por trás dela.
-## Continuar fica apagado até o save da sonda existir (relatório §162).
+## Continuar fica apagado até o save da sonda existir (relatório §162). O Arquivo da Terra (P4) mostra o que as sondas
+## mandaram até aqui (`TelaArquivo`).
 ##
 ##   godot --path .                               abre aqui
 ##   godot --path . -- --foto-orbita              fotos do menu, da descida e do pouso (tools/capturas/inicio_*)
 ##   godot --path . -- --foto-ajustes             fotos da tela dos ajustes, uma por aba (tools/capturas/ajustes_*)
+##   godot --path . -- --foto-arquivo             fotos do arquivo da Terra, vazio e cheio (tools/capturas/arquivo_*)
 ## `--sonda`, `--foto-sonda` e `--bioma=` vão direto para o jogo, sem passar pela órbita.
 
 const JOGO := "res://scenes/jogo.tscn"
@@ -32,6 +34,7 @@ var planeta: Node3D
 var tela: CanvasLayer
 var descida: Descida
 var ajustes: MenuAjustes  # a tela dos ajustes, aberta no lugar do menu (doc §91)
+var arquivo: TelaArquivo  # o arquivo da Terra, aberto no lugar do menu (P4)
 var _chao: MeshInstance3D
 var _nuvens: MeshInstance3D
 var _ar: MeshInstance3D
@@ -68,8 +71,9 @@ func _ready() -> void:
 	Botoes.comecar()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
-	if "--foto-orbita" in _args or "--foto-ajustes" in _args:
+	if "--foto-orbita" in _args or "--foto-ajustes" in _args or "--foto-arquivo" in _args:
 		Salvo.arquivo = "user://teste_inicio.save"
+		ArquivoTerra.usar_bot()  # (o arquivo da Terra dos bots, zerado)
 	Preferencias.iniciar()  # os ajustes do jogador (doc §91)
 	salvo = Salvo.ler()
 	mundo = Mundo.de_retrato(salvo["mundo"]) if not salvo.is_empty() else Mundo.sortear()
@@ -85,6 +89,8 @@ func _ready() -> void:
 		_fotografar()
 	elif "--foto-ajustes" in _args:
 		_fotografar_ajustes()
+	elif "--foto-arquivo" in _args:
+		_fotografar_arquivo()
 
 
 func _process(delta: float) -> void:
@@ -267,13 +273,16 @@ func _montar_menu() -> void:
 	var novo := Estilo.botao("Novo jogo")
 	novo.pressed.connect(_novo)
 	_lista.add_child(novo)
-	var ajustes := Estilo.botao("Ajustes")
-	ajustes.pressed.connect(_ajustes)
-	_lista.add_child(ajustes)
+	var arquivo_b := Estilo.botao("Arquivo da Terra")
+	arquivo_b.pressed.connect(_arquivo)
+	_lista.add_child(arquivo_b)
+	var ajustes_b := Estilo.botao("Ajustes")
+	ajustes_b.pressed.connect(_ajustes)
+	_lista.add_child(ajustes_b)
 	var sair := Estilo.botao("Sair")
 	sair.pressed.connect(func() -> void: get_tree().quit())
 	_lista.add_child(sair)
-	_botoes = [continuar, novo, ajustes, sair]
+	_botoes = [continuar, novo, arquivo_b, ajustes_b, sair]
 	# o jogo novo com save, no lugar da lista: o aviso de que o save se perde (sem save, Novo jogo já salta)
 	_confirma = VBoxContainer.new()
 	_confirma.visible = false
@@ -369,6 +378,19 @@ func _ajustes() -> void:
 		sol.shadow_enabled = Preferencias.valor("sombras") != "desligadas"
 		_menu.visible = true
 		Estilo.encadear(_botoes)
+		_botoes[3].grab_focus.call_deferred())
+
+
+## O arquivo da Terra (P4) no lugar do menu; fechando, volta a ele, no botão do arquivo.
+func _arquivo() -> void:
+	if descida or arquivo or ajustes:
+		return
+	_menu.visible = false
+	arquivo = TelaArquivo.abrir(self)
+	arquivo.fechou.connect(func() -> void:
+		arquivo = null
+		_menu.visible = true
+		Estilo.encadear(_botoes)
 		_botoes[2].grab_focus.call_deferred())
 
 
@@ -453,6 +475,39 @@ func _fotografar_ajustes() -> void:
 		await _esperar(6)
 		await foto("ajustes_%d_%s%s" % [k + 1, Preferencias.ABAS[k].to_lower().replace("á", "a").replace("í", "i"), sufixo])
 	get_tree().quit()
+
+
+## O arquivo da Terra (P4): o menu com o botão, o arquivo vazio e o arquivo com três partidas (`--foto-arquivo`).
+func _fotografar_arquivo() -> void:
+	await _esperar(40)
+	await foto("arquivo_0_menu")
+	_arquivo()
+	await _esperar(6)
+	await foto("arquivo_1_vazio")
+	arquivo.fechar()
+	await _esperar(2)
+	_arquivo_de_exemplo()
+	_arquivo()
+	await _esperar(6)
+	await foto("arquivo_2_cheio")
+	print("ARQUIVO FOTO OK")
+	get_tree().quit()
+
+
+## Um arquivo de três partidas, no dos bots, para a foto.
+func _arquivo_de_exemplo() -> void:
+	var d := ArquivoTerra.dados
+	d["sondas"] = 3
+	for e: int in [EnxameNo.CORREDOR, EnxameNo.SALTADOR, EnxameNo.RASTEJADOR, EnxameNo.COURACADO, EnxameNo.MATRIZ]:
+		d["especies"][EnxameNo.NOMES[e]] = {"planeta": "Poeira" if e < 4 else "Vidro", "data": "2026-12-07"}
+	d["lugares"] = {"sonda": 4, "ossada": 2, "cristal": 3, "pedra": 1}
+	d["projetos"] = ["casco", "pontos_fracos", "bateria", "tripe"]
+	d["planetas"] = [
+		{"nome": "Poeira", "bioma": "deserto", "estudos": 3, "xp": 450, "venceu": false, "acabou": true},
+		{"nome": "Vidro", "bioma": "gelo", "estudos": 9, "xp": 2600, "venceu": true, "acabou": true},
+		{"nome": "Musgo", "bioma": "floresta", "estudos": 2, "xp": 300, "venceu": false, "acabou": false},
+	]
+	ArquivoTerra.gravar()
 
 
 func foto(nome: String) -> void:
