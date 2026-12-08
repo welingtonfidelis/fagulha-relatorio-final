@@ -34,7 +34,10 @@ extends Node
 ##     drone guardado, lê a carcaça (`LER` s) e a espécie entra no arquivo; a primeira vez que cada espécie vem na
 ##     horda, a tela a apresenta (lida ou desconhecida). Depois de `FINAL_DEPOIS` estudos, a Terra pede o último: o
 ##     lugar não lido mais alto e mais longe, lido a qualquer hora, com a horda do nível 5 e o feixe da transmissão
-##     final subindo. Vencido, o planeta está estudado e a partida acaba.
+##     final subindo. Vencido, o planeta está estudado e a partida acaba;
+##   - a calma (P5, relatório §165): os destroços das sondas que vieram antes (`Destrocos`), com a caixa-preta que o
+##     drone lê como uma carcaça (`LER` vira `Destrocos.LER`); os rastros dos ninhos aos lugares (`Rastros`); os sons
+##     de longe que apontam para onde há o que estudar (`SonsLonge`); e o vigia na crista (`Vigia`).
 
 ## O modo de teste (relatório §156): a chave do "tudo liberado" (`Jogo.TUDO_LIBERADO`) na sonda. A experiência nunca
 ## fica abaixo de `TESTE_XP`, que paga todas as melhorias e armas juntas (3.350).
@@ -196,6 +199,10 @@ var _carcaca_t := 0.0
 var _feixe: MeshInstance3D  # a transmissão final, subindo do lugar
 var _feixe_mat: StandardMaterial3D
 var _feixe_em := Vector3.ZERO  # o lugar de onde ele sobe
+## A calma (P5).
+var destrocos: Destrocos
+var caixas_lidas := 0
+var _caixa := {}  # o destroço de caixa-preta não lida perto da sonda (a dica e o △), revisto com a carcaça
 
 
 func comecar(j: Jogo) -> void:
@@ -225,6 +232,10 @@ func comecar(j: Jogo) -> void:
 	bando.name = "BandoNoite"
 	add_child(bando)
 	bando.comecar(self)
+	destrocos = Destrocos.new()
+	destrocos.name = "Destrocos"
+	add_child(destrocos)
+	destrocos.comecar(self)
 	var m := TerrenoTeste.mundo()
 	print("SONDA: %s (%s), %d lugares de estudo" % [m.nome, m.bioma, jogo.planeta.lugares.size()])
 
@@ -537,6 +548,7 @@ func _physics_process(delta: float) -> void:
 	if _carcaca_t <= 0.0:
 		_carcaca_t = 0.25
 		_carcaca = carcaca_desconhecida()
+		_caixa = destrocos.perto() if destrocos else {}
 	if menu and _pode_menu() != "":
 		fechar_menu()
 
@@ -889,7 +901,7 @@ func _comecar_leitura(c: Dictionary) -> void:
 
 func _ler(delta: float) -> void:
 	var c: Vector3 = leitura["pos"]
-	var alvo := c + Vector3(0, LER_ALTO, 0)
+	var alvo := c + Vector3(0, float(leitura.get("alto", LER_ALTO)), 0)
 	var em_cima := drone.global_position.distance_to(alvo) < 0.7
 	if em_cima:
 		drone.global_position = drone.global_position.lerp(alvo + Vector3(0, sin(_t * 1.3) * 0.12, 0), 1.0 - exp(-4.0 * delta))
@@ -901,11 +913,14 @@ func _ler(delta: float) -> void:
 	if not em_cima or leitura_longe:
 		return
 	lidas += delta
-	if lidas >= LER:
+	if lidas >= float(leitura.get("t", LER)):
 		_leu()
 
 
 func _leu() -> void:
+	if leitura.has("destroco"):
+		_leu_caixa(int(leitura["destroco"]))
+		return
 	var esp := int(leitura["esp"])
 	leitura = {}
 	estado = Drone.VOLTANDO
@@ -924,11 +939,52 @@ func _leu() -> void:
 
 ## △ de novo na leitura: o drone volta e ela para.
 func _cancelar_leitura() -> void:
+	var o_que := "da caixa-preta" if leitura.has("destroco") else "da carcaça"
 	leitura = {}
 	estado = Drone.VOLTANDO
 	drone.raio_ligado = false
-	jogo.hud_jogo.noticia("o drone voltou", "a leitura da carcaça parou")
+	jogo.hud_jogo.noticia("o drone voltou", "a leitura %s parou" % o_que)
 	print("SONDA: leitura cancelada")
+
+
+## △ perto de um destroço (P5): o drone sai e lê a caixa-preta em `Destrocos.LER` s, parado em cima dele. Não chama
+## ondas; longe dele (`SEGURAR`), a leitura para.
+func _comecar_caixa(d: Dictionary) -> void:
+	leitura = {"pos": d["topo"], "destroco": int(d["k"]), "t": Destrocos.LER, "alto": Destrocos.LER_ALTO}
+	lidas = 0.0
+	leitura_longe = false
+	estado = Drone.LENDO
+	drone.presa_ativa = true
+	Som.toque3d(drone, "escaner", drone.global_position, -6.0, 10.0, 60.0)
+	jogo.hud_jogo.noticia("o drone saiu: lê a caixa-preta", "%d s parado em cima do destroço" % int(Destrocos.LER))
+	print("SONDA: leitura da caixa-preta do destroço %d a %d m" % [int(d["k"]), roundi(_dist(d["pos"]))])
+
+
+## A caixa-preta lida: o diário da sonda que caiu, o que sobrou nela (repõe na hora, sem os drones da base) e o lugar
+## para onde ela ia (na bússola).
+func _leu_caixa(k: int) -> void:
+	leitura = {}
+	estado = Drone.VOLTANDO
+	drone.raio_ligado = false
+	caixas_lidas += 1
+	var d: Dictionary = destrocos.lista[k]
+	var linha := destrocos.ler(k)
+	var sobrou := "nada que faltasse"
+	if corpo and not corpo.destruido and armas.falta_repor():
+		sobrou = armas.resumo_repor()
+		armas.repor()
+		Som.toque3d(corpo.andador, "municao_repor", corpo.andador.global_position, -4.0, 10.0, 60.0)
+	var l := destrocos.revelar(k)
+	var ia := "ela não ia a lugar nenhum que falte"
+	if not l.is_empty():
+		var lp: Vector3 = l["pos"]
+		ia = "ela ia a %s, a %d m daqui: na bússola" % [l["nome"], roundi(_dist(lp))]
+	Som.toque3d(drone, "escaneado", drone.global_position, -4.0, 12.0, 90.0)
+	jogo.hud.avisar("CAIXA-PRETA LIDA", "a sonda %d caiu aqui" % int(d["sonda"]))
+	jogo.hud_jogo.cartao("CAIXA-PRETA · SONDA %d" % int(d["sonda"]), "O DIÁRIO DELA", ["“%s”" % linha, "o que sobrou nela: %s" % sobrou, ia],
+		HudJogo.FERRUGEM, Destrocos.CARTAO)
+	print("SONDA: caixa-preta do destroço %d lida (sonda %d): \"%s\"; sobrou: %s; %s" % [k, int(d["sonda"]), linha, sobrou,
+		("revelou %s (id %d) a %d m da sonda" % [l["nome"], int(l["id"]), roundi(_dist(l["pos"]))]) if not l.is_empty() else "nenhum lugar"])
 
 
 ## Depois de `FINAL_DEPOIS` estudos, a Terra pede o último: o lugar não lido de nível mais alto, o mais longe da base.
@@ -1389,6 +1445,10 @@ func entrada(event: InputEvent) -> bool:
 				else:
 					_comecar_estudo(l)
 				return true
+			var dc := destrocos.perto() if destrocos else {}
+			if not dc.is_empty():
+				_comecar_caixa(dc)
+				return true
 			var c := carcaca_desconhecida()
 			if not c.is_empty():
 				_comecar_leitura(c)
@@ -1413,6 +1473,8 @@ func entrada(event: InputEvent) -> bool:
 func botoes() -> String:
 	if estado == Drone.SAINDO or estado == Drone.ESTUDANDO or estado == Drone.LENDO:
 		return "{agir} chama o drone de volta   {drone} conserto e melhorias"
+	if estado == Drone.GUARDADO and not _caixa.is_empty() and lugar_perto().is_empty():
+		return "{agir} lê a caixa-preta   {drone} conserto e melhorias"
 	if estado == Drone.GUARDADO and not _carcaca.is_empty() and lugar_perto().is_empty():
 		return "{agir} lê a carcaça   {drone} conserto e melhorias"
 	return "{agir} solta o drone perto de um lugar   {drone} conserto e melhorias"
@@ -1468,6 +1530,10 @@ func desenhar_tela(hud: Control) -> void:
 			hud.call("escrever", Vector2(w * 0.5, y_dica), "%s só se lê %s · %s em %d min" % [f["nome"], "de noite" if so_noite else "de dia",
 				"a noite vem" if so_noite else "amanhece", ceili(dia_noite.falta_virar() / 60.0)], 18, Color(0.65, 0.75, 1.0) if so_noite else Color(1.0, 0.85, 0.55), true)
 			y_dica += 32.0
+	# perto de um destroço com a caixa-preta por ler (P5): △ lê
+	if estado == Drone.GUARDADO and not _caixa.is_empty() and lugar_perto().is_empty() and not menu:
+		hud.call("_botoes", w * 0.5, y_dica, "o destroço de uma sonda que veio antes · {agir} lê a caixa-preta", 20, HudJogo.FERRUGEM)
+		y_dica += 32.0
 	# perto de uma carcaça de espécie desconhecida (P4): △ lê
 	if estado == Drone.GUARDADO and not _carcaca.is_empty() and lugar_perto().is_empty() and not menu:
 		hud.call("_botoes", w * 0.5, y_dica, "carcaça de uma espécie desconhecida · {agir} lê", 20, HudJogo.VERDE)
@@ -1539,13 +1605,16 @@ func _quadro_estudo(hud: Control, w: float, y: float, branco: Color, azul: Color
 
 ## A leitura de uma carcaça (P4): a barra dos `LER` s.
 func _quadro_leitura(hud: Control, w: float, y: float, branco: Color, laranja: Color, vermelho: Color) -> void:
-	var nome := "O DRONE LÊ A CARCAÇA" if drone.raio_ligado else "O DRONE VAI ATÉ A CARCAÇA"
+	var caixa := leitura.has("destroco")
+	var o_que := "A CAIXA-PRETA" if caixa else "A CARCAÇA"
+	var nome := ("O DRONE LÊ " if drone.raio_ligado else "O DRONE VAI ATÉ ") + o_que
+	var tot := float(leitura.get("t", LER))
 	hud.call("escrever", Vector2(w * 0.5, y - 32.0), nome, 20, branco, true)
 	var bw := 300.0
 	var r := Rect2(Vector2(w * 0.5 - bw * 0.5, y - 20.0), Vector2(bw, 12.0))
 	hud.draw_rect(r.grow(2.0), Color(0, 0, 0, 0.55))
-	hud.draw_rect(Rect2(r.position, Vector2(bw * clampf(lidas / LER, 0.0, 1.0), r.size.y)), HudJogo.VERDE)
-	hud.call("escrever", Vector2(w * 0.5, y + 14.0), "%d s" % ceili(LER - lidas), 16, branco, true)
+	hud.draw_rect(Rect2(r.position, Vector2(bw * clampf(lidas / tot, 0.0, 1.0), r.size.y)), HudJogo.FERRUGEM if caixa else HudJogo.VERDE)
+	hud.call("escrever", Vector2(w * 0.5, y + 14.0), "%d s" % ceili(tot - lidas), 16, branco, true)
 	if leitura_longe:
 		var pisca := fmod(_t, 0.6) < 0.35
 		hud.call("escrever", Vector2(w * 0.5, y + 40.0), "LONGE DO DRONE: a leitura parou · volte a %d m" % int(SEGURAR), 18, laranja if pisca else vermelho, true)

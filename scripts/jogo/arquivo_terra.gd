@@ -7,7 +7,8 @@ extends RefCounted
 ##   - os projetos que a Terra mandou: o primeiro estudo de cada tipo de lugar, em qualquer partida, abre um
 ##     (`PROJETOS`), que daí em diante se compra com a experiência de cada partida;
 ##   - um registro por partida (o planeta, o bioma, os estudos, a experiência, os mortos, os corpos, se venceu);
-##   - quantas sondas a Terra já mandou.
+##   - quantas sondas a Terra já mandou;
+##   - as caixas-pretas lidas nos destroços das sondas de antes (P5) e as linhas do diário que elas deram.
 ## Os bots usam `ARQUIVO_BOT`, zerado no começo deles (`usar_bot`): nunca tocam no do jogador.
 
 const ARQUIVO := "user://arquivo_terra.json"
@@ -57,7 +58,7 @@ static func usar_bot() -> void:
 
 
 static func _vazio() -> Dictionary:
-	return {"versao": VERSAO, "sondas": 0, "especies": {}, "lugares": {}, "projetos": [], "planetas": []}
+	return {"versao": VERSAO, "sondas": 0, "especies": {}, "lugares": {}, "projetos": [], "planetas": [], "caixas": 0, "diarios": []}
 
 
 ## Lê do disco (o arquivo que falta, ou estragado, vale vazio).
@@ -70,10 +71,12 @@ static func ler() -> void:
 	if not d is Dictionary:
 		push_warning("ArquivoTerra: %s não abriu; começa vazio" % caminho)
 		return
-	for k in ["especies", "lugares", "projetos", "planetas"]:
+	for k in ["especies", "lugares", "projetos", "planetas", "diarios"]:
 		if (d as Dictionary).has(k) and typeof(d[k]) == typeof(dados[k]):
 			dados[k] = d[k]
 	dados["sondas"] = int((d as Dictionary).get("sondas", 0))  # (o JSON devolve os números como float)
+	dados["caixas"] = int((d as Dictionary).get("caixas", 0))
+	dados["diarios"] = (dados["diarios"] as Array).map(func(i: Variant) -> int: return int(i))
 
 
 static func gravar() -> void:
@@ -159,6 +162,22 @@ static func projeto_do_tipo(tipo: String) -> Dictionary:
 		if p["tipo"] == tipo:
 			return p
 	return {}
+
+
+# ---------------------------------------------------------------- as caixas-pretas (P5)
+
+## A caixa-preta de um destroço foi lida e deu a linha `i` do diário (`Destrocos.DIARIO`).
+static func ler_caixa(i: int) -> void:
+	dados["caixas"] = int(dados.get("caixas", 0)) + 1
+	var lidas: Array = dados.get_or_add("diarios", [])
+	if not lidas.has(i):
+		lidas.append(i)
+	gravar()
+
+
+## As linhas do diário já lidas, em qualquer partida.
+static func diarios() -> Array:
+	return dados.get("diarios", [])
 
 
 # ---------------------------------------------------------------- as partidas

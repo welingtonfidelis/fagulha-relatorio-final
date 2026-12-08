@@ -12,6 +12,7 @@ const SOMBRA := Color(0, 0, 0, 0.55)
 const CASA := Color(1.0, 0.82, 0.5)
 const OURO := Color(1.0, 0.8, 0.35)  # a Terra: os projetos e o último estudo (P4)
 const VERDE := Color(0.55, 1.0, 0.6)  # as espécies catalogadas (P4)
+const FERRUGEM := Color(0.95, 0.45, 0.33)  # os destroços das sondas de antes e as caixas-pretas (P5)
 const BUSSOLA_Y := 34.0  # a linha das letras da bússola
 const BUSSOLA_MEIA := PI / 3.0  # a faixa mostra 120° de horizonte
 const BUSSOLA_LADO := 260.0  # metade da largura da faixa, em pixels
@@ -50,9 +51,10 @@ func noticia(titulo: String, sub := "") -> void:
 		_noticias.resize(5)
 
 
-## Um cartão na direita da tela (P4): `cabeca` pequena em cima, o `titulo` grande e as `linhas` (quebradas na largura).
-func cartao(cabeca: String, titulo: String, linhas: Array, cor: Color) -> void:
-	cartoes.append({"cabeca": cabeca, "titulo": titulo, "linhas": linhas, "cor": cor, "t": CARTAO_T})
+## Um cartão na direita da tela (P4): `cabeca` pequena em cima, o `titulo` grande e as `linhas` (quebradas na largura),
+## por `segundos` (o diário de uma caixa-preta, P5, fica mais).
+func cartao(cabeca: String, titulo: String, linhas: Array, cor: Color, segundos := CARTAO_T) -> void:
+	cartoes.append({"cabeca": cabeca, "titulo": titulo, "linhas": linhas, "cor": cor, "t": segundos, "t0": segundos})
 
 
 ## A sonda levou `dano`: a borda da tela pisca vermelha.
@@ -230,7 +232,9 @@ static func botoes_andar(p: Pilotagem) -> String:
 ## A bússola no alto, como a do Fagulha: 120° de horizonte em volta da câmera (norte = -Z, leste = +X). Na faixa:
 ## - a casa: o módulo, sempre (some com a sonda ao lado dele);
 ## - as hordas: cada bando de insetos em volta da sonda, com quantos são, e os últimos de uma horda;
-## - os lugares de pesquisa ainda não lidos a até 200 m, o mais perto com a distância;
+## - os lugares de pesquisa ainda não lidos a até 200 m, o mais perto com a distância, e os que uma caixa-preta
+##   mostrou (P5), de qualquer distância;
+## - os destroços das sondas de antes já vistos e com a caixa-preta por ler (P5), apagados;
 ## - os coletores sendo mordidos;
 ## - os ninhos vivos a até 450 m (doc §37);
 ## - o corpo da sonda que virou sucata.
@@ -282,7 +286,9 @@ func _bussola(partida: Partida) -> void:
 		if int(l["id"]) == fid:
 			_marca_final(p, dist, eu, rumo, cx, ym, escala)
 			continue
-		if dist < 6.0 or dist > LUGARES_PERTO:
+		# o lugar que uma caixa-preta mostrou (P5) fica na bússola de qualquer distância, com a distância
+		var revelado := bool(l.get("revelado", false))
+		if dist < 6.0 or (dist > LUGARES_PERTO and not revelado):
 			continue
 		var off := _rumo_de(p, eu, rumo)
 		if bool(l.get("dorme", false)):
@@ -291,6 +297,10 @@ func _bussola(partida: Partida) -> void:
 				var pd := Vector2(cx + off * escala, ym)
 				var cor_d := Color(0.6, 0.65, 1.0, 0.55) if String(l.get("quando", "")) == "noite" else Color(1.0, 0.85, 0.5, 0.55)
 				draw_polyline(PackedVector2Array([pd + Vector2(0, -6), pd + Vector2(4.5, 0), pd + Vector2(0, 6), pd + Vector2(-4.5, 0), pd + Vector2(0, -6)]), cor_d, 1.5, true)
+				if revelado and dist > LUGARES_PERTO:
+					_texto(pd + Vector2(8.0, -2.0), "%d m" % roundi(dist), 11, Color(cor_d, 0.8))
+			elif revelado:
+				_seta_da_ponta(cx, ym, signf(off), Color(AZUL, 0.5))
 			continue
 		if absf(off) > BUSSOLA_MEIA:
 			_seta_da_ponta(cx, ym, signf(off), AZUL)
@@ -298,11 +308,30 @@ func _bussola(partida: Partida) -> void:
 		var pl := Vector2(cx + off * escala, ym)
 		Desenho2D.poligono(self, PackedVector2Array([pl + Vector2(0, -8), pl + Vector2(5.5, 0), pl + Vector2(0, 8), pl + Vector2(-5.5, 0)]), AZUL)
 		Desenho2D.poligono(self, PackedVector2Array([pl + Vector2(0, -3.5), pl + Vector2(2.4, 0), pl + Vector2(0, 3.5), pl + Vector2(-2.4, 0)]), Color(0.9, 1.0, 1.0))
+		if revelado and dist > LUGARES_PERTO:
+			_texto(pl + Vector2(8.0, -2.0), "%d m" % roundi(dist), 11, Color(AZUL, 0.8))
+			continue
 		if dist < perto:
 			perto = dist
 			x_perto = pl.x
 	if perto < INF:
 		_texto(Vector2(x_perto + 8.0, ym - 2.0), "%d m" % roundi(perto), 11, Color(AZUL, 0.95))
+	# os destroços das sondas de antes (P5), depois de vistos e até a caixa-preta ser lida: a sonda, apagada
+	if j.sonda_no and j.sonda_no.destrocos:
+		for d: Dictionary in j.sonda_no.destrocos.lista:
+			if not bool(d["visto"]) or bool(d["lido"]):
+				continue
+			var pd: Vector3 = d["pos"]
+			var dd := Vector2(pd.x - eu.x, pd.z - eu.z).length()
+			if dd < 6.0:
+				continue
+			var off_d := _rumo_de(pd, eu, rumo)
+			if absf(off_d) > BUSSOLA_MEIA:
+				_seta_da_ponta(cx, ym, signf(off_d), Color(FERRUGEM, 0.5))
+				continue
+			var pq := Vector2(cx + off_d * escala, ym)
+			_icone_maquina(pq, Color(FERRUGEM, 0.55))
+			_texto(pq + Vector2(10.0, -2.0), "%d m" % roundi(dd), 11, Color(FERRUGEM, 0.6))
 	# os coletores apanhando
 	var base: Base = j.base
 	if base:
@@ -539,7 +568,7 @@ func _desenhar_cartoes() -> void:
 	var y := 104.0
 	for k in mini(CARTOES, cartoes.size()):
 		var c: Dictionary = cartoes[k]
-		var a := clampf(float(c["t"]) / 0.6, 0.0, 1.0) * clampf((CARTAO_T - float(c["t"])) / 0.25, 0.0, 1.0)
+		var a := clampf(float(c["t"]) / 0.6, 0.0, 1.0) * clampf((float(c.get("t0", CARTAO_T)) - float(c["t"])) / 0.25, 0.0, 1.0)
 		var cor: Color = c["cor"]
 		var linhas := PackedStringArray()
 		for l: String in c["linhas"]:

@@ -47,8 +47,10 @@ func _ready() -> void:
 	caixa.add_child(Estilo.rotulo("ARQUIVO DA TERRA", 44, Estilo.LARANJA))
 	var sondas := int(d["sondas"])
 	var planetas: Array = d["planetas"]
-	caixa.add_child(Estilo.rotulo("%d sonda%s mandada%s · %d planeta%s · %d estudado%s até o último estudo" % [sondas, _s(sondas), _s(sondas),
-		planetas.size(), _s(planetas.size()), ArquivoTerra.vencidos(), _s(ArquivoTerra.vencidos())], 20, Estilo.APAGADO))
+	var caixas := int(d.get("caixas", 0))
+	caixa.add_child(Estilo.rotulo("%d sonda%s mandada%s · %d planeta%s · %d estudado%s até o último estudo · %d caixa%s-preta%s lida%s" % [sondas,
+		_s(sondas), _s(sondas), planetas.size(), _s(planetas.size()), ArquivoTerra.vencidos(), _s(ArquivoTerra.vencidos()), caixas, _s(caixas),
+		_s(caixas), _s(caixas)], 20, Estilo.APAGADO))
 	_vao(caixa, 14)
 	var colunas := HBoxContainer.new()
 	colunas.add_theme_constant_override("separation", 60)

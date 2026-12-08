@@ -94,6 +94,13 @@ func realcar(de: Vector3, raio: float) -> void:
 	_acender()
 
 
+## O feixe de um lugar só se acende de qualquer distância por `LugaresVisual.REALCE` s (a caixa-preta de um
+## destroço mostrou para onde a sonda dela ia, P5).
+func realcar_lugar(l: Dictionary) -> void:
+	l["realce_ate"] = _t + LugaresVisual.REALCE
+	_acender()
+
+
 func realcado(l: Dictionary) -> bool:
 	return float(l.get("realce_ate", -1.0)) > _t
 
