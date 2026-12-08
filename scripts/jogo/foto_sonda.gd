@@ -22,6 +22,12 @@ extends Node
 ## Com `--noite` (relatório §161), o dia e a noite: o céu ao meio-dia, no pôr do sol e à meia-noite, com as luzes da
 ## sonda; os lugares que abrem e fecham com a hora; um lugar da noite brilhando; um bando no escuro vindo atrás da
 ## sonda; o fps de dia e de noite; e um estudo de um lugar da noite, com a experiência a mais.
+##
+## Com `--arquivo` (P4, relatório §163), o arquivo da Terra, a partir do arquivo dos bots vazio: um estudo que abre o
+## projeto do tipo do lugar (o menu antes e depois) e mostra as espécies desconhecidas na horda; a horda morta e uma
+## carcaça lida pelo drone (a dica, a leitura e a espécie catalogada); um estudo que apresenta uma espécie lida e as
+## desconhecidas e completa os estudos até a Terra pedir o último; o último estudo, com o feixe subindo, a tela da
+## vitória e a da derrota.
 
 var j: Jogo
 var so: ModoSonda
@@ -52,6 +58,9 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--noite" in OS.get_cmdline_user_args():
 		await _noite()
+		return
+	if "--arquivo" in OS.get_cmdline_user_args():
+		await _arquivo()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -766,3 +775,193 @@ func _noite() -> void:
 	print("SONDA NOITE: estudo do lugar da noite (nível %d): +%d de experiência (o nível × 100 = %d)" % [so.nivel, so.xp_total - xp0, so.nivel * ModoSonda.XP_NIVEL])
 	print("SONDA NOITE OK (%d fotos)" % _n)
 	j.fechar(0)
+
+
+# ---------------------------------------------------------------- o arquivo da Terra (P4, relatório §163)
+
+func _arquivo() -> void:
+	print("SONDA ARQUIVO: %s; começa com %d espécies, projetos %s, %d sonda(s), %d planeta(s)" % [ArquivoTerra.caminho,
+		ArquivoTerra.especies_lidas(), ArquivoTerra.dados["projetos"], int(ArquivoTerra.dados["sondas"]), ArquivoTerra.planetas().size()])
+	so.drone.vida_max = 99999.0  # (o bot quer ver o arquivo, não perder o drone)
+	so.drone.vida = so.drone.vida_max
+	so.abrir_menu()
+	await _segundos(0.4)
+	await _tela("arquivo_menu_fechado")
+	so.fechar_menu()
+	# 1. um estudo de nível 1: a horda traz espécies desconhecidas; o primeiro estudo do tipo abre o projeto dele
+	var l := _lugar_nivel(1)
+	if l.is_empty():
+		print("SONDA ARQUIVO: nenhum lugar de nível 1")
+		j.fechar(1)
+		return
+	var tipo := String(l["tipo"])
+	var pj := ArquivoTerra.projeto_do_tipo(tipo)
+	await _estudo_arquivo(l, "arquivo_horda_desconhecida")
+	print("SONDA ARQUIVO: estudo de %s (%s): lugares %s; o projeto %s abriu? %s; desta partida %s" % [l["nome"], tipo, ArquivoTerra.dados["lugares"],
+		pj["id"], ArquivoTerra.projeto_aberto(String(pj["id"])), so.projetos_abertos])
+	# 2. a horda morta, o projeto no menu e uma carcaça desconhecida lida pelo drone
+	var lp: Vector3 = l["pos"]
+	_atirando = true
+	so.corpo.auto = true
+	var t0 := Time.get_ticks_msec()
+	while int(_sim.contar(lp, 90.0)) + int(_sim.na_fila()) > 0 and Time.get_ticks_msec() - t0 < 40000:
+		await get_tree().process_frame
+	_atirando = false
+	so.corpo.auto_metralha = false
+	so.corpo.auto = false
+	var q: PackedFloat32Array = _sim.carcacas_perto(lp, 60.0)
+	var carc := Vector3.INF
+	var esp := -1
+	for i in range(0, q.size() - 3, 4):
+		var e := int(q[i + 3])
+		if ArquivoTerra.tem_especie(e) or (esp == EnxameNo.CORREDOR and e != EnxameNo.CORREDOR):
+			continue  # (o corredor primeiro: é ele que volta no estudo seguinte)
+		carc = Vector3(q[i], q[i + 1], q[i + 2])
+		esp = e
+	print("SONDA ARQUIVO: a horda acabou em %.1f s (vivos %d); %d carcaças perto do lugar; a escolhida: %s" % [(Time.get_ticks_msec() - t0) / 1000.0,
+		int(_sim.vivos()), q.size() / 4, EnxameNo.NOMES[esp] if esp >= 0 else "nenhuma"])
+	if esp < 0:
+		j.fechar(1)
+		return
+	await _segundos(1.0)  # (a horda acabou: a luta também, e o menu abre)
+	var k_pj := 0
+	for k in ArquivoTerra.PROJETOS.size():
+		if ArquivoTerra.PROJETOS[k]["id"] == pj["id"]:
+			k_pj = k
+	so.xp += 300  # (um estudo de nível 1 não paga um projeto)
+	so.abrir_menu()
+	so.sel = ModoSonda.MELHORIAS.size() + 1 + k_pj
+	await _segundos(0.4)
+	await _tela("arquivo_menu_projeto")
+	var xp0 := so.xp
+	so.comprar()
+	var comprou := so.pendentes.has(String(pj["id"]))
+	print("SONDA ARQUIVO: comprou o projeto %s? %s (experiência %d -> %d)" % [pj["id"], comprou, xp0, so.xp])
+	so.sel = ModoSonda.MELHORIAS.size() + 1 + (k_pj + 1) % ArquivoTerra.PROJETOS.size()
+	var xp1 := so.xp
+	so.comprar()
+	print("SONDA ARQUIVO: um projeto fechado se compra? %s" % ("sim" if so.xp != xp1 else "não"))
+	so.fechar_menu()
+	so.pendentes.erase(String(pj["id"]))  # (desfaz a compra: o bot confere cada projeto direto, abaixo)
+	so.xp = xp0 - 300
+	# o efeito de cada projeto, instalado direto (como as armas do `--armas`)
+	var c := so.corpo
+	var antes := [c.vida_max, so.drone.vida_max, c.dano_bala, c.mordida_parte, so._solda()]
+	for p: Dictionary in ArquivoTerra.PROJETOS:
+		so.compradas.append(String(p["id"]))
+		so._aplicar(String(p["id"]))
+	print("SONDA ARQUIVO: os seis projetos: corpo %d -> %d, drone +%d, bala %.2f -> %.2f, mordida %.2f -> %.2f, conserto %.1fx -> %.1fx" % [
+		antes[0], c.vida_max, roundi(so.drone.vida_max - float(antes[1])), antes[2], c.dano_bala, antes[3], c.mordida_parte, antes[4], so._solda()])
+	var de := carc + (Vector3(lp.x - carc.x, 0, lp.z - carc.z).normalized() * -8.5)
+	_por_sonda(de, carc)
+	j.camera.pitch = -0.35
+	await _segundos(0.8)
+	print("SONDA ARQUIVO: perto da carcaça: lugar perto? %s; a dica: %s" % [not so.lugar_perto().is_empty(), so._carcaca])
+	await _tela("arquivo_carcaca_dica")
+	var ev := InputEventAction.new()
+	ev.action = "agir"
+	ev.pressed = true
+	so.entrada(ev)
+	carc = so.leitura.get("pos", carc)  # (a sonda lê a desconhecida mais perto dela, que pode ser outra)
+	esp = int(so.leitura.get("esp", esp))
+	print("SONDA ARQUIVO: △ na carcaça: estado do drone %d (lendo %d), lê um %s" % [so.estado, ModoSonda.Drone.LENDO,
+		EnxameNo.NOMES[int(so.leitura.get("esp", 0))]])
+	await _segundos(3.5)
+	print("SONDA ARQUIVO: lendo: o drone a %.1f m em cima da carcaça, raio %s, %.1f de %d s" % [so.drone.global_position.distance_to(carc),
+		so.drone.raio_ligado, so.lidas, int(ModoSonda.LER)])
+	await _vista("arquivo_lendo_carcaca", carc + (de - carc).normalized().rotated(Vector3.UP, 1.4) * 7.0 + Vector3(0, 1.6, 0), carc + Vector3(0, 1.0, 0))
+	j.camera.pitch = -0.35
+	await _tela("arquivo_lendo_tela")
+	t0 = Time.get_ticks_msec()
+	while so.estado == ModoSonda.Drone.LENDO and Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().process_frame
+	await _segundos(0.6)
+	await _tela("arquivo_especie_catalogada")
+	var disco: Variant = JSON.parse_string(FileAccess.get_file_as_string(ArquivoTerra.caminho))
+	print("SONDA ARQUIVO: leitura acabou (estado %d): %s no arquivo? %s; no disco: %s; experiência %d; lidas nesta partida %s" % [so.estado,
+		EnxameNo.NOMES[esp], ArquivoTerra.tem_especie(esp), (disco as Dictionary).get("especies", {}).keys() if disco is Dictionary else "?", so.xp, so.especies_lidas])
+	while so.estado != ModoSonda.Drone.GUARDADO and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	# 3. outro estudo: a espécie lida apresentada com a vida e o ponto fraco, as outras desconhecidas; com ele, os
+	# estudos chegam aos `FINAL_DEPOIS` e a Terra pede o último
+	so.especies_vistas.clear()  # (o bot esquece quem já veio nesta partida, para a lida voltar a ser apresentada)
+	so.estudados = ModoSonda.FINAL_DEPOIS - 1
+	var l2 := _lugar_nivel(2)
+	if l2.is_empty():
+		l2 = _lugar_nivel(1)
+	await _estudo_arquivo(l2, "arquivo_horda_lida_e_desconhecida")
+	print("SONDA ARQUIVO: estudados %d; o último estudo: id %d" % [so.estudados, so.final_id])
+	if so.final_id < 0:
+		j.fechar(1)
+		return
+	var lf := so._lugar_id(so.final_id)
+	var pf: Vector3 = lf["pos"]
+	await _segundos(0.5)
+	await _tela_olhando("arquivo_final_pedido", pf)
+	# 4. o último estudo, com a sonda e o drone fortes (o bot quer ver o feixe e o fim)
+	so.corpo.vida_max = 99999.0
+	so.corpo.vida = so.corpo.vida_max
+	print("SONDA ARQUIVO: o último estudo: %s, nível %d (pela distância %d), aberto agora? %s, %d s" % [lf["nome"], so.nivel_de(lf),
+		int(so._nivel_de.get(so.final_id, 0)), so.aberto(lf), int(so.tempo_estudo(so.nivel_de(lf)))])
+	await _estudo_arquivo(lf, "", "arquivo_feixe")
+	await _segundos(1.5)
+	print("SONDA ARQUIVO: fim: fase %d, venceu %s, %s; %s" % [j.partida.fase, j.partida.venceu, j.partida.motivo, so.fim_resumo()])
+	await _tela("arquivo_fim_vitoria")
+	j.partida.venceu = false
+	j.partida.motivo = "O drone escaneador caiu: a sonda acabou."
+	await _tela("arquivo_fim_derrota")
+	j.partida.venceu = true
+	disco = JSON.parse_string(FileAccess.get_file_as_string(ArquivoTerra.caminho))
+	print("SONDA ARQUIVO: no disco: sondas %s, espécies %s, lugares %s, projetos %s, planetas %s" % [disco["sondas"], (disco["especies"] as Dictionary).keys(),
+		disco["lugares"], disco["projetos"], disco["planetas"]])
+	print("SONDA ARQUIVO OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+## Um estudo em `l` com a sonda atirando sozinha, até o fim (o bot do arquivo). `foto_cartao`: a foto da tela quando o
+## primeiro cartão aparece (as espécies na horda); `foto_feixe`: as fotos do feixe do último estudo com 40% dele, e
+## depois o estudo pula para o fim (a horda do nível 5 cresce muito).
+func _estudo_arquivo(l: Dictionary, foto_cartao: String, foto_feixe := "") -> void:
+	var lp: Vector3 = l["pos"]
+	var de_onde := Vector3(lp.x, 0, lp.z).normalized()
+	_por_sonda(lp - de_onde * (ModoSonda.PERTO * 0.5 + float(so._raio_de.get(int(l["id"]), 2.0))), lp)
+	await _segundos(1.0)
+	so._comecar_estudo(l)
+	_atirando = true
+	so.corpo.auto = true
+	Engine.time_scale = 2.0
+	var cartao := foto_cartao == ""
+	var feixe := foto_feixe == ""
+	var t0 := Time.get_ticks_msec()
+	while so.estado == ModoSonda.Drone.SAINDO or so.estado == ModoSonda.Drone.ESTUDANDO:
+		await get_tree().process_frame
+		if not cartao and j.hud_jogo.cartoes.any(func(c: Dictionary) -> bool: return c["cabeca"] == "NA HORDA"):
+			cartao = true
+			Engine.time_scale = 1.0
+			print("SONDA ARQUIVO: cartões: %s" % [j.hud_jogo.cartoes.map(func(c: Dictionary) -> String: return "%s / %s" % [c["cabeca"], c["titulo"]])])
+			await _segundos(0.3)
+			await _tela_olhando(foto_cartao, lp)
+			Engine.time_scale = 2.0
+		if not feixe and so.progresso > so.total * 0.4:
+			feixe = true
+			Engine.time_scale = 1.0
+			print("SONDA ARQUIVO: o feixe com %d%% do estudo: %d m de alto; %d ondas, %d vivos; fps %.1f" % [roundi(so.progresso / so.total * 100.0),
+				roundi(so._feixe.global_transform.basis.y.length()) if so._feixe else -1, so.ondas, int(_sim.vivos()), await _medir(1.5)])
+			var longe := lp - de_onde * 140.0
+			longe.y = TerrenoTeste.altura(longe.x, longe.z) + 12.0
+			await _vista(foto_feixe + "_de_longe", longe, lp + Vector3(0, 45.0, 0))
+			j.camera.yaw = atan2(-(lp.x - so.corpo.andador.global_position.x), -(lp.z - so.corpo.andador.global_position.z))
+			j.camera.pitch = 0.3
+			await _tela(foto_feixe + "_tela")
+			so.progresso = so.total - 3.0  # (pula para o fim)
+			Engine.time_scale = 2.0
+		if Time.get_ticks_msec() - t0 > 200000:
+			print("SONDA ARQUIVO: o estudo não acabou em 200 s")
+			break
+	Engine.time_scale = 1.0
+	_atirando = false
+	so.corpo.auto = false
+	print("SONDA ARQUIVO: fim do estudo de %s (nível %d): estado %d, estudados %d, experiência %d, %d ondas, %d insetos" % [l["nome"], so.nivel,
+		so.estado, so.estudados, so.xp, so.ondas, so.insetos])
+	print("SONDA ARQUIVO: o módulo: vida %d de %d, caído? %s" % [roundi(_sim.vida_estrutura(j.base.modulo.estr_id)), roundi(j.base.modulo.vida_max),
+		j.base.modulo.caido])

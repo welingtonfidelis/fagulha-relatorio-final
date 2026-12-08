@@ -6,7 +6,7 @@ extends Node3D
 ##
 ##   godot --path . -- --sonda [--bioma=<nome>] [--semente=N]   joga num planeta sorteado (ou nesse)
 ##   godot --path . -- --sonda --hora=0.8 [--dia-rapido]         começa de noite (relatório §161)
-##   godot --path . -- --foto-sonda [--armas|--noite]            o bot da sonda (`FotoSonda`): tools/capturas/sonda/
+##   godot --path . -- --foto-sonda [--armas|--noite|--arquivo]  o bot da sonda (`FotoSonda`): tools/capturas/sonda/
 ##
 ## O jogo antigo (o robô, a base que se constrói, a tropa, as máquinas e a missão) saiu na limpeza do relatório §162;
 ## ele está inteiro na marca `antes-da-limpeza` do git.
