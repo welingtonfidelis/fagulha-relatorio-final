@@ -963,5 +963,5 @@ func _estudo_arquivo(l: Dictionary, foto_cartao: String, foto_feixe := "") -> vo
 	so.corpo.auto = false
 	print("SONDA ARQUIVO: fim do estudo de %s (nível %d): estado %d, estudados %d, experiência %d, %d ondas, %d insetos" % [l["nome"], so.nivel,
 		so.estado, so.estudados, so.xp, so.ondas, so.insetos])
-	print("SONDA ARQUIVO: o módulo: vida %d de %d, caído? %s" % [roundi(_sim.vida_estrutura(j.base.modulo.estr_id)), roundi(j.base.modulo.vida_max),
-		j.base.modulo.caido])
+	print("SONDA ARQUIVO: o módulo fora do enxame? %s; caído? %s; a sonda tomou %d de vida das mordidas e das bombas" % [
+		j.base.modulo.estr_id < 0, j.base.modulo.caido, roundi(so.corpo.vida_max - so.corpo.vida)])

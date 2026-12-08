@@ -709,6 +709,14 @@ func _refazer_muros(c0: Vector2i, tam: Vector2i) -> void:
 				v.refazer_muro()
 
 
+## Tira o prédio só do enxame: ele segue sólido na grade, mas nenhum inseto o mira (o módulo na sonda).
+func tirar_do_enxame(p: Predio) -> void:
+	if p.estr_id >= 0:
+		sim.remover_estrutura(p.estr_id)
+		_por_estr.erase(p.estr_id)
+		p.estr_id = -1
+
+
 ## Tira o prédio da grade, do enxame e das listas (ele mesmo some depois).
 func _tirar(p: Predio) -> void:
 	for j in range(p.cel.y, p.cel.y + p.tam.y):

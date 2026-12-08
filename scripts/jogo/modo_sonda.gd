@@ -529,7 +529,7 @@ func _physics_process(delta: float) -> void:
 	if corpo.destruido:
 		jogo.camera.seguir(drone.global_position + Vector3(0, -0.9, 0), Vector3.ZERO)  # sem corpo, a câmera vai com o drone
 	_horda(delta)
-	_base_segura()
+	_base_fora_do_enxame()
 	_carcaca_t -= delta
 	if _carcaca_t <= 0.0:
 		_carcaca_t = 0.25
@@ -538,15 +538,13 @@ func _physics_process(delta: float) -> void:
 		fechar_menu()
 
 
-## A base nunca é atacada (GDD §2). A vespa-bomba ainda escolhe o prédio mais perto do mapa todo (no C++), e na sonda
-## esse é o módulo, longe da luta: nos estudos de nível 4 e 5 elas voam até lá e estouram. Até o C++ mudar, o módulo
-## fica inteiro: a vida dele volta toda logo depois.
-func _base_segura() -> void:
+## A base nunca é atacada (GDD §2). A vespa-bomba vai ao prédio mais perto do mapa todo (no C++), e na sonda o único
+## é o módulo, longe da luta: com ele no enxame, as bombas dos estudos de nível 4 e 5 voavam até lá e o derrubavam.
+## Fora do enxame (a grade segue sólida: os insetos o contornam), a bomba vai ao alvo da onda, a sonda e o drone.
+func _base_fora_do_enxame() -> void:
 	var m: Predio = jogo.base.modulo if jogo.base else null
-	if _sim == null or m == null or not is_instance_valid(m) or m.caido or m.estr_id < 0:
-		return
-	if float(_sim.vida_estrutura(m.estr_id)) < m.vida_max:
-		_sim.definir_vida_estrutura(m.estr_id, m.vida_max)
+	if m != null and is_instance_valid(m) and m.estr_id >= 0:
+		jogo.base.tirar_do_enxame(m)
 
 
 func _docar() -> void:
