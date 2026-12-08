@@ -49,6 +49,11 @@ extends Node
 ## uma horda, e o canhão no chão; num planeta com água (`--bioma=alagado`), a metralhadora e o canhão num lago; cada
 ## um com a foto da câmera do jogo no meio do fogo e uma de perto.
 
+## Com `--vistas` (a fase visual, docs/VISUAL-SONDA.md), a sonda e o drone de hoje em vistas retas, sem perspectiva:
+## frente, costas, topo, direita e esquerda, num fundo liso e com luz de estúdio (só eles aparecem na câmera). A sonda
+## crua, como começa, e com tudo instalado; o drone sozinho. Em tools/capturas/vistas/, com as medidas em vistas.json
+## (a folha: python3 tools/folha_vistas.py).
+
 const SAVE_TESTE := "user://teste_sonda.save"
 ## O bot do save: o retrato de antes de montar o jogo de novo (a volta compara com ele).
 static var volta_do_save := false
@@ -115,6 +120,9 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--impacto" in OS.get_cmdline_user_args():
 		await _impacto()
+		return
+	if "--vistas" in OS.get_cmdline_user_args():
+		await _vistas()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -1864,3 +1872,153 @@ func _vista_ja(nome: String, de: Vector3, alvo: Vector3) -> void:
 	await j.foto("sonda/%02d_%s" % [_n, nome])
 	j.camera.cam.make_current()
 
+
+
+# ---------------------------------------------------------------- as vistas retas (--vistas)
+
+const CAMADA_VISTA := 1 << 19  # a camada 20: só o que vai na foto
+const VISTAS := ["frente", "costas", "topo", "direita", "esquerda"]
+const VISTA_PX := 1200
+
+
+func _vistas() -> void:
+	await _hora(12.0)
+	var pasta := ProjectSettings.globalize_path("res://tools/capturas/vistas")
+	DirAccess.make_dir_recursive_absolute(pasta)
+	var medidas := {}
+	var sv := SubViewport.new()
+	sv.size = Vector2i(VISTA_PX, VISTA_PX)
+	sv.world_3d = get_viewport().world_3d
+	sv.msaa_3d = Viewport.MSAA_4X
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(sv)
+	var cv := Camera3D.new()
+	cv.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cv.cull_mask = CAMADA_VISTA
+	cv.near = 0.05
+	cv.far = 200.0
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("262a31")
+	# um céu cinza de estúdio só para o metal ter o que refletir (o fundo segue liso)
+	var ceu := ProceduralSkyMaterial.new()
+	ceu.sky_top_color = Color("a9b2bf")
+	ceu.sky_horizon_color = Color("d2d7de")
+	ceu.ground_horizon_color = Color("8a9098")
+	ceu.ground_bottom_color = Color("444950")
+	ceu.sun_angle_max = 0.5
+	env.sky = Sky.new()
+	env.sky.sky_material = ceu
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.55
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	cv.environment = env
+	sv.add_child(cv)
+	cv.current = true
+	# a luz de estúdio presa na câmera: a mesma em toda vista (a principal do alto à esquerda, a de enchimento da
+	# direita e a de contorno por trás)
+	for l in [[Vector3(0.45, -0.6, -1.0), 1.5, true], [Vector3(-0.7, 0.25, -1.0), 0.35, false], [Vector3(-0.2, -0.35, 1.0), 0.7, false]]:
+		var luz := DirectionalLight3D.new()
+		luz.light_cull_mask = CAMADA_VISTA
+		luz.light_energy = l[1]
+		luz.shadow_enabled = l[2]
+		luz.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		luz.directional_shadow_max_distance = 80.0
+		luz.transform = Transform3D(Basis.looking_at((l[0] as Vector3).normalized(), Vector3.UP), Vector3.ZERO)
+		cv.add_child(luz)
+	var c := so.corpo
+	var an := c.andador
+	var sa := so.armas
+	# a torre e as armas olham para onde a câmera do jogo olha: para a frente da sonda
+	j.camera.yaw = an.global_rotation.y
+	j.camera.pitch = -0.12
+	# a sonda crua, como começa (com o drone na doca)
+	await _segundos(2.5)
+	medidas["sonda_crua"] = await _vistas_de([an, so.drone], an, cv, sv, pasta, "sonda_crua", sv)
+	# com tudo
+	for m in ModoSonda.MELHORIAS:
+		var id := String(m["id"])
+		if not so.compradas.has(id):
+			so.compradas.append(id)
+			so._aplicar(id)
+	await _segundos(1.5)
+	var raizes: Array[Node3D] = [an, so.drone]
+	if sa.aranha:
+		raizes.append(sa.aranha)
+	for d in sa.apoios:
+		raizes.append(d)
+	print("SONDA VISTAS: instaladas %s" % [sa.tem.keys()])
+	medidas["sonda_completa"] = await _vistas_de(raizes, an, cv, sv, pasta, "sonda_completa", sv)
+	# o drone sozinho, no alto, longe de tudo
+	var dr := DroneEstudo.new()
+	dr.name = "DroneVista"
+	j.add_child(dr)
+	dr.global_transform = Transform3D(an.global_basis, an.global_position + Vector3(0, 300, 0))
+	await _segundos(0.3)
+	medidas["drone"] = await _vistas_de([dr], dr, cv, sv, pasta, "drone", sv)
+	var arq := FileAccess.open(pasta.path_join("vistas.json"), FileAccess.WRITE)
+	arq.store_string(JSON.stringify(medidas, "  "))
+	arq.close()
+	print("SONDA VISTAS OK")
+	j.fechar(0)
+
+
+## As cinco vistas de `raizes` no quadro de `base` (a frente é o -Z dele), todas na mesma escala. Devolve as medidas
+## (m): o lado do quadro e a caixa do que foi fotografado.
+func _vistas_de(raizes: Array, base: Node3D, cv: Camera3D, sv: SubViewport, pasta: String, nome: String, rig: Node) -> Dictionary:
+	_isolar(raizes, rig)
+	var inv := base.global_transform.affine_inverse()
+	var caixa := AABB()
+	var primeira := true
+	for r in raizes:
+		for mi in _malhas(r):
+			var a: AABB = (inv * mi.global_transform) * mi.get_aabb()
+			caixa = a if primeira else caixa.merge(a)
+			primeira = false
+	var lado := maxf(caixa.size.x, maxf(caixa.size.y, caixa.size.z)) * 1.12
+	var meio := base.global_transform * caixa.get_center()
+	var b := base.global_basis.orthonormalized()
+	cv.size = lado
+	var dirs := {"frente": [-b.z, b.y], "costas": [b.z, b.y], "topo": [b.y, -b.z], "direita": [b.x, b.y], "esquerda": [-b.x, b.y]}
+	for v in VISTAS:
+		var d: Vector3 = dirs[v][0]
+		cv.global_transform = Transform3D(Basis.looking_at(-d, dirs[v][1]), meio + d * 40.0)
+		for i in 4:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var img := sv.get_texture().get_image()
+		var caminho := pasta.path_join("%s_%s.png" % [nome, v])
+		img.save_png(caminho)
+		print("SONDA VISTAS: %s (%.2f m no quadro)" % [caminho, lado])
+	return {"lado": lado, "caixa": [caixa.size.x, caixa.size.y, caixa.size.z]}
+
+
+func _malhas(r: Node) -> Array[MeshInstance3D]:
+	var lista: Array[MeshInstance3D] = []
+	if r is MeshInstance3D and (r as MeshInstance3D).is_visible_in_tree() and (r as MeshInstance3D).mesh != null:
+		lista.append(r)
+	for f in r.get_children():
+		lista.append_array(_malhas(f))
+	return lista
+
+
+## Só `raizes` na camada da foto; as luzes do mundo deixam de acender nela (as delas mesmas seguem).
+func _isolar(raizes: Array, rig: Node) -> void:
+	var pilha: Array[Node] = [get_tree().root]
+	while not pilha.is_empty():
+		var n: Node = pilha.pop_back()
+		pilha.append_array(n.get_children())
+		if rig.is_ancestor_of(n):
+			continue
+		var dentro := false
+		for r in raizes:
+			if r == n or (r as Node).is_ancestor_of(n):
+				dentro = true
+				break
+		if n is Light3D:
+			if not dentro:
+				(n as Light3D).light_cull_mask &= ~CAMADA_VISTA
+		elif n is VisualInstance3D:
+			var vi := n as VisualInstance3D
+			vi.layers = CAMADA_VISTA if dentro else vi.layers & ~CAMADA_VISTA

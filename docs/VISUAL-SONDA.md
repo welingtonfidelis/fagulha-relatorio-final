@@ -106,6 +106,12 @@ sonda: os sensores da frente.
 **Ele escolhe um caminho, ou mistura** (por exemplo, o corpo de um com o drone de outro). A folha é ajustada até ele
 aprovar, e só então vem o 3D.
 
+**A sonda e o drone de hoje**, para comparar (ele pediu, 2026-12-08): vistas retas tiradas do jogo, sem perspectiva,
+com luz de estúdio e fundo liso (frente, costas, topo, direita e esquerda). A sonda crua e com tudo instalado na mesma
+escala, e o drone sozinho. `godot --path . -- --foto-sonda --vistas` tira as fotos (em `tools/capturas/vistas/`) e
+`python3 tools/folha_vistas.py` monta `tools/capturas/vistas_sonda.png` e `vistas_drone.png`. Servem de novo depois do
+3D, para o antes e o depois.
+
 ## 5. As decisões dele
 
 (nada ainda)
