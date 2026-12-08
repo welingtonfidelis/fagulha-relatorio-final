@@ -375,3 +375,10 @@ existe; a cara fica para a P6.
     câmera lisa.
   - **O conserto provável:** desenhar o drone também entre os passos (interpolar a posição dele no `_process`, como o
     foco da câmera), ou ligar a interpolação da física do Godot para ele.
+- **No menu do começo, "Arquivo da Terra" fica sempre destacado** (ele, 2026-12-08), como se estivesse escolhido.
+  - **O suspeito (não conferido):** no tema (`Estilo.tema`), o mouse por cima (`hover`) e o foco (`focus`) usam o
+    mesmo destaque. Se o ponteiro fica parado em cima desse botão (no Modo Jogo da Steam ele fica escondido, mas
+    continua lá), o botão segue destacado pelo mouse enquanto o foco anda pelo controle ou pelas setas. Aí ficam dois
+    destacados, e o do mouse nunca sai.
+  - **O conserto provável:** um destaque só para o foco (o mouse por cima já dá o foco, em `Estilo.botao`), ou tirar o
+    estado de mouse por cima quando o controle ou o teclado estão em uso (`Botoes.observar`).
