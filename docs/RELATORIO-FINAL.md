@@ -10738,3 +10738,24 @@ analisar como melhorar".
   - a tela do fim como o relatório do título.
 - **Os caminhos em 2D:** A Telemetria, B Relatório e C A mente. Esperam a conversa com ele.
 
+
+## 175. Os menus e o HUD: os três caminhos em 2D
+
+2026-12-08. O pedido dele: "Faça os 3". São os três caminhos do `docs/VISUAL-HUD.md` §4, cada um com a mesma luta, o
+mesmo menu do conserto e das melhorias e o mesmo fim.
+
+- **O script:** `python3 tools/rascunhos_hud.py`. Desenha em HTML sobre fotos do jogo sem o HUD e fotografa no Chrome,
+  em `tools/capturas/rascunhos_hud/`:
+  - as nove telas;
+  - uma folha por caminho;
+  - a folha das nove.
+- **Os fundos:** o bot `--foto-sonda --telas` grava agora `telas/fundo_calma.png` e `telas/fundo_luta.png`. O da luta
+  sai no mesmo quadro da foto do HUD, com o tempo parado.
+- **Os caminhos:**
+  - **A. Telemetria:** chapas grafite chanfradas, réguas e números de largura fixa.
+  - **B. Relatório:** papel escuro, fitas de etiqueta, carimbos e máquina de escrever. É o HUD mais discreto.
+  - **C. A mente:** holograma ciano. O estudo vira um anel no mundo, a vida da sonda um arco com as armas, e a horda
+    arcos vermelhos em volta da mira.
+- **O conserto de passagem:** `Inicio._unhandled_input` lia `_menu.visible` antes do menu ser montado. Os bots vão
+  direto ao jogo, e um evento de entrada no começo dava erro de script.
+- **O detalhe:** `docs/VISUAL-HUD.md` §5. Espera a escolha dele.

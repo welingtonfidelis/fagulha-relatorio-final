@@ -449,7 +449,7 @@ func _input(ev: InputEvent) -> void:
 
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if descida or not _menu.visible:
+	if descida or _menu == null or not _menu.visible:  # antes do menu montado (os bots vão direto ao jogo)
 		return
 	if (ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("menu")) and _confirma.visible:
 		_fechar_confirma()

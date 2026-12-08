@@ -149,3 +149,50 @@ Depois da escolha, o jogo:
   estudo.
 
 Os erros do item 5 do §2 se consertam junto, no refazer de cada tela.
+
+## 5. Os três caminhos em 2D
+
+O pedido dele (2026-12-08): "Faça os 3". `python3 tools/rascunhos_hud.py` desenha em HTML e fotografa no Chrome:
+
+- **As telas:** em cada caminho, a mesma luta, o mesmo menu do conserto e das melhorias e o mesmo fim.
+- **Onde ficam:** em `tools/capturas/rascunhos_hud/`:
+  - `a_luta.png` a `c_fim.png`, as nove telas;
+  - `caminho_a.png`, `caminho_b.png` e `caminho_c.png`, as três telas de cada caminho em tamanho real;
+  - `folha.png`, as nove juntas.
+- **Os fundos:** são fotos do jogo sem o HUD. O bot `--foto-sonda --telas` grava `telas/fundo_calma.png` e
+  `telas/fundo_luta.png`, a luta no mesmo quadro de `jogo_05_hud_luta`.
+- **Os botões:** são as imagens do jogo (`assets/ui/botoes/`). Os ícones das armas, das ordens e das melhorias foram
+  desenhados à mão no próprio script.
+- **Os dados:** as melhorias, os custos, os textos e os botões são os do jogo. A luta e o fim usam uma partida
+  inventada:
+  - a onda 3 de 4, com 142 vivos;
+  - a sonda com 840 de 1200;
+  - 280 de experiência;
+  - o fim com 9 estudos, 3 espécies lidas e 2 projetos.
+- **O que vale para os três** (a proposta do §4):
+  - cada informação num canto só;
+  - as ordens da cruz fora da sonda;
+  - o cartão do meio só para o aviso da onda;
+  - a experiência, a hora e os estudos fora da luta;
+  - as espécies da horda, com as não lidas marcadas;
+  - as melhorias como itens com ícone, custo e estado, e a escolhida em detalhe;
+  - o fim como o relatório transmitido à Terra.
+
+**Os três caminhos:**
+
+| Caminho | A cara | A luta | O menu | O fim |
+|---|---|---|---|---|
+| **A. Telemetria** | Chapas grafite chanfradas, filete da cor do assunto, réguas com marcas, números de largura fixa, quase sem brilho | Painéis nos quatro cantos, vida em segmentos, armas em grade com medidor, ordens em cruz | Quatro colunas (armas, corpo e drone, conserto e projetos), a ficha da escolhida com o botão laranja | Quadros de números, a partida minuto a minuto (estudos e corpos perdidos), o que foi à Terra em três colunas |
+| **B. Relatório** | Papel escuro, fitas de etiqueta, etiqueta de papel, carimbos, máquina de escrever | O mais discreto: sem painel, texto com halo, barras de █, a bússola só uma linha | Uma pasta com abas (L1/R1), a lista datilografada à esquerda, a ficha da peça com o desenho técnico à direita, o carimbo "aprovar o pedido", a ordem de conserto grampeada | A folha do relatório com a foto do planeta presa no clipe e o carimbo "PLANETA ESTUDADO" (ou "SINAL PERDIDO") |
+| **C. A mente** | Holograma ciano, traço fino, cantos redondos, brilho, linhas de varredura | A bússola em arco; o estudo num anel em volta do lugar, no mundo; a vida da sonda num arco com as armas em nós; a horda em arcos vermelhos em volta da mira | O mundo aparece; os itens em pílulas dos dois lados, com linhas até a parte da sonda; o conserto num anel em cima dela | O planeta em arame com os lugares estudados e a base, e a linha da transmissão até a Terra |
+
+**As letras:** o rascunho usa as do Mac. No jogo seriam letras livres (OFL), que esperam o OK dele para baixar:
+
+| Caminho | No rascunho | No jogo |
+|---|---|---|
+| A | DIN Condensed, DIN Alternate e Avenir Next Condensed | Barlow Condensed e Barlow |
+| B | American Typewriter, Courier New e Futura | Courier Prime e Oswald |
+| C | Avenir Next | Exo 2 |
+
+**O que falta:** a escolha dele. Pode ser um caminho, ou partes de cada um. Depois, o jogo, tela por tela, junto com
+os erros do item 5 do §2.

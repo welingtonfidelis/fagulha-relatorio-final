@@ -2174,6 +2174,7 @@ func _telas() -> void:
 		so._aplicar(String(m["id"]))
 	await _segundos(1.0)
 	await _foto_tela("hud_calma_com_tudo")
+	await _fundo("calma")
 	# perto de um lugar de nível 1
 	var l := _lugar_nivel(1)
 	var lp: Vector3 = l["pos"]
@@ -2220,7 +2221,11 @@ func _telas() -> void:
 			luta = true
 			Engine.time_scale = 1.0
 			await _segundos(0.4)
-			var caminho := await _foto_tela("hud_luta")
+			# o mesmo quadro sem o HUD: o fundo dos rascunhos do HUD (VISUAL-HUD §5)
+			Engine.time_scale = 0.0
+			await _fundo("luta")
+			var caminho := await _foto_tela("hud_luta", 0.1)
+			Engine.time_scale = 1.0
 			_recortar(caminho, ["noticias"], true)
 			j.hud_jogo.mordida(40.0)
 			await _foto_tela("hud_mordida", 0.05)
@@ -2281,6 +2286,18 @@ func _telas() -> void:
 	await _foto_tela("fim_vitoria", 0.3)
 	print("SONDA TELAS OK (%d telas, %d recortes)" % [_t_n, RECORTES.size()])
 	j.fechar(0)
+
+
+## A tela sem o HUD (o fundo dos rascunhos em 2D, docs/VISUAL-HUD.md §5), em telas/fundo_nome.png.
+func _fundo(nome: String) -> void:
+	j.camera.cam.make_current()
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	for i in 3:
+		await get_tree().process_frame
+	await j.foto("telas/fundo_%s" % nome)
+	j.hud_jogo.visible = true
+	j.hud.visible = true
 
 
 ## Uma tela inteira na câmera do jogo, em telas/jogo_NN_nome.png. Devolve o caminho.
