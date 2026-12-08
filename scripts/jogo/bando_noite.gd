@@ -11,6 +11,7 @@ extends Node
 ##   vão direto nela, como numa onda.
 ## - Acaba quando não sobra nenhum inseto perto da sonda por `SOME` s, depois de `DURA` s, quando amanhece ou quando
 ##   ela foge para longe: os que sobraram recuam para o escuro. Se um estudo começa no meio, o bando entra na luta.
+## - Com o projeto do cheiro de ninho (P4), o bando vem com metade dos insetos.
 
 const PRIMEIRO := Vector2(35.0, 60.0)  # s depois de escurecer até o primeiro
 const A_CADA := Vector2(70.0, 110.0)  # s entre um bando e o próximo
@@ -118,16 +119,21 @@ func soltar() -> void:
 	de.y = TerrenoTeste.altura(de.x, de.z)
 	var nv := nivel_aqui()
 	var n: int = TAMANHO[nv - 1]
+	if modo.compradas.has("cheiro"):
+		n = maxi(2, roundi(n * ModoSonda.CHEIRO))  # o cheiro de ninho (P4): o bando vem menor
 	_campo = sim.novo_campo(PackedVector3Array([c]), c, 6.0)
 	var onda: int = sim.nova_onda(de, _campo)
 	var mist: Array = MISTURA[nv - 1]
 	var soltos := 0
+	var vindas: Array[int] = []
 	for esp in mist.size():
 		var k := roundi(n * float(mist[esp]))
 		if k > 0:
 			sim.soltar_frente(k, de, Vector3(-dir.z, 0, dir.x), 14.0, 8.0, esp)
 			soltos += k
+			vindas.append(esp)
 	sim.investir(onda)
+	modo.apresentar(vindas)
 	ativo = true
 	bandos += 1
 	insetos += soltos

@@ -414,10 +414,10 @@ func _atras() -> Vector3:
 	return p
 
 
-## O meio da luta dos drones de apoio: o drone escaneador estudando, senão a sonda.
+## O meio da luta dos drones de apoio: o drone escaneador fora (estudando ou lendo uma carcaça), senão a sonda.
 func _meio_luta() -> Vector3:
 	var e := modo.estado
-	if (e == ModoSonda.Drone.SAINDO or e == ModoSonda.Drone.ESTUDANDO) and modo.drone:
+	if (e == ModoSonda.Drone.SAINDO or e == ModoSonda.Drone.ESTUDANDO or e == ModoSonda.Drone.LENDO) and modo.drone:
 		return modo.drone.global_position
 	return corpo.andador.global_position
 

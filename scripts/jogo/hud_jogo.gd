@@ -2,13 +2,16 @@ class_name HudJogo
 extends Control
 ## A tela da sonda (relatório §149; GDD §15): a bússola no alto (doc §36) com os lugares; o que a `ModoSonda`
 ## desenha (a experiência, o estudo, o drone, o conserto e o menu); o quadro da sonda embaixo à esquerda; as notícias,
-## o vermelho da mordida e a tela do fim. A mira continua com o `HudTeste`.
+## os cartões da direita (P4: as espécies, os projetos da Terra), o vermelho da mordida e a tela do fim. A mira
+## continua com o `HudTeste`.
 
 const LARANJA := Color(1.0, 0.62, 0.3)
 const AZUL := Color(0.5, 0.9, 1.0)
 const VERMELHO := Color(1.0, 0.28, 0.2)
 const SOMBRA := Color(0, 0, 0, 0.55)
 const CASA := Color(1.0, 0.82, 0.5)
+const OURO := Color(1.0, 0.8, 0.35)  # a Terra: os projetos e o último estudo (P4)
+const VERDE := Color(0.55, 1.0, 0.6)  # as espécies catalogadas (P4)
 const BUSSOLA_Y := 34.0  # a linha das letras da bússola
 const BUSSOLA_MEIA := PI / 3.0  # a faixa mostra 120° de horizonte
 const BUSSOLA_LADO := 260.0  # metade da largura da faixa, em pixels
@@ -26,6 +29,12 @@ var _hordas: Array = []  # [rumo, quantos]: os bandos de insetos em volta da son
 const ULTIMOS := 5  # com até tantos restando na horda (e ninguém mais para sair), a bússola marca cada um (doc §90)
 var _ultimos: Array[Vector3] = []
 var _hordas_t := 0.0
+## Os cartões da direita (P4): a espécie que chega na horda, a espécie catalogada, o projeto que a Terra mandou, o
+## último estudo pedido. Até `CARTOES` na tela, um embaixo do outro, cada um por `CARTAO_T` s; o resto espera na fila.
+const CARTAO_T := 7.0
+const CARTOES := 3
+const CARTAO_LARGURA := 400.0
+var cartoes: Array[Dictionary] = []  # {cabeca, titulo, linhas, cor, t}
 
 
 func _ready() -> void:
@@ -41,6 +50,11 @@ func noticia(titulo: String, sub := "") -> void:
 		_noticias.resize(5)
 
 
+## Um cartão na direita da tela (P4): `cabeca` pequena em cima, o `titulo` grande e as `linhas` (quebradas na largura).
+func cartao(cabeca: String, titulo: String, linhas: Array, cor: Color) -> void:
+	cartoes.append({"cabeca": cabeca, "titulo": titulo, "linhas": linhas, "cor": cor, "t": CARTAO_T})
+
+
 ## A sonda levou `dano`: a borda da tela pisca vermelha.
 func mordida(dano: float) -> void:
 	_flash = minf(1.0, _flash + dano * 0.12)
@@ -53,6 +67,9 @@ func _process(delta: float) -> void:
 	for n: Array in _noticias:
 		n[2] = float(n[2]) - d
 	_noticias = _noticias.filter(func(n: Array) -> bool: return float(n[2]) > 0.0)
+	for k in mini(CARTOES, cartoes.size()):
+		cartoes[k]["t"] = float(cartoes[k]["t"]) - d
+	cartoes = cartoes.filter(func(c: Dictionary) -> bool: return float(c["t"]) > 0.0)
 	_hordas_t -= d
 	if _hordas_t <= 0.0:
 		_hordas_t = 0.3
@@ -93,6 +110,8 @@ func _draw() -> void:
 	if (jogo as Jogo).pilotando() and not fim and not (so and bool(so.get("menu"))):
 		_andador()  # (com a lista de conserto e melhorias aberta, o quadro da máquina sai: ela cobre o canto)
 	_lista_noticias()
+	if not fim:
+		_desenhar_cartoes()
 	if fim:
 		_derrota(partida)
 
@@ -477,6 +496,47 @@ func _mordida_borda() -> void:
 		var g := 14.0 * k
 		var cor := Color(0.9, 0.05, 0.02, a * (1.0 - k / 6.0))
 		draw_rect(Rect2(Vector2(g, g), size - Vector2(g, g) * 2.0), cor, false, 14.0)
+
+
+## O texto `t` quebrado em linhas de até `largura` pixels, no tamanho `tam`.
+func _quebrar(t: String, tam: int, largura: float) -> PackedStringArray:
+	tam = maxi(tam, HudTeste.TEXTO_MIN)
+	var linhas := PackedStringArray()
+	var atual := ""
+	for p in t.split(" ", false):
+		var junto := p if atual == "" else atual + " " + p
+		if atual != "" and _fonte.get_string_size(junto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x > largura:
+			linhas.append(atual)
+			atual = p
+		else:
+			atual = junto
+	if atual != "":
+		linhas.append(atual)
+	return linhas
+
+
+## Os cartões (P4), na direita, embaixo da vida do drone: um fundo escuro com a faixa da cor na esquerda.
+func _desenhar_cartoes() -> void:
+	var x := size.x - 24.0 - CARTAO_LARGURA
+	var y := 104.0
+	for k in mini(CARTOES, cartoes.size()):
+		var c: Dictionary = cartoes[k]
+		var a := clampf(float(c["t"]) / 0.6, 0.0, 1.0) * clampf((CARTAO_T - float(c["t"])) / 0.25, 0.0, 1.0)
+		var cor: Color = c["cor"]
+		var linhas := PackedStringArray()
+		for l: String in c["linhas"]:
+			linhas.append_array(_quebrar(l, 17, CARTAO_LARGURA - 34.0))
+		var h := 66.0 + 21.0 * linhas.size()
+		var r := Rect2(Vector2(x, y), Vector2(CARTAO_LARGURA, h))
+		draw_rect(r, Color(0.03, 0.04, 0.05, 0.8 * a))
+		draw_rect(Rect2(r.position, Vector2(4.0, h)), Color(cor, a))
+		_texto(Vector2(x + 18.0, y + 24.0), String(c["cabeca"]), 16, Color(cor, 0.9 * a))
+		_texto(Vector2(x + 18.0, y + 52.0), String(c["titulo"]), 24, Color(1, 1, 1, a))
+		var yl := y + 76.0
+		for l in linhas:
+			_texto(Vector2(x + 18.0, yl), l, 17, Color(1, 1, 1, 0.88 * a))
+			yl += 21.0
+		y += h + 10.0
 
 
 func _derrota(partida: Partida) -> void:

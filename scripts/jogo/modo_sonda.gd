@@ -28,7 +28,11 @@ extends Node
 ##     fora da luta, se conserta sozinho;
 ##   - o dia e a noite (relatório §161, `DiaNoite`): 12 min de dia e 8 de noite. Alguns lugares só se leem de dia,
 ##     outros só de noite (os da noite brilham e rendem `XP_NOITE` vezes mais); fechados, saem da bússola e do △. À
-##     noite, as luzes da sonda acendem e bandos pequenos andam no escuro (`BandoNoite`).
+##     noite, as luzes da sonda acendem e bandos pequenos andam no escuro (`BandoNoite`);
+##   - o arquivo da Terra (P4, relatório §163, `ArquivoTerra`): cada estudo transmite; o primeiro estudo de cada tipo
+##     de lugar abre um projeto da Terra, que entra no menu; △ perto de uma carcaça de espécie desconhecida, com o
+##     drone guardado, lê a carcaça (`LER` s) e a espécie entra no arquivo; a primeira vez que cada espécie vem na
+##     horda, a tela a apresenta (lida ou desconhecida).
 
 ## O modo de teste (relatório §156): a chave do "tudo liberado" (`Jogo.TUDO_LIBERADO`) na sonda. A experiência nunca
 ## fica abaixo de `TESTE_XP`, que paga todas as melhorias e armas juntas (3.350).
@@ -96,12 +100,25 @@ const MELHORIAS := [
 	{"id": "drone_forte", "parte": "drone", "nome": "Drone reforçado", "custo": 200, "texto": "metade a mais de vida no drone escaneador"},
 	{"id": "escaner_rapido", "parte": "drone", "nome": "Escâner rápido", "custo": 250, "texto": "o estudo leva um quarto a menos de tempo"},
 ]
-const SO_DRONE := ["drone_forte", "escaner_rapido", "pulso"]  # ficam no drone: um corpo novo não as perde nem repete
+const SO_DRONE := ["drone_forte", "escaner_rapido", "pulso", "bateria"]  # ficam no drone: um corpo novo não as perde nem repete
 const PERNAS := 1.35  # a velocidade e a aceleração com as pernas rápidas
 const CORRIDA := 7.0  # m/s com a marcha de corrida
 const ESCANER_RAPIDO := 0.75  # o tempo do estudo com o escâner rápido
+## Os projetos da Terra (P4, `ArquivoTerra.PROJETOS`).
+const CASCO := 0.25  # a vida a mais no corpo
+const PONTOS_FRACOS := 1.15  # o dano da bala das metralhadoras
+const BATERIA := 0.25  # a vida a mais no drone
+const CHEIRO := 0.5  # os insetos dos bandos da noite
+const TRIPE := 0.85  # o quanto das mordidas passa para o corpo
+const SOLDA := 2.0  # o conserto e a reposição: quantas vezes mais rápidos
+## Ler uma carcaça (P4): com o drone guardado e nenhum lugar perto, △ a até `LER_PERTO` m de uma carcaça de espécie
+## que o arquivo não tem.
+const LER := 8.0  # s
+const LER_PERTO := 10.0
+const LER_XP := 50
+const LER_ALTO := 1.6  # m acima da carcaça
 
-enum Drone { GUARDADO, SAINDO, ESTUDANDO, VOLTANDO, PARA_BASE, NA_BASE, CAIU }
+enum Drone { GUARDADO, SAINDO, ESTUDANDO, VOLTANDO, PARA_BASE, NA_BASE, CAIU, LENDO }
 enum Manut { NADA, INDO, CONSERTANDO, VOLTANDO }
 
 var jogo: Jogo
@@ -133,6 +150,7 @@ var _t := 0.0
 var _corpo_t := 0.0  # s até o corpo novo (o drone já na base)
 var _laco: AudioStreamPlayer3D
 var _mortos0 := 0
+var _mortos_fim := -1
 var _arma_e: Node3D
 var _canos_e: Node3D
 var _nivel_de := {}  # id do lugar -> nível
@@ -158,12 +176,24 @@ var armas: SondaArmas  # as armas novas (relatório §155)
 var reposicoes := 0  # quantas vezes o conserto repôs a munição, as minas, a aranha ou os drones de apoio
 var dia_noite: DiaNoite  # (relatório §161)
 var bando: BandoNoite
+## O arquivo da Terra (P4).
+var especies_vistas: Array[int] = []  # as que já vieram nesta partida (a apresentação sai uma vez)
+var especies_lidas: Array[int] = []  # as que esta partida leu (a tela do fim)
+var projetos_abertos: Array[String] = []  # os que esta partida abriu (a tela do fim)
+var leitura := {}  # a carcaça sendo lida: {"pos", "esp"}
+var lidas := 0.0  # s da leitura de agora
+var leitura_longe := false
+var _carcaca := {}  # a carcaça de espécie desconhecida perto da sonda (a dica e o △), revista a cada `_carcaca_t`
+var _carcaca_t := 0.0
 
 
 func comecar(j: Jogo) -> void:
 	jogo = j
 	_sim = j.enxame.sim if j.enxame else null
 	_mortos0 = int(_sim.mortos()) if _sim else 0
+	ArquivoTerra.ler()
+	ArquivoTerra.comecar_partida(TerrenoTeste.mundo().nome, TerrenoTeste.mundo().bioma)
+	jogo.partida.acabou.connect(_acabou)
 	_lugares()
 	drone = DroneEstudo.new()
 	drone.name = "DroneEstudo"
@@ -384,17 +414,30 @@ func _aplicar(id: String) -> void:
 			an.vel_potencia = CORRIDA
 			an.acelera_potencia = Andador.ACELERA * 2.0
 		"drone_forte":
-			drone.vida_max = DroneEstudo.VIDA * 1.5
+			drone.vida_max += DroneEstudo.VIDA * 0.5  # (somando: a bateria de cristal também soma)
 			drone.vida += DroneEstudo.VIDA * 0.5
 		"canhao", "morteiro", "minas", "lanca_chamas", "aranha", "apoio", "pulso":
 			armas.instalar(id)
+		# os projetos da Terra (P4); o cheiro de ninho e a solda de resina valem pela lista das compradas
+		"casco":
+			var mais_c := Num.ANDADOR_VIDA * CASCO
+			corpo.vida_max += mais_c
+			corpo.vida += mais_c
+		"pontos_fracos":
+			corpo.dano_bala = Num.ANDADOR_DANO * PONTOS_FRACOS
+		"tripe":
+			corpo.mordida_parte = TRIPE
+		"bateria":
+			drone.vida_max += DroneEstudo.VIDA * BATERIA
+			drone.vida += DroneEstudo.VIDA * BATERIA
 
 
+## Uma melhoria ou um projeto da Terra, pelo id.
 func melhoria(id: String) -> Dictionary:
 	for m in MELHORIAS:
 		if m["id"] == id:
 			return m
-	return {}
+	return ArquivoTerra.projeto(id)
 
 
 func _corpo_caiu(m: Pilotagem) -> void:
@@ -408,6 +451,7 @@ func _corpo_caiu(m: Pilotagem) -> void:
 	if estudando:
 		_fim_das_ondas()
 		Som.toque3d(drone, "estudo_perdido", drone.global_position, -4.0, 10.0, 80.0)
+	leitura = {}  # (a leitura de uma carcaça, se havia, se perde)
 	_parar_laco()
 	estado = Drone.PARA_BASE
 	drone.presa_ativa = true
@@ -442,6 +486,8 @@ func _physics_process(delta: float) -> void:
 		Drone.ESTUDANDO:
 			_ondas(delta)
 			_estudar(delta)
+		Drone.LENDO:
+			_ler(delta)
 		Drone.VOLTANDO:
 			if _voar(corpo.andador.casco.to_global(DOCA), VOO, delta):
 				estado = Drone.GUARDADO
@@ -466,6 +512,10 @@ func _physics_process(delta: float) -> void:
 	if corpo.destruido:
 		jogo.camera.seguir(drone.global_position + Vector3(0, -0.9, 0), Vector3.ZERO)  # sem corpo, a câmera vai com o drone
 	_horda(delta)
+	_carcaca_t -= delta
+	if _carcaca_t <= 0.0:
+		_carcaca_t = 0.25
+		_carcaca = carcaca_desconhecida()
 	if menu and _pode_menu() != "":
 		fechar_menu()
 
@@ -568,6 +618,14 @@ func _concluir() -> void:
 	Som.toque3d(drone, "escaneado", drone.global_position, -2.0, 12.0, 90.0)
 	jogo.hud.avisar("ESTUDO TRANSMITIDO", "%s · +%d de experiência" % [lugar["nome"], g])
 	print("SONDA: estudo concluído (%s, nível %d), +%d de experiência; %d ondas, %d insetos" % [lugar["nome"], nivel, g, ondas, insetos])
+	# a transmissão (P4): o tipo do lugar entra no arquivo da Terra; o primeiro de um tipo abre um projeto
+	var p := ArquivoTerra.estudou_lugar(String(lugar["tipo"]))
+	if not p.is_empty():
+		projetos_abertos.append(String(p["id"]))
+		jogo.hud_jogo.cartao("A TERRA RESPONDEU", String(p["nome"]).to_upper(), ["%s · %d de experiência" % [p["texto"], int(p["custo"])],
+			"no menu do conserto e das melhorias, nesta partida e nas próximas"], HudJogo.OURO)
+		print("SONDA: a Terra respondeu: projeto %s" % p["id"])
+	transmitir()
 
 
 ## △ / E com o drone fora: ele volta e o estudo se perde.
@@ -625,14 +683,17 @@ func _ondas(delta: float) -> void:
 	var id: int = _sim.nova_onda(de, _campo)
 	var mist: Array = MISTURA[nivel - 1]
 	var soltos := 0
+	var vindas: Array[int] = []
 	for esp in mist.size():
 		var k := roundi(n * float(mist[esp]))
 		if k > 0:
 			_sim.soltar_frente(k, de, Vector3(-dir.z, 0, dir.x), 22.0, 10.0, esp)
 			soltos += k
+			vindas.append(esp)
 	_sim.investir(id)
 	ondas += 1
 	insetos += soltos
+	apresentar(vindas)
 	luta = true
 	_luta_t = 0.0
 	if jogo.partida.fase != Partida.Fase.HORDA:
@@ -682,6 +743,7 @@ func _drone_mordido(_dano: float) -> void:
 	drone.raio_ligado = false
 	_parar_laco()
 	_ondas_t = INF
+	leitura = {}
 	fechar_menu()
 	EfeitosTiro.explosao(self, drone.global_position, 0.9)
 	Som.toque3d(self, Som.variacao("explosao", 2), drone.global_position, 0.0, 14.0, 160.0)
@@ -691,12 +753,134 @@ func _drone_mordido(_dano: float) -> void:
 
 
 func mortos() -> int:
+	if _mortos_fim >= 0:
+		return _mortos_fim  # (a conta para no fim da partida: a tela do fim e o arquivo dizem o mesmo)
 	return (int(_sim.mortos()) - _mortos0) if _sim else 0
 
 
 func resumo() -> String:
 	return "%d lugar%s estudado%s · %d de experiência · %d corpo%s · %d insetos mortos" % [estudados, "" if estudados == 1 else "es",
 		"" if estudados == 1 else "s", xp_total, corpos, "" if corpos == 1 else "s", mortos()]
+
+
+# ---------------------------------------------------------------- o arquivo da Terra (P4, relatório §163)
+
+## A transmissão (cada estudo e cada carcaça lida): o que a partida tem até aqui vai para o registro dela no arquivo
+## da Terra, que grava na hora.
+func transmitir() -> void:
+	Som.ui("transmissao", -12.0)
+	ArquivoTerra.anotar_partida(_registro())
+
+
+func _registro() -> Dictionary:
+	return {"estudos": estudados, "xp": xp_total, "mortos": mortos(), "corpos": corpos, "tempo": roundi(_t)}
+
+
+## A partida acabou (`Partida.acabou`): o registro final dela no arquivo.
+func _acabou(_motivo: String) -> void:
+	_mortos_fim = mortos()
+	var r := _registro()
+	r["acabou"] = true
+	ArquivoTerra.anotar_partida(r)
+
+
+## A primeira vez que cada espécie vem nesta partida, a tela a apresenta: as lidas, uma a uma, com a vida e o ponto
+## fraco; as desconhecidas, juntas num cartão só.
+func apresentar(esps: Array[int]) -> void:
+	var lidas_aqui: Array[String] = []
+	var desconhecidas := 0
+	for e in esps:
+		if especies_vistas.has(e):
+			continue
+		especies_vistas.append(e)
+		if ArquivoTerra.tem_especie(e):
+			var d: Dictionary = ArquivoTerra.ESPECIES[e]
+			lidas_aqui.append(String(d["nome"]))
+			jogo.hud_jogo.cartao("NA HORDA", String(d["nome"]).to_upper(), [ArquivoTerra.vida_texto(e), "ponto fraco: %s" % d["fraco"]], HudJogo.AZUL)
+		else:
+			desconhecidas += 1
+	if desconhecidas > 0:
+		jogo.hud_jogo.cartao("NA HORDA", "ESPÉCIE DESCONHECIDA" if desconhecidas == 1 else "%d ESPÉCIES DESCONHECIDAS" % desconhecidas,
+			["leia uma carcaça depois da luta"], HudJogo.LARANJA)
+	if not lidas_aqui.is_empty() or desconhecidas > 0:
+		print("SONDA: na horda pela primeira vez: %s%s" % [", ".join(lidas_aqui), "%s%d desconhecida%s" % [", " if not lidas_aqui.is_empty() else "",
+			desconhecidas, "" if desconhecidas == 1 else "s"] if desconhecidas > 0 else ""])
+
+
+## A carcaça mais perto da sonda, a até `LER_PERTO` m, de uma espécie que o arquivo não tem: {"pos", "esp"}, ou vazio.
+func carcaca_desconhecida() -> Dictionary:
+	if _sim == null or corpo == null or corpo.destruido:
+		return {}
+	var o := onde()
+	var q: PackedFloat32Array = _sim.carcacas_perto(o, LER_PERTO)
+	var melhor := {}
+	var dm := INF
+	for i in range(0, q.size() - 3, 4):
+		var esp := int(q[i + 3])
+		if ArquivoTerra.tem_especie(esp):
+			continue
+		var d := Vector2(q[i] - o.x, q[i + 2] - o.z).length()
+		if d < dm:
+			dm = d
+			melhor = {"pos": Vector3(q[i], q[i + 1], q[i + 2]), "esp": esp}
+	return melhor
+
+
+## △ perto de uma carcaça desconhecida, com o drone guardado e nenhum lugar perto: o drone sai e a lê. Não chama ondas,
+## mas a horda que ficou do estudo pode morder; longe dela (`SEGURAR`), a leitura para.
+func _comecar_leitura(c: Dictionary) -> void:
+	leitura = c
+	lidas = 0.0
+	leitura_longe = false
+	estado = Drone.LENDO
+	drone.presa_ativa = true
+	Som.toque3d(drone, "escaner", drone.global_position, -6.0, 10.0, 60.0)
+	jogo.hud_jogo.noticia("o drone saiu: lê a carcaça", "%d s parado em cima dela · a horda que ficou ainda morde" % int(LER))
+	print("SONDA: leitura de uma carcaça (%s) a %d m" % [EnxameNo.NOMES[int(c["esp"])], roundi(_dist(c["pos"]))])
+
+
+func _ler(delta: float) -> void:
+	var c: Vector3 = leitura["pos"]
+	var alvo := c + Vector3(0, LER_ALTO, 0)
+	var em_cima := drone.global_position.distance_to(alvo) < 0.7
+	if em_cima:
+		drone.global_position = drone.global_position.lerp(alvo + Vector3(0, sin(_t * 1.3) * 0.12, 0), 1.0 - exp(-4.0 * delta))
+	else:
+		_voar(alvo, VOO, delta, false, 0.5)
+	drone.raio_ligado = em_cima
+	drone.alvo = c
+	leitura_longe = _dist(c) > SEGURAR
+	if not em_cima or leitura_longe:
+		return
+	lidas += delta
+	if lidas >= LER:
+		_leu()
+
+
+func _leu() -> void:
+	var esp := int(leitura["esp"])
+	leitura = {}
+	estado = Drone.VOLTANDO
+	drone.raio_ligado = false
+	if ArquivoTerra.ler_especie(esp, TerrenoTeste.mundo().nome):
+		especies_lidas.append(esp)
+	xp += LER_XP
+	xp_total += LER_XP
+	transmitir()
+	var d: Dictionary = ArquivoTerra.ESPECIES[esp]
+	Som.toque3d(drone, "escaneado", drone.global_position, -4.0, 12.0, 90.0)
+	jogo.hud.avisar("ESPÉCIE CATALOGADA", "%s · +%d de experiência" % [d["nome"], LER_XP])
+	jogo.hud_jogo.cartao("ESPÉCIE CATALOGADA", String(d["nome"]).to_upper(), [ArquivoTerra.vida_texto(esp), "ponto fraco: %s" % d["fraco"]], HudJogo.VERDE)
+	print("SONDA: espécie catalogada: %s, +%d de experiência; o arquivo tem %d espécies" % [EnxameNo.NOMES[esp], LER_XP, ArquivoTerra.especies_lidas()])
+
+
+## △ de novo na leitura: o drone volta e ela para.
+func _cancelar_leitura() -> void:
+	leitura = {}
+	estado = Drone.VOLTANDO
+	drone.raio_ligado = false
+	jogo.hud_jogo.noticia("o drone voltou", "a leitura da carcaça parou")
+	print("SONDA: leitura cancelada")
 
 
 # ---------------------------------------------------------------- o conserto (relatório §150)
@@ -806,7 +990,7 @@ func _manutencao(delta: float) -> void:
 		elif luta:
 			por = "a horda veio"
 		elif estado != Drone.GUARDADO:
-			por = "o drone saiu para estudar"
+			por = "o drone saiu"
 		if por != "":
 			_manut_volta("os drones de manutenção voltaram à base", por + (": o pedido fica para quando acalmar" if _tem_trabalho() else ""), true)
 	# o pedido que parou no meio: com a calma, a base manda de novo
@@ -854,7 +1038,7 @@ func _manutencao(delta: float) -> void:
 						jogo.hud_jogo.noticia("instalado: %s" % String(m["nome"]).to_lower(), String(m["texto"]))
 						print("SONDA: instalado %s" % id)
 				elif quer_conserto and corpo.ferida():
-					var q := minf(MANUT_CONSERTA * delta, corpo.vida_max - corpo.vida)
+					var q := minf(MANUT_CONSERTA * _solda() * delta, corpo.vida_max - corpo.vida)
 					corpo.consertar(q)
 					conserto_feito += q
 				elif quer_conserto and armas.falta_repor():
@@ -864,7 +1048,7 @@ func _manutencao(delta: float) -> void:
 						_chamar_carga()
 					elif _carga_pronta():
 						_instala_t += delta
-					if _instala_t >= REPOE:
+					if _instala_t >= REPOE / _solda():
 						_instala_t = 0.0
 						var o_que := armas.resumo_repor()
 						armas.repor()
@@ -894,6 +1078,11 @@ func _manutencao(delta: float) -> void:
 				_manut.clear()
 				manut = Manut.NADA
 	_mover_carga(delta)
+
+
+## O conserto e a reposição andam `SOLDA` vezes mais rápido com a solda de resina (P4).
+func _solda() -> float:
+	return SOLDA if compradas.has("solda") else 1.0
 
 
 ## Os drones de manutenção voltam à base; `parou`: no meio do trabalho, que fica para a calma.
@@ -971,8 +1160,8 @@ func fechar_menu() -> void:
 		corpo.auto = false
 
 
-## A linha `sel` da lista: a 0 é o conserto; as outras, as melhorias. Comprada, a peça entra nos pedidos e os
-## drones de manutenção a trazem da base (relatório §151).
+## A linha `sel` da lista: a 0 é o conserto; as outras, as melhorias e os projetos da Terra (os fechados não se
+## compram). Comprada, a peça entra nos pedidos e os drones de manutenção a trazem da base (relatório §151).
 func comprar() -> void:
 	if sel == 0:
 		var por := pedir_conserto()
@@ -982,10 +1171,14 @@ func comprar() -> void:
 		else:
 			fechar_menu()
 		return
-	var m: Dictionary = MELHORIAS[sel - 1]
+	var m: Dictionary = _itens()[sel - 1]
 	var id := String(m["id"])
 	if compradas.has(id) or pendentes.has(id):
 		Som.ui("ui_negado")
+		return
+	if _fechado(m):
+		Som.ui("ui_negado")
+		jogo.hud_jogo.noticia("projeto fechado", "abre com o primeiro estudo de %s" % Planeta.NOMES[String(m["tipo"])])
 		return
 	if xp < int(m["custo"]):
 		Som.ui("ui_negado")
@@ -1023,6 +1216,9 @@ func entrada(event: InputEvent) -> bool:
 		if estado == Drone.SAINDO or estado == Drone.ESTUDANDO:
 			_chamar_de_volta()
 			return true
+		if estado == Drone.LENDO:
+			_cancelar_leitura()
+			return true
 		if estado == Drone.GUARDADO:
 			var l := lugar_perto()
 			if not l.is_empty():
@@ -1030,6 +1226,10 @@ func entrada(event: InputEvent) -> bool:
 					jogo.hud_jogo.noticia("a horda ainda está aqui", "afaste-se %d m do lugar e ela desiste" % int(DESISTE))
 				else:
 					_comecar_estudo(l)
+				return true
+			var c := carcaca_desconhecida()
+			if not c.is_empty():
+				_comecar_leitura(c)
 				return true
 		return false
 	for acao: String in SondaArmas.ORDENS:
@@ -1049,8 +1249,10 @@ func entrada(event: InputEvent) -> bool:
 
 ## A linha de baixo da tela, pilotando (no lugar do "{agir} sair").
 func botoes() -> String:
-	if estado == Drone.SAINDO or estado == Drone.ESTUDANDO:
+	if estado == Drone.SAINDO or estado == Drone.ESTUDANDO or estado == Drone.LENDO:
 		return "{agir} chama o drone de volta   {drone} conserto e melhorias"
+	if estado == Drone.GUARDADO and not _carcaca.is_empty() and lugar_perto().is_empty():
+		return "{agir} lê a carcaça   {drone} conserto e melhorias"
 	return "{agir} solta o drone perto de um lugar   {drone} conserto e melhorias"
 
 
@@ -1073,7 +1275,9 @@ func desenhar_tela(hud: Control) -> void:
 	var y0 := 150.0
 	if estado == Drone.SAINDO or estado == Drone.ESTUDANDO:
 		_quadro_estudo(hud, w, y0, branco, azul, laranja, vermelho)
-	elif not l.is_empty() and estado != Drone.PARA_BASE and estado != Drone.NA_BASE:
+	elif estado == Drone.LENDO:
+		_quadro_leitura(hud, w, y0, branco, laranja, vermelho)
+	elif not l.is_empty() and estado != Drone.PARA_BASE and estado != Drone.NA_BASE and not menu:
 		var d := _dist(l["pos"])
 		var nv := nivel_de(l)
 		var hora := " · da noite, +50%" if String(l.get("quando", "")) == "noite" else (" · do dia" if String(l.get("quando", "")) == "dia" else "")
@@ -1085,12 +1289,17 @@ func desenhar_tela(hud: Control) -> void:
 				t = "a horda ainda está aqui: afaste-se %d m" % int(DESISTE)
 			hud.call("_botoes", w * 0.5, hud.size.y * 0.7, t, 20, azul if not luta else laranja)
 	# perto de um lugar fechado agora: quando ele abre
+	var y_dica := hud.size.y * 0.7
 	if estado == Drone.GUARDADO and dia_noite:
 		var f := lugar_fechado_perto(PERTO + 30.0)
 		if not f.is_empty():
 			var so_noite := String(f.get("quando", "")) == "noite"
-			hud.call("escrever", Vector2(w * 0.5, hud.size.y * 0.7), "%s só se lê %s · %s em %d min" % [f["nome"], "de noite" if so_noite else "de dia",
+			hud.call("escrever", Vector2(w * 0.5, y_dica), "%s só se lê %s · %s em %d min" % [f["nome"], "de noite" if so_noite else "de dia",
 				"a noite vem" if so_noite else "amanhece", ceili(dia_noite.falta_virar() / 60.0)], 18, Color(0.65, 0.75, 1.0) if so_noite else Color(1.0, 0.85, 0.55), true)
+			y_dica += 32.0
+	# perto de uma carcaça de espécie desconhecida (P4): △ lê
+	if estado == Drone.GUARDADO and not _carcaca.is_empty() and lugar_perto().is_empty() and not menu:
+		hud.call("_botoes", w * 0.5, y_dica, "carcaça de uma espécie desconhecida · {agir} lê", 20, HudJogo.VERDE)
 	if luta and (estado == Drone.GUARDADO or estado == Drone.VOLTANDO) and not lugar.is_empty():
 		var falta := maxf(0.0, DESISTE - _dist(lugar["pos"]))
 		hud.call("escrever", Vector2(w * 0.5, y0), "A HORDA SEGUE NO LUGAR · %d m para ela desistir" % roundi(falta), 17, laranja, true)
@@ -1131,7 +1340,7 @@ func _linha_conserto(hud: Control, w: float, branco: Color, azul: Color, laranja
 			elif not _carga_pronta():
 				hud.call("escrever", Vector2(w * 0.5, y), "O DRONE DE CARGA DESCE A CAIXA", 18, azul, true)
 			else:
-				hud.call("escrever", Vector2(w * 0.5, y), "REPONDO %s · %d s" % [armas.resumo_repor().to_upper(), ceili(REPOE - _instala_t)], 18, azul, true)
+				hud.call("escrever", Vector2(w * 0.5, y), "REPONDO %s · %d s" % [armas.resumo_repor().to_upper(), ceili(REPOE / _solda() - _instala_t)], 18, azul, true)
 		_:
 			if _retomar_t >= 0.0 and _tem_trabalho():
 				hud.call("escrever", Vector2(w * 0.5, y), "pedido esperando a calma: %s" % _resumo_pedido(), 16, laranja, true)
@@ -1154,6 +1363,20 @@ func _quadro_estudo(hud: Control, w: float, y: float, branco: Color, azul: Color
 		hud.call("escrever", Vector2(w * 0.5, y + 40.0), "LONGE DO DRONE: o estudo parou · volte a %d m" % int(SEGURAR), 18, laranja if pisca else vermelho, true)
 
 
+## A leitura de uma carcaça (P4): a barra dos `LER` s.
+func _quadro_leitura(hud: Control, w: float, y: float, branco: Color, laranja: Color, vermelho: Color) -> void:
+	var nome := "O DRONE LÊ A CARCAÇA" if drone.raio_ligado else "O DRONE VAI ATÉ A CARCAÇA"
+	hud.call("escrever", Vector2(w * 0.5, y - 32.0), nome, 20, branco, true)
+	var bw := 300.0
+	var r := Rect2(Vector2(w * 0.5 - bw * 0.5, y - 20.0), Vector2(bw, 12.0))
+	hud.draw_rect(r.grow(2.0), Color(0, 0, 0, 0.55))
+	hud.draw_rect(Rect2(r.position, Vector2(bw * clampf(lidas / LER, 0.0, 1.0), r.size.y)), HudJogo.VERDE)
+	hud.call("escrever", Vector2(w * 0.5, y + 14.0), "%d s" % ceili(LER - lidas), 16, branco, true)
+	if leitura_longe:
+		var pisca := fmod(_t, 0.6) < 0.35
+		hud.call("escrever", Vector2(w * 0.5, y + 40.0), "LONGE DO DRONE: a leitura parou · volte a %d m" % int(SEGURAR), 18, laranja if pisca else vermelho, true)
+
+
 func _barra_drone(hud: Control, p: Vector2, branco: Color, azul: Color, vermelho: Color) -> void:
 	var q := clampf(drone.vida / drone.vida_max, 0.0, 1.0)
 	var cor := azul.lerp(vermelho, smoothstep(0.6, 0.25, q))
@@ -1169,19 +1392,30 @@ func _barra_drone(hud: Control, p: Vector2, branco: Color, azul: Color, vermelho
 
 
 ## A lista: o conserto e as melhorias, por parte (a P6 troca pela sonda vista de lado). Duas colunas (§155): o
-## conserto e as armas à esquerda, o corpo e o drone à direita; ← → troca de coluna.
-const LINHA := 50.0
+## conserto e as armas à esquerda, o corpo, o drone e os projetos da Terra (P4) à direita; ← → troca de coluna.
+const LINHA := 46.0
 const COLUNA := 520.0
+const PARTES := {"armas": "ARMAS", "corpo": "CORPO", "drone": "DRONE", "projetos": "PROJETOS DA TERRA"}
+
+
+## As linhas da lista depois do conserto: as melhorias e os projetos da Terra, os fechados também.
+func _itens() -> Array:
+	return MELHORIAS + ArquivoTerra.PROJETOS
+
+
+## Um projeto da Terra que o arquivo ainda não tem (fica apagado na lista, com o lugar que o abre).
+func _fechado(m: Dictionary) -> bool:
+	return m.has("tipo") and not ArquivoTerra.projeto_aberto(String(m["id"]))
 
 
 ## A coluna da linha `i` (a 0 é o conserto).
 func _coluna(i: int) -> int:
-	return 0 if i == 0 or String(MELHORIAS[i - 1]["parte"]) == "armas" else 1
+	return 0 if i == 0 or String(_itens()[i - 1]["parte"]) == "armas" else 1
 
 
 func _na_coluna(c: int) -> Array[int]:
 	var r: Array[int] = []
-	for i in MELHORIAS.size() + 1:
+	for i in _itens().size() + 1:
 		if _coluna(i) == c:
 			r.append(i)
 	return r
@@ -1201,9 +1435,10 @@ func _mover_sel(dl: int, dc: int) -> void:
 
 
 func _menu(hud: Control, branco: Color, fraco: Color, azul: Color, laranja: Color) -> void:
+	var itens := _itens()
 	var altura := [LINHA, 0.0]  # a altura de cada coluna: a da esquerda começa com o conserto
 	var ultima := ["", ""]
-	for m in MELHORIAS:
+	for m in itens:
 		var c := 0 if String(m["parte"]) == "armas" else 1
 		if m["parte"] != ultima[c]:
 			ultima[c] = m["parte"]
@@ -1241,13 +1476,19 @@ func _menu(hud: Control, branco: Color, fraco: Color, azul: Color, laranja: Colo
 	_linha_menu(hud, 0, xs[0], xs[0] + COLUNA, ys[0], "Conserto e reposição", valor, ouro if precisa else verde, texto, branco if precisa else fraco, azul)
 	ys[0] += LINHA
 	ultima = ["", ""]
-	for i in MELHORIAS.size():
-		var m: Dictionary = MELHORIAS[i]
+	for i in itens.size():
+		var m: Dictionary = itens[i]
 		var c := _coluna(i + 1)
 		if m["parte"] != ultima[c]:
 			ultima[c] = m["parte"]
-			hud.call("escrever", Vector2(xs[c], ys[c] + 16.0), String(ultima[c]).to_upper(), 13, Color(1, 1, 1, 0.45))
+			hud.call("escrever", Vector2(xs[c], ys[c] + 16.0), String(PARTES.get(ultima[c], String(ultima[c]).to_upper())), 13,
+				ouro if ultima[c] == "projetos" else Color(1, 1, 1, 0.45))
 			ys[c] += 24.0
+		if _fechado(m):
+			_linha_menu(hud, i + 1, xs[c], xs[c] + COLUNA, ys[c], String(m["nome"]), "fechado", Color(1, 1, 1, 0.4),
+				"abre com o primeiro estudo de %s" % Planeta.NOMES[String(m["tipo"])], Color(1, 1, 1, 0.42), azul)
+			ys[c] += LINHA
+			continue
 		var tem := compradas.has(String(m["id"]))
 		var vem := pendentes.has(String(m["id"]))
 		var da := xp >= int(m["custo"])

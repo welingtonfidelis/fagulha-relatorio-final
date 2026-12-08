@@ -40,6 +40,10 @@ var _repoe_t := 0.0
 var balas_estoque := -1  # a metralhadora (as duas somam no mesmo cofre)
 var reserva_foguetes := -1  # além dos que estão nas caixas
 var mira := Vector3.INF  # o ponto mirado agora, no mundo
+## Os projetos da Terra (P4, `ModoSonda._aplicar`): o dano de cada bala das metralhadoras (os pontos fracos) e o quanto
+## de cada mordida passa para o corpo, por cima do `Num.SONDA_MORDIDA` (o tripé firme).
+var dano_bala := Num.ANDADOR_DANO
+var mordida_parte := 1.0
 
 ## Os testes pilotam por aqui (`auto`), no lugar do controle.
 var auto := false
@@ -309,7 +313,7 @@ func _bala() -> void:
 	if not hit.is_empty():
 		fim = hit["position"]
 	var sim := _sim()
-	var r: Dictionary = sim.segmento(de, fim + dir * 0.3, 0.22, Num.ANDADOR_DANO) if sim != null else {}
+	var r: Dictionary = sim.segmento(de, fim + dir * 0.3, 0.22, dano_bala) if sim != null else {}
 	var ponto: Vector3 = r.get("ponto", fim)
 	EfeitosTiro.risco(self, de, ponto, COR_BALA, 0.5)
 	EfeitosTiro.clarao_metralha(self, de, dir, 1.35)
@@ -321,7 +325,7 @@ func _bala() -> void:
 			mortos_bala += 1
 	elif not hit.is_empty():
 		Visceral.bateu(self, fim, dir)  # no chão ou no muro: a terra, as faíscas e a marca (doc §49)
-		get_tree().call_group("maquinas", "levar_tiro", fim, Num.ANDADOR_DANO, 0.0)  # o ninho (doc §66)
+		get_tree().call_group("maquinas", "levar_tiro", fim, dano_bala, 0.0)  # o ninho (doc §66)
 	SonsJogo.acerto(self, r, de)  # na carne: a gosma sai de dentro dela (doc §49)
 	_capsula(k)
 	balas += 1  # (o som é o laço contínuo, doc §95; o estampido solto ficou para as torres)
@@ -563,7 +567,7 @@ func foguetes_max() -> int:
 func _mordido(dano: float) -> void:
 	if destruido or not andador.presa_ativa:
 		return
-	dano *= Num.SONDA_MORDIDA  # a sonda luta sozinha (relatório §149)
+	dano *= Num.SONDA_MORDIDA * mordida_parte  # a sonda luta sozinha (relatório §149)
 	vida -= dano
 	mordido += dano
 	jogo.hud_jogo.mordida(dano * 0.5)

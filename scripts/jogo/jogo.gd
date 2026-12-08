@@ -68,6 +68,8 @@ func _ready() -> void:
 	var fotografar := "--foto-sonda" in args
 	var pede_teste := "--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO)
 	ModoSonda.teste = not fotografar and pede_teste
+	if fotografar or "--foto-orbita" in args:
+		ArquivoTerra.usar_bot()  # (o arquivo da Terra dos bots, zerado: nunca o do jogador)
 	_montagem_t = Time.get_ticks_usec()
 	_escolher_mundo(args)
 	_preparar()
