@@ -188,6 +188,7 @@ pede resposta está na §24.
 162. A limpeza do jogo antigo: só a sonda fica
 163. P4: o arquivo da Terra e o fim do planeta
 164. Ficar no planeta estudado
+165. P5: a calma
 
 ---
 
@@ -10242,3 +10243,95 @@ com o "Partir", parte, e fotografa a tela do fim de novo e a do sinal perdido de
   quem recua não morde.
 - **No disco**, depois de partir, o planeta segue `venceu: true`.
 - `SONDA ARQUIVO OK (16 fotos)`, sem erro de script.
+
+## 165. P5: a calma
+
+**O pedido dele (2026-12-07):** "pode seguir pra p5". Os passos estão no `docs/PLANO-SONDA.md` (P5). A regra: cada
+sinal diz alguma coisa a quem joga, não é só enfeite. Os números são primeiros chutes, e o visual é em cinza, feito
+com o que já existia.
+
+### 165.1. Os destroços das sondas que vieram antes (`destrocos.gd`)
+
+- **Onde:** 4 por planeta, pela semente, cada um entre dois lugares. Ficam a mais de 150 m da base, a mais de 60 m
+  dos lugares e dos ninhos e a mais de 120 m um do outro.
+- **Como são:** o `andador.glb` da própria sonda, enferrujado, tombado, meio enterrado e sem uma ou duas patas. Uma
+  luz vermelha pisca devagar, fraca de dia e forte de noite: de longe, no escuro, chama a explorar.
+- **Na bússola:** só depois de visto (a menos de 80 m), com um ícone cor de ferrugem e a distância embaixo.
+- **A caixa-preta:**
+  - **Quando:** △ a até 10 m. O drone lê em 5 s, sem horda, uma vez por destroço.
+  - **O diário:** uma linha do que ela viu. São 12, sem repetir; as lidas ficam no arquivo da Terra.
+  - **O que sobrou nela:** a munição reposta na hora, sem chamar os drones da base.
+  - **Para onde ela ia:** o lugar mais perto que a sonda ainda não conhece aparece na bússola, a qualquer distância.
+  - **O cartão** fica 14 s na tela. O som é o `escaneado`, não o da transmissão.
+- **Os insetos atravessam os destroços:** nenhum bloqueio novo no C++.
+
+### 165.2. Os rastros (`rastros.gd`)
+
+- **Por onde vão:** de cada ninho para os dois lugares mais perto dele. São 1.557 marcas no mapa de teste, uma
+  MultiMesh por trilha, sem sombra.
+- **Como são:** pares de marcas escuras, como passos de inseto, mais um pisado fraco em volta, porque os pares sozinhos
+  sumiam na textura do deserto. Fortes perto do ninho e falhando perto do lugar.
+- **De longe:** as marcas somem entre 70 e 110 m.
+- **No Mac**, olhando ao longo de uma trilha: 128 fps com os rastros e os destroços, 128 sem eles.
+
+### 165.3. Os sons de longe (`sons_longe.gd`, `ModoSonda.calma()`)
+
+- **Quando:** só na calma, a cada 25 a 50 s. A calma é sem luta, com o drone guardado, sem os drones de manutenção
+  vindo, sem bando e sem inseto perto.
+- **De onde:** da direção do lugar não lido (aberto ou não agora) ou do ninho vivo mais perto, entre 30 e 350 m. O som
+  nasce a 70 m da sonda, nessa direção.
+- **Os sons**, todos do que já havia em `assets/sons`:
+  - de dia, um estalo (a `mordida` mais grave) ou um zumbido curto;
+  - de noite, o `inseto_grito` mais grave e baixo.
+- **No bot:** o som veio do rumo 41°, e o alvo (um ninho a 96 m) estava no rumo 41°. Com um bando ativo, nenhum som.
+- **O volume** não foi conferido de ouvido.
+
+### 165.4. O vigia na crista (`vigia.gd`, `BandoNoite.chamar`)
+
+- **Quando e onde:** a cada 3 a 5 min de calma andando (de noite, o dobro). Ele aparece num ponto alto que a sonda
+  vê, a 65–110 m, longe da base. A espécie é a do nível da área, menos o zumbidor, que voa. Um estalo da direção dele
+  avisa; a tela não diz nada.
+- **Por que 58 m e não 45:** o único jeito de um inseto ficar parado no enxame é ser um guarda (`soltar_guarda`), e
+  um guarda caça a partir de 55 m. Por isso:
+  - ele grita e some com a sonda a menos de 58 m, e aparece a 65–110 m;
+  - para matá-lo calado, a sonda atira de 58 a 70 m (o alcance da metralhadora é 70 m).
+- **O tiro perto:** um tiro que passa a menos de 15 m dele dá 2 s para matá-lo. Uma rajada ou um foguete matam a
+  tempo; o morteiro, provavelmente não.
+- **Como some:** pelo `recuar` do enxame, que vale para todos. Por isso ele só grita e some na calma; numa luta, é
+  mais um guarda. O efeito de lado: os guardas soltos de algum ninho, se houver, recuam junto.
+- **De noite, o grito chama um bando** do lado dele, 10 s depois. No bot, o bando veio do rumo 240°, e o vigia
+  estava no 241°.
+- **Morto calado:** não chama nada, e a carcaça dele mostra a dica de leitura.
+- **Num mapa plano** (o alagado), ele fica em qualquer ponto à vista, não numa crista de verdade.
+
+### 165.5. A conferência
+
+- **`--foto-sonda --calma`** (novo), no deserto 4242 e no alagado 77, confere:
+  - o destroço de dia e de noite, com a luz vista de longe;
+  - a caixa-preta: as balas de 300 para 1.500, e um ninho abandonado a 272 m revelado além do alcance da bússola;
+  - os rastros na tela;
+  - um som de longe no rumo certo;
+  - o vigia que fugiu com a sonda a 51 m, o que chamou o bando de noite e o que morreu calado a 68 m.
+- **Sem regressão:** `--foto-sonda`, `--armas`, `--arquivo`, `--noite --bando` e `--foto-orbita` continuam OK.
+  Nenhum erro de script.
+- **Uma rodada do `--bando` no alagado** teve o bando indo para longe da sonda, com 0 mortos. Duas rodadas de novo
+  saíram normais. O código da P5 não passa por ali; o mais provável é o caminho em volta da água. É o mesmo "fica de
+  olho jogando" da §161.
+- **Um risco nos bots:** um vigia pode aparecer no meio de outro bot, porque o primeiro vem com 3 min ou mais. Nas
+  rodadas desta vez, nenhum apareceu.
+
+Isso não substitui ele jogar.
+
+### 165.6. Para ele julgar jogando
+
+- **Os números:**
+  - 4 destroços por planeta;
+  - a leitura em 5 s;
+  - um som a cada 25 a 50 s;
+  - um vigia a cada 3 a 5 min, e o dobro de noite;
+  - as distâncias de 58 e 65–110 m.
+- **O volume dos sons de longe.**
+- **Se o vigia se vê na crista:** ele é pequeno contra o céu. O destroço e os rastros são cinza da P5; a cara vem na
+  P6.
+
+**O que a build do PC vai pedir:** a `.so` do Linux não muda, porque o C++ ficou igual.

@@ -10,7 +10,7 @@ O documento de design do jogo **como ele é hoje**. Curto de propósito: diz o q
 Marcas: **(feito)** já está no jogo, em cinza; **(P3)** a **(P6)** é a etapa em que entra; **(aberto)** espera a
 decisão dele.
 
-Atualizado em 2026-12-07 (relatório §164).
+Atualizado em 2026-12-07 (relatório §165).
 
 ## 1. A ideia
 
@@ -46,6 +46,8 @@ sozinha, para estudar o planeta e dizer se um dia ele pode receber gente. Cada p
 - **O drone escaneador** sai do corpo da sonda para estudar. É a mente dela, a "fagulha" do nome: o corpo pode cair
   e ser trocado; o drone, não.
 - **As criaturas** são insetos que se sentem ameaçados pelo estudo e atacam em hordas.
+- **As sondas que vieram antes** **(feito)**: a Terra já mandou sondas ao planeta, e elas caíram. Os destroços delas
+  ficam pelo caminho, com a caixa-preta ainda lendo.
 - **O planeta** é sorteado a cada partida, com o bioma (gelo, floresta, alagado e outros) e um mapa de 2 km
   **(feito)**.
 - **O dia e a noite** **(feito)**. Um dia inteiro leva 20 min: 12 de sol e 8 de noite. A partida começa de manhã, e
@@ -71,6 +73,21 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
    **(feito)**.
 6. **Fechar o planeta.** Depois de 8 estudos, a Terra pede o último. Vencido, o planeta está estudado e vem outro
    **(feito)**.
+
+**A calma** **(feito)**. Entre os lugares, cada sinal no caminho diz alguma coisa a quem joga:
+
+- **Os destroços:** 4 por planeta, a mais de 150 m da base: o corpo de uma sonda como a nossa, enferrujado, tombado,
+  meio enterrado e sem uma ou duas patas, com uma luz vermelha que pisca e se vê de longe à noite. Visto a menos de
+  80 m, entra na bússola. △ perto lê a caixa-preta em 5 s, sem horda, uma vez por destroço: uma linha do diário dela
+  (12 linhas, sem repetir), a munição reposta na hora, e o lugar para onde ela ia aparece na bússola.
+- **Os rastros:** trilhas de pegadas saem de cada ninho para os dois lugares mais perto dele, fortes no ninho e
+  sumindo perto do lugar. Seguir uma trilha leva a um lugar, mesmo além do alcance dos sensores.
+- **Os sons de longe:** na calma, a cada 25 a 50 s, um som de inseto vem da direção do lugar não lido ou do ninho
+  vivo mais perto (até 350 m): de dia um estalo ou um zumbido, de noite um grito baixo. Na luta, nada.
+- **O vigia na crista:** a cada 3 a 5 min de calma andando (de noite, o dobro), um inseto sozinho aparece num ponto
+  alto que a sonda vê, a 65–110 m, e fica olhando; um estalo da direção dele avisa. Se a sonda chega a menos de 58 m,
+  ou um tiro passa perto e ele não morre em 2 s, ele grita e some. De noite, o grito chama um bando do lado dele,
+  10 s depois. Morto calado, não chama nada, e a carcaça dele pode ser lida.
 
 ## 5. A sonda
 
@@ -273,7 +290,6 @@ com a experiência da partida. Os fechados aparecem apagados, com o tipo de luga
 
 | Etapa | O que entra |
 |---|---|
-| **P5. A calma** | sinais no caminho (rastros, sons longe, um inseto olhando de uma crista); os destroços das sondas que vieram antes |
 | **P6. A cara** | o corpo da sonda refeito (sem a cabine, o chassi 0,9 m mais comprido, as peças no lugar); o drone escaneador pela folha 2D; os drones de manutenção; a tela da sonda de lado; a arte dos lugares |
 
 ## 17. Em aberto (decisões dele)
@@ -307,7 +323,8 @@ com a experiência da partida. Os fechados aparecem apagados, com o tipo de luga
   do dia e da noite, um bando e a experiência da noite. Para jogar: `--hora=0.8` começa de noite e `--dia-rapido`
   passa o dia 20 vezes mais rápido. `--foto-sonda --arquivo` confere o arquivo da Terra, a leitura de carcaça, os
   projetos, o último estudo e as telas do fim, num arquivo próprio dos bots (`user://arquivo_terra_bot.json`);
-  `--foto-arquivo` fotografa a tela do arquivo no menu.
+  `--foto-arquivo` fotografa a tela do arquivo no menu. `--foto-sonda --calma` confere os destroços, a caixa-preta,
+  os rastros, os sons de longe e o vigia.
 - **O jogo antigo** (o robô, a base que se constrói, a tropa, as máquinas e a missão) saiu na limpeza do relatório
   §162. Ele está inteiro na marca `antes-da-limpeza` do git.
 - **O modo de teste:** o arquivo `user://tudo_liberado` (ou `--tudo-liberado`) dá experiência para comprar tudo na

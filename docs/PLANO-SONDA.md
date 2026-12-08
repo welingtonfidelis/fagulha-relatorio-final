@@ -292,7 +292,7 @@ Os pontos para ele julgar:
    - os projetos, abertos e fechados.
 8. **O bot:** `--foto-sonda --arquivo` confere tudo isso com fotos.
 
-### P5. A calma
+### P5. A calma (feita, relatório §165; falta ele jogar)
 
 - Os sinais no caminho: rastros, sons longe, um inseto olhando de uma crista.
 - Os destroços das sondas que vieram antes.
