@@ -114,4 +114,28 @@ escala, e o drone sozinho. `godot --path . -- --foto-sonda --vistas` tira as fot
 
 ## 5. As decisões dele
 
-(nada ainda)
+- **2026-12-08, uma proposta nova em vez dos três caminhos:** ele pediu, só em 2D e de frente, costas, topo e dos dois
+  lados, uma proposta nova com o contexto: a sonda vai a outro planeta avaliar uma colônia humana; o planeta é hostil,
+  por isso as armas; o drone encaixado é o cérebro da operação e sai para escanear os lugares enquanto a sonda o protege.
+
+## 6. A proposta "A sonda e a mente" (esperando a opinião dele)
+
+Canvas: https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N (duas pranchas: a sonda e a mente). Os desenhos saem de
+`python3 tools/proposta_sonda.py` (um modelo só de peças, projetado nas cinco vistas; SVG em `tools/capturas/proposta/`).
+
+- **A ideia:** a torre virou uma **coroa de guarda** que gira em volta da mente; nada fica mais alto que o drone. Quando
+  ele sai, o encaixe fica aceso (um buraco de luz visto por trás e de cima) e a coroa segue girando em volta do vazio.
+- **O corpo:** módulo de pouso baixo, branco de instrumento, mais largo no meio; a cabine sai e a frente vira uma cara
+  de instrumentos (visor de três lentes e faróis). Insígnia da missão nos flancos.
+- **As patas:** seis, de pouso, com o joelho abaixo da coroa e pé largo (não ponta de inseto); coxa e caneleira brancas,
+  canela grafite, juntas âmbar.
+- **As armas** nos lugares que o jogo já usa: metralhadoras nas ombreiras da coroa (a esquerda no começo), foguetes por
+  fora delas, canhão embaixo da mente, seis morteiros no deque de trás, lança-chamas no queixo, minas num tambor no rabo,
+  a aranha presa na barriga e os drones de apoio nos flancos de trás. Antena do relatório à Terra e mastro do clima no
+  rabo.
+- **A mente:** esfera branca por cima e grafite por baixo, um olho só alto na frente (azul bem, vermelho ferida), a
+  auréola do pulso na cintura, três turbinas em dutos (pousam na coroa), o escâner embaixo e a antena âmbar atrás.
+- **As cores:** casco branco quente #e6e0d1, grafite #41454d, âmbar #eba32c nas juntas e no perigo, e a luz da mente
+  #62e4ff só no drone e no encaixe.
+- **Medidas:** a sonda com 4,5 m de comprimento com o canhão, 5,1 m de largura nas patas e 2,9 m de altura (a de hoje:
+  4,6 × 4,7 × 3,6 m); o drone com 1,24 m nas turbinas e uma esfera de 0,5 m (o de hoje: anel de 0,66 m).
