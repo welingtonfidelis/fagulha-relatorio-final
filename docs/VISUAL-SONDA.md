@@ -117,8 +117,14 @@ escala, e o drone sozinho. `godot --path . -- --foto-sonda --vistas` tira as fot
 - **2026-12-08, uma proposta nova em vez dos três caminhos:** ele pediu, só em 2D e de frente, costas, topo e dos dois
   lados, uma proposta nova com o contexto: a sonda vai a outro planeta avaliar uma colônia humana; o planeta é hostil,
   por isso as armas; o drone encaixado é o cérebro da operação e sai para escanear os lugares enquanto a sonda o protege.
+- **2026-12-08, seguir pelo rascunho dele (RECON-02):** ele mandou um rascunho próprio, "RECON-02" (a torre como cabeça,
+  o drone no peito como olho, seis patas grossas brancas e laranja) e perguntou se dava para seguir por ele. A avaliação:
+  dá, e é melhor que "A sonda e a mente" na cara; mas as vistas dele não batiam entre si (duas "Frente", os dois lados com
+  o canhão para o mesmo lado, o canhão de lado no topo, réguas diferentes), faltavam o drone visível por trás e o lugar
+  das armas. Ele mandou passar a limpo, com uma mudança dele: **as metralhadoras nas laterais da torre, e o centro da
+  torre vazio até o canhão ser desbloqueado.** A proposta "A sonda e a mente" fica de lado.
 
-## 6. A proposta "A sonda e a mente" (esperando a opinião dele)
+## 6. A proposta "A sonda e a mente" (deixada de lado pela RECON-02)
 
 Canvas: https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N (duas pranchas: a sonda e a mente). Os desenhos saem de
 `python3 tools/proposta_sonda.py` (um modelo só de peças, projetado nas cinco vistas; SVG em `tools/capturas/proposta/`).
@@ -139,3 +145,33 @@ Canvas: https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N (duas pranchas: a sond
   #62e4ff só no drone e no encaixe.
 - **Medidas:** a sonda com 4,5 m de comprimento com o canhão, 5,1 m de largura nas patas e 2,9 m de altura (a de hoje:
   4,6 × 4,7 × 3,6 m); o drone com 1,24 m nas turbinas e uma esfera de 0,5 m (o de hoje: anel de 0,66 m).
+
+## 7. A RECON-02 a limpo (esperando a opinião dele)
+
+Canvas: o mesmo (https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N), pranchas "RECON-02 a limpo" e "RECON-02: a mente",
+à direita das duas da proposta anterior. Os desenhos saem de `python3 tools/recon02.py` (o mesmo desenhista de
+`tools/proposta_sonda.py`; SVG em `tools/capturas/recon02/`). O desenhista ganhou os adesivos (`sobre`/`fora`): uma peça
+colada noutra aparece logo depois dela quando olha para quem vê, e some quando não (as faixas, as placas das canelas, os
+discos dos joelhos).
+
+- **A cabeça:** a torre gira sobre um pescoço escuro, mais larga que o corpo; na frente, a câmera (esquerda) e o sensor
+  (direita) do rascunho e, no meio, **o vão do canhão: escuro com a borda laranja até o canhão ser comprado**. As
+  metralhadoras rotativas ficam em cápsulas nas laterais (a da direita no começo; a esquerda só com a tampa até a segunda
+  metralhadora); os foguetes, uma caixa de seis em cima de cada cápsula. No teto, o prato do relatório à Terra, o mastro
+  do clima e o sensor pequeno.
+- **A mente em casa:** o drone encaixado num octógono no peito, o olho para a frente. A **faixa da mente** (azul) na
+  frente e nas costas da torre fica acesa enquanto ele está em casa; quando ele sai, o encaixe acende vazio e as faixas
+  apagam (por trás, que é como o jogador vê, a faixa apagada avisa).
+- **O corpo:** caixa alta de quinas chanfradas, mais estreita embaixo; os respiros das costas do rascunho. As melhorias
+  do corpo: morteiros numa mochila de seis tubos nas costas, lança-chamas embaixo do peito, o tambor das minas embaixo do
+  rabo, a aranha presa na barriga, os dois drones de apoio presos de pé nas costas da torre.
+- **As patas:** seis (frente e trás a 35°, meio para o lado), como no rascunho: braço grafite com o pistão laranja, o
+  quadril redondo, a coxa branca subindo até o joelho grande (na altura da base da torre, discos laranja), a canela branca
+  larga com placas laranja descendo até o pé chato de pouso.
+- **O drone:** esfera de 0,6 m, branca em cima e cinza embaixo, um olho só na frente, grade de respiro atrás, dois jatos
+  embaixo e atrás (azuis voando), escâner embaixo, antena com luz laranja; a faixa do pulso na cintura acende com a
+  melhoria.
+- **As cores:** casco #ddd7c8 e laranja #dd7631 do rascunho, grafite #3e4146, a luz da mente #62e4ff só no drone e nas
+  faixas.
+- **Medidas:** 4,4 m de comprimento com o canhão (4,0 m sem ele), 4,5 m de largura nas patas, 3,0 m até o teto da torre
+  e 3,7 m com o mastro (a de hoje: 4,6 × 4,7 × 3,6 m).

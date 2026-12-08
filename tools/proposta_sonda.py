@@ -413,7 +413,14 @@ def desenhar(pecas, vista, escala, margem=0.35, chao=True, tags=True, sem=()):
         out.append('<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill="#000" fill-opacity="0.28"/>' % (
             L / 2, yc, L * 0.36, 0.07 * escala))
         out.append('<line x1="0" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#59606b" stroke-width="1.5"/>' % (yc, L, yc))
-    ordem = sorted(pecas, key=lambda p: max(pj(q)[2] for q in p.pts) + p.vies)
+    def chave(p):
+        # um adesivo (`sobre` = a peça onde ele cola, `fora` = para onde ele olha) vem logo depois da peça quando olha
+        # para quem vê, e logo antes (escondido por ela) quando não; sem `fora`, sempre depois
+        h = getattr(p, "sobre", None)
+        if h is not None:
+            return chave(h) + (0.0005 if (p.fora is None or pj(p.fora)[2] > 0.02) else -0.0005)
+        return max(pj(q)[2] for q in p.pts) + p.vies
+    ordem = sorted(pecas, key=chave)
     for p in ordem:
         polis = []
         for f, n in zip(p.faces, p.normais):
