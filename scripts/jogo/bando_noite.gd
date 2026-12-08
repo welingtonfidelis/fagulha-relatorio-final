@@ -12,6 +12,7 @@ extends Node
 ## - Acaba quando não sobra nenhum inseto perto da sonda por `SOME` s, depois de `DURA` s, quando amanhece ou quando
 ##   ela foge para longe: os que sobraram recuam para o escuro. Se um estudo começa no meio, o bando entra na luta.
 ## - Com o projeto do cheiro de ninho (P4), o bando vem com metade dos insetos.
+## - O grito do vigia na crista (P5, `Vigia`) chama um bando do lado dele (`chamar`).
 
 const PRIMEIRO := Vector2(35.0, 60.0)  # s depois de escurecer até o primeiro
 const A_CADA := Vector2(70.0, 110.0)  # s entre um bando e o próximo
@@ -93,8 +94,23 @@ func nivel_aqui() -> int:
 	return clampi(1 + int((Vector2(p.x, p.z).length() - 60.0) / 100.0), 1, 4)
 
 
-## Um bando nasce no escuro, atrás de onde a câmera olha (ou de um lado), e vem atrás da sonda.
-func soltar() -> void:
+## Um bando chamado (o grito do vigia na crista, P5): vem do lado de `de`, se a noite e a calma deixam. O próximo
+## bando de sempre espera de novo.
+func chamar(de: Vector3) -> bool:
+	if ativo or modo.dia_noite == null or not modo.dia_noite.noite() or not pode():
+		return false
+	var c := modo.onde()
+	var rumo := Vector3(de.x - c.x, 0, de.z - c.z)
+	if rumo.length() < 1.0:
+		return false
+	soltar(rumo.normalized())
+	_espera = randf_range(A_CADA.x, A_CADA.y)
+	return ativo
+
+
+## Um bando nasce no escuro, atrás de onde a câmera olha (ou de um lado), e vem atrás da sonda. Com `rumo`, nasce
+## desse lado.
+func soltar(rumo := Vector3.ZERO) -> void:
 	var sim := _sim()
 	if sim == null:
 		return
@@ -109,6 +125,8 @@ func soltar() -> void:
 	for tentativa in 10:
 		var giro := PI + randf_range(-1.1, 1.1) * (1.0 + tentativa * 0.15)  # atrás, abrindo a cada tentativa
 		dir = frente.rotated(Vector3.UP, giro)
+		if rumo != Vector3.ZERO:
+			dir = rumo.rotated(Vector3.UP, randf_range(-0.25, 0.25) * (1.0 + tentativa * 0.5))  # do lado de quem chamou
 		var p := c + dir * LONGE
 		var r := Vector2(p.x, p.z).length()
 		if r < minf(m.raio_serra(p.x, p.z) - 15.0, Num.TERRITORIO - 20.0) and r > 90.0:

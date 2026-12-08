@@ -204,6 +204,7 @@ var _feixe_em := Vector3.ZERO  # o lugar de onde ele sobe
 var destrocos: Destrocos
 var rastros: Rastros
 var sons_longe: SonsLonge
+var vigia: Vigia
 var caixas_lidas := 0
 var _caixa := {}  # o destroço de caixa-preta não lida perto da sonda (a dica e o △), revisto com a carcaça
 
@@ -247,6 +248,10 @@ func comecar(j: Jogo) -> void:
 	sons_longe.name = "SonsLonge"
 	add_child(sons_longe)
 	sons_longe.comecar(self)
+	vigia = Vigia.new()
+	vigia.name = "Vigia"
+	add_child(vigia)
+	vigia.comecar(self)
 	var m := TerrenoTeste.mundo()
 	print("SONDA: %s (%s), %d lugares de estudo" % [m.nome, m.bioma, jogo.planeta.lugares.size()])
 
