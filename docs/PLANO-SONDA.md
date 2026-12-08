@@ -414,6 +414,13 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
 ### A lista futura (pedidos dele para depois)
 
 - **Reimaginar a pancada do □** (ele, 2026-12-08). Hoje o casco sobe, bate no chão e solta uma onda em volta.
+- **Uma oficina na base para trocar o corpo da sonda** (ele, 2026-12-08). Um lugar aonde o jogador leva a sonda para
+  trocar de corpo. Os corpos são as outras propostas da folha do corpo (`docs/VISUAL-SONDA.md` §10: B casco de nave,
+  C chassi aparente, e o liso de antes); o A é o de fábrica. O modelo já troca o corpo por uma função só (`CORPO` em
+  `tools/recon02.py`).
+- **Personalizar as cores** (ele, 2026-12-08): das patas, da torre, do corpo, das luzes e do drone, cada parte com a
+  sua cor. Hoje a cor vai no vértice (`chapa_maquina`, `cor_vertice`); para trocar, cada parte precisa do seu tom no
+  material.
 
 ## 8. Os defeitos anotados (para quando houver espaço)
 

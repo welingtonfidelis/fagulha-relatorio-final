@@ -10669,3 +10669,19 @@ estouravam no fundo ou na margem.
   chassi aparente (`tools/recon02_corpo.py`).
 - **Ele escolheu a A, armadura em níveis.** O corpo A e o tambor do quadril estão no `recon02.glb`.
 - **O detalhe:** `docs/VISUAL-SONDA.md` §9.2 e §10.
+
+
+## 172. Os destacáveis: o drone padrão e a aranha
+
+2026-12-08. O pedido dele: um drone padrão para todo drone que voa, mudando só a ferramenta e o tamanho (a arma, o
+conserto, a caixa de munição num drone 1,5 vez maior), e a aranha de suporte.
+
+- **O drone padrão:** um corpo só, com o engate na barriga. As ferramentas são a arma (apoio), a solda (manutenção)
+  e a caixa de munição (carga, 1,5×). Os três caminhos são A quatro dutos, B braços dobráveis e C um duto só.
+- **A aranha:** A RECON pequena, B disco cravador e C torre com estabilizadores. A folha mostra cada uma andando,
+  cravada e guardada na baia.
+- **A folha:** `python3 tools/destacaveis.py`. Espera a escolha dele.
+- **Na lista futura** (`PLANO-SONDA` §7): uma oficina na base para trocar o corpo da sonda (as outras propostas do
+  corpo) e a personalização das cores das patas, da torre, do corpo, das luzes e do drone.
+- **O detalhe:** `docs/VISUAL-SONDA.md` §11.
+

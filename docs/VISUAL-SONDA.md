@@ -353,3 +353,65 @@ três quartos e o corpo sem as patas, de frente, de trás e da direita. As medid
 - **Com tudo instalado,** os morteiros encaixam no relevo de cima das costas, e a escotilha listrada fica embaixo deles.
   A aranha e as minas ficam nas baias, abaixo do cinto.
 - **No bot** (`--foto-sonda`): o ciclo inteiro roda sem erro, com 74 a 75 fps no Mac, o mesmo de antes.
+
+## 11. Os destacáveis: o drone padrão e a aranha (2026-12-08, esperando a escolha dele)
+
+O pedido: "vamos trabalhar agora nos destacaveis como drones e aranhas de suporte. Pros drones podemos criar um que
+vai ser o padrao pra todo drone voador, mudando apenas a ferramenta que ele carrega e tamanho dele, por exemplo arma
+ou equipamento de conserto ou carregar caixa de muniçao em um drone 1.5x maior".
+
+As duas folhas saem de `python3 tools/destacaveis.py`, em `tools/capturas/destacaveis/folha_drones.png` e
+`folha_aranha.png`. O desenhista é o mesmo das outras folhas, e as peças são montadas num referencial (`Ref`: centro,
+escala e para onde olham). Assim o mesmo desenho serve voando, guardado de lado no flanco e 1,5 vez maior. Na sonda,
+o desenho troca o `apoio` e a `aranha` de `tools/recon02.py` pelo caminho da linha.
+
+### 11.1. O drone padrão
+
+O corpo é um só, com o **engate** embaixo da barriga: o disco grafite com o anel laranja e quatro parafusos. A
+ferramenta encaixa nele:
+
+- **A arma** é o drone de apoio (`DroneApoio`, guardado na baia da frente de cada flanco): a metralhadora leve num
+  garfo, com a caixa de munição laranja e a lente vermelha da mira.
+- **A solda** é o drone de manutenção (`DroneManutencao`, vem da base): o braço de dois pedaços com a tocha acesa, os
+  dois tanques de gás e o farol de trabalho.
+- **A caixa de munição** é o drone de carga (`DroneCarga`), 1,5 vez maior: a caixa grafite com tampa branca,
+  cantoneiras laranja, faixa de perigo, o desenho das balas e alças prata, presa por quatro cabos.
+
+Os três caminhos:
+
+- **A. Quatro dutos:** a caixa chanfrada, branca em cima e grafite embaixo, com um duto em cada canto. Mede
+  0,64 × 0,61 m. As hélices ficam protegidas. Guardado, fica de pé no flanco, com os dutos para fora e a arma virada
+  para o casco. A baia da frente cresce para o vão inteiro entre dois tambores (0,66 × 0,62 m).
+- **B. Braços dobráveis:** o casco comprido com a espinha laranja, a bola da câmera no nariz e quatro braços com
+  hélices abertas em juntas de dobradiça. É o maior voando (0,84 m). Guardado, os braços dobram junto do casco e ele
+  deita na baia de hoje.
+- **C. Um duto só:** um barril com o ventilador grande, as palhetas de direção embaixo, duas cápsulas dos lados e
+  quatro pés. É o mais diferente da mente. Guardado, fica de pé num garfo que sai do flanco e segura as cápsulas; é o
+  que mais sobra para fora.
+
+O drone construtor da base também voa. Depois da escolha, ele pode virar o mesmo drone com a ferramenta de obra.
+
+### 11.2. A aranha de guarda
+
+Ela fica guardada na baia de trás do flanco direito, virada para trás. A folha mostra a aranha andando (um tripé no
+ar), de cima, de frente e cravada. Mostra também a aranha guardada: sozinha, na sonda e de perto. Nos três caminhos,
+a baia de trás da direita cresce para o vão entre os tambores.
+
+- **A. A RECON pequena:** a sonda em miniatura.
+  - O corpo é chanfrado, com a cinta laranja e os tamborzinhos dos quadris.
+  - As coxas são brancas em armadura, e os joelhos têm o disco laranja.
+  - As canelas são grafite com a luva branca e a ponta prata.
+  - Guardada, dobra as patas embaixo e encosta a barriga no casco.
+- **B. O disco cravador:** um disco baixo com o domo da torre no meio.
+  - As seis patas são finas, de joelho alto acima do corpo, e têm pontas compridas para cravar.
+  - Guardada, as patas fecham por cima como pétalas.
+- **C. A torre com estabilizadores:** uma torre de vigia que anda.
+  - A base é sextavada, com a coluna e a cabeça alta com a metralhadora.
+  - Os seis estabilizadores (a viga que desce, o pistão laranja e a sapata redonda) abrem ao cravar.
+  - Guardada, as vigas entram na base e a coluna encolhe.
+
+Os três usam a mesma torre: a caixa branca, a metralhadora do lado direito, a caixa de munição laranja e a faixa
+ciano da mente (quem mira é ela).
+
+**Depois da escolha:** o desenho escolhido vai para `tools/recon02.py` (o guardado na baia) e para um `.glb` de cada
+destacável, por `tools/recon02_glb.py`. Os scripts do jogo trocam as caixas cinza pelo modelo.
