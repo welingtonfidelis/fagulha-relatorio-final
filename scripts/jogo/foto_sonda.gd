@@ -144,6 +144,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--oficina" in OS.get_cmdline_user_args():
 		await _oficina()
 		return
+	if "--menu" in OS.get_cmdline_user_args():
+		await _menu_oficina()
+		return
 	await _tela("comeco")
 	var a := c.andador.global_position
 	var fr := -c.andador.global_basis.z
@@ -423,7 +426,8 @@ func _medir(s: float) -> float:
 
 
 func _tela(nome: String) -> void:
-	j.camera.cam.make_current()
+	if not so.menu:  # (o menu tem a câmera dele, a da oficina)
+		j.camera.cam.make_current()
 	await _segundos(0.6)
 	_n += 1
 	await j.foto("sonda/%02d_%s" % [_n, nome])
@@ -2355,6 +2359,45 @@ func _oficina() -> void:
 	j.fechar(0)
 
 
+## O menu do conserto e das melhorias (docs/VISUAL-HUD.md §7) na partida inventada dos rascunhos: algumas peças
+## instaladas, uma a caminho, 280 de experiência e o corpo ferido; uma foto por escolhida (a mesma dos rascunhos e mais)
+## e as setas andando pelos pontos. Em telas/oficina_*.png.
+func _menu_oficina() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/telas"))
+	await _hora(10.0)
+	for id in ["metralhadora2", "foguetes", "minas", "aranha", "apoio", "blindagem", "pulso", "cheiro"]:
+		so.compradas.append(id)
+		so._aplicar(id)
+	so.pendentes.append("corrida")
+	_por_sonda(Vector3(48.0, 0.0, 10.0), Vector3.ZERO)
+	await _segundos(1.5)
+	so.corpo.vida = so.corpo.vida_max * 0.7
+	so.armas.minas = 2
+	so.xp = 280
+	so.abrir_menu()
+	await _segundos(0.8)
+	var itens := so._itens()
+	for id in ["conserto", "lanca_chamas", "escaner_rapido", "aranha", "tripe", "solda", "pernas"]:
+		so.sel = 0
+		for i in itens.size():
+			if String(itens[i]["id"]) == id:
+				so.sel = i + 1
+		so.oficina._provar()
+		await _segundos(0.7)
+		await j.foto("telas/oficina_%s" % id)
+	# as setas: de onde estiver, cada lado uma vez
+	var andou: Array[String] = []
+	for dir in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.RIGHT, Vector2.DOWN, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+		so.oficina.mover(dir)
+		await get_tree().process_frame
+		andou.append(so.oficina._id(so.sel))
+	print("SONDA MENU: as setas andaram por %s" % ", ".join(andou))
+	so.fechar_menu()
+	await _segundos(0.8)
+	print("SONDA MENU OK (câmera do jogo de volta: %s)" % (get_viewport().get_camera_3d() == j.camera.cam))
+	j.fechar(0)
+
+
 ## A tela sem o HUD (o fundo dos rascunhos em 2D, docs/VISUAL-HUD.md §5), em telas/fundo_nome.png.
 func _fundo(nome: String) -> void:
 	j.camera.cam.make_current()
@@ -2369,7 +2412,8 @@ func _fundo(nome: String) -> void:
 
 ## Uma tela inteira na câmera do jogo, em telas/jogo_NN_nome.png. Devolve o caminho.
 func _foto_tela(nome: String, espera := 0.6) -> String:
-	j.camera.cam.make_current()
+	if not so.menu:  # (o menu tem a câmera dele, a da oficina)
+		j.camera.cam.make_current()
 	await _segundos(espera)
 	_t_n += 1
 	return await j.foto("telas/jogo_%02d_%s" % [_t_n, nome])

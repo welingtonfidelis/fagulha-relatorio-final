@@ -10795,4 +10795,36 @@ O que foi feito:
   o card do lança-chamas e o do escâner rápido.
 - **As fotos das peças:** o bot `--foto-sonda --oficina` tira agora a foto de perto de cada peça
   (`telas/peca_<nome>.png`). É a figura do card.
-- **O detalhe:** `docs/VISUAL-HUD.md` §7. Espera o OK dele para levar ao jogo.
+- **O detalhe:** `docs/VISUAL-HUD.md` §7. O OK dele veio na §178.
+
+## 178. Os menus e o HUD: o C no jogo
+
+2026-12-08. Ele aprovou o C: "ta bom, pode implementar e vou testar depois."
+
+O que mudou:
+
+- **Os ícones:** `Icones` desenha no jogo os mesmos SVG dos rascunhos, no tamanho da tela.
+- **A luta:**
+  - a bússola virou a linha fina de 180°, sem letras nem distâncias, com as hordas em traço vermelho;
+  - a mira ficou só com o ponto, o arco do calor à direita e o da recarga do canhão à esquerda;
+  - as vidas da sonda e do drone ficam em cima à direita;
+  - a munição de cada arma fica em quadrinhos embaixo à direita, e os destacáveis embaixo à esquerda.
+- **O mundo:** o anel do estudo cerca a marca do farol, com um ponto por onda. Sem texto, o mesmo anel diz:
+  - que dá para soltar o drone;
+  - que a sonda está longe dele;
+  - que a horda vem atrás;
+  - que há uma carcaça ou uma caixa-preta para ler.
+- **O canto de cima à esquerda:** a experiência, o dia e a noite, o último estudo e a chave do conserto com os
+  estados dele.
+- **O menu** (`MenuOficina`):
+  - a câmera vai para o lado da sonda, com um ponto em cada peça;
+  - o card da escolhida tem a câmera da peça ao vivo, os números do jogo e o "pedir";
+  - a escolhida que falta aparece na sonda enquanto está escolhida;
+  - os projetos da Terra ficam embaixo e o conserto em cima;
+  - as setas andam pelos pontos.
+- **Os botões:** saíram todos do HUD e do menu, junto com as frases que viraram ícone.
+- **O bot novo:** `--foto-sonda --menu --bioma=deserto`, as fotos `telas/oficina_<id>.png`.
+
+O detalhe está em `docs/VISUAL-HUD.md` §8, junto com o que ficou para depois: as notícias e os cartões em texto, o
+botão da tela do fim e a aranha escura no card. Falta ele jogar. O build no PC fica para quando ele avisar.
+

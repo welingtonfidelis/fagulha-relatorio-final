@@ -195,6 +195,9 @@ var _carga_volta := false  # entregou: volta sozinho à base
 var cargas := 0  # quantas caixas foram entregues (as contas do bot)
 var _pos_antes := Vector3.INF
 var armas: SondaArmas  # as armas novas (relatório §155)
+var oficina: MenuOficina  # o menu do conserto e das melhorias (docs/VISUAL-HUD.md §7)
+var manut_longe := 1.0  # m que os drones de manutenção tinham a voar quando saíram (a barra na tela)
+var especies_luta: Array[int] = []  # as espécies que vieram nas ondas do estudo de agora
 var reposicoes := 0  # quantas vezes o conserto repôs a munição, as minas, a aranha ou os drones de apoio
 var dia_noite: DiaNoite  # (relatório §161)
 var bando: BandoNoite
@@ -248,6 +251,10 @@ func comecar(j: Jogo, r := {}) -> void:
 	armas.name = "SondaArmas"
 	add_child(armas)
 	armas.comecar(self)
+	oficina = MenuOficina.new()
+	oficina.name = "MenuOficina"
+	oficina.modo = self
+	add_child(oficina)
 	_novo_corpo()
 	estado = Drone.GUARDADO
 	_docar()
@@ -800,6 +807,7 @@ func _comecar_estudo(l: Dictionary) -> void:
 	progresso = 0.0
 	ondas = 0
 	insetos = 0
+	especies_luta.clear()
 	longe = false
 	estado = Drone.SAINDO
 	drone.presa_ativa = true
@@ -939,6 +947,9 @@ func _ondas(delta: float) -> void:
 	ondas += 1
 	onda_nasceu.emit(de)
 	insetos += soltos
+	for e in vindas:
+		if not especies_luta.has(e):
+			especies_luta.append(e)
 	apresentar(vindas)
 	luta = true
 	_luta_t = 0.0
@@ -947,6 +958,24 @@ func _ondas(delta: float) -> void:
 	if ondas == 1:
 		jogo.hud.avisar("ELES VIERAM", "segure o drone")
 	print("SONDA: onda %d, %d insetos" % [ondas, soltos])
+
+
+## Quantas ondas o estudo de agora traz (os pontos embaixo do anel): as que cabem no tempo dele pela espera média,
+## ou as que já vieram, se foram mais.
+func ondas_previstas() -> int:
+	var media := (ONDA_A_CADA.x + ONDA_A_CADA.y) * 0.5
+	return maxi(ondas, 1 + floori(maxf(0.0, total - ONDA_PRIMEIRA) / media))
+
+
+## Quantas espécies que o arquivo da Terra ainda não tem vieram na horda de agora (ao lado da bússola).
+func desconhecidas_na_luta() -> int:
+	if not luta:
+		return 0
+	var n := 0
+	for e in especies_luta:
+		if not ArquivoTerra.tem_especie(e):
+			n += 1
+	return n
 
 
 ## Acabou o estudo (pronto, chamado de volta ou o corpo caiu): não vêm mais ondas; a que veio vai atrás da sonda.
@@ -1340,6 +1369,7 @@ func _chamar_manut() -> void:
 			d.global_position = b + Vector3((k - 0.5) * 1.8, 0.0, 0.0)
 			_manut.append(d)
 	manut = Manut.INDO  # (os que voltavam dão meia-volta)
+	manut_longe = maxf(1.0, _falta_manut())
 	_instala_t = 0.0
 	if quer_conserto and armas.falta_repor():
 		_chamar_carga()
@@ -1571,6 +1601,7 @@ func abrir_menu() -> void:
 	corpo.auto_mira = Vector3.INF
 	corpo.auto_metralha = false
 	corpo.auto_foguete = false
+	oficina.abrir()
 	Som.ui("ui_clique")
 
 
@@ -1578,6 +1609,7 @@ func fechar_menu() -> void:
 	if not menu:
 		return
 	menu = false
+	oficina.fechar()
 	if corpo:
 		corpo.auto = false
 
@@ -1618,15 +1650,12 @@ func entrada(event: InputEvent) -> bool:
 	if estado == Drone.CAIU:
 		return false
 	if menu:
-		if event.is_action_pressed("ui_up") or event.is_action_pressed("frente"):
-			_mover_sel(-1, 0)
-			return true
-		if event.is_action_pressed("ui_down") or event.is_action_pressed("tras"):
-			_mover_sel(1, 0)
-			return true
-		if event.is_action_pressed("ui_left") or event.is_action_pressed("esquerda") or event.is_action_pressed("ui_right") or event.is_action_pressed("direita"):
-			_mover_sel(0, 1)
-			return true
+		for par: Array in [[["ui_up", "frente"], Vector2.UP], [["ui_down", "tras"], Vector2.DOWN],
+				[["ui_left", "esquerda"], Vector2.LEFT], [["ui_right", "direita"], Vector2.RIGHT]]:
+			for acao: String in par[0]:
+				if event.is_action_pressed(acao):
+					oficina.mover(par[1])
+					return true
 		if event.is_action_pressed("pular") or event.is_action_pressed("ui_accept"):
 			comprar()
 			return true
@@ -1673,155 +1702,11 @@ func entrada(event: InputEvent) -> bool:
 	return false
 
 
-## A linha de baixo da tela, pilotando (no lugar do "{agir} sair").
-func botoes() -> String:
-	if estado == Drone.SAINDO or estado == Drone.ESTUDANDO or estado == Drone.LENDO:
-		return "{agir} chama o drone de volta   {drone} conserto e melhorias"
-	if estado == Drone.GUARDADO and not _caixa.is_empty() and lugar_perto().is_empty():
-		return "{agir} lê a caixa-preta   {drone} conserto e melhorias"
-	if estado == Drone.GUARDADO and not _carcaca.is_empty() and lugar_perto().is_empty():
-		return "{agir} lê a carcaça   {drone} conserto e melhorias"
-	return "{agir} solta o drone perto de um lugar   {drone} conserto e melhorias"
-
-
 # ---------------------------------------------------------------- a tela
 
-func desenhar_tela(hud: Control) -> void:
-	var w := hud.size.x
-	var branco := Color(1, 1, 1, 0.95)
-	var fraco := Color(1, 1, 1, 0.7)
-	var azul := Color(0.5, 0.9, 1.0)
-	var laranja := Color(1.0, 0.62, 0.25)
-	var vermelho := Color(1.0, 0.3, 0.22)
-	# no canto: a experiência
-	hud.call("escrever", Vector2(24.0, 40.0), "EXPERIÊNCIA %d" % xp, 22, Color(0.95, 0.85, 0.6))
-	hud.call("escrever", Vector2(24.0, 64.0), "%d estudado%s · corpo %d" % [estudados, "" if estudados == 1 else "s", corpos], 15, fraco)
-	if dia_noite:
-		hud.call("escrever", Vector2(24.0, 86.0), dia_noite.texto(), 15, Color(0.6, 0.72, 1.0) if dia_noite.noite() else Color(1.0, 0.85, 0.55))
-	# o último estudo, pedido pela Terra (P4)
-	if jogo.partida.estudado:
-		hud.call("escrever", Vector2(24.0, 110.0), "PLANETA ESTUDADO · o próximo, pela pausa", 16, HudJogo.OURO)
-	elif final_id >= 0 and not final():
-		var lf := _lugar_id(final_id)
-		if not lf.is_empty():
-			hud.call("escrever", Vector2(24.0, 110.0), "ÚLTIMO ESTUDO: %s · %d m" % [lf["nome"], roundi(_dist(lf["pos"]))], 16, HudJogo.OURO)
-	# o lugar mais perto, embaixo da bússola
-	var l := lugar_mais_perto()
-	var y0 := 150.0
-	if estado == Drone.SAINDO or estado == Drone.ESTUDANDO:
-		_quadro_estudo(hud, w, y0, branco, azul, laranja, vermelho)
-	elif estado == Drone.LENDO:
-		_quadro_leitura(hud, w, y0, branco, laranja, vermelho)
-	elif not l.is_empty() and estado != Drone.PARA_BASE and estado != Drone.NA_BASE and not menu:
-		var d := _dist(l["pos"])
-		var nv := nivel_de(l)
-		var hora := " · da noite, +50%" if String(l.get("quando", "")) == "noite" else (" · do dia" if String(l.get("quando", "")) == "dia" else "")
-		if int(l["id"]) == final_id:
-			hora = " · o último estudo"
-		hud.call("escrever", Vector2(w * 0.5, y0 - 30.0), "%s · nível %d%s · %d m" % [l["nome"], nv, hora, roundi(d)], 16,
-			[Color(0.7, 1.0, 0.7), Color(0.95, 0.9, 0.55), laranja, vermelho][nv - 1] if nv <= 4 else vermelho, true)
-		if not lugar_perto().is_empty() and estado == Drone.GUARDADO:
-			var t := "{agir} solta o drone · %d s de estudo" % int(tempo_estudo(nv))
-			if luta:
-				t = "a horda vem atrás: afaste-se %d m do lugar" % int(DESISTE)
-			hud.call("_botoes", w * 0.5, hud.size.y * 0.7, t, 20, azul if not luta else laranja)
-	# perto de um lugar fechado agora: quando ele abre
-	var y_dica := hud.size.y * 0.7
-	if estado == Drone.GUARDADO and dia_noite:
-		var f := lugar_fechado_perto(PERTO + 30.0)
-		if not f.is_empty():
-			var so_noite := String(f.get("quando", "")) == "noite"
-			hud.call("escrever", Vector2(w * 0.5, y_dica), "%s só se lê %s · %s em %d min" % [f["nome"], "de noite" if so_noite else "de dia",
-				"a noite vem" if so_noite else "amanhece", ceili(dia_noite.falta_virar() / 60.0)], 18, Color(0.65, 0.75, 1.0) if so_noite else Color(1.0, 0.85, 0.55), true)
-			y_dica += 32.0
-	# perto de um destroço com a caixa-preta por ler (P5): △ lê
-	if estado == Drone.GUARDADO and not _caixa.is_empty() and lugar_perto().is_empty() and not menu:
-		hud.call("_botoes", w * 0.5, y_dica, "o destroço de uma sonda que veio antes · {agir} lê a caixa-preta", 20, HudJogo.FERRUGEM)
-		y_dica += 32.0
-	# perto de uma carcaça de espécie desconhecida (P4): △ lê
-	if estado == Drone.GUARDADO and not _carcaca.is_empty() and lugar_perto().is_empty() and not menu:
-		hud.call("_botoes", w * 0.5, y_dica, "carcaça de uma espécie desconhecida · {agir} lê", 20, HudJogo.VERDE)
-	if luta and (estado == Drone.GUARDADO or estado == Drone.VOLTANDO) and not lugar.is_empty():
-		var falta := maxf(0.0, DESISTE - _dist(lugar["pos"]))
-		hud.call("escrever", Vector2(w * 0.5, y0), "A HORDA VEM ATRÁS · mais %d m longe do lugar e ela desiste" % roundi(falta), 17, laranja, true)
-	_linha_conserto(hud, w, branco, azul, laranja)
-	if jogo.pilotando():
-		armas.desenhar_cruz(hud)
-	# o drone: a vida, quando fora ou ferido
-	if estado != Drone.GUARDADO or drone.vida < drone.vida_max - 0.5:
-		_barra_drone(hud, Vector2(w - 316.0, 36.0), branco, azul, vermelho)
-	# sem corpo
-	if estado == Drone.PARA_BASE or estado == Drone.NA_BASE:
-		hud.call("escrever", Vector2(w * 0.5, hud.size.y * 0.4), "CORPO DESTRUÍDO", 34, vermelho, true)
-		var sub := "o drone volta à base" if estado == Drone.PARA_BASE else "o corpo novo sai em %d s" % ceili(_corpo_t)
-		hud.call("escrever", Vector2(w * 0.5, hud.size.y * 0.4 + 30.0), sub, 18, branco, true)
-	if menu:
-		_menu(hud, branco, fraco, azul, laranja)
-
-
-## Os drones de manutenção na tela: vindo, trabalhando, o pedido esperando a calma, ou o convite com o corpo ferido.
-func _linha_conserto(hud: Control, w: float, branco: Color, azul: Color, laranja: Color) -> void:
-	if corpo == null or corpo.destruido:
-		return
-	var y := 186.0  # embaixo do lugar e da horda, longe do corpo da sonda na tela
-	var pct := roundi(corpo.vida / corpo.vida_max * 100.0)
-	match manut:
-		Manut.INDO:
-			hud.call("escrever", Vector2(w * 0.5, y), "os drones de manutenção vêm da base com %s · %d s" % [_resumo_pedido(),
-				ceili(_falta_manut() / MANUT_VEL)], 17, azul, true)
-		Manut.CONSERTANDO:
-			if not parada:
-				var pisca := fmod(_t, 0.6) < 0.35
-				hud.call("escrever", Vector2(w * 0.5, y), "PARE A SONDA para os drones trabalharem", 18, laranja if pisca else branco, true)
-			elif not pendentes.is_empty():
-				var m := melhoria(pendentes[0])
-				hud.call("escrever", Vector2(w * 0.5, y), "INSTALANDO %s · %d s" % [String(m["nome"]).to_upper(), ceili(INSTALA - _instala_t)], 18, azul, true)
-			elif corpo.ferida() or not armas.falta_repor():
-				hud.call("escrever", Vector2(w * 0.5, y), "CONSERTANDO · %d%%" % pct, 18, azul, true)
-			elif not _carga_pronta():
-				hud.call("escrever", Vector2(w * 0.5, y), "O DRONE DE CARGA DESCE A CAIXA", 18, azul, true)
-			else:
-				hud.call("escrever", Vector2(w * 0.5, y), "REPONDO %s · %d s" % [armas.resumo_repor().to_upper(), ceili(REPOE / _solda() - _instala_t)], 18, azul, true)
-		_:
-			if _retomar_t >= 0.0 and _tem_trabalho():
-				hud.call("escrever", Vector2(w * 0.5, y), "pedido esperando a calma: %s" % _resumo_pedido(), 16, laranja, true)
-			elif pct < 90 and not luta and estado == Drone.GUARDADO and not menu:
-				hud.call("_botoes", w * 0.5, y, "corpo a %d%% · {drone} pede conserto à base" % pct, 16, Color(1, 1, 1, 0.75))
-			elif armas.pede_repor() and not luta and estado == Drone.GUARDADO and not menu:
-				hud.call("_botoes", w * 0.5, y, "repor %s · {drone} pede à base" % armas.resumo_repor(), 16, Color(1, 1, 1, 0.75))
-
-
-func _quadro_estudo(hud: Control, w: float, y: float, branco: Color, azul: Color, laranja: Color, vermelho: Color) -> void:
-	var titulo := "ESTUDANDO %s · nível %d" % [String(lugar["nome"]).to_upper(), nivel] if estado == Drone.ESTUDANDO else "O DRONE VAI ATÉ %s" % String(lugar["nome"]).to_upper()
-	if final() and estado == Drone.ESTUDANDO:
-		titulo = "A TRANSMISSÃO FINAL · %s" % String(lugar["nome"]).to_upper()
-		azul = HudJogo.OURO
-	hud.call("escrever", Vector2(w * 0.5, y - 32.0), titulo, 20, branco, true)
-	var bw := 460.0
-	var r := Rect2(Vector2(w * 0.5 - bw * 0.5, y - 20.0), Vector2(bw, 12.0))
-	hud.draw_rect(r.grow(2.0), Color(0, 0, 0, 0.55))
-	hud.draw_rect(Rect2(r.position, Vector2(bw * clampf(progresso / total, 0.0, 1.0), r.size.y)), azul)
-	hud.call("escrever", Vector2(w * 0.5, y + 14.0), "%d s" % ceili(total - progresso), 16, branco, true)
-	if longe:
-		var pisca := fmod(_t, 0.6) < 0.35
-		hud.call("escrever", Vector2(w * 0.5, y + 40.0), "LONGE DO DRONE: o estudo parou · volte a %d m" % int(SEGURAR), 18, laranja if pisca else vermelho, true)
-
-
-## A leitura de uma carcaça (P4): a barra dos `LER` s.
-func _quadro_leitura(hud: Control, w: float, y: float, branco: Color, laranja: Color, vermelho: Color) -> void:
-	var caixa := leitura.has("destroco")
-	var o_que := "A CAIXA-PRETA" if caixa else "A CARCAÇA"
-	var nome := ("O DRONE LÊ " if drone.raio_ligado else "O DRONE VAI ATÉ ") + o_que
-	var tot := float(leitura.get("t", LER))
-	hud.call("escrever", Vector2(w * 0.5, y - 32.0), nome, 20, branco, true)
-	var bw := 300.0
-	var r := Rect2(Vector2(w * 0.5 - bw * 0.5, y - 20.0), Vector2(bw, 12.0))
-	hud.draw_rect(r.grow(2.0), Color(0, 0, 0, 0.55))
-	hud.draw_rect(Rect2(r.position, Vector2(bw * clampf(lidas / tot, 0.0, 1.0), r.size.y)), HudJogo.FERRUGEM if caixa else HudJogo.VERDE)
-	hud.call("escrever", Vector2(w * 0.5, y + 14.0), "%d s" % ceili(tot - lidas), 16, branco, true)
-	if leitura_longe:
-		var pisca := fmod(_t, 0.6) < 0.35
-		hud.call("escrever", Vector2(w * 0.5, y + 40.0), "LONGE DO DRONE: a leitura parou · volte a %d m" % int(SEGURAR), 18, laranja if pisca else vermelho, true)
+## A tela da sonda (docs/VISUAL-HUD.md §7): a `TelaSonda` e, com o menu aberto, o `MenuOficina`.
+func desenhar_tela(hud: HudJogo) -> void:
+	TelaSonda.desenhar(self, hud)
 
 
 ## O lugar de id `id`, ou vazio.
@@ -1832,27 +1717,6 @@ func _lugar_id(id: int) -> Dictionary:
 	return {}
 
 
-func _barra_drone(hud: Control, p: Vector2, branco: Color, azul: Color, vermelho: Color) -> void:
-	var q := clampf(drone.vida / drone.vida_max, 0.0, 1.0)
-	var cor := azul.lerp(vermelho, smoothstep(0.6, 0.25, q))
-	if q < 0.3 and fmod(_t, 0.5) < 0.25:
-		cor = cor.darkened(0.4)
-	hud.call("escrever", Vector2(p.x, p.y), "DRONE", 18, branco)
-	hud.call("escrever", Vector2(p.x + 292.0, p.y), "%d%%" % roundi(q * 100.0), 16, cor, false, true)
-	var r := Rect2(Vector2(p.x, p.y + 10.0), Vector2(292.0, 10.0))
-	hud.draw_rect(r.grow(1.5), Color(0, 0, 0, 0.55))
-	hud.draw_rect(Rect2(r.position, Vector2(r.size.x * q, r.size.y)), cor)
-	if drone.vida < drone.vida_max and estado == Drone.GUARDADO:
-		hud.call("escrever", Vector2(p.x, p.y + 40.0), "guardado, ele se conserta", 14, Color(1, 1, 1, 0.6))
-
-
-## A lista: o conserto e as melhorias, por parte (a P6 troca pela sonda vista de lado). Duas colunas (§155): o
-## conserto e as armas à esquerda, o corpo, o drone e os projetos da Terra (P4) à direita; ← → troca de coluna.
-const LINHA := 46.0
-const COLUNA := 520.0
-const PARTES := {"armas": "ARMAS", "corpo": "CORPO", "drone": "DRONE", "projetos": "PROJETOS DA TERRA"}
-
-
 ## As linhas da lista depois do conserto: as melhorias e os projetos da Terra, os fechados também.
 func _itens() -> Array:
 	return MELHORIAS + ArquivoTerra.PROJETOS
@@ -1861,104 +1725,3 @@ func _itens() -> Array:
 ## Um projeto da Terra que o arquivo ainda não tem (fica apagado na lista, com o lugar que o abre).
 func _fechado(m: Dictionary) -> bool:
 	return m.has("tipo") and not ArquivoTerra.projeto_aberto(String(m["id"]))
-
-
-## A coluna da linha `i` (a 0 é o conserto).
-func _coluna(i: int) -> int:
-	return 0 if i == 0 or String(_itens()[i - 1]["parte"]) == "armas" else 1
-
-
-func _na_coluna(c: int) -> Array[int]:
-	var r: Array[int] = []
-	for i in _itens().size() + 1:
-		if _coluna(i) == c:
-			r.append(i)
-	return r
-
-
-## Anda na lista: `dl` linhas dentro da coluna (dá a volta), ou troca de coluna (`dc`) na mesma altura.
-func _mover_sel(dl: int, dc: int) -> void:
-	var c := _coluna(sel)
-	var lista := _na_coluna(c)
-	var k := maxi(0, lista.find(sel))
-	if dc != 0:
-		var outra := _na_coluna(1 - c)
-		sel = outra[clampi(k, 0, outra.size() - 1)]
-	else:
-		sel = lista[posmod(k + dl, lista.size())]
-	Som.ui("ui_clique", -14.0)
-
-
-func _menu(hud: Control, branco: Color, fraco: Color, azul: Color, laranja: Color) -> void:
-	var itens := _itens()
-	var altura := [LINHA, 0.0]  # a altura de cada coluna: a da esquerda começa com o conserto
-	var ultima := ["", ""]
-	for m in itens:
-		var c := 0 if String(m["parte"]) == "armas" else 1
-		if m["parte"] != ultima[c]:
-			ultima[c] = m["parte"]
-			altura[c] += 24.0
-		altura[c] += LINHA
-	var w := COLUNA * 2.0 + 72.0
-	var h := 64.0 + maxf(altura[0], altura[1]) + 40.0
-	var r := Rect2(Vector2(hud.size.x * 0.5 - w * 0.5, hud.size.y * 0.5 - h * 0.5), Vector2(w, h))
-	hud.draw_rect(r, Color(0.03, 0.04, 0.05, 0.9))
-	hud.draw_rect(r, Color(1, 1, 1, 0.2), false, 1.0)
-	var x0 := r.position.x + 24.0
-	var fim0 := r.end.x - 24.0
-	var y := r.position.y + 38.0
-	var verde := Color(0.6, 1.0, 0.6)
-	var ouro := Color(0.95, 0.85, 0.6)
-	hud.call("escrever", Vector2(x0, y), "CONSERTO E MELHORIAS", 22, branco)
-	hud.call("escrever", Vector2(fim0, y), "experiência %d" % xp, 18, ouro, false, true)
-	y += 26.0
-	var ys := [y, y]
-	var xs := [x0, x0 + COLUNA + 24.0]
-	# a linha 0: o conserto (e o que falta repor), sem custo
-	var ferida := corpo.ferida()
-	var falta := armas.falta_repor()
-	var valor := "inteiro"
-	if ferida:
-		valor = "%d de %d" % [roundi(corpo.vida), roundi(corpo.vida_max)]
-	elif falta:
-		valor = "falta repor"
-	if quer_conserto:
-		valor = {Manut.INDO: "a caminho", Manut.CONSERTANDO: "soldando"}.get(manut, "pedido")
-	var precisa := (ferida or falta) and not quer_conserto
-	var texto := "os drones vêm da base e soldam com a sonda parada · sem custo"
-	if falta:
-		texto = "repõe %s · sem custo" % armas.resumo_repor()
-	_linha_menu(hud, 0, xs[0], xs[0] + COLUNA, ys[0], "Conserto e reposição", valor, ouro if precisa else verde, texto, branco if precisa else fraco, azul)
-	ys[0] += LINHA
-	ultima = ["", ""]
-	for i in itens.size():
-		var m: Dictionary = itens[i]
-		var c := _coluna(i + 1)
-		if m["parte"] != ultima[c]:
-			ultima[c] = m["parte"]
-			hud.call("escrever", Vector2(xs[c], ys[c] + 16.0), String(PARTES.get(ultima[c], String(ultima[c]).to_upper())), 13,
-				ouro if ultima[c] == "projetos" else Color(1, 1, 1, 0.45))
-			ys[c] += 24.0
-		if _fechado(m):
-			_linha_menu(hud, i + 1, xs[c], xs[c] + COLUNA, ys[c], String(m["nome"]), "fechado", Color(1, 1, 1, 0.4),
-				"abre com o primeiro estudo de %s" % Planeta.NOMES[String(m["tipo"])], Color(1, 1, 1, 0.42), azul)
-			ys[c] += LINHA
-			continue
-		var tem := compradas.has(String(m["id"]))
-		var vem := pendentes.has(String(m["id"]))
-		var da := xp >= int(m["custo"])
-		var cor := fraco if tem or vem else (branco if da else Color(1, 1, 1, 0.5))
-		var estado_t := "instalada" if tem else ("a caminho" if vem else ("%d" % int(m["custo"]) if da else "%d · falta %d" % [int(m["custo"]), int(m["custo"]) - xp]))
-		_linha_menu(hud, i + 1, xs[c], xs[c] + COLUNA, ys[c], String(m["nome"]), estado_t, verde if tem or vem else (ouro if da else laranja), String(m["texto"]), cor, azul)
-		ys[c] += LINHA
-	hud.call("_botoes", r.get_center().x, r.end.y - 16.0, "↑ ↓ ← → escolhe   {pular} pede   {drone} fecha", 15, fraco)
-
-
-func _linha_menu(hud: Control, i: int, x: float, fim: float, y: float, nome: String, valor: String, cor_valor: Color, texto: String, cor: Color, azul: Color) -> void:
-	var linha := Rect2(Vector2(x - 10.0, y - 2.0), Vector2(fim - x + 20.0, LINHA - 4.0))
-	if i == sel:
-		hud.draw_rect(linha, Color(azul, 0.16))
-		hud.draw_rect(linha, Color(azul, 0.7), false, 1.5)
-	hud.call("escrever", Vector2(x, y + 18.0), nome, 18, cor)
-	hud.call("escrever", Vector2(fim, y + 18.0), valor, 16, cor_valor, false, true)
-	hud.call("_botoes", x + (fim - x) * 0.5, y + 37.0, texto, 13, Color(1, 1, 1, 0.6))

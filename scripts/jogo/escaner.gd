@@ -45,6 +45,6 @@ func ler(de: Vector3) -> int:
 		_avisados[id] = true
 		if jogo.hud_jogo:
 			var d := roundi(Vector2((l["pos"] as Vector3).x - de.x, (l["pos"] as Vector3).z - de.z).length())
-			jogo.hud_jogo.noticia("%s a %d m" % [String(l["nome"]), d], "chegue perto e solte o drone: %s" % ("△" if Botoes.controle else "E"))
+			jogo.hud_jogo.noticia("%s a %d m" % [String(l["nome"]), d], "chegue perto e solte o drone")  # (sem botão na tela: VISUAL-HUD §7)
 		return 1
 	return 0

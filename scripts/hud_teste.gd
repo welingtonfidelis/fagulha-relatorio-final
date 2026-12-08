@@ -9,6 +9,8 @@ extends Control
 static var linhas := {}  # nome -> texto
 static var canto := true  # o fps e o bloco livre no alto à esquerda (no jogo, só com o F3)
 static var aviso_y := 90.0  # a altura do aviso no alto (a partida o desce para baixo da bússola)
+static var mira_ponto := false  # a mira só com o ponto (a sonda: os arcos em volta são da `HudJogo`, VISUAL-HUD §7)
+static var mira_some := false  # sem mira (o menu da sonda, a tela do fim)
 
 var _fonte: Font
 var _aviso := ""
@@ -72,8 +74,14 @@ func _desenhar_canto() -> void:
 		y += 20.0
 
 
-## A mira: um anel com ponto.
+## A mira: um anel com ponto (ou só o ponto).
 func _desenhar_mira(c: Vector2) -> void:
+	if mira_some:
+		return
+	if mira_ponto:
+		draw_circle(c, 3.4, Color(0, 0, 0, 0.45))
+		draw_circle(c, 2.0, Color(0.957, 0.945, 0.918))
+		return
 	draw_arc(c, 11.0, 0.0, TAU, 32, Color(0, 0, 0, 0.45), 4.5, true)
 	draw_circle(c, 3.2, Color(0, 0, 0, 0.5))
 	draw_circle(c, 2.0, Color(1, 1, 1, 0.9))

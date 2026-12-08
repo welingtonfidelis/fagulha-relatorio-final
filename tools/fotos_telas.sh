@@ -5,7 +5,8 @@
 # - descida_NN: a descida (a tela de carga) e o pouso, do --foto-orbita;
 # - jogo_NN e hud_NN: as telas de dentro do jogo e os recortes de cada parte do HUD, do --foto-sonda --telas;
 # - fundo_calma, fundo_luta e fundo_oficina (com oficina.json): as fotos sem o HUD dos rascunhos 2D
-#   (tools/rascunhos_hud.py e tools/rascunhos_hud2.py), do --telas e do --oficina.
+#   (tools/rascunhos_hud.py e tools/rascunhos_hud2.py), do --telas e do --oficina;
+# - oficina_<id>: o menu do conserto e das melhorias com cada escolhida (VISUAL-HUD §8), do --menu.
 # E a folha de contato em tools/capturas/telas_folha.png (tools/folha_telas.py).
 # Rodar da raiz do projeto: bash tools/fotos_telas.sh
 set -e
@@ -18,6 +19,7 @@ godot --path . -- --foto-ajustes > /dev/null 2>&1 || true
 godot --path . -- --foto-arquivo > /dev/null 2>&1 || true
 godot --path . -- --foto-sonda --telas 2>&1 | grep -E "SONDA TELAS|SCRIPT ERROR" || true
 godot --path . -- --foto-sonda --oficina --bioma=deserto 2>&1 | grep -E "SONDA OFICINA OK|SCRIPT ERROR" || true
+godot --path . -- --foto-sonda --menu --bioma=deserto 2>&1 | grep -E "SONDA MENU|SCRIPT ERROR" || true
 cp $C/inicio_1_orbita.png $T/menu_01_orbita.png
 cp $C/inicio_1_destino.png $T/menu_02_jogo_novo.png
 k=3

@@ -284,8 +284,73 @@ Quando a escolhida está no leque do drone, o leque abre em volta do ponto.
 **As fotos das peças:** o bot `--oficina` grava também `telas/peca_<nome>.png`, cada peça de perto e vista de fora da
 sonda. No jogo, o card pode usar uma câmera ao vivo, como essas fotos (um SubViewport olhando a junta da peça).
 
-**O que falta:** o OK dele para levar ao jogo.
+**O que falta:** o OK dele para levar ao jogo (veio: §8).
 
 **O 2º retorno dele:** pediu o calor à direita e o canhão à esquerda da mira, e perguntou onde estava a munição das
 metralhadoras e do canhão. Ela não estava em lugar nenhum; agora fica nos dois primeiros mini quadros de baixo à
 direita. O anel ciano acima da sonda é o estudo enchendo em volta do lugar, com as quatro ondas nos pontos embaixo.
+
+## 8. No jogo
+
+2026-12-08. Ele aprovou: "ta bom, pode implementar e vou testar depois." O C com os ajustes (§7) está no jogo.
+
+**Os arquivos:**
+
+| Arquivo | O que faz |
+|---|---|
+| `scripts/jogo/icones.gd` (`Icones`) | Os ícones dos rascunhos (os mesmos SVG de 24 × 24 de `tools/rascunhos_hud.py` e `rascunhos_hud2.py`, mais sol, lua, parar, caixa e seta). Rasterizados na hora no tamanho da tela (`Image.load_svg_from_string`), guardados e pintados na cor pedida, com sombra. |
+| `scripts/jogo/hud_jogo.gd` | A bússola fina, os dois arcos da mira, as vidas em cima à direita e os quadrinhos dos dois cantos de baixo. O quadro antigo da sonda (com os botões) saiu. |
+| `scripts/jogo/tela_sonda.gd` (`TelaSonda`) | O canto de cima à esquerda (a experiência, o dia e a noite, o último estudo, a chave do conserto) e o que fica no mundo (o anel do estudo e as ondas, a leitura, a carcaça e a caixa-preta por ler). |
+| `scripts/jogo/menu_oficina.gd` (`MenuOficina`) | O menu do conserto e das melhorias: a câmera da oficina, os pontos na sonda, o card com a câmera da peça, os projetos embaixo e as setas. |
+
+**A luta:**
+
+| Onde | No jogo |
+|---|---|
+| A mira | Só o ponto. À direita, o arco do calor (laranja; fervendo, pisca vermelho). À esquerda, o da recarga do canhão (só com o canhão; sem obuses, a trilha fica vermelha). |
+| A bússola | A linha de 180°, sem letras nem distâncias. Traço laranja no norte. Hordas em traço vermelho da largura do bando, últimos da horda em pontos vermelhos. Lugares em losango ciano (vazado se fechado agora), último estudo em losango de ouro, base com a casinha. Ninhos, destroços, coletores e corpo caído em pontos. Ao lado direito, na luta: o inseto tracejado e quantas espécies desconhecidas vieram. |
+| Em cima à direita | A vida da sonda e a do drone, sempre. O dano recente fica vermelho meio segundo. Abaixo de 30%, pisca. Sem corpo, o ícone riscado. |
+| Embaixo à direita | Um quadrinho por arma instalada, com o número em cima: as metralhadoras (as balas), o canhão (os obuses), os foguetes e o morteiro (marquinhas carregadas, a reserva em cima), o lança-chamas (o tanque, os segundos da reserva) e a pancada. Sem munição: ícone e número vermelhos. Morteiro mirando e lança-chamas queimando acendem a borda. |
+| Embaixo à esquerda | O apoio (a energia), a aranha (a vida), as minas (as marquinhas) e o pulso (a recarga), só os instalados. Em campo: borda e ícone ciano. Caído: vermelho. Sem balas: rosado. |
+| No mundo | O anel do estudo cerca a marca do farol do lugar e enche de cima, no sentido do relógio. Embaixo dele, um ponto por onda prevista (vermelhos os que já vieram). A sonda longe do drone: o anel pisca. Perto de um lugar: os pontos do nível e o anel vazio pulsando quando dá para soltar o drone. A horda vindo atrás: o anel vermelho enche até os 80 m em que ela desiste. A carcaça e a caixa-preta por ler ganham o ícone delas num anel pulsando; lendo, o anel enche. |
+| Em cima à esquerda | A faísca e a experiência; o sol ou a lua e o tempo até virar; a Terra de ouro (o último estudo pedido; com o ✓, o planeta estudado). Embaixo, a chave do conserto: vindo (seta e barra da viagem), parado esperando (chave e "parar" piscando), instalando (a peça e a barra), consertando, repondo (a caixa), esperando a calma (o relógio) e o convite (a chave pulsando, com a vida ou a caixa). |
+| Sem corpo | O ícone do corpo riscado no meio e, com o drone na base, o anel do corpo novo enchendo. |
+
+**O menu:**
+
+- A câmera vai em meio segundo para a frente e o lado da sonda, a mesma do bot `--oficina`. Com um morro no caminho, ela
+  vai para o outro lado; com os dois tapados, chega mais perto. Ao fechar, volta a câmera do jogo.
+- Cada melhoria é um ponto na peça dela, com os mesmos estados de §7. As três do drone ficam em leque no encaixe.
+- As setas andam para o ponto mais perto do lado apertado: os da sonda, a chave do conserto em cima e os projetos
+  embaixo.
+- A escolhida que ainda não está na sonda aparece nela enquanto está escolhida (a prova).
+- **O card:** a foto é uma segunda câmera ao vivo (um SubViewport no mesmo mundo, olhando a peça de fora), então mostra a
+  peça na prova. Os projetos da Terra, sem peça, mostram o ícone grande em ouro. O nome diminui até caber. Os números
+  vêm das constantes do jogo (`MenuOficina._ficha`).
+- **O pedido:** "pedir" laranja; apagado sem experiência; a seta ciano a caminho; o ✓ instalada; e, nos projetos
+  fechados, o cadeado e o ícone do lugar cujo primeiro estudo o abre.
+- O conserto tem card também: a sonda inteira, a vida do corpo, a munição, as minas e a aranha caída.
+
+**O que saiu da tela:**
+
+- todo `{botão}`: a cruz das ordens, a linha de baixo, o "solta o drone", o "lê a carcaça", o "pede conserto" e o
+  rodapé do menu;
+- as frases do estudo, da leitura, do conserto e da horda vindo atrás, que viraram os anéis e os ícones;
+- a barra do drone com o texto;
+- o "EXPERIÊNCIA", o "estudados · corpo".
+
+**As fotos:**
+
+- `godot --path . -- --foto-sonda --telas` refaz as telas `jogo_NN`.
+- `godot --path . -- --foto-sonda --menu --bioma=deserto` grava `telas/oficina_<id>.png`. É a partida inventada dos
+  rascunhos: o conserto, o lança-chamas, o escâner rápido, a aranha, o tripé, a solda e as pernas. As setas andam e o
+  bot confere a câmera de volta.
+
+**O que ficou:**
+
+- As notícias da esquerda e os cartões da direita (as espécies, os projetos, o diário das caixas-pretas) continuam em
+  texto. Com o menu aberto, os cartões esperam.
+- A tela do fim ainda mostra o botão do próximo planeta. A forma de apresentar os controles vem depois, como ele disse.
+- A aranha de perto, dobrada na baia, aparece escura no card.
+- Falta ele jogar. O build no PC fica para quando ele avisar que o PC está ligado.
+
