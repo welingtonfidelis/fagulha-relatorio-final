@@ -49,6 +49,10 @@ extends Node
 ## uma horda, e o canhão no chão; num planeta com água (`--bioma=alagado`), a metralhadora e o canhão num lago; cada
 ## um com a foto da câmera do jogo no meio do fogo e uma de perto.
 
+## Com `--destacaveis` (docs/VISUAL-SONDA.md §11.3), os destacáveis de perto, sem o HUD: guardados nas baias dos dois
+## flancos; a aranha andando e cravada (de frente, de lado e de cima); um drone de apoio voando (de frente e do lado da
+## caixa de munição); o de carga com a caixa e o de manutenção soldando o casco. Em tools/capturas/destacaveis/jogo/.
+
 ## Com `--vistas` (a fase visual, docs/VISUAL-SONDA.md), a sonda e o drone de hoje em vistas retas, sem perspectiva:
 ## frente, costas, topo, direita e esquerda, num fundo liso e com luz de estúdio (só eles aparecem na câmera). A sonda
 ## crua, como começa, e com tudo instalado; o drone sozinho. Em tools/capturas/vistas/, com as medidas em vistas.json
@@ -123,6 +127,9 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--vistas" in OS.get_cmdline_user_args():
 		await _vistas()
+		return
+	if "--destacaveis" in OS.get_cmdline_user_args():
+		await _destacaveis()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -2022,3 +2029,107 @@ func _isolar(raizes: Array, rig: Node) -> void:
 		elif n is VisualInstance3D:
 			var vi := n as VisualInstance3D
 			vi.layers = CAMADA_VISTA if dentro else vi.layers & ~CAMADA_VISTA
+
+
+# ---------------------------------------------------------------- os destacáveis de perto (--destacaveis)
+
+func _destacaveis() -> void:
+	await _hora(12.0)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/destacaveis/jogo"))
+	j.hud_jogo.visible = false
+	var sa := so.armas
+	for id in ["aranha", "apoio"]:
+		so.compradas.append(id)
+		so._aplicar(id)
+	await _segundos(1.0)
+	var an := so.corpo.andador
+	var x := an.global_basis.x.normalized()
+	var fr := (-an.global_basis.z).normalized()
+	var up := Vector3.UP
+	# guardados nas baias
+	var ap_d := an.peca("Apoio_D").global_position
+	var ap_e := an.peca("Apoio_E").global_position
+	var ar := an.peca("Aranha").global_position
+	var meio := (ap_d + ar) * 0.5
+	await _foto_dest("baias_direita", meio + x * 3.4 + up * 0.5, meio)
+	await _foto_dest("baia_aranha", ar + x * 1.7 - fr * 0.9 + up * 0.5, ar)
+	await _foto_dest("baia_drone_direita", ap_d + x * 1.5 + fr * 0.8 + up * 0.6, ap_d)
+	await _foto_dest("baia_drone_esquerda", ap_e - x * 1.5 + fr * 0.8 + up * 0.6, ap_e)
+	# a aranha desce, anda e crava
+	var a := an.global_position
+	var alvo := a + x * 7.0 + fr * 4.0
+	alvo.y = TerrenoTeste.altura(alvo.x, alvo.z)
+	sa.aranha.ir(alvo)
+	var t0 := Time.get_ticks_msec()
+	while sa.aranha.estado != AranhaGuarda.E.ANDANDO and Time.get_ticks_msec() - t0 < 4000:
+		await get_tree().physics_frame
+	await _segundos(0.45)
+	await _foto_aranha("aranha_andando", 2.2, 1.3, 0.9)
+	while sa.aranha.estado != AranhaGuarda.E.CRAVADA and Time.get_ticks_msec() - t0 < 12000:
+		await get_tree().physics_frame
+	await _segundos(1.0)
+	print("SONDA DESTACAVEIS: aranha estado %d a %.1f m do alvo" % [sa.aranha.estado, sa.aranha.global_position.distance_to(alvo)])
+	await _foto_aranha("aranha_cravada_frente", 2.4, 0.0, 0.8)
+	await _foto_aranha("aranha_cravada_lado", 0.3, 2.5, 0.6)
+	await _foto_aranha("aranha_cravada_3_4", 1.8, -1.8, 1.2)
+	await _foto_aranha("aranha_cravada_cima", 0.4, 0.0, 3.0)
+	# os drones de apoio saem e rondam
+	sa.ordem("sonda_apoio")
+	await _segundos(3.5)
+	var d: DroneApoio = sa.apoios[1]
+	var dp := d.global_position
+	var dfr := (-d.global_basis.z).normalized()
+	var dx := d.global_basis.x.normalized()
+	Engine.time_scale = 0.0
+	await _foto_dest("apoio_frente", dp + dfr * 1.6 + dx * 0.6 + up * 0.35, dp)
+	await _foto_dest("apoio_caixa", dp - dx * 1.5 + dfr * 0.5 + up * 0.15, dp - up * 0.1)
+	await _foto_dest("apoio_de_baixo", dp + dfr * 1.0 + dx * 0.8 - up * 1.0, dp)
+	Engine.time_scale = 1.0
+	# o de carga com a caixa e o de manutenção soldando, parados no ar perto da sonda
+	var c := an.casco.global_position
+	var dc := DroneCarga.new()
+	j.add_child(dc)
+	var pc := a + fr * 5.0 - x * 3.0
+	pc.y = TerrenoTeste.altura(pc.x, pc.z) + 3.0
+	dc.global_position = pc
+	dc.rotation.y = atan2(x.x, x.z)
+	var dm := DroneManutencao.new()
+	j.add_child(dm)
+	dm.global_position = c + x * 1.7 + up * 0.7
+	dm.rotation.y = atan2(x.x, x.z)  # (a frente, -Z, para o casco)
+	dm.ponto_solda = c + x * 0.65 + up * 0.25
+	dm.soldando = true
+	await _segundos(0.6)
+	await _foto_dest("carga", pc + fr * 2.6 + x * 1.2 + up * 0.2, pc - up * 0.45)
+	await _foto_dest("carga_de_lado", pc + x * 2.8 - up * 0.2, pc - up * 0.45)
+	await _foto_dest("manutencao_soldando", dm.global_position + fr * 2.0 + x * 0.8 + up * 0.4, dm.global_position - x * 0.4)
+	dc.queue_free()
+	dm.queue_free()
+	j.hud_jogo.visible = true
+	print("SONDA DESTACAVEIS OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+## Uma foto da aranha de onde ela está agora: `frente` m para a frente dela, `lado` m para a direita e `alto` m acima.
+func _foto_aranha(nome: String, frente: float, lado: float, alto: float) -> void:
+	var ar := so.armas.aranha
+	var p := ar.global_position
+	var b := ar.global_basis.orthonormalized()
+	var de := p - b.z * frente + b.x * lado + Vector3.UP * alto
+	var t := Engine.time_scale
+	Engine.time_scale = 0.0
+	await _foto_dest(nome, de, p - Vector3.UP * 0.15)
+	Engine.time_scale = t
+
+
+func _foto_dest(nome: String, de: Vector3, alvo: Vector3) -> void:
+	cam.global_position = de
+	cam.look_at(alvo, Vector3.UP)
+	cam.fov = 40.0
+	cam.make_current()
+	for i in 4:
+		await get_tree().process_frame
+	_n += 1
+	await j.foto("destacaveis/jogo/%02d_%s" % [_n, nome])
+	cam.fov = 45.0
+

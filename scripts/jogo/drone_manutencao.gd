@@ -1,14 +1,14 @@
 class_name DroneManutencao
 extends Node3D
 ## Um drone de manutenção da base (relatório §150): o jogador pede o conserto, ele voa da base até a sonda, solda o
-## corpo enquanto ela está parada e volta. Quem manda aonde ele vai é a `ModoSonda`; aqui ficam o corpo (o do drone
-## construtor da base, menor), o voo e o feixe da solda com as faíscas.
+## corpo enquanto ela está parada e volta. Quem manda aonde ele vai é a `ModoSonda`; aqui ficam o corpo (o drone
+## padrão com a solda no engate, docs/VISUAL-SONDA.md §11.3), o voo e o feixe da solda com as faíscas.
 
-const ESCALA := 0.8
+const ESCALA := 1.0
 
 var soldando := false
 var ponto_solda := Vector3.ZERO  # onde o feixe encosta no casco
-var _helices: Array[Node3D] = []
+var _modelo: DronePadrao
 var _feixe: MeshInstance3D
 var _mat_feixe: StandardMaterial3D
 var _faisca_t := 0.0
@@ -16,39 +16,7 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	var corpo := Acabamento.chapa(Color(0.85, 0.86, 0.88), 0.5, 0.35, 0.0, 0.0, 0.0)
-	var escuro := Acabamento.chapa(Color(0.16, 0.16, 0.17), 0.6, 0.45, 0.0, 0.0, 0.0)
-	var pa := StandardMaterial3D.new()
-	pa.albedo_color = Color(0.1, 0.1, 0.11, 0.55)
-	pa.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pa.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var raiz := Node3D.new()
-	raiz.scale = Vector3.ONE * _escala()
-	add_child(raiz)
-	var peca := func(malha: Mesh, mat: Material, pos: Vector3, pai: Node3D) -> MeshInstance3D:
-		var mi := MeshInstance3D.new()
-		mi.mesh = malha
-		mi.material_override = mat
-		mi.position = pos
-		pai.add_child(mi)
-		return mi
-	peca.call(Acabamento.caixa(Vector3(0.62, 0.22, 0.75), 0.07), corpo, Vector3.ZERO, raiz)
-	peca.call(Acabamento.caixa(Vector3(0.64, 0.05, 0.77), 0.01), Acabamento.luz(Acabamento.LARANJA, 0.4, Acabamento.LARANJA), Vector3(0, 0.02, 0), raiz)
-	peca.call(Acabamento.caixa(Vector3(0.3, 0.12, 0.3), 0.04), escuro, Vector3(0, -0.15, 0.05), raiz)
-	# o bico da solda embaixo, laranja
-	peca.call(Acabamento.cilindro(0.05, 0.03, 0.16, 8), escuro, Vector3(0, -0.27, 0.1), raiz)
-	peca.call(Acabamento.cilindro(0.03, 0.03, 0.03, 8), Acabamento.luz(Acabamento.LARANJA, 3.0, Acabamento.LARANJA), Vector3(0, -0.36, 0.1), raiz)
-	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var ponta := Vector3(s.x * 0.62, 0.06, s.y * 0.62)
-		var braco := peca.call(Acabamento.caixa(Vector3(0.07, 0.05, 0.6), 0.01), escuro, ponta * 0.55, raiz) as MeshInstance3D
-		braco.rotation.y = atan2(s.x, s.y)
-		peca.call(Acabamento.cilindro(0.06, 0.07, 0.12, 10), escuro, ponta, raiz)
-		var helice := Node3D.new()
-		helice.position = ponta + Vector3(0, 0.08, 0)
-		raiz.add_child(helice)
-		peca.call(Acabamento.caixa(Vector3(0.56, 0.01, 0.06), 0.004), pa, Vector3.ZERO, helice)
-		peca.call(Acabamento.caixa(Vector3(0.06, 0.01, 0.56), 0.004), pa, Vector3.ZERO, helice)
-		_helices.append(helice)
+	_modelo = DronePadrao.montar(self, _ferramenta(), _escala())
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(1.0, 0.7, 0.4)
 	luz.light_energy = 0.8
@@ -82,6 +50,11 @@ func _escala() -> float:
 	return ESCALA
 
 
+## O que vai no engate (o de carga leva a caixa nos cabos, não no engate).
+func _ferramenta() -> PackedScene:
+	return DronePadrao.SOLDA
+
+
 ## Um passo até `alvo` a `vel` m/s; `alto`: pelo menos 6 m acima do chão (o caminho da base). Devolve se chegou.
 func voar(alvo: Vector3, vel: float, delta: float, alto := false, chega := 0.3) -> bool:
 	var p := global_position
@@ -103,12 +76,11 @@ func voar(alvo: Vector3, vel: float, delta: float, alto := false, chega := 0.3) 
 
 func _process(delta: float) -> void:
 	_t += delta
-	for h in _helices:
-		h.rotation.y += delta * 40.0
+	_modelo.girar(delta, 40.0)
 	_feixe.visible = soldando
 	if not soldando:
 		return
-	var de := global_position + Vector3(0, -0.3, 0)
+	var de := _modelo.ponta.global_position if _modelo.ponta else global_position + Vector3(0, -0.3, 0)
 	var d := ponto_solda - de
 	var l := maxf(0.05, d.length())
 	var b := Basis.looking_at(d / l, Vector3.UP if absf(d.normalized().y) < 0.98 else Vector3.FORWARD)

@@ -354,7 +354,7 @@ três quartos e o corpo sem as patas, de frente, de trás e da direita. As medid
   A aranha e as minas ficam nas baias, abaixo do cinto.
 - **No bot** (`--foto-sonda`): o ciclo inteiro roda sem erro, com 74 a 75 fps no Mac, o mesmo de antes.
 
-## 11. Os destacáveis: o drone padrão e a aranha (2026-12-08, esperando a escolha dele)
+## 11. Os destacáveis: o drone padrão e a aranha (2026-12-08, ele escolheu o drone B e a aranha A)
 
 O pedido: "vamos trabalhar agora nos destacaveis como drones e aranhas de suporte. Pros drones podemos criar um que
 vai ser o padrao pra todo drone voador, mudando apenas a ferramenta que ele carrega e tamanho dele, por exemplo arma
@@ -415,3 +415,65 @@ ciano da mente (quem mira é ela).
 
 **Depois da escolha:** o desenho escolhido vai para `tools/recon02.py` (o guardado na baia) e para um `.glb` de cada
 destacável, por `tools/recon02_glb.py`. Os scripts do jogo trocam as caixas cinza pelo modelo.
+
+### 11.3. A escolha: o drone B e a aranha A, no jogo (2026-12-08)
+
+A escolha dele: "drone B, aranha A (coloca o cano da arma na torre da aranha ao centro). Se nao fugir muito do
+design, coloca a arma do drone e da aranha um pouco maior e uma caixa de muniçao em algum lugar que realistamente
+faria sentido".
+
+**Os desenhos escolhidos** ficam em `tools/destacavel.py`. A folha (`tools/destacaveis.py`), a sonda
+(`tools/recon02.py`) e os modelos do jogo (`tools/recon02_glb.py`) usam esse arquivo.
+
+- **As armas, 35 % maiores** (`ARMA_K`): a metralhadora do drone e a da torre da aranha.
+- **A caixa de munição de cada arma** fica onde uma arma de verdade a teria. É uma caixa laranja de tampa grafite,
+  com o fecho prata e a calha de alimentação até a janela da arma:
+  - **no drone,** presa no lado esquerdo da arma, no garfo: sobe e desce com ela;
+  - **na aranha,** presa no lado esquerdo da torre: gira com ela. A calha entra pela parede da torre.
+- **O cano da aranha** sai do meio da frente da torre, por uma máscara grafite. A faixa ciano da mente fica logo
+  acima do cano, e a lente do sensor fica à direita.
+
+**Os modelos** (em `assets/armaduras/`, por `python3 tools/recon02_glb.py`):
+
+- **`drone.glb`:** o drone B voando (3,7 mil triângulos). As juntas são o `Drone`, as quatro `Helice_*`, que giram
+  no jogo, e a marca `Engate`.
+- **As ferramentas do engate:**
+  - `drone_arma.glb`: a junta `Arma` sobe e desce o cano, com a marca `Boca`;
+  - `drone_solda.glb`: a marca `Bico`.
+- **`caixa_municao.glb`:** a caixa de munição do drone de carga.
+- **`aranha.glb`:** a aranha parada (7 mil triângulos). As juntas são a `Torre` (com a `Boca`), seis `Ar_Coxa_N` e
+  seis `Ar_Canela_N` (com a marca do pé `Ar_Pe_N`), numeradas como as patas do `AranhaGuarda`.
+- **A faixa da espinha do drone e a da torre da aranha** levam o material `luz_drone`. O jogo pinta esse material:
+  com a carga, no drone, e com a vida, na aranha.
+
+**Na sonda:**
+
+- Os dois drones de apoio ficam deitados de lado nas baias da frente, com os braços dobrados.
+- A aranha fica dobrada na baia de trás da direita, virada para trás. Essa baia cresceu para o vão entre os
+  tambores (1,40–2,02 m de altura, 0,66 m de comprimento).
+- As marcas `Apoio_D`, `Apoio_E` e `Aranha` ficam no meio de cada um, onde os do jogo pousam e decolam.
+- A `recon02.glb` foi para 63,6 mil triângulos (eram 50,6 mil).
+
+**No jogo:**
+
+- **`DronePadrao`** (`scripts/jogo/drone_padrao.gd`) monta o drone padrão com a ferramenta e o tamanho de cada um:
+  - **o de apoio:** a arma, 1×. O cano sobe e desce para o alvo, e a bala sai da `Boca`;
+  - **o de manutenção:** a solda, 1× (era 0,8). O feixe sai do `Bico`;
+  - **o de carga:** nada no engate, 1,5×. A caixa da folha (0,75 × 0,39 × 0,51 m) fica pendurada nos quatro cabos,
+    do engate aos olhais da tampa;
+  - **o construtor da base:** a solda, 1×.
+- **A aranha** usa o modelo. A torre gira, e a bala sai da `Boca`. Cada pata segue o seu pé pela conta das duas
+  peças: a coxa curta (0,17 m) e a canela comprida (0,54 m), com o joelho para cima e para fora.
+  - **Os pés seguem a folha:** andando, ficam a 0,66 m para o lado e 0,40 m para a frente e para trás; cravada, a
+    0,82 m e 0,52 m, com a ponta enfiada no chão; dobrada, ficam debaixo do corpo.
+  - **O passo** ficou mais curto e mais rápido (0,17 m), porque ela é menor que a de cinza.
+
+**As fotos de perto:** `godot --path . -- --foto-sonda --destacaveis` fotografa, sem o HUD, em
+`tools/capturas/destacaveis/jogo/`:
+
+- as baias dos dois flancos;
+- a aranha andando, e cravada de frente, de lado, de três quartos e de cima;
+- o drone de apoio de frente, do lado da caixa de munição e de baixo;
+- o drone de carga com a caixa;
+- o de manutenção soldando.
+

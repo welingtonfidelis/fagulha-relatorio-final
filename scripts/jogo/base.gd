@@ -405,8 +405,7 @@ func _process(delta: float) -> void:
 		if p and is_instance_valid(p):
 			_ao_cair(p)
 	_pousar_drone(delta)
-	for k in _helices.size():
-		_helices[k].rotation.y += delta * (40.0 if k % 2 == 0 else -40.0) * _giro
+	_modelo_drone.girar(delta, 40.0 * _giro)
 	_rede_t -= delta
 	if _rede_suja or _rede_t <= 0.0:
 		_rede()
@@ -957,9 +956,10 @@ static func cartao_fumaca(cor: Color, alfa: float, tam: float) -> QuadMesh:
 	return q
 
 
-## O drone construtor (doc §32): o corpo branco chanfrado com a faixa laranja, quatro braços com os motores e as
-## hélices girando, o olho embaixo com a luz azul, e o feixe com que ele monta.
-var _helices: Array[Node3D] = []
+## O drone construtor (doc §32): o drone padrão com a solda (docs/VISUAL-SONDA.md §11.3), o mesmo do conserto da
+## sonda; o modelo olha para -Z e este drone anda para +Z, por isso vai virado, e mais alto, para o bico encostar na
+## plataforma.
+var _modelo_drone: DronePadrao
 
 func _montar_drone() -> void:
 	_drone = Node3D.new()
@@ -969,36 +969,11 @@ func _montar_drone() -> void:
 	_drone.rotation.y = PI
 	pousado = true
 	_giro = 0.0
-	var corpo := Acabamento.chapa(Color(0.85, 0.86, 0.88), 0.5, 0.35, 0.0, 0.0, 0.0)
-	var escuro := Acabamento.chapa(Color(0.16, 0.16, 0.17), 0.6, 0.45, 0.0, 0.0, 0.0)
-	var pa := StandardMaterial3D.new()
-	pa.albedo_color = Color(0.1, 0.1, 0.11, 0.55)
-	pa.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pa.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var peca := func(malha: Mesh, mat: Material, pos: Vector3, pai: Node3D, rot := Vector3.ZERO) -> MeshInstance3D:
-		var mi := MeshInstance3D.new()
-		mi.mesh = malha
-		mi.material_override = mat
-		mi.position = pos
-		mi.rotation = rot
-		pai.add_child(mi)
-		return mi
-	peca.call(Acabamento.caixa(Vector3(0.62, 0.22, 0.75), 0.07), corpo, Vector3.ZERO, _drone)
-	peca.call(Acabamento.caixa(Vector3(0.64, 0.05, 0.77), 0.01), Acabamento.luz(Acabamento.LARANJA, 0.4, Acabamento.LARANJA), Vector3(0, 0.02, 0), _drone)
-	peca.call(Acabamento.caixa(Vector3(0.3, 0.12, 0.3), 0.04), escuro, Vector3(0, -0.15, 0.05), _drone)
-	peca.call(Acabamento.cilindro(0.06, 0.06, 0.04, 10), Acabamento.luz(Color(0.4, 0.85, 1.0), 2.5), Vector3(0, -0.22, 0.1), _drone)
-	_helices.clear()
-	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var ponta := Vector3(s.x * 0.62, 0.06, s.y * 0.62)
-		var braco := peca.call(Acabamento.caixa(Vector3(0.07, 0.05, 0.6), 0.01), escuro, ponta * 0.55, _drone) as MeshInstance3D
-		braco.rotation.y = atan2(s.x, s.y)
-		peca.call(Acabamento.cilindro(0.06, 0.07, 0.12, 10), escuro, ponta, _drone)
-		var helice := Node3D.new()
-		helice.position = ponta + Vector3(0, 0.08, 0)
-		_drone.add_child(helice)
-		peca.call(Acabamento.caixa(Vector3(0.56, 0.01, 0.06), 0.004), pa, Vector3.ZERO, helice)
-		peca.call(Acabamento.caixa(Vector3(0.06, 0.01, 0.56), 0.004), pa, Vector3.ZERO, helice)
-		_helices.append(helice)
+	var virado := Node3D.new()
+	virado.rotation.y = PI
+	virado.position.y = 0.12
+	_drone.add_child(virado)
+	_modelo_drone = DronePadrao.montar(virado, DronePadrao.SOLDA, 1.0)
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(0.4, 0.85, 1.0)
 	luz.omni_range = 5.0

@@ -374,10 +374,35 @@ def mente():
     return rm.mente_a((0.0, 0.0, 0.0), doca=False, pulso=True)
 
 
+def destacavel(fn, *args, **kw):
+    """Um destacável (tools/destacavel.py, VISUAL-SONDA §11.3) com as juntas do jogo, no centro."""
+    import destacavel as dv
+
+    def gerar():
+        ps.NOS.clear()
+        ps.MARCAS.clear()
+        ps.no(None)
+        P = []
+        getattr(dv, fn)(P, dv.Ref(), *args, nos=True, **kw)
+        return P
+    return gerar
+
+
+# os destacáveis: o drone padrão (o corpo, as hélices e a marca do engate), as ferramentas que encaixam no engate, a
+# caixa de munição do drone de carga e a aranha de guarda (parada, as patas no chão)
+DESTACAVEIS = (
+    ("drone", destacavel("drone_b", voa=True)),
+    ("drone_arma", destacavel("arma", (0.0, 0.0, 0.0))),
+    ("drone_solda", destacavel("solda", (0.0, 0.0, 0.0))),
+    ("caixa_municao", destacavel("caixote", (0.0, 0.0, 0.0))),
+    ("aranha", destacavel("aranha_a", pose="parada")),
+)
+
+
 def main():
     ps.EXPORTANDO = True
     os.makedirs(SAIDA, exist_ok=True)
-    for nome, fn in (("recon02", sonda), ("mente", mente)):
+    for nome, fn in (("recon02", sonda), ("mente", mente)) + DESTACAVEIS:
         pecas = fn()
         raizes, nos = montar(pecas)
         g = Glb()

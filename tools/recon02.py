@@ -572,49 +572,25 @@ def presilhas(P, s, zc, cor="grafite"):
 
 
 def apoio(P, s, zc, tag=None):
-    """Um drone de apoio preso de pé no flanco: o corpo branco, quatro braços e quatro rotores virados para fora."""
-    presilhas(P, s, zc)
-    yc = Y_BAIA
-    xc = s * 0.635
-    ant = ps.no("Apoio_" + ("D" if s > 0 else "E"), "Casco", (xc, yc, zc))
-    for dy in (-0.11, 0.11):
-        for dz in (-0.13, 0.13):
-            q = (s * 0.64, yc + dy, zc + dz)
-            P.append(viga((xc, yc, zc), q, X, 0.012, 0.014, cor=COR["grafite"]))
-            P.append(cilindro((s * 0.622, q[1], q[2]), (s * 0.652, q[1], q[2]), 0.075, n=20, cor=COR["grafite"]))
-            P.append(cilindro((s * 0.652, q[1], q[2]), (s * 0.656, q[1], q[2]), 0.063, n=20, cor=COR["furo"]))
-            P.append(cilindro((s * 0.656, q[1], q[2]), (s * 0.664, q[1], q[2]), 0.018, n=10, cor=COR["prata"]))
-    corpo = caixa((xc, yc, zc), (0.07, 0.13, 0.17), cor=COR["casco"], tag=tag, ancora=(s * 0.72, yc + 0.05, zc - 0.02))
-    P.append(corpo)
-    cola(P, caixa((s * 0.6705, yc, zc), (0.004, 0.045, 0.045), cor=COR["laranja"]), corpo, (s, 0, 0), False)
-    cola(P, caixa((s * 0.6705, yc - 0.045, zc + 0.06), (0.004, 0.012, 0.024), cor=COR["farol"], emite=True), corpo, (s, 0, 0), False)
+    """Um drone de apoio guardado na baia da frente do flanco: o drone padrão B (tools/destacavel.py) com os braços
+    dobrados, deitado de lado, a barriga com a arma para o casco e o dorso para fora."""
+    import destacavel as dv
+    c = (s * 0.75, 1.86, zc)  # o meio do drone: onde o drone do jogo pousa e decola
+    ant = ps.no("Apoio_" + ("D" if s > 0 else "E"), "Casco", c)
+    F = dv.Ref(c, 1.0, ey=(s, 0, 0), ez=Z)
+    e0 = dv.drone_b(P, F, voa=False)
+    dv.arma(P, F, e0)
     ps.volta(ant)
 
 
 def aranha(P, zc, tag=None):
-    """A torre de guarda aranha, dobrada no flanco direito: o corpo sextavado, a faixa laranja, o olho e as seis patas
-    deitadas contra o casco."""
-    presilhas(P, 1, zc, "prata")
-    yc = Y_BAIA
-    ant = ps.no("Aranha", "Casco", (0.66, yc, zc))
-    for k in range(6):
-        a = math.radians(30 + 60 * k)
-        p0 = (0.645, yc + 0.12 * math.sin(a), zc + 0.12 * math.cos(a))
-        p1 = (0.645, yc + 0.245 * math.sin(a + 0.35), zc + 0.245 * math.cos(a + 0.35))
-        P.append(viga(p0, p1, X, 0.02, 0.018, ch=0.006, cor=COR["grafite"]))
-        P.append(esfera(p1, 0.022, n=10, m=5, cor=COR["laranja"]))
-    corpo = cilindro((0.60, yc, zc), (0.72, yc, zc), 0.165, n=6, fase=math.pi / 6, cor=COR["grafite"], tag=tag,
-                     ancora=(0.76, yc + 0.21, zc + 0.10))
-    P.append(corpo)
-    P.append(cilindro((0.65, yc, zc), (0.67, yc, zc), 0.17, n=6, fase=math.pi / 6, cor=COR["laranja"]))
-    tampa = cilindro((0.72, yc, zc), (0.735, yc, zc), 0.11, n=6, fase=math.pi / 6, cor=COR["casco"])
-    P.append(tampa)
-    cola(P, cilindro((0.735, yc, zc), (0.741, yc, zc), 0.042, n=14, cor=COR["vidro"]), tampa, X, False)
-    cola(P, cilindro((0.741, yc + 0.014, zc + 0.014), (0.744, yc + 0.014, zc + 0.014), 0.011, n=8, cor=COR["laranja"],
-                     emite=True), tampa, X, False)
-    for k in range(3):
-        a = math.radians(90 + 120 * k)
-        parafuso(P, tampa, (0.735, yc + 0.075 * math.sin(a), zc + 0.075 * math.cos(a)), X, r=0.012)
+    """A aranha de guarda A (tools/destacavel.py), dobrada na baia de trás do flanco direito, virada para trás: as seis
+    patas recolhidas contra o casco."""
+    import destacavel as dv
+    c = (0.80, 1.70, zc)  # o meio do corpo: onde a aranha do jogo desce e sobe
+    ant = ps.no("Aranha", "Casco", c)
+    F = dv.Ref(c, 1.0, ey=X, ez=(0, 0, -1))
+    dv.aranha_a(P, F, pose="guarda")
     ps.volta(ant)
 
 
@@ -696,8 +672,11 @@ def corpo_atual(P, tem, em_casa, mente):
         for zq in (-BAIAS, BAIAS):
             fendas(P, faixa, (s * 0.556, Y_QUADRIL, zq), lado, Z, k=3, comp=0.22, passo=0.05, larg=0.014)
         for zc in (-BAIAS, BAIAS):
-            y0, y1 = 1.73, 2.01
-            z0, z1 = zc - 0.235, zc + 0.235
+            if s > 0 and zc < 0:  # a da aranha: o vão entre os tambores
+                y0, y1, h = 1.40, 2.02, 0.33
+            else:
+                y0, y1, h = 1.73, 2.01, 0.235
+            z0, z1 = zc - h, zc + h
             for y in (y0, y1):
                 friso(P, corpo, (s * (corpo_w(y) + 0.002), y, z0), (s * (corpo_w(y) + 0.002), y, z1), lado, larg=0.016,
                       cor=COR["laranja"])
@@ -752,8 +731,11 @@ def baias(P, host, w_de):
     for s in (-1, 1):
         lado = (s, 0, 0)
         for zc in (-BAIAS, BAIAS):
-            y0, y1 = 1.73, 2.01
-            z0, z1 = zc - 0.235, zc + 0.235
+            if s > 0 and zc < 0:  # a da aranha: o vão entre os tambores
+                y0, y1, h = 1.40, 2.02, 0.33
+            else:
+                y0, y1, h = 1.73, 2.01, 0.235
+            z0, z1 = zc - h, zc + h
             for y in (y0, y1):
                 friso(P, host, (s * (w_de(y) + 0.002), y, z0), (s * (w_de(y) + 0.002), y, z1), lado, larg=0.016,
                       cor=COR["laranja"])

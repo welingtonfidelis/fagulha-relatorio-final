@@ -10680,8 +10680,36 @@ conserto, a caixa de munição num drone 1,5 vez maior), e a aranha de suporte.
   e a caixa de munição (carga, 1,5×). Os três caminhos são A quatro dutos, B braços dobráveis e C um duto só.
 - **A aranha:** A RECON pequena, B disco cravador e C torre com estabilizadores. A folha mostra cada uma andando,
   cravada e guardada na baia.
-- **A folha:** `python3 tools/destacaveis.py`. Espera a escolha dele.
+- **A folha:** `python3 tools/destacaveis.py`. Ele escolheu o drone B e a aranha A (§173).
 - **Na lista futura** (`PLANO-SONDA` §7): uma oficina na base para trocar o corpo da sonda (as outras propostas do
   corpo) e a personalização das cores das patas, da torre, do corpo, das luzes e do drone.
 - **O detalhe:** `docs/VISUAL-SONDA.md` §11.
+
+## 173. O drone B e a aranha A no jogo
+
+2026-12-08. A escolha dele: "drone B, aranha A (coloca o cano da arma na torre da aranha ao centro). Se nao fugir
+muito do design, coloca a arma do drone e da aranha um pouco maior e uma caixa de muniçao em algum lugar que
+realistamente faria sentido".
+
+- **Os desenhos:** `tools/destacavel.py`. As armas estão 35 % maiores. A caixa de munição fica do lado da arma no
+  drone (sobe e desce com ela) e do lado da torre na aranha (gira com ela), com a calha até a arma. O cano da aranha
+  sai do meio da torre.
+- **Os modelos:** `drone.glb`, `drone_arma.glb`, `drone_solda.glb`, `caixa_municao.glb` e `aranha.glb`, por
+  `tools/recon02_glb.py`.
+- **Na sonda:** os drones de apoio ficam deitados nas baias da frente, e a aranha fica dobrada na de trás da direita,
+  que cresceu.
+- **O drone padrão no jogo:** `DronePadrao` serve para todo drone que voa. O de apoio leva a arma e mira subindo e
+  descendo o cano. O de manutenção e o construtor da base levam a solda. O de carga é 1,5 vez maior e leva a caixa
+  nos cabos.
+- **A aranha no jogo:** a torre gira com o cano no meio. As patas seguem os pés pela conta da coxa e da canela; os
+  pés andam, cravam e dobram como na folha.
+- **O dano, mais baixo:** o pedido dele, "o dano do drone e da aranha sao 50% do dano de uma metralhadora da sonda
+  certo? POde ser menos, coisa de 30% pra nao facilitar demais". Era a metade da bala da sonda (§160). Agora a bala
+  do drone de apoio e a da aranha fazem 30 % da bala da sonda (0,6). Como eles atiram mais devagar que a
+  metralhadora da sonda (9,8 balas por segundo), por segundo ficam assim:
+  - o drone de apoio: 3 de dano por segundo, 15 % de uma metralhadora da sonda (eram 5, 26 %);
+  - a aranha: 3,6 de dano por segundo, 18 % (eram 6, 31 %).
+- **As fotos de perto:** `godot --path . -- --foto-sonda --destacaveis`, em `tools/capturas/destacaveis/jogo/`. Mostram
+  as baias, a aranha andando e cravada, o drone de apoio, o de carga e o de manutenção.
+- **O detalhe:** `docs/VISUAL-SONDA.md` §11.3.
 

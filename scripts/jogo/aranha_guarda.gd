@@ -3,30 +3,35 @@ extends Node3D
 ## A torre de guarda aranha da sonda (ideia dele, relatório §153; feita na §155): uma aranha pequena de seis patas
 ## guardada na traseira do corpo. Na seta → ela desce, anda até a mira e crava as patas; cravada, gira a torre e
 ## atira sozinha no inseto mais perto. Na seta → de novo, descrava, volta andando e sobe. Os insetos do chão a mordem;
-## caída, fica como sucata e a base põe outra no conserto. Em cinza: as patas são barras, o passo é uma onda simples
-## (a arte é a P6). Quem manda é a `SondaArmas`.
+## caída, fica como sucata e a base põe outra no conserto. O corpo é a aranha A da folha (a RECON-02 pequena, com o
+## cano no meio da torre e a caixa de munição do lado: docs/VISUAL-SONDA.md §11.3, tools/destacavel.py); as patas
+## seguem os pés pela conta das duas peças (a coxa curta e a canela comprida, o joelho para cima e para fora). Quem
+## manda é a `SondaArmas`.
 
 enum E { GUARDADA, DESCENDO, ANDANDO, CRAVANDO, CRAVADA, VOLTANDO, SUBINDO, CAIU }
 
 const VIDA := 260.0
 const MORDIDA := 0.4  # quanto de cada mordida passa para a vida (o mesmo do corpo da sonda)
 const VEL := 5.0  # m/s andando (a sonda anda a 3,4)
-const ALTO := 0.55  # m do chão ao corpo, andando
-const ALTO_CRAVADA := 0.32
+const CENA := preload("res://assets/armaduras/aranha.glb")
+const ALTO := 0.55  # m do chão ao corpo, andando (o da folha)
+const ALTO_CRAVADA := 0.34
 const PULO := 0.7  # s descendo do corpo (ou subindo)
 const CRAVA := 0.8  # s cravando as patas
 const ALCANCE := 35.0
 const CADENCIA := 6.0
-## Metade da bala da sonda (pedido dele, relatório §160): 6 de dano por segundo, um terço de uma metralhadora da sonda.
-const DANO := Num.ANDADOR_DANO * 0.5
+## 30 % da bala da sonda (pedido dele, relatório §173; era a metade, §160, "pra nao facilitar demais"): 3,6 de dano
+## por segundo, 18 % de uma metralhadora da sonda (9,8 balas de 2 por segundo).
+const DANO := Num.ANDADOR_DANO * 0.3
 const GIRO := 3.5  # rad/s da torre
 const FOLGA := 0.15  # rad: atira com a torre a menos disto do alvo
 const COR_BALA := Color(1.0, 0.72, 0.35)
+const PASSADA := 0.17  # m que o pé vai para a frente e para trás andando
 const PATAS := [Vector3(-1, 0, -0.5), Vector3(1, 0, -0.5), Vector3(-1, 0, 0.0), Vector3(1, 0, 0.0), Vector3(-1, 0, 0.5), Vector3(1, 0, 0.5)]
 
 # o que o `EnxameNo` procura numa presa
 var presa_ativa := false
-var raio_presa := 0.9
+var raio_presa := 0.75
 var no_ar := false
 var sem_grudar := true
 
@@ -45,9 +50,12 @@ var _passo := 0.0  # a fase do andar
 var _de := Vector3.ZERO  # o começo do pulo
 var _de_rumo := 0.0
 var _torre: Node3D
+var _boca: Node3D
 var _corpo: Node3D
-var _coxas: Array[MeshInstance3D] = []
-var _canelas: Array[MeshInstance3D] = []
+var _coxas: Array[Node3D] = []
+var _canelas: Array[Node3D] = []
+var _l1: Array[float] = []  # o comprimento de cada coxa (do quadril ao joelho) e de cada canela (do joelho ao pé)
+var _l2: Array[float] = []
 var _pes: Array[Vector3] = []  # onde cada pé está, no mundo
 var _espera := 0.0
 var _alvo := Vector3.INF
@@ -59,44 +67,24 @@ var _alto := ALTO
 
 
 func _ready() -> void:
-	var cinza := Acabamento.chapa(Color(0.5, 0.51, 0.53), 0.45, 0.5, 0.0, 0.0, 0.0)
-	var escuro := Acabamento.chapa(Color(0.15, 0.15, 0.16), 0.6, 0.45, 0.0, 0.0, 0.0)
 	_corpo = Node3D.new()
 	add_child(_corpo)
-	_peca(Acabamento.caixa(Vector3(0.7, 0.26, 0.95), 0.06), cinza, Vector3.ZERO, _corpo)
-	_peca(Acabamento.caixa(Vector3(0.72, 0.05, 0.3), 0.01), Acabamento.luz(Acabamento.LARANJA, 0.4, Acabamento.LARANJA), Vector3(0, 0.0, 0.25), _corpo)
-	_torre = Node3D.new()
-	_torre.position = Vector3(0, 0.2, -0.05)
-	_corpo.add_child(_torre)
-	_peca(Acabamento.cilindro(0.2, 0.24, 0.12, 14), escuro, Vector3.ZERO, _torre)
-	_peca(Acabamento.caixa(Vector3(0.28, 0.18, 0.4), 0.04), cinza, Vector3(0, 0.14, 0.02), _torre)
-	var cano := _peca(Acabamento.cilindro(0.04, 0.04, 0.6, 8), escuro, Vector3(0, 0.15, -0.45), _torre)
-	cano.rotation.x = PI * 0.5
-	_mat_luz = Acabamento.luz(Color(0.35, 0.85, 1.0), 2.5, Color(0.35, 0.85, 1.0))
-	_peca(Acabamento.caixa(Vector3(0.12, 0.05, 0.03), 0.01), _mat_luz, Vector3(0, 0.18, -0.19), _torre)
+	var modelo: Node3D = CENA.instantiate()
+	_corpo.add_child(modelo)
+	Andador.vestir(modelo, Transform3D.IDENTITY, true)
+	_mat_luz = Acabamento.luz(Color(0.35, 0.85, 1.0), 2.5)
+	DronePadrao.pintar(modelo, "luz_drone", _mat_luz)
+	_torre = modelo.find_child("Torre", true, false) as Node3D
+	_boca = _torre.find_child("Boca", true, false) as Node3D
 	for k in PATAS.size():
-		var coxa := MeshInstance3D.new()
-		coxa.mesh = Acabamento.caixa(Vector3(0.07, 0.07, 1.0), 0.015)
-		coxa.material_override = cinza
-		coxa.top_level = true
-		add_child(coxa)
-		var canela := MeshInstance3D.new()
-		canela.mesh = Acabamento.caixa(Vector3(0.05, 0.05, 1.0), 0.012)
-		canela.material_override = escuro
-		canela.top_level = true
-		add_child(canela)
+		var coxa := modelo.find_child("Ar_Coxa_%d" % k, true, false) as Node3D
+		var canela := modelo.find_child("Ar_Canela_%d" % k, true, false) as Node3D
+		var pe := canela.find_child("Ar_Pe_%d" % k, true, false) as Node3D
 		_coxas.append(coxa)
 		_canelas.append(canela)
+		_l1.append(coxa.position.distance_to(canela.position))
+		_l2.append(pe.position.length())
 		_pes.append(Vector3.INF)
-
-
-func _peca(malha: Mesh, mat: Material, pos: Vector3, pai: Node3D) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = malha
-	mi.material_override = mat
-	mi.position = pos
-	pai.add_child(mi)
-	return mi
 
 
 func guardada() -> bool:
@@ -193,7 +181,6 @@ func passo(delta: float, doca: Transform3D, atras: Vector3, sim: Object) -> void
 	elif q < 0.35:
 		cor = Color(1.0, 0.3, 0.2) if fmod(_t, 0.5) < 0.3 else Color(0.4, 0.1, 0.05)
 	_mat_luz.emission = cor
-	_mat_luz.albedo_color = cor
 
 
 func _no_chao(p: Vector3, alto: float) -> Vector3:
@@ -219,45 +206,55 @@ func _andar(p: Vector3, delta: float, chega := 0.5) -> bool:
 	var anda := minf(l, VEL * delta)
 	global_position += Vector3(d.x, 0, d.y) / l * anda
 	global_position.y = TerrenoTeste.altura(global_position.x, global_position.z) + _alto
-	_passo += anda * 2.6
+	_passo += anda * 9.0  # a aranha é pequena: passos curtos e rápidos
 	return false
 
 
-## As patas: dois tripés que se revezam andando; cravada, abrem e descem; guardada, dobram junto do corpo.
+## As patas: dois tripés que se revezam andando; cravada, abrem e enfiam a ponta no chão; guardada, dobram debaixo
+## do corpo. Os pés da folha (tools/destacavel.py, `pes`): andando a 0,66 m para o lado e 0,40 m para a frente e para
+## trás; cravada, 0,16 m mais abertas e 0,12 m mais compridas.
 func _mexer_patas(_delta: float) -> void:
 	var anda := estado == E.ANDANDO or estado == E.VOLTANDO
 	var b := global_transform.basis.orthonormalized()
+	var frente := -b.z
+	var abre := clampf(_abre, 0.0, 1.6)
+	var crava := clampf((abre - 1.0) / 0.35, 0.0, 1.0)
 	for k in PATAS.size():
 		var r: Vector3 = PATAS[k]
-		var quadril := global_transform * Vector3(r.x * 0.33, 0.0, r.z * 0.8)
 		var fase := _passo + (0.0 if k in [0, 3, 4] else PI)
-		var pe: Vector3
-		if _abre < 0.05:
-			pe = global_transform * Vector3(r.x * 0.45, -0.22, r.z * 0.85)
-		else:
-			var abre := clampf(_abre, 0.0, 1.6)
-			var local := Vector3(r.x * (0.45 + 0.55 * abre), 0.0, r.z * (0.85 + 0.35 * abre))
-			if anda:
-				local.z += -sin(fase) * 0.22
-			pe = global_transform * local
+		# dobrada (0) → andando (1) → cravada (1,35)
+		var local := Vector3(r.x * 0.36, -0.40, r.z * 0.52).lerp(Vector3(r.x * 0.66, -ALTO, r.z * 0.80), minf(abre, 1.0))
+		local = local.lerp(Vector3(r.x * 0.82, -ALTO_CRAVADA - 0.04, r.z * 1.04), crava)
+		if anda:
+			local.z += -sin(fase) * PASSADA
+		var pe := global_transform * local
+		if abre > 0.05:
 			var chao := TerrenoTeste.altura(pe.x, pe.z)
-			var sobe := maxf(0.0, cos(fase)) * 0.18 if anda else 0.0
+			var sobe := maxf(0.0, cos(fase)) * 0.12 if anda else 0.0
 			if estado == E.CRAVANDO or estado == E.CRAVADA:
-				chao -= 0.06 * minf(1.0, abre - 1.0 + 0.3)
-			pe.y = lerpf(global_position.y - 0.22, chao + sobe, clampf(abre, 0.0, 1.0))
+				chao -= 0.04 * crava
+			pe.y = lerpf(global_position.y + local.y, chao + sobe, clampf(abre, 0.0, 1.0))
 		_pes[k] = pe
-		var meio := (quadril + pe) * 0.5
-		var joelho := meio + Vector3.UP * (0.28 + 0.12 * clampf(_abre, 0.0, 1.0)) + b.x * signf(r.x) * 0.12
-		_barra(_coxas[k], quadril, joelho)
-		_barra(_canelas[k], joelho, pe)
+		var quadril := _coxas[k].global_position
+		var polo := quadril + b.y * 0.4 + b.x * signf(r.x) * 0.25
+		var joelho := _joelho(quadril, pe, _l1[k], _l2[k], polo)
+		_coxas[k].look_at(joelho, frente)
+		_canelas[k].global_position = joelho
+		_canelas[k].look_at(pe, frente)
 
 
-static func _barra(mi: MeshInstance3D, a: Vector3, b: Vector3) -> void:
-	var d := b - a
-	var l := maxf(0.02, d.length())
-	var cima := Vector3.UP if absf(d.normalized().y) < 0.98 else Vector3.FORWARD
-	var bas := Basis.looking_at(d / l, cima) * Basis.from_scale(Vector3(1.0, 1.0, l))
-	mi.global_transform = Transform3D(bas, (a + b) * 0.5)
+## O joelho de uma pata de duas peças (coxa `l1`, canela `l2`) do quadril `a` ao pé `p`, dobrado para o lado do
+## `polo`; longe demais, a pata estica na direção do pé.
+static func _joelho(a: Vector3, p: Vector3, l1: float, l2: float, polo: Vector3) -> Vector3:
+	var d := p - a
+	var l := clampf(d.length(), absf(l1 - l2) + 0.001, l1 + l2 - 0.001)
+	var dir := d.normalized()
+	var x := (l1 * l1 - l2 * l2 + l * l) / (2.0 * l)
+	var h := sqrt(maxf(0.0, l1 * l1 - x * x))
+	var lado := (polo - a) - dir * (polo - a).dot(dir)
+	if lado.length_squared() < 0.000001:
+		lado = Vector3.UP
+	return a + dir * x + lado.normalized() * h
 
 
 ## Cravada: segue o inseto mais perto, girando a torre, e atira com ela apontada (como as torres da base).
@@ -265,14 +262,14 @@ func _atirar(delta: float, sim: Object) -> void:
 	_espera -= delta
 	if sim == null:
 		return
-	var boca0 := _torre.global_position + Vector3(0, 0.15, 0)
+	var boca0 := _boca.global_position
 	_busca_t -= delta
 	if _busca_t <= 0.0:
 		_busca_t = 0.1
 		_alvo = sim.mais_perto(boca0, ALCANCE)
 	if not _alvo.is_finite():
 		return
-	var local := _corpo.global_transform.affine_inverse() * _alvo - _torre.position
+	var local := (_torre.get_parent() as Node3D).to_local(_alvo) - _torre.position
 	var quer := atan2(-local.x, -local.z)
 	_torre.rotation.y = rotate_toward(_torre.rotation.y, quer, GIRO * delta)
 	if _espera > 0.0 or absf(wrapf(quer - _torre.rotation.y, -PI, PI)) > FOLGA or balas <= 0:
@@ -281,7 +278,7 @@ func _atirar(delta: float, sim: Object) -> void:
 	balas -= 1
 	if balas == 0:
 		sem_balas.emit()
-	var boca := _torre.to_global(Vector3(0, 0.15, -0.78))
+	var boca := _boca.global_position
 	var dir := (_alvo - boca).normalized()
 	dir = (dir + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.015).normalized()
 	var fim := boca + dir * (boca.distance_to(_alvo) + 1.5)

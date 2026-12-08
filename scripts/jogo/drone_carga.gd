@@ -3,12 +3,14 @@ extends DroneManutencao
 ## O drone de carga (relatório §159; o pedido dele: "se tiver munição pra repor, envia um drone extra com uma caixa ou
 ## algo grande que parece estar carregando munição"). Vem da base junto com os drones de manutenção quando há o que
 ## repor: a munição, as minas, a aranha ou os drones de apoio. Leva a caixa pendurada em quatro cabos, desce sobre a
-## traseira da sonda parada, entrega e volta vazio. Quem manda aonde ele vai é a `ModoSonda`. Em cinza: a cara é da P6.
+## traseira da sonda parada, entrega e volta vazio. Quem manda aonde ele vai é a `ModoSonda`. O corpo é o drone
+## padrão 1,5 vez maior, sem nada no engate; a caixa é a da folha (docs/VISUAL-SONDA.md §11.3, tools/destacavel.py).
 
-const CABO := 0.9  # m de cabo entre o corpo e a tampa da caixa
-const CAIXA_ALTO := 0.6
-const CAIXA := Vector3(1.25, CAIXA_ALTO, 0.8)
-const EM_CIMA := 0.2  # m do centro do drone até onde os cabos saem
+const K := 1.5  # o tamanho dele (o drone padrão é 1×)
+const CABO := 0.22 * K  # m de cabo entre o engate e a tampa da caixa
+const CAIXA_ALTO := 0.26 * K
+const CAIXA := Vector3(0.50 * K, CAIXA_ALTO, 0.34 * K)
+const EM_CIMA := DronePadrao.ENGATE * K  # m do centro do drone até onde os cabos saem (o engate)
 ## Do centro do drone até o fundo da caixa: o drone fica isto acima de onde a caixa encosta.
 const ALTURA := EM_CIMA + CABO + CAIXA_ALTO
 
@@ -19,44 +21,29 @@ var _balanco := 0.0
 
 
 func _escala() -> float:
-	return 1.15
+	return K
+
+
+func _ferramenta() -> PackedScene:
+	return null
 
 
 func _ready() -> void:
 	super._ready()
-	var verde := Acabamento.chapa(Color(0.25, 0.29, 0.18), 0.35, 0.65, 0.0, 0.0, 0.0)
-	var escuro := Acabamento.chapa(Color(0.14, 0.15, 0.12), 0.6, 0.5, 0.0, 0.0, 0.0)
-	var amarelo := Acabamento.chapa(Color(0.92, 0.72, 0.16), 0.2, 0.55, 0.0, 0.0, 0.0)
 	var cabo := Acabamento.chapa(Color(0.1, 0.1, 0.1), 0.7, 0.4, 0.0, 0.0, 0.0)
 	_caixa = Node3D.new()
 	_caixa.name = "CaixaMunicao"
 	_caixa.position = Vector3(0, -(EM_CIMA + CABO + CAIXA.y * 0.5), 0)
 	add_child(_caixa)
-	_peca(Acabamento.caixa(CAIXA, 0.05), verde, Vector3.ZERO, _caixa)
-	# a tampa, as cintas escuras e a faixa amarela de munição
-	_peca(Acabamento.caixa(Vector3(CAIXA.x + 0.04, 0.08, CAIXA.z + 0.04), 0.02), escuro, Vector3(0, CAIXA.y * 0.5 - 0.02, 0), _caixa)
-	for x in [-0.46, 0.46]:
-		_peca(Acabamento.caixa(Vector3(0.07, CAIXA.y + 0.02, CAIXA.z + 0.03), 0.01), escuro, Vector3(x, 0, 0), _caixa)
-	_peca(Acabamento.caixa(Vector3(0.62, 0.09, CAIXA.z + 0.02), 0.005), amarelo, Vector3(0, 0.06, 0), _caixa)
-	# as alças dos lados
-	for x in [-1.0, 1.0]:
-		_peca(Acabamento.caixa(Vector3(0.05, 0.07, 0.3), 0.01), escuro, Vector3(x * (CAIXA.x * 0.5 + 0.03), 0.06, 0), _caixa)
-	# o nome, dos dois lados compridos
-	for z in [-1.0, 1.0]:
-		var nome := Label3D.new()
-		nome.text = "MUNIÇÃO"
-		nome.font_size = 44
-		nome.pixel_size = 0.0035
-		nome.modulate = Color(0.95, 0.78, 0.25)
-		nome.outline_size = 0
-		nome.position = Vector3(0, -0.12, z * (CAIXA.z * 0.5 + 0.03))
-		nome.rotation.y = 0.0 if z > 0.0 else PI
-		_caixa.add_child(nome)
-	# os quatro cabos, dos cantos do corpo aos cantos da tampa
+	var modelo: Node3D = DronePadrao.CAIXA.instantiate()
+	modelo.scale = Vector3.ONE * K
+	_caixa.add_child(modelo)
+	Andador.vestir(modelo, Transform3D.IDENTITY, true)
+	# os quatro cabos, do engate aberto em cruz aos cantos da tampa (os olhais)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var c := _peca(Acabamento.cilindro(0.012, 0.012, 1.0, 5), cabo, Vector3.ZERO, self)
-		c.set_meta("de", Vector3(s.x * 0.3, -EM_CIMA * 0.5, s.y * 0.25))
-		c.set_meta("ate", Vector3(s.x * (CAIXA.x * 0.5 - 0.08), -(EM_CIMA + CABO), s.y * (CAIXA.z * 0.5 - 0.08)))
+		var c := _peca(Acabamento.cilindro(0.009, 0.009, 1.0, 5), cabo, Vector3.ZERO, self)
+		c.set_meta("de", Vector3(s.x * 0.05, 0.005, s.y * 0.04) * K - Vector3(0, EM_CIMA, 0))
+		c.set_meta("ate", Vector3(s.x * (CAIXA.x * 0.5 - 0.06 * K), -(EM_CIMA + CABO) + 0.03 * K, s.y * (CAIXA.z * 0.5 - 0.06 * K)))
 		_cabos.append(c)
 	_esticar_cabos()
 
