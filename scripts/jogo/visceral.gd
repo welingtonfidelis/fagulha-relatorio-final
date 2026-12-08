@@ -9,10 +9,17 @@ extends Node3D
 ##   faíscas e uma marca escura com trincas; a explosão deixa uma mancha queimada.
 ## As manchas, as marcas e os pedaços ficam em MultiMesh com limite (o mais velho dá lugar ao novo) e as
 ## partículas têm um teto por quadro, para não pesar com centenas de insetos.
+##
+## O impacto dos tiros (P6, pedido dele em 2026-12-08: "a bala quase não deixa marca onde bate"): tudo cresceu para
+## ser lido na distância da luta (25 a 60 m), pela força do calibre (`forca`: 1 na metralhadora da sonda, menos na
+## aranha e nos drones de apoio). No chão, o jato de terra mais alto que a sonda, a poeira que fica no ar e engrossa
+## no fogo contínuo, os torrões que voam e ficam, o estalo claro e a marca maior; na pedra, as faíscas, as lascas e
+## o pó; no inseto, o esguicho maior e o estalo na cor do sangue; na morte, o estouro de gosma e mais cacos; nas
+## explosões perto do chão, a coluna de terra, os torrões e a poeira que demora a baixar.
 
 const MANCHAS := 360
 const MARCAS := 240
-const PEDACOS := 300
+const PEDACOS := 480  # (os torrões dos tiros no chão também são pedaços)
 const MANCHA_VIDA := 45.0
 const MARCA_VIDA := 40.0
 const PEDACO_VIDA := 18.0
@@ -46,6 +53,7 @@ var _manchas_q := 0
 var _quadro := -1
 var _manchas: Lote
 var _marcas: Lote
+var _crateras: Lote  # os buracos das balas e das explosões no chão (P6); as marcas ficam para a pedra e os muros
 var _pedacos: MultiMeshInstance3D
 var _pd_estado := PackedByteArray()  # 0 livre, 1 no ar, 2 no chão
 var _pd_pos := PackedVector3Array()
@@ -53,6 +61,10 @@ var _pd_vel := PackedVector3Array()
 var _pd_giro := PackedVector3Array()
 var _pd_base: Array[Basis] = []
 var _pd_idade := PackedFloat32Array()
+## Os torrões e as lascas de pedra (P6) andam com os cacos, no mesmo lote, mas são desenhados em outro MultiMesh:
+## um caroço fosco em vez da lasca brilhante da casca. Cada pedaço aparece só no seu (no outro, fica de escala 0).
+var _pd_torrao := PackedByteArray()
+var _torroes_mmi: MultiMeshInstance3D
 var _pd_prox := 0
 var _pd_usados := 0
 
@@ -155,10 +167,10 @@ static func _contar(nome: String) -> void:
 
 
 ## A bala entrou num inseto (o dicionário do `segmento`); `de` é de onde ela veio.
-static func acerto(pai: Node, r: Dictionary, de := Vector3.INF) -> void:
+static func acerto(pai: Node, r: Dictionary, de := Vector3.INF, forca := 1.0) -> void:
 	var v := da_cena(pai)
 	if v and r.has("ponto"):
-		v._acerto(r, de)
+		v._acerto(r, de, forca)
 
 
 ## As mortes da fila do enxame (`tirar_mortes`: x, y, z, espécie de quatro em quatro).
@@ -171,10 +183,10 @@ static func mortes(pai: Node, fila: PackedFloat32Array) -> void:
 
 
 ## A bala terminou em `ponto` sem pegar em inseto, vindo na direção `dir`: chão ou muro.
-static func bateu(pai: Node, ponto: Vector3, dir: Vector3) -> void:
+static func bateu(pai: Node, ponto: Vector3, dir: Vector3, forca := 1.0) -> void:
 	var v := da_cena(pai)
 	if v and ponto.is_finite():
-		v._bateu(ponto, dir)
+		v._bateu(ponto, dir, forca)
 
 
 ## Uma explosão perto do chão deixa a terra queimada.
@@ -188,12 +200,14 @@ func _init() -> void:
 	top_level = true
 	_manchas = Lote.new(MANCHAS, "gosma", 0.22, 0.65, MANCHA_VIDA)
 	_marcas = Lote.new(MARCAS, "marca", 0.9, 0.2, MARCA_VIDA)
+	_crateras = Lote.new(MARCAS, "cratera", 0.95, 0.15, MARCA_VIDA)
 	_pd_estado.resize(PEDACOS)
 	_pd_pos.resize(PEDACOS)
 	_pd_vel.resize(PEDACOS)
 	_pd_giro.resize(PEDACOS)
 	_pd_base.resize(PEDACOS)
 	_pd_idade.resize(PEDACOS)
+	_pd_torrao.resize(PEDACOS)
 	var lasca := PrismMesh.new()  # um caco de casca: triângulo torto e fino
 	lasca.size = Vector3(0.22, 0.05, 0.16)
 	lasca.left_to_right = 0.25
@@ -215,12 +229,34 @@ func _init() -> void:
 	_pedacos.multimesh = mm
 	_pedacos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pedacos.custom_aabb = AABB(Vector3(-4000, -500, -4000), Vector3(8000, 1000, 8000))
+	var caroco := SphereMesh.new()  # um torrão: uma bola de poucas faces, achatada pela escala de cada um
+	caroco.radius = 0.09
+	caroco.height = 0.13
+	caroco.radial_segments = 5
+	caroco.rings = 3
+	var fosco := StandardMaterial3D.new()
+	fosco.vertex_color_use_as_albedo = true
+	fosco.vertex_color_is_srgb = true
+	fosco.roughness = 0.95
+	caroco.material = fosco
+	var mt := MultiMesh.new()
+	mt.transform_format = MultiMesh.TRANSFORM_3D
+	mt.use_colors = true
+	mt.mesh = caroco
+	mt.instance_count = PEDACOS
+	mt.visible_instance_count = 0
+	_torroes_mmi = MultiMeshInstance3D.new()
+	_torroes_mmi.multimesh = mt
+	_torroes_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_torroes_mmi.custom_aabb = _pedacos.custom_aabb
 
 
 func _ready() -> void:
 	add_child(_manchas.mmi)
 	add_child(_marcas.mmi)
+	add_child(_crateras.mmi)
 	add_child(_pedacos)
+	add_child(_torroes_mmi)
 
 
 func _process(delta: float) -> void:
@@ -233,6 +269,7 @@ func _process(delta: float) -> void:
 		_varrer = 0.5
 	_manchas.andar(_t, tudo)
 	_marcas.andar(_t, tudo)
+	_crateras.andar(_t, tudo)
 	_andar_pedacos(delta)
 
 
@@ -261,7 +298,7 @@ func _pode_esguicho(p: Vector3) -> bool:
 
 # ---------------------------------------------------------------- a carne
 
-func _acerto(r: Dictionary, de: Vector3) -> void:
+func _acerto(r: Dictionary, de: Vector3, f := 1.0) -> void:
 	var p: Vector3 = r["ponto"]
 	var dir := Vector3(randf_range(-1, 1), 0.2, randf_range(-1, 1)).normalized()
 	if de.is_finite() and de.distance_to(p) > 0.05:
@@ -271,8 +308,8 @@ func _acerto(r: Dictionary, de: Vector3) -> void:
 		# ricocheteando para cima e para o lado, sem gosma. Ensina a atirar nas costas.
 		_contar("couraca")
 		if _pode_esguicho(p):
-			EfeitosTiro.impacto(self, p, 0.45)
-			EfeitosTiro._leva(self, p, "spark_06", Color(0.85, 0.92, 1.0), true, 8, 0.28, 0.32, Vector2(5.0, 11.0), Vector3(0, -12.0, 0),
+			EfeitosTiro.impacto(self, p, 0.6 * f)
+			EfeitosTiro._leva(self, p, "spark_06", Color(0.85, 0.92, 1.0), true, 10, 0.3, 0.42 * f, Vector2(5.0, 11.0), Vector3(0, -12.0, 0),
 					55.0, 0.3, (-dir + Vector3(0, 0.6, 0)).normalized())
 			var lado := Vector3(-dir.z, 0.0, dir.x) * (1.0 if randf() < 0.5 else -1.0)
 			var ric := (-dir * 0.5 + Vector3.UP * 0.6 + lado * randf_range(0.4, 0.9)).normalized()
@@ -283,18 +320,19 @@ func _acerto(r: Dictionary, de: Vector3) -> void:
 	var cor: Color = GOSMA[clampi(int(r.get("especie", 0)), 0, GOSMA.size() - 1)]
 	if _pode_esguicho(p):
 		# a faísca do acerto (doc §110, a H2): um clarão curto na cor do sangue da espécie, que se lê de longe
-		EfeitosTiro._leva(self, p - dir * 0.1, "light_02", cor.lightened(0.35), true, 1, 0.09, 1.0, Vector2.ZERO, Vector3.ZERO, 0.0, 1.7)
-		EfeitosTiro._leva(self, p, "spark_06", cor.lightened(0.5), true, 4, 0.2, 0.28, Vector2(4.0, 8.0), Vector3(0, -10.0, 0), 60.0,
+		EfeitosTiro._leva(self, p - dir * 0.1, "light_02", cor.lightened(0.35), true, 1, 0.09, 1.5 * f, Vector2.ZERO, Vector3.ZERO, 0.0, 1.7)
+		EfeitosTiro._leva(self, p, "spark_06", cor.lightened(0.5), true, 5, 0.22, 0.36 * f, Vector2(4.0, 8.0), Vector3(0, -10.0, 0), 60.0,
 				0.3, (-dir + Vector3(0, 0.4, 0)).normalized())
-		# o grosso sai para a frente, pelo outro lado do corpo; um pouco volta pela entrada; e uma névoa fina
+		# o grosso sai para a frente, pelo outro lado do corpo; um pouco volta pela entrada; e uma névoa que se vê de
+		# longe (P6: antes, a 30 m, o acerto quase não aparecia)
 		var saida := p + dir * 0.35
-		EfeitosTiro._leva(self, saida, "visceral/gota", cor, false, 11, 0.6, 0.15, Vector2(2.5, 6.5), Vector3(0, -13, 0), 26.0,
+		EfeitosTiro._leva(self, saida, "visceral/gota", cor, false, 14, 0.65, 0.22 * f, Vector2(3.0, 7.5), Vector3(0, -13, 0), 26.0,
 				0.8, (dir + Vector3(0, 0.25, 0)).normalized())
-		EfeitosTiro._leva(self, p - dir * 0.05, "visceral/gota", cor, false, 5, 0.45, 0.12, Vector2(1.2, 3.0), Vector3(0, -13, 0),
+		EfeitosTiro._leva(self, p - dir * 0.05, "visceral/gota", cor, false, 6, 0.45, 0.16 * f, Vector2(1.2, 3.5), Vector3(0, -13, 0),
 				45.0, 0.8, (-dir + Vector3(0, 0.7, 0)).normalized())
-		EfeitosTiro._leva(self, saida, "smoke_07", Color(cor.r, cor.g, cor.b, 0.55), false, 2, 0.5, 0.6, Vector2(0.4, 1.4),
-				Vector3(0, -1.5, 0), 25.0, 1.8, dir)
-	if randf() < 0.45:
+		EfeitosTiro._leva(self, saida, "smoke_07", Color(cor.r, cor.g, cor.b, 0.6), false, 3, 0.7, 1.0 * f, Vector2(0.6, 2.0),
+				Vector3(0, -1.5, 0), 30.0, 2.0, dir)
+	if randf() < 0.6:
 		var plano := Vector3(dir.x, 0.0, dir.z)
 		var chao := p + plano.normalized() * randf_range(0.4, 1.6) if plano.length() > 0.05 else p
 		_mancha(chao, cor, randf_range(0.7, 1.3))
@@ -306,12 +344,14 @@ func _morte(p: Vector3, esp: int) -> void:
 	esp = clampi(esp, 0, GOSMA.size() - 1)
 	var cor: Color = GOSMA[esp]
 	if _pode_esguicho(p):
-		EfeitosTiro._leva(self, p, "visceral/gota", cor, false, 18, 0.8, 0.17, Vector2(2.5, 6.5), Vector3(0, -13, 0), 68.0,
+		# o estouro (P6): o estalo na cor do sangue, a gosma para cima e em roda, e a névoa que abre
+		EfeitosTiro._leva(self, p, "light_02", cor.lightened(0.4), true, 1, 0.1, 2.2, Vector2.ZERO, Vector3.ZERO, 0.0, 1.6)
+		EfeitosTiro._leva(self, p, "visceral/gota", cor, false, 26, 0.9, 0.24, Vector2(3.0, 8.0), Vector3(0, -13, 0), 75.0,
 				0.8, Vector3.UP)
-		EfeitosTiro._leva(self, p, "smoke_07", Color(cor.r, cor.g, cor.b, 0.55), false, 3, 0.7, 0.8, Vector2(0.4, 1.4),
-				Vector3(0, -1.0, 0), 60.0, 1.9, Vector3.UP)
+		EfeitosTiro._leva(self, p, "smoke_07", Color(cor.r, cor.g, cor.b, 0.6), false, 4, 0.9, 1.4, Vector2(0.6, 2.0),
+				Vector3(0, -1.0, 0), 70.0, 2.1, Vector3.UP)
 	_novo_quadro()
-	var quantos := randi_range(3, 6) if _pedacos_q < PEDACOS_POR_QUADRO else 0
+	var quantos := randi_range(5, 9) if _pedacos_q < PEDACOS_POR_QUADRO else 0
 	for k in quantos:
 		var casca: Color = CASCA[esp].lerp(ESCURA, randf() * 0.5).lightened(randf() * 0.2)
 		var vel := Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)).normalized() * randf_range(1.2, 3.5)
@@ -326,7 +366,7 @@ func _morte(p: Vector3, esp: int) -> void:
 
 # ---------------------------------------------------------------- o chão e o muro
 
-func _bateu(ponto: Vector3, dir: Vector3) -> void:
+func _bateu(ponto: Vector3, dir: Vector3, f := 1.0) -> void:
 	dir = dir.normalized() if dir.length() > 0.01 else Vector3.DOWN
 	var hit := get_world_3d().direct_space_state.intersect_ray(
 			PhysicsRayQueryParameters3D.create(ponto - dir * 0.6, ponto + dir * 0.6, 1 | 2 | 4))
@@ -341,21 +381,50 @@ func _bateu(ponto: Vector3, dir: Vector3) -> void:
 		pos = hit["position"]
 		n = hit["normal"]
 	var no_chao := n.y > 0.65 and absf(pos.y - _chao(pos.x, pos.z)) < 0.35
+	var sobe := (n + (-dir).slide(n) * 0.5).normalized()
 	if no_chao:
 		_contar("chao")
 		var terra := Acabamento.poeira
 		if _pode_esguicho(pos):
-			var sobe := (n + (-dir).slide(n) * 0.5).normalized()
-			EfeitosTiro._leva(self, pos, "dirt_02", Color(terra.r, terra.g, terra.b, 0.85), false, 3, 0.8, 0.55,
-					Vector2(0.8, 2.4), Vector3(0, -2.5, 0), 28.0, 2.0, sobe)
-			EfeitosTiro._leva(self, pos, "visceral/gota", terra.darkened(0.4), false, 6, 0.55, 0.06, Vector2(2.0, 4.5),
-					Vector3(0, -14, 0), 35.0, 1.0, sobe)
-		_marca(pos, n, terra.darkened(0.7), randf_range(0.35, 0.5), randi() % 2)
+			# o estalo, o jato de terra (mais alto que a sonda na metralhadora dela), os respingos e a poeira que
+			# fica no ar: no fogo contínuo ela engrossa e mostra onde a rajada está batendo
+			EfeitosTiro._leva(self, pos + n * 0.15, "light_02", Color(1.0, 0.86, 0.62), true, 1, 0.06, 1.0 * f, Vector2.ZERO,
+					Vector3.ZERO, 0.0, 1.4)
+			# (a poeira é mais clara que o chão: pega sol e se destaca dele; o jato é mais escuro, a terra de baixo)
+			var clara := terra.lightened(0.3)
+			EfeitosTiro._leva(self, pos, "dirt_02", Color(terra.r, terra.g, terra.b, 1.0).darkened(0.15), false, 6, 0.85, 1.7 * f,
+					Vector2(6.0, 12.0) * sqrt(f), Vector3(0, -10.0, 0), 12.0, 2.0, sobe)
+			EfeitosTiro._leva(self, pos + n * 0.2, "smoke_02", Color(clara.r, clara.g, clara.b, 0.75), false, 3, 1.2, 1.4 * f,
+					Vector2(1.5, 3.5), Vector3(0, -1.0, 0), 35.0, 2.2, sobe)
+			EfeitosTiro._leva(self, pos, "visceral/gota", terra.darkened(0.4), false, 10, 0.6, 0.09 * f, Vector2(3.0, 7.0),
+					Vector3(0, -14, 0), 40.0, 1.0, sobe)
+			if randf() < 0.5:  # (a poeira que fica dura 3 s: uma bala sim, outra não, para não juntar nós demais)
+				EfeitosTiro._leva(self, pos + n * 0.3, "smoke_07", Color(clara.r, clara.g, clara.b, 0.5), false, 2, 3.0, 2.2 * f,
+						Vector2(0.3, 1.0), Vector3(0, 0.15, 0), 70.0, 2.4, sobe)
+		_torroes(pos + n * 0.1, sobe, terra.darkened(0.3), 2 + int(randf() < 0.5 * f), f)
+		_cratera_no_chao(pos, n, terra.darkened(0.35), randf_range(0.75, 1.05) * f)
 	else:
 		_contar("muro")
+		var pedra := Color(0.46, 0.43, 0.4)
 		if _pode_esguicho(pos):
-			EfeitosTiro.impacto(self, pos, 0.5)
-		_marca(pos, n, Color(0.16, 0.15, 0.14), randf_range(0.32, 0.42), 2 + randi() % 2)
+			EfeitosTiro.impacto(self, pos, 0.9 * f)
+			EfeitosTiro._leva(self, pos, "smoke_07", Color(0.62, 0.6, 0.57, 0.55), false, 2, 1.6, 1.1 * f, Vector2(0.5, 1.6),
+					Vector3(0, 0.3, 0), 50.0, 2.2, sobe)
+		_torroes(pos + n * 0.1, sobe, pedra, 2 + int(randf() < 0.5 * f), f * 0.8)
+		_marca(pos, n, Color(0.16, 0.15, 0.14), randf_range(0.45, 0.6) * f, 2 + randi() % 2)
+
+
+## Os torrões (ou as lascas de pedra) que um tiro arranca: voam em leque para o lado de `sobe` e ficam no chão como
+## os cacos de casca.
+func _torroes(p: Vector3, sobe: Vector3, cor: Color, quantos: int, f: float) -> void:
+	_novo_quadro()
+	if _pedacos_q >= PEDACOS_POR_QUADRO or not _perto(p):
+		return
+	_pedacos_q += quantos
+	for k in quantos:
+		var lado := Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) * randf_range(1.0, 2.8)
+		var vel := sobe * randf_range(3.0, 6.0) * sqrt(f) + lado
+		_pedaco(p, vel, cor.lightened(randf() * 0.15), true)
 
 
 func _cratera(ponto: Vector3, raio: float) -> void:
@@ -364,7 +433,23 @@ func _cratera(ponto: Vector3, raio: float) -> void:
 		return  # estourou no ar
 	_contar("cratera")
 	var pos := Vector3(ponto.x, h, ponto.z)
-	_marca(pos, _normal(pos.x, pos.z), Color(0.1, 0.08, 0.07), clampf(raio * 1.2, 0.8, 5.0), randi() % 2)
+	var n := _normal(pos.x, pos.z)
+	var terra := Acabamento.poeira
+	# a terra que a explosão joga para cima (P6): a coluna, os torrões em roda e a poeira que demora a baixar; no chão,
+	# a marca escura com a terra espalhada em volta
+	if _perto(pos):
+		EfeitosTiro._leva(self, pos, "dirt_02", Color(terra.r, terra.g, terra.b, 0.95), false, 10, 1.3, clampf(raio * 0.55, 0.8, 3.0),
+				Vector2(6.0, 12.0), Vector3(0, -12.0, 0), 28.0, 1.6, n)
+		EfeitosTiro._leva(self, pos + Vector3(0, 0.5, 0), "smoke_10", Color(terra.r, terra.g, terra.b, 0.55), false, 4, 4.0,
+				clampf(raio * 1.2, 1.5, 6.0), Vector2(0.4, 1.4), Vector3(0, 0.2, 0), 80.0, 2.2, n)
+		_novo_quadro()
+		var quantos := mini(10, 4 + roundi(raio)) if _pedacos_q < PEDACOS_POR_QUADRO else 0
+		_pedacos_q += quantos
+		for k in quantos:
+			var a := randf() * TAU
+			var vel := Vector3(cos(a), 0.0, sin(a)) * randf_range(2.0, 5.0) + Vector3.UP * randf_range(4.0, 9.0)
+			_pedaco(pos + Vector3(0, 0.2, 0), vel, terra.darkened(randf_range(0.4, 0.6)), true)
+	_cratera_no_chao(pos, n, terra.darkened(0.12), clampf(raio * 2.0, 1.6, 9.0))  # (mais clara: grande e escura, era óleo)
 
 
 # ---------------------------------------------------------------- manchas, marcas e pedaços
@@ -395,6 +480,13 @@ func _marca(pos: Vector3, n: Vector3, cor: Color, tam: float, cel: int) -> void:
 
 
 ## O quadro deitado na superfície de normal `n`, girado ao acaso, um fio acima dela.
+## Um buraco no chão (a folha `cratera`): o fundo escuro, a borda revirada e a terra jogada em volta.
+func _cratera_no_chao(pos: Vector3, n: Vector3, cor: Color, tam: float) -> void:
+	var c := cor
+	c.a = 0.95
+	_crateras.por(_deitado(pos, n, tam, 0.02), c, _t)
+
+
 func _deitado(pos: Vector3, n: Vector3, tam: float, folga: float) -> Transform3D:
 	n = n.normalized() if n.length() > 0.01 else Vector3.UP
 	var b := Basis(Quaternion(Vector3.UP, n)) if n.dot(Vector3.UP) > -0.999 else Basis(Vector3.RIGHT, PI)
@@ -402,25 +494,32 @@ func _deitado(pos: Vector3, n: Vector3, tam: float, folga: float) -> Transform3D
 	return Transform3D(b, pos + n * folga)
 
 
-func _pedaco(p: Vector3, vel: Vector3, cor: Color) -> void:
+func _pedaco(p: Vector3, vel: Vector3, cor: Color, torrao := false) -> void:
 	var k := _pd_prox
 	_pd_prox = (_pd_prox + 1) % PEDACOS
 	_pd_usados = mini(PEDACOS, _pd_usados + 1)
 	_pedacos.multimesh.visible_instance_count = _pd_usados
+	_torroes_mmi.multimesh.visible_instance_count = _pd_usados
 	_pd_estado[k] = 1
 	_pd_pos[k] = p
 	_pd_vel[k] = vel
 	_pd_giro[k] = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized() * randf_range(8.0, 18.0)
 	_pd_base[k] = Basis(Vector3(randf(), randf(), randf()).normalized(), randf() * TAU) * Basis.from_scale(Vector3.ONE * randf_range(0.6, 1.4))
 	_pd_idade[k] = 0.0
-	_pedacos.multimesh.set_instance_color(k, cor)
+	_pd_torrao[k] = 1 if torrao else 0
+	var desenha := _torroes_mmi.multimesh if torrao else _pedacos.multimesh
+	var esconde := _pedacos.multimesh if torrao else _torroes_mmi.multimesh
+	esconde.set_instance_transform(k, Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, -1000, 0)))
+	desenha.set_instance_color(k, cor)
 	_contar("pedaco")
 
 
 func _andar_pedacos(delta: float) -> void:
-	var mm := _pedacos.multimesh
+	var cacos := _pedacos.multimesh
+	var torroes := _torroes_mmi.multimesh
 	for k in _pd_usados:
 		var e := _pd_estado[k]
+		var mm := torroes if _pd_torrao[k] else cacos
 		if e == 1:
 			var v := _pd_vel[k]
 			v.y -= 9.8 * delta
@@ -483,4 +582,4 @@ func numeros() -> Dictionary:
 	for k in _pd_usados:
 		if _pd_estado[k] == 2:
 			chao += 1
-	return {"manchas": _manchas.usados, "marcas": _marcas.usados, "pedacos_no_chao": chao}
+	return {"manchas": _manchas.usados, "marcas": _marcas.usados, "crateras": _crateras.usados, "pedacos_no_chao": chao}

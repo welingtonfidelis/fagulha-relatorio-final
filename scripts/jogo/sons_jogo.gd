@@ -273,10 +273,10 @@ func _mordidas(delta: float) -> void:
 ## Depois de um `segmento`: pegou num inseto, a bala na carne; matou, o estalo da morte (às vezes um grito).
 ## Na couraça (o tanque de frente) a bala bate e não entra: só a carne quando ela fura. `de` é de onde o tiro
 ## veio (a ponta do cano): o esguicho de gosma (`Visceral`, doc §49) sai na direção dele.
-static func acerto(pai: Node, r: Dictionary, de := Vector3.INF) -> void:
+static func acerto(pai: Node, r: Dictionary, de := Vector3.INF, forca := 1.0) -> void:
 	if not r.has("ponto"):
 		return
-	Visceral.acerto(pai, r, de)
+	Visceral.acerto(pai, r, de, forca)  # (`forca`: o tamanho do esguicho pelo calibre, P6)
 	var onde: Vector3 = r["ponto"]
 	if bool(r.get("morreu", false)):
 		morte(pai, onde)

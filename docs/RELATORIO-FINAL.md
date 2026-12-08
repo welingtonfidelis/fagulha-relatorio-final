@@ -192,6 +192,7 @@ pede resposta está na §24.
 166. O save da sonda
 167. O retorno da jogada de 2026-12-08: a água, a horda que girava e o ✕ que fechou o jogo
 168. O impacto dos tiros vai para a P6; a câmera atrás do drone e o destaque do menu
+169. P6, o primeiro passo: o impacto dos tiros
 
 ---
 
@@ -10529,4 +10530,66 @@ acertou e onde).
   (`Estilo.botao`).
 - **No bot** (`--foto-arquivo`, foto `arquivo_0b_mouse_parado`): com o mouse parado no "Arquivo da Terra" e o foco
   levado a "Ajustes", só "Ajustes" fica destacado.
+
+## 169. P6, o primeiro passo: o impacto dos tiros
+
+2026-12-08. O pedido dele: "no mundo real uma bala desse calibre faz um buraco grande pelo tamanho da força, mas no
+jogo ele não tem quase efeito nenhum onde bate". A decisão dele (§168.1): é o primeiro passo da P6.
+
+### 169.1. O que havia e por que não se via
+
+O impacto visceral (doc §49) já fazia quase tudo: a terra, a marca, o esguicho, o tranco do inseto (H2) e os cacos.
+Faltava escala. Um bot novo (`--foto-sonda --impacto`) fotografa a metralhadora no chão a 25 m, o canhão no chão,
+uma pedra e uma horda, cada um com a câmera do jogo e de perto. As fotos de antes mostraram:
+
+- **no chão, na distância da luta, nada:** o tufo de terra tinha 55 cm e a cor do chão; os respingos, 6 cm;
+- **a marca da bala era um furinho:** a folha `marca` tem um furo de uns 4% do quadro, e o quadro tinha 35 a 50 cm;
+- **as marcas sumiam embaixo do chão desenhado:** o Terrain3D, com o relevo fino, fica alguns centímetros acima do
+  chão da colisão e da grade de alturas, e o quadro ia a 2 cm dela;
+- **no inseto a 30 m, só um ponto:** as gotas de 15 cm não chegam lá.
+
+### 169.2. O que mudou
+
+Tudo cresceu pela força do calibre (`forca`): 1 na metralhadora da sonda, 0,8 nas torres, 0,55 na aranha e 0,45 nos
+drones de apoio.
+
+- **A bala no chão:**
+  - um estalo claro;
+  - o jato de terra, mais escuro que o chão e mais alto que a sonda;
+  - a poeira clara, que pega sol e se destaca do chão;
+  - os respingos;
+  - a poeira que fica 3 s no ar e engrossa no fogo contínuo, mostrando onde a rajada bate;
+  - dois ou três torrões;
+  - um buraco de 75 cm a 1 m.
+- **A bala na pedra:** faíscas maiores, pó cinza, lascas de pedra e a marca maior.
+- **Os torrões e as lascas:** são pedaços como os cacos de casca, no mesmo lote (agora de 480), mas desenhados num
+  caroço fosco de poucas faces. Na lasca brilhante da casca, saíam como plástico.
+- **O buraco** (folha nova `cratera`, feita por código em `tools/texturas_visceral.py`): o fundo escuro e torto, a
+  borda revirada, os raios da terra jogada e os torrões em volta, tingidos pela cor do chão do planeta. Ele tem um lote
+  só seu, e as marcas antigas ficam para a pedra e os muros.
+- **As manchas e as marcas são puxadas 18 cm para a câmera** no shader (`mancha.gdshader`), e não somem mais embaixo
+  do relevo.
+- **O inseto:**
+  - o estalo na cor do sangue maior;
+  - mais gotas e maiores;
+  - a névoa de gosma que se vê de longe;
+  - a mancha no chão em 60% dos acertos (eram 45%).
+- **A morte do inseto:** um estalo, mais gosma, a névoa maior e de 5 a 9 cacos (eram de 3 a 6).
+- **As explosões perto do chão** (canhão, morteiro, foguetes, minas, torre pesada):
+  - a coluna de terra;
+  - de 4 a 10 torrões em roda;
+  - a poeira que demora 4 s a baixar;
+  - um buraco de até 9 m, mais claro que o das balas. Escuro e grande, ele parecia uma mancha de óleo.
+
+### 169.3. No bot
+
+- **Mundo:** deserto, semente 11.
+- **Na distância da luta:** o jato de terra das balas e os buracos aparecem; no chão ficam as crateras (88 numa
+  rodada) e os torrões. O canhão deixa a coluna, os torrões e o buraco grande.
+- **O fps no Mac:** 76 parado e 75 com a rajada no chão. A poeira que dura 3 s sai numa bala sim e na outra não, para
+  não juntar nós demais.
+- **Fica para ele julgar jogando:** o tamanho do jato e do buraco, e se a poeira atrapalha a mira no fogo contínuo.
+- **O que não mudou:**
+  - o som do impacto no chão (não há um; fica com a sessão dos sons);
+  - cavar o relevo de verdade (§7 do plano: caro e fora da grade do enxame).
 

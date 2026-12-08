@@ -10,8 +10,15 @@ uniform float especular = 0.5;
 
 varying float v_cel;
 
+// O quadro é puxado `puxa` m na direção da câmera (P6): o chão desenhado (o Terrain3D, com o relevo fino) fica
+// alguns centímetros acima do chão da colisão e da grade de alturas, e as marcas das balas sumiam embaixo dele.
+uniform float puxa = 0.18;
+
 void vertex() {
 	v_cel = INSTANCE_CUSTOM.x;
+	vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v += normalize(-v) * min(puxa, length(v) * 0.5);
+	POSITION = PROJECTION_MATRIX * vec4(v, 1.0);
 }
 
 void fragment() {

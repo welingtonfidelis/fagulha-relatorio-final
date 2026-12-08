@@ -3,7 +3,9 @@
 - assets/fx/visceral/gosma.png: quatro manchas de gosma numa folha 2×2 (o miolo, os respingos em ponta e as gotas
   soltas em volta), brancas, para a cor da espécie tingir;
 - assets/fx/visceral/marca.png: quatro marcas de bala 2×2 (o furo escuro, a fuligem e, em duas, as trincas);
-- assets/fx/visceral/gota.png: uma gota com brilho, para as partículas do esguicho.
+- assets/fx/visceral/gota.png: uma gota com brilho, para as partículas do esguicho;
+- assets/fx/visceral/cratera.png: quatro crateras de tiro no chão 2×2 (P6): o fundo escuro e torto, a borda de terra
+  revirada e os raios da terra jogada para fora, para a cor do chão tingir.
 
     python3 tools/texturas_visceral.py
 """
@@ -99,6 +101,44 @@ def marca(rnd, n, trincas):
     return alpha, brilho
 
 
+def cratera(rnd, n):
+    c = n / 2.0
+    r0 = n * rnd.uniform(0.17, 0.21)
+    harm = [(k, rnd.uniform(0.05, 0.13) / k ** 0.7, rnd.uniform(0, math.tau)) for k in range(2, 8)]
+    raios = [(rnd.uniform(0, math.tau), r0 * rnd.uniform(1.7, 2.5), rnd.uniform(0.06, 0.16)) for _ in range(rnd.randint(6, 11))]
+    torroes = []
+    for _ in range(rnd.randint(14, 26)):
+        a = rnd.uniform(0, math.tau)
+        d = r0 * rnd.uniform(1.3, 2.4)
+        torroes.append((c + math.cos(a) * d, c + math.sin(a) * d, rnd.uniform(1.5, 4.5) * n / 256))
+    alpha = [[0.0] * n for _ in range(n)]
+    brilho = [[0.0] * n for _ in range(n)]
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x + 0.5 - c, y + 0.5 - c
+            d = math.hypot(dx, dy)
+            th = math.atan2(dy, dx)
+            borda = r0 * (1.0 + sum(p * math.sin(k * th + f) for k, p, f in harm))
+            # o fundo: escuro no meio, clareando até a borda
+            fundo = suave(-1.5, 1.5, borda - d)
+            b_fundo = 0.12 + 0.35 * suave(0.0, borda, d) ** 2
+            # a borda revirada: um anel de terra logo fora do fundo
+            anel = math.exp(-((d - borda * 1.18) / (borda * 0.22)) ** 2) * 0.85
+            # os raios da terra jogada, que afinam para fora
+            jogada = 0.0
+            for ang, comp, larg in raios:
+                dif = abs((th - ang + math.pi) % math.tau - math.pi)
+                if dif < larg and borda < d < comp:
+                    jogada = max(jogada, 0.55 * (1.0 - dif / larg) * (1.0 - (d - borda) / (comp - borda)))
+            em_volta = max(anel, jogada, 0.3 * (1.0 - suave(borda, borda * 2.2, d)))
+            for gx, gy, gr in torroes:
+                em_volta = max(em_volta, 0.8 * suave(-1.0, 1.0, gr - math.hypot(x + 0.5 - gx, y + 0.5 - gy)))
+            a = max(fundo, em_volta)
+            alpha[y][x] = a
+            brilho[y][x] = b_fundo * fundo + 0.9 * (1.0 - fundo)
+    return alpha, brilho
+
+
 def folha(celulas, n):
     px = [[(0.0, 0.0, 0.0, 0.0)] * (2 * n) for _ in range(2 * n)]
     for k, (al, br) in enumerate(celulas):
@@ -133,6 +173,8 @@ def main():
     gravar(os.path.join(PASTA, "gosma.png"), 2 * n, 2 * n, folha([mancha(rnd, n) for _ in range(4)], n))
     gravar(os.path.join(PASTA, "marca.png"), 2 * n, 2 * n, folha([marca(rnd, n, k >= 2) for k in range(4)], n))
     gravar(os.path.join(PASTA, "gota.png"), 64, 64, gota(64))
+    rc = random.Random(1206)  # (a sua semente: as três de antes não mudam)
+    gravar(os.path.join(PASTA, "cratera.png"), 2 * n, 2 * n, folha([cratera(rc, n) for _ in range(4)], n))
 
 
 if __name__ == "__main__":

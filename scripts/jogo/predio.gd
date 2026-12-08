@@ -350,7 +350,7 @@ func _atirar(delta: float) -> void:
 		EfeitosTiro.fumaca_boca(get_parent(), ponta, dir, 0.7)
 	if cano:
 		cano.position.z = -0.14
-	SonsJogo.acerto(self, r, ponta)  # o som e a gosma (na couraça, a faísca), doc §49
+	SonsJogo.acerto(self, r, ponta, 0.8)  # o som e a gosma (na couraça, a faísca), doc §49
 	_cuspir_capsula(lado)
 	tiros += 1
 	Som.toque3d(self, Som.variacao("metralha", 3), ponta, -5.0, 14.0, 160.0)

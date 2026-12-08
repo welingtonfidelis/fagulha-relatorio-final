@@ -293,7 +293,7 @@ func _atirar(delta: float, sim: Object) -> void:
 		EfeitosTiro.fumaca_boca(get_parent(), boca, dir, 0.5)
 	if bool(r.get("morreu", false)):
 		mortos += 1
-	SonsJogo.acerto(self, r, boca)
+	SonsJogo.acerto(self, r, boca, 0.55)  # (o calibre dela, P6)
 	tiros += 1
 	if tiros % 2 == 0:
 		var s := Som.toque3d(self, Som.variacao("metralha", 3), boca, -9.0, 10.0, 120.0)

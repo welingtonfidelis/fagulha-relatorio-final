@@ -45,6 +45,9 @@ extends Node
 ## segundo (mais que os 60 passos da física), o corpo cai longe da base e, no voo, o quanto o drone anda na tela de um
 ## quadro para o outro, desenhado entre os passos (o de agora) e nos passos (o de antes).
 
+## Com `--impacto` (P6), onde os tiros batem: a metralhadora no chão aberto, numa pedra de um lugar e nos insetos de
+## uma horda, e o canhão no chão; cada um com a foto da câmera do jogo no meio do fogo e uma de perto.
+
 const SAVE_TESTE := "user://teste_sonda.save"
 ## O bot do save: o retrato de antes de montar o jogo de novo (a volta compara com ele).
 static var volta_do_save := false
@@ -108,6 +111,9 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--camera-drone" in OS.get_cmdline_user_args():
 		await _camera_drone()
+		return
+	if "--impacto" in OS.get_cmdline_user_args():
+		await _impacto()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -1660,3 +1666,141 @@ static func _maximo(v: Array[float]) -> float:
 	for x in v:
 		m = maxf(m, x)
 	return m
+
+
+## Onde os tiros batem (`--impacto`, P6).
+func _impacto() -> void:
+	var c := so.corpo
+	var an := c.andador
+	var sa: SondaArmas = so.armas
+	c.auto = true
+	sa.auto = true
+	Visceral.contagem.clear()
+	# 1. a metralhadora no chão aberto, a 25 m
+	var a := an.global_position
+	var fr := -an.global_basis.z.normalized()
+	var alvo := a + fr * 25.0
+	alvo.y = TerrenoTeste.altura(alvo.x, alvo.z)
+	await _impacto_fogo("chao", alvo, fr)
+	# o fps com a rajada no chão e sem ela (o Mac é a referência de máquina fraca)
+	var parado := await _medir(2.0)
+	c.auto_metralha = true
+	await _segundos(1.5)
+	var atirando := await _medir(3.0)
+	c.auto_metralha = false
+	print("SONDA IMPACTO: fps parado %.0f, com a rajada no chão %.0f" % [parado, atirando])
+	await _segundos(1.0)
+	# 2. o canhão no mesmo chão, um pouco adiante
+	sa.instalar("canhao")
+	await _segundos(0.5)
+	var alvo2 := a + fr * 40.0
+	alvo2.y = TerrenoTeste.altura(alvo2.x, alvo2.z)
+	_olhar_para(alvo2)
+	c.auto_mira = alvo2
+	await _segundos(1.2)
+	var obuses0 := sa.obuses
+	sa.auto_canhao = true
+	var t1 := Time.get_ticks_msec()
+	while sa.obuses == obuses0 and Time.get_ticks_msec() - t1 < 3000:
+		await get_tree().physics_frame
+	sa.auto_canhao = false
+	print("SONDA IMPACTO: o canhão atirou? %s" % (sa.obuses < obuses0))
+	await _segundos(a.distance_to(alvo2) / Num.CERCO_CANHAO_VEL + 0.05)
+	await _foto_ja("impacto_canhao_jogo")
+	await _vista_ja("impacto_canhao_perto", alvo2 - fr * 9.0 + an.global_basis.x * 5.0 + Vector3(0, 3.5, 0), alvo2)
+	await _segundos(1.5)
+	await _vista_ja("impacto_canhao_depois", alvo2 - fr * 7.0 + an.global_basis.x * 3.0 + Vector3(0, 3.0, 0), alvo2)
+	# 3. numa pedra do chão (a flora sólida, camada 2): a primeira que um raio acha em volta da sonda, de 12 a 45 m
+	var na_pedra := Vector3.INF
+	var de_onde := fr
+	var w := an.get_world_3d().direct_space_state
+	for volta in 24:
+		var ang := volta * TAU / 24.0
+		var rumo := Vector3(sin(ang), 0, cos(ang))
+		var de := an.global_position + Vector3(0, 1.2, 0) + rumo * 12.0
+		var q := PhysicsRayQueryParameters3D.create(de, de + rumo * 33.0, 2)
+		var hit := w.intersect_ray(q)
+		if not hit.is_empty():
+			na_pedra = hit["position"]
+			de_onde = rumo
+			break
+	print("SONDA IMPACTO: pedra %s" % ("a %d m" % roundi(an.global_position.distance_to(na_pedra)) if na_pedra.is_finite() else "não achada"))
+	if not na_pedra.is_finite():
+		na_pedra = a + fr * 30.0 + Vector3(0, 1.0, 0)
+	await _impacto_fogo("pedra", na_pedra, de_onde)
+	# 4. nos insetos: um estudo de nível 1, e a metralhadora no inseto mais perto
+	var l1 := _lugar_nivel(1)
+	var lp: Vector3 = l1["pos"]
+	de_onde = Vector3(lp.x, 0, lp.z).normalized()
+	_por_sonda(lp - de_onde * (ModoSonda.PERTO * 0.5 + float(so._raio_de.get(int(l1["id"]), 2.0))), lp)
+	await _segundos(1.2)
+	so._comecar_estudo(so.lugar_perto())
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 25000 and _sim.vivos() < 6:
+		await get_tree().process_frame
+	_atirando = true
+	var fotos := 0
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 20000 and fotos < 3:
+		await get_tree().process_frame
+		var u: Vector3 = Visceral.da_cena(self).ultimo_acerto if Visceral.da_cena(self) else Vector3.INF
+		var m := _mais_perto(an.global_position, 30.0)
+		if m.is_finite() and m.distance_to(an.global_position) < 26.0 and int(Visceral.contagem.get("acerto", 0)) > fotos * 6 + 2:
+			_olhar_para(m)
+			await _foto_ja("impacto_inseto_jogo_%d" % fotos)
+			var lado := an.global_basis.x.normalized()
+			await _vista_ja("impacto_inseto_perto_%d" % fotos, m + lado * 4.0 - (m - an.global_position).normalized() * 3.0 + Vector3(0, 2.2, 0), m)
+			fotos += 1
+			await _segundos(0.6)
+	_atirando = false
+	c.auto_metralha = false
+	await _segundos(1.0)
+	var mm := Visceral.da_cena(self).ultima_morte if Visceral.da_cena(self) else Vector3.INF
+	if mm.is_finite():
+		await _vista_ja("impacto_mortes_depois", mm + Vector3(4.0, 3.0, 4.0), mm)
+	print("SONDA IMPACTO: contas %s; efeitos %s; no chão %s" % [Visceral.contagem, EfeitosTiro.contagem,
+		Visceral.da_cena(self).numeros() if Visceral.da_cena(self) else {}])
+	print("SONDA IMPACTO OK")
+	j.fechar(0)
+
+
+## A metralhadora em `alvo` por 1,2 s, com as fotos no meio do fogo e logo depois.
+func _impacto_fogo(nome: String, alvo: Vector3, fr: Vector3) -> void:
+	var c := so.corpo
+	_olhar_para(alvo)
+	c.auto_mira = alvo
+	await _segundos(1.0)  # a torre vira
+	c.auto_metralha = true
+	await _segundos(1.8)  # (os canos pegam velocidade e a rajada assenta)
+	await _foto_ja("impacto_%s_jogo" % nome)
+	var lado := Vector3(-fr.z, 0, fr.x)
+	await _vista_ja("impacto_%s_perto" % nome, alvo - fr * 6.0 + lado * 3.5 + Vector3(0, 2.5, 0), alvo)
+	await _segundos(0.4)
+	c.auto_metralha = false
+	await _segundos(0.5)
+	await _vista_ja("impacto_%s_depois" % nome, alvo - fr * 5.0 + lado * 2.5 + Vector3(0, 2.2, 0), alvo)
+
+
+func _olhar_para(alvo: Vector3) -> void:
+	var d := alvo - so.corpo.andador.global_position
+	j.camera.yaw = atan2(-d.x, -d.z)
+	j.camera.pitch = -0.18
+
+
+## A foto da câmera do jogo agora, sem esperar (o efeito some depressa).
+func _foto_ja(nome: String) -> void:
+	j.camera.cam.make_current()
+	await get_tree().process_frame
+	_n += 1
+	await j.foto("sonda/%02d_%s" % [_n, nome])
+
+
+func _vista_ja(nome: String, de: Vector3, alvo: Vector3) -> void:
+	cam.global_position = de
+	cam.look_at(alvo, Vector3.UP)
+	cam.make_current()
+	await get_tree().process_frame
+	_n += 1
+	await j.foto("sonda/%02d_%s" % [_n, nome])
+	j.camera.cam.make_current()
+

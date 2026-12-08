@@ -352,7 +352,7 @@ existe; a cara fica para a P6.
 
 ### P6. A cara (por último, antes dos prints e da história)
 
-- **O impacto dos tiros** (ele, 2026-12-08): hoje a bala quase não deixa marca onde bate. Dá para melhorar, e não é
+- **O impacto dos tiros** (ele, 2026-12-08; feito no relatório §169, falta ele jogar): a bala quase não deixava marca onde batia. Dá para melhorar, e não é
   limite da Godot nem falta de trabalho 3D dele: é um trabalho de efeitos.
   - **No chão e na pedra:** poeira e terra espirrando, lascas voando, faísca na pedra, uma marca escura no chão
     (decal), um clarão curto e o som do impacto. As armas grandes (canhão, morteiro, foguete) com cratera marcada e a
