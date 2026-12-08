@@ -146,32 +146,47 @@ Canvas: https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N (duas pranchas: a sond
 - **Medidas:** a sonda com 4,5 m de comprimento com o canhão, 5,1 m de largura nas patas e 2,9 m de altura (a de hoje:
   4,6 × 4,7 × 3,6 m); o drone com 1,24 m nas turbinas e uma esfera de 0,5 m (o de hoje: anel de 0,66 m).
 
-## 7. A RECON-02 a limpo (esperando a opinião dele)
+## 7. A RECON-02 a limpo (2ª versão, esperando a opinião dele)
 
-Canvas: o mesmo (https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N), pranchas "RECON-02 a limpo" e "RECON-02: a mente",
-à direita das duas da proposta anterior. Os desenhos saem de `python3 tools/recon02.py` (o mesmo desenhista de
-`tools/proposta_sonda.py`; SVG em `tools/capturas/recon02/`). O desenhista ganhou os adesivos (`sobre`/`fora`): uma peça
-colada noutra aparece logo depois dela quando olha para quem vê, e some quando não (as faixas, as placas das canelas, os
-discos dos joelhos).
+Canvas: o mesmo (https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N), pranchas "RECON-02 a limpo (2ª versão)" e
+"RECON-02: a mente", à direita das duas da proposta anterior. Os desenhos saem de `python3 tools/recon02.py` (o mesmo
+desenhista de `tools/proposta_sonda.py`; SVG em `tools/capturas/recon02/`, e as pranchas usam PNG em 2x de cada SVG,
+porque os SVG passam de 7 MB). O desenhista tem os adesivos (`sobre`/`fora`): uma peça colada noutra aparece logo depois
+dela quando olha para quem vê e some quando não; sem `fora`, sempre depois (as faixas, os frisos, as placas das canelas,
+os joelhos colados nas canelas).
 
-- **A cabeça:** a torre gira sobre um pescoço escuro, mais larga que o corpo; na frente, a câmera (esquerda) e o sensor
-  (direita) do rascunho e, no meio, **o vão do canhão: escuro com a borda laranja até o canhão ser comprado**. As
-  metralhadoras rotativas ficam em cápsulas nas laterais (a da direita no começo; a esquerda só com a tampa até a segunda
-  metralhadora); os foguetes, uma caixa de seis em cima de cada cápsula. No teto, o prato do relatório à Terra, o mastro
-  do clima e o sensor pequeno.
-- **A mente em casa:** o drone encaixado num octógono no peito, o olho para a frente. A **faixa da mente** (azul) na
-  frente e nas costas da torre fica acesa enquanto ele está em casa; quando ele sai, o encaixe acende vazio e as faixas
-  apagam (por trás, que é como o jogador vê, a faixa apagada avisa).
-- **O corpo:** caixa alta de quinas chanfradas, mais estreita embaixo; os respiros das costas do rascunho. As melhorias
-  do corpo: morteiros numa mochila de seis tubos nas costas, lança-chamas embaixo do peito, o tambor das minas embaixo do
-  rabo, a aranha presa na barriga, os dois drones de apoio presos de pé nas costas da torre.
-- **As patas:** seis (frente e trás a 35°, meio para o lado), como no rascunho: braço grafite com o pistão laranja, o
-  quadril redondo, a coxa branca subindo até o joelho grande (na altura da base da torre, discos laranja), a canela branca
-  larga com placas laranja descendo até o pé chato de pouso.
-- **O drone:** esfera de 0,6 m, branca em cima e cinza embaixo, um olho só na frente, grade de respiro atrás, dois jatos
-  embaixo e atrás (azuis voando), escâner embaixo, antena com luz laranja; a faixa do pulso na cintura acende com a
-  melhoria.
-- **As cores:** casco #ddd7c8 e laranja #dd7631 do rascunho, grafite #3e4146, a luz da mente #62e4ff só no drone e nas
-  faixas.
-- **Medidas:** 4,4 m de comprimento com o canhão (4,0 m sem ele), 4,5 m de largura nas patas, 3,0 m até o teto da torre
-  e 3,7 m com o mastro (a de hoje: 4,6 × 4,7 × 3,6 m).
+**1ª versão (2026-12-08, commit a6450ce):** o rascunho dele a limpo, com a mudança que ele pediu: as metralhadoras nas
+laterais da torre e o centro vazio até o canhão. **Retorno dele:** gorda demais (a barriga rasparia no chão irregular),
+os destacáveis (drones de apoio, aranha) deviam ir para as laterais, e faltava o detalhe do rascunho dele (pés, pernas,
+juntas, armas, drone). O detalhe faltou no desenho: o desenhista montava a sonda de blocos lisos.
+
+**2ª versão (o que está no canvas):**
+
+- **O corpo:** mais baixo e mais estreito (0,95 m de altura, 2 m de comprimento, 1,1 m de largura), com a **barriga a
+  1,2 m do chão**. Faixa de junta com respiros no meio dos flancos, parafusos, placa da barriga.
+- **Os destacáveis nos flancos**, em baias de moldura laranja: um **drone de apoio** de pé em cada flanco, na frente
+  (quatro rotores para fora); a **aranha** de guarda dobrada no flanco direito, atrás; o **tambor das minas** no flanco
+  esquerdo, atrás, com a calha que desce até perto do chão (as minas foram junto para a barriga ficar limpa e os lados
+  ficarem iguais). Sem a melhoria, a baia fica vazia com as presilhas. Os morteiros seguem na mochila das costas.
+- **A cabeça:** a torre gira sobre o pescoço com colar; frisos, luzes âmbar na frente, respiros e parafusos dos lados,
+  escotilha com alça e lanternas atrás. Câmera (esquerda) e sensor (direita) do rascunho; no meio, o vão do canhão com a
+  borda laranja e parafusos até o canhão (manto com parafusos, camisa furada, anel prata, freio de boca).
+- **As metralhadoras** nas cápsulas das laterais: caixa de munição embaixo com etiqueta laranja, calha da fita, cano em
+  feixe com furos de respiro, duas abraçadeiras, seis bocas. Sem a arma, a cápsula tem a tampa com quatro parafusos. Os
+  foguetes em cima, com trincos e bordas laranja nos tubos.
+- **A mente em casa:** o drone no octógono do peito (oito parafusos), faróis dos lados; a faixa da mente na frente e nas
+  costas da torre acende com ele em casa.
+- **As patas:** quadril com disco laranja de cubo e seis parafusos dos dois lados; braço com pistão laranja e haste
+  prata, tirante escuro embaixo; coxa com faixa laranja, frisos e o atuador do joelho por baixo; joelho com discos;
+  canela em duas partes (canela e bota) com placas laranja, respiros, pistão por dentro e mangueira; tornozelo com
+  tampas laranja e dois pistões; pé com sola escura de cravos, três dedos de ponta laranja na frente e um esporão atrás.
+- **O drone:** esfera de 0,52 m (0,6 m com os sensores), branca em cima e cinza embaixo, com frisos (dois anéis e quatro
+  meridianos); o olho com aro grafite, lente azul, pupila e brilho, duas luzinhas laranja embaixo; sensores dos lados com
+  aro laranja; grade de respiro atrás; dois jatos com aro prata (azuis voando); escâner embaixo; antena com luz laranja;
+  a faixa do pulso acende com a melhoria.
+- **As cores:** casco #ddd7c8 e laranja #dd7631 do rascunho, grafite #3e4146, prata #a3a9b1 nos anéis, a luz da mente
+  #62e4ff só no drone e nas faixas.
+- **Medidas:** 4,3 m de comprimento com o canhão (3,9 m sem ele), 4,5 m de largura nas patas, 3,0 m até o teto da torre
+  e 3,7 m com o mastro, barriga a 1,2 m (a de hoje: 4,6 × 4,7 × 3,6 m).
+- **No 3D:** o detalhe grande (juntas, pistões, dedos, armas, baias) vira peça de verdade; o miúdo (parafusos, frisos,
+  respiros) parte vira textura e mapa de normais, para a sonda não pesar no PC.
