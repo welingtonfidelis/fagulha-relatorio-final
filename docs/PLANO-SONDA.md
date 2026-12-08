@@ -411,6 +411,10 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
 - Os prédios de personalização da base, para depois.
 - Quantos planetas e quais.
 
+### A lista futura (pedidos dele para depois)
+
+- **Reimaginar a pancada do □** (ele, 2026-12-08). Hoje o casco sobe, bate no chão e solta uma onda em volta.
+
 ## 8. Os defeitos anotados (para quando houver espaço)
 
 - **O jogo fechou no ✕ da tela da derrota** (ele, 2026-12-08, no PC): perdeu, apertou ✕ para o próximo planeta e o

@@ -567,7 +567,6 @@ func _novo_corpo() -> void:
 	# cru: uma metralhadora, sem foguetes; o que foi comprado entra em seguida
 	an.metralhas.erase(_arma_e)
 	an.canos.erase(_canos_e)
-	an.armas.erase(_arma_e)
 	an.mostrar("metralhadora2", false)
 	corpo.sem_foguetes = true
 	an.mostrar("foguetes", false)
@@ -588,9 +587,7 @@ func _aplicar(id: String) -> void:
 		"metralhadora2":
 			if not an.metralhas.has(_arma_e):
 				an.metralhas.insert(0, _arma_e)
-				an.canos.insert(0, _canos_e)
-				an.armas.insert(0, _arma_e)
-				_arma_e.rotation = an.metralhas[1].rotation
+				an.canos.insert(0, _canos_e)  # o berço dela já mira com o outro (`Andador.armas`)
 			an.mostrar("metralhadora2", true)
 		"foguetes":
 			corpo.sem_foguetes = false
@@ -1366,7 +1363,7 @@ func _chamar_carga() -> void:
 ## hora de repor, baixo, com a caixa quase encostando nos tubos.
 func _vaga_carga(baixa: bool) -> Vector3:
 	var y := 0.68 + DroneCarga.ALTURA
-	return corpo.andador.casco.to_global(Vector3(0, y if baixa else y + 2.2, 1.5))
+	return corpo.andador.casco.to_global(Vector3(0, y if baixa else y + 2.2, 2.0))
 
 
 ## A caixa já desceu: a reposição pode começar.

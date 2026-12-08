@@ -130,7 +130,7 @@ class Pata:
 var casco: Node3D
 var porta: Node3D
 var torre: Node3D
-var armas: Array[Node3D] = []  # E, D: sobem e descem (giram em x)
+var armas: Array[Node3D] = []  # os berços E e D (e o holofote): sobem e descem (giram em x)
 var metralhas: Array[Node3D] = []  # as metralhadoras E e D (a sonda começa só com a D)
 var canos: Array[Node3D] = []  # os seis canos de cada metralhadora, giram em z
 var foguetes: Array[Node3D] = []
@@ -154,9 +154,11 @@ func _init() -> void:
 		if f:
 			foguetes.append(f)
 	for l in ["E", "D"]:
+		var berco: Node3D = torre.find_child("Berco_" + l, true, false)
+		if berco:
+			armas.append(berco)  # o berço sobe e desce; a metralhadora vai fixa nele (VISUAL-SONDA §9)
 		var arma: Node3D = torre.find_child("Arma_" + l, true, false)
 		if arma:
-			armas.append(arma)
 			metralhas.append(arma)
 			canos.append(torre.find_child("Canos_" + l, true, false))
 	_vestir(modelo, Transform3D.IDENTITY)

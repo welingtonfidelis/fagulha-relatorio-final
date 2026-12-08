@@ -52,7 +52,12 @@ Z = (0.0, 0.0, 1.0)
 # o corpo: baixo (0,95 m de altura) e alto (a barriga a 1,2 m do chão)
 Y_BARRIGA, Y_FLANCO0, Y_FLANCO1, Y_TETO = 1.20, 1.34, 2.00, 2.14
 Y_QUADRIL = 1.62
-BAIAS = 0.40  # o meio das baias dos destacáveis nos flancos (z = ±0.40)
+# o retorno dele no jogo (2026-12-08): curta demais para seis patas (pareciam bater uma na outra), o chassi esticou
+# 1 m (meio metro em cada ponta, as patas da frente e de trás junto); e a torre subiu acima dos joelhos (os canos
+# passavam pelos rolamentos)
+ESTICA = 0.50
+TORRE_SOBE = 0.30
+BAIAS = 0.40 + ESTICA / 2  # o meio das baias dos destacáveis nos flancos, entre as patas
 Y_BAIA = 1.87
 
 
@@ -90,6 +95,23 @@ def cola(P, peca, host, fora, contorno=None):
         peca.contorno = contorno
     P.append(peca)
     return peca
+
+
+def subir(P, i0, nos0, marcas0, dv):
+    """Leva as peças `P[i0:]`, e as juntas e marcas que nasceram depois de `nos0`/`marcas0`, de `dv` (a torre subiu)."""
+    for p in P[i0:]:
+        p.faces = [[soma(q, dv) for q in f] for f in p.faces]
+        p.pts = [soma(q, dv) for q in p.pts]
+        p.centro = soma(p.centro, dv)
+        if p.ancora is not None:
+            p.ancora = soma(p.ancora, dv)
+    for n in set(ps.NOS) - nos0:
+        info = ps.NOS[n]
+        info["pivo"] = soma(info["pivo"], dv)
+        if info["mira"] is not None:
+            info["mira"] = soma(info["mira"], dv)
+    for m in set(ps.MARCAS) - marcas0:
+        ps.MARCAS[m]["em"] = soma(ps.MARCAS[m]["em"], dv)
 
 
 def friso(P, host, p0, p1, nm, larg=0.014, cor=None):
@@ -585,11 +607,11 @@ def corpo_w(y):
 
 
 def corpo_zf(y):
-    return 0.98 + (y - Y_FLANCO0) / (Y_FLANCO1 - Y_FLANCO0) * 0.04
+    return 0.98 + ESTICA + (y - Y_FLANCO0) / (Y_FLANCO1 - Y_FLANCO0) * 0.04
 
 
 def corpo_zb(y):
-    return -0.98 - (y - Y_FLANCO0) / (Y_FLANCO1 - Y_FLANCO0) * 0.06
+    return -0.98 - ESTICA - (y - Y_FLANCO0) / (Y_FLANCO1 - Y_FLANCO0) * 0.06
 
 
 def sonda(kit, com_drone=True, mente=None):
@@ -598,17 +620,18 @@ def sonda(kit, com_drone=True, mente=None):
     em_casa = com_drone
     ant_no = ps.no("Casco", None, (0.0, Y_QUADRIL, 0.0))
     # o corpo: baixo e alto, de quinas chanfradas, mais estreito embaixo
-    aneis = [anel_ret(Y_BARRIGA, 0.40, -0.80, 0.80, 0.10), anel_ret(Y_FLANCO0, 0.52, -0.98, 0.98, 0.13),
-             anel_ret(Y_FLANCO1, 0.55, -1.04, 1.02, 0.14), anel_ret(Y_TETO, 0.48, -0.88, 0.86, 0.12)]
+    E = ESTICA
+    aneis = [anel_ret(Y_BARRIGA, 0.40, -0.80 - E, 0.80 + E, 0.10), anel_ret(Y_FLANCO0, 0.52, -0.98 - E, 0.98 + E, 0.13),
+             anel_ret(Y_FLANCO1, 0.55, -1.04 - E, 1.02 + E, 0.14), anel_ret(Y_TETO, 0.48, -0.88 - E, 0.86 + E, 0.12)]
     corpo = Peca(loft(aneis), COR["casco"])
     P.append(corpo)
-    P.append(caixa((0, Y_BARRIGA - 0.015, 0.0), (0.66, 0.03, 1.40), cor=COR["grafite"]))  # a chapa da barriga
+    P.append(caixa((0, Y_BARRIGA - 0.015, 0.0), (0.66, 0.03, 1.40 + 2 * E), cor=COR["grafite"]))  # a chapa da barriga
     # os flancos: a faixa grafite das juntas, as baias marcadas e os respiros de baixo
     for s in (-1, 1):
         lado = (s, 0, 0)
-        faixa = caixa((s * 0.54, Y_QUADRIL, -0.01), (0.03, 0.18, 1.84), cor=COR["grafite"])
+        faixa = caixa((s * 0.54, Y_QUADRIL, -0.01), (0.03, 0.18, 1.84 + 2 * E), cor=COR["grafite"])
         P.append(faixa)
-        for zq in (-0.40, 0.40):
+        for zq in (-BAIAS, BAIAS):
             fendas(P, faixa, (s * 0.556, Y_QUADRIL, zq), lado, Z, k=3, comp=0.22, passo=0.05, larg=0.014)
         for zc in (-BAIAS, BAIAS):
             y0, y1 = 1.73, 2.01
@@ -619,29 +642,29 @@ def sonda(kit, com_drone=True, mente=None):
             for z in (z0, z1):
                 friso(P, corpo, (s * (corpo_w(y0) + 0.002), y0, z), (s * (corpo_w(y1) + 0.002), y1, z), lado, larg=0.016,
                       cor=COR["laranja"])
-        for z in (-0.86, 0.0, 0.86):
+        for z in (-0.86 - E, -0.43 - E / 2, 0.0, 0.43 + E / 2, 0.86 + E):
             friso(P, corpo, (s * (corpo_w(1.36) + 0.002), 1.36, z), (s * (corpo_w(1.52) + 0.002), 1.52, z), lado)
-        for zq in (-0.40, 0.40):
+        for zq in (-BAIAS, BAIAS):
             fendas(P, corpo, (s * (corpo_w(1.43) + 0.002), 1.43, zq), lado, Z, k=3, comp=0.30, passo=0.04, larg=0.016)
-        for z in (-0.86, 0.86):
+        for z in (-0.86 - E, 0.86 + E):
             parafuso(P, corpo, (s * (corpo_w(1.86) + 0.002), 1.86, z), lado)
     # o peito: o encaixe octogonal da mente, com os parafusos
-    yc = 1.67
-    moldura = cilindro((0, yc, 0.99), (0, yc, 1.05), 0.335, n=8, fase=math.pi / 8, cor=COR["grafite"])
+    yc, zp = 1.67, E  # o peito foi meio metro para a frente
+    moldura = cilindro((0, yc, 0.99 + zp), (0, yc, 1.05 + zp), 0.335, n=8, fase=math.pi / 8, cor=COR["grafite"])
     P.append(moldura)
     for k in range(8):
         a = math.pi / 8 + 2 * math.pi * k / 8
-        parafuso(P, moldura, (0.305 * math.cos(a), yc + 0.305 * math.sin(a), 1.05), Z, r=0.014, cor=COR["prata"])
-    ps.marca("Doca_Mente", "Casco", (0.0, yc, 0.98))
-    ps.no("Encaixe_Luz", "Casco", (0.0, yc, 1.05))
-    P.append(cilindro((0, yc, 1.05), (0, yc, 1.055), 0.285, n=8, fase=math.pi / 8,
+        parafuso(P, moldura, (0.305 * math.cos(a), yc + 0.305 * math.sin(a), 1.05 + zp), Z, r=0.014, cor=COR["prata"])
+    ps.marca("Doca_Mente", "Casco", (0.0, yc, 0.98 + zp))
+    ps.no("Encaixe_Luz", "Casco", (0.0, yc, 1.05 + zp))
+    P.append(cilindro((0, yc, 1.05 + zp), (0, yc, 1.055 + zp), 0.285, n=8, fase=math.pi / 8,
                       cor=COR["escuro"] if em_casa else COR["mente"], emite=not em_casa, tag=None if em_casa else 1,
-                      ancora=(0.0, yc, 1.06)))
+                      ancora=(0.0, yc, 1.06 + zp)))
     P[-1].mat = "encaixe"  # o jogo acende o fundo do encaixe com o drone fora
     ps.no("Casco")
     if em_casa and not ps.EXPORTANDO:
-        dr = (mente or drone)((0, yc, 0.98), doca=True)
-        dr[0].tag, dr[0].ancora = 1, (0.0, yc + 0.22, 1.10)
+        dr = (mente or drone)((0, yc, 0.98 + zp), doca=True)
+        dr[0].tag, dr[0].ancora = 1, (0.0, yc + 0.22, 1.10 + zp)
         P += dr
     # os faróis do peito e os parafusos dos cantos
     for s in (-1, 1):
@@ -673,8 +696,20 @@ def sonda(kit, com_drone=True, mente=None):
     # ---- a torre: a cabeça
     tz = TORRE_Z
     ps.no("Torre", "Casco", (0.0, Y_TETO, tz))
-    P.append(cilindro((0, Y_TETO - 0.04, tz), (0, 2.30, tz), 0.46, n=28, cor=COR["escuro"]))
-    P.append(cilindro((0, Y_TETO - 0.01, tz), (0, Y_TETO + 0.04, tz), 0.49, n=28, cor=COR["grafite"]))
+    # o pescoço: subiu com a torre (TORRE_SOBE), com dois colares e os parafusos do anel
+    topo = 2.30 + TORRE_SOBE
+    P.append(cilindro((0, Y_TETO - 0.04, tz), (0, topo, tz), 0.46, n=28, cor=COR["escuro"]))
+    anel = cilindro((0, Y_TETO - 0.01, tz), (0, Y_TETO + 0.04, tz), 0.49, n=28, cor=COR["grafite"])
+    P.append(anel)
+    for y0 in (Y_TETO + 0.04 + (topo - Y_TETO) * 0.45, topo - 0.07):
+        P.append(cilindro((0, y0, tz), (0, y0 + 0.035, tz), 0.475, n=28, cor=COR["grafite"]))
+    P.append(cilindro((0, Y_TETO + 0.04 + (topo - Y_TETO) * 0.45 + 0.012, tz),
+                      (0, Y_TETO + 0.04 + (topo - Y_TETO) * 0.45 + 0.023, tz), 0.478, n=28, cor=COR["laranja"]))
+    for k in range(12):
+        a = 2 * math.pi * (k + 0.5) / 12
+        parafuso(P, anel, (0.45 * math.sin(a), Y_TETO + 0.04, tz + 0.45 * math.cos(a)), UP, r=0.014, cor=COR["prata"])
+    # daqui até as armas do corpo, tudo é desenhado na altura de antes e sobe TORRE_SOBE no fim (`subir`)
+    i_torre, nos_torre, marcas_torre = len(P), set(ps.NOS), set(ps.MARCAS)
     torre = [anel_ret(2.28, 0.66, tz - 0.72, tz + 0.74, 0.10), anel_ret(2.62, 0.70, tz - 0.76, tz + 0.70, 0.12),
              anel_ret(2.88, 0.66, tz - 0.72, tz + 0.34, 0.12), anel_ret(2.98, 0.58, tz - 0.64, tz + 0.20, 0.10)]
     cabeca = Peca(loft(torre), COR["casco"], tag=2, ancora=(0.30, 2.95, tz - 0.30))
@@ -762,31 +797,41 @@ def sonda(kit, com_drone=True, mente=None):
             parafuso(P, escotilha, (sx * 0.15, 2.52 + sy * 0.13, tz - 0.781), tras, r=0.013, cor=COR["prata"])
         fendas(P, cabeca, (sx * 0.42, 2.52, tz - 0.763), tras, UP, k=4, comp=0.20, passo=0.04, larg=0.016)
         P.append(caixa((sx * 0.57, 2.36, tz - 0.765), (0.06, 0.035, 0.02), cor=COR["laranja"], emite=True))
-    # as laterais da torre: uma metralhadora em cada (a da direita no começo), a caixa de munição embaixo, os foguetes
-    # em cima
+    # as laterais da torre: um berço em cada, preso num munhão que sai da parede com um vão (pedido dele: a metralhadora
+    # fica fixa no berço e o berço sobe e desce); no berço, a metralhadora (a da direita no começo), a caixa de
+    # munição embaixo e os foguetes em cima
     for s in (-1, 1):
-        x = s * 0.83
+        x = s * 0.92
         lado = (s, 0, 0)
-        P.append(caixa((s * 0.725, 2.47, tz), (0.07, 0.16, 0.34), cor=COR["grafite"]))
+        L = "D" if s > 0 else "E"
+        # o munhão: a base grafite na parede, o disco laranja e o eixo prata atravessando o vão até o berço
+        base = cilindro((s * 0.66, 2.47, tz), (s * 0.715, 2.47, tz), 0.135, n=20, cor=COR["grafite"])
+        P.append(base)
+        disco_junta(P, (s * 0.715, 2.47, tz), lado, 0.11, host=base)
+        P.append(cilindro((s * 0.74, 2.47, tz), (s * 0.815, 2.47, tz), 0.05, n=14, cor=COR["prata"]))
+        ps.no("Berco_" + L, "Torre", (x, 2.47, tz))
+        P.append(cilindro((s * 0.795, 2.47, tz), (s * 0.812, 2.47, tz), 0.085, n=18, cor=COR["grafite"]))
         capsula = viga((x, 2.47, tz - 0.42), (x, 2.47, tz + 0.40), UP, 0.15, 0.11, ch=0.03, cor=COR["casco"])
         P.append(capsula)
         cola(P, caixa((x, 2.622, tz - 0.05), (0.16, 0.004, 0.50), cor=COR["laranja"]), capsula, UP, False)
-        xo = s * 0.941
+        xo = x + s * 0.111
         fendas(P, capsula, (xo, 2.50, tz - 0.16), lado, Z, k=3, comp=0.24, passo=0.04, larg=0.016)
         for zz in (tz - 0.36, tz + 0.32):
             for yy in (2.37, 2.57):
                 parafuso(P, capsula, (xo, yy, zz), lado)
         friso(P, capsula, (xo, 2.34, tz + 0.10), (xo, 2.60, tz + 0.10), lado)
+        xi = x - s * 0.111  # a face de dentro do berço, que agora aparece pelo vão
+        friso(P, capsula, (xi, 2.36, tz - 0.30), (xi, 2.36, tz + 0.30), (-s, 0, 0))
+        friso(P, capsula, (xi, 2.58, tz - 0.30), (xi, 2.58, tz + 0.30), (-s, 0, 0))
         tem_mg = s > 0 or tem("metralhadora2")
         g0 = (x, 2.46, tz + 0.40)
-        L = "D" if s > 0 else "E"
         if tem_mg:
-            ps.no("Municao_" + L, "Torre", (x, 2.29, tz - 0.06))
+            ps.no("Municao_" + L, "Berco_" + L, (x, 2.29, tz - 0.06))
             municao = caixa((x, 2.29, tz - 0.06), (0.17, 0.07, 0.40), cor=COR["escuro"])
             P.append(municao)
-            cola(P, caixa((s * (0.83 + 0.086), 2.29, tz - 0.06), (0.004, 0.03, 0.14), cor=COR["laranja"]), municao, lado, False)
+            cola(P, caixa((x + s * 0.086, 2.29, tz - 0.06), (0.004, 0.03, 0.14), cor=COR["laranja"]), municao, lado, False)
             P.append(viga((x, 2.30, tz + 0.12), (x, 2.40, tz + 0.43), lado, 0.03, 0.045, cor=COR["grafite"]))
-            ps.no("Arma_" + L, "Torre", g0)
+            ps.no("Arma_" + L, "Berco_" + L, g0)
             P.append(cilindro(g0, soma(g0, (0, 0, 0.22)), 0.10, n=18, cor=COR["grafite"], tag=3 if s > 0 else None,
                               ancora=soma(g0, (0, 0, 0.55))))
             P.append(cilindro(soma(g0, (0, 0, 0.07)), soma(g0, (0, 0, 0.10)), 0.104, n=18, cor=COR["prata"]))
@@ -803,32 +848,31 @@ def sonda(kit, com_drone=True, mente=None):
                 a = 2 * math.pi * k / 6
                 q = soma(g0, (0.04 * math.cos(a), 0.04 * math.sin(a), 0.81))
                 P.append(cilindro(q, soma(q, (0, 0, 0.004)), 0.013, n=8, cor=COR["furo"]))
-            ps.no("Torre")
         else:
-            ps.no("Tampa_" + L, "Torre", g0)
+            ps.no("Tampa_" + L, "Berco_" + L, g0)
             tampa = cilindro(g0, soma(g0, (0, 0, 0.03)), 0.10, n=18, cor=COR["grafite"])
             P.append(tampa)
             P.append(cilindro(soma(g0, (0, 0, 0.03)), soma(g0, (0, 0, 0.034)), 0.05, n=14, cor=COR["laranja"]))
             for k in range(4):
                 a = math.pi / 4 + math.pi / 2 * k
                 parafuso(P, tampa, soma(g0, (0.075 * math.cos(a), 0.075 * math.sin(a), 0.03)), Z, r=0.011, cor=COR["prata"])
-            ps.no("Torre")
+        ps.no("Berco_" + L)
         if tem("foguetes"):
             c = (x, 2.77, tz - 0.02)
-            ps.no("Foguetes_" + L, "Torre", c)
+            ps.no("Foguetes_" + L, "Berco_" + L, c)
             caixa_f = viga(soma(c, (0, 0, -0.31)), soma(c, (0, 0, 0.31)), UP, 0.12, 0.15, ch=0.02, cor=COR["grafite"],
                            tag=4 if s > 0 else None, ancora=soma(c, (0, 0.14, 0.0)))
             P.append(caixa_f)
             P.append(caixa((x, 2.77, tz - 0.12), (0.302, 0.05, 0.20), cor=COR["laranja"]))
             for zz in (tz - 0.26, tz + 0.18):
-                cola(P, caixa((s * (0.83 + 0.152), 2.77, zz), (0.008, 0.10, 0.05), cor=COR["escuro"]), caixa_f, lado, False)
+                cola(P, caixa((x + s * 0.152, 2.77, zz), (0.008, 0.10, 0.05), cor=COR["escuro"]), caixa_f, lado, False)
             friso(P, caixa_f, (x - 0.13, 2.891, tz + 0.08), (x + 0.13, 2.891, tz + 0.08), UP, cor=COR["escuro"])
             for dx in (-0.09, 0.0, 0.09):
                 for dy in (-0.055, 0.055):
                     q = (x + dx, 2.77 + dy, tz + 0.29)
                     P.append(cilindro(q, soma(q, (0, 0, 0.006)), 0.038, n=12, cor=COR["furo"]))
                     P.append(cilindro(soma(q, (0, 0, -0.01)), soma(q, (0, 0, 0.0)), 0.02, n=8, cor=COR["laranja"]))
-            ps.no("Torre")
+        ps.no("Torre")
     # o teto: o prato do relatório à Terra, o mastro do clima e o sensor do rascunho
     P.append(caixa((-0.28, 3.00, tz - 0.42), (0.12, 0.04, 0.12), cor=COR["grafite"]))
     P.append(cilindro((-0.28, 2.97, tz - 0.42), (-0.28, 3.10, tz - 0.42), 0.035, n=10, cor=COR["grafite"]))
@@ -848,6 +892,7 @@ def sonda(kit, com_drone=True, mente=None):
     P.append(sensor)
     P.append(caixa((0.24, 3.03, tz + 0.105), (0.10, 0.05, 0.01), cor=COR["vidro"]))
     friso(P, sensor, (0.15, 3.081, tz - 0.02), (0.33, 3.081, tz - 0.02), UP)
+    subir(P, i_torre, nos_torre, marcas_torre, (0.0, TORRE_SOBE, 0.0))
     # ---- as armas do corpo
     ps.no("Casco")
     if tem("morteiro"):
@@ -871,16 +916,17 @@ def sonda(kit, com_drone=True, mente=None):
                 P.append(cilindro((x, 2.26, z - 0.04), (x, 2.265, z - 0.041), 0.048, n=14, cor=COR["furo"]))
         ps.no("Casco")
     if tem("lanca_chamas"):
-        ps.no("Bico", "Casco", (0.0, 1.27, 0.86))
-        ps.marca("Bico_Boca", "Bico", (0.0, 1.27, 1.27))
-        bico = caixa((0, 1.27, 0.86), (0.24, 0.12, 0.30), cor=COR["grafite"], tag=7, ancora=(0.0, 1.27, 1.30))
+        zq = ESTICA  # o queixo foi junto com o peito
+        ps.no("Bico", "Casco", (0.0, 1.27, 0.86 + zq))
+        ps.marca("Bico_Boca", "Bico", (0.0, 1.27, 1.27 + zq))
+        bico = caixa((0, 1.27, 0.86 + zq), (0.24, 0.12, 0.30), cor=COR["grafite"], tag=7, ancora=(0.0, 1.27, 1.30 + zq))
         P.append(bico)
         for sx in (-1, 1):
-            cola(P, caixa((sx * 0.122, 1.27, 0.86), (0.004, 0.03, 0.18), cor=COR["laranja"]), bico, (sx, 0, 0), False)
-        P.append(cilindro((0, 1.27, 1.01), (0, 1.27, 1.22), 0.04, n=12, cor=COR["escuro"]))
-        P.append(cilindro((0, 1.27, 1.10), (0, 1.27, 1.13), 0.05, n=12, cor=COR["prata"]))
-        P.append(cilindro((0, 1.27, 1.18), (0, 1.27, 1.27), 0.055, n=12, cor=COR["escuro"]))
-        P.append(esfera((0.04, 1.235, 1.27), 0.02, n=10, m=5, cor=COR["chama"], emite=True))
+            cola(P, caixa((sx * 0.122, 1.27, 0.86 + zq), (0.004, 0.03, 0.18), cor=COR["laranja"]), bico, (sx, 0, 0), False)
+        P.append(cilindro((0, 1.27, 1.01 + zq), (0, 1.27, 1.22 + zq), 0.04, n=12, cor=COR["escuro"]))
+        P.append(cilindro((0, 1.27, 1.10 + zq), (0, 1.27, 1.13 + zq), 0.05, n=12, cor=COR["prata"]))
+        P.append(cilindro((0, 1.27, 1.18 + zq), (0, 1.27, 1.27 + zq), 0.055, n=12, cor=COR["escuro"]))
+        P.append(esfera((0.04, 1.235, 1.27 + zq), 0.02, n=10, m=5, cor=COR["chama"], emite=True))
         ps.no("Casco")
     # ---- os destacáveis nos flancos: um drone de apoio de cada lado (na frente), a aranha (direita) e as minas
     # (esquerda) atrás
@@ -899,7 +945,7 @@ def sonda(kit, com_drone=True, mente=None):
         presilhas(P, -1, -BAIAS)
     # ---- as seis patas: as da frente para a frente, as do meio para o lado, as de trás para trás
     for s in (-1, 1):
-        for zq, ang in ((0.80, 35.0), (0.0, 0.0), (-0.80, -35.0)):
+        for zq, ang in ((0.80 + ESTICA, 35.0), (0.0, 0.0), (-0.80 - ESTICA, -35.0)):
             P += pata(s, zq, ang, tag=14 if (s > 0 and zq == 0.0) else None)
     ps.volta(ant_no)
     return P

@@ -241,7 +241,8 @@ peças em `assets/armaduras/recon02.glb` (a sonda) e `assets/armaduras/mente.glb
 saem do mesmo modelo e não se separam. Depois de rodar, a Godot importa (`godot --headless --path . --import`).
 
 - **As juntas:** o desenho diz em que junta cada peça fica (`proposta_sonda.no(nome, pai, pivô)`): o `Casco` (pivô na
-  linha dos quadris, a 1,62 m), a `Torre`, as `Arma_E/D` (sobem e descem) com os `Canos_E/D` (giram), os `Foguetes_E/D`,
+  linha dos quadris, a 1,62 m), a `Torre`, os `Berco_E/D` (sobem e descem) com a `Arma_E/D` fixa, os `Canos_E/D`
+  (giram) e os `Foguetes_E/D`,
   o `Canhao` (no vão), e por pata o `Quadril`, a `Coxa`, a `Canela` e o `Pe` (FE, FD, ME, MD, TE, TD). As juntas
   descansam sem giro, como o `Andador` pede, e ele dobra as patas como antes.
 - **Os pistões que cruzam uma junta** (o de dentro da canela, da coxa até ela; os dois amortecedores, da canela até a
@@ -268,6 +269,23 @@ saem do mesmo modelo e não se separam. Depois de rodar, a Godot importa (`godot
   o que brilha vai em materiais à parte, um por cor. No 3D o brilho e a sombra pintados da prancha saem (o relevo dos
   painéis tem 6 mm de verdade, o rebaixo fica escuro com a moldura); a normal é lisa onde as faces dobram menos de 38°.
   Os destroços enferrujam pelo shader (`ferrugem`), guardando o claro e o escuro de cada peça.
-- **O tamanho:** a sonda tem 44 mil triângulos em 113 juntas e marcas, o drone 7 mil.
+- **O tamanho:** a sonda tem 45 mil triângulos em 115 juntas e marcas, o drone 7 mil.
 - **Conferido com as fotos do jogo** (`--foto-sonda --vistas`, a folha `tools/folha_vistas.py`; `--armas` com todas as
-  armas em uso; o ciclo inteiro): as medidas batem com a prancha (3,95 × 4,53 × 3,70 m crua).
+  armas em uso; o ciclo inteiro): as medidas batem com a prancha. Crua, depois do retorno da §9.1, ela tem 4,95 m de
+  comprimento × 4,53 × 4,00 m.
+
+### 9.1. O primeiro retorno dele no jogo (2026-12-08)
+
+- **Curta demais para seis patas** (parecia que uma bateria na outra): o chassi esticou 1 m, meio metro em cada ponta
+  (`ESTICA`). As patas da frente e de trás foram junto (quadris a ±1,30 m), o peito com o encaixe da mente e o bico
+  também; as baias dos destacáveis ficam no meio, entre as patas (±0,65 m). No jogo, as esferas do casco que esbarram
+  foram a ±1,2 m, o raio de presa do enxame a 2,3 m e a vaga do drone de carga meio metro para trás.
+- **Os canos pareciam bater nos rolamentos dos joelhos** (o topo do joelho fica a 2,60 m e os canos estavam a
+  2,46 m): a torre subiu 30 cm (`TORRE_SOBE`) num pescoço mais alto, com dois colares, a faixa laranja e os parafusos
+  do anel. Os canos estão a 2,76 m e passam por cima dos joelhos com a torre virada para qualquer lado. Ainda podem
+  cruzar um joelho com a arma bem baixa (-26°) e de lado. A sonda tem 4,00 m de altura.
+- **A metralhadora fixa e o berço móvel:** cada lateral da torre tem um munhão: a base grafite na parede, o disco
+  laranja e o eixo prata atravessando o vão até o berço (a parede fica a 13 cm dele). O berço (`Berco_E/D`) sobe e
+  desce com a mira (`Andador.armas`). A metralhadora, a caixa de munição, a tampa (sem a segunda) e os foguetes vão
+  presos nele.
+

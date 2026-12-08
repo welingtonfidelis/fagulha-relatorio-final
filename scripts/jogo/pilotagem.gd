@@ -23,7 +23,7 @@ const COR_BALA := Color(1.0, 0.72, 0.35)
 const ANALOGICO_CHEIO := 0.93  # daqui para cima o analógico esquerdo conta como "até o fim" (a marcha de corrida)
 const COLISAO := 0.95  # o raio do casco que esbarra nos prédios, muros, ninhos e pedras
 const CASCO_ALTO := 1.9  # o meio dessas esferas, acima da origem
-const CASCO_PONTAS := 0.7  # m à frente e atrás do meio: o casco de seis patas é comprido (doc §57), são duas
+const CASCO_PONTAS := 1.2  # m à frente e atrás do meio, são duas: o casco de seis patas é comprido (VISUAL-SONDA §9)
 
 var jogo: Jogo
 var andador: Andador  # a máquina

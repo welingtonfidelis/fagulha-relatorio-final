@@ -10645,3 +10645,15 @@ estouravam no fundo ou na margem.
 - **O que mudou no jogo:** as armas atiram das bocas do modelo novo, e o drone entra no encaixe do peito. Os pistões
   das patas têm três estágios.
 - **O detalhe** está no `docs/VISUAL-SONDA.md` §9.
+
+### 171.1. O primeiro retorno dele
+
+- **O pedido:** "levanta um pouco mais a torre ou abaixa um pouco as pernas", porque os canos pareciam bater nos
+  rolamentos dos joelhos.
+- **As metralhadoras:** ficam fixas, e a peça onde elas se encaixam é que se move, com um pequeno afastamento da
+  torre.
+- **O tamanho:** a sonda parecia "curta demais para tantas pernas", e o chassi esticou 1 m.
+- **A torre:** subiu 30 cm. Mexer nas pernas mudaria o andar.
+- **O detalhe:** `docs/VISUAL-SONDA.md` §9.1.
+- **Para a lista futura** (`PLANO-SONDA` §7): reimaginar a pancada do □.
+

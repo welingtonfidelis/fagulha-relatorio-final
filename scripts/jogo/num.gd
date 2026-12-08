@@ -115,7 +115,7 @@ const ESCANER_ALCANCE := 25.0  # m em volta da sonda
 
 # ---- o andador, o corpo da sonda (doc §50; relatório §149).
 const ANDADOR_VIDA := 800.0  # o corredor morde 6
-const ANDADOR_RAIO := 1.9  # o raio dele como presa do enxame (o casco de seis patas vai a 1,6 m do meio)
+const ANDADOR_RAIO := 2.3  # o raio dele como presa do enxame (o casco de seis patas vai a 2,1 m do meio)
 const ANDADOR_ALCANCE := 70.0  # m: a metralhadora dupla
 const ANDADOR_DANO := 2.0  # por bala (o corredor tem 8: quatro balas)
 const ANDADOR_CADENCIA := 14.0  # balas por segundo, somando os dois canos
