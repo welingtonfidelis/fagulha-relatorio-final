@@ -10420,4 +10420,15 @@ Isso não substitui ele jogar.
 - Se 30 s entre um save e outro está bom.
 - Se a sonda voltando no mesmo lugar, sem os insetos de longe, parece certo.
 
-**O que a build do PC vai pedir:** a `.so` do Linux não muda, porque o C++ ficou igual.
+### 166.6. A build no PC (pedido dele, 2026-12-08)
+
+- **A `.so` do Linux foi refeita no PC.** A que estava lá era de 06/12, de antes do C++ 2026120701 (§150), então ela
+  não tinha o saltador que não gruda no drone. Compilada em `~/Builds/relatorio-final/enxame`, com o SCons da pasta
+  ao lado e `use_static_cpp=no` (o PC não tem a libstdc++ estática; a de antes também ligava a do sistema). O md5 é
+  `d7291055…`; a cópia está em `bin/` (fora do git).
+- **O teste rápido lá,** numa pasta à parte (`~/Builds/relatorio-final/teste`): a biblioteca na versão 2026120701 e
+  o jogo montado, sem erro.
+- **A build foi para `~/Games/RelatorioFinal`** (executável `7c41b89b…`). O jogo não estava aberto. O save e o
+  arquivo da Terra de lá foram copiados antes para `~/Builds/relatorio-final/save-20261208-<hora>`. O save de lá é do
+  jogo antigo e não abre: o Continuar fica apagado até a primeira partida nova gravar.
+- **O modo de teste** (`tudo_liberado`) segue ligado no PC: a experiência não cai abaixo de 4.000.
