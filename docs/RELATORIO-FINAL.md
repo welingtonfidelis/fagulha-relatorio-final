@@ -10659,3 +10659,12 @@ estouravam no fundo ou na margem.
 - **O detalhe:** `docs/VISUAL-SONDA.md` §9.1.
 - **Para a lista futura** (`PLANO-SONDA` §7): reimaginar a pancada do □.
 
+### 171.2. O 3º retorno: o rolamento, as patas e o corpo
+
+- **As patas se encavalavam andando.** O pé agora não passa de 0,55 m do descanso: a passada encurta e a cadência
+  sobe, com a mesma velocidade. Correndo, a menor folga entre pés vizinhos foi de 0,23 m para 0,85 m.
+- **O rolamento do quadril** (o tambor das casas dos quadris da sonda antiga) volta no lugar do braço com os dois
+  tubos. Já está no modelo, desligado até ele escolher o corpo.
+- **O corpo "quase apenas um cubo esticado":** a folha 2D tem três caminhos, A armadura em níveis, B casco de nave e C
+  chassi aparente (`tools/recon02_corpo.py`). Espera a escolha dele.
+- **O detalhe:** `docs/VISUAL-SONDA.md` §9.2 e §10.

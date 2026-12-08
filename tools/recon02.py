@@ -339,6 +339,45 @@ def pistao(P, ida, n, a, pai_a, b, pai_b, cima, seg, r0, r1, r2, colar=False):
     ps.volta(ant)
 
 
+QUADRIL_TAMBOR = False  # o rolamento do quadril no lugar do braço com dois tubos (a proposta do corpo, VISUAL-SONDA §10)
+R_TAMBOR = 0.21
+Y_TAMBOR = (1.36, 1.88)
+
+
+def tambor_quadril(P, B, H, d, perp):
+    """O rolamento do quadril (o tambor das casas dos quadris da sonda antiga, pedido dele): um cilindro grafite de pé
+    no flanco, em volta do eixo onde a pata gira, com a tampa laranja de cubo e parafusos, as cintas e a luz âmbar de
+    fora; dele sai o garfo curto e grosso até o quadril da coxa."""
+    x, z = B[0], B[2]
+    y0, y1 = Y_TAMBOR
+    r = R_TAMBOR
+    tambor = cilindro((x, y0, z), (x, y1, z), r, n=28, cor=COR["grafite"])
+    P.append(tambor)
+    for ya, yb, cor in ((y0 + 0.03, y0 + 0.06, "laranja"), (y1 - 0.13, y1 - 0.115, "escuro"), (y0 + 0.17, y0 + 0.185, "escuro")):
+        P.append(cilindro((x, ya, z), (x, yb, z), r + 0.004, n=28, cor=COR[cor]))
+    tampa = cilindro((x, y1, z), (x, y1 + 0.035, z), r * 0.80, n=28, cor=COR["laranja"])
+    P.append(tampa)
+    cola(P, cilindro((x, y1 + 0.035, z), (x, y1 + 0.05, z), r * 0.34, n=16, cor=COR["grafite"]), tampa, UP, False)
+    for k in range(8):
+        a = 2 * math.pi * (k + 0.5) / 8
+        parafuso(P, tampa, (x + r * 0.58 * math.cos(a), y1 + 0.035, z + r * 0.58 * math.sin(a)), UP, r=0.012,
+                 cor=COR["prata"])
+    # a luz âmbar e a plaqueta na face de fora (virada para a pata)
+    q = soma((x, y1 - 0.06, z), vez(d, r + 0.003))
+    cola(P, chapa(q, d, UP, 0.09, 0.024, esp=0.006, cor=COR["farol"], emite=True), tambor, d, False)
+    cola(P, chapa(soma(q, (0, -0.07, 0)), d, UP, 0.12, 0.05, esp=0.004, cor=COR["escuro"]), tambor, d, False)
+    # o garfo: do tambor ao quadril da coxa, grosso, com os painéis rebaixados e os parafusos dos lados
+    g0 = soma(B, vez(d, r * 0.55))
+    garfo = viga(g0, H, UP, 0.12, 0.125, ch=0.03, cor=COR["grafite"])
+    P.append(garfo)
+    cola(P, viga(soma(g0, (0, 0.121, 0)), soma(H, (0, 0.121, 0)), UP, 0.004, 0.06, cor=COR["laranja"]), garfo, UP, False)
+    for k in (-1, 1):
+        lado = vez(perp, k)
+        meio = soma(soma(B, vez(d, (r * 0.55 + 0.44) / 2)), vez(perp, k * 0.126))
+        painel(P, garfo, COR["grafite"], meio, lado, UP, 0.16, 0.14)
+        parafuso(P, garfo, soma(meio, vez(d, -0.10)), lado, r=0.014, cor=COR["prata"])
+
+
 def pata(s, zq, ang, tag=None):
     """Uma pata do rascunho: o braço grafite sai do flanco com o pistão laranja em cima, o quadril redondo, a coxa sobe
     até o joelho grande (na altura da base da torre) e a canela desce até o tornozelo. A canela é uma armadura branca
@@ -358,18 +397,22 @@ def pata(s, zq, ang, tag=None):
     # as juntas do jogo (tools/recon02_glb.py): o quadril gira no flanco, a coxa e a canela dobram, o pé fica reto
     ida = ("F" if zq > 0.4 else "T" if zq < -0.4 else "M") + ("D" if s > 0 else "E")
     ant = ps.no("Quadril_" + ida, "Casco", B)
-    # o braço, o pistão laranja em cima e o tirante escuro embaixo
-    braco = viga(B, H, UP, 0.085, 0.11, ch=0.02, cor=COR["grafite"])
-    P.append(braco)
-    p0, p1 = soma(B, (0, 0.17, 0)), soma(soma(H, (0, 0.15, 0)), vez(d, -0.12))
-    P.append(cilindro(p0, p1, 0.052, n=14, cor=COR["laranja"]))
-    P.append(cilindro(p1, soma(p1, vez(d, 0.10)), 0.024, n=10, cor=COR["prata"]))
-    P.append(cilindro(soma(B, (0, -0.13, 0)), soma(soma(H, (0, -0.10, 0)), vez(d, -0.10)), 0.026, n=10, cor=COR["escuro"]))
-    for k in (-1, 1):
-        lado = vez(perp, k)
-        painel(P, braco, COR["grafite"], soma(soma(B, vez(d, 0.22)), vez(perp, k * 0.111)), lado, UP, 0.26, 0.10)
-        for t in (0.12, 0.85):
-            parafuso(P, braco, soma(soma(B, vez(d, 0.44 * t)), vez(perp, k * 0.111)), lado, r=0.014, cor=COR["prata"])
+    if QUADRIL_TAMBOR:
+        tambor_quadril(P, B, H, d, perp)
+    else:
+        # o braço, o pistão laranja em cima e o tirante escuro embaixo
+        braco = viga(B, H, UP, 0.085, 0.11, ch=0.02, cor=COR["grafite"])
+        P.append(braco)
+        p0, p1 = soma(B, (0, 0.17, 0)), soma(soma(H, (0, 0.15, 0)), vez(d, -0.12))
+        P.append(cilindro(p0, p1, 0.052, n=14, cor=COR["laranja"]))
+        P.append(cilindro(p1, soma(p1, vez(d, 0.10)), 0.024, n=10, cor=COR["prata"]))
+        P.append(cilindro(soma(B, (0, -0.13, 0)), soma(soma(H, (0, -0.10, 0)), vez(d, -0.10)), 0.026, n=10,
+                          cor=COR["escuro"]))
+        for k in (-1, 1):
+            lado = vez(perp, k)
+            painel(P, braco, COR["grafite"], soma(soma(B, vez(d, 0.22)), vez(perp, k * 0.111)), lado, UP, 0.26, 0.10)
+            for t in (0.12, 0.85):
+                parafuso(P, braco, soma(soma(B, vez(d, 0.44 * t)), vez(perp, k * 0.111)), lado, r=0.014, cor=COR["prata"])
     # o quadril
     quadril = cilindro(soma(H, vez(perp, -0.15)), soma(H, vez(perp, 0.15)), 0.15, n=20, cor=COR["grafite"], vies=0.5)
     P.append(quadril)
@@ -614,13 +657,32 @@ def corpo_zb(y):
     return -0.98 - ESTICA - (y - Y_FLANCO0) / (Y_FLANCO1 - Y_FLANCO0) * 0.06
 
 
-def sonda(kit, com_drone=True, mente=None):
-    P = []
-    tem = kit.__contains__
-    em_casa = com_drone
-    ant_no = ps.no("Casco", None, (0.0, Y_QUADRIL, 0.0))
-    # o corpo: baixo e alto, de quinas chanfradas, mais estreito embaixo
+def encaixe(P, em_casa, mente, zm, yc=1.67):
+    """O encaixe octogonal da mente no peito (a moldura com oito parafusos, o fundo que acende com o drone fora) e o
+    drone em casa; `zm` é onde o drone encosta, a face do peito."""
+    moldura = cilindro((0, yc, zm + 0.01), (0, yc, zm + 0.07), 0.335, n=8, fase=math.pi / 8, cor=COR["grafite"])
+    P.append(moldura)
+    for k in range(8):
+        a = math.pi / 8 + 2 * math.pi * k / 8
+        parafuso(P, moldura, (0.305 * math.cos(a), yc + 0.305 * math.sin(a), zm + 0.07), Z, r=0.014, cor=COR["prata"])
+    ps.marca("Doca_Mente", "Casco", (0.0, yc, zm))
+    ps.no("Encaixe_Luz", "Casco", (0.0, yc, zm + 0.07))
+    P.append(cilindro((0, yc, zm + 0.07), (0, yc, zm + 0.075), 0.285, n=8, fase=math.pi / 8,
+                      cor=COR["escuro"] if em_casa else COR["mente"], emite=not em_casa, tag=None if em_casa else 1,
+                      ancora=(0.0, yc, zm + 0.08)))
+    P[-1].mat = "encaixe"  # o jogo acende o fundo do encaixe com o drone fora
+    ps.no("Casco")
+    if em_casa and not ps.EXPORTANDO:
+        dr = (mente or drone)((0, yc, zm), doca=True)
+        dr[0].tag, dr[0].ancora = 1, (0.0, yc + 0.22, zm + 0.12)
+        P += dr
+
+
+def corpo_atual(P, tem, em_casa, mente):
+    """O corpo de hoje: a caixa de quinas chanfradas, mais estreita embaixo, com a faixa grafite das juntas nos flancos,
+    as baias marcadas, o encaixe da mente e os faróis no peito, os respiros e as chapas laranja nas costas."""
     E = ESTICA
+    # o corpo: baixo e alto, de quinas chanfradas, mais estreito embaixo
     aneis = [anel_ret(Y_BARRIGA, 0.40, -0.80 - E, 0.80 + E, 0.10), anel_ret(Y_FLANCO0, 0.52, -0.98 - E, 0.98 + E, 0.13),
              anel_ret(Y_FLANCO1, 0.55, -1.04 - E, 1.02 + E, 0.14), anel_ret(Y_TETO, 0.48, -0.88 - E, 0.86 + E, 0.12)]
     corpo = Peca(loft(aneis), COR["casco"])
@@ -649,23 +711,7 @@ def sonda(kit, com_drone=True, mente=None):
         for z in (-0.86 - E, 0.86 + E):
             parafuso(P, corpo, (s * (corpo_w(1.86) + 0.002), 1.86, z), lado)
     # o peito: o encaixe octogonal da mente, com os parafusos
-    yc, zp = 1.67, E  # o peito foi meio metro para a frente
-    moldura = cilindro((0, yc, 0.99 + zp), (0, yc, 1.05 + zp), 0.335, n=8, fase=math.pi / 8, cor=COR["grafite"])
-    P.append(moldura)
-    for k in range(8):
-        a = math.pi / 8 + 2 * math.pi * k / 8
-        parafuso(P, moldura, (0.305 * math.cos(a), yc + 0.305 * math.sin(a), 1.05 + zp), Z, r=0.014, cor=COR["prata"])
-    ps.marca("Doca_Mente", "Casco", (0.0, yc, 0.98 + zp))
-    ps.no("Encaixe_Luz", "Casco", (0.0, yc, 1.05 + zp))
-    P.append(cilindro((0, yc, 1.05 + zp), (0, yc, 1.055 + zp), 0.285, n=8, fase=math.pi / 8,
-                      cor=COR["escuro"] if em_casa else COR["mente"], emite=not em_casa, tag=None if em_casa else 1,
-                      ancora=(0.0, yc, 1.06 + zp)))
-    P[-1].mat = "encaixe"  # o jogo acende o fundo do encaixe com o drone fora
-    ps.no("Casco")
-    if em_casa and not ps.EXPORTANDO:
-        dr = (mente or drone)((0, yc, 0.98 + zp), doca=True)
-        dr[0].tag, dr[0].ancora = 1, (0.0, yc + 0.22, 1.10 + zp)
-        P += dr
+    encaixe(P, em_casa, mente, 0.98 + E)
     # os faróis do peito e os parafusos dos cantos
     for s in (-1, 1):
         y = 1.92
@@ -693,6 +739,17 @@ def sonda(kit, com_drone=True, mente=None):
                      chapa, (0, 0, -1), False)
             ps.no("Casco")
         parafuso(P, corpo, (s * 0.42, 1.66, corpo_zb(1.66) - 0.002), (0, 0, -1))
+
+
+CORPO = corpo_atual  # as propostas do corpo (tools/recon02_corpo.py) trocam este
+
+
+def sonda(kit, com_drone=True, mente=None):
+    P = []
+    tem = kit.__contains__
+    em_casa = com_drone
+    ant_no = ps.no("Casco", None, (0.0, Y_QUADRIL, 0.0))
+    CORPO(P, tem, em_casa, mente)
     # ---- a torre: a cabeça
     tz = TORRE_Z
     ps.no("Torre", "Casco", (0.0, Y_TETO, tz))

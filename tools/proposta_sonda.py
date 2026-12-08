@@ -423,7 +423,7 @@ def casca(pts):
     return baixo[:-1] + cima[:-1]
 
 
-def desenhar(pecas, vista, escala, margem=0.35, chao=True, tags=True, sem=()):
+def desenhar(pecas, vista, escala, margem=0.35, chao=True, tags=True, sem=(), ordem="max"):
     pj = VISTAS[vista]
     pecas = [p for p in pecas if p.grupo not in sem]
     us, vs = [], []
@@ -453,6 +453,8 @@ def desenhar(pecas, vista, escala, margem=0.35, chao=True, tags=True, sem=()):
         h = getattr(p, "sobre", None)
         if h is not None:
             return chave(h) + (0.0005 if (p.fora is None or pj(p.fora)[2] > 0.02) else -0.0005)
+        if ordem == "centro":  # nas vistas de três quartos, o ponto mais perto engana nas peças grandes
+            return pj(p.centro)[2] + p.vies
         return max(pj(q)[2] for q in p.pts) + p.vies
     ordem = sorted(pecas, key=chave)
     # as peças de um mesmo `liso` (os gomos de um anel) não têm contorno cada uma: o contorno do conjunto sai depois da

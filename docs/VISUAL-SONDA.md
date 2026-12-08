@@ -291,3 +291,56 @@ saem do mesmo modelo e não se separam. Depois de rodar, a Godot importa (`godot
   desce com a mira (`Andador.armas`). A metralhadora, a caixa de munição, a tampa (sem a segunda) e os foguetes vão
   presos nele.
 
+
+### 9.2. O 3º retorno: as patas uma em cima da outra (2026-12-08)
+
+"Notei que as pernas ficam uma em cima da outra enquanto anda." O passo de cada pata ia até `casa + vel × meio` e
+crescia com a velocidade. Correndo, o pé de trás chegava no da frente. Agora o pé não se afasta mais que
+`Andador.avanco_max` (0,55 m) do descanso. Quando ele iria mais longe, a passada encurta e a cadência sobe; a
+velocidade fica a mesma.
+
+| Andar | Menor folga entre pés vizinhos, antes | Depois |
+|---|---|---|
+| Reto, andando | 0,60 m | 0,93 m |
+| Andando e virando | 0,28 m (45 quadros encostando) | 0,94 m |
+| Correndo, 6 m/s | 0,23 m (122 quadros encostando) | 0,85 m |
+
+- **Os pistões** esticam no máximo 1,51 vez o parado (antes, 1,83).
+- **O preço:** mais passos por segundo. São 0,32 s por passo a 3,4 m/s e 0,18 s a 6 m/s, então há mais pisadas,
+  mais som de passo e mais pancada do pé no enxame.
+
+## 10. O corpo: três caminhos (2026-12-08, esperando a escolha dele)
+
+O pedido: "senti falta daquele rolamento cilindrico que conectava o corpo as pernas ao invés desses dois tubos [...]
+o corpo agora está sem detalhes, é quase apenas um cubo esticado. Alguns detalhes do corpo anterior eram mais
+agradáveis que o atual, consegue fazer uma proposta?"
+
+**O rolamento** é o tambor de pé das casas dos quadris da sonda antiga (`tools/andador.py`). Em `tools/recon02.py`,
+com `QUADRIL_TAMBOR = True`, o braço com os dois tubos sai e entram:
+
+- o tambor grafite com a faixa laranja;
+- a tampa laranja com o cubo e 8 parafusos;
+- a plaqueta com a luz âmbar;
+- o garfo grosso que leva à coxa.
+
+Os três caminhos usam o tambor. O corpo virou uma função trocável (`CORPO`, hoje `corpo_atual`). A folha é gerada por
+`python3 tools/recon02_corpo.py` em `tools/capturas/corpo/folha_corpo.png`. Cada linha da folha mostra a sonda em
+três quartos e o corpo sem as patas, de frente, de trás e da direita. As medidas são as do corpo de hoje.
+
+- **A. Armadura em níveis:** a caixa de hoje vestida como as pernas.
+  - Em cima, um cinto de armadura em relevo, com a borda laranja e as placas separadas por sulcos.
+  - Os tambores ficam em casas rebaixadas, com a prateleira grafite.
+  - Na frente, uma testa inclinada com os faróis.
+  - No teto, o colar e as chapas do convés; atrás, a escotilha listrada da sonda antiga.
+- **B. Casco de nave:** a silhueta muda.
+  - A barriga é estreita e a cintura larga, com a faixa laranja.
+  - O peito e as costas são em rampa; os faróis e as setas ficam na rampa da frente.
+  - Os tambores ficam sob sobrancelhas de chapa.
+  - A saia grafite tem os respiros, e uma espinha com respiros corre no teto.
+- **C. Chassi aparente:** o miolo grafite aparece entre placas brancas aparafusadas.
+  - Um trilho com mãos-francesas segura os tambores.
+  - A mangueira laranja corre no vão de cima.
+  - No teto vai o corrimão prata; atrás, dois tanques de pé e a escotilha listrada.
+
+**Depois da escolha:** `CORPO` aponta para o escolhido, `QUADRIL_TAMBOR` vira `True` e o `recon02.glb` sai de novo
+por `tools/recon02_glb.py`. O jogo só precisa do `--import`; os nós `Quadril_*` continuam os mesmos.

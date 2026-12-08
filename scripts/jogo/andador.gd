@@ -53,6 +53,9 @@ var giro_acelera := GIRO_ACELERA
 var passo_alto := PASSO_ALTO
 var passo_lento := 0.62  # s de uma passada, parado e na velocidade de frente
 var passo_rapido := 0.42
+## O pé não vai mais longe que isto do descanso, nem para a frente nem para trás: mais depressa (ou virando), as
+## passadas ficam mais curtas e mais rápidas, e as patas vizinhas não se cruzam (pedido dele, VISUAL-SONDA §9.1).
+var avanco_max := 0.55
 var raio_min := RAIO_MIN
 ## A marcha de corrida (relatório §151): quem pilota põe `potencia` de 0 a 1 e a frente vai de `vel_frente` até
 ## `vel_potencia`, acelerando com `acelera_potencia`. As passadas encurtam e o casco deita o nariz. Não empurra
@@ -384,6 +387,9 @@ func _tempo_passo() -> float:
 	var t := lerpf(passo_lento, passo_rapido, clampf(v / vel_frente, 0.0, 1.0))
 	if v > vel_frente:
 		t *= sqrt(vel_frente / v)
+	var pe := v + absf(giro) * raio_pes  # o pé mais longe anda isto por segundo em volta do descanso
+	if pe > 0.01:
+		t = minf(t, 2.0 * avanco_max / pe)
 	return t
 
 
