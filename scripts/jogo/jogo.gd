@@ -326,19 +326,22 @@ func _ao_cair_ninho(k: int) -> void:
 	hud.avisar("NINHO DESTRUÍDO", "o do %s da base" % partida.nome_lado(atan2(p.z - c.z, p.x - c.x)))
 
 
-## A partida acabou (`Partida.perder`: o drone escaneador ou o módulo caiu): o som do sinal perdido e a tela do fim.
+## A partida acabou (`Partida.perder`: o drone escaneador ou o módulo caiu; `Partida.vencer`: o último estudo, P4):
+## o som do sinal perdido (vencida, a `ModoSonda` já tocou a vinheta) e a tela do fim.
 func _ao_acabar(motivo: String) -> void:
-	Som.toque3d(self, "sinal_perdido", camera.cam.global_position, -6.0, 20.0, 200.0)
+	if not partida.venceu:
+		Som.toque3d(self, "sinal_perdido", camera.cam.global_position, -6.0, 20.0, 200.0)
+	hud.avisar("")  # (o aviso do alto não aparece por baixo da tela do fim)
 	if not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	print("JOGO: partida perdida: %s" % motivo)
+	print("JOGO: partida %s: %s" % ["vencida" if partida.venceu else "perdida", motivo])
 
 
-## A partida perdida recomeça em outro planeta (relatório §149).
-func tentar_de_novo() -> void:
+## Da tela do fim, vencida ou perdida (P4): o próximo planeta, pelo salto e pela descida do menu, com outro bioma.
+func proximo_planeta() -> void:
 	ModoSonda.ultimo_bioma = TerrenoTeste.mundo().bioma
-	Mundo.atual = null
-	get_tree().reload_current_scene()
+	Inicio.proximo = true
+	voltar_a_orbita()
 
 
 ## Um corpo novo para a sonda (`ModoSonda`): o andador na vaga ao lado do módulo. O de antes (a sucata) fica onde caiu.
@@ -419,7 +422,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if partida.fase == Partida.Fase.FIM:
 		if event.is_action_pressed("pular") or event.is_action_pressed("ui_accept"):
-			tentar_de_novo()
+			proximo_planeta()
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("medidor"):

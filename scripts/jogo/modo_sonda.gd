@@ -32,7 +32,9 @@ extends Node
 ##   - o arquivo da Terra (P4, relatório §163, `ArquivoTerra`): cada estudo transmite; o primeiro estudo de cada tipo
 ##     de lugar abre um projeto da Terra, que entra no menu; △ perto de uma carcaça de espécie desconhecida, com o
 ##     drone guardado, lê a carcaça (`LER` s) e a espécie entra no arquivo; a primeira vez que cada espécie vem na
-##     horda, a tela a apresenta (lida ou desconhecida).
+##     horda, a tela a apresenta (lida ou desconhecida). Depois de `FINAL_DEPOIS` estudos, a Terra pede o último: o
+##     lugar não lido mais alto e mais longe, lido a qualquer hora, com a horda do nível 5 e o feixe da transmissão
+##     final subindo. Vencido, o planeta está estudado e a partida acaba.
 
 ## O modo de teste (relatório §156): a chave do "tudo liberado" (`Jogo.TUDO_LIBERADO`) na sonda. A experiência nunca
 ## fica abaixo de `TESTE_XP`, que paga todas as melhorias e armas juntas (3.350).
@@ -117,6 +119,10 @@ const LER := 8.0  # s
 const LER_PERTO := 10.0
 const LER_XP := 50
 const LER_ALTO := 1.6  # m acima da carcaça
+## O último estudo (P4).
+const FINAL_DEPOIS := 8  # estudos na partida até a Terra pedir o último
+const FINAL_NIVEL := 5  # o tempo e a horda dele
+const FEIXE_ALTO := 900.0  # m: até onde o feixe da transmissão final sobe
 
 enum Drone { GUARDADO, SAINDO, ESTUDANDO, VOLTANDO, PARA_BASE, NA_BASE, CAIU, LENDO }
 enum Manut { NADA, INDO, CONSERTANDO, VOLTANDO }
@@ -183,8 +189,12 @@ var projetos_abertos: Array[String] = []  # os que esta partida abriu (a tela do
 var leitura := {}  # a carcaça sendo lida: {"pos", "esp"}
 var lidas := 0.0  # s da leitura de agora
 var leitura_longe := false
+var final_id := -1  # o lugar do último estudo; -1 antes de a Terra pedir
+var corpos_perdidos := 0
 var _carcaca := {}  # a carcaça de espécie desconhecida perto da sonda (a dica e o △), revista a cada `_carcaca_t`
 var _carcaca_t := 0.0
+var _feixe: MeshInstance3D  # a transmissão final, subindo do lugar
+var _feixe_mat: StandardMaterial3D
 
 
 func comecar(j: Jogo) -> void:
@@ -274,8 +284,10 @@ func _horas_dos_lugares() -> void:
 		dia += 1
 
 
-## O lugar dá para ler agora? (os de dia só de dia, os da noite só de noite)
+## O lugar dá para ler agora? (os de dia só de dia, os da noite só de noite; o último estudo, a qualquer hora)
 func aberto(l: Dictionary) -> bool:
+	if int(l["id"]) == final_id:
+		return true
 	var q := String(l.get("quando", "sempre"))
 	if q == "sempre" or dia_noite == null:
 		return true
@@ -324,7 +336,10 @@ func _medidas(v: Node3D) -> Vector2:
 	return Vector2(minf(r, 8.0), minf(y, 8.0))
 
 
+## O nível do lugar pela distância da base; o do último estudo é `FINAL_NIVEL`.
 func nivel_de(l: Dictionary) -> int:
+	if int(l["id"]) == final_id:
+		return FINAL_NIVEL
 	return int(_nivel_de.get(int(l["id"]), 1))
 
 
@@ -445,11 +460,13 @@ func _corpo_caiu(m: Pilotagem) -> void:
 		return
 	fechar_menu()
 	armas.corpo_caiu()
+	corpos_perdidos += 1
 	var estudando := estado == Drone.SAINDO or estado == Drone.ESTUDANDO
 	if estado == Drone.GUARDADO or estado == Drone.VOLTANDO:
 		drone.global_position = corpo.andador.casco.to_global(DOCA) + Vector3(0, 0.4, 0)
 	if estudando:
 		_fim_das_ondas()
+		_apagar_feixe()
 		Som.toque3d(drone, "estudo_perdido", drone.global_position, -4.0, 10.0, 80.0)
 	leitura = {}  # (a leitura de uma carcaça, se havia, se perde)
 	_parar_laco()
@@ -512,12 +529,24 @@ func _physics_process(delta: float) -> void:
 	if corpo.destruido:
 		jogo.camera.seguir(drone.global_position + Vector3(0, -0.9, 0), Vector3.ZERO)  # sem corpo, a câmera vai com o drone
 	_horda(delta)
+	_base_segura()
 	_carcaca_t -= delta
 	if _carcaca_t <= 0.0:
 		_carcaca_t = 0.25
 		_carcaca = carcaca_desconhecida()
 	if menu and _pode_menu() != "":
 		fechar_menu()
+
+
+## A base nunca é atacada (GDD §2). A vespa-bomba ainda escolhe o prédio mais perto do mapa todo (no C++), e na sonda
+## esse é o módulo, longe da luta: nos estudos de nível 4 e 5 elas voam até lá e estouram. Até o C++ mudar, o módulo
+## fica inteiro: a vida dele volta toda logo depois.
+func _base_segura() -> void:
+	var m: Predio = jogo.base.modulo if jogo.base else null
+	if _sim == null or m == null or not is_instance_valid(m) or m.caido or m.estr_id < 0:
+		return
+	if float(_sim.vida_estrutura(m.estr_id)) < m.vida_max:
+		_sim.definir_vida_estrutura(m.estr_id, m.vida_max)
 
 
 func _docar() -> void:
@@ -580,6 +609,9 @@ func _comecar_estudo(l: Dictionary) -> void:
 		_campo = _sim.novo_campo(PackedVector3Array([c]), c, 6.0)
 	Som.toque3d(drone, "escaner", drone.global_position, -4.0, 10.0, 80.0)
 	_laco = Som.laco3d(drone, "estudo_loop", -9.0, 4.0, 40.0)
+	if final():
+		_acender_feixe()
+		jogo.hud.avisar("A TRANSMISSÃO FINAL", "segure o drone por %d s: a maior horda vem" % int(total))
 	jogo.hud_jogo.noticia("o drone saiu: %s, nível %d" % [l["nome"], nivel], "segure perto dele por %d s" % int(total))
 	print("SONDA: estudo de %s, nível %d, %d s, a %d m da base" % [l["nome"], nivel, int(total), int(Vector2(c.x, c.z).length())])
 
@@ -595,11 +627,17 @@ func _estudar(delta: float) -> void:
 	var d := Vector2(drone.alvo.x - drone.global_position.x, drone.alvo.z - drone.global_position.z)
 	drone.rotation.y = atan2(-d.x, -d.y)
 	longe = _dist(lugar["pos"]) > SEGURAR
+	_feixe_subir()
 	if longe:
 		return
 	progresso += delta
 	if progresso >= total:
 		_concluir()
+
+
+## O estudo de agora é o último do planeta?
+func final() -> bool:
+	return not lugar.is_empty() and int(lugar["id"]) == final_id
 
 
 func _concluir() -> void:
@@ -626,6 +664,10 @@ func _concluir() -> void:
 			"no menu do conserto e das melhorias, nesta partida e nas próximas"], HudJogo.OURO)
 		print("SONDA: a Terra respondeu: projeto %s" % p["id"])
 	transmitir()
+	if final():
+		_vencer()
+	elif estudados >= FINAL_DEPOIS and final_id < 0:
+		_pedir_final()
 
 
 ## △ / E com o drone fora: ele volta e o estudo se perde.
@@ -635,6 +677,7 @@ func _chamar_de_volta() -> void:
 	progresso = 0.0
 	_parar_laco()
 	_fim_das_ondas()
+	_apagar_feixe()
 	Som.toque3d(drone, "estudo_perdido", drone.global_position, -4.0, 10.0, 80.0)
 	jogo.hud_jogo.noticia("o drone voltou", "o estudo se perdeu")
 	print("SONDA: drone chamado de volta; o estudo se perdeu")
@@ -776,12 +819,16 @@ func _registro() -> Dictionary:
 	return {"estudos": estudados, "xp": xp_total, "mortos": mortos(), "corpos": corpos, "tempo": roundi(_t)}
 
 
-## A partida acabou (`Partida.acabou`): o registro final dela no arquivo.
+## A partida acabou, vencida ou perdida (`Partida.acabou`): o registro final dela no arquivo.
 func _acabou(_motivo: String) -> void:
 	_mortos_fim = mortos()
 	var r := _registro()
 	r["acabou"] = true
+	r["venceu"] = jogo.partida.venceu
 	ArquivoTerra.anotar_partida(r)
+	if not jogo.partida.venceu:
+		_apagar_feixe()
+	print("SONDA: a partida acabou %s: %s" % ["vencida" if jogo.partida.venceu else "perdida", resumo()])
 
 
 ## A primeira vez que cada espécie vem nesta partida, a tela a apresenta: as lidas, uma a uma, com a vida e o ponto
@@ -881,6 +928,108 @@ func _cancelar_leitura() -> void:
 	drone.raio_ligado = false
 	jogo.hud_jogo.noticia("o drone voltou", "a leitura da carcaça parou")
 	print("SONDA: leitura cancelada")
+
+
+## Depois de `FINAL_DEPOIS` estudos, a Terra pede o último: o lugar não lido de nível mais alto, o mais longe da base.
+## (Sem nenhum não lido, o mais alto dos lidos volta a ser lido.)
+func _pedir_final() -> void:
+	var lidos := jogo.partida.pesquisa.lugares
+	var melhor := {}
+	var chave := -INF
+	for l in jogo.planeta.lugares:
+		var p: Vector3 = l["pos"]
+		var c := float(_nivel_de.get(int(l["id"]), 1)) * 10000.0 + Vector2(p.x, p.z).length()
+		if lidos.has(int(l["id"])):
+			c -= 1e6
+		if c > chave:
+			chave = c
+			melhor = l
+	if melhor.is_empty():
+		return
+	final_id = int(melhor["id"])
+	lidos.erase(final_id)
+	jogo.planeta.atualizar(lidos)
+	var pf: Vector3 = melhor["pos"]
+	var mc := jogo.base.modulo.centro()
+	Som.ui("transmissao", -8.0)
+	jogo.hud.avisar("A TERRA PEDE O ÚLTIMO ESTUDO", "%s · a %d m · dourado na bússola" % [melhor["nome"], roundi(_dist(pf))])
+	jogo.hud_jogo.cartao("A TERRA PEDE O ÚLTIMO ESTUDO", String(melhor["nome"]).to_upper(), ["a %d m da base, a %s · lê-se a qualquer hora" % [
+		roundi(Vector2(pf.x - mc.x, pf.z - mc.z).length()), jogo.partida.nome_lado(atan2(pf.z - mc.z, pf.x - mc.x))],
+		"%d s com a horda do nível %d, enquanto a transmissão final sobe" % [int(tempo_estudo(FINAL_NIVEL)), FINAL_NIVEL]], HudJogo.OURO)
+	print("SONDA: a Terra pede o último estudo: %s (id %d, nível %d pela distância), a %d m da base" % [melhor["nome"], final_id,
+		int(_nivel_de.get(final_id, 1)), roundi(Vector2(pf.x, pf.z).length())])
+
+
+## O último estudo vencido: o planeta está estudado. A horda que sobrou recua e a partida acaba bem.
+func _vencer() -> void:
+	progresso = total
+	_feixe_subir()
+	if _sim and luta:
+		_sim.recuar((lugar["pos"] as Vector3) + _lados[0] * (SAIDA + 40.0))
+	luta = false
+	_campo_fora()
+	Som.ui("vinheta_relatorio", -6.0)
+	print("SONDA: o último estudo transmitido: o planeta está estudado")
+	jogo.partida.vencer("A transmissão final chegou à Terra.")
+
+
+## A tela do fim: o resumo da partida e o que foi à Terra (os nomes das espécies lidas e dos projetos abertos).
+func fim_resumo() -> Dictionary:
+	var m := TerrenoTeste.mundo()
+	var seg := roundi(_t)
+	return {
+		"planeta": "%s · %s" % [m.nome, m.nome_bioma()],
+		"linhas": [["tempo", "%d min %02d s" % [seg / 60, seg % 60]], ["estudos", str(estudados)], ["experiência", str(xp_total)],
+			["insetos mortos", str(mortos())], ["corpos perdidos", str(corpos_perdidos)]],
+		"especies": especies_lidas.map(func(e: int) -> String: return String(ArquivoTerra.ESPECIES[e]["nome"])),
+		"projetos": projetos_abertos.map(func(id: String) -> String: return String(ArquivoTerra.projeto(id)["nome"])),
+	}
+
+
+## O feixe da transmissão final: um cilindro claro que sobe do lugar até o céu com o andamento do último estudo.
+func _acender_feixe() -> void:
+	_apagar_feixe()
+	_feixe = MeshInstance3D.new()
+	_feixe.name = "FeixeFinal"
+	var cil := CylinderMesh.new()
+	cil.top_radius = 1.6
+	cil.bottom_radius = 2.2
+	cil.height = 1.0
+	cil.radial_segments = 16
+	cil.rings = 1
+	cil.cap_top = false
+	cil.cap_bottom = false
+	_feixe.mesh = cil
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(0.9, 1.6, 2.0, 0.5)
+	mat.set("disable_fog", true)  # (de longe, a névoa não come o feixe)
+	_feixe.material_override = mat
+	_feixe_mat = mat
+	_feixe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_feixe.top_level = true
+	add_child(_feixe)
+	_feixe_subir()
+
+
+func _feixe_subir() -> void:
+	if _feixe == null or not final():
+		return
+	var k := clampf(progresso / maxf(total, 1.0), 0.0, 1.0)
+	var alto := lerpf(4.0, FEIXE_ALTO, k)
+	var c: Vector3 = lugar["pos"]
+	var larg := 1.0 + 0.08 * sin(_t * 9.0)
+	_feixe.global_transform = Transform3D(Basis.from_scale(Vector3(larg, alto, larg)), c + Vector3(0, alto * 0.5, 0))
+	_feixe_mat.albedo_color.a = 0.4 + 0.15 * sin(_t * 5.0)
+
+
+func _apagar_feixe() -> void:
+	if is_instance_valid(_feixe):
+		_feixe.queue_free()
+	_feixe = null
 
 
 # ---------------------------------------------------------------- o conserto (relatório §150)
@@ -1270,6 +1419,11 @@ func desenhar_tela(hud: Control) -> void:
 	hud.call("escrever", Vector2(24.0, 64.0), "%d estudado%s · corpo %d" % [estudados, "" if estudados == 1 else "s", corpos], 15, fraco)
 	if dia_noite:
 		hud.call("escrever", Vector2(24.0, 86.0), dia_noite.texto(), 15, Color(0.6, 0.72, 1.0) if dia_noite.noite() else Color(1.0, 0.85, 0.55))
+	# o último estudo, pedido pela Terra (P4)
+	if final_id >= 0 and not final():
+		var lf := _lugar_id(final_id)
+		if not lf.is_empty():
+			hud.call("escrever", Vector2(24.0, 110.0), "ÚLTIMO ESTUDO: %s · %d m" % [lf["nome"], roundi(_dist(lf["pos"]))], 16, HudJogo.OURO)
 	# o lugar mais perto, embaixo da bússola
 	var l := lugar_mais_perto()
 	var y0 := 150.0
@@ -1281,6 +1435,8 @@ func desenhar_tela(hud: Control) -> void:
 		var d := _dist(l["pos"])
 		var nv := nivel_de(l)
 		var hora := " · da noite, +50%" if String(l.get("quando", "")) == "noite" else (" · do dia" if String(l.get("quando", "")) == "dia" else "")
+		if int(l["id"]) == final_id:
+			hora = " · o último estudo"
 		hud.call("escrever", Vector2(w * 0.5, y0 - 30.0), "%s · nível %d%s · %d m" % [l["nome"], nv, hora, roundi(d)], 16,
 			[Color(0.7, 1.0, 0.7), Color(0.95, 0.9, 0.55), laranja, vermelho][nv - 1] if nv <= 4 else vermelho, true)
 		if not lugar_perto().is_empty() and estado == Drone.GUARDADO:
@@ -1352,6 +1508,9 @@ func _linha_conserto(hud: Control, w: float, branco: Color, azul: Color, laranja
 
 func _quadro_estudo(hud: Control, w: float, y: float, branco: Color, azul: Color, laranja: Color, vermelho: Color) -> void:
 	var titulo := "ESTUDANDO %s · nível %d" % [String(lugar["nome"]).to_upper(), nivel] if estado == Drone.ESTUDANDO else "O DRONE VAI ATÉ %s" % String(lugar["nome"]).to_upper()
+	if final() and estado == Drone.ESTUDANDO:
+		titulo = "A TRANSMISSÃO FINAL · %s" % String(lugar["nome"]).to_upper()
+		azul = HudJogo.OURO
 	hud.call("escrever", Vector2(w * 0.5, y - 32.0), titulo, 20, branco, true)
 	var bw := 460.0
 	var r := Rect2(Vector2(w * 0.5 - bw * 0.5, y - 20.0), Vector2(bw, 12.0))
@@ -1375,6 +1534,14 @@ func _quadro_leitura(hud: Control, w: float, y: float, branco: Color, laranja: C
 	if leitura_longe:
 		var pisca := fmod(_t, 0.6) < 0.35
 		hud.call("escrever", Vector2(w * 0.5, y + 40.0), "LONGE DO DRONE: a leitura parou · volte a %d m" % int(SEGURAR), 18, laranja if pisca else vermelho, true)
+
+
+## O lugar de id `id`, ou vazio.
+func _lugar_id(id: int) -> Dictionary:
+	for l in jogo.planeta.lugares:
+		if int(l["id"]) == id:
+			return l
+	return {}
 
 
 func _barra_drone(hud: Control, p: Vector2, branco: Color, azul: Color, vermelho: Color) -> void:

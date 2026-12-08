@@ -113,7 +113,7 @@ func _draw() -> void:
 	if not fim:
 		_desenhar_cartoes()
 	if fim:
-		_derrota(partida)
+		_fim(partida)
 
 
 ## Para a `ModoSonda` e a `DiaNoite` escreverem na tela com a mesma letra.
@@ -273,11 +273,15 @@ func _bussola(partida: Partida) -> void:
 	var perto := INF
 	var x_perto := 0.0
 	var lugares: Array[Dictionary] = j.planeta.lugares if j.planeta else ([] as Array[Dictionary])
+	var fid := j.sonda_no.final_id if j.sonda_no else -1
 	for l in lugares:
 		if lidos.has(int(l["id"])):
 			continue
 		var p: Vector3 = l["pos"]
 		var dist := Vector2(p.x - eu.x, p.z - eu.z).length()
+		if int(l["id"]) == fid:
+			_marca_final(p, dist, eu, rumo, cx, ym, escala)
+			continue
 		if dist < 6.0 or dist > LUGARES_PERTO:
 			continue
 		var off := _rumo_de(p, eu, rumo)
@@ -373,6 +377,20 @@ func _bussola(partida: Partida) -> void:
 				draw_rect(Rect2(xb - 1.5, yb + 2.0, 3.0, 5.0), Color(0, 0, 0, 0.55))
 	# para onde a câmera olha: o triângulo fixo embaixo da faixa
 	Desenho2D.poligono(self, PackedVector2Array([Vector2(cx, y0 + 16.0), Vector2(cx - 6.0, y0 + 25.0), Vector2(cx + 6.0, y0 + 25.0)]), Color(1, 1, 1, 0.9))
+
+
+## O último estudo (P4) na bússola: de qualquer distância, em ouro e maior, sempre com a distância.
+func _marca_final(p: Vector3, dist: float, eu: Vector3, rumo: float, cx: float, ym: float, escala: float) -> void:
+	if dist < 6.0:
+		return
+	var off := _rumo_de(p, eu, rumo)
+	if absf(off) > BUSSOLA_MEIA:
+		_seta_da_ponta(cx, ym, signf(off), OURO)
+		return
+	var pl := Vector2(cx + off * escala, ym)
+	Desenho2D.poligono(self, PackedVector2Array([pl + Vector2(0, -10), pl + Vector2(7.0, 0), pl + Vector2(0, 10), pl + Vector2(-7.0, 0)]), OURO)
+	Desenho2D.poligono(self, PackedVector2Array([pl + Vector2(0, -4.5), pl + Vector2(3.0, 0), pl + Vector2(0, 4.5), pl + Vector2(-3.0, 0)]), Color(1, 0.97, 0.85))
+	_texto(pl + Vector2(10.0, -2.0), "%d m" % roundi(dist), 11, Color(OURO, 0.95))
 
 
 ## O ângulo de `p` na faixa (0 no meio, positivo à direita), visto de `eu`.
@@ -539,12 +557,34 @@ func _desenhar_cartoes() -> void:
 		y += h + 10.0
 
 
-func _derrota(partida: Partida) -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.02, 0.02, 0.72))
-	var y := size.y * 0.38
-	_texto(Vector2(size.x * 0.5, y), "SINAL PERDIDO", 44, VERMELHO, true)
-	_texto(Vector2(size.x * 0.5, y + 40.0), partida.motivo, 20, Color(1, 1, 1, 0.9), true)
+## A tela do fim (P4), a mesma para a vitória ("PLANETA ESTUDADO") e para a derrota ("SINAL PERDIDO"): o resumo da
+## partida, o que foi à Terra nela e o próximo planeta.
+func _fim(partida: Partida) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.035, 0.8))
+	var cx := size.x * 0.5
+	var y := size.y * 0.2
+	var venceu := partida.venceu
+	_texto(Vector2(cx, y), "PLANETA ESTUDADO" if venceu else "SINAL PERDIDO", 48, OURO if venceu else VERMELHO, true)
+	y += 40.0
+	_texto(Vector2(cx, y), partida.motivo, 20, Color(1, 1, 1, 0.9), true)
 	var so: Node = jogo.get("sonda_no")
 	if so:
-		_texto(Vector2(size.x * 0.5, y + 70.0), String(so.call("resumo")), 16, Color(1, 1, 1, 0.7), true)
-	_botoes(size.x * 0.5, y + 120.0, "{pular} recomeça em outro planeta", 18, Color(1, 1, 1, 0.95))
+		var r: Dictionary = so.call("fim_resumo")
+		y += 46.0
+		_texto(Vector2(cx, y), String(r["planeta"]), 24, LARANJA, true)
+		y += 16.0
+		for l: Array in r["linhas"]:
+			y += 30.0
+			_texto(Vector2(cx - 14.0, y), String(l[0]), 19, Color(1, 1, 1, 0.8), false, true)
+			_texto(Vector2(cx + 14.0, y), String(l[1]), 19, Color(1, 1, 1, 0.98))
+		y += 54.0
+		_texto(Vector2(cx, y), "O QUE FOI À TERRA", 16, Color(OURO, 0.85), true)
+		var esp: Array = r["especies"]
+		var proj: Array = r["projetos"]
+		var linhas := PackedStringArray()
+		linhas.append_array(_quebrar("espécies lidas: %s" % (", ".join(esp) if not esp.is_empty() else "nenhuma nova"), 19, 900.0))
+		linhas.append_array(_quebrar("projetos abertos: %s" % (", ".join(proj) if not proj.is_empty() else "nenhum novo"), 19, 900.0))
+		for l in linhas:
+			y += 28.0
+			_texto(Vector2(cx, y), l, 19, Color(1, 1, 1, 0.9), true)
+	_botoes(cx, y + 70.0, "{pular} próximo planeta", 22, Color(1, 1, 1, 0.95))

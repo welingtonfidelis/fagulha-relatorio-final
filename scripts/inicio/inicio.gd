@@ -17,6 +17,10 @@ const SOL := Vector3(-0.55, 0.45, 0.55)  # para onde está o sol
 const NAVE := Vector3(4.2, -0.6, -11.0)
 const CAM := Vector3(0.0, 0.0, 0.0)
 
+## Da tela do fim da partida (P4, `Jogo.proximo_planeta`): o menu abre com o planeta que acabou na órbita e salta
+## sozinho para o próximo, de outro bioma.
+static var proximo := false
+
 var mundo: Mundo
 var salvo := {}
 var nave: Nave
@@ -50,11 +54,14 @@ var _rodape_trocas := -1
 
 func _ready() -> void:
 	Som.limitador()
+	var anterior := Mundo.atual if proximo else null
+	var saltar := proximo
+	proximo = false
 	ModoSonda.ultimo_bioma = ""
 	Mundo.atual = null
 	_args = OS.get_cmdline_user_args()
 	for a in _args:
-		if a in PARA_JOGO or a.begins_with("--horda=") or a.begins_with("--bioma="):
+		if not saltar and (a in PARA_JOGO or a.begins_with("--horda=") or a.begins_with("--bioma=")):
 			get_tree().change_scene_to_file.call_deferred(JOGO)
 			return
 	Controles.configurar()
@@ -66,11 +73,15 @@ func _ready() -> void:
 	Preferencias.iniciar()  # os ajustes do jogador (doc §91)
 	salvo = Salvo.ler()
 	mundo = Mundo.de_retrato(salvo["mundo"]) if not salvo.is_empty() else Mundo.sortear()
+	if anterior != null:
+		mundo = anterior  # (o salto evita o bioma dele)
 	_montar_espaco()
 	_montar_planeta()
 	_montar_nave()
 	_montar_menu()
-	if "--foto-orbita" in _args:
+	if saltar:
+		_comecar_novo()
+	elif "--foto-orbita" in _args:
 		_fotografar()
 	elif "--foto-ajustes" in _args:
 		_fotografar_ajustes()
