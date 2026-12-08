@@ -46,6 +46,8 @@ const SAVE_TESTE := "user://teste_sonda.save"
 static var volta_do_save := false
 static var _save_antes := {}
 static var _save_extra := {}
+## O bot do próximo planeta (`--proximo`): 1 depois do ✕ na tela do fim.
+static var _proximo_fase := 0
 
 var j: Jogo
 var so: ModoSonda
@@ -65,6 +67,11 @@ func fotografar(jogo: Jogo) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/sonda"))
 	if volta_do_save:
 		await _save_volta()  # (antes de qualquer passo: o retrato logo depois de montado)
+		return
+	if _proximo_fase == 1:
+		print("SONDA PROXIMO: chegou ao planeta seguinte: %s" % TerrenoTeste.mundo().nome)
+		_proximo_fase = 0
+		j.fechar(0)
 		return
 	await _segundos(2.5)
 	var c := so.corpo
@@ -88,6 +95,12 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--save" in OS.get_cmdline_user_args():
 		await _save()
+		return
+	if "--proximo" in OS.get_cmdline_user_args():
+		await _proximo()
+		return
+	if "--horda-depois" in OS.get_cmdline_user_args():
+		await _horda_depois()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -290,6 +303,13 @@ func _correr() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if _olha_agua and _sim and Engine.get_physics_frames() % 30 == 0:
+		var m := TerrenoTeste.mundo()
+		for i in int(_sim.vivos()):
+			var q: Vector3 = _sim.posicao(i)
+			if m.agua(q.x, q.z) > -INF:
+				_na_agua += 1
+				_mais_fundo = maxf(_mais_fundo, m.agua_nivel - TerrenoTeste.altura(q.x, q.z))
 	if not _atirando or _sem_tiro or so == null or so.corpo == null or so.corpo.destruido:
 		return
 	# como um jogador: primeiro o inseto mais perto do drone (a até 15 m dele), depois o que morde a sonda, depois
@@ -1522,3 +1542,62 @@ func _save_igual(k: String, a: Variant, b: Variant) -> bool:
 		"rumo":
 			return absf(angle_difference(float(a), float(b))) < 0.05
 	return var_to_str(a) == var_to_str(b)
+
+
+# ---------------------------------------------------------------- o próximo planeta pela tela do fim
+
+## A derrota e o ✕ (o botão A do controle) na tela do fim, apertado e solto como um dedo: tem de chegar ao planeta
+## seguinte, pelo menu e pela descida.
+func _proximo() -> void:
+	so.drone.presa_ativa = true
+	so.drone.vida = 1.0
+	so.drone.levar_mordida(10.0)
+	await _segundos(1.5)
+	print("SONDA PROXIMO: a partida acabou? %s; o ✕ na tela do fim" % (j.partida.fase == Partida.Fase.FIM))
+	_proximo_fase = 1
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = JOY_BUTTON_A
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	get_tree().create_timer(0.15, true, false, true).timeout.connect(FotoSonda._soltar_a)
+
+
+static func _soltar_a() -> void:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = JOY_BUTTON_A
+	ev.pressed = false
+	Input.parse_input_event(ev)
+	print("SONDA PROXIMO: ✕ solto")
+
+
+# ---------------------------------------------------------------- a horda depois do estudo (relatório §167)
+
+## Um estudo de nível 1; depois, a sonda para de atirar e anda 40 m para fora do lugar (menos que `DESISTE`): os
+## que sobraram têm de vir atrás dela, não ficar girando em volta do lugar, e desistir em `DESISTE_T` s.
+var _na_agua := 0
+var _mais_fundo := 0.0
+var _olha_agua := false
+
+
+func _horda_depois() -> void:
+	_olha_agua = TerrenoTeste.mundo().agua_nivel > -INF
+	var l := _lugar_nivel(1)
+	if l.is_empty() or not await _estudo(l, false):
+		return
+	var lp: Vector3 = l["pos"]
+	var de_onde := Vector3(lp.x, 0, lp.z).normalized()
+	var p := lp - de_onde * 40.0
+	_por_sonda(p, lp)
+	var t0 := Time.get_ticks_msec()
+	for k in 5:
+		await _segundos(2.0)
+		var o := so.onde()
+		print("SONDA HORDA: %d s: luta %s, vivos %d; a até 12 m da sonda %d, a até 12 m do lugar %d" % [(Time.get_ticks_msec() - t0) / 1000,
+			so.luta, int(_sim.vivos()), int(_sim.contar(o, 12.0)), int(_sim.contar(lp, 12.0))])
+	print("SONDA HORDA: insetos que pisaram na água no estudo: %d (o mais fundo %.2f m)" % [_na_agua, _mais_fundo])
+	await _tela_olhando("horda_atras_da_sonda", lp)
+	while so.luta and Time.get_ticks_msec() - t0 < 70000:
+		await get_tree().process_frame
+	print("SONDA HORDA: acabou %d s depois de a sonda sair do lugar (luta %s)" % [(Time.get_ticks_msec() - t0) / 1000, so.luta])
+	print("SONDA HORDA OK")
+	j.fechar(0)

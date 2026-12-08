@@ -10,7 +10,7 @@ O documento de design do jogo **como ele é hoje**. Curto de propósito: diz o q
 Marcas: **(feito)** já está no jogo, em cinza; **(P3)** a **(P6)** é a etapa em que entra; **(aberto)** espera a
 decisão dele.
 
-Atualizado em 2026-12-08 (relatório §166).
+Atualizado em 2026-12-08 (relatório §167).
 
 ## 1. A ideia
 
@@ -67,8 +67,8 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
 1. **Explorar.** A bússola mostra os lugares que os sensores pegam, com o nível e a distância **(feito)**.
 2. **Estudar.** Perto do lugar, o drone sai e circula em volta dele, escaneando **(feito)**.
 3. **Segurar.** A horda chega em ondas enquanto o estudo corre. A sonda fica perto e protege o drone **(feito)**.
-4. **Terminar.** O drone volta ao corpo e a experiência entra. A horda que sobrou desiste se a sonda se afastar
-   **(feito)**.
+4. **Terminar.** O drone volta ao corpo e a experiência entra. A horda que sobrou vem atrás da sonda e desiste se
+   ela se afastar do lugar **(feito)**.
 5. **Cuidar da sonda.** Fora da luta, o jogador pede à base o conserto, a reposição da munição e as peças novas
    **(feito)**.
 6. **Fechar o planeta.** Depois de 8 estudos, a Terra pede o último. Vencido, o planeta está estudado e vem outro
@@ -131,8 +131,10 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
   lugar e vêm de dois ou três lados **(feito)**.
 - **O tamanho:** a primeira onda tem 16, 30, 48, 72 ou 100 insetos, conforme o nível. Cada onda seguinte tem 15% a
   mais.
-- **O fim:** acabado o estudo, a horda segue no lugar. Ela desiste quando a sonda se afasta 80 m, ou depois de
-  150 s.
+- **O fim:** acabado o estudo, a horda que sobrou vem atrás da sonda. Ela desiste quando a sonda se afasta 80 m do
+  lugar, ou depois de 45 s **(feito)**.
+- **A água:** os insetos atravessam a água rasa, até 1 m de fundo (a cabeça dos comuns fica a uns 1 m do chão). Só a
+  água mais funda fecha o caminho deles **(feito)**.
 - **As espécies e a mistura:** o nível 1 só tem corredores e alguns saltadores. As outras entram com o nível:
 
 | Espécie | O que faz | A partir do nível |

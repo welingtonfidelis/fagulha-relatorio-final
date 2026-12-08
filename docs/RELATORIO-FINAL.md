@@ -190,6 +190,7 @@ pede resposta está na §24.
 164. Ficar no planeta estudado
 165. P5: a calma
 166. O save da sonda
+167. O retorno da jogada de 2026-12-08: a água, a horda que girava e o ✕ que fechou o jogo
 
 ---
 
@@ -10432,3 +10433,61 @@ Isso não substitui ele jogar.
   arquivo da Terra de lá foram copiados antes para `~/Builds/relatorio-final/save-20261208-<hora>`. O save de lá é do
   jogo antigo e não abre: o Continuar fica apagado até a primeira partida nova gravar.
 - **O modo de teste** (`tudo_liberado`) segue ligado no PC: a experiência não cai abaixo de 4.000.
+
+## 167. O retorno da jogada de 2026-12-08: a água, a horda que girava e o ✕ que fechou o jogo
+
+Ele jogou a build da §166.6 no PC e mandou oito pontos. Três eram para agora (abaixo); os outros foram para o plano
+(docs/PLANO-SONDA.md): a base viva, a sonda que se suja e a tela de carga com vídeo, na P6; o impacto dos tiros, em
+aberto, com a pergunta se entra antes da P6; e uma sessão à parte para os sons, aberta para trabalhar com ele.
+
+### 167.1. Os insetos atravessam a água rasa
+
+- **O que ele disse:** num planeta quase todo coberto de água, os insetos não entrarem nela parece errado. Rio ou
+  lago fundo, tudo bem; água abaixo da cabeça, não.
+- **Antes:** a água mais funda que 0,25 m fechava o chão do enxame (`Paisagem._fechar_lagos`, desde a §62).
+- **Agora:** só a mais funda que 1 m (`FUNDO_FECHA`). Os insetos comuns têm o lombo na altura do peito de um robô de
+  1,70 m, e a cabeça a uns 1 m do chão.
+- **As medidas, em três alagados:** a água de 0,25 a 1 m é uns 13% do território; a mais funda que 1 m, uns 5%. As
+  células fechadas caíram para umas 10 a 11 mil (eram umas 37 mil no alagado da §62).
+- **No bot** (`--foto-sonda --horda-depois`, alagados 23 e 77), os insetos pisaram na água no estudo (171 e 83 vezes
+  contadas), o mais fundo a 1,16 e 0,90 m. As trilhas secas da §62 continuam.
+- **O que não mudou:** a velocidade na água é a mesma do seco. Andar mais devagar no raso pede o C++; fica como
+  ideia, se ele quiser.
+
+### 167.2. A horda que sobra vem atrás da sonda
+
+- **O que ele viu:** depois do primeiro estudo, ele saiu de perto, e os insetos que sobraram ficaram girando em
+  volta da pedra estudada por alguns minutos antes de ir embora.
+- **Por quê:** o caminho do enxame continuava apontando para o meio do lugar, que fica dentro do modelo (a pedra).
+  Sem chegar, eles rodavam em volta. E a horda só desistia com a sonda a 80 m do lugar ou depois de 150 s.
+- **Agora:**
+  - acabado o estudo, o caminho passa a apontar para a sonda, a cada 3 s, como o bando da noite;
+  - ela desiste com a sonda a 80 m do lugar (como antes), com o corpo caído ou depois de 45 s (eram 150);
+  - o aviso na tela agora diz "A HORDA VEM ATRÁS · mais N m longe do lugar e ela desiste".
+- **No bot** (deserto 11 e dois alagados), com a sonda parada a 40 m do lugar e sem atirar: em uns 7 a 9 s, todos os
+  que sobraram estavam a menos de 12 m dela, e nenhum no lugar. A horda desistiu aos 45 s.
+- **Para ele julgar jogando:** os 45 s, e se a horda que vem atrás pesa demais depois de um estudo difícil.
+
+### 167.3. O ✕ na tela da derrota fechou o jogo
+
+- **O que ele disse:** perdeu, apertou ✕ para ir ao próximo planeta, e o jogo fechou.
+- **O log do PC não foi lido:** o PC desligou antes. Fica anotado para confirmar a causa (PLANO-SONDA §8).
+- **No Mac, um bot novo** (`--foto-sonda --proximo`) perde a partida, aperta e solta o ✕ do controle como um dedo, e
+  chegou ao planeta seguinte sem fechar. No caminho apareceram dois problemas, os dois consertados:
+  - **a tela do fim trocava de cena no meio do toque.** A cena do jogo sai da árvore na hora, e a linha seguinte
+    (`set_input_as_handled`) dava erro de script. O toque não ficava marcado como usado, e um toque repetido (o
+    controle pela Steam pode mandar dois) chamaria a troca de novo. Agora o toque é marcado antes, e a volta à
+    órbita acontece uma vez só (`Jogo._saindo`);
+  - **o menu da órbita deixava os botões vivos durante o salto para o próximo planeta.** Um segundo ✕, ou o mouse
+    parado em cima de "Sair" (o mesmo mouse parado da anotação do "Arquivo da Terra" sempre destacado), podia
+    acionar um botão. "Sair" fecha o jogo sem perguntar. Agora, no começo do salto, os botões ficam desligados.
+- Depois do conserto, o bot chegou a um planeta de outro bioma (deserto → alagado), sem erro.
+
+### 167.4. A resposta sobre o impacto dos tiros
+
+Ele perguntou se dá para melhorar o efeito onde a bala bate, ou se é limite da Godot ou falta de trabalho 3D dele.
+Dá, e não é nenhum dos dois: é um trabalho de efeitos (poeira e terra espirrando, lascas, faísca na pedra, marca no
+chão, o esguicho e o tranco no inseto, pedaços na morte). A lista e a pergunta de quando estão no plano, §7.
+
+**O que a build do PC vai pedir:** a `.so` do Linux não muda, porque o C++ ficou igual. O PC estava desligado no fim
+desta seção.

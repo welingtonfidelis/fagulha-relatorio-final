@@ -15,8 +15,8 @@ extends Node
 ##     o estudo se perde;
 ##   - `ONDA_PRIMEIRA` s depois de o drone sair, e depois a cada 15 a 22 s, uma onda nasce a `SAIDA` m do lugar, de
 ##     dois ou três lados, e vai até ele (um campo do enxame só para o lugar). Os insetos mordem a sonda e o drone;
-##   - acabado o estudo, o drone volta ao corpo, a experiência entra e o lugar apaga. A horda que sobrou segue no
-##     lugar e desiste quando a sonda se afasta `DESISTE` m (ou depois de `DESISTE_T` s);
+##   - acabado o estudo, o drone volta ao corpo, a experiência entra e o lugar apaga. A horda que sobrou vai atrás da
+##     sonda e desiste quando ela se afasta `DESISTE` m do lugar (ou depois de `DESISTE_T` s);
 ##   - o corpo sem vida vira sucata onde caiu; o drone voa sozinho até a base e, `CORPO_TEMPO` s depois, sai um corpo
 ##     novo, com as melhorias compradas. O drone sem vida acaba a partida; ela recomeça em outro planeta;
 ##   - a experiência compra as melhorias (`MELHORIAS`), pelo botão da vista do drone, fora da luta e com o drone no
@@ -53,7 +53,8 @@ static var ultimo_bioma := ""
 const PERTO := 12.0  # m além da beira do lugar: △ solta o drone
 const SEGURAR := 25.0  # m do meio do lugar: mais longe, o estudo para
 const DESISTE := 80.0  # m: a horda desiste quando a sonda se afasta tanto do lugar
-const DESISTE_T := 150.0  # s depois do estudo: a horda vai embora de qualquer jeito
+const DESISTE_T := 45.0  # s depois do estudo: a horda vai embora de qualquer jeito (eram 150, relatório §167)
+const HORDA_SEGUE := 3.0  # s entre uma atualização do campo da horda que sobrou (atrás da sonda) e a próxima
 const LONGE_MAX := 455.0  # m da base: os lugares mais longe ficam de fora na P1
 const ORBITA_GIRO := 0.3  # rad/s do drone em volta do lugar
 const ORBITA_ALTO := 2.0  # m acima do chão: ao alcance dos insetos do chão (mais alto, só quem voa morde)
@@ -160,6 +161,7 @@ var _campo := -1
 var _ondas_t := 0.0
 var _lados: Array[Vector3] = []
 var _luta_t := 0.0
+var _segue_t := 0.0  # s até a horda que sobrou mirar de novo onde a sonda está
 var _ang := 0.0
 var _t := 0.0
 var _corpo_t := 0.0  # s até o corpo novo (o drone já na base)
@@ -918,28 +920,37 @@ func _ondas(delta: float) -> void:
 	print("SONDA: onda %d, %d insetos" % [ondas, soltos])
 
 
-## Acabou o estudo (pronto, chamado de volta ou o corpo caiu): não vêm mais ondas; a que veio fica no lugar.
+## Acabou o estudo (pronto, chamado de volta ou o corpo caiu): não vêm mais ondas; a que veio vai atrás da sonda.
 func _fim_das_ondas() -> void:
 	_ondas_t = INF
 	_luta_t = 0.0
+	_segue_t = 0.0
 	if not luta:
 		_campo_fora()
 
 
-## A horda depois do estudo: desiste quando a sonda se afasta, quando acaba ou com o tempo.
+## A horda depois do estudo vai atrás da sonda (relatório §167: com o campo no lugar, os que sobravam giravam em
+## volta da pedra estudada por minutos). Desiste quando a sonda se afasta `DESISTE` m do lugar, quando acaba, com o
+## corpo caído ou depois de `DESISTE_T` s.
 func _horda(delta: float) -> void:
 	if not luta or estado == Drone.SAINDO or estado == Drone.ESTUDANDO:
 		return
 	_luta_t += delta
 	var restam := int(_sim.vivos()) + int(_sim.na_fila()) if _sim else 0
+	var sem_corpo := corpo == null or corpo.destruido
 	var fugiu := _dist(lugar["pos"]) > DESISTE
-	if restam == 0 or fugiu or _luta_t > DESISTE_T:
+	if not sem_corpo and _sim and _campo >= 0:
+		_segue_t -= delta
+		if _segue_t <= 0.0:
+			_segue_t = HORDA_SEGUE
+			_sim.definir_campo(_campo, PackedVector3Array([onde()]))
+	if restam == 0 or fugiu or sem_corpo or _luta_t > DESISTE_T:
 		luta = false
 		if restam > 0 and _sim:
 			_sim.recuar((lugar["pos"] as Vector3) + _lados[0] * (SAIDA + 40.0))
 		_campo_fora()
 		jogo.hud_jogo.noticia("a horda desistiu" if restam > 0 else "o lugar ficou quieto", "%d insetos mortos até aqui" % mortos())
-		print("SONDA: a horda acabou (%s)" % ("fugiu" if fugiu else ("todos mortos" if restam == 0 else "tempo")))
+		print("SONDA: a horda acabou (%s, %d s depois do estudo)" % ["fugiu" if fugiu else ("todos mortos" if restam == 0 else ("o corpo caiu" if sem_corpo else "tempo")), roundi(_luta_t)])
 
 
 func _campo_fora() -> void:
@@ -1605,7 +1616,7 @@ func entrada(event: InputEvent) -> bool:
 			var l := lugar_perto()
 			if not l.is_empty():
 				if luta:
-					jogo.hud_jogo.noticia("a horda ainda está aqui", "afaste-se %d m do lugar e ela desiste" % int(DESISTE))
+					jogo.hud_jogo.noticia("a horda vem atrás", "afaste-se %d m do lugar e ela desiste" % int(DESISTE))
 				else:
 					_comecar_estudo(l)
 				return true
@@ -1683,7 +1694,7 @@ func desenhar_tela(hud: Control) -> void:
 		if not lugar_perto().is_empty() and estado == Drone.GUARDADO:
 			var t := "{agir} solta o drone · %d s de estudo" % int(tempo_estudo(nv))
 			if luta:
-				t = "a horda ainda está aqui: afaste-se %d m" % int(DESISTE)
+				t = "a horda vem atrás: afaste-se %d m do lugar" % int(DESISTE)
 			hud.call("_botoes", w * 0.5, hud.size.y * 0.7, t, 20, azul if not luta else laranja)
 	# perto de um lugar fechado agora: quando ele abre
 	var y_dica := hud.size.y * 0.7
@@ -1703,7 +1714,7 @@ func desenhar_tela(hud: Control) -> void:
 		hud.call("_botoes", w * 0.5, y_dica, "carcaça de uma espécie desconhecida · {agir} lê", 20, HudJogo.VERDE)
 	if luta and (estado == Drone.GUARDADO or estado == Drone.VOLTANDO) and not lugar.is_empty():
 		var falta := maxf(0.0, DESISTE - _dist(lugar["pos"]))
-		hud.call("escrever", Vector2(w * 0.5, y0), "A HORDA SEGUE NO LUGAR · %d m para ela desistir" % roundi(falta), 17, laranja, true)
+		hud.call("escrever", Vector2(w * 0.5, y0), "A HORDA VEM ATRÁS · mais %d m longe do lugar e ela desiste" % roundi(falta), 17, laranja, true)
 	_linha_conserto(hud, w, branco, azul, laranja)
 	if jogo.pilotando():
 		armas.desenhar_cruz(hud)

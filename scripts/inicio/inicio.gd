@@ -409,6 +409,10 @@ func _comecar_novo() -> void:
 	_saltando = true
 	Salvo.apagar()
 	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	# os botões morrem já: um ✕ a mais (ou o mouse parado em cima de "Sair") no meio do salto não escolhe nada
+	var todos: Array = _botoes + (_confirma.get_meta("botoes") as Array)
+	for b: Button in todos:
+		b.disabled = true
 	var novo := Mundo.sortear(mundo.bioma)
 	var tw := create_tween()
 	tw.tween_property(_menu, "modulate:a", 0.0, 0.35)

@@ -50,6 +50,7 @@ var _montagem: Array[String] = []
 var _montagem_t := 0
 var _montagem_soma := 0
 var _salvo := {}  # o save lido pelo Continuar (vazio numa partida nova)
+var _saindo := false  # a volta à órbita já começou
 
 
 func _marcar(parte: String) -> void:
@@ -433,6 +434,10 @@ func _notification(what: int) -> void:
 
 ## Pela pausa: de volta ao menu na órbita.
 func voltar_a_orbita() -> void:
+	# uma vez só: o mesmo toque chegando duas vezes (o controle pela Steam) não troca de cena de novo
+	if _saindo or not is_inside_tree():
+		return
+	_saindo = true
 	for tipo in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
 		for p in get_tree().root.find_children("*", tipo, true, false):
 			p.call("stop")
@@ -473,19 +478,20 @@ func foto(nome: String) -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if partida == null:
+	if partida == null or _saindo:
 		return
 	if event.is_action_pressed("menu") and not _sem_janela:
 		pausa.abrir()
 		get_viewport().set_input_as_handled()
 		return
 	if partida.fase == Partida.Fase.FIM:
+		# (marca antes: o próximo planeta tira a cena da árvore, e depois disso não há mais viewport)
 		if event.is_action_pressed("pular") or event.is_action_pressed("ui_accept"):
+			get_viewport().set_input_as_handled()
 			proximo_planeta()
-			get_viewport().set_input_as_handled()
 		elif partida.venceu and event.is_action_pressed("agir"):
-			ficar_no_planeta()
 			get_viewport().set_input_as_handled()
+			ficar_no_planeta()
 		return
 	if event.is_action_pressed("medidor"):
 		HudTeste.canto = not HudTeste.canto

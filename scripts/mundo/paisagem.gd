@@ -105,9 +105,13 @@ static func material_lago(m: Mundo) -> Material:
 
 
 const LONGE_LAGO := Num.TERRITORIO + 4.0  # fora disso o chão do enxame já está fechado
+## A água mais funda que isto fecha o chão do enxame (relatório §167, pedido dele): os insetos comuns têm a cabeça a
+## uns 1 m do chão e atravessam o raso, como a sonda. Antes eram 0,25 m, e o alagado virava um labirinto de ilhas.
+const FUNDO_FECHA := 1.0
 
 
-## Fecha para o enxame as células de 2 m debaixo d'água (a grade do enxame é a de `Jogo._montar_enxame`).
+## Fecha para o enxame as células de 2 m na água funda, mais que `FUNDO_FECHA` (a grade do enxame é a de
+## `Jogo._montar_enxame`).
 func _fechar_lagos(sim: Object, base: Object, nivel: float) -> void:
 	var passo := 2.0
 	var n := int(Base.LADO / passo)
@@ -118,7 +122,7 @@ func _fechar_lagos(sim: Object, base: Object, nivel: float) -> void:
 			var z := Base.ORIGEM + (j + 0.5) * passo
 			if x * x + z * z > LONGE_LAGO * LONGE_LAGO:
 				continue  # fora do território o chão já está fechado
-			if TerrenoTeste.altura_rapida(x, z) < nivel - 0.25:
+			if TerrenoTeste.altura_rapida(x, z) < nivel - FUNDO_FECHA:
 				if sim:
 					sim.call("bloquear", x - 0.9, z - 0.9, x + 0.9, z + 0.9, true)
 				if base:

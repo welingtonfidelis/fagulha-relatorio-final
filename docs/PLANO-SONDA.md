@@ -358,14 +358,46 @@ existe; a cara fica para a P6.
 - O drone escaneador: folha 2D com três caminhos, depois o 3D. Os drones de manutenção.
 - A tela da sonda vista de lado, no lugar da lista do conserto e das melhorias.
 - As vistas e a arte do lugar, com as referências dele.
+- **A base viva** (ele, 2026-12-08): robôs extratores entrando e saindo com os recursos; outras máquinas e drones
+  construindo e consertando; o chão em volta pisoteado e amassado; o lugar da base com mais cara de coisa feita.
+- **A sonda se suja** (ele, 2026-12-08): ela começa limpa e vai pegando barro e restos de inseto com o tempo e com as
+  lutas; passar numa poça de água limpa um pouco. Caminho provável: uma camada de sujeira no material do corpo, de 0
+  a 1, que sobe andando na lama e matando de perto e desce na água.
+- **Uma tela de carga sem cara de tela de carga** (ele, 2026-12-08): no lugar da cortina de poeira com a barra, um
+  vídeo gravado da sonda pousando e da base se montando, e uma passagem leve do vídeo para o jogo.
+  - **Dá para fazer.** A Godot toca vídeo (Ogg Theora). O último quadro do vídeo pode ser igual ao primeiro do jogo
+    (a mesma câmera, a base já montada), e a passagem vira um esmaecer.
+  - **O porém:** hoje a montagem do jogo roda em etapas no processo principal, e o chão sozinho leva de 4 a 6 s
+    parado. Um vídeo engasga nesses trechos. Para ficar liso, as partes pesadas têm de ir para outras threads (a
+    descida já faz isso com as plantas e com a carga da cena), ou o vídeo tem de ser curto e cobrir só o que já roda
+    solto.
 
 ## 7. Em aberto (decisões dele)
+
+- **O impacto dos tiros** (ele, 2026-12-08): hoje a bala quase não deixa marca onde bate. Dá para melhorar, e não é
+  limite da Godot nem falta de trabalho 3D dele: é um trabalho de efeitos.
+  - **No chão e na pedra:** poeira e terra espirrando, lascas voando, faísca na pedra, uma marca escura no chão
+    (decal), um clarão curto e o som do impacto. As armas grandes (canhão, morteiro, foguete) com cratera marcada e a
+    câmera tremendo pela distância.
+  - **No inseto:** um esguicho do líquido dele, o corpo trancando com a pancada, pedaços soltos na morte e o brilho
+    rápido de acerto.
+  - **Cavar o chão de verdade** (mudar o relevo do Terrain3D) dá, mas é caro e não combina com o enxame, que anda
+    pela grade dele. A marca no chão (decal) dá a mesma impressão sem esse custo.
+  - **A pergunta para ele:** isso mexe no jogar (saber que acertou e onde), não é só lustre. Entra num passo curto
+    agora, antes da P6, ou fica na P6?
 
 - O desenho do drone escaneador (P6, pela folha).
 - Os prédios de personalização da base, para depois.
 - Quantos planetas e quais.
 
 ## 8. Os defeitos anotados (para quando houver espaço)
+
+- **O jogo fechou no ✕ da tela da derrota** (ele, 2026-12-08, no PC): perdeu, apertou ✕ para o próximo planeta e o
+  jogo fechou. No Mac, um bot (`--foto-sonda --proximo`) apertou e soltou o ✕ e chegou ao planeta seguinte, sem fechar.
+  Achados e consertados no caminho (relatório §167): a tela do fim trocava de cena no meio do toque (erro de script
+  depois da troca) e podia trocar duas vezes; e o menu da órbita deixava os botões vivos durante o salto, então um
+  segundo ✕, ou o mouse parado em cima de "Sair", podia acionar o botão errado. **Falta confirmar a causa no log do
+  PC** (`~/.local/share/godot/app_userdata/Fagulha- Relatório Final/logs/`), que estava desligado.
 
 - **A câmera treme atrás do drone voltando à base** (ele, 2026-12-07): com o corpo caído, a câmera vai atrás do drone
   e fica indo para a frente e para trás.
