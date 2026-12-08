@@ -311,3 +311,14 @@ Os pontos para ele julgar:
 - O desenho do drone escaneador (P6, pela folha).
 - Os prédios de personalização da base, para depois.
 - Quantos planetas e quais.
+
+## 8. Os defeitos anotados (para quando houver espaço)
+
+- **A câmera treme atrás do drone voltando à base** (ele, 2026-12-07): com o corpo caído, a câmera vai atrás do drone
+  e fica indo para a frente e para trás.
+  - **O suspeito:** a `CameraSonda` alisa o foco entre os passos da física (`foco_suave`, pela fração da
+    interpolação), mas o drone só anda nos passos da física (`ModoSonda._physics_process`, a 15 m/s: 0,25 m por
+    passo) e é desenhado onde o último passo o deixou. Com a tela mais rápida que 60 Hz, o drone pula na frente de uma
+    câmera lisa.
+  - **O conserto provável:** desenhar o drone também entre os passos (interpolar a posição dele no `_process`, como o
+    foco da câmera), ou ligar a interpolação da física do Godot para ele.
