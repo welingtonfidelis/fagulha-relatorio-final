@@ -331,7 +331,7 @@ func _bussola(partida: Partida) -> void:
 				continue
 			var pq := Vector2(cx + off_d * escala, ym)
 			_icone_maquina(pq, Color(FERRUGEM, 0.55))
-			_texto(pq + Vector2(10.0, -2.0), "%d m" % roundi(dd), 11, Color(FERRUGEM, 0.6))
+			_texto(pq + Vector2(0.0, 19.0), "%d m" % roundi(dd), 11, Color(FERRUGEM, 0.6), true)  # (embaixo: não cobre a dos lugares)
 	# os coletores apanhando
 	var base: Base = j.base
 	if base:

@@ -28,6 +28,12 @@ extends Node
 ## carcaça lida pelo drone (a dica, a leitura e a espécie catalogada); um estudo que apresenta uma espécie lida e as
 ## desconhecidas e completa os estudos até a Terra pedir o último; o último estudo, com o feixe subindo, a tela da
 ## vitória e a da derrota.
+##
+## Com `--calma` (P5, relatório §165), os sinais no caminho: onde caíram os destroços; um deles de dia e de noite (a
+## luz de perto e de longe); a caixa-preta lida (a dica, o drone lendo, o diário, a munição reposta e o lugar que
+## aparece na bússola); os rastros de um ninho, vistos da sonda; os sons de longe, de dia e de noite, com o rumo
+## deles e o do alvo; e o vigia na crista: o que foge de dia, o que grita de noite e chama um bando, e o que morre
+## antes de gritar (a carcaça dele para ler). No fim, o fps com os sinais à mostra e escondidos.
 
 var j: Jogo
 var so: ModoSonda
@@ -61,6 +67,9 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--arquivo" in OS.get_cmdline_user_args():
 		await _arquivo()
+		return
+	if "--calma" in OS.get_cmdline_user_args():
+		await _calma()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -985,3 +994,376 @@ func _estudo_arquivo(l: Dictionary, foto_cartao: String, foto_feixe := "") -> vo
 		so.estado, so.estudados, so.xp, so.ondas, so.insetos])
 	print("SONDA ARQUIVO: o módulo fora do enxame? %s; caído? %s; a sonda tomou %d de vida das mordidas e das bombas" % [
 		j.base.modulo.estr_id < 0, j.base.modulo.caido, roundi(so.corpo.vida_max - so.corpo.vida)])
+
+
+# ---------------------------------------------------------------- a calma (P5, relatório §165)
+
+func _calma() -> void:
+	so.drone.vida_max = 99999.0  # (o bot quer ver os sinais, não perder o drone)
+	so.drone.vida = so.drone.vida_max
+	so.destrocos.fixa = 0.3  # (a luz acesa nas fotos)
+	so.sons_longe._espera = INF  # (os sons e os vigias só quando o bot pede)
+	so.vigia._espera = INF
+	await _calma_destrocos()
+	await _calma_rastros()
+	await _calma_sons()
+	await _calma_vigia()
+	await _calma_fps()
+	print("SONDA CALMA OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+## De noite, sem o bando de sempre (o bot chama o dele).
+func _noite_quieta() -> void:
+	await _hora(0.8)
+	so.bando._espera = 9999.0
+
+
+## Um ponto do mapa a `r` m da base, no rumo `k` de 12, longe dos lugares, dos ninhos e dos destroços.
+func _ponto_calmo(k: int, r := 175.0) -> Vector3:
+	var m := TerrenoTeste.mundo()
+	for i in 12:
+		var a := TAU * (k + i) / 12.0
+		var p := Vector3(cos(a), 0, sin(a)) * r
+		if r > minf(m.raio_serra(p.x, p.z) - 40.0, Num.TERRITORIO - 25.0) or m.agua(p.x, p.z) > -INF:
+			continue
+		var v := _vizinhos(p)
+		var dd := INF
+		for d in so.destrocos.lista:
+			dd = minf(dd, Vector2(d["pos"].x - p.x, d["pos"].z - p.z).length())
+		if v.x > 40.0 and v.y > 60.0 and dd > 30.0:
+			p.y = TerrenoTeste.altura(p.x, p.z)
+			return p
+	return Vector3(r, TerrenoTeste.altura(r, 0.0), 0.0)
+
+
+## A diferença entre dois rumos, em graus (0 a 180).
+static func _entre(a: float, b: float) -> float:
+	return absf(fposmod(a - b + 180.0, 360.0) - 180.0)
+
+
+## Os sons de longe: dois de dia e um de noite, com o rumo do som e o do alvo; o relógio na calma e com um bando.
+func _calma_sons() -> void:
+	var sl := so.sons_longe
+	var p := _ponto_calmo(1)
+	await _hora(0.3)
+	_por_sonda(p, p * 1.3)
+	await _segundos(0.8)
+	print("SONDA CALMA: os sons de longe, a sonda a %d m da base; calma? %s" % [roundi(Vector2(p.x, p.z).length()), so.calma()])
+	for i in 2:
+		_som(sl.tocar(), "dia")
+		await _segundos(3.2)
+		var p2 := _ponto_calmo(5, 240.0)  # (outro alvo, mais longe)
+		_por_sonda(p2, p2 * 1.3)
+		await _segundos(0.5)
+	await _noite_quieta()
+	_som(sl.tocar(), "noite")
+	await _segundos(1.5)
+	var n0 := sl.tocados
+	sl._espera = 0.2
+	await _segundos(0.8)
+	var na_calma := sl.tocados - n0
+	so.bando.ativo = true  # (um bando de mentira: a calma acaba)
+	n0 = sl.tocados
+	sl._espera = 0.2
+	await _segundos(0.8)
+	so.bando.ativo = false
+	print("SONDA CALMA: o relógio dos sons: na calma, %d som(s) em 0,8 s; com um bando ativo, %d" % [na_calma, sl.tocados - n0])
+	sl._espera = INF
+
+
+func _som(u: Dictionary, quando: String) -> void:
+	if u.is_empty():
+		print("SONDA CALMA: som de longe (%s): nenhum alvo" % quando)
+		return
+	print("SONDA CALMA: som de longe (%s, %s): do rumo %d°; o alvo, %s a %d m, no rumo %d° (diferença %d°)" % [quando, u["som"],
+		roundi(u["rumo_som"]), u["nome"], roundi(u["dist"]), roundi(u["rumo_alvo"]), roundi(_entre(u["rumo_som"], u["rumo_alvo"]))])
+
+
+## O vigia na crista: de dia, visto e fugindo da sonda; de noite, um tiro perto, o grito e o bando do lado dele; e
+## um morto antes de gritar, com a carcaça para ler.
+func _calma_vigia() -> void:
+	var v := so.vigia
+	var c := so.corpo
+	# de dia: ele aparece, a sonda chega perto e ele foge
+	await _hora(0.3)
+	var p := _ponto_calmo(3)
+	_por_sonda(p, p * 1.4)
+	await _segundos(1.0)
+	print("SONDA CALMA: pode vir vigia? %s (a %d m da base, nível %d)" % [v.pode(), roundi(Vector2(p.x, p.z).length()), so.bando.nivel_aqui()])
+	if not v.aparecer():
+		print("SONDA CALMA: o vigia não achou crista")
+		return
+	var casa := v.pos
+	var dir := Vector3(casa.x - p.x, 0, casa.z - p.z).normalized()
+	await _segundos(1.5)
+	# da sonda, a 66 m (fora do alcance do grito) e de perto, de lado
+	_por_sonda(casa - dir * 66.0, casa)
+	await _segundos(0.6)
+	var d := v.pos - c.andador.global_position
+	j.camera.yaw = atan2(-d.x, -d.z)
+	j.camera.pitch = clampf(atan2(d.y - 3.0, Vector2(d.x, d.z).length()), -0.3, 0.2)
+	await _tela("calma_vigia_tela")
+	var vp := v.pos
+	var olho := vp - dir * 11.0 + dir.cross(Vector3.UP) * 4.0
+	olho.y = TerrenoTeste.altura(olho.x, olho.z) + 1.2
+	for i in 8:
+		if Vigia._a_vista(olho - Vector3(0, 2.5, 0), vp):
+			break
+		olho.y += 1.2
+	await _vista("calma_vigia_crista", olho, vp + Vector3(0, 0.6, 0))
+	print("SONDA CALMA: o vigia ainda olhando? %s, a %d m da sonda" % [v.fase == Vigia.Fase.OLHANDO,
+		roundi(Vector2(v.pos.x - c.andador.global_position.x, v.pos.z - c.andador.global_position.z).length())])
+	_por_sonda(casa - dir * 50.0, casa)
+	await _segundos(0.5)
+	print("SONDA CALMA: de dia, a sonda a 50 m dele: o vigia %s (%s); fugidos %d, chamados %d" % [v.ultimo.get("como", "?"),
+		v.ultimo.get("por", ""), v.fugidos, v.chamados])
+	await _segundos(3.0)
+	var q: Vector3 = _sim.mais_perto(v.ultimo.get("pos", casa), 120.0)
+	print("SONDA CALMA: 3 s depois, ele a %s m da sonda (correndo para longe)" % (str(roundi(q.distance_to(c.andador.global_position))) if q.is_finite() else "—"))
+	# de noite: um tiro perto dele, o grito e o bando do lado dele
+	await _noite_quieta()
+	var veio := false
+	for k in [7, 0, 9, 4, 2]:
+		p = _ponto_calmo(k)
+		_por_sonda(p, p * 1.4)
+		await _segundos(1.0)
+		veio = v.aparecer()
+		if veio:
+			break
+	if not veio:
+		print("SONDA CALMA: o vigia da noite não achou crista")
+		return
+	casa = v.pos
+	var lado := Vector3(casa.x - p.x, 0, casa.z - p.z).normalized().cross(Vector3.UP)
+	c.auto = true
+	c.auto_mira = casa + lado * 9.0 + Vector3(0, 0.5, 0)
+	await _segundos(1.2)
+	c.auto_metralha = true
+	await _segundos(0.7)
+	c.auto_metralha = false
+	print("SONDA CALMA: de noite, %d balas a 9 m do vigia: fase %s" % [c.balas, Vigia.Fase.keys()[v.fase]])
+	var t0 := Time.get_ticks_msec()
+	while v.fase != Vigia.Fase.NADA and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+	c.auto = false
+	var rumo_v := SonsLonge._rumo(casa - c.andador.global_position)
+	print("SONDA CALMA: o vigia %s (%s); chamados %d" % [v.ultimo.get("como", "?"), v.ultimo.get("por", ""), v.chamados])
+	t0 = Time.get_ticks_msec()
+	while not so.bando.ativo and Time.get_ticks_msec() - t0 < 14000:
+		await get_tree().process_frame
+	var depois := (Time.get_ticks_msec() - t0) / 1000.0
+	if so.bando.ativo:
+		var rumo_b := SonsLonge._rumo(so.bando._de - c.andador.global_position)
+		print("SONDA CALMA: o bando veio %.1f s depois do grito: %d insetos do rumo %d°; o vigia estava no rumo %d° (diferença %d°)" % [
+			depois, so.bando.insetos, roundi(rumo_b), roundi(rumo_v), roundi(_entre(rumo_b, rumo_v))])
+		await _segundos(2.0)
+		so.bando.terminar("o bot")
+	else:
+		print("SONDA CALMA: nenhum bando veio depois do grito")
+	await _segundos(2.0)
+	# de dia: morto antes de gritar (a sonda a 64 m da casa dele, dentro do alcance da metralhadora e fora do FOGE)
+	await _hora(0.3)
+	for tentativa in 5:
+		p = _ponto_calmo(10 - tentativa * 3)
+		v.ultimo = {}
+		_por_sonda(p, p * 1.4)
+		await _segundos(1.0)
+		if not v.aparecer(Vector3.INF, 0):
+			print("SONDA CALMA: tentativa %d: nenhuma crista à vista" % (tentativa + 1))
+			continue
+		casa = v.pos
+		dir = Vector3(casa.x - p.x, 0, casa.z - p.z).normalized()
+		_por_sonda(casa - dir * 64.0, casa)
+		await _segundos(0.4)
+		var d0 := Vector2(casa.x - c.andador.global_position.x, casa.z - c.andador.global_position.z).length()
+		if absf(d0 - 64.0) > 3.0:
+			print("SONDA CALMA: tentativa %d: a sonda não coube a 64 m dele (ficou a %d m)" % [tentativa + 1, roundi(d0)])
+			v._sumir(c.andador.global_position)
+			v._acabar("tirado pelo bot", "")
+			await _segundos(1.0)
+			continue
+		c.auto = true
+		var balas0 := c.balas
+		var acertos0 := c.acertos
+		var t1 := Time.get_ticks_msec()
+		while v.fase != Vigia.Fase.NADA and Time.get_ticks_msec() - t1 < 6000:
+			var alvo: Vector3 = _sim.mais_perto(v.pos, 8.0)
+			c.auto_mira = alvo + Vector3(0, 0.9, 0) if alvo.is_finite() else Vector3.INF
+			c.auto_metralha = Time.get_ticks_msec() - t1 > 1200  # (a torre vira primeiro)
+			await get_tree().physics_frame
+		c.auto_metralha = false
+		c.auto = false
+		print("SONDA CALMA: tentativa %d de matar o vigia antes do grito: %s (%s), a %d m; %d balas, %d acertos; calados %d" % [tentativa + 1,
+			v.ultimo.get("como", "?"), v.ultimo.get("por", ""), roundi(float(v.ultimo.get("dist", 0.0))), c.balas - balas0,
+			c.acertos - acertos0, v.calados])
+		if v.calados > 0:
+			break
+		await _segundos(2.0)
+	if v.calados == 0:
+		return
+	var morto: Vector3 = v.ultimo["pos"]
+	var cs: PackedFloat32Array = _sim.carcacas_perto(morto, 10.0)
+	if cs.size() >= 4:
+		var cp := Vector3(cs[0], cs[1], cs[2])
+		var dd := Vector3(cp.x - c.andador.global_position.x, 0, cp.z - c.andador.global_position.z).normalized()
+		_por_sonda(cp - dd * 6.0, cp)
+		await _segundos(0.8)
+		print("SONDA CALMA: a carcaça do vigia (%s): no arquivo? %s; a dica de ler? %s; bandos à noite até aqui %d" % [
+			EnxameNo.NOMES[int(cs[3])], ArquivoTerra.tem_especie(int(cs[3])), not so._carcaca.is_empty(), so.bando.bandos])
+		await _tela("calma_vigia_carcaca")
+
+
+## O fps de uma vista com rastros e um destroço, com os sinais à mostra e escondidos.
+func _calma_fps() -> void:
+	var tr: Dictionary = so.rastros.trilhas[0] if not so.rastros.trilhas.is_empty() else {}
+	if tr.is_empty():
+		return
+	await _hora(0.3)
+	var a: Vector3 = tr["de"]
+	var b: Vector3 = tr["ate"]
+	_por_sonda(a + (b - a).normalized() * 6.0, b)
+	await _segundos(1.0)
+	var com := await _medir(4.0)
+	so.rastros.visible = false
+	so.destrocos.visible = false
+	await _segundos(0.5)
+	var sem := await _medir(4.0)
+	so.rastros.visible = true
+	so.destrocos.visible = true
+	print("SONDA CALMA: fps olhando um rastro: %.1f com os rastros e os destroços, %.1f sem eles (%d marcas, %d destroços)" % [
+		com, sem, so.rastros.marcas, so.destrocos.lista.size()])
+
+
+## O lugar e o ninho mais perto de `p` (m).
+func _vizinhos(p: Vector3) -> Vector2:
+	var dl := INF
+	for l in j.planeta.lugares:
+		dl = minf(dl, Vector2(l["pos"].x - p.x, l["pos"].z - p.z).length())
+	var dn := INF
+	for n in j.ninhos.lista:
+		dn = minf(dn, Vector2(n["pos"].x - p.x, n["pos"].z - p.z).length())
+	return Vector2(dl, dn)
+
+
+## Os destroços: onde caíram, um deles de dia e de noite, e a caixa-preta lida.
+func _calma_destrocos() -> void:
+	var dc := so.destrocos
+	for d in dc.lista:
+		var p: Vector3 = d["pos"]
+		var v := _vizinhos(p)
+		print("SONDA CALMA: destroço %d (sonda %d) em (%d, %d): a %d m da base, %d m do lugar mais perto, %d m do ninho mais perto" % [
+			int(d["k"]), int(d["sonda"]), roundi(p.x), roundi(p.z), roundi(Vector2(p.x, p.z).length()), roundi(v.x), roundi(v.y)])
+	if dc.lista.is_empty():
+		print("SONDA CALMA: nenhum destroço")
+		j.fechar(1)
+		return
+	var d0: Dictionary = dc.lista[0]
+	var p0: Vector3 = d0["pos"]
+	var fora := Vector3(p0.x, 0, p0.z).normalized()
+	var lado := fora.cross(Vector3.UP)
+	# de dia: de perto, e da sonda (a bússola: visto, apagado)
+	await _hora(0.3)
+	_por_sonda(p0 - fora * 22.0, p0)
+	await _segundos(1.0)
+	print("SONDA CALMA: a sonda a 22 m do destroço 0: visto? %s; na bússola? %s" % [d0["visto"], bool(d0["visto"]) and not bool(d0["lido"])])
+	var olho := p0 + lado * 6.5 - fora * 4.0 + Vector3(0, 3.2, 0)
+	await _vista("calma_destroco_dia", olho, p0 + Vector3(0, 0.6, 0))
+	await _tela_olhando("calma_destroco_tela_dia", p0)
+	# de noite: de perto e de longe (a luz que pisca)
+	await _hora(0.8)
+	await _vista("calma_destroco_noite", olho, p0 + Vector3(0, 0.6, 0))
+	var longe := _mirante(p0, 150.0)
+	_por_sonda(longe, p0)
+	await _segundos(1.0)
+	print("SONDA CALMA: de noite, a %d m do destroço 0" % roundi(Vector2(longe.x - p0.x, longe.z - p0.z).length()))
+	await _tela_olhando("calma_destroco_noite_longe", p0)
+	# a caixa-preta, de dia: com a munição gasta
+	await _hora(0.3)
+	so.corpo.balas_estoque = 300
+	var balas0 := so.corpo.balas_estoque
+	_por_sonda(p0 - fora * 7.0, p0)
+	await _segundos(0.8)
+	print("SONDA CALMA: perto do destroço: lugar perto? %s; a dica da caixa-preta? %s" % [not so.lugar_perto().is_empty(), not so._caixa.is_empty()])
+	await _tela("calma_caixa_dica")
+	var ev := InputEventAction.new()
+	ev.action = "agir"
+	ev.pressed = true
+	so.entrada(ev)
+	print("SONDA CALMA: △ no destroço: estado do drone %d (lendo %d), destroço %s, %d s" % [so.estado, ModoSonda.Drone.LENDO,
+		so.leitura.get("destroco", "?"), int(so.leitura.get("t", 0.0))])
+	await _segundos(3.0)
+	var topo: Vector3 = d0["topo"]
+	await _vista("calma_caixa_lendo", topo + lado * 6.0 - fora * 3.0 + Vector3(0, 1.5, 0), topo + Vector3(0, 0.8, 0))
+	var t0 := Time.get_ticks_msec()
+	while so.estado == ModoSonda.Drone.LENDO and Time.get_ticks_msec() - t0 < 15000:
+		await get_tree().process_frame
+	await _segundos(0.6)
+	var rev := {}
+	for l in j.planeta.lugares:
+		if bool(l.get("revelado", false)):
+			rev = l
+	var dr := Vector2(rev["pos"].x - p0.x, rev["pos"].z - p0.z).length() if not rev.is_empty() else -1.0
+	print("SONDA CALMA: caixa-preta lida: balas %d -> %d; o lugar revelado: %s a %d m (além dos %d m da bússola? %s); lidas %d, no arquivo %d caixas, diários %s" % [
+		balas0, so.corpo.balas_estoque, rev.get("nome", "nenhum"), roundi(dr), int(HudJogo.LUGARES_PERTO), dr > HudJogo.LUGARES_PERTO,
+		so.caixas_lidas, int(ArquivoTerra.dados.get("caixas", 0)), ArquivoTerra.diarios()])
+	j.camera.yaw = atan2(-(rev["pos"].x - so.corpo.andador.global_position.x), -(rev["pos"].z - so.corpo.andador.global_position.z)) if not rev.is_empty() else j.camera.yaw
+	await _tela("calma_caixa_cartao")
+	print("SONDA CALMA: de novo no mesmo destroço: a dica? %s" % (not so.destrocos.perto().is_empty()))
+	t0 = Time.get_ticks_msec()
+	while so.estado != ModoSonda.Drone.GUARDADO and Time.get_ticks_msec() - t0 < 10000:
+		await get_tree().process_frame
+
+
+## Os rastros: quantos, e um deles visto da sonda, saindo do ninho para o lugar.
+func _calma_rastros() -> void:
+	var r := so.rastros
+	for t in r.trilhas:
+		var de: Vector3 = t["de"]
+		var ate: Vector3 = t["ate"]
+		print("SONDA CALMA: rastro do ninho %d ao lugar %d (%s): %d m, %d marcas" % [int(t["ninho"]), int(t["lugar"]),
+			so._lugar_id(int(t["lugar"])).get("nome", "?"), roundi(Vector2(ate.x - de.x, ate.z - de.z).length()), int(t["marcas"])])
+	print("SONDA CALMA: %d rastros, %d marcas no mapa" % [r.trilhas.size(), r.marcas])
+	if r.trilhas.is_empty():
+		return
+	# o mais comprido: a sonda no começo dele, olhando para o lugar
+	var tr: Dictionary = r.trilhas[0]
+	for t in r.trilhas:
+		if (t["ate"] as Vector3).distance_to(t["de"]) > (tr["ate"] as Vector3).distance_to(tr["de"]):
+			tr = t
+	var a: Vector3 = tr["de"]
+	var b: Vector3 = tr["ate"]
+	var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	var lado := dir.cross(Vector3.UP)
+	await _hora(0.3)
+	_por_sonda(a + dir * 4.0 + lado * 3.0, a + dir * 40.0)
+	await _segundos(0.8)
+	j.camera.pitch = -0.32
+	await _tela("calma_rastros_tela")
+	var c := a + dir * 12.0
+	c.y = TerrenoTeste.altura(c.x, c.z)
+	await _vista("calma_rastros_de_cima", c - dir * 5.0 + lado * 4.0 + Vector3(0, 4.5, 0), c + dir * 5.0)
+
+
+## Um ponto a `dist` m de `p`, dentro do mapa, longe da base e dos lugares, o mais alto em volta (para ver de cima).
+func _mirante(p: Vector3, dist: float) -> Vector3:
+	var m := TerrenoTeste.mundo()
+	var melhor := Vector3.INF
+	var alto := -INF
+	for k in 24:
+		var a := TAU * k / 24.0
+		var q := p + Vector3(cos(a), 0, sin(a)) * dist
+		var r := Vector2(q.x, q.z).length()
+		if r < 70.0 or r > minf(m.raio_serra(q.x, q.z) - 30.0, Num.TERRITORIO - 20.0):
+			continue
+		var perto := false
+		for l in j.planeta.lugares:
+			if Vector2(l["pos"].x - q.x, l["pos"].z - q.z).length() < 20.0:
+				perto = true
+		if perto:
+			continue
+		var h := TerrenoTeste.altura(q.x, q.z)
+		if h > alto:
+			alto = h
+			melhor = q
+	return melhor if melhor.is_finite() else p + Vector3(dist, 0, 0)
