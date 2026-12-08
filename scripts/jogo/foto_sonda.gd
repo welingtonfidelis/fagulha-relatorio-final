@@ -2377,13 +2377,20 @@ func _menu_oficina() -> void:
 	so.abrir_menu()
 	await _segundos(0.8)
 	var itens := so._itens()
-	for id in ["conserto", "lanca_chamas", "escaner_rapido", "aranha", "tripe", "solda", "pernas"]:
+	var angulos: Array[String] = []
+	for id: String in MenuOficina.ANCORA:
+		var ang := so.oficina._angulo(id)
+		angulos.append("%s %s" % [id, "meio" if is_nan(ang) else "%d°" % roundi(rad_to_deg(ang))])
+	print("SONDA MENU: as peças em volta da sonda: %s" % ", ".join(angulos))
+	# (a ordem passa pelas costas e volta: a câmera gira até o morteiro e a segunda metralhadora)
+	for id in ["conserto", "lanca_chamas", "escaner_rapido", "morteiro", "metralhadora2", "canhao", "aranha", "tripe", "solda", "pernas"]:
 		so.sel = 0
 		for i in itens.size():
 			if String(itens[i]["id"]) == id:
 				so.sel = i + 1
 		so.oficina._provar()
-		await _segundos(0.7)
+		await _segundos(1.4)
+		print("SONDA MENU: %s com a câmera a %d°" % [id, roundi(rad_to_deg(so.oficina._az))])
 		await j.foto("telas/oficina_%s" % id)
 	# as setas: de onde estiver, cada lado uma vez
 	var andou: Array[String] = []

@@ -10825,6 +10825,17 @@ O que mudou:
 - **Os botões:** saíram todos do HUD e do menu, junto com as frases que viraram ícone.
 - **O bot novo:** `--foto-sonda --menu --bioma=deserto`, as fotos `telas/oficina_<id>.png`.
 
-O detalhe está em `docs/VISUAL-HUD.md` §8, junto com o que ficou para depois: as notícias e os cartões em texto, o
-botão da tela do fim e a aranha escura no card. Falta ele jogar. O build no PC fica para quando ele avisar.
+O detalhe está em `docs/VISUAL-HUD.md` §8, junto com o que ficou para depois:
+
+- as notícias e os cartões em texto;
+- o botão da tela do fim;
+- a aranha pequena no card.
+
+**O giro:** ele perguntou se a câmera do menu gira para as peças do outro lado ou das costas. Agora gira:
+
+- ela roda em volta da sonda até ficar de três quartos para a escolhida, quando a peça está a mais de 80° da vista;
+- os pontos atrás do corpo ficam apagados;
+- a câmera do card olha do mesmo lado.
+
+Falta ele jogar. O build no PC fica para quando ele avisar.
 

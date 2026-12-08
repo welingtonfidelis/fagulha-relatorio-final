@@ -320,6 +320,27 @@ direita. O anel ciano acima da sonda é o estudo enchendo em volta do lugar, com
 
 - A câmera vai em meio segundo para a frente e o lado da sonda, a mesma do bot `--oficina`. Com um morro no caminho, ela
   vai para o outro lado; com os dois tapados, chega mais perto. Ao fechar, volta a câmera do jogo.
+- **O giro** (o 3º retorno dele: "quando selecionado um upgrade que fica do outro lado da sonda ou nas costas, a camera
+  gira?"):
+  - a câmera roda em volta da sonda, pelo caminho mais curto, quando a escolhida está a mais de 80° da vista;
+  - ela para de três quartos para a peça, 35° antes de ficar de frente para ela;
+  - a escolha ao lado da vista de agora não mexe na câmera, nem as do meio (o encaixe do drone), o conserto e os
+    projetos;
+  - os pontos atrás do corpo ficam apagados;
+  - a câmera do card olha a peça do lado da câmera grande, então a peça das costas aparece por trás.
+  As peças em volta da sonda (0° na frente, positivo para a direita dela):
+
+  | Peça | Ângulo |
+  |---|---|
+  | Lança-chamas, canhão | 0° |
+  | Corrida | 29° |
+  | Apoio | 49° |
+  | Foguetes, pernas | 90° |
+  | Aranha | 129° |
+  | Morteiro | 180° |
+  | Minas | −134° |
+  | Segunda metralhadora | −68° |
+  | Drone e blindagem | no meio |
 - Cada melhoria é um ponto na peça dela, com os mesmos estados de §7. As três do drone ficam em leque no encaixe.
 - As setas andam para o ponto mais perto do lado apertado: os da sonda, a chave do conserto em cima e os projetos
   embaixo.
@@ -343,14 +364,20 @@ direita. O anel ciano acima da sonda é o estudo enchendo em volta do lugar, com
 
 - `godot --path . -- --foto-sonda --telas` refaz as telas `jogo_NN`.
 - `godot --path . -- --foto-sonda --menu --bioma=deserto` grava `telas/oficina_<id>.png`. É a partida inventada dos
-  rascunhos: o conserto, o lança-chamas, o escâner rápido, a aranha, o tripé, a solda e as pernas. As setas andam e o
-  bot confere a câmera de volta.
+  rascunhos, e as fotos passam por:
+  - o conserto, o lança-chamas e o escâner rápido;
+  - o morteiro e a segunda metralhadora (a câmera gira para as costas e para o outro lado);
+  - o canhão e a aranha;
+  - o tripé, a solda e as pernas.
+
+  O bot escreve o ângulo de cada peça e o da câmera em cada foto. As setas andam, e no fim ele confere que a câmera do
+  jogo voltou.
 
 **O que ficou:**
 
 - As notícias da esquerda e os cartões da direita (as espécies, os projetos, o diário das caixas-pretas) continuam em
   texto. Com o menu aberto, os cartões esperam.
 - A tela do fim ainda mostra o botão do próximo planeta. A forma de apresentar os controles vem depois, como ele disse.
-- A aranha de perto, dobrada na baia, aparece escura no card.
+- A aranha de perto, dobrada na baia, aparece pequena no card, entre as patas.
 - Falta ele jogar. O build no PC fica para quando ele avisar que o PC está ligado.
 

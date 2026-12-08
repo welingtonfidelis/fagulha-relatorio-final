@@ -1,7 +1,8 @@
 class_name MenuOficina
 extends Node3D
 ## O menu do conserto e das melhorias no caminho C (docs/VISUAL-HUD.md §7): a câmera vai para o lado da sonda e cada
-## melhoria vira um ponto na peça onde ela entra (as do drone em leque no encaixe dele). A escolhida ganha o card na
+## melhoria vira um ponto na peça onde ela entra (as do drone em leque no encaixe dele). Escolhida uma peça do outro
+## lado ou nas costas, a câmera gira em volta da sonda até ela; os pontos atrás do corpo ficam apagados. A escolhida ganha o card na
 ## direita: a peça de perto (uma segunda câmera, ao vivo), o que ela faz numa linha, os números com barras e o custo.
 ## A peça escolhida que ainda não está na sonda aparece nela enquanto está escolhida (a prova). Em cima, o conserto (a
 ## chave e a vida do corpo) e a experiência; embaixo, os projetos da Terra. Sem botões na tela: as setas andam pelos
@@ -34,14 +35,25 @@ const FOTO_H := 230.0
 const IDA := 0.5  # s da câmera indo para a oficina
 const FOV := 40.0
 const CHAVE := Vector2(62.0, 50.0)  # o conserto, em cima à esquerda
+## A volta da câmera: a distância no chão e a altura (as da vista do bot `--oficina`), o ângulo de começo (38° da frente
+## para o lado), quanto a peça pode estar longe da vista antes de a câmera girar, o viés em que ela para (de três
+## quartos para a peça) e a pressa do giro.
+const VOLTA := 8.4
+const VOLTA_ALTO := 2.6
+const VOLTA_AZ := 0.667
+const VIRA := 80.0  # graus
+const VIRA_ENVIESA := 35.0  # graus
+const GIRO := 3.5  # 1/s
+const ATRAS := 95.0  # graus da vista: o ponto da peça está atrás do corpo, apagado
 const ESCURO := Color(0.055, 0.047, 0.039)
 
 var modo: ModoSonda
 var _cam: Camera3D
 var _de := Transform3D()
-var _para := Transform3D()
 var _fov_de := 70.0
 var _ida := 1.0
+var _az := VOLTA_AZ  # o ângulo da câmera em volta da sonda (0 de frente, positivo para o +x dela)
+var _az_alvo := VOLTA_AZ
 var _vista: SubViewport
 var _cam_peca: Camera3D
 var _prova := ""  # a melhoria mostrada na sonda enquanto está escolhida (ainda não instalada)
@@ -90,7 +102,10 @@ func abrir() -> void:
 	var gc := modo.jogo.camera.cam
 	_de = gc.global_transform
 	_fov_de = gc.fov
-	_para = _alvo()
+	_az = VOLTA_AZ
+	if _tapado(VOLTA_AZ):
+		_az = -VOLTA_AZ  # (um morro do lado de começo: o outro)
+	_az_alvo = _az
 	_ida = 0.0
 	_cam.global_transform = _de
 	_cam.fov = _fov_de
@@ -110,31 +125,74 @@ func fechar() -> void:
 		modo.jogo.camera.cam.make_current()
 
 
-## Onde a câmera da oficina fica: na frente e ao lado da sonda, olhando para ela (a do bot `--oficina`). Com um morro ou
-## uma pedra no caminho, o outro lado; com os dois tapados, mais perto.
-func _alvo() -> Transform3D:
+## O chão da sonda: [o meio, a frente, o lado +x], sem a inclinação do casco.
+func _eixos() -> Array:
 	var an := modo.corpo.andador
 	var x := an.global_basis.x
 	x.y = 0.0
-	x = x.normalized()
 	var fr := -an.global_basis.z
 	fr.y = 0.0
-	fr = fr.normalized()
-	var meio := an.global_position + Vector3.UP * 1.5
-	var espaco := get_world_3d().direct_space_state
-	for lado in [1.0, -1.0]:
-		var pos: Vector3 = meio + fr * 6.6 + x * 5.2 * lado + Vector3.UP * 2.6
-		var olha: Vector3 = meio - x * 0.6 * lado - Vector3.UP * 0.3
-		var dir := (pos - meio).normalized()
-		var q := PhysicsRayQueryParameters3D.create(meio + dir * 3.0, pos, 1 | 2)
-		var hit := espaco.intersect_ray(q)
-		if not hit.is_empty() and lado > 0.0:
-			continue
-		if not hit.is_empty():
-			pos = meio + dir * maxf(3.2, meio.distance_to(hit["position"]) - 0.4)
-		pos.y = maxf(pos.y, TerrenoTeste.altura(pos.x, pos.z) + 0.8)
-		return Transform3D(Basis.looking_at(olha - pos, Vector3.UP), pos)
-	return modo.jogo.camera.cam.global_transform
+	return [an.global_position + Vector3.UP * 1.5, fr.normalized(), x.normalized()]
+
+
+## A câmera da oficina no ângulo `az` em volta da sonda, olhando para ela um pouco à esquerda do meio da tela (o card
+## fica à direita). Com um morro ou uma pedra no caminho, mais perto; nunca dentro do chão.
+func _na_volta(az: float) -> Transform3D:
+	var e := _eixos()
+	var meio: Vector3 = e[0]
+	var dir: Vector3 = e[1] * cos(az) + e[2] * sin(az)
+	var pos := meio + dir * VOLTA + Vector3.UP * VOLTA_ALTO
+	var hit := _raio(meio, pos)
+	if not hit.is_empty():
+		pos = meio + (pos - meio).normalized() * maxf(3.2, meio.distance_to(hit["position"]) - 0.4)
+	pos.y = maxf(pos.y, TerrenoTeste.altura(pos.x, pos.z) + 0.8)
+	var direita := (-dir).cross(Vector3.UP).normalized()
+	var olha := meio + direita * 0.6 - Vector3.UP * 0.3
+	return Transform3D(Basis.looking_at(olha - pos, Vector3.UP), pos)
+
+
+func _raio(meio: Vector3, pos: Vector3) -> Dictionary:
+	var dir := (pos - meio).normalized()
+	var q := PhysicsRayQueryParameters3D.create(meio + dir * 3.0, pos, 1 | 2)
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+
+func _tapado(az: float) -> bool:
+	var e := _eixos()
+	var dir: Vector3 = e[1] * cos(az) + e[2] * sin(az)
+	return not _raio(e[0], e[0] + dir * VOLTA + Vector3.UP * VOLTA_ALTO).is_empty()
+
+
+## O ângulo da peça da melhoria `id` em volta da sonda (o mesmo da câmera), ou NAN para as do meio.
+func _angulo(id: String) -> float:
+	var e := _eixos()
+	var v: Vector3 = _ancora3d(id) - e[0]
+	var vf := v.dot(e[1])
+	var vx := v.dot(e[2])
+	if Vector2(vf, vx).length() < 0.6:
+		return NAN
+	return atan2(vx, vf)
+
+
+## A peça da escolhida do outro lado ou nas costas (mais de `VIRA` graus da vista): a câmera gira pelo caminho mais curto
+## até ficar de três quartos para ela. As do meio (o encaixe do drone), o conserto e os projetos não mexem na câmera.
+func _virar() -> void:
+	var id := _id(modo.sel)
+	if not ANCORA.has(id):
+		return
+	var ang := _angulo(id)
+	if is_nan(ang):
+		return
+	var dif := wrapf(ang - _az_alvo, -PI, PI)
+	if absf(dif) <= deg_to_rad(VIRA):
+		return
+	_az_alvo = wrapf(ang - signf(dif) * deg_to_rad(VIRA_ENVIESA), -PI, PI)
+
+
+## A peça de `id` está atrás do corpo, vista da câmera de agora.
+func _atras(id: String) -> bool:
+	var ang := _angulo(id)
+	return not is_nan(ang) and absf(wrapf(ang - _az, -PI, PI)) > deg_to_rad(ATRAS)
 
 
 func _process(delta: float) -> void:
@@ -145,11 +203,15 @@ func _process(delta: float) -> void:
 		return
 	var d := delta / maxf(Engine.time_scale, 0.01)
 	_t += d
+	_az = wrapf(lerp_angle(_az, _az_alvo, 1.0 - exp(-GIRO * d)), -PI, PI)
+	var volta := _na_volta(_az)
 	if _ida < 1.0:
 		_ida = minf(1.0, _ida + d / IDA)
 		var k := smoothstep(0.0, 1.0, _ida)
-		_cam.global_transform = _de.interpolate_with(_para, k)
+		_cam.global_transform = _de.interpolate_with(volta, k)
 		_cam.fov = lerpf(_fov_de, FOV, k)
+	else:
+		_cam.global_transform = volta
 	_cam_peca.global_transform = _cam_peca.global_transform.interpolate_with(_foco_peca(), 1.0 - exp(-9.0 * d))
 
 
@@ -193,7 +255,7 @@ func _ancora3d(id: String) -> Vector3:
 	return no.global_position if no else an.global_position + Vector3.UP * 1.5
 
 
-## A câmera do card: de fora da peça, olhando para ela (a do bot `--oficina`); o conserto e os projetos, a sonda toda.
+## A câmera do card: de fora da peça, do lado da câmera grande, olhando para ela; o conserto e os projetos, a sonda toda.
 func _foco_peca() -> Transform3D:
 	var an := modo.corpo.andador
 	var x := an.global_basis.x
@@ -212,7 +274,11 @@ func _foco_peca() -> Transform3D:
 	var centro := an.global_position + Vector3.UP * 1.4
 	var fora := pp - centro
 	fora.y = 0.0
-	fora = (fora.normalized() if fora.length() > 0.2 else fr) * 0.7 + fr * 0.5
+	# para fora da peça, puxado para o lado de onde a câmera grande olha (nas costas, por trás; não pela frente)
+	var lado_cam := _cam.global_position - centro
+	lado_cam.y = 0.0
+	lado_cam = lado_cam.normalized() if lado_cam.length() > 0.1 else fr
+	fora = (fora.normalized() if fora.length() > 0.2 else lado_cam) * 0.7 + lado_cam * 0.5
 	var dist := 2.4
 	var alto := 0.7
 	match id:
@@ -234,7 +300,9 @@ func _foco_peca() -> Transform3D:
 
 
 ## A prova: a peça escolhida aparece na sonda (só as que têm peça no modelo, `Andador.PECAS`, e não estão instaladas).
+## E a câmera gira, se ela está do outro lado (`_virar`).
 func _provar() -> void:
+	_virar()
 	var id := _id(modo.sel)
 	var quer := id if Andador.PECAS.has(id) and not modo.compradas.has(id) else ""
 	if quer == _prova:
@@ -317,16 +385,17 @@ func _na_sonda(h: HudJogo, a: float) -> void:
 		if _cam.is_position_behind(p3):
 			continue
 		var base := _cam.unproject_position(p3)
+		var ap := a * (0.3 if _atras(_id(lista[0])) else 1.0)  # atrás do corpo: apagado
 		for n in lista.size():
 			var i: int = lista[n]
 			var p := base if n == 0 else base + Vector2.from_angle(deg_to_rad(-30.0 + (n - 1) * 60.0)) * LEQUE
 			_pontos[i] = p
 			if n > 0:
-				h.draw_line(base, p, Color(HudJogo.BRANCO, 0.4 * a), 1.0, true)
+				h.draw_line(base, p, Color(HudJogo.BRANCO, 0.4 * ap), 1.0, true)
 			var sel := i == modo.sel
 			if sel:
 				sel_p = p
-			_ponto(h, p, _id(i), _estado(itens[i - 1]), sel, a)
+			_ponto(h, p, _id(i), _estado(itens[i - 1]), sel, ap)
 	if sel_p.is_finite():
 		var cy := 150.0 + 150.0
 		var cx0 := h.size.x - CARD_W - 40.0
