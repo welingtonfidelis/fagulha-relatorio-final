@@ -22,7 +22,7 @@ static var contagem := {}
 ## Quantos de um grupo (o nome sem o "_N" da variação) podem soar juntos: numa horda, dezenas de torres e de
 ## mortes por segundo; acima disso o toque novo não sai (a mistura não fica um chiado só).
 const LIMITE := {"metralha": 7, "capsula": 6, "carne": 6, "inseto_morre": 7, "inseto_grito": 2, "mordida": 6,
-		"laser_rajada": 5, "canhao_tiro": 4, "chama": 4, "missil_sai": 4,
+		"chama": 4, "missil_sai": 4,
 		"ricochete": 3, "cuspidor_gorgolejo": 4, "vespa_mergulho": 3, "matriz_passo": 4}
 static var _soando := {}
 
@@ -50,7 +50,7 @@ static func ui(nome: String, db := -8.0) -> AudioStreamPlayer:
 	return p
 
 
-## Uma das variações numeradas: "passo" com 6 dá passo_1 a passo_6.
+## Uma das variações numeradas: "mordida" com 3 dá mordida_1 a mordida_3.
 static func variacao(prefixo: String, quantas: int) -> String:
 	return "%s_%d" % [prefixo, randi_range(1, quantas)]
 

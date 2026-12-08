@@ -13,9 +13,8 @@ const SECAO := "ajustes"
 const BARRAMENTOS := {"musica": &"Musica", "efeitos": &"Efeitos", "alertas": &"Alertas", "ambiente": &"Ambiente"}
 ## Os sons que são aviso e os que são ambiente, pelo grupo (o nome sem o "_N"); o resto é efeito. A música vai
 ## direto no dela (`SonsJogo`).
-const ALERTAS := ["sirene", "alarme_calor", "motor_apaga", "sinal_perdido", "estudo_perdido", "sem_municao", "obra_pronta",
-		"escaneado", "marcar", "religar", "transmissao", "alerta_tunel", "alerta_muro", "alerta_coletor", "alerta_energia",
-		"alerta_modulo", "alerta_vespa", "alarme_predio"]
+const ALERTAS := ["sinal_perdido", "estudo_perdido", "sem_municao", "obra_pronta", "escaneado", "religar", "transmissao",
+		"drone_ferido", "drone_alarme", "sonda_alarme", "onda_chega"]
 const AMBIENTE := ["vento_loop"]
 const SOMBRA_ALTO_FAIXA := 0.3  # vista do alto: onde a primeira faixa acaba, da distância da sombra (75 m dos 250)
 const SOMBRAS := {

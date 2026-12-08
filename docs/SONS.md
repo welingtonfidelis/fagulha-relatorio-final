@@ -1,6 +1,6 @@
 # Os sons do jogo
 
-O levantamento dos sons como estão hoje, para a conversa sobre o som com ele. Nada no jogo mudou para escrever isto.
+O levantamento dos sons como estão hoje, para a conversa sobre o som com ele. As decisões dele estão no §8.
 
 Feito em 2026-12-08, depois do relatório §166.
 
@@ -142,6 +142,8 @@ Feito em 2026-12-08, depois do relatório §166.
 
 **Quando a música da horda toca:** só no estudo, porque é o `ModoSonda` que põe a partida na fase da horda.
 
+**Desde 2026-12-08, as três estão desligadas** (§11).
+
 ### 2.8. A descida, o menu e o fim
 
 | Momento | Arquivo | Onde | Volume (dB) |
@@ -154,9 +156,10 @@ Feito em 2026-12-08, depois do relatório §166.
 | O menu da sonda: abrir, andar, não poder | `ui_clique`, `ui_clique` mais baixo, `ui_negado` | `modo_sonda.gd` `abrir_menu`, `_mover_sel`, `comprar` | -8, -14, -8 |
 | A partida perdida | `sinal_perdido` | `jogo.gd` `_ao_acabar` | -6 |
 
-## 3. No disco e sem tocar (42 arquivos)
+## 3. Os 42 que ninguém tocava (apagados em 2026-12-08)
 
-**Nenhum código toca estes 40.** Quase todos são do jogo antigo, que saiu na limpeza do relatório §162.
+Ele mandou apagar (§8). Quase todos eram do jogo antigo, que saiu na limpeza do relatório §162. Continuam no git, na
+marca `antes-da-limpeza`; os sintetizados também saem de novo pelas ferramentas `tools/sons_*.py`.
 
 - **Os avisos do trilho da base** (bloco G): `alerta_tunel`, `alerta_muro`, `alerta_coletor`, `alerta_energia`,
   `alerta_modulo` e `alerta_vespa`.
@@ -164,23 +167,18 @@ Feito em 2026-12-08, depois do relatório §166.
   - a `sirene` do aviso e a percussão dele (`musica_aviso`);
   - a vinheta do estágio (`vinheta_estagio`);
   - a Forja (`forja`) e o `marcar`;
-  - o `escavador_ronco_loop`: o escavador está fora das ondas da sonda, e nada mais o toca.
+  - o `escavador_ronco_loop`: o escavador está fora das ondas da sonda.
 - **As armas do robô:** `laser_pistola`, `laser_duplo`, `laser_precisao`, `laser_rajada`, `canhao_tiro`,
   `canhao_carga`, `granada_sai`, `arco`, `morteiro` (o velho; o de agora é o `morteiro_tubo`), `espada_1` e `_2`,
   `roda_abre` e `roda_troca`.
 - **O corpo do robô:** `passo_1` a `_6`, `pouso_leve`, `pulo_duplo`, `esquiva`, `arrancada_loop`, `decolagem`,
   `motor_apaga` e `alarme_calor`.
 - **As outras máquinas:** `metralha_cerco_loop` (7 tiros por segundo) e `metralha_leve_loop` (9 por segundo).
+- **Dois que tinham código morto:** o `alarme_predio` (`Base._ao_cair`: a base não é mais atacada) e o `torre_tiro`
+  (`Predio`, a torre antiaérea: a base só monta o módulo). As duas chamadas saíram.
 
-**Estes 2 têm código, mas ele não roda na partida da sonda:**
-
-- `alarme_predio`, em `base.gd:433`: tocava quando um prédio caía, e a base não é mais atacada.
-- `torre_tiro`, em `predio.gd:1088`: a base só monta o módulo, e não há mais torres.
-
-**Os restos que ficaram:**
-
-- A lista `ALERTAS` em `preferencias.gd:16` ainda cita vários destes.
-- Os créditos CC-BY da `decolagem` estão em `CREDITOS.md`, mas o som não toca mais.
+**Junto saíram:** os nomes velhos da lista `ALERTAS` (`preferencias.gd`) e do `LIMITE` (`som.gd`), e os créditos do
+que não toca mais (`CREDITOS.md`: a `decolagem`, de dklon; a pisada de metal, de Thimras; o `motor_apaga`, de Cough-E).
 
 ## 4. O que já está anotado como aberto
 
@@ -291,3 +289,88 @@ combinando.
 4. Apago os 42 sons que ninguém toca?
 5. A música: fica como está? O menu ganha música? A noite ganha outra?
 6. Quer ouvir os sons de longe e o vigia comigo, numa partida, para acertar o volume?
+
+## 8. As decisões dele (2026-12-08)
+
+1. **A `transmissao` é o "som de telefone".** Muda o som.
+2. **Agora, só o que atrapalha a diversão:** o telefone e os avisos (o drone mordido, a vida baixa do drone e da
+   sonda, a onda chegando). As melhorias vêm depois.
+3. **Os sons novos vêm de fora** (gravações CC0 ou CC-BY), com o OK dele a cada download.
+4. **Apagar os 42 sem uso:** feito (§3).
+5. **Música nova para o menu e para a noite:** ele gostou. É melhoria, então entra depois dos avisos.
+6. **O volume dos sons de longe e do vigia** fica anotado: ele vai jogar mais tempo e volta com o retorno.
+
+## 9. Os candidatos de fora (baixados com o OK dele)
+
+Achados no OpenGameArt e no Kenney em 2026-12-08. **Ninguém ouviu ainda:** o "como soa" vem da página. Os do
+Freesound pedem login para baixar, então ficam com ele, se quiser. O plano é baixar para uma pasta à parte, fora do
+projeto, ouvir com ele e só então trazer os escolhidos para `assets/sons/` (WAV mono, 16 bits, 44,1 kHz), com os
+créditos.
+
+**Já no disco, sem baixar** (o pacote Sci-Fi Sounds do Kenney, CC0, que o Fagulha baixou em 2026-11-15):
+`computerNoise_000` a `_003` (5 s cada, para cortar uma transmissão), `forceField_000` a `_004` e
+`impactMetal_000` a `_004` (para o drone mordido).
+
+| # | Para | Página | Arquivo | Tamanho | Licença, autor | Como soa (pela página) |
+|---|---|---|---|---|---|---|
+| T1 | transmissão | opengameart.org/content/transmission | `transmissionEnd.wav` e `transmissionStart.wav` | 90 KB e 8 KB | CC-BY 3.0, needforbleed | início e fim de uma transmissão; a página não diz mais |
+| T2 | transmissão | opengameart.org/content/miscmenu-sci-fi-sounds | `hio.zip` (dentro: `walkie static.wav`) | 342 KB | CC0, HaelDB | chiado de rádio de 0,4 s |
+| D1 | drone mordido | opengameart.org/content/electricity-sound-effects-0 | `spark.wav` e `continuousspark.wav` | 30 KB e 19 KB | CC0, BMacZero | faísca de verdade, gravada |
+| D2 | drone mordido | opengameart.org/content/electricity-game-sound-pack | `groundhit.wav` e `shieldhit.wav` | 50 KB e 138 KB | CC0, faxcorp | golpe elétrico, estalo de circuito |
+| A1 | drone com vida baixa | opengameart.org/content/short-alarm | `alarm.ogg` | 28 KB | CC0, yd | alarme curto de robô ou computador |
+| A2 | drone com vida baixa | opengameart.org/content/interface-sounds | `kenney_interfaceSounds.zip` (dentro: `error_004`, `error_008`) | 835 KB | CC0, Kenney | "erro" de interface, curto e limpo |
+| B1 | sonda com vida baixa | opengameart.org/content/alarm-1 | `alarm.ogg` | 34 KB | CC0, EZduzziteh | alarme de nave, "mayday" |
+| B2 | sonda com vida baixa | opengameart.org/content/alarm-0 | `Alarm.wav` | 325 KB | CC-BY 3.0, Macro | dois pares de toques graves |
+| B3 | sonda com vida baixa | opengameart.org/content/warning-noise | `warning.wav` | 882 KB | CC-BY 3.0, Jerimee | aviso sombrio de uns 2 s |
+| B4 | sonda com vida baixa | opengameart.org/content/sound-effects-sfx024 | `Sound Effects FX024_BY_jalastram.zip` (dentro: FX231 a FX240) | 4,5 MB | OGA-BY 3.0, jalastram | 10 alertas de máquina, ressonantes |
+| O1 | a onda chegando | opengameart.org/content/spider-chattering | `Spider Chattering.wav` | 809 KB | CC-BY 3.0, spookymodem | muitas aranhas andando e chiando |
+| O2 | a onda chegando | opengameart.org/content/80-cc0-creture-sfx-2 | `80-CC0-creature-sfx-2.zip` (9 de inseto, 6 de alien) | 1,9 MB | CC0, rubberduck | chamados curtos, para sobrepor num coro |
+| O3 | a onda chegando | opengameart.org/content/insect-or-alien-scream | `insectoralien.flac` | 457 KB | CC0, qubodup | um guincho de inseto ou alien |
+
+**Baixados em 2026-12-08, com o OK dele** (os 13, uns 10 MB, com os tamanhos das páginas), para uma pasta fora do
+projeto. Para ouvir, montei uma faixa por aviso com o nome de cada candidato falado antes dele, no mesmo volume de pico.
+O O2 ganhou um coro de rascunho, montado com nove chamados mais graves, para ouvir a ideia. Os escolhidos estão na §10.
+
+Juntos dão uns 10 MB. **Os melhores do Freesound** (login dele): o enxame de insetos de shatterstars (CC0, 10,6 MB,
+57 s, freesound.org/s/732883), o klaxon vermelho de Kinoton (CC0, 4,8 MB, freesound.org/s/350508), os três bipes de
+vida baixa de Qvantor (CC0, 724 KB, freesound.org/s/882941) e o chiado de rádio de JovianSounds (CC0, 315 KB,
+freesound.org/s/524205).
+
+## 10. O que entrou no jogo (2026-12-08)
+
+**As escolhas dele:** o T1 inteiro (o começo e o fim), o D1 e o D2, o A1 (o alarme 1), o A2 (o erro 5), o B1, o O1
+mais grave e o O3. Sobre o drone, ele pediu: os sons dele "não precisam ser altos", porque ele luta longe da sonda,
+e ouvir o mesmo som repetido demais cansa.
+
+Os WAV saem de `tools/sons_de_fora.py`. O passo a passo para baixar e refazer está no começo do arquivo, e as
+gravações brutas ficam fora do git. Os créditos estão em `CREDITOS.md`, em "Sons baixados para a sonda". O
+`tools/sons_etapa2.py` não grava mais a `transmissao`.
+
+| Arquivo | Feito de | Quando toca | Como toca |
+|---|---|---|---|
+| `transmissao.wav` | T1: o começo, 0,1 s de silêncio e o fim (1,2 s) | onde a velha tocava; o código não mudou | com a força da velha (RMS -11 dB) |
+| `drone_dano_1` a `_4` | D1 (`spark`, `continuousspark`) e D2 (`groundhit`, `shieldhit`, cortado em 0,55 s) | o drone mordido | vindo do drone, a -12 dB, cheio até 6 m e sumindo aos 60 m; um dos 4 sorteado, no máximo um a cada 1,2 s |
+| `drone_ferido.wav` | A2 (`error_005`) | o drone abaixo de 50% da vida | a -12 dB, uma vez por descida; volta a valer quando ele sara acima de 60% |
+| `drone_alarme.wav` | A1 | o drone abaixo de 25% | a -14 dB na hora; repete a cada 5 s, mas só se ele levou mordida desde o último |
+| `sonda_alarme.wav` | B1 | a sonda abaixo de 30% | a -12 dB; repete a cada 8 s, mas só se ela levou dano desde o último; um corpo novo começa sem alarme |
+| `onda_chega_1` e `_2` | O1 desacelerado 1,35 vez (mais grave), com o guincho do O3 4 dB abaixo (3 s) | a onda nasce, a 85 m do lugar | vindo de onde ela nasce, a +6 dB, cheio até 35 m e sumindo aos 320 m |
+
+Quem decide é um nó novo, `AvisosSom` (`scripts/jogo/avisos_som.gd`). No `modo_sonda.gd` entraram só três coisas:
+a criação do nó, o sinal `onda_nasceu(de)` e a emissão dele em `_ondas`.
+
+Os alarmes e a onda tocam no barramento dos alertas (a lista `ALERTAS` em `preferencias.gd`), e o dano do drone no
+dos efeitos. Cada aviso escreve uma linha `SONDA: aviso:` no log, para os bots.
+
+Para mexer no volume, as constantes ficam no começo de `avisos_som.gd`.
+
+## 11. As músicas desligadas (2026-12-08)
+
+Ele pediu: "remove/desativa as musicas do jogo". A chave `COM_MUSICA` no começo de `sons_jogo.gd` está desligada.
+Com ela desligada, a calma, a horda (com a camada que sobe) e o alívio não tocam e nem carregam. O menu e a descida
+nunca tiveram música.
+
+- **Os arquivos continuam lá:** `musica_calma`, `musica_horda`, `musica_horda_mais` e `musica_alivio`, em
+  `assets/sons/`. Para a música velha voltar, basta ligar a chave. Quando vierem as músicas novas (o menu e a noite,
+  §8), a velha pode ser apagada.
+- **A vinheta da vitória ficou:** `vinheta_relatorio`, 2,6 s, quando o último estudo chega à Terra. É o único som da
+  vitória (na derrota toca o `sinal_perdido`). Ela toca na barra Música, que continua no menu de ajustes.

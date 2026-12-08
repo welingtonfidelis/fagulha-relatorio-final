@@ -41,6 +41,11 @@ extends Node
 ##   - o save (relatório §166, `Salvo`): grava só na calma, a cada `GRAVA_A_CADA` s e ao sair (`gravar`); o Continuar
 ##     do menu monta o jogo e volta a partida ao retrato (`retrato`, `comecar` com ele). Perdida a partida, o save
 ##     some; vencida, grava a sonda já ficando no planeta estudado.
+##   - os avisos pelo ouvido (docs/SONS.md, `AvisosSom`): o drone mordido e ferido, a sonda quase caindo e o coro da
+##     onda que chega, do lado dela.
+
+## Uma onda do estudo nasceu em `de` (o coro dela, `AvisosSom`).
+signal onda_nasceu(de: Vector3)
 
 ## O modo de teste (relatório §156): a chave do "tudo liberado" (`Jogo.TUDO_LIBERADO`) na sonda. A experiência nunca
 ## fica abaixo de `TESTE_XP`, que paga todas as melhorias e armas juntas (3.350).
@@ -212,6 +217,7 @@ var destrocos: Destrocos
 var rastros: Rastros
 var sons_longe: SonsLonge
 var vigia: Vigia
+var avisos: AvisosSom
 var caixas_lidas := 0
 var _caixa := {}  # o destroço de caixa-preta não lida perto da sonda (a dica e o △), revisto com a carcaça
 var _grava_t := GRAVA_A_CADA  # (cheio: a partida nova grava já na primeira calma)
@@ -269,6 +275,10 @@ func comecar(j: Jogo, r := {}) -> void:
 	vigia.name = "Vigia"
 	add_child(vigia)
 	vigia.comecar(self)
+	avisos = AvisosSom.new()
+	avisos.name = "AvisosSom"
+	add_child(avisos)
+	avisos.comecar(self)
 	if de_volta:
 		_restaurar_sonda(r)
 	var m := TerrenoTeste.mundo()
@@ -909,6 +919,7 @@ func _ondas(delta: float) -> void:
 			vindas.append(esp)
 	_sim.investir(id)
 	ondas += 1
+	onda_nasceu.emit(de)
 	insetos += soltos
 	apresentar(vindas)
 	luta = true

@@ -25,25 +25,21 @@ gravações do [OpenGameArt](https://opengameart.org), baixadas em 2026-11-15:
 
 | Obra | Autor | Licença | Onde entra |
 |---|---|---|---|
-| [Wind Loop](https://opengameart.org/content/wind-loop) | AntumDeluge, a partir de uma gravação de InspectorJ | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) | `vento_loop.wav`, o vento do voo |
-| [Jet Engine Takeoff](https://opengameart.org/content/jet-engine-takeoff) | dklon | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) | `decolagem.wav` |
-| [Nature Sounds Pack](https://opengameart.org/content/nature-sounds-pack) | Antoine Goumain (Antoinemax) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | o capim em `pouso_leve.wav` e `pouso_pesado.wav` |
+| [Wind Loop](https://opengameart.org/content/wind-loop) | AntumDeluge, a partir de uma gravação de InspectorJ | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) | `vento_loop.wav`, o vento da descida |
+| [Nature Sounds Pack](https://opengameart.org/content/nature-sounds-pack) | Antoine Goumain (Antoinemax) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | o capim em `pouso_pesado.wav` |
 
 ### Sons de domínio público (CC0), com agradecimento
 
 | Obra | Autor | Onde entra |
 |---|---|---|
-| [Rocket Engine](https://opengameart.org/content/rocket-engine) | theMinesAreShakin | o ronco de `motor_loop.wav` e `arrancada_loop.wav` |
-| [Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) | Kenney (kenney.nl) | os chiados de propulsor em `motor_loop`, `arrancada_loop`, `pulo_duplo` e `esquiva.wav`; o grave e o metal de `golpe_chao` e `pouso_pesado.wav` |
-| [Metal footsteps on concrete](https://opengameart.org/content/metal-footsteps-on-concrete) | Thimras | a pisada metálica de `pouso_leve.wav` |
+| [Rocket Engine](https://opengameart.org/content/rocket-engine) | theMinesAreShakin | o ronco de `motor_loop.wav` |
+| [Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) | Kenney (kenney.nl) | os chiados de propulsor em `motor_loop.wav`; o grave e o metal de `golpe_chao` e `pouso_pesado.wav` |
 | [Metal Impact Sounds](https://opengameart.org/content/metal-impact-sounds) | BMacZero | o baque de `pouso_pesado.wav` e `golpe_chao.wav` |
-| [Machine shutting down](https://opengameart.org/content/machine-shutting-down) | Cough-E | `motor_apaga.wav` |
-| [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck | os sopros de `pulo_duplo.wav` e `esquiva.wav`, a pedra de `golpe_chao.wav` |
+| [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck | a pedra de `golpe_chao.wav` |
 
-Os outros sons são do próprio Fagulha, feitos por síntese, sem gravação de terceiros: as pisadas
-(`passo_1` a `passo_6.wav`, `tools/sons_sinteticos.py`), os avisos (`alarme_calor`, `marcar` e `religar`,
-`tools/gerar_sons.py`) e as armas e a roda (`laser_*`, `canhao_*`, `missil_sai`, `granada_sai`, `explosao_*`,
-`espada_*`, `trava`, `sem_municao`, `roda_abre` e `roda_troca`, `tools/sons_arena.py`).
+Os outros sons do Fagulha são dele mesmo, feitos por síntese, sem gravação de terceiros: o `religar`
+(`tools/gerar_sons.py` de lá) e os de arma `missil_sai`, `explosao_*`, `trava` e `sem_municao` (`tools/sons_arena.py`
+de lá).
 
 ### Modelos e imagens
 
@@ -56,20 +52,42 @@ Os outros sons são do próprio Fagulha, feitos por síntese, sem gravação de 
 - Imagens dos botões do controle, do teclado e do mouse (`assets/ui/botoes/`): Input Prompts 1.5a, de Kenney
   (www.kenney.nl), CC0. Baixado de https://kenney.nl/assets/input-prompts em 2026-11-19.
 
+## Sons baixados para a sonda
+
+Gravações do [OpenGameArt](https://opengameart.org), baixadas em 2026-12-08 e montadas por
+`tools/sons_de_fora.py` (cortadas, niveladas e, no coro da onda, desaceleradas e somadas; `docs/SONS.md` §10).
+
+### Com crédito obrigatório (CC-BY)
+
+| Obra | Autor | Licença | Onde entra |
+|---|---|---|---|
+| [Transmission](https://opengameart.org/content/transmission) | needforbleed | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) | `transmissao.wav`: o começo e o fim da transmissão |
+| [Spider Chattering](https://opengameart.org/content/spider-chattering) | spookymodem | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) | o coro de `onda_chega_1.wav` e `onda_chega_2.wav`, a onda que chega |
+
+### Domínio público (CC0), com agradecimento
+
+| Obra | Autor | Onde entra |
+|---|---|---|
+| [Electricity Sound Effects](https://opengameart.org/content/electricity-sound-effects-0) | BMacZero | `drone_dano_1.wav` e `drone_dano_2.wav`: as faíscas do drone mordido |
+| [Electricity Game Sound Pack](https://opengameart.org/content/electricity-game-sound-pack) | faxcorp | `drone_dano_3.wav` e `drone_dano_4.wav`: os golpes elétricos do drone mordido |
+| [Short alarm](https://opengameart.org/content/short-alarm) | yd | `drone_alarme.wav`: o drone quase caindo |
+| [Interface Sounds](https://opengameart.org/content/interface-sounds) | Kenney (kenney.nl) | `drone_ferido.wav` (o `error_005`): o drone abaixo de metade da vida |
+| [Alarm](https://opengameart.org/content/alarm-1) | EZduzziteh | `sonda_alarme.wav`: a sonda quase caindo |
+| [Insect or alien scream](https://opengameart.org/content/insect-or-alien-scream) | qubodup | o guincho de `onda_chega_1.wav` e `onda_chega_2.wav` |
+
 ## Deste projeto
 
 Os insetos (a malha em `scripts/enxame/inseto_malha.gd` e o shader `inseto.gdshader`) e o enxame em C++
 (`enxame/src/`) são do próprio projeto. A lógica do enxame é um porte do *Outpost 7*, do mesmo autor.
 
 Os sons da Etapa 1 também são do projeto, sintetizados por `tools/sons_etapa1.py` (só Python, sem gravação):
-a sirene do aviso (`sirene.wav`), o tiro da torre (`torre_tiro.wav`), o fim de uma obra (`obra_pronta.wav`) e
-o sinal perdido da derrota (`sinal_perdido.wav`). Os prédios, o coletor e o drone são feitos de formas simples,
+o fim de uma obra (`obra_pronta.wav`) e o sinal perdido da derrota (`sinal_perdido.wav`). Os prédios, o coletor e o drone são feitos de formas simples,
 montadas por código (`scripts/jogo/`).
 
 Os sons da Etapa 2 também são do projeto, sintetizados por `tools/sons_etapa2.py`: o ácido do cuspidor
-(`acido.wav`), o lança-chamas (`chama.wav`), o arco elétrico (`arco.wav`), o morteiro (`morteiro.wav`), o
-escâner (`escaner.wav` e `escaneado.wav`), a transmissão da antena (`transmissao.wav`), a Forja (`forja.wav`) e
-a solda do cilindro (`solda.wav`). Os prédios novos são formas simples montadas por código (os lugares do planeta também eram, até
+(`acido.wav`), o lança-chamas (`chama.wav`), o escâner (`escaner.wav` e `escaneado.wav`) e a solda do cilindro
+(`solda.wav`). A transmissão da antena feita lá soava como telefone e foi trocada por uma gravação (veja "Sons
+baixados para a sonda"). Os prédios novos são formas simples montadas por código (os lugares do planeta também eram, até
 a §51 do doc).
 
 Os sons e a música do doc §48 também são do projeto, sintetizados por `tools/sons_etapa4.py` (só Python, sem

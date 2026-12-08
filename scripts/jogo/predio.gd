@@ -1085,7 +1085,6 @@ func _atirar_aa(delta: float) -> void:
 	EfeitosTiro.impacto(get_parent(), alvo, 1.1)
 	cano.position.z = -0.18
 	tiros += 1
-	Som.toque3d(self, "torre_tiro", ponta, -7.0, 14.0, 170.0)
 	_espera = 1.0 / (Num.ANTIAEREA_CADENCIA * fator)
 
 

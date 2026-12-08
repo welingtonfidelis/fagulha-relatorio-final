@@ -173,6 +173,6 @@ if __name__ == "__main__":
     gravar("morteiro", morteiro())
     gravar("escaner", escaner())
     gravar("escaneado", escaneado())
-    gravar("transmissao", transmissao())
+    # a transmissão de hoje vem de tools/sons_de_fora.py (docs/SONS.md: esta soava como telefone)
     gravar("forja", forja())
     gravar("solda", solda())

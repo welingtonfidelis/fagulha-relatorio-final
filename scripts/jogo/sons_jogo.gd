@@ -8,7 +8,11 @@ extends Node
 ## com os insetos perto (32 s, um AudioStreamSynchronized), que entra no compasso da calma. Quando a horda acaba, um
 ## acorde de alívio, e a calma volta do começo, devagar. A percussão do aviso (a sirene do ciclo antigo) saiu na
 ## limpeza do relatório §162.
+##
+## **Desligada desde 2026-12-08** (`COM_MUSICA`, pedido dele; docs/SONS.md §11): nenhuma das três toca nem carrega. As
+## músicas novas (o menu e a noite, §8 de lá) vêm depois; para a velha voltar, basta ligar a chave.
 
+const COM_MUSICA := false  # a calma, a horda e o alívio (desligadas a pedido dele em 2026-12-08)
 const MUSICA_DB := -5.0  # a música por baixo dos tiros, da sirene e das transmissões; a -11 sumia junto do motor (doc §53)
 const TROCA := 4.0  # segundos para a calma dar lugar à horda
 const VOLTA := 10.0  # segundos para a calma voltar depois da horda, por baixo do alívio
@@ -58,11 +62,12 @@ static var _ultimo := {}  # grupo -> Time.get_ticks_msec() do último toque
 func montar(p: Partida, e: EnxameNo) -> void:
 	partida = p
 	enxame = e
-	_horda_sync = _camadas(["musica_horda", "musica_horda_mais"])
-	_calma = _musica("Calma", Som.laco_stream("musica_calma"))
-	_horda = _musica("Horda", _horda_sync)
-	_calma.volume_db = MUSICA_DB
-	_calma.play()
+	if COM_MUSICA:
+		_horda_sync = _camadas(["musica_horda", "musica_horda_mais"])
+		_calma = _musica("Calma", Som.laco_stream("musica_calma"))
+		_horda = _musica("Horda", _horda_sync)
+		_calma.volume_db = MUSICA_DB
+		_calma.play()
 	_chiado = _laco("enxame_loop")
 	_zumbido = _laco("zumbido_loop")
 
@@ -104,10 +109,12 @@ func _laco(nome: String) -> AudioStreamPlayer3D:
 func _process(delta: float) -> void:
 	if partida == null:
 		return
-	if not (is_instance_valid(_calma) and is_instance_valid(_horda) and is_instance_valid(_chiado) and is_instance_valid(_zumbido)):
+	var musica_ok := not COM_MUSICA or (is_instance_valid(_calma) and is_instance_valid(_horda))
+	if not (musica_ok and is_instance_valid(_chiado) and is_instance_valid(_zumbido)):
 		set_process(false)  # o `fechar` das baterias solta todos os tocadores antes de sair
 		return
-	_tocar_musica(delta)
+	if COM_MUSICA:
+		_tocar_musica(delta)
 	if enxame == null or enxame.sim == null:
 		return
 	_olhar_t -= delta
