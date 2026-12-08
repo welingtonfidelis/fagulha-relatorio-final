@@ -201,6 +201,7 @@ var _feixe_mat: StandardMaterial3D
 var _feixe_em := Vector3.ZERO  # o lugar de onde ele sobe
 ## A calma (P5).
 var destrocos: Destrocos
+var rastros: Rastros
 var caixas_lidas := 0
 var _caixa := {}  # o destroço de caixa-preta não lida perto da sonda (a dica e o △), revisto com a carcaça
 
@@ -236,6 +237,10 @@ func comecar(j: Jogo) -> void:
 	destrocos.name = "Destrocos"
 	add_child(destrocos)
 	destrocos.comecar(self)
+	rastros = Rastros.new()
+	rastros.name = "Rastros"
+	add_child(rastros)
+	rastros.montar(self)
 	var m := TerrenoTeste.mundo()
 	print("SONDA: %s (%s), %d lugares de estudo" % [m.nome, m.bioma, jogo.planeta.lugares.size()])
 
