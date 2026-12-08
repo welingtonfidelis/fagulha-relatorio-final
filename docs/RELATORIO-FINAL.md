@@ -10654,6 +10654,8 @@ estouravam no fundo ou na margem.
   torre.
 - **O tamanho:** a sonda parecia "curta demais para tantas pernas", e o chassi esticou 1 m.
 - **A torre:** subiu 30 cm. Mexer nas pernas mudaria o andar.
+- **O 2º retorno:** "aumenta o corpo da sonda pra cima ao invés de usar esse anel alto entre torre e o corpo". O teto
+  subiu 30 cm e o anel voltou a ser curto. O detalhe do alto do corpo fica para a próxima conversa com ele.
 - **O detalhe:** `docs/VISUAL-SONDA.md` §9.1.
 - **Para a lista futura** (`PLANO-SONDA` §7): reimaginar a pancada do □.
 

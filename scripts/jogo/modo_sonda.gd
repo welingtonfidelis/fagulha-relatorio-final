@@ -1362,7 +1362,7 @@ func _chamar_carga() -> void:
 ## Onde o drone de carga para: em cima da traseira da sonda (os morteiros), longe do giro da torre. Chegando, alto; na
 ## hora de repor, baixo, com a caixa quase encostando nos tubos.
 func _vaga_carga(baixa: bool) -> Vector3:
-	var y := 0.68 + DroneCarga.ALTURA
+	var y := 0.98 + DroneCarga.ALTURA  # os morteiros subiram com o teto (VISUAL-SONDA §9.1)
 	return corpo.andador.casco.to_global(Vector3(0, y if baixa else y + 2.2, 2.0))
 
 

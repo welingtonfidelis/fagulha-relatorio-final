@@ -281,8 +281,10 @@ saem do mesmo modelo e não se separam. Depois de rodar, a Godot importa (`godot
   também; as baias dos destacáveis ficam no meio, entre as patas (±0,65 m). No jogo, as esferas do casco que esbarram
   foram a ±1,2 m, o raio de presa do enxame a 2,3 m e a vaga do drone de carga meio metro para trás.
 - **Os canos pareciam bater nos rolamentos dos joelhos** (o topo do joelho fica a 2,60 m e os canos estavam a
-  2,46 m): a torre subiu 30 cm (`TORRE_SOBE`) num pescoço mais alto, com dois colares, a faixa laranja e os parafusos
-  do anel. Os canos estão a 2,76 m e passam por cima dos joelhos com a torre virada para qualquer lado. Ainda podem
+  2,46 m): a torre subiu 30 cm (`TORRE_SOBE`). Primeiro num pescoço mais alto; no 2º retorno ele pediu o corpo mais
+  alto no lugar do pescoço, então o teto do corpo subiu os mesmos 30 cm (o corpo tem 1,24 m de altura, a barriga
+  segue a 1,2 m do chão) e o pescoço voltou a ser o anel curto de antes. As chapas das costas e os morteiros subiram
+  com o teto, e a vaga do drone de carga junto. O alto do corpo ficou liso; o detalhe vem depois, com ele. Os canos estão a 2,76 m e passam por cima dos joelhos com a torre virada para qualquer lado. Ainda podem
   cruzar um joelho com a arma bem baixa (-26°) e de lado. A sonda tem 4,00 m de altura.
 - **A metralhadora fixa e o berço móvel:** cada lateral da torre tem um munhão: a base grafite na parede, o disco
   laranja e o eixo prata atravessando o vão até o berço (a parede fica a 13 cm dele). O berço (`Berco_E/D`) sobe e

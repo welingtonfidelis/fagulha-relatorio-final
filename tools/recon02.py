@@ -49,14 +49,14 @@ UP = (0.0, 1.0, 0.0)
 X = (1.0, 0.0, 0.0)
 Z = (0.0, 0.0, 1.0)
 
-# o corpo: baixo (0,95 m de altura) e alto (a barriga a 1,2 m do chão)
-Y_BARRIGA, Y_FLANCO0, Y_FLANCO1, Y_TETO = 1.20, 1.34, 2.00, 2.14
-Y_QUADRIL = 1.62
 # o retorno dele no jogo (2026-12-08): curta demais para seis patas (pareciam bater uma na outra), o chassi esticou
 # 1 m (meio metro em cada ponta, as patas da frente e de trás junto); e a torre subiu acima dos joelhos (os canos
-# passavam pelos rolamentos)
+# passavam pelos rolamentos). No 2º retorno, o corpo cresceu para cima junto com ela, no lugar de um pescoço alto.
 ESTICA = 0.50
 TORRE_SOBE = 0.30
+# o corpo: alto (1,24 m de altura) e com a barriga a 1,2 m do chão
+Y_BARRIGA, Y_FLANCO0, Y_FLANCO1, Y_TETO = 1.20, 1.34, 2.00 + TORRE_SOBE, 2.14 + TORRE_SOBE
+Y_QUADRIL = 1.62
 BAIAS = 0.40 + ESTICA / 2  # o meio das baias dos destacáveis nos flancos, entre as patas
 Y_BAIA = 1.87
 
@@ -684,7 +684,7 @@ def sonda(kit, com_drone=True, mente=None):
             cola(P, caixa((s * 0.20, y - 0.075 + 0.05 * k, corpo_zb(y) - 0.042), (0.27, 0.018, 0.004), cor=COR["grafite"]),
                  grade, (0, 0, -1), False)
         if not tem("morteiro"):
-            y = 1.84
+            y = 1.84 + TORRE_SOBE
             ps.no("Costas_Chapas", "Casco", (0.0, y, corpo_zb(y)))
             chapa = caixa((s * 0.21, y, corpo_zb(y) - 0.012), (0.34, 0.24, 0.025), cor=COR["prata"])
             P.append(chapa)
@@ -696,18 +696,9 @@ def sonda(kit, com_drone=True, mente=None):
     # ---- a torre: a cabeça
     tz = TORRE_Z
     ps.no("Torre", "Casco", (0.0, Y_TETO, tz))
-    # o pescoço: subiu com a torre (TORRE_SOBE), com dois colares e os parafusos do anel
-    topo = 2.30 + TORRE_SOBE
-    P.append(cilindro((0, Y_TETO - 0.04, tz), (0, topo, tz), 0.46, n=28, cor=COR["escuro"]))
-    anel = cilindro((0, Y_TETO - 0.01, tz), (0, Y_TETO + 0.04, tz), 0.49, n=28, cor=COR["grafite"])
-    P.append(anel)
-    for y0 in (Y_TETO + 0.04 + (topo - Y_TETO) * 0.45, topo - 0.07):
-        P.append(cilindro((0, y0, tz), (0, y0 + 0.035, tz), 0.475, n=28, cor=COR["grafite"]))
-    P.append(cilindro((0, Y_TETO + 0.04 + (topo - Y_TETO) * 0.45 + 0.012, tz),
-                      (0, Y_TETO + 0.04 + (topo - Y_TETO) * 0.45 + 0.023, tz), 0.478, n=28, cor=COR["laranja"]))
-    for k in range(12):
-        a = 2 * math.pi * (k + 0.5) / 12
-        parafuso(P, anel, (0.45 * math.sin(a), Y_TETO + 0.04, tz + 0.45 * math.cos(a)), UP, r=0.014, cor=COR["prata"])
+    # o pescoço curto e o anel: o corpo subiu junto com a torre, então o vão entre eles é o de antes
+    P.append(cilindro((0, Y_TETO - 0.04, tz), (0, 2.30 + TORRE_SOBE, tz), 0.46, n=28, cor=COR["escuro"]))
+    P.append(cilindro((0, Y_TETO - 0.01, tz), (0, Y_TETO + 0.04, tz), 0.49, n=28, cor=COR["grafite"]))
     # daqui até as armas do corpo, tudo é desenhado na altura de antes e sobe TORRE_SOBE no fim (`subir`)
     i_torre, nos_torre, marcas_torre = len(P), set(ps.NOS), set(ps.MARCAS)
     torre = [anel_ret(2.28, 0.66, tz - 0.72, tz + 0.74, 0.10), anel_ret(2.62, 0.70, tz - 0.76, tz + 0.70, 0.12),
@@ -896,10 +887,10 @@ def sonda(kit, com_drone=True, mente=None):
     # ---- as armas do corpo
     ps.no("Casco")
     if tem("morteiro"):
-        y = 1.84
+        y = 1.84 + TORRE_SOBE  # subiu com o teto
         zb = corpo_zb(y)
         ps.no("Morteiros", "Casco", (0.0, y, zb - 0.15))
-        mochila = caixa((0, y, zb - 0.15), (0.70, 0.36, 0.30), cor=COR["grafite"], tag=6, ancora=(-0.40, 2.12, zb - 0.16))
+        mochila = caixa((0, y, zb - 0.15), (0.70, 0.36, 0.30), cor=COR["grafite"], tag=6, ancora=(-0.40, y + 0.28, zb - 0.16))
         P.append(mochila)
         cola(P, caixa((0, y - 0.10, zb - 0.302), (0.66, 0.05, 0.004), cor=COR["laranja"]), mochila, (0, 0, -1), False)
         for sx in (-1, 1):
@@ -910,10 +901,10 @@ def sonda(kit, com_drone=True, mente=None):
         for i, x in enumerate((-0.22, 0.0, 0.22)):
             for j, z in enumerate((zb - 0.07, zb - 0.22)):
                 ps.marca("Tubo_%d" % (i * 2 + j), "Morteiros",
-                         (x, 2.265, z - 0.041), eixo_y=menos((x, 2.26, z - 0.04), (x, y + 0.18, z)))
-                P.append(cilindro((x, y + 0.18, z), (x, 2.26, z - 0.04), 0.066, n=14, cor=COR["grafite"]))
-                P.append(cilindro((x, 2.20, z - 0.03), (x, 2.215, z - 0.033), 0.071, n=14, cor=COR["prata"]))
-                P.append(cilindro((x, 2.26, z - 0.04), (x, 2.265, z - 0.041), 0.048, n=14, cor=COR["furo"]))
+                         (x, y + 0.425, z - 0.041), eixo_y=menos((x, y + 0.42, z - 0.04), (x, y + 0.18, z)))
+                P.append(cilindro((x, y + 0.18, z), (x, y + 0.42, z - 0.04), 0.066, n=14, cor=COR["grafite"]))
+                P.append(cilindro((x, y + 0.36, z - 0.03), (x, y + 0.375, z - 0.033), 0.071, n=14, cor=COR["prata"]))
+                P.append(cilindro((x, y + 0.42, z - 0.04), (x, y + 0.425, z - 0.041), 0.048, n=14, cor=COR["furo"]))
         ps.no("Casco")
     if tem("lanca_chamas"):
         zq = ESTICA  # o queixo foi junto com o peito
