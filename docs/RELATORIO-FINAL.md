@@ -10759,3 +10759,22 @@ mesmo menu do conserto e das melhorias e o mesmo fim.
 - **O conserto de passagem:** `Inicio._unhandled_input` lia `_menu.visible` antes do menu ser montado. Os bots vão
   direto ao jogo, e um evento de entrada no começo dava erro de script.
 - **O detalhe:** `docs/VISUAL-HUD.md` §5. Espera a escolha dele.
+
+## 176. Os menus e o HUD: a 2ª rodada, mais limpa
+
+2026-12-08. O retorno dele aos três caminhos da §175:
+
+> até achei interessante a ideia de apontar na sonda onde cada peça entra, mas eu queria um hud mais limpo, menos
+> texto e mais visual. os botoes de controles nao precisam ficar na tela
+
+- **As regras:**
+  - nenhum botão do controle na tela;
+  - ícones e medidores no lugar dos rótulos;
+  - o menu das melhorias aponta na sonda onde cada peça entra.
+- **A foto da sonda para o menu:** o modo novo `--foto-sonda --oficina` (deserto, de três quartos, longe da base)
+  grava a foto e `oficina.json`, com onde cada peça cai na tela.
+- **Os caminhos** (`python3 tools/rascunhos_hud2.py`, em `tools/capturas/rascunhos_hud/r2/`):
+  - **A. Chapas:** placas nos cantos.
+  - **B. Anéis:** o holograma.
+  - **C. Mínimo:** as armas na mira, a vida numa linha e as peças marcadas na própria sonda.
+- **O detalhe:** `docs/VISUAL-HUD.md` §6. Espera a escolha dele.

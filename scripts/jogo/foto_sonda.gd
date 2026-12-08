@@ -141,6 +141,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--telas" in OS.get_cmdline_user_args():
 		await _telas()
 		return
+	if "--oficina" in OS.get_cmdline_user_args():
+		await _oficina()
+		return
 	await _tela("comeco")
 	var a := c.andador.global_position
 	var fr := -c.andador.global_basis.z
@@ -2285,6 +2288,54 @@ func _telas() -> void:
 	j.partida.motivo = "A Terra recebeu o último estudo: o planeta está estudado."
 	await _foto_tela("fim_vitoria", 0.3)
 	print("SONDA TELAS OK (%d telas, %d recortes)" % [_t_n, RECORTES.size()])
+	j.fechar(0)
+
+
+## A sonda inteira, de três quartos pela frente, com todas as peças e sem o HUD (`--oficina`): o fundo do menu das
+## melhorias nos rascunhos 2D (docs/VISUAL-HUD.md §6), em telas/fundo_oficina.png, e onde cada peça cai na tela, em
+## telas/oficina.json (o nome da peça -> [x, y] em pixels da foto).
+func _oficina() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/telas"))
+	await _hora(10.0)
+	for m in ModoSonda.MELHORIAS:
+		so.compradas.append(String(m["id"]))
+		so._aplicar(String(m["id"]))
+	# longe da base, de frente para ela: a câmera na frente da sonda vê o campo aberto
+	_por_sonda(Vector3(48.0, 0.0, 10.0), Vector3.ZERO)
+	await _segundos(1.5)
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	var an := so.corpo.andador
+	var x := an.global_basis.x.normalized()
+	var fr := (-an.global_basis.z).normalized()
+	var meio := an.global_position + Vector3.UP * 1.5
+	cam.global_position = meio + fr * 6.6 + x * 5.2 + Vector3.UP * 2.6
+	cam.look_at(meio - x * 0.6 - Vector3.UP * 0.3, Vector3.UP)
+	cam.fov = 40.0
+	cam.make_current()
+	Engine.time_scale = 0.0
+	for i in 4:
+		await get_tree().process_frame
+	await j.foto("telas/fundo_oficina")
+	var pecas := {"Arma_D": "metralhadora", "Arma_E": "metralhadora2", "Foguetes_D": "foguetes", "Canhao": "canhao",
+		"Morteiros": "morteiro", "Bico": "lanca_chamas", "Tambor": "minas", "Aranha": "aranha", "Apoio_D": "apoio",
+		"Apoio_E": "apoio_e", "Doca_Mente": "drone", "Torre": "torre", "Coxa_FE": "pata_fe", "Coxa_FD": "pata_fd",
+		"Coxa_MD": "pata_md", "Holofote": "holofote"}
+	var tela := get_viewport().get_visible_rect().size
+	var escala := 1600.0 / tela.x
+	var r := {}
+	for n: String in pecas:
+		var no := an.peca(n)
+		if no == null:
+			print("SONDA OFICINA: sem a peça %s" % n)
+			continue
+		var q := cam.unproject_position(no.global_position) * escala
+		r[pecas[n]] = [roundi(q.x), roundi(q.y)]
+	var f := FileAccess.open("res://tools/capturas/telas/oficina.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(r, "  "))
+	f.close()
+	Engine.time_scale = 1.0
+	print("SONDA OFICINA OK %s" % JSON.stringify(r))
 	j.fechar(0)
 
 

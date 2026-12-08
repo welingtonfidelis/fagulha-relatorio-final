@@ -196,3 +196,47 @@ O pedido dele (2026-12-08): "Faça os 3". `python3 tools/rascunhos_hud.py` desen
 
 **O que falta:** a escolha dele. Pode ser um caminho, ou partes de cada um. Depois, o jogo, tela por tela, junto com
 os erros do item 5 do §2.
+
+## 6. A 2ª rodada: mais limpa
+
+**O retorno dele à 1ª rodada** (2026-12-08):
+
+> até achei interessante a ideia de apontar na sonda onde cada peça entra, mas eu queria um hud mais limpo, menos
+> texto e mais visual. os botoes de controles nao precisam ficar na tela, depois vamos criar uma forma de apresentar os
+> controles pro jogador.
+
+**As regras desta rodada:**
+
+- Nenhum botão do controle na tela, nem no HUD, nem nos menus. Os controles vão ser apresentados de outro jeito,
+  depois.
+- Nenhum rótulo que um ícone ou um medidor resolva:
+  - as armas e as ordens não têm nome;
+  - a horda é o ícone da espécie com a conta, e a não lida aparece tracejada;
+  - a experiência é uma faísca com o número;
+  - o fim mostra ícones com os números.
+- O menu das melhorias aponta na sonda onde cada peça entra. Os projetos da Terra não são peças: ficam numa fileira
+  embaixo, sem linha.
+
+**Como fazer as imagens:**
+
+- **O fundo do menu:** `godot --path . -- --foto-sonda --oficina --bioma=deserto` fotografa a sonda inteira, com todas
+  as peças, de três quartos pela frente e longe da base. Grava `tools/capturas/telas/fundo_oficina.png` e
+  `oficina.json`, com onde cada peça cai na foto (`Camera3D.unproject_position` das juntas: `Arma_E`,
+  `Foguetes_D`, `Canhao`, `Morteiros`, `Bico`, `Tambor`, `Aranha`, `Apoio_D`, `Doca_Mente`, `Coxa_*`...).
+  `tools/fotos_telas.sh` roda esse bot também.
+- **Os rascunhos:** `python3 tools/rascunhos_hud2.py` usa os dados, os ícones e o Chrome da 1ª rodada. Grava em
+  `tools/capturas/rascunhos_hud/r2/`:
+  - as nove telas;
+  - `caminho_a.png` a `caminho_c.png`;
+  - `folha.png`.
+
+**Os três caminhos:**
+
+| Caminho | A luta | O menu | O fim |
+|---|---|---|---|
+| **A. Chapas** | Placas grafite chanfradas nos cantos: a bússola com ícones, o estudo em segmentos com as quatro ondas, o drone, a horda, a vida em segmentos, seis quadros de arma (ícone e medidor) e a cruz das ordens. A onda que chega é uma seta vermelha em volta da mira. | Quadros de ícone dos dois lados, com linhas em cotovelo até a peça na sonda. A escolhida fica em laranja e abre a ficha (nome, uma linha, custo, "pedir"). | Uma placa com cinco números e ícones, a partida minuto a minuto e o que foi à Terra em figuras com o nome. |
+| **B. Anéis** | O holograma da mente: a bússola em arco, o anel do estudo em volta do lugar (no mundo) e o anel do drone no próprio drone. A vida da sonda é um arco com as armas em nós, as ordens são quatro nós em losango e a horda são arcos em volta da mira. | Nós redondos dos dois lados, com curvas de luz até a peça. | O planeta em arame com os lugares (ícone do tipo) e a base, e a linha da transmissão até a Terra. |
+| **C. Mínimo** | Quase nada fixo: uma linha de bússola, o anel do estudo e o do drone no mundo. A mira carrega as armas: o calor à esquerda, os foguetes à direita, o morteiro em cima, o canhão embaixo e o tanque do lança-chamas. A vida da sonda é uma linha embaixo, com as quatro ordens dos lados. | Sem lista: cada peça é um ponto na própria sonda. A instalada é um ✓ pequeno; a que dá para pedir, um ícone laranja. Várias no mesmo lugar (as três do drone) abrem em leque. A escolhida abre a ficha ao lado. | O título grande, uma linha de números com ícones, as figuras do que foi à Terra e dois botões. |
+
+**O que falta:** a escolha dele, de um caminho ou de partes de cada um. As letras do jogo continuam esperando o OK
+para baixar (§5).
