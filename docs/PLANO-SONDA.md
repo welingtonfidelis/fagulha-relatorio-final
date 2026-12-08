@@ -373,6 +373,9 @@ existe; a cara fica para a P6.
 - As vistas e a arte do lugar, com as referências dele.
 - **A base viva** (ele, 2026-12-08): robôs extratores entrando e saindo com os recursos; outras máquinas e drones
   construindo e consertando; o chão em volta pisoteado e amassado; o lugar da base com mais cara de coisa feita.
+  **Tudo só visual** (ele, 2026-12-08): "quando for reconstruir a base, não precisa contar nada, tudo é apenas
+  visual". Os extratores, os coletores e o vai e vem não contam metal nem biomassa; o que sobrou das contas e dos
+  prédios do jogo antigo (relatório §162.4) sai na reconstrução.
 - **A sonda se suja** (ele, 2026-12-08): ela começa limpa e vai pegando barro e restos de inseto com o tempo e com as
   lutas; passar numa poça de água limpa um pouco. Caminho provável: uma camada de sujeira no material do corpo, de 0
   a 1, que sobe andando na lama e matando de perto e desce na água.
@@ -384,6 +387,23 @@ existe; a cara fica para a P6.
     parado. Um vídeo engasga nesses trechos. Para ficar liso, as partes pesadas têm de ir para outras threads (a
     descida já faz isso com as plantas e com a carga da cena), ou o vídeo tem de ser curto e cobrir só o que já roda
     solto.
+
+### A fase visual (ele, 2026-12-08)
+
+"Vamos entrar na fase de revisão e mudança de visual." Uma peça de cada vez, e só se passa à próxima quando a de
+agora ficar realmente boa. Cada uma segue o caminho de sempre: um briefing de design, a folha 2D com três caminhos, a
+escolha dele, os ajustes na folha até ele aprovar, e só então o 3D no jogo.
+
+A ordem dele:
+
+1. **A sonda e o drone escaneador** (o drone passa a maior parte do tempo encaixado nela): começada, briefing em
+   `docs/VISUAL-SONDA.md`.
+2. Os menus e o HUD.
+3. A base (só visual, como acima).
+4. Os lugares de estudo (os "itens de pesquisa").
+5. Por último, talvez os insetos mais assustadores.
+
+O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no jogar.
 
 ## 7. Em aberto (decisões dele)
 
