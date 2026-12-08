@@ -128,6 +128,57 @@ def disco_junta(P, c, eixo, r_cap, host_cor="laranja", host=None):
     return cap
 
 
+def bloco(c0, c1, e, ref, a0, b0, a1=None, b1=None, ch=0.0, **kw):
+    """Como a viga, mas as duas seções ficam de frente para o eixo `e` dado (os centros c0 e c1 podem sair dele): serve
+    para os degraus, em que a peça muda de grossura e de lugar sem entortar."""
+    e = norm(e)
+    u = norm(menos(ref, vez(e, ponto(ref, e))))
+    v = cruz(e, u)
+    a1 = a0 if a1 is None else a1
+    b1 = b0 if b1 is None else b1
+
+    def sec(p, a, b):
+        c = min(ch, a * 0.45, b * 0.45)
+        if c > 0:
+            q = [(-a + c, -b), (a - c, -b), (a, -b + c), (a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, -b + c)]
+        else:
+            q = [(-a, -b), (a, -b), (a, b), (-a, b)]
+        return [soma(p, soma(vez(u, x), vez(v, y))) for x, y in q]
+    return Peca(loft([sec(c0, a0, b0), sec(c1, a1, b1)]), **kw)
+
+
+def chapa(c, nm, eu, w, h, esp=0.004, **kw):
+    """Uma placa fina de w × h deitada numa face de normal `nm`; h corre ao longo de `eu` (o "cima" da face)."""
+    nm = norm(nm)
+    eu = norm(menos(eu, vez(nm, ponto(eu, nm))))
+    return bloco(soma(c, vez(nm, -esp / 2)), soma(c, vez(nm, esp / 2)), nm, eu, h / 2, w / 2, **kw)
+
+
+def painel(P, host, cor_host, c, nm, eu, w, h, nivel=-1, borda=None):
+    """Um painel numa face: `nivel` -1 é rebaixado (mais escuro, a sombra na borda de cima e o brilho na de baixo, como
+    a parede funda), +1 é em relevo (o brilho em cima e a sombra caindo embaixo). O contorno escuro é o sulco em volta."""
+    nm = norm(nm)
+    eu = norm(menos(eu, vez(nm, ponto(eu, nm))))
+    bh = borda or min(0.028, h * 0.14)
+    base = cola(P, chapa(c, nm, eu, w, h, cor=ps.tom(cor_host, 0.80 if nivel < 0 else 1.0)), host, nm)
+    if nivel < 0:
+        cola(P, chapa(soma(c, vez(eu, h / 2 - bh / 2)), nm, eu, w, bh, cor=ps.tom(cor_host, 0.50)), base, nm, False)
+        cola(P, chapa(soma(c, vez(eu, -h / 2 + bh * 0.3)), nm, eu, w, bh * 0.6, cor=ps.tom(cor_host, 1.12)), base, nm, False)
+    else:
+        cola(P, chapa(soma(c, vez(eu, h / 2 - bh * 0.3)), nm, eu, w, bh * 0.6, cor=ps.tom(cor_host, 1.14)), base, nm, False)
+        cola(P, chapa(soma(c, vez(eu, -h / 2 - bh / 2)), nm, eu, w, bh, cor=ps.tom(cor_host, 0.55)), host, nm, False)
+    return base
+
+
+def sulco(P, host, cor_host, p0, p1, nm, lado, larg=0.016):
+    """Um sulco numa face: o risco fundo e, ao lado (`lado`), o lábio que pega a luz."""
+    nm = norm(nm)
+    lado = norm(lado)
+    cola(P, viga(p0, p1, nm, 0.002, larg / 2, cor=ps.tom(cor_host, 0.42)), host, nm, False)
+    q0, q1 = soma(p0, vez(lado, larg * 0.85)), soma(p1, vez(lado, larg * 0.85))
+    cola(P, viga(q0, q1, nm, 0.002, larg * 0.35, cor=ps.tom(cor_host, 1.14)), host, nm, False)
+
+
 # ---------------------------------------------------------------- o drone (a mente)
 
 R_DRONE = 0.26
@@ -233,9 +284,13 @@ def drone(c, doca=False, pulso=True):
 
 def pata(s, zq, ang, tag=None):
     """Uma pata do rascunho: o braço grafite sai do flanco com o pistão laranja em cima, o quadril redondo, a coxa sobe
-    até o joelho grande (na altura da base da torre), a canela branca larga desce até o tornozelo e o pé de pouso com
-    três dedos na frente e o esporão atrás."""
+    até o joelho grande (na altura da base da torre) e a canela desce até o tornozelo. A canela é uma armadura branca
+    em dois níveis (a de cima mais grossa, um degrau, a de baixo recuada e a biqueira por cima do tornozelo), com
+    painéis em relevo e rebaixados e sulcos, sobre o osso grafite que corre por dentro. O pé é a sapata de pouso do
+    rascunho: uma base escura um pouco curvada nas pontas, presa no tornozelo por uma dobradiça e por dois
+    amortecedores, como o trem de pouso de uma nave."""
     P = []
+    casco = COR["casco"]
     d = norm((s * math.cos(math.radians(ang)), 0.0, math.sin(math.radians(ang))))
     perp = norm(cruz(d, UP))
     B = (s * 0.50, Y_QUADRIL, zq)
@@ -250,102 +305,154 @@ def pata(s, zq, ang, tag=None):
     P.append(cilindro(p0, p1, 0.052, n=14, cor=COR["laranja"]))
     P.append(cilindro(p1, soma(p1, vez(d, 0.10)), 0.024, n=10, cor=COR["prata"]))
     P.append(cilindro(soma(B, (0, -0.13, 0)), soma(soma(H, (0, -0.10, 0)), vez(d, -0.10)), 0.026, n=10, cor=COR["escuro"]))
-    for t in (0.25, 0.7):
-        parafuso(P, braco, soma(soma(B, vez(d, 0.44 * t)), vez(perp, 0.111)), perp, r=0.016, cor=COR["prata"])
-        parafuso(P, braco, soma(soma(B, vez(d, 0.44 * t)), vez(perp, -0.111)), vez(perp, -1), r=0.016, cor=COR["prata"])
+    for k in (-1, 1):
+        lado = vez(perp, k)
+        painel(P, braco, COR["grafite"], soma(soma(B, vez(d, 0.22)), vez(perp, k * 0.111)), lado, UP, 0.26, 0.10)
+        for t in (0.12, 0.85):
+            parafuso(P, braco, soma(soma(B, vez(d, 0.44 * t)), vez(perp, k * 0.111)), lado, r=0.014, cor=COR["prata"])
     # o quadril
     quadril = cilindro(soma(H, vez(perp, -0.15)), soma(H, vez(perp, 0.15)), 0.15, n=20, cor=COR["grafite"], vies=0.5)
     P.append(quadril)
     for k in (-1, 1):
         disco_junta(P, soma(H, vez(perp, k * 0.15)), vez(perp, k), 0.10, host=quadril)
-    # a coxa: a chapa branca, a faixa laranja, os frisos e o atuador do joelho embaixo
+    # a coxa: a chapa branca, a faixa laranja, o painel em relevo por fora, os rebaixos dos lados e o atuador do joelho
     e1 = norm(menos(K, H))
     L1 = math.sqrt(ponto(menos(K, H), menos(K, H)))
     u1 = norm(menos(d, vez(e1, ponto(d, e1))))
-    coxa = viga(soma(H, vez(e1, 0.05)), soma(K, vez(e1, -0.05)), d, 0.14, 0.15, 0.13, 0.15, ch=0.035, cor=COR["casco"], vies=0.3)
+
+    def na_coxa(t, fora=0.0, lado=0.0):
+        return soma(soma(soma(H, vez(e1, L1 * t)), vez(u1, fora)), vez(perp, lado))
+    coxa = viga(na_coxa(0.06), na_coxa(0.94), d, 0.14, 0.15, 0.13, 0.15, ch=0.035, cor=casco, vies=0.3)
     P.append(coxa)
-    cola(P, viga(soma(H, vez(e1, L1 * 0.42)), soma(H, vez(e1, L1 * 0.60)), d, 0.145, 0.157, ch=0.035, cor=COR["laranja"]),
-         coxa, None)
+    cola(P, viga(na_coxa(0.40), na_coxa(0.56), d, 0.146, 0.157, ch=0.035, cor=COR["laranja"]), coxa, None)
+    painel(P, coxa, casco, na_coxa(0.75, 0.136), u1, e1, 0.19, 0.24, nivel=1)
+    painel(P, coxa, casco, na_coxa(0.20, 0.140), u1, e1, 0.19, 0.12, nivel=-1)
     for k in (-1, 1):
         lado = vez(perp, k)
-        for t in (0.22, 0.78):
-            q = soma(soma(H, vez(e1, L1 * t)), vez(perp, k * 0.151))
-            friso(P, coxa, soma(q, vez(u1, -0.11)), soma(q, vez(u1, 0.11)), lado)
-        parafuso(P, coxa, soma(soma(soma(H, vez(e1, L1 * 0.30)), vez(perp, k * 0.151)), vez(u1, 0.08)), lado)
-        parafuso(P, coxa, soma(soma(soma(H, vez(e1, L1 * 0.70)), vez(perp, k * 0.151)), vez(u1, 0.08)), lado)
+        painel(P, coxa, casco, na_coxa(0.74, 0.0, k * 0.151), lado, e1, 0.17, 0.26, nivel=-1)
+        sulco(P, coxa, casco, na_coxa(0.08, 0.09, k * 0.151), na_coxa(0.36, 0.09, k * 0.151), lado, vez(u1, -1))
+        for t in (0.16, 0.30):
+            parafuso(P, coxa, na_coxa(t, -0.08, k * 0.151), lado)
     a0 = soma(soma(H, vez(u1, -0.17)), vez(e1, 0.10))
     a1 = soma(soma(K, vez(u1, -0.19)), vez(e1, -0.22))
     P.append(cilindro(a0, a1, 0.04, n=12, cor=COR["grafite"]))
     P.append(cilindro(soma(a0, vez(menos(a1, a0), 0.55)), a1, 0.022, n=10, cor=COR["prata"]))
-    # a canela: a placa branca larga, em duas partes
+    # ---- a canela
     e2 = norm(menos(A, K))
     L2 = math.sqrt(ponto(menos(A, K), menos(A, K)))
     u = norm(menos(d, vez(e2, ponto(d, e2))))
+    cima = vez(e2, -1.0)
 
     def em(t, fora=0.0, lado=0.0):
         return soma(soma(soma(K, vez(e2, L2 * t)), vez(u, fora)), vez(perp, lado))
-    # o pistão grafite por dentro da canela e a mangueira
-    P.append(cilindro(soma(soma(H, vez(d, 0.10)), (0, -0.14, 0)), em(0.72, -0.20), 0.046, n=12, cor=COR["grafite"]))
-    P.append(cilindro(em(0.55, -0.20), em(0.86, -0.20), 0.026, n=10, cor=COR["prata"]))
-    P.append(cilindro(em(0.06, -0.19, 0.10), em(0.88, -0.20, 0.10), 0.016, n=8, cor=COR["escuro"]))
-    canela = viga(em(0.02, 0.02), em(0.60, 0.03), d, 0.20, 0.16, 0.22, 0.17, ch=0.05, cor=COR["casco"], vies=0.6,
-                  tag=tag, ancora=em(0.35, 0.24))
-    P.append(canela)
-    bota = viga(em(0.62, 0.03), em(0.92, 0.04), d, 0.225, 0.175, 0.24, 0.18, ch=0.05, cor=COR["casco"], vies=0.6)
-    P.append(bota)
-    # as placas laranja com os parafusos, na face de fora e nos dois lados
-    for host, t0, t1, fo, larg in ((canela, 0.16, 0.27, 0.225, 0.10), (bota, 0.70, 0.78, 0.26, 0.11)):
-        pl = cola(P, viga(em(t0, fo), em(t1, fo), d, 0.012, larg, cor=COR["laranja"]), host, u)
-        for tt in (t0 + 0.012, t1 - 0.012):
-            for k in (-1, 1):
-                parafuso(P, pl, soma(em(tt, fo + 0.012), vez(perp, k * (larg - 0.022))), u, r=0.012)
-    friso(P, canela, em(0.40, 0.232, -0.15), em(0.40, 0.232, 0.15), u)
-    friso(P, canela, em(0.10, 0.222, -0.15), em(0.10, 0.222, 0.15), u)
-    friso(P, bota, em(0.86, 0.268, -0.16), em(0.86, 0.268, 0.16), u)
+
+    def bl(t0, o0, a0, b0, t1, o1, a1, b1, ch, cor, **kw):
+        return bloco(em(t0, o0), em(t1, o1), e2, u, a0, b0, a1, b1, ch=ch, cor=cor, **kw)
+    # o osso grafite por dentro, com as costelas, o pistão e a mangueira
+    osso = bl(0.04, -0.215, 0.075, 0.12, 0.93, -0.19, 0.07, 0.11, 0.025, COR["grafite"], vies=0.2)
+    P.append(osso)
+    for t in (0.22, 0.38, 0.54, 0.70):
+        for k in (-1, 1):
+            cola(P, chapa(em(t, -0.21, k * 0.121), vez(perp, k), cima, 0.13, 0.035, cor=COR["escuro"]), osso, vez(perp, k), False)
+    P.append(cilindro(soma(soma(H, vez(d, 0.10)), (0, -0.14, 0)), em(0.72, -0.30), 0.046, n=12, cor=COR["grafite"]))
+    P.append(cilindro(em(0.55, -0.30), em(0.86, -0.27), 0.026, n=10, cor=COR["prata"]))
+    P.append(cilindro(em(0.06, -0.29, 0.10), em(0.88, -0.27, 0.10), 0.016, n=8, cor=COR["escuro"]))
+    # a armadura de cima (mais grossa), o degrau e a de baixo (recuada)
+    canela = bl(0.02, 0.03, 0.20, 0.17, 0.50, 0.03, 0.215, 0.18, 0.05, casco, vies=0.6, tag=tag, ancora=em(0.30, 0.27))
+    degrau = bl(0.50, 0.03, 0.215, 0.18, 0.545, -0.005, 0.19, 0.165, 0.045, casco, vies=0.6)
+    bota = bl(0.545, -0.005, 0.19, 0.165, 0.87, -0.005, 0.20, 0.17, 0.045, casco, vies=0.6)
+    P += [canela, degrau, bota]
+    # a armadura de cima: o painel em relevo na frente com a placa laranja, os rebaixos dos lados, o sulco, parafusos
+    rel = painel(P, canela, casco, em(0.27, 0.25), u, cima, 0.25, 0.34, nivel=1)
+    pl = cola(P, chapa(em(0.20, 0.256), u, cima, 0.12, 0.09, esp=0.008, cor=COR["laranja"]), rel, u)
+    for tt in (0.175, 0.225):
+        for k in (-1, 1):
+            parafuso(P, pl, soma(em(tt, 0.261), vez(perp, k * 0.045)), u, r=0.010)
+    for tt, k in ((0.05, -1), (0.05, 1), (0.46, -1), (0.46, 1)):
+        parafuso(P, canela, soma(em(tt, 0.236 + 0.03 * tt), vez(perp, k * 0.14)), u, r=0.012, cor=COR["prata"])
     for k in (-1, 1):
         lado = vez(perp, k)
-        cola(P, viga(em(0.36, 0.06, k * 0.166), em(0.47, 0.06, k * 0.166), d, 0.09, 0.012, cor=COR["laranja"]), canela, lado)
-        cola(P, viga(em(0.70, 0.08, k * 0.176), em(0.77, 0.08, k * 0.176), d, 0.08, 0.012, cor=COR["laranja"]), bota, lado)
-        friso(P, canela, em(0.05, -0.15, k * 0.161), em(0.58, -0.15, k * 0.171), lado)
-        fendas(P, bota, em(0.84, 0.05, k * 0.181), lado, e2, k=3, comp=0.07, passo=0.05, larg=0.018)
+        painel(P, canela, casco, em(0.29, 0.02, k * 0.177), lado, cima, 0.24, 0.32, nivel=-1)
+        sulco(P, canela, casco, em(0.06, 0.17, k * 0.175), em(0.47, 0.17, k * 0.179), lado, vez(u, -1))
+        pl = cola(P, chapa(em(0.30, 0.02, k * 0.179), lado, cima, 0.11, 0.10, esp=0.008, cor=COR["laranja"]), canela, lado)
+        for tt in (0.275, 0.325):
+            parafuso(P, pl, soma(em(tt, 0.02, k * 0.184), vez(u, 0.04)), lado, r=0.010)
+    # a armadura de baixo: o sulco que desce na frente, a placa laranja, os rebaixos com respiros dos lados
+    sulco(P, bota, casco, em(0.56, 0.192, -0.06), em(0.85, 0.198, -0.06), u, perp)
+    pl = cola(P, chapa(em(0.66, 0.196, 0.06), u, cima, 0.08, 0.10, esp=0.008, cor=COR["laranja"]), bota, u)
+    for tt in (0.64, 0.68):
+        parafuso(P, pl, em(tt, 0.201, 0.06), u, r=0.010)
+    for k in (-1, 1):
+        lado = vez(perp, k)
+        reb = painel(P, bota, casco, em(0.70, 0.0, k * 0.170), lado, cima, 0.24, 0.30, nivel=-1)
+        fendas(P, reb, em(0.72, 0.0, k * 0.173), lado, vez(u, 1), k=4, comp=0.16, passo=0.045, larg=0.016)
+        for tt in (0.58, 0.84):
+            parafuso(P, bota, em(tt, -0.15, k * 0.170), lado, r=0.012)
     # o joelho em cima da canela, com os discos laranja dos dois lados
     joelho = cola(P, cilindro(soma(K, vez(perp, -0.19)), soma(K, vez(perp, 0.19)), 0.18, n=22, cor=COR["grafite"]), canela, None)
     for k in (-1, 1):
         disco_junta(P, soma(K, vez(perp, k * 0.19)), vez(perp, k), 0.125, host=joelho)
-    # o tornozelo: o pino com os discos, os dois pistões até o pé
-    tornozelo = cilindro(soma(A, vez(perp, -0.15)), soma(A, vez(perp, 0.15)), 0.10, n=16, cor=COR["grafite"], vies=0.4)
+    # a biqueira por cima do tornozelo, aberta para fora embaixo, com a faixa laranja
+    biq = bloco(em(0.79, 0.15), em(0.985, 0.215), e2, u, 0.065, 0.155, 0.065, 0.155, ch=0.025, cor=casco, vies=0.62)
+    P.append(biq)
+    cola(P, chapa(em(0.935, 0.281), u, cima, 0.31, 0.035, esp=0.006, cor=COR["laranja"]), biq, u)
+    sulco(P, biq, casco, em(0.82, 0.217, -0.155), em(0.82, 0.217, 0.155), u, vez(cima, -1))
+    # o tornozelo: o cubo escuro com o aro prata, como no rascunho
+    tz = em(1.0, 0.0)
+    tornozelo = cilindro(soma(tz, vez(perp, -0.175)), soma(tz, vez(perp, 0.175)), 0.115, n=20, cor=COR["grafite"], vies=0.4)
     P.append(tornozelo)
     for k in (-1, 1):
-        cola(P, cilindro(soma(A, vez(perp, k * 0.15)), soma(A, vez(perp, k * 0.162)), 0.065, n=16, cor=COR["laranja"]),
-             tornozelo, vez(perp, k), False)
-    F = (A[0], 0.0, A[2])
-    P.append(viga(A, soma(F, (0, 0.17, 0)), d, 0.07, 0.10, cor=COR["escuro"]))
-    for k in (-1, 1):
-        q0 = em(0.86, -0.12, k * 0.12)
-        q1 = soma(soma(soma(F, vez(d, -0.14)), (0, 0.16, 0)), vez(perp, k * 0.12))
-        P.append(cilindro(q0, q1, 0.022, n=10, cor=COR["grafite"]))
-        P.append(cilindro(soma(q0, vez(menos(q1, q0), 0.5)), q1, 0.013, n=8, cor=COR["prata"]))
-    # o pé: a sola escura, o corpo grafite, três dedos na frente e o esporão atrás, com as pontas laranja
-    sola = viga(soma(soma(F, vez(d, -0.26)), (0, 0.03, 0)), soma(soma(F, vez(d, 0.22)), (0, 0.03, 0)), UP, 0.03, 0.21, ch=0.01,
-                cor=COR["escuro"])
-    P.append(sola)
-    pe = viga(soma(soma(F, vez(d, -0.18)), (0, 0.115, 0)), soma(soma(F, vez(d, 0.16)), (0, 0.115, 0)), UP, 0.06, 0.17, ch=0.03,
-              cor=COR["grafite"])
-    P.append(pe)
-    for k in (-1, 1):
         lado = vez(perp, k)
-        fendas(P, sola, soma(soma(F, vez(perp, k * 0.211)), (0, 0.03, 0)), lado, UP, k=5, comp=0.035, passo=0.09, larg=0.02)
-        parafuso(P, pe, soma(soma(soma(F, vez(perp, k * 0.171)), (0, 0.13, 0)), vez(d, -0.08)), lado, r=0.014, cor=COR["prata"])
-        parafuso(P, pe, soma(soma(soma(F, vez(perp, k * 0.171)), (0, 0.13, 0)), vez(d, 0.08)), lado, r=0.014, cor=COR["prata"])
-    for k in (-1, 0, 1):
-        b0 = soma(soma(soma(F, vez(d, 0.14)), vez(perp, k * 0.12)), (0, 0.07, 0))
-        b1 = soma(soma(b0, vez(d, 0.14)), (0, -0.025, 0))
-        P.append(viga(b0, b1, UP, 0.04, 0.045, ch=0.012, cor=COR["grafite"]))
-        P.append(viga(b1, soma(soma(b1, vez(d, 0.065)), (0, -0.02, 0)), UP, 0.03, 0.04, ch=0.008, cor=COR["laranja"]))
-    b0 = soma(soma(F, vez(d, -0.16)), (0, 0.07, 0))
-    b1 = soma(soma(b0, vez(d, -0.12)), (0, -0.025, 0))
-    P.append(viga(b0, b1, UP, 0.04, 0.06, ch=0.012, cor=COR["grafite"]))
-    P.append(viga(b1, soma(soma(b1, vez(d, -0.06)), (0, -0.02, 0)), UP, 0.03, 0.05, ch=0.008, cor=COR["laranja"]))
+        f = soma(tz, vez(perp, k * 0.175))
+        aro = cola(P, cilindro(f, soma(f, vez(lado, 0.008)), 0.105, n=20, cor=COR["prata"]), tornozelo, lado, False)
+        f2 = soma(f, vez(lado, 0.008))
+        cola(P, cilindro(f2, soma(f2, vez(lado, 0.004)), 0.078, n=20, cor=COR["escuro"]), aro, lado, False)
+        f3 = soma(f2, vez(lado, 0.004))
+        cola(P, cilindro(f3, soma(f3, vez(lado, 0.006)), 0.034, n=14, cor=COR["laranja"]), aro, lado, False)
+    # ---- o pé: a sapata de pouso
+    F = (A[0], 0.0, A[2])
+    yh = 0.17  # a dobradiça em cima da sapata
+
+    def chao(x, y=0.0, z=0.0):
+        return soma(soma(soma(F, vez(d, x)), (0, y, 0)), vez(perp, z))
+    # a perna curta do tornozelo à dobradiça
+    P.append(viga(tz, chao(0.0, yh + 0.02), d, 0.06, 0.085, ch=0.02, cor=COR["grafite"], vies=0.3))
+    # a sola escura em três gomos: o meio reto e as duas pontas subindo
+    sola = bloco(chao(-0.20, 0.04), chao(0.20, 0.04), d, UP, 0.035, 0.23, ch=0.015, cor=COR["escuro"])
+    P.append(sola)
+    for k in (-1, 1):
+        ponta = bloco(chao(k * 0.20, 0.04), chao(k * 0.37, 0.095), vez(d, k), UP, 0.035, 0.23, 0.026, 0.20, ch=0.012,
+                      cor=COR["escuro"])
+        P.append(ponta)
+        cola(P, bloco(chao(k * 0.355, 0.090), chao(k * 0.385, 0.100), vez(d, k), UP, 0.027, 0.20, ch=0.01,
+                      cor=COR["laranja"]), ponta, None)
+    # a chapa grafite de cima, também curvada, e os cravos dos lados da sola
+    topo = bloco(chao(-0.15, 0.105), chao(0.15, 0.105), d, UP, 0.032, 0.18, ch=0.014, cor=COR["grafite"])
+    P.append(topo)
+    for k in (-1, 1):
+        P.append(bloco(chao(k * 0.15, 0.105), chao(k * 0.29, 0.145), vez(d, k), UP, 0.032, 0.18, 0.024, 0.16, ch=0.012,
+                       cor=COR["grafite"]))
+        lado = vez(perp, k)
+        fendas(P, sola, chao(0.0, 0.04, k * 0.231), lado, UP, k=7, comp=0.03, passo=0.055, larg=0.022)
+        sulco(P, topo, COR["grafite"], chao(-0.14, 0.105, k * 0.181), chao(0.14, 0.105, k * 0.181), lado, UP)
+        for x in (-0.11, 0.11):
+            parafuso(P, topo, chao(x, 0.09, k * 0.181), lado, r=0.011, cor=COR["prata"])
+    # a dobradiça: o bloco, o pino com as tampas laranja
+    dob = bloco(chao(0.0, 0.13), chao(0.0, yh + 0.03), UP, d, 0.09, 0.075, 0.07, 0.065, ch=0.02, cor=COR["grafite"])
+    P.append(dob)
+    pino = cilindro(chao(0.0, yh, -0.10), chao(0.0, yh, 0.10), 0.042, n=14, cor=COR["escuro"])
+    P.append(pino)
+    for k in (-1, 1):
+        f = chao(0.0, yh, k * 0.10)
+        cola(P, cilindro(f, soma(f, vez(perp, k * 0.01)), 0.046, n=14, cor=COR["laranja"]), pino, vez(perp, k), False)
+    # os dois amortecedores: da biqueira até a ponta de fora e do osso até a ponta de dentro
+    for q0, q1 in ((em(0.84, 0.25), chao(0.28, 0.16)), (em(0.86, -0.22), chao(-0.28, 0.16))):
+        eixo = menos(q1, q0)
+        P.append(cilindro(q0, soma(q0, vez(eixo, 0.55)), 0.032, n=12, cor=COR["grafite"]))
+        P.append(cilindro(soma(q0, vez(eixo, 0.5)), q1, 0.017, n=10, cor=COR["prata"]))
+        P.append(cilindro(soma(q0, vez(eixo, 0.50)), soma(q0, vez(eixo, 0.56)), 0.036, n=12, cor=COR["laranja"]))
+        for q in (q0, q1):
+            P.append(cilindro(soma(q, vez(perp, -0.035)), soma(q, vez(perp, 0.035)), 0.026, n=10, cor=COR["laranja"]))
     return P
 
 
@@ -436,7 +543,7 @@ def corpo_zb(y):
     return -0.98 - (y - Y_FLANCO0) / (Y_FLANCO1 - Y_FLANCO0) * 0.06
 
 
-def sonda(kit, com_drone=True):
+def sonda(kit, com_drone=True, mente=None):
     P = []
     tem = kit.__contains__
     em_casa = com_drone
@@ -479,7 +586,7 @@ def sonda(kit, com_drone=True):
                       cor=COR["escuro"] if em_casa else COR["mente"], emite=not em_casa, tag=None if em_casa else 1,
                       ancora=(0.0, yc, 1.06)))
     if em_casa:
-        dr = drone((0, yc, 0.98), doca=True)
+        dr = (mente or drone)((0, yc, 0.98), doca=True)
         dr[0].tag, dr[0].ancora = 1, (0.0, yc + 0.22, 1.10)
         P += dr
     # os faróis do peito e os parafusos dos cantos
@@ -761,6 +868,29 @@ def main():
         svg, t = ps.desenhar(dp, v, D, margem=0.16, chao=False)
         gravar("drone_" + v, svg)
         tam["drone_" + v] = t
+    # a pata de perto: a do meio da direita, de perfil (a vista de frente) e de cara (a vista da direita); o pé mais perto
+    ps.TAGS_EM.clear()
+    pt = pata(1, 0.0, 0.0)
+    for v, nome in (("frente", "pata_perfil"), ("direita", "pata_cara")):
+        svg, t = ps.desenhar(pt, v, 250.0, margem=0.08, tags=False)
+        gravar(nome, svg)
+        tam[nome] = t
+    def com_base(lista):
+        # tira o detalhe colado numa peça que ficou de fora do recorte
+        ids = set(map(id, lista))
+        while True:
+            fica = [p for p in lista if getattr(p, "sobre", None) is None or id(p.sobre) in ids]
+            if len(fica) == len(lista):
+                return fica
+            lista, ids = fica, set(map(id, fica))
+    pe = com_base([p for p in pt if max(q[1] for q in p.pts) < 1.0])
+    svg, t = ps.desenhar(pe, "frente", 420.0, margem=0.06, tags=False)
+    gravar("pe_perfil", svg)
+    tam["pe_perfil"] = t
+    sola = com_base([p for p in pt if max(q[1] for q in p.pts) < 0.22])
+    svg, t = ps.desenhar(sola, "topo", 420.0, margem=0.06, tags=False)
+    gravar("pe_topo", svg)
+    tam["pe_topo"] = t
     larg, comp, alto, zz = medidas(tudo)
     larg0, comp0, alto0, _ = medidas(comeco)
     dl, dc, _, _ = medidas(dp)

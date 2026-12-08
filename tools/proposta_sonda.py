@@ -421,7 +421,22 @@ def desenhar(pecas, vista, escala, margem=0.35, chao=True, tags=True, sem=()):
             return chave(h) + (0.0005 if (p.fora is None or pj(p.fora)[2] > 0.02) else -0.0005)
         return max(pj(q)[2] for q in p.pts) + p.vies
     ordem = sorted(pecas, key=chave)
-    for p in ordem:
+    # as peças de um mesmo `liso` (os gomos de um anel) não têm contorno cada uma: o contorno do conjunto sai depois da
+    # última delas a ser pintada
+    ultimo, juntos = {}, {}
+    for i, p in enumerate(ordem):
+        k = getattr(p, "liso", None)
+        if k is not None:
+            ultimo[k] = i
+            juntos.setdefault(k, []).extend(p.pts)
+    for i, p in enumerate(ordem):
+        k = getattr(p, "liso", None)
+        if k is not None and ultimo[k] == i:
+            cs = casca([xy(q) for q in juntos[k]])
+            fim = '<polygon points="%s" fill="none" stroke="#14161a" stroke-width="1.3" stroke-linejoin="round"/>' % (
+                " ".join("%.1f,%.1f" % c for c in cs))
+        else:
+            fim = None
         polis = []
         for f, n in zip(p.faces, p.normais):
             nu, nv, nd = pj(n)
@@ -434,9 +449,13 @@ def desenhar(pecas, vista, escala, margem=0.35, chao=True, tags=True, sem=()):
             pts = " ".join("%.1f,%.1f" % xy(q) for q in f)
             polis.append('<polygon points="%s" fill="%s" stroke="%s" stroke-width="0.7" stroke-linejoin="round"/>' % (pts, cor, cor))
         if not polis:
+            if fim:
+                out.append(fim)
             continue
         out += polis
-        if p.contorno:
+        if fim:
+            out.append(fim)
+        elif p.contorno and k is None:
             cs = casca([xy(q) for q in p.pts])
             pts = " ".join("%.1f,%.1f" % c for c in cs)
             if p.emite:

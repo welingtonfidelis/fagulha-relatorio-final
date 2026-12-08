@@ -146,7 +146,7 @@ Canvas: https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N (duas pranchas: a sond
 - **Medidas:** a sonda com 4,5 m de comprimento com o canhão, 5,1 m de largura nas patas e 2,9 m de altura (a de hoje:
   4,6 × 4,7 × 3,6 m); o drone com 1,24 m nas turbinas e uma esfera de 0,5 m (o de hoje: anel de 0,66 m).
 
-## 7. A RECON-02 a limpo (2ª versão, esperando a opinião dele)
+## 7. A RECON-02 a limpo (3ª versão, esperando a opinião dele)
 
 Canvas: o mesmo (https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N), pranchas "RECON-02 a limpo (2ª versão)" e
 "RECON-02: a mente", à direita das duas da proposta anterior. Os desenhos saem de `python3 tools/recon02.py` (o mesmo
@@ -160,7 +160,7 @@ laterais da torre e o centro vazio até o canhão. **Retorno dele:** gorda demai
 os destacáveis (drones de apoio, aranha) deviam ir para as laterais, e faltava o detalhe do rascunho dele (pés, pernas,
 juntas, armas, drone). O detalhe faltou no desenho: o desenhista montava a sonda de blocos lisos.
 
-**2ª versão (o que está no canvas):**
+**2ª versão (commit c581b85):**
 
 - **O corpo:** mais baixo e mais estreito (0,95 m de altura, 2 m de comprimento, 1,1 m de largura), com a **barriga a
   1,2 m do chão**. Faixa de junta com respiros no meio dos flancos, parafusos, placa da barriga.
@@ -176,10 +176,9 @@ juntas, armas, drone). O detalhe faltou no desenho: o desenhista montava a sonda
   foguetes em cima, com trincos e bordas laranja nos tubos.
 - **A mente em casa:** o drone no octógono do peito (oito parafusos), faróis dos lados; a faixa da mente na frente e nas
   costas da torre acende com ele em casa.
-- **As patas:** quadril com disco laranja de cubo e seis parafusos dos dois lados; braço com pistão laranja e haste
-  prata, tirante escuro embaixo; coxa com faixa laranja, frisos e o atuador do joelho por baixo; joelho com discos;
-  canela em duas partes (canela e bota) com placas laranja, respiros, pistão por dentro e mangueira; tornozelo com
-  tampas laranja e dois pistões; pé com sola escura de cravos, três dedos de ponta laranja na frente e um esporão atrás.
+- **As patas (refeitas na 3ª):** quadril com disco laranja de cubo e seis parafusos dos dois lados; braço com pistão
+  laranja e haste prata, tirante escuro embaixo; coxa com faixa laranja e o atuador do joelho por baixo; joelho com
+  discos. Na 2ª a canela era lisa e o pé tinha dedos; ver a 3ª abaixo.
 - **O drone:** esfera de 0,52 m (0,6 m com os sensores), branca em cima e cinza embaixo, com frisos (dois anéis e quatro
   meridianos); o olho com aro grafite, lente azul, pupila e brilho, duas luzinhas laranja embaixo; sensores dos lados com
   aro laranja; grade de respiro atrás; dois jatos com aro prata (azuis voando); escâner embaixo; antena com luz laranja;
@@ -190,3 +189,44 @@ juntas, armas, drone). O detalhe faltou no desenho: o desenhista montava a sonda
   e 3,7 m com o mastro, barriga a 1,2 m (a de hoje: 4,6 × 4,7 × 3,6 m).
 - **No 3D:** o detalhe grande (juntas, pistões, dedos, armas, baias) vira peça de verdade; o miúdo (parafusos, frisos,
   respiros) parte vira textura e mapa de normais, para a sonda não pesar no PC.
+
+**Retorno dele na 2ª:** a perna ainda pouco detalhada, faltavam sulcos e partes afundadas em níveis diferentes; o pé
+do rascunho é uma base móvel um pouco curvada, como o trem de pouso de uma nave, com pistões, não dedos. O drone "parece
+uma bola com alguns detalhes", não parece feito por gênios; ele aceita hélices se a esfera destoar dos drones de apoio.
+
+**3ª versão (o que está no canvas):**
+
+- **O desenhista** ganhou três ferramentas em `tools/recon02.py`: `bloco` (peça que muda de grossura e de lugar sem
+  entortar, para os degraus), `painel` (relevo: brilho na borda de cima e sombra caindo embaixo; rebaixo: mais escuro,
+  com a sombra da borda de cima e o brilho embaixo) e `sulco` (o risco fundo e o lábio que pega a luz). E em
+  `tools/proposta_sonda.py` o `liso`: os gomos de um anel não têm contorno cada um, o conjunto ganha um contorno só.
+- **A canela** como no rascunho: armadura de cima mais grossa com o painel em relevo e a placa laranja na frente, o
+  rebaixo e o sulco dos lados; um degrau inclinado; a armadura de baixo recuada com o sulco que desce na frente e os
+  rebaixos com respiros; a biqueira por cima do tornozelo com a faixa laranja; o **osso** grafite por dentro, com
+  costelas, o pistão do joelho e a mangueira. A coxa e o braço também ganharam painéis e sulcos.
+- **O tornozelo:** o cubo escuro com aro prata e pino laranja do rascunho.
+- **O pé:** a **sapata de pouso** — sola escura em três gomos (reta no meio, subindo nas pontas, pontas laranja), a
+  chapa grafite de cima curvada junto, cravos dos lados; gira no pino de uma dobradiça e dois **amortecedores** (corpo
+  grafite, haste prata, olhais laranja) seguram as pontas, da biqueira e do osso.
+- **Prancha nova "A pata de perto":** a pata do meio da direita sozinha, de perfil e de cara (250 px/m), o pé de
+  perfil (420 px/m) e a sapata de cima.
+- Medidas: 4,5 m de largura, 4,3 m com o canhão (4,0 m sem ele), 3,0 m até o teto da torre, barriga a 1,2 m.
+
+## 8. A mente: três caminhos (esperando a escolha dele)
+
+`python3 tools/recon02_mente.py` (SVG em `tools/capturas/recon02_mente/`), prancha "RECON-02: a mente, três caminhos"
+no mesmo canvas: cada caminho voando nas vistas de frente, direita, topo e costas (300 px/m) e encaixado no peito da
+sonda (`sonda(..., mente=...)`). O drone do peito da prancha grande segue o antigo até ele escolher.
+
+- **A. Casco de chapas** (0,52 m): a esfera do rascunho montada como máquina: chapas com folga sobre o miolo escuro
+  (coroa, testa, bochechas com grade funda e sensor, placa de trás, cinto de 12 blocos grafite, fundo com o escâner),
+  o olho num tubo de lente em degraus, dois jatos em naceles com aro laranja, a faixa do pulso na fresta da cintura.
+  Fiel ao rascunho, encaixa como está; mas continua uma esfera.
+- **B. Quatro hélices** (0,88 m aberta): corpo alongado branco em cima e grafite embaixo, espinha com a faixa do pulso,
+  o olho numa bola de cardã debaixo do nariz, quatro hélices em dutos com borda laranja. Na doca os braços dobram e os
+  dutos ficam de pé dos lados do corpo. Combina com os drones de apoio; é a mais comum.
+- **C. Olho no anel** (0,63 m): a esfera do olho (branca em cima, grafite embaixo, lente grande) presa por dois pinos
+  dentro de um anel branco com quatro marcas laranja que gira como um giroscópio; o lado de dentro do anel é a faixa do
+  pulso; quatro dutos pequenos nas diagonais dão o voo. Encaixada, senta na frente do peito como um medalhão. A mais
+  diferente; a mais delicada no 3D e na animação.
+- **Recomendação:** C (parece obra de gênio e se lê de longe por trás, como a câmera vê a mente voando); B é a segura.
