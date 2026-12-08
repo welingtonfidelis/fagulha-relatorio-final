@@ -10666,5 +10666,6 @@ estouravam no fundo ou na margem.
 - **O rolamento do quadril** (o tambor das casas dos quadris da sonda antiga) volta no lugar do braço com os dois
   tubos. Já está no modelo, desligado até ele escolher o corpo.
 - **O corpo "quase apenas um cubo esticado":** a folha 2D tem três caminhos, A armadura em níveis, B casco de nave e C
-  chassi aparente (`tools/recon02_corpo.py`). Espera a escolha dele.
+  chassi aparente (`tools/recon02_corpo.py`).
+- **Ele escolheu a A, armadura em níveis.** O corpo A e o tambor do quadril estão no `recon02.glb`.
 - **O detalhe:** `docs/VISUAL-SONDA.md` §9.2 e §10.

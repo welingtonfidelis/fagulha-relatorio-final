@@ -339,7 +339,7 @@ def pistao(P, ida, n, a, pai_a, b, pai_b, cima, seg, r0, r1, r2, colar=False):
     ps.volta(ant)
 
 
-QUADRIL_TAMBOR = False  # o rolamento do quadril no lugar do braço com dois tubos (a proposta do corpo, VISUAL-SONDA §10)
+QUADRIL_TAMBOR = True  # o rolamento do quadril no lugar do braço com dois tubos (a proposta do corpo, VISUAL-SONDA §10)
 R_TAMBOR = 0.21
 Y_TAMBOR = (1.36, 1.88)
 
@@ -741,7 +741,145 @@ def corpo_atual(P, tem, em_casa, mente):
         parafuso(P, corpo, (s * 0.42, 1.66, corpo_zb(1.66) - 0.002), (0, 0, -1))
 
 
-CORPO = corpo_atual  # as propostas do corpo (tools/recon02_corpo.py) trocam este
+# ---------------------------------------------------------------- o corpo A (escolhido) e as peças dele
+
+
+QUADRIS = (1.30, 0.0, -1.30)  # z dos quadris (frente, meio, trás)
+
+
+def baias(P, host, w_de):
+    """As molduras laranja das baias dos destacáveis nos flancos (como hoje)."""
+    for s in (-1, 1):
+        lado = (s, 0, 0)
+        for zc in (-BAIAS, BAIAS):
+            y0, y1 = 1.73, 2.01
+            z0, z1 = zc - 0.235, zc + 0.235
+            for y in (y0, y1):
+                friso(P, host, (s * (w_de(y) + 0.002), y, z0), (s * (w_de(y) + 0.002), y, z1), lado, larg=0.016,
+                      cor=COR["laranja"])
+            for z in (z0, z1):
+                friso(P, host, (s * (w_de(y0) + 0.002), y0, z), (s * (w_de(y1) + 0.002), y1, z), lado, larg=0.016,
+                      cor=COR["laranja"])
+
+
+def costas_chapas(P, tem, zb_de):
+    """Sem os morteiros, as duas chapas prata com as faixas laranja onde eles encaixam (o jogo troca uma pela outra)."""
+    if tem("morteiro"):
+        return
+    y = 1.84 + TORRE_SOBE
+    ps.no("Costas_Chapas", "Casco", (0.0, y, zb_de(y)))
+    for s in (-1, 1):
+        ch = caixa((s * 0.21, y, zb_de(y) - 0.012), (0.34, 0.24, 0.025), cor=COR["prata"])
+        P.append(ch)
+        for k in range(3):
+            cola(P, caixa((s * (0.21 + 0.09 * (k - 1)), y, zb_de(y) - 0.026), (0.03, 0.13, 0.004), cor=COR["laranja"]),
+                 ch, (0, 0, -1), False)
+    ps.no("Casco")
+
+
+def farol(P, s, c, nm, eu):
+    """Um farol do peito: a caixa escura, a lente âmbar e a marca do jogo (a luz da noite sai dela)."""
+    P.append(chapa(c, nm, eu, 0.22, 0.11, esp=0.05, cor=COR["escuro"]))
+    P.append(chapa(soma(c, vez(nm, 0.027)), nm, eu, 0.17, 0.064, esp=0.006, cor=COR["farol"], emite=True))
+    ps.marca("Farol_" + ("D" if s > 0 else "E"), "Casco", soma(c, vez(nm, 0.035)))
+
+
+def escotilha(P, host, c, w, h, nm=(0, 0, -1)):
+    """A escotilha de trás da sonda antiga: o fundo escuro, a moldura em listras laranja e escuras e a alça."""
+    nm = norm(nm)
+    cola(P, chapa(c, nm, UP, w, h, esp=0.01, cor=COR["escuro"]), host, nm)
+    lado = norm(ps.cruz(UP, nm))
+    n = 7
+    for i in range(n):
+        for borda in (-1, 1):
+            q = soma(soma(c, vez(lado, -w / 2 + (i + 0.5) * w / n)), vez(UP, borda * (h / 2 + 0.03)))
+            cola(P, chapa(q, nm, UP, w / n, 0.05, esp=0.014, cor=COR["laranja" if i % 2 == 0 else "escuro"]), host, nm, False)
+    for borda in (-1, 1):
+        q = soma(c, vez(lado, borda * (w / 2 + 0.03)))
+        cola(P, chapa(q, nm, UP, 0.05, h + 0.11, esp=0.014, cor=COR["grafite"]), host, nm, False)
+    P.append(viga(soma(soma(c, vez(lado, -0.08)), vez(nm, 0.03)), soma(soma(c, vez(lado, 0.08)), vez(nm, 0.03)), nm,
+                  0.011, 0.011, cor=COR["prata"]))
+
+
+def lanternas(P, y, zb, x=0.44):
+    for s in (-1, 1):
+        P.append(caixa((s * x, y, zb - 0.012), (0.10, 0.05, 0.025), cor=COR["escuro"]))
+        P.append(caixa((s * x, y, zb - 0.026), (0.08, 0.03, 0.006), cor="#e0463a", emite=True))
+
+
+def corpo_a(P, tem, em_casa, mente):
+    """O corpo A, a armadura em níveis (escolha dele, VISUAL-SONDA §10): a caixa vestida como as pernas, com o cinto
+    de armadura em cima, as casas rebaixadas dos tambores dos quadris, a testa inclinada com os faróis, o convés e o
+    colar no teto e a escotilha listrada da sonda antiga nas costas."""
+    E = ESTICA
+    aneis = [anel_ret(Y_BARRIGA, 0.40, -0.80 - E, 0.80 + E, 0.10), anel_ret(Y_FLANCO0, 0.52, -0.98 - E, 0.98 + E, 0.13),
+             anel_ret(Y_FLANCO1, 0.55, -1.04 - E, 1.02 + E, 0.14), anel_ret(Y_TETO, 0.48, -0.88 - E, 0.86 + E, 0.12)]
+    corpo = Peca(loft(aneis), COR["casco"])
+    P.append(corpo)
+    P.append(caixa((0, Y_BARRIGA - 0.015, 0.0), (0.66, 0.03, 1.40 + 2 * E), cor=COR["grafite"]))
+    w, zf, zb = corpo_w, corpo_zf, corpo_zb
+    for s in (-1, 1):
+        lado = (s, 0, 0)
+        # o cinto de armadura em cima: uma chapa em relevo, quatro placas separadas por sulcos, a borda laranja
+        xb = s * (w(2.14) + 0.02)
+        cinto = viga((xb, 2.14, -1.22), (xb, 2.14, 1.22), UP, 0.125, 0.02, ch=0.014, cor=COR["casco"])
+        P.append(cinto)
+        xo = s * (w(2.14) + 0.041)
+        friso(P, cinto, (xo, 2.245, -1.18), (xo, 2.245, 1.18), lado, larg=0.03, cor=COR["laranja"])
+        for z in (-0.61, 0.0, 0.61):
+            friso(P, cinto, (xo, 2.03, z), (xo, 2.225, z), lado, larg=0.012, cor=COR["escuro"])
+        for z in (-1.14, -0.68, -0.54, -0.07, 0.07, 0.54, 0.68, 1.14):
+            parafuso(P, cinto, (xo, 2.07, z), lado, cor=COR["prata"])
+        friso(P, corpo, (s * (w(2.0) + 0.002), 2.0, -1.40), (s * (w(2.0) + 0.002), 2.0, 1.40), lado, larg=0.02,
+              cor=COR["escuro"])
+        # as casas dos tambores: o fundo rebaixado atrás de cada um e a prateleira grafite embaixo
+        for zq in QUADRIS:
+            painel(P, corpo, COR["casco"], (s * (w(1.64) + 0.002), 1.64, zq), lado, UP, 0.58, 0.60, nivel=-1)
+            P.append(viga((s * 0.52, 1.335, zq), (s * 0.75, 1.335, zq), UP, 0.02, 0.23, ch=0.015, cor=COR["grafite"]))
+        # embaixo, entre os tambores: os rebaixos com os respiros
+        for zq in (-BAIAS, BAIAS):
+            painel(P, corpo, COR["casco"], (s * (w(1.47) + 0.002), 1.47, zq), lado, UP, 0.66, 0.17, nivel=-1)
+            fendas(P, corpo, (s * (w(1.47) + 0.004), 1.47, zq), lado, Z, k=3, comp=0.40, passo=0.04, larg=0.014)
+        for z in (-1.50, 1.48):
+            friso(P, corpo, (s * (w(1.40) + 0.002), 1.40, z), (s * (w(1.95) + 0.002), 1.95, z), lado, larg=0.012)
+    baias(P, corpo, w)
+    # o peito: a placa em relevo em volta do encaixe, a testa inclinada com os faróis, o queixo com a grade
+    painel(P, corpo, COR["casco"], (0, 1.70, zf(1.70) + 0.002), Z, UP, 0.94, 0.74, nivel=1)
+    encaixe(P, em_casa, mente, zf(1.67) + 0.01)
+    nt = norm((0.0, 0.62, 1.0))
+    testa = chapa((0, 2.17, zf(2.17) + 0.045), nt, UP, 1.02, 0.34, esp=0.05, cor=COR["casco"])
+    P.append(testa)
+    cola(P, chapa((0, 2.315, zf(2.17) - 0.04), nt, UP, 0.98, 0.03, esp=0.004, cor=COR["laranja"]), testa, nt, False)
+    cola(P, chapa(soma((0, 2.17, zf(2.17) + 0.045), vez(nt, 0.026)), nt, UP, 0.30, 0.05, esp=0.004, cor=COR["escuro"]),
+         testa, nt, False)
+    for s in (-1, 1):
+        farol(P, s, soma((s * 0.33, 2.12, zf(2.12) + 0.065), vez(nt, 0.02)), nt, UP)
+        for y in (1.40, 1.98):
+            parafuso(P, corpo, (s * 0.45, y, zf(y) + 0.002), Z)
+    fendas(P, corpo, (0, 1.39, zf(1.39) + 0.003), Z, X, k=2, comp=0.36, passo=0.04, larg=0.016)
+    # o teto: as chapas do convés na frente e atrás da torre, o colar em volta do anel
+    for z0, z1 in ((0.50, 1.22), (-1.30, -0.62)):
+        conv = caixa((0, Y_TETO + 0.008, (z0 + z1) / 2), (0.80, 0.016, z1 - z0), cor=COR["casco"])
+        P.append(conv)
+        for x in (-0.36, 0.36):
+            for z in (z0 + 0.05, z1 - 0.05):
+                parafuso(P, conv, (x, Y_TETO + 0.017, z), UP)
+        friso(P, conv, (-0.38, Y_TETO + 0.017, (z0 + z1) / 2), (0.38, Y_TETO + 0.017, (z0 + z1) / 2), UP)
+    P.append(cilindro((0, Y_TETO, TORRE_Z), (0, Y_TETO + 0.012, TORRE_Z), 0.58, n=32, cor=COR["grafite"]))
+    # as costas: o relevo de cima (onde vão as chapas ou os morteiros), a escotilha listrada, os respiros e as lanternas
+    painel(P, corpo, COR["casco"], (0, 2.14, zb(2.14) - 0.002), (0, 0, -1), UP, 0.96, 0.30, nivel=1)
+    costas_chapas(P, tem, zb)
+    escotilha(P, corpo, (0, 1.80, zb(1.80) - 0.006), 0.46, 0.18)
+    for s in (-1, 1):
+        grade = caixa((s * 0.20, 1.48, zb(1.48) - 0.02), (0.32, 0.22, 0.04), cor=COR["escuro"])
+        P.append(grade)
+        for k in range(4):
+            cola(P, caixa((s * 0.20, 1.405 + 0.05 * k, zb(1.48) - 0.042), (0.27, 0.018, 0.004), cor=COR["grafite"]),
+                 grade, (0, 0, -1), False)
+    lanternas(P, 2.27, zb(2.27))
+
+
+CORPO = corpo_a  # o escolhido (VISUAL-SONDA §10); a folha das propostas (tools/recon02_corpo.py) troca este
 
 
 def sonda(kit, com_drone=True, mente=None):

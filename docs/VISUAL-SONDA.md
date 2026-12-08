@@ -309,7 +309,7 @@ velocidade fica a mesma.
 - **O preço:** mais passos por segundo. São 0,32 s por passo a 3,4 m/s e 0,18 s a 6 m/s, então há mais pisadas,
   mais som de passo e mais pancada do pé no enxame.
 
-## 10. O corpo: três caminhos (2026-12-08, esperando a escolha dele)
+## 10. O corpo: três caminhos (2026-12-08, ele escolheu a A)
 
 O pedido: "senti falta daquele rolamento cilindrico que conectava o corpo as pernas ao invés desses dois tubos [...]
 o corpo agora está sem detalhes, é quase apenas um cubo esticado. Alguns detalhes do corpo anterior eram mais
@@ -342,5 +342,14 @@ três quartos e o corpo sem as patas, de frente, de trás e da direita. As medid
   - A mangueira laranja corre no vão de cima.
   - No teto vai o corrimão prata; atrás, dois tanques de pé e a escotilha listrada.
 
-**Depois da escolha:** `CORPO` aponta para o escolhido, `QUADRIL_TAMBOR` vira `True` e o `recon02.glb` sai de novo
-por `tools/recon02_glb.py`. O jogo só precisa do `--import`; os nós `Quadril_*` continuam os mesmos.
+**A decisão dele: "A armadura".** O que mudou:
+
+- `corpo_a` e as peças dele (as baias, as chapas das costas, os faróis da testa, a escotilha e as lanternas) foram
+  para `tools/recon02.py`.
+- `CORPO = corpo_a` e `QUADRIL_TAMBOR = True`. O `corpo_atual` fica lá só para a folha (a linha "Hoje").
+- O `recon02.glb` saiu de novo. Tem 50,6 mil triângulos (antes, 45 mil) e 115 juntas; as medidas não mudaram.
+- O jogo não mudou: os nós `Quadril_*` são os mesmos, e o tambor gira em volta do próprio eixo quando a pata vira.
+- **Os faróis da noite** agora saem da testa, a 2,12 m (antes, do peito a 1,92 m).
+- **Com tudo instalado,** os morteiros encaixam no relevo de cima das costas, e a escotilha listrada fica embaixo deles.
+  A aranha e as minas ficam nas baias, abaixo do cinto.
+- **No bot** (`--foto-sonda`): o ciclo inteiro roda sem erro, com 74 a 75 fps no Mac, o mesmo de antes.
