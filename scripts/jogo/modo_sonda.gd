@@ -122,6 +122,7 @@ const LER := 8.0  # s
 const LER_PERTO := 10.0
 const LER_XP := 50
 const LER_ALTO := 1.6  # m acima da carcaça
+const CALMA_LIVRE := 60.0  # m: com um inseto vivo mais perto que isto da sonda, não é calma (P5)
 ## O último estudo (P4).
 const FINAL_DEPOIS := 8  # estudos na partida até a Terra pedir o último
 const FINAL_NIVEL := 5  # o tempo e a horda dele
@@ -202,6 +203,7 @@ var _feixe_em := Vector3.ZERO  # o lugar de onde ele sobe
 ## A calma (P5).
 var destrocos: Destrocos
 var rastros: Rastros
+var sons_longe: SonsLonge
 var caixas_lidas := 0
 var _caixa := {}  # o destroço de caixa-preta não lida perto da sonda (a dica e o △), revisto com a carcaça
 
@@ -241,6 +243,10 @@ func comecar(j: Jogo) -> void:
 	rastros.name = "Rastros"
 	add_child(rastros)
 	rastros.montar(self)
+	sons_longe = SonsLonge.new()
+	sons_longe.name = "SonsLonge"
+	add_child(sons_longe)
+	sons_longe.comecar(self)
 	var m := TerrenoTeste.mundo()
 	print("SONDA: %s (%s), %d lugares de estudo" % [m.nome, m.bioma, jogo.planeta.lugares.size()])
 
@@ -380,6 +386,16 @@ func onde() -> Vector3:
 	if corpo and not corpo.destruido:
 		return corpo.andador.global_position
 	return drone.global_position if drone else Vector3.ZERO
+
+
+## A calma (P5): a sonda andando pelo mapa sem nada acontecendo. Sem luta nem bando, o drone guardado, sem os drones
+## de manutenção chegando ou trabalhando e sem inseto vivo a `livre` m (0: sem olhar os insetos).
+func calma(livre := CALMA_LIVRE) -> bool:
+	if corpo == null or corpo.destruido or luta or estado != Drone.GUARDADO or jogo.partida.fase == Partida.Fase.FIM:
+		return false
+	if manut == Manut.INDO or manut == Manut.CONSERTANDO or (bando and bando.ativo):
+		return false
+	return livre <= 0.0 or _sim == null or int(_sim.contar(onde(), livre)) == 0
 
 
 func _dist(p: Vector3) -> float:
