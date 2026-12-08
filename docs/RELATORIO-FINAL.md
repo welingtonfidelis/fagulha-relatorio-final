@@ -10713,3 +10713,28 @@ realistamente faria sentido".
   as baias, a aranha andando e cravada, o drone de apoio, o de carga e o de manutenção.
 - **O detalhe:** `docs/VISUAL-SONDA.md` §11.3.
 
+## 174. Os menus e o HUD: as fotos e a análise
+
+2026-12-08. A 2ª peça da fase visual. O pedido dele: "vamos começar, tira foto de todos, separadamente e vamos
+analisar como melhorar".
+
+- **As fotos:** `bash tools/fotos_telas.sh` tira todas e junta em `tools/capturas/telas/` (39 imagens), com a folha
+  de contato `tools/capturas/telas_folha.png`:
+  - os menus da órbita;
+  - a descida;
+  - 13 telas de dentro do jogo, pelo bot novo `--foto-sonda --telas`;
+  - os recortes das 10 partes do HUD.
+- **A análise:** `docs/VISUAL-HUD.md`. Os problemas de toda tela:
+  - a tela não tem a cara da sonda;
+  - o mesmo texto aparece repetido;
+  - o texto fica solto no mundo, sem fundo;
+  - as cores não seguem regra;
+  - há partes que se encavalam na pausa, e as ordens ficam em cima da sonda.
+- **A proposta:**
+  - uma língua só, tirada da sonda;
+  - cada informação num lugar;
+  - um HUD que muda da calma para a luta;
+  - os menus com a mesma moldura;
+  - a tela do fim como o relatório do título.
+- **Os caminhos em 2D:** A Telemetria, B Relatório e C A mente. Esperam a conversa com ele.
+

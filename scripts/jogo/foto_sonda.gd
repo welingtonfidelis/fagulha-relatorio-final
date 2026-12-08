@@ -53,6 +53,13 @@ extends Node
 ## flancos; a aranha andando e cravada (de frente, de lado e de cima); um drone de apoio voando (de frente e do lado da
 ## caixa de munição); o de carga com a caixa e o de manutenção soldando o casco. Em tools/capturas/destacaveis/jogo/.
 
+## Com `--telas` (a fase visual dos menus e do HUD, docs/VISUAL-HUD.md), cada tela do jogo separada, em
+## tools/capturas/telas/jogo_NN_nome.png: o HUD na calma (a sonda crua e com tudo), perto de um lugar, no estudo com a
+## horda, com a mordida, no fim do estudo, no conserto e de noite; o menu do conserto e das melhorias; a pausa; o corpo
+## destruído; e a tela do fim (a derrota e a vitória). Da foto da luta saem os recortes de cada parte do HUD
+## (`RECORTES`, em tools/capturas/telas/hud_NN_nome.png). As telas da órbita, dos ajustes e do arquivo vêm dos bots do
+## menu: `bash tools/fotos_telas.sh` junta tudo e monta a folha.
+
 ## Com `--vistas` (a fase visual, docs/VISUAL-SONDA.md), a sonda e o drone de hoje em vistas retas, sem perspectiva:
 ## frente, costas, topo, direita e esquerda, num fundo liso e com luz de estúdio (só eles aparecem na câmera). A sonda
 ## crua, como começa, e com tudo instalado; o drone sozinho. Em tools/capturas/vistas/, com as medidas em vistas.json
@@ -130,6 +137,9 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--destacaveis" in OS.get_cmdline_user_args():
 		await _destacaveis()
+		return
+	if "--telas" in OS.get_cmdline_user_args():
+		await _telas()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -2132,4 +2142,169 @@ func _foto_dest(nome: String, de: Vector3, alvo: Vector3) -> void:
 	_n += 1
 	await j.foto("destacaveis/jogo/%02d_%s" % [_n, nome])
 	cam.fov = 45.0
+
+
+# ---------------------------------------------------------------- as telas, uma a uma (--telas)
+
+## As partes do HUD na foto da luta (1600 × 900): o nome e o retângulo.
+const RECORTES := [
+	["experiencia", Rect2i(0, 0, 460, 125)],
+	["bussola", Rect2i(520, 0, 560, 70)],
+	["estudo", Rect2i(540, 90, 520, 85)],
+	["drone", Rect2i(1260, 10, 340, 55)],
+	["cartoes", Rect2i(1160, 95, 440, 210)],
+	["noticias", Rect2i(0, 240, 470, 180)],
+	["mira", Rect2i(740, 390, 120, 120)],
+	["quadro_sonda", Rect2i(0, 630, 430, 270)],
+	["ordens", Rect2i(430, 700, 460, 140)],
+	["botoes", Rect2i(0, 860, 620, 40)],
+]
+var _t_n := 0
+
+
+func _telas() -> void:
+	var pasta := ProjectSettings.globalize_path("res://tools/capturas/telas")
+	DirAccess.make_dir_recursive_absolute(pasta)
+	await _hora(10.0)
+	var c := so.corpo
+	var sa := so.armas
+	await _foto_tela("hud_calma_crua")
+	for m in ModoSonda.MELHORIAS:
+		so.compradas.append(String(m["id"]))
+		so._aplicar(String(m["id"]))
+	await _segundos(1.0)
+	await _foto_tela("hud_calma_com_tudo")
+	# perto de um lugar de nível 1
+	var l := _lugar_nivel(1)
+	var lp: Vector3 = l["pos"]
+	var de_onde := Vector3(lp.x, 0, lp.z).normalized()
+	_por_sonda(lp - de_onde * (ModoSonda.PERTO * 0.5 + float(so._raio_de.get(int(l["id"]), 2.0))), lp)
+	await _segundos(1.2)
+	await _foto_tela("hud_perto_do_lugar")
+	# o menu do conserto e das melhorias
+	so.xp = 800
+	so.abrir_menu()
+	await _segundos(0.5)
+	await _foto_tela("menu_conserto_melhorias")
+	so.fechar_menu()
+	await _segundos(0.3)
+	# o estudo com a horda, num lugar de nível 2 (horda maior): a aranha para o lado, os drones de apoio no alto
+	var l2 := _lugar_nivel(2)
+	if not l2.is_empty():
+		l = l2
+		lp = l["pos"]
+		de_onde = Vector3(lp.x, 0, lp.z).normalized()
+		_por_sonda(lp - de_onde * (ModoSonda.PERTO * 0.5 + float(so._raio_de.get(int(l["id"]), 2.0))), lp)
+		await _segundos(1.2)
+	so._comecar_estudo(so.lugar_perto())
+	await _segundos(1.0)
+	c.auto = true
+	sa.auto = true
+	var lado := c.andador.global_basis.x.normalized()
+	_mira_fixa = lp + lado * 14.0
+	_atirando = true
+	await get_tree().physics_frame
+	sa.ordem("sonda_aranha")
+	await get_tree().physics_frame
+	_mira_fixa = Vector3.INF
+	Engine.time_scale = 2.0
+	var t0 := Time.get_ticks_msec()
+	var luta := false
+	while so.estado == ModoSonda.Drone.SAINDO or so.estado == ModoSonda.Drone.ESTUDANDO:
+		await get_tree().physics_frame
+		if sa.apoios.size() > 1 and sa.apoios[0].pode_sair() and int(_sim.vivos()) > 6:
+			sa.ordem("sonda_apoio")
+		# a foto quando a onda chega ao lugar (ou, se ela demora, com o estudo em três quartos)
+		var quase := so.estado == ModoSonda.Drone.ESTUDANDO and Time.get_ticks_msec() - t0 > 60000
+		if not luta and ((int(_sim.vivos()) > 10 and _perto_do_lugar(lp, 40.0) > 4) or quase):
+			luta = true
+			Engine.time_scale = 1.0
+			await _segundos(0.4)
+			var caminho := await _foto_tela("hud_luta")
+			_recortar(caminho, ["noticias"], true)
+			j.hud_jogo.mordida(40.0)
+			await _foto_tela("hud_mordida", 0.05)
+			Engine.time_scale = 2.0
+		if Time.get_ticks_msec() - t0 > 150000:
+			break
+	Engine.time_scale = 1.0
+	_atirando = false
+	await _segundos(0.8)
+	_recortar(await _foto_tela("hud_estudo_acabou"), ["noticias"])  # (as notícias aparecem no fim do estudo)
+	# o conserto, com a sonda parada
+	c.auto = false
+	sa.auto = false
+	c.vida = c.vida_max * 0.5
+	so.pedir_conserto()
+	Engine.time_scale = 3.0
+	t0 = Time.get_ticks_msec()
+	while so.manut != ModoSonda.Manut.CONSERTANDO and Time.get_ticks_msec() - t0 < 40000:
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	await _segundos(1.5)
+	await _foto_tela("hud_conserto")
+	# de noite
+	await _hora(23.0)
+	await _foto_tela("hud_noite")
+	await _hora(10.0)
+	# a pausa
+	j.pausa.abrir()
+	await _foto_tela("pausa", 0.5)
+	j.pausa.fechar()
+	await _segundos(0.5)
+	# o corpo destruído; o corpo novo; o drone cai: a tela do fim
+	c.vida = 1.0
+	c._mordido(10.0)
+	await _segundos(1.5)
+	await _foto_tela("corpo_destruido")
+	Engine.time_scale = 4.0
+	t0 = Time.get_ticks_msec()
+	while (so.estado == ModoSonda.Drone.PARA_BASE or so.estado == ModoSonda.Drone.NA_BASE) and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	await _segundos(1.0)
+	l = _lugar_nivel(1)
+	if l.is_empty():
+		l = so.lugar_mais_perto()
+	lp = l["pos"]
+	de_onde = Vector3(lp.x, 0, lp.z).normalized()
+	_por_sonda(lp - de_onde * (ModoSonda.PERTO * 0.5 + float(so._raio_de.get(int(l["id"]), 2.0))), lp)
+	await _segundos(1.0)
+	so._comecar_estudo(so.lugar_perto())
+	await _segundos(2.0)
+	so.drone.vida = 1.0
+	so.drone.levar_mordida(10.0)
+	await _segundos(1.5)
+	await _foto_tela("fim_derrota")
+	j.partida.venceu = true
+	j.partida.motivo = "A Terra recebeu o último estudo: o planeta está estudado."
+	await _foto_tela("fim_vitoria", 0.3)
+	print("SONDA TELAS OK (%d telas, %d recortes)" % [_t_n, RECORTES.size()])
+	j.fechar(0)
+
+
+## Uma tela inteira na câmera do jogo, em telas/jogo_NN_nome.png. Devolve o caminho.
+func _foto_tela(nome: String, espera := 0.6) -> String:
+	j.camera.cam.make_current()
+	await _segundos(espera)
+	_t_n += 1
+	return await j.foto("telas/jogo_%02d_%s" % [_t_n, nome])
+
+
+## Os recortes das partes do HUD (`RECORTES`) da foto em `caminho`, em telas/hud_NN_nome.png: só as de `nomes`, ou,
+## com `menos`, todas menos elas.
+func _recortar(caminho: String, nomes: Array, menos := false) -> void:
+	var img := Image.load_from_file(caminho)
+	if img == null:
+		return
+	var escala := img.get_width() / 1600.0
+	for k in RECORTES.size():
+		if (RECORTES[k][0] in nomes) == menos:
+			continue
+		var r: Rect2i = RECORTES[k][1]
+		var rr := Rect2i(Vector2i(Vector2(r.position) * escala), Vector2i(Vector2(r.size) * escala))
+		var parte := img.get_region(rr.intersection(Rect2i(Vector2i.ZERO, img.get_size())))
+		var arq := caminho.get_base_dir().path_join("hud_%02d_%s.png" % [k + 1, RECORTES[k][0]])
+		parte.save_png(arq)
+		print("RECORTE %s" % arq)
 
