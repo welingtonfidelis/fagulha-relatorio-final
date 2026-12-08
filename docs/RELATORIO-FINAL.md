@@ -10633,3 +10633,15 @@ estouravam no fundo ou na margem.
 - **Um erro achado no caminho:** a altura no `Vector3` tem menos casas decimais que o nível da água. A comparação exata
   dava falso, e a explosão na água fazia a cratera de chão. Agora a comparação tem folga.
 
+
+## 171. A RECON-02 no jogo
+
+2026-12-08. A decisão dele: "vamos seguir pelo drone A, mas remove a antena. Ok, pode implementar".
+
+- **A sonda** do jogo agora é a RECON-02 da 3ª versão. O modelo novo é `assets/armaduras/recon02.glb`, e o
+  `andador.glb` antigo ficou sem uso.
+- **O drone** é a mente A, o casco de chapas, sem a antena. O modelo é `assets/armaduras/mente.glb`.
+- **Como o modelo sai:** os dois saem do mesmo desenho das pranchas, por `tools/recon02_glb.py`, sem Blender.
+- **O que mudou no jogo:** as armas atiram das bocas do modelo novo, e o drone entra no encaixe do peito. Os pistões
+  das patas têm três estágios.
+- **O detalhe** está no `docs/VISUAL-SONDA.md` §9.

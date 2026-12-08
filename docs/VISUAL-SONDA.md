@@ -123,6 +123,8 @@ escala, e o drone sozinho. `godot --path . -- --foto-sonda --vistas` tira as fot
   o canhão para o mesmo lado, o canhão de lado no topo, réguas diferentes), faltavam o drone visível por trás e o lugar
   das armas. Ele mandou passar a limpo, com uma mudança dele: **as metralhadoras nas laterais da torre, e o centro da
   torre vazio até o canhão ser desbloqueado.** A proposta "A sonda e a mente" fica de lado.
+- **2026-12-08, a RECON-02 aprovada e a mente A:** depois da 3ª versão (a pata em níveis, a sapata de pouso), ele
+  escolheu a mente **A (casco de chapas), sem a antena**, e mandou implementar: o 3D no jogo (§9).
 
 ## 6. A proposta "A sonda e a mente" (deixada de lado pela RECON-02)
 
@@ -146,7 +148,7 @@ Canvas: https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N (duas pranchas: a sond
 - **Medidas:** a sonda com 4,5 m de comprimento com o canhão, 5,1 m de largura nas patas e 2,9 m de altura (a de hoje:
   4,6 × 4,7 × 3,6 m); o drone com 1,24 m nas turbinas e uma esfera de 0,5 m (o de hoje: anel de 0,66 m).
 
-## 7. A RECON-02 a limpo (3ª versão, esperando a opinião dele)
+## 7. A RECON-02 a limpo (3ª versão, aprovada)
 
 Canvas: o mesmo (https://claude.ai/artifact/HpkRJDMUJkwc8xQFWocd9N), pranchas "RECON-02 a limpo (2ª versão)" e
 "RECON-02: a mente", à direita das duas da proposta anterior. Os desenhos saem de `python3 tools/recon02.py` (o mesmo
@@ -212,7 +214,7 @@ uma bola com alguns detalhes", não parece feito por gênios; ele aceita hélice
   perfil (420 px/m) e a sapata de cima.
 - Medidas: 4,5 m de largura, 4,3 m com o canhão (4,0 m sem ele), 3,0 m até o teto da torre, barriga a 1,2 m.
 
-## 8. A mente: três caminhos (esperando a escolha dele)
+## 8. A mente: três caminhos (ele escolheu a A, sem a antena)
 
 `python3 tools/recon02_mente.py` (SVG em `tools/capturas/recon02_mente/`), prancha "RECON-02: a mente, três caminhos"
 no mesmo canvas: cada caminho voando nas vistas de frente, direita, topo e costas (300 px/m) e encaixado no peito da
@@ -230,3 +232,42 @@ sonda (`sonda(..., mente=...)`). O drone do peito da prancha grande segue o anti
   pulso; quatro dutos pequenos nas diagonais dão o voo. Encaixada, senta na frente do peito como um medalhão. A mais
   diferente; a mais delicada no 3D e na animação.
 - **Recomendação:** C (parece obra de gênio e se lê de longe por trás, como a câmera vê a mente voando); B é a segura.
+- **A escolha dele (2026-12-08):** a A, **sem a antena** da placa de trás (saiu do desenho). B e C ficam no script.
+
+## 9. O 3D no jogo (2026-12-08)
+
+**Sem Blender:** o desenho 2D já é um modelo 3D de peças convexas, então `python3 tools/recon02_glb.py` grava as mesmas
+peças em `assets/armaduras/recon02.glb` (a sonda) e `assets/armaduras/mente.glb` (a mente A). A prancha e o jogo
+saem do mesmo modelo e não se separam. Depois de rodar, a Godot importa (`godot --headless --path . --import`).
+
+- **As juntas:** o desenho diz em que junta cada peça fica (`proposta_sonda.no(nome, pai, pivô)`): o `Casco` (pivô na
+  linha dos quadris, a 1,62 m), a `Torre`, as `Arma_E/D` (sobem e descem) com os `Canos_E/D` (giram), os `Foguetes_E/D`,
+  o `Canhao` (no vão), e por pata o `Quadril`, a `Coxa`, a `Canela` e o `Pe` (FE, FD, ME, MD, TE, TD). As juntas
+  descansam sem giro, como o `Andador` pede, e ele dobra as patas como antes.
+- **Os pistões que cruzam uma junta** (o de dentro da canela, da coxa até ela; os dois amortecedores, da canela até a
+  sapata) têm três estágios, `Pistao_<pata>_<n>_A/M/B`: o corpo grafite num lado, a haste prata no outro e a luva no
+  meio; o `Andador` vira o corpo e a haste um para o outro a cada passo e põe a luva no meio (`_pistoes`). Medido
+  andando, virando e correndo, o de dentro estica de 0,83 a 1,8 vez o parado e os amortecedores de 0,64 a 1,16: cada
+  estágio tem 80% (o de dentro) e 60% (os amortecedores) do parado, e o pistão cobre de 1 a 3 vezes isso sem abrir vão.
+  Só agachada (o corpo destruído) a sapata passa disso, e a ponta some dentro dela. Os que ficam numa peça só (o do
+  braço, o atuador do joelho) vão junto dela.
+- **As peças compradas** vêm todas no modelo e aparecem com `Andador.mostrar(id)` (`Andador.PECAS`): a metralhadora
+  esquerda (e a caixa de munição dela; sem ela, a tampa), os foguetes, o canhão (sem ele, o vão com a borda laranja),
+  os morteiros nas costas (sem eles, as chapas laranja), o bico das chamas no queixo, o tambor das minas, a aranha e os
+  dois drones de apoio nas baias dos flancos.
+- **As marcas** (pontos vazios do modelo): `Doca_Mente` (o encaixe no peito), `Canhao_Boca`, `Tubo_0..5` (o +Y sai do
+  tubo), `Bico_Boca`, `Minas_Saida`, `Holofote` (a lâmpada da torre) e `Farol_E/D` (os faróis do peito). O jogo tira
+  delas o lugar dos tiros, do drone e das luzes da noite.
+- **Os destacáveis:** guardados, a aranha e os drones de apoio aparecem dobrados nas baias do modelo e o corpo deles
+  some; saindo, o contrário (`SondaArmas._na_baia`). O corpo deles segue o de antes (fica para depois).
+- **O drone** entra no peito pela frente (primeiro diante do encaixe, depois para dentro) e, guardado, inclina com o
+  casco. A faixa da torre acende com ele em casa; fora, acende o fundo do encaixe vazio (`Andador.luz_mente`).
+- **A mente A** no jogo: o olho, o fundo da lente e a pupila são materiais do drone (ferido, vermelho); a faixa da
+  cintura acende com a melhoria do pulso; os jatos só aparecem voando.
+- **As cores** vão nos vértices (a aspereza no alfa), num material só por junta (`chapa_maquina` com `cor_vertice`);
+  o que brilha vai em materiais à parte, um por cor. No 3D o brilho e a sombra pintados da prancha saem (o relevo dos
+  painéis tem 6 mm de verdade, o rebaixo fica escuro com a moldura); a normal é lisa onde as faces dobram menos de 38°.
+  Os destroços enferrujam pelo shader (`ferrugem`), guardando o claro e o escuro de cada peça.
+- **O tamanho:** a sonda tem 44 mil triângulos em 113 juntas e marcas, o drone 7 mil.
+- **Conferido com as fotos do jogo** (`--foto-sonda --vistas`, a folha `tools/folha_vistas.py`; `--armas` com todas as
+  armas em uso; o ciclo inteiro): as medidas batem com a prancha (3,95 × 4,53 × 3,70 m crua).

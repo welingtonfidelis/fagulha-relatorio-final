@@ -66,7 +66,6 @@ const ORBITA_ALTO := 2.0  # m acima do chão: ao alcance dos insetos do chão (m
 const VOO := 11.0  # m/s do drone indo e voltando
 const VOO_BASE := 15.0  # m/s do drone voltando à base sem corpo
 const CORPO_TEMPO := 20.0
-const DOCA := Vector3(0, 0.72, 1.0)  # onde o drone se guarda, no espaço do casco: em cima, atrás da torre
 const ONDA_PRIMEIRA := 8.0
 const ONDA_A_CADA := Vector2(15.0, 22.0)
 const SAIDA := 85.0  # m do lugar: onde cada onda nasce
@@ -174,6 +173,7 @@ var _laco: AudioStreamPlayer3D
 var _mortos0 := 0
 var _mortos_fim := -1
 var _arma_e: Node3D
+var _entrando := false  # o drone voltando já está diante do encaixe, entrando
 var _canos_e: Node3D
 var _nivel_de := {}  # id do lugar -> nível
 var _raio_de := {}  # id do lugar -> raio do modelo (m)
@@ -568,10 +568,9 @@ func _novo_corpo() -> void:
 	an.metralhas.erase(_arma_e)
 	an.canos.erase(_canos_e)
 	an.armas.erase(_arma_e)
-	_arma_e.visible = false
+	an.mostrar("metralhadora2", false)
 	corpo.sem_foguetes = true
-	for f in an.foguetes:
-		f.visible = false
+	an.mostrar("foguetes", false)
 	for id in compradas:
 		if not SO_DRONE.has(id):
 			_aplicar(id)
@@ -592,12 +591,11 @@ func _aplicar(id: String) -> void:
 				an.canos.insert(0, _canos_e)
 				an.armas.insert(0, _arma_e)
 				_arma_e.rotation = an.metralhas[1].rotation
-			_arma_e.visible = true
+			an.mostrar("metralhadora2", true)
 		"foguetes":
 			corpo.sem_foguetes = false
 			corpo.foguetes = corpo.foguetes_max()
-			for f in an.foguetes:
-				f.visible = true
+			an.mostrar("foguetes", true)
 		"blindagem":
 			var mais := Num.ANDADOR_VIDA * 0.5
 			corpo.vida_max += mais
@@ -645,7 +643,7 @@ func _corpo_caiu(m: Pilotagem) -> void:
 	corpos_perdidos += 1
 	var estudando := estado == Drone.SAINDO or estado == Drone.ESTUDANDO
 	if estado == Drone.GUARDADO or estado == Drone.VOLTANDO:
-		drone.global_position = corpo.andador.casco.to_global(DOCA) + Vector3(0, 0.4, 0)
+		drone.global_position = _doca() + Vector3(0, 0.4, 0)
 	if estudando:
 		_fim_das_ondas()
 		_apagar_feixe()
@@ -689,7 +687,16 @@ func _physics_process(delta: float) -> void:
 		Drone.LENDO:
 			_ler(delta)
 		Drone.VOLTANDO:
-			if _voar(corpo.andador.casco.to_global(DOCA), VOO, delta):
+			# entra no peito pela frente: primeiro diante do encaixe, depois para dentro, de frente como a sonda
+			var doca := _doca()
+			var diante := doca - corpo.andador.casco.global_basis.z.normalized() * 1.4
+			if drone.global_position.distance_to(diante) < 0.5 or drone.global_position.distance_to(doca) < 1.45:
+				_entrando = true
+			var chegou := _voar(doca if _entrando else diante, VOO, delta)
+			if _entrando:
+				drone.rotation.y = lerp_angle(drone.rotation.y, corpo.andador.global_rotation.y, minf(1.0, 8.0 * delta))
+			if chegou and _entrando:
+				_entrando = false
 				estado = Drone.GUARDADO
 				drone.presa_ativa = false
 		Drone.PARA_BASE:
@@ -707,6 +714,12 @@ func _physics_process(delta: float) -> void:
 				drone.presa_ativa = false
 				print("SONDA: corpo novo (%d)" % corpos)
 	drone.suave = estado != Drone.GUARDADO  # solto, desenhado entre os passos (PLANO-SONDA §8)
+	drone.voando = estado != Drone.GUARDADO
+	if estado != Drone.VOLTANDO:
+		_entrando = false
+	drone.pulso = armas.tem.has("pulso")
+	if not corpo.destruido:
+		corpo.andador.luz_mente(estado == Drone.GUARDADO)
 	# no estudo, os insetos do chão alcançam o drone; indo à base, alto, só quem voa
 	drone.no_ar = estado == Drone.PARA_BASE or drone.global_position.y - TerrenoTeste.altura(drone.global_position.x, drone.global_position.z) > 3.5
 	_manutencao(delta)
@@ -736,8 +749,13 @@ func _base_fora_do_enxame() -> void:
 
 func _docar() -> void:
 	if corpo and not corpo.destruido:
-		drone.global_position = corpo.andador.casco.to_global(DOCA)
-		drone.rotation.y = corpo.andador.global_rotation.y
+		drone.global_position = _doca()
+		drone.global_basis = corpo.andador.casco.global_basis.orthonormalized()  # (encaixado, inclina com o casco)
+
+
+## Onde o drone se guarda: o encaixe no peito da sonda, com o olho para a frente (VISUAL-SONDA §7).
+func _doca() -> Vector3:
+	return corpo.andador.peca("Doca_Mente").global_position
 
 
 ## Um passo do drone até `alvo`; devolve se chegou (a até `chega` m). `alto`: voa pelo menos 5 m acima do chão.
@@ -753,6 +771,8 @@ func _voar(alvo: Vector3, vel: float, delta: float, alto := false, chega := 0.12
 	if alto:
 		q.y = maxf(q.y, TerrenoTeste.altura(q.x, q.z) + 5.0)
 	drone.global_position = q
+	drone.rotation.x = lerp_angle(drone.rotation.x, 0.0, minf(1.0, 6.0 * delta))  # (sai do encaixe inclinado)
+	drone.rotation.z = lerp_angle(drone.rotation.z, 0.0, minf(1.0, 6.0 * delta))
 	if Vector2(d.x, d.z).length() > 0.3:
 		drone.rotation.y = lerp_angle(drone.rotation.y, atan2(-d.x, -d.z), minf(1.0, 6.0 * delta))
 	return false
@@ -1342,11 +1362,11 @@ func _chamar_carga() -> void:
 	_carga_volta = false
 
 
-## Onde o drone de carga para: em cima da traseira da sonda (o berço do drone e a ferradura dos morteiros). Chegando,
-## alto; na hora de repor, baixo, com a caixa quase encostando no casco.
+## Onde o drone de carga para: em cima da traseira da sonda (os morteiros), longe do giro da torre. Chegando, alto; na
+## hora de repor, baixo, com a caixa quase encostando nos tubos.
 func _vaga_carga(baixa: bool) -> Vector3:
-	var y := 1.3 + DroneCarga.ALTURA
-	return corpo.andador.casco.to_global(Vector3(0, y if baixa else y + 2.2, 1.0))
+	var y := 0.68 + DroneCarga.ALTURA
+	return corpo.andador.casco.to_global(Vector3(0, y if baixa else y + 2.2, 1.5))
 
 
 ## A caixa já desceu: a reposição pode começar.

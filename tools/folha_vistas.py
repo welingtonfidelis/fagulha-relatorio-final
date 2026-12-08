@@ -74,20 +74,19 @@ def main():
         m = json.load(arq)
     largura = MARGEM * 2 + QUADRO * 5 + 12 * 4
     # a sonda: as duas linhas na mesma escala (a do quadro maior)
-    cr, co = m["sonda_crua"], m["sonda_completa"]
+    cr, co, dr = m["sonda_crua"], m["sonda_completa"], m["drone"]
     lado = max(cr["lado"], co["lado"])
     corpo = ['<h1>A sonda hoje</h1><div class="sub">Vistas retas, sem perspectiva, tiradas do jogo com luz de '
-             'estúdio; as duas linhas na mesma escala (a régua laranja). O drone vai encaixado na doca.</div>',
+             'estúdio; as duas linhas na mesma escala (a régua laranja). O drone vai encaixado no peito.</div>',
              '<h2>Como começa <span>uma metralhadora na torre · %s</span></h2>' % dimensoes(cr["caixa"]),
              linha("sonda_crua", cr["lado"], lado, 1.0),
              '<h2>Com tudo instalado <span>2ª metralhadora, foguetes, canhão, morteiros, minas, lança-chamas, '
              'aranha e drones de apoio · %s</span></h2>' % dimensoes(co["caixa"]),
              linha("sonda_completa", co["lado"], lado, 1.0)]
     salvar("vistas_sonda", "\n".join(corpo), largura, 1172)
-    dr = m["drone"]
-    corpo = ['<h1>O drone hoje</h1><div class="sub">Vistas retas, sem perspectiva, com a mesma luz; o olho azul '
-             'fica na frente, embaixo. Anel de 0,66 m de diâmetro, girando; corpo de 0,40 m de largura por '
-             '0,30 m de altura.</div>',
+    corpo = ['<h1>O drone hoje</h1><div class="sub">Vistas retas, sem perspectiva, com a mesma luz: a mente A '
+             'da prancha (casco de chapas, sem a antena), o olho no tubo de lente na frente, os dois jatos atrás '
+             'embaixo e o escâner no fundo; %s.</div>' % dimensoes(dr["caixa"]),
              linha("drone", dr["lado"], dr["lado"], 0.2)]
     salvar("vistas_drone", "\n".join(corpo), largura, 600)
 

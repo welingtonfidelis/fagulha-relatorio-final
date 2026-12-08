@@ -2,14 +2,15 @@ class_name DroneEstudo
 extends Node3D
 ## O drone escaneador da sonda (docs/PLANO-SONDA.md, relatório §149): a mente da sonda, a "fagulha". Sai do corpo
 ## para estudar um lugar e voa em volta dele; quando o corpo cai, volta à base e entra num corpo novo; quando ele
-## cai, a sonda acaba. Quem manda onde ele vai é a `ModoSonda`; aqui ficam o corpo dele (em cinza, a P2 desenha), o
-## raio do estudo e a vida.
+## cai, a sonda acaba. Quem manda onde ele vai é a `ModoSonda`; aqui ficam o corpo dele (a mente A da prancha, de
+## chapas, com o olho num tubo de lente: docs/VISUAL-SONDA.md §8, `tools/recon02_glb.py`), o raio do estudo e a vida.
 ##
 ## Fora do corpo ele é presa do enxame (as quatro propriedades que o `EnxameNo` procura): perto do chão, qualquer
 ## inseto que chega nele morde.
 
 signal mordido(dano: float)
 
+const CENA := preload("res://assets/armaduras/mente.glb")
 const VIDA := 100.0
 const DANO := 0.3  # quanto de cada mordida passa para a vida dele (a do andador é inteira)
 
@@ -22,6 +23,8 @@ var vida_max := VIDA  # o drone reforçado (relatório §151) tem mais
 var mordidas := 0  # (as contas das fotos)
 
 var raio_ligado := false  # o raio do estudo, do drone até `alvo`
+var voando := false  # fora do encaixe: os jatos acesos
+var pulso := false  # a melhoria do pulso: a faixa da cintura acesa
 var alvo := Vector3.ZERO
 ## Voando solto, o corpo visível vai entre os dois últimos passos da física, como o foco da câmera
 ## (`CameraSonda.foco_suave`): quem move o drone (`ModoSonda`) só o move nos passos, e desenhado onde o último passo o
@@ -32,11 +35,13 @@ var _vis: Node3D
 var _fis := Vector3.ZERO
 var _fis_ant := Vector3.ZERO
 var _suave_ant := false
-var _anel: MeshInstance3D
-var _olho: MeshInstance3D
+var _chamas: Node3D
 var _luz: OmniLight3D
 var _raio: MeshInstance3D
 var _mat_olho: StandardMaterial3D
+var _mat_olho_fundo: StandardMaterial3D
+var _mat_pupila: StandardMaterial3D
+var _mat_pulso: StandardMaterial3D
 var _mat_raio: StandardMaterial3D
 var _t := 0.0
 var _pisca := 0.0
@@ -47,42 +52,28 @@ func _ready() -> void:
 	_vis = Node3D.new()
 	_vis.name = "Visivel"
 	add_child(_vis)
-	var cinza := StandardMaterial3D.new()
-	cinza.albedo_color = Color(0.62, 0.63, 0.64)
-	cinza.metallic = 0.5
-	cinza.roughness = 0.45
-	var escuro := StandardMaterial3D.new()
-	escuro.albedo_color = Color(0.16, 0.16, 0.17)
-	escuro.roughness = 0.6
-	var corpo := MeshInstance3D.new()
-	var esfera := SphereMesh.new()
-	esfera.radius = 0.2
-	esfera.height = 0.3
-	corpo.mesh = esfera
-	corpo.material_override = cinza
-	_vis.add_child(corpo)
-	_anel = MeshInstance3D.new()
-	var anel := TorusMesh.new()
-	anel.inner_radius = 0.27
-	anel.outer_radius = 0.33
-	anel.rings = 24
-	anel.ring_segments = 8
-	_anel.mesh = anel
-	_anel.material_override = escuro
-	_vis.add_child(_anel)
-	_mat_olho = StandardMaterial3D.new()
-	_mat_olho.albedo_color = Color(0.1, 0.1, 0.1)
-	_mat_olho.emission_enabled = true
-	_mat_olho.emission = Color(0.35, 0.85, 1.0)
-	_mat_olho.emission_energy_multiplier = 3.0
-	_olho = MeshInstance3D.new()
-	var olho := SphereMesh.new()
-	olho.radius = 0.06
-	olho.height = 0.12
-	_olho.mesh = olho
-	_olho.material_override = _mat_olho
-	_olho.position = Vector3(0, -0.08, -0.17)
-	_vis.add_child(_olho)
+	# o corpo: as chapas na chapa da máquina, sem a poeira do chão; o olho, o fundo dele, a pupila e a faixa do pulso
+	# em materiais deste drone, que mudam de cor
+	var modelo: Node3D = CENA.instantiate()
+	_vis.add_child(modelo)
+	Andador.vestir(modelo, Transform3D.IDENTITY, true)
+	_chamas = modelo.find_child("Chamas", true, false)
+	_mat_olho = _brilho(Color(0.35, 0.85, 1.0), 3.0, Color(0.1, 0.1, 0.1))
+	_mat_olho_fundo = _brilho(Color(0.18, 0.6, 0.8), 2.2, Color(0.05, 0.1, 0.12))
+	_mat_pupila = _brilho(Color(0.03, 0.12, 0.16), 1.0, Color(0.03, 0.06, 0.08))
+	_mat_pulso = _brilho(Color(0.35, 0.85, 1.0), 2.4, Color(0.1, 0.1, 0.1))
+	for mi: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
+		for k in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(k)
+			match m.resource_name if m else "":
+				"olho":
+					mi.set_surface_override_material(k, _mat_olho)
+				"olho_fundo":
+					mi.set_surface_override_material(k, _mat_olho_fundo)
+				"pupila":
+					mi.set_surface_override_material(k, _mat_pupila)
+				"pulso":
+					mi.set_surface_override_material(k, _mat_pulso)
 	_luz = OmniLight3D.new()
 	_luz.light_color = Color(0.4, 0.85, 1.0)
 	_luz.light_energy = 1.2
@@ -112,6 +103,16 @@ func _ready() -> void:
 	add_child(_raio)
 
 
+static func _brilho(cor: Color, forca: float, base: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = base
+	m.roughness = 0.25
+	m.emission_enabled = true
+	m.emission = cor
+	m.emission_energy_multiplier = forca
+	return m
+
+
 func _physics_process(_delta: float) -> void:
 	var p := global_position
 	# saindo do corpo, ou num pulo grande (o corpo novo, o save), não há de onde alisar
@@ -130,7 +131,6 @@ func pos_suave() -> Vector3:
 func _process(delta: float) -> void:
 	_t += delta
 	_vis.position = global_basis.inverse() * (pos_suave() - global_position) if suave else Vector3.ZERO
-	_anel.rotation.y += delta * 6.0
 	_pisca = maxf(0.0, _pisca - delta * 3.0)
 	var vermelho := Color(1.0, 0.25, 0.15)
 	var azul := Color(0.35, 0.85, 1.0)
@@ -138,10 +138,17 @@ func _process(delta: float) -> void:
 	# ferido, o olho pisca vermelho; mordido agora, acende vermelho
 	var cor := azul.lerp(vermelho, maxf(_pisca, ferido * (0.5 + 0.5 * sin(_t * 9.0)) if ferido > 0.5 else 0.0))
 	_mat_olho.emission = cor
+	_mat_olho_fundo.emission = cor * 0.55
+	_mat_pupila.emission = cor * 0.12
 	_luz.light_color = cor
+	# a faixa da cintura: acesa com o pulso, pulsando devagar; sem ele, escura
+	_mat_pulso.emission_energy_multiplier = (1.8 + 0.8 * sin(_t * 3.0)) if pulso else 0.0
+	_mat_pulso.albedo_color = Color(0.1, 0.1, 0.1) if pulso else Color(0.07, 0.075, 0.08)
+	if _chamas:
+		_chamas.visible = voando
 	_raio.visible = raio_ligado and visible
 	if _raio.visible:
-		var de := _vis.global_position + Vector3(0, -0.15, 0)
+		var de := _vis.global_position + Vector3(0, -0.29, 0)  # o escâner embaixo
 		var d := alvo - de
 		var l := maxf(0.1, d.length())
 		var b := Basis.looking_at(d / l, Vector3.UP if absf(d.normalized().y) < 0.98 else Vector3.FORWARD)

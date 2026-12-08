@@ -60,6 +60,38 @@ def norm(a):
     return (a[0] / n, a[1] / n, a[2] / n) if n > 1e-12 else (0.0, 0.0, 0.0)
 
 
+# ---------------------------------------------------------------- o 3D do jogo (tools/recon02_glb.py)
+
+# Exportando para o jogo: o desenho segue o mesmo, mas os truques de prancha (o brilho e a sombra pintados dos painéis
+# e dos sulcos) saem, que no 3D a luz é de verdade.
+EXPORTANDO = False
+# As juntas do modelo do jogo: nome -> {"pai", "pivo" (o ponto da junta, nas coordenadas do desenho), "mira" (só os
+# pistões: o -Z local aponta para lá), "cima"}. Cada peça nova fica na junta atual (`no`).
+NOS = {}
+_NO = [None]
+
+
+def no(nome, pai=None, pivo=(0.0, 0.0, 0.0), mira=None, cima=None):
+    """Daqui em diante as peças novas ficam na junta `nome` (registrada na primeira vez). Devolve a anterior, para
+    `volta`."""
+    if nome is not None and nome not in NOS:
+        NOS[nome] = {"pai": pai, "pivo": pivo, "mira": mira, "cima": cima}
+    ant = _NO[0]
+    _NO[0] = nome
+    return ant
+
+
+def volta(nome):
+    _NO[0] = nome
+
+
+MARCAS = {}  # os pontos vazios do modelo (a boca do canhão, os tubos): nome -> {"pai", "em", "eixo_y"}
+
+
+def marca(nome, pai, em, eixo_y=None):
+    MARCAS[nome] = {"pai": pai, "em": em, "eixo_y": eixo_y}
+
+
 # ---------------------------------------------------------------- as peças
 
 
@@ -73,6 +105,8 @@ class Peca:
         self.grupo = grupo
         self.vies = vies
         self.contorno = contorno
+        self.no = _NO[0]
+        self.mat = None  # um material que o jogo troca (a faixa da mente, o olho); None: pela cor
         pts = [p for f in faces for p in f]
         self.centro = vez((sum(p[0] for p in pts), sum(p[1] for p in pts), sum(p[2] for p in pts)), 1.0 / len(pts))
         self.pts = pts

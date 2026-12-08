@@ -95,6 +95,7 @@ def mente_a(c, doca=False, pulso=True):
     P = []
     R = R_A
     voa = not doca
+    ant = ps.no("Mente", None, c)  # (o modelo do jogo: tools/recon02_glb.py)
 
     def na(lat, lon, rr=R):
         return soma(c, vez(unit(lat, lon), rr))
@@ -133,16 +134,12 @@ def mente_a(c, doca=False, pulso=True):
         for lat in (-6.0, 40.0):
             for dl in (-38.0, 38.0):
                 parafuso(P, bo, na(lat, mid + dl, R + 0.001), unit(lat, mid + dl), r=0.008, cor=COR["prata"])
-    # a placa de trás com a antena
+    # a placa de trás (a antena saiu: ele escolheu a A sem ela, 2026-12-08)
     tras = gomo_esf(c, R, -13.0, 49.0, 232.0, 308.0, nla=6, nlo=8, cor=COR["cinza"], grupo=G)
     P.append(tras)
     for k in range(4):
         la = 6.0 + k * 9.0
         sulco(P, tras, COR["cinza"], na(la, 250, R + 0.002), na(la, 290, R + 0.002), unit(la, 270), (0, -1, 0), larg=0.010)
-    base = na(60, 270, R - 0.01)
-    P.append(cilindro(base, soma(base, (0, 0.10, -0.03)), 0.011, n=8, cor=COR["grafite"], grupo=G,
-                      tag=5 if voa else None, ancora=soma(base, (0, 0.13, -0.05))))
-    P.append(esfera(soma(base, (0, 0.105, -0.031)), 0.016, n=10, m=5, cor=COR["laranja"], emite=True, grupo=G))
     # o cinto de blocos grafite embaixo, cada um com o entalhe
     for k in range(12):
         l0 = 360.0 * k / 12 + 1.6
@@ -160,6 +157,7 @@ def mente_a(c, doca=False, pulso=True):
                    ancora=soma(q, (0, -0.04, 0)))
     P.append(esc)
     lente(P, esc, soma(q, (0, -0.03, 0)), (0, -1, 0), (0.06, 0.04), (COR["prata"], COR["mente"]), (False, True))
+    P[-1].mat = "olho"  # o escâner acende com o olho (e fica vermelho com ele)
     # a faixa do pulso: a folga entre as bochechas e o cinto, acesa com a melhoria
     luz = pulso and voa
     y = R * math.sin(math.radians(-15.0))
@@ -170,6 +168,7 @@ def mente_a(c, doca=False, pulso=True):
         if k == 4 and voa:
             sg.tag, sg.ancora = 6, soma(c, (0.25, y, 0.10))
         sg.sobre, sg.fora = miolo, (math.cos(a), 0.0, math.sin(a))
+        sg.mat = "pulso"  # o jogo acende com a melhoria
         P.append(sg)
     # o olho: o tubo de lente que sai da frente, o aro prata e a lente funda em degraus
     zf = R + 0.045
@@ -182,9 +181,14 @@ def mente_a(c, doca=False, pulso=True):
         a = math.radians(30 + 60 * k)
         q = soma(c, (0.109 * math.cos(a), 0.109 * math.sin(a), R - 0.005))
         parafuso(P, gola, q, (0, 0, 1), r=0.007, cor=COR["prata"])
+    n0 = len(P)
     topo_lente, f = lente(P, tubo, soma(c, (0, 0, zf)), (0, 0, 1), (0.098, 0.084, 0.072, 0.060, 0.042, 0.020),
                           (COR["prata"], COR["escuro"], COR["grafite"], COR["mente"], "#2fb6d8", COR["pupila"]),
                           (False, False, False, True, True, True))
+    for p in P[n0:]:
+        if p.emite:
+            # o jogo pinta de vermelho quando ele está ferido
+            p.mat = {COR["mente"]: "olho", COR["pupila"]: "pupila"}.get(p.cor, "olho_fundo")
     brilho(P, topo_lente, f, (0, 0, 1), (0.024, 0.026, 0), 0.012)
     # os dois jatos embaixo e atrás, nas naceles com o aro laranja
     for s in (-1, 1):
@@ -199,8 +203,11 @@ def mente_a(c, doca=False, pulso=True):
         P.append(cilindro(b1, soma(b1, vez(menos(b1, b0), 0.12)), 0.044, 0.038, n=16, cor=COR["prata"], grupo=G))
         if voa:
             p0 = soma(b1, vez(menos(b1, b0), 0.12))
+            ps.no("Chamas", "Mente", c)
             P.append(cilindro(p0, soma(p0, vez(menos(b1, b0), 0.7)), 0.032, 0.008, n=12, cor=COR["mente"], emite=True,
                               grupo=G))
+            ps.no("Mente")
+    ps.volta(ant)
     return P
 
 

@@ -52,13 +52,9 @@ const ORDENS := ["sonda_pulso", "sonda_apoio", "sonda_aranha", "sonda_mina"]
 const PECA_DA_ORDEM := {"sonda_pulso": "pulso", "sonda_apoio": "apoio", "sonda_aranha": "aranha", "sonda_mina": "minas"}
 const NOME_DA_PECA := {"pulso": "pulso do drone", "apoio": "drones de apoio", "aranha": "torre de guarda aranha", "minas": "minas"}
 # no espaço do casco do andador (o modelo: casco de x ±1,18, y -0,65 a 1,12, z -1,74 a 1,73; a torre embaixo em 0,87)
-const CANHAO_EM := Vector3(0, 1.62, -0.3)
-const TUBOS_EM := Vector3(0, 0.45, 1.0)  # o meio da ferradura dos morteiros, em volta do drone guardado
-const BICO_EM := Vector3(0, -0.55, -1.78)
-const TAMBOR_EM := Vector3(0, -0.62, 1.15)
-const MINA_SAI := Vector3(0, -0.65, 1.35)
-const ARANHA_EM := Vector3(0, -0.05, 2.15)
-const APOIO_EM := Vector3(0.95, 0.95, 1.35)  # x pelo lado
+# (as peças compradas e onde elas ficam vêm no modelo da sonda, `Andador.PECAS`: o canhão no vão da torre, os seis
+# tubos dos morteiros nas costas, o bico das chamas no queixo, o tambor das minas e a aranha nas baias de trás dos
+# flancos, os drones de apoio nas da frente)
 
 var modo: ModoSonda
 var corpo: Pilotagem
@@ -97,8 +93,11 @@ var mortos_pulso := 0
 var jogados_pulso := 0
 
 var _canhao: Node3D
-var _tubos: Array[Node3D] = []
+var _boca_canhao: Node3D
+var _tubos: Array[Node3D] = []  # as bocas dos tubos dos morteiros (o +Y sai do tubo)
 var _bico: Node3D
+var _boca_bico: Node3D
+var _baia := {}  # o destacável -> se estava guardado no quadro anterior
 var _fogo: CPUParticles3D
 var _anel: MeshInstance3D
 var _poste: MeshInstance3D
@@ -129,6 +128,7 @@ func novo_corpo(c: Pilotagem) -> void:
 	_canhao = null
 	_tubos.clear()
 	_bico = null
+	_baia.clear()
 	if _fogo:
 		_fogo.queue_free()
 		_fogo = null
@@ -155,52 +155,29 @@ func novo_corpo(c: Pilotagem) -> void:
 	corpo.sem_municao.connect(_sem_municao)
 
 
-## Liga uma peça comprada (e põe as caixas cinza no corpo).
+## Liga uma peça comprada (e mostra ela no modelo da sonda).
 func instalar(id: String) -> void:
 	if corpo == null:
 		return
 	tem[id] = true
 	var an := corpo.andador
+	an.mostrar(id, true)
 	match id:
 		"canhao":
-			_canhao = Node3D.new()
-			_canhao.name = "CanhaoSonda"
-			an.torre.add_child(_canhao)
-			_canhao.position = an.torre.transform.affine_inverse() * CANHAO_EM
-			var escuro := Acabamento.chapa(Color(0.2, 0.2, 0.21), 0.6, 0.45, 0.0, 0.0, 0.0)
-			_peca(Acabamento.caixa(Vector3(0.36, 0.3, 0.7), 0.05), _cinza(), Vector3(0, 0, 0.1), _canhao)
-			var cano := _peca(Acabamento.cilindro(0.09, 0.1, 2.0, 12), escuro, Vector3(0, 0.02, -1.2), _canhao)
-			cano.rotation.x = PI * 0.5
-			var freio := _peca(Acabamento.cilindro(0.14, 0.14, 0.22, 12), escuro, Vector3(0, 0.02, -2.2), _canhao)
-			freio.rotation.x = PI * 0.5
-			an.armas.append(_canhao)  # sobe e desce com as outras (`Andador.mirar`)
+			_canhao = an.peca("Canhao")
+			_boca_canhao = an.peca("Canhao_Boca")
+			if not an.armas.has(_canhao):
+				an.armas.append(_canhao)  # sobe e desce com as outras (`Andador.mirar`)
 		"morteiro":
-			var raiz := Node3D.new()
-			raiz.name = "MorteirosSonda"
-			an.casco.add_child(raiz)
-			raiz.position = TUBOS_EM
-			var escuro := Acabamento.chapa(Color(0.2, 0.2, 0.21), 0.6, 0.45, 0.0, 0.0, 0.0)
+			_tubos.clear()
 			for k in MORTEIROS:
-				var ang := deg_to_rad(-100.0 + k * 40.0)  # a ferradura, aberta para a frente (o drone sai por cima)
-				var tubo := Node3D.new()
-				tubo.position = Vector3(sin(ang) * 0.62, 0.0, cos(ang) * 0.62)
-				tubo.rotation = Vector3(-0.25, ang, 0.0)  # para cima e um pouco para fora
-				raiz.add_child(tubo)
-				_peca(Acabamento.cilindro(0.075, 0.085, 0.42, 10), escuro, Vector3(0, 0.21, 0), tubo)
-				_tubos.append(tubo)
+				_tubos.append(an.peca("Tubo_%d" % k))
 		"lanca_chamas":
-			_bico = Node3D.new()
-			_bico.name = "BicoChamas"
-			an.casco.add_child(_bico)
-			_bico.position = BICO_EM
-			_peca(Acabamento.caixa(Vector3(0.5, 0.22, 0.5), 0.05), _cinza(), Vector3(0, 0, 0.3), _bico)
-			var cano := _peca(Acabamento.cilindro(0.06, 0.08, 0.4, 10), Acabamento.chapa(Color(0.2, 0.2, 0.21), 0.6, 0.45, 0.0, 0.0, 0.0), Vector3(0, 0, -0.1), _bico)
-			cano.rotation.x = PI * 0.5
+			_bico = an.peca("Bico")
+			_boca_bico = an.peca("Bico_Boca")
 			_preparar_fogo()
 		"minas":
 			minas = MINAS
-			var tambor := _peca(Acabamento.cilindro(0.3, 0.3, 0.5, 14), _cinza(), TAMBOR_EM, an.casco)
-			tambor.rotation.z = PI * 0.5
 		"aranha":
 			aranha = AranhaGuarda.new()
 			aranha.name = "AranhaGuarda"
@@ -215,11 +192,12 @@ func instalar(id: String) -> void:
 				add_child(d)
 				apoios.append(d)
 				d.sem_balas.connect(_sem_municao.bind("drones de apoio"))
-				d.global_position = an.casco.to_global(Vector3(APOIO_EM.x * lado, APOIO_EM.y, APOIO_EM.z))
+				d.global_position = _doca_apoio(d)
 
 
-func _cinza() -> ShaderMaterial:
-	return Acabamento.chapa(Color(0.5, 0.51, 0.53), 0.45, 0.5, 0.0, 0.0, 0.0)
+## Onde o drone de apoio fica guardado: na baia da frente do flanco dele.
+func _doca_apoio(d: DroneApoio) -> Vector3:
+	return corpo.andador.peca("Apoio_D" if d.lado > 0.0 else "Apoio_E").global_position
 
 
 func _peca(malha: Mesh, mat: Material, pos: Vector3, pai: Node3D) -> MeshInstance3D:
@@ -229,6 +207,16 @@ func _peca(malha: Mesh, mat: Material, pos: Vector3, pai: Node3D) -> MeshInstanc
 	mi.position = pos
 	pai.add_child(mi)
 	return mi
+
+
+## Guardado no corpo, o destacável aparece dobrado na baia do modelo da sonda e o corpo dele some; saindo, o contrário.
+## Só nas trocas: quem cai ou volta à base (`ja_caida`, `repor`) cuida do próprio `visible`.
+func _na_baia(ator: Node3D, guardado: bool, no: Node3D) -> void:
+	if no:
+		no.visible = guardado and not corpo.destruido
+	if _baia.get(ator, null) != guardado:
+		_baia[ator] = guardado
+		ator.visible = not guardado
 
 
 ## O corpo caiu: a aranha guardada cai com ele (a que está cravada segue guardando o lugar); os drones de apoio no ar
@@ -418,6 +406,7 @@ func _physics_process(delta: float) -> void:
 	if aranha:
 		var doca := _doca_aranha() if vivo else aranha.global_transform
 		aranha.passo(delta, doca, _atras() if vivo else aranha.global_position, sim)
+		_na_baia(aranha, aranha.estado == AranhaGuarda.E.GUARDADA, corpo.andador.peca("Aranha"))
 	var meio := _meio_luta()
 	if sim != null and apoios.size() > 0:
 		# eles vão ao encontro da onda: a roda vai para o lado do inseto mais perto do meio (até 60 m)
@@ -426,10 +415,10 @@ func _physics_process(delta: float) -> void:
 			meio = meio.lerp(vem, 0.6)
 	var acabou := false
 	for d in apoios:
-		var em := Vector3(APOIO_EM.x * d.lado, APOIO_EM.y, APOIO_EM.z)
-		var doca := corpo.andador.casco.to_global(em) if vivo else d.global_position
+		var doca := _doca_apoio(d) if vivo else d.global_position
 		if d.passo(delta, doca, corpo.andador.global_rotation.y, meio, sim):
 			acabou = true
+		_na_baia(d, d.estado == DroneApoio.E.GUARDADO, corpo.andador.peca("Apoio_D" if d.lado > 0.0 else "Apoio_E"))
 	if acabou:
 		modo.jogo.hud_jogo.noticia("os drones de apoio voltam", "sem energia: carregam no encaixe")
 
@@ -441,11 +430,11 @@ func _sim() -> Object:
 	return j.enxame.sim
 
 
-## Onde a aranha fica guardada: na traseira do casco, virada para trás.
+## Onde a aranha fica guardada: dobrada na baia de trás do flanco direito, virada para trás.
 func _doca_aranha() -> Transform3D:
 	var c := corpo.andador.casco
 	var b := c.global_basis.orthonormalized() * Basis(Vector3.UP, PI)
-	return Transform3D(b, c.to_global(ARANHA_EM))
+	return Transform3D(b, corpo.andador.peca("Aranha").global_position)
 
 
 ## O chão logo atrás da sonda, aonde a aranha volta antes de subir.
@@ -476,7 +465,7 @@ func _atirar_canhao() -> void:
 	canhao_espera = CANHAO_ESPERA
 	tiros_canhao += 1
 	corpo.tiros_canhao += 1
-	var de := _canhao.to_global(Vector3(0, 0.02, -2.35))
+	var de := _boca_canhao.global_position
 	var cano := -_canhao.global_basis.z.normalized()
 	var mira := corpo.mira
 	var dir := (mira - de).normalized() if mira.is_finite() else cano
@@ -560,7 +549,7 @@ func _soltar_morteiro() -> void:
 	if morteiros <= 0:
 		morteiro_recarga = MORTEIRO_RECARGA if reserva_morteiros > 0 else 0.0
 		_salva = 0
-	var de := tubo.to_global(Vector3(0, 0.44, 0))
+	var de := tubo.global_position
 	var ang := randf() * TAU
 	var fim := _salva_alvo + Vector3(cos(ang), 0, sin(ang)) * sqrt(randf()) * MORTEIRO_ESPALHA
 	fim.y = TerrenoTeste.altura(fim.x, fim.z)
@@ -623,7 +612,7 @@ func _chamas(delta: float, quer: bool) -> void:
 		var rumo := 0.0
 		var mira := corpo.mira
 		if mira.is_finite():
-			var l := a.casco.global_transform.affine_inverse() * mira - BICO_EM
+			var l := a.casco.global_transform.affine_inverse() * mira - _bico.position
 			if Vector2(l.x, l.z).length() > 0.5:
 				rumo = clampf(wrapf(atan2(-l.x, -l.z), -PI, PI), -CHAMA_GIRA, CHAMA_GIRA)
 		_bico.rotation.y = rotate_toward(_bico.rotation.y, rumo, 3.0 * delta)
@@ -647,7 +636,7 @@ func _chamas(delta: float, quer: bool) -> void:
 	if tanque <= 0.0:
 		seco = true
 		Som.toque3d(corpo, "sem_municao", corpo.andador.global_position, -3.0)
-	var origem := _bico.to_global(Vector3(0, 0, -0.32))
+	var origem := _boca_bico.global_position
 	var dir := -_bico.global_basis.z.normalized()
 	dir = (dir + Vector3(0, -0.22, 0)).normalized()  # para baixo: os insetos andam no chão, perto dos pés
 	_fogo.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), origem)
@@ -857,7 +846,7 @@ func _soltar_mina() -> void:
 		return
 	minas -= 1
 	minas_soltas += 1
-	var p := corpo.andador.casco.to_global(MINA_SAI)
+	var p := corpo.andador.peca("Minas_Saida").global_position
 	p.y = TerrenoTeste.altura(p.x, p.z)
 	var no := Node3D.new()
 	no.top_level = true

@@ -162,10 +162,10 @@ func _montar(k: int, p: Vector3, rng: RandomNumberGenerator, numero: int) -> voi
 		pt.quadril.basis = Basis(Vector3.UP, rng.randf_range(-0.5, 0.5))
 		pt.coxa.basis = Basis(pt.lado, rng.randf_range(-0.9, 0.75))
 		pt.canela.basis = Basis(pt.lado, rng.randf_range(-1.3, 0.9))
+	an.ajustar_pistoes()
 	an.mirar(rng.randf_range(-PI, PI), Andador.ARMA_BAIXO)
-	an.abrir(rng.randf_range(0.1, 0.45))
-	for f in an.foguetes:
-		f.visible = rng.randf() < 0.5
+	an.mostrar("foguetes", rng.randf() < 0.5)
+	an.luz_mente(false)
 	for mi: MeshInstance3D in an.find_children("*", "MeshInstance3D", true, false):
 		mi.visibility_range_end = VISTA
 		mi.visibility_range_end_margin = 30.0
@@ -220,7 +220,10 @@ static func _enferrujar(m: ShaderMaterial) -> ShaderMaterial:
 	var f := m.duplicate() as ShaderMaterial
 	var c: Color = m.get_shader_parameter("cor")
 	var claro := (c.r + c.g + c.b) / 3.0
-	f.set_shader_parameter("cor", Color(0.4, 0.19, 0.08) * (0.45 + 0.75 * claro))
+	if float(m.get_shader_parameter("cor_vertice")) > 0.5:
+		f.set_shader_parameter("ferrugem", 0.85)  # a cor de cada peça está nos vértices: o shader enferruja
+	else:
+		f.set_shader_parameter("cor", Color(0.4, 0.19, 0.08) * (0.45 + 0.75 * claro))
 	f.set_shader_parameter("metal", 0.1)
 	f.set_shader_parameter("aspero", 0.95)
 	f.set_shader_parameter("sujeira", 1.8)

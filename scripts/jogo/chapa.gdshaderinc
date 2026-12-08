@@ -14,6 +14,7 @@ uniform float estrago : hint_range(0.0, 1.0) = 0.0;
 uniform float queimado : hint_range(0.0, 1.0) = 0.0; // caído: tudo carvão
 uniform float listras = 0.0; // 1: listras de aviso (a cor e o preto)
 uniform float cor_vertice = 0.0; // 1: a cor vem dos vértices e a aspereza do alfa deles (peças juntadas, como o muro)
+uniform float ferrugem = 0.0; // 0 a 1: a cor puxa para a ferrugem, guardando o claro e o escuro (os destroços da sonda)
 uniform vec4 brilho : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float brilho_forca = 0.0;
 uniform sampler2D ruido : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -65,6 +66,12 @@ void fragment() {
 		c = pow(cv.rgb, vec3(2.2));
 		r = cv.a;
 		m = clamp(1.05 - cv.a, 0.0, 1.0); // o concreto áspero quase sem metal, a chapa lisa mais metálica
+	}
+	if (ferrugem > 0.0) {
+		float claro = dot(c, vec3(0.333));
+		c = mix(c, vec3(0.13, 0.032, 0.008) * (0.4 + 2.5 * claro), ferrugem);
+		r = mix(r, 0.95, ferrugem);
+		m = mix(m, 0.1, ferrugem);
 	}
 	if (listras > 0.5) {
 		c = mix(vec3(0.03), c, step(0.5, fract((uv.x + uv.y) * 1.4)));

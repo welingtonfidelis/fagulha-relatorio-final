@@ -1,9 +1,11 @@
 class_name Andador
 extends Node3D
-## O andador pesado (Etapa 4, doc §45, §57): o C com 3 m e seis patas, feito no Blender (`tools/andador.py`) com uma
-## peça por junta, cada uma com a origem no próprio pivô. Aqui ele ganha o acabamento da base (a chapa no espaço da
-## máquina, que não escorrega quando as patas mexem) e as juntas com nome, para andar, mirar e abrir a porta. É o
-## corpo da sonda (relatório §149, `Pilotagem`).
+## O andador pesado (Etapa 4, doc §45, §57) e o corpo da sonda (relatório §149, `Pilotagem`): a RECON-02 do rascunho
+## dele (docs/VISUAL-SONDA.md §7 e §9), que sai do mesmo modelo da prancha 2D (`tools/recon02_glb.py`), com uma peça
+## por junta, cada uma com a origem no próprio pivô. Aqui ele ganha o acabamento da base (a chapa no espaço da
+## máquina, que não escorrega quando as patas mexem; as cores vêm dos vértices) e as juntas com nome, para andar e
+## mirar. Os pistões que cruzam uma junta são pares (o corpo de um lado, a haste do outro) que se viram um para o
+## outro a cada passo. As peças compradas (as armas, os destacáveis) vêm no modelo e aparecem com `mostrar`.
 ##
 ## A origem é o chão embaixo do meio do casco, e a frente é -Z, como o robô.
 ##
@@ -13,10 +15,22 @@ extends Node3D
 ## o caminho de meio passo. Cada pata se dobra até o pé (IK de duas juntas no plano dela, mais o giro do quadril),
 ## e o casco acompanha o chão (a altura e a inclinação pela média dos pés) e afunda um pouco a cada passada.
 
-const CENA := preload("res://assets/armaduras/andador.glb")
+const CENA := preload("res://assets/armaduras/recon02.glb")
 const PATAS: Array[String] = ["FE", "FD", "ME", "MD", "TE", "TD"]  # frente/meio/trás, esquerda/direita
 const TRIPE_A: Array[String] = ["FE", "MD", "TE"]  # o grupo 0; o outro tripé é o grupo 1
 const ABRE := 1.3  # rad da porta aberta: a capota da cápsula sobe para a frente (doc §59)
+const MENTE := Color(0.38, 0.89, 1.0)  # a luz da mente: a faixa da torre com o drone em casa, o encaixe vazio
+## As peças compradas da sonda (`ModoSonda.MELHORIAS`): o que aparece com cada uma e o que some.
+const PECAS := {
+	"metralhadora2": [["Arma_E", "Municao_E"], ["Tampa_E"]],
+	"foguetes": [["Foguetes_E", "Foguetes_D"], []],
+	"canhao": [["Canhao"], ["Vao"]],
+	"morteiro": [["Morteiros"], ["Costas_Chapas"]],
+	"lanca_chamas": [["Bico"], []],
+	"minas": [["Tambor"], []],
+	"aranha": [["Aranha"], []],
+	"apoio": [["Apoio_E", "Apoio_D"], []],
+}
 
 var raio_pes := 2.9  # m do meio até o pé mais longe, parado (a pancada vai um pouco além)
 var casco_y := 1.55  # a altura do pivô do casco, parado (vem do modelo)
@@ -108,6 +122,7 @@ class Pata:
 	var a2 := 0.0  # o da canela
 	var casa := Vector3.ZERO  # o tornozelo parado, no espaço do andador
 	var pe_mundo := Vector3.ZERO  # o tornozelo agora (cravado ou no ar)
+	var pistoes: Array = []  # [corpo, haste, luva]: o corpo e a haste olham um para o outro, a luva fica no meio
 	var de := Vector3.ZERO
 	var para := Vector3.ZERO
 	var t := -1.0  # no ar: de 0 a 1; cravado: -1
@@ -170,14 +185,27 @@ func _init() -> void:
 		p.a1 = atan2(k.y, k.dot(p.d0))
 		p.a2 = atan2(a.y, a.dot(p.d0))
 		p.casa = p.h + p.j + k + a + Vector3(0, cy, 0)
+		for i in 3:
+			var pa: Node3D = casco.find_child("Pistao_%s_%d_A" % [nome, i], true, false)
+			var pb: Node3D = casco.find_child("Pistao_%s_%d_B" % [nome, i], true, false)
+			var pm: Node3D = casco.find_child("Pistao_%s_%d_M" % [nome, i], true, false)
+			if pa and pb:
+				p.pistoes.append([pa, pb, pm])
 		patas.append(p)
+	for id in PECAS:
+		mostrar(id, false)
 	raio_pes = 0.0
 	for p in patas:
 		raio_pes = maxf(raio_pes, Vector2(p.casa.x, p.casa.z).length())
 
 
-## Troca os materiais do Blender (pelo nome) pelos do jogo e diz a cada peça onde ela fica na máquina parada.
 func _vestir(no: Node, xf: Transform3D) -> void:
+	vestir(no, xf)
+
+
+## Troca os materiais do modelo (pelo nome) pelos do jogo e diz a cada peça onde ela fica na máquina parada. `limpo`:
+## sem a poeira do chão (o drone, que voa).
+static func vestir(no: Node, xf: Transform3D, limpo := false) -> void:
 	for f in no.get_children():
 		if not f is Node3D:
 			continue
@@ -189,17 +217,29 @@ func _vestir(no: Node, xf: Transform3D) -> void:
 			for s in mi.mesh.get_surface_count():
 				var m := mi.mesh.surface_get_material(s)
 				var nome: String = m.resource_name if m != null else mi.mesh.surface_get_name(s)
-				mi.set_surface_override_material(s, _material(nome, liso))
+				mi.set_surface_override_material(s, _material(nome, liso, limpo))
 			mi.set_instance_shader_parameter("repouso", x.origin)
-		_vestir(f, x)
+		vestir(f, x, limpo)
 
 
-static func _material(nome: String, liso: bool) -> ShaderMaterial:
-	var chave := nome + ("_liso" if liso else "")
+static func _material(nome: String, liso: bool, limpo := false) -> ShaderMaterial:
+	var chave := nome + ("_liso" if liso else "") + ("_limpo" if limpo else "")
 	if _mats.has(chave):
 		return _mats[chave]
 	var m: ShaderMaterial
+	var cor_luz := nome.substr(4)
+	if nome.begins_with("luz_") and cor_luz.length() == 6 and Color.html_is_valid(cor_luz):
+		nome = "luz_cor"  # as luzes da RECON-02, uma por cor (o farol, as faixas laranja, a câmera)
 	match nome:
+		"pecas":  # a RECON-02 (tools/recon02_glb.py): a cor e a aspereza vêm dos vértices, as juntas são modeladas
+			m = Acabamento.chapa(Color.WHITE, 0.3, 0.6, 0.0, 0.0, 0.35)
+			m.set_shader_parameter("cor_vertice", 1.0)
+		"luz_cor":
+			m = _luz(Color(0.1, 0.1, 0.1), Color.html(cor_luz), 2.2)
+		"faixa_mente", "encaixe_aceso":  # o drone em casa: a faixa da torre acesa; fora, o encaixe vazio
+			m = _luz(Color(0.1, 0.1, 0.1), MENTE, 2.4)
+		"faixa_apagada", "encaixe":
+			m = Acabamento.chapa(Color(0.13, 0.14, 0.15), 0.5, 0.5, 0.0, 0.0, 0.3)
 		"casco":
 			# pouca poeira: as manchas do ruído são do tamanho de um prédio e, num casco de 2 m, virariam camuflagem
 			m = Acabamento.chapa(Color(0.8, 0.79, 0.75), 0.35, 0.55, 0.0 if liso else 0.5, 0.0, 0.4)
@@ -222,9 +262,48 @@ static func _material(nome: String, liso: bool) -> ShaderMaterial:
 			m = _luz(Color(0.1, 0.1, 0.1), Color(1.0, 0.45, 0.15), 2.2)
 		_:  # "dentro": o escuro lá dentro, com um resto de luz das telas
 			m = _luz(Color(0.02, 0.025, 0.03), Color(0.05, 0.12, 0.16), 0.25)
+	if limpo:
+		m.set_shader_parameter("sujeira", 0.0)
 	Acabamento.maquina(m)
 	_mats[chave] = m
 	return m
+
+
+## Uma junta ou marca do modelo pelo nome (null se não há). Guardada: as armas e o drone perguntam a cada passo.
+func peca(nome: String) -> Node3D:
+	if not _pecas.has(nome):
+		_pecas[nome] = casco.find_child(nome, true, false) as Node3D
+	return _pecas[nome]
+
+
+## Mostra (ou esconde) as peças de uma compra da sonda; o que só existe sem ela faz o contrário.
+func mostrar(id: String, tem: bool) -> void:
+	var p: Array = PECAS.get(id, [[], []])
+	for n: String in p[0]:
+		var no := peca(n)
+		if no:
+			no.visible = tem
+	for n: String in p[1]:
+		var no := peca(n)
+		if no:
+			no.visible = not tem
+
+
+var _em_casa := -1  # o último `luz_mente` (-1: nenhum)
+var _pecas := {}  # o nome -> a junta (`peca`)
+
+
+## A luz da mente: com o drone em casa a faixa da torre acende; fora, o fundo do encaixe no peito.
+func luz_mente(em_casa: bool) -> void:
+	if int(em_casa) == _em_casa:
+		return
+	_em_casa = int(em_casa)
+	var f := peca("Faixa_Mente") as MeshInstance3D
+	if f:
+		f.set_surface_override_material(0, _material("faixa_mente" if em_casa else "faixa_apagada", false))
+	var e := peca("Encaixe_Luz") as MeshInstance3D
+	if e:
+		e.set_surface_override_material(0, _material("encaixe" if em_casa else "encaixe_aceso", false))
 
 
 static func _luz(base: Color, cor: Color, forca: float) -> ShaderMaterial:
@@ -496,6 +575,43 @@ func _dobrar(p: Pata) -> void:
 	p.coxa.basis = Basis(p.lado, -(t1 - p.a1))
 	p.canela.basis = Basis(p.lado, -((t2 - p.a2) - (t1 - p.a1)))
 	p.pe.basis = Basis(p.lado, t2 - p.a2)
+	_pistoes(p)
+
+
+## Os pistões da pata: o corpo e a haste de cada um viram um para o outro e a luva fica no meio deles (no espaço do
+## casco, sem precisar da árvore). O cima deles é o eixo das juntas, que gira com o quadril.
+func _pistoes(p: Pata) -> void:
+	var cima := p.quadril.basis * p.lado
+	for par: Array in p.pistoes:
+		var a: Node3D = par[0]
+		var b: Node3D = par[1]
+		var ta := _no_casco(a)
+		var tb := _no_casco(b)
+		var d := tb.origin - ta.origin
+		if d.length_squared() < 1e-6:
+			continue
+		var olha := Basis.looking_at(d, cima)
+		a.basis = _no_casco(a.get_parent() as Node3D).basis.inverse() * olha
+		b.basis = _no_casco(b.get_parent() as Node3D).basis.inverse() * Basis.looking_at(-d, cima)
+		var m: Node3D = par[2]
+		if m:
+			var tp := _no_casco(m.get_parent() as Node3D)
+			m.transform = Transform3D(tp.basis.inverse() * olha, tp.affine_inverse() * (ta.origin + d * 0.5))
+
+
+## Depois de dobrar as patas na mão (os destroços), acerta os pistões.
+func ajustar_pistoes() -> void:
+	for p in patas:
+		_pistoes(p)
+
+
+func _no_casco(n: Node3D) -> Transform3D:
+	var t := n.transform
+	var q := n.get_parent() as Node3D
+	while q != null and q != casco:
+		t = q.transform * t
+		q = q.get_parent() as Node3D
+	return t
 
 
 ## A porta (a capota da frente): 0 fechada, 1 aberta. A dobradiça fica em cima e ela sobe como uma asa.
@@ -524,12 +640,9 @@ func rumo_cano(k: int) -> Vector3:
 	return -canos[k].global_basis.z.normalized()
 
 
-## A boca do foguete `n` (0 a 5) da caixa `k`: três linhas de dois tubos na frente da caixa.
+## A boca do foguete `n` (0 a 5) da caixa `k`: duas linhas de três tubos na frente da caixa.
 func boca_foguete(k: int, n: int) -> Vector3:
-	var s := -1.0 if k == 0 else 1.0
-	var i := n / 2
-	var j := n % 2
-	return foguetes[k].to_global(Vector3(s * 0.1 + (j - 0.5) * 0.16, 0.02 + (i - 1) * 0.16, -0.5))
+	return foguetes[k].to_global(Vector3((n % 3 - 1) * 0.09, (n / 3 - 0.5) * 0.11, -0.31))
 
 
 ## Para onde sai o foguete da caixa `k`, no mundo.

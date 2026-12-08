@@ -265,18 +265,22 @@ func _montar_luzes(c: Pilotagem) -> void:
 	var suporte := Node3D.new()
 	suporte.name = "Holofote"
 	an.torre.add_child(suporte)
-	suporte.position = an.torre.transform.affine_inverse() * HOLOFOTE_EM
 	an.armas.append(suporte)  # sobe e desce com as outras armas (`Andador.mirar`)
-	var lente := MeshInstance3D.new()
-	lente.mesh = Acabamento.cilindro(0.13, 0.13, 0.12, 12)
-	lente.rotation.x = PI * 0.5
-	lente.material_override = Acabamento.luz(Color(1.0, 0.95, 0.85), 2.5, Color(0.2, 0.2, 0.2))
-	suporte.add_child(lente)
-	var caixa := MeshInstance3D.new()
-	caixa.mesh = Acabamento.caixa(Vector3(0.32, 0.3, 0.36), 0.04)
-	caixa.material_override = Acabamento.chapa(Color(0.2, 0.2, 0.21), 0.6, 0.45, 0.0, 0.0, 0.0)
-	caixa.position = Vector3(0, 0, 0.22)
-	suporte.add_child(caixa)
+	var no_modelo := an.peca("Holofote")  # a RECON-02 já tem a lâmpada na frente da torre
+	if no_modelo:
+		suporte.position = no_modelo.position
+	else:
+		suporte.position = an.torre.transform.affine_inverse() * HOLOFOTE_EM
+		var lente := MeshInstance3D.new()
+		lente.mesh = Acabamento.cilindro(0.13, 0.13, 0.12, 12)
+		lente.rotation.x = PI * 0.5
+		lente.material_override = Acabamento.luz(Color(1.0, 0.95, 0.85), 2.5, Color(0.2, 0.2, 0.2))
+		suporte.add_child(lente)
+		var caixa := MeshInstance3D.new()
+		caixa.mesh = Acabamento.caixa(Vector3(0.32, 0.3, 0.36), 0.04)
+		caixa.material_override = Acabamento.chapa(Color(0.2, 0.2, 0.21), 0.6, 0.45, 0.0, 0.0, 0.0)
+		caixa.position = Vector3(0, 0, 0.22)
+		suporte.add_child(caixa)
 	_holofote = SpotLight3D.new()
 	_holofote.light_color = Color(1.0, 0.95, 0.85)
 	_holofote.spot_range = HOLOFOTE_ALCANCE
@@ -296,6 +300,10 @@ func _montar_luzes(c: Pilotagem) -> void:
 		s.position = Vector3(FAROL_EM.x * lado, FAROL_EM.y, FAROL_EM.z)
 		s.rotation = Vector3(-0.2, 0.0, 0.0)  # um pouco para baixo: o chão na frente
 		_farois.append(s)
+		var farol := an.peca("Farol_D" if lado > 0.0 else "Farol_E")  # os faróis do peito da RECON-02
+		if farol:
+			s.position = farol.position
+			continue
 		var l := MeshInstance3D.new()
 		l.mesh = Acabamento.cilindro(0.07, 0.07, 0.06, 10)
 		l.rotation.x = PI * 0.5
