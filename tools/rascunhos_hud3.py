@@ -49,6 +49,10 @@ FICHA = {
 }
 
 
+BALAS, BALAS_MAX = 1312, 1500
+OBUSES, OBUSES_MAX = 30, 30
+
+
 def mini(icone, medidor, cor="var(--br)", res="", borda=""):
     return (f'<div class="mini" style="{borda}"><span style="color:{cor}">{ico(icone, 26, 1.5)}</span>{medidor}'
             f'{f"<span class=res>{res}</span>" if res else ""}</div>')
@@ -88,13 +92,13 @@ def luta():
     s.append(anel(lx, ly, 36, ESTUDO["frac"], "var(--cia)", 2.5, "rgba(244,241,234,.18)"))
     for i in range(ONDA["de"]):
         s.append(f'<circle cx="{lx - 15 + i * 10}" cy="{ly + 48}" r="3" fill="{"var(--ver)" if i < ONDA["n"] else "rgba(244,241,234,.25)"}"/>')
-    # a mira: só o calor da metralhadora (à esquerda) e a carga do canhão (embaixo)
+    # a mira: o calor da metralhadora à direita e a recarga do canhão à esquerda, os dois enchendo de baixo para cima
     mx, my = 800, 450
     s.append(f'<circle cx="{mx}" cy="{my}" r="2" fill="var(--br)"/>')
+    s.append(f'<path d="{arco(mx, my, 40, -40, 40)}" fill="none" stroke="rgba(244,241,234,.22)" stroke-width="3"/>')
+    s.append(f'<path d="{arco(mx, my, 40, 40 - 80 * 0.42, 40)}" fill="none" stroke="var(--lar)" stroke-width="3"/>')
     s.append(f'<path d="{arco(mx, my, 40, 140, 220)}" fill="none" stroke="rgba(244,241,234,.22)" stroke-width="3"/>')
-    s.append(f'<path d="{arco(mx, my, 40, 220 - 80 * 0.42, 220)}" fill="none" stroke="var(--lar)" stroke-width="3"/>')
-    s.append(f'<path d="{arco(mx, my, 40, 60, 120)}" fill="none" stroke="rgba(244,241,234,.22)" stroke-width="3"/>')
-    s.append(f'<path d="{arco(mx, my, 40, 60, 60 + 60 * 0.65)}" fill="none" stroke="var(--br)" stroke-width="3"/>')
+    s.append(f'<path d="{arco(mx, my, 40, 140, 140 + 80 * 0.65)}" fill="none" stroke="var(--br)" stroke-width="3"/>')
     s.append("</svg>")
     c = ["".join(s)]
     # em cima à direita: a vida da sonda e a do drone
@@ -116,6 +120,9 @@ def luta():
              "".join(t.replace('class="mini"', 'class="mini" style="position:relative"', 1) if False else t for t in tiles) + "</div>")
     # embaixo à direita: os contadores das outras armas
     outros = []
+    # a munição das metralhadoras (as balas das duas juntas, SondaArmas.BALAS) e a do canhão (OBUSES) vêm primeiro
+    outros.append(mini("metralhadora2", med(BALAS / BALAS_MAX, "var(--br)"), res=str(BALAS)))
+    outros.append(mini("canhao", med(OBUSES / OBUSES_MAX, "var(--br)"), res=str(OBUSES)))
     for icone, nome, b, m, nota in ARMAS:
         if icone in ("metralhadora", "canhao"):
             continue
@@ -215,7 +222,7 @@ def main():
     cab = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0;box-sizing:border-box}
       body{background:#111;color:#eee;font-family:'Avenir Next';padding:30px}h1{font-size:34px;font-weight:600}
       h2{font-size:20px;font-weight:500;color:#aaa;margin:22px 0 10px}p{font-size:17px;color:#bbb;margin-top:4px}img{display:block}</style></head><body>"""
-    corpo = '<h1>C. Mínimo, com os ajustes</h1><p>a mira só com o calor e o canhão; as outras armas embaixo à direita; os destacáveis embaixo à esquerda; as vidas em cima à direita; o card da melhoria escolhida</p>'
+    corpo = '<h1>C. Mínimo, com os ajustes</h1><p>a mira só com o calor (à direita) e o canhão (à esquerda); a munição de todas as armas embaixo à direita; os destacáveis embaixo à esquerda; as vidas em cima à direita; o card da melhoria escolhida</p>'
     for nome, t in [("luta", "a luta"), ("menu_lanca_chamas", "as melhorias: o lança-chamas"), ("menu_escaner_rapido", "as melhorias: o escâner rápido (no leque do drone)")]:
         corpo += f'<h2>{t}</h2><img src="{nome}.png" width="{W}" height="{H}">'
     folha = os.path.join(SAIDA, "folha.html")

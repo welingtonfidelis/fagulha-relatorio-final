@@ -263,12 +263,12 @@ para baixar (§5).
 
 | Onde | O que fica |
 |---|---|
-| Na mira | Só o calor da metralhadora, num arco à esquerda, e a carga do canhão, num arco embaixo. |
+| Na mira | Só o calor da metralhadora, num arco à direita, e a recarga do canhão, num arco à esquerda. Os dois enchem de baixo para cima. |
 | Em cima, no meio | A linha da bússola, com os pontos e a horda em vermelho. Ao lado, a marca das espécies não lidas. |
 | Em cima à direita | A vida da sonda (branca, com o pedaço vermelho do dano novo) e a do drone (ciano), em linhas finas com o ícone. |
 | No mundo | O anel do estudo em volta do lugar e as quatro ondas. O anel do drone no mundo saiu: a vida dele está em cima. |
 | Embaixo à esquerda | Os destacáveis e o pulso, em mini quadros como os do A (ícone e medidor): o tempo do apoio, a energia da aranha, as minas e a recarga do pulso. O que está em campo tem borda ciano. |
-| Embaixo à direita | Os contadores das outras armas, nos mesmos mini quadros: os foguetes e o morteiro (os pontos carregados e a reserva no canto), o tanque do lança-chamas e a recarga da pancada. |
+| Embaixo à direita | A munição de todas as armas, nos mesmos mini quadros: as balas das metralhadoras (1312), os obuses do canhão (30), os foguetes e o morteiro (os pontos carregados e a reserva no canto), o tanque do lança-chamas e a recarga da pancada. |
 
 **O menu:** é o do C (as peças marcadas na própria sonda) com um card destacado da escolhida, à direita e ligado ao
 ponto. O card mostra:
@@ -285,3 +285,7 @@ Quando a escolhida está no leque do drone, o leque abre em volta do ponto.
 sonda. No jogo, o card pode usar uma câmera ao vivo, como essas fotos (um SubViewport olhando a junta da peça).
 
 **O que falta:** o OK dele para levar ao jogo.
+
+**O 2º retorno dele:** pediu o calor à direita e o canhão à esquerda da mira, e perguntou onde estava a munição das
+metralhadoras e do canhão. Ela não estava em lugar nenhum; agora fica nos dois primeiros mini quadros de baixo à
+direita. O anel ciano acima da sonda é o estudo enchendo em volta do lugar, com as quatro ondas nos pontos embaixo.
