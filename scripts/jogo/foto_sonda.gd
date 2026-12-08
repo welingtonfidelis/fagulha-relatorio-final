@@ -2334,6 +2334,22 @@ func _oficina() -> void:
 	var f := FileAccess.open("res://tools/capturas/telas/oficina.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(r, "  "))
 	f.close()
+	# a peça de perto, para o card do menu (VISUAL-HUD §7): a câmera do lado de fora, olhando para ela
+	var centro := an.global_position + Vector3.UP * 1.4
+	for n: String in pecas:
+		var no := an.peca(n)
+		if no == null or n.begins_with("Coxa") or n in ["Torre", "Holofote", "Apoio_E"]:
+			continue
+		var pp := no.global_position
+		var fora := pp - centro
+		fora.y = 0.0
+		fora = (fora.normalized() if fora.length() > 0.2 else fr) * 0.7 + fr * 0.5
+		cam.global_position = pp + fora.normalized() * 2.4 + Vector3.UP * 0.7
+		cam.look_at(pp, Vector3.UP)
+		cam.fov = 34.0
+		for i in 3:
+			await get_tree().process_frame
+		await j.foto("telas/peca_%s" % pecas[n])
 	Engine.time_scale = 1.0
 	print("SONDA OFICINA OK %s" % JSON.stringify(r))
 	j.fechar(0)

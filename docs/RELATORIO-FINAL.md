@@ -10778,3 +10778,21 @@ mesmo menu do conserto e das melhorias e o mesmo fim.
   - **B. Anéis:** o holograma.
   - **C. Mínimo:** as armas na mira, a vida numa linha e as peças marcadas na própria sonda.
 - **O detalhe:** `docs/VISUAL-HUD.md` §6. Espera a escolha dele.
+
+## 177. Os menus e o HUD: o C escolhido, com os ajustes
+
+2026-12-08. Ele escolheu o C (Mínimo), com ajustes:
+
+- **A mira:** só o calor da metralhadora e a carga do canhão.
+- **Embaixo à direita:** os contadores das outras armas.
+- **Embaixo à esquerda:** os destacáveis, em mini quadros como os do A.
+- **Em cima à direita:** a vida da sonda e a do drone.
+- **O menu:** um card destacado, com detalhes e a figura de cada melhoria.
+
+O que foi feito:
+
+- **Os rascunhos:** `python3 tools/rascunhos_hud3.py`, em `tools/capturas/rascunhos_hud/r3/`. São a luta e o menu com
+  o card do lança-chamas e o do escâner rápido.
+- **As fotos das peças:** o bot `--foto-sonda --oficina` tira agora a foto de perto de cada peça
+  (`telas/peca_<nome>.png`). É a figura do card.
+- **O detalhe:** `docs/VISUAL-HUD.md` §7. Espera o OK dele para levar ao jogo.

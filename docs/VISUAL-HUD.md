@@ -240,3 +240,48 @@ os erros do item 5 do §2.
 
 **O que falta:** a escolha dele, de um caminho ou de partes de cada um. As letras do jogo continuam esperando o OK
 para baixar (§5).
+
+## 7. A escolha: o C, com os ajustes dele
+
+**O pedido dele** (2026-12-08):
+
+> gostei do C, principalmente o minimalismo dos medidores em volta da mira, mas tem informação demais concentrada ali,
+> talvez deixar apenas o medidor de calor da metralhadora e o carregamento do canhao seja melhor, os outros contadores
+> talvez no canto inferior direito, e os contadores de tempo/energia dos destacaveis ao lado esquerdo com mini icones
+> estilo o que fez na opcao A. a vida da sonda e do drone poderiam ficar no canto superior direito.
+>
+> o menu de manutenção esta legal na opcao c, mas da um card destacado mostrando detalhes e repesentacao de cada upgrade
+
+`python3 tools/rascunhos_hud3.py` grava em `tools/capturas/rascunhos_hud/r3/`:
+
+- `luta.png`;
+- `menu_lanca_chamas.png`;
+- `menu_escaner_rapido.png`;
+- `folha.png`.
+
+**A luta:**
+
+| Onde | O que fica |
+|---|---|
+| Na mira | Só o calor da metralhadora, num arco à esquerda, e a carga do canhão, num arco embaixo. |
+| Em cima, no meio | A linha da bússola, com os pontos e a horda em vermelho. Ao lado, a marca das espécies não lidas. |
+| Em cima à direita | A vida da sonda (branca, com o pedaço vermelho do dano novo) e a do drone (ciano), em linhas finas com o ícone. |
+| No mundo | O anel do estudo em volta do lugar e as quatro ondas. O anel do drone no mundo saiu: a vida dele está em cima. |
+| Embaixo à esquerda | Os destacáveis e o pulso, em mini quadros como os do A (ícone e medidor): o tempo do apoio, a energia da aranha, as minas e a recarga do pulso. O que está em campo tem borda ciano. |
+| Embaixo à direita | Os contadores das outras armas, nos mesmos mini quadros: os foguetes e o morteiro (os pontos carregados e a reserva no canto), o tanque do lança-chamas e a recarga da pancada. |
+
+**O menu:** é o do C (as peças marcadas na própria sonda) com um card destacado da escolhida, à direita e ligado ao
+ponto. O card mostra:
+
+- a peça de perto, numa foto;
+- o tipo, o ícone e o nome;
+- a linha do que ela faz;
+- os números com medidor (no lança-chamas: o alcance, a abertura, o tanque e a reserva);
+- o custo, o que sobra e "pedir".
+
+Quando a escolhida está no leque do drone, o leque abre em volta do ponto.
+
+**As fotos das peças:** o bot `--oficina` grava também `telas/peca_<nome>.png`, cada peça de perto e vista de fora da
+sonda. No jogo, o card pode usar uma câmera ao vivo, como essas fotos (um SubViewport olhando a junta da peça).
+
+**O que falta:** o OK dele para levar ao jogo.
