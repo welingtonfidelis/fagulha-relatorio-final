@@ -1277,7 +1277,10 @@ func _calma_destrocos() -> void:
 	_por_sonda(longe, p0)
 	await _segundos(1.0)
 	print("SONDA CALMA: de noite, a %d m do destroço 0" % roundi(Vector2(longe.x - p0.x, longe.z - p0.z).length()))
-	await _tela_olhando("calma_destroco_noite_longe", p0)
+	var dl := p0 - so.corpo.andador.global_position
+	j.camera.yaw = atan2(-dl.x, -dl.z)
+	j.camera.pitch = clampf(atan2(dl.y - 3.0, Vector2(dl.x, dl.z).length()), -0.3, 0.1) - 0.05
+	await _tela("calma_destroco_noite_longe")
 	# a caixa-preta, de dia: com a munição gasta
 	await _hora(0.3)
 	so.corpo.balas_estoque = 300
@@ -1345,7 +1348,7 @@ func _calma_rastros() -> void:
 	await _vista("calma_rastros_de_cima", c - dir * 5.0 + lado * 4.0 + Vector3(0, 4.5, 0), c + dir * 5.0)
 
 
-## Um ponto a `dist` m de `p`, dentro do mapa, longe da base e dos lugares, o mais alto em volta (para ver de cima).
+## Um ponto a `dist` m de `p`, dentro do mapa, longe da base e dos lugares, de onde se vê `p`: o mais alto em volta.
 func _mirante(p: Vector3, dist: float) -> Vector3:
 	var m := TerrenoTeste.mundo()
 	var melhor := Vector3.INF
@@ -1358,9 +1361,10 @@ func _mirante(p: Vector3, dist: float) -> Vector3:
 			continue
 		var perto := false
 		for l in j.planeta.lugares:
-			if Vector2(l["pos"].x - q.x, l["pos"].z - q.z).length() < 20.0:
+			if Vector2(l["pos"].x - q.x, l["pos"].z - q.z).length() < 40.0:
 				perto = true
-		if perto:
+		q.y = TerrenoTeste.altura(q.x, q.z)
+		if perto or not Vigia._a_vista(q, p):
 			continue
 		var h := TerrenoTeste.altura(q.x, q.z)
 		if h > alto:
