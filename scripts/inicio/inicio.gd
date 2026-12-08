@@ -488,6 +488,19 @@ func _fotografar_ajustes() -> void:
 func _fotografar_arquivo() -> void:
 	await _esperar(40)
 	await foto("arquivo_0_menu")
+	# o mouse parado no "Arquivo da Terra" e o foco indo pelo controle até "Ajustes": só "Ajustes" destacado
+	var parado := _botoes[2]
+	var ev := InputEventMouseMotion.new()
+	ev.position = parado.get_global_rect().get_center()
+	ev.global_position = ev.position
+	ev.relative = Vector2(1, 0)
+	get_viewport().push_input(ev)
+	await _esperar(2)
+	_botoes[3].grab_focus()
+	await _esperar(4)
+	print("ARQUIVO FOTO: mouse parado no Arquivo: por cima %s, foco %s; o foco em Ajustes %s" % [parado.is_hovered(),
+		parado.has_focus(), _botoes[3].has_focus()])
+	await foto("arquivo_0b_mouse_parado")
 	_arquivo()
 	await _esperar(6)
 	await foto("arquivo_1_vazio")

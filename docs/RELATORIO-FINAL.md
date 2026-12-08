@@ -191,6 +191,7 @@ pede resposta está na §24.
 165. P5: a calma
 166. O save da sonda
 167. O retorno da jogada de 2026-12-08: a água, a horda que girava e o ✕ que fechou o jogo
+168. O impacto dos tiros vai para a P6; a câmera atrás do drone e o destaque do menu
 
 ---
 
@@ -10491,3 +10492,41 @@ chão, o esguicho e o tranco no inseto, pedaços na morte). A lista e a pergunta
 
 **O que a build do PC vai pedir:** a `.so` do Linux não muda, porque o C++ ficou igual. O PC estava desligado no fim
 desta seção.
+
+## 168. O impacto dos tiros vai para a P6; a câmera atrás do drone e o destaque do menu
+
+2026-12-08. Ele respondeu à pergunta da §167.4: o impacto dos tiros fica na P6. Antes dela, dois defeitos anotados
+no plano (PLANO-SONDA §8) que não dependiam dele.
+
+### 168.1. O impacto dos tiros na P6
+
+O item saiu do "Em aberto" (§7) e virou o primeiro passo da P6, antes do que é só cara: ele mexe no jogar (saber que
+acertou e onde).
+
+### 168.2. A câmera tremendo atrás do drone voltando à base
+
+- **O que ele viu** (2026-12-07): com o corpo caído, a câmera vai atrás do drone e fica indo para a frente e para
+  trás.
+- **A causa:** a câmera desenha o ponto que segue entre os dois últimos passos da física (para não dar trancos), mas o
+  drone só anda nos passos e era desenhado onde o último o deixou. A 15 m/s, são 25 cm por passo: com a tela mais
+  rápida que os 60 passos por segundo, o drone pulava na frente da câmera lisa, e voltava. Além disso, a câmera e a
+  `ModoSonda` tinham a mesma prioridade na física, e pela ordem da árvore a câmera podia guardar o ponto um passo
+  atrasado.
+- **O conserto:**
+  - o drone solto (fora do corpo) é desenhado entre os dois últimos passos, com as mesmas contas da câmera
+    (`DroneEstudo.pos_suave`); guardado no corpo, segue preso ao casco, que é desenhado nos passos;
+  - a câmera e o drone guardam a posição depois de quem os move (`process_physics_priority = 10`).
+- **No bot** (`--foto-sonda --camera-drone`: a tela solta, o corpo cai a 260 m da base e o voo é medido por 4 s), a
+  75 quadros por segundo no Mac: o drone anda na tela, de um quadro para o outro, 0,39 px em média (máximo 7,4 px,
+  num quadro mais lento); desenhado nos passos, como antes, eram 3,18 px em média (máximo 14,3 px).
+
+### 168.3. "Arquivo da Terra" sempre destacado no menu
+
+- **A causa:** no tema dos menus (`Estilo.tema`), o mouse por cima e o foco usavam o mesmo destaque. Com o ponteiro
+  parado em cima de um botão (no Modo Jogo da Steam ele fica escondido, mas continua lá), esse botão seguia aceso
+  enquanto o foco andava pelo controle: dois destacados, e o do mouse nunca saía.
+- **O conserto:** o destaque é só o do foco. O mouse por cima continua destacando, porque já dá o foco ao botão
+  (`Estilo.botao`).
+- **No bot** (`--foto-arquivo`, foto `arquivo_0b_mouse_parado`): com o mouse parado no "Arquivo da Terra" e o foco
+  levado a "Ajustes", só "Ajustes" fica destacado.
+

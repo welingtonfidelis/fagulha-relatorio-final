@@ -706,6 +706,7 @@ func _physics_process(delta: float) -> void:
 				estado = Drone.VOLTANDO
 				drone.presa_ativa = false
 				print("SONDA: corpo novo (%d)" % corpos)
+	drone.suave = estado != Drone.GUARDADO  # solto, desenhado entre os passos (PLANO-SONDA §8)
 	# no estudo, os insetos do chão alcançam o drone; indo à base, alto, só quem voa
 	drone.no_ar = estado == Drone.PARA_BASE or drone.global_position.y - TerrenoTeste.altura(drone.global_position.x, drone.global_position.z) > 3.5
 	_manutencao(delta)

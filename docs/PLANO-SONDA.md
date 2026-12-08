@@ -352,6 +352,17 @@ existe; a cara fica para a P6.
 
 ### P6. A cara (por último, antes dos prints e da história)
 
+- **O impacto dos tiros** (ele, 2026-12-08): hoje a bala quase não deixa marca onde bate. Dá para melhorar, e não é
+  limite da Godot nem falta de trabalho 3D dele: é um trabalho de efeitos.
+  - **No chão e na pedra:** poeira e terra espirrando, lascas voando, faísca na pedra, uma marca escura no chão
+    (decal), um clarão curto e o som do impacto. As armas grandes (canhão, morteiro, foguete) com cratera marcada e a
+    câmera tremendo pela distância.
+  - **No inseto:** um esguicho do líquido dele, o corpo trancando com a pancada, pedaços soltos na morte e o brilho
+    rápido de acerto.
+  - **Cavar o chão de verdade** (mudar o relevo do Terrain3D) dá, mas é caro e não combina com o enxame, que anda
+    pela grade dele. A marca no chão (decal) dá a mesma impressão sem esse custo.
+  - **A decisão dele (2026-12-08):** fica na P6. Como mexe no jogar (saber que acertou e onde), é o primeiro passo
+    da P6, antes do que é só cara.
 - O corpo da sonda: a cabine sai; o chassi fica 0,9 m mais comprido, com o drone num berço atrás da torre e o
   morteiro em ferradura em volta dele; a aranha na traseira e os encaixes dos drones de apoio nas laterais de trás
   (pedido dele, rascunho de lugar na §153). As pontas das patas já foram feitas (§149.1).
@@ -374,18 +385,6 @@ existe; a cara fica para a P6.
 
 ## 7. Em aberto (decisões dele)
 
-- **O impacto dos tiros** (ele, 2026-12-08): hoje a bala quase não deixa marca onde bate. Dá para melhorar, e não é
-  limite da Godot nem falta de trabalho 3D dele: é um trabalho de efeitos.
-  - **No chão e na pedra:** poeira e terra espirrando, lascas voando, faísca na pedra, uma marca escura no chão
-    (decal), um clarão curto e o som do impacto. As armas grandes (canhão, morteiro, foguete) com cratera marcada e a
-    câmera tremendo pela distância.
-  - **No inseto:** um esguicho do líquido dele, o corpo trancando com a pancada, pedaços soltos na morte e o brilho
-    rápido de acerto.
-  - **Cavar o chão de verdade** (mudar o relevo do Terrain3D) dá, mas é caro e não combina com o enxame, que anda
-    pela grade dele. A marca no chão (decal) dá a mesma impressão sem esse custo.
-  - **A pergunta para ele:** isso mexe no jogar (saber que acertou e onde), não é só lustre. Entra num passo curto
-    agora, antes da P6, ou fica na P6?
-
 - O desenho do drone escaneador (P6, pela folha).
 - Os prédios de personalização da base, para depois.
 - Quantos planetas e quais.
@@ -399,18 +398,7 @@ existe; a cara fica para a P6.
   segundo ✕, ou o mouse parado em cima de "Sair", podia acionar o botão errado. **Falta confirmar a causa no log do
   PC** (`~/.local/share/godot/app_userdata/Fagulha- Relatório Final/logs/`), que estava desligado.
 
-- **A câmera treme atrás do drone voltando à base** (ele, 2026-12-07): com o corpo caído, a câmera vai atrás do drone
-  e fica indo para a frente e para trás.
-  - **O suspeito:** a `CameraSonda` alisa o foco entre os passos da física (`foco_suave`, pela fração da
-    interpolação), mas o drone só anda nos passos da física (`ModoSonda._physics_process`, a 15 m/s: 0,25 m por
-    passo) e é desenhado onde o último passo o deixou. Com a tela mais rápida que 60 Hz, o drone pula na frente de uma
-    câmera lisa.
-  - **O conserto provável:** desenhar o drone também entre os passos (interpolar a posição dele no `_process`, como o
-    foco da câmera), ou ligar a interpolação da física do Godot para ele.
-- **No menu do começo, "Arquivo da Terra" fica sempre destacado** (ele, 2026-12-08), como se estivesse escolhido.
-  - **O suspeito (não conferido):** no tema (`Estilo.tema`), o mouse por cima (`hover`) e o foco (`focus`) usam o
-    mesmo destaque. Se o ponteiro fica parado em cima desse botão (no Modo Jogo da Steam ele fica escondido, mas
-    continua lá), o botão segue destacado pelo mouse enquanto o foco anda pelo controle ou pelas setas. Aí ficam dois
-    destacados, e o do mouse nunca sai.
-  - **O conserto provável:** um destaque só para o foco (o mouse por cima já dá o foco, em `Estilo.botao`), ou tirar o
-    estado de mouse por cima quando o controle ou o teclado estão em uso (`Botoes.observar`).
+- **A câmera treme atrás do drone voltando à base** (ele, 2026-12-07): consertado no relatório §168. O drone solto é
+  desenhado entre os passos da física, como o foco da câmera.
+- **No menu do começo, "Arquivo da Terra" fica sempre destacado** (ele, 2026-12-08): consertado no relatório §168. O
+  destaque é só o do foco; o mouse parado num botão não o acende mais.

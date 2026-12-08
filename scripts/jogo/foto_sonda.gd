@@ -41,6 +41,10 @@ extends Node
 ## o jogo é montado de novo pelo save (o Continuar). Na volta, o retrato tem de ser o mesmo, campo por campo; a peça
 ## pendente chega pelos drones; a vitória grava a sonda ficando; a derrota apaga o save.
 
+## Com `--camera-drone` (PLANO-SONDA §8), a câmera atrás do drone voltando à base: a tela solta a 144 quadros por
+## segundo (mais que os 60 passos da física), o corpo cai longe da base e, no voo, o quanto o drone anda na tela de um
+## quadro para o outro, desenhado entre os passos (o de agora) e nos passos (o de antes).
+
 const SAVE_TESTE := "user://teste_sonda.save"
 ## O bot do save: o retrato de antes de montar o jogo de novo (a volta compara com ele).
 static var volta_do_save := false
@@ -101,6 +105,9 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--horda-depois" in OS.get_cmdline_user_args():
 		await _horda_depois()
+		return
+	if "--camera-drone" in OS.get_cmdline_user_args():
+		await _camera_drone()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -1601,3 +1608,55 @@ func _horda_depois() -> void:
 	print("SONDA HORDA: acabou %d s depois de a sonda sair do lugar (luta %s)" % [(Time.get_ticks_msec() - t0) / 1000, so.luta])
 	print("SONDA HORDA OK")
 	j.fechar(0)
+
+
+## A câmera atrás do drone voltando à base (`--camera-drone`, PLANO-SONDA §8).
+func _camera_drone() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 144
+	var base := so._sobre_a_base()
+	var fora := Vector3(base.x, 0, base.z) + Vector3(1, 0, 0.4).normalized() * 260.0
+	_por_sonda(fora, Vector3(base.x, 0, base.z))
+	await _segundos(1.5)
+	so.corpo.vida = 1.0
+	so.corpo._mordido(10.0)
+	var t0 := Time.get_ticks_msec()
+	while so.estado != ModoSonda.Drone.PARA_BASE and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+	await _segundos(1.5)  # a câmera chega no drone
+	var c3: Camera3D = j.camera.cam
+	var antes := Vector2.INF
+	var agora := Vector2.INF
+	var pulos_agora: Array[float] = []
+	var pulos_antes: Array[float] = []
+	var quadros := 0
+	t0 = Time.get_ticks_msec()
+	while so.estado == ModoSonda.Drone.PARA_BASE and Time.get_ticks_msec() - t0 < 4000:
+		await get_tree().process_frame
+		quadros += 1
+		var a := c3.unproject_position(so.drone.pos_suave())
+		var b := c3.unproject_position(so.drone.global_position)
+		if agora != Vector2.INF:
+			pulos_agora.append(a.distance_to(agora))
+			pulos_antes.append(b.distance_to(antes))
+		agora = a
+		antes = b
+	var segs := (Time.get_ticks_msec() - t0) / 1000.0
+	print("SONDA CAMERA: %d quadros em %.1f s (%.0f fps); o drone anda na tela, por quadro: desenhado entre os passos média %.2f px, máximo %.2f px; nos passos média %.2f px, máximo %.2f px" % [
+		quadros, segs, quadros / maxf(0.01, segs), _media(pulos_agora), _maximo(pulos_agora), _media(pulos_antes), _maximo(pulos_antes)])
+	await _tela("camera_drone")
+	j.fechar(0)
+
+
+static func _media(v: Array[float]) -> float:
+	var s := 0.0
+	for x in v:
+		s += x
+	return s / maxf(1.0, v.size())
+
+
+static func _maximo(v: Array[float]) -> float:
+	var m := 0.0
+	for x in v:
+		m = maxf(m, x)
+	return m

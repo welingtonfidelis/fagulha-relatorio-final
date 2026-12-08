@@ -34,12 +34,15 @@ static func tema() -> Theme:
 	foco.content_margin_bottom = 8.0
 	foco.corner_radius_top_right = 3
 	foco.corner_radius_bottom_right = 3
-	for estado in ["normal", "disabled"]:
+	# o destaque é só o do foco: o mouse por cima já dá o foco (`botao`). Com o mouse por cima também destacando, o
+	# ponteiro parado num botão (no Modo Jogo da Steam ele some, mas fica lá) o deixava aceso enquanto o foco andava
+	# pelo controle: "Arquivo da Terra" ficava sempre destacado no menu (PLANO-SONDA §8)
+	for estado in ["normal", "disabled", "hover"]:
 		t.set_stylebox(estado, "Button", nada)
-	for estado in ["hover", "pressed", "focus", "hover_pressed"]:
+	for estado in ["pressed", "focus", "hover_pressed"]:
 		t.set_stylebox(estado, "Button", foco)
 	t.set_color("font_color", "Button", TEXTO)
-	t.set_color("font_hover_color", "Button", Color(1, 1, 1))
+	t.set_color("font_hover_color", "Button", TEXTO)
 	t.set_color("font_focus_color", "Button", Color(1, 1, 1))
 	t.set_color("font_pressed_color", "Button", LARANJA)
 	t.set_color("font_disabled_color", "Button", Color(0.45, 0.47, 0.5))

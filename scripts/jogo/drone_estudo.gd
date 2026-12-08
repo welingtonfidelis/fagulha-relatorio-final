@@ -23,6 +23,15 @@ var mordidas := 0  # (as contas das fotos)
 
 var raio_ligado := false  # o raio do estudo, do drone até `alvo`
 var alvo := Vector3.ZERO
+## Voando solto, o corpo visível vai entre os dois últimos passos da física, como o foco da câmera
+## (`CameraSonda.foco_suave`): quem move o drone (`ModoSonda`) só o move nos passos, e desenhado onde o último passo o
+## deixou ele pulava na frente da câmera lisa (PLANO-SONDA §8, a câmera tremendo atrás dele voltando à base). Guardado
+## no corpo, fica preso ao casco, que é desenhado nos passos.
+var suave := false
+var _vis: Node3D
+var _fis := Vector3.ZERO
+var _fis_ant := Vector3.ZERO
+var _suave_ant := false
 var _anel: MeshInstance3D
 var _olho: MeshInstance3D
 var _luz: OmniLight3D
@@ -34,6 +43,10 @@ var _pisca := 0.0
 
 
 func _ready() -> void:
+	process_physics_priority = 10  # depois de quem o move, como a câmera
+	_vis = Node3D.new()
+	_vis.name = "Visivel"
+	add_child(_vis)
 	var cinza := StandardMaterial3D.new()
 	cinza.albedo_color = Color(0.62, 0.63, 0.64)
 	cinza.metallic = 0.5
@@ -47,7 +60,7 @@ func _ready() -> void:
 	esfera.height = 0.3
 	corpo.mesh = esfera
 	corpo.material_override = cinza
-	add_child(corpo)
+	_vis.add_child(corpo)
 	_anel = MeshInstance3D.new()
 	var anel := TorusMesh.new()
 	anel.inner_radius = 0.27
@@ -56,7 +69,7 @@ func _ready() -> void:
 	anel.ring_segments = 8
 	_anel.mesh = anel
 	_anel.material_override = escuro
-	add_child(_anel)
+	_vis.add_child(_anel)
 	_mat_olho = StandardMaterial3D.new()
 	_mat_olho.albedo_color = Color(0.1, 0.1, 0.1)
 	_mat_olho.emission_enabled = true
@@ -69,13 +82,13 @@ func _ready() -> void:
 	_olho.mesh = olho
 	_olho.material_override = _mat_olho
 	_olho.position = Vector3(0, -0.08, -0.17)
-	add_child(_olho)
+	_vis.add_child(_olho)
 	_luz = OmniLight3D.new()
 	_luz.light_color = Color(0.4, 0.85, 1.0)
 	_luz.light_energy = 1.2
 	_luz.omni_range = 5.0
 	_luz.position = Vector3(0, -0.2, 0)
-	add_child(_luz)
+	_vis.add_child(_luz)
 	# o raio: um cone fino da barriga até o lugar, que pulsa (a P2 troca pela grade do estudo)
 	_mat_raio = StandardMaterial3D.new()
 	_mat_raio.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -99,8 +112,24 @@ func _ready() -> void:
 	add_child(_raio)
 
 
+func _physics_process(_delta: float) -> void:
+	var p := global_position
+	# saindo do corpo, ou num pulo grande (o corpo novo, o save), não há de onde alisar
+	_fis_ant = _fis if suave and _suave_ant and p.distance_to(_fis) < 3.0 else p
+	_fis = p
+	_suave_ant = suave
+
+
+## Onde o drone aparece neste quadro.
+func pos_suave() -> Vector3:
+	if not suave:
+		return global_position
+	return _fis_ant.lerp(_fis, Engine.get_physics_interpolation_fraction())
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	_vis.position = global_basis.inverse() * (pos_suave() - global_position) if suave else Vector3.ZERO
 	_anel.rotation.y += delta * 6.0
 	_pisca = maxf(0.0, _pisca - delta * 3.0)
 	var vermelho := Color(1.0, 0.25, 0.15)
@@ -112,7 +141,7 @@ func _process(delta: float) -> void:
 	_luz.light_color = cor
 	_raio.visible = raio_ligado and visible
 	if _raio.visible:
-		var de := global_position + Vector3(0, -0.15, 0)
+		var de := _vis.global_position + Vector3(0, -0.15, 0)
 		var d := alvo - de
 		var l := maxf(0.1, d.length())
 		var b := Basis.looking_at(d / l, Vector3.UP if absf(d.normalized().y) < 0.98 else Vector3.FORWARD)

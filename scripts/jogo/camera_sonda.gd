@@ -58,6 +58,9 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	# depois de quem põe o foco (`seguir`): a pilotagem vem antes por prioridade, e a `ModoSonda`, que segue o drone
+	# sem corpo, tem a de sempre; empatada com ela, a ordem da árvore podia guardar o foco um passo atrasado
+	process_physics_priority = 10
 	cam = Camera3D.new()
 	cam.near = 0.15
 	cam.far = 14000.0
