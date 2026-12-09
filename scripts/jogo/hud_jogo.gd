@@ -33,8 +33,11 @@ const APAGADO := Color(0.66, 0.64, 0.6)  # o texto de menos peso (cinza, opaco: 
 const TILE := 58.0  # o quadrinho de cantos cortados
 const TILE_VAO := 6.0
 const MARGEM := 28.0  # dos quadrinhos até a beira da tela
-const VIDA_LARG := 230.0  # as linhas da vida, em cima à direita
+const VIDA_LARG := 230.0  # as linhas da vida, embaixo à esquerda (relatório §209)
 const MIRA_R := 40.0  # os arcos em volta da mira
+const PANCADA_PULSO := 0.45  # s do anel que abre quando a pancada volta a ficar pronta (relatório §210)
+var _pancada_espera := 0.0  # a espera da pancada no quadro de antes
+var _pancada_pulso := -1.0  # s desde que a pancada ficou pronta; -1 sem o anel
 
 var jogo: Node  # o Jogo
 var _fonte: Font
@@ -50,7 +53,7 @@ var _hordas_t := 0.0
 ##   o último estudo). Ganha a faixa escura, o ícone num anel, o título em maiúsculas e até três linhas (`ALERTA_T` s).
 ## Até `AVISOS` na tela; passando, sai a notícia mais velha (os alertas ficam). A mesma notícia de novo só renova a
 ## que está lá. Com o menu aberto, eles esperam escondidos; na tela do fim, somem.
-const AVISOS_Y := 166.0
+const AVISOS_Y := 34.0  # em cima à esquerda só os avisos (relatório §209)
 const AVISOS := 5
 const AVISO_X := 24.0
 const AVISO_LARG := 470.0  # onde as linhas dos avisos quebram
@@ -180,21 +183,20 @@ func _sonda(so: ModoSonda) -> void:
 	_destacaveis(so)
 
 
-## Em cima à direita: a vida da sonda (branca) e a do drone (ciano), cada uma com o ícone na frente. O dano recente
-## fica vermelho na linha meio segundo e desce devagar.
+## Embaixo à esquerda (relatório §209; era em cima à direita): a vida da sonda (branca) e, embaixo dela, a do drone
+## (ciano), cada uma com o ícone na frente. O dano recente fica vermelho na linha meio segundo e desce devagar.
 func _vidas(so: ModoSonda) -> void:
 	var c := so.corpo
 	var sem_corpo := c == null or c.destruido
 	var q := 0.0 if sem_corpo else clampf(c.vida / c.vida_max, 0.0, 1.0)
-	_linha_vida(31.0, "corpo_perdido" if sem_corpo else "sonda", q, _rastro("sonda", q), BRANCO)
+	_linha_vida(size.y - MARGEM - 38.0, "corpo_perdido" if sem_corpo else "sonda", q, _rastro("sonda", q), BRANCO)
 	var dr := so.drone
 	var qd := 0.0 if dr == null else clampf(dr.vida / dr.vida_max, 0.0, 1.0)
-	_linha_vida(59.0, "drone", qd, _rastro("drone", qd), CIANO)
+	_linha_vida(size.y - MARGEM - 10.0, "drone", qd, _rastro("drone", qd), CIANO)
 
 
 func _linha_vida(y: float, icone: String, q: float, vista: float, cor: Color) -> void:
-	var x1 := size.x - 30.0
-	var x0 := x1 - VIDA_LARG
+	var x0 := MARGEM + 30.0
 	var cheia := cor.lerp(VER, smoothstep(0.35, 0.15, q))
 	if q < 0.3 and fmod(_t, 0.6) < 0.3:
 		cheia = cheia.darkened(0.35)
@@ -220,8 +222,10 @@ func _rastro(chave: String, q: float) -> float:
 	return float(r[0])
 
 
-## Em volta da mira, só dois arcos (o pedido dele): o calor das metralhadoras à direita e a recarga do canhão à
-## esquerda, os dois enchendo de baixo para cima.
+## Em volta da mira, um anel em quatro pedaços (o pedido dele: o calor e o canhão; os foguetes e os morteiros, §210):
+## - à direita, o calor das metralhadoras, e à esquerda, a recarga do canhão, os dois enchendo de baixo para cima;
+## - embaixo, um gomo por foguete carregado nas caixas, e em cima, um por morteiro nos tubos (laranja mirando);
+## - a pancada (□) não fica na tela: quando ela volta a ficar pronta, um anel abre e some em volta da mira.
 func _mira(p: Pilotagem, so: ModoSonda) -> void:
 	if HudTeste.sem_mira:
 		return
@@ -242,6 +246,41 @@ func _mira(p: Pilotagem, so: ModoSonda) -> void:
 		if a.obuses > 0:
 			var carga := 1.0 - clampf(a.canhao_espera / SondaArmas.CANHAO_ESPERA, 0.0, 1.0)
 			_arco(c, 140.0, 140.0 + 80.0 * carga, Color(BRANCO, 0.95 if carga >= 1.0 else 0.6))
+	# os foguetes e os morteiros carregados
+	if not p.sem_foguetes:
+		var cabe := p.foguetes_max()
+		_gomos(c, 90.0, -1.0, cabe, _municao(p.foguetes, cabe, p.recarga, Num.ANDADOR_RECARGA), BRANCO)
+	if a and a.tem.has("morteiro"):
+		var cabe_m := mini(SondaArmas.MORTEIROS, a.morteiros + a.reserva_morteiros)
+		var cheios := a.morteiros if a.morteiro_recarga <= 0.0 else floori(cabe_m * (1.0 - a.morteiro_recarga / SondaArmas.MORTEIRO_RECARGA))
+		_gomos(c, 270.0, 1.0, SondaArmas.MORTEIROS, cheios, LAR if a.mirando_morteiro else BRANCO)
+	# a pancada pronta de novo
+	if _pancada_espera > 0.0 and p.pancada_espera <= 0.0:
+		_pancada_pulso = 0.0
+	_pancada_espera = p.pancada_espera
+	if _pancada_pulso >= 0.0:
+		_pancada_pulso += _d
+		var k := _pancada_pulso / PANCADA_PULSO
+		if k >= 1.0:
+			_pancada_pulso = -1.0
+		else:
+			var r := MIRA_R + 4.0 + 18.0 * ease(k, 0.4)
+			draw_arc(c, r, 0.0, TAU, 48, Color(0, 0, 0, 0.3 * (1.0 - k)), 4.0, true)
+			draw_arc(c, r, 0.0, TAU, 48, Color(BRANCO, 0.8 * (1.0 - k)), 2.0, true)
+
+
+## `de` gomos no anel da mira em volta de `meio` graus, `cheios` acesos a partir da esquerda da tela (`sentido` -1
+## embaixo, onde os graus crescem para a esquerda; +1 em cima). Os gomos cabem em 76°.
+func _gomos(c: Vector2, meio: float, sentido: float, de: int, cheios: int, cor: Color) -> void:
+	if de <= 0:
+		return
+	var vao := 2.5
+	var g := minf(8.0, (76.0 - vao * (de - 1)) / de)
+	var arco := g * de + vao * (de - 1)
+	var a0 := meio - sentido * arco * 0.5
+	for i in de:
+		var de_a := a0 + sentido * i * (g + vao)
+		_arco(c, de_a, de_a + sentido * g, cor if i < cheios else Color(BRANCO, 0.22))
 
 
 ## Um arco da mira, de `de` a `ate` graus (0 à direita, crescendo no sentido do relógio), com a sombra embaixo.
@@ -251,40 +290,39 @@ func _arco(c: Vector2, de: float, ate: float, cor: Color) -> void:
 	draw_arc(c, MIRA_R, deg_to_rad(de), deg_to_rad(ate), n, cor, 3.0, true)
 
 
-## Embaixo à direita: um quadrinho por arma instalada, com o medidor (a munição, o tanque, a recarga) e o número em
-## cima (o que sobra na reserva).
+## Embaixo à direita: um quadrinho por arma instalada, com uma barra só, sem número (§210): o que sobra de munição nas
+## metralhadoras e no canhão; a reserva dos foguetes e dos morteiros (os carregados ficam na mira); o tanque e a
+## reserva do lança-chamas juntos. A pancada (□) não tem quadrinho.
 func _armas(p: Pilotagem, so: ModoSonda) -> void:
 	var a := so.armas
 	var q: Array[Dictionary] = []
 	var balas := p.balas_estoque
 	var fb := 1.0 if balas < 0 else float(balas) / a.balas_max()
 	q.append({"i": "metralhadora2" if so.compradas.has("metralhadora2") else "metralhadora", "barra": fb,
-		"cor_med": BRANCO if fb > 0.2 else POUCA, "n": str(balas) if balas >= 0 else "", "vazio": balas == 0})
+		"cor_med": BRANCO if fb > 0.2 else POUCA, "vazio": balas == 0})
 	if a and a.tem.has("canhao"):
 		q.append({"i": "canhao", "barra": float(a.obuses) / SondaArmas.OBUSES, "cor_med": BRANCO if a.obuses > SondaArmas.OBUSES / 5 else POUCA,
-			"n": str(a.obuses), "vazio": a.obuses <= 0})
+			"vazio": a.obuses <= 0})
 	if not p.sem_foguetes:
-		var cabe := p.foguetes_max()
-		q.append({"i": "foguetes", "pips": [_municao(p.foguetes, cabe, p.recarga, Num.ANDADOR_RECARGA), cabe],
-			"n": str(p.reserva_foguetes) if p.reserva_foguetes >= 0 else "", "vazio": p.foguetes + maxi(0, p.reserva_foguetes) == 0})
+		var ff := 1.0 if p.reserva_foguetes < 0 else float(p.reserva_foguetes) / SondaArmas.FOGUETES_RESERVA
+		q.append({"i": "foguetes", "barra": ff, "cor_med": BRANCO if ff > 0.2 else POUCA,
+			"vazio": p.foguetes + maxi(0, p.reserva_foguetes) == 0})
 	if a and a.tem.has("morteiro"):
-		var cabe_m := mini(SondaArmas.MORTEIROS, a.morteiros + a.reserva_morteiros)
-		var cheios := a.morteiros if a.morteiro_recarga <= 0.0 else floori(cabe_m * (1.0 - a.morteiro_recarga / SondaArmas.MORTEIRO_RECARGA))
-		q.append({"i": "morteiro", "pips": [cheios, SondaArmas.MORTEIROS], "n": str(a.reserva_morteiros), "aceso": a.mirando_morteiro,
+		var fm := float(a.reserva_morteiros) / SondaArmas.MORTEIROS_RESERVA
+		q.append({"i": "morteiro", "barra": fm, "cor_med": BRANCO if fm > 0.2 else POUCA, "aceso": a.mirando_morteiro,
 			"vazio": a.morteiros + a.reserva_morteiros == 0})
 	if a and a.tem.has("lanca_chamas"):
-		q.append({"i": "lanca_chamas", "barra": a.tanque, "cor_med": Color(LAR, 0.4) if a.seco else LAR, "n": "%ds" % ceili(a.reserva_chama),
+		var fc := (a.tanque * SondaArmas.CHAMA_TANQUE + a.reserva_chama) / (SondaArmas.CHAMA_TANQUE + SondaArmas.CHAMA_RESERVA)
+		q.append({"i": "lanca_chamas", "barra": fc, "cor_med": Color(LAR, 0.4) if a.seco else LAR,
 			"aceso": a.queimando, "vazio": a.seco and a.reserva_chama <= 0.0})
-	var espera := clampf(p.pancada_espera / Num.MAQUINA_PANCADA_ESPERA, 0.0, 1.0)
-	q.append({"i": "pancada", "barra": 1.0 - espera, "cor_med": BRANCO if espera <= 0.0 else Color(BRANCO, 0.55)})
 	var x := size.x - MARGEM - q.size() * TILE - (q.size() - 1) * TILE_VAO
 	for t in q:
 		_quadrinho(Vector2(x, size.y - MARGEM - TILE), t)
 		x += TILE + TILE_VAO
 
 
-## Embaixo à esquerda: os destacáveis e o pulso do drone (só os instalados), com a energia, a vida ou quantas sobram.
-## Aceso (a borda ciano) enquanto está fora, lutando.
+## Embaixo à direita, em cima das armas (relatório §209; era embaixo à esquerda): os destacáveis e o pulso do drone
+## (só os instalados), com a energia, a vida ou quantas sobram. Aceso (a borda ciano) enquanto está fora, lutando.
 func _destacaveis(so: ModoSonda) -> void:
 	var a := so.armas
 	if a == null:
@@ -311,19 +349,19 @@ func _destacaveis(so: ModoSonda) -> void:
 		var cor := VER if caiu else (POUCA if ar.balas <= 0 else (CIANO if fora else BRANCO))
 		q.append({"i": "aranha", "cor": cor, "barra": 0.0 if caiu else ar.vida / AranhaGuarda.VIDA, "cor_med": CIANO if fora else BRANCO, "aceso": fora})
 	if a.tem.has("minas"):
-		q.append({"i": "minas", "pips": [a.minas, SondaArmas.MINAS], "vazio": a.minas <= 0})
+		q.append({"i": "minas", "barra": float(a.minas) / SondaArmas.MINAS, "vazio": a.minas <= 0})
 	if a.tem.has("pulso"):
 		var pronto := a.pulso_espera <= 0.0
 		q.append({"i": "pulso", "barra": 1.0 - a.pulso_espera / SondaArmas.PULSO_ESPERA, "cor_med": BRANCO if pronto else Color(BRANCO, 0.55),
 			"cor": BRANCO if pronto else Color(BRANCO, 0.6)})
-	var x := MARGEM
+	var x := size.x - MARGEM - q.size() * TILE - (q.size() - 1) * TILE_VAO
 	for t in q:
-		_quadrinho(Vector2(x, size.y - MARGEM - TILE), t)
+		_quadrinho(Vector2(x, size.y - MARGEM - 2.0 * TILE - TILE_VAO), t)
 		x += TILE + TILE_VAO
 
 
-## Um quadrinho (os mini ícones do caminho A, no C): o fundo escuro de cantos cortados, o ícone, o medidor embaixo
-## ("barra" de 0 a 1 ou "pips" [cheios, de]) e o número em cima ("n"). "aceso": a borda ciano; "vazio": apagado.
+## Um quadrinho (os mini ícones do caminho A, no C): o fundo escuro de cantos cortados, o ícone e a barra embaixo
+## ("barra", de 0 a 1; sem número desde a §210). "aceso": a borda ciano; "vazio": apagado.
 func _quadrinho(pos: Vector2, t: Dictionary) -> void:
 	var k := 7.0
 	var pts := PackedVector2Array([pos + Vector2(k, 0.0), pos + Vector2(TILE, 0.0), pos + Vector2(TILE, TILE - k),
@@ -344,16 +382,6 @@ func _quadrinho(pos: Vector2, t: Dictionary) -> void:
 		var x := pos.x + (TILE - bw) * 0.5
 		draw_rect(Rect2(x, ym, bw, 3.0), Color(BRANCO, 0.2))
 		draw_rect(Rect2(x, ym, bw * clampf(float(t["barra"]), 0.0, 1.0), 3.0), t.get("cor_med", BRANCO))
-	elif t.has("pips"):
-		var pp: Array = t["pips"]
-		var de := int(pp[1])
-		var vao := 2.0 if de <= 8 else 1.5
-		var pw := minf(4.0, (46.0 - vao * (de - 1)) / de)
-		var x := pos.x + (TILE - (pw * de + vao * (de - 1))) * 0.5
-		for i in de:
-			draw_rect(Rect2(x + i * (pw + vao), ym - 1.0, pw, 5.0), BRANCO if i < int(pp[0]) else Color(BRANCO, 0.2))
-	if String(t.get("n", "")) != "":
-		_texto(Vector2(pos.x + TILE * 0.5, pos.y - 7.0), String(t["n"]), 16, POUCA if vazio else Color(BRANCO, 0.85), true)
 
 
 ## Quantas marquinhas de munição cheias: as que há ou, recarregando, as que a recarga já encheu.

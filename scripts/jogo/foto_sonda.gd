@@ -2713,13 +2713,13 @@ func _foto_dest(nome: String, de: Vector3, alvo: Vector3) -> void:
 
 ## As partes do HUD na foto da luta (1600 × 900): o nome e o retângulo.
 const RECORTES := [
-	["experiencia", Rect2i(0, 0, 460, 150)],
+	["canto_direito", Rect2i(1240, 0, 360, 150)],  # o dia e o conserto (os cantos trocados, relatório §209–§210)
 	["bussola", Rect2i(520, 0, 620, 70)],
-	["vidas", Rect2i(1260, 10, 340, 75)],
-	["avisos", Rect2i(0, 150, 500, 420)],
+	["vidas", Rect2i(0, 800, 340, 100)],
+	["avisos", Rect2i(0, 20, 520, 420)],
 	["mira", Rect2i(720, 370, 160, 160)],
-	["destacaveis", Rect2i(0, 760, 330, 140)],
-	["armas", Rect2i(1150, 760, 450, 140)],
+	["destacaveis", Rect2i(1150, 740, 450, 70)],
+	["armas", Rect2i(1150, 806, 450, 94)],
 ]
 var _t_n := 0
 

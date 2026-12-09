@@ -299,8 +299,8 @@ direita. O anel ciano acima da sonda é o estudo enchendo em volta do lugar, com
 | Arquivo | O que faz |
 |---|---|
 | `scripts/jogo/icones.gd` (`Icones`) | Os ícones dos rascunhos (os mesmos SVG de 24 × 24 de `tools/rascunhos_hud.py` e `rascunhos_hud2.py`, mais sol, lua, parar, caixa e seta). Rasterizados na hora no tamanho da tela (`Image.load_svg_from_string`), guardados e pintados na cor pedida, com sombra. |
-| `scripts/jogo/hud_jogo.gd` | A bússola fina, os dois arcos da mira, as vidas em cima à direita e os quadrinhos dos dois cantos de baixo. O quadro antigo da sonda (com os botões) saiu. |
-| `scripts/jogo/tela_sonda.gd` (`TelaSonda`) | O canto de cima à esquerda (a experiência, o dia e a noite, o último estudo, a chave do conserto) e o que fica no mundo (o anel do estudo e as ondas, a leitura, a carcaça e a caixa-preta por ler). |
+| `scripts/jogo/hud_jogo.gd` | A bússola fina, os dois arcos da mira, as vidas embaixo à esquerda e os quadrinhos embaixo à direita (os destacáveis em cima das armas, §10). O quadro antigo da sonda (com os botões) saiu. |
+| `scripts/jogo/tela_sonda.gd` (`TelaSonda`) | O canto de cima à direita (a experiência, o dia e a noite, o último estudo, a chave do conserto; §10) e o que fica no mundo (o anel do estudo e as ondas, a leitura, a carcaça e a caixa-preta por ler). |
 | `scripts/jogo/menu_oficina.gd` (`MenuOficina`) | O menu do conserto e das melhorias: a câmera da oficina, os pontos na sonda, o card com a câmera da peça, os projetos embaixo e as setas. |
 
 **A luta:**
@@ -461,3 +461,33 @@ vazio, acho que cabe concentrar lá as notificações e alertas".
 
 **O que ficou:** falta ele jogar. O build no PC fica para quando ele avisar que o PC está ligado.
 
+
+## 10. Os cantos trocados (o teste dele)
+
+2026-12-09. O pedido dele, para testar:
+
+- os quadrinhos dos itens (os destacáveis) saem de baixo à esquerda e vão para cima das armas;
+- as linhas da vida saem de cima à direita e vão para baixo à esquerda;
+- a experiência e o dia vão para cima à direita;
+- em cima à esquerda ficam só os avisos.
+
+**Como ficou:**
+
+| Canto | O que tem |
+|---|---|
+| Em cima à esquerda | Só os avisos. Eles começam no alto (`AVISOS_Y` 34, era 166, embaixo da coluna da experiência). |
+| Em cima à direita | A coluna que era da esquerda (`TelaSonda._canto`): a experiência, o dia ou a noite, o último estudo e a chave do conserto. O ícone fica na beira da tela e o número (ou a barra) à esquerda dele. O último estudo e o conserto foram junto, para a esquerda ficar só com os avisos. |
+| Embaixo à esquerda | As duas linhas da vida (a sonda em cima, o drone embaixo), com o ícone na frente. |
+| Embaixo à direita | As armas na linha de baixo e os destacáveis numa linha em cima delas, os dois alinhados pela direita. Entre as duas linhas fica o vão do número das armas (`ITENS_VAO`). |
+
+**O que ficou:** é um teste: falta ele ver as fotos e jogar. O jeito de antes está no commit b4ef874.
+
+**O retorno dele (relatório §210):** gostou dos cantos.
+
+- **Experiência:** saiu do HUD; só o menu das melhorias mostra.
+- **Quadrinhos:** sem números, uma barra só cada. Metralhadoras e canhão mostram o total; foguetes e morteiros, a
+  reserva; o lança-chamas, o tanque e a reserva juntos.
+- **Pancada:** saiu dos quadrinhos.
+- **A mira virou um anel em quatro pedaços:** o calor à direita, o canhão à esquerda, os foguetes carregados embaixo e
+  os morteiros carregados em cima, um gomo por tiro.
+- **A pancada pronta de novo:** um anel abre e some em volta da mira.

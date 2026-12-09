@@ -11684,3 +11684,48 @@ A caixa da vedação do teto também entrou no bot de medir os canos (`CASCO_CAI
 - **No teto:** a base sobra 5 cm de cada lado e desce por dentro das quinas chanfradas.
 
 A caixa da vedação no bot de medir os canos cresceu junto.
+
+## 209. Os cantos do HUD trocados (teste)
+
+2026-12-09. Ele aprovou a vedação e pediu o commit (b4ef874, com push). Depois pediu um teste no HUD: "move os ícones
+dos itens da esquerda inferior pra ficar em cima dos ícones das armas, move os marcadores de vida do canto superior
+direito pro canto inferior esquerdo, move a experiência e ícone do dia pra direita superior e deixa apenas as
+notificações do esquerdo superior".
+
+Como ficou cada canto:
+
+- **Em cima à esquerda:** só os avisos, que agora começam no alto.
+- **Em cima à direita:** a coluna que era da esquerda, espelhada, com o ícone na beira da tela: a experiência, o dia ou
+  a noite, o último estudo e a chave do conserto. O último estudo e o conserto foram junto, para a esquerda ficar só com
+  os avisos.
+- **Embaixo à esquerda:** as linhas da vida, a sonda em cima e o drone embaixo.
+- **Embaixo à direita:** os destacáveis numa linha em cima das armas.
+
+Os detalhes estão em VISUAL-HUD §10.
+
+## 210. Sem experiência no HUD, munição carregada na mira
+
+2026-12-09. Ele gostou da distribuição da §209 e pediu:
+
+- tirar a experiência do HUD, porque o menu das melhorias já mostra quanto há;
+- tirar os números dos quadrinhos, porque a barra já dá o total da munição das metralhadoras e do canhão;
+- levar os foguetes e morteiros carregados para perto da mira, com a barra do quadrinho mostrando a reserva;
+- tirar o ícone da pancada (□), com o cuidado de não encher a mira.
+
+Como ficou:
+
+- **Em cima à direita:** só o dia ou a noite, o último estudo e a chave do conserto.
+- **Quadrinhos das armas:** cada um tem uma barra só, sem número.
+  - Metralhadoras e canhão: a munição que sobra.
+  - Foguetes e morteiros: a reserva.
+  - Lança-chamas: o tanque e a reserva juntos.
+  - A pancada perdeu o quadrinho.
+  - As minas, nos destacáveis, também viraram barra.
+  - Sem os números, a linha dos destacáveis encosta na das armas.
+- **A mira:** o anel tem quatro pedaços.
+  - Os lados não mudaram: o calor à direita e o canhão à esquerda.
+  - Embaixo, um gomo por foguete carregado (12).
+  - Em cima, um gomo por morteiro nos tubos (6), laranja enquanto mira.
+  - Os gomos se apagam ao disparar e voltam com a recarga.
+- **A pancada:** leva 8 s para voltar e não fica na tela. Quando volta a ficar pronta, um anel abre em volta da mira e
+  some em meio segundo (`HudJogo.PANCADA_PULSO`). Assim a informação só aparece na hora em que muda.

@@ -1,7 +1,7 @@
 class_name TelaSonda
 ## O que a `ModoSonda` põe na tela, no caminho C (docs/VISUAL-HUD.md §7): pouco texto, ícones e medidores. O único
 ## botão é o da ação que dá para fazer agora, com o nome dela, junto da sonda ("△ escanear", relatório §196,
-## `Preferencias.mostrar_botao`). Em cima à esquerda, a experiência, o dia e a noite, o último estudo e o conserto; no mundo, em volta da marca
+## `Preferencias.mostrar_botao`). Em cima à direita, o dia e a noite, o último estudo e o conserto (relatório §209; a experiência só no menu, §210); no mundo, em volta da marca
 ## do farol do lugar, o anel do estudo com as ondas embaixo (e o mesmo anel na carcaça e na caixa-preta lidas); com o corpo destruído, o
 ## ícone dele no meio. O menu do conserto e das melhorias é o `MenuOficina`.
 
@@ -23,34 +23,36 @@ static func desenhar(m: ModoSonda, h: HudJogo) -> void:
 		_sem_corpo(m, h)
 
 
-# ---------------------------------------------------------------- em cima à esquerda
+# ---------------------------------------------------------------- em cima à direita
 
+## Em cima à direita (o teste dele, relatório §209; era em cima à esquerda, que ficou só com os avisos): cada linha com
+## o ícone na beira da tela e o número (ou o resto) à esquerda dele. A experiência saiu do HUD (§210): só o menu das
+## melhorias mostra quanto há.
 static func _canto(m: ModoSonda, h: HudJogo) -> void:
-	var x := 36.0
-	var y := 40.0
-	Icones.desenhar(h, "faisca", Vector2(x, y - 7.0), 22.0, HudJogo.LAR, 1.8)
-	h.escrever(Vector2(x + 18.0, y), str(m.xp), 24, HudJogo.BRANCO)
+	var x := h.size.x - 36.0  # o meio dos ícones
+	var y := 10.0  # (a linha de antes da primeira)
 	if m.dia_noite:
 		y += 30.0
 		var noite := m.dia_noite.noite()
 		var cor := Color(0.6, 0.72, 1.0) if noite else Color(1.0, 0.85, 0.55)
 		Icones.desenhar(h, "lua" if noite else "sol", Vector2(x, y - 6.0), 18.0, cor, 1.6)
 		var f := m.dia_noite.falta_virar()
-		h.escrever(Vector2(x + 18.0, y), "%d min" % ceili(f / 60.0) if f >= 60.0 else "%d s" % ceili(f), 16, Color(cor, 0.85))
+		h.escrever(Vector2(x - 18.0, y), "%d min" % ceili(f / 60.0) if f >= 60.0 else "%d s" % ceili(f), 16, Color(cor, 0.85), false, true)
 	# o último estudo (P4): a Terra pediu; feito, o planeta estudado
 	if m.jogo.partida.estudado:
 		y += 30.0
 		Icones.desenhar(h, "terra", Vector2(x, y - 6.0), 20.0, HudJogo.OURO, 1.5)
-		Icones.desenhar(h, "check", Vector2(x + 24.0, y - 6.0), 16.0, HudJogo.OURO, 2.4)
+		Icones.desenhar(h, "check", Vector2(x - 24.0, y - 6.0), 16.0, HudJogo.OURO, 2.4)
 	elif m.final_id >= 0 and not m.final():
 		y += 30.0
 		Icones.desenhar(h, "terra", Vector2(x, y - 6.0), 20.0, Color(HudJogo.OURO, 0.6 + 0.4 * sin(m._t * 3.0)), 1.5)
-		Icones.desenhar(h, "lugar", Vector2(x + 26.0, y - 6.0), 16.0, HudJogo.OURO, 1.8)
+		Icones.desenhar(h, "lugar", Vector2(x - 26.0, y - 6.0), 16.0, HudJogo.OURO, 1.8)
 	_conserto(m, h, x, y + 32.0)
 
 
 ## A chave do conserto (relatório §150): vindo, trabalhando (com a barra), esperando a sonda parar (a chave e o ícone
-## de parar piscando), esperando a calma (o relógio) ou o convite, com o corpo ferido ou a munição no fim.
+## de parar piscando), esperando a calma (o relógio) ou o convite, com o corpo ferido ou a munição no fim. Da direita
+## para a esquerda: a chave em `x`, o ícone depois dela e a barra.
 static func _conserto(m: ModoSonda, h: HudJogo, x: float, y: float) -> void:
 	var c := m.corpo
 	if c == null or c.destruido:
@@ -100,12 +102,12 @@ static func _conserto(m: ModoSonda, h: HudJogo, x: float, y: float) -> void:
 			else:
 				return
 	Icones.desenhar(h, "conserto", Vector2(x, y - 6.0), 22.0, cor_chave, 1.5)
-	var xd := x + 22.0
+	var xd := x - 22.0
 	if depois != "":
-		Icones.desenhar(h, depois, Vector2(xd + 8.0, y - 6.0), 18.0, cor_depois, 1.6)
-		xd += 26.0
+		Icones.desenhar(h, depois, Vector2(xd - 8.0, y - 6.0), 18.0, cor_depois, 1.6)
+		xd -= 26.0
 	if barra >= 0.0:
-		var r := Rect2(xd, y - 7.5, 120.0, 3.0)
+		var r := Rect2(xd - 120.0, y - 7.5, 120.0, 3.0)
 		h.draw_rect(r.grow(1.0), Color(0, 0, 0, 0.3))
 		h.draw_rect(r, Color(br, 0.22))
 		h.draw_rect(Rect2(r.position, Vector2(r.size.x * barra, 3.0)), cor_chave if m.manut == ModoSonda.Manut.NADA else cia)
