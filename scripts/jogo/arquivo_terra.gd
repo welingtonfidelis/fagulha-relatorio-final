@@ -29,16 +29,17 @@ const ESPECIES := [
 	{"nome": "Vespa-bomba", "vida": 12.0, "frente": 1.0, "costas": 1.0, "fraco": "voa e estoura em quem está perto: derrube-a longe do drone"},
 	{"nome": "Matriz", "vida": 200.0, "frente": 0.7, "costas": 2.0, "fraco": "lenta, dura de frente e solta crias: o saco atrás é fraco, o canhão por trás"},
 ]
-## Os tipos de lugar (`Planeta.NOMES`), na tela do arquivo.
-const TIPOS := {"sonda": "Sonda antiga", "ossada": "Ossada", "cristal": "Cristal de veio", "ninho": "Ninho abandonado",
-	"pedra": "Pedra marcada", "resina": "Poça de resina"}
+## Os tipos de lugar que abrem projetos (`Planeta.NOMES`), na tela do arquivo. Os outros entram com a tela nova do
+## arquivo (docs/VISUAL-LUGARES.md §10, L7).
+const TIPOS := {"nave": "Nave de quem veio antes", "ossada": "Ossada", "cristal": "Cristal de veio", "perigo": "Ninho ativo",
+	"pedra": "Pedra marcada", "resina": "Árvore da resina"}
 ## Os projetos da Terra: `tipo` é o lugar cujo primeiro estudo abre o projeto. Comprados com a experiência da partida,
 ## pelo menu do conserto e das melhorias; os drones de manutenção trazem como as outras peças (`ModoSonda._aplicar`).
 const PROJETOS := [
-	{"id": "casco", "tipo": "sonda", "parte": "projetos", "nome": "Casco das sondas antigas", "custo": 200, "texto": "+25% de vida no corpo"},
+	{"id": "casco", "tipo": "nave", "parte": "projetos", "nome": "Casco das sondas antigas", "custo": 200, "texto": "+25% de vida no corpo"},
 	{"id": "pontos_fracos", "tipo": "ossada", "parte": "projetos", "nome": "Pontos fracos", "custo": 250, "texto": "+15% de dano das metralhadoras"},
 	{"id": "bateria", "tipo": "cristal", "parte": "projetos", "nome": "Bateria de cristal", "custo": 200, "texto": "+25% de vida no drone"},
-	{"id": "cheiro", "tipo": "ninho", "parte": "projetos", "nome": "Cheiro de ninho", "custo": 150, "texto": "os bandos da noite vêm com metade dos insetos"},
+	{"id": "cheiro", "tipo": "perigo", "parte": "projetos", "nome": "Cheiro de ninho", "custo": 150, "texto": "os bandos da noite vêm com metade dos insetos"},
 	{"id": "tripe", "tipo": "pedra", "parte": "projetos", "nome": "Tripé firme", "custo": 250, "texto": "as mordidas tiram 15% menos do corpo"},
 	{"id": "solda", "tipo": "resina", "parte": "projetos", "nome": "Solda de resina", "custo": 150, "texto": "o conserto e a reposição na metade do tempo"},
 ]

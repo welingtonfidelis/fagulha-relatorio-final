@@ -520,7 +520,7 @@ func _arquivo_de_exemplo() -> void:
 	d["sondas"] = 3
 	for e: int in [EnxameNo.CORREDOR, EnxameNo.SALTADOR, EnxameNo.RASTEJADOR, EnxameNo.COURACADO, EnxameNo.MATRIZ]:
 		d["especies"][EnxameNo.NOMES[e]] = {"planeta": "Poeira" if e < 4 else "Vidro", "data": "2026-12-07"}
-	d["lugares"] = {"sonda": 4, "ossada": 2, "cristal": 3, "pedra": 1}
+	d["lugares"] = {"nave": 4, "ossada": 2, "cristal": 3, "pedra": 1}
 	d["projetos"] = ["casco", "pontos_fracos", "bateria", "tripe"]
 	d["planetas"] = [
 		{"nome": "Poeira", "bioma": "deserto", "estudos": 3, "xp": 450, "venceu": false, "acabou": true},

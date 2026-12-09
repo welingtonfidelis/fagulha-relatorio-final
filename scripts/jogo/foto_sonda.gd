@@ -416,6 +416,27 @@ func _lugar_nivel(n: int) -> Dictionary:
 	return melhor
 
 
+## Dá por respondidas todas as perguntas da colônia menos uma (a aberta agora, mais perto da base) e devolve essa.
+func _ultima_pergunta() -> Dictionary:
+	var lidos := j.partida.pesquisa.lugares
+	var resta := {}
+	var dm := INF
+	for l in j.planeta.lugares:
+		if String(l["familia"]) != "pergunta" or lidos.has(int(l["id"])) or not so.aberto(l):
+			continue
+		var d := Vector2(l["pos"].x, l["pos"].z).length()
+		if d < dm:
+			dm = d
+			resta = l
+	if resta.is_empty():
+		return {}
+	for l in j.planeta.lugares:
+		if String(l["familia"]) == "pergunta" and l != resta and not lidos.has(int(l["id"])):
+			lidos.append(int(l["id"]))
+	j.planeta.atualizar(lidos)
+	return resta
+
+
 ## Põe a sonda em `p` olhando para `olha`.
 func _por_sonda(p: Vector3, olha: Vector3) -> void:
 	var an := so.corpo.andador
@@ -999,15 +1020,18 @@ func _arquivo() -> void:
 		EnxameNo.NOMES[esp], ArquivoTerra.tem_especie(esp), (disco as Dictionary).get("especies", {}).keys() if disco is Dictionary else "?", so.xp, so.especies_lidas])
 	while so.estado != ModoSonda.Drone.GUARDADO and Time.get_ticks_msec() - t0 < 30000:
 		await get_tree().process_frame
-	# 3. outro estudo: a espécie lida apresentada com a vida e o ponto fraco, as outras desconhecidas; com ele, os
-	# estudos chegam aos `FINAL_DEPOIS` e a Terra pede o último
+	# 3. outro estudo: a espécie lida apresentada com a vida e o ponto fraco, as outras desconhecidas; ele é a última
+	# pergunta da colônia (o bot dá as outras por respondidas) e a Terra pede o último estudo
 	so.especies_vistas.clear()  # (o bot esquece quem já veio nesta partida, para a lida voltar a ser apresentada)
-	so.estudados = ModoSonda.FINAL_DEPOIS - 1
-	var l2 := _lugar_nivel(2)
+	var l2 := _ultima_pergunta()
+	print("SONDA ARQUIVO: a última pergunta: %s (%s, nível %d); a ficha antes: %s" % [l2.get("nome", "?"), l2.get("tipo", "?"),
+		so.nivel_de(l2) if not l2.is_empty() else 0, so.ficha()])
 	if l2.is_empty():
-		l2 = _lugar_nivel(1)
+		j.fechar(1)
+		return
 	await _estudo_arquivo(l2, "arquivo_horda_lida_e_desconhecida")
-	print("SONDA ARQUIVO: estudados %d; o último estudo: id %d" % [so.estudados, so.final_id])
+	print("SONDA ARQUIVO: estudados %d; a ficha: %d de %d; o último estudo: id %d" % [so.estudados, so.ficha().size(),
+		so.perguntas().size(), so.final_id])
 	if so.final_id < 0:
 		j.fechar(1)
 		return

@@ -1,16 +1,37 @@
 class_name Planeta
 extends Node3D
 ## Os lugares do planeta que rendem dados (doc §10: "os dados só vêm de ir lá"). Perto rendem pouco; longe, mais.
-## Os tipos: a sonda antiga, a ossada, o cristal de veio, o ninho abandonado, a pedra marcada e a poça de resina (a
-## história de cada um é da §24, em aberto). Onde ficam é do planeta (`Mundo.lugares`, sorteados pelo mapa todo).
+## Em três famílias (docs/VISUAL-LUGARES.md §8–§10, `Mundo.PERGUNTAS`, `ACHADOS`, `MARCOS`): as seis perguntas da
+## colônia, os achados e os dois marcos, com a cara do bioma. Onde ficam e o tipo de cada um são do planeta
+## (`Mundo.lugares`, sorteados pelo mapa todo).
 ## Os modelos e o farol são da `LugaresVisual` (doc §51): o farol de um lugar não lido se vê de qualquer canto do
 ## mapa, some com a sonda perto e apaga quando o lugar é lido.
+## O nome de cada tipo na tela (o de todo bioma; `NOMES_BIOMA` troca o que muda de cara em cada um).
 const NOMES := {
-	"sonda": "uma sonda antiga", "ossada": "uma ossada grande", "cristal": "um cristal de veio",
-	"ninho": "um ninho abandonado", "pedra": "uma pedra marcada", "resina": "uma poça de resina",
+	"agua": "uma fonte de água", "ar": "uma chaminé de gás", "solo": "um campo de fungos", "energia": "uma fissura quente",
+	"abrigo": "um arco de rocha", "perigo": "um ninho ativo",
+	"cristal": "um cristal de veio", "pedra": "uma pedra marcada", "ossada": "uma ossada grande",
+	"vidro": "um vidro de raio", "carapaca": "uma carapaça trocada", "preso": "um bicho preso no gelo",
+	"cascata": "uma cascata congelada", "resina": "uma árvore que sangra resina", "flor": "uma flor-armadilha",
+	"ambar": "uma poça de âmbar", "ovo": "um ovo gigante",
+	"nave": "a nave de quem veio antes", "colosso": "uma ossada colossal", "sob_gelo": "um bicho sob o lago",
+	"colmeia": "uma colmeia tomada pelo mato", "monolitos": "os monólitos afundados",
 }
+const NOMES_BIOMA := {
+	"deserto": {"agua": "um poço numa fenda", "abrigo": "uma caverna na mesa", "ossada": "a ossada de um verme"},
+	"gelo": {"agua": "um lago congelado", "energia": "uma fissura quente no gelo", "ossada": "a ossada de um bicho de presas"},
+	"floresta": {"agua": "uma nascente nas raízes", "perigo": "um ninho sob as raízes", "ossada": "a ossada de um bicho de galhos"},
+	"alagado": {"agua": "uma fonte limpa", "solo": "uma ilha de rocha firme", "ossada": "a ossada de um nadador"},
+}
+## O nome de cada pergunta da colônia (a ficha).
+const PERGUNTA := {"agua": "água", "ar": "ar", "solo": "solo", "energia": "energia", "abrigo": "abrigo", "perigo": "perigo"}
 
-var lugares: Array[Dictionary] = []  # {id, pos, tipo, dados, nome, visual, farol, lido}
+
+static func nome(tipo: String, bioma: String) -> String:
+	return String((NOMES_BIOMA.get(bioma, {}) as Dictionary).get(tipo, NOMES.get(tipo, tipo)))
+
+
+var lugares: Array[Dictionary] = []  # {id, pos, tipo, familia, dados, nome, visual, farol, lido}
 var funcao_altura := Callable()
 var onde: Callable  # () -> Vector3: de onde se mede a distância dos faróis (a sonda, `Jogo.onde`)
 var _farois_t := 0.0
@@ -24,6 +45,7 @@ func altura(x: float, z: float) -> float:
 func montar(altura_: Callable, m: Mundo) -> void:
 	funcao_altura = altura_
 	LugaresVisual.preparar()
+	var b := m.bioma_lugares()
 	for k in m.lugares.size():
 		var l: Array = m.lugares[k]
 		var p := Vector3(l[0], 0.0, l[1])
@@ -38,8 +60,9 @@ func montar(altura_: Callable, m: Mundo) -> void:
 		var modelo := LugaresVisual.montar(String(l[2]), v)
 		var farol := LugaresVisual.farol(int(l[3]), _alto(modelo), k)
 		v.add_child(farol)
-		lugares.append({"id": k, "pos": p, "tipo": String(l[2]), "dados": int(l[3]), "nome": NOMES[String(l[2])], "visual": v,
-			"farol": farol, "lido": false})
+		var familia: String = l[4] if l.size() > 4 else "achado"
+		lugares.append({"id": k, "pos": p, "tipo": String(l[2]), "familia": familia, "dados": int(l[3]),
+			"nome": nome(String(l[2]), b), "visual": v, "farol": farol, "lido": false})
 
 
 ## Os lugares não lidos a até `raio` de `p`, do mais perto ao mais longe.

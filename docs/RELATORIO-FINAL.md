@@ -11129,3 +11129,47 @@ As regras do primeiro passo:
 - **O sorteio:** dá as seis perguntas, os dois marcos e os achados. A pergunta difícil fica no lugar mais longe.
 - **O estudo:** os achados são mais curtos e mais fracos; os marcos, mais fortes.
 - **O último estudo:** vem com a ficha completa, no marco do bioma.
+
+## 191. Os lugares, passo L1: as regras das três famílias
+
+2026-12-09. É o primeiro passo do plano dos lugares (`docs/VISUAL-LUGARES.md` §10). Ainda usa os modelos de hoje:
+cada tipo novo empresta o mais parecido (`LugaresVisual.PROVISORIO`).
+
+**O sorteio (`Mundo._familias`).** As posições não mudaram. Os lugares até 455 m da base ganham família e tipo:
+
+- **As seis perguntas da colônia** (água, ar, solo, energia, abrigo, perigo). A difícil do bioma (`Mundo.DIFICIL`)
+  fica no lugar mais longe. Duas das outras ficam a menos de 260 m.
+- **Os dois marcos:** a nave de quem veio antes e o marco do bioma (a ossada colossal, o bicho sob o lago, a colmeia
+  tomada pelo mato, os monólitos afundados). Ficam a mais de 260 m da base e a 150 m um do outro.
+- **Os achados:** o resto, passando pelos cinco do bioma (`Mundo.ACHADOS`).
+
+Em 12 planetas de teste (quatro biomas, três sementes), todos saíram com 6 perguntas, 6 achados e 2 marcos.
+
+**Os nomes.** `Planeta.nome(tipo, bioma)` dá o nome de cada tipo; os que mudam com o bioma ficam em `NOMES_BIOMA`.
+Por exemplo, "um poço numa fenda", "a ossada de um nadador".
+
+**O estudo (`ModoSonda`).**
+
+| Família | Tempo | Horda | Experiência |
+|---|---|---|---|
+| Pergunta | o de hoje | o nível dela | nível × 100 |
+| Achado | × 0,7 | um nível abaixo | nível × 80 |
+| Marco | o de hoje | um nível acima | nível × 150 |
+
+O poço do deserto só se lê de noite.
+
+**O último estudo.** `FINAL_DEPOIS` (os 8 estudos) saiu. Com as seis perguntas respondidas (`ficha()`), a Terra pede
+o último estudo no marco do bioma. Se ele já foi lido, vai para a nave; se as duas já foram lidas, para o lugar mais
+longe. Cada pergunta respondida dá o aviso "a colônia sabe: água", com a ficha "N de 6".
+
+**O arquivo da Terra.** Dois projetos trocaram de tipo: o casco agora sai da nave (era a sonda antiga) e o cheiro sai
+do ninho ativo, a pergunta do perigo (era o ninho abandonado).
+
+**O save.** `Salvo.VERSAO` passou a 5: os tipos mudaram e os saves antigos não abrem.
+
+**O teste.** Rodei `--foto-sonda --arquivo` no deserto:
+
+1. Um achado, a pedra marcada, de nível 1: 42 s e +80 de experiência.
+2. A última pergunta, o solo: a ficha chegou a 6 de 6 e a Terra pediu o último estudo na ossada colossal (a 374 m
+   da base, nível 5, 180 s).
+3. A transmissão final chegou: o planeta ficou estudado e a sonda ficou nele.

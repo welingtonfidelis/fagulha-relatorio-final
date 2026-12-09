@@ -31,8 +31,18 @@ static var _mat_marca: ShaderMaterial
 static var _malha_faixa: ArrayMesh
 
 
+## Até os modelos dos biomas (docs/VISUAL-LUGARES.md §10, L2 a L6), os tipos novos usam o modelo de hoje mais perto.
+const PROVISORIO := {
+	"agua": "resina", "ar": "pedra", "solo": "pedra", "energia": "cristal", "abrigo": "pedra", "perigo": "ninho",
+	"vidro": "cristal", "carapaca": "ossada", "preso": "cristal", "cascata": "cristal", "flor": "resina",
+	"ambar": "resina", "ovo": "ninho", "nave": "sonda", "colosso": "ossada", "sob_gelo": "cristal", "colmeia": "ninho",
+	"monolitos": "pedra",
+}
+
+
 ## Põe o modelo do tipo em `v` (a origem no chão, no meio do lugar). Devolve a raiz do modelo.
 static func montar(tipo: String, v: Node3D) -> Node3D:
+	tipo = String(PROVISORIO.get(tipo, tipo))
 	var cena: PackedScene = CENAS.get(tipo, CENAS["pedra"])
 	var raiz := cena.instantiate() as Node3D
 	raiz.name = "Modelo"

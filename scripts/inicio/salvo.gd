@@ -5,9 +5,9 @@ extends RefCounted
 ## (`ModoSonda.retrato`). O save de antes fica ao lado (".anterior"): se o arquivo não abre, a leitura volta a ele. Os
 ## bots nunca gravam no do jogador.
 
-## 2: o mapa de 1 km (doc §31); 3: o de 2 km, com ninhos (doc §37); 4: o jogo da sonda (relatório §166). Os antigos
-## não abrem.
-const VERSAO := 4
+## 2: o mapa de 1 km (doc §31); 3: o de 2 km, com ninhos (doc §37); 4: o jogo da sonda (relatório §166); 5: os lugares
+## em três famílias (docs/VISUAL-LUGARES.md §10). Os antigos não abrem.
+const VERSAO := 5
 
 ## Onde fica o save (a bateria da abertura troca por um de teste).
 static var arquivo := "user://relatorio.save"

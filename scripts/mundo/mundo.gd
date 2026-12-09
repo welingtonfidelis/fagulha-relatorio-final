@@ -42,7 +42,8 @@ const PERTO_R1 := 30.0
 var _baldes := {}
 
 ## Os lugares que rendem dados ao escâner (doc §37): sorteados pelo mapa todo a cada planeta, mais longe valendo mais.
-## [x, z, tipo, dados]. O `Planeta` desenha.
+## [x, z, tipo, dados, família]. A família é "pergunta", "achado" ou "marco" (docs/VISUAL-LUGARES.md §8–§10). O
+## `Planeta` desenha.
 var lugares: Array = []
 ## Os ninhos de onde a horda sai (doc §37), perto da base: {pos: Vector2, tipo, ang, bocas: Array[Vector2]}. O tipo
 ## é "toca" (um buraco fundo), "colmeia" (um monte com bocas no pé) ou "planta" (uma planta gigante com tocas entre
@@ -57,7 +58,21 @@ const TRILHA_R0 := 5.0
 const TRILHA_R1 := 10.0
 const TIPOS_NINHO := {"deserto": ["toca", "colmeia"], "floresta": ["planta", "colmeia"], "alagado": ["planta", "toca"],
 	"gelo": ["toca", "colmeia"], "padrao": ["toca", "colmeia", "planta"]}
-const TIPOS_LUGAR := ["sonda", "ossada", "cristal", "ninho", "pedra", "resina"]
+## Os lugares de estudo em três famílias (docs/VISUAL-LUGARES.md §8–§10): as seis perguntas da colônia, que movem a
+## história (com as seis respondidas, a Terra pede o último estudo); os achados, que dão experiência e os projetos da
+## Terra; e os dois marcos, as lutas grandes. Cada bioma tem a sua pergunta difícil, dois achados e um marco só dele.
+## Só contam os lugares até `LUGARES_ATE` m da base (a sonda tira os outros).
+const LUGARES_ATE := 455.0
+const PERGUNTAS := ["agua", "ar", "solo", "energia", "abrigo", "perigo"]
+const DIFICIL := {"deserto": "agua", "gelo": "energia", "floresta": "perigo", "alagado": "solo"}
+const ACHADOS := {"deserto": ["cristal", "pedra", "ossada", "vidro", "carapaca"],
+	"gelo": ["cristal", "pedra", "ossada", "preso", "cascata"],
+	"floresta": ["cristal", "pedra", "ossada", "resina", "flor"],
+	"alagado": ["cristal", "pedra", "ossada", "ambar", "ovo"]}
+const MARCOS := {"deserto": ["nave", "colosso"], "gelo": ["nave", "sob_gelo"], "floresta": ["nave", "colmeia"],
+	"alagado": ["nave", "monolitos"]}
+const MARCO_DE := 260.0  # m: os marcos ficam nos níveis 3 e 4
+const MARCOS_LONGE := 150.0  # m entre os dois marcos
 ## O anel de fora (doc §72): as jazidas mais ricas e mais fissuras, longe, de um sorteio só delas (os ninhos e os
 ## lugares não mudam). [x, z, estoque] e [x, z], como as `Base.JAZIDAS` e `Base.FISSURAS`, que a base junta.
 var jazidas_longe: Array = []
@@ -647,7 +662,6 @@ func _sortear_ninhos_e_lugares() -> void:
 	lugares.clear()
 	var faixas := [[6, 60.0, 170.0, 12, 20, 45.0], [8, 170.0, 420.0, 22, 40, 80.0],
 		[10, 420.0, SERRA_R - SERRA_VAR - 60.0, 45, 70, 110.0]]
-	var ultimo := ""
 	for f: Array in faixas:
 		var feitos := 0
 		var tentativas := 400
@@ -681,17 +695,84 @@ func _sortear_ninhos_e_lugares() -> void:
 					break
 			if not longe_dos_lugares:
 				continue
-			var tipo: String = TIPOS_LUGAR[r.randi() % TIPOS_LUGAR.size()]
-			if tipo == ultimo:
-				tipo = TIPOS_LUGAR[(TIPOS_LUGAR.find(tipo) + 1 + r.randi() % 5) % TIPOS_LUGAR.size()]
-			ultimo = tipo
 			# no fundo de um vale, além da faixa, vale até 40% mais
 			var dados := int(lerpf(float(f[3]), float(f[4]), minf((d - float(f[1])) / (float(f[2]) - float(f[1])), 1.4)))
-			lugares.append([p.x, p.y, tipo, dados])
+			lugares.append([p.x, p.y, "pedra", dados, "achado"])
 			feitos += 1
+	_familias(r)
 	for l: Array in lugares:
 		ocupado.append(Vector2(l[0], l[1]))
 	_sortear_anel_de_fora(ocupado)
+
+
+## O bioma dos lugares (o "padrao" dos testes usa os do deserto).
+func bioma_lugares() -> String:
+	return bioma if DIFICIL.has(bioma) else "deserto"
+
+
+## A família e o tipo de cada lugar (docs/VISUAL-LUGARES.md §10, L1), do mesmo sorteio das posições:
+##   - as seis perguntas: a difícil do bioma no lugar mais longe; das outras cinco, pelo menos duas perto (a menos de
+##     `MARCO_DE` m, os níveis 1 e 2), para a ficha começar cedo;
+##   - os dois marcos (a nave de quem veio antes e o do bioma): a mais de `MARCO_DE` m e a `MARCOS_LONGE` m um do outro;
+##   - os achados: o resto, passando pelos cinco tipos do bioma.
+func _familias(r: RandomNumberGenerator) -> void:
+	var b := bioma_lugares()
+	var livres: Array = []
+	for k in lugares.size():
+		if _dist_lugar(k) <= LUGARES_ATE:
+			livres.append(k)
+	livres.sort_custom(func(a: int, c: int) -> bool: return _dist_lugar(a) < _dist_lugar(c))
+	var por := {}  # índice -> [família, tipo]
+	if not livres.is_empty():
+		por[livres.pop_back()] = ["pergunta", DIFICIL[b]]
+	var marcos: Array = MARCOS[b]
+	for tipo: String in [marcos[1], marcos[0]]:
+		var cand := livres.filter(func(k: int) -> bool: return _dist_lugar(k) >= MARCO_DE and _longe_dos_marcos(k, por))
+		if cand.is_empty():
+			cand = livres.filter(func(k: int) -> bool: return _dist_lugar(k) >= MARCO_DE)
+		if cand.is_empty() or livres.size() < 6:
+			break
+		var km: int = cand[r.randi() % cand.size()]
+		por[km] = ["marco", tipo]
+		livres.erase(km)
+	var outras: Array = PERGUNTAS.filter(func(t: String) -> bool: return t != DIFICIL[b])
+	_embaralhar(outras, r)
+	var perto := livres.filter(func(k: int) -> bool: return _dist_lugar(k) < MARCO_DE)
+	for i in outras.size():
+		var cand: Array = perto if i < 2 and not perto.is_empty() else livres
+		if cand.is_empty():
+			break
+		var kp: int = cand[r.randi() % cand.size()]
+		por[kp] = ["pergunta", outras[i]]
+		livres.erase(kp)
+		perto.erase(kp)
+	var achados: Array = (ACHADOS[b] as Array).duplicate()
+	_embaralhar(achados, r)
+	for i in livres.size():
+		por[livres[i]] = ["achado", achados[i % achados.size()]]
+	for k: int in por:
+		lugares[k][2] = por[k][1]
+		lugares[k][4] = por[k][0]
+
+
+func _dist_lugar(k: int) -> float:
+	return Vector2(lugares[k][0], lugares[k][1]).length()
+
+
+func _longe_dos_marcos(k: int, por: Dictionary) -> bool:
+	var p := Vector2(lugares[k][0], lugares[k][1])
+	for j: int in por:
+		if por[j][0] == "marco" and p.distance_to(Vector2(lugares[j][0], lugares[j][1])) < MARCOS_LONGE:
+			return false
+	return true
+
+
+func _embaralhar(a: Array, r: RandomNumberGenerator) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := r.randi() % (i + 1)
+		var t: Variant = a[i]
+		a[i] = a[j]
+		a[j] = t
 
 
 ## As jazidas e as fissuras do anel de fora (doc §72): uma jazida em cada quarto da volta, de `Num.ANEL_FORA.x` a

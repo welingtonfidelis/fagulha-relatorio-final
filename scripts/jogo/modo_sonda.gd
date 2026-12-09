@@ -32,9 +32,11 @@ extends Node
 ##   - o arquivo da Terra (P4, relatório §163, `ArquivoTerra`): cada estudo transmite; o primeiro estudo de cada tipo
 ##     de lugar abre um projeto da Terra, que entra no menu; △ perto de uma carcaça de espécie desconhecida, com o
 ##     drone guardado, lê a carcaça (`LER` s) e a espécie entra no arquivo; a primeira vez que cada espécie vem na
-##     horda, a tela a apresenta (lida ou desconhecida). Depois de `FINAL_DEPOIS` estudos, a Terra pede o último: o
-##     lugar não lido mais alto e mais longe, lido a qualquer hora, com a horda do nível 5 e o feixe da transmissão
-##     final subindo. Vencido, o planeta está estudado e a partida acaba;
+##     horda, a tela a apresenta (lida ou desconhecida). Os lugares vêm em três famílias (docs/VISUAL-LUGARES.md
+##     §10): as seis perguntas da colônia, os achados (mais curtos, horda menor) e os dois marcos (horda maior). Com
+##     as seis perguntas respondidas (a ficha da colônia), a Terra pede o último estudo, no marco do bioma: lido a
+##     qualquer hora, com a horda do nível 5 e o feixe da transmissão final subindo. Vencido, o planeta está estudado
+##     e a partida acaba;
 ##   - a calma (P5, relatório §165): os destroços das sondas que vieram antes (`Destrocos`), com a caixa-preta que o
 ##     drone lê como uma carcaça (`LER` vira `Destrocos.LER`); os rastros dos ninhos aos lugares (`Rastros`); os sons
 ##     de longe que apontam para onde há o que estudar (`SonsLonge`); e o vigia na crista (`Vigia`);
@@ -60,7 +62,7 @@ const SEGURAR := 25.0  # m do meio do lugar: mais longe, o estudo para
 const DESISTE := 80.0  # m: a horda desiste quando a sonda se afasta tanto do lugar
 const DESISTE_T := 45.0  # s depois do estudo: a horda vai embora de qualquer jeito (eram 150, relatório §167)
 const HORDA_SEGUE := 3.0  # s entre uma atualização do campo da horda que sobrou (atrás da sonda) e a próxima
-const LONGE_MAX := 455.0  # m da base: os lugares mais longe ficam de fora na P1
+const LONGE_MAX := Mundo.LUGARES_ATE  # m da base: os lugares mais longe ficam de fora
 const ORBITA_GIRO := 0.3  # rad/s do drone em volta do lugar
 const ORBITA_ALTO := 2.0  # m acima do chão: ao alcance dos insetos do chão (mais alto, só quem voa morde)
 const VOO := 11.0  # m/s do drone indo e voltando
@@ -82,6 +84,12 @@ const MISTURA := [
 ]
 const XP_NIVEL := 100  # a experiência de um estudo: o nível vezes isto
 const XP_NOITE := 1.5  # os lugares que só se leem de noite rendem mais (relatório §161)
+## As famílias de lugares (docs/VISUAL-LUGARES.md §10): os achados são mais curtos, com a horda de um nível abaixo e
+## menos experiência; os marcos, com a horda de um nível acima e mais experiência. As perguntas, como sempre.
+const ACHADO_TEMPO := 0.7
+const ACHADO_XP := 80  # o nível vezes isto
+const MARCO_XP := 1.5  # vezes o de uma pergunta
+const HORDA_FAMILIA := {"achado": -1, "pergunta": 0, "marco": 1}
 ## Quantos lugares de nível 2 para cima só se leem de noite e só de dia (o resto, sempre); os de nível 1, perto da
 ## base, sempre se leem.
 const SO_NOITE := 0.3
@@ -131,8 +139,7 @@ const LER_PERTO := 10.0
 const LER_XP := 50
 const LER_ALTO := 1.6  # m acima da carcaça
 const CALMA_LIVRE := 60.0  # m: com um inseto vivo mais perto que isto da sonda, não é calma (P5)
-## O último estudo (P4).
-const FINAL_DEPOIS := 8  # estudos na partida até a Terra pedir o último
+## O último estudo (P4): vem com a ficha da colônia completa (as seis perguntas respondidas).
 const FINAL_NIVEL := 5  # o tempo e a horda dele
 const ALERTA_FINAL := 12.0  # s do alerta do último estudo pedido em cima à esquerda (VISUAL-HUD §9)
 const FEIXE_ALTO := 900.0  # m: até onde o feixe da transmissão final sobe
@@ -153,6 +160,7 @@ var estudados := 0
 var corpos := 1  # quantos corpos a sonda já teve
 var lugar := {}  # o lugar do estudo de agora (ou do último)
 var nivel := 1
+var nivel_onda := 1  # o nível da horda do estudo de agora (a família muda: `HORDA_FAMILIA`)
 var progresso := 0.0  # s estudados
 var total := 60.0
 var longe := false  # a sonda longe do lugar: o estudo parou
@@ -450,14 +458,23 @@ func _lugares() -> void:
 
 
 ## Cada lugar de nível 2 para cima pode só se ler de noite (`SO_NOITE`) ou só de dia (`SO_DIA`), pela semente do
-## planeta; os de nível 1 sempre se leem. Pelo menos dois da noite e um do dia, quando há lugares para isso.
+## planeta; os de nível 1 sempre se leem. Pelo menos dois da noite e um do dia, quando há lugares para isso. A
+## pergunta difícil do bioma se lê a qualquer hora, menos a água do deserto: o poço só se acha de noite, pelo vapor
+## (docs/VISUAL-LUGARES.md §10).
 func _horas_dos_lugares() -> void:
-	var semente := TerrenoTeste.mundo().semente
+	var mundo := TerrenoTeste.mundo()
+	var semente := mundo.semente
+	var dificil: String = Mundo.DIFICIL[mundo.bioma_lugares()]
 	var livres: Array[Dictionary] = []
 	var noite := 0
 	var dia := 0
 	for l in jogo.planeta.lugares:
 		l["quando"] = "sempre"
+		if String(l.get("familia", "")) == "pergunta" and String(l["tipo"]) == dificil:
+			if dificil == "agua" and mundo.bioma_lugares() == "deserto":
+				l["quando"] = "noite"
+				noite += 1
+			continue
 		if nivel_de(l) < 2:
 			continue
 		var rng := RandomNumberGenerator.new()
@@ -838,7 +855,8 @@ func _na_orbita(delta: float) -> Vector3:
 func _comecar_estudo(l: Dictionary) -> void:
 	lugar = l
 	nivel = nivel_de(l)
-	total = tempo_estudo(nivel)
+	nivel_onda = nivel_horda(l)
+	total = tempo_de(l)
 	progresso = 0.0
 	ondas = 0
 	insetos = 0
@@ -871,6 +889,53 @@ func _comecar_estudo(l: Dictionary) -> void:
 ## Os segundos do estudo de um nível (o escâner rápido encurta, relatório §151).
 func tempo_estudo(n: int) -> float:
 	return float(TEMPO[n - 1]) * (ESCANER_RAPIDO if compradas.has("escaner_rapido") else 1.0)
+
+
+## Os segundos do estudo de um lugar: os achados são mais curtos.
+func tempo_de(l: Dictionary) -> float:
+	var t := tempo_estudo(nivel_de(l))
+	return t * ACHADO_TEMPO if String(l.get("familia", "")) == "achado" and int(l["id"]) != final_id else t
+
+
+## O nível da horda de um lugar: o dele, um abaixo nos achados e um acima nos marcos (o último estudo, o dele).
+func nivel_horda(l: Dictionary) -> int:
+	if int(l["id"]) == final_id:
+		return FINAL_NIVEL
+	return clampi(nivel_de(l) + int(HORDA_FAMILIA.get(String(l.get("familia", "")), 0)), 1, FINAL_NIVEL)
+
+
+## A experiência de um estudo: o nível vezes `XP_NIVEL` (os achados, vezes `ACHADO_XP`; os marcos, mais `MARCO_XP`).
+func xp_de(l: Dictionary) -> int:
+	var n := nivel_de(l)
+	match String(l.get("familia", "")):
+		"achado":
+			return n * ACHADO_XP
+		"marco":
+			return roundi(n * XP_NIVEL * MARCO_XP)
+	return n * XP_NIVEL
+
+
+## A ficha da colônia: as perguntas já respondidas neste planeta (os tipos, na ordem de `Mundo.PERGUNTAS`).
+func ficha() -> Array[String]:
+	var lidos := jogo.partida.pesquisa.lugares
+	var r: Array[String] = []
+	for t: String in Mundo.PERGUNTAS:
+		for l in jogo.planeta.lugares:
+			if String(l.get("familia", "")) == "pergunta" and String(l["tipo"]) == t and lidos.has(int(l["id"])):
+				r.append(t)
+				break
+	return r
+
+
+## As perguntas que este planeta tem (normalmente as seis).
+func perguntas() -> Array[String]:
+	var r: Array[String] = []
+	for t: String in Mundo.PERGUNTAS:
+		for l in jogo.planeta.lugares:
+			if String(l.get("familia", "")) == "pergunta" and String(l["tipo"]) == t:
+				r.append(t)
+				break
+	return r
 
 
 func _estudar(delta: float) -> void:
@@ -906,7 +971,7 @@ func final() -> bool:
 
 
 func _concluir() -> void:
-	var g := nivel * XP_NIVEL
+	var g := xp_de(lugar)
 	if String(lugar.get("quando", "")) == "noite":
 		g = roundi(g * XP_NOITE)
 	xp += g
@@ -931,8 +996,16 @@ func _concluir() -> void:
 	transmitir()
 	if final():
 		_vencer()
-	elif estudados >= FINAL_DEPOIS and final_id < 0:
-		_pedir_final()
+		return
+	if String(lugar.get("familia", "")) == "pergunta":
+		var f := ficha()
+		var todas := perguntas()
+		print("SONDA: pergunta respondida: %s; a ficha da colônia: %d de %d %s" % [lugar["tipo"], f.size(), todas.size(), f])
+		if f.size() >= todas.size() and final_id < 0:
+			_pedir_final()
+		else:
+			jogo.hud_jogo.noticia("a colônia sabe: %s" % Planeta.PERGUNTA.get(String(lugar["tipo"]), lugar["tipo"]),
+				"a ficha: %d de %d" % [f.size(), todas.size()], "terra", HudJogo.CIANO)
 
 
 ## △ / E com o drone fora: ele volta e o estudo se perde.
@@ -960,7 +1033,7 @@ func _parar_laco() -> void:
 ## Os lados de onde as ondas vêm: dois (níveis 1 e 2) ou três, longe da base e dentro do território.
 func _escolher_lados(c: Vector3) -> void:
 	_lados.clear()
-	var n := 2 if nivel <= 2 else 3
+	var n := 2 if nivel_onda <= 2 else 3
 	var a0 := randf() * TAU
 	for k in n:
 		var a := a0 + TAU * k / n
@@ -983,13 +1056,13 @@ func _ondas(delta: float) -> void:
 	if _ondas_t > 0.0 or _sim == null:
 		return
 	_ondas_t = randf_range(ONDA_A_CADA.x, ONDA_A_CADA.y)
-	var n := roundi(ONDA[nivel - 1] * pow(1.15, ondas))
+	var n := roundi(ONDA[nivel_onda - 1] * pow(1.15, ondas))
 	var dir := _lados[ondas % _lados.size()]
 	var c: Vector3 = lugar["pos"]
 	var de := c + dir * SAIDA
 	de.y = TerrenoTeste.altura(de.x, de.z)
 	var id: int = _sim.nova_onda(de, _campo)
-	var mist: Array = MISTURA[nivel - 1]
+	var mist: Array = MISTURA[nivel_onda - 1]
 	var soltos := 0
 	var vindas: Array[int] = []
 	for esp in mist.size():
@@ -1271,8 +1344,9 @@ func _leu_caixa(k: int) -> void:
 		("revelou %s (id %d) a %d m da sonda" % [l["nome"], int(l["id"]), roundi(_dist(l["pos"]))]) if not l.is_empty() else "nenhum lugar"])
 
 
-## Depois de `FINAL_DEPOIS` estudos, a Terra pede o último: o lugar não lido de nível mais alto, o mais longe da base.
-## (Sem nenhum não lido, o mais alto dos lidos volta a ser lido.)
+## Com a ficha da colônia completa, a Terra pede o último estudo: no marco do bioma; lido ele, na nave de quem veio
+## antes; lidos os dois, no lugar não lido de nível mais alto, o mais longe da base. (Sem nenhum não lido, o marco do
+## bioma volta a ser lido.)
 func _pedir_final() -> void:
 	var lidos := jogo.partida.pesquisa.lugares
 	var melhor := {}
@@ -1280,6 +1354,8 @@ func _pedir_final() -> void:
 	for l in jogo.planeta.lugares:
 		var p: Vector3 = l["pos"]
 		var c := float(_nivel_de.get(int(l["id"]), 1)) * 10000.0 + Vector2(p.x, p.z).length()
+		if String(l.get("familia", "")) == "marco":
+			c += 1e5 if String(l["tipo"]) != "nave" else 5e4
 		if lidos.has(int(l["id"])):
 			c -= 1e6
 		if c > chave:

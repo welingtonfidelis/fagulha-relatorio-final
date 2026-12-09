@@ -71,8 +71,8 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
    ela se afastar do lugar **(feito)**.
 5. **Cuidar da sonda.** Fora da luta, o jogador pede à base o conserto, a reposição da munição e as peças novas
    **(feito)**.
-6. **Fechar o planeta.** Depois de 8 estudos, a Terra pede o último. Vencido, o planeta está estudado e vem outro
-   **(feito)**.
+6. **Fechar o planeta.** Com as seis perguntas da colônia respondidas (a ficha), a Terra pede o último estudo, no
+   marco do bioma. Vencido, o planeta está estudado e vem outro **(feito)**.
 
 **A calma** **(feito)**. Entre os lugares, cada sinal no caminho diz alguma coisa a quem joga:
 
@@ -118,10 +118,18 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
 - **Lugares só de dia ou só de noite** **(feito)**. Cada lugar é sempre, só de dia (20%) ou só de noite (30%),
   pela semente do planeta. O nível 1 é sempre. Um lugar fechado fica apagado na bússola e não deixa o drone sair;
   um estudo que começou não para se a hora virar. **Estudar um lugar da noite rende 50% a mais.**
-- **O primeiro estudo de cada tipo de lugar** (sonda antiga, ossada, cristal de veio, ninho abandonado, pedra
-  marcada, poça de resina), em qualquer partida, abre um projeto da Terra (§10) **(feito)**.
-- **O último estudo do planeta** **(feito)**. Depois de 8 estudos na partida, a Terra pede o último: o lugar não lido
-  de nível mais alto, o mais longe da base, com outra cor na bússola e aberto a qualquer hora. Ele vale nível 5:
+- **As três famílias de lugares** (docs/VISUAL-LUGARES.md §8–§10) **(as regras feitas; os modelos a fazer)**:
+  - **As seis perguntas da colônia** (água, ar, solo, energia, abrigo, perigo) movem a história. A difícil do bioma
+    fica no lugar mais longe. No deserto é a água, e o poço só se lê de noite.
+  - **Os achados** (o cristal, a pedra, a ossada do bioma e dois achados só dele) dão experiência e os projetos.
+    São mais curtos (o tempo × 0,7), com a horda de um nível abaixo e 80 de experiência por nível.
+  - **Os dois marcos** (a nave de quem veio antes e o marco do bioma) são as lutas grandes: a horda de um nível
+    acima e a experiência × 1,5.
+- **O primeiro estudo de cada tipo de lugar** (a nave de quem veio antes, a ossada, o cristal de veio, o ninho
+  ativo, a pedra marcada, a árvore da resina), em qualquer partida, abre um projeto da Terra (§10) **(feito)**.
+- **O último estudo do planeta** **(feito)**. Com a ficha da colônia completa, a Terra pede o último: no marco do
+  bioma (lido ele, na nave; lidos os dois, no lugar não lido mais alto e mais longe), com outra cor na bússola e
+  aberto a qualquer hora. Ele vale nível 5:
   180 s e a horda do nível 5. Enquanto ele corre, um feixe de luz sobe do lugar até o céu: é a transmissão final.
   Perdido, o pedido continua de pé; vencido, o planeta está estudado.
 
@@ -243,7 +251,7 @@ com a experiência da partida. Os fechados aparecem apagados, com o tipo de luga
   (`user://arquivo_terra.json`, fora do save da partida). Ele guarda as espécies lidas, os lugares estudados por
   tipo, os projetos abertos, um registro por planeta e quantas sondas a Terra já mandou. O que se perde com o drone é
   a experiência da partida e o que foi comprado com ela.
-- **O fim do planeta** **(feito)**: depois de 8 estudos, o último estudo (§7). Vencido, vem outro planeta.
+- **O fim do planeta** **(feito)**: com a ficha da colônia completa, o último estudo (§7). Vencido, vem outro planeta.
 
 ## 13. O começo, a derrota e o recomeço
 
@@ -306,7 +314,7 @@ com a experiência da partida. Os fechados aparecem apagados, com o tipo de luga
 - O desenho do drone escaneador (P6, pela folha 2D com três caminhos).
 - A base num lugar sorteado e os prédios dela crescendo com a experiência; os prédios de personalização.
 - O nível 5 e um mapa maior que 2 km.
-- Os números da P4: 8 estudos até o último; o último com 180 s e a horda do nível 5; 8 s e 50 de experiência por
+- Os números da P4: a ficha completa até o último; o último com 180 s e a horda do nível 5; 8 s e 50 de experiência por
   carcaça; os custos e os efeitos dos seis projetos.
 - Quantos planetas e quais.
 - Os lugares em três famílias (as perguntas da colônia movem a história; os achados e os marcos dão experiência e
