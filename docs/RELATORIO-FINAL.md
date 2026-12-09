@@ -11408,3 +11408,24 @@ em que a seta oposta volta:
    direita. É a que mais põe texto na tela.
 
 Espera a escolha dele.
+
+## 198. O menu das melhorias por partes, com a fila em carrossel
+
+2026-12-09. Ele escolheu na folha da §197: "vamos usar o 1 por partes, mas a lista dos itens vai seguir a ideia do / de
+fila só". No jogo (`MenuOficina`):
+
+- **A coluna das partes**, à esquerda: conserto, armas, corpo, drone e projetos da Terra, um quadro com o ícone de
+  cada uma. A da escolhida fica laranja, com o nome ao lado; um ponto laranja no canto marca a parte que tem o que dá
+  para pedir. Cima e baixo trocam a parte e voltam à escolhida da última vez nela (ou à primeira), então ↓ e ↑
+  devolvem ao mesmo item.
+- **A fila da parte**, embaixo, como o carrossel do caminho 2: a escolhida no meio, maior e laranja, com o anel
+  tracejado; as vizinhas menores e apagando para os lados, cada uma na cor do estado e com o ✓ das instaladas. A fila
+  corre até a escolhida. Embaixo dela, o custo (ou o ✓, o "a caminho", o cadeado) e um traço por item, o dela mais
+  comprido. Esquerda e direita andam pela fila e param nas pontas, com o som de negado.
+- **Na sonda**, só os pontos da parte acendem; os das outras quase somem. A câmera gira até a peça como antes.
+- Os projetos da Terra, que eram uma fila embaixo, viraram a quinta parte. A chave em cima à esquerda ficou só como
+  a vida do corpo; o conserto se escolhe na coluna.
+
+O caminho de volta da §196 saiu: com a ordem fixa, toda seta tem a volta certa. O bot `--menu` anda do conserto por ↓
+→ → ↓ → ↑ ← ← ← ↑ e confere cada parada (metralhadora 2, foguetes, canhão, blindagem, pernas, de volta ao canhão,
+foguetes, metralhadora 2, a ponta, o conserto): certo. Ele fotografa cada parte em `telas/oficina_parte_N_*.png`.

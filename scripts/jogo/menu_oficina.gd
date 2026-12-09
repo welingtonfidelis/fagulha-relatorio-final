@@ -5,9 +5,11 @@ extends Node3D
 ## lado ou nas costas, a câmera gira em volta da sonda até ela; os pontos atrás do corpo ficam apagados. A escolhida ganha o card na
 ## direita: a peça de perto (uma segunda câmera, ao vivo), o que ela faz numa linha, os números com barras e o custo.
 ## A peça escolhida que ainda não está na sonda aparece nela enquanto está escolhida (a prova). Em cima, o conserto (a
-## chave e a vida do corpo) e a experiência; embaixo, os projetos da Terra. Sem botões na tela: as setas andam pelos
-## pontos para o lado apertado (`mover`), e a seta oposta sempre volta pelo mesmo caminho (relatório §196); o pedido e
-## o fechar seguem com a `ModoSonda`.
+## chave e a vida do corpo) e a experiência. Sem botões na tela; as setas andam numa ordem fixa (relatório §198, o
+## caminho 1 de tools/rascunhos_menu.py com a fila do 2): à esquerda, a coluna das partes (conserto, armas, corpo,
+## drone, projetos da Terra), que cima e baixo trocam; embaixo, a fila da parte como um carrossel, a escolhida no meio e
+## maior, que esquerda e direita andam (`mover`). Só os pontos da parte acendem na sonda. O pedido e o fechar seguem
+## com a `ModoSonda`.
 
 ## A peça do modelo onde cada melhoria entra (`Andador.peca`). A blindagem aponta o casco (entre a torre e o drone).
 const ANCORA := {
@@ -49,6 +51,17 @@ const VIRA_ENVIESA := 35.0  # graus
 const GIRO := 3.5  # 1/s
 const ATRAS := 95.0  # graus da vista: o ponto da peça está atrás do corpo, apagado
 const ESCURO := Color(0.055, 0.047, 0.039)
+## As partes (relatório §198): o id da parte nas listas e o ícone, de cima para baixo na coluna.
+const PARTES := [["conserto", "conserto"], ["armas", "metralhadora"], ["corpo", "sonda"], ["drone", "drone"], ["projetos", "terra"]]
+const NOME_PARTE := {"conserto": "CONSERTO", "armas": "ARMAS", "corpo": "CORPO", "drone": "DRONE", "projetos": "PROJETOS DA TERRA"}
+const COLUNA := Vector2(70.0, 250.0)  # o meio do quadro de cima
+const COLUNA_PASSO := 64.0
+const QUADRO := 52.0
+const FILA_Y := 104.0  # px do pé da tela ao meio da fila
+const FILA_PASSO := 56.0  # px entre duas da fila (a escolhida ganha mais 14 de cada lado)
+const FILA_R := Vector2(27.0, 16.0)  # o raio da escolhida e o das de longe
+const FILA_ANDA := 12.0  # a fila corre até a escolhida (1/s)
+const APAGADO := 0.18  # os pontos na sonda das outras partes
 
 var modo: ModoSonda
 var _cam: Camera3D
@@ -60,11 +73,8 @@ var _az_alvo := VOLTA_AZ
 var _vista: SubViewport
 var _cam_peca: Camera3D
 var _prova := ""  # a melhoria mostrada na sonda enquanto está escolhida (ainda não instalada)
-var _pontos := {}  # a linha (`modo.sel`) -> onde está na tela
-## O caminho andado com as setas (relatório §196): cada passo, a linha de onde veio e a seta. A câmera gira com a
-## escolha e os pontos mudam de lugar na tela; sem isto, a seta oposta achava outro ponto em vez de voltar.
-var _caminho: Array[Dictionary] = []
-var _sel_andou := -1  # a linha em que o último passo parou (escolhida por outro lado, o caminho recomeça)
+var _na_parte := {}  # a parte -> a linha escolhida da última vez nela (cima e baixo voltam para ela)
+var _fila_j := 0.0  # onde a fila está, correndo até a escolhida
 var _vinheta: GradientTexture2D
 var _caixa_card: StyleBoxFlat
 var _t := 0.0
@@ -120,8 +130,8 @@ func abrir() -> void:
 	_vista.world_3d = get_viewport().world_3d
 	_vista.size = Vector2i(roundi(CARD_W * Icones.escala), roundi(FOTO_H * Icones.escala))
 	_vista.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_pontos.clear()
-	_caminho.clear()
+	_na_parte.clear()
+	_fila_j = float(_linhas(_parte_de(modo.sel)).find(modo.sel))
 	_provar()
 	_cam_peca.global_transform = _foco_peca()
 	_cam_peca.fov = _fov_peca()
@@ -334,47 +344,51 @@ func _desprovar() -> void:
 	_prova = ""
 
 
-## As setas: para o ponto mais perto do lado apertado (os da sonda, a chave do conserto e os projetos embaixo). A seta
-## contrária à do último passo volta para de onde ele saiu, quantos passos forem (`_caminho`).
+## As linhas (`modo.sel`) da parte `k`, na ordem das listas (o conserto é a linha 0).
+func _linhas(k: int) -> Array[int]:
+	var out: Array[int] = []
+	var pid: String = PARTES[k][0]
+	if pid == "conserto":
+		out.append(0)
+		return out
+	var itens := modo._itens()
+	for i in itens.size():
+		if String(itens[i]["parte"]) == pid:
+			out.append(i + 1)
+	return out
+
+
+## A parte da linha `sel`.
+func _parte_de(sel: int) -> int:
+	if sel <= 0:
+		return 0
+	var pid := String(modo._itens()[sel - 1]["parte"])
+	for k in PARTES.size():
+		if PARTES[k][0] == pid:
+			return k
+	return 0
+
+
+## As setas (relatório §198): cima e baixo trocam a parte, voltando à escolhida da última vez nela (ou à primeira);
+## esquerda e direita andam pela fila da parte e param nas pontas.
 func mover(dir: Vector2) -> void:
-	if modo.sel != _sel_andou:
-		_caminho.clear()
-	if not _caminho.is_empty():
-		var ultimo: Dictionary = _caminho[-1]
-		if (ultimo["dir"] as Vector2).dot(dir) < -0.9:
-			_caminho.pop_back()
-			modo.sel = int(ultimo["de"])
-			_sel_andou = modo.sel
-			_provar()
-			Som.ui("ui_clique", -14.0)
-			return
-	if not _pontos.has(modo.sel):
+	var antes := modo.sel
+	var parte := _parte_de(modo.sel)
+	if absf(dir.y) > absf(dir.x):
+		var k := clampi(parte + (1 if dir.y > 0.0 else -1), 0, PARTES.size() - 1)
+		if k != parte:
+			_na_parte[parte] = modo.sel
+			modo.sel = int(_na_parte.get(k, _linhas(k)[0]))
+			_fila_j = float(_linhas(k).find(modo.sel))  # (a fila nova já chega no lugar)
+	else:
+		var ls := _linhas(parte)
+		var n := clampi(ls.find(modo.sel) + (1 if dir.x > 0.0 else -1), 0, ls.size() - 1)
+		modo.sel = ls[n]
+	if modo.sel == antes:
+		Som.ui("ui_negado", -18.0)  # (na ponta da fila ou da coluna)
 		return
-	var de: Vector2 = _pontos[modo.sel]
-	var melhor := -1
-	var nota := INF
-	for i: int in _pontos:
-		if i == modo.sel:
-			continue
-		var v: Vector2 = _pontos[i] - de
-		var dist := v.length()
-		if dist < 1.0:
-			continue
-		var alinha := v.normalized().dot(dir)
-		if alinha < 0.3:
-			continue
-		var n := dist * (1.0 + 2.0 * (1.0 - alinha))
-		if n < nota:
-			nota = n
-			melhor = i
-	if melhor >= 0:
-		_caminho.append({"de": modo.sel, "dir": dir})
-		if _caminho.size() > 40:
-			_caminho.pop_front()
-		modo.sel = melhor
-		_sel_andou = modo.sel
-		_provar()
-		Som.ui("ui_clique", -14.0)
+	_provar()
+	Som.ui("ui_clique", -14.0)
 
 
 # ---------------------------------------------------------------- a tela
@@ -385,18 +399,19 @@ func desenhar(h: HudJogo) -> void:
 	var a := smoothstep(0.0, 1.0, _ida)
 	h.draw_texture_rect(_vinheta, Rect2(Vector2.ZERO, h.size), false, Color(1, 1, 1, a))
 	var cx0 := h.size.x - CARD_W - 40.0
-	_pontos.clear()
-	_pontos[0] = CHAVE
 	_na_sonda(h, a)
 	_em_cima(h, cx0)
-	_projetos(h, cx0)
+	_coluna(h, a)
+	_fila(h, cx0, a)
 	_card(h, cx0, 150.0)
 
 
 ## Os pontos na sonda: instalada, o ✓ pequeno; as outras, o ícone no círculo (laranja dá para pedir, ciano a
-## caminho, apagada falta experiência); a escolhida maior, com o anel tracejado e a linha até o card.
+## caminho, apagada falta experiência); a escolhida maior, com o anel tracejado e a linha até o card. Os das outras
+## partes quase somem (`APAGADO`).
 func _na_sonda(h: HudJogo, a: float) -> void:
 	var itens := modo._itens()
+	var parte: String = PARTES[_parte_de(modo.sel)][0]
 	var juntas := {}  # a âncora -> as linhas que apontam para ela
 	for i in itens.size():
 		var it: Dictionary = itens[i]
@@ -416,11 +431,11 @@ func _na_sonda(h: HudJogo, a: float) -> void:
 		if _cam.is_position_behind(p3):
 			continue
 		var base := _cam.unproject_position(p3)
-		var ap := a * (0.3 if _atras(_id(lista[0])) else 1.0)  # atrás do corpo: apagado
+		var ap0 := a * (0.3 if _atras(_id(lista[0])) else 1.0)  # atrás do corpo: apagado
 		for n in lista.size():
 			var i: int = lista[n]
+			var ap := ap0 * (1.0 if String(itens[i - 1]["parte"]) == parte else APAGADO)
 			var p := base if n == 0 else base + Vector2.from_angle(deg_to_rad(-30.0 + (n - 1) * 60.0)) * LEQUE
-			_pontos[i] = p
 			if n > 0:
 				h.draw_line(base, p, Color(HudJogo.BRANCO, 0.4 * ap), 1.0, true)
 			var sel := i == modo.sel
@@ -463,11 +478,7 @@ func _tracejado(h: Control, c: Vector2, r: float, cor: Color) -> void:
 func _em_cima(h: HudJogo, cx0: float) -> void:
 	var c := modo.corpo
 	var q := clampf(c.vida / c.vida_max, 0.0, 1.0)
-	var sel := modo.sel == 0
-	var cor := HudJogo.LAR if sel else HudJogo.BRANCO
-	Icones.desenhar(h, "conserto", CHAVE, 28.0, cor, 1.5)
-	if sel:
-		_tracejado(h, CHAVE, 24.0, HudJogo.LAR)
+	Icones.desenhar(h, "conserto", CHAVE, 28.0, HudJogo.BRANCO, 1.5)
 	var r := Rect2(CHAVE.x + 24.0, CHAVE.y - 1.5, 140.0, 3.0)
 	h.draw_rect(r, Color(HudJogo.BRANCO, 0.25))
 	h.draw_rect(Rect2(r.position, Vector2(r.size.x * q, 3.0)), HudJogo.BRANCO if q > 0.35 else HudJogo.VER)
@@ -482,36 +493,76 @@ func _em_cima(h: HudJogo, cx0: float) -> void:
 	h.escrever(Vector2(meio - tw * 0.5 + 2.0, 63.0), txt, 30, HudJogo.BRANCO)
 
 
-## Embaixo: os projetos da Terra (P4), a Terra e um ícone por projeto, com o custo, o ✓ ou o cadeado embaixo.
-func _projetos(h: HudJogo, cx0: float) -> void:
-	var itens := modo._itens()
-	var primeiro := ModoSonda.MELHORIAS.size()
-	var n := ArquivoTerra.PROJETOS.size()
-	var passo := 84.0
-	var y := h.size.y - 74.0
-	var x := cx0 * 0.5 - (n - 1) * passo * 0.5 + 20.0
-	Icones.desenhar(h, "terra", Vector2(x - 74.0, y), 26.0, HudJogo.OURO, 1.4)
-	for k in n:
-		var i := primeiro + k + 1
-		var it: Dictionary = itens[i - 1]
-		var e := _estado(it)
-		var p := Vector2(x + k * passo, y)
-		_pontos[i] = p
-		var cor: Color = {"instalada": Color(HudJogo.BRANCO, 0.7), "fechado": Color(HudJogo.BRANCO, 0.22), "a caminho": HudJogo.CIANO,
-			"falta": Color(HudJogo.OURO, 0.5)}.get(e, HudJogo.OURO)
-		Icones.desenhar(h, String(it["id"]), p, 30.0, cor, 1.4)
-		var pm := p + Vector2(0.0, 30.0)
-		match e:
-			"instalada":
-				Icones.desenhar(h, "check", pm - Vector2(0.0, 4.0), 13.0, cor, 2.4)
-			"fechado":
-				Icones.desenhar(h, "cadeado", pm - Vector2(0.0, 4.0), 13.0, cor, 2.0)
-			"a caminho":
-				Icones.desenhar(h, "seta", pm - Vector2(0.0, 4.0), 14.0, cor, 2.0)
-			_:
-				h.escrever(pm + Vector2(0.0, 2.0), str(int(it["custo"])), 16, cor, true)
-		if i == modo.sel:
-			_tracejado(h, p, 26.0, HudJogo.LAR)
+## À esquerda, a coluna das partes (relatório §198): um quadro com o ícone de cada uma, a da escolhida laranja e com o
+## nome ao lado; o ponto laranja no canto quando a parte tem o que dá para pedir.
+func _coluna(h: HudJogo, a: float) -> void:
+	var atual := _parte_de(modo.sel)
+	for k in PARTES.size():
+		var c := COLUNA + Vector2(0.0, k * COLUNA_PASSO)
+		var r := Rect2(c - Vector2.ONE * QUADRO * 0.5, Vector2.ONE * QUADRO)
+		var sel := k == atual
+		h.draw_rect(r, Color(0.055, 0.047, 0.039, 0.8 * a))
+		h.draw_rect(r, Color(HudJogo.LAR, a) if sel else Color(HudJogo.BRANCO, 0.18 * a), false, 1.8 if sel else 1.0, true)
+		Icones.desenhar(h, PARTES[k][1], c, 26.0, Color(HudJogo.LAR if sel else HudJogo.BRANCO, (1.0 if sel else 0.55) * a), 1.6)
+		if sel:
+			h.escrever(Vector2(r.end.x + 14.0, c.y + 5.0), NOME_PARTE[PARTES[k][0]], 15, Color(HudJogo.LAR, a))
+		for i in _linhas(k):
+			if i > 0 and _estado(_item(i)) == "pode":
+				h.draw_circle(r.end - Vector2(5.0, QUADRO - 5.0), 3.2, Color(HudJogo.LAR, a))
+				break
+
+
+## Embaixo, a fila da parte (relatório §198, a fila do caminho 2): a escolhida no meio, maior e laranja, com o anel
+## tracejado; as vizinhas menores e apagando para os lados, cada uma na cor do estado (✓ as instaladas). Embaixo da
+## escolhida, o custo (ou o ✓, o "a caminho", o cadeado) e um traço por item, o dela mais comprido.
+func _fila(h: HudJogo, cx0: float, a: float) -> void:
+	var ls := _linhas(_parte_de(modo.sel))
+	var j := ls.find(modo.sel)
+	_fila_j = lerpf(_fila_j, float(j), 1.0 - exp(-FILA_ANDA * get_process_delta_time() / maxf(Engine.time_scale, 0.01)))
+	var meio := Vector2(cx0 * 0.5, h.size.y - FILA_Y)
+	for n in ls.size():
+		var d := float(n) - _fila_j
+		var ad := absf(d)
+		var x := meio.x + signf(d) * (ad * FILA_PASSO + minf(ad, 1.0) * 14.0)
+		var r := lerpf(FILA_R.x, FILA_R.y, minf(ad, 3.0) / 3.0)
+		var al := a * maxf(0.22, 1.0 - 0.22 * ad)
+		var it := _item(ls[n])
+		var e := "pode" if ls[n] == 0 else _estado(it)
+		var sel := n == j
+		var cor: Color = HudJogo.LAR if sel else {"pode": HudJogo.LAR, "a caminho": HudJogo.CIANO, "instalada": HudJogo.BRANCO}.get(e, Color(HudJogo.BRANCO, 0.5))
+		cor.a *= al
+		var p := Vector2(x, meio.y)
+		h.draw_circle(p, r, Color(0.08, 0.06, 0.05, 0.8 * al))
+		h.draw_arc(p, r, 0.0, TAU, 40, cor, 2.4 if sel else 1.5, true)
+		Icones.desenhar(h, String(it["id"]), p, r * 1.05, cor, 1.6, false)
+		if sel:
+			_tracejado(h, p, r + 9.0, Color(HudJogo.LAR, a))
+		elif e == "instalada":
+			Icones.desenhar(h, "check", p + Vector2(0.0, r + 12.0), 11.0, Color(HudJogo.BRANCO, al * 0.8), 2.4)
+	# embaixo da escolhida: o estado dela e os traços de onde se está
+	var it0 := _item(modo.sel)
+	var e0 := "conserto" if modo.sel == 0 else _estado(it0)
+	var y := meio.y + FILA_R.x + 30.0
+	match e0:
+		"instalada":
+			Icones.desenhar(h, "check", Vector2(meio.x, y - 5.0), 14.0, Color(HudJogo.BRANCO, a), 2.4)
+		"fechado":
+			Icones.desenhar(h, "cadeado", Vector2(meio.x, y - 5.0), 14.0, Color(HudJogo.BRANCO, 0.6 * a), 2.0)
+		"a caminho":
+			h.escrever(Vector2(meio.x, y), "a caminho", 16, Color(HudJogo.CIANO, a), true)
+		"pode", "falta":
+			var txt := str(int(it0["custo"]))
+			var tw := h._fonte.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			var cor := HudJogo.LAR if e0 == "pode" else Color(HudJogo.BRANCO, 0.55)
+			Icones.desenhar(h, "faisca", Vector2(meio.x - tw * 0.5 - 9.0, y - 5.0), 14.0, Color(cor, cor.a * a), 1.8)
+			h.escrever(Vector2(meio.x - tw * 0.5 + 3.0, y), txt, 17, Color(cor, cor.a * a))
+	if ls.size() > 1:
+		var w := (ls.size() - 1) * 11.0 + 12.0
+		var x0 := meio.x - w * 0.5
+		for n in ls.size():
+			var largo := 18.0 if n == j else 6.0
+			var xn := x0 + n * 11.0 + (12.0 if n > j else 0.0)
+			h.draw_rect(Rect2(xn, y + 12.0, largo, 3.0), Color(HudJogo.LAR, a) if n == j else Color(HudJogo.BRANCO, 0.3 * a))
 
 
 # ---------------------------------------------------------------- o card

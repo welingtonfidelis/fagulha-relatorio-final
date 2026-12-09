@@ -2486,28 +2486,25 @@ func _menu_oficina() -> void:
 		await _segundos(1.4)
 		print("SONDA MENU: %s com a câmera a %d°" % [id, roundi(rad_to_deg(so.oficina._az))])
 		await j.foto("telas/oficina_%s" % id)
-	# as setas: de onde estiver, cada lado uma vez
+	# as setas (§198): cima e baixo trocam a parte, voltando à escolhida dela; esquerda e direita andam pela fila e
+	# param nas pontas. Do conserto: ↓ armas (a 1ª), → →, ↓ corpo, →, ↑ armas (a de antes), ← ← ←, ↑ conserto
+	so.sel = 0
+	so.oficina.abrir()
+	await _segundos(0.6)
 	var andou: Array[String] = []
-	for dir in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.RIGHT, Vector2.DOWN, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+	for dir in [Vector2.DOWN, Vector2.RIGHT, Vector2.RIGHT, Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT,
+			Vector2.LEFT, Vector2.LEFT, Vector2.UP]:
 		so.oficina.mover(dir)
-		await get_tree().process_frame
+		await _segundos(0.35)
 		andou.append(so.oficina._id(so.sel))
-	print("SONDA MENU: as setas andaram por %s" % ", ".join(andou))
-	# a volta (§196): uns passos, esperando a câmera girar, e as setas contrárias; tem de voltar ao começo
-	var comeco := so.sel
-	var feitos: Array[Vector2] = []
-	for dir in [Vector2.RIGHT, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP, Vector2.RIGHT]:
-		var antes := so.sel
-		so.oficina.mover(dir)
-		await _segundos(0.5)
-		if so.sel != antes:
-			feitos.append(dir)
-	var longe := so.oficina._id(so.sel)
-	for k in range(feitos.size() - 1, -1, -1):
-		so.oficina.mover(-feitos[k])
-		await _segundos(0.5)
-	print("SONDA MENU: %d passos até %s e de volta: %s" % [feitos.size(), longe,
-		"voltou a %s" % so.oficina._id(so.sel) if so.sel == comeco else "PAROU EM %s, NÃO EM %s" % [so.oficina._id(so.sel), so.oficina._id(comeco)]])
+	var espera := ["metralhadora2", "foguetes", "canhao", "blindagem", "pernas", "canhao", "foguetes", "metralhadora2",
+		"metralhadora2", "conserto"]
+	print("SONDA MENU: as setas andaram por %s: %s" % [", ".join(andou), "certo" if andou == espera else "ERRADO (esperava %s)" % ", ".join(espera)])
+	# as fotos de cada parte, com a fila embaixo
+	for k in [1, 2, 3, 4]:
+		so.oficina.mover(Vector2.DOWN)
+		await _segundos(0.8)
+		await j.foto("telas/oficina_parte_%d_%s" % [k, MenuOficina.PARTES[k][0]])
 	so.fechar_menu()
 	await _segundos(0.8)
 	print("SONDA MENU OK (câmera do jogo de volta: %s)" % (get_viewport().get_camera_3d() == j.camera.cam))
