@@ -138,6 +138,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--vistas" in OS.get_cmdline_user_args():
 		await _vistas()
 		return
+	if "--pecas" in OS.get_cmdline_user_args():
+		await _pecas()
+		return
 	if "--destacaveis" in OS.get_cmdline_user_args():
 		await _destacaveis()
 		return
@@ -2059,11 +2062,8 @@ const VISTAS := ["frente", "costas", "topo", "direita", "esquerda"]
 const VISTA_PX := 1200
 
 
-func _vistas() -> void:
-	await _hora(12.0)
-	var pasta := ProjectSettings.globalize_path("res://tools/capturas/vistas")
-	DirAccess.make_dir_recursive_absolute(pasta)
-	var medidas := {}
+## O estúdio das vistas: a tela à parte, a câmera reta, o céu cinza e as três luzes presas nela. Devolve [tela, câmera].
+func _estudio() -> Array:
 	var sv := SubViewport.new()
 	sv.size = Vector2i(VISTA_PX, VISTA_PX)
 	sv.world_3d = get_viewport().world_3d
@@ -2105,6 +2105,17 @@ func _vistas() -> void:
 		luz.directional_shadow_max_distance = 80.0
 		luz.transform = Transform3D(Basis.looking_at((l[0] as Vector3).normalized(), Vector3.UP), Vector3.ZERO)
 		cv.add_child(luz)
+	return [sv, cv]
+
+
+func _vistas() -> void:
+	await _hora(12.0)
+	var pasta := ProjectSettings.globalize_path("res://tools/capturas/vistas")
+	DirAccess.make_dir_recursive_absolute(pasta)
+	var medidas := {}
+	var est := _estudio()
+	var sv: SubViewport = est[0]
+	var cv: Camera3D = est[1]
 	var c := so.corpo
 	var an := c.andador
 	var sa := so.armas
@@ -2140,6 +2151,101 @@ func _vistas() -> void:
 	arq.close()
 	print("SONDA VISTAS OK")
 	j.fechar(0)
+
+
+## O corpo sem as patas e a torre sozinha (ele, 2026-12-09, para rascunhar por cima): com tudo instalado, cada um nas
+## cinco vistas retas e numa foto de três quartos, em tools/capturas/pecas/ (a folha: tools/folha_pecas.py).
+func _pecas() -> void:
+	await _hora(12.0)
+	var pasta := ProjectSettings.globalize_path("res://tools/capturas/pecas")
+	DirAccess.make_dir_recursive_absolute(pasta)
+	var est := _estudio()
+	var sv: SubViewport = est[0]
+	var cv: Camera3D = est[1]
+	var an := so.corpo.andador
+	j.camera.yaw = an.global_rotation.y  # (a torre e as armas olham para a frente da sonda)
+	j.camera.pitch = 0.0
+	for m in ModoSonda.MELHORIAS:
+		var id := String(m["id"])
+		if not so.compradas.has(id):
+			so.compradas.append(id)
+			so._aplicar(id)
+	await _segundos(2.5)
+	var medidas := {}
+	medidas["torre"] = await _vistas_de([an.torre], an, cv, sv, pasta, "torre", sv)
+	await _tres_quartos([an.torre], an, cv, sv, pasta, "torre")
+	# o corpo: sem as patas (dos quadris para baixo) e sem a torre
+	an.torre.visible = false
+	for q in an.casco.get_children():
+		if String(q.name).begins_with("Quadril_"):
+			(q as Node3D).visible = false
+	await _segundos(0.3)
+	medidas["corpo"] = await _vistas_de([an], an, cv, sv, pasta, "corpo", sv)
+	await _tres_quartos([an], an, cv, sv, pasta, "corpo")
+	var arq := FileAccess.open(pasta.path_join("pecas.json"), FileAccess.WRITE)
+	arq.store_string(JSON.stringify(medidas, "  "))
+	arq.close()
+	print("SONDA PEÇAS OK %s" % medidas)
+	j.fechar(0)
+
+
+## Uma foto de três quartos de `raizes` (da frente, pela esquerda e de cima), com a perspectiva de uma lente longa e as
+## luzes do estúdio viradas com ela.
+func _tres_quartos(raizes: Array, base: Node3D, cv: Camera3D, sv: SubViewport, pasta: String, nome: String) -> void:
+	_isolar(raizes, sv)
+	var inv := base.global_transform.affine_inverse()
+	var caixa := AABB()
+	var primeira := true
+	for r in raizes:
+		for mi in _malhas(r):
+			var a: AABB = (inv * mi.global_transform) * mi.get_aabb()
+			caixa = a if primeira else caixa.merge(a)
+			primeira = false
+	var b := base.global_basis.orthonormalized()
+	var meio := base.global_transform * caixa.get_center()
+	var cp := Camera3D.new()
+	cp.cull_mask = CAMADA_VISTA
+	cp.fov = 26.0
+	cp.environment = cv.environment
+	sv.add_child(cp)
+	var raio := caixa.size.length() * 0.5
+	var d := (b * Vector3(-0.85, 0.6, -1.0)).normalized()
+	var dist := raio / sin(deg_to_rad(cp.fov * 0.5))
+	# a distância e o meio em que os cantos das malhas ocupam 88% do quadro, centrados (os da caixa toda sobram nos
+	# cantos vazios: a antena e o canhão só espetam no meio)
+	var cantos: Array[Vector3] = []
+	for r in raizes:
+		for mi in _malhas(r):
+			var ab := mi.get_aabb()
+			for e in 8:
+				cantos.append(mi.global_transform * ab.get_endpoint(e))
+	var dir := Basis.looking_at(-d, Vector3.UP)
+	var alvo := tan(deg_to_rad(cp.fov * 0.5)) * 0.88
+	for k in 6:
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for q in cantos:
+			var v := q - meio
+			var z := dist - v.dot(d)
+			var t := Vector2(v.dot(dir.x), v.dot(dir.y)) / z
+			lo = lo.min(t)
+			hi = hi.max(t)
+		var c := (lo + hi) * 0.5
+		meio += (dir.x * c.x + dir.y * c.y) * dist
+		dist *= maxf(hi.x - lo.x, hi.y - lo.y) * 0.5 / alvo
+	cp.near = 0.05
+	cp.far = dist + raio * 4.0
+	cp.global_transform = Transform3D(Basis.looking_at(-d, Vector3.UP), meio + d * dist)
+	cv.global_transform = cp.global_transform  # (as luzes vão presas na câmera reta)
+	cp.current = true
+	for i in 4:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var caminho := pasta.path_join("%s_tres_quartos.png" % nome)
+	sv.get_texture().get_image().save_png(caminho)
+	print("SONDA VISTAS: %s" % caminho)
+	cv.current = true
+	cp.queue_free()
 
 
 ## As cinco vistas de `raizes` no quadro de `base` (a frente é o -Z dele), todas na mesma escala. Devolve as medidas
