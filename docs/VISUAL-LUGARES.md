@@ -3,7 +3,7 @@
 A quarta peça da fase visual (`docs/PLANO-SONDA.md` §6). Ela segue o caminho de sempre:
 
 1. o briefing (este documento);
-2. a folha 2D com três caminhos;
+2. a folha 2D com três caminhos (§7);
 3. a escolha dele;
 4. os ajustes na folha até ele aprovar;
 5. o 3D no jogo.
@@ -184,3 +184,56 @@ O drone não circula o marco inteiro: circula o ponto de leitura no pé dele, do
 
 **Uma pergunta para a escolha:** a sonda antiga liga com a ideia em aberto da §24 (a sétima sonda, as seis
 anteriores caídas). Em qualquer caminho, ela pode virar o fio da história do planeta.
+
+## 7. A folha 2D dos três caminhos
+
+A folha é `tools/rascunhos_lugares.py` → `tools/capturas/lugares/folha_lugares.png`, uma folha só com os três
+caminhos. Também sai uma folha por caminho (`folha_lugares_a.png`, `_b`, `_c`), mais fácil de ler no celular. Ela usa
+o motor das folhas da sonda (`proposta_sonda.py`) e as peças de `rascunhos_base.py`, com a sonda RECON-02 do jogo em
+cada desenho para a escala.
+
+**Cada caminho tem:**
+
+- um lugar em destaque:
+  - o estudo de três quartos: o drone na volta dele, os dois leques do escâner riscando as linhas, a sonda de guarda;
+  - a planta, com a volta do drone em ciano, a borda da área tracejada e uma régua de 10 m;
+  - de noite, chegando de longe;
+  - antes do estudo (com o farol azul de hoje) e depois;
+- os seis tipos de três quartos, embaixo.
+
+**A. Os seis, crescidos.** O destaque é o cristal.
+
+- **Como mostra:** o veio racha o chão em diagonal por uns 40 m, com lajes levantadas e pontas menores pelo caminho,
+  e a área ganha a poeira lilás.
+- **No estudo:** a rachadura acende em ciano do núcleo para fora e fica acesa.
+- **Os outros cinco:**
+  - **a sonda antiga:** o sulco da queda com as bermas, os pedaços e o paraquedas murcho nas pedras; lida, a antena
+    volta a transmitir;
+  - **a ossada:** o crânio e o peito no núcleo, e a coluna que some no chão sobre a mancha escura; lida, as vértebras
+    acendem;
+  - **o ninho:** montes menores, bocas de túnel e cascas; de noite, as bocas brilham;
+  - **a pedra marcada:** o monólito no meio de um círculo de pedras, três tombadas; lidos, os sinais acendem;
+  - **a resina:** a árvore seca que sangra resina em poças, com insetos presos.
+
+**B. As perguntas da colônia.** O destaque é a água.
+
+- **Como mostra:** a fonte quente em terraços, o gêiser com o vapor, os regos e as poças. De noite, a água brilha.
+- **No estudo:** depois de lida, a baliza com a bandeira da cor da pergunta. A ficha da colônia está no texto: seis
+  perguntas, umas lidas e outras faltando.
+- **Os outros cinco:**
+  - **ar:** a chaminé que sopra gás, com o chão de enxofre;
+  - **solo:** o campo de fungos num tapete vivo;
+  - **energia:** a fissura quente com as lajes levantadas;
+  - **abrigo:** o arco de rocha e a caverna;
+  - **perigo:** o ninho ativo, com ovos acesos e insetos saindo.
+
+**C. Os marcos.** O destaque é a nave da sexta sonda.
+
+- **Como mostra:** o casco de oito lados da nave, caído e meio enterrado, com a antena tombada e as pétalas
+  arrancadas. A sonda dela, morta no pé, é o ponto de leitura.
+- **De noite:** a luz de emergência e as janelas acesas.
+- **No estudo:** depois de lida, a faixa da mente acende e a baliza fica no ponto.
+- **Os outros cinco:** a ossada colossal, a floresta de cristais, a colmeia em torre, o círculo de monólitos e o
+  lago de âmbar. Os marcos vão de 12 a 26 m. Nos seis, um anel ciano no chão marca o ponto de leitura.
+
+Falta a escolha dele.

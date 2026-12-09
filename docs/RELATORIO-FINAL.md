@@ -11031,3 +11031,25 @@ a cruz das linhas aparece no ninho e nos ossos. Falta ele jogar.
 
 Falta a folha 2D, depois da leitura dele.
 
+
+## 187. Os lugares de estudo: a folha 2D dos três caminhos
+
+2026-12-09. Ele leu o briefing (§186) e pediu a folha com os três caminhos como estavam ("Sim, os três").
+
+- **A folha:** `tools/rascunhos_lugares.py` → `tools/capturas/lugares/folha_lugares.png`, mais uma folha por
+  caminho, mais fácil de ler no celular.
+  - É o mesmo motor das folhas da sonda e da base, com a sonda RECON-02 em cada desenho para a escala.
+  - Cada caminho tem um lugar em destaque: o estudo de três quartos (o drone, os leques do escâner e a sonda de
+    guarda), a planta com a volta do drone e a área, a noite de longe, e o antes e o depois.
+  - Embaixo de cada caminho, os seis tipos.
+- **Os três caminhos:**
+  - **A, os seis crescidos:** em destaque, o cristal, com o veio que acende do meio para fora. As partes lidas
+    ficam acesas em ciano.
+  - **B, as perguntas da colônia:** em destaque, a água (a fonte em terraços com o gêiser). A baliza fica com a cor
+    da pergunta, e a ficha da colônia vem no texto.
+  - **C, os marcos:** em destaque, a nave da sexta sonda, caída, com a sonda dela no pé como ponto de leitura. Os
+    marcos vão de 12 a 26 m, com o anel do ponto de leitura no chão.
+- **Novidades do motor desta folha:** vapor, gás e fumaça transparentes, e um mapa de cores da noite para o que
+  acende (o cristal, a resina, a água, os fungos, as bocas, as janelas).
+
+Falta a escolha dele.
