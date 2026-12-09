@@ -309,8 +309,15 @@ func _conserto() -> void:
 ## As peças pedidas chegando (relatório §151): os drones vêm, instalam uma a uma com a sonda parada; uma luta no
 ## meio os manda de volta, e a base os manda de novo na calma.
 func _entrega() -> void:
-	print("SONDA FOTO: entrega: %d peças pedidas, drones %d, estado %d, a %d m" % [so.pendentes.size(), so._manut.size(), so.manut, roundi(so._falta_manut())])
+	print("SONDA FOTO: entrega: %d peças pedidas, drones %d (de carga com as peças: %d), estado %d, a %d m" % [so.pendentes.size(), so._manut.size(),
+		so._entregas.size(), so.manut, roundi(so._falta_manut())])
 	var t0 := Time.get_ticks_msec()
+	Engine.time_scale = 3.0
+	# a caixa da primeira peça desceu na traseira, as outras esperam em volta, os drones soldam pela sonda
+	while so.instaladas < 1 and so._instala_t < 2.0 and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	await _tela("peca_chegou")
 	Engine.time_scale = 3.0
 	while so.instaladas < 1 and Time.get_ticks_msec() - t0 < 30000:
 		await get_tree().process_frame

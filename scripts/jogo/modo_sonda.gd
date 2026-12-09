@@ -193,6 +193,22 @@ var _manut: Array[DroneManutencao] = []
 ## O drone de carga (relatório §159): vem com a caixa quando há o que repor, desce na traseira, entrega e volta.
 var _carga: DroneCarga
 var _carga_volta := false  # entregou: volta sozinho à base
+## As peças compradas vêm como a munição (pedido dele, PLANO-SONDA §7): uma por drone de carga, que espera em volta
+## da sonda e desce na traseira na vez da peça dele. {id, drone, volta}
+var _entregas: Array[Dictionary] = []
+## O conserto anda pela sonda (pedido dele, PLANO-SONDA §7): cada drone de manutenção solda um ponto do lado dele (o
+## lado do casco, o teto, as costas ou a frente, um joelho) por uns segundos e passa a outro.
+var _manut_ponto: Array = []  # por drone: [o nó, o ponto no nó, para fora (no casco)]
+var _manut_t: Array[float] = []
+var _casco_caixa := AABB(Vector3(-0.7, -0.4, -1.4), Vector3(1.4, 1.0, 2.8))  # o casco sem patas nem torre (no casco)
+## O escaneamento mexe (pedido dele, PLANO-SONDA §7): a órbita muda de raio, de altura e de passo ao acaso, e o raio
+## do escâner corre por pontos do lugar.
+var _scan := Vector3(0.0, ORBITA_ALTO, 1.0)  # (raio a mais, altura, giro relativo)
+var _scan_quer := Vector3(0.0, ORBITA_ALTO, 1.0)
+var _scan_t := 0.0
+var _mira := Vector3.ZERO  # o ponto do lugar que o escâner olha (do meio do lugar)
+var _mira_quer := Vector3.ZERO
+var _mira_t := 0.0
 var cargas := 0  # quantas caixas foram entregues (as contas do bot)
 var _pos_antes := Vector3.INF
 var armas: SondaArmas  # as armas novas (relatório §155)
@@ -800,13 +816,20 @@ func _sobre_a_vaga() -> Vector3:
 
 ## O ponto da órbita agora (gira com o tempo): fora do modelo, um pouco acima do meio dele.
 func _na_orbita(delta: float) -> Vector3:
-	_ang += ORBITA_GIRO * delta
+	# de tempos em tempos, outro raio, outra altura (até 3,2 m: ainda ao alcance dos insetos do chão) e outro passo
+	# (às vezes para, às vezes volta um pouco)
+	_scan_t -= delta
+	if _scan_t <= 0.0:
+		_scan_t = randf_range(2.0, 4.5)
+		_scan_quer = Vector3(randf_range(-1.0, 2.5), randf_range(1.2, 3.2), [1.0, 1.0, 1.6, 0.3, -0.6].pick_random())
+	_scan = _scan.lerp(_scan_quer, 1.0 - exp(-1.2 * delta))
+	_ang += ORBITA_GIRO * _scan.z * delta
 	var id := int(lugar["id"])
-	var r := float(_raio_de.get(id, 2.0)) + 2.5
+	var r := float(_raio_de.get(id, 2.0)) + 2.5 + _scan.x
 	var c: Vector3 = lugar["pos"]
 	var x := c.x + cos(_ang) * r
 	var z := c.z + sin(_ang) * r
-	var y := TerrenoTeste.altura(x, z) + ORBITA_ALTO + sin(_t * 1.3) * 0.2
+	var y := TerrenoTeste.altura(x, z) + _scan.y + sin(_t * 1.3) * 0.2
 	return Vector3(x, y, z)
 
 
@@ -825,6 +848,12 @@ func _comecar_estudo(l: Dictionary) -> void:
 	drone.presa_ativa = true
 	var c: Vector3 = l["pos"]
 	_ang = atan2(drone.global_position.z - c.z, drone.global_position.x - c.x)
+	_scan = Vector3(0.0, ORBITA_ALTO, 1.0)
+	_scan_quer = _scan
+	_scan_t = 1.5
+	_mira = Vector3(0, float(_alto_de.get(int(l["id"]), 1.5)) * 0.4, 0)
+	_mira_quer = _mira
+	_mira_t = 1.0
 	_ondas_t = ONDA_PRIMEIRA
 	_escolher_lados(c)
 	if _sim:
@@ -846,7 +875,16 @@ func tempo_estudo(n: int) -> float:
 
 func _estudar(delta: float) -> void:
 	drone.global_position = drone.global_position.lerp(_na_orbita(delta), 1.0 - exp(-5.0 * delta))
-	drone.alvo = (lugar["pos"] as Vector3) + Vector3(0, float(_alto_de.get(int(lugar["id"]), 1.5)) * 0.4, 0)
+	# o escâner corre por pontos do lugar: perto do chão, no alto, num lado, no outro
+	var alto := float(_alto_de.get(int(lugar["id"]), 1.5))
+	_mira_t -= delta
+	if _mira_t <= 0.0:
+		_mira_t = randf_range(1.2, 2.6)
+		var a := randf() * TAU
+		var rr := float(_raio_de.get(int(lugar["id"]), 2.0)) * randf_range(0.0, 0.75)
+		_mira_quer = Vector3(cos(a) * rr, alto * randf_range(0.1, 0.9), sin(a) * rr)
+	_mira = _mira.lerp(_mira_quer, 1.0 - exp(-2.5 * delta))
+	drone.alvo = (lugar["pos"] as Vector3) + _mira
 	var d := Vector2(drone.alvo.x - drone.global_position.x, drone.alvo.z - drone.global_position.z)
 	drone.rotation.y = atan2(-d.x, -d.y)
 	longe = _dist(lugar["pos"]) > SEGURAR
@@ -1368,6 +1406,7 @@ func pedir_conserto() -> String:
 ## Manda os drones de manutenção à sonda (se já não vêm), com o que estiver pedido: as peças e o conserto.
 func _chamar_manut() -> void:
 	_retomar_t = -1.0
+	_chamar_entregas()
 	if manut == Manut.INDO or manut == Manut.CONSERTANDO:
 		return
 	if _manut.is_empty():
@@ -1378,12 +1417,78 @@ func _chamar_manut() -> void:
 			add_child(d)
 			d.global_position = b + Vector3((k - 0.5) * 1.8, 0.0, 0.0)
 			_manut.append(d)
+		_manut_ponto.resize(MANUT_N)
+		_manut_ponto.fill([])
+		_manut_t.resize(MANUT_N)
+		_manut_t.fill(0.0)
 	manut = Manut.INDO  # (os que voltavam dão meia-volta)
 	manut_longe = maxf(1.0, _falta_manut())
 	_instala_t = 0.0
 	if quer_conserto and armas.falta_repor():
 		_chamar_carga()
 	Som.ui("ui_clique")
+
+
+## Um drone de carga para cada peça pedida que ainda não tem o seu (os que voltavam cheios dão meia-volta).
+func _chamar_entregas() -> void:
+	for id in pendentes:
+		var tem := false
+		for e: Dictionary in _entregas:
+			if e["id"] == id and (e["drone"] as DroneCarga).cheia:
+				e["volta"] = false
+				tem = true
+		if tem:
+			continue
+		var d := DroneCarga.new()
+		d.name = "DroneEntrega_%s" % id
+		add_child(d)
+		d.global_position = _sobre_a_base() + Vector3(randf_range(-2.0, 2.0), 0.8 + 1.3 * _entregas.size(), randf_range(-2.0, 2.0))
+		_entregas.append({"id": id, "drone": d, "volta": false})
+
+
+## A entrega da peça `id` ({} sem nenhuma a caminho).
+func _entrega_de(id: String) -> Dictionary:
+	for e: Dictionary in _entregas:
+		if e["id"] == id and not bool(e["volta"]):
+			return e
+	return {}
+
+
+## A caixa da peça já desceu na traseira: a instalação pode começar.
+func _entrega_pronta(e: Dictionary) -> bool:
+	var d: DroneCarga = e["drone"]
+	return d.cheia and d.global_position.distance_to(_vaga_carga(true)) < 0.35
+
+
+## Onde espera, em volta e acima da sonda, a `i`-ésima entrega que não está na vez.
+func _vaga_espera(i: int) -> Vector3:
+	# cinco por roda, de lado e na frente (a traseira é da vez); as rodas de cima mais largas
+	var roda := i / 5
+	var ang := PI * 0.5 + (i % 5 + 0.5) * TAU / 5.0 + roda * 0.6
+	var r := 3.0 + roda * 0.9
+	return corpo.andador.casco.to_global(Vector3(cos(ang) * r, 4.0 + roda * 1.2, sin(ang) * r))
+
+
+## As entregas seguem os drones de manutenção: vão com eles, esperam em volta da sonda, a da vez desce na traseira
+## (a vaga da caixa de munição, livre: a reposição só vem depois das peças); entregue, ou com o pedido parado, voltam.
+func _mover_entregas(delta: float) -> void:
+	var vai := (manut == Manut.INDO or manut == Manut.CONSERTANDO) and corpo != null and not corpo.destruido
+	var i := 0
+	for e: Dictionary in _entregas.duplicate():
+		var d: DroneCarga = e["drone"]
+		if bool(e["volta"]) or not vai:
+			if d.voar(_sobre_a_base(), MANUT_VEL, delta, true, 1.5):
+				d.queue_free()
+				_entregas.erase(e)
+			continue
+		var vez: bool = manut == Manut.CONSERTANDO and parada and not pendentes.is_empty() and pendentes[0] == e["id"]
+		var alvo := _vaga_carga(true) if vez else _vaga_espera(i)
+		if not vez:
+			i += 1
+		var perto := d.global_position.distance_to(alvo) < 4.0
+		d.voar(alvo, 2.5 if vez and perto else MANUT_VEL, delta, not perto, 0.3)
+		if perto:
+			d.rotation.y = lerp_angle(d.rotation.y, corpo.andador.global_rotation.y, minf(1.0, 4.0 * delta))
 
 
 ## O drone de carga sai da base com a caixa (ou dá meia-volta, se voltava cheio).
@@ -1477,24 +1582,40 @@ func _manutencao(delta: float) -> void:
 			if todos:
 				manut = Manut.CONSERTANDO
 				_instala_t = 0.0
+				_casco_caixa = _caixa_do_casco()
+				_manut_ponto.fill([])
 				jogo.hud_jogo.noticia("os drones de manutenção chegaram", "com a sonda parada, eles trabalham", "conserto", HudJogo.CIANO)
 		Manut.CONSERTANDO:
-			var c := corpo.andador.casco.global_position
 			for k in _manut.size():
 				var d := _manut[k]
-				d.voar(_vaga_manut(k), MANUT_VEL, delta, false, 0.6)
-				d.rotation.y = lerp_angle(d.rotation.y, atan2(-(c.x - d.global_position.x), -(c.z - d.global_position.z)), minf(1.0, 5.0 * delta))
-				d.soldando = parada
-				d.ponto_solda = _solda_manut(k)
+				if (_manut_ponto[k] as Array).is_empty() or not is_instance_valid(_manut_ponto[k][0]) or _manut_t[k] <= 0.0:
+					_novo_ponto_manut(k)
+				var q := _ponto_manut(k)
+				var ponto: Vector3 = q[0]
+				var vaga: Vector3 = q[1]
+				d.voar(vaga, MANUT_VEL if d.global_position.distance_to(vaga) > 4.0 else 4.0, delta, false, 0.4)
+				d.rotation.y = lerp_angle(d.rotation.y, atan2(-(ponto.x - d.global_position.x), -(ponto.z - d.global_position.z)), minf(1.0, 6.0 * delta))
+				d.soldando = parada and d.global_position.distance_to(vaga) < 0.7
+				d.ponto_solda = ponto
+				if d.soldando:
+					_manut_t[k] -= delta
 			if parada:
 				if not pendentes.is_empty():
-					_instala_t += delta
-					if _instala_t >= INSTALA:
+					# a peça vem na caixa do drone de carga dela: a instalação só anda com ela embaixo
+					var ent := _entrega_de(pendentes[0])
+					if ent.is_empty():
+						_chamar_entregas()
+					elif _entrega_pronta(ent):
+						_instala_t += delta
+					if _instala_t >= INSTALA and not ent.is_empty():
 						_instala_t = 0.0
 						var id: String = pendentes.pop_front()
 						compradas.append(id)
 						_aplicar(id)
 						instaladas += 1
+						(ent["drone"] as DroneCarga).entregar()
+						ent["volta"] = true
+						_casco_caixa = _caixa_do_casco()  # (a peça nova pode ter mudado o corpo)
 						var m := melhoria(id)
 						Som.toque3d(corpo.andador, "obra_pronta", corpo.andador.global_position, -6.0, 10.0, 80.0)
 						jogo.hud_jogo.noticia("instalado: %s" % String(m["nome"]).to_lower(), String(m["texto"]), id if Icones.D.has(id) else "check", HudJogo.VERDE)
@@ -1540,6 +1661,7 @@ func _manutencao(delta: float) -> void:
 				_manut.clear()
 				manut = Manut.NADA
 	_mover_carga(delta)
+	_mover_entregas(delta)
 
 
 ## O conserto e a reposição andam `SOLDA` vezes mais rápido com a solda de resina (P4).
@@ -1576,11 +1698,71 @@ func _vaga_manut(k: int) -> Vector3:
 	return a.casco.global_position + a.global_basis.x * lado * 1.9 + Vector3(0, 1.5, 0)
 
 
-## Onde o feixe da solda do drone `k` encosta: no lado do casco que ele cuida.
-func _solda_manut(k: int) -> Vector3:
+## O casco sem as patas e sem a torre, no referencial dele: onde ficam os pontos do conserto.
+func _caixa_do_casco() -> AABB:
 	var a := corpo.andador
-	var lado := -1.0 if k % 2 == 0 else 1.0
-	return a.casco.global_position + a.global_basis.x * lado * 0.65 + Vector3(0, 0.25, 0)
+	var inv := a.casco.global_transform.affine_inverse()
+	var caixa := AABB()
+	var primeiro := true
+	for mi: MeshInstance3D in a.casco.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree() or (a.torre and a.torre.is_ancestor_of(mi)):
+			continue
+		var da_pata := false
+		for q: Node in a.quadris.values():
+			if q and q.is_ancestor_of(mi):
+				da_pata = true
+				break
+		if da_pata:
+			continue
+		var b: AABB = (inv * mi.global_transform) * mi.get_aabb()
+		caixa = b if primeiro else caixa.merge(b)
+		primeiro = false
+	return _casco_caixa if primeiro else caixa
+
+
+## O próximo ponto do conserto do drone `k` (os pares cuidam do lado esquerdo e das costas; os ímpares, do direito e
+## da frente), sorteado: o lado do casco (mais vezes), o teto, as costas ou a frente, ou o joelho de uma pata.
+func _novo_ponto_manut(k: int) -> void:
+	var a := corpo.andador
+	var s := -1.0 if k % 2 == 0 else 1.0
+	var c := _casco_caixa
+	var no: Node3D = a.casco
+	var p: Vector3
+	var fora: Vector3
+	match randi() % 6:
+		0, 1:
+			p = Vector3(c.position.x if s < 0.0 else c.end.x, lerpf(c.position.y, c.end.y, randf_range(0.35, 0.8)),
+					lerpf(c.position.z, c.end.z, randf_range(0.15, 0.85)))
+			fora = Vector3(s, 0.6, 0)
+		2:
+			p = Vector3(c.get_center().x + s * c.size.x * randf_range(0.15, 0.4), c.end.y,
+					lerpf(c.position.z, c.end.z, randf_range(0.2, 0.8)))
+			fora = Vector3(s * 0.5, 1.0, 0)
+		3:
+			var atras := k % 2 == 0
+			p = Vector3(c.get_center().x + s * c.size.x * randf_range(0.05, 0.3), lerpf(c.position.y, c.end.y, randf_range(0.35, 0.75)),
+					c.end.z if atras else c.position.z)
+			fora = Vector3(s * 0.3, 0.6, 1.0 if atras else -1.0)
+		_:
+			var nomes: Array = ["FE", "ME", "TE"] if s < 0.0 else ["FD", "MD", "TD"]
+			var j: Node3D = a.canelas.get(nomes.pick_random())
+			if j:
+				no = j
+				p = Vector3.ZERO
+				fora = Vector3(s, 0.7, 0)
+			else:
+				p = Vector3(c.position.x if s < 0.0 else c.end.x, c.get_center().y, c.get_center().z)
+				fora = Vector3(s, 0.6, 0)
+	_manut_ponto[k] = [no, p, fora.normalized()]
+	_manut_t[k] = randf_range(2.5, 4.5)
+
+
+## O ponto do conserto do drone `k` agora: [onde o feixe encosta, onde o drone fica].
+func _ponto_manut(k: int) -> Array:
+	var m: Array = _manut_ponto[k]
+	var ponto := (m[0] as Node3D).to_global(m[1])
+	var fora := (corpo.andador.casco.global_basis * (m[2] as Vector3)).normalized()
+	return [ponto, ponto + fora * 1.35 + Vector3(0, 0.35, 0)]
 
 
 ## Quanto falta para os drones de manutenção chegarem (m).

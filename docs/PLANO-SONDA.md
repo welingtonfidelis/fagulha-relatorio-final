@@ -424,12 +424,12 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
 - **A fábrica é a casa da sonda** (ele, 2026-12-08). A sonda sempre aparece no berço da mesma fábrica da base, no
   jogo novo e em cada corpo novo; é lá que vão ficar as trocas de corpo e as mudanças visuais (a oficina de cima).
   Feito desde a §183: `BaseNave.vaga()` é o berço da fábrica, que já está de pé quando o jogo começa.
-- **As melhorias chegam pelos drones** (ele, 2026-12-08). Quando o jogador pede a melhoria de um equipamento, os
+- **As melhorias chegam pelos drones** (ele, 2026-12-08; feito, relatório §184). Quando o jogador pede a melhoria de um equipamento, os
   drones da base a trazem como trazem a munição (o drone de carga): um item por drone.
-- **O conserto anda pela sonda** (ele, 2026-12-08). Os drones de manutenção, consertando, passam por pontos
+- **O conserto anda pela sonda** (ele, 2026-12-08; feito, relatório §184). Os drones de manutenção, consertando, passam por pontos
   diferentes da sonda (as patas, a torre, o corpo, as costas), soldando um pouco em cada um, em vez de ficar num
   ponto só.
-- **O escaneamento mexe** (ele, 2026-12-08). Escaneando um lugar, o drone sobe, desce, se aproxima de uns pontos e
+- **O escaneamento mexe** (ele, 2026-12-08; feito, relatório §184). Escaneando um lugar, o drone sobe, desce, se aproxima de uns pontos e
   se afasta de outros ao acaso, para parecer um escaneamento de verdade.
 
 ## 8. Os defeitos anotados (para quando houver espaço)

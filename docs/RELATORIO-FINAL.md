@@ -10960,3 +10960,28 @@ O que mudou:
 
 A referência é `docs/VISUAL-BASE.md` §10. Falta ele jogar.
 
+## 184. As peças pelos drones de carga, o conserto que anda, o escaneamento que mexe
+
+2026-12-08. Os três pedidos dele anotados na §183 (PLANO-SONDA §7), todos em `scripts/jogo/modo_sonda.gd`.
+
+- **As melhorias chegam como a munição: uma peça por drone de carga** (`_entregas`).
+  - Cada peça comprada sai da base num drone de carga com a caixa, junto com os drones de manutenção.
+  - Os que não estão na vez esperam em volta e acima da sonda, cinco por roda.
+  - A peça da vez desce na traseira (a vaga da caixa de munição, livre porque a reposição só vem depois das peças).
+    A instalação só anda com a caixa embaixo. Instalada, a caixa entra na sonda e o drone volta vazio.
+  - Com a luta, a sonda andando ou o corpo caído, os drones voltam cheios e a base manda de novo na calma.
+- **O conserto anda pela sonda** (`_novo_ponto_manut`).
+  - Cada drone de manutenção cuida de um lado: os pares, do esquerdo e das costas; os ímpares, do direito e da
+    frente.
+  - O ponto é sorteado: o lado do casco (mais vezes), o teto, as costas ou a frente, ou o joelho de uma pata. O casco
+    é medido sem as patas e sem a torre (`_caixa_do_casco`) e medido de novo a cada peça instalada.
+  - O drone voa até o ponto, de frente para ele, solda de 2,5 a 4,5 s e passa a outro.
+- **O escaneamento mexe** (`_na_orbita`, `_estudar`).
+  - A cada 2 a 4,5 s a órbita do drone em volta do lugar muda: o raio vai de 1 m mais perto a 2,5 m mais longe, a
+    altura de 1,2 a 3,2 m (ainda ao alcance dos insetos do chão), e o passo às vezes acelera, para ou volta um pouco.
+  - O raio do escâner corre por pontos do lugar, perto do chão e no alto, de um lado e do outro.
+
+O bot `--foto-sonda` ganhou a foto `peca_chegou`: a caixa da primeira peça na traseira e as outras esperando em
+volta. Na foto, as 14 peças pedidas de uma vez chegaram e foram instaladas, cada uma no seu drone; o conserto e o
+estudo passaram. Falta ele jogar.
+
