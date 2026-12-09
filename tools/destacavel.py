@@ -465,11 +465,57 @@ def torreta(P, F, y, z=0.0, larg=0.22, alto=0.12, comp=0.28, nos=False, pai=None
         ps.volta(ant)
 
 
-def aranha_a(P, F, pose="anda", nos=False):
+def cacamba(P, F, y, z=0.0, nos=False, pai=None, cristal="#7fd3ea"):
+    """A caçamba da aranha de obra (no lugar da torre; a base A3, VISUAL-BASE §10): a base grafite, as paredes brancas
+    com a borda laranja, a frente mais baixa (por onde despeja) e a carga de cristais à parte (`Carga`, que o jogo
+    mostra cheia)."""
+    P.append(bx(F, (0, y + 0.01, z), 0.40, 0.02, 0.48, ch=0.006, cor=COR["grafite"]))
+    h, y0 = 0.12, y + 0.02
+    for s in (-1, 1):
+        lado = bx(F, (s * 0.19, y0 + h / 2, z), 0.02, h, 0.48, ch=0.004, cor=COR["casco"])
+        P.append(lado)
+        P.append(bx(F, (s * 0.19, y0 + h + 0.006, z), 0.03, 0.012, 0.49, cor=COR["laranja"]))
+        fe(P, F, lado, (s * 0.201, y0 + h * 0.45, z - 0.08), (s, 0, 0), (0, 0, 1), k=3, comp=0.16, passo=0.022)
+        pf(P, F, lado, (s * 0.201, y0 + h * 0.7, z + 0.17), (s, 0, 0))
+    P.append(bx(F, (0, y0 + h / 2, z - 0.23), 0.40, h, 0.02, ch=0.004, cor=COR["casco"]))
+    P.append(bx(F, (0, y0 + h + 0.006, z - 0.23), 0.41, 0.012, 0.03, cor=COR["laranja"]))
+    hf = h * 0.55
+    P.append(bx(F, (0, y0 + hf / 2, z + 0.23), 0.40, hf, 0.02, ch=0.004, cor=COR["casco"]))
+    P.append(bx(F, (0, y0 + hf + 0.006, z + 0.23), 0.41, 0.012, 0.03, cor=COR["laranja"]))
+    ant = junta(nos, "Carga", pai, F, (0, y0, z))
+    for (cx, cz, alto, inc, r0) in ((-0.08, -0.08, 0.13, (-0.4, 0.2), 0.045), (0.06, -0.1, 0.16, (0.3, -0.1), 0.05),
+                                     (0.0, 0.05, 0.12, (0.1, 0.4), 0.04), (-0.1, 0.1, 0.09, (-0.3, 0.3), 0.035),
+                                     (0.11, 0.09, 0.1, (0.4, 0.2), 0.035), (0.0, -0.17, 0.08, (0.0, -0.3), 0.03)):
+        a = (cx, y0, cz)
+        b = (cx + inc[0] * alto * 0.4, y0 + alto, cz + inc[1] * alto * 0.4)
+        P.append(cl(F, a, b, r0, 0.006, n=6, cor=cristal, emite=True))
+    if nos:
+        ps.volta(ant)
+
+
+def broca(P, F, y, z, nos=False, pai=None):
+    """A broca da aranha de obra, embaixo dos faróis: o suporte grafite, o anel laranja e a ponta prata em espiral
+    (`Broca`, que o jogo gira minerando)."""
+    P.append(bx(F, (0, y + 0.01, z - 0.02), 0.12, 0.05, 0.06, ch=0.01, cor=COR["grafite"]))
+    ant = junta(nos, "Broca", pai, F, (0, y, z))
+    P.append(cl(F, (0, y, z), (0, y, z + 0.03), 0.045, n=14, cor=COR["grafite"]))
+    P.append(cl(F, (0, y, z + 0.03), (0, y, z + 0.045), 0.048, n=14, cor=COR["laranja"]))
+    P.append(cl(F, (0, y, z + 0.045), (0, y, z + 0.17), 0.038, 0.004, n=8, cor=COR["prata"]))
+    for k in range(3):
+        a = k * 2.0944
+        q0 = (math.cos(a) * 0.03, y + math.sin(a) * 0.03, z + 0.05)
+        q1 = (math.cos(a + 1.2) * 0.012, y + math.sin(a + 1.2) * 0.012, z + 0.14)
+        P.append(cl(F, q0, q1, 0.008, 0.003, n=6, cor=COR["escuro"]))
+    if nos:
+        ps.volta(ant)
+
+
+def aranha_a(P, F, pose="anda", nos=False, obra=False):
     """A RECON-02 pequena: o corpo chanfrado branco com a barriga grafite e a cinta laranja, os tamborzinhos dos
     quadris, as coxas brancas em armadura, os joelhos com o disco laranja, as canelas grafite com a luva branca e os
     pés de ponta prata (para cravar). A torre com a metralhadora em cima. `nos`: as juntas do jogo (o corpo, a torre,
-    a coxa e a canela de cada pata, que olham para o joelho e para o pé, e a marca do pé)."""
+    a coxa e a canela de cada pata, que olham para o joelho e para o pé, e a marca do pé). `obra`: a aranha de obra da
+    base (VISUAL-BASE §10), com a caçamba no lugar da torre e a broca na frente."""
     alt = ALTO.get(pose, 0.55)
     ant = junta(nos, "Aranha", None, F, (0, 0, 0))
     baixo = casco_loft(F, [(-0.09, 0.19, -0.25, 0.27, 0.05), (-0.03, 0.24, -0.30, 0.32, 0.06)], COR["grafite"])
@@ -485,7 +531,11 @@ def aranha_a(P, F, pose="anda", nos=False):
                     emite=True), cima, F.d(0, 0, 1), False)
         P.append(es(F, (s * 0.15, 0.0, -0.30), 0.013, n=8, m=4, cor=COR["laranja"], emite=True))
     pn(P, F, cima, COR["casco"], (0, 0.091, -0.15), (0, 1, 0), (0, 0, 1), 0.24, 0.10, nivel=1)
-    torreta(P, F, 0.09, z=0.04, nos=nos, pai="Aranha")
+    if obra:
+        cacamba(P, F, 0.09, z=-0.01, nos=nos, pai="Aranha")
+        broca(P, F, -0.035, 0.31, nos=nos, pai="Aranha")
+    else:
+        torreta(P, F, 0.09, z=0.04, nos=nos, pai="Aranha")
     for k, (sx, fila) in enumerate(PATAS):
         kj = indice_jogo(sx, fila)
         H = (sx * 0.25, -0.03, fila * 0.21)

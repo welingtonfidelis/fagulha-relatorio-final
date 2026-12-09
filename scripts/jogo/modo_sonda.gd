@@ -319,6 +319,7 @@ func retrato() -> Dictionary:
 		"vida": corpo.vida, "drone": drone.vida, "municao": armas.retrato(),
 		"hora": dia_noite.hora, "noites": dia_noite.noites,
 		"ninhos": jogo.ninhos.retrato() if jogo.ninhos else [], "destrocos": destrocos.retrato(),
+		"base_obras": jogo.base.nave.retrato() if jogo.base.nave else {},
 	}
 
 
@@ -356,6 +357,8 @@ func _restaurar_partida(r: Dictionary) -> void:
 	corpos = int(r.get("corpos", 1))
 	corpos_perdidos = int(r.get("corpos_perdidos", 0))
 	_t = float(r.get("tempo", 0.0))
+	if jogo.base.nave:
+		jogo.base.nave.restaurar(r.get("base_obras", {}))
 	if _sim:
 		_mortos0 = int(_sim.mortos()) - int(r.get("mortos", 0))
 	especies_vistas.assign(r.get("especies_vistas", []))
@@ -719,6 +722,8 @@ func _physics_process(delta: float) -> void:
 				drone.presa_ativa = false
 				print("SONDA: corpo novo (%d)" % corpos)
 	drone.suave = estado != Drone.GUARDADO  # solto, desenhado entre os passos (PLANO-SONDA §8)
+	if jogo.base.nave:
+		jogo.base.nave.fazendo_corpo = estado == Drone.NA_BASE  # os drones da base soldam no berço
 	drone.voando = estado != Drone.GUARDADO
 	if estado != Drone.VOLTANDO:
 		_entrando = false

@@ -10937,3 +10937,26 @@ Espera a escolha dele.
 
 Falta ele jogar. Os tempos da obra ficam para ajustar com ele.
 
+## 183. A base chegou antes da sonda; as aranhas de obra
+
+2026-12-08. O retorno dele à §182:
+
+- o bico dos drones apontava para o lado oposto do feixe;
+- os robôs que andam podiam ser a nossa aranha de defesa voltada para a obra, maiores;
+- a base devia estar pronta quando o jogo começa, como quem chegou há tempo, juntou recursos e fez a primeira sonda,
+  e daí cresce com a experiência e o tempo.
+
+O que mudou:
+
+- **O começo:** a nave já pousada e aberta, a refinaria e a fábrica de pé, e a sonda sai do berço da fábrica.
+- **O crescimento:** um prédio por vez. O hangar vem com 100 de experiência e 1,5 min no planeta; a torre, com 600 e
+  7 min. O começo de cada obra vai no save, e há um aviso quando a obra começa e quando acaba.
+- **Os drones:**
+  - a solda fica de frente para o ponto, com o feixe saindo do bico;
+  - sem obra, fazem a manutenção dos prédios;
+  - com a sonda esperando o corpo novo, soldam no berço.
+- **As aranhas de obra:** a aranha de guarda 2,6 vezes maior, com a caçamba e a broca, andando pelos tripés dela.
+- **A chegada:** ficou para o vídeo do pouso.
+
+A referência é `docs/VISUAL-BASE.md` §10. Falta ele jogar.
+

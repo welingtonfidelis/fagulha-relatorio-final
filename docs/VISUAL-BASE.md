@@ -313,3 +313,50 @@ fábrica, o hangar, a refinaria, as costas, o extrator, a vista do jogo de dia e
 - os prédios de personalização na torre extra;
 - um som de obra para a solda dos drones.
 
+## 10. O retorno dele: a base chegou antes, as aranhas de obra
+
+2026-12-08. O retorno dele, jogando a §9:
+
+- O bico da solda dos drones apontava para o lado oposto do feixe.
+- Os robôs que andam podiam ser a aranha de defesa voltada para a obra, do tamanho dos extratores.
+- A base não devia pousar e começar do zero com o jogo já andando. Ela chegou há tempo: juntou recursos, construiu a
+  primeira sonda (nós) e agora faz a manutenção e cresce, pela experiência e pelo tempo do jogador.
+
+**O que mudou** (`scripts/jogo/base_nave.gd`):
+
+- **Quando o jogo começa:**
+  - a nave já está pousada e aberta;
+  - a refinaria e a fábrica já estão de pé, e a sonda sai do berço da fábrica;
+  - o chão já está batido e as trilhas abertas;
+  - as aranhas de obra já estão na lida, cada uma num ponto do caminho;
+  - as estacas acesas marcam o próximo prédio.
+- **A base cresce, um prédio por vez** (`EXPANSAO`):
+
+  | Prédio | Experiência ganha | Tempo no planeta | Impressão |
+  |---|---|---|---|
+  | hangar | 100 (o primeiro estudo) | 1,5 min | 2,5 min |
+  | torre | 600 | 7 min | 5 min |
+
+  Os drones imprimem como antes. O começo de cada obra vai no save (`base_obras`). Um aviso em cima à esquerda diz
+  quando a obra começa ("a base cresce") e quando o prédio fica pronto.
+- **Os drones:**
+  - O modelo não é mais virado: o bico da solda (`DronePadrao.ponta`) fica de frente para o ponto, e o feixe sai
+    dele, como nos drones de manutenção.
+  - Sem obra, fazem a manutenção: pousam (no hangar pronto, ou no alto da nave), voam a um ponto da parede de um
+    prédio de pé ou da nave, soldam de 4 a 7 s e voltam.
+  - Enquanto a sonda espera o corpo novo, soldam no berço da fábrica.
+- **As aranhas de obra** (`tools/base_glb.py` `extrator`, `tools/destacavel.py` `aranha_a(obra=True)`):
+  - São a aranha de guarda da sonda 2,6 vezes maior: o corpo a 1,4 m do chão e 2 m no topo.
+  - No lugar da torre levam a caçamba com a carga de cristais; na frente, a broca, que gira minerando.
+  - As patas andam pela mesma conta da `AranhaGuarda` (dois tripés).
+  - Param antes da boca da tremonha. As pegadas da trilha são as das seis patas.
+- **A chegada** (a nave descendo e abrindo) ficou só para o bot e para o vídeo do pouso (`chegada`).
+
+**Bot.** `--foto-sonda --base` fotografa:
+
+1. a chegada em 3 instantes;
+2. a base no começo, com o hangar em obra, com a torre em obra e crescida;
+3. um drone soldando na manutenção;
+4. os drones no berço;
+5. as vistas, a aranha de obra e a vista do jogo de dia e de noite.
+

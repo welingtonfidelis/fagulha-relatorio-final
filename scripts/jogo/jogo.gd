@@ -156,7 +156,13 @@ func _ready() -> void:
 	sonda_no.name = "ModoSonda"
 	add_child(sonda_no)
 	sonda_no.comecar(self, _salvo.get("retrato", {}))
-	base.nave.relogio = func() -> float: return sonda_no._t  # a obra da base no relógio do planeta (o save o guarda)
+	# a base cresce com o tempo no planeta e a experiência ganha (VISUAL-BASE §10), avisando em cima à esquerda
+	base.nave.relogio = func() -> float: return sonda_no._t
+	base.nave.experiencia = func() -> int: return sonda_no.xp_total
+	base.nave.obra_comecou.connect(func(nome: String) -> void:
+		hud_jogo.alerta("base", "a base cresce", "%s em obra" % BaseNave.NOMES[nome], HudJogo.CIANO))
+	base.nave.obra_pronta.connect(func(nome: String) -> void:
+		hud_jogo.alerta("base", "%s pronto" % BaseNave.NOMES[nome], "", HudJogo.CIANO))
 	_salvo = {}
 	if "--foto-sonda" in args:
 		var fso := FotoSonda.new()

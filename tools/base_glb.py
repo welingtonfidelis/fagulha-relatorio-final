@@ -251,29 +251,17 @@ def extra():
 # ---------------------------------------------------------------- o extrator
 
 
+ARANHA_K = 2.6  # a aranha de obra: a de guarda (tools/destacavel.py) 2,6 vezes maior, o tamanho do extrator antigo
+
+
 def extrator():
-    """O robô extrator (1,7 m): o corpo, o olho, o cesto; a carga à parte; as patas com o pivô no quadril."""
+    """O extrator (VISUAL-BASE §10, pedido dele): a aranha de guarda da sonda voltada para a obra, 2,6 vezes maior
+    (o corpo a 1,4 m do chão, 2 m no topo da caçamba), com a caçamba e a carga de cristais (`Carga`) no lugar da
+    torre e a broca (`Broca`) na frente; as juntas das patas são as da aranha (`Ar_Coxa_k`, `Ar_Canela_k`,
+    `Ar_Pe_k`), que o jogo põe nos pés."""
+    import destacavel as dv
     pecas = []
-    junta("Extrator")
-    pecas += [caixa((0, 1.0, 0), (0.95, 0.55, 1.5), cor=C["casco"]),
-              caixa((0, 0.68, 0), (0.75, 0.12, 1.3), cor=C["grafite"]),
-              caixa((0.49, 1.0, 0.1), (0.04, 0.16, 1.1), cor=C["laranja"]),
-              caixa((-0.49, 1.0, 0.1), (0.04, 0.16, 1.1), cor=C["laranja"]),
-              caixa((0, 1.18, 0.82), (0.55, 0.32, 0.26), cor=C["grafite"]),
-              caixa((0, 1.2, 0.96), (0.34, 0.08, 0.03), cor=C["mente"], emite=True),
-              caixa((0, 1.52, -0.25), (1.05, 0.5, 0.95), cor=C["escuro"]),
-              caixa((0, 1.29, -0.25), (1.12, 0.06, 1.02), cor=C["laranja"])]
-    ps.marca("Olho", "Extrator", (0.0, 1.2, 1.0))
-    junta("Carga", "Extrator", (0.0, 1.8, -0.25))
-    pecas.append(caixa((0, 1.82, -0.25), (0.85, 0.22, 0.75), cor=C["cristal"], emite=True))
-    for k, (z, s) in enumerate(((0.6, -1), (0.6, 1), (-0.6, -1), (-0.6, 1))):
-        quadril = (s * 0.42, 0.95, z)
-        junta("Pata_%d" % k, "Extrator", quadril)
-        joelho = (s * 0.85, 1.15, z * 1.15)
-        pecas += [cilindro(quadril, (quadril[0] + s * 0.02, quadril[1], quadril[2]), 0.12, n=8, cor=C["escuro"]),
-                  viga(quadril, joelho, 0.08, C["grafite"]),
-                  viga(joelho, (s * 0.95, 0.04, z * 1.3), 0.07, C["prata"]),
-                  cilindro((s * 0.95, 0.0, z * 1.3), (s * 0.95, 0.08, z * 1.3), 0.14, n=8, cor=C["escuro"])]
+    dv.aranha_a(pecas, dv.Ref(k=ARANHA_K), pose="parada", nos=True, obra=True)
     return pecas
 
 

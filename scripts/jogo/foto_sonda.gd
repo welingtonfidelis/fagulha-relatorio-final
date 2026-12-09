@@ -2488,26 +2488,54 @@ func _base() -> void:
 	# a sonda na frente, fora do caminho
 	_por_sonda(m + Vector3(-5, 0, 27), m)
 	var tres: Array = [m + Vector3(48, 32, 46), m + Vector3(0, 6, 0)]
-	# a obra, passo a passo (VISUAL-BASE §8): o relógio da nave parado em cada instante
-	for passo: Array in [["descendo", 5.0], ["pousando", 9.6], ["abrindo", 13.5], ["saindo", 23.5], ["estacas", 36.0],
-			["refinaria", 100.0], ["hangar", 262.0], ["fabrica", 470.0]]:
+	# a chegada (o vídeo do pouso, para depois): o relógio da chegada parado em cada instante
+	for passo: Array in [["chegada_descendo", 5.0], ["chegada_pousando", 9.6], ["chegada_abrindo", 13.5]]:
+		nv.chegada = float(passo[1])
+		await _segundos(0.6)
+		await _vista_base(String(passo[0]), tres[0], tres[1])
+	nv.chegada = -1.0
+	# o começo do jogo: a base de pé (a refinaria e a fábrica), as estacas do hangar; depois a base crescendo
+	for passo: Array in [["comeco", 30.0, {}], ["hangar_em_obra", 200.0, {"hangar": 125.0}],
+			["torre_em_obra", 900.0, {"hangar": 100.0, "extra": 750.0}], ["crescida", 2000.0, {"hangar": 100.0, "extra": 750.0}]]:
 		nv.forcado = float(passo[1])
+		nv.restaurar(passo[2])
 		Engine.time_scale = 4.0
-		await _segundos(1.2)
+		await _segundos(1.5)
 		Engine.time_scale = 1.0
-		await _vista_base("obra_" + String(passo[0]), tres[0], tres[1])
-		print("SONDA BASE: obra %s (%.0f s): %s" % [passo[0], passo[1], ", ".join(nv.ORDEM.map(func(n: String) -> String:
+		await _vista_base("base_" + String(passo[0]), tres[0], tres[1])
+		print("SONDA BASE: %s (%.0f s): %s" % [passo[0], passo[1], ", ".join(nv.ORDEM.map(func(n: String) -> String:
 			return "%s %d%%" % [n, roundi(nv.fracao(n) * 100.0)]))])
-	nv.forcado = 600.0  # a fábrica pronta, a torre extra começando
+	# a manutenção: espera um drone soldar
 	Engine.time_scale = 4.0
-	await _segundos(2.0)
+	var espera := 0.0
+	var soldando: Dictionary = {}
+	while espera < 30.0 and soldando.is_empty():
+		await _segundos(0.5)
+		espera += 0.5
+		for d: Dictionary in nv.drones:
+			if String(d["m"]) == "soldando":
+				soldando = d
 	Engine.time_scale = 1.0
+	if not soldando.is_empty():
+		var r: Node3D = soldando["raiz"]
+		var bico: Vector3 = soldando["bico_m"]
+		var fora := (r.global_position - bico)
+		fora.y = 0.0
+		fora = fora.normalized()
+		await _vista_base("drone_manutencao", r.global_position + fora * 3.0 + fora.cross(Vector3.UP) * 3.0 + Vector3(0, 0.8, 0), (r.global_position + bico) * 0.5)
+	# o corpo novo: os drones soldam no berço da fábrica
+	nv.corpo_bot = true
+	Engine.time_scale = 4.0
+	await _segundos(3.0)
+	Engine.time_scale = 1.0
+	var berco := nv.vaga().origin
+	await _vista_base("corpo_no_berco", berco + Vector3(9, 5, 12), berco + Vector3(0, 1.5, 0))
+	nv.corpo_bot = false
 	var fab: Vector3 = (nv.predios["fabrica"]["no"] as Node3D).global_position
 	var han: Vector3 = (nv.predios["hangar"]["no"] as Node3D).global_position
 	var ref: Vector3 = (nv.predios["refinaria"]["no"] as Node3D).global_position
 	var fotos := [
 		["de_cima", m + Vector3(0, 110, 36), m],
-		["tres_quartos", tres[0], tres[1]],
 		["chegando", m + Vector3(12, 3.2, 62), m + Vector3(0, 7, 0)],
 		["nave_de_perto", m + Vector3(9, 5, 24), m + Vector3(0, 6, 0)],
 		["fabrica", fab + Vector3(12, 6, 24), fab + Vector3(0, 3, 6)],
@@ -2519,8 +2547,8 @@ func _base() -> void:
 		await _vista_base(String(f[0]), f[1], f[2])
 	var ex: Node3D = nv.extratores[0]["no"] if not nv.extratores.is_empty() else null
 	if ex:
-		var de_lado := ex.global_basis.x * 5.0 + Vector3(0, 2.2, 0) - ex.global_basis.z * 2.0
-		await _vista_base("extrator", ex.global_position + de_lado, ex.global_position + Vector3(0, 0.9, 0))
+		var diante := ex.global_basis.x * 4.5 - ex.global_basis.z * 6.5 + Vector3(0, 0.6, 0)
+		await _vista_base("aranha_de_obra", ex.global_position + diante, ex.global_position + Vector3(0, -0.3, 0))
 	# a vista do jogo: a sonda chegando, a câmera atrás dela
 	var dir := Vector3(0.3, 0, 1.0).normalized()
 	_por_sonda(m + dir * 40.0, m)
