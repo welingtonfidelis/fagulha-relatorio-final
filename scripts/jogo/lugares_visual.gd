@@ -7,7 +7,8 @@ class_name LugaresVisual
 ##   - os dos biomas (docs/VISUAL-LUGARES.md §10, passo L2): das peças das folhas, por `tools/lugares_glb.py`, em
 ##     assets/lugares/<bioma>/<tipo>.glb, com as medidas em `LugaresMedidas`. A cor vem dos vértices (`pecas`); o que
 ##     brilha (`luz_*`), o que acende de noite (`noite_*`, pela `noite`), o gelo que se vê através (`transl_*`) e o
-##     vapor (`nuvem_*`) têm material próprio. O chão (`Chao`, em camadas `chao<k>`) se deita no relevo (`deitar`) e
+##     vapor (`nuvem_*`) têm material próprio; o que só existe de noite (`noturno_*`, o vapor do poço do deserto)
+##     aparece com o escuro. O chão (`Chao`, em camadas `chao<k>`) se deita no relevo (`deitar`) e
 ##     tinge o chão do planeta (`lugar_chao.gdshader`); o modelo também acompanha o relevo. A nave de quem veio antes
 ##     tem a sonda dela, morta, no pé (`Destrocos.corpo_morto`);
 ##   - os antigos, do Blender (`tools/lugares.py`, um .glb por tipo em assets/lugares/), com os materiais do jogo
@@ -41,6 +42,8 @@ static var _malha_faixa: ArrayMesh
 static var _cenas_bioma := {}  # o caminho do .glb -> a cena carregada
 static var _mats_bioma := {}  # o nome do material -> o material do jogo
 static var _sh_chao: Shader
+static var _noturnos := {}  # o nome do material que só aparece de noite -> o alfa dele, aceso
+const VAPOR_NOITE := Color(0.24, 0.42, 0.45)  # a cor do vapor de noite (a da folha, VAPOR_N)
 ## A força das luzes da noite nos lugares dos biomas (0 de dia, 1 de noite; a `DiaNoite` põe).
 static var noite := 0.0
 const PUXA_CHAO := 0.16  # m: o chão dos lugares puxado para a câmera, acima do relevo fino do Terrain3D
@@ -141,6 +144,20 @@ static func _material_bioma(nome: String, importado: BaseMaterial3D) -> Material
 	if _mats_bioma.has(chave):
 		return _mats_bioma[chave]
 	var cor := importado.albedo_color if importado else Color.WHITE
+	if nome.begins_with("noturno_nuvem_"):
+		# o vapor que só se vê de noite: o alfa vem com o escuro, na cor da noite da folha (um azul fundo, aceso de
+		# leve pela água de baixo)
+		var nn := StandardMaterial3D.new()
+		nn.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		nn.albedo_color = Color(VAPOR_NOITE, cor.a * noite)
+		nn.emission_enabled = true
+		nn.emission = VAPOR_NOITE
+		nn.emission_energy_multiplier = 0.5
+		nn.roughness = 1.0
+		nn.metallic_specular = 0.0
+		_noturnos[chave] = cor.a
+		_mats_bioma[chave] = nn
+		return nn
 	if nome.begins_with("chao"):
 		_mats_bioma[chave] = _material_chao(nome, importado)
 		return _mats_bioma[chave]
@@ -239,6 +256,8 @@ static func acender_noite(f: float) -> void:
 	for chave: String in _mats_bioma:
 		if chave.begins_with("noite_") or (chave.begins_with("chao") and chave.contains("_noite_")):
 			(_mats_bioma[chave] as ShaderMaterial).set_shader_parameter("brilho_forca", NOITE_FORCA * f)
+		elif _noturnos.has(chave):
+			(_mats_bioma[chave] as StandardMaterial3D).albedo_color.a = float(_noturnos[chave]) * f
 
 
 ## A poeira do planeta muda de um para outro: os materiais guardados pegam a deste (a `Base` acerta antes).

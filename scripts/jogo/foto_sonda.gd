@@ -2662,8 +2662,6 @@ func _lugares() -> void:
 	print("SONDA LUGARES: a vitrine em (%d, %d), desnível %.1f m" % [roundi(v0.x), roundi(v0.z), nota])
 	# os lugares do bioma (docs/VISUAL-LUGARES.md §10), um por vez na vitrine, de dia e de noite
 	var bioma := TerrenoTeste.mundo().bioma_lugares()
-	var lado := Vector3(1, 0, 0)
-	var fr := Vector3(0, 0, 1)
 	var pior := 0
 	for tipo: String in (LugaresMedidas.D[bioma] as Dictionary):
 		var v := Node3D.new()
@@ -2684,8 +2682,10 @@ func _lugares() -> void:
 		var ra := float(med["ra"])
 		var meio := v0 + Vector3(0, minf(alto, 6.0) * 0.4, 0)
 		var d := maxf(tam * 1.7, ra * 1.15) + 6.0
-		var de := v0 + (fr * 0.8 - lado * 0.6).normalized() * d + Vector3(0, minf(alto, 8.0) * 0.5 + 3.0 + d * 0.32, 0)
-		_por_sonda(v0 + lado * (tam + 6.0) + fr * 1.5, v0)
+		# do lado de onde a folha olha (giro de 34°, 28° de altura; tools/rascunhos_biomas.py): o lado desenhado
+		var olha := v.global_basis * Vector3(sin(deg_to_rad(34.0)), 0.0, -cos(deg_to_rad(34.0)))
+		var de := meio + olha * d * cos(deg_to_rad(28.0)) + Vector3(0, d * sin(deg_to_rad(28.0)), 0)
+		_por_sonda(v0 + v.global_basis * Vector3(-(tam + 6.0), 0.0, -1.5), v0)
 		await _hora(0.3)
 		await _vista_lugar("%s_%s_dia" % [bioma, tipo], de, meio)
 		await _hora(0.8)

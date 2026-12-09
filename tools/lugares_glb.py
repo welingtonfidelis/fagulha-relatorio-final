@@ -16,7 +16,8 @@ Cada lugar vira assets/lugares/<bioma>/<tipo>.glb, desenhado como está antes de
 A sonda morta no pé da nave não vai no arquivo (a RECON-02 inteira tem uns 40 mil triângulos): as medidas guardam
 onde ela fica (`morta`: x, z e o rumo), e o jogo põe ali o corpo enferrujado dos destroços (`Destrocos`).
 
-Os materiais levam o que o jogo precisa: `transl_*` com o alfa da folha; `noite_*` com a cor da noite no brilho.
+Os materiais levam o que o jogo precisa: `transl_*` com o alfa da folha; `noite_*` com a cor da noite no brilho. O
+que a folha só desenha de noite (`grupo` "noite", o vapor do poço) vai em `noturno_*`, que o jogo só mostra no escuro.
 
 As medidas de cada lugar (o raio do drone, o raio da área, a altura) vão em scripts/jogo/lugares_medidas.gd, que o
 jogo lê.
@@ -79,6 +80,12 @@ def _transl():
 
 
 def material(p, transl):
+    if p.grupo == "noite":
+        return "noturno_" + _material(p, transl)
+    return _material(p, transl)
+
+
+def _material(p, transl):
     if p.cor in NUVEM:
         return "nuvem_" + p.cor.lstrip("#").lower()
     if p.cor in transl:
@@ -194,7 +201,7 @@ class Glb(g.Glb):
         i = super().material(nome, amostra)
         if novo:
             m = self.g["materials"][i]
-            if nome.startswith("transl_") or nome.startswith("nuvem_"):
+            if nome.startswith("transl_") or nome.startswith("nuvem_") or nome.startswith("noturno_nuvem_"):
                 m["pbrMetallicRoughness"]["baseColorFactor"][3] = rl.TRANSP.get(amostra.cor, 0.5)
                 m["alphaMode"] = "BLEND"
             elif "noite_" in nome:

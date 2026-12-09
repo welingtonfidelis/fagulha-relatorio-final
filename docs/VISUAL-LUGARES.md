@@ -359,7 +359,7 @@ Os modelos saem das mesmas peças das folhas, pelo exportador da sonda (`tools/r
 |---|---|
 | **L1. As regras** (feito, relatório §191) | O sorteio dá a família e o tipo a cada lugar (abaixo). A ficha da colônia sai dos lugares lidos. O último estudo vem com a ficha completa, no marco do bioma. Os achados e os marcos têm o estudo deles. Ainda com os modelos de hoje. |
 | **L2. O exportador** (feito, relatório §192) | `tools/lugares_glb.py`: as peças das folhas viram `assets/lugares/<bioma>/<tipo>.glb`. A cor vai no vértice; o que acende de noite vai num material à parte. As manchas do chão viram a mancha do jogo. O ponto de leitura e o raio do drone viram marcas. |
-| **L3. O deserto** | Os modelos dele, as luzes da noite e o vapor do poço só de noite. |
+| **L3. O deserto** (feito, relatório §193) | Os modelos dele, as luzes da noite e o vapor do poço só de noite. |
 | **L4. O gelo** | Os modelos dele e o gelo que deixa ver dentro: o bloco tem material transparente; o lago do marco tem a sombra pintada por baixo. |
 | **L5. A floresta** | Os modelos dela, os bulbos e as flores que acendem de noite. |
 | **L6. O alagado** | Os modelos dele. O que afunda corta na água do jogo. |

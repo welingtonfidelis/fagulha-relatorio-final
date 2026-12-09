@@ -11227,3 +11227,19 @@ saíram 33 fotos, sem erro. O que fica para o passo L3, o deserto:
 
 - o vapor do poço aparece também de dia;
 - a vitrine olha todos os lugares do mesmo lado, e o abrigo saiu de costas.
+
+## 193. Os lugares, passo L3: o deserto
+
+2026-12-09. É o terceiro passo do plano (`docs/VISUAL-LUGARES.md` §10).
+
+- **O vapor do poço só de noite.** O que a folha só desenha de noite (`grupo` "noite") sai do exportador em
+  `noturno_*`. No jogo, o vapor do poço tem o alfa ligado ao escuro (`LugaresVisual.acender_noite`) e a cor da noite
+  da folha, um azul fundo e um pouco aceso. De dia, o poço é só um buraco escuro entre as lajes; de noite, a coluna
+  de vapor mostra onde ele está. É a regra do lugar: o poço só se lê de noite (§191).
+- **A vitrine olha do lado da folha.** A folha desenha cada lugar visto de um lado só: o giro de 34° e 28° de altura.
+  A câmera do bot agora fica desse lado, girada com o lugar; antes olhava todos do mesmo ângulo e o abrigo saía de
+  costas. Agora o abrigo mostra a boca da caverna, e as mesas do poço ficam atrás dele.
+- **Os outros biomas carregam.** Rodei o bot no gelo, na floresta e no alagado: 33 fotos em cada um, sem erro de
+  script. O gelo transparente deixa ver o crânio dentro do bloco, e a nascente da floresta assenta sob as raízes. As
+  naves contam 67 a 78 mil triângulos com a sonda morta, que é a mesma malha dos destroços. Sem ela, o teto de 15 mil
+  só passa na floresta. O enquadramento e os acertos de cada um ficam para os passos L4 a L6.
