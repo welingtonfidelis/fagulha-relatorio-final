@@ -10896,3 +10896,21 @@ Falta ele jogar.
 
 Espera a escolha dele.
 
+## 181. A base: a nave que se abre, com a obra impressa
+
+2026-12-08. Ele escolheu a A (a nave que se abre) e somou uma ideia: o módulo desce, abre os painéis solares e
+solta os robôs; os robôs começam a extração e depois imprimem os prédios em 3D, o que leva tempo; em volta ficam os
+prédios que constroem a sonda, os drones e o resto.
+
+- **As pétalas:** viram os painéis solares.
+- **Os prédios impressos:** a refinaria, o hangar dos drones e a fábrica do corpo (com o berço na porta), mais um
+  extra sempre em obra.
+- **A folha:** `tools/rascunhos_base2.py` → `tools/capturas/base/folha_obra.png`.
+  - A obra em três quadros: a nave desce; pousa, abre e solta os robôs; a extração com as estacas.
+  - Três jeitos de imprimir: A1 o pórtico em trilhos (abóbadas e degraus), A2 o braço que gira no mastro (cúpulas e
+    silos), A3 os drones que imprimem voando (torres de seis lados).
+  - Cada jeito aparece pronto, no meio da obra, em planta e de noite.
+- **O briefing:** `docs/VISUAL-BASE.md` §7–§8.
+
+Espera a escolha dele.
+

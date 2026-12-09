@@ -175,4 +175,57 @@ levanta; com a experiência, ganha o segundo módulo, o radar e o braço.
 
 ## 7. A escolha
 
-Esperando a dele.
+2026-12-08. Ele escolheu a **A, a nave que se abre**, e somou uma ideia dele:
+
+- o módulo desce, abre os painéis solares e solta os robôs;
+- os robôs começam a extração;
+- depois, os robôs constroem os prédios por impressão 3D, e isso leva algum tempo;
+- em volta ficam outros prédios e estruturas, que constroem a sonda, os drones e o resto.
+
+Com isso, as pétalas da A viram os painéis solares, e o que ficava nelas (o berço, os drones, a doca) passa para
+os prédios impressos em volta. A §8 mostra a obra e os três jeitos de imprimir.
+
+## 8. A obra: a nave que se abre, impressa em volta
+
+A folha é `tools/rascunhos_base2.py` → `tools/capturas/base/folha_obra.png`. Ela usa as peças de
+`rascunhos_base.py` e põe a sonda RECON-02 de guarda em cada desenho.
+
+**A obra (igual nos três jeitos de imprimir):**
+
+1. **A nave desce.** Vem fechada, com as pétalas formando o bico; os jatos levantam a poeira.
+2. **Pousa, abre e solta.** As pétalas abrem e viram os quatro painéis solares; o mastro sobe com o farol. A rampa
+   desce, saem os extratores e os drones, e a sonda fica de guarda.
+3. **A extração e as estacas.** Os extratores abrem as trilhas até as jazidas e juntam o minério num monte. Estacas
+   acesas e um traço ciano no chão marcam onde vão os prédios.
+4. **A impressão.** Primeiro a refinaria (recebe o minério pela tremonha e pela esteira e solta vapor), depois o
+   hangar dos drones, depois a fábrica, onde nasce o corpo da sonda (o berço na porta, com o pórtico pequeno).
+   Cada prédio sobe camada por camada, com o chão do planeta: uma faixa de cor sim, outra não. As peças brancas e
+   laranja (portas, luzes, pousos) entram quando a casca fica pronta.
+5. **Pronta, e não para.** Sobra sempre uma impressora trabalhando num prédio extra. É o lugar dos prédios de
+   personalização que vêm depois.
+
+**Os três jeitos de imprimir:**
+
+- **A1. O pórtico.** Uma impressora de pórtico anda sobre trilhos e deposita as camadas. Saem galpões de abóbada (a
+  fábrica), o hangar baixo com os pousos no teto e a refinaria em degraus. Pronto um prédio, o pórtico anda até o
+  próximo.
+  - Dá: a máquina de imprimir é a peça mais vista, e a obra se lê de longe.
+  - Custa: os prédios ficam retos, com mais cara de galpão que de nave.
+- **A2. O braço que gira.** Cada prédio nasce em volta de um mastro com um braço que gira e deposita em espiral.
+  Saem cúpulas e silos listrados: a fábrica é a cúpula grande, o hangar é um cilindro baixo com o pouso em cima, a
+  refinaria é o silo alto.
+  - Dá: formas redondas que combinam com a nave, e a mais simples de animar (o braço gira, a camada sobe).
+  - Custa: de longe, as cúpulas se parecem.
+- **A3. Os drones que imprimem.** Os drones voam em volta do topo, cada um com o bico. Saem torres de seis lados: a
+  fábrica é o salão largo com duas torres, o hangar são três torres com os pousos no alto, a refinaria é a chaminé.
+  - Dá: o céu cheio de drones trabalhando (a base viva, que ele pediu) e torres que se veem de longe.
+  - Custa: muitos drones na tela ao mesmo tempo, e as torres disputam com o mastro da nave.
+
+**No jogo (para depois da escolha):**
+
+- A camada que sobe pode ser um corte no shader do prédio, com uma linha acesa na altura do bico. É barato e dá o
+  "leva tempo" sem modelos a mais.
+- O tempo de cada passo (quanto dura a obra, se anda com o relógio ou com a experiência) fica para decidir com ele.
+
+**Esperando:** a escolha entre A1, A2 e A3 (ou uma mistura).
+
