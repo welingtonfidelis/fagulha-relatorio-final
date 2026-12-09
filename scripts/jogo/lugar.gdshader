@@ -19,6 +19,9 @@ uniform float pulso = 0.0; // > 0: o brilho respira nessa velocidade
 uniform float borda = 0.0; // o brilho na borda (o cristal, de lado)
 uniform float pisca = 0.0; // > 0: pisca uma vez a cada tantos segundos (a luz da sonda)
 uniform sampler2D ruido : hint_default_white, filter_linear_mipmap, repeat_enable;
+// 1: os modelos dos biomas (tools/lugares_glb.py, VISUAL-LUGARES §10): a cor vem dos vértices e a aspereza do alfa
+// deles; sem oclusão nos vértices
+uniform float cor_vertice = 0.0;
 
 varying vec3 pw;
 varying vec3 nw;
@@ -39,9 +42,12 @@ void fragment() {
 	w /= max(w.x + w.y + w.z, 0.001);
 	float n1 = tri(pw * escala, w);
 	float n2 = tri(pw * escala * 4.3 + vec3(0.37, 0.11, 0.71), w);
-	float ao = mix(1.0, clamp(COLOR.r, 0.0, 1.0), oclusao);
-	vec3 c = cor.rgb * (1.0 + detalhe * ((n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.7)) * ao;
-	float r = clamp(aspero + 0.12 * (n2 - 0.5), 0.0, 1.0);
+	// presa entre 0 e 1: com MSAA a cor de um triângulo fino é lida fora dele, e pow de negativo dá NaN (doc §40.1)
+	vec4 cv = clamp(COLOR, 0.0, 1.0);
+	float ao = cor_vertice > 0.5 ? 1.0 : mix(1.0, cv.r, oclusao);
+	vec3 base = cor_vertice > 0.5 ? pow(cv.rgb, vec3(2.2)) : cor.rgb;
+	vec3 c = base * (1.0 + detalhe * ((n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.7)) * ao;
+	float r = clamp((cor_vertice > 0.5 ? cv.a : aspero) + 0.12 * (n2 - 0.5), 0.0, 1.0);
 	float m = metal;
 	// a poeira: no pé de tudo e assentada no que olha para cima
 	float baixo = 1.0 - smoothstep(0.0, 0.3 + 0.55 * n1, alto);

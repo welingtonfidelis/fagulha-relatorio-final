@@ -451,6 +451,9 @@ func _lugares() -> void:
 		var id := int(l["id"])
 		_nivel_de[id] = clampi(1 + int((d - 60.0) / 100.0), 1, 4)
 		var med := _medidas(l["visual"])
+		var mb: Dictionary = l.get("medidas", {})
+		if not mb.is_empty():  # os modelos dos biomas: as medidas da folha, em volta do ponto de leitura
+			med = Vector2(float(mb["rn"]), minf(float(mb["alto"]), 8.0))
 		_raio_de[id] = med.x
 		_alto_de[id] = med.y
 	p.lugares = fica

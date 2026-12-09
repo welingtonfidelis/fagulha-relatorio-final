@@ -1,8 +1,17 @@
 class_name LugaresVisual
-## Como os lugares de pesquisa aparecem (doc §51): os modelos feitos no Blender (`tools/lugares.py`, um .glb por tipo
-## em assets/lugares/) com os materiais do jogo trocados pelo nome, e o farol de cada um: a faixa de luz que sobe do
-## lugar e a marca que flutua em cima, as duas vistas de qualquer canto do mapa (a névoa não as apaga), que somem
+## Como os lugares de pesquisa aparecem (doc §51): os modelos e o farol de cada um. O farol é a faixa de luz que sobe
+## do lugar e a marca que flutua em cima, as duas vistas de qualquer canto do mapa (a névoa não as apaga), que somem
 ## com a sonda perto e apagam quando o lugar é lido (o `Planeta` acende: `acender`).
+##
+## Os modelos:
+##   - os dos biomas (docs/VISUAL-LUGARES.md §10, passo L2): das peças das folhas, por `tools/lugares_glb.py`, em
+##     assets/lugares/<bioma>/<tipo>.glb, com as medidas em `LugaresMedidas`. A cor vem dos vértices (`pecas`); o que
+##     brilha (`luz_*`), o que acende de noite (`noite_*`, pela `noite`), o gelo que se vê através (`transl_*`) e o
+##     vapor (`nuvem_*`) têm material próprio. O chão (`Chao`, em camadas `chao<k>`) se deita no relevo (`deitar`) e
+##     tinge o chão do planeta (`lugar_chao.gdshader`); o modelo também acompanha o relevo. A nave de quem veio antes
+##     tem a sonda dela, morta, no pé (`Destrocos.corpo_morto`);
+##   - os antigos, do Blender (`tools/lugares.py`, um .glb por tipo em assets/lugares/), com os materiais do jogo
+##     trocados pelo nome: os tipos que ainda não têm o do bioma.
 
 const CENAS := {
 	"sonda": preload("res://assets/lugares/sonda.glb"),
@@ -29,6 +38,13 @@ static var _sh_marca: Shader
 static var _mat_farol: ShaderMaterial
 static var _mat_marca: ShaderMaterial
 static var _malha_faixa: ArrayMesh
+static var _cenas_bioma := {}  # o caminho do .glb -> a cena carregada
+static var _mats_bioma := {}  # o nome do material -> o material do jogo
+static var _sh_chao: Shader
+## A força das luzes da noite nos lugares dos biomas (0 de dia, 1 de noite; a `DiaNoite` põe).
+static var noite := 0.0
+const PUXA_CHAO := 0.16  # m: o chão dos lugares puxado para a câmera, acima do relevo fino do Terrain3D
+const NOITE_FORCA := 2.4  # o brilho das luzes da noite, acesas
 
 
 ## Até os modelos dos biomas (docs/VISUAL-LUGARES.md §10, L2 a L6), os tipos novos usam o modelo de hoje mais perto.
@@ -40,8 +56,20 @@ const PROVISORIO := {
 }
 
 
+## O lugar do tipo tem o modelo do bioma?
+static func do_bioma(bioma: String, tipo: String) -> bool:
+	return LugaresMedidas.D.has(bioma) and (LugaresMedidas.D[bioma] as Dictionary).has(tipo)
+
+
+## As medidas do lugar do bioma (`LugaresMedidas`), ou vazio.
+static func medidas(bioma: String, tipo: String) -> Dictionary:
+	return (LugaresMedidas.D[bioma] as Dictionary)[tipo] if do_bioma(bioma, tipo) else {}
+
+
 ## Põe o modelo do tipo em `v` (a origem no chão, no meio do lugar). Devolve a raiz do modelo.
-static func montar(tipo: String, v: Node3D) -> Node3D:
+static func montar(tipo: String, v: Node3D, bioma := "") -> Node3D:
+	if do_bioma(bioma, tipo):
+		return _montar_bioma(bioma, tipo, v)
 	tipo = String(PROVISORIO.get(tipo, tipo))
 	var cena: PackedScene = CENAS.get(tipo, CENAS["pedra"])
 	var raiz := cena.instantiate() as Node3D
@@ -61,8 +89,163 @@ static func montar(tipo: String, v: Node3D) -> Node3D:
 	return raiz
 
 
+static func _montar_bioma(bioma: String, tipo: String, v: Node3D) -> Node3D:
+	var caminho := "res://assets/lugares/%s/%s.glb" % [bioma, tipo]
+	if not _cenas_bioma.has(caminho):
+		_cenas_bioma[caminho] = load(caminho)
+	var raiz := (_cenas_bioma[caminho] as PackedScene).instantiate() as Node3D
+	raiz.name = "Modelo"
+	v.add_child(raiz)
+	_vestir_bioma(raiz)
+	var m := medidas(bioma, tipo)
+	if m.has("morta"):
+		var q: Vector3 = m["morta"]
+		var morta := Node3D.new()
+		morta.name = "SondaMorta"
+		raiz.add_child(morta)
+		# tombada para um lado e meio enterrada, como os destroços; o rumo é o da folha
+		morta.position = Vector3(q.x, -1.05, q.y)
+		morta.basis = Basis(Vector3.UP, deg_to_rad(q.z)) * Basis(Vector3.FORWARD, 0.6) * Basis(Vector3.RIGHT, -0.12)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(bioma) % 1000
+		Destrocos.corpo_morto(morta, rng)
+	return raiz
+
+
+static func _vestir_bioma(no: Node) -> void:
+	for f in no.get_children():
+		if f is MeshInstance3D:
+			var mi := f as MeshInstance3D
+			if _no_chao(mi):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for s in mi.mesh.get_surface_count():
+				var m := mi.mesh.surface_get_material(s)
+				var nome: String = m.resource_name if m != null else mi.mesh.surface_get_name(s)
+				mi.set_surface_override_material(s, _material_bioma(nome, m as BaseMaterial3D))
+		_vestir_bioma(f)
+
+
+static func _no_chao(n: Node) -> bool:
+	while n != null:
+		if n.name == &"Chao":
+			return true
+		if n.name == &"Modelo":
+			return false
+		n = n.get_parent()
+	return false
+
+
+## O material do jogo para um material dos modelos dos biomas; `importado` traz a cor (o alfa, o brilho da noite).
+static func _material_bioma(nome: String, importado: BaseMaterial3D) -> Material:
+	var chave := nome
+	if _mats_bioma.has(chave):
+		return _mats_bioma[chave]
+	var cor := importado.albedo_color if importado else Color.WHITE
+	if nome.begins_with("chao"):
+		_mats_bioma[chave] = _material_chao(nome, importado)
+		return _mats_bioma[chave]
+	if nome.begins_with("nuvem_"):
+		var nv := StandardMaterial3D.new()
+		nv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		nv.albedo_color = cor
+		nv.roughness = 1.0
+		nv.metallic_specular = 0.0
+		nv.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+		nv.shadow_to_opacity = false
+		_mats_bioma[chave] = nv
+		return nv
+	var m: ShaderMaterial = _lugar(Color.WHITE, 0.8, 0.0, 0.3, 0.6)
+	m.set_shader_parameter("cor_vertice", 1.0)
+	if nome.begins_with("luz_"):
+		m.set_shader_parameter("brilho", importado.emission if importado and importado.emission_enabled else cor)
+		m.set_shader_parameter("brilho_forca", 2.2)
+		m.set_shader_parameter("sujeira", 0.0)
+	elif nome.begins_with("noite_"):
+		m.set_shader_parameter("brilho", importado.emission if importado and importado.emission_enabled else cor)
+		m.set_shader_parameter("brilho_forca", NOITE_FORCA * noite)
+	elif nome.begins_with("transl_"):
+		var t := StandardMaterial3D.new()
+		t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		t.albedo_color = Color(cor.r, cor.g, cor.b, cor.a)
+		t.roughness = 0.15
+		t.metallic_specular = 0.7
+		t.cull_mode = BaseMaterial3D.CULL_BACK
+		_mats_bioma[chave] = t
+		return t
+	_mats_bioma[chave] = m
+	return m
+
+
+## O chão de uma camada (`chao<k>`, com `_luz_*` ou `_noite_*` quando brilha): a camada de cima desenhada depois.
+static func _material_chao(nome: String, importado: BaseMaterial3D) -> ShaderMaterial:
+	if _sh_chao == null:
+		_sh_chao = load("res://scripts/jogo/lugar_chao.gdshader")
+	var m := ShaderMaterial.new()
+	m.shader = _sh_chao
+	m.set_shader_parameter("base", _cor_chao())
+	m.set_shader_parameter("puxa", PUXA_CHAO)
+	m.set_shader_parameter("ruido", Acabamento.ruido())
+	var resto := nome.substr(4)
+	var k := resto.get_slice("_", 0).to_int()
+	m.render_priority = clampi(k - 20, -100, 100)  # (antes dos outros transparentes: o vapor, o gelo)
+	if resto.contains("_luz_") or resto.contains("_noite_"):
+		m.set_shader_parameter("brilho", importado.emission if importado and importado.emission_enabled else Color.WHITE)
+		m.set_shader_parameter("brilho_forca", 2.2 if resto.contains("_luz_") else NOITE_FORCA * noite)
+	return m
+
+
+## A cor do chão do planeta, que as manchas tingem.
+static func _cor_chao() -> Color:
+	return Acabamento.poeira * 0.92
+
+
+## Deita o lugar no relevo: cada vértice do chão (`Chao`, as manchas e os regos) e do modelo desce ou sobe com o chão
+## debaixo dele (o modelo é desenhado no plano; uma coluna fica de pé, que os vértices dela têm o mesmo chão, e o que é
+## largo acompanha o relevo calmo do lugar). A sonda morta da nave desce inteira. As malhas viram de cada lugar (dois
+## lugares iguais caem em relevos diferentes).
+static func deitar(raiz: Node3D, altura: Callable) -> void:
+	if raiz.find_child("Chao", true, false) == null:
+		return  # (os modelos antigos, do Blender, ficam como estão)
+	var y0 := raiz.global_position.y
+	var morta := raiz.find_child("SondaMorta", true, false) as Node3D
+	if morta:
+		var w := morta.global_position
+		morta.global_position.y += float(altura.call(w.x, w.z)) - y0
+	var lista: Array = raiz.find_children("*", "MeshInstance3D", true, false)
+	for mi: MeshInstance3D in lista:
+		if morta and morta.is_ancestor_of(mi):
+			continue
+		var xf := mi.global_transform
+		var inv := xf.affine_inverse()
+		var nova := ArrayMesh.new()
+		for s in mi.mesh.get_surface_count():
+			var a := mi.mesh.surface_get_arrays(s)
+			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for i in vs.size():
+				var w := xf * vs[i]
+				w.y += float(altura.call(w.x, w.z)) - y0
+				vs[i] = inv * w
+			a[Mesh.ARRAY_VERTEX] = vs
+			nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			nova.surface_set_material(s, mi.get_surface_override_material(s))
+		mi.mesh = nova
+
+
+## As luzes da noite dos lugares dos biomas: `f` de 0 (dia) a 1 (noite).
+static func acender_noite(f: float) -> void:
+	if absf(f - noite) < 0.01:
+		return
+	noite = f
+	for chave: String in _mats_bioma:
+		if chave.begins_with("noite_") or (chave.begins_with("chao") and chave.contains("_noite_")):
+			(_mats_bioma[chave] as ShaderMaterial).set_shader_parameter("brilho_forca", NOITE_FORCA * f)
+
+
 ## A poeira do planeta muda de um para outro: os materiais guardados pegam a deste (a `Base` acerta antes).
 static func preparar() -> void:
+	for chave: String in _mats_bioma:
+		if chave.begins_with("chao"):
+			(_mats_bioma[chave] as ShaderMaterial).set_shader_parameter("base", _cor_chao())
 	for nome: String in _mats:
 		var m := _mats[nome] as ShaderMaterial  # o "furo" é um StandardMaterial3D (no segundo jogo da sessão, parava aqui)
 		if m and m.shader == _sh_lugar:

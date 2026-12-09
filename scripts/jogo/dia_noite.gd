@@ -215,6 +215,7 @@ func aplicar() -> void:
 		_env.fog_density = _m.nevoa_densidade * lerpf(NOITE_NEVOA_MAIS, 1.0, dia)
 	_luzes()
 	_lugares_abertos()
+	LugaresVisual.acender_noite(_forca())
 
 
 # ---------------------------------------------------------------- as luzes

@@ -2660,47 +2660,40 @@ func _lugares() -> void:
 	var v0 := melhor
 	v0.y = TerrenoTeste.altura(v0.x, v0.z)
 	print("SONDA LUGARES: a vitrine em (%d, %d), desnível %.1f m" % [roundi(v0.x), roundi(v0.z), nota])
-	var tipos := ["sonda", "ossada", "cristal", "ninho", "pedra", "resina"]
+	# os lugares do bioma (docs/VISUAL-LUGARES.md §10), um por vez na vitrine, de dia e de noite
+	var bioma := TerrenoTeste.mundo().bioma_lugares()
 	var lado := Vector3(1, 0, 0)
 	var fr := Vector3(0, 0, 1)
-	for tipo: String in tipos:
+	var pior := 0
+	for tipo: String in (LugaresMedidas.D[bioma] as Dictionary):
 		var v := Node3D.new()
 		v.name = "Vitrine_" + tipo
 		j.planeta.add_child(v)
 		v.global_position = v0
 		v.rotation.y = 0.6
-		LugaresVisual.montar(tipo, v)
+		var modelo := LugaresVisual.montar(tipo, v, bioma)
+		LugaresVisual.deitar(modelo, TerrenoTeste.altura)
 		await get_tree().process_frame
-		var med := so._medidas(v)
-		var r := med.x
-		var alto := med.y
-		print("SONDA LUGARES: %s (%s): raio %.1f m, alto %.1f m, %d triângulos" % [tipo, Planeta.NOMES[tipo], r, alto, _triangulos(v)])
-		_por_sonda(v0 + lado * (r + 5.5) + fr * 1.5, v0)
-		var meio := v0 + Vector3(0, alto * 0.4, 0)
-		var d := r * 2.2 + 9.0
-		await _vista_lugar(tipo + "_tres_quartos", v0 + (fr * 0.8 - lado * 0.6).normalized() * d + Vector3(0, alto * 0.5 + 3.5, 0), meio)
-		await _vista_lugar(tipo + "_de_perto", v0 + (fr - lado * 0.2).normalized() * (r + 3.5) + Vector3(0, 1.6, 0), meio)
-		await _hora(0.8)
-		await _vista_lugar(tipo + "_noite", v0 + (fr * 0.8 - lado * 0.6).normalized() * d + Vector3(0, alto * 0.5 + 3.5, 0), meio)
+		var med := LugaresVisual.medidas(bioma, tipo)
+		var tam := maxf(float(med["marco"]), float(med["rn"]) * 1.6)
+		var alto := float(med["alto"])
+		var tris := _triangulos(v)
+		pior = maxi(pior, tris)
+		print("SONDA LUGARES: %s/%s (%s): leitura %.1f m, área %.1f m, alto %.1f m, %d triângulos" % [bioma, tipo,
+			Planeta.nome(tipo, bioma), float(med["rn"]), float(med["ra"]), alto, tris])
+		var ra := float(med["ra"])
+		var meio := v0 + Vector3(0, minf(alto, 6.0) * 0.4, 0)
+		var d := maxf(tam * 1.7, ra * 1.15) + 6.0
+		var de := v0 + (fr * 0.8 - lado * 0.6).normalized() * d + Vector3(0, minf(alto, 8.0) * 0.5 + 3.0 + d * 0.32, 0)
+		_por_sonda(v0 + lado * (tam + 6.0) + fr * 1.5, v0)
 		await _hora(0.3)
+		await _vista_lugar("%s_%s_dia" % [bioma, tipo], de, meio)
+		await _hora(0.8)
+		await _vista_lugar("%s_%s_noite" % [bioma, tipo], de, meio)
 		v.queue_free()
 		await get_tree().process_frame
-	# os seis lado a lado, com a sonda no fim da fila
-	var fila: Array[Node3D] = []
-	for k in tipos.size():
-		var v := Node3D.new()
-		j.planeta.add_child(v)
-		var p := v0 + lado * (k - 2.5) * 13.0
-		p.y = TerrenoTeste.altura(p.x, p.z)
-		v.global_position = p
-		v.rotation.y = 0.6
-		LugaresVisual.montar(tipos[k], v)
-		fila.append(v)
-	_por_sonda(v0 + lado * 3.5 * 13.0, v0 + lado * 3.5 * 13.0 + fr)
-	await _vista_lugar("os_seis", v0 + fr * 52.0 + lado * 6.0 + Vector3(0, 16.0, 0), v0 + lado * 6.0 + Vector3(0, 1.5, 0))
-	await _vista_lugar("os_seis_no_chao", v0 + fr * 30.0 + lado * 6.0 + Vector3(0, 2.0, 0), v0 + lado * 6.0 + Vector3(0, 2.5, 0))
-	for v in fila:
-		v.queue_free()
+	print("SONDA LUGARES: o lugar com mais triângulos: %d" % pior)
+	await _hora(0.3)
 	# um lugar de verdade, na vista do jogo
 	j.hud_jogo.visible = true
 	j.hud.visible = true

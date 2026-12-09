@@ -141,39 +141,13 @@ func _montar(k: int, p: Vector3, rng: RandomNumberGenerator, numero: int) -> voi
 	var raiz := Node3D.new()
 	raiz.name = "Destroco%d" % k
 	add_child(raiz)
-	var an := Andador.new()
-	an.name = "Corpo"
-	an.andando = false
-	an.pes_desviam = false
-	raiz.add_child(an)
 	# tombado para um lado, de nariz um pouco para baixo, e meio enterrado
 	var rumo := rng.randf() * TAU
 	var lado := rng.randf_range(0.5, 0.85) * (1.0 if rng.randf() < 0.5 else -1.0)
 	var nariz := rng.randf_range(-0.3, 0.1)
 	raiz.global_transform = Transform3D(Basis(Vector3.UP, rumo) * Basis(Vector3.FORWARD, lado) * Basis(Vector3.RIGHT, nariz),
 		p + Vector3(0, -rng.randf_range(0.95, 1.25), 0))
-	# as patas: dobradas de qualquer jeito, e uma ou duas arrancadas
-	var arrancadas := rng.randi_range(1, 2)
-	for i in an.patas.size():
-		var pt: Andador.Pata = an.patas[(i + k) % an.patas.size()]
-		if i < arrancadas:
-			pt.quadril.visible = false
-			continue
-		pt.quadril.basis = Basis(Vector3.UP, rng.randf_range(-0.5, 0.5))
-		pt.coxa.basis = Basis(pt.lado, rng.randf_range(-0.9, 0.75))
-		pt.canela.basis = Basis(pt.lado, rng.randf_range(-1.3, 0.9))
-	an.ajustar_pistoes()
-	an.mirar(rng.randf_range(-PI, PI), Andador.ARMA_BAIXO)
-	an.mostrar("foguetes", rng.randf() < 0.5)
-	an.luz_mente(false)
-	for mi: MeshInstance3D in an.find_children("*", "MeshInstance3D", true, false):
-		mi.visibility_range_end = VISTA
-		mi.visibility_range_end_margin = 30.0
-		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		for s in mi.get_surface_override_material_count():
-			var mat := mi.get_surface_override_material(s) as ShaderMaterial
-			if mat:
-				mi.set_surface_override_material(s, _enferrujar(mat))
+	var an := corpo_morto(raiz, rng, k)
 	# um corpo sólido barato: a sonda esbarra no casco (as patas soltas não contam)
 	var corpo := StaticBody3D.new()
 	corpo.name = "Solido"
@@ -210,6 +184,39 @@ func _montar(k: int, p: Vector3, rng: RandomNumberGenerator, numero: int) -> voi
 	marca.global_position = luz.global_position + Vector3(0, 0.25, 0)
 	lista.append({"k": k, "pos": p, "topo": topo, "raiz": raiz, "luz": luz, "marca": marca, "fase": rng.randf() * PISCA,
 		"visto": false, "lido": false, "sonda": numero})
+
+
+## O corpo de uma sonda morta debaixo de `raiz` (que já diz onde e como ele tomba): o andador parado, as patas
+## dobradas de qualquer jeito e uma ou duas arrancadas, a ferrugem e as luzes apagadas. A nave de quem veio antes
+## (`LugaresVisual`, VISUAL-LUGARES §10) também tem uma no pé.
+static func corpo_morto(raiz: Node3D, rng: RandomNumberGenerator, k := 0) -> Andador:
+	var an := Andador.new()
+	an.name = "Corpo"
+	an.andando = false
+	an.pes_desviam = false
+	raiz.add_child(an)
+	var arrancadas := rng.randi_range(1, 2)
+	for i in an.patas.size():
+		var pt: Andador.Pata = an.patas[(i + k) % an.patas.size()]
+		if i < arrancadas:
+			pt.quadril.visible = false
+			continue
+		pt.quadril.basis = Basis(Vector3.UP, rng.randf_range(-0.5, 0.5))
+		pt.coxa.basis = Basis(pt.lado, rng.randf_range(-0.9, 0.75))
+		pt.canela.basis = Basis(pt.lado, rng.randf_range(-1.3, 0.9))
+	an.ajustar_pistoes()
+	an.mirar(rng.randf_range(-PI, PI), Andador.ARMA_BAIXO)
+	an.mostrar("foguetes", rng.randf() < 0.5)
+	an.luz_mente(false)
+	for mi: MeshInstance3D in an.find_children("*", "MeshInstance3D", true, false):
+		mi.visibility_range_end = VISTA
+		mi.visibility_range_end_margin = 30.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		for s in mi.get_surface_override_material_count():
+			var mat := mi.get_surface_override_material(s) as ShaderMaterial
+			if mat:
+				mi.set_surface_override_material(s, _enferrujar(mat))
+	return an
 
 
 ## A ferrugem: a cor de cada peça escurecida para o marrom, áspera, suja, com as manchas do estrago e as luzes

@@ -251,6 +251,8 @@ def malha(no):
 # ---------------------------------------------------------------- o glb
 
 class Glb:
+    cor_sempre = False  # a cor nos vértices de todos os materiais (os lugares, tools/lugares_glb.py), não só nas peças
+
     def __init__(self):
         self.bin = bytearray()
         self.g = {"asset": {"version": "2.0", "generator": "fagulha tools/recon02_glb.py"}, "scene": 0,
@@ -314,7 +316,7 @@ class Glb:
                 ap = self._acessor(b"".join(struct.pack("<3f", *v) for v in pos), "VEC3", 5126, len(pos), 34962, (mn, mx))
                 an = self._acessor(b"".join(struct.pack("<3f", *v) for v in pr["nor"]), "VEC3", 5126, len(pos), 34962)
                 at = {"POSITION": ap, "NORMAL": an}
-                if nome == "pecas":
+                if nome == "pecas" or self.cor_sempre:
                     at["COLOR_0"] = self._acessor(b"".join(struct.pack("<4f", *c) for c in pr["cor"]), "VEC4", 5126,
                                                   len(pos), 34962)
                 if len(pos) < 65536:

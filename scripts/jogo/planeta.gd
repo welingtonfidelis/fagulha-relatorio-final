@@ -31,7 +31,7 @@ static func nome(tipo: String, bioma: String) -> String:
 	return String((NOMES_BIOMA.get(bioma, {}) as Dictionary).get(tipo, NOMES.get(tipo, tipo)))
 
 
-var lugares: Array[Dictionary] = []  # {id, pos, tipo, familia, dados, nome, visual, farol, lido}
+var lugares: Array[Dictionary] = []  # {id, pos (onde o drone lê), centro, tipo, familia, dados, nome, visual, farol, lido, medidas}
 var funcao_altura := Callable()
 var onde: Callable  # () -> Vector3: de onde se mede a distância dos faróis (a sonda, `Jogo.onde`)
 var _farois_t := 0.0
@@ -57,12 +57,21 @@ func montar(altura_: Callable, m: Mundo) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = k * 131 + 7
 		v.rotation.y = rng.randf() * TAU
-		var modelo := LugaresVisual.montar(String(l[2]), v)
+		var modelo := LugaresVisual.montar(String(l[2]), v, b)
+		LugaresVisual.deitar(modelo, altura)
 		var farol := LugaresVisual.farol(int(l[3]), _alto(modelo), k)
 		v.add_child(farol)
 		var familia: String = l[4] if l.size() > 4 else "achado"
-		lugares.append({"id": k, "pos": p, "tipo": String(l[2]), "familia": familia, "dados": int(l[3]),
-			"nome": nome(String(l[2]), b), "visual": v, "farol": farol, "lido": false})
+		# os modelos dos biomas: o drone lê em volta da marca `Leitura` (no pé de um marco, não no meio dele), com
+		# as medidas da folha; o resto do jogo mede o lugar dali
+		var med := LugaresVisual.medidas(b, String(l[2]))
+		var pos := p
+		if not med.is_empty():
+			var c: Vector2 = med["c"]
+			pos = v.global_transform * Vector3(c.x, 0.0, c.y)
+			pos.y = altura(pos.x, pos.z)
+		lugares.append({"id": k, "pos": pos, "centro": p, "tipo": String(l[2]), "familia": familia, "dados": int(l[3]),
+			"nome": nome(String(l[2]), b), "visual": v, "farol": farol, "lido": false, "medidas": med})
 
 
 ## Os lugares não lidos a até `raio` de `p`, do mais perto ao mais longe.

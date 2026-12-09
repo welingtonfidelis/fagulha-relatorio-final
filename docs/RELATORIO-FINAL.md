@@ -11173,3 +11173,57 @@ do ninho ativo, a pergunta do perigo (era o ninho abandonado).
 2. A última pergunta, o solo: a ficha chegou a 6 de 6 e a Terra pediu o último estudo na ossada colossal (a 374 m
    da base, nível 5, 180 s).
 3. A transmissão final chegou: o planeta ficou estudado e a sonda ficou nele.
+
+## 192. Os lugares, passo L2: os modelos dos biomas no jogo
+
+2026-12-09. É o segundo passo do plano (`docs/VISUAL-LUGARES.md` §10).
+
+**O exportador: `tools/lugares_glb.py`.** Ele leva ao jogo as mesmas peças das folhas, pelo exportador da sonda, sem
+passar pelo Blender. Cada bioma tem 13 lugares:
+
+- os 7 da folha dos biomas (§9);
+- as outras 4 perguntas, da folha B (§7);
+- o cristal e a pedra, da folha A (§7).
+
+São 52 arquivos `assets/lugares/<bioma>/<tipo>.glb`. As medidas (o raio do drone, a área, a altura e o ponto de
+leitura) vão em `scripts/jogo/lugares_medidas.gd`, gerado pelo mesmo script.
+
+O que cada arquivo leva:
+
+- **O modelo:** a cor no vértice (material `pecas`). O que brilha sempre vai em `luz_*`; o que acende de noite, em
+  `noite_*` (a cor da noite vai no brilho); o gelo, em `transl_*`; o vapor e o gás, em `nuvem_*`.
+- **O chão:** as manchas e os regos.
+  - Só a face de cima, em triângulos de até 2 m.
+  - A cor é relativa ao chão da folha: 0,5 é o chão do planeta, e a mancha fica mais clara ou mais escura que ele.
+  - O alfa some na borda.
+  - Cada camada tem o seu material (`chao<k>`).
+- **A sonda morta da nave:** não vai no arquivo, porque a RECON-02 inteira tem uns 40 mil triângulos. As medidas
+  guardam onde ela fica, e o jogo põe ali o corpo enferrujado dos destroços: `Destrocos.corpo_morto`, separado de
+  `_montar` para os dois usarem.
+
+**Os triângulos.** Quase todos os lugares ficam entre 1,7 e 11 mil. A floresta passa do teto: a flor-armadilha tem
+21,5 mil e a colmeia, 16 mil. Isso fica para o passo L5 (a floresta).
+
+**No jogo.**
+
+- `LugaresVisual.montar(tipo, v, bioma)` usa o modelo do bioma quando existe (`do_bioma`) e veste os materiais pelo
+  nome. O `lugar.gdshader` ganhou `cor_vertice`.
+- `LugaresVisual.deitar` deita no relevo cada vértice do chão e do modelo. Uma coluna fica de pé, porque os vértices
+  dela têm o mesmo chão; as lajes e as peças largas acompanham o relevo calmo do lugar; a sonda morta desce inteira.
+- O chão usa um shader próprio, `lugar_chao.gdshader`:
+  - tinge o chão do planeta (`Acabamento.poeira`);
+  - é transparente;
+  - é puxado 16 cm para a câmera, como as marcas de bala.
+- `Planeta` guarda em `pos` o ponto de leitura, que nos marcos fica no pé e não no meio, e guarda `medidas`.
+  `ModoSonda` usa o raio e a altura da folha.
+- `DiaNoite` acende as luzes da noite dos lugares (`LugaresVisual.acender_noite`).
+
+**O exportador da sonda.** Ele só gravava a cor dos vértices no material `pecas`. Por isso o chão chegava sem alfa
+(uma chapa de borda dura) e os fungos chegavam brancos. Ganhou `Glb.cor_sempre`, que os lugares ligam; a sonda
+reexportada saiu igual.
+
+**O bot.** `--foto-sonda --lugares` agora fotografa os 13 lugares do bioma na vitrine, de dia e de noite. No deserto
+saíram 33 fotos, sem erro. O que fica para o passo L3, o deserto:
+
+- o vapor do poço aparece também de dia;
+- a vitrine olha todos os lugares do mesmo lado, e o abrigo saiu de costas.
