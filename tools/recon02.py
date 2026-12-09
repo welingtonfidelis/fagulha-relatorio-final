@@ -346,6 +346,10 @@ def pistao(P, ida, n, a, pai_a, b, pai_b, cima, seg, r0, r1, r2, colar=False):
     ps.volta(ant)
 
 
+# as patas do meio mais para fora que as outras (o retorno dele com o corpo B, §205): andando, a coxa delas dobra até
+# passar da vertical (a canela é longa e o pé sobe 32 cm no meio do passo) e o atuador do joelho, por dentro dela,
+# chegava 44 cm para dentro do quadril, nos ombros; o tambor do meio saiu para a face do ombro
+MEIO_FORA = 0.30
 QUADRIL_TAMBOR = True  # o rolamento do quadril no lugar do braço com dois tubos (a proposta do corpo, VISUAL-SONDA §10)
 R_TAMBOR = 0.21
 Y_TAMBOR = (1.36, 1.88)
@@ -396,7 +400,7 @@ def pata(s, zq, ang, tag=None):
     casco = COR["casco"]
     d = norm((s * math.cos(math.radians(ang)), 0.0, math.sin(math.radians(ang))))
     perp = norm(cruz(d, UP))
-    B = (s * 0.50, Y_QUADRIL, zq)
+    B = (s * (0.50 + (MEIO_FORA if abs(zq) < 0.4 else 0.0)), Y_QUADRIL, zq)
     H = soma(B, vez(d, 0.44))
     K = soma(soma(H, vez(d, 0.40)), (0, 0.80, 0))
     A = soma(K, vez(d, 0.54))
@@ -869,14 +873,326 @@ def corpo_a(P, tem, em_casa, mente):
     lanternas(P, 2.27, zb(2.27))
 
 
-CORPO = corpo_a  # o escolhido (VISUAL-SONDA §10); a folha das propostas (tools/recon02_corpo.py) troca este
+# ---------------------------------------------------------------- o corpo B, ombros blindados (VISUAL-SONDA §13)
+# a escolha dele na folha tools/recon02_corpo2.py (relatório §204/§205): a linguagem da imagem que ele mandou, a casca
+# clara chanfrada sobre a saia grafite, e os ombros blindados em volta dos tambores do meio
+
+
+
+
+def engrenagem(P, c, eixo, r_, dentes=14, esp=0.035, cor="laranja"):
+    """Uma engrenagem de pé no flanco: o disco com os dentes, o cubo grafite e os parafusos."""
+    e = norm(eixo)
+    disco = cilindro(c, soma(c, vez(e, esp)), r_, n=28, cor=COR[cor])
+    P.append(disco)
+    _, u, v = ps.base_de(e)
+    meio = soma(c, vez(e, esp / 2))
+    for k in range(dentes):
+        a = 2 * math.pi * (k + 0.5) / dentes
+        d = soma(vez(u, math.cos(a)), vez(v, math.sin(a)))
+        P.append(viga(soma(meio, vez(d, r_ - 0.01)), soma(meio, vez(d, r_ + 0.045)), e, esp / 2, 0.026, cor=COR[cor]))
+    face = soma(c, vez(e, esp))
+    cola(P, cilindro(face, soma(face, vez(e, 0.02)), r_ * 0.36, n=16, cor=COR["grafite"]), disco, e, False)
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        q = soma(face, soma(vez(u, r_ * 0.62 * math.cos(a)), vez(v, r_ * 0.62 * math.sin(a))))
+        cola(P, cilindro(q, soma(q, vez(e, 0.004)), r_ * 0.12, n=10, cor=COR["escuro"]), disco, e, False)
+    return disco
+
+
+def moldura_redonda(P, c, eixo, r_):
+    """A moldura redonda de um encaixe de pata: o aro laranja atrás e o aro grafite com os parafusos na frente."""
+    e = norm(eixo)
+    P.append(cilindro(c, soma(c, vez(e, 0.02)), r_ + 0.035, n=32, cor=COR["laranja"]))
+    aro = cilindro(soma(c, vez(e, 0.02)), soma(c, vez(e, 0.05)), r_, n=32, cor=COR["grafite"])
+    P.append(aro)
+    _, u, v = ps.base_de(e)
+    f = soma(c, vez(e, 0.05))
+    for k in range(10):
+        a = 2 * math.pi * (k + 0.5) / 10
+        parafuso(P, aro, soma(f, soma(vez(u, r_ * 0.86 * math.cos(a)), vez(v, r_ * 0.86 * math.sin(a)))), e, r=0.013,
+                 cor=COR["prata"])
+    return aro
+
+
+def mangueira(P, pts, r_=0.026, cor="laranja"):
+    """Uma mangueira pelos pontos `pts`, com as curvas redondas e as pontas grafite."""
+    for a, b in zip(pts, pts[1:]):
+        P.append(cilindro(a, b, r_, n=10, cor=COR[cor]))
+    for q in pts[1:-1]:
+        P.append(esfera(q, r_ * 1.02, n=10, m=5, cor=COR[cor]))
+    for q, d in ((pts[0], norm(ps.menos(pts[1], pts[0]))), (pts[-1], norm(ps.menos(pts[-2], pts[-1])))):
+        P.append(cilindro(q, soma(q, vez(d, 0.05)), r_ * 1.45, n=10, cor=COR["grafite"]))
+
+
+def alca(P, p0, p1, nm, alto=0.05, cor="laranja"):
+    """Uma alça de içar: dois pés e a barra, saindo da face de normal `nm`."""
+    nm = norm(nm)
+    q0, q1 = soma(p0, vez(nm, alto)), soma(p1, vez(nm, alto))
+    for a, b in ((p0, q0), (q0, q1), (q1, p1)):
+        P.append(cilindro(a, b, 0.011, n=8, cor=COR[cor]))
+
+
+def grade(P, host, c, nm, eu, w, h, malha="laranja", k=(4, 5)):
+    """Uma grade de ventilação: o fundo escuro, a moldura grafite e a malha (`k`: linhas e colunas)."""
+    nm, eu = norm(nm), norm(eu)
+    lado = norm(cruz(eu, nm))
+    fundo = chapa(c, nm, eu, w, h, esp=0.012, cor=COR["escuro"])
+    if host is not None:
+        cola(P, fundo, host, nm)
+    else:
+        P.append(fundo)
+    f = soma(c, vez(nm, 0.008))
+    for i in range(k[0]):
+        y = -h / 2 + (i + 1) * h / (k[0] + 1)
+        a = soma(soma(f, vez(eu, y)), vez(lado, -w / 2))
+        cola(P, viga(a, soma(a, vez(lado, w)), nm, 0.004, 0.006, cor=COR[malha]), fundo, nm, False)
+    for i in range(k[1]):
+        x = -w / 2 + (i + 1) * w / (k[1] + 1)
+        a = soma(soma(f, vez(lado, x)), vez(eu, -h / 2))
+        cola(P, viga(a, soma(a, vez(eu, h)), nm, 0.004, 0.006, cor=COR[malha]), fundo, nm, False)
+    for s in (-1, 1):
+        cola(P, chapa(soma(f, vez(eu, s * h / 2)), nm, eu, w + 0.03, 0.025, esp=0.012, cor=COR["grafite"]), fundo, nm,
+             False)
+        cola(P, chapa(soma(f, vez(lado, s * w / 2)), nm, eu, 0.025, h, esp=0.012, cor=COR["grafite"]), fundo, nm, False)
+    return fundo
+
+
+def respiro(P, host, c, nm, eu, w, h, k=4):
+    """Um respiro escuro: o rebaixo preto com as lâminas grafite deitadas."""
+    nm, eu = norm(nm), norm(eu)
+    lado = norm(cruz(eu, nm))
+    fundo = cola(P, chapa(c, nm, eu, w, h, esp=0.01, cor=COR["furo"]), host, nm)
+    for i in range(k):
+        y = -h / 2 + (i + 0.5) * h / k
+        q = soma(soma(c, vez(eu, y)), vez(nm, 0.006))
+        cola(P, viga(soma(q, vez(lado, -w * 0.45)), soma(q, vez(lado, w * 0.45)), nm, 0.004, h / k * 0.28,
+                     cor=COR["grafite"]), fundo, nm, False)
+    return fundo
+
+
+def placa(P, host, c, nm, eu, w, h, cantos=True, rebites=True):
+    """Uma placa de armadura em relevo com as cantoneiras laranja e os rebites (as placas do teto da imagem)."""
+    nm, eu = norm(nm), norm(eu)
+    lado = norm(cruz(eu, nm))
+    base = painel(P, host, COR["casco"], c, nm, eu, w, h, nivel=1)
+    f = soma(c, vez(nm, 0.005))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            q = soma(soma(f, vez(lado, sx * (w / 2 - 0.035))), vez(eu, sy * (h / 2 - 0.035)))
+            if cantos:
+                cola(P, chapa(soma(q, vez(lado, -sx * 0.0)), nm, eu, 0.07, 0.016, esp=0.005, cor=COR["laranja"]), base,
+                     nm, False)
+                cola(P, chapa(soma(q, vez(eu, -sy * 0.027)), nm, eu, 0.016, 0.07, esp=0.005, cor=COR["laranja"]), base,
+                     nm, False)
+            if rebites:
+                parafuso(P, base, soma(soma(q, vez(lado, -sx * 0.035)), vez(eu, -sy * 0.035)), nm, r=0.011)
+    return base
+
+
+def trapezio(ys, xi, xo, zi, zo, s):
+    """Os anéis de um ombro: na planta, a base de `xi` (de -zi a +zi) e a face de fora em `xo` (de -zo a +zo); `ys`
+    são (y, recuo da face de fora) de baixo para cima."""
+    aneis = []
+    for y, rec in ys:
+        x1 = xo - rec
+        aneis.append([(s * xi, y, -zi), (s * x1, y, -zo), (s * x1, y, zo), (s * xi, y, zi)])
+    return aneis
+
+
+# (as partes comuns, também do caminho A da folha)
+
+
+def flancos_mecanicos(P, s, x_casca, saia_w, engrenagem_meio=True, molduras=True):
+    """Os encaixes das patas no flanco `s`: as molduras redondas atrás dos tambores da frente e de trás, a engrenagem
+    atrás do tambor do meio e, rentes à saia (`saia_w(y)`), as mangueiras laranja entre eles e o conduíte blindado."""
+    lado = (s, 0, 0)
+    for zq in (QUADRIS[0], QUADRIS[2]) if molduras else ():
+        moldura_redonda(P, (s * (x_casca - 0.03), 1.60, zq), lado, 0.30)
+    if engrenagem_meio:
+        engrenagem(P, (s * (x_casca - 0.02), 1.60, 0.0), lado, 0.27)
+    for zs in (1, -1):
+        mangueira(P, [(s * (saia_w(1.38) + 0.03), 1.38, zs * 1.02), (s * (saia_w(1.31) + 0.03), 1.31, zs * 0.86),
+                      (s * (saia_w(1.31) + 0.03), 1.31, zs * 0.42), (s * (saia_w(1.38) + 0.03), 1.38, zs * 0.30)])
+    # o conduíte blindado: o tubo grafite com as braçadeiras
+    y = 1.25
+    x = s * (saia_w(y) + 0.036)
+    P.append(cilindro((x, y, -1.0), (x, y, 1.0), 0.035, n=12, cor=COR["grafite"]))
+    for z in (-0.8, -0.45, 0.45, 0.8):
+        P.append(caixa((x, y, z), (0.09, 0.09, 0.04), cor=COR["escuro"]))
+
+
+def frente_imagem(P, em_casa, mente, zf_de, r_oct=0.43, x_farol=0.30, w_testa=0.56, yt=2.33):
+    """A frente da imagem: o encaixe da mente numa caixa octogonal grafite embaixo, os dois faróis em cima dele com a
+    fenda no meio e, na testa chanfrada, a chapa com as lâminas."""
+    zf = zf_de(1.9)
+    caixa_oct = cilindro((0, 1.64, zf - 0.02), (0, 1.64, zf + 0.03), r_oct, n=8, fase=math.pi / 8, cor=COR["grafite"])
+    P.append(caixa_oct)
+    encaixe(P, em_casa, mente, zf + 0.02, yc=1.64)
+    for s in (-1, 1):
+        farol(P, s, (s * x_farol, 2.13, zf_de(2.13) + 0.03), Z, UP)
+    P.append(caixa((0, 2.13, zf_de(2.13) + 0.012), (0.20, 0.035, 0.02), cor=COR["escuro"]))
+    nt = norm((0.0, 1.0, 1.0))
+    c = soma((0, yt, zf_de(yt)), vez(nt, 0.012))
+    testa = chapa(c, nt, UP, w_testa, 0.18, esp=0.02, cor=COR["casco"])
+    P.append(testa)
+    fendas(P, testa, soma(c, vez(nt, 0.011)), nt, X, k=4, comp=w_testa * 0.6, passo=0.035, larg=0.014)
+
+
+def costas_imagem(P, casca, tem, zb, zb_de):
+    """As costas da imagem: as duas grades laranja em cima (onde encaixam os morteiros), o bloco grafite
+    das mangueiras no meio, o respiro preto de baixo à esquerda e a caixa de serviço à direita (a assimetria)."""
+    nb = (0, 0, -1)
+    if not tem("morteiro"):  # as grades no lugar das chapas de hoje: o jogo as troca pelos morteiros
+        ps.no("Costas_Chapas", "Casco", (0.0, 2.12, zb_de(2.12)))
+        for s in (-1, 1):
+            grade(P, casca, (s * 0.22, 2.12, zb_de(2.12) - 0.008), nb, UP, 0.30, 0.17)
+        ps.no("Casco")
+    bloco = caixa((0, 1.78, zb - 0.04), (0.44, 0.30, 0.08), cor=COR["grafite"])
+    P.append(bloco)
+    for k in range(3):
+        cola(P, caixa((-0.12 + 0.12 * k, 1.78, zb - 0.082), (0.07, 0.16, 0.006), cor=COR["escuro"]), bloco, nb, False)
+    for s in (-1, 1):
+        # (abaixo da mochila dos morteiros, que desce até 1,96)
+        mangueira(P, [(s * 0.16, 1.91, zb - 0.06), (s * 0.27, 1.91, zb - 0.07), (s * 0.31, 1.82, zb - 0.02)], r_=0.022)
+    respiro(P, casca, (-0.24, 1.42, zb_de(1.42) - 0.006), nb, UP, 0.32, 0.16)
+    # a caixa de serviço reforçada, atrás à direita: grafite, com a tampa clara, a alça e as presilhas
+    serv = caixa((0.25, 1.46, zb - 0.07), (0.38, 0.28, 0.16), cor=COR["grafite"])
+    P.append(serv)
+    tampa = caixa((0.25, 1.46, zb - 0.153), (0.30, 0.20, 0.012), cor=COR["casco"])
+    cola(P, tampa, serv, nb, False)
+    for x in (0.12, 0.38):
+        cola(P, caixa((x, 1.46, zb - 0.16), (0.03, 0.08, 0.008), cor=COR["laranja"]), tampa, nb, False)
+    alca(P, (0.17, 1.62, zb - 0.10), (0.33, 1.62, zb - 0.10), UP, alto=0.04)
+    lanternas(P, 2.30, zb_de(2.30))
+
+
+def _interp(aneis, y, i):
+    for k in range(len(aneis) - 1):
+        if aneis[k][0] <= y <= aneis[k + 1][0]:
+            t = (y - aneis[k][0]) / (aneis[k + 1][0] - aneis[k][0])
+            return aneis[k][i] + (aneis[k + 1][i] - aneis[k][i]) * t
+    return aneis[-1][i] if y > aneis[-1][0] else aneis[0][i]
+
+
+def corpo_imagem(P, tem, em_casa, mente, casca_aneis, saia_aneis, ombro, frente=None, engrenagem_meio=True,
+                 molduras=True):
+    """A casca clara chanfrada sobre a saia grafite, os ombros do meio, os flancos mecânicos, a frente e as costas da
+    imagem, as placas do teto com as cantoneiras e as alças nas quinas chanfradas."""
+    global ZB_COSTAS
+    casca = Peca(loft([anel_ret(*a) for a in casca_aneis]), COR["casco"])
+    P.append(casca)
+    P.append(Peca(loft([anel_ret(*a) for a in saia_aneis]), COR["grafite"]))
+    w = lambda y: _interp(casca_aneis, y, 1)  # noqa: E731
+    zf = lambda y: _interp(casca_aneis, y, 3)  # noqa: E731  (anel_ret: y, w, zb, zf, chanfro)
+    zb = lambda y: _interp(casca_aneis, y, 2)  # noqa: E731
+    saia_w = lambda y: _interp(saia_aneis, y, 1)  # noqa: E731
+    for s in (-1, 1):
+        lado = (s, 0, 0)
+        # as emendas e os rebites do flanco claro, a faixa laranja em cima
+        for z in (-0.98, 0.98):
+            sulco(P, casca, COR["casco"], (s * (w(1.7) + 0.002), 1.60, z), (s * (w(1.7) + 0.002), 2.16, z), lado, Z)
+        friso(P, casca, (s * (w(2.1) + 0.002), 2.12, -1.40), (s * (w(2.1) + 0.002), 2.12, 1.40), lado, larg=0.024,
+              cor=COR["laranja"])
+        for z in (-1.40, -1.06, 1.06, 1.40):
+            for y in (1.62, 2.04):
+                parafuso(P, casca, (s * (w(y) + 0.002), y, z), lado)
+        # a grade de ventilação de cima, atrás, nos dois flancos (como na imagem), acima do tambor de trás
+        grade(P, casca, (s * (w(2.06) + 0.006), 2.06, -1.24), lado, UP, 0.30, 0.17)
+        # as baias dos destacáveis (as molduras laranja, só na parte clara)
+        for zc in (-BAIAS, BAIAS):
+            for y in (1.66, 2.02):
+                friso(P, casca, (s * (w(y) + 0.003), y, zc - 0.22), (s * (w(y) + 0.003), y, zc + 0.22), lado,
+                      larg=0.016, cor=COR["laranja"])
+        ombro(P, s, casca)
+        flancos_mecanicos(P, s, w(1.6), saia_w, engrenagem_meio, molduras)
+        # as alças nas quinas chanfradas do teto, longe do giro da torre
+        nq = norm((s * 1.0, 1.0, 0.0))
+        for z in (-1.18, 1.10):
+            alca(P, (s * (w(2.33) - 0.02), 2.33, z - 0.08), (s * (w(2.33) - 0.02), 2.33, z + 0.08), nq, alto=0.045)
+    # o teto: as placas da frente e de trás, baixas (a torre inclina por cima)
+    placa(P, casca, (0, Y_TETO + 0.002, 1.02), UP, Z, 0.50, 0.34)
+    placa(P, casca, (0, Y_TETO + 0.002, -1.06), UP, Z, 0.50, 0.34)
+    frente_imagem(P, em_casa, mente, zf, **(frente or {}))
+    costas_imagem(P, casca, tem, zb(1.8), zb)
+    ZB_COSTAS = zb
+    return casca
+
+
+
+
+B_CASCA = ((1.56, 0.53, -1.42, 1.42, 0.18), (2.12, 0.55, -1.52, 1.50, 0.20), (Y_TETO, 0.38, -1.30, 1.24, 0.16))
+B_SAIA = ((Y_BARRIGA, 0.36, -1.20, 1.20, 0.14), (1.58, 0.47, -1.38, 1.38, 0.20))
+
+
+def ombro_b(P, s, casca):
+    """O ombro blindado: alto e largo, em duas camadas (o miolo grafite e a armadura clara por cima), engolindo o tambor
+    do meio; a pata sai pela face de fora, onde fica a engrenagem, e dois pistões ligam o ombro ao casco.
+
+    No jogo (§205) as faces ficam mais para dentro que na folha (o miolo 6 cm, a armadura 10 cm) e o tambor do meio
+    sai para a face do ombro (`MEIO_FORA`): a coxa dobrada da pata do meio passa por fora."""
+    miolo = Peca(loft(trapezio(((1.42, 0.04), (2.28, 0.0)), 0.50, 0.80, 0.42, 0.30, s)), COR["grafite"])
+    P.append(miolo)
+    arm = Peca(loft(trapezio(((1.86, 0.02), (2.20, 0.0), (2.32, 0.09)), 0.52, 0.82, 0.40, 0.26, s)), COR["casco"])
+    P.append(arm)
+    lado = (s, 0, 0)
+    painel(P, arm, COR["casco"], (s * 0.813, 2.06, 0.0), lado, UP, 0.38, 0.16, nivel=1)
+    for z in (-0.15, 0.15):
+        for y in (1.99, 2.13):
+            parafuso(P, arm, (s * 0.816, y, z), lado)
+    friso(P, arm, (s * 0.803, 1.89, -0.24), (s * 0.803, 1.89, 0.24), lado, larg=0.024, cor=COR["laranja"])
+    # (a engrenagem da folha, na face de fora, saiu: o tambor do meio a atravessava, §206)
+    # os pistões da saia ao ombro, na frente e atrás (por fora do miolo)
+    for zs in (-1, 1):
+        a = (s * 0.42, 1.40, zs * 0.47)
+        b = (s * 0.70, 1.90, zs * 0.36)
+        m = soma(a, vez(ps.menos(b, a), 0.55))
+        P.append(cilindro(a, m, 0.032, n=12, cor=COR["grafite"]))
+        P.append(cilindro(m, b, 0.016, n=10, cor=COR["prata"]))
+        P.append(cilindro(soma(m, vez(norm(ps.menos(b, a)), -0.03)), m, 0.037, n=12, cor=COR["laranja"]))
+    nf = norm((s * 0.14, 0.0, 0.30))
+    c = (s * 0.68, 2.05, 0.325)
+    P.append(cilindro(c, soma(c, vez(nf, 0.035)), 0.06, n=16, cor=COR["grafite"]))
+    P.append(cilindro(soma(c, vez(nf, 0.035)), soma(c, vez(nf, 0.04)), 0.045, n=16, cor=COR["farol"], emite=True))
+    alca(P, (s * 0.64, 2.325, -0.12), (s * 0.64, 2.325, 0.12), UP, alto=0.04)
+
+
+def corpo_b(P, tem, em_casa, mente):
+    """O corpo B, ombros blindados (a escolha dele, VISUAL-SONDA §13): a casca de quinas a 45° na planta sobre a saia,
+    os encaixes redondos das patas da frente e de trás, os ombros do meio, a frente e as costas da imagem."""
+    # sem os discos atrás dos tambores (as molduras redondas e a engrenagem): pareciam enfiados neles (ele, §206)
+    corpo_imagem(P, tem, em_casa, mente, B_CASCA, B_SAIA, ombro_b, engrenagem_meio=False, molduras=False,
+                 frente=dict(r_oct=0.38, x_farol=0.24, w_testa=0.40))
+
+
+VEDACOES = True  # os anéis de vedação onde a bola nasce, no teto e embaixo da torre (o pedido dele, §206/§207)
+
+
+def vedacao_bola(P, tz, lado):
+    """O anel de vedação onde a bola nasce, como uma borracha por fora (o desenho dele, §207): no teto (`lado` -1, preso
+    no casco) ou embaixo da torre (+1, gira e inclina com ela). Uma rosca baixa na cor dos detalhes (o laranja), justa
+    na bola: a base larga (43 cm de raio, 7 cm além da bola na altura do teto, §208) sobe arredondada até a beira, que
+    encosta na bola. O pé entra no teto (o teto tem 76 cm: a base sobra 5 cm de cada lado e desce por dentro das quinas
+    chanfradas) ou na torre. Com a torre inclinada 20°, as duas ficam a mais de 10 cm uma da outra."""
+    yc = Y_TETO + TORRE_EXTRA / 2 + 0.07  # o meio da bola
+    k = lado
+    # (do meio da bola, raio), de dentro para a beira: a base larga (§208), o ombro arredondado e a beira na bola
+    perfil = ((0.25, 0.43), (0.155, 0.43), (0.145, 0.418), (0.138, 0.398), (0.132, 0.378))
+    aneis = [ps.anel((0.0, yc + k * dy, tz), UP, r, 40) for dy, r in perfil]
+    P.append(Peca(loft(aneis[::-1] if k > 0 else aneis), COR["laranja"]))  # (de baixo para cima, como os outros)
+
+
+CORPO = corpo_b  # o escolhido (VISUAL-SONDA §13; antes o corpo_a, §10); as folhas das propostas trocam este
+ZB_COSTAS = None  # o fundo das costas na altura y (para os morteiros); o corpo que monta põe o dele
 
 
 def sonda(kit, com_drone=True, mente=None):
     P = []
     tem = kit.__contains__
     em_casa = com_drone
+    global ZB_COSTAS
     ant_no = ps.no("Casco", None, (0.0, Y_QUADRIL, 0.0))
+    ZB_COSTAS = corpo_zb
     CORPO(P, tem, em_casa, mente)
     # ---- a torre: a cabeça
     tz = TORRE_Z
@@ -892,6 +1208,10 @@ def sonda(kit, com_drone=True, mente=None):
         ps.no("Casco")
         P.append(esfera((0.0, Y_TETO + TORRE_EXTRA / 2 + 0.07, tz), BOLA_R, lat0=-52.0, lat1=52.0, n=36, m=13,
                         cor=COR["grafite"]))
+        if VEDACOES:
+            vedacao_bola(P, tz, -1)
+            ps.no("Torre")
+            vedacao_bola(P, tz, 1)
         ps.no("Torre")
     # daqui até as armas do corpo, tudo é desenhado na altura de antes e sobe TORRE_SOBE no fim (`subir`)
     i_torre, nos_torre, marcas_torre = len(P), set(ps.NOS), set(ps.MARCAS)
@@ -1082,7 +1402,7 @@ def sonda(kit, com_drone=True, mente=None):
     ps.no("Casco")
     if tem("morteiro"):
         y = 1.84 + TORRE_SOBE  # subiu com o teto
-        zb = corpo_zb(y)
+        zb = ZB_COSTAS(y)
         ps.no("Morteiros", "Casco", (0.0, y, zb - 0.15))
         mochila = caixa((0, y, zb - 0.15), (0.70, 0.36, 0.30), cor=COR["grafite"], tag=6, ancora=(-0.40, y + 0.28, zb - 0.16))
         P.append(mochila)

@@ -512,3 +512,37 @@ berços), e as metralhadoras somam o berço por cima. O **mapa de depressão** (
 `--foto-sonda --pecas --extremos`) diz o quanto cada uma desce em cada rumo: o canhão para nos joelhos das patas da
 frente e do meio (só -7° nas diagonais); as metralhadoras só no corpo (teto, morteiros, aranha), para alcançar os
 insetos nos pés. Relatório §202.
+
+## 13. O corpo novo: três caminhos (2026-12-09; ele escolheu o B, ombros blindados, §13.1)
+
+Da descrição e da imagem dele (`docs/referencias/corpo_recon02_mod.webp`). A folha `tools/recon02_corpo2.py` tem
+três caminhos (relatório §204):
+
+- **A**, como a imagem: casca chanfrada sobre a saia grafite, molduras redondas e engrenagem nos encaixes das patas,
+  ombro sobre o tambor do meio.
+- **B**, ombros blindados: o meio bem mais largo, e a casca com as quinas a 45°.
+- **C**, o corpo de hoje vestido com os detalhes da imagem e a assimetria.
+
+O anel dentado da torre fica de fora (a bola, §12.1). O desgaste vem no acabamento.
+
+### 13.1 O B no jogo
+
+O modelo é `recon02.corpo_b`. Ele está montado assim:
+
+- **Casca:** clara, de quinas a 45° na planta, sobre a saia grafite.
+- **Patas da frente e de trás:** encaixes redondos.
+- **Ombros blindados do meio:** o miolo grafite vai até 0,80 m do meio e a armadura clara até 0,82 m. A face dos
+  ombros tem uma engrenagem, e há pistões da saia até eles.
+- **Tambor do meio:** 30 cm para fora, encaixado na face do ombro. As patas do meio ficam mais para fora que as outras
+  (a ideia dele). Com o pé no ar, a coxa delas não dobra além de 40°.
+- **Frente:** a caixa octogonal com o encaixe da mente e dois faróis.
+- **Costas:** grades laranja, que somem com os morteiros; o bloco das mangueiras, o respiro e a caixa de serviço à
+  direita.
+
+Detalhes no relatório §205.
+
+Depois, a pedido dele (§206):
+
+- **Discos dos tambores:** saíram as molduras redondas e a engrenagem, que os tambores das patas atravessavam.
+- **Anéis da bola:** um anel baixo e justo na bola, como uma borracha de vedação, no teto e embaixo da torre, com a
+  base larga e na cor dos detalhes (`vedacao_bola`, §207–§208; os colares altos da §206 saíram pelo desenho dele).

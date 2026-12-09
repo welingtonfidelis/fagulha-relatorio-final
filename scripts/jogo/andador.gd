@@ -44,6 +44,10 @@ const GIRO_ACELERA := 2.2  # rad/s²
 const PASSO_ALTO := 0.32  # quanto o pé sobe no meio da passada
 const LIMIAR := 0.18  # o pé sai do lugar quando está mais longe que isto de onde deveria estar
 const ACERTO := 0.06  # parado, ainda acerta os pés que ficaram a mais que isto do descanso
+## As coxas do meio, no ar, não dobram além disto (o corpo B, relatório §205): com o pé no alto do passo a coxa curta
+## passa da vertical e tombaria por cima dos ombros blindados. Perto da dobra máxima a distância até o pé quase não
+## muda com o ângulo: o pé no ar fica uns 4 cm mais baixo que o alvo, no pior caso.
+const DOBRA_MEIO := deg_to_rad(40.0)
 const RAIO_MIN := 1.15  # no ar, o pé não chega mais perto que isto do quadril (a pata não dobra tanto)
 var vel_frente := VEL_FRENTE
 var vel_re := VEL_RE
@@ -80,9 +84,9 @@ const TORRE_CIMA := deg_to_rad(20.0)
 ## entrar numa peça. O canhão para nos joelhos das patas da frente e do meio, que ficam na altura da base da torre; as
 ## metralhadoras só no corpo (o teto, os morteiros, a aranha), para alcançar os insetos nos pés. Medido com tudo
 ## instalado pelo bot `--foto-sonda --pecas --extremos`; refazer se o corpo, as patas ou as armas mudarem.
-const DEPRESSAO_CANHAO: Array[int] = [-20, -12, -7, -7, -7, -7, -20, -10, -8, -8, -15, -20, -7, -7, -7, -7, -10, -10, -10, -10, -7, -7, -7, -7, -20, -15, -8, -8, -10, -20, -7, -7, -7, -7, -12, -20]
-const DEPRESSAO_E: Array[int] = [-55, -55, -55, -55, -55, -55, -55, -55, -45, -39, -34, -34, -15, -15, -15, -15, -41, -42, -42, -42, -52, -55, -55, -54, -55, -50, -43, -39, -32, -30, -32, -33, -30, -29, -30, -39]
-const DEPRESSAO_D: Array[int] = [-39, -30, -29, -30, -33, -32, -30, -32, -39, -43, -50, -55, -54, -55, -55, -55, -55, -55, -54, -52, -15, -15, -15, -15, -34, -34, -39, -42, -42, -47, -52, -53, -55, -55, -55, -55]
+const DEPRESSAO_CANHAO: Array[int] = [-20, -12, -7, -7, -7, -7, -20, -10, -7, -7, -20, -20, -7, -7, -7, -7, -10, -10, -10, -10, -7, -7, -7, -7, -20, -20, -7, -7, -10, -20, -7, -7, -7, -7, -12, -20]
+const DEPRESSAO_E: Array[int] = [-55, -55, -54, -54, -54, -55, -55, -55, -44, -39, -34, -34, -15, -15, -15, -15, -41, -42, -42, -42, -52, -54, -54, -52, -55, -52, -43, -39, -32, -30, -32, -33, -30, -29, -30, -39]
+const DEPRESSAO_D: Array[int] = [-39, -30, -29, -30, -33, -32, -30, -32, -39, -43, -52, -55, -52, -54, -54, -54, -55, -55, -54, -52, -15, -15, -15, -15, -34, -34, -39, -42, -42, -47, -52, -53, -54, -54, -55, -55]
 const DEPRESSAO_FOLGA := 2.0  # graus a menos que o medido (as patas andam)
 
 const PANCADA_SOBE := 0.2  # s subindo
@@ -145,6 +149,7 @@ class Pata:
 	var de := Vector3.ZERO
 	var para := Vector3.ZERO
 	var t := -1.0  # no ar: de 0 a 1; cravado: -1
+	var dobra_max := INF  # no ar, o quanto a coxa dobra além do descanso (rad)
 
 var casco: Node3D
 var porta: Node3D
@@ -208,6 +213,8 @@ func _init() -> void:
 		p.a1 = atan2(k.y, k.dot(p.d0))
 		p.a2 = atan2(a.y, a.dot(p.d0))
 		p.casa = p.h + p.j + k + a + Vector3(0, cy, 0)
+		if nome.begins_with("M"):
+			p.dobra_max = DOBRA_MEIO
 		for i in 3:
 			var pa: Node3D = casco.find_child("Pistao_%s_%d_A" % [nome, i], true, false)
 			var pb: Node3D = casco.find_child("Pistao_%s_%d_B" % [nome, i], true, false)
@@ -608,6 +615,8 @@ func _dobrar(p: Pata) -> void:
 	var base := atan2(dy, du)
 	var abre := acos(clampf((p.l1 * p.l1 + dist * dist - p.l2 * p.l2) / (2.0 * p.l1 * dist), -1.0, 1.0))
 	var t1 := base + abre  # o joelho para cima
+	if p.t >= 0.0:
+		t1 = minf(t1, p.a1 + p.dobra_max)
 	var joelho := Vector2(cos(t1), sin(t1)) * p.l1
 	var t2 := atan2(dy - joelho.y, du - joelho.x)
 	p.coxa.basis = Basis(p.lado, -(t1 - p.a1))

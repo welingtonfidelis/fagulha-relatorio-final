@@ -11564,3 +11564,123 @@ meio, em ombros blindados com juntas, engrenagens e mangueiras à mostra; detalh
 ventilação de um lado, um compartimento reforçado atrás à direita); emendas, rebites, alças, grades de escape, cabos
 blindados embaixo, um anel dentado da torre em cima e um encaixe redondo na frente; desgaste leve. Perguntou se a
 descrição basta ou se manda um desenho. Os pontos que ela deixa em aberto estão na resposta a ele.
+
+## 204. O corpo novo: a folha 2D dos três caminhos
+
+2026-12-09. Ele mandou uma imagem com o corpo pedido nas seis vistas (guardada em
+`docs/referencias/corpo_recon02_mod.webp`): uma casca clara de quinas chanfradas sobre uma saia grafite, encaixes
+redondos nas pontas dos flancos e uma engrenagem no meio, ombros no meio, grades laranja atrás, o encaixe redondo
+na frente e o anel dentado em cima. Não houve resposta escrita: a imagem foi a resposta.
+
+A folha (`tools/recon02_corpo2.py`, saídas em `tools/capturas/corpo2/`) parte do modelo do jogo e troca só
+`recon02.CORPO`:
+
+- **A · Como a imagem.** A casca chanfrada sobre a saia. Os tambores da frente e de trás ficam em molduras redondas,
+  e o do meio numa engrenagem laranja, sob um ombro. Mangueiras laranja e um conduíte blindado correm rentes à
+  saia. No teto vão placas com cantoneiras e, nas quinas, alças. Atrás: grades laranja no lugar das chapas dos
+  morteiros, o bloco das mangueiras e a caixa de serviço à direita.
+- **B · Ombros blindados.** A mesma linguagem, com ombros de duas camadas que engolem o tambor do meio, uma
+  engrenagem na face por onde a pata sai e pistões da saia ao ombro. A casca tem as quinas cortadas em 45° na
+  planta.
+- **C · O de hoje vestido.** O corpo A de hoje com os detalhes da imagem. A assimetria da descrição entra como a
+  caixa de ventilação no flanco esquerdo, atrás e acima do tambor, e a caixa de serviço atrás à direita, no lugar
+  da grade.
+
+Valem para os três:
+
+- O anel dentado fica de fora, porque a torre está na bola sem anéis (§202).
+- O desgaste é material e fica para o acabamento.
+- As peças novas desviam das baias da aranha, dos drones de apoio e do tambor das minas.
+
+Há uma folha geral (as três ao lado do corpo de hoje) e uma folha para cada caminho, com as seis vistas como as da
+imagem.
+
+O que vier para o jogo tem de remedir o mapa de depressão pelo bot (`--extremos`), porque os ombros mudam o que os
+canos podem bater.
+
+## 205. O corpo B no jogo, e as patas do meio para fora
+
+2026-12-09. Ele escolheu o **B · Ombros blindados**. O corpo B e as peças que ele usa (engrenagem, moldura redonda,
+mangueira, alça, grade, respiro, placa) saíram da folha para `tools/recon02.py` (`corpo_b`, o `CORPO` do jogo). A
+folha (`tools/recon02_corpo2.py`) fica só com o A e o C.
+
+Para o jogo:
+
+- **Grades de trás.** Ficam no nó `Costas_Chapas` e somem com os morteiros, como as chapas de antes. As mangueiras de
+  trás passam abaixo da mochila.
+- **Morteiros.** Pegam o fundo das costas do corpo que monta (`ZB_COSTAS`).
+
+Com tudo instalado (aranha, drones de apoio, minas, morteiros, lança-chamas), nada se encavala com os ombros.
+
+**As patas do meio entravam no corpo.** Ele viu nas fotos: "as pernas do centro parecem estar entrando no corpo,
+talvez precise afastar o centro delas". O bot novo `--foto-sonda --ombros` faz a sonda andar, dar ré e girar, e mede
+os vértices das coxas do meio contra os ombros.
+
+A causa é a pata: a canela é longa (2,1 m) e a coxa curta (0,9 m). Com o pé 32 cm acima do chão no meio do passo, a
+coxa dobra até passar da vertical (42° andando, 58° girando no lugar), e o atuador do joelho, do lado de dentro dela,
+chegava 44 cm para dentro do quadril. Andando, a coxa entrava 11–12 cm no ombro; girando, até 30 cm.
+
+Medição a cada passo:
+
+| O que mudou | Andando | Girando |
+|---|---|---|
+| Antes | 11–12 cm | até 30 cm |
+| Patas do meio 30 cm para fora | 2 cm | 21–23 cm |
+| E dobra da coxa limitada a 40° no ar | 0 | até 1 cm |
+
+Os dois passos, a ideia dele e um limite:
+
+- **As patas do meio para fora**, a ideia dele: o tambor do meio saiu 30 cm, para a face do ombro
+  (`recon02.MEIO_FORA`).
+- **Os ombros.** As faces recuaram em relação à folha: o miolo grafite até 0,80 m do meio e a armadura até 0,82 m.
+- **A dobra da coxa.** Girando, a coxa ainda tombava por cima do ombro. Perto da dobra máxima, a distância até o pé
+  quase não muda com o ângulo. Então a coxa do meio, com o pé no ar, não dobra além de 40° (`Andador.DOBRA_MEIO`), e
+  o pé no alto do passo fica no máximo uns 4 cm abaixo do alvo, ainda a 28 cm do chão.
+
+Para o bot de medir os canos, o casco agora são duas caixas: o teto e os ombros (`CASCO_CAIXAS`).
+
+## 206. Sem os discos nos tambores; anéis onde a bola nasce
+
+2026-12-09. Ele gostou do B e pediu duas mudanças:
+
+1. "tem um tipo de disco enfiado nos cilindros que conectam o corpo às pernas, remove ele". Saíram as duas peças
+   que os tambores atravessavam: as molduras redondas atrás dos tambores da frente e de trás, e a engrenagem da face
+   do ombro, atrás do tambor do meio. No código, `corpo_imagem(..., molduras=False)`, e `ombro_b` ficou sem a
+   engrenagem; o caminho A da folha continua com as duas.
+2. "coloca um anel no corpo e na torre onde a bola de conexão nasce, como um detalhe de proteção". Fiz
+   `recon02.colar_bola`, um colar de 46 cm de raio:
+   - **No corpo:** o colar sai de dentro do teto. O teto tem 76 cm de largura e a bola 80, então o colar é mais
+     largo que o teto, e a parte de baixo dele some dentro das quinas chanfradas.
+   - **Na torre:** um colar igual embaixo dela, que gira e inclina junto.
+   - **Os dois:** faixa laranja, oito parafusos na face e uma beira grafite de 42 cm de raio em volta da bola.
+   - **Folga:** com a torre inclinada 20°, sobram uns 5 cm entre os dois.
+
+   Na §202 ele tinha pedido a bola sem anéis; agora pediu estes anéis.
+
+O bot de medir os canos ganhou a caixa do colar do teto (`CASCO_CAIXAS`).
+
+## 207. Os anéis viram vedações justas na bola
+
+2026-12-09. Ele mandou um desenho (uma bola sobre uma superfície, com um anel baixo e fino na base): "eu tinha
+imaginado anéis mais simples e mais justos à bola, como se fossem borrachas vedadoras por fora". Os colares da §206
+saíram e entrou `recon02.vedacao_bola`:
+
+- **Forma:** uma rosca escura e baixa, justa na bola, no teto e embaixo da torre. Na altura do teto ela sai 3 cm da
+  bola (raio de 39,2 cm), e a beira arredondada encosta na bola.
+- **No teto:** o pé entra no teto, que tem 76 cm de largura. A rosca sobra 1 cm de cada lado, por cima das quinas
+  chanfradas.
+- **Na torre:** gira e inclina junto com ela. Com a torre inclinada 20°, as duas roscas ficam a mais de 10 cm uma da
+  outra.
+
+A caixa da vedação do teto também entrou no bot de medir os canos (`CASCO_CAIXAS`).
+
+## 208. A vedação com a base larga, na cor dos detalhes
+
+2026-12-09. Ele: "coloca a base da borracha vedadora um pouco mais larga e na cor amarela dos detalhes da sonda".
+
+- **Base:** foi de 39,2 cm para 43 cm de raio, 7 cm além da bola na altura do teto. Dali sobe um ombro arredondado
+  até a beira, que encosta na bola.
+- **Cor:** o laranja dos detalhes (`COR["laranja"]`, que no jogo puxa para o amarelo).
+- **No teto:** a base sobra 5 cm de cada lado e desce por dentro das quinas chanfradas.
+
+A caixa da vedação no bot de medir os canos cresceu junto.

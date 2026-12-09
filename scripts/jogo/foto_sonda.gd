@@ -167,6 +167,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--encosta" in OS.get_cmdline_user_args():
 		await _encosta()
 		return
+	if "--ombros" in OS.get_cmdline_user_args():
+		await _ombros()
+		return
 	await _tela("comeco")
 	var a := c.andador.global_position
 	var fr := -c.andador.global_basis.z
@@ -545,6 +548,84 @@ func _presa() -> void:
 ## A mira na encosta (relatório §200): a sonda num chão de uns 30°, olhando morro acima, de lado e morro abaixo; em
 ## cada uma, oito alvos em volta na altura dela, a 25 m, e dois colados nas patas. Para cada um, o erro entre o cano da
 ## metralhadora e a linha até o alvo, depois de a torre e o berço chegarem.
+## O corpo B (relatório §205): a sonda anda, dá ré e gira, e a cada quadro as coxas das patas do meio (os vértices
+## das malhas delas) são medidas contra os ombros blindados, no espaço do casco: o miolo grafite
+## (até 0,80 m do meio, de 1,42 a 2,28 m de altura) e a armadura clara (até 0,82 m, de 1,86 a 2,32 m), os dois mais
+## estreitos para fora (o trapézio da planta). Imprime o quanto o quadril girou e o quanto entrou, o pior de cada teste.
+func _ombros() -> void:
+	var c := so.corpo
+	var an := c.andador
+	var coxas: Array[MeshInstance3D] = []
+	var vertices := {}  # os vértices de cada malha da coxa (um em cada três)
+	for lado in ["ME", "MD"]:
+		for f in an.coxas[lado].get_children():
+			if f is MeshInstance3D:
+				coxas.append(f)
+				var vs := PackedVector3Array()
+				for sfc in (f as MeshInstance3D).mesh.get_surface_count():
+					var arr: PackedVector3Array = (f as MeshInstance3D).mesh.surface_get_arrays(sfc)[Mesh.ARRAY_VERTEX]
+					for i in range(0, arr.size(), 3):
+						vs.append(arr[i])
+				vertices[f] = vs
+	await _segundos(1.0)
+	c.auto = true
+	for teste in [["frente", Vector2(0, 1)], ["ré", Vector2(0, -1)], ["giro esq", Vector2(-1, 0)], ["giro dir", Vector2(1, 0)],
+			["frente e esq", Vector2(-1, 1)], ["frente e dir", Vector2(1, 1)]]:
+		c.auto_comando = teste[1]
+		var psi := 0.0
+		var pior := 0.0
+		var onde := ""
+		var t := 0.0
+		while t < 4.0:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			for lado in ["ME", "MD"]:
+				psi = maxf(psi, absf(rad_to_deg(an.quadris[lado].rotation.y)))
+			var inv := an.casco.global_transform.affine_inverse()
+			for mi in coxas:
+				var xf := inv * mi.global_transform
+				for v in vertices[mi]:
+					var q: Vector3 = xf * v
+					var e := _no_ombro(q)
+					if e > pior:
+						pior = e
+						var lado := str(mi.get_parent().name).right(2)
+						var pe := inv * (an.pes[lado] as Node3D).global_position
+						var h: Vector3 = an.quadris[lado].position
+						onde = "%s (%.2f, %.2f, %.2f), coxa dobrada %.0f°, pé a %.2f m do quadril e %.2f abaixo" % [
+							mi.get_parent().name, q.x, q.y + 1.62, q.z,
+							rad_to_deg((an.coxas[lado] as Node3D).basis.get_euler().length()),
+							Vector2(pe.x - h.x, pe.z - h.z).length(), h.y - pe.y]
+		print("SONDA OMBROS: %s: o quadril do meio girou até %.0f°, a coxa entrou %.0f cm no ombro %s" % [teste[0], psi,
+			pior * 100.0, onde])
+	c.auto_comando = Vector2.ZERO
+	c.auto = false
+	print("SONDA OMBROS OK")
+	j.fechar(0)
+
+
+## Quanto o ponto `q` (no casco) está dentro de um ombro, em m (0 fora): a menor distância até sair pelas faces.
+func _no_ombro(q: Vector3) -> float:
+	var y := q.y + 1.62
+	var x := absf(q.x)
+	var dentro := 0.0
+	# [x de dentro, x de fora, z de dentro, z de fora, y de baixo, y de cima, o recuo da face de fora embaixo e em cima,
+	# e onde começa o chanfro de cima] (os trapézios de `ombro_b`)
+	for o in [[0.50, 0.80, 0.42, 0.30, 1.42, 2.28, 0.04, 0.0, 2.28], [0.52, 0.82, 0.40, 0.26, 1.86, 2.32, 0.02, 0.09, 2.20]]:
+		if y < o[4] or y > o[5]:
+			continue
+		var rec: float = lerpf(o[6], 0.0, clampf((y - o[4]) / (o[8] - o[4]), 0.0, 1.0)) if y < o[8] else \
+				lerpf(0.0, o[7], (y - o[8]) / (o[5] - o[8]))
+		var xf: float = o[1] - rec
+		if x < o[0] or x > xf:
+			continue
+		var zl := lerpf(o[2], o[3], (x - o[0]) / (o[1] - o[0]))
+		if absf(q.z) > zl:
+			continue
+		dentro = maxf(dentro, minf(minf(xf - x, zl - absf(q.z)), minf(y - o[4], o[5] - y)))
+	return dentro
+
+
 func _encosta() -> void:
 	var c := so.corpo
 	var an := c.andador
@@ -2384,14 +2465,21 @@ func _varredura() -> void:
 var _bateu := ""  # a peça da última batida (para o relatório da varredura)
 
 
+## O casco no espaço dele (o pivô na altura dos quadris, 1,62 m): [meia largura, topo, meio comprimento] de cada
+## caixa. O teto (Y_TETO), os ombros blindados do meio, com os pistões e as alças (tools/recon02.py, `ombro_b`), e o
+## anel de vedação da bola no teto (`vedacao_bola`).
+const CASCO_CAIXAS := [[0.56, 2.44 - 1.62, 1.2], [0.86, 2.38 - 1.62, 0.50], [0.44, 2.48 - 1.62, 0.50]]
+
+
 func _bate(an: Andador, malhas: Array[MeshInstance3D], de: Vector3, ate: Vector3) -> bool:
 	var inv := an.casco.global_transform.affine_inverse()
 	for t in 13:
 		var q := de.lerp(ate, t / 12.0)
 		var nq := inv * q
-		if nq.y < 2.44 - 1.62 and absf(nq.x) < 0.56 and absf(nq.z) < 1.2:  # o teto (Y_TETO no casco)
-			_bateu = "teto"
-			return true
+		for cx in CASCO_CAIXAS:  # o casco (que leva a bola) por caixas: o teto e os ombros do corpo B
+			if nq.y < cx[1] and absf(nq.x) < cx[0] and absf(nq.z) < cx[2]:
+				_bateu = "casco"
+				return true
 		for mi in malhas:
 			if mi.get_aabb().grow(0.05).has_point(mi.global_transform.affine_inverse() * q):
 				_bateu = str(mi.get_parent().name) + "/" + str(mi.name)
