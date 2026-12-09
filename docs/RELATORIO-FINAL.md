@@ -10856,5 +10856,17 @@ canto de cima à esquerda, que estava vazio.
   - as escolhas em duas cartas que as setas e o mouse apontam, sem botões na tela.
 - **A aranha:** no card do menu, a câmera fecha o campo e a aranha enche a foto.
 
-O detalhe está em `docs/VISUAL-HUD.md` §9. Falta ele jogar. O build no PC fica para quando ele avisar.
+O detalhe está em `docs/VISUAL-HUD.md` §9.
+
+**A build no PC** (2026-12-08, a pedido: "pode enviar o build pro pc"):
+
+- a build Linux (executável `7ec8e81b…`, `.so` `d7291055…`, a mesma 2026120701) foi para `~/Games/RelatorioFinal` e
+  para `~/Builds/relatorio-final/teste`;
+- o save foi copiado antes para `~/Builds/relatorio-final/save-20261208-213419`;
+- o jogo não estava aberto;
+- o teste rápido lá (sem janela, 1.500 quadros, `--sonda`): a biblioteca na versão 2026120701, o jogo montado em 12 s e
+  nenhum erro de script;
+- o modo de teste segue ligado (4.000 de experiência).
+
+Falta ele jogar.
 
