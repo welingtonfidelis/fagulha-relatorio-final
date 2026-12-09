@@ -364,7 +364,7 @@ Os modelos saem das mesmas peças das folhas, pelo exportador da sonda (`tools/r
 | **L5. A floresta** | Os modelos dela, os bulbos e as flores que acendem de noite. |
 | **L6. O alagado** | Os modelos dele. O que afunda corta na água do jogo. |
 | **L7. A ficha e o arquivo** | A ficha da colônia na pausa (seis ícones; os lidos acesos). O aviso quando uma pergunta é respondida. A baliza no lugar lido. Os projetos novos dos achados de cada bioma. A tela do arquivo com os tipos por bioma. O menu de pausa inteiro refeito (pedido dele, relatório §194): antes, a folha 2D com três caminhos, já com a ficha dentro. |
-| **L8. Desempenho e fecho** | Até 15 mil triângulos por lugar; os marcos com um modelo simples de longe. 60 fps no PC. O bot de fotos por bioma. A build no PC, quando ele disser. |
+| **L8. Desempenho e fecho** | Até 15 mil triângulos por lugar; os marcos com um modelo simples de longe. 60 fps no PC. O bot de fotos por bioma. A build no PC, quando ele disser. O acabamento dos lugares (ele, 2026-12-09: "no geral o acabamento dos novos lugares está um pouco fraco"), na passada de arte do fim (P6). |
 
 **As regras da L1:**
 

@@ -640,6 +640,8 @@ func _aplicar(id: String) -> void:
 				an.metralhas.insert(0, _arma_e)
 				an.canos.insert(0, _canos_e)  # o berço dela já mira com o outro (`Andador.armas`)
 			an.mostrar("metralhadora2", true)
+			if corpo.balas_estoque >= 0:  # o cofre maior chega com ela (relatório §196)
+				corpo.balas_estoque = mini(corpo.balas_estoque + SondaArmas.BALAS_DUAS - SondaArmas.BALAS, SondaArmas.BALAS_DUAS)
 		"foguetes":
 			corpo.sem_foguetes = false
 			corpo.foguetes = corpo.foguetes_max()
@@ -1954,17 +1956,14 @@ func entrada(event: InputEvent) -> bool:
 					jogo.hud_jogo.noticia("a horda vem atrás", "afaste-se %d m do lugar" % int(DESISTE), "inseto", HudJogo.VER)
 				else:
 					_comecar_estudo(l)
-					Preferencias.usou("estudo")
 				return true
 			var dc := destrocos.perto() if destrocos else {}
 			if not dc.is_empty():
 				_comecar_caixa(dc)
-				Preferencias.usou("caixa")
 				return true
 			var c := carcaca_desconhecida()
 			if not c.is_empty():
 				_comecar_leitura(c)
-				Preferencias.usou("carcaca")
 				return true
 		return false
 	for acao: String in SondaArmas.ORDENS:

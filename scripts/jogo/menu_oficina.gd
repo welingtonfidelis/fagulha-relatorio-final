@@ -6,7 +6,8 @@ extends Node3D
 ## direita: a peça de perto (uma segunda câmera, ao vivo), o que ela faz numa linha, os números com barras e o custo.
 ## A peça escolhida que ainda não está na sonda aparece nela enquanto está escolhida (a prova). Em cima, o conserto (a
 ## chave e a vida do corpo) e a experiência; embaixo, os projetos da Terra. Sem botões na tela: as setas andam pelos
-## pontos para o lado apertado (`mover`); o pedido e o fechar seguem com a `ModoSonda`.
+## pontos para o lado apertado (`mover`), e a seta oposta sempre volta pelo mesmo caminho (relatório §196); o pedido e
+## o fechar seguem com a `ModoSonda`.
 
 ## A peça do modelo onde cada melhoria entra (`Andador.peca`). A blindagem aponta o casco (entre a torre e o drone).
 const ANCORA := {
@@ -60,6 +61,10 @@ var _vista: SubViewport
 var _cam_peca: Camera3D
 var _prova := ""  # a melhoria mostrada na sonda enquanto está escolhida (ainda não instalada)
 var _pontos := {}  # a linha (`modo.sel`) -> onde está na tela
+## O caminho andado com as setas (relatório §196): cada passo, a linha de onde veio e a seta. A câmera gira com a
+## escolha e os pontos mudam de lugar na tela; sem isto, a seta oposta achava outro ponto em vez de voltar.
+var _caminho: Array[Dictionary] = []
+var _sel_andou := -1  # a linha em que o último passo parou (escolhida por outro lado, o caminho recomeça)
 var _vinheta: GradientTexture2D
 var _caixa_card: StyleBoxFlat
 var _t := 0.0
@@ -116,6 +121,7 @@ func abrir() -> void:
 	_vista.size = Vector2i(roundi(CARD_W * Icones.escala), roundi(FOTO_H * Icones.escala))
 	_vista.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_pontos.clear()
+	_caminho.clear()
 	_provar()
 	_cam_peca.global_transform = _foco_peca()
 	_cam_peca.fov = _fov_peca()
@@ -328,8 +334,20 @@ func _desprovar() -> void:
 	_prova = ""
 
 
-## As setas: para o ponto mais perto do lado apertado (os da sonda, a chave do conserto e os projetos embaixo).
+## As setas: para o ponto mais perto do lado apertado (os da sonda, a chave do conserto e os projetos embaixo). A seta
+## contrária à do último passo volta para de onde ele saiu, quantos passos forem (`_caminho`).
 func mover(dir: Vector2) -> void:
+	if modo.sel != _sel_andou:
+		_caminho.clear()
+	if not _caminho.is_empty():
+		var ultimo: Dictionary = _caminho[-1]
+		if (ultimo["dir"] as Vector2).dot(dir) < -0.9:
+			_caminho.pop_back()
+			modo.sel = int(ultimo["de"])
+			_sel_andou = modo.sel
+			_provar()
+			Som.ui("ui_clique", -14.0)
+			return
 	if not _pontos.has(modo.sel):
 		return
 	var de: Vector2 = _pontos[modo.sel]
@@ -350,7 +368,11 @@ func mover(dir: Vector2) -> void:
 			nota = n
 			melhor = i
 	if melhor >= 0:
+		_caminho.append({"de": modo.sel, "dir": dir})
+		if _caminho.size() > 40:
+			_caminho.pop_front()
 		modo.sel = melhor
+		_sel_andou = modo.sel
 		_provar()
 		Som.ui("ui_clique", -14.0)
 
@@ -638,7 +660,7 @@ func _ficha(id: String) -> Array:
 		"metralhadora2":
 			var uma := Num.ANDADOR_CADENCIA * Num.SONDA_CADENCIA
 			return [["canos", "1 → 2", 1.0], ["balas por segundo", "%d → %d" % [roundi(uma), roundi(uma * 2.0)], 1.0],
-				["balas no cofre", str(SondaArmas.BALAS), 1.0]]
+				["balas no cofre", "%d → %d" % [SondaArmas.BALAS, SondaArmas.BALAS_DUAS], 1.0]]
 		"foguetes":
 			return [["por rajada", str(Num.ANDADOR_FOGUETES), 1.0], ["dano", _n(Num.ANDADOR_FOGUETE_DANO), Num.ANDADOR_FOGUETE_DANO / 60.0],
 				["recarga", "%s s" % _n(Num.ANDADOR_RECARGA), Num.ANDADOR_RECARGA / 10.0], ["reserva", str(SondaArmas.FOGUETES_RESERVA), SondaArmas.FOGUETES_RESERVA / 40.0]]

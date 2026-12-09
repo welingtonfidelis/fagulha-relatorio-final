@@ -8,7 +8,9 @@ class_name LugaresVisual
 ##     assets/lugares/<bioma>/<tipo>.glb, com as medidas em `LugaresMedidas`. A cor vem dos vértices (`pecas`); o que
 ##     brilha (`luz_*`), o que acende de noite (`noite_*`, pela `noite`), o gelo que se vê através (`transl_*`) e o
 ##     vapor (`nuvem_*`) têm material próprio; o que só existe de noite (`noturno_*`, o vapor do poço do deserto)
-##     aparece com o escuro. O chão (`Chao`, em camadas `chao<k>`) se deita no relevo (`deitar`) e
+##     aparece com o escuro. As bolas do vapor, da fumaça e do gás (`nuvem_*`) não se desenham: cada coluna delas vira
+##     um emissor de partículas que sobe da bola de baixo até a de cima, crescendo e sumindo (relatório §196, `_vapor`).
+## O chão (`Chao`, em camadas `chao<k>`) se deita no relevo (`deitar`) e
 ##     tinge o chão do planeta (`lugar_chao.gdshader`); o modelo também acompanha o relevo. A nave de quem veio antes
 ##     tem a sonda dela, morta, no pé (`Destrocos.corpo_morto`);
 ##   - os antigos, do Blender (`tools/lugares.py`, um .glb por tipo em assets/lugares/), com os materiais do jogo
@@ -44,6 +46,13 @@ static var _cenas_bioma := {}  # o caminho do .glb -> a cena carregada
 static var _mats_bioma := {}  # o nome do material -> o material do jogo
 static var _sh_chao: Shader
 static var _noturnos := {}  # o nome do material que só aparece de noite -> o alfa dele, aceso
+static var _colunas := {}  # a malha de um modelo e a superfície do vapor -> as colunas dela (`_colunas_de`)
+static var _mat_sumido: StandardMaterial3D
+static var _tex_vapor: ImageTexture
+const VAPOR_VEL := 1.2  # m/s: a fumaça subindo
+const VAPOR_DENSO := 4.5  # partículas por raio de bola ao longo da coluna
+const VAPOR_TAM := 1.7  # o lado de cada partícula, em raios da bola de baixo
+const VAPOR_ALFA := 0.6  # o alfa de cada uma (umas por cima das outras somam)
 const VAPOR_NOITE := Color(0.24, 0.42, 0.45)  # a cor do vapor de noite (a da folha, VAPOR_N)
 ## A força das luzes da noite nos lugares dos biomas (0 de dia, 1 de noite; a `DiaNoite` põe).
 static var noite := 0.0
@@ -125,8 +134,196 @@ static func _vestir_bioma(no: Node) -> void:
 			for s in mi.mesh.get_surface_count():
 				var m := mi.mesh.surface_get_material(s)
 				var nome: String = m.resource_name if m != null else mi.mesh.surface_get_name(s)
-				mi.set_surface_override_material(s, _material_bioma(nome, m as BaseMaterial3D))
+				if nome.begins_with("nuvem_") or nome.begins_with("noturno_nuvem_"):
+					mi.set_surface_override_material(s, _sumido())
+					_vapor(mi, s, _material_bioma(nome, m as BaseMaterial3D))
+				else:
+					mi.set_surface_override_material(s, _material_bioma(nome, m as BaseMaterial3D))
 		_vestir_bioma(f)
+
+
+## O material que não desenha nada (as bolas do vapor, trocadas pelas partículas).
+static func _sumido() -> StandardMaterial3D:
+	if _mat_sumido == null:
+		_mat_sumido = StandardMaterial3D.new()
+		_mat_sumido.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		_mat_sumido.albedo_color = Color(1, 1, 1, 0)
+		_mat_sumido.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return _mat_sumido
+
+
+## As colunas de bolas da superfície `s` de `malha`: cada bola é um pedaço solto da malha (os índices não se tocam
+## de uma para outra); as que se encostam formam uma coluna, da mais baixa à mais alta. Cada coluna:
+## {"de", "ate": Vector3, "r0", "r1": float, "n": int}.
+static func _colunas_de(malha: Mesh, s: int) -> Array:
+	var chave := "%d:%d" % [malha.get_instance_id(), s]
+	if _colunas.has(chave):
+		return _colunas[chave]
+	var a := malha.surface_get_arrays(s)
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ids: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var pai := PackedInt32Array()
+	pai.resize(vs.size())
+	for i in vs.size():
+		pai[i] = i
+	for t in range(0, ids.size() - 2, 3):
+		_unir(pai, ids[t], ids[t + 1])
+		_unir(pai, ids[t], ids[t + 2])
+	var caixas := {}
+	for i in vs.size():
+		var r := _raiz(pai, i)
+		if caixas.has(r):
+			caixas[r] = (caixas[r] as AABB).expand(vs[i])
+		else:
+			caixas[r] = AABB(vs[i], Vector3.ZERO)
+	var bolas: Array = []  # [centro, raio]
+	for r in caixas:
+		var c: AABB = caixas[r]
+		bolas.append([c.get_center(), (c.size.x + c.size.z) * 0.25])
+	var grupo := PackedInt32Array()
+	grupo.resize(bolas.size())
+	for i in bolas.size():
+		grupo[i] = i
+	for i in bolas.size():
+		for k in range(i + 1, bolas.size()):
+			if (bolas[i][0] as Vector3).distance_to(bolas[k][0]) < (float(bolas[i][1]) + float(bolas[k][1])) * 1.15:
+				_unir(grupo, i, k)
+	var por := {}
+	for i in bolas.size():
+		var g := _raiz(grupo, i)
+		if not por.has(g):
+			por[g] = []
+		(por[g] as Array).append(bolas[i])
+	var out: Array = []
+	for g in por:
+		var bs: Array = por[g]
+		bs.sort_custom(func(x, y): return (x[0] as Vector3).y < (y[0] as Vector3).y)
+		var de: Vector3 = bs[0][0]
+		var ate: Vector3 = bs[-1][0]
+		var rm := 0.0
+		for b in bs:
+			rm += float(b[1]) / bs.size()
+		# a fumaça passa da bola de cima e some no ar (as colunas curtas, das bocas pequenas, ganham um fio mais longo)
+		var r_top := float(bs[-1][1])
+		var rumo := (ate - de).normalized() if de.distance_to(ate) > 0.3 else Vector3.UP
+		ate += rumo * maxf(r_top * 1.5, float(bs[0][1]) * 5.0 - de.distance_to(ate))
+		out.append({"de": de, "ate": ate, "r0": float(bs[0][1]), "r1": maxf(r_top * 1.2, float(bs[0][1]) * 1.6),
+			"n": clampi(int(de.distance_to(ate) / maxf(0.3, rm) * VAPOR_DENSO) + 6, 10, 48)})
+	_colunas[chave] = out
+	return out
+
+
+static func _raiz(pai: PackedInt32Array, i: int) -> int:
+	while pai[i] != i:
+		pai[i] = pai[pai[i]]
+		i = pai[i]
+	return i
+
+
+static func _unir(pai: PackedInt32Array, x: int, y: int) -> void:
+	var a := _raiz(pai, x)
+	var b := _raiz(pai, y)
+	if a != b:
+		pai[maxi(a, b)] = mini(a, b)
+
+
+## As partículas do vapor no lugar das bolas da superfície `s` de `mi` (relatório §196): de cada coluna, a fumaça
+## sai da bola de baixo, sobe até a de cima a `VAPOR_VEL`, cresce do raio de baixo ao de cima e some no fim. A cor e o
+## alfa são os do material da folha (`mat`; o de noite acende com o escuro, `acender_noite`).
+static func _vapor(mi: MeshInstance3D, s: int, mat: Material) -> void:
+	var sm := mat as StandardMaterial3D
+	if sm == null:
+		return
+	_material_vapor(sm)
+	for col: Dictionary in _colunas_de(mi.mesh, s):
+		var de: Vector3 = col["de"]
+		var ate: Vector3 = col["ate"]
+		var r0: float = col["r0"]
+		var r1: float = col["r1"]
+		var dist := de.distance_to(ate)
+		var vida := clampf(dist / VAPOR_VEL, 2.5, 10.0)
+		var p := GPUParticles3D.new()
+		p.name = "Vapor"
+		p.position = de
+		p.amount = int(col["n"])
+		p.lifetime = vida
+		p.preprocess = vida  # (já cheia quando aparece)
+		p.randomness = 0.3
+		p.fixed_fps = 30
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var meio := (ate - de) * 0.5
+		var lado := r1 * 1.6
+		p.visibility_aabb = AABB(Vector3(minf(0.0, meio.x * 2.0) - lado, -r0, minf(0.0, meio.z * 2.0) - lado),
+			Vector3(absf(meio.x * 2.0) + lado * 2.0, dist + r0 + lado, absf(meio.z * 2.0) + lado * 2.0))
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		pm.emission_sphere_radius = r0 * 0.45
+		pm.direction = (ate - de).normalized() if dist > 0.01 else Vector3.UP
+		pm.spread = 10.0
+		pm.initial_velocity_min = dist / vida * 0.8
+		pm.initial_velocity_max = dist / vida * 1.2
+		pm.gravity = Vector3.ZERO
+		pm.angle_min = -180.0
+		pm.angle_max = 180.0
+		pm.angular_velocity_min = -18.0
+		pm.angular_velocity_max = 18.0
+		pm.scale_min = 0.7
+		pm.scale_max = 1.3
+		var cresce := Curve.new()
+		cresce.max_value = maxf(1.0, r1 / r0 * 1.1)
+		cresce.add_point(Vector2(0.0, 0.7))
+		cresce.add_point(Vector2(1.0, r1 / r0 * 1.1))
+		var ct := CurveTexture.new()
+		ct.curve = cresce
+		pm.scale_curve = ct
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 0))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.12, Color(1, 1, 1, VAPOR_ALFA))
+		g.add_point(0.6, Color(1, 1, 1, VAPOR_ALFA * 0.75))
+		var gt := GradientTexture1D.new()
+		gt.gradient = g
+		pm.color_ramp = gt
+		p.process_material = pm
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE * r0 * VAPOR_TAM
+		q.material = sm
+		p.draw_pass_1 = q
+		mi.add_child(p)
+
+
+## A mancha de cada partícula: redonda e macia na borda, falhada por dentro por um ruído (um tufo, não uma bola).
+static func _textura_vapor() -> ImageTexture:
+	const N := 64
+	var ruido := FastNoiseLite.new()
+	ruido.seed = 7
+	ruido.frequency = 0.09
+	ruido.fractal_octaves = 3
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for y in N:
+		for x in N:
+			var d := Vector2(x + 0.5 - N * 0.5, y + 0.5 - N * 0.5).length() / (N * 0.5)
+			var borda := 1.0 - smoothstep(0.35, 1.0, d)
+			var falha := clampf(0.55 + 0.75 * ruido.get_noise_2d(x, y), 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, borda * borda * falha))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## O material da folha virado o das partículas: a mancha redonda e macia, de frente para a câmera, com o alfa da
+## rampa (e o de noite, `acender_noite`, no alfa da cor).
+static func _material_vapor(sm: StandardMaterial3D) -> void:
+	if sm.billboard_mode == BaseMaterial3D.BILLBOARD_PARTICLES:
+		return
+	if _tex_vapor == null:
+		_tex_vapor = _textura_vapor()
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.billboard_keep_scale = true
+	sm.vertex_color_use_as_albedo = true
+	sm.albedo_texture = _tex_vapor
+	sm.proximity_fade_enabled = true
+	sm.proximity_fade_distance = 1.2
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 
 static func _no_chao(n: Node) -> bool:

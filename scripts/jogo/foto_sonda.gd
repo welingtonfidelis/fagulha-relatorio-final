@@ -2493,6 +2493,21 @@ func _menu_oficina() -> void:
 		await get_tree().process_frame
 		andou.append(so.oficina._id(so.sel))
 	print("SONDA MENU: as setas andaram por %s" % ", ".join(andou))
+	# a volta (§196): uns passos, esperando a câmera girar, e as setas contrárias; tem de voltar ao começo
+	var comeco := so.sel
+	var feitos: Array[Vector2] = []
+	for dir in [Vector2.RIGHT, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP, Vector2.RIGHT]:
+		var antes := so.sel
+		so.oficina.mover(dir)
+		await _segundos(0.5)
+		if so.sel != antes:
+			feitos.append(dir)
+	var longe := so.oficina._id(so.sel)
+	for k in range(feitos.size() - 1, -1, -1):
+		so.oficina.mover(-feitos[k])
+		await _segundos(0.5)
+	print("SONDA MENU: %d passos até %s e de volta: %s" % [feitos.size(), longe,
+		"voltou a %s" % so.oficina._id(so.sel) if so.sel == comeco else "PAROU EM %s, NÃO EM %s" % [so.oficina._id(so.sel), so.oficina._id(comeco)]])
 	so.fechar_menu()
 	await _segundos(0.8)
 	print("SONDA MENU OK (câmera do jogo de volta: %s)" % (get_viewport().get_camera_3d() == j.camera.cam))

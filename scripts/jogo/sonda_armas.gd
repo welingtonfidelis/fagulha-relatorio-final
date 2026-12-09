@@ -40,7 +40,8 @@ const PULSO_RAIO := 7.5
 const PULSO_DANO := 10.0
 const PULSO_FORCA := 14.0
 const ARANHA_LONGE := 45.0  # m da sonda: a mira mais longe que isto, ela vai até aqui
-const BALAS := 1500  # a metralhadora: 150 s de fogo com uma, 77 s com as duas
+const BALAS := 1500  # a metralhadora: 150 s de fogo com uma
+const BALAS_DUAS := 2500  # com a segunda (relatório §196, pedido dele: as duas gastam o dobro): uns 128 s de fogo
 const FOGUETES_RESERVA := 24  # além dos 12 nas caixas: três cargas
 const OBUSES := 30  # o canhão
 const MORTEIROS_RESERVA := 12  # além dos 6 nos tubos: três salvas
@@ -150,7 +151,7 @@ func novo_corpo(c: Pilotagem) -> void:
 	obuses = OBUSES
 	reserva_morteiros = MORTEIROS_RESERVA
 	reserva_chama = CHAMA_RESERVA
-	corpo.balas_estoque = BALAS
+	corpo.balas_estoque = balas_max()
 	corpo.reserva_foguetes = FOGUETES_RESERVA
 	corpo.sem_municao.connect(_sem_municao)
 
@@ -247,13 +248,18 @@ func falta_repor() -> bool:
 	return false
 
 
+## O cofre cheio das metralhadoras: `BALAS_DUAS` com a segunda comprada.
+func balas_max() -> int:
+	return BALAS_DUAS if modo != null and modo.compradas.has("metralhadora2") else BALAS
+
+
 ## Quanto há da munição que mais se gastou, de 0 (acabou) a 1 (cheia), entre as armas instaladas.
 func falta_municao() -> float:
 	var m := 1.0
 	if corpo == null:
 		return m
 	if corpo.balas_estoque >= 0:
-		m = minf(m, float(corpo.balas_estoque) / BALAS)
+		m = minf(m, float(corpo.balas_estoque) / balas_max())
 	if not corpo.sem_foguetes and corpo.reserva_foguetes >= 0:
 		m = minf(m, float(corpo.foguetes + corpo.reserva_foguetes) / (Num.ANDADOR_FOGUETES + FOGUETES_RESERVA))
 	if tem.has("canhao"):
@@ -304,7 +310,7 @@ func repor() -> void:
 	seco = false
 	reserva_chama = CHAMA_RESERVA
 	if corpo:
-		corpo.balas_estoque = BALAS
+		corpo.balas_estoque = balas_max()
 		corpo.reserva_foguetes = FOGUETES_RESERVA
 		if not corpo.sem_foguetes:
 			corpo.foguetes = corpo.foguetes_max()

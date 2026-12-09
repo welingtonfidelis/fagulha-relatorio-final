@@ -11332,3 +11332,59 @@ experiência volta a começar do zero no Novo jogo. O do PC (§140) segue lá; s
 **O berço da sonda, para depois.** Ele não gostou do lugar onde a sonda nasce: como ela é impressa e montada pelos
 drones, pensa em algo mais aberto. Anotado na lista futura (`docs/PLANO-SONDA.md` §7) e em `docs/VISUAL-BASE.md`
 §11, para uma folha 2D quando ele pedir.
+
+## 196. O "△ escanear" junto da sonda, a fumaça que sobe, o cofre de 2.500 balas e o caminho de volta no menu
+
+2026-12-09. Ele jogou a build com a mira A: "ficou bom. o tamanho do mapa parece suficiente por agora." E mandou:
+
+> Só nao gostei muito do efeito de bolhas dos lugares novos, na verdade nao estao se movendo como bolas. No geral o
+> acabamento dos novos lugares está um pouco fraco.
+> O botao triangulo ainda nao está legal, na segunda vez que voltei a um ponto pra tentar escanear de novo o botao
+> triangulo nao apareceu na tela. Talvez mostrar mais proximo da sonda "Triangulo (icone do botao) escanear" funcione
+> melhor pra usabilidade.
+> quando ganhamos a segunda metralhadora, as balas tendem a acabar mto mais rapido, acho que pra equilibrar podia subir
+> o total de muniçao pra 2500.
+> escolher as opçoes de upgrade no menu ficou bem confuso, usabilidade está baixa porque as vezes eu avanço um item e
+> quando volto usando a seta oposta vai pra um item diferente. Ideias pra melhorar?
+
+**O mapa** fica como está (os 13 lugares até 660 m da §194). A ampliação para 6 ou 9 km² sai da lista por agora.
+
+**O botão.** O ajustes.cfg dele mostrava `estudo=3`: o "Até aprender" da §194 tinha escondido o botão depois do
+terceiro estudo, e foi isso que ele viu ao voltar ao lugar. Agora:
+
+- o botão vai junto da sonda, com o nome da ação, centrado 4,2 m acima dela na tela (`TelaSonda._acao`): "△
+  escanear" num lugar ou numa carcaça desconhecida, "△ ler" numa caixa-preta; no teclado, "E escanear";
+- o anel do lugar continua pulsando em cima dele, sem o botão ao lado;
+- o "Até aprender" saiu; o ajuste ficou com "Sempre" (o padrão) e "Nunca", e um "aprender" gravado vale "Sempre".
+
+**A fumaça.** As "bolhas" eram as colunas de vapor, fumaça e gás dos lugares novos (o poço d'água de noite, a chaminé
+do ar, o respiradouro de magma do abrigo e da energia, o gêiser): bolas transparentes paradas, empilhadas. Agora as
+bolas não se desenham, e cada coluna delas vira um emissor de partículas (`LugaresVisual._vapor`):
+
+- as bolas que se encostam formam uma coluna (os pedaços soltos da malha, achados uma vez por modelo);
+- a fumaça sai da bola de baixo, sobe até passar da de cima a 1,2 m/s, cresce do raio de baixo ao de cima e some no
+  fim;
+- cada partícula é um tufo macio e falhado por um ruído, girando devagar; a cor e o alfa são os da folha, e o vapor
+  da noite acende com o escuro, como antes.
+
+O acabamento dos lugares em geral vai para a passada de arte do fim (a P6; anotado no passo L8 de
+`docs/VISUAL-LUGARES.md`), pela regra dele de diversão antes de lustrar.
+
+**As balas.** Com a segunda metralhadora, o cofre passa de 1.500 para 2.500 (`SondaArmas.BALAS_DUAS`, `balas_max`):
+as duas gastam o dobro, e 2.500 dão uns 128 s de fogo com as duas (eram 77 s). Ao chegar a segunda, o cofre ganha as
+1.000 a mais; o corpo novo e o conserto enchem até 2.500. O card da melhoria mostra "1500 → 2500".
+
+**O menu das melhorias.** As setas andam para o ponto mais perto do lado apertado, na tela. Escolhida uma peça do
+outro lado, a câmera gira em volta da sonda e os pontos mudam de lugar; a seta oposta achava então outro ponto, e não
+o de onde ele veio. Agora o menu guarda o caminho (`MenuOficina._caminho`): a seta contrária à do último passo volta
+ao ponto de antes, quantos passos forem, e o caminho recomeça quando a escolha muda por outro lado. O bot `--menu`
+anda 6 passos (até o lança-chamas) e volta pelas setas contrárias até a aranha, de onde saiu.
+
+Ideias para ir além, para ele escolher:
+
+1. **Por partes:** cima e baixo trocam a parte (conserto, armas, corpo, drone, projetos); esquerda e direita andam
+   numa ordem fixa dentro dela, e a câmera vai para a parte.
+2. **Uma fila só:** esquerda e direita andam por todas as melhorias numa ordem fixa, em volta da sonda, como um
+   carrossel; a câmera acompanha.
+3. **Lista ao lado:** uma coluna com os nomes, à esquerda do card, que se anda com cima e baixo; os pontos na sonda só
+   mostram onde a escolhida entra.

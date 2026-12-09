@@ -257,7 +257,7 @@ func _armas(p: Pilotagem, so: ModoSonda) -> void:
 	var a := so.armas
 	var q: Array[Dictionary] = []
 	var balas := p.balas_estoque
-	var fb := 1.0 if balas < 0 else float(balas) / SondaArmas.BALAS
+	var fb := 1.0 if balas < 0 else float(balas) / a.balas_max()
 	q.append({"i": "metralhadora2" if so.compradas.has("metralhadora2") else "metralhadora", "barra": fb,
 		"cor_med": BRANCO if fb > 0.2 else POUCA, "n": str(balas) if balas >= 0 else "", "vazio": balas == 0})
 	if a and a.tem.has("canhao"):
