@@ -11308,3 +11308,27 @@ bot do arquivo jogou o planeta até a partida vencida.
 de noite, sobre um inseto e no acerto, no tamanho do jogo. Espera a escolha dele.
 
 **O menu de pausa.** Vai inteiro para o passo L7, com uma folha 2D de três caminhos antes, já com a ficha da colônia.
+
+## 195. A mira A no jogo, o modo de teste desligado e o berço para depois
+
+2026-12-09. Ele escolheu a cruz aberta da folha das miras (§194): "pode por a mira A de cruz, vou esperar isso pra
+voltar e testar".
+
+**A cruz** (`HudTeste._desenhar_cruz`): no lugar do ponto de 2 px, quatro traços com o meio livre e o ponto, todos
+com a borda escura, que é o que se lê no chão claro e no escuro. Os arcos do calor e do canhão seguem como estavam.
+
+- **Sobre um inseto** (`Pilotagem.mira_inseto`, o mesmo inseto que a mira já achava no meio da tela para a torre
+  apontar): os traços chegam mais perto do meio e ficam laranja em 0,1 s. A animação anda no tempo de verdade, como
+  o resto da tela, e não no do jogo.
+- **No acerto** (`Pilotagem.acerto_ms`): um X branco por fora pisca por 0,2 s. Vale a bala da metralhadora que pega,
+  o canhão ou o foguete que matam, e a chama que mata.
+- No bot das telas (`--telas`), os recortes `hud_05_mira_alvo.png` e `hud_05_mira_acerto.png` mostram os dois estados
+  (`HudTeste.mira_teste`).
+
+**O modo de teste.** Ele pediu para jogar "como vai ser depois de terminarmos a v1": o arquivo do tudo liberado
+(§156) do Mac virou `tudo_liberado.desligado` (na pasta de dados do jogo; para religar, tirar o `.desligado`). A
+experiência volta a começar do zero no Novo jogo. O do PC (§140) segue lá; sai quando o PC ligar.
+
+**O berço da sonda, para depois.** Ele não gostou do lugar onde a sonda nasce: como ela é impressa e montada pelos
+drones, pensa em algo mais aberto. Anotado na lista futura (`docs/PLANO-SONDA.md` §7) e em `docs/VISUAL-BASE.md`
+§11, para uma folha 2D quando ele pedir.

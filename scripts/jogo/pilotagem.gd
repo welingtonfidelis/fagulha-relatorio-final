@@ -55,6 +55,10 @@ var auto_foguete := false
 ## As contagens (testes e doc).
 var balas := 0
 var acertos := 0
+## A mira (relatório §195): o meio da tela está num inseto (a cruz fecha e fica laranja) e quando o último tiro pegou
+## um (o X do acerto).
+var mira_inseto := false
+var acerto_ms := -100000
 var mortos_bala := 0
 var foguetes_soltos := 0
 var mortos_foguete := 0
@@ -214,13 +218,16 @@ func _ponto_mirado() -> Vector3:
 	if sim != null:
 		var de_andador := de + dir * maxf(0.0, (andador.global_position - de).dot(dir))
 		var inseto: Vector3 = sim.primeiro(de_andador, fim, 0.2)
-		if inseto.is_finite():
+		mira_inseto = inseto.is_finite()
+		if mira_inseto:
 			fim = inseto
 	return fim
 
 
 ## A torre segue a mira devagar (é pesada); as armas sobem e descem até ela.
 func _mirar(delta: float) -> void:
+	if auto:
+		mira_inseto = false
 	mira = auto_mira if auto else _ponto_mirado()
 	if not mira.is_finite():
 		return
@@ -321,6 +328,7 @@ func _bala() -> void:
 		EfeitosTiro.fumaca_boca(self, de, dir, 0.8)
 	if r.has("ponto"):
 		acertos += 1
+		acerto_ms = Time.get_ticks_msec()
 		if bool(r.get("morreu", false)):
 			mortos_bala += 1
 	elif not hit.is_empty():
@@ -443,6 +451,8 @@ func _estourar(p: Vector3, qual := "foguete") -> void:
 	var sim := _sim()
 	if sim != null:
 		n = int(sim.area(p, area, dano))
+		if n > 0:
+			acerto_ms = Time.get_ticks_msec()
 	# os ninhos e o que mais estiver no grupo (doc §66)
 	get_tree().call_group("maquinas", "levar_tiro", p, dano, area)
 	match qual:

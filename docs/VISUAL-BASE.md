@@ -360,3 +360,9 @@ fábrica, o hangar, a refinaria, as costas, o extrator, a vista do jogo de dia e
 4. os drones no berço;
 5. as vistas, a aranha de obra e a vista do jogo de dia e de noite.
 
+## 11. Para depois: o berço mais aberto
+
+Ele, em 2026-12-09: "nao gostei do lugar onde a sonda nasce/é criada. Tava pensando em algo mais aberto já que ela é
+impressa e montada pelos drones. Vamos voltar a rascunhar isso depois." Fica na lista futura (`docs/PLANO-SONDA.md`
+§7). Quando for a vez, uma folha 2D com três caminhos para o berço da sonda, aberto, com os drones da obra
+imprimindo e montando a sonda à vista.

@@ -2288,6 +2288,17 @@ func _telas() -> void:
 			var caminho := await _foto_tela("hud_luta", 0.1)
 			Engine.time_scale = 1.0
 			_recortar(caminho, ["avisos"], true)
+			# a cruz sobre o inseto e no acerto (§195): o recorte da mira em cada estado
+			for estado in ["alvo", "acerto"]:
+				HudTeste.mira_teste = estado
+				var cm := await _foto_tela("hud_mira_" + estado, 0.3)
+				var img := Image.load_from_file(cm)
+				if img != null:
+					var e := img.get_width() / 1600.0
+					var r: Rect2i = RECORTES[4][1]
+					img.get_region(Rect2i(Vector2i(Vector2(r.position) * e), Vector2i(Vector2(r.size) * e))).save_png(
+						cm.get_base_dir().path_join("hud_05_mira_%s.png" % estado))
+			HudTeste.mira_teste = ""
 			j.hud_jogo.mordida(40.0)
 			await _foto_tela("hud_mordida", 0.05)
 			Engine.time_scale = 2.0
@@ -2350,9 +2361,18 @@ func _telas() -> void:
 		l = so.lugar_mais_perto()
 	lp = l["pos"]
 	de_onde = Vector3(lp.x, 0, lp.z).normalized()
-	_por_sonda(lp - de_onde * (ModoSonda.PERTO * 0.5 + float(so._raio_de.get(int(l["id"]), 2.0))), lp)
-	await _segundos(1.0)
-	so._comecar_estudo(so.lugar_perto())
+	# (o corpo novo pode estar saindo do berço: põe de novo até a sonda ficar no lugar)
+	var lpz := {}
+	for tentativa in 4:
+		_por_sonda(lp - de_onde * (ModoSonda.PERTO * 0.5 + float(so._raio_de.get(int(l["id"]), 2.0))), lp)
+		await _segundos(1.0)
+		lpz = so.lugar_perto()
+		if not lpz.is_empty():
+			break
+	if lpz.is_empty():
+		print("SONDA TELAS: a sonda não ficou no lugar %d; o estudo do fim sai dele assim mesmo" % int(l["id"]))
+		lpz = l
+	so._comecar_estudo(lpz)
 	await _segundos(2.0)
 	so.drone.vida = 1.0
 	so.drone.levar_mordida(10.0)

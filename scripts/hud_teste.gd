@@ -12,6 +12,18 @@ static var aviso_y := 90.0  # a altura do aviso no alto (a partida o desce para 
 static var mira_ponto := false  # a mira só com o ponto (a sonda: os arcos em volta são da `HudJogo`, VISUAL-HUD §7)
 static var mira_some := false  # sem mira (o menu da sonda, a tela do fim)
 static var sem_mira := false  # sem mira nenhuma, nem os arcos (`--sem-mira`: os fundos da folha das miras, §194)
+## A cruz aberta da sonda (relatório §195, o caminho A de tools/rascunhos_mira.py), com `mira_ponto`: quem pilota diz
+## se o meio da tela está num inseto (`mira_alvo`: os traços fecham e ficam laranja) e quando foi o último acerto
+## (`mira_acerto`, em ms: um X pisca).
+static var mira_alvo := false
+static var mira_acerto := -100000
+static var mira_teste := ""  # "alvo" ou "acerto": o bot das fotos põe a cruz nesse estado
+const CRUZ_VAO := Vector2(5.5, 3.5)  # do meio ao começo de cada traço: solto e sobre o inseto
+const CRUZ_TRACO := Vector2(7.5, 6.5)
+const CRUZ_FECHA := 10.0  # por segundo
+const ACERTO_T := 0.2  # s do X
+var _fecha := 0.0
+var _antes_us := 0
 
 var _fonte: Font
 var _aviso := ""
@@ -43,6 +55,13 @@ func avisar(titulo: String, sub := "") -> void:
 
 func _process(delta: float) -> void:
 	_aviso_t = maxf(0.0, _aviso_t - delta)
+	# (no tempo de verdade: a roda das armas e o tranco das mortes desaceleram o jogo, não a tela)
+	var agora := Time.get_ticks_usec()
+	var real := clampf((agora - _antes_us) / 1e6, 0.0, 0.1)
+	_antes_us = agora
+	_fecha = move_toward(_fecha, 1.0 if mira_alvo else 0.0, CRUZ_FECHA * real)
+	if mira_teste != "":
+		_fecha = 1.0  # (a foto do bot: o estado inteiro, sem esperar a animação)
 	# o fps muda de número duas vezes por segundo, para dar para ler
 	_fps_t -= delta
 	if _fps_t <= 0.0:
@@ -80,13 +99,36 @@ func _desenhar_mira(c: Vector2) -> void:
 	if mira_some or sem_mira:
 		return
 	if mira_ponto:
-		draw_circle(c, 3.4, Color(0, 0, 0, 0.45))
-		draw_circle(c, 2.0, Color(0.957, 0.945, 0.918))
+		_desenhar_cruz(c)
 		return
 	draw_arc(c, 11.0, 0.0, TAU, 32, Color(0, 0, 0, 0.45), 4.5, true)
 	draw_circle(c, 3.2, Color(0, 0, 0, 0.5))
 	draw_circle(c, 2.0, Color(1, 1, 1, 0.9))
 	draw_arc(c, 11.0, 0.0, TAU, 32, Color(1, 1, 1, 0.7), 1.5, true)
+
+
+## A cruz aberta (relatório §195): quatro traços com o meio livre e o ponto, cada um com a borda escura (o que se lê
+## no chão claro e no escuro). Sobre o inseto eles fecham e ficam laranja; no acerto, um X branco pisca por fora.
+func _desenhar_cruz(c: Vector2) -> void:
+	var cor := Color(0.957, 0.945, 0.918).lerp(LARANJA, _fecha)
+	var sombra := Color(0, 0, 0, 0.55)
+	var vao := lerpf(CRUZ_VAO.x, CRUZ_VAO.y, _fecha)
+	var fim := vao + lerpf(CRUZ_TRACO.x, CRUZ_TRACO.y, _fecha)
+	for k in 4:
+		var d := Vector2.from_angle(k * PI * 0.5)
+		draw_line(c + d * (vao - 1.2), c + d * (fim + 1.2), sombra, 4.8, true)
+	for k in 4:
+		var d := Vector2.from_angle(k * PI * 0.5)
+		draw_line(c + d * vao, c + d * fim, cor, 2.2, true)
+	draw_circle(c, 3.3, sombra)
+	draw_circle(c, 1.8, cor)
+	var t := (Time.get_ticks_msec() - mira_acerto) / 1000.0
+	if t >= 0.0 and t < ACERTO_T:
+		var a := 1.0 - t / ACERTO_T
+		for k in 4:
+			var d := Vector2.from_angle(PI * 0.25 + k * PI * 0.5)
+			draw_line(c + d * 9.0, c + d * 18.0, Color(0, 0, 0, 0.55 * a), 4.6, true)
+			draw_line(c + d * 10.0, c + d * 17.0, Color(1, 1, 1, a), 2.0, true)
 
 
 ## Marquinhas de munição (doc §103): `n` cheias de `maximo`, terminando em `x_fim` (a direita), com a base em `y`.

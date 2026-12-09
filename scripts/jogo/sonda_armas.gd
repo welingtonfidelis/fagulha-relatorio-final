@@ -648,6 +648,8 @@ func _chamas(delta: float, quer: bool) -> void:
 	if sim != null:
 		var n := int(sim.cone(origem, dir, deg_to_rad(CHAMA_ABRE), CHAMA_ALCANCE, CHAMA_DANO, true))
 		mortos_chama += n
+		if n > 0:
+			corpo.acerto_ms = Time.get_ticks_msec()  # o X da mira (§195)
 		SonsJogo.mortes(corpo, origem + dir * CHAMA_ALCANCE * 0.6, n)
 	_chama_som -= CHAMA_PASSO
 	if _chama_som <= 0.0:

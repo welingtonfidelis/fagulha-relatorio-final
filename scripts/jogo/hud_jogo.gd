@@ -143,6 +143,14 @@ func _draw() -> void:
 	var menu := so != null and so.menu
 	HudTeste.mira_ponto = true
 	HudTeste.mira_some = menu or fim or not (jogo as Jogo).pilotando()
+	var pil: Pilotagem = (jogo as Jogo).pilotada()
+	match HudTeste.mira_teste:
+		"alvo", "acerto":  # (o bot das fotos, §195)
+			HudTeste.mira_alvo = true
+			HudTeste.mira_acerto = Time.get_ticks_msec() if HudTeste.mira_teste == "acerto" else -100000
+		_:
+			HudTeste.mira_alvo = pil != null and pil.mira_inseto
+			HudTeste.mira_acerto = pil.acerto_ms if pil != null else -100000
 	if not fim and not menu:
 		_bussola(partida)
 	if so and not fim:
