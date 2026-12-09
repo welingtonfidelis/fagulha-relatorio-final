@@ -11111,3 +11111,21 @@ A folha é `tools/rascunhos_biomas.py` (`docs/VISUAL-LUGARES.md` §9), com uma f
 - **Nada mudou no jogo.**
 
 Falta a escolha dele.
+
+## 190. Os lugares de estudo: aprovados, e o plano do jogo
+
+2026-12-09. Ele aprovou a folha dos quatro biomas ("Aprovo assim").
+
+O plano de levar os lugares ao jogo está em `docs/VISUAL-LUGARES.md` §10, em oito passos:
+
+1. as regras das três famílias (ainda com os modelos de hoje);
+2. o exportador das peças das folhas para `.glb`;
+3. a 6. um bioma por passo;
+7. a ficha da colônia e o arquivo da Terra;
+8. o desempenho e o fecho.
+
+As regras do primeiro passo:
+
+- **O sorteio:** dá as seis perguntas, os dois marcos e os achados. A pergunta difícil fica no lugar mais longe.
+- **O estudo:** os achados são mais curtos e mais fracos; os marcos, mais fortes.
+- **O último estudo:** vem com a ficha completa, no marco do bioma.

@@ -343,4 +343,47 @@ A folha é `tools/rascunhos_biomas.py` → `tools/capturas/lugares/folha_biomas.
   isso é um material transparente, que custa mais no PC; o lago do marco pode usar uma textura com a sombra pintada
   por baixo.
 
-Falta a escolha dele: o que fica, o que muda e o que sai.
+**Aprovado** (ele, 2026-12-09: "Aprovo assim"). Os quatro biomas vão para o jogo como estão na folha.
+
+## 10. No jogo: o plano
+
+Os modelos saem das mesmas peças das folhas, pelo exportador da sonda (`tools/recon02_glb.py`), como a base
+(`tools/base_glb.py`): o jogo e a folha não se separam. As regras vêm antes dos modelos, para jogar logo.
+
+**Os tipos de cada bioma.** São os da folha dos biomas (§9), mais:
+
+- **As quatro outras perguntas:** usam as da folha B (§7), nas cores do bioma.
+- **O cristal e a pedra marcada:** são os achados de todo planeta e usam os da folha A (§7).
+
+| Passo | O que entra |
+|---|---|
+| **L1. As regras** | O sorteio dá a família e o tipo a cada lugar (abaixo). A ficha da colônia sai dos lugares lidos. O último estudo vem com a ficha completa, no marco do bioma. Os achados e os marcos têm o estudo deles. Ainda com os modelos de hoje. |
+| **L2. O exportador** | `tools/lugares_glb.py`: as peças das folhas viram `assets/lugares/<bioma>/<tipo>.glb`. A cor vai no vértice; o que acende de noite vai num material à parte. As manchas do chão viram a mancha do jogo. O ponto de leitura e o raio do drone viram marcas. |
+| **L3. O deserto** | Os modelos dele, as luzes da noite e o vapor do poço só de noite. |
+| **L4. O gelo** | Os modelos dele e o gelo que deixa ver dentro: o bloco tem material transparente; o lago do marco tem a sombra pintada por baixo. |
+| **L5. A floresta** | Os modelos dela, os bulbos e as flores que acendem de noite. |
+| **L6. O alagado** | Os modelos dele. O que afunda corta na água do jogo. |
+| **L7. A ficha e o arquivo** | A ficha da colônia na pausa (seis ícones; os lidos acesos). O aviso quando uma pergunta é respondida. A baliza no lugar lido. Os projetos novos dos achados de cada bioma. A tela do arquivo com os tipos por bioma. |
+| **L8. Desempenho e fecho** | Até 15 mil triângulos por lugar; os marcos com um modelo simples de longe. 60 fps no PC. O bot de fotos por bioma. A build no PC, quando ele disser. |
+
+**As regras da L1:**
+
+- **O sorteio.** As posições são as de hoje. Um segundo passo dá a família aos lugares que ficam (até
+  `LONGE_MAX`):
+  - **As seis perguntas.** A difícil do bioma vai no lugar mais longe. Das outras cinco, pelo menos duas ficam
+    perto (níveis 1 e 2), para a ficha começar cedo.
+  - **Os dois marcos:** a nave de quem veio antes e o marco do bioma, nos níveis 3 e 4, longe um do outro.
+  - **Os achados:** o resto, passando pelos cinco tipos do bioma (o cristal, a pedra, a ossada do bioma e os dois
+    achados só dele).
+- **O estudo.**
+  - **As perguntas:** como hoje: o nível pela distância, a experiência igual ao nível × 100.
+  - **Os achados:** mais curtos (o tempo × 0,7), com a horda de um nível abaixo e a experiência igual ao nível × 80.
+  - **Os marcos:** a horda de um nível acima e a experiência × 1,5. O drone circula o ponto de leitura no pé do
+    marco, não o marco inteiro.
+- **O último estudo.** Vem quando as seis perguntas estão respondidas, no lugar dos 8 estudos de hoje. É no marco
+  do bioma, e o feixe da transmissão final sobe dele. Se o marco já foi lido, é na nave de quem veio antes; se as
+  duas já foram lidas, no lugar mais longe.
+- **Os lugares de dia e de noite:** continuam como hoje (cada lugar sempre, só de dia ou só de noite). A pergunta
+  difícil se lê a qualquer hora, menos a água do deserto: o poço só se acha de noite, pelo vapor, e só se lê de
+  noite.
+- **O save:** a ficha sai dos lugares lidos, que o save já guarda. Os tipos saem da semente do planeta.
