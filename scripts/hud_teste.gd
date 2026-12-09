@@ -8,6 +8,7 @@ extends Control
 
 static var linhas := {}  # nome -> texto
 static var canto := true  # o fps e o bloco livre no alto à esquerda (no jogo, só com o F3)
+static var canto_y := 26.0  # a linha do fps (no jogo, abaixo da experiência e dos avisos: o `Medidor`)
 static var aviso_y := 90.0  # a altura do aviso no alto (a partida o desce para baixo da bússola)
 static var mira_ponto := false  # a mira só com o ponto (a sonda: os arcos em volta são da `HudJogo`, VISUAL-HUD §7)
 static var mira_some := false  # sem mira (o menu da sonda, a tela do fim)
@@ -85,7 +86,12 @@ func _draw() -> void:
 func _desenhar_canto() -> void:
 	if not canto:
 		return
-	var y := 26.0
+	var y := canto_y
+	if not linhas.is_empty():
+		var w := 0.0
+		for k in linhas:
+			w = maxf(w, _fonte.get_string_size(String(linhas[k]), HORIZONTAL_ALIGNMENT_LEFT, -1, TEXTO_MIN).x)
+		draw_rect(Rect2(8, y - 20.0, w + 18.0, 20.0 * (linhas.size() + 1) + 10.0), Color(0, 0, 0, 0.55))
 	var ms := 1000.0 / maxf(1.0, _fps)
 	_texto(Vector2(16, y), "%d fps · %.1f ms" % [roundi(_fps), ms], 16, BRANCO)
 	y += 20.0

@@ -11429,3 +11429,38 @@ fila só". No jogo (`MenuOficina`):
 O caminho de volta da §196 saiu: com a ordem fixa, toda seta tem a volta certa. O bot `--menu` anda do conserto por ↓
 → → ↓ → ↑ ← ← ← ↑ e confere cada parada (metralhadora 2, foguetes, canhão, blindagem, pernas, de volta ao canhão,
 foguetes, metralhadora 2, a ponta, o conserto): certo. Ele fotografa cada parte em `telas/oficina_parte_N_*.png`.
+
+## 199. A sonda presa num cristal do gelo e o medidor do L1+R1
+
+2026-12-09. Ele, jogando a build do Mac: "minha sonda ficou presa e nao sai do lugar". O log dele mostra a sonda
+parada a 34 m de "um ninho ativo" no planeta de gelo (Thouthouth d, semente 715161354), e o save guardou o ponto.
+
+**A causa.** O andador não tem física: o `_esbarrar` da `Pilotagem` olha duas esferas do casco (na frente e atrás) e,
+esbarrando num sólido, devolve o andador ao último ponto livre. Só o lugar voltava; o giro, não. Girando perto de um
+cristal (a colisão da flora, `Paisagem/Flora/Colisao`), a ponta do casco entrava nele com o andador parado no ponto
+livre. Dali, qualquer passo esbarrava e voltava ao mesmo ponto, que também tocava o cristal: nem para a frente, nem de
+ré, nem girando 136° para os dois lados. O bot `--foto-sonda --presa` (com `--pos=x,z` e `--rumo=`, por padrão o
+ponto do save dele) mostrou isso: no estado dele, 181 esbarrões em 2,5 s e 0 m andados para cada lado.
+
+**O conserto.** Esbarrando, ele volta ao ponto livre com o giro de lá (`_livre_base`), então o giro também esbarra.
+Se nem o ponto livre está livre (o casco subiu com os pés, ou começou encostado), ele sai andando para qualquer lado,
+como no começo da partida. No bot: do estado dele, 6,9 m para a frente e 1,9 m de ré; chegando de frente ao cristal e
+forçando contra ele, girando para os dois lados, 11 esbarrões e o ponto livre nunca tocou o cristal (no código antigo,
+tocou em 115 quadros). O save dele já solta a sonda no Continuar (a partida começa sem ponto livre).
+
+**O medidor.** Ele pediu o do Fagulha de antes, "segurar os r1+l1 e abrir aquele menu com posiçao do jogador, fps e
+outros itens", para contar os defeitos. O `Medidor` (scripts/jogo/medidor.gd): F3, ou L1 e R1 juntos por 2 s,
+mostra no meio da esquerda, sobre um fundo escuro:
+
+- o fps;
+- a posição, o rumo e o chão;
+- a velocidade, o comando e o giro;
+- os esbarrões, se está encostado e o ponto livre;
+- o corpo e o drone;
+- a luta, a calma, o menu e os insetos vivos;
+- o lugar mais perto;
+- o planeta, a semente e a hora;
+- a experiência e as peças instaladas.
+
+Ao abrir, as mesmas linhas vão para o log ("MEDIDOR:"). Enquanto L1 e R1 estão juntos, os foguetes não saem e a mira
+do morteiro some sem atirar (no bot, 12 foguetes antes e depois).

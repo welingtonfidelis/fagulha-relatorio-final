@@ -38,6 +38,7 @@ var _sem_janela := false
 ## `ModoSonda.TESTE_XP`. Nunca no bot das fotos.
 const TUDO_LIBERADO := "user://tudo_liberado"
 var sonda_no: ModoSonda
+var medidor: Medidor  # o F3 e o L1+R1 (relatório §199)
 ## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
 ## jogo parado (`PROCESS_MODE_DISABLED`, posto pela descida), e a cortina do pouso mostra o andamento (`etapa`). Aberto
 ## direto (`--sonda`, as fotos), monta tudo de uma vez, como antes.
@@ -156,6 +157,10 @@ func _ready() -> void:
 	sonda_no.name = "ModoSonda"
 	add_child(sonda_no)
 	sonda_no.comecar(self, _salvo.get("retrato", {}))
+	medidor = Medidor.new()
+	medidor.name = "Medidor"
+	medidor.jogo = self
+	add_child(medidor)
 	# a base cresce com o tempo no planeta e a experiência ganha (VISUAL-BASE §10), avisando em cima à esquerda
 	base.nave.relogio = func() -> float: return sonda_no._t
 	base.nave.experiencia = func() -> int: return sonda_no.xp_total
@@ -527,8 +532,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if partida.fase == Partida.Fase.FIM:
 		_fim_entrada(event)
 		return
-	if event.is_action_pressed("medidor"):
-		HudTeste.canto = not HudTeste.canto
+	if event.is_action_pressed("medidor") and medidor:
+		medidor.alternar()
 	# o △ e o botão da vista do drone são da sonda (relatório §149); a pausa e o F3 ficam aqui
 	if sonda_no and sonda_no.entrada(event):
 		get_viewport().set_input_as_handled()

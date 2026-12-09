@@ -71,7 +71,7 @@ static func configurar() -> void:
 	_botao("sonda_mina", JOY_BUTTON_DPAD_DOWN)
 	_tecla("sonda_aranha", [KEY_T])
 	_botao("sonda_aranha", JOY_BUTTON_DPAD_RIGHT)
-	# Pausa e medidor de desempenho (o fps no canto, F3).
+	# Pausa e medidor (F3, ou L1 e R1 juntos por 2 s: o `Medidor`, relatório §199).
 	_tecla("menu", [KEY_ESCAPE, KEY_TAB])
 	_botao("menu", JOY_BUTTON_START)
 	_tecla("medidor", [KEY_F3])

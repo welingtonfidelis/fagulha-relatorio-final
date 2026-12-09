@@ -89,6 +89,7 @@ var _pitch := 0.0
 var _estrago_visto := 0.0
 var _fumaca: CPUParticles3D
 var _livre := Vector3.INF  # a última posição sem esbarrar
+var _livre_base := Basis()  # e o giro dela (relatório §199: o giro também esbarra)
 var _comecou_preso := false
 var _esfera: SphereShape3D
 var _faisca_t := 0.0
@@ -353,7 +354,7 @@ func _capsula(k: int) -> void:
 
 func _foguetes(delta: float) -> void:
 	_espera_foguete -= delta
-	var quer := auto_foguete if auto else Input.is_action_pressed("granada")  # R1 / G (doc §67)
+	var quer := auto_foguete if auto else (Input.is_action_pressed("granada") and not Medidor.acorde())  # R1 / G (doc §67)
 	if quer and not auto and not sem_foguetes and foguetes <= 0 and reserva_foguetes == 0 and recarga <= 0.0 and Input.is_action_just_pressed("granada"):
 		sem_municao.emit("foguetes")
 	if not quer or sem_foguetes or foguetes <= 0 or recarga > 0.0 or _espera_foguete > 0.0:
@@ -749,7 +750,9 @@ func _fumegar(liga: bool) -> void:
 # ---------------------------------------------------------------- o mundo em volta
 
 ## A serra (o sinal do módulo não passa dela, doc §31) e o que for sólido (prédios, muros, ninhos e pedras): o
-## andador não atravessa; esbarrando, ele para ali.
+## andador não atravessa; esbarrando, ele volta ao último ponto livre, com o giro de lá (relatório §199: só o lugar
+## voltava, e girando ele enfiava a ponta do casco num cristal; dali, todo passo esbarrava e ele não saía mais). Se
+## nem o ponto livre está livre (o casco subiu com os pés, ou começou encostado), ele sai andando para qualquer lado.
 func _esbarrar() -> void:
 	var p := andador.global_position
 	var r := Vector2(p.x, p.z).length()
@@ -764,17 +767,26 @@ func _esbarrar() -> void:
 		return
 	if not _livre.is_finite():
 		_livre = p
+		_livre_base = andador.global_basis
 		_comecou_preso = _bate(p)  # já encostado em algo: deixa sair dali antes de voltar a esbarrar
 		return
 	if _bate(p):
 		if not _comecou_preso:
-			esbarroes += 1
-			andador.global_position = Vector3(_livre.x, p.y, _livre.z)
-			andador.vel = Vector3.ZERO
-			return
+			var volta := Vector3(_livre.x, p.y, _livre.z)
+			var base := andador.global_basis
+			andador.global_basis = _livre_base
+			if not _bate(volta):
+				esbarroes += 1
+				andador.global_position = volta
+				andador.vel = Vector3.ZERO
+				andador.giro = 0.0
+				return
+			andador.global_basis = base
+			_comecou_preso = true  # nem lá está livre: deixa sair
 	else:
 		_comecou_preso = false
 	_livre = p
+	_livre_base = andador.global_basis
 
 
 func _bate(p: Vector3) -> bool:

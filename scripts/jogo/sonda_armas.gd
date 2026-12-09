@@ -505,6 +505,12 @@ func _morteiro(delta: float, livre: bool) -> void:
 			_salva_t = MORTEIRO_ESPERA
 			_salva -= 1
 			_soltar_morteiro()
+	if not auto and Medidor.acorde():
+		# L1 e R1 juntos são o medidor (relatório §199): a mira do morteiro some sem atirar
+		if mirando_morteiro:
+			mirando_morteiro = false
+			_esconder_anel()
+		return
 	var quer := livre and tem.has("morteiro") and (auto_morteiro if auto else Input.is_action_pressed("roda"))
 	if quer:
 		mirando_morteiro = true

@@ -158,6 +158,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--lugares" in OS.get_cmdline_user_args():
 		await _lugares()
 		return
+	if "--presa" in OS.get_cmdline_user_args():
+		await _presa()
+		return
 	await _tela("comeco")
 	var a := c.andador.global_position
 	var fr := -c.andador.global_basis.z
@@ -437,6 +440,100 @@ func _ultima_pergunta() -> Dictionary:
 			lidos.append(int(l["id"]))
 	j.planeta.atualizar(lidos)
 	return resta
+
+
+## A sonda presa (ele, 2026-12-09, no gelo): no ponto de `--pos=x,z` (e `--rumo=`), o que há de sólido em volta e se
+## ela anda para cada lado (o comando direto, como as setas).
+func _presa() -> void:
+	var p := Vector3(-129.1486, 0.0, -79.88179)
+	var rumo := 1.51686343318803
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pos="):
+			var v := a.get_slice("=", 1).split(",")
+			p = Vector3(float(v[0]), 0.0, float(v[1]))
+		elif a.begins_with("--rumo="):
+			rumo = float(a.get_slice("=", 1))
+	var c := so.corpo
+	var an := c.andador
+	p.y = TerrenoTeste.altura(p.x, p.z)
+	an.global_transform = Transform3D(Basis(Vector3.UP, rumo), p)
+	an.vel = Vector3.ZERO
+	an.cravar()
+	c._livre = Vector3.INF
+	await _segundos(0.5)
+	print("SONDA PRESA: em %s, rumo %.2f, chão %.2f; bate %s, começou preso %s" % [an.global_position, rumo, p.y, c._bate(an.global_position), c._comecou_preso])
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = c._esfera
+	q.collision_mask = 1 | 2
+	var xf := Transform3D(an.global_basis, an.global_position)
+	for ponto in c._pontos_colisao:
+		q.transform = Transform3D(Basis(), xf * ponto)
+		for h in c.get_world_3d().direct_space_state.intersect_shape(q, 8):
+			var o: Object = h.get("collider")
+			var n := o as Node
+			print("SONDA PRESA: o casco em %s toca %s (%s, forma %d, camada %d)" % [xf * ponto, n.get_path() if n else str(o),
+				o.get_class() if o else "?", int(h.get("shape")), int(o.get("collision_layer")) if o else -1])
+	await _tela("presa")
+	# o estado do jogo dele: o último ponto livre é ali mesmo, e não começou preso (andou até lá)
+	c._livre = an.global_position
+	c._comecou_preso = false
+	for teste in [["frente", Vector2(0, 1)], ["ré", Vector2(0, -1)], ["giro esq", Vector2(-1, 0)], ["frente", Vector2(0, 1)], ["giro dir", Vector2(1, 0)], ["giro dir", Vector2(1, 0)], ["frente", Vector2(0, 1)]]:
+		c.auto = true
+		c.auto_comando = teste[1]
+		var de := an.global_position
+		var e0: int = c.esbarroes
+		var r0 := an.rotation.y
+		await _segundos(2.5)
+		c.auto_comando = Vector2.ZERO
+		await _segundos(0.5)
+		print("SONDA PRESA: %s: andou %.1f m, girou %d°, esbarrões %d, bate agora %s" % [teste[0], de.distance_to(an.global_position),
+			roundi(rad_to_deg(wrapf(an.rotation.y - r0, -PI, PI))), c.esbarroes - e0, c._bate(an.global_position)])
+	# como o jogador: de 6 m, de frente para o cristal, empurrando contra ele e girando; depois, a ré tem de sair
+	var fr := -Basis(Vector3.UP, rumo).z
+	var longe := p - fr * 6.0
+	longe.y = TerrenoTeste.altura(longe.x, longe.z)
+	an.global_transform = Transform3D(Basis(Vector3.UP, rumo), longe)
+	an.vel = Vector3.ZERO
+	an.cravar()
+	c._livre = Vector3.INF
+	await _segundos(0.5)
+	var e0: int = c.esbarroes
+	var presa_vez := 0
+	for passo in [Vector2(0, 1), Vector2(-0.6, 1), Vector2(0.6, 1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 0.5), Vector2(1, 0.5)]:
+		c.auto_comando = passo
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 1800:
+			await get_tree().physics_frame
+			if c._livre.is_finite() and not c._comecou_preso:
+				var xf0 := an.global_transform
+				an.global_transform = Transform3D(c._livre_base, Vector3(c._livre.x, an.global_position.y, c._livre.z))
+				if c._bate(an.global_position):
+					presa_vez += 1
+				an.global_transform = xf0
+	c.auto_comando = Vector2.ZERO
+	await _segundos(0.3)
+	print("SONDA PRESA: empurrando o cristal: esbarrões %d, o ponto livre tocou %d vezes, a %.1f m de onde ficou presa" % [
+		c.esbarroes - e0, presa_vez, Vector2(an.global_position.x - p.x, an.global_position.z - p.z).length()])
+	var de := an.global_position
+	c.auto_comando = Vector2(0, -1)
+	await _segundos(2.0)
+	c.auto_comando = Vector2.ZERO
+	await _segundos(0.3)
+	print("SONDA PRESA: depois, de ré: andou %.1f m" % de.distance_to(an.global_position))
+	c.auto = false
+	# o medidor (§199): L1 e R1 juntos por 2 s ligam, sem soltar foguete nem morteiro
+	var fog0: int = c.foguetes
+	var sal0: int = so.armas.salvas
+	Input.action_press("roda")
+	Input.action_press("granada")
+	await _segundos(2.4)
+	Input.action_release("roda")
+	Input.action_release("granada")
+	await _segundos(0.5)
+	print("SONDA PRESA: medidor ligado pelo L1+R1? %s; foguetes %d -> %d, salvas de morteiro %d -> %d" % [HudTeste.canto, fog0, c.foguetes,
+		sal0, so.armas.salvas])
+	await _tela("presa_medidor")
+	j.fechar(0)
 
 
 ## Põe a sonda em `p` olhando para `olha`.
