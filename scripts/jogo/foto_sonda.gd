@@ -1048,10 +1048,10 @@ func _estudo_arquivo(l: Dictionary, foto_cartao: String, foto_feixe := "") -> vo
 	var t0 := Time.get_ticks_msec()
 	while so.estado == ModoSonda.Drone.SAINDO or so.estado == ModoSonda.Drone.ESTUDANDO:
 		await get_tree().process_frame
-		if not cartao and j.hud_jogo.cartoes.any(func(c: Dictionary) -> bool: return c["cabeca"] == "NA HORDA"):
+		if not cartao and j.hud_jogo.avisos.any(func(a: Dictionary) -> bool: return a["forte"] and a["i"] == "inseto" and a["cor"] == HudJogo.CIANO):  # (a espécie lida na horda)
 			cartao = true
 			Engine.time_scale = 1.0
-			print("SONDA ARQUIVO: cartões: %s" % [j.hud_jogo.cartoes.map(func(c: Dictionary) -> String: return "%s / %s" % [c["cabeca"], c["titulo"]])])
+			print("SONDA ARQUIVO: avisos: %s" % [j.hud_jogo.avisos.map(func(a: Dictionary) -> String: return "%s / %s" % [a["titulo"], a["sub"]])])
 			await _segundos(0.3)
 			await _tela_olhando(foto_cartao, lp)
 			Engine.time_scale = 2.0
@@ -2155,16 +2155,13 @@ func _foto_dest(nome: String, de: Vector3, alvo: Vector3) -> void:
 
 ## As partes do HUD na foto da luta (1600 × 900): o nome e o retângulo.
 const RECORTES := [
-	["experiencia", Rect2i(0, 0, 460, 125)],
-	["bussola", Rect2i(520, 0, 560, 70)],
-	["estudo", Rect2i(540, 90, 520, 85)],
-	["drone", Rect2i(1260, 10, 340, 55)],
-	["cartoes", Rect2i(1160, 95, 440, 210)],
-	["noticias", Rect2i(0, 240, 470, 180)],
-	["mira", Rect2i(740, 390, 120, 120)],
-	["quadro_sonda", Rect2i(0, 630, 430, 270)],
-	["ordens", Rect2i(430, 700, 460, 140)],
-	["botoes", Rect2i(0, 860, 620, 40)],
+	["experiencia", Rect2i(0, 0, 460, 150)],
+	["bussola", Rect2i(520, 0, 620, 70)],
+	["vidas", Rect2i(1260, 10, 340, 75)],
+	["avisos", Rect2i(0, 150, 500, 420)],
+	["mira", Rect2i(720, 370, 160, 160)],
+	["destacaveis", Rect2i(0, 760, 330, 140)],
+	["armas", Rect2i(1150, 760, 450, 140)],
 ]
 var _t_n := 0
 
@@ -2233,7 +2230,7 @@ func _telas() -> void:
 			await _fundo("luta")
 			var caminho := await _foto_tela("hud_luta", 0.1)
 			Engine.time_scale = 1.0
-			_recortar(caminho, ["noticias"], true)
+			_recortar(caminho, ["avisos"], true)
 			j.hud_jogo.mordida(40.0)
 			await _foto_tela("hud_mordida", 0.05)
 			Engine.time_scale = 2.0
@@ -2242,7 +2239,7 @@ func _telas() -> void:
 	Engine.time_scale = 1.0
 	_atirando = false
 	await _segundos(0.8)
-	_recortar(await _foto_tela("hud_estudo_acabou"), ["noticias"])  # (as notícias aparecem no fim do estudo)
+	_recortar(await _foto_tela("hud_estudo_acabou"), ["avisos"])  # (os avisos aparecem no fim do estudo)
 	# o conserto, com a sonda parada
 	c.auto = false
 	sa.auto = false
@@ -2255,6 +2252,22 @@ func _telas() -> void:
 	Engine.time_scale = 1.0
 	await _segundos(1.5)
 	await _foto_tela("hud_conserto")
+	# os avisos empilhados em cima à esquerda (VISUAL-HUD §9): os de verdade, como o jogo os escreve
+	var hj := j.hud_jogo
+	hj.avisos.clear()
+	var esp := 0
+	var de: Dictionary = ArquivoTerra.ESPECIES[esp]
+	hj.alerta("inseto", "espécie catalogada", "%s · +%d de experiência" % [de["nome"], ModoSonda.LER_XP], HudJogo.VERDE,
+		["ponto fraco: %s" % de["fraco"], ArquivoTerra.vida_texto(esp)])
+	await _segundos(0.4)
+	hj.noticia("a horda desistiu", "%d insetos mortos até aqui" % 64, "inseto")
+	await _segundos(0.4)
+	hj.alerta("sonda", "caixa-preta da sonda 3", "“o vento leva a areia para dentro das juntas; ando devagar”", HudJogo.FERRUGEM,
+		["o que sobrou nela: 300 balas", "ela ia a uma ossada grande, a 240 m daqui: na bússola"])
+	await _segundos(0.4)
+	hj.noticia("os drones de manutenção chegaram", "com a sonda parada, eles trabalham", "conserto", HudJogo.CIANO)
+	await _segundos(1.0)
+	_recortar(await _foto_tela("hud_avisos"), ["avisos"])
 	# de noite
 	await _hora(23.0)
 	await _foto_tela("hud_noite")
@@ -2287,10 +2300,14 @@ func _telas() -> void:
 	so.drone.vida = 1.0
 	so.drone.levar_mordida(10.0)
 	await _segundos(1.5)
+	so.especies_lidas.assign([0, 1])
+	so.projetos_abertos.assign(["cheiro"])
 	await _foto_tela("fim_derrota")
 	j.partida.venceu = true
 	j.partida.motivo = "A Terra recebeu o último estudo: o planeta está estudado."
 	await _foto_tela("fim_vitoria", 0.3)
+	j.fim_sel = 1
+	await _foto_tela("fim_vitoria_ficar", 0.2)
 	print("SONDA TELAS OK (%d telas, %d recortes)" % [_t_n, RECORTES.size()])
 	j.fechar(0)
 

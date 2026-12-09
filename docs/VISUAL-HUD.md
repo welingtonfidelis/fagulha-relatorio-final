@@ -373,11 +373,91 @@ direita. O anel ciano acima da sonda é o estudo enchendo em volta do lugar, com
   O bot escreve o ângulo de cada peça e o da câmera em cada foto. As setas andam, e no fim ele confere que a câmera do
   jogo voltou.
 
-**O que ficou:**
+**O que ficou:** os quatro pontos foram feitos na §9.
 
-- As notícias da esquerda e os cartões da direita (as espécies, os projetos, o diário das caixas-pretas) continuam em
-  texto. Com o menu aberto, os cartões esperam.
-- A tela do fim ainda mostra o botão do próximo planeta. A forma de apresentar os controles vem depois, como ele disse.
-- A aranha de perto, dobrada na baia, aparece pequena no card, entre as patas.
-- Falta ele jogar. O build no PC fica para quando ele avisar que o PC está ligado.
+## 9. Os avisos em cima à esquerda e a tela do fim
+
+2026-12-08. Mostrei os quatro pontos que tinham ficado. Ele pediu: "vamos fazer agora. como lado esquerdo superior está
+vazio, acho que cabe concentrar lá as notificações e alertas".
+
+**Os avisos** (`HudJogo.avisos`):
+
+- **Onde:** eram três lugares, agora é uma pilha só, em cima à esquerda, embaixo da experiência, do dia e da noite e do
+  conserto (a partir de y 166). Os três eram:
+  - as notícias da esquerda, no meio da altura;
+  - o aviso grande no meio do alto (`HudTeste.avisar`);
+  - os cartões da direita.
+- **A pilha:**
+  - o mais novo fica em cima;
+  - cada aviso entra deslizando da esquerda e apaga no fim;
+  - os outros descem devagar para o lugar deles.
+- **A notícia** (`noticia(titulo, sub, icone, cor)`):
+  - o ícone, o título numa linha da cor e a linha de baixo, numa faixa escura leve;
+  - fica 6 s;
+  - a mesma notícia de novo só renova a que está lá (o "morteiro recarregando" apertado várias vezes).
+- **O alerta** (`alerta(icone, titulo, sub, cor, linhas, segundos)`):
+  - é o que era aviso grande ou cartão;
+  - a faixa mais escura com o filete da cor, o ícone num anel que pulsa ao entrar, o título em maiúsculas, o `sub` mais
+    claro e as linhas;
+  - fica 8 s; o diário da caixa-preta fica 14 s e o último estudo pedido, 12 s.
+- **Até 5 na tela.** Passando disso, sai a notícia mais velha; os alertas ficam.
+- **Com o menu aberto,** os avisos esperam escondidos. Na tela do fim, somem.
+- **Os que eram dois viraram um só:**
+  - estudo transmitido;
+  - espécie catalogada;
+  - caixa-preta;
+  - o último estudo pedido.
+- **A quebra:** as linhas quebram em 470 px.
+- **As cores:**
+
+  | Cor | Avisos |
+  |---|---|
+  | Ciano | O drone e o estudo |
+  | Verde | A espécie lida e a peça instalada |
+  | Ouro | A Terra |
+  | Ferrugem | A caixa-preta |
+  | Vermelho | Perigo |
+  | Rosado | Munição no fim, o drone que voltou sem o estudo |
+
+**O texto que saiu ou encurtou:**
+
+- **Saiu:**
+  - o cartão "NA HORDA · N ESPÉCIES DESCONHECIDAS": o número já fica ao lado da bússola;
+  - as notícias "falta experiência" e "projeto fechado" no menu: o card mostra o que falta e o cadeado;
+  - o "chegue perto e solte o drone": o anel do farol diz.
+- **Encurtou:** as frases de explicar o controle, como "fora da luta, peça a reposição à base no menu do drone", que
+  virou "a base repõe no conserto".
+- **Os ícones:** cada aviso ganhou o seu (o drone, a chave, o inseto, a Terra, a lua, a peça...).
+
+**A tela do fim** (`HudJogo._fim`):
+
+- **Em cima:** o título, o planeta em laranja e o motivo numa linha.
+- **O resumo:** cinco ícones com o número grande e o nome pequeno embaixo: o tempo, os estudos, a experiência, os
+  insetos mortos e os corpos perdidos.
+- **O que foi à Terra:** o ícone da Terra e as fichas:
+  - as espécies lidas, em verde, com o inseto;
+  - os projetos abertos, em ouro, com o ícone de cada um.
+
+  Sem nada novo, essa parte some.
+- **As escolhas:** duas cartas, "próximo planeta" (a seta) e "ficar aqui" (a sonda; só na vitória).
+  - A escolhida tem a borda laranja e o brilho do card do menu.
+  - As setas e o mouse escolhem; o confirmar e o clique vão (`Jogo.fim_sel`, `Jogo._fim_entrada`).
+  - O △ ainda fica direto, como antes.
+  - Com o ✕ de antes, o próximo planeta segue igual (a carta escolhida ao abrir).
+- **Os textos de menos peso** (os nomes do resumo, a carta apagada, as linhas do card do menu) usam o cinza opaco
+  `HudJogo.APAGADO` em vez de transparência, por causa da G1 (80% de opacidade).
+
+**A aranha no card:** a câmera do card fica no mesmo lugar e fecha o campo de 34° para 15° só na aranha
+(`MenuOficina.FOV_ARANHA`). A aranha dobrada na baia enche a foto em vez de ficar pequena entre as patas.
+
+**As fotos:**
+
+- O bot `--foto-sonda --telas` ganhou três telas:
+  - `jogo_09_hud_avisos`: os avisos empilhados;
+  - `jogo_14_fim_vitoria`, com as fichas;
+  - `jogo_15_fim_vitoria_ficar`: a outra carta escolhida.
+- Os recortes `hud_NN` seguem o HUD novo: a experiência, a bússola, as vidas, os avisos, a mira, os destacáveis e as
+  armas.
+
+**O que ficou:** falta ele jogar. O build no PC fica para quando ele avisar que o PC está ligado.
 

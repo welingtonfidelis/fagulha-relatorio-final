@@ -160,7 +160,7 @@ func soltar(rumo := Vector3.ZERO) -> void:
 	_segue_t = SEGUE
 	_de = de
 	Som.toque3d(modo, Som.variacao("inseto_grito", 2), de, 4.0, 30.0, 260.0)
-	modo.jogo.hud_jogo.noticia("um bando no escuro", "vem %s · %d insetos" % [_lado(dir, frente), soltos])
+	modo.jogo.hud_jogo.noticia("um bando no escuro", "vem %s · %d insetos" % [_lado(dir, frente), soltos], "lua", HudJogo.VER)
 	print("SONDA: bando à noite: %d insetos (nível %d) a %d m, %s" % [soltos, nv, roundi(LONGE), _lado(dir, frente)])
 
 

@@ -134,6 +134,7 @@ const CALMA_LIVRE := 60.0  # m: com um inseto vivo mais perto que isto da sonda,
 ## O último estudo (P4).
 const FINAL_DEPOIS := 8  # estudos na partida até a Terra pedir o último
 const FINAL_NIVEL := 5  # o tempo e a horda dele
+const ALERTA_FINAL := 12.0  # s do alerta do último estudo pedido em cima à esquerda (VISUAL-HUD §9)
 const FEIXE_ALTO := 900.0  # m: até onde o feixe da transmissão final sobe
 ## O save (relatório §166).
 const GRAVA_A_CADA := 30.0  # s de calma entre um save e o próximo
@@ -658,7 +659,7 @@ func _corpo_caiu(m: Pilotagem) -> void:
 	drone.presa_ativa = true
 	drone.raio_ligado = false
 	progresso = 0.0
-	jogo.hud.avisar("CORPO DESTRUÍDO", "o drone volta à base para um corpo novo" + (": o estudo se perdeu" if estudando else ""))
+	jogo.hud_jogo.alerta("corpo_perdido", "corpo destruído", "o drone volta à base" + (" · o estudo se perdeu" if estudando else ""), HudJogo.VER)
 	print("SONDA: corpo %d destruído; o drone volta à base" % corpos)
 
 
@@ -674,7 +675,7 @@ func _physics_process(delta: float) -> void:
 		if not _teste_avisado and jogo.hud_jogo:
 			_teste_avisado = true
 			print("SONDA: modo de teste, experiência %d" % xp)
-			jogo.hud_jogo.noticia("modo de teste: experiência liberada", "dá para comprar todas as melhorias e armas no menu do drone")
+			jogo.hud_jogo.noticia("modo de teste: experiência liberada", "", "faisca", HudJogo.OURO)
 	match estado:
 		Drone.GUARDADO:
 			_docar()
@@ -821,8 +822,9 @@ func _comecar_estudo(l: Dictionary) -> void:
 	_laco = Som.laco3d(drone, "estudo_loop", -9.0, 4.0, 40.0)
 	if final():
 		_acender_feixe()
-		jogo.hud.avisar("A TRANSMISSÃO FINAL", "segure o drone por %d s: a maior horda vem" % int(total))
-	jogo.hud_jogo.noticia("o drone saiu: %s, nível %d" % [l["nome"], nivel], "segure perto dele por %d s" % int(total))
+		jogo.hud_jogo.alerta("terra", "a transmissão final", "segure %d s · a maior horda vem" % int(total), HudJogo.OURO)
+	else:
+		jogo.hud_jogo.noticia("%s · nível %d" % [l["nome"], nivel], "segure perto do drone %d s" % int(total), "drone", HudJogo.CIANO)
 	print("SONDA: estudo de %s, nível %d, %d s, a %d m da base" % [l["nome"], nivel, int(total), int(Vector2(c.x, c.z).length())])
 
 
@@ -864,14 +866,14 @@ func _concluir() -> void:
 	_parar_laco()
 	_fim_das_ondas()
 	Som.toque3d(drone, "escaneado", drone.global_position, -2.0, 12.0, 90.0)
-	jogo.hud.avisar("ESTUDO TRANSMITIDO", "%s · +%d de experiência" % [lugar["nome"], g])
+	jogo.hud_jogo.alerta("terra", "estudo transmitido", "%s · +%d de experiência" % [lugar["nome"], g], HudJogo.CIANO)
 	print("SONDA: estudo concluído (%s, nível %d), +%d de experiência; %d ondas, %d insetos" % [lugar["nome"], nivel, g, ondas, insetos])
 	# a transmissão (P4): o tipo do lugar entra no arquivo da Terra; o primeiro de um tipo abre um projeto
 	var p := ArquivoTerra.estudou_lugar(String(lugar["tipo"]))
 	if not p.is_empty():
 		projetos_abertos.append(String(p["id"]))
-		jogo.hud_jogo.cartao("A TERRA RESPONDEU", String(p["nome"]).to_upper(), ["%s · %d de experiência" % [p["texto"], int(p["custo"])],
-			"no menu do conserto e das melhorias, nesta partida e nas próximas"], HudJogo.OURO)
+		jogo.hud_jogo.alerta(String(p["id"]) if Icones.D.has(String(p["id"])) else "terra", "a Terra respondeu", String(p["nome"]),
+			HudJogo.OURO, [String(p["texto"])])
 		print("SONDA: a Terra respondeu: projeto %s" % p["id"])
 	transmitir()
 	if final():
@@ -889,7 +891,7 @@ func _chamar_de_volta() -> void:
 	_fim_das_ondas()
 	_apagar_feixe()
 	Som.toque3d(drone, "estudo_perdido", drone.global_position, -4.0, 10.0, 80.0)
-	jogo.hud_jogo.noticia("o drone voltou", "o estudo se perdeu")
+	jogo.hud_jogo.noticia("o drone voltou", "o estudo se perdeu", "drone", HudJogo.POUCA)
 	print("SONDA: drone chamado de volta; o estudo se perdeu")
 
 
@@ -956,7 +958,7 @@ func _ondas(delta: float) -> void:
 	if jogo.partida.fase != Partida.Fase.HORDA:
 		jogo.partida.fase = Partida.Fase.HORDA  # (a música da horda; sem `mudou`: nada do ciclo do jogo grande)
 	if ondas == 1:
-		jogo.hud.avisar("ELES VIERAM", "segure o drone")
+		jogo.hud_jogo.alerta("onda", "eles vieram", "segure o drone", HudJogo.VER)
 	print("SONDA: onda %d, %d insetos" % [ondas, soltos])
 
 
@@ -1007,7 +1009,7 @@ func _horda(delta: float) -> void:
 		if restam > 0 and _sim:
 			_sim.recuar((lugar["pos"] as Vector3) + _lados[0] * (SAIDA + 40.0))
 		_campo_fora()
-		jogo.hud_jogo.noticia("a horda desistiu" if restam > 0 else "o lugar ficou quieto", "%d insetos mortos até aqui" % mortos())
+		jogo.hud_jogo.noticia("a horda desistiu" if restam > 0 else "o lugar ficou quieto", "%d insetos mortos até aqui" % mortos(), "inseto")
 		print("SONDA: a horda acabou (%s, %d s depois do estudo)" % ["fugiu" if fugiu else ("todos mortos" if restam == 0 else ("o corpo caiu" if sem_corpo else "tempo")), roundi(_luta_t)])
 
 
@@ -1089,12 +1091,9 @@ func apresentar(esps: Array[int]) -> void:
 		if ArquivoTerra.tem_especie(e):
 			var d: Dictionary = ArquivoTerra.ESPECIES[e]
 			lidas_aqui.append(String(d["nome"]))
-			jogo.hud_jogo.cartao("NA HORDA", String(d["nome"]).to_upper(), [ArquivoTerra.vida_texto(e), "ponto fraco: %s" % d["fraco"]], HudJogo.AZUL)
+			jogo.hud_jogo.alerta("inseto", String(d["nome"]), "ponto fraco: %s" % d["fraco"], HudJogo.CIANO, [ArquivoTerra.vida_texto(e)])
 		else:
-			desconhecidas += 1
-	if desconhecidas > 0:
-		jogo.hud_jogo.cartao("NA HORDA", "ESPÉCIE DESCONHECIDA" if desconhecidas == 1 else "%d ESPÉCIES DESCONHECIDAS" % desconhecidas,
-			["leia uma carcaça depois da luta"], HudJogo.LARANJA)
+			desconhecidas += 1  # (as desconhecidas: o número ao lado da bússola, VISUAL-HUD §9)
 	if not lidas_aqui.is_empty() or desconhecidas > 0:
 		print("SONDA: na horda pela primeira vez: %s%s" % [", ".join(lidas_aqui), "%s%d desconhecida%s" % [", " if not lidas_aqui.is_empty() else "",
 			desconhecidas, "" if desconhecidas == 1 else "s"] if desconhecidas > 0 else ""])
@@ -1128,7 +1127,7 @@ func _comecar_leitura(c: Dictionary) -> void:
 	estado = Drone.LENDO
 	drone.presa_ativa = true
 	Som.toque3d(drone, "escaner", drone.global_position, -6.0, 10.0, 60.0)
-	jogo.hud_jogo.noticia("o drone saiu: lê a carcaça", "%d s parado em cima dela · a horda que ficou ainda morde" % int(LER))
+	jogo.hud_jogo.noticia("o drone lê a carcaça", "%d s parado em cima dela" % int(LER), "drone", HudJogo.CIANO)
 	print("SONDA: leitura de uma carcaça (%s) a %d m" % [EnxameNo.NOMES[int(c["esp"])], roundi(_dist(c["pos"]))])
 
 
@@ -1165,8 +1164,8 @@ func _leu() -> void:
 	transmitir()
 	var d: Dictionary = ArquivoTerra.ESPECIES[esp]
 	Som.toque3d(drone, "escaneado", drone.global_position, -4.0, 12.0, 90.0)
-	jogo.hud.avisar("ESPÉCIE CATALOGADA", "%s · +%d de experiência" % [d["nome"], LER_XP])
-	jogo.hud_jogo.cartao("ESPÉCIE CATALOGADA", String(d["nome"]).to_upper(), [ArquivoTerra.vida_texto(esp), "ponto fraco: %s" % d["fraco"]], HudJogo.VERDE)
+	jogo.hud_jogo.alerta("inseto", "espécie catalogada", "%s · +%d de experiência" % [d["nome"], LER_XP], HudJogo.VERDE,
+		["ponto fraco: %s" % d["fraco"], ArquivoTerra.vida_texto(esp)])
 	print("SONDA: espécie catalogada: %s, +%d de experiência; o arquivo tem %d espécies" % [EnxameNo.NOMES[esp], LER_XP, ArquivoTerra.especies_lidas()])
 
 
@@ -1176,7 +1175,7 @@ func _cancelar_leitura() -> void:
 	leitura = {}
 	estado = Drone.VOLTANDO
 	drone.raio_ligado = false
-	jogo.hud_jogo.noticia("o drone voltou", "a leitura %s parou" % o_que)
+	jogo.hud_jogo.noticia("o drone voltou", "a leitura %s parou" % o_que, "drone", HudJogo.POUCA)
 	print("SONDA: leitura cancelada")
 
 
@@ -1189,7 +1188,7 @@ func _comecar_caixa(d: Dictionary) -> void:
 	estado = Drone.LENDO
 	drone.presa_ativa = true
 	Som.toque3d(drone, "escaner", drone.global_position, -6.0, 10.0, 60.0)
-	jogo.hud_jogo.noticia("o drone saiu: lê a caixa-preta", "%d s parado em cima do destroço" % int(Destrocos.LER))
+	jogo.hud_jogo.noticia("o drone lê a caixa-preta", "%d s parado em cima do destroço" % int(Destrocos.LER), "drone", HudJogo.CIANO)
 	print("SONDA: leitura da caixa-preta do destroço %d a %d m" % [int(d["k"]), roundi(_dist(d["pos"]))])
 
 
@@ -1213,9 +1212,8 @@ func _leu_caixa(k: int) -> void:
 		var lp: Vector3 = l["pos"]
 		ia = "ela ia a %s, a %d m daqui: na bússola" % [l["nome"], roundi(_dist(lp))]
 	Som.toque3d(drone, "escaneado", drone.global_position, -4.0, 12.0, 90.0)
-	jogo.hud.avisar("CAIXA-PRETA LIDA", "a sonda %d caiu aqui" % int(d["sonda"]))
-	jogo.hud_jogo.cartao("CAIXA-PRETA · SONDA %d" % int(d["sonda"]), "O DIÁRIO DELA", ["“%s”" % linha, "o que sobrou nela: %s" % sobrou, ia],
-		HudJogo.FERRUGEM, Destrocos.CARTAO)
+	jogo.hud_jogo.alerta("sonda", "caixa-preta da sonda %d" % int(d["sonda"]), "“%s”" % linha, HudJogo.FERRUGEM,
+		["o que sobrou nela: %s" % sobrou, ia], Destrocos.CARTAO)
 	print("SONDA: caixa-preta do destroço %d lida (sonda %d): \"%s\"; sobrou: %s; %s" % [k, int(d["sonda"]), linha, sobrou,
 		("revelou %s (id %d) a %d m da sonda" % [l["nome"], int(l["id"]), roundi(_dist(l["pos"]))]) if not l.is_empty() else "nenhum lugar"])
 
@@ -1242,10 +1240,9 @@ func _pedir_final() -> void:
 	var pf: Vector3 = melhor["pos"]
 	var mc := jogo.base.modulo.centro()
 	Som.ui("transmissao", -8.0)
-	jogo.hud.avisar("A TERRA PEDE O ÚLTIMO ESTUDO", "%s · a %d m · dourado na bússola" % [melhor["nome"], roundi(_dist(pf))])
-	jogo.hud_jogo.cartao("A TERRA PEDE O ÚLTIMO ESTUDO", String(melhor["nome"]).to_upper(), ["a %d m da base, a %s · lê-se a qualquer hora" % [
-		roundi(Vector2(pf.x - mc.x, pf.z - mc.z).length()), jogo.partida.nome_lado(atan2(pf.z - mc.z, pf.x - mc.x))],
-		"%d s com a horda do nível %d, enquanto a transmissão final sobe" % [int(tempo_estudo(FINAL_NIVEL)), FINAL_NIVEL]], HudJogo.OURO)
+	jogo.hud_jogo.alerta("terra", "a Terra pede o último estudo", "%s · a %d m" % [melhor["nome"], roundi(_dist(pf))], HudJogo.OURO,
+		["a %s da base · %d s com a horda do nível %d" % [jogo.partida.nome_lado(atan2(pf.z - mc.z, pf.x - mc.x)),
+		int(tempo_estudo(FINAL_NIVEL)), FINAL_NIVEL]], ALERTA_FINAL)
 	print("SONDA: a Terra pede o último estudo: %s (id %d, nível %d pela distância), a %d m da base" % [melhor["nome"], final_id,
 		int(_nivel_de.get(final_id, 1)), roundi(Vector2(pf.x, pf.z).length())])
 
@@ -1254,7 +1251,7 @@ func _pedir_final() -> void:
 ## como marco e o drone termina de voltar ao corpo.
 func ficar() -> void:
 	_mortos_fim = -1
-	jogo.hud_jogo.noticia("a sonda fica no planeta estudado", "o feixe fica de pé; a pausa leva ao próximo planeta")
+	jogo.hud_jogo.noticia("a sonda fica no planeta estudado", "a pausa leva ao próximo planeta", "terra", HudJogo.OURO)
 	print("SONDA: fica no planeta estudado: %s" % resumo())
 
 
@@ -1277,10 +1274,12 @@ func fim_resumo() -> Dictionary:
 	var seg := roundi(_t)
 	return {
 		"planeta": "%s · %s" % [m.nome, m.nome_bioma()],
-		"linhas": [["tempo", "%d min %02d s" % [seg / 60, seg % 60]], ["estudos", str(estudados)], ["experiência", str(xp_total)],
-			["insetos mortos", str(mortos())], ["corpos perdidos", str(corpos_perdidos)]],
+		# [o ícone, o número, o nome embaixo] (a tela do fim, VISUAL-HUD §9)
+		"linhas": [["relogio", "%d:%02d" % [seg / 60, seg % 60], "tempo"], ["lugar", str(estudados), "estudos"],
+			["faisca", str(xp_total), "experiência"], ["inseto", str(mortos()), "insetos mortos"],
+			["corpo_perdido", str(corpos_perdidos), "corpos perdidos"]],
 		"especies": especies_lidas.map(func(e: int) -> String: return String(ArquivoTerra.ESPECIES[e]["nome"])),
-		"projetos": projetos_abertos.map(func(id: String) -> String: return String(ArquivoTerra.projeto(id)["nome"])),
+		"projetos": projetos_abertos.map(func(id: String) -> Array: return [id, String(ArquivoTerra.projeto(id)["nome"])]),
 	}
 
 
@@ -1350,7 +1349,7 @@ func pedir_conserto() -> String:
 		return "o conserto já foi pedido"
 	quer_conserto = true
 	_chamar_manut()
-	jogo.hud_jogo.noticia("conserto pedido", "os drones de manutenção vêm da base · uns %d s" % ceili(_falta_manut() / MANUT_VEL))
+	jogo.hud_jogo.noticia("conserto pedido", "os drones vêm da base · uns %d s" % ceili(_falta_manut() / MANUT_VEL), "conserto", HudJogo.CIANO)
 	print("SONDA: conserto pedido (corpo %d de %d; repor: %s), os drones a %d m" % [int(corpo.vida), int(corpo.vida_max), armas.resumo_repor(), roundi(_falta_manut())])
 	return ""
 
@@ -1454,7 +1453,7 @@ func _manutencao(delta: float) -> void:
 			if _retomar_t <= 0.0:
 				retomadas += 1
 				_chamar_manut()
-				jogo.hud_jogo.noticia("a base manda os drones de novo", _resumo_pedido())
+				jogo.hud_jogo.noticia("a base manda os drones de novo", _resumo_pedido(), "conserto", HudJogo.CIANO)
 				print("SONDA: a base manda os drones de novo (%s)" % _resumo_pedido())
 		else:
 			_retomar_t = RETOMA
@@ -1467,7 +1466,7 @@ func _manutencao(delta: float) -> void:
 			if todos:
 				manut = Manut.CONSERTANDO
 				_instala_t = 0.0
-				jogo.hud_jogo.noticia("os drones de manutenção chegaram", "com a sonda parada, eles trabalham")
+				jogo.hud_jogo.noticia("os drones de manutenção chegaram", "com a sonda parada, eles trabalham", "conserto", HudJogo.CIANO)
 		Manut.CONSERTANDO:
 			var c := corpo.andador.casco.global_position
 			for k in _manut.size():
@@ -1487,7 +1486,7 @@ func _manutencao(delta: float) -> void:
 						instaladas += 1
 						var m := melhoria(id)
 						Som.toque3d(corpo.andador, "obra_pronta", corpo.andador.global_position, -6.0, 10.0, 80.0)
-						jogo.hud_jogo.noticia("instalado: %s" % String(m["nome"]).to_lower(), String(m["texto"]))
+						jogo.hud_jogo.noticia("instalado: %s" % String(m["nome"]).to_lower(), String(m["texto"]), id if Icones.D.has(id) else "check", HudJogo.VERDE)
 						print("SONDA: instalado %s" % id)
 				elif quer_conserto and corpo.ferida():
 					var q := minf(MANUT_CONSERTA * _solda() * delta, corpo.vida_max - corpo.vida)
@@ -1508,7 +1507,7 @@ func _manutencao(delta: float) -> void:
 						cargas += 1
 						_carga.entregar()
 						_carga_volta = true
-						jogo.hud_jogo.noticia("reposto", o_que)
+						jogo.hud_jogo.noticia("reposto", o_que, "caixa", HudJogo.CIANO)
 						print("SONDA: reposto %s" % o_que)
 			if not _tem_trabalho():
 				var sub := "pronto"
@@ -1545,7 +1544,7 @@ func _manut_volta(titulo: String, sub: String, parou := false) -> void:
 		d.soldando = false
 	if parou and _tem_trabalho():
 		_retomar_t = RETOMA
-	jogo.hud_jogo.noticia(titulo, sub)
+	jogo.hud_jogo.noticia(titulo, sub, "conserto", HudJogo.CIANO)
 	print("SONDA: %s (%s); %d de vida devolvidos, %d peças instaladas até aqui" % [titulo, sub, roundi(conserto_feito), instaladas])
 
 
@@ -1621,7 +1620,7 @@ func comprar() -> void:
 		var por := pedir_conserto()
 		if por != "":
 			Som.ui("ui_negado")
-			jogo.hud_jogo.noticia("conserto", por)
+			jogo.hud_jogo.noticia("conserto", por, "conserto")
 		else:
 			fechar_menu()
 		return
@@ -1631,17 +1630,15 @@ func comprar() -> void:
 		Som.ui("ui_negado")
 		return
 	if _fechado(m):
-		Som.ui("ui_negado")
-		jogo.hud_jogo.noticia("projeto fechado", "abre com o primeiro estudo de %s" % Planeta.NOMES[String(m["tipo"])])
+		Som.ui("ui_negado")  # (o card mostra o cadeado e o lugar que o abre)
 		return
 	if xp < int(m["custo"]):
-		Som.ui("ui_negado")
-		jogo.hud_jogo.noticia("falta experiência", "%s pede %d; você tem %d" % [m["nome"], int(m["custo"]), xp])
+		Som.ui("ui_negado")  # (o card mostra quanto falta)
 		return
 	xp -= int(m["custo"])
 	pendentes.append(id)
 	_chamar_manut()
-	jogo.hud_jogo.noticia("pedido: %s" % String(m["nome"]).to_lower(), "os drones de manutenção trazem a peça; parada, a sonda recebe")
+	jogo.hud_jogo.noticia("pedido: %s" % String(m["nome"]).to_lower(), "os drones da base trazem a peça", id if Icones.D.has(id) else "conserto", HudJogo.CIANO)
 	print("SONDA: pediu %s; sobram %d de experiência" % [id, xp])
 
 
@@ -1674,7 +1671,7 @@ func entrada(event: InputEvent) -> bool:
 			var l := lugar_perto()
 			if not l.is_empty():
 				if luta:
-					jogo.hud_jogo.noticia("a horda vem atrás", "afaste-se %d m do lugar e ela desiste" % int(DESISTE))
+					jogo.hud_jogo.noticia("a horda vem atrás", "afaste-se %d m do lugar" % int(DESISTE), "inseto", HudJogo.VER)
 				else:
 					_comecar_estudo(l)
 				return true
@@ -1697,7 +1694,7 @@ func entrada(event: InputEvent) -> bool:
 			abrir_menu()
 		else:
 			Som.ui("ui_negado")
-			jogo.hud_jogo.noticia("conserto e melhorias", por)
+			jogo.hud_jogo.noticia("conserto e melhorias", por, "conserto")
 		return true
 	return false
 

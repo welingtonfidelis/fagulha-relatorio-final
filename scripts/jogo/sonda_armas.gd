@@ -383,7 +383,7 @@ func _sem_municao(arma: String) -> void:
 	_avisos[arma] = _t
 	if corpo and not corpo.destruido:
 		Som.toque3d(corpo, "sem_municao", corpo.andador.global_position, -3.0)
-	modo.jogo.hud_jogo.noticia("%s sem munição" % arma, "fora da luta, peça a reposição à base no menu do drone")
+	modo.jogo.hud_jogo.noticia("%s sem munição" % arma, "a base repõe no conserto", "caixa", HudJogo.POUCA)
 	print("SONDA: %s sem munição" % arma)
 
 
@@ -420,7 +420,7 @@ func _physics_process(delta: float) -> void:
 			acabou = true
 		_na_baia(d, d.estado == DroneApoio.E.GUARDADO, corpo.andador.peca("Apoio_D" if d.lado > 0.0 else "Apoio_E"))
 	if acabou:
-		modo.jogo.hud_jogo.noticia("os drones de apoio voltam", "sem energia: carregam no encaixe")
+		modo.jogo.hud_jogo.noticia("os drones de apoio voltam", "sem energia: carregam no encaixe", "apoio", HudJogo.CIANO)
 
 
 func _sim() -> Object:
@@ -516,7 +516,7 @@ func _morteiro(delta: float, livre: bool) -> void:
 				_sem_municao("morteiro")
 				return
 			Som.ui("ui_negado")
-			modo.jogo.hud_jogo.noticia("morteiro", "recarregando · %d s" % ceili(morteiro_recarga))
+			modo.jogo.hud_jogo.noticia("morteiro", "recarregando · %d s" % ceili(morteiro_recarga), "morteiro")
 			return
 		_salva = morteiros
 		_salva_t = 0.0
@@ -703,7 +703,7 @@ func ordem(acao: String) -> void:
 		return
 	if not tem.has(peca):
 		Som.ui("ui_negado")
-		modo.jogo.hud_jogo.noticia("%s: não instalado" % NOME_DA_PECA[peca], "compre em conserto e melhorias")
+		modo.jogo.hud_jogo.noticia("%s: não instalado" % NOME_DA_PECA[peca], "compre em conserto e melhorias", peca if Icones.D.has(peca) else "cadeado", HudJogo.POUCA)
 		return
 	if corpo.destruido and peca != "pulso":
 		Som.ui("ui_negado")
@@ -725,7 +725,7 @@ func _pulso() -> void:
 	if pulso_espera > 0.0 or d == null or not d.visible or modo.estado == ModoSonda.Drone.CAIU:
 		Som.ui("ui_negado")
 		if pulso_espera > 0.0:
-			modo.jogo.hud_jogo.noticia("pulso do drone", "carregando · %d s" % ceili(pulso_espera))
+			modo.jogo.hud_jogo.noticia("pulso do drone", "carregando · %d s" % ceili(pulso_espera), "pulso")
 		return
 	pulso_espera = PULSO_ESPERA
 	pulsos += 1
@@ -781,7 +781,7 @@ func _apoio() -> void:
 	if algum_fora:
 		for d in apoios:
 			d.voltar()
-		modo.jogo.hud_jogo.noticia("drones de apoio", "voltam ao encaixe")
+		modo.jogo.hud_jogo.noticia("drones de apoio", "voltam ao encaixe", "apoio", HudJogo.CIANO)
 		return
 	var sairam := 0
 	for d in apoios:
@@ -803,7 +803,7 @@ func _apoio() -> void:
 			por_que = "caídos: a base repõe no conserto"
 		elif caidos + sem_balas == apoios.size():
 			por_que = "sem balas: a base repõe no conserto"
-		modo.jogo.hud_jogo.noticia("drones de apoio", por_que)
+		modo.jogo.hud_jogo.noticia("drones de apoio", por_que, "apoio")
 		return
 	Som.toque3d(corpo.andador, "religar", corpo.andador.global_position, -6.0, 8.0, 60.0)
 
@@ -815,7 +815,7 @@ func _aranha() -> void:
 	match aranha.estado:
 		AranhaGuarda.E.CAIU:
 			Som.ui("ui_negado")
-			modo.jogo.hud_jogo.noticia("torre de guarda aranha", "caída: a base repõe no conserto")
+			modo.jogo.hud_jogo.noticia("torre de guarda aranha", "caída: a base repõe no conserto", "aranha", HudJogo.VER)
 		AranhaGuarda.E.GUARDADA, AranhaGuarda.E.VOLTANDO:
 			aranha.ir(_ponto_aranha())
 		AranhaGuarda.E.ANDANDO, AranhaGuarda.E.CRAVANDO, AranhaGuarda.E.CRAVADA:
@@ -842,7 +842,7 @@ func _ponto_aranha() -> Vector3:
 func _soltar_mina() -> void:
 	if minas <= 0:
 		Som.ui("ui_negado")
-		modo.jogo.hud_jogo.noticia("minas", "acabaram: a base repõe no conserto")
+		modo.jogo.hud_jogo.noticia("minas", "acabaram: a base repõe no conserto", "minas", HudJogo.POUCA)
 		return
 	minas -= 1
 	minas_soltas += 1

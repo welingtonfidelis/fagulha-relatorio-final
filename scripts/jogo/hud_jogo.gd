@@ -4,9 +4,9 @@ extends Control
 ## ícones e medidores, nenhum botão na tela. A bússola fina no alto; em volta da mira só o calor das metralhadoras (à
 ## direita) e a recarga do canhão (à esquerda); as vidas da sonda e do drone em cima à direita; a munição das armas
 ## em quadrinhos embaixo à direita e os destacáveis embaixo à esquerda. O resto (a experiência, o estudo no lugar, o
-## conserto e o menu) a `ModoSonda` desenha pela `TelaSonda` e pelo `MenuOficina`. Mais as notícias, os cartões da
-## direita (P4: as espécies, os projetos da Terra), o vermelho da mordida e a tela do fim. O ponto da mira é do
-## `HudTeste`.
+## conserto e o menu) a `ModoSonda` desenha pela `TelaSonda` e pelo `MenuOficina`. Mais os avisos, todos em cima à
+## esquerda (VISUAL-HUD §9: as notícias, os alertas que subiam no meio do alto e os cartões da direita), o vermelho da
+## mordida e a tela do fim, sem botões (a escolha anda com as setas). O ponto da mira é do `HudTeste`.
 
 const LARANJA := Color(1.0, 0.62, 0.3)
 const AZUL := Color(0.5, 0.9, 1.0)
@@ -29,6 +29,7 @@ const CIANO := Color(0.435, 0.878, 1.0)
 const LAR := Color(1.0, 0.604, 0.235)
 const VER := Color(1.0, 0.322, 0.282)
 const POUCA := Color(1.0, 0.55, 0.45)  # a munição no fim
+const APAGADO := Color(0.66, 0.64, 0.6)  # o texto de menos peso (cinza, opaco: a G1 pede 80% de opacidade)
 const TILE := 58.0  # o quadrinho de cantos cortados
 const TILE_VAO := 6.0
 const MARGEM := 28.0  # dos quadrinhos até a beira da tela
@@ -37,19 +38,25 @@ const MIRA_R := 40.0  # os arcos em volta da mira
 
 var jogo: Node  # o Jogo
 var _fonte: Font
-var _noticias: Array = []  # [título, linha de baixo, tempo que falta]
 var _flash := 0.0
 var _t := 0.0
 var _hordas: Array = []  # [rumo, quantos, largura em rad]: os bandos de insetos em volta da sonda, contados de tempos em tempos
 const ULTIMOS := 5  # com até tantos restando na horda (e ninguém mais para sair), a bússola marca cada um (doc §90)
 var _ultimos: Array[Vector3] = []
 var _hordas_t := 0.0
-## Os cartões da direita (P4): a espécie que chega na horda, a espécie catalogada, o projeto que a Terra mandou, o
-## último estudo pedido. Até `CARTOES` na tela, um embaixo do outro, cada um por `CARTAO_T` s; o resto espera na fila.
-const CARTAO_T := 7.0
-const CARTOES := 3
-const CARTAO_LARGURA := 400.0
-var cartoes: Array[Dictionary] = []  # {cabeca, titulo, linhas, cor, t}
+## Os avisos (VISUAL-HUD §9), todos em cima à esquerda, embaixo da experiência e do conserto, o mais novo em cima:
+## - a notícia: o ícone, uma linha na cor e a de baixo, menor (`NOTICIA_T` s);
+## - o alerta: o que antes subia no meio do alto e os cartões da direita (a espécie, o projeto da Terra, a caixa-preta,
+##   o último estudo). Ganha a faixa escura, o ícone num anel, o título em maiúsculas e até três linhas (`ALERTA_T` s).
+## Até `AVISOS` na tela; passando, sai a notícia mais velha (os alertas ficam). A mesma notícia de novo só renova a
+## que está lá. Com o menu aberto, eles esperam escondidos; na tela do fim, somem.
+const AVISOS_Y := 166.0
+const AVISOS := 5
+const AVISO_X := 24.0
+const AVISO_LARG := 470.0  # onde as linhas dos avisos quebram
+const NOTICIA_T := 6.0
+const ALERTA_T := 8.0
+var avisos: Array[Dictionary] = []  # {i, cor, titulo, sub, linhas, forte, t, t0, y}
 var _d := 0.0  # o tempo de verdade do último quadro
 var _rastros := {}  # a linha da vida -> [o que ela ainda mostra, s desde o último dano]: o pedaço vermelho do dano
 
@@ -60,17 +67,32 @@ func _ready() -> void:
 	_fonte = ThemeDB.fallback_font
 
 
-## Uma notícia ("o drone saiu", "conserto pedido"): fica 7 s na lista da esquerda.
-func noticia(titulo: String, sub := "") -> void:
-	_noticias.push_front([titulo, sub, 7.0])
-	if _noticias.size() > 5:
-		_noticias.resize(5)
+## Uma notícia ("o drone voltou", "conserto pedido"): o ícone `icone` (de `Icones`) e o título na cor `cor`.
+func noticia(titulo: String, sub := "", icone := "", cor := LAR) -> void:
+	for a: Dictionary in avisos:
+		if not a["forte"] and a["titulo"] == titulo:  # (a mesma de novo: renova a que está lá)
+			a["sub"] = sub
+			a["t"] = maxf(float(a["t"]), NOTICIA_T - 0.3)
+			return
+	_por_aviso({"i": icone, "cor": cor, "titulo": titulo, "sub": sub, "linhas": [], "forte": false, "t": NOTICIA_T})
 
 
-## Um cartão na direita da tela (P4): `cabeca` pequena em cima, o `titulo` grande e as `linhas` (quebradas na largura),
-## por `segundos` (o diário de uma caixa-preta, P5, fica mais).
-func cartao(cabeca: String, titulo: String, linhas: Array, cor: Color, segundos := CARTAO_T) -> void:
-	cartoes.append({"cabeca": cabeca, "titulo": titulo, "linhas": linhas, "cor": cor, "t": segundos, "t0": segundos})
+## Um alerta (o corpo destruído, o estudo transmitido, a espécie catalogada, a caixa-preta...): o ícone num anel, o
+## `titulo` em maiúsculas, o `sub` e as `linhas` (quebradas na largura), por `segundos` (o diário de uma caixa-preta,
+## P5, fica mais).
+func alerta(icone: String, titulo: String, sub := "", cor := LAR, linhas: Array = [], segundos := ALERTA_T) -> void:
+	_por_aviso({"i": icone, "cor": cor, "titulo": titulo.to_upper(), "sub": sub, "linhas": linhas, "forte": true, "t": segundos})
+
+
+func _por_aviso(a: Dictionary) -> void:
+	a["t0"] = a["t"]
+	a["y"] = -1.0
+	avisos.push_front(a)
+	while avisos.size() > AVISOS:
+		var k := avisos.size() - 1
+		while k >= 0 and avisos[k]["forte"]:
+			k -= 1
+		avisos.remove_at(k if k >= 0 else avisos.size() - 1)
 
 
 ## A sonda levou `dano`: a borda da tela pisca vermelha.
@@ -87,14 +109,11 @@ func _process(delta: float) -> void:
 		Icones.escala = maxf(1.0, snappedf(raiz.content_scale_factor * minf(raiz.size.x / float(raiz.content_scale_size.x),
 			raiz.size.y / float(raiz.content_scale_size.y)), 0.25))
 	_flash = maxf(0.0, _flash - d * 1.6)
-	for n: Array in _noticias:
-		n[2] = float(n[2]) - d
-	_noticias = _noticias.filter(func(n: Array) -> bool: return float(n[2]) > 0.0)
 	var menu := jogo != null and (jogo as Jogo).sonda_no != null and (jogo as Jogo).sonda_no.menu
-	for k in mini(CARTOES, cartoes.size()):
-		if not menu:  # (com o menu aberto, os cartões esperam: o card dele fica no lugar)
-			cartoes[k]["t"] = float(cartoes[k]["t"]) - d
-	cartoes = cartoes.filter(func(c: Dictionary) -> bool: return float(c["t"]) > 0.0)
+	if not menu:  # (com o menu aberto, os avisos esperam)
+		for a: Dictionary in avisos:
+			a["t"] = float(a["t"]) - d
+		avisos = avisos.filter(func(a: Dictionary) -> bool: return float(a["t"]) > 0.0)
 	_hordas_t -= d
 	if _hordas_t <= 0.0:
 		_hordas_t = 0.3
@@ -111,13 +130,6 @@ func _texto(p: Vector2, t: String, tam: int, cor: Color, meio := false, direita 
 		p.x -= w
 	draw_string_outline(_fonte, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 4, Color(0, 0, 0, 0.65 * cor.a))
 	draw_string(_fonte, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor)
-
-
-## Texto com as imagens dos botões (`{acao}`), centrado em `x`.
-func _botoes(x: float, y: float, t: String, tam: int, cor: Color) -> void:
-	tam = maxi(tam, HudTeste.TEXTO_MIN)
-	var w := Botoes.largura(t, _fonte, tam)
-	Botoes.desenhar(self, _fonte, Vector2(x - w * 0.5, y), t, tam, cor)
 
 
 func _draw() -> void:
@@ -137,9 +149,8 @@ func _draw() -> void:
 		so.desenhar_tela(self)
 	if so and not fim and not menu:
 		_sonda(so)  # (com o menu aberto, a sonda está na oficina: a tela é a dele)
-	_lista_noticias()
 	if not fim and not menu:
-		_desenhar_cartoes()
+		_avisos()
 	if fim:
 		_fim(partida)
 
@@ -551,16 +562,78 @@ func _contar_hordas() -> void:
 
 # ---------------------------------------------------------------- avisos
 
-func _lista_noticias() -> void:
-	var y := 276.0
-	for n: Array in _noticias:
-		var a := clampf(float(n[2]), 0.0, 1.0)
-		_texto(Vector2(24, y), String(n[0]), 18, Color(LARANJA, a))
+## A pilha dos avisos (VISUAL-HUD §9): cada um desliza da esquerda ao entrar, apaga ao sair e anda para o lugar dele
+## quando outro entra em cima.
+func _avisos() -> void:
+	var y := AVISOS_Y
+	var k := 1.0 - exp(-14.0 * _d)
+	for av: Dictionary in avisos:
+		var forte: bool = av["forte"]
+		var tx := 52.0 if forte else 30.0
+		var subs := _quebrar(String(av["sub"]), 17 if forte else 16, AVISO_LARG - tx) if String(av["sub"]) != "" else PackedStringArray()
+		var linhas := PackedStringArray()
+		for l: String in av["linhas"]:
+			linhas.append_array(_quebrar(l, 16, AVISO_LARG - tx))
+		var alto := 26.0 + (21.0 if forte else 20.0) * subs.size() + 20.0 * linhas.size()
+		if forte:
+			alto = maxf(44.0, alto + 6.0)
+		av["y"] = y if float(av["y"]) < 0.0 else lerpf(float(av["y"]), y, k)
+		var vivo := float(av["t0"]) - float(av["t"])
+		var entra := ease(clampf(vivo / 0.3, 0.0, 1.0), 0.4)
+		var a := entra * clampf(float(av["t"]) / 0.6, 0.0, 1.0)
+		var p := Vector2(AVISO_X - 26.0 * (1.0 - entra), float(av["y"]))
+		_faixa(Rect2(Vector2(p.x - 10.0, p.y - (6.0 if forte else 3.0)), Vector2(AVISO_LARG + 40.0, alto + (12.0 if forte else 6.0))),
+			Color(av["cor"]), (0.62 if forte else 0.38) * a, forte)
+		if forte:
+			_alerta(av, p, subs, linhas, a, vivo)
+		else:
+			_noticia(av, p, subs, a)
+		y += alto + (14.0 if forte else 8.0)
+
+
+## A faixa escura atrás de um aviso, que some para a direita (a do alerta com o filete da cor na esquerda).
+func _faixa(r: Rect2, cor: Color, a: float, filete: bool) -> void:
+	var fundo := Color(0.03, 0.025, 0.02, a)
+	var limpo := Color(fundo, 0.0)
+	draw_polygon(PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0.0), r.end, r.position + Vector2(0.0, r.size.y)]),
+		PackedColorArray([fundo, limpo, limpo, fundo]))
+	if filete:
+		draw_rect(Rect2(r.position, Vector2(3.0, r.size.y)), Color(cor, a / 0.62))
+
+
+func _noticia(av: Dictionary, p: Vector2, subs: PackedStringArray, a: float) -> void:
+	var cor: Color = av["cor"]
+	var ic := String(av["i"])
+	if ic != "":
+		Icones.desenhar(self, ic, p + Vector2(12.0, 13.0), 18.0, Color(cor, a), 1.7)
+	else:
+		draw_circle(p + Vector2(12.0, 13.0), 4.0, Color(cor, a))
+	_texto(p + Vector2(30.0, 19.0), String(av["titulo"]), 18, Color(cor, a))
+	var y := p.y + 19.0
+	for l in subs:
+		y += 20.0
+		_texto(Vector2(p.x + 30.0, y), l, 16, Color(BRANCO, 0.85 * a))
+
+
+## O alerta: o ícone num anel (que pulsa na entrada), o título, o `sub` mais claro e as linhas.
+func _alerta(av: Dictionary, p: Vector2, subs: PackedStringArray, linhas: PackedStringArray, a: float, vivo: float) -> void:
+	var cor: Color = av["cor"]
+	var c := p + Vector2(22.0, 22.0)
+	var pulso := clampf(1.0 - vivo / 0.8, 0.0, 1.0)
+	if pulso > 0.0:
+		draw_arc(c, 19.0 + 14.0 * (1.0 - pulso), 0.0, TAU, 40, Color(cor, 0.6 * pulso * a), 2.0, true)
+	draw_circle(c, 19.0, Color(0.0, 0.0, 0.0, 0.35 * a))
+	draw_arc(c, 19.0, 0.0, TAU, 40, Color(cor, 0.85 * a), 1.6, true)
+	Icones.desenhar(self, String(av["i"]), c, 24.0, Color(cor, a), 1.7, false)
+	var tx := p.x + 52.0
+	var y := p.y + 21.0
+	_texto(Vector2(tx, y), String(av["titulo"]), 20, Color(cor, a))
+	for l in subs:
 		y += 21.0
-		if String(n[1]) != "":
-			_texto(Vector2(24, y), String(n[1]), 16, Color(1, 1, 1, 0.85 * a))
-			y += 20.0
-		y += 8.0
+		_texto(Vector2(tx, y), l, 17, Color(BRANCO, 0.95 * a))
+	for l in linhas:
+		y += 20.0
+		_texto(Vector2(tx, y), l, 16, Color(BRANCO, 0.82 * a))
 
 
 func _mordida_borda() -> void:
@@ -590,62 +663,115 @@ func _quebrar(t: String, tam: int, largura: float) -> PackedStringArray:
 	return linhas
 
 
-## Os cartões (P4), na direita, embaixo da vida do drone: um fundo escuro com a faixa da cor na esquerda.
-func _desenhar_cartoes() -> void:
-	var x := size.x - 24.0 - CARTAO_LARGURA
-	var y := 104.0
-	for k in mini(CARTOES, cartoes.size()):
-		var c: Dictionary = cartoes[k]
-		var a := clampf(float(c["t"]) / 0.6, 0.0, 1.0) * clampf((float(c.get("t0", CARTAO_T)) - float(c["t"])) / 0.25, 0.0, 1.0)
-		var cor: Color = c["cor"]
-		var linhas := PackedStringArray()
-		for l: String in c["linhas"]:
-			linhas.append_array(_quebrar(l, 17, CARTAO_LARGURA - 34.0))
-		var h := 66.0 + 21.0 * linhas.size()
-		var r := Rect2(Vector2(x, y), Vector2(CARTAO_LARGURA, h))
-		draw_rect(r, Color(0.03, 0.04, 0.05, 0.8 * a))
-		draw_rect(Rect2(r.position, Vector2(4.0, h)), Color(cor, a))
-		_texto(Vector2(x + 18.0, y + 24.0), String(c["cabeca"]), 16, Color(cor, 0.9 * a))
-		_texto(Vector2(x + 18.0, y + 52.0), String(c["titulo"]), 24, Color(1, 1, 1, a))
-		var yl := y + 76.0
-		for l in linhas:
-			_texto(Vector2(x + 18.0, yl), l, 17, Color(1, 1, 1, 0.88 * a))
-			yl += 21.0
-		y += h + 10.0
+## A tela do fim (P4; VISUAL-HUD §9), a mesma para a vitória ("PLANETA ESTUDADO") e para a derrota ("SINAL PERDIDO"):
+## o título e o planeta, o resumo em ícones com o número, o que foi à Terra em fichas (as espécies lidas e os projetos
+## abertos) e as escolhas em cartas, sem botões: a escolhida acende (`Jogo.fim_sel`; as setas, o mouse).
+const FIM_CARTA := Vector2(250.0, 112.0)
+var _fim_cartas: Array[Rect2] = []
 
 
-## A tela do fim (P4), a mesma para a vitória ("PLANETA ESTUDADO") e para a derrota ("SINAL PERDIDO"): o resumo da
-## partida, o que foi à Terra nela e o próximo planeta.
+## A carta do fim debaixo de `p` (o mouse), ou -1.
+func carta_do_fim(p: Vector2) -> int:
+	for k in _fim_cartas.size():
+		if _fim_cartas[k].has_point(p):
+			return k
+	return -1
+
+
 func _fim(partida: Partida) -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.035, 0.8))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.035, 0.82))
 	var cx := size.x * 0.5
-	var y := size.y * 0.2
+	var y := size.y * 0.17
 	var venceu := partida.venceu
 	_texto(Vector2(cx, y), "PLANETA ESTUDADO" if venceu else "SINAL PERDIDO", 48, OURO if venceu else VERMELHO, true)
-	y += 40.0
-	_texto(Vector2(cx, y), partida.motivo, 20, Color(1, 1, 1, 0.9), true)
-	if not venceu and partida.estudado:
-		y += 26.0
-		_texto(Vector2(cx, y), "o planeta já estava estudado: o arquivo da Terra o guarda", 17, Color(OURO, 0.85), true)
 	var so: Node = jogo.get("sonda_no")
-	if so:
-		var r: Dictionary = so.call("fim_resumo")
-		y += 46.0
-		_texto(Vector2(cx, y), String(r["planeta"]), 24, LARANJA, true)
-		y += 16.0
-		for l: Array in r["linhas"]:
+	var r: Dictionary = so.call("fim_resumo") if so else {}
+	if not r.is_empty():
+		y += 38.0
+		_texto(Vector2(cx, y), String(r["planeta"]), 22, LARANJA, true)
+	y += 30.0
+	_texto(Vector2(cx, y), partida.motivo, 17, Color(BRANCO, 0.8), true)
+	if not venceu and partida.estudado:
+		y += 22.0
+		_texto(Vector2(cx, y), "o planeta já estava estudado: o arquivo da Terra o guarda", 16, Color(OURO, 0.85), true)
+	if not r.is_empty():
+		# o resumo: um ícone, o número grande e o nome pequeno embaixo
+		var linhas: Array = r["linhas"]
+		var passo := 150.0
+		var x0 := cx - passo * (linhas.size() - 1) * 0.5
+		y += 62.0
+		for k in linhas.size():
+			var l: Array = linhas[k]
+			var c := Vector2(x0 + passo * k, y)
+			Icones.desenhar(self, String(l[0]), c, 30.0, Color(BRANCO, 0.75), 1.6)
+			_texto(c + Vector2(0.0, 50.0), String(l[1]), 30, BRANCO, true)
+			_texto(c + Vector2(0.0, 74.0), String(l[2]), 16, APAGADO, true)
+		y += 112.0
+		# o que foi à Terra: a Terra e as fichas
+		var fichas: Array = []
+		for e: String in r["especies"]:
+			fichas.append(["inseto", e, VERDE])
+		for pr: Array in r["projetos"]:
+			fichas.append([String(pr[0]) if Icones.D.has(String(pr[0])) else "terra", String(pr[1]), OURO])
+		if not fichas.is_empty():
 			y += 30.0
-			_texto(Vector2(cx - 14.0, y), String(l[0]), 19, Color(1, 1, 1, 0.8), false, true)
-			_texto(Vector2(cx + 14.0, y), String(l[1]), 19, Color(1, 1, 1, 0.98))
-		y += 54.0
-		_texto(Vector2(cx, y), "O QUE FOI À TERRA", 16, Color(OURO, 0.85), true)
-		var esp: Array = r["especies"]
-		var proj: Array = r["projetos"]
-		var linhas := PackedStringArray()
-		linhas.append_array(_quebrar("espécies lidas: %s" % (", ".join(esp) if not esp.is_empty() else "nenhuma nova"), 19, 900.0))
-		linhas.append_array(_quebrar("projetos abertos: %s" % (", ".join(proj) if not proj.is_empty() else "nenhum novo"), 19, 900.0))
-		for l in linhas:
-			y += 28.0
-			_texto(Vector2(cx, y), l, 19, Color(1, 1, 1, 0.9), true)
-	var t := "{pular} próximo planeta" + ("        {agir} ficar neste planeta" if venceu else "")
-	_botoes(cx, y + 70.0, t, 22, Color(1, 1, 1, 0.95))
+			Icones.desenhar(self, "terra", Vector2(cx, y), 26.0, OURO, 1.5)
+			y += 36.0
+			_fichas(fichas, cx, y)
+			y += 40.0
+	# as escolhas
+	var opcoes := [["seta", "próximo planeta"]]
+	if venceu:
+		opcoes.append(["sonda", "ficar aqui"])
+	var sel: int = clampi(int(jogo.get("fim_sel")), 0, opcoes.size() - 1)
+	var vao := 30.0
+	var largura := FIM_CARTA.x * opcoes.size() + vao * (opcoes.size() - 1)
+	var top := maxf(y + 40.0, size.y * 0.68)
+	_fim_cartas.clear()
+	for k in opcoes.size():
+		var rr := Rect2(Vector2(cx - largura * 0.5 + (FIM_CARTA.x + vao) * k, top), FIM_CARTA)
+		_fim_cartas.append(rr)
+		_carta_fim(rr, String(opcoes[k][0]), String(opcoes[k][1]), k == sel)
+
+
+## Uma fileira de fichas centrada em `cx`: o ícone e o nome, num contorno de pílula.
+func _fichas(fichas: Array, cx: float, y: float) -> void:
+	var larguras: Array[float] = []
+	var total := 0.0
+	for f: Array in fichas:
+		var w := 44.0 + _fonte.get_string_size(String(f[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		larguras.append(w)
+		total += w
+	total += 12.0 * (fichas.size() - 1)
+	var x := cx - total * 0.5
+	for k in fichas.size():
+		var f: Array = fichas[k]
+		var cor: Color = f[2]
+		var rr := Rect2(Vector2(x, y - 17.0), Vector2(larguras[k], 34.0))
+		var caixa := StyleBoxFlat.new()
+		caixa.bg_color = Color(cor, 0.08)
+		caixa.border_color = Color(cor, 0.55)
+		caixa.set_border_width_all(1)
+		caixa.set_corner_radius_all(17)
+		caixa.anti_aliasing = true
+		draw_style_box(caixa, rr)
+		Icones.desenhar(self, String(f[0]), Vector2(x + 20.0, y), 18.0, cor, 1.7, false)
+		_texto(Vector2(x + 34.0, y + 6.0), String(f[1]), 17, Color(BRANCO, 0.95))
+		x += larguras[k] + 12.0
+
+
+## A carta de uma escolha: o ícone grande e o nome; a escolhida com a borda laranja e o brilho (a do card do menu).
+func _carta_fim(r: Rect2, icone: String, nome: String, sel: bool) -> void:
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = Color(0.055, 0.047, 0.039, 0.92 if sel else 0.6)
+	caixa.border_color = LAR if sel else Color(BRANCO, 0.18)
+	caixa.set_border_width_all(2 if sel else 1)
+	caixa.set_corner_radius_all(14)
+	caixa.anti_aliasing = true
+	if sel:
+		caixa.shadow_color = Color(1.0, 0.6, 0.24, 0.25 + 0.08 * sin(_t * 4.0))
+		caixa.shadow_size = 22
+	draw_style_box(caixa, r)
+	var cor := LAR if sel else Color(BRANCO, 0.5)
+	Icones.desenhar(self, icone, r.position + Vector2(r.size.x * 0.5, 42.0), 36.0, cor, 1.6)
+	_texto(r.position + Vector2(r.size.x * 0.5, 92.0), nome, 20, BRANCO if sel else APAGADO, true)

@@ -31,7 +31,7 @@ var ambiente: Ambiente  # o som do planeta, que se cala na horda (doc §115)
 var camera: CameraSonda
 var sol: DirectionalLight3D  # (a `DiaNoite` gira e tinge; o WorldEnvironment fica ao lado dele)
 var tela: CanvasLayer
-var hud: HudTeste  # a mira e os avisos curtos (`avisar`); o resto da tela é a `hud_jogo`
+var hud: HudTeste  # a mira; o resto da tela (os avisos também) é a `hud_jogo`
 var _sem_janela := false
 ## O modo de teste (relatório §156, pedido dele para jogar as armas no Mac): o arquivo `TUDO_LIBERADO` (o PC, aberto
 ## pela Steam) ou `--tudo-liberado` liga `ModoSonda.teste`, e a experiência nunca fica abaixo de
@@ -51,6 +51,7 @@ var _montagem_t := 0
 var _montagem_soma := 0
 var _salvo := {}  # o save lido pelo Continuar (vazio numa partida nova)
 var _saindo := false  # a volta à órbita já começou
+var fim_sel := 0  # a escolha na tela do fim (VISUAL-HUD §9): 0 o próximo planeta, 1 ficar (só na vitória)
 
 
 func _marcar(parte: String) -> void:
@@ -163,9 +164,9 @@ func _ready() -> void:
 	elif not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		if sonda_no.de_volta:
-			hud_jogo.noticia("de volta a %s" % TerrenoTeste.mundo().nome, sonda_no.resumo())
+			hud_jogo.noticia("de volta a %s" % TerrenoTeste.mundo().nome, sonda_no.resumo(), "sonda")
 		else:
-			hud_jogo.noticia("a sonda pousou em %s" % TerrenoTeste.mundo().nome, "ande até um farol e solte o drone perto do lugar")
+			hud_jogo.noticia("a sonda pousou em %s" % TerrenoTeste.mundo().nome, "ande até um farol", "sonda")
 	if em_etapas:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		etapa.emit("", 1.0)
@@ -352,7 +353,7 @@ func _ao_estourar(p: Vector3) -> void:
 func _ao_cair_ninho(k: int) -> void:
 	var p := ninhos.pos(k)
 	var c := base.modulo.centro()
-	hud.avisar("NINHO DESTRUÍDO", "o do %s da base" % partida.nome_lado(atan2(p.z - c.z, p.x - c.x)))
+	hud_jogo.alerta("ninho", "ninho destruído", "o do %s da base" % partida.nome_lado(atan2(p.z - c.z, p.x - c.x)), HudJogo.LAR)
 
 
 ## A partida acabou (`Partida.perder`: o drone escaneador ou o módulo caiu; `Partida.vencer`: o último estudo, P4):
@@ -360,10 +361,42 @@ func _ao_cair_ninho(k: int) -> void:
 func _ao_acabar(motivo: String) -> void:
 	if not partida.venceu:
 		Som.toque3d(self, "sinal_perdido", camera.cam.global_position, -6.0, 20.0, 200.0)
-	hud.avisar("")  # (o aviso do alto não aparece por baixo da tela do fim)
+	fim_sel = 0
 	if not _sem_janela:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	print("JOGO: partida %s: %s" % ["vencida" if partida.venceu else "perdida", motivo])
+
+
+## A tela do fim sem botões (VISUAL-HUD §9): as setas (ou o mouse) escolhem entre o próximo planeta e ficar, o
+## confirmar (ou o clique) vai. O △ segue ficando direto, como antes.
+func _fim_entrada(event: InputEvent) -> void:
+	var opcoes := 2 if partida.venceu else 1
+	var antes := fim_sel
+	var vai := false
+	if event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		var k := hud_jogo.carta_do_fim(hud_jogo.get_global_mouse_position())
+		if k >= 0:
+			fim_sel = k
+			vai = event is InputEventMouseButton
+	elif event.is_action_pressed("ui_left") or event.is_action_pressed("esquerda"):
+		fim_sel = 0
+	elif event.is_action_pressed("ui_right") or event.is_action_pressed("direita"):
+		fim_sel = opcoes - 1
+	elif event.is_action_pressed("pular") or event.is_action_pressed("ui_accept"):
+		vai = true
+	elif partida.venceu and event.is_action_pressed("agir"):
+		fim_sel = 1
+		vai = true
+	if fim_sel != antes:
+		Som.ui("ui_clique", -8.0)
+	if not vai:
+		return
+	# (marca antes: o próximo planeta tira a cena da árvore, e depois disso não há mais viewport)
+	get_viewport().set_input_as_handled()
+	if fim_sel == 1 and partida.venceu:
+		ficar_no_planeta()
+	else:
+		proximo_planeta()
 
 
 ## Da tela do fim, vencida ou perdida (P4): o próximo planeta, pelo salto e pela descida do menu, com outro bioma.
@@ -485,13 +518,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if partida.fase == Partida.Fase.FIM:
-		# (marca antes: o próximo planeta tira a cena da árvore, e depois disso não há mais viewport)
-		if event.is_action_pressed("pular") or event.is_action_pressed("ui_accept"):
-			get_viewport().set_input_as_handled()
-			proximo_planeta()
-		elif partida.venceu and event.is_action_pressed("agir"):
-			get_viewport().set_input_as_handled()
-			ficar_no_planeta()
+		_fim_entrada(event)
 		return
 	if event.is_action_pressed("medidor"):
 		HudTeste.canto = not HudTeste.canto

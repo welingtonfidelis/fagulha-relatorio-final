@@ -158,13 +158,13 @@ func _process(delta: float) -> void:
 		virou.emit(n)
 		var hud := modo.jogo.hud_jogo
 		if n:
-			hud.noticia("a noite chegou", "os lugares da noite acordam · bandos andam no escuro")
+			hud.noticia("a noite chegou", "os lugares da noite acordam · bandos andam no escuro", "lua", Color(0.6, 0.72, 1.0))
 		else:
-			hud.noticia("amanheceu", "os lugares do dia se abrem de novo")
+			hud.noticia("amanheceu", "os lugares do dia se abrem de novo", "sol", Color(1.0, 0.85, 0.55))
 		print("SONDA: %s (hora %.2f)" % ["a noite chegou" if n else "amanheceu", hora])
 	elif not n and not _avisou and falta_virar() <= AVISO:
 		_avisou = true
-		modo.jogo.hud_jogo.noticia("a noite vem em 1 min", "no escuro, só os faróis da sonda")
+		modo.jogo.hud_jogo.noticia("a noite vem em 1 min", "no escuro, só os faróis da sonda", "lua", Color(0.6, 0.72, 1.0))
 
 
 ## O céu, o sol ou a lua, a névoa, o ambiente e as luzes, pela hora agora.

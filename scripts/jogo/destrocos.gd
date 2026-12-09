@@ -27,7 +27,7 @@ const LUZ_ALCANCE := 9.0
 const MARCA := 0.045  # o tamanho da marca da luz na tela (como vista a 1 m)
 const MARCA_LONGE := 520.0  # m: até onde a marca se vê
 const VISTA := 320.0  # m: até onde o corpo se desenha
-const CARTAO := 14.0  # s do cartão do diário na tela
+const CARTAO := 14.0  # s do alerta do diário na tela (em cima à esquerda, VISUAL-HUD §9)
 ## O diário das sondas que vieram antes: uma linha por caixa-preta, as não lidas primeiro (`ArquivoTerra`).
 const DIARIO := [
 	"Pousei de manhã. Nada se mexia. Os sensores diziam outra coisa: o chão inteiro respira.",

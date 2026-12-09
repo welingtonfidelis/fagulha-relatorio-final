@@ -10839,3 +10839,22 @@ O detalhe está em `docs/VISUAL-HUD.md` §8, junto com o que ficou para depois:
 
 Falta ele jogar. O build no PC fica para quando ele avisar.
 
+## 179. Os avisos em cima à esquerda, a tela do fim sem botões e a aranha no card
+
+2026-12-08. Mostrei os quatro pontos que tinham ficado da §178. Ele pediu para fazer agora e para juntar os avisos no
+canto de cima à esquerda, que estava vazio.
+
+- **Os avisos:**
+  - as notícias, o aviso do meio do alto e os cartões da direita viraram uma pilha só, embaixo da experiência e do
+    conserto;
+  - cada aviso tem um ícone; os alertas ganham a faixa com a cor e o ícone num anel;
+  - os que vinham em dobro (aviso e cartão) viraram um só;
+  - o cartão das espécies desconhecidas saiu: o número já fica ao lado da bússola.
+- **A tela do fim:**
+  - o resumo em ícones com o número;
+  - o que foi à Terra em fichas;
+  - as escolhas em duas cartas que as setas e o mouse apontam, sem botões na tela.
+- **A aranha:** no card do menu, a câmera fecha o campo e a aranha enche a foto.
+
+O detalhe está em `docs/VISUAL-HUD.md` §9. Falta ele jogar. O build no PC fica para quando ele avisar.
+

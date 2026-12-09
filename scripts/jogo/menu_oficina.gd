@@ -34,6 +34,8 @@ const CARD_W := 410.0
 const FOTO_H := 230.0
 const IDA := 0.5  # s da câmera indo para a oficina
 const FOV := 40.0
+const FOV_PECA := 34.0  # a câmera do card
+const FOV_ARANHA := 15.0
 const CHAVE := Vector2(62.0, 50.0)  # o conserto, em cima à esquerda
 ## A volta da câmera: a distância no chão e a altura (as da vista do bot `--oficina`), o ângulo de começo (38° da frente
 ## para o lado), quanto a peça pode estar longe da vista antes de a câmera girar, o viés em que ela para (de três
@@ -72,7 +74,7 @@ func _ready() -> void:
 	_vista.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_vista)
 	_cam_peca = Camera3D.new()
-	_cam_peca.fov = 34.0
+	_cam_peca.fov = FOV_PECA
 	_cam_peca.far = 90.0
 	_vista.add_child(_cam_peca)
 	var g := Gradient.new()
@@ -116,6 +118,7 @@ func abrir() -> void:
 	_pontos.clear()
 	_provar()
 	_cam_peca.global_transform = _foco_peca()
+	_cam_peca.fov = _fov_peca()
 
 
 func fechar() -> void:
@@ -213,6 +216,7 @@ func _process(delta: float) -> void:
 	else:
 		_cam.global_transform = volta
 	_cam_peca.global_transform = _cam_peca.global_transform.interpolate_with(_foco_peca(), 1.0 - exp(-9.0 * d))
+	_cam_peca.fov = lerpf(_cam_peca.fov, _fov_peca(), 1.0 - exp(-9.0 * d))
 
 
 # ---------------------------------------------------------------- as linhas
@@ -297,6 +301,11 @@ func _foco_peca() -> Transform3D:
 			dist = 2.2
 	var de := pp + fora.normalized() * dist + Vector3.UP * alto
 	return Transform3D(Basis.looking_at(pp - de, Vector3.UP), de)
+
+
+## O campo da câmera do card: a aranha, dobrada entre as patas, de longe e mais fechado (de perto as patas a tapam).
+func _fov_peca() -> float:
+	return FOV_ARANHA if _id(modo.sel) == "aranha" else FOV_PECA
 
 
 ## A prova: a peça escolhida aparece na sonda (só as que têm peça no modelo, `Andador.PECAS`, e não estão instaladas).
@@ -532,7 +541,7 @@ func _card(h: HudJogo, x: float, y: float) -> void:
 	yy += 16.0
 	for f: Array in ficha:
 		yy += 30.0
-		h.escrever(Vector2(x + 18.0, yy), String(f[0]), 16, Color(HudJogo.BRANCO, 0.62))
+		h.escrever(Vector2(x + 18.0, yy), String(f[0]), 16, HudJogo.APAGADO)
 		var rb := Rect2(x + CARD_W - 240.0, yy - 6.0, 100.0, 3.0)
 		h.draw_rect(rb, Color(HudJogo.BRANCO, 0.2))
 		h.draw_rect(Rect2(rb.position, Vector2(rb.size.x * clampf(float(f[2]), 0.0, 1.0), 3.0)), HudJogo.BRANCO)
@@ -545,10 +554,10 @@ func _card(h: HudJogo, x: float, y: float) -> void:
 		var custo := int(it["custo"])
 		var pode := e == "pode"
 		Icones.desenhar(h, "faisca", Vector2(x + 30.0, yc - 8.0), 20.0, HudJogo.LAR if pode else Color(HudJogo.BRANCO, 0.6), 1.8)
-		h.escrever(Vector2(x + 46.0, yc), str(custo), 26, HudJogo.LAR if pode else Color(HudJogo.BRANCO, 0.7))
+		h.escrever(Vector2(x + 46.0, yc), str(custo), 26, HudJogo.LAR if pode else HudJogo.APAGADO)
 		var tw := h._fonte.get_string_size(str(custo), HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
 		if e == "pode":
-			h.escrever(Vector2(x + 54.0 + tw, yc), "· fica %d" % (modo.xp - custo), 16, Color(HudJogo.BRANCO, 0.6))
+			h.escrever(Vector2(x + 54.0 + tw, yc), "· fica %d" % (modo.xp - custo), 16, HudJogo.APAGADO)
 		elif e == "falta":
 			h.escrever(Vector2(x + 54.0 + tw, yc), "· falta %d" % (custo - modo.xp), 16, HudJogo.VER)
 	_pedido(h, Rect2(x + CARD_W - 18.0 - 120.0, yc - 27.0, 120.0, 38.0), e, it)
@@ -576,7 +585,7 @@ func _pedido(h: HudJogo, r: Rect2, e: String, it: Dictionary) -> void:
 		"falta":
 			caixa.bg_color = Color(HudJogo.BRANCO, 0.1)
 			h.draw_style_box(caixa, r)
-			h.escrever(c + Vector2(0.0, 6.0), "pedir", 18, Color(HudJogo.BRANCO, 0.4), true)
+			h.escrever(c + Vector2(0.0, 6.0), "pedir", 18, Color(HudJogo.APAGADO, 0.8), true)
 		"a caminho":
 			caixa.bg_color = Color(0, 0, 0, 0)
 			caixa.border_color = HudJogo.CIANO
