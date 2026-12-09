@@ -147,6 +147,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--menu" in OS.get_cmdline_user_args():
 		await _menu_oficina()
 		return
+	if "--base" in OS.get_cmdline_user_args():
+		await _base()
+		return
 	await _tela("comeco")
 	var a := c.andador.global_position
 	var fr := -c.andador.global_basis.z
@@ -2459,4 +2462,76 @@ func _recortar(caminho: String, nomes: Array, menos := false) -> void:
 		var arq := caminho.get_base_dir().path_join("hud_%02d_%s.png" % [k + 1, RECORTES[k][0]])
 		parte.save_png(arq)
 		print("RECORTE %s" % arq)
+
+
+# ---------------------------------------------------------------- a base (--base, docs/VISUAL-BASE.md)
+
+## A base como está, para o briefing da fase visual (docs/VISUAL-BASE.md): de cima, de três quartos, chegando pelo
+## chão, de perto, os dois lados, um coletor fora, a sonda ao lado (a escala) e de noite, sem o HUD, em
+## tools/capturas/base/NN_nome.png. Escreve onde estão as coisas em volta do módulo.
+func _base() -> void:
+	var pasta := ProjectSettings.globalize_path("res://tools/capturas/base")
+	DirAccess.make_dir_recursive_absolute(pasta)
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	await _hora(10.0)
+	var b := j.base
+	var m := b.modulo.centro()
+	# os coletores saem
+	Engine.time_scale = 4.0
+	await _segundos(8.0)
+	Engine.time_scale = 1.0
+	print("SONDA BASE: módulo em (%d, %d, %d); %d coletores (%d fora); %d jazidas, a mais perto a %d m; %d fissuras" % [
+		roundi(m.x), roundi(m.y), roundi(m.z), b.coletores.size(), b.coletores_fora().size(), b.jazidas.size(),
+		roundi(b.jazidas.map(func(z: Dictionary) -> float: return (z["pos"] as Vector3).distance_to(m)).min()), b.fissuras.size()])
+	var lugar := so.lugar_mais_perto()
+	if not lugar.is_empty():
+		print("SONDA BASE: o lugar mais perto (%s) a %d m" % [lugar["nome"], roundi((lugar["pos"] as Vector3).distance_to(m))])
+	# a sonda de lado, a 16 m, para a escala
+	var dir := Vector3(0.8, 0, 0.6).normalized()
+	_por_sonda(m + dir * 16.0, m)
+	await _segundos(1.0)
+	var fotos := [
+		["de_cima", m + Vector3(0, 95, 30), m],
+		["tres_quartos", m + Vector3(34, 26, 30), m + Vector3(0, 2, 0)],
+		["chegando", m + dir * 42.0 + Vector3(0, 3.2, 0), m + Vector3(0, 3.5, 0)],
+		["modulo_de_perto", m + Vector3(-6, 4, 11), m + Vector3(0, 3, 0)],
+		["garagem_oeste", m + Vector3(-13, 3, 6), m + Vector3(-4, 1.2, 1)],
+		["tremonha_leste", m + Vector3(13, 3, 7), m + Vector3(6, 1.2, 1)],
+		["costas", m + Vector3(4, 6, -15), m + Vector3(0, 3, 0)],
+	]
+	for f: Array in fotos:
+		await _vista_base(String(f[0]), f[1], f[2])
+	var fora := b.coletores_fora()
+	if not fora.is_empty():
+		var cp := fora[0].global_position
+		var de_onde := (m - cp)
+		de_onde.y = 0.0
+		de_onde = de_onde.normalized()
+		await _vista_base("coletor_fora", cp + de_onde * 7.0 + Vector3(0, 3.0, 0) + de_onde.cross(Vector3.UP) * 4.0, cp + Vector3(0, 0.6, 0))
+	# a vista do jogo: a sonda chegando, a câmera atrás dela
+	_por_sonda(m + dir * 30.0, m)
+	await _segundos(1.5)
+	j.camera.cam.make_current()
+	await _segundos(0.8)
+	_n += 1
+	await j.foto("base/%02d_vista_do_jogo" % _n)
+	await _hora(23.0)
+	await _segundos(0.5)
+	_n += 1
+	await j.foto("base/%02d_vista_do_jogo_noite" % _n)
+	await _vista_base("tres_quartos_noite", m + Vector3(34, 26, 30), m + Vector3(0, 2, 0))
+	print("SONDA BASE OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+func _vista_base(nome: String, de: Vector3, alvo: Vector3) -> void:
+	de.y = maxf(de.y, TerrenoTeste.altura(de.x, de.z) + 1.5)
+	cam.global_position = de
+	cam.look_at(alvo, Vector3.UP)
+	cam.make_current()
+	for i in 6:
+		await get_tree().process_frame
+	_n += 1
+	await j.foto("base/%02d_%s" % [_n, nome])
 

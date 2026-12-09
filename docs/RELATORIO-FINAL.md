@@ -10870,3 +10870,29 @@ O detalhe está em `docs/VISUAL-HUD.md` §9.
 
 Falta ele jogar.
 
+## 180. A base: o briefing e a folha 2D com três caminhos
+
+2026-12-08. Ele escolheu seguir para a base ("vamos pra base"), a 3ª peça da fase visual.
+
+- **As fotos de hoje:** o bot novo `--foto-sonda --base` grava `tools/capturas/base/NN_nome.png`. São 10 fotos: de
+  cima, de três quartos, chegando, de perto, os dois lados, as costas, a vista do jogo de dia e de noite e três
+  quartos de noite.
+- **O que se achou:**
+  - a base é só o módulo de 7 m, quase do tamanho da sonda;
+  - nada anda: os coletores dependem dos extratores e dos digestores que saíram na limpeza (§162), então ficam na
+    garagem para sempre;
+  - o chão fica limpo, sem trilhas;
+  - de longe, ela não se lê;
+  - o teto tem um brilho vermelho de chapa polida.
+- **O briefing:** `docs/VISUAL-BASE.md`. Tem o pedido dele (a base viva, tudo só visual), o papel da base no jogo, o
+  que funciona e o que não, e as nove metas.
+- **A folha:** `tools/rascunhos_base.py` → `tools/capturas/base/folha_base.png`. Os desenhos saem do motor das folhas
+  da sonda, com a RECON-02 do jogo em cada um. Os três caminhos:
+  - **A. a nave que se abre:** a torre em seis pernas, com quatro pétalas no chão;
+  - **B. o acampamento:** a cúpula da mente e os módulos em volta, crescendo com cápsulas;
+  - **C. a fábrica-mãe:** a máquina em quatro pernas, com o guindaste segurando o corpo novo.
+
+  Cada caminho aparece pronto, em planta, de noite de longe e no pouso.
+
+Espera a escolha dele.
+
