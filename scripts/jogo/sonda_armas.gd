@@ -167,8 +167,9 @@ func instalar(id: String) -> void:
 		"canhao":
 			_canhao = an.peca("Canhao")
 			_boca_canhao = an.peca("Canhao_Boca")
-			if not an.armas.has(_canhao):
-				an.armas.append(_canhao)  # sobe e desce com as outras (`Andador.mirar`)
+			# sem berço: aponta com a torre, que inclina na bola (relatório §202; antes subia e descia sozinho)
+			an.armas.erase(_canhao)
+			_canhao.rotation = Vector3.ZERO
 		"morteiro":
 			_tubos.clear()
 			for k in MORTEIROS:

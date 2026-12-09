@@ -565,7 +565,11 @@ func _encosta() -> void:
 	var gz0 := TerrenoTeste.altura(melhor.x, melhor.z + 2.0) - TerrenoTeste.altura(melhor.x, melhor.z - 2.0)
 	var sobe := atan2(-gx0, -gz0)  # o rumo (giro da Godot) morro acima
 	c.auto = true
+	so.armas.instalar("canhao")  # o canhão aponta com a torre na bola (relatório §202)
+	var canhao := an.peca("Canhao")
+	var boca := an.peca("Canhao_Boca")
 	var erros: Array[float] = []
+	var erros_c: Array[float] = []
 	for vira in [["acima", 0.0], ["de lado", PI * 0.5], ["abaixo", PI]]:
 		var p := melhor
 		p.y = TerrenoTeste.altura(p.x, p.z)
@@ -576,6 +580,7 @@ func _encosta() -> void:
 		await _segundos(1.5)
 		var incl := rad_to_deg(an.casco.global_basis.y.normalized().angle_to(Vector3.UP))
 		var linha: Array[String] = []
+		var linha_c: Array[String] = []
 		var alvos: Array[Vector3] = []
 		for k in 8:
 			var o := Vector3.FORWARD.rotated(Vector3.UP, an.global_rotation.y + k * PI / 4.0) * 25.0
@@ -591,7 +596,17 @@ func _encosta() -> void:
 			var err := rad_to_deg(an.rumo_cano(0).angle_to((alvo - de).normalized()))
 			erros.append(err)
 			linha.append("%d°%s" % [roundi(err), "*" if absf(c._pitch - Andador.ARMA_BAIXO) < 0.01 or absf(c._pitch - Andador.ARMA_CIMA) < 0.01 else ""])
+		# o canhão: os mesmos rumos, mas no chão (onde os insetos andam; a 25 m numa encosta de 30°, a altura da sonda
+		# fica dentro do morro ou no ar): o quanto o cano erra a mira e a torre inclinada na bola
+		for alvo in alvos:
+			alvo.y = TerrenoTeste.altura(alvo.x, alvo.z) + 0.5
+			c.auto_mira = alvo
+			await _segundos(2.2)
+			var ec := rad_to_deg((-canhao.global_basis.z).angle_to((alvo - boca.global_position).normalized()))
+			erros_c.append(ec)
+			linha_c.append("%d°(%+d)" % [roundi(ec), roundi(rad_to_deg(c._inclina))])
 		print("SONDA ENCOSTA: %s (casco a %d°): erros %s" % [vira[0], roundi(incl), ", ".join(linha)])
+		print("SONDA ENCOSTA: %s, o canhão nos alvos no chão (torre na bola): %s" % [vira[0], ", ".join(linha_c)])
 	var soma := 0.0
 	var acima := 0
 	for e in erros:
@@ -601,6 +616,15 @@ func _encosta() -> void:
 	erros.sort()
 	print("SONDA ENCOSTA: em (%d, %d), %d alvos: erro médio %.1f°, o maior %.1f°, %d além dos 16° (a bala sai pelo cano)" % [
 		melhor.x, melhor.z, erros.size(), soma / erros.size(), erros[-1], acima])
+	var soma_c := 0.0
+	var fora_c := 0
+	for e in erros_c:
+		soma_c += e
+		if e > 14.0:
+			fora_c += 1
+	erros_c.sort()
+	print("SONDA ENCOSTA: o canhão: erro médio %.1f°, o maior %.1f°, %d além dos 14° (a granada sai pelo cano)" % [
+		soma_c / erros_c.size(), erros_c[-1], fora_c])
 	c.auto = false
 	j.fechar(0)
 
@@ -2272,15 +2296,104 @@ func _extremos(cv: Camera3D, sv: SubViewport, pasta: String) -> void:
 	c.auto = true
 	c.auto_mira = Vector3.INF  # (a pilotagem para de mirar; quem mira é o bot)
 	for rumo in [["frente", 0.0], ["lado", -PI * 0.5]]:
-		for alto in [["baixo", Andador.ARMA_BAIXO], ["cima", Andador.ARMA_CIMA]]:
-			an.mirar(float(rumo[1]), float(alto[1]))
+		# os berços e a torre na bola no mesmo limite (relatório §202)
+		for alto in [["baixo", Andador.ARMA_BAIXO, Andador.TORRE_BAIXO], ["cima", Andador.ARMA_CIMA, Andador.TORRE_CIMA]]:
+			an.mirar(float(rumo[1]), float(alto[1]), float(alto[2]))
 			await _segundos(0.3)
 			var nome := "extremo_%s_%s" % [rumo[0], alto[0]]
 			await _vistas_de([an], an, cv, sv, pasta, nome, sv)
 			await _tres_quartos([an], an, cv, sv, pasta, nome)
+	await _varredura()
 	c.auto = false
 	print("SONDA PEÇAS: extremos OK")
 	j.fechar(0)
+
+
+## O mapa de depressão (relatório §202): em cada rumo da torre (de 10° em 10°), o quanto o canhão (a torre inclinada
+## na bola) e cada metralhadora (a torre mais o berço) descem até um ponto do cano entrar numa peça fora da torre (a
+## caixa da malha, no espaço dela, com 5 cm de folga; o casco, que leva a bola, pela altura do teto). O canhão conta as
+## patas paradas; as metralhadoras, só o corpo (as patas andam, e elas precisam alcançar os insetos nos pés). Imprime
+## as tabelas para `Andador.DEPRESSAO_*`.
+func _varredura() -> void:
+	var an := so.corpo.andador
+	so.armas.instalar("canhao")
+	so.armas.instalar("metralhadora2")
+	var canhao := an.peca("Canhao")
+	var boca := an.peca("Canhao_Boca")
+	var malhas: Array[MeshInstance3D] = []
+	var corpo: Array[MeshInstance3D] = []  # sem as patas
+	for mi in _malhas(an):
+		if not an.torre.is_ancestor_of(mi) and mi != an.casco and mi != an.torre:
+			malhas.append(mi)
+			var no: Node = mi
+			var perna := false
+			while no != null and no != an.casco:
+				perna = perna or str(no.name).begins_with("Coxa_")
+				no = no.get_parent()
+			if not perna:
+				corpo.append(mi)
+	var tab := {"canhao": [], "E": [], "D": []}
+	if "--so-prova" in OS.get_cmdline_user_args():
+		tab.clear()
+	for g in (36 if not tab.is_empty() else 0):
+		# cada faixa de 10° vale o pior dos rumos de 2,5° em 2,5° dentro dela (as pontas incluídas)
+		var pior := {"canhao": -99, "E": -99, "D": -99}
+		for sub in 5:
+			var rumo := deg_to_rad(g * 10.0 + sub * 2.5)
+			# o canhão: a torre desce de grau em grau até o cano bater
+			var lim_c := 0
+			for d in range(0, 21):
+				an.torre.rotation = Vector3(deg_to_rad(-d), rumo, 0.0)
+				if _bate(an, malhas, canhao.global_position, boca.global_position):
+					break
+				lim_c = -d
+			pior["canhao"] = maxi(pior["canhao"], lim_c)
+			# as metralhadoras: a torre até o limite dela e o berço o resto
+			for k in an.metralhas.size():
+				var lado := "E" if str(an.metralhas[k].name).ends_with("E") else "D"
+				var lim := 0
+				for d in range(0, 56):
+					var t := maxi(-d, lim_c)
+					an.torre.rotation = Vector3(deg_to_rad(t), rumo, 0.0)
+					for a in an.armas:
+						a.rotation.x = deg_to_rad(-d - t)
+					if _bate(an, corpo, an.metralhas[k].global_position, an.ponta(k)):
+						break
+					lim = -d
+				pior[lado] = maxi(pior[lado], lim)
+		for chave in pior:
+			tab[chave].append(pior[chave])
+	for chave in tab:
+		print("SONDA DEPRESSÃO: const DEPRESSAO_%s: Array[int] = %s" % [str(chave).to_upper(), str(tab[chave])])
+	# a prova do mapa que está no jogo: tudo o mais baixo que `Andador.mirar` deixa, de 5° em 5°
+	var batidas: Array[String] = []
+	for g in 360:
+		an.mirar(deg_to_rad(g), -PI, -PI)
+		if _bate(an, malhas, canhao.global_position, boca.global_position):
+			batidas.append("%d° canhão em %s" % [g, _bateu])
+		for k in an.metralhas.size():
+			if _bate(an, corpo, an.metralhas[k].global_position, an.ponta(k)):
+				batidas.append("%d° %s em %s" % [g, an.metralhas[k].name, _bateu])
+	print("SONDA DEPRESSÃO: com o mapa do jogo, tudo para baixo: %s" % ("nada bate" if batidas.is_empty() else ", ".join(batidas)))
+	an.mirar(0.0, 0.0, 0.0)
+
+
+var _bateu := ""  # a peça da última batida (para o relatório da varredura)
+
+
+func _bate(an: Andador, malhas: Array[MeshInstance3D], de: Vector3, ate: Vector3) -> bool:
+	var inv := an.casco.global_transform.affine_inverse()
+	for t in 13:
+		var q := de.lerp(ate, t / 12.0)
+		var nq := inv * q
+		if nq.y < 2.44 - 1.62 and absf(nq.x) < 0.56 and absf(nq.z) < 1.2:  # o teto (Y_TETO no casco)
+			_bateu = "teto"
+			return true
+		for mi in malhas:
+			if mi.get_aabb().grow(0.05).has_point(mi.global_transform.affine_inverse() * q):
+				_bateu = str(mi.get_parent().name) + "/" + str(mi.name)
+				return true
+	return false
 
 
 ## Uma foto de três quartos de `raizes` (da frente, pela esquerda e de cima), com a perspectiva de uma lente longa e as

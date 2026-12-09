@@ -205,7 +205,7 @@ static func corpo_morto(raiz: Node3D, rng: RandomNumberGenerator, k := 0) -> And
 		pt.coxa.basis = Basis(pt.lado, rng.randf_range(-0.9, 0.75))
 		pt.canela.basis = Basis(pt.lado, rng.randf_range(-1.3, 0.9))
 	an.ajustar_pistoes()
-	an.mirar(rng.randf_range(-PI, PI), Andador.ARMA_BAIXO)
+	an.mirar(rng.randf_range(-PI, PI), Andador.ARMA_BAIXO, Andador.TORRE_BAIXO)  # a torre caída na bola
 	an.mostrar("foguetes", rng.randf() < 0.5)
 	an.luz_mente(false)
 	for mi: MeshInstance3D in an.find_children("*", "MeshInstance3D", true, false):

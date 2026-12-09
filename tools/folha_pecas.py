@@ -26,11 +26,11 @@ MAIS = """
 PECAS = {
     "corpo": ("O corpo da sonda", "Sem as patas (saíram dos quadris para baixo), sem a torre e sem o drone. Com tudo "
               "instalado: os morteiros atrás, o tambor das minas, a doca da aranha e a do drone de apoio no lado, o "
-              "lança-chamas embaixo da frente. Na frente, o encaixe do drone (o peito); em cima, o anel onde a torre "
-              "gira."),
+              "lança-chamas embaixo da frente. Na frente, o encaixe do drone (o peito); em cima, a bola onde a torre "
+              "gira e inclina (a parte de cima da bola fica dentro da torre)."),
     "corpo_cru": ("O corpo da sonda, como começa", "Sem as patas, sem a torre, sem o drone e sem melhoria nenhuma: "
                   "as chapas das costas no lugar dos morteiros, sem o tambor das minas, sem as docas da aranha e do "
-                  "drone de apoio e sem o lança-chamas. Na frente, o encaixe do drone; em cima, o anel da torre."),
+                  "drone de apoio e sem o lança-chamas. Na frente, o encaixe do drone; em cima, a bola da torre."),
     "torre_cru": ("A torre, como começa", "Uma metralhadora só (a da direita), sem foguetes e sem canhão (o vão fechado "
                   "na frente). O berço da esquerda some até chegar a segunda metralhadora ou os foguetes; fica o pino "
                   "do lado, onde ele encaixa."),

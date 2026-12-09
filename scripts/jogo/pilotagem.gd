@@ -86,6 +86,7 @@ var _espera_foguete := 0.0
 var _voando: Array[Dictionary] = []  # os foguetes no ar
 var _rumo := 0.0  # a torre no casco
 var _pitch := 0.0
+var _inclina := 0.0  # a torre na bola, para cima e para baixo (relatório §202)
 var _estrago_visto := 0.0
 var _fumaca: CPUParticles3D
 var _livre := Vector3.INF  # a última posição sem esbarrar
@@ -145,6 +146,7 @@ func estacionar() -> void:
 	andador.abrir(0.0)
 	_rumo = 0.0
 	_pitch = 0.0
+	_inclina = 0.0
 	andador.mirar(0.0, 0.0)
 	andador.cravar()
 
@@ -225,8 +227,9 @@ func _ponto_mirado() -> Vector3:
 	return fim
 
 
-## A torre segue a mira devagar (é pesada); as armas sobem e descem até ela. A altura é medida na torre, que inclina
-## com o casco (relatório §200: medida no horizonte, numa encosta de 30° o cano errava a mira em até 30°).
+## A torre segue a mira devagar (é pesada): gira e, na bola, inclina para cima e para baixo (com o canhão, relatório
+## §202). As armas sobem e descem nos berços até a mira; a altura delas é medida na torre, que inclina com o casco e na
+## bola (relatório §200: medida no horizonte, numa encosta de 30° o cano errava a mira em até 30°).
 func _mirar(delta: float) -> void:
 	if auto:
 		mira_inseto = false
@@ -236,12 +239,14 @@ func _mirar(delta: float) -> void:
 	var l := andador.casco.global_transform.affine_inverse() * mira - andador.torre.position
 	if Vector2(l.x, l.z).length() > 0.5:
 		_rumo = rotate_toward(_rumo, atan2(-l.x, -l.z), Num.ANDADOR_TORRE_GIRO * delta)
+	var alto := clampf(atan2(l.y, Vector2(l.x, l.z).length()), Andador.TORRE_BAIXO, Andador.TORRE_CIMA)
+	_inclina = move_toward(_inclina, alto, Num.ANDADOR_TORRE_INCLINA * delta)
 	var g := Vector3.ZERO  # o meio das metralhadoras instaladas (com uma só, a da direita)
 	for arma in andador.metralhas:
 		g += arma.global_position / maxf(1.0, andador.metralhas.size())
 	var d := andador.torre.global_basis.orthonormalized().inverse() * (mira - g)
 	_pitch = move_toward(_pitch, atan2(d.y, Vector2(d.x, d.z).length()), 1.8 * delta)
-	andador.mirar(_rumo, _pitch)
+	andador.mirar(_rumo, _pitch, _inclina)
 
 
 ## A metralhadora, no R2 / clique: uma ou as duas (a segunda é melhoria). Ela esquenta e, fervendo, para até esfriar

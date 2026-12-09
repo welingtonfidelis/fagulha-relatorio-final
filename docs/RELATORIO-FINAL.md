@@ -11512,3 +11512,38 @@ Antes do 3D, a folha dos três jeitos de fazer a junta (VISUAL-SONDA §12, `tool
 num colar, B saia sanfonada escondendo a bola, C bola menor com quatro pistões como os das patas. Cada uma nivelada,
 12° para cima, 12° para baixo e 12° de lado. O modelo do jogo ganhou os ganchos `PESCOCO` e `TORRE_EXTRA`, desligados
 (o `recon02.glb` sai igual, mesmo md5).
+
+## 202. A torre na bola dele: o canhão aponta com a torre
+
+2026-12-09. Ele não quis nenhum dos três caminhos da §201: mandou o rascunho dele (dois blocos e uma bola entre eles),
+"uma bola entre a torre e o corpo, sem anéis em cima ou baixo"; e depois: "não quero giros na diagonal, apenas pra
+cima e pra baixo e 360 graus como é hoje. A diferença vai ser que o canhão vai seguir a direção da torre".
+
+**O modelo** (`tools/recon02.py`, `BOLA`): a torre subiu 20 cm; entre ela e o teto, uma bola grafite de 1 m (o vão
+de 34 cm mostra a faixa do meio dela); a junta `Torre` foi para o meio da bola; o disco do assento antigo saiu do
+teto. A folha 2D dela é `tools/recon02_junta.py --bola`.
+
+**O jogo.** `Andador.mirar(rumo, pitch, inclina)`: a torre gira os 360° e inclina para cima e para baixo até 20° (a
+borda dela tocaria o teto a 25°), seguindo a altura da mira devagar (`Num.ANDADOR_TORRE_INCLINA`, 0,7 rad/s). O
+canhão saiu dos berços: aponta com a torre. As metralhadoras somam o berço por cima, e a altura delas continua
+medida na torre (§200). Os destroços de outras sondas ficam com a torre caída na bola.
+
+**O mapa de depressão.** Girando a torre baixa em volta, o bot achou canos entrando em peças: os joelhos das patas da
+frente e do meio ficam na altura da base da torre, e nas diagonais as metralhadoras a -35° entravam no teto (isso já
+vinha da §200, onde eu só tinha conferido a frente e o lado). Como um tanque, que não abaixa o canhão por cima do
+motor, cada arma tem agora um limite de baixo por rumo (`Andador.DEPRESSAO_*`, faixas de 10°, o pior ponto de cada
+uma, 2° de folga), medido pelo bot `--foto-sonda --pecas --extremos` com tudo instalado:
+
+- o canhão conta o corpo e as patas paradas: desce os 20° para a frente, para trás e entre as patas; só 7° sobre os
+  joelhos (nas diagonais e de lado);
+- as metralhadoras contam só o corpo (o teto, os morteiros, a aranha): as patas andam, e elas precisam alcançar os
+  insetos colados nos pés; descem de 15° (sobre os morteiros) a 55°.
+
+Com o mapa, girando tudo o mais baixo que o jogo deixa, de grau em grau: nada bate. O mapa vale para este corpo,
+estas patas e estas armas; mudando algum, refazer pelo bot e colar as tabelas que ele imprime.
+
+**A encosta de 30°** (o bot `--encosta`, planeta de gelo dele): as metralhadoras seguem no erro médio de 4,9° (o
+maior 13,5°, nenhuma bala saindo pelo cano). O canhão, com alvos no chão em volta (os da altura da sonda ficam
+dentro do morro ou no ar), erra em média 14,5°, e 12 de 30 passam dos 14° em que a granada sai pelo cano. É o preço
+de ele seguir a torre: numa encosta forte ou colado nas patas, quem acerta são as metralhadoras. No chão plano, o
+canhão acerta a partir de uns 4 m para a frente e para trás e de uns 7 m sobre os joelhos.

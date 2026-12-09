@@ -9,11 +9,16 @@ Três jeitos de fazer a junta:
 Os desenhos saem do mesmo modelo do jogo (`tools/recon02.py`, com `PESCOCO` desligado e `TORRE_EXTRA`): a torre é
 girada em volta do meio da bola e a junta é desenhada depois, já na pose.
 
-Rodar: python3 tools/recon02_junta.py  ->  tools/capturas/junta/folha_junta.png
+Ele não quis nenhum dos três: desenhou a bola sozinha entre a torre e o corpo, sem anéis, e só para cima e para baixo
+(sem inclinar de lado). Essa virou o modelo do jogo (`recon02.BOLA`); `--bola` desenha a folha dela, de hoje e dela
+nivelada, no máximo para cima e no máximo para baixo (`Andador.TORRE_BAIXO`/`TORRE_CIMA`).
+
+Rodar: python3 tools/recon02_junta.py [--bola]  ->  tools/capturas/junta/folha_junta.png (folha_bola.png)
 """
 import math
 import os
 import subprocess
+import sys
 
 import proposta_sonda as ps
 import recon02 as r
@@ -195,14 +200,22 @@ POSES = (  # (vista, eixo, graus, só o corpo?, escala, rótulo)
 )
 
 
+PADRAO = (r.PESCOCO, r.BOLA, r.TORRE_EXTRA)
+LIMITE = 20.0  # o quanto a torre dele inclina no jogo (`Andador.TORRE_BAIXO`/`TORRE_CIMA`)
+
+
 def montar(chave, eixo, graus):
     ps.NOS.clear()
     ps.MARCAS.clear()
     if chave == "hoje":
-        r.PESCOCO, r.TORRE_EXTRA = True, 0.0
+        r.PESCOCO, r.BOLA, r.TORRE_EXTRA = True, False, 0.0
         pecas = r.sonda(KIT)
+    elif chave == "bola":  # a dele: o modelo do jogo
+        r.PESCOCO, r.BOLA, r.TORRE_EXTRA = PADRAO
+        pecas = r.sonda(KIT)
+        inclinar(pecas, ps.NOS["Torre"]["pivo"], eixo, math.radians(graus))
     else:
-        r.PESCOCO, r.TORRE_EXTRA = False, SOBE
+        r.PESCOCO, r.BOLA, r.TORRE_EXTRA = False, False, SOBE
         pecas = r.sonda(KIT)
         a = math.radians(graus)
         pivo = (0.0, PIVOS[chave], TORRE_Z)
@@ -212,8 +225,101 @@ def montar(chave, eixo, graus):
         JUNTAS[chave](extra, eixo, a)
         pecas += extra
     ps.TAGS_EM.clear()
-    r.PESCOCO, r.TORRE_EXTRA = True, 0.0
+    r.PESCOCO, r.BOLA, r.TORRE_EXTRA = PADRAO
     return pecas
+
+
+def girar_torre(pecas, graus):
+    """Gira a torre em volta do eixo dela (de pé), para a vista de três quartos com ela de lado."""
+    a = math.radians(graus)
+    pv = ps.NOS["Torre"]["pivo"]
+
+    def g(v):
+        return (v[0] * math.cos(a) + v[2] * math.sin(a), v[1], -v[0] * math.sin(a) + v[2] * math.cos(a))
+
+    def gp(p):
+        return soma(pv, g(menos(p, pv)))
+    for p in pecas:
+        if not da_torre(p.no):
+            continue
+        p.faces = [[gp(q) for q in f] for f in p.faces]
+        p.pts = [gp(q) for q in p.pts]
+        p.centro = gp(p.centro)
+        p.normais = [g(n) for n in p.normais]
+        if p.ancora is not None:
+            p.ancora = gp(p.ancora)
+        if getattr(p, "fora", None) is not None:
+            p.fora = g(p.fora)
+
+
+def folha(nome, titulo_folha, sub, linhas, largura, altura):
+    html = ['<html><head><meta charset="utf-8"><style>body{margin:0;background:#1b1e23;color:#e8e4da;'
+            'font-family:-apple-system,Helvetica,Arial,sans-serif;width:%dpx}h1{font-size:34px;margin:28px 32px 4px}'
+            '.sub{color:#a8acb3;font-size:17px;margin:0 32px 18px;max-width:2200px;line-height:1.45}'
+            '.linha{display:flex;align-items:flex-end;gap:14px;margin:10px 32px 22px;padding:16px;background:#22262d;'
+            'border-radius:10px}.txt{width:300px;flex:none;align-self:flex-start}.txt h2{font-size:24px;'
+            'margin:2px 0 10px;color:#f0a060}.txt p{font-size:16px;line-height:1.45;color:#c9ccd2;margin:0}'
+            '.q{display:flex;flex-direction:column;align-items:center}.q span{font-size:13px;color:#8f949c;'
+            'margin-top:4px}</style></head><body><h1>%s</h1><div class="sub">%s</div>' % (largura, titulo_folha, sub)]
+    for titulo, texto, imgs in linhas:
+        html.append('<div class="linha"><div class="txt"><h2>%s</h2><p>%s</p></div>' % (titulo, texto))
+        for arq, L, A, rotulo in imgs:
+            html.append('<div class="q"><img src="%s" width="%d" height="%d"><span>%s</span></div>' % (
+                arq, L, A, rotulo))
+        html.append("</div>")
+    html.append("</body></html>")
+    caminho = os.path.join(SAIDA, nome + ".html")
+    with open(caminho, "w") as f:
+        f.write("".join(html))
+    png = os.path.join(SAIDA, nome + ".png")
+    subprocess.run([ps.CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+                    "--allow-file-access-from-files", "--screenshot=" + png, "--window-size=%d,%d" % (largura, altura),
+                    "file://" + caminho], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print("FOLHA", png)
+
+
+def desenho(pecas, vista, esc, so_corpo, arq):
+    if so_corpo:
+        pecas = [p for p in pecas if not da_perna(p.no)]
+    svg, (L, A) = ps.desenhar(pecas, vista, esc, margem=0.12, chao=False, tags=False,
+                              ordem="centro" if vista.startswith("tres") else "max")
+    with open(os.path.join(SAIDA, arq), "w") as f:
+        f.write(svg)
+    return L, A
+
+
+def main_bola():
+    """A folha da bola dele: hoje e a dele, nivelada e nos dois limites; e de três quartos com a torre de lado."""
+    ps.VISTAS["tres_quartos"] = tres_quartos
+    os.makedirs(SAIDA, exist_ok=True)
+    linhas = []
+    for chave, titulo, texto, poses in (
+            ("hoje", "Hoje", "O pescoço curto e escuro: a torre só gira em volta dele, e o canhão sobe e desce sozinho "
+                             "na frente da torre, sem berço.",
+             (("tres_quartos", "x", 0.0, 0.0, False, 74.0, "três quartos"),
+              ("direita", "x", 0.0, 0.0, True, 88.0, "de lado"),
+              ("frente", "x", 0.0, 0.0, True, 88.0, "de frente"))),
+            ("bola", "A bola dele", "A torre sobe 20 cm e se apoia numa bola grafite de 1 m, sem anéis. Ela gira os "
+                                    "360° de antes e inclina inteira para cima e para baixo, até %d°, em volta do meio "
+                                    "da bola; o canhão vai junto com ela. As metralhadoras somam o berço por cima." % LIMITE,
+             (("tres_quartos", "x", 0.0, 0.0, False, 74.0, "três quartos"),
+              ("direita", "x", 0.0, 0.0, True, 88.0, "de lado, nivelada"),
+              ("direita", "x", -LIMITE, 0.0, True, 88.0, "para cima, %d°" % LIMITE),
+              ("direita", "x", LIMITE, 0.0, True, 88.0, "para baixo, %d°" % LIMITE),
+              ("frente", "x", 0.0, 0.0, True, 88.0, "de frente"),
+              ("tres_quartos", "x", -LIMITE, 70.0, True, 88.0, "a torre de lado, para cima")))):
+        imgs = []
+        for vista, eixo, graus, gira, so_corpo, esc, rotulo in poses:
+            pecas = montar(chave, eixo, graus)
+            if gira:
+                girar_torre(pecas, gira)
+            arq = "%s_%d.svg" % (chave, len(imgs))
+            L, A = desenho(pecas, vista, esc, so_corpo, arq)
+            imgs.append((arq, L, A, rotulo))
+        linhas.append((titulo, texto, imgs))
+    folha("folha_bola", "A torre na bola dele", "Do rascunho dele: só a bola entre a torre e o corpo, sem anéis em "
+          "cima ou embaixo. Sem inclinar de lado: o giro de 360° de hoje e a inclinação para cima e para baixo. "
+          "A sonda com o canhão instalado; desenhos do mesmo modelo do jogo.", linhas, 2640, 1060)
 
 
 def main():
@@ -265,4 +371,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main_bola() if "--bola" in sys.argv else main()

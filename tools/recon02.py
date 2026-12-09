@@ -45,9 +45,13 @@ TUDO = {"metralhadora2", "foguetes", "canhao", "morteiro", "minas", "lanca_chama
 COMECO = set()
 
 TORRE_Z = -0.05  # o eixo da torre
-# a folha da junta de bola (tools/recon02_junta.py) tira o pescoço de hoje e sobe a torre mais um pouco; o jogo não mexe
-PESCOCO = True
-TORRE_EXTRA = 0.0
+# a torre numa bola (relatório §201/§202, o rascunho dele): a torre subiu 20 cm e se apoia numa bola de 1 m entre ela e
+# o corpo, sem anéis; no jogo ela inclina para cima e para baixo em volta do meio da bola e o canhão vai junto. A folha
+# dos caminhos (tools/recon02_junta.py) liga o pescoço de antes (`PESCOCO`) e desliga a bola.
+PESCOCO = False
+BOLA = True
+TORRE_EXTRA = 0.20
+BOLA_R = 0.50
 UP = (0.0, 1.0, 0.0)
 X = (1.0, 0.0, 0.0)
 Z = (0.0, 0.0, 1.0)
@@ -850,7 +854,8 @@ def corpo_a(P, tem, em_casa, mente):
             for z in (z0 + 0.05, z1 - 0.05):
                 parafuso(P, conv, (x, Y_TETO + 0.017, z), UP)
         friso(P, conv, (-0.38, Y_TETO + 0.017, (z0 + z1) / 2), (0.38, Y_TETO + 0.017, (z0 + z1) / 2), UP)
-    P.append(cilindro((0, Y_TETO, TORRE_Z), (0, Y_TETO + 0.012, TORRE_Z), 0.58, n=32, cor=COR["grafite"]))
+    if not BOLA:  # o assento da torre de antes (na bola, nada de anel embaixo, o rascunho dele)
+        P.append(cilindro((0, Y_TETO, TORRE_Z), (0, Y_TETO + 0.012, TORRE_Z), 0.58, n=32, cor=COR["grafite"]))
     # as costas: o relevo de cima (onde vão as chapas ou os morteiros), a escotilha listrada, os respiros e as lanternas
     painel(P, corpo, COR["casco"], (0, 2.14, zb(2.14) - 0.002), (0, 0, -1), UP, 0.96, 0.30, nivel=1)
     costas_chapas(P, tem, zb)
@@ -875,11 +880,18 @@ def sonda(kit, com_drone=True, mente=None):
     CORPO(P, tem, em_casa, mente)
     # ---- a torre: a cabeça
     tz = TORRE_Z
-    ps.no("Torre", "Casco", (0.0, Y_TETO, tz))
+    # a junta da torre fica no meio da bola (o vão entre o teto e a torre); sem a bola, no teto
+    ps.no("Torre", "Casco", (0.0, Y_TETO + (TORRE_EXTRA / 2 + 0.07 if BOLA else 0.0), tz))
     # o pescoço curto e o anel: o corpo subiu junto com a torre, então o vão entre eles é o de antes
     if PESCOCO:
         P.append(cilindro((0, Y_TETO - 0.04, tz), (0, 2.30 + TORRE_SOBE, tz), 0.46, n=28, cor=COR["escuro"]))
         P.append(cilindro((0, Y_TETO - 0.01, tz), (0, Y_TETO + 0.04, tz), 0.49, n=28, cor=COR["grafite"]))
+    if BOLA:
+        # só a faixa do meio: o resto fica dentro do corpo e da torre, mesmo com ela inclinada 20°
+        ps.no("Casco")
+        P.append(esfera((0.0, Y_TETO + TORRE_EXTRA / 2 + 0.07, tz), BOLA_R, lat0=-48.0, lat1=48.0, n=36, m=12,
+                        cor=COR["grafite"]))
+        ps.no("Torre")
     # daqui até as armas do corpo, tudo é desenhado na altura de antes e sobe TORRE_SOBE no fim (`subir`)
     i_torre, nos_torre, marcas_torre = len(P), set(ps.NOS), set(ps.MARCAS)
     torre = [anel_ret(2.28, 0.66, tz - 0.72, tz + 0.74, 0.10), anel_ret(2.62, 0.70, tz - 0.76, tz + 0.70, 0.12),

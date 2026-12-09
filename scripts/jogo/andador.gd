@@ -70,6 +70,20 @@ const PONTA_CANO := 0.58  # do pivô dos canos até a boca, para a frente
 ## torre: de -35° a +55°, como uma torre remota de blindado (relatório §200; antes, de -26° a +34°)
 const ARMA_BAIXO := deg_to_rad(-35.0)
 const ARMA_CIMA := deg_to_rad(55.0)
+## rad: a torre inteira inclina para baixo e para cima em volta do meio da bola (relatório §202, o rascunho dele), sem
+## inclinar de lado; o canhão vai com ela. Até 25° a borda dela não toca o teto.
+const TORRE_BAIXO := deg_to_rad(-20.0)
+const TORRE_CIMA := deg_to_rad(20.0)
+## O mapa de depressão (relatório §202), em graus, por faixa de 10° do giro da torre (0: para a frente; o giro da
+## Godot; cada faixa vale o pior ponto dentro dela):
+## o quanto o canhão (a torre na bola) e cada metralhadora (a torre mais o berço, no casco) descem antes de o cano
+## entrar numa peça. O canhão para nos joelhos das patas da frente e do meio, que ficam na altura da base da torre; as
+## metralhadoras só no corpo (o teto, os morteiros, a aranha), para alcançar os insetos nos pés. Medido com tudo
+## instalado pelo bot `--foto-sonda --pecas --extremos`; refazer se o corpo, as patas ou as armas mudarem.
+const DEPRESSAO_CANHAO: Array[int] = [-20, -12, -7, -7, -7, -7, -20, -10, -8, -8, -15, -20, -7, -7, -7, -7, -10, -10, -10, -10, -7, -7, -7, -7, -20, -15, -8, -8, -10, -20, -7, -7, -7, -7, -12, -20]
+const DEPRESSAO_E: Array[int] = [-55, -55, -55, -55, -55, -55, -55, -55, -45, -39, -34, -34, -15, -15, -15, -15, -41, -42, -42, -42, -52, -55, -55, -54, -55, -50, -43, -39, -32, -30, -32, -33, -30, -29, -30, -39]
+const DEPRESSAO_D: Array[int] = [-39, -30, -29, -30, -33, -32, -30, -32, -39, -43, -50, -55, -54, -55, -55, -55, -55, -55, -54, -52, -15, -15, -15, -15, -34, -34, -39, -42, -42, -47, -52, -53, -55, -55, -55, -55]
+const DEPRESSAO_FOLGA := 2.0  # graus a menos que o medido (as patas andam)
 
 const PANCADA_SOBE := 0.2  # s subindo
 const PANCADA_BATE := 0.29  # s: o casco no fundo, a hora da onda
@@ -135,6 +149,7 @@ class Pata:
 var casco: Node3D
 var porta: Node3D
 var torre: Node3D
+var _canhao_no: Node3D  # o canhão (visível só instalado): a torre desce menos por ele
 var armas: Array[Node3D] = []  # os berços E e D (e o holofote): sobem e descem (giram em x)
 var metralhas: Array[Node3D] = []  # as metralhadoras E e D (a sonda começa só com a D)
 var canos: Array[Node3D] = []  # os seis canos de cada metralhadora, giram em z
@@ -154,6 +169,7 @@ func _init() -> void:
 	casco_y = casco.position.y
 	porta = casco.find_child("Porta", true, false)
 	torre = casco.find_child("Torre", true, false)
+	_canhao_no = torre.find_child("Canhao", true, false)
 	for l in ["E", "D"]:
 		var f: Node3D = torre.find_child("Foguetes_" + l, true, false)
 		if f:
@@ -642,11 +658,26 @@ func abrir(quanto: float) -> void:
 		porta.rotation.x = ABRE * clampf(quanto, 0.0, 1.0)
 
 
-## A torre (gira em volta do anel) e as armas (sobem e descem), em radianos.
-func mirar(rumo: float, pitch: float) -> void:
-	torre.rotation.y = rumo
+## A torre (gira os 360° em volta da bola e inclina para cima e para baixo, `inclina`) e as armas (sobem e descem
+## nos berços, em cima disso), em radianos.
+## Para baixo, cada uma para no mapa de depressão do rumo; e as metralhadoras, somadas à torre, nunca passam dos -35°
+## no casco (mais que isso, entram no drone do flanco).
+func mirar(rumo: float, pitch: float, inclina := 0.0) -> void:
+	var baixo := TORRE_BAIXO
+	if _canhao_no and _canhao_no.visible:
+		baixo = maxf(baixo, _depressao(DEPRESSAO_CANHAO, rumo))
+	inclina = clampf(inclina, baixo, TORRE_CIMA)
+	torre.rotation = Vector3(inclina, rumo, 0.0)
+	var total := ARMA_BAIXO
+	for m in metralhas:
+		total = maxf(total, _depressao(DEPRESSAO_E if str(m.name).ends_with("E") else DEPRESSAO_D, rumo))
 	for a in armas:
-		a.rotation.x = clampf(pitch, ARMA_BAIXO, ARMA_CIMA)
+		a.rotation.x = clampf(pitch, maxf(ARMA_BAIXO, total - inclina), ARMA_CIMA)
+
+
+## O limite de baixo do mapa no rumo `rumo` (rad), com a folga.
+func _depressao(tabela: Array[int], rumo: float) -> float:
+	return deg_to_rad(tabela[int(fposmod(rumo, TAU) / TAU * 36.0) % 36] + DEPRESSAO_FOLGA)
 
 
 # ---------------------------------------------------------------- as armas e o estrago (doc §50)

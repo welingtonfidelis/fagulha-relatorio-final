@@ -133,6 +133,7 @@ const ANDADOR_REPOE_APOS := 2.0  # s sem soltar foguete para as caixas pela meta
 const ANDADOR_REPOE := 0.5  # s por foguete, enchendo aos poucos (as 12 em 6 s, como a recarga das vazias)
 const ANDADOR_PISAO_RAIO := 1.1
 const ANDADOR_PISAO_DANO := 40.0  # o couraçado tem 40
+const ANDADOR_TORRE_INCLINA := 0.7  # rad/s: a torre inclina na bola até a altura da mira (relatório §202)
 const ANDADOR_TORRE_GIRO := 1.8  # rad/s: a torre segue a mira (era 2,4; mais devagar na E1, doc §95: o robô é o herói)
 ## O calor da metralhadora do andador (doc §95, a E1; o pedido da §53.4, "com um limite de temperatura maior"): a
 ## rajada do robô ferve em uns 3 s de gatilho; esta, em 8. Fervendo, ela para até esfriar até METRALHA_VOLTA (uns

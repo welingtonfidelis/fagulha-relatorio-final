@@ -478,7 +478,7 @@ faria sentido".
 - o de manutenção soldando.
 
 
-## 12. A torre numa bola: três caminhos (2026-12-09, esperando a escolha dele)
+## 12. A torre numa bola: três caminhos (2026-12-09; ele não quis nenhum: a bola dele, §12.1)
 
 A ideia dele: subir a torre de 15 a 25 cm e prendê-la ao corpo por uma bola, para que ela incline inteira um pouco
 para cima, para baixo e para os lados; o canhão, que não tem berço, passa a apontar junto com a torre.
@@ -498,3 +498,17 @@ No modelo do jogo (`tools/recon02.py`) a folha usa dois ganchos que o jogo não 
 **No jogo, depois da escolha**: a torre ganha a inclinação (uns ±15°) além do giro; o canhão aponta com ela e a granada
 continua indo em arco até o ponto mirado; as metralhadoras somam o berço por cima (a altura do tiro já é medida na
 torre, §200 do relatório). Nas encostas a torre pode se nivelar sozinha até esse limite, como um estabilizador.
+
+### 12.1 A bola dele (no jogo)
+
+Ele desenhou a dele: só a bola entre a torre e o corpo, **sem anéis em cima ou embaixo**, e a torre só **para cima e
+para baixo** (sem inclinar de lado), girando os 360° de antes. No modelo (`tools/recon02.py`, `BOLA`): a torre subiu
+20 cm, a bola grafite tem 1 m (só a faixa do meio, de -48° a +48°: o resto fica dentro do corpo e da torre), a junta
+`Torre` fica no meio da bola, e o assento antigo da torre no teto saiu. Folha 2D: `python3 tools/recon02_junta.py
+--bola` -> `tools/capturas/junta/folha_bola.png`; fotos do jogo em `tools/capturas/junta/bola_3d.png`.
+
+No jogo (`Andador.mirar`): a torre inclina de -20° a +20° até a altura da mira, o canhão vai com ela (saiu dos
+berços), e as metralhadoras somam o berço por cima. O **mapa de depressão** (`Andador.DEPRESSAO_*`, medido pelo bot
+`--foto-sonda --pecas --extremos`) diz o quanto cada uma desce em cada rumo: o canhão para nos joelhos das patas da
+frente e do meio (só -7° nas diagonais); as metralhadoras só no corpo (teto, morteiros, aranha), para alcançar os
+insetos nos pés. Relatório §202.
