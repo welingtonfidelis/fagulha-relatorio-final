@@ -2273,11 +2273,14 @@ func _pecas() -> void:
 		medidas = JSON.parse_string(FileAccess.get_file_as_string(pasta.path_join("pecas.json")))
 	medidas["torre" + fim] = await _vistas_de([an.torre], an, cv, sv, pasta, "torre" + fim, sv)
 	await _tres_quartos([an.torre], an, cv, sv, pasta, "torre" + fim)
-	# o corpo: sem as patas (dos quadris para baixo) e sem a torre
-	an.torre.visible = false
+	# o corpo com a torre na bola, sem as patas (dos quadris para baixo); e depois sem a torre
 	for q in an.casco.get_children():
 		if String(q.name).begins_with("Quadril_"):
 			(q as Node3D).visible = false
+	await _segundos(0.3)
+	medidas["conjunto" + fim] = await _vistas_de([an], an, cv, sv, pasta, "conjunto" + fim, sv)
+	await _tres_quartos([an], an, cv, sv, pasta, "conjunto" + fim)
+	an.torre.visible = false
 	await _segundos(0.3)
 	medidas["corpo" + fim] = await _vistas_de([an], an, cv, sv, pasta, "corpo" + fim, sv)
 	await _tres_quartos([an], an, cv, sv, pasta, "corpo" + fim)

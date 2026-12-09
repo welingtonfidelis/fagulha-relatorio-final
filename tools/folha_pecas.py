@@ -3,8 +3,8 @@
 com a foto de três quartos e as cinco vistas retas na mesma escala.
 
 Antes: godot --path . -- --foto-sonda --pecas  (as fotos e as medidas em tools/capturas/pecas/)
-Rodar: python3 tools/folha_pecas.py  ->  tools/capturas/pecas_corpo.png e pecas_torre.png (e as _cru, de
---pecas --cru: sem melhoria nenhuma)
+Rodar: python3 tools/folha_pecas.py  ->  tools/capturas/pecas_conjunto.png (o corpo com a torre), pecas_corpo.png e
+pecas_torre.png (e as _cru, de --pecas --cru: sem melhoria nenhuma)
 """
 import json
 import os
@@ -24,6 +24,12 @@ MAIS = """
 """ % (GRANDE, GRANDE)
 
 PECAS = {
+    "conjunto": ("O corpo com a torre", "Sem as patas (saíram dos quadris para baixo) e sem o drone; a torre na bola, "
+                 "nivelada e para a frente. Com tudo instalado: as duas metralhadoras, o canhão e os foguetes na torre; "
+                 "os morteiros atrás, o tambor das minas, a doca da aranha e a do drone de apoio no lado, o "
+                 "lança-chamas embaixo da frente."),
+    "conjunto_cru": ("O corpo com a torre, como começa", "Sem as patas e sem o drone; a torre na bola, nivelada e para "
+                     "a frente. Sem melhoria nenhuma: uma metralhadora só (a da direita), o vão do canhão fechado."),
     "corpo": ("O corpo da sonda", "Sem as patas (saíram dos quadris para baixo), sem a torre e sem o drone. Com tudo "
               "instalado: os morteiros atrás, o tambor das minas, a doca da aranha e a do drone de apoio no lado, o "
               "lança-chamas embaixo da frente. Na frente, o encaixe do drone (o peito); em cima, a bola onde a torre "
