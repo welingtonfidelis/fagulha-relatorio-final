@@ -11388,3 +11388,23 @@ Ideias para ir além, para ele escolher:
    carrossel; a câmera acompanha.
 3. **Lista ao lado:** uma coluna com os nomes, à esquerda do card, que se anda com cima e baixo; os pontos na sonda só
    mostram onde a escolhida entra.
+
+## 197. Folha 2D do menu das melhorias: por partes, uma fila só, lista ao lado
+
+2026-12-09. Ele pediu: "rascunha em 2d esses menus proposta", as três ideias da §196. A folha está em
+`tools/rascunhos_menu.py` (saída em `tools/capturas/rascunhos_menu/`), em cima da foto da oficina, com a partida
+inventada das outras folhas (280 de experiência) e o lança-chamas escolhido. Os três guardam a câmera da oficina, os
+pontos nas peças, o card de hoje, o conserto e a experiência em cima; mudam o jeito de andar, sempre numa ordem fixa,
+em que a seta oposta volta:
+
+1. **Por partes.** Uma coluna de cinco partes à esquerda (conserto, armas, corpo, drone, projetos): cima e baixo
+   trocam. Embaixo, a fila das melhorias da parte (de 3 a 8), que esquerda e direita andam, com o estado de cada uma
+   (✓, o custo) e os traços de onde se está. Só os pontos da parte acendem na sonda.
+2. **Uma fila só.** Embaixo, as 21 numa fila, como um carrossel: a escolhida no meio, maior, e as vizinhas apagando
+   dos lados, com o nome da parte em cima de cada grupo e um traço entre eles. Esquerda e direita andam; cima e baixo
+   pulam de parte. Todos os pontos na sonda, como hoje; embaixo da escolhida, o custo e "7 de 21".
+3. **Lista ao lado.** Uma coluna com os nomes, por parte, e o custo, o ✓, o cadeado ou "a caminho" de cada uma; a
+   escolhida com a faixa laranja. Cima e baixo andam; esquerda e direita pulam de parte. A sonda vai um pouco para a
+   direita. É a que mais põe texto na tela.
+
+Espera a escolha dele.
