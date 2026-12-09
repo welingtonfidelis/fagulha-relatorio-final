@@ -156,6 +156,7 @@ func _ready() -> void:
 	sonda_no.name = "ModoSonda"
 	add_child(sonda_no)
 	sonda_no.comecar(self, _salvo.get("retrato", {}))
+	base.nave.relogio = func() -> float: return sonda_no._t  # a obra da base no relógio do planeta (o save o guarda)
 	_salvo = {}
 	if "--foto-sonda" in args:
 		var fso := FotoSonda.new()

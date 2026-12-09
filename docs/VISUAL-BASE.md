@@ -227,5 +227,89 @@ A folha é `tools/rascunhos_base2.py` → `tools/capturas/base/folha_obra.png`. 
   "leva tempo" sem modelos a mais.
 - O tempo de cada passo (quanto dura a obra, se anda com o relógio ou com a experiência) fica para decidir com ele.
 
-**Esperando:** a escolha entre A1, A2 e A3 (ou uma mistura).
+**A escolha:** a A3, os drones que imprimem (2026-12-08). Ela está no jogo na §9.
+
+## 9. A A3 no jogo
+
+**Os modelos.** `tools/base_glb.py` → `assets/base/`, das mesmas peças da folha, pelo exportador da sonda
+(`tools/recon02_glb.py`):
+
+| Modelo | O que tem |
+|---|---|
+| `nave.glb` | o corpo nas seis pernas; as quatro pétalas, com o pivô na dobradiça; a rampa, que é também a porta; o mastro, que recolhe |
+| `fabrica.glb` | o salão, as duas torres e o vestíbulo; o berço com o pórtico |
+| `hangar.glb` | as três torres com os pousos no alto |
+| `refinaria.glb` | a chaminé, a tremonha e a esteira |
+| `extra.glb` | a torre que fica sempre em obra |
+| `extrator.glb` | o corpo, a carga e as quatro patas |
+
+As cascas são prismas lisos. As camadas vêm do shader `scripts/jogo/impresso.gdshader`: uma faixa sim, outra não,
+com o sulco entre elas. Acima do nível do bico não há nada; o corte mostra o oco escuro e a borda acesa da camada
+fresca.
+
+**A base.** `scripts/jogo/base_nave.gd` (`BaseNave`) entra no lugar do desenho do módulo.
+
+- O módulo segue, invisível: ainda é o meio da base e o alvo.
+- Saíram os coletores (`Num.COLETORES_INICIO` = 0) e o drone construtor.
+- Tudo é só visual e sai do tempo, sem estado guardado.
+- O relógio é o tempo da sonda no planeta, que o save já guarda. Assim o Continuar volta a obra onde ela estava.
+
+**A obra no tempo.** Os tempos são em segundos de planeta e ficam em `BaseNave`.
+
+| Quando | O quê |
+|---|---|
+| 1–10 | a nave desce de 90 m com os jatos; a poeira levanta perto do chão; o pouso faz barulho |
+| 10,5–16 | as pétalas abrem: da coroa de pé viram os painéis |
+| 14–18 | o mastro sobe com o farol |
+| 17–20 | a rampa desce |
+| 20,5 | saem os extratores, um a cada 3,5 s, e os drones da obra |
+| 26 | as estacas acendem em volta de cada prédio por vir |
+| 40–160 | a refinaria |
+| 170–350 | o hangar |
+| 360–600 | a fábrica |
+| 610–1150 | a torre extra |
+
+- O chão queimado do pouso aparece no pouso.
+- O chão batido em volta e as trilhas dos extratores escurecem até os 240 s.
+- Cada prédio pronto toca o som de obra pronta, acende a luz da porta e ganha as peças brancas e laranja. A
+  refinaria solta vapor.
+
+**Onde fica cada coisa** (do meio da nave; a rampa para +Z, onde a sonda nasce):
+
+| Prédio | Posição | Porta |
+|---|---|---|
+| refinaria | (13, −17) | — |
+| hangar | (22, 4) | para +Z |
+| fábrica | (−18, 4) | para +Z, com o berço em (−18, 15,7) |
+| torre extra | (24, −9) | — |
+
+**Os extratores.** São três, um para cada uma das três jazidas mais perto. Saem pela rampa e contornam a nave até a
+tremonha. Depois vão e voltam pela trilha (contornando os prédios), mineram 7 s e despejam 3 s. A carga acesa só
+aparece na volta.
+
+**Os drones da obra.** São três, com a solda. Rodam em volta do topo da casca em obra, com o feixe até a borda e a
+faísca. Sem obra, pousam no hangar pronto, ou esperam em volta do alto da nave.
+
+**O que mudou no jogo:**
+
+- O corpo novo nasce no pé da rampa e, com a fábrica pronta, no berço dela (`Base.vaga_andador`).
+- Os drones de manutenção e de carga saem do hangar pronto, ou do alto da nave (`Base.saida_drones`).
+- O drone espera o corpo novo em cima da vaga.
+
+**Colisão e caminho:**
+
+- A nave fica sólida depois do pouso; cada prédio, com 25% de obra.
+- O chão de todos os prédios fica fechado para o enxame desde o começo (`sim.bloquear`).
+
+**Bot.** `--foto-sonda --base` fotografa a obra em oito instantes (descendo, pousando, abrindo, saindo, estacas,
+refinaria, hangar, fábrica). Depois faz as vistas da base pronta: de cima, três quartos, chegando, a nave, a
+fábrica, o hangar, a refinaria, as costas, o extrator, a vista do jogo de dia e de noite e três quartos de noite.
+
+**Para depois:**
+
+- os tempos da obra, a ajustar com ele jogando;
+- a sonda saindo da nave no pouso (o vídeo);
+- a oficina de trocar o corpo na fábrica;
+- os prédios de personalização na torre extra;
+- um som de obra para a solda dos drones.
 

@@ -36,6 +36,7 @@ var sim: Object
 var partida: Partida
 var funcao_altura := Callable()
 var modulo: Predio
+var nave: BaseNave  # a base A3 (VISUAL-BASE §9): a nave e os prédios impressos, no lugar do desenho do módulo
 var predios: Array[Predio] = []
 var coletores: Array[Coletor] = []
 var jazidas: Array[Dictionary] = []
@@ -120,6 +121,14 @@ func montar(sim_: Object, partida_: Partida, altura_: Callable) -> void:
 	_montar_drone()
 	for k in Num.COLETORES_INICIO:
 		_novo_coletor()
+	# a base A3: o módulo segue (o meio, o alvo), mas quem aparece é a nave; o drone construtor saiu (os da obra são
+	# da nave)
+	modulo._visual.visible = false
+	modulo._corpo.collision_layer = 0
+	_drone.visible = false
+	nave = BaseNave.new()
+	add_child(nave)
+	nave.montar(self)
 
 
 # ---------------------------------------------------------------- consultas
@@ -148,7 +157,16 @@ func pode_sair() -> bool:
 ## A vaga do andador, o corpo da sonda (doc §50): a sudeste da porta do módulo, de frente para o leste. O chão da
 ## vaga fica fechado para as obras e os coletores (`montar`).
 func vaga_andador() -> Transform3D:
+	if nave:
+		return nave.vaga()
 	return Transform3D(Basis(Vector3.UP, -PI * 0.5), _no_modulo(Vector3(7.5, 0, 8.5)))
+
+
+## De onde saem (e para onde voltam) os drones da base: o hangar pronto, ou o alto da nave.
+func saida_drones() -> Vector3:
+	if nave:
+		return nave.saida_drones()
+	return modulo.centro() + Vector3(0, 7.0, 0)
 
 
 ## Os depósitos dos coletores (doc §72): o módulo e os postos avançados prontos. Cada um tem a garagem a oeste e a

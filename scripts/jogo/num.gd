@@ -93,7 +93,7 @@ const COLETOR_VEL := 4.5
 const COLETOR_VEL_CHEIO := 3.8
 const COLETOR_CARGA := 15
 const COLETOR_CARREGA := 3.0  # tempo parado no extrator (e juntando carcaça)
-const COLETORES_INICIO := 2
+const COLETORES_INICIO := 0  # na base A3 (VISUAL-BASE §9) quem trabalha são os extratores da nave, só visuais
 
 # ---- a energia (doc §10): a rede é o que rende menos o que gasta, sem bateria (nem noite, por enquanto)
 const ENERGIA_PARA := 0.25  # abaixo disso (o que rende sobre o que gasta) os prédios param

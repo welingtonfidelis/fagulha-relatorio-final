@@ -705,12 +705,12 @@ func _physics_process(delta: float) -> void:
 				estado = Drone.GUARDADO
 				drone.presa_ativa = false
 		Drone.PARA_BASE:
-			if _voar(_sobre_a_base(), VOO_BASE, delta, true):
+			if _voar(_sobre_a_vaga(), VOO_BASE, delta, true):
 				estado = Drone.NA_BASE
 				drone.presa_ativa = false
 				_corpo_t = CORPO_TEMPO
 		Drone.NA_BASE:
-			drone.global_position = _sobre_a_base() + Vector3(0, sin(_t * 1.6) * 0.15, 0)
+			drone.global_position = _sobre_a_vaga() + Vector3(0, sin(_t * 1.6) * 0.15, 0)
 			_corpo_t -= delta
 			if _corpo_t <= 0.0:
 				corpos += 1
@@ -783,8 +783,14 @@ func _voar(alvo: Vector3, vel: float, delta: float, alto := false, chega := 0.12
 	return false
 
 
+## De onde saem os drones da base (o hangar pronto, ou o alto da nave; VISUAL-BASE §9).
 func _sobre_a_base() -> Vector3:
-	return jogo.base.modulo.centro() + Vector3(0, 7.0, 0)
+	return jogo.base.saida_drones()
+
+
+## Onde o drone espera o corpo novo: em cima da vaga (o pé da rampa, ou o berço da fábrica).
+func _sobre_a_vaga() -> Vector3:
+	return jogo.base.vaga_andador().origin + Vector3(0, 7.0, 0)
 
 
 ## O ponto da órbita agora (gira com o tempo): fora do modelo, um pouco acima do meio dele.

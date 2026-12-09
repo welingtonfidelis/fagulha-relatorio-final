@@ -2476,41 +2476,54 @@ func _base() -> void:
 	j.hud.visible = false
 	await _hora(10.0)
 	var b := j.base
+	var nv := b.nave
 	var m := b.modulo.centro()
-	# os coletores saem
-	Engine.time_scale = 4.0
-	await _segundos(8.0)
-	Engine.time_scale = 1.0
-	print("SONDA BASE: módulo em (%d, %d, %d); %d coletores (%d fora); %d jazidas, a mais perto a %d m; %d fissuras" % [
-		roundi(m.x), roundi(m.y), roundi(m.z), b.coletores.size(), b.coletores_fora().size(), b.jazidas.size(),
-		roundi(b.jazidas.map(func(z: Dictionary) -> float: return (z["pos"] as Vector3).distance_to(m)).min()), b.fissuras.size()])
+	print("SONDA BASE: módulo em (%d, %d, %d); %d jazidas, a mais perto a %d m; %d fissuras; %d extratores" % [
+		roundi(m.x), roundi(m.y), roundi(m.z), b.jazidas.size(),
+		roundi(b.jazidas.map(func(z: Dictionary) -> float: return (z["pos"] as Vector3).distance_to(m)).min()), b.fissuras.size(),
+		nv.extratores.size()])
 	var lugar := so.lugar_mais_perto()
 	if not lugar.is_empty():
 		print("SONDA BASE: o lugar mais perto (%s) a %d m" % [lugar["nome"], roundi((lugar["pos"] as Vector3).distance_to(m))])
-	# a sonda de lado, a 16 m, para a escala
-	var dir := Vector3(0.8, 0, 0.6).normalized()
-	_por_sonda(m + dir * 16.0, m)
-	await _segundos(1.0)
+	# a sonda na frente, fora do caminho
+	_por_sonda(m + Vector3(-5, 0, 27), m)
+	var tres: Array = [m + Vector3(48, 32, 46), m + Vector3(0, 6, 0)]
+	# a obra, passo a passo (VISUAL-BASE §8): o relógio da nave parado em cada instante
+	for passo: Array in [["descendo", 5.0], ["pousando", 9.6], ["abrindo", 13.5], ["saindo", 23.5], ["estacas", 36.0],
+			["refinaria", 100.0], ["hangar", 262.0], ["fabrica", 470.0]]:
+		nv.forcado = float(passo[1])
+		Engine.time_scale = 4.0
+		await _segundos(1.2)
+		Engine.time_scale = 1.0
+		await _vista_base("obra_" + String(passo[0]), tres[0], tres[1])
+		print("SONDA BASE: obra %s (%.0f s): %s" % [passo[0], passo[1], ", ".join(nv.ORDEM.map(func(n: String) -> String:
+			return "%s %d%%" % [n, roundi(nv.fracao(n) * 100.0)]))])
+	nv.forcado = 600.0  # a fábrica pronta, a torre extra começando
+	Engine.time_scale = 4.0
+	await _segundos(2.0)
+	Engine.time_scale = 1.0
+	var fab: Vector3 = (nv.predios["fabrica"]["no"] as Node3D).global_position
+	var han: Vector3 = (nv.predios["hangar"]["no"] as Node3D).global_position
+	var ref: Vector3 = (nv.predios["refinaria"]["no"] as Node3D).global_position
 	var fotos := [
-		["de_cima", m + Vector3(0, 95, 30), m],
-		["tres_quartos", m + Vector3(34, 26, 30), m + Vector3(0, 2, 0)],
-		["chegando", m + dir * 42.0 + Vector3(0, 3.2, 0), m + Vector3(0, 3.5, 0)],
-		["modulo_de_perto", m + Vector3(-6, 4, 11), m + Vector3(0, 3, 0)],
-		["garagem_oeste", m + Vector3(-13, 3, 6), m + Vector3(-4, 1.2, 1)],
-		["tremonha_leste", m + Vector3(13, 3, 7), m + Vector3(6, 1.2, 1)],
-		["costas", m + Vector3(4, 6, -15), m + Vector3(0, 3, 0)],
+		["de_cima", m + Vector3(0, 110, 36), m],
+		["tres_quartos", tres[0], tres[1]],
+		["chegando", m + Vector3(12, 3.2, 62), m + Vector3(0, 7, 0)],
+		["nave_de_perto", m + Vector3(9, 5, 24), m + Vector3(0, 6, 0)],
+		["fabrica", fab + Vector3(12, 6, 24), fab + Vector3(0, 3, 6)],
+		["hangar", han + Vector3(-4, 7, 24), han + Vector3(0, 5, 0)],
+		["refinaria", ref + Vector3(-14, 6, -16), ref + Vector3(-3, 4, -2)],
+		["costas", m + Vector3(-10, 12, -46), m + Vector3(0, 6, 0)],
 	]
 	for f: Array in fotos:
 		await _vista_base(String(f[0]), f[1], f[2])
-	var fora := b.coletores_fora()
-	if not fora.is_empty():
-		var cp := fora[0].global_position
-		var de_onde := (m - cp)
-		de_onde.y = 0.0
-		de_onde = de_onde.normalized()
-		await _vista_base("coletor_fora", cp + de_onde * 7.0 + Vector3(0, 3.0, 0) + de_onde.cross(Vector3.UP) * 4.0, cp + Vector3(0, 0.6, 0))
+	var ex: Node3D = nv.extratores[0]["no"] if not nv.extratores.is_empty() else null
+	if ex:
+		var de_lado := ex.global_basis.x * 5.0 + Vector3(0, 2.2, 0) - ex.global_basis.z * 2.0
+		await _vista_base("extrator", ex.global_position + de_lado, ex.global_position + Vector3(0, 0.9, 0))
 	# a vista do jogo: a sonda chegando, a câmera atrás dela
-	_por_sonda(m + dir * 30.0, m)
+	var dir := Vector3(0.3, 0, 1.0).normalized()
+	_por_sonda(m + dir * 40.0, m)
 	await _segundos(1.5)
 	j.camera.cam.make_current()
 	await _segundos(0.8)
@@ -2520,7 +2533,7 @@ func _base() -> void:
 	await _segundos(0.5)
 	_n += 1
 	await j.foto("base/%02d_vista_do_jogo_noite" % _n)
-	await _vista_base("tres_quartos_noite", m + Vector3(34, 26, 30), m + Vector3(0, 2, 0))
+	await _vista_base("tres_quartos_noite", tres[0], tres[1])
 	print("SONDA BASE OK (%d fotos)" % _n)
 	j.fechar(0)
 

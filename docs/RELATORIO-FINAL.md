@@ -10914,3 +10914,26 @@ prédios que constroem a sonda, os drones e o resto.
 
 Espera a escolha dele.
 
+## 182. A base A3 no jogo: a nave que se abre e os drones que imprimem
+
+2026-12-08. Ele escolheu a A3 ("vamos de a3").
+
+- **Os modelos:** `tools/base_glb.py` → `assets/base/` (a nave, a fábrica, o hangar, a refinaria, a torre extra e o
+  extrator). Saem das peças da folha, pelo exportador da sonda.
+- **As camadas impressas:** vêm do shader `scripts/jogo/impresso.gdshader`, que corta a casca pela altura do bico.
+- **A base:** `scripts/jogo/base_nave.gd` entra no lugar do desenho do módulo. O módulo segue invisível, como o meio
+  e o alvo. Saíram os coletores e o drone construtor.
+- **A obra no relógio do planeta:**
+  - o relógio é o tempo da sonda, que o save guarda;
+  - a nave desce e abre em 20 s;
+  - os extratores saem e abrem as trilhas;
+  - os prédios sobem um por vez: a refinaria aos 40 s, o hangar aos 170 s, a fábrica aos 360 s e a torre extra aos
+    610 s; a fábrica fica pronta aos 10 min.
+- **O que mudou no jogo:**
+  - o corpo novo nasce no pé da rampa e, com a fábrica pronta, no berço dela;
+  - os drones de manutenção e de carga saem do hangar.
+- **O bot:** `--foto-sonda --base` fotografa a obra em oito instantes e a base pronta em doze vistas.
+- **A referência:** `docs/VISUAL-BASE.md` §9.
+
+Falta ele jogar. Os tempos da obra ficam para ajustar com ele.
+
