@@ -25,7 +25,7 @@ const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (vir
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026120701
+const ENXAME_VERSAO := 2026120901
 ## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto (a decisão D5 do plano da defesa do posto,
 ## relatório §147): com o robô de 1,70 m, os comuns ficam com o lombo na altura do peito dele, para a horda ser lida
 ## como massa; o couraçado e a matriz continuam grandes, para assustar quando aparecem.

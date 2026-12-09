@@ -11,6 +11,7 @@ static var canto := true  # o fps e o bloco livre no alto à esquerda (no jogo, 
 static var aviso_y := 90.0  # a altura do aviso no alto (a partida o desce para baixo da bússola)
 static var mira_ponto := false  # a mira só com o ponto (a sonda: os arcos em volta são da `HudJogo`, VISUAL-HUD §7)
 static var mira_some := false  # sem mira (o menu da sonda, a tela do fim)
+static var sem_mira := false  # sem mira nenhuma, nem os arcos (`--sem-mira`: os fundos da folha das miras, §194)
 
 var _fonte: Font
 var _aviso := ""
@@ -76,7 +77,7 @@ func _desenhar_canto() -> void:
 
 ## A mira: um anel com ponto (ou só o ponto).
 func _desenhar_mira(c: Vector2) -> void:
-	if mira_some:
+	if mira_some or sem_mira:
 		return
 	if mira_ponto:
 		draw_circle(c, 3.4, Color(0, 0, 0, 0.45))

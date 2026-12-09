@@ -63,6 +63,10 @@ const DESISTE := 80.0  # m: a horda desiste quando a sonda se afasta tanto do lu
 const DESISTE_T := 45.0  # s depois do estudo: a horda vai embora de qualquer jeito (eram 150, relatório §167)
 const HORDA_SEGUE := 3.0  # s entre uma atualização do campo da horda que sobrou (atrás da sonda) e a próxima
 const LONGE_MAX := Mundo.LUGARES_ATE  # m da base: os lugares mais longe ficam de fora
+## O nível de um lugar pela distância da base: 1 até `NIVEL_DE` + `NIVEL_PASSO` m, e um a mais a cada passo, até 4
+## (com os lugares até 660 m, relatório §194: era 1 + (d - 60) / 100).
+const NIVEL_DE := 80.0
+const NIVEL_PASSO := 150.0
 const ORBITA_GIRO := 0.3  # rad/s do drone em volta do lugar
 const ORBITA_ALTO := 2.0  # m acima do chão: ao alcance dos insetos do chão (mais alto, só quem voa morde)
 const VOO := 11.0  # m/s do drone indo e voltando
@@ -449,7 +453,7 @@ func _lugares() -> void:
 			continue
 		fica.append(l)
 		var id := int(l["id"])
-		_nivel_de[id] = clampi(1 + int((d - 60.0) / 100.0), 1, 4)
+		_nivel_de[id] = clampi(1 + int((d - NIVEL_DE) / NIVEL_PASSO), 1, 4)
 		var med := _medidas(l["visual"])
 		var mb: Dictionary = l.get("medidas", {})
 		if not mb.is_empty():  # os modelos dos biomas: as medidas da folha, em volta do ponto de leitura
@@ -1950,14 +1954,17 @@ func entrada(event: InputEvent) -> bool:
 					jogo.hud_jogo.noticia("a horda vem atrás", "afaste-se %d m do lugar" % int(DESISTE), "inseto", HudJogo.VER)
 				else:
 					_comecar_estudo(l)
+					Preferencias.usou("estudo")
 				return true
 			var dc := destrocos.perto() if destrocos else {}
 			if not dc.is_empty():
 				_comecar_caixa(dc)
+				Preferencias.usou("caixa")
 				return true
 			var c := carcaca_desconhecida()
 			if not c.is_empty():
 				_comecar_leitura(c)
+				Preferencias.usou("carcaca")
 				return true
 		return false
 	for acao: String in SondaArmas.ORDENS:

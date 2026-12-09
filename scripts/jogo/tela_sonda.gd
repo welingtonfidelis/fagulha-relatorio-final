@@ -1,12 +1,13 @@
 class_name TelaSonda
-## O que a `ModoSonda` põe na tela, no caminho C (docs/VISUAL-HUD.md §7): pouco texto, ícones e medidores, nenhum
-## botão. Em cima à esquerda, a experiência, o dia e a noite, o último estudo e o conserto; no mundo, em volta da marca
+## O que a `ModoSonda` põe na tela, no caminho C (docs/VISUAL-HUD.md §7): pouco texto, ícones e medidores. O único
+## botão é o da ação que dá para fazer agora, ao lado do anel do convite, enquanto o jogador aprende (relatório §194,
+## `Preferencias.mostrar_botao`). Em cima à esquerda, a experiência, o dia e a noite, o último estudo e o conserto; no mundo, em volta da marca
 ## do farol do lugar, o anel do estudo com as ondas embaixo (e o mesmo anel na carcaça e na caixa-preta lidas); com o corpo destruído, o
 ## ícone dele no meio. O menu do conserto e das melhorias é o `MenuOficina`.
 
 const ANEL := 36.0  # o raio do anel do estudo
 const ONDAS_Y := 48.0  # os pontos das ondas, embaixo do anel
-const LUGAR_VISTO := 90.0  # m: o lugar mais perto ganha o marcador no mundo até esta distância
+const LUGAR_VISTO := Planeta.SOBE  # m: o lugar mais perto ganha o marcador no mundo (com o farol baixo subindo)
 const NIVEIS := [Color(0.7, 1.0, 0.7), Color(0.95, 0.9, 0.55), Color(1.0, 0.62, 0.25), Color(1.0, 0.3, 0.22), Color(1.0, 0.3, 0.22)]
 
 
@@ -168,6 +169,7 @@ static func _no_mundo(m: ModoSonda, h: HudJogo) -> void:
 			var cor := HudJogo.OURO if int(l["id"]) == m.final_id else cia
 			if not m.lugar_perto().is_empty():
 				_anel(h, c, ANEL, 0.0, Color(cor, 0.5 + 0.35 * sin(m._t * 4.0)))
+				_botao(h, c, ANEL, "estudo")
 			for i in nv:
 				var pd := c + Vector2((i - (nv - 1) * 0.5) * 9.0, 28.0)
 				h.draw_circle(pd, 2.6, NIVEIS[mini(nv, 5) - 1])
@@ -191,11 +193,21 @@ static func _no_mundo(m: ModoSonda, h: HudJogo) -> void:
 		if c.is_finite():
 			_anel(h, c, 22.0, 0.0, Color(HudJogo.FERRUGEM, 0.45 + 0.35 * sin(m._t * 4.0)))
 			Icones.desenhar(h, "sonda", c, 20.0, HudJogo.FERRUGEM, 1.6)
+			_botao(h, c, 22.0, "caixa")
 	elif not m._carcaca.is_empty():
 		var c := na_tela(h, Vector3(m._carcaca["pos"]) + Vector3.UP * 1.4)
 		if c.is_finite():
 			_anel(h, c, 22.0, 0.0, Color(HudJogo.VERDE, 0.45 + 0.35 * sin(m._t * 4.0)))
 			Icones.desenhar(h, "desconhecido", c, 20.0, HudJogo.VERDE, 1.6)
+			_botao(h, c, 22.0, "carcaca")
+
+
+## O botão da ação (△ / E) à direita do anel de raio `r` em `c`, enquanto `Preferencias.mostrar_botao(acao)`.
+static func _botao(h: HudJogo, c: Vector2, r: float, acao: String) -> void:
+	if not Preferencias.mostrar_botao(acao):
+		return
+	var tam := 18  # a imagem tem 1,7 vez isto de lado, centrada na altura de `c`
+	Botoes.desenhar(h, ThemeDB.fallback_font, c + Vector2(r + 10.0, tam * 0.36), "{agir}", tam, Color(1, 1, 1, 0.95))
 
 
 ## Em cima do modelo do lugar `l`: a marca do farol (`LugaresVisual.farol`), que o anel cerca.

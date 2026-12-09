@@ -61,8 +61,9 @@ const TIPOS_NINHO := {"deserto": ["toca", "colmeia"], "floresta": ["planta", "co
 ## Os lugares de estudo em três famílias (docs/VISUAL-LUGARES.md §8–§10): as seis perguntas da colônia, que movem a
 ## história (com as seis respondidas, a Terra pede o último estudo); os achados, que dão experiência e os projetos da
 ## Terra; e os dois marcos, as lutas grandes. Cada bioma tem a sua pergunta difícil, dois achados e um marco só dele.
-## Só contam os lugares até `LUGARES_ATE` m da base (a sonda tira os outros).
-const LUGARES_ATE := 455.0
+## Só contam os lugares até `LUGARES_ATE` m da base (a sonda tira os outros). Desde a §194 são 13 (as seis perguntas,
+## os dois marcos e um achado de cada tipo), espalhados até 660 m: antes eram uns 15 até 455 m, perto demais.
+const LUGARES_ATE := 660.0
 const PERGUNTAS := ["agua", "ar", "solo", "energia", "abrigo", "perigo"]
 const DIFICIL := {"deserto": "agua", "gelo": "energia", "floresta": "perigo", "alagado": "solo"}
 const ACHADOS := {"deserto": ["cristal", "pedra", "ossada", "vidro", "carapaca"],
@@ -71,8 +72,10 @@ const ACHADOS := {"deserto": ["cristal", "pedra", "ossada", "vidro", "carapaca"]
 	"alagado": ["cristal", "pedra", "ossada", "ambar", "ovo"]}
 const MARCOS := {"deserto": ["nave", "colosso"], "gelo": ["nave", "sob_gelo"], "floresta": ["nave", "colmeia"],
 	"alagado": ["nave", "monolitos"]}
-const MARCO_DE := 260.0  # m: os marcos ficam nos níveis 3 e 4
-const MARCOS_LONGE := 150.0  # m entre os dois marcos
+const MARCO_DE := 380.0  # m: os marcos ficam nos níveis 3 e 4
+const MARCOS_LONGE := 220.0  # m entre os dois marcos
+## As três faixas dos lugares: [quantos, de, até, dados de, dados até, a distância mínima entre dois lugares].
+const FAIXAS := [[4, 70.0, 230.0, 12, 20, 75.0], [5, 230.0, 460.0, 22, 40, 120.0], [4, 460.0, LUGARES_ATE, 45, 70, 150.0]]
 ## O anel de fora (doc §72): as jazidas mais ricas e mais fissuras, longe, de um sorteio só delas (os ninhos e os
 ## lugares não mudam). [x, z, estoque] e [x, z], como as `Base.JAZIDAS` e `Base.FISSURAS`, que a base junta.
 var jazidas_longe: Array = []
@@ -660,32 +663,19 @@ func _sortear_ninhos_e_lugares() -> void:
 		ninhos.append({"pos": p, "tipo": tipo, "ang": ang, "bocas": bocas})
 		ocupado.append(p)
 	lugares.clear()
-	var faixas := [[6, 60.0, 170.0, 12, 20, 45.0], [8, 170.0, 420.0, 22, 40, 80.0],
-		[10, 420.0, SERRA_R - SERRA_VAR - 60.0, 45, 70, 110.0]]
-	for f: Array in faixas:
+	# (até a §194 havia uma faixa além do território, com um lugar no fim de cada vale fundo da serra, doc §124; a
+	# sonda tirava todos)
+	for f: Array in FAIXAS:
 		var feitos := 0
-		var tentativas := 400
-		# a faixa de longe vai até o fundo dos vales (doc §124): o que cair na serra ou num braço fica de fora
-		var ate := float(f[2]) if vales.is_empty() or f != faixas.back() else SERRA_MAX - 60.0
-		var fixos: Array[Vector2] = []  # e, no fim de cada vale fundo, um lugar primeiro
-		if f == faixas.back():
-			for v in vales:
-				var dv := _pe_sem_ruido(v.x) - 70.0
-				if dv > SERRA_R:
-					fixos.append(Vector2.from_angle(v.x) * dv)
+		var tentativas := 600
+		var ate := float(f[2])
 		while feitos < int(f[0]) and tentativas > 0:
 			tentativas -= 1
-			var p: Vector2
-			var d: float
-			if not fixos.is_empty():
-				p = fixos.pop_back()
-				d = p.length()
-			else:
-				var a := r.randf() * TAU
-				d = sqrt(r.randf_range(float(f[1]) * float(f[1]), ate * ate))  # por área
-				p = Vector2(cos(a), sin(a)) * d
-				if d > _pe_sem_ruido(a) - 60.0:
-					continue
+			var a := r.randf() * TAU
+			var d := sqrt(r.randf_range(float(f[1]) * float(f[1]), ate * ate))  # por área
+			var p := Vector2(cos(a), sin(a)) * d
+			if d > _pe_sem_ruido(a) - 60.0:
+				continue
 			if not _livre(p, ocupado, 35.0):
 				continue
 			var longe_dos_lugares := true
@@ -695,8 +685,7 @@ func _sortear_ninhos_e_lugares() -> void:
 					break
 			if not longe_dos_lugares:
 				continue
-			# no fundo de um vale, além da faixa, vale até 40% mais
-			var dados := int(lerpf(float(f[3]), float(f[4]), minf((d - float(f[1])) / (float(f[2]) - float(f[1])), 1.4)))
+			var dados := int(lerpf(float(f[3]), float(f[4]), clampf((d - float(f[1])) / (float(f[2]) - float(f[1])), 0.0, 1.0)))
 			lugares.append([p.x, p.y, "pedra", dados, "achado"])
 			feitos += 1
 	_familias(r)

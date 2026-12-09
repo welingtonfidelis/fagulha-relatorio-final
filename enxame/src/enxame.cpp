@@ -332,12 +332,14 @@ int Enxame::novo_campo(const PackedVector3Array &alvos, const Vector3 &centro, f
 	return k + 1;
 }
 
-// Os alvos do campo mudaram (um caiu). Sem nenhum, o campo apaga, e as ondas dele vão para a base.
+// Os alvos do campo mudaram (um caiu, ou a sonda andou). Sem nenhum, o campo apaga, e as ondas dele vão para a
+// base. O campo novo é feito na tarefa ao lado (relatório §194): até ele chegar, vale o de antes. Antes era feito
+// aqui, na hora, e a cada atualização da horda que segue a sonda o quadro esperava o Dijkstra da grade toda. Não
+// espera a tarefa: ela lê só as cópias `alvos_b` e escreve só as saídas `_b`, e a lista não muda de tamanho aqui.
 void Enxame::definir_campo(int campo, const PackedVector3Array &alvos) {
 	if (campo <= 0 || campo > int(cacas_.size())) {
 		return;
 	}
-	esperar_campo(true);
 	Caca &c = cacas_[campo - 1];
 	if (alvos.is_empty()) {
 		c.ativo = false;
@@ -345,8 +347,7 @@ void Enxame::definir_campo(int campo, const PackedVector3Array &alvos) {
 	}
 	c.alvos.assign(alvos.ptr(), alvos.ptr() + alvos.size());
 	c.ativo = true;
-	multiplicadores(mult_b_);
-	campo_em(bloq_, estr_, mult_b_, c.alvos, c.dist, c.fdx, c.fdz);
+	cacas_sujas_ = true;
 }
 
 // O fim da horda: os campos de caça apagam (a memória fica, para a próxima).
@@ -840,6 +841,7 @@ void Enxame::calcular_campo() {
 		}
 	}
 	campo_sujo_ = false;
+	cacas_sujas_ = false;
 	campo_ok_ = true;
 	ms_campo_ = float(agora_ms() - t0);
 }
@@ -857,6 +859,7 @@ void Enxame::lancar_campo() {
 	}
 	multiplicadores(mult_b_);
 	campo_sujo_ = false;
+	cacas_sujas_ = false;
 	vida_mudou_ = false;
 	campo_t_ = 0.0f;
 	campo_tarefa_ = WorkerThreadPool::get_singleton()->add_task(callable_mp(this, &Enxame::campo_ao_lado), true, "enxame: campo");
@@ -1326,21 +1329,26 @@ void Enxame::passo(float dt) {
 	}
 	const double t0 = agora_ms();
 	campo_t_ += dt;
-	if (campo_tarefa_ >= 0) {
-		// o campo refeito ao lado desde o passo anterior entra agora. Se algo abriu ou fechou nesse meio tempo, ele
-		// já nasce um pouco velho, mas é mais novo que o de agora, e o de baixo manda outro
+	if (campo_tarefa_ >= 0 && WorkerThreadPool::get_singleton()->is_task_completed(campo_tarefa_)) {
+		// o campo refeito ao lado entra quando a tarefa acaba; até lá vale o de antes (relatório §194: o passo
+		// esperava por ela, e na grade maior o quadro travava). Se algo abriu ou fechou nesse meio tempo, ele já
+		// nasce um pouco velho, mas é mais novo que o de agora, e o de baixo manda outro
 		esperar_campo(true);
 	}
-	if (campo_sujo_) {
+	if (campo_sujo_ || cacas_sujas_) {
 		// algo abriu ou fechou: a base se mede na hora; o campo, o primeiro na hora (sem ele ninguém sabe para onde
-		// ir), os outros numa thread
-		medir_base();
-		if (campo_ok_) {
-			lancar_campo();
-		} else {
+		// ir), os outros numa thread, um de cada vez
+		if (campo_sujo_) {
+			medir_base();
+		}
+		if (!campo_ok_) {
+			esperar_campo(false);
 			calcular_campo();
 			campo_t_ = 0.0f;
 			vida_mudou_ = false;
+			cacas_sujas_ = false;
+		} else if (campo_tarefa_ < 0) {
+			lancar_campo();
 		}
 	}
 	compactar();

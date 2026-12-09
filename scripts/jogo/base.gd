@@ -17,8 +17,8 @@ signal modulo_caiu
 
 ## A grade da base e a do enxame: 1 km em volta do módulo. O Terrain3D vai além, até a serra (doc §37), mas lá o
 ## enxame não entra e não se constrói (`Num.TERRITORIO`).
-const LADO := 1024.0
-const ORIGEM := -512.0  # o canto da grade (o mesmo do enxame)
+const LADO := 1440.0  # cobre o território (`Num.TERRITORIO`) com folga (era 1024: relatório §194)
+const ORIGEM := -720.0  # o canto da grade (o mesmo do enxame)
 const N := 512  # células de lado
 
 ## As jazidas de metal (doc §14): perto e pobres, longe e ricas. [x, z, estoque]

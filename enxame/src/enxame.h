@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026120701;
+	static constexpr int VERSAO = 2026120901;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -403,6 +403,7 @@ private:
 		bool na_tarefa = false; // a tarefa ao lado está refazendo este
 	};
 	std::vector<Caca> cacas_;
+	bool cacas_sujas_ = false; // um campo de caça mudou de alvo: refeito na próxima tarefa ao lado (relatório §194)
 	int campo_de(int i) const; // o campo que o inseto `i` segue (o da onda dele, se ainda vale)
 	int campo_valido(int campo) const;
 	void amostrar_em(int campo, float x, float z, float &dx, float &dz) const;
@@ -410,8 +411,9 @@ private:
 	Vector3 alvo_perto(int campo, float x, float z) const; // o alvo do campo mais perto de (x, z)
 
 	// O campo refeito ao lado (doc §31): o Dijkstra roda numa thread do pool a partir de cópias do chão fechado, das
-	// estruturas e dos alvos, enquanto o resto do quadro segue; o resultado entra no começo do passo seguinte. No
-	// mapa de 1 km ele custa uns 15 ms, e na thread principal engasgava a cada muro derrubado.
+	// estruturas e dos alvos, enquanto o resto do quadro segue; o resultado entra no primeiro passo em que a tarefa já
+	// acabou (até a §194 o passo seguinte esperava por ela). No mapa de 1 km ele custa uns 15 ms, e na thread
+	// principal engasgava a cada muro derrubado; na grade de 1,44 km, o dobro.
 	std::vector<uint8_t> bloq_b_;
 	std::vector<int> estr_b_;
 	std::vector<float> mult_b_, dist_b_, fdx_b_, fdz_b_;

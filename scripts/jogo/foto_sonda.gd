@@ -141,6 +141,8 @@ func fotografar(jogo: Jogo) -> void:
 	if "--destacaveis" in OS.get_cmdline_user_args():
 		await _destacaveis()
 		return
+	if "--sem-mira" in OS.get_cmdline_user_args():
+		HudTeste.sem_mira = true  # os fundos da folha das miras (tools/rascunhos_mira.py)
 	if "--telas" in OS.get_cmdline_user_args():
 		await _telas()
 		return
@@ -926,8 +928,15 @@ func _arquivo() -> void:
 	await _segundos(0.4)
 	await _tela("arquivo_menu_fechado")
 	so.fechar_menu()
-	# 1. um estudo de nível 1: a horda traz espécies desconhecidas; o primeiro estudo do tipo abre o projeto dele
+	# 1. um estudo de nível 1: a horda traz espécies desconhecidas; o primeiro estudo do tipo abre o projeto dele (o
+	# mais perto com projeto; desde a §194 o de nível 1 pode ser uma pergunta sem projeto)
 	var l := _lugar_nivel(1)
+	var perto_pj := INF
+	for x in j.planeta.lugares:
+		var dx := Vector2(x["pos"].x, x["pos"].z).length()
+		if not ArquivoTerra.projeto_do_tipo(String(x["tipo"])).is_empty() and so.aberto(x) and dx < perto_pj:
+			perto_pj = dx
+			l = x
 	if l.is_empty():
 		print("SONDA ARQUIVO: nenhum lugar de nível 1")
 		j.fechar(1)
@@ -2704,10 +2713,12 @@ func _lugares() -> void:
 	var rl := float(so._raio_de.get(int(l["id"]), 2.0))
 	var de_base := Vector3(m.x - lp.x, 0, m.z - lp.z).normalized()
 	print("SONDA LUGARES: o lugar do jogo: %s, nível %d, raio %.1f m, a %d m da base" % [l["nome"], so.nivel_de(l), rl, roundi(lp.distance_to(m))])
-	for passo: Array in [["jogo_de_longe", 90.0], ["jogo_chegando", 30.0], ["jogo_convite", rl + 4.0]]:
+	# de longe só a bússola; a 70 m o farol baixo já subiu (relatório §194); bem perto, o convite com o botão
+	for passo: Array in [["jogo_de_longe", 150.0], ["jogo_chegando", 70.0], ["jogo_convite", rl + 4.0]]:
 		_por_sonda(lp + de_base * float(passo[1]), lp)
-		await _segundos(1.2)
+		await _segundos(2.4)
 		await _tela_lugar(String(passo[0]))
+	print("SONDA LUGARES: achado %s, farol subido %s" % [bool(l.get("revelado", false)), l.has("sobe_de")])
 	so._comecar_estudo(l)
 	await _segundos(4.0)
 	await _tela_lugar("jogo_estudando")
@@ -2717,6 +2728,7 @@ func _lugares() -> void:
 	# os faróis do alto, de dia e de noite
 	await _vista_lugar("farois_de_dia", m + Vector3(0, 70, 0) - de_base * 30.0, m - de_base * 400.0)
 	await _hora(0.8)
+	j.planeta.realcar(m, 2000.0)  # o escâner: o feixe alto de todos (relatório §194)
 	await _vista_lugar("farois_de_noite", m + Vector3(0, 70, 0) - de_base * 30.0, m - de_base * 400.0)
 	print("SONDA LUGARES OK (%d fotos)" % _n)
 	j.fechar(0)

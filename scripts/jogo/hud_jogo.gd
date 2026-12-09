@@ -21,7 +21,7 @@ const BUSSOLA_MEIA := PI / 2.0  # a linha mostra 180° de horizonte
 const BUSSOLA_LADO := 200.0  # metade da largura da linha, em pixels
 const NINHO := Color(0.78, 0.45, 0.3)  # os ninhos na bússola (doc §37)
 const NINHOS_PERTO := 450.0
-const LUGARES_PERTO := 200.0  # os lugares entram na bússola a essa distância
+const LUGARES_PERTO := Planeta.ACHA  # os lugares entram na bússola a essa distância (e ficam nela: relatório §194)
 const DESCE := 54.0  # quanto o título da fase desce com a bússola em cima
 ## As cores do caminho C (as dos rascunhos, tools/rascunhos_hud2.py `CSS_C`).
 const BRANCO := Color(0.957, 0.945, 0.918)
@@ -215,6 +215,8 @@ func _rastro(chave: String, q: float) -> float:
 ## Em volta da mira, só dois arcos (o pedido dele): o calor das metralhadoras à direita e a recarga do canhão à
 ## esquerda, os dois enchendo de baixo para cima.
 func _mira(p: Pilotagem, so: ModoSonda) -> void:
+	if HudTeste.sem_mira:
+		return
 	var c := size * 0.5
 	# o calor
 	var cor := LAR.lerp(VER, smoothstep(0.75, 0.95, p.calor))
@@ -358,8 +360,9 @@ static func _municao(tem: int, cabe: int, recarga: float, total: float) -> int:
 ## A bússola no alto: uma linha fina com 180° de horizonte em volta da câmera (norte = -Z, leste = +X), sem letras e
 ## sem distâncias. O norte é o traço laranja; para onde a câmera olha, o traço embaixo do meio. Na linha:
 ## - as hordas: um traço vermelho grosso da largura do bando; os últimos de uma horda, pontos vermelhos piscando;
-## - os lugares de pesquisa ainda não lidos a até 200 m e os que uma caixa-preta mostrou (P5): o losango ciano
-##   (vazado e apagado, fechado agora); o último estudo (P4), o losango de ouro, de qualquer distância;
+## - os lugares de pesquisa ainda não lidos a até 200 m e os já achados (a sonda passou a 200 m deles, ou uma
+##   caixa-preta os mostrou: relatório §194, P5), mais apagados de longe: o losango ciano (vazado e apagado,
+##   fechado agora); o último estudo (P4), o losango de ouro, de qualquer distância;
 ## - a base (a casinha), os ninhos vivos a até 450 m (doc §37), os destroços com a caixa-preta por ler (P5), os
 ##   coletores sendo mordidos e o corpo da sonda que virou sucata: pontos, cada um na sua cor.
 ## O que importa e está atrás (as hordas, o último estudo, o corpo caído) vira uma setinha na ponta do lado dele. Ao

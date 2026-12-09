@@ -4,8 +4,10 @@ extends Node3D
 ## Em três famílias (docs/VISUAL-LUGARES.md §8–§10, `Mundo.PERGUNTAS`, `ACHADOS`, `MARCOS`): as seis perguntas da
 ## colônia, os achados e os dois marcos, com a cara do bioma. Onde ficam e o tipo de cada um são do planeta
 ## (`Mundo.lugares`, sorteados pelo mapa todo).
-## Os modelos e o farol são da `LugaresVisual` (doc §51): o farol de um lugar não lido se vê de qualquer canto do
-## mapa, some com a sonda perto e apaga quando o lugar é lido.
+## Os modelos e o farol são da `LugaresVisual` (doc §51). O lugar se acha andando (relatório §194): a `ACHA` m da
+## sonda ele entra na bússola e fica conhecido (`revelado`, marcado nela dali em diante); a `SOBE` m sobe nele um
+## farol baixo, que diz "dá para estudar isto". O feixe alto, que se vê de longe, só vem do escâner e da caixa-preta
+## (`realcar`). O farol some com a sonda bem perto e apaga quando o lugar é lido.
 ## O nome de cada tipo na tela (o de todo bioma; `NOMES_BIOMA` troca o que muda de cara em cada um).
 const NOMES := {
 	"agua": "uma fonte de água", "ar": "uma chaminé de gás", "solo": "um campo de fungos", "energia": "uma fissura quente",
@@ -36,6 +38,10 @@ var funcao_altura := Callable()
 var onde: Callable  # () -> Vector3: de onde se mede a distância dos faróis (a sonda, `Jogo.onde`)
 var _farois_t := 0.0
 var _t := 0.0  # s de jogo (o realce do escâner, doc §106)
+var _subindo: Array[Dictionary] = []  # os lugares com o farol baixo subindo agora (o laço anima a cada quadro)
+const ACHA := 200.0  # m: o lugar entra na bússola e fica conhecido
+const SOBE := 80.0  # m: o farol baixo sobe no lugar
+const SOBE_T := 1.6  # s que o farol leva para subir
 
 
 func altura(x: float, z: float) -> float:
@@ -105,6 +111,13 @@ func _process(delta: float) -> void:
 	if _farois_t <= 0.0:
 		_farois_t = 0.2
 		_acender()
+	elif not _subindo.is_empty():
+		var de: Vector3 = onde.call() if onde.is_valid() else Vector3.ZERO
+		for l in _subindo:
+			_acender_um(l, de)
+	for i in range(_subindo.size() - 1, -1, -1):
+		if _subida(_subindo[i]) >= 1.0:
+			_subindo.remove_at(i)
 
 
 ## O farol de cada lugar (doc §51): aceso enquanto não lido; perto da sonda a faixa some e, desde a §106, de longe
@@ -112,9 +125,31 @@ func _process(delta: float) -> void:
 func _acender() -> void:
 	var de: Vector3 = onde.call() if onde.is_valid() else Vector3.ZERO
 	for l in lugares:
-		var p: Vector3 = l["pos"]
-		# (na sonda, o lugar fechado agora, de dia ou de noite, também apaga: relatório §161)
-		LugaresVisual.acender(l["farol"], bool(l["lido"]) or bool(l.get("dorme", false)), Vector2(p.x - de.x, p.z - de.z).length(), realcado(l))
+		_acender_um(l, de)
+
+
+## Um lugar: achado (`ACHA`), o farol baixo subindo (`SOBE`) e o farol aceso pela distância de `de`.
+func _acender_um(l: Dictionary, de: Vector3) -> void:
+	var p: Vector3 = l["pos"]
+	var d := Vector2(p.x - de.x, p.z - de.z).length()
+	# (na sonda, o lugar fechado agora, de dia ou de noite, também apaga: relatório §161)
+	var apagado := bool(l["lido"]) or bool(l.get("dorme", false))
+	if not apagado and onde.is_valid():
+		if d <= ACHA:
+			l["revelado"] = true
+		if d <= SOBE and not l.has("sobe_de"):
+			l["sobe_de"] = _t
+			_subindo.append(l)
+			if _t > 3.0:  # (não na chegada ao planeta)
+				Som.ui("escaneado", -20.0)
+	LugaresVisual.acender(l["farol"], apagado, d, realcado(l), _subida(l))
+
+
+## O quanto o farol baixo do lugar já subiu (0 ainda não, 1 inteiro).
+func _subida(l: Dictionary) -> float:
+	if not l.has("sobe_de"):
+		return 0.0
+	return clampf((_t - float(l["sobe_de"])) / SOBE_T, 0.0, 1.0)
 
 
 ## Os sensores chegaram nos lugares a até `raio` de `de` (doc §106): os feixes deles se acendem de qualquer distância

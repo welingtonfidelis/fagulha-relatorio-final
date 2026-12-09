@@ -23,6 +23,7 @@ const CENAS := {
 	"resina": preload("res://assets/lugares/resina.glb"),
 }
 const AZUL := Color(0.42, 0.88, 1.0)
+const FAROL_BAIXO := 14.0  # m: o farol que sobe com a sonda perto (relatório §194); o alto é o do escâner
 const SOME_PERTO := Vector2(18.0, 32.0)  # a faixa some com a sonda a menos de 18 m (inteira a mais de 32 m)
 const MARCA_PERTO := Vector2(6.0, 16.0)  # a marca só fica fraca bem em cima
 ## O feixe de longe (doc §106, a G9): inteiro até 120 m, enfraquecendo até 300 m e apagado depois (a não ser nos
@@ -391,7 +392,8 @@ static func farol(dados: int, alto: float, semente: int) -> Node3D:
 	faixa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	faixa.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 260, 40))
 	var fase := float(semente % 97) * 0.173
-	faixa.set_instance_shader_parameter("altura", 70.0 + dados * 1.5)
+	n.set_meta("alto_feixe", 70.0 + dados * 1.5)  # o feixe do escâner; o de sempre é o baixo (`acender`)
+	faixa.set_instance_shader_parameter("altura", FAROL_BAIXO)
 	faixa.set_instance_shader_parameter("fase", fase)
 	n.add_child(faixa)
 	var marca := MeshInstance3D.new()
@@ -435,17 +437,22 @@ static func _faixa() -> ArrayMesh:
 	return _malha_faixa
 
 
-## Acende o farol pela distância da sonda (0 a faixa toda apagada, perto; 1 inteira) e apaga o do lugar lido. De
-## longe ele enfraquece e apaga (doc §106); `realce` (o escâner chegou nele há pouco) o acende de qualquer distância.
-static func acender(f: Node3D, lido: bool, d: float, realce := false) -> void:
+## Acende o farol pela distância da sonda (0 a faixa toda apagada, perto; 1 inteira) e apaga o do lugar lido. O
+## farol é o baixo, depois que subiu (`subida`, de 0 a 1: relatório §194); de longe ele enfraquece e apaga (doc
+## §106). `realce` (o escâner ou a caixa-preta chegou nele há pouco) acende o feixe alto de qualquer distância.
+static func acender(f: Node3D, lido: bool, d: float, realce := false, subida := 0.0) -> void:
 	var longe := 1.0 - (1.0 - FEIXE_FRACO) * smoothstep(FEIXE_LONGE.x, FEIXE_LONGE.y, d)
 	longe *= 1.0 - smoothstep(FEIXE_LONGE.y, FEIXE_LONGE.z, d)
+	var sobe := ease(subida, 0.4)
 	if realce:
 		longe = maxf(longe, 0.9)
-	f.visible = not lido and longe > 0.01
+	f.visible = not lido and longe > 0.01 and (realce or subida > 0.0)
 	if not f.visible:
 		return
 	var faixa := f.get_node("Faixa") as GeometryInstance3D
 	var marca := f.get_node("Marca") as GeometryInstance3D
+	var alto := float(f.get_meta("alto_feixe", 80.0)) if realce else FAROL_BAIXO * sobe
+	faixa.set_instance_shader_parameter("altura", maxf(alto, 0.5))
 	faixa.set_instance_shader_parameter("forca", smoothstep(SOME_PERTO.x, SOME_PERTO.y, d) * longe)
-	marca.set_instance_shader_parameter("forca", lerpf(0.25, 1.0, smoothstep(MARCA_PERTO.x, MARCA_PERTO.y, d)) * longe)
+	var mf := 1.0 if realce else sobe
+	marca.set_instance_shader_parameter("forca", lerpf(0.25, 1.0, smoothstep(MARCA_PERTO.x, MARCA_PERTO.y, d)) * longe * mf)

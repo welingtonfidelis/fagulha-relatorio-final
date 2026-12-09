@@ -11243,3 +11243,68 @@ saíram 33 fotos, sem erro. O que fica para o passo L3, o deserto:
   script. O gelo transparente deixa ver o crânio dentro do bloco, e a nascente da floresta assenta sob as raízes. As
   naves contam 67 a 78 mil triângulos com a sonda morta, que é a mesma malha dos destroços. Sem ela, o teto de 15 mil
   só passa na floresta. O enquadramento e os acertos de cada um ficam para os passos L4 a L6.
+
+## 194. O retorno da 1ª partida com os lugares: o botão, os faróis, o mapa espalhado e a mira
+
+2026-12-09. Ele jogou a build do Mac no deserto e mandou cinco pontos:
+
+> me aproximei de um item (vidro de raio no deserto) e a dica do bota triangulo pra escanear nao apareceu.
+> só essa bolinha no centro da tela ficou ruim de identificar a mira, alguma ideia?
+> queria deixar o jogador explorar de forma mais independente, colocar esses farois em todos os pontos de estudo
+> parece que obriga ele a ir em cada um logo. Talvez mostrar na bussola a uma distancia X e distancia y (menor) subir
+> um pequeno farol naquele lugar ou algo que "diga" ao jogador "voce pode pesquisar isso".
+> Eu tambem senti que com tantos pontos pra estudar e visitar, o mapa ficou pequeno e está tudo muito proximo.
+> ainda temos que trabalhar no menu de pausa pra melhorar a UI.
+
+E, no meio do trabalho: "avalie uma mudança no mapa, hoje temos em torno 4km quadrados certo? E se ampliar pra uns 6
+ou 9".
+
+**O botão do estudo.** O registro da partida dele mostra que o estudo do vidro saiu (+80 de experiência): o △
+funcionou, faltou o aviso. O "△ solta o drone" saiu na limpeza do HUD (§178, a regra dele de nenhum botão na tela);
+ficou só o anel pulsando em cima do lugar. Agora o botão da ação volta ao lado do anel, quando dá para estudar, ler
+uma carcaça ou abrir uma caixa-preta (`TelaSonda._botao`, a imagem do aparelho em uso). Um ajuste novo na aba Leitura,
+"Botão das ações na tela", escolhe: até aprender (o padrão: some depois de 3 vezes de cada ação, contadas no
+`ajustes.cfg`), sempre ou nunca.
+
+**O lugar se acha andando** (a ideia dele, `Planeta.ACHA` e `SOBE`):
+
+- a 200 m da sonda, o lugar entra na bússola e fica conhecido: dali em diante ele segue marcado nela, mais apagado
+  de longe (é o mesmo `revelado` da caixa-preta, e vai no save);
+- a 80 m, sobe no lugar um farol baixo, de 14 m, em 1,6 s, com um bipe; o anel e os pontos do nível aparecem dali
+  para perto;
+- o feixe alto, que se via de qualquer canto do mapa, só vem quando o escâner ou a caixa-preta acham o lugar, por
+  20 s, como antes.
+
+**O mapa espalhado.** Os lugares eram uns 15, até 455 m da base, num território do enxame de 470 m: 0,65 km² com
+lugar, num mapa de 4,2 km² cujo chão dentro da serra tem 2,4 km². Agora:
+
+| | Antes | Agora |
+|---|---|---|
+| Lugares | ~15, até 455 m | 13, até 660 m (6 perguntas, 2 marcos, 1 achado de cada tipo) |
+| Área com lugar | 0,65 km² | 1,37 km² |
+| Faixas | 6 / 8 / 10 (a de fora era tirada) | 4 até 230 m, 5 até 460 m, 4 até 660 m |
+| Distância mínima entre dois | 45 a 110 m | 75 a 150 m |
+| Território do enxame | 470 m | 690 m (`Num.TERRITORIO`) |
+| Grade do enxame e da base | 1.024 m | 1.440 m (`Base.LADO`) |
+| Nível 1 a 4 | a cada 100 m depois de 60 m | a cada 150 m depois de 80 m |
+| Marcos | a mais de 260 m, 150 m entre eles | a mais de 380 m, 220 m entre eles |
+
+O teste novo `tools/teste_lugares.gd` confere 100 planetas: 13 lugares em cada, as famílias certas, a difícil no
+mais longe. O vizinho mais perto de cada lugar fica a 205 m em média (o mínimo, 78 m). O mapa continua o mesmo; o
+anel de 690 a 860 m (até a serra) segue sem enxame.
+
+**O caminho dos insetos.** O campo do enxame (o Dijkstra da grade toda) custa 24 ms na grade de 1 km e 48 ms na
+de 1,44 km. Duas coisas no C++ faziam o quadro esperar por ele:
+
+- o passo seguinte esperava a tarefa ao lado acabar; agora o campo novo entra no primeiro passo em que ela acabou,
+  e até lá vale o de antes;
+- `definir_campo`, a horda seguindo a sonda a cada poucos segundos, fazia o Dijkstra ali mesmo, na thread principal;
+  agora ele vai para a tarefa ao lado.
+
+C++ 2026120901 (o do Mac compilado; a `.so` do Linux por refazer no PC). `teste_enxame` e `teste_presos` passam, e o
+bot do arquivo jogou o planeta até a partida vencida.
+
+**A mira.** Folha 2D em `tools/rascunhos_mira.py` com três caminhos (A cruz aberta, B anel, C tripé), cada um de dia,
+de noite, sobre um inseto e no acerto, no tamanho do jogo. Espera a escolha dele.
+
+**O menu de pausa.** Vai inteiro para o passo L7, com uma folha 2D de três caminhos antes, já com a ficha da colônia.

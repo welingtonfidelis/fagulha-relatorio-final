@@ -5,7 +5,7 @@ extends RefCounted
 ## Terrain3D (desenho e colisão), para quem pergunta a altura de um ponto (a função `altura`) e para o enxame e a
 ## base (pela `altura_rapida`, que lê a grade já calculada).
 
-const LADO := 2048.0  # o mapa de 2 km (doc §37); a grade da base e a do enxame ficam em 1 km (`Base.LADO`)
+const LADO := 2048.0  # o mapa de 2 km (doc §37); a grade da base e a do enxame ficam em 1,44 km (`Base.LADO`)
 const ORIGEM := -1024.0
 const PASSO := 1.0  # metros entre vértices do Terrain3D
 const BASE_RAIO := 45.0  # a clareira plana da base

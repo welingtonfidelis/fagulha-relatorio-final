@@ -63,6 +63,9 @@ const ITENS := [
 	{"chave": "texto", "aba": "Leitura", "nome": "Tamanho do texto da tela", "escolhas": [[1.0, "100%"], [1.25, "125%"], [1.5, "150%"]]},
 	{"chave": "tremor", "aba": "Leitura", "nome": "Tremor da câmera", "barra": [0.0, 1.0, 0.1],
 		"dica": "Os tiros, as explosões, as máquinas e a descida."},
+	{"chave": "botoes", "aba": "Leitura", "nome": "Botão das ações na tela",
+		"escolhas": [["aprender", "Até aprender"], ["sempre", "Sempre"], ["nunca", "Nunca"]],
+		"dica": "O botão ao lado do anel quando dá para estudar ou ler. Até aprender: some depois de %d vezes." % 3},
 ]
 const ABAS := ["Áudio", "Vídeo", "Controle", "Leitura"]
 
@@ -104,8 +107,13 @@ const PADROES := {
 	"tela": "janela", "resolucao": "1600x900", "escala_3d": 1.0, "vsync": true, "fps": 0, "sombras": "altas", "flora": 1.0,
 	"carcacas": 1500,
 	"sensibilidade": 1.0, "inverter_y": false, "zona_morta": 0.12, "vibracao": 1.0,
-	"texto": 1.0, "tremor": 1.0,
+	"texto": 1.0, "tremor": 1.0, "botoes": "aprender",
 }
+## "Até aprender" (relatório §194): o botão de cada ação some depois de `APRENDE` usos, contados em `usos` e gravados
+## com os ajustes, na seção `SECAO_USOS`.
+const APRENDE := 3
+const SECAO_USOS := "aprendido"
+static var usos := {}
 
 
 static func valor(chave: String) -> Variant:
@@ -126,6 +134,9 @@ static func carregar() -> void:
 		var k: String = it["chave"]
 		if cf.has_section_key(SECAO, k):
 			valores[k] = _valido(it, cf.get_value(SECAO, k))
+	if cf.has_section(SECAO_USOS):
+		for k in cf.get_section_keys(SECAO_USOS):
+			usos[k] = int(cf.get_value(SECAO_USOS, k, 0))
 
 
 ## O valor lido, se serve (do tipo e numa escolha que existe; a barra, dentro dela); se não, o padrão.
@@ -146,10 +157,32 @@ static func gravar() -> bool:
 	var cf := ConfigFile.new()
 	for it: Dictionary in ITENS:
 		cf.set_value(SECAO, it["chave"], valor(it["chave"]))
+	for k: String in usos:
+		cf.set_value(SECAO_USOS, k, usos[k])
 	var ok := cf.save(arquivo) == OK
 	if ok:
 		gravacoes += 1
 	return ok
+
+
+## O botão da ação `acao` ("estudo", "carcaca", "caixa") vai na tela? Pelo ajuste "botoes" e, no "Até aprender",
+## por quantas vezes o jogador já a fez.
+static func mostrar_botao(acao: String) -> bool:
+	match String(valor("botoes")):
+		"sempre":
+			return true
+		"nunca":
+			return false
+	return int(usos.get(acao, 0)) < APRENDE
+
+
+## O jogador fez a ação `acao`: conta para o "Até aprender" (e grava, enquanto ainda conta).
+static func usou(acao: String) -> void:
+	var n := int(usos.get(acao, 0))
+	if n >= APRENDE:
+		return
+	usos[acao] = n + 1
+	gravar()
 
 
 static func item(chave: String) -> Dictionary:

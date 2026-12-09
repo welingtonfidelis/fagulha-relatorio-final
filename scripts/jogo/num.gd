@@ -10,8 +10,9 @@ const CELULA := 2.0  # a grade da base é a mesma do enxame
 # apertado: metal para um extrator e uma torre, e a calma curta.
 const METAL_INICIAL := 150
 ## O território do enxame (doc §37): os insetos não passam disto, a partir do módulo, e a base não constrói além. O
-## mapa vai até a serra, a uns 860 m; o resto é para andar e achar coisas.
-const TERRITORIO := 470.0
+## mapa vai até a serra, a uns 860 m; o resto é para andar e achar coisas. Era 470 m; com os lugares espalhados
+## (relatório §194) foi a 690 m, no mesmo mapa de 2 km.
+const TERRITORIO := 690.0
 # ---- os prédios. `tam` em células (x, z); a vida é a do C++ (o enxame morde). `energia`: o que rende (+) ou
 # gasta (-) na rede; `rede`: o raio que ele cobre (o módulo e o poste); `ruido`: o que puxa a horda (§13);
 # `projeto`: a pesquisa que o abre (sem ele, vem desde o começo).
