@@ -3,7 +3,8 @@ extends CanvasLayer
 ## A pausa (doc §30.1): Options no controle, Esc no teclado. Voltar ao jogo, os ajustes (doc §91), voltar à órbita (o
 ## menu) ou sair. Sair na calma grava o save (relatório §166); fora dela, volta ao último, e a pausa diz de quando ele
 ## é. Com o planeta estudado e a sonda ficando nele (relatório §164), aparece também "Partir para o próximo planeta".
-## À direita (doc §94, a D2): os botões da sonda, no aparelho em uso.
+## Os botões da sonda (doc §94, a D2) ficam numa tela própria, aberta pelo botão Controles (relatório §211; antes
+## ocupavam a direita da pausa). Com a pausa aberta, o HUD some: atrás fica só o mundo escurecido.
 
 ## Os botões da sonda, no mapa da pausa (GDD §14).
 const BOTOES := [
@@ -12,7 +13,8 @@ const BOTOES := [
 	"{agir} solta e chama o drone escaneador", "{sonda_pulso} pulso", "{sonda_apoio} drones de apoio",
 	"{sonda_aranha} aranha", "{sonda_mina} minas", "{drone} conserto e melhorias", "{menu} pausa",
 ]
-const LADO_LARGURA := 520.0
+const CONTROLES_LARGURA := 760.0  # a largura das linhas na tela dos controles
+const CONTROLES_TAM := 18
 
 var jogo: Jogo
 var _painel: Control
@@ -21,8 +23,12 @@ var _save: Label  # de quando é o save e o que sair agora faz (relatório §166
 var _botoes: Array[Button] = []
 var _partir: Button  # só com o planeta estudado
 var _b_ajustes: Button
+var _b_controles: Button
 var ajustes: MenuAjustes  # a tela dos ajustes, aberta por cima
-var _lado: VBoxContainer  # a coluna da direita (doc §94)
+var _caixa: VBoxContainer  # a pausa: o título, o save e os botões
+var _controles: VBoxContainer  # a tela dos controles (relatório §211), no lugar da caixa
+var _linhas: VBoxContainer  # as linhas dos botões da sonda, refeitas a cada abertura
+var _b_voltar: Button  # o "Voltar" da tela dos controles
 
 
 func _ready() -> void:
@@ -38,6 +44,7 @@ func _ready() -> void:
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_painel.add_child(fundo)
 	var caixa := VBoxContainer.new()
+	_caixa = caixa
 	caixa.position = Vector2(110, 0)
 	caixa.anchor_top = 0.5
 	caixa.anchor_bottom = 0.5
@@ -55,7 +62,7 @@ func _ready() -> void:
 	vao.custom_minimum_size = Vector2(0, 18)
 	caixa.add_child(vao)
 	for par in [["Voltar ao jogo", fechar], ["Partir para o próximo planeta", _partir_agora], ["Ajustes", _ajustes],
-			["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
+			["Controles", _abrir_controles], ["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
 		var b := Estilo.botao(par[0])
 		b.pressed.connect(func() -> void: Som.ui("ui_clique", -8.0))  # doc §117
 		b.pressed.connect(par[1])
@@ -63,17 +70,36 @@ func _ready() -> void:
 		_botoes.append(b)
 	_partir = _botoes[1]
 	_b_ajustes = _botoes[2]
-	_lado = VBoxContainer.new()
-	_lado.anchor_left = 1.0
-	_lado.anchor_right = 1.0
-	_lado.anchor_top = 0.5
-	_lado.anchor_bottom = 0.5
-	_lado.offset_left = -LADO_LARGURA - 40.0
-	_lado.offset_right = -40.0
-	_lado.offset_top = -250.0
-	_lado.offset_bottom = -250.0
-	_lado.add_theme_constant_override("separation", 1)
-	_painel.add_child(_lado)
+	_b_controles = _botoes[3]
+	# a tela dos controles: no meio, com o título, as linhas, a nota do aparelho e o Voltar
+	_controles = VBoxContainer.new()
+	_controles.anchor_left = 0.5
+	_controles.anchor_right = 0.5
+	_controles.anchor_top = 0.5
+	_controles.anchor_bottom = 0.5
+	_controles.offset_left = -CONTROLES_LARGURA * 0.5
+	_controles.offset_right = CONTROLES_LARGURA * 0.5
+	_controles.offset_top = -230.0
+	_controles.add_theme_constant_override("separation", 6)
+	_controles.visible = false
+	_painel.add_child(_controles)
+	_controles.add_child(Estilo.rotulo("CONTROLES · a sonda", 36, Estilo.LARANJA))
+	var vao2 := Control.new()
+	vao2.custom_minimum_size = Vector2(0, 10)
+	_controles.add_child(vao2)
+	_linhas = VBoxContainer.new()
+	_linhas.add_theme_constant_override("separation", 4)
+	_controles.add_child(_linhas)
+	var nota := Estilo.rotulo("as imagens seguem o último aparelho usado: controle ou teclado e mouse", 16, Estilo.APAGADO)
+	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_controles.add_child(nota)
+	var vao3 := Control.new()
+	vao3.custom_minimum_size = Vector2(0, 18)
+	_controles.add_child(vao3)
+	_b_voltar = Estilo.botao("Voltar")
+	_b_voltar.pressed.connect(func() -> void: Som.ui("ui_clique", -8.0))
+	_b_voltar.pressed.connect(_fechar_controles)
+	_controles.add_child(_b_voltar)
 
 
 func abrir() -> void:
@@ -88,8 +114,16 @@ func abrir() -> void:
 	if _partir.visible:
 		_info.text += " · estudado"
 	_save.text = _texto_save()
-	_montar_lado()
+	_caixa.visible = true
+	_controles.visible = false
+	_hud(false)
 	Estilo.encadear(_botoes)  # (só os botões à mostra entram na corrente)
+
+
+## O HUD do jogo (a `HudJogo` e a mira, na camada `Jogo.tela`) some com a pausa aberta e volta com ela fechada.
+func _hud(mostrar: bool) -> void:
+	if jogo and jogo.tela:
+		jogo.tela.visible = mostrar
 
 
 ## O que a pausa diz do save: de quando ele é e o que sair agora faz.
@@ -118,22 +152,31 @@ static func ha(segundos: float) -> String:
 	return "há %d h %02d min" % [floori(m / 60.0), m % 60]
 
 
-## A coluna da direita, refeita a cada abertura.
-func _montar_lado() -> void:
-	for f in _lado.get_children():
-		_lado.remove_child(f)
+## A tela dos controles (relatório §211): a caixa da pausa sai e as linhas são refeitas no aparelho em uso.
+func _abrir_controles() -> void:
+	for f in _linhas.get_children():
+		_linhas.remove_child(f)
 		f.queue_free()
-	_lado.add_child(Estilo.rotulo("OS BOTÕES · a sonda", 20, Estilo.LARANJA))
 	for linha: String in botoes_agora():
 		var tb := TextoBotoes.new()
-		tb.tamanho = 16
+		tb.tamanho = CONTROLES_TAM
 		tb.cor = Estilo.TEXTO
 		tb.texto = linha
-		_lado.add_child(tb)
-	_lado.add_child(Estilo.rotulo("as imagens seguem o último aparelho usado: controle ou teclado e mouse", 16, Estilo.APAGADO))
+		_linhas.add_child(tb)
+	_caixa.visible = false
+	_controles.visible = true
+	Estilo.encadear([_b_voltar])
 
 
-## Os botões da sonda (doc §94), em linhas que cabem na coluna.
+## De volta à pausa, no botão Controles.
+func _fechar_controles() -> void:
+	_controles.visible = false
+	_caixa.visible = true
+	Estilo.encadear(_botoes)
+	_b_controles.grab_focus.call_deferred()
+
+
+## Os botões da sonda (doc §94), em linhas que cabem na tela dos controles.
 func botoes_agora() -> Array[String]:
 	var itens: Array = BOTOES.duplicate()
 	var fonte := ThemeDB.fallback_font
@@ -142,7 +185,7 @@ func botoes_agora() -> Array[String]:
 	for item: String in itens:
 		var junto := item if atual == "" else atual + "     " + item
 		# a largura maior dos dois aparelhos: trocar de aparelho não muda as linhas
-		if atual != "" and maxf(Botoes.largura(junto, fonte, 16, 1), Botoes.largura(junto, fonte, 16, 0)) > LADO_LARGURA:
+		if atual != "" and maxf(Botoes.largura(junto, fonte, CONTROLES_TAM, 1), Botoes.largura(junto, fonte, CONTROLES_TAM, 0)) > CONTROLES_LARGURA:
 			linhas.append(atual)
 			atual = item
 		else:
@@ -168,6 +211,7 @@ func fechar() -> void:
 		return
 	visible = false
 	get_tree().paused = false
+	_hud(true)
 	if jogo.partida.fase != Partida.Fase.FIM:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -176,6 +220,7 @@ func fechar() -> void:
 func _partir_agora() -> void:
 	visible = false
 	get_tree().paused = false
+	_hud(true)
 	jogo.partir()
 
 
@@ -200,5 +245,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if not visible or ajustes:
 		return
 	if ev.is_action_pressed("menu") or ev.is_action_pressed("ui_cancel"):
-		fechar()
+		if _controles.visible:
+			_fechar_controles()  # (dos controles, volta à pausa)
+		else:
+			fechar()
 		get_viewport().set_input_as_handled()

@@ -11729,3 +11729,18 @@ Como ficou:
   - Os gomos se apagam ao disparar e voltam com a recarga.
 - **A pancada:** leva 8 s para voltar e não fica na tela. Quando volta a ficar pronta, um anel abre em volta da mira e
   some em meio segundo (`HudJogo.PANCADA_PULSO`). Assim a informação só aparece na hora em que muda.
+
+## 211. Os controles numa tela própria
+
+2026-12-09. O HUD da §210 foi aprovado e subiu (690a40f, com push). Depois, a pausa: a lista dos botões à direita
+passava da beira da tela e o título "PAUSA" caía em cima dos avisos. Ele: "acho que se os controles irem pra uma tela
+separada acessada através de um botão no menu chamado controles já deve resolver".
+
+- **Na pausa:** um botão novo, Controles, entre Ajustes e Voltar à órbita. A coluna da direita saiu.
+- **A tela dos controles:**
+  - Fica no meio da tela, no lugar da pausa. Tem o título "CONTROLES · a sonda", as linhas dos botões no aparelho em
+    uso (letra 18, até 760 px de largura), a nota do aparelho e o botão Voltar.
+  - O Voltar, o Esc e o ○ voltam para a pausa, com o foco no botão Controles.
+- **O HUD some com a pausa aberta** (`Pausa._hud`, a camada `Jogo.tela`): atrás fica só o mundo escurecido, sem os
+  avisos embaixo do título.
+- **O bot:** `--foto-sonda --telas` tira também a foto `pausa_controles`.

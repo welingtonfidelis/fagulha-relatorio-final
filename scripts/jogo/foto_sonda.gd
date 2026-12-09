@@ -2844,6 +2844,9 @@ func _telas() -> void:
 	# a pausa
 	j.pausa.abrir()
 	await _foto_tela("pausa", 0.5)
+	j.pausa._abrir_controles()  # (relatório §211)
+	await _foto_tela("pausa_controles", 0.5)
+	j.pausa._fechar_controles()
 	j.pausa.fechar()
 	await _segundos(0.5)
 	# o corpo destruído; o corpo novo; o drone cai: a tela do fim
