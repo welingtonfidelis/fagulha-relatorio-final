@@ -66,8 +66,10 @@ var acelera_potencia := 0.0
 
 const AGACHA := 0.55  # m que o casco desce agachado (para o robô alcançar a porta)
 const PONTA_CANO := 0.58  # do pivô dos canos até a boca, para a frente
-const ARMA_BAIXO := -0.45  # rad: o quanto as armas descem (os insetos chegam perto dos pés)
-const ARMA_CIMA := 0.6
+## rad: o quanto os berços das metralhadoras descem (os insetos chegam perto dos pés) e sobem (os que voam), na
+## torre: de -35° a +55°, como uma torre remota de blindado (relatório §200; antes, de -26° a +34°)
+const ARMA_BAIXO := deg_to_rad(-35.0)
+const ARMA_CIMA := deg_to_rad(55.0)
 
 const PANCADA_SOBE := 0.2  # s subindo
 const PANCADA_BATE := 0.29  # s: o casco no fundo, a hora da onda
@@ -292,6 +294,18 @@ func mostrar(id: String, tem: bool) -> void:
 		var no := peca(n)
 		if no:
 			no.visible = not tem
+	_berco_e()
+
+
+## O berço da esquerda só aparece com o que vai nele: a segunda metralhadora ou a caixa de foguetes da esquerda (ele,
+## 2026-12-09: com uma metralhadora só, o encaixe vazio não tinha sentido; relatório §200).
+func _berco_e() -> void:
+	var b := peca("Berco_E")
+	if b == null:
+		return
+	var a := peca("Arma_E")
+	var f := peca("Foguetes_E")
+	b.visible = (a != null and a.visible) or (f != null and f.visible)
 
 
 var _em_casa := -1  # o último `luz_mente` (-1: nenhum)

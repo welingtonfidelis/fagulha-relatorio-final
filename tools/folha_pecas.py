@@ -3,7 +3,8 @@
 com a foto de três quartos e as cinco vistas retas na mesma escala.
 
 Antes: godot --path . -- --foto-sonda --pecas  (as fotos e as medidas em tools/capturas/pecas/)
-Rodar: python3 tools/folha_pecas.py  ->  tools/capturas/pecas_corpo.png e pecas_torre.png
+Rodar: python3 tools/folha_pecas.py  ->  tools/capturas/pecas_corpo.png e pecas_torre.png (e as _cru, de
+--pecas --cru: sem melhoria nenhuma)
 """
 import json
 import os
@@ -27,6 +28,12 @@ PECAS = {
               "instalado: os morteiros atrás, o tambor das minas, a doca da aranha e a do drone de apoio no lado, o "
               "lança-chamas embaixo da frente. Na frente, o encaixe do drone (o peito); em cima, o anel onde a torre "
               "gira."),
+    "corpo_cru": ("O corpo da sonda, como começa", "Sem as patas, sem a torre, sem o drone e sem melhoria nenhuma: "
+                  "as chapas das costas no lugar dos morteiros, sem o tambor das minas, sem as docas da aranha e do "
+                  "drone de apoio e sem o lança-chamas. Na frente, o encaixe do drone; em cima, o anel da torre."),
+    "torre_cru": ("A torre, como começa", "Uma metralhadora só (a da direita), sem foguetes e sem canhão (o vão fechado "
+                  "na frente). O berço da esquerda some até chegar a segunda metralhadora ou os foguetes; fica o pino "
+                  "do lado, onde ele encaixa."),
     "torre": ("A torre", "Sozinha, com tudo instalado: as duas metralhadoras nos berços dos lados, o canhão no meio, "
               "as duas caixas de foguetes, o holofote, a antena e a parabólica. A faixa ciano é a da mente."),
 }
@@ -55,7 +62,8 @@ def main():
     with open(os.path.join(PASTA, "pecas.json")) as arq:
         m = json.load(arq)
     for nome in PECAS:
-        folha(nome, m[nome])
+        if nome in m:
+            folha(nome, m[nome])
 
 
 if __name__ == "__main__":

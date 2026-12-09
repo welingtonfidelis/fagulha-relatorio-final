@@ -164,6 +164,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--presa" in OS.get_cmdline_user_args():
 		await _presa()
 		return
+	if "--encosta" in OS.get_cmdline_user_args():
+		await _encosta()
+		return
 	await _tela("comeco")
 	var a := c.andador.global_position
 	var fr := -c.andador.global_basis.z
@@ -536,6 +539,69 @@ func _presa() -> void:
 	print("SONDA PRESA: medidor ligado pelo L1+R1? %s; foguetes %d -> %d, salvas de morteiro %d -> %d" % [HudTeste.canto, fog0, c.foguetes,
 		sal0, so.armas.salvas])
 	await _tela("presa_medidor")
+	j.fechar(0)
+
+
+## A mira na encosta (relatório §200): a sonda num chão de uns 30°, olhando morro acima, de lado e morro abaixo; em
+## cada uma, oito alvos em volta na altura dela, a 25 m, e dois colados nas patas. Para cada um, o erro entre o cano da
+## metralhadora e a linha até o alvo, depois de a torre e o berço chegarem.
+func _encosta() -> void:
+	var c := so.corpo
+	var an := c.andador
+	# a encosta mais perto de 30° a até 300 m da base
+	var melhor := Vector3.INF
+	var melhor_d := INF
+	for ix in range(-30, 31):
+		for iz in range(-30, 31):
+			var x := ix * 10.0
+			var z := iz * 10.0
+			var gx := (TerrenoTeste.altura(x + 2.0, z) - TerrenoTeste.altura(x - 2.0, z)) / 4.0
+			var gz := (TerrenoTeste.altura(x, z + 2.0) - TerrenoTeste.altura(x, z - 2.0)) / 4.0
+			var ang := rad_to_deg(atan(Vector2(gx, gz).length()))
+			if Vector2(x, z).length() > 60.0 and absf(ang - 30.0) < melhor_d:
+				melhor_d = absf(ang - 30.0)
+				melhor = Vector3(x, 0.0, z)
+	var gx0 := TerrenoTeste.altura(melhor.x + 2.0, melhor.z) - TerrenoTeste.altura(melhor.x - 2.0, melhor.z)
+	var gz0 := TerrenoTeste.altura(melhor.x, melhor.z + 2.0) - TerrenoTeste.altura(melhor.x, melhor.z - 2.0)
+	var sobe := atan2(-gx0, -gz0)  # o rumo (giro da Godot) morro acima
+	c.auto = true
+	var erros: Array[float] = []
+	for vira in [["acima", 0.0], ["de lado", PI * 0.5], ["abaixo", PI]]:
+		var p := melhor
+		p.y = TerrenoTeste.altura(p.x, p.z)
+		an.global_transform = Transform3D(Basis(Vector3.UP, sobe + float(vira[1])), p)
+		an.vel = Vector3.ZERO
+		an.cravar()
+		c.auto_comando = Vector2.ZERO
+		await _segundos(1.5)
+		var incl := rad_to_deg(an.casco.global_basis.y.normalized().angle_to(Vector3.UP))
+		var linha: Array[String] = []
+		var alvos: Array[Vector3] = []
+		for k in 8:
+			var o := Vector3.FORWARD.rotated(Vector3.UP, an.global_rotation.y + k * PI / 4.0) * 25.0
+			alvos.append(an.global_position + o + Vector3.UP * 1.5)
+		for k in [0, 4]:
+			var o := Vector3.FORWARD.rotated(Vector3.UP, an.global_rotation.y + k * PI / 4.0) * 4.5
+			var q := an.global_position + o
+			alvos.append(Vector3(q.x, TerrenoTeste.altura(q.x, q.z) + 0.3, q.z))
+		for alvo in alvos:
+			c.auto_mira = alvo
+			await _segundos(2.2)
+			var de := an.ponta(0)
+			var err := rad_to_deg(an.rumo_cano(0).angle_to((alvo - de).normalized()))
+			erros.append(err)
+			linha.append("%d°%s" % [roundi(err), "*" if absf(c._pitch - Andador.ARMA_BAIXO) < 0.01 or absf(c._pitch - Andador.ARMA_CIMA) < 0.01 else ""])
+		print("SONDA ENCOSTA: %s (casco a %d°): erros %s" % [vira[0], roundi(incl), ", ".join(linha)])
+	var soma := 0.0
+	var acima := 0
+	for e in erros:
+		soma += e
+		if e > 16.0:
+			acima += 1
+	erros.sort()
+	print("SONDA ENCOSTA: em (%d, %d), %d alvos: erro médio %.1f°, o maior %.1f°, %d além dos 16° (a bala sai pelo cano)" % [
+		melhor.x, melhor.z, erros.size(), soma / erros.size(), erros[-1], acima])
+	c.auto = false
 	j.fechar(0)
 
 
@@ -2165,27 +2231,55 @@ func _pecas() -> void:
 	var an := so.corpo.andador
 	j.camera.yaw = an.global_rotation.y  # (a torre e as armas olham para a frente da sonda)
 	j.camera.pitch = 0.0
-	for m in ModoSonda.MELHORIAS:
-		var id := String(m["id"])
-		if not so.compradas.has(id):
-			so.compradas.append(id)
-			so._aplicar(id)
+	# com `--cru`, como começa: sem melhoria nenhuma (ele, 2026-12-09)
+	var cru := "--cru" in OS.get_cmdline_user_args()
+	var fim := "_cru" if cru else ""
+	if not cru:
+		for m in ModoSonda.MELHORIAS:
+			var id := String(m["id"])
+			if not so.compradas.has(id):
+				so.compradas.append(id)
+				so._aplicar(id)
 	await _segundos(2.5)
+	if "--extremos" in OS.get_cmdline_user_args():
+		await _extremos(cv, sv, pasta)
+		return
 	var medidas := {}
-	medidas["torre"] = await _vistas_de([an.torre], an, cv, sv, pasta, "torre", sv)
-	await _tres_quartos([an.torre], an, cv, sv, pasta, "torre")
+	if FileAccess.file_exists(pasta.path_join("pecas.json")):
+		medidas = JSON.parse_string(FileAccess.get_file_as_string(pasta.path_join("pecas.json")))
+	medidas["torre" + fim] = await _vistas_de([an.torre], an, cv, sv, pasta, "torre" + fim, sv)
+	await _tres_quartos([an.torre], an, cv, sv, pasta, "torre" + fim)
 	# o corpo: sem as patas (dos quadris para baixo) e sem a torre
 	an.torre.visible = false
 	for q in an.casco.get_children():
 		if String(q.name).begins_with("Quadril_"):
 			(q as Node3D).visible = false
 	await _segundos(0.3)
-	medidas["corpo"] = await _vistas_de([an], an, cv, sv, pasta, "corpo", sv)
-	await _tres_quartos([an], an, cv, sv, pasta, "corpo")
+	medidas["corpo" + fim] = await _vistas_de([an], an, cv, sv, pasta, "corpo" + fim, sv)
+	await _tres_quartos([an], an, cv, sv, pasta, "corpo" + fim)
 	var arq := FileAccess.open(pasta.path_join("pecas.json"), FileAccess.WRITE)
 	arq.store_string(JSON.stringify(medidas, "  "))
 	arq.close()
 	print("SONDA PEÇAS OK %s" % medidas)
+	j.fechar(0)
+
+
+## As metralhadoras nos extremos dos berços (relatório §200), a torre para a frente e para o lado: a sonda inteira
+## de lado e de três quartos, para ver se o cano entra no casco.
+func _extremos(cv: Camera3D, sv: SubViewport, pasta: String) -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_mira = Vector3.INF  # (a pilotagem para de mirar; quem mira é o bot)
+	for rumo in [["frente", 0.0], ["lado", -PI * 0.5]]:
+		for alto in [["baixo", Andador.ARMA_BAIXO], ["cima", Andador.ARMA_CIMA]]:
+			an.mirar(float(rumo[1]), float(alto[1]))
+			await _segundos(0.3)
+			var nome := "extremo_%s_%s" % [rumo[0], alto[0]]
+			await _vistas_de([an], an, cv, sv, pasta, nome, sv)
+			await _tres_quartos([an], an, cv, sv, pasta, nome)
+	c.auto = false
+	print("SONDA PEÇAS: extremos OK")
 	j.fechar(0)
 
 

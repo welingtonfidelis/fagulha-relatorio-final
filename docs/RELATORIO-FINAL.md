@@ -11464,3 +11464,39 @@ mostra no meio da esquerda, sobre um fundo escuro:
 
 Ao abrir, as mesmas linhas vão para o log ("MEDIDOR:"). Enquanto L1 e R1 estão juntos, os foguetes não saem e a mira
 do morteiro some sem atirar (no bot, 12 foguetes antes e depois).
+
+## 200. A mira nas encostas, os berços mais abertos e o berço vazio
+
+2026-12-09. Ele, no planeta de gelo: "quando a sonda está inclinada em torno de uns 30 graus a torre nao consegue
+acertar onde esta mirando por limitaçao de giro". Discutimos antes de mudar; ele escolheu corrigir e ampliar.
+
+**A causa era um defeito, não o limite.** A altura das metralhadoras era medida contra o horizonte e aplicada no berço,
+dentro da torre, que inclina com o casco. Numa encosta de 30° o cano errava a mira em até 30°, e passando de 16° a
+bala sai pelo cano em vez de ir à mira. Os foguetes (fazem a curva até a mira) e o canhão (a granada vai em arco até o
+ponto) já acertavam. Agora a altura é medida na moldura da torre (um tanque de verdade faz isso com o estabilizador),
+a partir do meio das metralhadoras instaladas.
+
+**Os berços mais abertos.** De -26°/+34° para -35°/+55°, como uma torre remota de metralhadora de blindado: os insetos
+chegam colados nas patas e alguns voam. Nos extremos o cano não entra no casco nem nas patas (fotos do bot
+`--foto-sonda --pecas --extremos`).
+
+**A prova.** O bot `--foto-sonda --encosta` acha um chão de uns 30° e põe a sonda morro acima, de lado e morro abaixo;
+em cada giro, oito alvos em volta na altura dela, a 25 m, e dois colados nas patas. No planeta dele (gelo, semente
+715161354):
+
+| | Erro médio | O maior | Além dos 16° |
+|---|---|---|---|
+| Antes | 19,5° | 37,9° | 20 de 30 |
+| Agora | 4,3° | 13,5° | 0 de 30 |
+
+Os 2° dos alvos em volta e os 11° a 14° dos colados nas patas são a distância do cano ao meio da torre (o giro é um só
+para as duas metralhadoras); como ficam abaixo de 16°, a bala vai à mira.
+
+**O berço vazio.** Ele: "nao tem sentido o encaixe esquerdo da metralhadora estar lá se nao há metralhadora extra".
+O berço da esquerda leva a segunda metralhadora e a caixa de foguetes da esquerda; agora ele só aparece com uma das
+duas (`Andador._berco_e`). Sem elas, fica o pino do lado da torre, onde ele encaixa. No menu, a prova da peça mostra o
+berço junto.
+
+**As fotos.** Ele pediu o corpo sem as patas e a torre sozinha, e depois o corpo sem os equipamentos extras:
+`--foto-sonda --pecas` (com tudo) e `--pecas --cru` (sem melhoria nenhuma) tiram as cinco vistas retas e uma de três
+quartos; `tools/folha_pecas.py` junta uma folha por peça.

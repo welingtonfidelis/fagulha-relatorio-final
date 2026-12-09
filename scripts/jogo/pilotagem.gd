@@ -225,7 +225,8 @@ func _ponto_mirado() -> Vector3:
 	return fim
 
 
-## A torre segue a mira devagar (é pesada); as armas sobem e descem até ela.
+## A torre segue a mira devagar (é pesada); as armas sobem e descem até ela. A altura é medida na torre, que inclina
+## com o casco (relatório §200: medida no horizonte, numa encosta de 30° o cano errava a mira em até 30°).
 func _mirar(delta: float) -> void:
 	if auto:
 		mira_inseto = false
@@ -235,10 +236,10 @@ func _mirar(delta: float) -> void:
 	var l := andador.casco.global_transform.affine_inverse() * mira - andador.torre.position
 	if Vector2(l.x, l.z).length() > 0.5:
 		_rumo = rotate_toward(_rumo, atan2(-l.x, -l.z), Num.ANDADOR_TORRE_GIRO * delta)
-	var g := Vector3.ZERO
-	for arma in andador.armas:
-		g += arma.global_position / andador.armas.size()
-	var d := mira - g
+	var g := Vector3.ZERO  # o meio das metralhadoras instaladas (com uma só, a da direita)
+	for arma in andador.metralhas:
+		g += arma.global_position / maxf(1.0, andador.metralhas.size())
+	var d := andador.torre.global_basis.orthonormalized().inverse() * (mira - g)
 	_pitch = move_toward(_pitch, atan2(d.y, Vector2(d.x, d.z).length()), 1.8 * delta)
 	andador.mirar(_rumo, _pitch)
 
