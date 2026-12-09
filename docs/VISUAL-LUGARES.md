@@ -237,3 +237,78 @@ cada desenho para a escala.
   lago de âmbar. Os marcos vão de 12 a 26 m. Nos seis, um anel ciano no chão marca o ponto de leitura.
 
 Falta a escolha dele.
+
+## 8. A decisão dele e a proposta dos biomas
+
+**A decisão** (ele, 2026-12-09): "eu gostei de todos". Os três caminhos entram juntos, cada um com um papel:
+
+- **B, as perguntas da colônia:** move a história.
+- **A (os achados) e C (os marcos):** dão experiência e diversão.
+
+**O ponto dele:** os planetas têm biomas diferentes. Se os lugares forem os mesmos em todos, muda só o ambiente, e
+perde-se grande parte do brilho.
+
+### 8.1 As três famílias num planeta (proposta)
+
+| Família | Quantos | O estudo | O que dá |
+|---|---|---|---|
+| **As perguntas** (B) | 6, uma por pergunta: água, ar, solo, energia, abrigo, perigo | o de hoje, com o nível pela distância | a resposta na ficha da colônia e a baliza; com as seis, a Terra pede o último estudo |
+| **Os achados** (A) | de 6 a 8 | mais curto, com horda menor | experiência; o primeiro de cada tipo abre um projeto da Terra |
+| **Os marcos** (C) | 2 | o mais longo, com a horda grande e o marco como arena | muita experiência e um pedaço da história do planeta |
+
+- **A conta fecha:** são de 14 a 16 lugares por planeta, como hoje.
+- **A ficha substitui os 8 estudos:** o último estudo deixa de vir depois de 8 estudos quaisquer e passa a vir com a
+  ficha completa.
+- **O que cada família pede de quem joga:** os achados são bolsões rápidos de luta pelo caminho. As perguntas são o
+  objetivo ("ainda falta achar água"). Os marcos são as lutas grandes, que se veem de longe e guiam o caminho.
+
+### 8.2 Os biomas: a pergunta é a mesma, a resposta muda
+
+1. **Cada bioma tem a sua pergunta difícil,** que vira a história daquele planeta. A resposta dela fica longe, no
+   nível 4, e tem a cara mais própria do bioma.
+2. **As seis respostas têm a cara do bioma.** A água, por exemplo:
+   - no deserto, um poço fundo numa fenda;
+   - no gelo, o lago congelado com a rachadura;
+   - na floresta, a nascente no meio das raízes;
+   - no alagado, a fonte limpa no meio da água parada.
+3. **Os achados:** três existem em todo planeta (a ossada, o cristal de veio, a pedra marcada), e cada bioma tem mais
+   dois que só existem nele. Cada tipo de achado abre um projeto da Terra, então o arquivo só se completa jogando os
+   quatro biomas.
+4. **Os marcos:** todo planeta tem a nave de quem veio antes, no estado do bioma (enterrada na areia, presa no gelo,
+   tomada pelo mato, meio afundada). Cada bioma tem também um marco só dele.
+
+| Bioma | A pergunta difícil | Os dois achados só dele | O marco só dele |
+|---|---|---|---|
+| Deserto | **água:** o poço fundo numa fenda; de dia não se vê, de noite o vapor sobe | o vidro de raio (os tubos de vidro onde o raio caiu); a carapaça trocada de um bicho grande | a ossada colossal meio coberta de areia |
+| Gelo | **energia:** a fissura quente que derrete o gelo em volta | o bicho preso no gelo; a cascata congelada | o lago congelado com o bicho gigante embaixo |
+| Floresta | **perigo:** o ninho ativo escondido sob as raízes | a árvore que sangra resina; a flor-armadilha com insetos presos | a colmeia em torre tomada pelo mato |
+| Alagado | **solo:** a ilha de rocha firme no meio da lama | a poça de âmbar com insetos; o ovo gigante boiando | o círculo de monólitos meio afundado |
+
+São ideias para a folha 2D; os nomes e as formas mudam com ela.
+
+### 8.3 O que acontece com o que já existe
+
+- **Os projetos da Terra de hoje ficam,** mudando de lugar:
+  - os da ossada, do cristal e da pedra continuam nos mesmos achados;
+  - o da sonda antiga passa para a nave de quem veio antes;
+  - o da resina passa para a árvore da floresta;
+  - o do ninho passa para a pergunta do perigo.
+
+  Os achados novos de cada bioma pedem projetos novos.
+- **A sonda antiga sai dos achados.** O fio das sondas anteriores fica com os destroços da P5 (sondas como a nossa,
+  com a caixa-preta) e com a nave de quem veio antes.
+- **O ninho abandonado sai.** Ele se confundia com os ninhos vivos e com a pergunta do perigo.
+- **O desempenho:** os marcos são só 2 por planeta, com modelo simples de longe (LOD). Os achados e as respostas
+  ficam no tamanho de hoje (§5, até uns 15 mil triângulos).
+
+### 8.4 O próximo passo
+
+A folha 2D dos quatro biomas. Para cada um:
+
+- a pergunta difícil;
+- a água na cara do bioma;
+- os dois achados só dele;
+- o marco só dele;
+- a nave de quem veio antes, no estado do bioma.
+
+Tudo com a sonda para a escala e o chão de cada bioma.

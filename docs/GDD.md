@@ -309,6 +309,9 @@ com a experiência da partida. Os fechados aparecem apagados, com o tipo de luga
 - Os números da P4: 8 estudos até o último; o último com 180 s e a horda do nível 5; 8 s e 50 de experiência por
   carcaça; os custos e os efeitos dos seis projetos.
 - Quantos planetas e quais.
+- Os lugares em três famílias (as perguntas da colônia movem a história; os achados e os marcos dão experiência e
+  diversão) e a cara de cada bioma: decidido o papel de cada família, falta a folha dos biomas
+  (`docs/VISUAL-LUGARES.md` §8).
 
 ## 18. As regras de produção
 

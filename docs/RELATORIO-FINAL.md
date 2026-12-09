@@ -11053,3 +11053,30 @@ Falta a folha 2D, depois da leitura dele.
   acende (o cristal, a resina, a água, os fungos, as bocas, as janelas).
 
 Falta a escolha dele.
+
+## 188. Os lugares de estudo: os três juntos, e os biomas
+
+2026-12-09. Ele viu a folha da §187: "eu gostei de todos".
+
+- **A decisão dele:**
+  - **B, as perguntas da colônia, move a história.**
+  - **A, os achados, e C, os marcos, dão experiência e diversão.**
+- **O ponto dele:** os planetas têm biomas diferentes. Se os lugares forem os mesmos em todos, muda só o ambiente, e
+  perde-se o brilho.
+- **A proposta** (`docs/VISUAL-LUGARES.md` §8):
+  - **As três famílias num planeta:**
+    - as seis perguntas: a ficha da colônia, que chama o último estudo no lugar dos 8 estudos de hoje;
+    - de 6 a 8 achados: curtos, com experiência e os projetos;
+    - 2 marcos: as lutas grandes, que se veem de longe.
+
+    Somam de 14 a 16 lugares, como hoje.
+  - **Os biomas:** a pergunta é a mesma e a resposta muda de cara.
+    - Cada bioma tem a sua pergunta difícil: o deserto a água, o gelo a energia, a floresta o perigo, o alagado o
+      solo.
+    - Os achados são três de todo planeta mais dois só de cada bioma. Cada tipo abre um projeto, então o arquivo da
+      Terra só se completa jogando os quatro biomas.
+    - Os marcos são a nave de quem veio antes, em todo planeta e no estado do bioma, mais um marco só de cada bioma.
+  - **O que já existe:** os projetos de hoje mudam de lugar. A sonda antiga e o ninho abandonado saem dos achados.
+- **Nada mudou no jogo:** é só o documento.
+
+Falta o OK dele para a folha 2D dos quatro biomas.
