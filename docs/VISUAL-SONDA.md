@@ -477,3 +477,24 @@ faria sentido".
 - o drone de carga com a caixa;
 - o de manutenção soldando.
 
+
+## 12. A torre numa bola: três caminhos (2026-12-09, esperando a escolha dele)
+
+A ideia dele: subir a torre de 15 a 25 cm e prendê-la ao corpo por uma bola, para que ela incline inteira um pouco
+para cima, para baixo e para os lados; o canhão, que não tem berço, passa a apontar junto com a torre.
+
+A folha (`python3 tools/recon02_junta.py` -> `tools/capturas/junta/folha_junta.png`) sobe a torre 20 cm, tira o
+pescoço de hoje e desenha cada junta com a torre nivelada, 12° para cima, 12° para baixo e 12° de lado (de frente):
+
+- **A · Bola à mostra**: a esfera de metal num colar aparafusado no teto, com a faixa laranja, e um pescoço curto da
+  bola até a torre. A mais fácil de ler.
+- **B · Saia sanfonada**: a bola escondida por um fole de borracha entre o anel do teto e o anel laranja da torre;
+  protege da areia e do gelo, e a sanfona amassa de um lado e estica do outro.
+- **C · Bola com pistões**: uma bola menor no meio e quatro pistões nas diagonais, iguais aos das patas.
+
+No modelo do jogo (`tools/recon02.py`) a folha usa dois ganchos que o jogo não mexe: `PESCOCO` (o pescoço de hoje) e
+`TORRE_EXTRA` (quanto a torre sobe a mais).
+
+**No jogo, depois da escolha**: a torre ganha a inclinação (uns ±15°) além do giro; o canhão aponta com ela e a granada
+continua indo em arco até o ponto mirado; as metralhadoras somam o berço por cima (a altura do tiro já é medida na
+torre, §200 do relatório). Nas encostas a torre pode se nivelar sozinha até esse limite, como um estabilizador.

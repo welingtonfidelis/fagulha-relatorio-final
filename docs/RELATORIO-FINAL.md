@@ -11500,3 +11500,15 @@ berço junto.
 **As fotos.** Ele pediu o corpo sem as patas e a torre sozinha, e depois o corpo sem os equipamentos extras:
 `--foto-sonda --pecas` (com tudo) e `--pecas --cru` (sem melhoria nenhuma) tiram as cinco vistas retas e uma de três
 quartos; `tools/folha_pecas.py` junta uma folha por peça.
+
+## 201. A torre numa bola: a folha 2D
+
+2026-12-09. Ele: subir a torre de 15 a 25 cm e prendê-la ao corpo por uma bola, para ela inclinar inteira um pouco
+para cima, para baixo e para os lados, com o canhão (que não tem berço como as metralhadoras) seguindo a direção dela.
+Dá para fazer: com 20 cm a mais o vão entre o teto e a torre fica em uns 35 cm, e com o meio da bola 15 cm abaixo do
+fundo da torre, 12° para a frente ainda deixam a borda dela a uns 18 cm do teto.
+
+Antes do 3D, a folha dos três jeitos de fazer a junta (VISUAL-SONDA §12, `tools/recon02_junta.py`): A bola à mostra
+num colar, B saia sanfonada escondendo a bola, C bola menor com quatro pistões como os das patas. Cada uma nivelada,
+12° para cima, 12° para baixo e 12° de lado. O modelo do jogo ganhou os ganchos `PESCOCO` e `TORRE_EXTRA`, desligados
+(o `recon02.glb` sai igual, mesmo md5).

@@ -45,6 +45,9 @@ TUDO = {"metralhadora2", "foguetes", "canhao", "morteiro", "minas", "lanca_chama
 COMECO = set()
 
 TORRE_Z = -0.05  # o eixo da torre
+# a folha da junta de bola (tools/recon02_junta.py) tira o pescoço de hoje e sobe a torre mais um pouco; o jogo não mexe
+PESCOCO = True
+TORRE_EXTRA = 0.0
 UP = (0.0, 1.0, 0.0)
 X = (1.0, 0.0, 0.0)
 Z = (0.0, 0.0, 1.0)
@@ -874,8 +877,9 @@ def sonda(kit, com_drone=True, mente=None):
     tz = TORRE_Z
     ps.no("Torre", "Casco", (0.0, Y_TETO, tz))
     # o pescoço curto e o anel: o corpo subiu junto com a torre, então o vão entre eles é o de antes
-    P.append(cilindro((0, Y_TETO - 0.04, tz), (0, 2.30 + TORRE_SOBE, tz), 0.46, n=28, cor=COR["escuro"]))
-    P.append(cilindro((0, Y_TETO - 0.01, tz), (0, Y_TETO + 0.04, tz), 0.49, n=28, cor=COR["grafite"]))
+    if PESCOCO:
+        P.append(cilindro((0, Y_TETO - 0.04, tz), (0, 2.30 + TORRE_SOBE, tz), 0.46, n=28, cor=COR["escuro"]))
+        P.append(cilindro((0, Y_TETO - 0.01, tz), (0, Y_TETO + 0.04, tz), 0.49, n=28, cor=COR["grafite"]))
     # daqui até as armas do corpo, tudo é desenhado na altura de antes e sobe TORRE_SOBE no fim (`subir`)
     i_torre, nos_torre, marcas_torre = len(P), set(ps.NOS), set(ps.MARCAS)
     torre = [anel_ret(2.28, 0.66, tz - 0.72, tz + 0.74, 0.10), anel_ret(2.62, 0.70, tz - 0.76, tz + 0.70, 0.12),
@@ -1060,7 +1064,7 @@ def sonda(kit, com_drone=True, mente=None):
     P.append(sensor)
     P.append(caixa((0.24, 3.03, tz + 0.105), (0.10, 0.05, 0.01), cor=COR["vidro"]))
     friso(P, sensor, (0.15, 3.081, tz - 0.02), (0.33, 3.081, tz - 0.02), UP)
-    subir(P, i_torre, nos_torre, marcas_torre, (0.0, TORRE_SOBE, 0.0))
+    subir(P, i_torre, nos_torre, marcas_torre, (0.0, TORRE_SOBE + TORRE_EXTRA, 0.0))
     # ---- as armas do corpo
     ps.no("Casco")
     if tem("morteiro"):
