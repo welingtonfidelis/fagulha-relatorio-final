@@ -400,7 +400,7 @@ A ordem dele:
    `docs/VISUAL-SONDA.md`.
 2. Os menus e o HUD.
 3. A base (só visual, como acima).
-4. Os lugares de estudo (os "itens de pesquisa").
+4. Os lugares de estudo (os "itens de pesquisa"): começada, briefing em `docs/VISUAL-LUGARES.md`.
 5. Por último, talvez os insetos mais assustadores.
 
 O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no jogar.

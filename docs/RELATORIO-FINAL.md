@@ -11005,3 +11005,29 @@ estudo passaram. Falta ele jogar.
 O bot `--foto-sonda` ganhou duas fotos de perto, `escaner_0` e `escaner_1`, de lado, entre o drone e o lugar. Nas fotos,
 a cruz das linhas aparece no ninho e nos ossos. Falta ele jogar.
 
+## 186. Os lugares de estudo: o briefing da fase visual
+
+2026-12-08. A quarta peça da fase visual, na ordem dele (`PLANO-SONDA` §6). Ele aprovou o raio novo do escâner
+(§185: "ficou bom") e escolheu começar o briefing dos lugares.
+
+- **As fotos:** o bot ganhou `--foto-sonda --lugares` (`FotoSonda._lugares`), com fotos em `tools/capturas/lugares/`.
+  - **Os seis tipos, um de cada vez:** o bot acha o chão mais plano a 70–200 m da base, fora das baixadas, e põe cada
+    tipo lá com a sonda ao lado para a escala. Fotografa de três quartos, de perto e de noite, e anota no log o raio,
+    a altura e os triângulos de cada um.
+  - **Os seis lado a lado.**
+  - **Um lugar de verdade na vista do jogo:** a 90 m, a 30 m, o convite e o estudo.
+  - **Os faróis do alto,** de dia e de noite.
+- **O briefing:** `docs/VISUAL-LUGARES.md`.
+  - **O que os lugares são:** de 14 a 15 por planeta; o nível pela distância; o tempo de 60 a 180 s; os do dia e da
+    noite; o projeto da Terra de cada tipo.
+  - **Onde o jogador os encontra:** o farol, o convite, a volta do drone e o fim.
+  - **Que a beira do lugar é jogo:** o drone circula em volta do raio do modelo.
+  - **Como estão hoje:** do tamanho da sonda, soltos no chão, sem dizer por que se estudam, iguais antes e depois do
+    estudo, apagados de noite, iguais em todo nível e planeta.
+  - **Os dez pontos dos lugares novos.**
+  - **Três caminhos para a folha 2D:** A, os seis crescidos (os mesmos tipos, cada um com a área contando a história);
+    B, as perguntas da colônia (água, ar, solo, energia, abrigo e perigo, com a baliza no lugar lido); e C, os marcos
+    (menos lugares, de 15 a 30 m, que se veem do mapa todo, com o ponto de leitura no pé).
+
+Falta a folha 2D, depois da leitura dele.
+

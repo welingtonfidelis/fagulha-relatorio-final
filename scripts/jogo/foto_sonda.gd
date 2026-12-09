@@ -15,6 +15,9 @@ extends Node
 ##   - a morte do corpo: a sucata, o drone voando para a base e o corpo novo, com as melhorias;
 ##   - a morte do drone: a tela do fim.
 ##
+## Com `--lugares` (relatório §186), os seis lugares de estudo de hoje e um na vista do jogo: o briefing
+## docs/VISUAL-LUGARES.md.
+##
 ## Com `--armas` (relatório §155), só as armas novas: todas instaladas de uma vez, um estudo com cada uma em uso (o
 ## canhão, a salva do morteiro, o lança-chamas, as minas, o pulso, a aranha cravada e os drones de apoio), a aranha
 ## voltando ao corpo e o conserto repondo o que se gastou.
@@ -149,6 +152,9 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--base" in OS.get_cmdline_user_args():
 		await _base()
+		return
+	if "--lugares" in OS.get_cmdline_user_args():
+		await _lugares()
 		return
 	await _tela("comeco")
 	var a := c.andador.global_position
@@ -2590,4 +2596,139 @@ func _vista_base(nome: String, de: Vector3, alvo: Vector3) -> void:
 		await get_tree().process_frame
 	_n += 1
 	await j.foto("base/%02d_%s" % [_n, nome])
+
+
+# ---------------------------------------------------------------- os lugares de estudo (fase visual 4, VISUAL-LUGARES)
+
+## Com `--lugares`: os seis tipos, um de cada vez num chão plano perto da base, com a sonda ao lado para a escala (de
+## três quartos, de perto e de noite; as medidas e os triângulos no log); os seis lado a lado; e um lugar de verdade
+## na vista do jogo: de longe com o farol, chegando, o convite e o estudo; e os faróis do alto, de noite.
+## Em tools/capturas/lugares/.
+func _lugares() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/lugares"))
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	await _hora(0.3)
+	var m := j.base.modulo.centro()
+	# o chão mais plano (até 38 m em volta, para a fila dos seis) a 70–200 m da base, longe dos lugares do planeta e
+	# fora das baixadas (a altura do meio contra a da volta)
+	var melhor := Vector3.ZERO
+	var nota := INF
+	for k in 24:
+		for dist: float in [70.0, 100.0, 130.0, 160.0, 200.0]:
+			var a := TAU * k / 24.0
+			var c: Vector3 = m + Vector3(cos(a), 0, sin(a)) * dist
+			var hs: Array[float] = []
+			for q in 16:
+				var b := TAU * q / 16.0
+				for rr: float in [0.0, 10.0, 22.0, 38.0]:
+					hs.append(TerrenoTeste.altura(c.x + cos(b) * rr, c.z + sin(b) * rr))
+			var perto := false
+			for l in j.planeta.lugares:
+				if (l["pos"] as Vector3).distance_to(c) < 40.0:
+					perto = true
+			var volta := TerrenoTeste.altura(c.x + 70.0, c.z) + TerrenoTeste.altura(c.x - 70.0, c.z) + TerrenoTeste.altura(c.x, c.z + 70.0) + TerrenoTeste.altura(c.x, c.z - 70.0)
+			var baixada := maxf(0.0, volta * 0.25 - hs[0])
+			var n: float = hs.max() - hs.min() + baixada * 0.5 + (100.0 if perto else 0.0)
+			if n < nota:
+				nota = n
+				melhor = c
+	var v0 := melhor
+	v0.y = TerrenoTeste.altura(v0.x, v0.z)
+	print("SONDA LUGARES: a vitrine em (%d, %d), desnível %.1f m" % [roundi(v0.x), roundi(v0.z), nota])
+	var tipos := ["sonda", "ossada", "cristal", "ninho", "pedra", "resina"]
+	var lado := Vector3(1, 0, 0)
+	var fr := Vector3(0, 0, 1)
+	for tipo: String in tipos:
+		var v := Node3D.new()
+		v.name = "Vitrine_" + tipo
+		j.planeta.add_child(v)
+		v.global_position = v0
+		v.rotation.y = 0.6
+		LugaresVisual.montar(tipo, v)
+		await get_tree().process_frame
+		var med := so._medidas(v)
+		var r := med.x
+		var alto := med.y
+		print("SONDA LUGARES: %s (%s): raio %.1f m, alto %.1f m, %d triângulos" % [tipo, Planeta.NOMES[tipo], r, alto, _triangulos(v)])
+		_por_sonda(v0 + lado * (r + 5.5) + fr * 1.5, v0)
+		var meio := v0 + Vector3(0, alto * 0.4, 0)
+		var d := r * 2.2 + 9.0
+		await _vista_lugar(tipo + "_tres_quartos", v0 + (fr * 0.8 - lado * 0.6).normalized() * d + Vector3(0, alto * 0.5 + 3.5, 0), meio)
+		await _vista_lugar(tipo + "_de_perto", v0 + (fr - lado * 0.2).normalized() * (r + 3.5) + Vector3(0, 1.6, 0), meio)
+		await _hora(0.8)
+		await _vista_lugar(tipo + "_noite", v0 + (fr * 0.8 - lado * 0.6).normalized() * d + Vector3(0, alto * 0.5 + 3.5, 0), meio)
+		await _hora(0.3)
+		v.queue_free()
+		await get_tree().process_frame
+	# os seis lado a lado, com a sonda no fim da fila
+	var fila: Array[Node3D] = []
+	for k in tipos.size():
+		var v := Node3D.new()
+		j.planeta.add_child(v)
+		var p := v0 + lado * (k - 2.5) * 13.0
+		p.y = TerrenoTeste.altura(p.x, p.z)
+		v.global_position = p
+		v.rotation.y = 0.6
+		LugaresVisual.montar(tipos[k], v)
+		fila.append(v)
+	_por_sonda(v0 + lado * 3.5 * 13.0, v0 + lado * 3.5 * 13.0 + fr)
+	await _vista_lugar("os_seis", v0 + fr * 52.0 + lado * 6.0 + Vector3(0, 16.0, 0), v0 + lado * 6.0 + Vector3(0, 1.5, 0))
+	await _vista_lugar("os_seis_no_chao", v0 + fr * 30.0 + lado * 6.0 + Vector3(0, 2.0, 0), v0 + lado * 6.0 + Vector3(0, 2.5, 0))
+	for v in fila:
+		v.queue_free()
+	# um lugar de verdade, na vista do jogo
+	j.hud_jogo.visible = true
+	j.hud.visible = true
+	var l := _lugar_nivel(1)
+	if l.is_empty():
+		l = so.lugar_mais_perto()
+	var lp: Vector3 = l["pos"]
+	var rl := float(so._raio_de.get(int(l["id"]), 2.0))
+	var de_base := Vector3(m.x - lp.x, 0, m.z - lp.z).normalized()
+	print("SONDA LUGARES: o lugar do jogo: %s, nível %d, raio %.1f m, a %d m da base" % [l["nome"], so.nivel_de(l), rl, roundi(lp.distance_to(m))])
+	for passo: Array in [["jogo_de_longe", 90.0], ["jogo_chegando", 30.0], ["jogo_convite", rl + 4.0]]:
+		_por_sonda(lp + de_base * float(passo[1]), lp)
+		await _segundos(1.2)
+		await _tela_lugar(String(passo[0]))
+	so._comecar_estudo(l)
+	await _segundos(4.0)
+	await _tela_lugar("jogo_estudando")
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	await _vista_lugar("estudando_de_lado", so.drone.global_position + Vector3(0, 3.0, 0) - de_base * 9.0 + de_base.cross(Vector3.UP) * 6.0, lp + Vector3(0, 1.0, 0))
+	# os faróis do alto, de dia e de noite
+	await _vista_lugar("farois_de_dia", m + Vector3(0, 70, 0) - de_base * 30.0, m - de_base * 400.0)
+	await _hora(0.8)
+	await _vista_lugar("farois_de_noite", m + Vector3(0, 70, 0) - de_base * 30.0, m - de_base * 400.0)
+	print("SONDA LUGARES OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+func _triangulos(no: Node) -> int:
+	var n := 0
+	for mi: MeshInstance3D in no.find_children("*", "MeshInstance3D", true, false):
+		for k in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(k)
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			n += idx.size() / 3 if idx.size() > 0 else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return n
+
+
+func _vista_lugar(nome: String, de: Vector3, alvo: Vector3) -> void:
+	de.y = maxf(de.y, TerrenoTeste.altura(de.x, de.z) + 1.2)
+	cam.global_position = de
+	cam.look_at(alvo, Vector3.UP)
+	cam.make_current()
+	for i in 6:
+		await get_tree().process_frame
+	_n += 1
+	await j.foto("lugares/%02d_%s" % [_n, nome])
+
+
+func _tela_lugar(nome: String) -> void:
+	j.camera.cam.make_current()
+	await _segundos(0.6)
+	_n += 1
+	await j.foto("lugares/%02d_%s" % [_n, nome])
 

@@ -1,0 +1,186 @@
+# Os lugares de estudo: a fase visual (4ª peça)
+
+A quarta peça da fase visual (`docs/PLANO-SONDA.md` §6). Ela segue o caminho de sempre:
+
+1. o briefing (este documento);
+2. a folha 2D com três caminhos;
+3. a escolha dele;
+4. os ajustes na folha até ele aprovar;
+5. o 3D no jogo.
+
+As peças anteriores: a sonda e o drone em `docs/VISUAL-SONDA.md`, os menus e o HUD em `docs/VISUAL-HUD.md`, a base
+em `docs/VISUAL-BASE.md`.
+
+## 1. O pedido
+
+- **A ordem dele** (2026-12-08): depois da sonda, dos menus e da base, "os lugares de estudo (os itens de pesquisa)".
+  Por último, talvez os insetos mais assustadores.
+- **"Vamos ao briefing"** (ele, 2026-12-08).
+- **O contexto, nas palavras dele:** "uma sonda enviada a outro planeta pra avaliar possível colônia humana, o planeta
+  é hostil por isso ela possui armas, encaixada na sonda está um drone que é o cérebro da operação e o drone sai pra
+  escanear e estudar locais enquanto a sonda o protege."
+- **O que já mudou no estudo e pede forma:**
+  - o drone escaneando sobe, desce, chega perto e se afasta ao acaso (relatório §184);
+  - o raio do escâner são dois leques de laser que riscam linhas na superfície do lugar (relatório §185). Um lugar
+    com faces e relevo mostra melhor essas linhas.
+
+## 2. O que os lugares são na história e no jogo
+
+**Na história:**
+
+- A sonda avalia o planeta para uma colônia humana. Cada lugar estudado transmite na hora para a Terra.
+- Hoje são seis tipos, feitos na §51 para o jogo antigo (`tools/lugares.py`): a sonda antiga caída, a ossada grande,
+  o cristal de veio, o ninho abandonado, a pedra marcada e a poça de resina.
+- A história de cada um ficou em aberto (relatório §24). Uma das ideias de lá cabe aqui: a sonda é a sétima enviada,
+  as seis anteriores pararam de transmitir, e os destroços delas pelo mapa contam como cada uma caiu.
+
+**No jogo:**
+
+- **Quantos:** de 14 a 15 por planeta, sorteados pelo mapa (`Mundo._sortear_ninhos_e_lugares`): seis perto, oito no
+  meio e dez longe; os que passam de 455 m da base ficam de fora.
+- **O nível** vem da distância da base: o 1 até uns 160 m, depois mais um a cada 100 m, até o 4. O tempo de estudo
+  vai de 60 s (nível 1) a 150 s (nível 4). O último estudo, que a Terra pede no fim, é nível 5: 180 s e a maior
+  horda.
+- **Dia e noite** (relatório §161): do nível 2 para cima, alguns só se leem de noite (brilham e rendem 1,5 vez mais)
+  e outros só de dia.
+- **O arquivo da Terra** (relatório §163): o primeiro estudo de cada tipo, em qualquer partida, abre um projeto.
+
+  | Tipo | Projeto que abre |
+  |---|---|
+  | sonda antiga | Casco das sondas antigas: +25% de vida no corpo |
+  | ossada | Pontos fracos: +15% de dano das metralhadoras |
+  | cristal | Bateria de cristal: +25% de vida no drone |
+  | ninho | Cheiro de ninho: os bandos da noite com metade dos insetos |
+  | pedra | Tripé firme: as mordidas tiram 15% menos do corpo |
+  | resina | Solda de resina: o conserto e a reposição na metade do tempo |
+
+**Onde o jogador o encontra:**
+
+1. **De longe:** o farol, uma faixa azul que sobe do lugar e uma marca que flutua em cima. Inteiro até 120 m, fraco
+   até 300 m, apagado depois (relatório §106). A bússola marca o mais perto.
+2. **Chegando:** o modelo. A faixa some com a sonda a menos de 18 m.
+3. **O convite:** a até 12 m da beira, o aviso "uma pedra marcada a 8 m".
+4. **O estudo:** o drone sai e circula a 2,5 m da beira (de 1 m mais perto a 2,5 m mais longe), de 1,2 a 3,2 m do
+   chão. A horda vem, e a sonda segura de 60 a 180 s.
+5. **O fim:** a experiência, a transmissão e o farol apagado. O lugar fica no mapa, igual.
+
+**A beira do lugar é jogo.** O drone circula em volta do raio do modelo. Um lugar mais largo põe o drone numa volta
+maior, e a sonda tem mais chão para cobrir. O raio medido hoje tem teto de 8 m (`ModoSonda._medidas`).
+
+## 3. Como está hoje
+
+As fotos são do bot `godot --path . -- --foto-sonda --lugares --bioma=deserto`, em `tools/capturas/lugares/`. Cada
+tipo aparece num chão plano perto da base, com a sonda ao lado para a escala, de três quartos, de perto e de noite.
+Depois vêm os seis lado a lado e um lugar de verdade na vista do jogo: de longe, chegando, o convite e o estudo.
+Por fim, os faróis vistos do alto, de dia e de noite.
+
+A sonda tem 4,5 m de largura, 5 m de comprimento e 4 m de altura.
+
+| Tipo | O que é | Raio | Alto | Triângulos |
+|---|---|---|---|---|
+| sonda antiga | a cápsula torta, o escudo de calor comido, a asa solar quebrada, a antena, o sulco no chão | 8 m (teto) | 4,1 m | 14.284 |
+| ossada | o crânio com as presas, a coluna meio enterrada, as costelas em arco | 8 m (teto) | 4,7 m | 11.308 |
+| cristal | prismas roxos de seis lados num pé de rocha, com luz | 5,3 m | 5,7 m | 2.566 |
+| ninho | o monte de barro furado, o topo arrombado, cascas de ovo | 8 m (teto) | 3,5 m | 8.320 |
+| pedra | o monólito preto lascado com glifos ciano acesos | 4 m | 6,6 m | 4.546 |
+| resina | a poça de âmbar com bolhas, um monte escorrido, insetos presos | 5,9 m | 1,5 m | 6.698 |
+
+## 4. O que funciona e o que não
+
+**Funciona:**
+
+- **o cristal e a pedra** têm silhueta e cor próprias e se leem de perto e de noite (o roxo, os glifos);
+- **a ossada** conta uma história sozinha: um bicho grande morreu aqui;
+- **o farol azul** acha o lugar quando nada mais acha;
+- **são baratos:** de 2,5 mil a 14 mil triângulos.
+
+**Não funciona:**
+
+- **Do tamanho da sonda.** De 1,5 a 6,6 m de alto, o lugar é um objeto no chão, não um lugar. A 90 m, na vista do
+  jogo, só a faixa do farol aparece (foto 21).
+- **Soltos no chão.** Em volta não há nada: nem chão marcado, nem rastro, nem mudança de cor, nem plantas ou pedras da
+  mesma família. Parecem postos ali (fotos 19 e 20).
+- **Não dizem por que se estudam.** A sonda avalia uma colônia, e nada nos lugares fala de água, ar, solo, energia,
+  abrigo ou perigo. Quatro dos seis são restos: a sonda, a ossada, o ninho e a resina com insetos.
+- **Dois somem.** A resina é uma poça de 1,5 m, chata, que some a 30 m (foto 17). O ninho parece uma pedra
+  (foto 11).
+- **O estudo não muda o lugar.** O progresso só aparece no HUD. O lugar fica igual do começo ao fim, e lido só perde o
+  farol: no mapa, um lugar estudado e um por estudar são iguais.
+- **A noite apaga quase tudo.** Fora o roxo do cristal, os glifos e os lugares da noite, os lugares viram sombra
+  (fotos 03, 06, 12 e 18). Do alto, de noite, só a faixa aparece (foto 27).
+- **O nível não se vê.** Um lugar de nível 4, a 400 m, é igual a um de nível 1 perto da base.
+- **O mesmo em todo planeta.** O deserto e o gelo recebem o mesmo modelo, só com a poeira da cor do planeta.
+- **O farol é um risco fino.** A 90 m é uma linha (foto 21); do alto, de dia, quase some (foto 26).
+
+## 5. O que os lugares novos têm de dizer
+
+1. **Um lugar, não um objeto.** O que o drone circula, o núcleo, fica no tamanho de hoje, até uns 6 m de raio, para a
+   volta do drone não crescer. Em volta, uma área de 15 a 25 m com o chão contando a história: marcas, pedaços,
+   cor, plantas ou gelo da família do lugar. A área não muda a volta do drone.
+2. **Se lê de longe, de dia e de noite.** Uma silhueta alta e própria de cada tipo, e uma luz própria de cada tipo de
+   noite, além da faixa azul.
+3. **Responde a uma pergunta da colônia,** ou conta a história do planeta. O jogador sabe o que a sonda veio ver ali.
+4. **Mostra o estudo no próprio lugar.** Partes que acendem conforme o drone lê, e no fim o lugar muda e fica
+   marcado. O mapa mostra o que já foi lido.
+5. **O nível se vê.** Os de nível alto são maiores, mais estranhos e mais perigosos de olhar.
+6. **Da família do planeta.** Variações por bioma: o mesmo tipo no deserto e no gelo com outra pele.
+7. **Superfícies para o escâner.** Faces e relevo onde as linhas do raio (§185) corram bonito.
+8. **Espaço para o drone e a horda.** Nada de muro em volta do núcleo: o drone voa a 1,2–3,2 m, e o enxame anda pela
+   grade dele.
+9. **Barato.** 60 fps no PC; o Mac é a referência de PC fraco. Até uns 15 mil triângulos por lugar, as peças
+   repetidas da área num MultiMesh e poucas luzes de verdade (o resto brilha pelo material).
+10. **Deixa lugar** para a história em aberto (§24) e para os projetos do arquivo da Terra, um por tipo.
+
+## 6. Os três caminhos (para a folha 2D)
+
+A folha vai mostrar cada caminho com os seus tipos de lugar, com a sonda ao lado para a escala: o lugar de três
+quartos, a planta de cima com o núcleo e a área, a silhueta de noite de longe, e o antes e depois do estudo.
+
+**A. Os seis, crescidos.** Os mesmos seis tipos e as mesmas regras; cada um vira um lugar.
+
+- **a sonda antiga:** o sulco longo da queda, os pedaços espalhados pelo caminho, o paraquedas rasgado preso nas
+  pedras;
+- **a ossada:** o resto do bicho meio enterrado pela área e o chão escuro onde ele caiu;
+- **o cristal:** um veio que sai do chão em linha e racha o terreno por 20 m, com pontas menores pelo caminho;
+- **o ninho:** montes e bocas de túnel em volta e o chão revirado;
+- **a pedra marcada:** um círculo de monólitos menores, tombados, em volta do grande;
+- **a resina:** uma árvore de casca que sangra a resina, que escorre em poças até o chão.
+
+Cada um ganha a sua luz de noite e partes que acendem com o estudo.
+
+- **Dá:** o caminho mais curto. Os projetos e o arquivo da Terra não mudam.
+- **Custa:** os lugares seguem sem dizer por que a colônia precisa deles.
+
+**B. As perguntas da colônia.** Os tipos passam a ser o que uma colônia precisa saber, cada um com a cara da
+pergunta:
+
+- **água:** uma fonte quente com vapor ou um gêiser;
+- **ar:** um respiradouro que sopra gás, com a chaminé de pedra;
+- **solo:** um campo de fungos ou um tapete vivo;
+- **energia:** um veio de cristal ou uma fissura quente;
+- **abrigo:** um arco de rocha ou a boca de uma caverna;
+- **perigo:** um ninho ativo ou a ossada de um predador.
+
+O drone deixa uma baliza da sonda cravada no lugar lido. Para a Terra, cada estudo preenche a ficha da colônia.
+
+- **Dá:** a história do jogo em todo lugar e um motivo para explorar ("ainda falta achar água").
+- **Custa:** os tipos mudam, e com eles os nomes dos projetos da Terra e os textos. É o caminho com mais trabalho fora
+  do 3D.
+
+**C. Os marcos.** Menos tipos e maiores: cada lugar é um marco de 15 a 30 m que se vê do mapa inteiro:
+
+- os restos de uma sonda anterior, com a antena tombada;
+- uma ossada colossal;
+- uma floresta de cristais;
+- uma colmeia em torre;
+- um círculo de monólitos;
+- um lago de âmbar com um bicho preso.
+
+O drone não circula o marco inteiro: circula o ponto de leitura no pé dele, do tamanho de hoje.
+
+- **Dá:** o mapa ganha geografia, e o jogador se guia pelos marcos e não pela bússola. Rende os prints mais bonitos.
+- **Custa:** modelos grandes e caros. Para cada marco valer, vêm menos lugares por planeta (uns 8 no lugar de 15). É
+  o caminho mais arriscado para os 60 fps.
+
+**Uma pergunta para a escolha:** a sonda antiga liga com a ideia em aberto da §24 (a sétima sonda, as seis
+anteriores caídas). Em qualquer caminho, ela pode virar o fio da história do planeta.
