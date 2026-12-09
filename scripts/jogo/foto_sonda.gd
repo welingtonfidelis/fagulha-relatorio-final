@@ -480,6 +480,14 @@ func _estudo(l: Dictionary, fotos: bool) -> bool:
 	if fotos:
 		var meio := lp + Vector3(0, 2.0, 0)
 		await _vista("drone_estudando", meio + (so.corpo.andador.global_position - lp).normalized() * -9.0 + Vector3(0, 4.0, 0), meio)
+		# o raio do escâner de perto: de lado, entre o drone e o lugar, em dois instantes da varredura
+		for k in 2:
+			await _segundos(0.7)
+			var dp := so.drone.global_position
+			var para := (lp - dp)
+			para.y = 0.0
+			para = para.normalized()
+			await _vista("escaner_%d" % k, dp + para.cross(Vector3.UP) * 5.5 - para * 1.5 + Vector3(0, 1.2, 0), (dp + so.drone.alvo) * 0.5)
 	_atirando = true
 	_grudados_max = 0
 	so.corpo.auto = true

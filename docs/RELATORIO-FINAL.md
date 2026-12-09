@@ -10985,3 +10985,23 @@ O bot `--foto-sonda` ganhou a foto `peca_chegou`: a caixa da primeira peça na t
 volta. Na foto, as 14 peças pedidas de uma vez chegaram e foram instaladas, cada uma no seu drone; o conserto e o
 estudo passaram. Falta ele jogar.
 
+## 185. O raio do escâner deixa de ser um cone
+
+2026-12-08. Pedido dele: "melhora o raio de scanner do drone, ele parece um cone hoje" (`scripts/jogo/drone_estudo.gd`).
+
+- O cone de luz saiu. Agora saem da lente embaixo do drone **dois leques de laser finos**:
+  - um deitado, que sobe e desce;
+  - um em pé, que vai de um lado ao outro, num ritmo diferente, para a varredura nunca se repetir igual.
+  - Cada leque é um triângulo com um shader próprio (`LEQUE`): faixas correndo da lente para fora, a folha mais fraca
+    perto do drone e mais forte na ponta.
+- **As linhas acesas caem na superfície do lugar**, não no ar.
+  - Cada leque risca a sua linha por um decalque (`Decal`) projetado do lado da lente, que atravessa o lugar inteiro
+    (`alvo_fundo`). A linha segue a forma do ninho, da pedra, dos ossos.
+  - O risco tem um halo fraco em volta.
+  - As linhas têm o tamanho do lugar (`alvo_tam`).
+- O ponto que o escâner olha continua passeando pelo lugar (§184). O lugar esconde a parte do leque que entra nele,
+  então o leque parece terminar na superfície.
+
+O bot `--foto-sonda` ganhou duas fotos de perto, `escaner_0` e `escaner_1`, de lado, entre o drone e o lugar. Nas fotos,
+a cruz das linhas aparece no ninho e nos ossos. Falta ele jogar.
+

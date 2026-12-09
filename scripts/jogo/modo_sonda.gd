@@ -884,7 +884,11 @@ func _estudar(delta: float) -> void:
 		var rr := float(_raio_de.get(int(lugar["id"]), 2.0)) * randf_range(0.0, 0.75)
 		_mira_quer = Vector3(cos(a) * rr, alto * randf_range(0.1, 0.9), sin(a) * rr)
 	_mira = _mira.lerp(_mira_quer, 1.0 - exp(-2.5 * delta))
+	# (as linhas acesas caem na superfície do lugar pelos decalques do drone, que atravessam o lugar todo)
+	var r := float(_raio_de.get(int(lugar["id"]), 2.0))
 	drone.alvo = (lugar["pos"] as Vector3) + _mira
+	drone.alvo_tam = Vector2(clampf(r * 1.2, 1.0, 3.0), clampf(alto * 0.6, 0.7, 2.4))
+	drone.alvo_fundo = r * 2.0 + 1.0
 	var d := Vector2(drone.alvo.x - drone.global_position.x, drone.alvo.z - drone.global_position.z)
 	drone.rotation.y = atan2(-d.x, -d.y)
 	longe = _dist(lugar["pos"]) > SEGURAR

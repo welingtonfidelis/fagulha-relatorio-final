@@ -13,6 +13,27 @@ signal mordido(dano: float)
 const CENA := preload("res://assets/armaduras/mente.glb")
 const VIDA := 100.0
 const DANO := 0.3  # quanto de cada mordida passa para a vida dele (a do andador é inteira)
+## O raio do escâner (pedido dele: "ele parece um cone"): dois leques de laser finos saindo da lente, um deitado e um
+## em pé, varrendo para cima e para baixo / de um lado ao outro, com faixas correndo da lente para fora. Cada leque
+## risca a sua linha acesa na superfície do que estiver na frente (o lugar, o chão) por um decalque projetado da lente,
+## que atravessa o lugar todo (`alvo_fundo`). As linhas ficam em volta de `alvo`, que a `ModoSonda` passeia pelo lugar.
+const LEQUE := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 cor : source_color = vec4(0.35, 0.85, 1.0, 1.0);
+uniform float forca = 1.0;
+uniform float fase = 0.0;
+void fragment() {
+	float v = UV.y;  // 0 na lente, 1 na linha
+	float u = (UV.x - 0.5) / max(v, 0.001) + 0.5;  // de um lado ao outro do leque, em qualquer v
+	float lados = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u);
+	float faixas = 0.55 + 0.45 * sin(v * 46.0 - TIME * 14.0 + fase);
+	float folha = (0.05 + 0.22 * v * v) * faixas * lados;
+	float linha = smoothstep(0.97, 0.998, v) * (0.75 + 0.25 * lados) * 0.45;
+	float lente = smoothstep(0.08, 0.0, v) * 0.6;
+	ALBEDO = cor.rgb * (folha + linha * 2.6 + lente) * forca;
+}
+"""
 
 var presa_ativa := false
 var raio_presa := 0.45
@@ -26,6 +47,8 @@ var raio_ligado := false  # o raio do estudo, do drone até `alvo`
 var voando := false  # fora do encaixe: os jatos acesos
 var pulso := false  # a melhoria do pulso: a faixa da cintura acesa
 var alvo := Vector3.ZERO
+var alvo_tam := Vector2(2.2, 1.7)  # m: as linhas do escâner (a deitada, a em pé), do tamanho do lugar
+var alvo_fundo := 5.0  # m: até onde o decalque das linhas atravessa (o lugar inteiro)
 ## Voando solto, o corpo visível vai entre os dois últimos passos da física, como o foco da câmera
 ## (`CameraSonda.foco_suave`): quem move o drone (`ModoSonda`) só o move nos passos, e desenhado onde o último passo o
 ## deixou ele pulava na frente da câmera lisa (PLANO-SONDA §8, a câmera tremendo atrás dele voltando à base). Guardado
@@ -37,12 +60,13 @@ var _fis_ant := Vector3.ZERO
 var _suave_ant := false
 var _chamas: Node3D
 var _luz: OmniLight3D
-var _raio: MeshInstance3D
+var _leques: Array[MeshInstance3D] = []  # o deitado e o em pé
+var _mats_leque: Array[ShaderMaterial] = []
+var _linhas: Array[Decal] = []  # as linhas acesas na superfície
 var _mat_olho: StandardMaterial3D
 var _mat_olho_fundo: StandardMaterial3D
 var _mat_pupila: StandardMaterial3D
 var _mat_pulso: StandardMaterial3D
-var _mat_raio: StandardMaterial3D
 var _t := 0.0
 var _pisca := 0.0
 
@@ -80,27 +104,56 @@ func _ready() -> void:
 	_luz.omni_range = 5.0
 	_luz.position = Vector3(0, -0.2, 0)
 	_vis.add_child(_luz)
-	# o raio: um cone fino da barriga até o lugar, que pulsa (a P2 troca pela grade do estudo)
-	_mat_raio = StandardMaterial3D.new()
-	_mat_raio.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat_raio.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat_raio.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_mat_raio.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mat_raio.albedo_color = Color(0.3, 0.8, 1.0, 0.22)
-	_raio = MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.03
-	cone.bottom_radius = 0.6
-	cone.height = 1.0
-	cone.radial_segments = 12
-	cone.cap_top = false
-	cone.cap_bottom = false
-	_raio.mesh = cone
-	_raio.material_override = _mat_raio
-	_raio.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_raio.top_level = true
-	_raio.visible = false
-	add_child(_raio)
+	# o raio do escâner: os dois leques (um triângulo da lente, em (0, 0, 0), à linha, de (-0,5, 0, 1) a (0,5, 0, 1);
+	# o jogo estica ele a cada quadro)
+	var tri := ArrayMesh.new()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3(-0.5, 0, 1), Vector3(0.5, 0, 1)])
+	arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0.5, 0.0), Vector2(0.0, 1.0), Vector2(1.0, 1.0)])
+	tri.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var sh := Shader.new()
+	sh.code = LEQUE
+	for k in 2:
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("fase", k * 2.1)
+		var mi := MeshInstance3D.new()
+		mi.name = "Leque%d" % k
+		mi.mesh = tri
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 4.0
+		mi.top_level = true
+		mi.visible = false
+		add_child(mi)
+		_leques.append(mi)
+		_mats_leque.append(m)
+	# as linhas: um risco fino aceso com um halo fraco em volta (o meio de um degradê), projetado do lado da lente
+	var g := Gradient.new()
+	var halo := Color(0.12, 0.12, 0.12)
+	g.offsets = PackedFloat32Array([0.0, 0.2, 0.42, 0.5, 0.58, 0.8, 1.0])
+	g.colors = PackedColorArray([Color(0, 0, 0), halo * 0.3, halo, Color(1, 1, 1), halo, halo * 0.3, Color(0, 0, 0)])
+	var risco := GradientTexture2D.new()
+	risco.gradient = g
+	risco.width = 8
+	risco.height = 32
+	risco.fill_from = Vector2(0, 0)
+	risco.fill_to = Vector2(0, 1)
+	for k in 2:
+		var dc := Decal.new()
+		dc.name = "Linha%d" % k
+		dc.texture_emission = risco
+		dc.emission_energy = 4.0
+		dc.modulate = Color(0.35, 0.85, 1.0)
+		dc.albedo_mix = 0.0
+		dc.normal_fade = 0.35
+		dc.upper_fade = 0.05
+		dc.lower_fade = 0.05
+		dc.top_level = true
+		dc.visible = false
+		add_child(dc)
+		_linhas.append(dc)
 
 
 static func _brilho(cor: Color, forca: float, base: Color) -> StandardMaterial3D:
@@ -146,16 +199,55 @@ func _process(delta: float) -> void:
 	_mat_pulso.albedo_color = Color(0.1, 0.1, 0.1) if pulso else Color(0.07, 0.075, 0.08)
 	if _chamas:
 		_chamas.visible = voando
-	_raio.visible = raio_ligado and visible
-	if _raio.visible:
-		var de := _vis.global_position + Vector3(0, -0.29, 0)  # o escâner embaixo
-		var d := alvo - de
-		var l := maxf(0.1, d.length())
-		var b := Basis.looking_at(d / l, Vector3.UP if absf(d.normalized().y) < 0.98 else Vector3.FORWARD)
-		# o cilindro cresce em y: deita ele na direção do alvo, com a ponta fina (o +y) no drone
-		b = b * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, l, 1.0))
-		_raio.global_transform = Transform3D(b, de + d * 0.5)
-		_mat_raio.albedo_color.a = 0.14 + 0.1 * (0.5 + 0.5 * sin(_t * 7.0))
+	_raio_escaner()
+
+
+## Os dois leques do escâner, da lente embaixo do drone até as linhas em volta de `alvo`: a deitada sobe e desce, a
+## em pé vai de um lado ao outro, em ritmos diferentes (a varredura nunca se repete igual).
+func _raio_escaner() -> void:
+	var ligado := raio_ligado and visible
+	for mi in _leques:
+		mi.visible = ligado
+	for dc in _linhas:
+		dc.visible = ligado
+	if not ligado:
+		return
+	var de := _vis.global_position + Vector3(0, -0.29, 0)  # o escâner embaixo
+	var d := alvo - de
+	var l := d.length()
+	if l < 0.3:
+		for mi in _leques:
+			mi.visible = false
+		for dc in _linhas:
+			dc.visible = false
+		return
+	var dir := d / l
+	var lado := dir.cross(Vector3.UP)
+	lado = lado.normalized() if lado.length() > 0.05 else Vector3.RIGHT
+	var cima := lado.cross(dir).normalized()
+	var pulso := 0.85 + 0.15 * sin(_t * 7.0)
+	# a deitada: a linha de lado a lado, varrendo em altura
+	var c0 := alvo + cima * sin(_t * 2.3) * alvo_tam.y * 0.35
+	_leque(0, de, c0, lado * alvo_tam.x, pulso)
+	# a em pé: a linha de cima a baixo, varrendo de lado
+	var c1 := alvo + lado * sin(_t * 1.6 + 1.0) * alvo_tam.x * 0.35
+	_leque(1, de, c1, cima * alvo_tam.y, pulso * 0.8)
+
+
+## Estica o leque `k` da lente `de` até a linha de centro `c` e de comprimento/direção `linha`.
+func _leque(k: int, de: Vector3, c: Vector3, linha: Vector3, forca: float) -> void:
+	var z := c - de
+	var y := linha.cross(z)
+	y = y.normalized() * 0.01 if y.length() > 0.0001 else Vector3.UP * 0.01
+	_leques[k].global_transform = Transform3D(Basis(linha, y, z), de)
+	_mats_leque[k].set_shader_parameter("forca", forca)
+	# o decalque da linha: projeta no -Y dele, então o +Y olha para a lente; o X vai ao longo da linha
+	var cima := -z.normalized()
+	var ao_longo := (linha - cima * linha.dot(cima)).normalized()
+	var dc := _linhas[k]
+	dc.global_transform = Transform3D(Basis(ao_longo, cima, ao_longo.cross(cima)), c)
+	dc.size = Vector3(linha.length(), alvo_fundo, 0.3)
+	dc.emission_energy = 4.0 * forca
 
 
 ## O `EnxameNo` chama a cada mordida.
