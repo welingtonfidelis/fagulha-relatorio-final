@@ -2841,12 +2841,26 @@ func _telas() -> void:
 	await _hora(23.0)
 	await _foto_tela("hud_noite")
 	await _hora(10.0)
-	# a pausa
+	# a pausa, com duas perguntas da ficha respondidas (relatório §215)
+	var lidas_antes: Array[int] = j.partida.pesquisa.lugares.duplicate()
+	var marcadas := 0
+	for lf in j.planeta.lugares:
+		if String(lf.get("familia", "")) == "pergunta" and marcadas < 2 and String(lf["tipo"]) != String(Mundo.DIFICIL.get(TerrenoTeste.mundo().bioma_lugares(), "")):
+			j.partida.pesquisa.lugares.append(int(lf["id"]))
+			marcadas += 1
 	j.pausa.abrir()
+	print("SONDA TELAS: a ficha da pausa: %s de %s" % [so.ficha(), so.perguntas()])
 	await _foto_tela("pausa", 0.5)
+	j.partida.pesquisa.lugares.assign(lidas_antes)
 	j.pausa._abrir_controles()  # (relatório §211)
 	await _foto_tela("pausa_controles", 0.5)
 	j.pausa._fechar_controles()
+	j.pausa._arquivo()  # o arquivo da Terra aberto da pausa (relatório §217)
+	j.pausa.arquivo.trocar_aba(1)
+	await _foto_tela("pausa_arquivo", 0.5)
+	j.pausa.arquivo.fechar()
+	await _segundos(0.2)
+	print("SONDA TELAS: o arquivo da pausa fechou; a pausa à mostra? %s" % j.pausa._painel.visible)
 	j.pausa.fechar()
 	await _segundos(0.5)
 	# o corpo destruído; o corpo novo; o drone cai: a tela do fim
@@ -3267,6 +3281,14 @@ func _lugares() -> void:
 	j.hud_jogo.visible = false
 	j.hud.visible = false
 	await _vista_lugar("estudando_de_lado", so.drone.global_position + Vector3(0, 3.0, 0) - de_base * 9.0 + de_base.cross(Vector3.UP) * 6.0, lp + Vector3(0, 1.0, 0))
+	# o estudo acaba: o drone crava a baliza (relatório §215)
+	so.progresso = so.total
+	await _segundos(2.0)
+	var bz: Node3D = l.get("baliza")
+	print("SONDA LUGARES: a baliza no lugar lido: %s (%s)" % [bz != null, l["familia"]])
+	if bz:
+		await _vista_lugar("baliza_lido", bz.global_position + Vector3(0, 4.0, 0) - de_base * 10.0 + de_base.cross(Vector3.UP) * 5.0,
+			bz.global_position + Vector3(0, 1.8, 0))
 	# os faróis do alto, de dia e de noite
 	await _vista_lugar("farois_de_dia", m + Vector3(0, 70, 0) - de_base * 30.0, m - de_base * 400.0)
 	await _hora(0.8)

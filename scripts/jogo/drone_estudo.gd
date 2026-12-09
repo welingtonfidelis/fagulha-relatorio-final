@@ -41,6 +41,7 @@ var no_ar := false
 var sem_grudar := true  # o saltador não sobe nele (doc §150): morde de baixo, como os outros
 var vida := VIDA
 var vida_max := VIDA  # o drone reforçado (relatório §151) tem mais
+var protege := 1.0  # as placas de carapaça (relatório §215): o quanto da mordida passa, além do `DANO`
 var mordidas := 0  # (as contas das fotos)
 
 var raio_ligado := false  # o raio do estudo, do drone até `alvo`
@@ -254,7 +255,7 @@ func _leque(k: int, de: Vector3, c: Vector3, linha: Vector3, forca: float) -> vo
 func levar_mordida(dano: float) -> void:
 	if not presa_ativa or vida <= 0.0:
 		return
-	var d := dano * DANO
+	var d := dano * DANO * protege
 	vida = maxf(0.0, vida - d)
 	mordidas += 1
 	_pisca = 1.0

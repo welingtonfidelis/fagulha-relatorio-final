@@ -30,6 +30,10 @@ const CURTO := {
 	"casco": "o casco das sondas que vieram antes", "pontos_fracos": "as balas acham onde dói",
 	"bateria": "a bateria de cristal no drone", "cheiro": "os bandos da noite vêm menores",
 	"tripe": "as mordidas tiram menos do corpo", "solda": "o conserto e a reposição mais rápidos",
+	"vidro": "a lente do vidro de raio no canhão", "carapaca": "placas de carapaça no drone",
+	"preso": "o frio segura as ondas do estudo", "cascata": "a água da cascata esfria as metralhadoras",
+	"flor": "o visgo da flor nas minas", "ambar": "o que o âmbar guardou dos insetos",
+	"ovo": "o que o ovo ensinou dos bandos",
 }
 const TIPO := {"armas": "ARMA", "corpo": "CORPO", "drone": "DRONE", "projetos": "PROJETO DA TERRA"}
 const LEQUE := 46.0  # px do ponto do encaixe até os outros do mesmo encaixe
@@ -762,6 +766,23 @@ func _ficha(id: String) -> Array:
 			return [["mordidas", "−%d%%" % roundi((1.0 - ModoSonda.TRIPE) * 100.0), 1.0 - ModoSonda.TRIPE]]
 		"solda":
 			return [["conserto", "%s× mais rápido" % _n(ModoSonda.SOLDA), 1.0]]
+		"vidro":
+			return [["espera do canhão", "%s → %s s" % [_n(SondaArmas.CANHAO_ESPERA), _n(SondaArmas.CANHAO_ESPERA * ModoSonda.VIDRO)],
+				1.0 - ModoSonda.VIDRO]]
+		"carapaca":
+			return [["mordidas no drone", "−%d%%" % roundi((1.0 - ModoSonda.CARAPACA) * 100.0), 1.0 - ModoSonda.CARAPACA]]
+		"preso":
+			return [["entre as ondas", "+%d%%" % roundi((ModoSonda.PRESO - 1.0) * 100.0), ModoSonda.PRESO - 1.0]]
+		"cascata":
+			return [["até ferver", "%s → %s s" % [_n(Num.METRALHA_CALOR), _n(Num.METRALHA_CALOR * ModoSonda.CASCATA)],
+				ModoSonda.CASCATA - 1.0]]
+		"flor":
+			return [["área das minas", "%s → %s m" % [_n(SondaArmas.MINA_AREA), _n(SondaArmas.MINA_AREA * ModoSonda.FLOR)],
+				ModoSonda.FLOR - 1.0]]
+		"ambar":
+			return [["experiência", "+%d%%" % roundi((ModoSonda.AMBAR - 1.0) * 100.0), ModoSonda.AMBAR - 1.0]]
+		"ovo":
+			return [["insetos por onda", "−%d%%" % roundi((1.0 - ModoSonda.OVO) * 100.0), 1.0 - ModoSonda.OVO]]
 	return []
 
 

@@ -450,6 +450,58 @@ static func deitar(raiz: Node3D, altura: Callable) -> void:
 		mi.mesh = nova
 
 
+## A baliza da sonda, cravada pelo drone no lugar lido (docs/VISUAL-LUGARES.md §10, L7; relatório §215; a
+## `rascunhos_lugares.baliza` da folha): a base sextavada, o mastro de 3,6 m, a bandeira na `cor` (a da pergunta; nos
+## achados e marcos, o laranja da sonda), a caixa laranja no meio e a luz da mente no alto. A origem no chão.
+static func baliza(cor: Color) -> Node3D:
+	var b := Node3D.new()
+	b.name = "Baliza"
+	var base := CylinderMesh.new()
+	base.top_radius = 0.3
+	base.bottom_radius = 0.35
+	base.height = 0.3
+	base.radial_segments = 6
+	_peca(b, base, Vector3(0, 0.15, 0), material("metal"))
+	var mastro := CylinderMesh.new()
+	mastro.top_radius = 0.06
+	mastro.bottom_radius = 0.07
+	mastro.height = 3.6
+	mastro.radial_segments = 8
+	_peca(b, mastro, Vector3(0, 1.8, 0), material("casco"))
+	var bandeira := BoxMesh.new()
+	bandeira.size = Vector3(1.0, 0.7, 0.05)
+	var mb := StandardMaterial3D.new()
+	mb.albedo_color = cor
+	mb.emission_enabled = true
+	mb.emission = cor
+	mb.emission_energy_multiplier = 0.35  # (de noite ainda se vê a cor)
+	mb.roughness = 0.8
+	_peca(b, bandeira, Vector3(0.55, 3.15, 0), mb)
+	var caixa := BoxMesh.new()
+	caixa.size = Vector3(0.22, 0.5, 0.22)
+	_peca(b, caixa, Vector3(0, 1.6, 0), material("laranja"))
+	var luz := SphereMesh.new()
+	luz.radius = 0.16
+	luz.height = 0.32
+	luz.radial_segments = 10
+	luz.rings = 5
+	var ml := StandardMaterial3D.new()
+	ml.albedo_color = HudJogo.CIANO
+	ml.emission_enabled = true
+	ml.emission = HudJogo.CIANO
+	ml.emission_energy_multiplier = 3.0
+	_peca(b, luz, Vector3(0, 3.75, 0), ml)
+	return b
+
+
+static func _peca(pai: Node3D, malha: Mesh, onde: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = malha
+	mi.material_override = mat
+	mi.position = onde
+	pai.add_child(mi)
+
+
 ## As luzes da noite dos lugares dos biomas: `f` de 0 (dia) a 1 (noite).
 static func acender_noite(f: float) -> void:
 	if absf(f - noite) < 0.01:

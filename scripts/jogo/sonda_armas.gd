@@ -115,6 +115,16 @@ var _t := 0.0
 var _avisos := {}  # arma -> quando avisou que acabou
 
 
+
+## A espera do canhão entre dois tiros: com a lente de vidro de raio, `ModoSonda.VIDRO` vezes (relatório §215).
+func espera_canhao() -> float:
+	return CANHAO_ESPERA * (ModoSonda.VIDRO if modo and modo.compradas.has("vidro") else 1.0)
+
+
+## A área do estouro da mina: com o visgo da flor, `ModoSonda.FLOR` vezes (relatório §215).
+func area_mina() -> float:
+	return MINA_AREA * (ModoSonda.FLOR if modo and modo.compradas.has("flor") else 1.0)
+
 func comecar(m: ModoSonda) -> void:
 	modo = m
 
@@ -469,7 +479,7 @@ func _atirar_canhao() -> void:
 		_sem_municao("canhão")
 		return
 	obuses -= 1
-	canhao_espera = CANHAO_ESPERA
+	canhao_espera = espera_canhao()
 	tiros_canhao += 1
 	corpo.tiros_canhao += 1
 	var de := _boca_canhao.global_position
@@ -900,12 +910,13 @@ func _vigiar_minas(delta: float, sim: Object) -> void:
 func _estourar_mina(p: Vector3, sim: Object) -> void:
 	minas_estouradas += 1
 	var c := p + Vector3(0, 0.5, 0)
-	var n := int(sim.area(c, MINA_AREA, MINA_DANO))
+	var area := area_mina()
+	var n := int(sim.area(c, area, MINA_DANO))
 	mortos_mina += n
-	get_tree().call_group("maquinas", "levar_tiro", c, MINA_DANO, MINA_AREA)
+	get_tree().call_group("maquinas", "levar_tiro", c, MINA_DANO, area)
 	SonsJogo.mortes(self, c, n)
-	EfeitosTiro.explosao(self, c, MINA_AREA * 0.75)
-	Visceral.cratera(self, p, MINA_AREA)
+	EfeitosTiro.explosao(self, c, area * 0.75)
+	Visceral.cratera(self, p, area)
 	Som.toque3d(self, Som.variacao("explosao", 2), p, 4.0, 20.0, 240.0)
 	get_tree().call_group("bichos", "assustar", p)
 	var cam := modo.jogo.camera

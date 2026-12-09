@@ -508,8 +508,26 @@ func _fotografar_arquivo() -> void:
 	await _esperar(2)
 	_arquivo_de_exemplo()
 	_arquivo()
+	arquivo.escolher(EnxameNo.COURACADO)
 	await _esperar(6)
 	await foto("arquivo_2_cheio")
+	# as outras duas páginas (relatório §217): o vidro de raio do deserto e o projeto dele
+	arquivo.trocar_aba(1)
+	arquivo.escolher(["deserto", "vidro"])
+	await _esperar(4)
+	await foto("arquivo_3_lugares")
+	arquivo.trocar_aba(2)
+	arquivo.escolher(ArquivoTerra.projeto("vidro"))
+	await _esperar(4)
+	await foto("arquivo_4_projetos")
+	# uma espécie desconhecida e um projeto fechado
+	arquivo.escolher(ArquivoTerra.projeto("ovo"))
+	await _esperar(4)
+	await foto("arquivo_5_fechado")
+	arquivo.trocar_aba(0)
+	arquivo.escolher(EnxameNo.ZUMBIDOR)
+	await _esperar(4)
+	await foto("arquivo_6_desconhecida")
 	print("ARQUIVO FOTO OK")
 	get_tree().quit()
 
@@ -520,8 +538,10 @@ func _arquivo_de_exemplo() -> void:
 	d["sondas"] = 3
 	for e: int in [EnxameNo.CORREDOR, EnxameNo.SALTADOR, EnxameNo.RASTEJADOR, EnxameNo.COURACADO, EnxameNo.MATRIZ]:
 		d["especies"][EnxameNo.NOMES[e]] = {"planeta": "Poeira" if e < 4 else "Vidro", "data": "2026-12-07"}
-	d["lugares"] = {"nave": 4, "ossada": 2, "cristal": 3, "pedra": 1}
-	d["projetos"] = ["casco", "pontos_fracos", "bateria", "tripe"]
+	d["lugares"] = {"nave": 4, "ossada": 2, "cristal": 3, "pedra": 1, "vidro": 1, "preso": 2, "colosso": 1}
+	d["por_bioma"] = {"deserto": {"nave": 3, "ossada": 1, "cristal": 2, "vidro": 1, "colosso": 1},
+		"gelo": {"nave": 1, "ossada": 1, "cristal": 1, "pedra": 1, "preso": 2}}
+	d["projetos"] = ["casco", "pontos_fracos", "bateria", "tripe", "vidro", "preso"]
 	d["planetas"] = [
 		{"nome": "Poeira", "bioma": "deserto", "estudos": 3, "xp": 450, "venceu": false, "acabou": true},
 		{"nome": "Vidro", "bioma": "gelo", "estudos": 9, "xp": 2600, "venceu": true, "acabou": true},

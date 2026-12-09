@@ -11839,3 +11839,131 @@ limpa, o âmbar, as veias do ovo e as marcas dos monólitos, como na folha.
 
 **Nos outros biomas.** Também ganharam a água pintada a nascente da floresta e a poça de degelo da fissura quente do
 gelo. O deserto não tem lugar com essa cor. As fotos dos três biomas não pioraram.
+
+## 215. Os lugares, passo L7: a ficha, a baliza e o arquivo
+
+2026-12-09. O sétimo passo do plano (`docs/VISUAL-LUGARES.md` §10). Antes, o L6 subiu com o L4 e o L5 (0543b62, com
+push).
+
+**A pausa refeita saiu do plano** (decisão dele, 2026-12-09). A pausa nova da §194 já tinha sido resolvida pela tela
+dos Controles da §211. A ficha entra na pausa de hoje, sem a folha 2D dos três caminhos.
+
+**Os ícones novos** (`Icones.D`, 18): as seis perguntas da colônia (`agua`, `ar`, `solo`, `energia`, `abrigo` e
+`perigo`) e os tipos de lugar dos biomas que não tinham ícone. São os sete achados nativos (`vidro`, `carapaca`,
+`preso`, `cascata`, `flor`, `ambar` e `ovo`) e os cinco marcos (`nave`, `colosso`, `sob_gelo`, `colmeia` e
+`monolitos`).
+
+**A ficha da colônia na pausa** (`FichaColonia`, em `scripts/inicio/ficha_colonia.gd`):
+
+- Fica embaixo do nome do planeta: "ficha da colônia · 2 de 6" e as seis perguntas em ícones, com o nome embaixo.
+- As respondidas ficam acesas em ciano, e as outras apagadas.
+- A pergunta difícil do bioma tem o nome em laranja enquanto não é respondida.
+- Só aparece com a sonda.
+- O aviso de pergunta respondida já existia ("a colônia sabe: água · a ficha: 2 de 6") e ficou como estava.
+
+**A baliza no lugar lido** (`LugaresVisual.baliza` e `Planeta._baliza`):
+
+- É a da folha, feita no jogo com peças simples: a base sextavada, o mastro de 3,6 m, a bandeira, a caixa laranja e a
+  luz da mente no alto.
+- A bandeira tem a cor da pergunta (as cores da folha, `rascunhos_lugares.B_COR`). Nos achados e nos marcos, é o
+  laranja da sonda.
+- Fica a 40° em volta do ponto da leitura, 0,8 m além da volta do drone, como na folha.
+- Quando o estudo acaba, ela sobe do chão em 0,7 s (`atualizar(lidos, true)`). Com o save, já está lá.
+- Ela sai quando o lugar volta a ficar aberto (o último estudo).
+
+**Os projetos dos achados nativos** (`ArquivoTerra.PROJETOS`, agora 13). Cada achado que só existe num bioma abre um,
+então o arquivo só se completa jogando os quatro biomas. O id é o tipo do lugar, e o ícone é o mesmo.
+
+| Achado | Projeto | O que faz | Custo |
+|---|---|---|---|
+| vidro de raio (deserto) | Lente de vidro de raio | o canhão recarrega 30% mais rápido | 200 |
+| carapaça trocada (deserto) | Placas de carapaça | as mordidas tiram 25% menos do drone | 200 |
+| bicho preso no gelo (gelo) | O frio que trava | as ondas do estudo chegam 25% mais espaçadas | 200 |
+| cascata congelada (gelo) | Água de cascata | as metralhadoras levam 30% mais tempo para ferver | 150 |
+| flor-armadilha (floresta) | Visgo da flor | +40% na área das minas | 150 |
+| poça de âmbar (alagado) | Âmbar dos insetos | +15% de experiência nos estudos | 250 |
+| ovo gigante (alagado) | O ovo aberto | as ondas do estudo vêm com 15% menos insetos | 250 |
+
+Os ganchos no código:
+
+- `SondaArmas.espera_canhao` e `area_mina` (a mira e o anel do canhão usam a espera nova);
+- `Pilotagem.calor_folga` e `DroneEstudo.protege` (as placas ficam no drone, `SO_DRONE`);
+- as ondas e a experiência na `ModoSonda`.
+
+O menu das melhorias tem o texto e os números de cada um.
+
+**O arquivo da Terra por bioma.**
+
+- O arquivo conta os lugares estudados também por bioma (`por_bioma`, pelo bioma do registro da partida). Os estudos
+  de antes contam só no total.
+- Na tela do arquivo, os lugares estudados ficam em quatro linhas, uma por bioma: os ícones dos cinco achados e dos dois
+  marcos dele, com o número embaixo. Os marcos ficam em dourado, e o que nunca foi estudado fica apagado.
+- Os 13 projetos ficam com uma linha cada: o ícone, o nome e o efeito (aberto) ou onde abre, com o bioma (fechado).
+- A coluna das espécies ficou 40 px mais estreita.
+
+**O bot:**
+
+- `--foto-arquivo`: o arquivo de exemplo tem lugares por bioma e dois projetos novos abertos.
+- `--foto-sonda --telas`: a pausa com duas perguntas respondidas.
+- `--foto-sonda --lugares`: depois do estudo, a foto `baliza_lido`.
+
+## 216. A folha 2D da tela do arquivo
+
+2026-12-09. O retorno dele ao ver a tela do arquivo da §215: "deviamos ter feito as folhas de rascunho antes, a tela
+esta textual e cansativa de ler". A regra do rascunho 2D antes vale também para as telas e os menus.
+
+A folha está em `tools/rascunhos_arquivo.py` e sai em `tools/capturas/rascunhos_arquivo/`. Ela usa os ícones do jogo
+(lidos de `Icones.D`) e os dados do arquivo de exemplo do bot. Nos três caminhos, ficam na tela só ícones e medidores;
+o texto fica no card do item escolhido, e as setas andam pelos itens, como no menu das melhorias.
+
+- **A. A coleção:** tudo numa tela, em faixas de ícones: as dez espécies (a vida e a blindagem em medidores), os
+  lugares por bioma (os pontos contam os estudos) e os 13 projetos (o cadeado nos fechados). O card fica à direita.
+- **B. Os quatro planetas:** uma coluna por bioma. Cada uma tem o planeta, os pontos das sondas que foram lá (a cor diz
+  o fim), os achados de todo planeta, os dois achados só dele ligados ao projeto que abrem, e os marcos. Embaixo ficam
+  os projetos de todo planeta e as espécies.
+- **C. As páginas:** três páginas por ícone (as espécies, os lugares e os projetos), uma de cada vez, com itens
+  grandes e o card à direita.
+
+A ficha da colônia na pausa (§215) ficou fora da folha: seis ícones, sem texto além do nome de cada pergunta. A tela do
+arquivo da §215 fica no jogo até ele escolher.
+
+## 217. A tela do arquivo em páginas (caminho C)
+
+2026-12-09. Ele escolheu o caminho C da §216 ("vamos na tela c") e pediu o arquivo também na pausa ("nao esquece de
+adicionar opcao no menu de pausa tambem pra acessar essa tela alem da tela inicial").
+
+`scripts/inicio/tela_arquivo.gd` foi refeita inteira e é desenhada (a classe interna `Desenho`), sem rótulos:
+
+- **Em cima:** o título e quatro números com ícone (as sondas, os planetas, os estudados até o último estudo e as
+  caixas-pretas). Embaixo dele, as três abas: espécies, lugares e projetos.
+- **Espécies:** dez quadros de 5 por fileira. A espécie lida tem o inseto em ciano, o nome, o medidor da vida e dois
+  traços da blindagem da frente; a desconhecida tem só o ícone apagado e "?".
+- **Lugares:** uma fileira por bioma (a bolinha da cor e o nome), com os sete tipos dele: os três de todo planeta, os
+  dois achados nativos e os dois marcos. Os pontos embaixo contam os estudos; os marcos são dourados.
+- **Projetos:** treze quadros, com o ícone do projeto (dourado se aberto, apagado com o cadeado se fechado) e o ícone
+  pequeno do lugar que o abre.
+- **O card à direita** mostra o escolhido, e só ele tem texto:
+  - na espécie: a vida e as balas (de frente e por trás nas blindadas) em medidores na escala do logaritmo, e o ponto
+    fraco;
+  - no lugar: os estudados e o projeto que ele abre;
+  - no projeto: o efeito, o lugar e o bioma onde abre, e o custo.
+- **Embaixo:** os três últimos planetas (a bolinha do bioma com o anel do fim: dourado estudado, vermelho perdido,
+  branco em curso), os estudos e a experiência.
+
+**Os controles:**
+
+- As setas (ou o andar da sonda) andam pelos itens.
+- Para cima da primeira fileira, a seleção vai para as abas, e ← → trocam a página; L1 e R1 também trocam.
+- O mouse escolhe passando por cima, e o clique abre a aba.
+- ○, Esc ou o Voltar fecha.
+- Não há glifo de botão na tela.
+
+**Na pausa:** o botão "Arquivo da Terra" fica entre Controles e Voltar à órbita e abre a mesma tela com
+`TelaArquivo.abrir(self, false)`. Na pausa o arquivo não é relido do disco, porque `ler` perderia o registro da partida
+de agora. Fechando, a pausa volta no botão dele.
+
+**As fotos:**
+
+- `--foto-arquivo` tira a página de cada aba (`arquivo_2_cheio`, `_3_lugares`, `_4_projetos`), um projeto fechado
+  (`_5_fechado`) e uma espécie desconhecida (`_6_desconhecida`).
+- `--foto-sonda --telas` tira o arquivo aberto da pausa (`pausa_arquivo`).

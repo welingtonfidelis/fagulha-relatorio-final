@@ -44,6 +44,7 @@ var mira := Vector3.INF  # o ponto mirado agora, no mundo
 ## de cada mordida passa para o corpo, por cima do `Num.SONDA_MORDIDA` (o tripé firme).
 var dano_bala := Num.ANDADOR_DANO
 var mordida_parte := 1.0
+var calor_folga := 1.0  # a água de cascata (relatório §215): o tempo de fogo até ferver vezes isto
 
 ## Os testes pilotam por aqui (`auto`), no lugar do controle.
 var auto := false
@@ -269,7 +270,7 @@ func _metralha(delta: float) -> void:
 		return
 	_fogo = true
 	_sem_bala = 0.0
-	calor = minf(1.0, calor + delta / Num.METRALHA_CALOR)
+	calor = minf(1.0, calor + delta / (Num.METRALHA_CALOR * calor_folga))
 	if calor >= 1.0:
 		fervendo = true
 		fervidas += 1

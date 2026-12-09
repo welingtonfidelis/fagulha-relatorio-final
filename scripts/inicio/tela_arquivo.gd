@@ -1,22 +1,42 @@
 class_name TelaArquivo
 extends CanvasLayer
-## O arquivo da Terra no menu (P4, relatório §163; `ArquivoTerra`), aberto no lugar dele pelo botão "Arquivo da Terra":
-## as sondas mandadas e os planetas, as dez espécies (as lidas com a vida e o ponto fraco, as outras como
-## "desconhecida"), os lugares estudados por tipo e os projetos da Terra, abertos e fechados. Só se lê: ○ (Esc) ou
-## Voltar fecha.
+## O arquivo da Terra (P4, relatório §163; `ArquivoTerra`), pelo caminho C da folha 2D (relatório §216–§217,
+## `tools/rascunhos_arquivo.py`): três páginas por ícone (as espécies, os lugares por bioma e os projetos da Terra), uma
+## de cada vez, com itens grandes em ícones e medidores; o texto fica só no card do item escolhido, à direita. As setas
+## andam pelos itens; para cima da primeira fileira, pelas abas (← → trocam a página); L1 e R1 também trocam. O mouse
+## escolhe passando por cima, e o clique numa aba a abre. ○ (Esc) ou Voltar fecha. Abre na órbita (o botão "Arquivo da
+## Terra") e na pausa (relatório §217).
 
 signal fechou
 
-const ESQUERDA := 760.0  # a coluna das espécies
-const DIREITA := 560.0  # a dos lugares, dos projetos e dos planetas
-const PLANETAS := 3  # os últimos, na lista
+const ABAS := [["inseto", "ESPÉCIES"], ["lugar", "LUGARES"], ["terra", "PROJETOS"]]
+const BIOMAS := ["deserto", "gelo", "floresta", "alagado"]
+const COR_BIOMA := {"deserto": Color("#c27a4a"), "gelo": Color("#c2ccdb"), "floresta": Color("#6a4a86"),
+	"alagado": Color("#6f8a6a")}
+const X0 := 110.0  # a margem da esquerda
+const Y_ABAS := 196.0
+const Y_GRADE := 280.0
+const CARD_X := 1030.0
+const CARD_W := 460.0
+const PLANETAS := 3  # os últimos, embaixo
+const COLUNAS := [5, 7, 5]  # por página
+const VAZIO := Color(0.957, 0.945, 0.918, 0.22)
+const FRACO := Color(0.957, 0.945, 0.918, 0.5)
+const FUNDO_ITEM := Color(0.055, 0.063, 0.07, 0.5)
 
-var _rodape: Label
-var _rodape_trocas := -1
+var aba := 0
+var sel := 0
+var na_aba := false  # a seleção nas abas, em vez de nos itens
+var itens: Array = []  # os itens da página: [Rect2, dados]
+var rect_abas: Array[Rect2] = []
+var _tela: Desenho
 
 
-## Abre por cima de `pai` (a órbita), que esconde o seu menu e volta a ele no `fechou`.
-static func abrir(pai: Node) -> TelaArquivo:
+## Abre por cima de `pai` (a órbita ou a pausa), que esconde o seu menu e volta a ele no `fechou`. `reler` lê o
+## arquivo do disco (a órbita); a pausa usa o da partida, que está na memória (`ler` perderia o registro dela).
+static func abrir(pai: Node, reler := true) -> TelaArquivo:
+	if reler:
+		ArquivoTerra.ler()
 	var t := TelaArquivo.new()
 	t.name = "TelaArquivo"
 	pai.add_child(t)
@@ -26,164 +46,411 @@ static func abrir(pai: Node) -> TelaArquivo:
 func _ready() -> void:
 	layer = 70
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	ArquivoTerra.ler()
-	var d := ArquivoTerra.dados
 	var painel := Control.new()
 	painel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	painel.theme = Estilo.tema()
 	add_child(painel)
 	var fundo := ColorRect.new()
-	fundo.color = Color(0.01, 0.015, 0.03, 0.86)
+	fundo.color = Color(0.01, 0.015, 0.03, 0.9)
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	painel.add_child(fundo)
-	var caixa := VBoxContainer.new()
-	caixa.set_anchors_preset(Control.PRESET_FULL_RECT)
-	caixa.offset_left = 110
-	caixa.offset_top = 56
-	caixa.offset_right = -110
-	caixa.offset_bottom = -80
-	caixa.add_theme_constant_override("separation", 4)
-	painel.add_child(caixa)
-	caixa.add_child(Estilo.rotulo("ARQUIVO DA TERRA", 44, Estilo.LARANJA))
-	var sondas := int(d["sondas"])
-	var planetas: Array = d["planetas"]
-	var caixas := int(d.get("caixas", 0))
-	caixa.add_child(Estilo.rotulo("%d sonda%s mandada%s · %d planeta%s · %d estudado%s até o último estudo · %d caixa%s-preta%s lida%s" % [sondas,
-		_s(sondas), _s(sondas), planetas.size(), _s(planetas.size()), ArquivoTerra.vencidos(), _s(ArquivoTerra.vencidos()), caixas, _s(caixas),
-		_s(caixas), _s(caixas)], 20, Estilo.APAGADO))
-	_vao(caixa, 14)
-	var colunas := HBoxContainer.new()
-	colunas.add_theme_constant_override("separation", 60)
-	colunas.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	caixa.add_child(colunas)
-	colunas.add_child(_especies())
-	colunas.add_child(_direita(planetas))
-	# embaixo, fora das colunas: o Voltar e o rodapé lado a lado (as dez espécies enchem a coluna da esquerda)
-	var baixo := HBoxContainer.new()
-	baixo.anchor_top = 1.0
-	baixo.anchor_bottom = 1.0
-	baixo.offset_left = 110
-	baixo.offset_top = -72
-	baixo.offset_bottom = -20
-	baixo.add_theme_constant_override("separation", 40)
-	painel.add_child(baixo)
+	_tela = Desenho.new()
+	_tela.dono = self
+	_tela.set_anchors_preset(Control.PRESET_FULL_RECT)
+	painel.add_child(_tela)
 	var voltar := Estilo.botao("Voltar")
+	voltar.anchor_left = 1.0
+	voltar.anchor_right = 1.0
+	voltar.anchor_top = 1.0
+	voltar.anchor_bottom = 1.0
+	voltar.offset_left = -260.0
+	voltar.offset_right = -110.0
+	voltar.offset_top = -100.0
+	voltar.offset_bottom = -50.0
+	voltar.focus_mode = Control.FOCUS_NONE  # (as setas andam pelos itens; o ○ e o Esc fecham)
 	voltar.pressed.connect(fechar)
-	baixo.add_child(voltar)
-	_rodape = Estilo.rotulo("", 16, Estilo.APAGADO)
-	_rodape.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	baixo.add_child(_rodape)
-	Estilo.encadear([voltar])
-
-
-static func _s(n: int) -> String:
-	return "" if n == 1 else "s"
-
-
-func _vao(pai: Control, alto: float) -> void:
-	var v := Control.new()
-	v.custom_minimum_size = Vector2(0, alto)
-	pai.add_child(v)
-
-
-func _titulo(pai: Control, texto: String) -> void:
-	pai.add_child(Estilo.rotulo(texto, 18, Estilo.LARANJA))
-
-
-## Uma linha de texto que quebra na largura `w`.
-func _quebra(texto: String, tam: int, cor: Color, w: float) -> Label:
-	var l := Estilo.rotulo(texto, tam, cor)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD
-	l.custom_minimum_size = Vector2(w, 0)
-	return l
-
-
-## As dez espécies: o nome, a vida e onde foi lida, e o ponto fraco; as não lidas, "desconhecida".
-func _especies() -> Control:
-	var col := VBoxContainer.new()
-	col.custom_minimum_size = Vector2(ESQUERDA, 0)
-	col.add_theme_constant_override("separation", 2)
-	_titulo(col, "ESPÉCIES · %d de %d lidas" % [ArquivoTerra.especies_lidas(), ArquivoTerra.ESPECIES.size()])
-	_vao(col, 4)
-	var lidas: Dictionary = ArquivoTerra.dados["especies"]
-	for e in ArquivoTerra.ESPECIES.size():
-		var linha := HBoxContainer.new()
-		linha.add_theme_constant_override("separation", 16)
-		col.add_child(linha)
-		var nome_esp := String(EnxameNo.NOMES[e])
-		if lidas.has(nome_esp):
-			var info: Dictionary = lidas[nome_esp]
-			var esp: Dictionary = ArquivoTerra.ESPECIES[e]
-			linha.add_child(Estilo.rotulo(String(esp["nome"]), 20))
-			var onde := Estilo.rotulo("%s · lida em %s, %s" % [ArquivoTerra.vida_texto(e), info.get("planeta", "?"), _data(String(info.get("data", "")))], 16, Estilo.AZUL)
-			onde.size_flags_vertical = Control.SIZE_SHRINK_END
-			linha.add_child(onde)
-			col.add_child(_quebra(String(esp["fraco"]), 16, Estilo.APAGADO, ESQUERDA))
-		else:
-			linha.add_child(Estilo.rotulo("Desconhecida", 20, Color(Estilo.APAGADO, 0.7)))
-			col.add_child(_quebra("leia uma carcaça com o drone escaneador", 16, Color(Estilo.APAGADO, 0.6), ESQUERDA))
-		_vao(col, 1)
-	return col
-
-
-## Os lugares estudados por tipo, os projetos da Terra e os últimos planetas.
-func _direita(planetas: Array) -> Control:
-	var col := VBoxContainer.new()
-	col.custom_minimum_size = Vector2(DIREITA, 0)
-	col.add_theme_constant_override("separation", 2)
-	_titulo(col, "LUGARES ESTUDADOS")
-	var grade := GridContainer.new()
-	grade.columns = 2
-	grade.add_theme_constant_override("h_separation", 40)
-	col.add_child(grade)
-	for tipo: String in ArquivoTerra.TIPOS:
-		var n := ArquivoTerra.lugares_do_tipo(tipo)
-		var l := Estilo.rotulo("%s   %d" % [ArquivoTerra.TIPOS[tipo], n], 19, Estilo.TEXTO if n > 0 else Color(Estilo.APAGADO, 0.7))
-		l.custom_minimum_size = Vector2(DIREITA * 0.5 - 20.0, 0)
-		grade.add_child(l)
-	_vao(col, 16)
-	var abertos := (ArquivoTerra.dados["projetos"] as Array).size()
-	_titulo(col, "PROJETOS DA TERRA · %d de %d" % [abertos, ArquivoTerra.PROJETOS.size()])
-	for p: Dictionary in ArquivoTerra.PROJETOS:
-		var aberto := ArquivoTerra.projeto_aberto(String(p["id"]))
-		col.add_child(Estilo.rotulo(String(p["nome"]), 20, Estilo.TEXTO if aberto else Color(Estilo.APAGADO, 0.7)))
-		var sub := "%s · %d de experiência por partida" % [p["texto"], int(p["custo"])] if aberto \
-			else "fechado · abre com o primeiro estudo de %s" % Planeta.NOMES[String(p["tipo"])]
-		col.add_child(Estilo.rotulo(sub, 16, Color(1.0, 0.8, 0.35) if aberto else Color(Estilo.APAGADO, 0.6)))
-	_vao(col, 16)
-	_titulo(col, "PLANETAS")
-	if planetas.is_empty():
-		col.add_child(Estilo.rotulo("nenhuma sonda chegou a um planeta ainda", 17, Estilo.APAGADO))
-	for k in mini(PLANETAS, planetas.size()):
-		var p: Dictionary = planetas[planetas.size() - 1 - k]
-		var fim := "estudado" if bool(p.get("venceu", false)) else ("sinal perdido" if bool(p.get("acabou", false)) else "em curso")
-		var est := int(p.get("estudos", 0))
-		col.add_child(Estilo.rotulo("%s · %s · %d estudo%s · %d de experiência · %s" % [p.get("nome", "?"), Mundo.NOMES_BIOMA.get(p.get("bioma", ""), p.get("bioma", "")),
-			est, _s(est), int(p.get("xp", 0)), fim], 17, Color(1.0, 0.8, 0.35) if fim == "estudado" else Estilo.TEXTO))
-	return col
-
-
-## "2026-12-07" -> "07/12/2026"
-static func _data(iso: String) -> String:
-	var p := iso.split("-")
-	return "%s/%s/%s" % [p[2], p[1], p[0]] if p.size() == 3 else iso
+	painel.add_child(voltar)
+	montar()
 
 
 func fechar() -> void:
+	Som.ui("ui_clique", -8.0)
 	fechou.emit()
 	queue_free()
 
 
-func _process(_delta: float) -> void:
-	if _rodape_trocas != Botoes.trocas:  # o rodapé só com os botões do aparelho em uso (doc §99)
-		_rodape_trocas = Botoes.trocas
-		_rodape.text = Botoes.um("○ volta", "Esc volta")
+## Os itens da página de agora, com o lugar de cada um na tela.
+func montar() -> void:
+	itens.clear()
+	match aba:
+		0:
+			for e in ArquivoTerra.ESPECIES.size():
+				itens.append([Rect2(X0 + (e % 5) * 160.0, Y_GRADE + floori(e / 5.0) * 176.0, 150.0, 150.0), e])
+		1:
+			for k in BIOMAS.size():
+				var b: String = BIOMAS[k]
+				var tipos: Array = (Mundo.ACHADOS[b] as Array) + (Mundo.MARCOS[b] as Array)
+				for i in tipos.size():
+					itens.append([Rect2(X0 + 100.0 + i * 112.0, Y_GRADE + k * 112.0, 104.0, 104.0), [b, String(tipos[i])]])
+		2:
+			for i in ArquivoTerra.PROJETOS.size():
+				itens.append([Rect2(X0 + (i % 5) * 160.0, Y_GRADE + floori(i / 5.0) * 128.0, 150.0, 118.0), ArquivoTerra.PROJETOS[i]])
+	sel = clampi(sel, 0, itens.size() - 1)
+	_tela.queue_redraw()
+
+
+## Escolhe o item da página de agora cujo dado é `dado` (o bot das fotos).
+func escolher(dado: Variant) -> void:
+	for k in itens.size():
+		if itens[k][1] == dado:
+			sel = k
+	na_aba = false
+	_tela.queue_redraw()
+
+
+func trocar_aba(nova: int) -> void:
+	nova = wrapi(nova, 0, ABAS.size())
+	if nova == aba:
+		return
+	aba = nova
+	sel = 0
+	Som.ui("ui_clique", -14.0)
+	montar()
+
+
+func _mover(d: Vector2i) -> void:
+	var cols: int = COLUNAS[aba]
+	if na_aba:
+		if d.x != 0:
+			trocar_aba(aba + d.x)
+		elif d.y > 0:
+			na_aba = false
+			Som.ui("ui_clique", -14.0)
+		_tela.queue_redraw()
+		return
+	var linha := sel / cols
+	var col := sel % cols
+	if d.y < 0 and linha == 0:
+		na_aba = true
+		Som.ui("ui_clique", -14.0)
+		_tela.queue_redraw()
+		return
+	var novo := sel
+	if d.x != 0:
+		var c := col + d.x
+		if c >= 0 and c < cols and linha * cols + c < itens.size():
+			novo = linha * cols + c
+	else:
+		var n := sel + d.y * cols
+		if n >= 0 and n < itens.size():
+			novo = n
+		elif d.y > 0 and (linha + 1) * cols < itens.size():
+			novo = itens.size() - 1  # (a última fileira, mais curta)
+	if novo == sel:
+		Som.ui("ui_negado", -18.0)
+		return
+	sel = novo
+	Som.ui("ui_clique", -14.0)
+	_tela.queue_redraw()
+
+
+## Se o evento aperta uma das ações (as setas do menu ou o andar da sonda), deixando o eco das setas repetir.
+static func _apertou(ev: InputEvent, acoes: Array) -> bool:
+	for a: String in acoes:
+		if ev.is_action_pressed(a, true):
+			return true
+	return false
 
 
 func _input(ev: InputEvent) -> void:
 	Botoes.observar(ev)
-	if ev.is_echo():
-		return
+	var usou := true
 	if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("menu"):
 		fechar()
+	elif _apertou(ev, ["ui_left", "esquerda"]):
+		_mover(Vector2i.LEFT)
+	elif _apertou(ev, ["ui_right", "direita"]):
+		_mover(Vector2i.RIGHT)
+	elif _apertou(ev, ["ui_up", "frente"]):
+		_mover(Vector2i.UP)
+	elif _apertou(ev, ["ui_down", "tras"]):
+		_mover(Vector2i.DOWN)
+	elif ev.is_action_pressed("roda"):
+		trocar_aba(aba - 1)
+	elif ev.is_action_pressed("granada"):
+		trocar_aba(aba + 1)
+	elif ev is InputEventMouseMotion:
+		usou = false
+		var p := _tela.get_local_mouse_position()
+		for k in itens.size():
+			if (itens[k][0] as Rect2).has_point(p) and (k != sel or na_aba):
+				sel = k
+				na_aba = false
+				_tela.queue_redraw()
+	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		usou = false
+		var p := _tela.get_local_mouse_position()
+		for k in rect_abas.size():
+			if rect_abas[k].has_point(p):
+				trocar_aba(k)
+				usou = true
+	else:
+		usou = false
+	if usou:
 		get_viewport().set_input_as_handled()
+
+
+## O bioma de um tipo de lugar que só existe nele (os achados nativos e os marcos), ou "" (os de todo planeta).
+static func bioma_do_tipo(tipo: String) -> String:
+	var achou := ""
+	for b: String in BIOMAS:
+		if (Mundo.ACHADOS[b] as Array).has(tipo) or (Mundo.MARCOS[b] as Array).has(tipo):
+			if achou != "":
+				return ""
+			achou = b
+	return achou
+
+
+## O nome do lugar sem o artigo: "uma ossada grande" -> "ossada grande".
+static func sem_artigo(s: String) -> String:
+	for art: String in ["um ", "uma ", "o ", "a ", "os ", "as "]:
+		if s.begins_with(art):
+			return s.substr(art.length())
+	return s
+
+
+## Os números que vão de 2 a 200 (a vida, as balas) num medidor: na escala do logaritmo, para o pequeno aparecer.
+static func escala(n: float) -> float:
+	return clampf(log(1.0 + n) / log(151.0), 0.0, 1.0)
+
+
+# ---------------------------------------------------------------- o desenho
+
+## A tela inteira, desenhada: o título e os números, as abas, a página, o card e os últimos planetas.
+class Desenho extends Control:
+	var dono: TelaArquivo
+	var _f: Font
+
+	func _ready() -> void:
+		_f = ThemeDB.fallback_font
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _texto(p: Vector2, t: String, tam: int, cor: Color, w := -1.0, alin := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+		draw_string(_f, p, t, alin, w, tam, cor)
+
+	func _largura(t: String, tam: int) -> float:
+		return _f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+
+	func _medidor(r: Rect2, q: float, cor: Color) -> void:
+		draw_rect(r, TelaArquivo.VAZIO)
+		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(q, 0.0, 1.0), r.size.y)), cor)
+
+	func _draw() -> void:
+		var d := ArquivoTerra.dados
+		var x0 := TelaArquivo.X0
+		_texto(Vector2(x0, 96), "ARQUIVO DA TERRA", 44, Estilo.LARANJA)
+		# os números: as sondas, os planetas, os estudados até o último estudo e as caixas-pretas
+		var x := x0
+		for par: Array in [["sonda", int(d.get("sondas", 0)), Estilo.TEXTO], ["terra", (d.get("planetas", []) as Array).size(), Estilo.TEXTO],
+				["check", ArquivoTerra.vencidos(), HudJogo.OURO], ["caixa", int(d.get("caixas", 0)), Estilo.TEXTO]]:
+			var cor: Color = par[2]
+			Icones.desenhar(self, String(par[0]), Vector2(x + 12, 132), 24.0, TelaArquivo.FRACO if cor == Estilo.TEXTO else cor, 1.6, false)
+			_texto(Vector2(x + 32, 141), str(par[1]), 24, cor)
+			x += 32.0 + _largura(str(par[1]), 24) + 34.0
+		_abas()
+		match dono.aba:
+			0:
+				_especies()
+			1:
+				_lugares()
+			2:
+				_projetos()
+		_planetas()
+
+	func _abas() -> void:
+		dono.rect_abas.clear()
+		var x := TelaArquivo.X0
+		var y := TelaArquivo.Y_ABAS
+		for k in TelaArquivo.ABAS.size():
+			var on: bool = k == dono.aba
+			var nome: String = TelaArquivo.ABAS[k][1]
+			var w := 18.0 + 26.0 + 10.0 + _largura(nome, 16) + 20.0
+			var r := Rect2(x, y, w, 46.0)
+			dono.rect_abas.append(r)
+			var cor := Estilo.TEXTO if on else TelaArquivo.FRACO
+			Icones.desenhar(self, String(TelaArquivo.ABAS[k][0]), Vector2(x + 18 + 13, y + 20), 26.0, cor, 1.6, false)
+			_texto(Vector2(x + 18 + 26 + 10, y + 27), nome, 16, cor)
+			if on:
+				draw_rect(Rect2(x, y + 42, w, 3.0), Estilo.LARANJA)
+				if dono.na_aba:
+					draw_rect(r.grow(4.0), Estilo.LARANJA, false, 2.0)
+			x += w + 10.0
+
+	func _caixa_item(r: Rect2, escolhido: bool) -> void:
+		draw_rect(r, TelaArquivo.FUNDO_ITEM)
+		if escolhido and not dono.na_aba:
+			draw_rect(r.grow(2.0), Estilo.LARANJA, false, 2.0)
+
+	# ---- as espécies
+
+	func _especies() -> void:
+		var lidas: Dictionary = ArquivoTerra.dados.get("especies", {})
+		for k in dono.itens.size():
+			var r: Rect2 = dono.itens[k][0]
+			var e: int = dono.itens[k][1]
+			var esp: Dictionary = ArquivoTerra.ESPECIES[e]
+			var lida := lidas.has(String(EnxameNo.NOMES[e]))
+			_caixa_item(r, k == dono.sel)
+			var c := r.get_center()
+			Icones.desenhar(self, "inseto" if lida else "desconhecido", c + Vector2(0, -24), 54.0, HudJogo.CIANO if lida else TelaArquivo.VAZIO, 1.4, lida)
+			_texto(Vector2(r.position.x, c.y + 30), String(esp["nome"]) if lida else "?", 15, Estilo.TEXTO if lida else TelaArquivo.VAZIO,
+				r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+			if lida:
+				var w := r.size.x * 0.56
+				_medidor(Rect2(c.x - w * 0.5, c.y + 42, w, 3.0), TelaArquivo.escala(float(esp["vida"])), Estilo.TEXTO)
+				var blind := 2 if float(esp["frente"]) < 0.5 else (1 if float(esp["frente"]) < 1.0 else 0)
+				for i in 2:
+					draw_rect(Rect2(c.x - 13 + i * 15, c.y + 52, 11, 4), Estilo.LARANJA if i < blind else TelaArquivo.VAZIO)
+		_card_especie(dono.itens[dono.sel][1])
+
+	func _card_especie(e: int) -> void:
+		var esp: Dictionary = ArquivoTerra.ESPECIES[e]
+		var lidas: Dictionary = ArquivoTerra.dados.get("especies", {})
+		var chave := String(EnxameNo.NOMES[e])
+		if not lidas.has(chave):
+			_card("ESPÉCIE · DESCONHECIDA", "?", "desconhecido", TelaArquivo.VAZIO, [], "leia uma carcaça com o drone escaneador")
+			return
+		var info: Dictionary = lidas[chave]
+		var v := float(esp["vida"])
+		var dano := Num.ANDADOR_DANO
+		var linhas: Array = [["vida", ArquivoTerra._numero(v), TelaArquivo.escala(v), Estilo.TEXTO]]
+		if float(esp["frente"]) != 1.0 or float(esp["costas"]) != 1.0:
+			var fr := ceili(v / (dano * float(esp["frente"])))
+			var co := ceili(v / (dano * float(esp["costas"])))
+			linhas.append(["balas de frente", str(fr), TelaArquivo.escala(fr), Estilo.LARANJA])
+			linhas.append(["balas por trás", str(co), TelaArquivo.escala(co), HudJogo.CIANO])
+		else:
+			var n := ceili(v / dano)
+			linhas.append(["balas", str(n), TelaArquivo.escala(n), HudJogo.CIANO])
+		_card("ESPÉCIE · LIDA EM %s" % String(info.get("planeta", "?")).to_upper(), String(esp["nome"]), "inseto", HudJogo.CIANO,
+			linhas, String(esp["fraco"]))
+
+	# ---- os lugares por bioma
+
+	func _lugares() -> void:
+		for k in TelaArquivo.BIOMAS.size():
+			var b: String = TelaArquivo.BIOMAS[k]
+			var y := TelaArquivo.Y_GRADE + k * 112.0 + 52.0
+			draw_circle(Vector2(TelaArquivo.X0 + 11, y), 11.0, TelaArquivo.COR_BIOMA[b])
+			_texto(Vector2(TelaArquivo.X0 + 28, y + 6), String(Mundo.NOMES_BIOMA.get(b, b)), 15, TelaArquivo.FRACO)
+		for k in dono.itens.size():
+			var r: Rect2 = dono.itens[k][0]
+			var b: String = dono.itens[k][1][0]
+			var t: String = dono.itens[k][1][1]
+			var n := ArquivoTerra.lugares_no_bioma(b, t)
+			var marco := (Mundo.MARCOS[b] as Array).has(t)
+			var cor := (HudJogo.OURO if marco else Estilo.TEXTO) if n > 0 else TelaArquivo.VAZIO
+			_caixa_item(r, k == dono.sel)
+			var c := r.get_center()
+			Icones.desenhar(self, t, c + Vector2(0, -8), 38.0, cor, 1.5, n > 0)
+			var pontos := mini(n, 5)
+			for i in pontos:
+				draw_circle(Vector2(c.x - (pontos - 1) * 5.0 + i * 10.0, c.y + 28), 2.6, cor)
+		var it: Array = dono.itens[dono.sel][1]
+		var bi: String = it[0]
+		var ti: String = it[1]
+		var nl := ArquivoTerra.lugares_no_bioma(bi, ti)
+		var mc := (Mundo.MARCOS[bi] as Array).has(ti)
+		var cor_i := (HudJogo.OURO if mc else Estilo.TEXTO) if nl > 0 else TelaArquivo.VAZIO
+		var pj := ArquivoTerra.projeto_do_tipo(ti)
+		var rodape := ["", "", Color.WHITE]
+		if not pj.is_empty():
+			rodape = [String(pj["id"]), String(pj["nome"]), HudJogo.OURO if ArquivoTerra.projeto_aberto(String(pj["id"])) else TelaArquivo.FRACO]
+		var nome := TelaArquivo.sem_artigo(Planeta.nome(ti, bi))
+		_card("%s · %s" % ["MARCO" if mc else "ACHADO", String(Mundo.NOMES_BIOMA.get(bi, bi)).to_upper()], nome.substr(0, 1).to_upper() + nome.substr(1),
+			ti, cor_i, [["estudados", str(nl), minf(1.0, nl / 5.0), cor_i if nl > 0 else Estilo.TEXTO]], "", rodape)
+
+	# ---- os projetos da Terra
+
+	func _projetos() -> void:
+		for k in dono.itens.size():
+			var r: Rect2 = dono.itens[k][0]
+			var p: Dictionary = dono.itens[k][1]
+			var aberto := ArquivoTerra.projeto_aberto(String(p["id"]))
+			_caixa_item(r, k == dono.sel)
+			var c := r.get_center()
+			Icones.desenhar(self, String(p["id"]), c + Vector2(0, -12), 42.0, HudJogo.OURO if aberto else TelaArquivo.VAZIO, 1.5, aberto)
+			if not aberto:
+				Icones.desenhar(self, "cadeado", c + Vector2(32, -2), 15.0, TelaArquivo.FRACO, 1.8, false)
+			Icones.desenhar(self, String(p["tipo"]), c + Vector2(0, 34), 16.0, TelaArquivo.FRACO if aberto else TelaArquivo.VAZIO, 1.8, false)
+		var pj: Dictionary = dono.itens[dono.sel][1]
+		var ab := ArquivoTerra.projeto_aberto(String(pj["id"]))
+		var tipo := String(pj["tipo"])
+		var b := TelaArquivo.bioma_do_tipo(tipo)
+		var onde := TelaArquivo.sem_artigo(String(Planeta.NOMES.get(tipo, tipo))) + (" · %s" % b if b != "" else " · todo planeta")
+		_card("PROJETO DA TERRA · %s" % ("ABERTO" if ab else "FECHADO"), String(pj["nome"]), String(pj["id"]),
+			HudJogo.OURO if ab else TelaArquivo.VAZIO, [], String(pj["texto"]), [tipo, onde, TelaArquivo.FRACO], str(int(pj["custo"])))
+
+	# ---- o card do escolhido
+
+	## O card: o tipo (pequeno, colorido), o nome, o ícone grande com os medidores ao lado ([rótulo, valor, quanto, cor])
+	## ou com o `texto` ao lado (sem medidores), o texto embaixo (com medidores) e o rodapé [ícone, texto, cor] com o
+	## `custo` à direita.
+	func _card(tipo: String, nome: String, icone: String, cor_icone: Color, linhas: Array, texto: String,
+			rodape := ["", "", Color.WHITE], custo := "") -> void:
+		var x := TelaArquivo.CARD_X
+		var y := TelaArquivo.Y_GRADE
+		var w := TelaArquivo.CARD_W
+		var destaque := HudJogo.OURO if tipo.begins_with("PROJETO") else Estilo.LARANJA
+		var corpo := maxf(92.0, linhas.size() * 46.0)
+		var baixo := texto != "" and not linhas.is_empty()
+		var alto_texto := 0.0
+		if baixo:
+			alto_texto = 12.0 + _f.get_multiline_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, w - 56.0, 18).y
+		var alto := 100.0 + corpo + alto_texto + (44.0 if String(rodape[1]) != "" else 0.0) + 22.0
+		draw_rect(Rect2(x, y, w, alto), Color(0.055, 0.063, 0.07, 0.86))
+		draw_rect(Rect2(x, y, 3.0, alto), destaque)
+		_texto(Vector2(x + 28, y + 34), tipo, 14, destaque)
+		_texto(Vector2(x + 28, y + 74), nome, 30, Estilo.TEXTO)
+		var yi := y + 100.0
+		Icones.desenhar(self, icone, Vector2(x + 28 + 34, yi + 40), 64.0, cor_icone, 1.3, false)
+		var xl := x + 120.0
+		var wl := w - 120.0 - 28.0
+		if linhas.is_empty():
+			draw_multiline_string(_f, Vector2(xl, yi + 34), texto, HORIZONTAL_ALIGNMENT_LEFT, wl, 19, -1, Estilo.TEXTO)
+		for i in linhas.size():
+			var l: Array = linhas[i]
+			var yy := yi + 4.0 + i * 46.0
+			_texto(Vector2(xl, yy + 16), String(l[0]), 16, Color(Estilo.TEXTO, 0.75))
+			_texto(Vector2(xl, yy + 16), String(l[1]), 17, Estilo.TEXTO, wl, HORIZONTAL_ALIGNMENT_RIGHT)
+			_medidor(Rect2(xl, yy + 26, wl, 3.0), float(l[2]), l[3])
+		var yb := yi + corpo + 8.0
+		if baixo:
+			draw_multiline_string(_f, Vector2(x + 28, yb + 16), texto, HORIZONTAL_ALIGNMENT_LEFT, w - 56.0, 18, -1, Color(Estilo.TEXTO, 0.78))
+			yb += alto_texto
+		if String(rodape[1]) != "":
+			yb += 14.0
+			draw_rect(Rect2(x + 28, yb - 8, w - 56.0, 1.0), TelaArquivo.VAZIO)
+			if String(rodape[0]) != "":
+				Icones.desenhar(self, String(rodape[0]), Vector2(x + 38, yb + 12), 20.0, rodape[2], 1.6, false)
+			_texto(Vector2(x + 58, yb + 18), String(rodape[1]), 16, rodape[2])
+			if custo != "":
+				_texto(Vector2(x + 28, yb + 18), custo, 18, Estilo.TEXTO, w - 56.0, HORIZONTAL_ALIGNMENT_RIGHT)
+
+	# ---- os últimos planetas
+
+	func _planetas() -> void:
+		var ps := ArquivoTerra.planetas()
+		var x := TelaArquivo.X0
+		for k in mini(TelaArquivo.PLANETAS, ps.size()):
+			var p: Dictionary = ps[ps.size() - 1 - k]
+			var anel := HudJogo.OURO if bool(p.get("venceu", false)) else (HudJogo.VER if bool(p.get("acabou", false)) else Estilo.TEXTO)
+			var c := Vector2(x + 14, 818)
+			draw_circle(c, 15.0, anel)
+			draw_circle(c, 12.5, TelaArquivo.COR_BIOMA.get(String(p.get("bioma", "")), Estilo.APAGADO))
+			var nome := String(p.get("nome", "?"))
+			_texto(Vector2(x + 38, 814), nome, 17, Estilo.TEXTO)
+			var sub := "%d · %d" % [int(p.get("estudos", 0)), int(p.get("xp", 0))]
+			Icones.desenhar(self, "lugar", Vector2(x + 45, 829), 13.0, TelaArquivo.FRACO, 1.8, false)
+			_texto(Vector2(x + 56, 834), sub, 13, TelaArquivo.FRACO)
+			x += 38.0 + maxf(_largura(nome, 17), 18.0 + _largura(sub, 13)) + 34.0

@@ -98,11 +98,47 @@ func mais_perto(p: Vector3, lidos: Array[int]) -> Dictionary:
 	return l[0] if not l.is_empty() else {}
 
 
-## Acende ou apaga os faróis pelo que já foi lido (a volta da derrota também chama).
-func atualizar(lidos: Array[int]) -> void:
+## Acende ou apaga os faróis pelo que já foi lido (a volta da derrota também chama) e põe ou tira a baliza de cada
+## lugar lido (relatório §215): `cravar` a faz subir do chão (o estudo que acabou agora); sem ele, já está lá (o save).
+func atualizar(lidos: Array[int], cravar := false) -> void:
 	for l in lugares:
 		l["lido"] = lidos.has(int(l["id"]))
+		_baliza(l, cravar)
 	_acender()
+
+
+const BALIZA_ANG := 40.0  # graus em volta do ponto da leitura, como na folha (`rascunhos_biomas.cena_b`)
+const BALIZA_FORA := 0.8  # m além da volta do drone
+const BALIZA_SOBE := 0.7  # s que ela leva para subir do chão
+const BALIZA_COR := {"agua": Color("#3dbfcc"), "ar": Color("#d8d873"), "solo": Color("#8fd16a"),
+	"energia": Color("#ff8a3a"), "abrigo": Color("#e3d3ad"), "perigo": Color("#ff5a48")}  # (`rascunhos_lugares.B_COR`)
+
+
+func _baliza(l: Dictionary, cravar: bool) -> void:
+	var b: Node3D = l.get("baliza")
+	if not bool(l["lido"]):
+		if b:
+			b.queue_free()
+			l.erase("baliza")
+		return
+	if b:
+		return
+	var cor: Color = BALIZA_COR.get(String(l["tipo"]), HudJogo.LAR) if String(l.get("familia", "")) == "pergunta" else HudJogo.LAR
+	b = LugaresVisual.baliza(cor)
+	var v: Node3D = l["visual"]
+	v.add_child(b)
+	var med: Dictionary = l.get("medidas", {})
+	var c: Vector2 = med.get("c", Vector2.ZERO)
+	var d := float(med.get("rn", 4.0)) + BALIZA_FORA
+	var a := deg_to_rad(BALIZA_ANG)
+	b.position = Vector3(c.x + sin(a) * d, 0.0, c.y - cos(a) * d)
+	var w := b.global_position
+	b.global_position.y = altura(w.x, w.z) - 0.05
+	l["baliza"] = b
+	if cravar:
+		b.scale = Vector3(1.0, 0.02, 1.0)
+		var tw := b.create_tween()
+		tw.tween_property(b, "scale", Vector3.ONE, BALIZA_SOBE).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _process(delta: float) -> void:

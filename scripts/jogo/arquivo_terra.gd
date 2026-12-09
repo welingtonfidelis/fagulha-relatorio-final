@@ -3,7 +3,7 @@ extends RefCounted
 ## O arquivo da Terra (docs/PLANO-SONDA.md, P4; relatório §163): o que as sondas mandaram, de uma partida para a
 ## outra, em `ARQUIVO` (fora do save da partida). A `ModoSonda` grava na hora de cada transmissão. Guarda:
 ##   - as espécies lidas (numa carcaça, com o drone), com o planeta e a data;
-##   - quantos lugares de cada tipo foram estudados;
+##   - quantos lugares de cada tipo foram estudados, no total e por bioma (`por_bioma`, relatório §215);
 ##   - os projetos que a Terra mandou: o primeiro estudo de cada tipo de lugar, em qualquer partida, abre um
 ##     (`PROJETOS`), que daí em diante se compra com a experiência de cada partida;
 ##   - um registro por partida (o planeta, o bioma, os estudos, a experiência, os mortos, os corpos, se venceu);
@@ -29,10 +29,6 @@ const ESPECIES := [
 	{"nome": "Vespa-bomba", "vida": 12.0, "frente": 1.0, "costas": 1.0, "fraco": "voa e estoura em quem está perto: derrube-a longe do drone"},
 	{"nome": "Matriz", "vida": 200.0, "frente": 0.7, "costas": 2.0, "fraco": "lenta, dura de frente e solta crias: o saco atrás é fraco, o canhão por trás"},
 ]
-## Os tipos de lugar que abrem projetos (`Planeta.NOMES`), na tela do arquivo. Os outros entram com a tela nova do
-## arquivo (docs/VISUAL-LUGARES.md §10, L7).
-const TIPOS := {"nave": "Nave de quem veio antes", "ossada": "Ossada", "cristal": "Cristal de veio", "perigo": "Ninho ativo",
-	"pedra": "Pedra marcada", "resina": "Árvore da resina"}
 ## Os projetos da Terra: `tipo` é o lugar cujo primeiro estudo abre o projeto. Comprados com a experiência da partida,
 ## pelo menu do conserto e das melhorias; os drones de manutenção trazem como as outras peças (`ModoSonda._aplicar`).
 const PROJETOS := [
@@ -42,6 +38,15 @@ const PROJETOS := [
 	{"id": "cheiro", "tipo": "perigo", "parte": "projetos", "nome": "Cheiro de ninho", "custo": 150, "texto": "os bandos da noite vêm com metade dos insetos"},
 	{"id": "tripe", "tipo": "pedra", "parte": "projetos", "nome": "Tripé firme", "custo": 250, "texto": "as mordidas tiram 15% menos do corpo"},
 	{"id": "solda", "tipo": "resina", "parte": "projetos", "nome": "Solda de resina", "custo": 150, "texto": "o conserto e a reposição na metade do tempo"},
+	# os achados só de um bioma (docs/VISUAL-LUGARES.md §8.3, L7; relatório §215): o arquivo só se completa jogando os
+	# quatro biomas. O id é o tipo do lugar (o ícone é o mesmo).
+	{"id": "vidro", "tipo": "vidro", "parte": "projetos", "nome": "Lente de vidro de raio", "custo": 200, "texto": "o canhão recarrega 30% mais rápido"},
+	{"id": "carapaca", "tipo": "carapaca", "parte": "projetos", "nome": "Placas de carapaça", "custo": 200, "texto": "as mordidas tiram 25% menos do drone"},
+	{"id": "preso", "tipo": "preso", "parte": "projetos", "nome": "O frio que trava", "custo": 200, "texto": "as ondas do estudo chegam 25% mais espaçadas"},
+	{"id": "cascata", "tipo": "cascata", "parte": "projetos", "nome": "Água de cascata", "custo": 150, "texto": "as metralhadoras levam 30% mais tempo para ferver"},
+	{"id": "flor", "tipo": "flor", "parte": "projetos", "nome": "Visgo da flor", "custo": 150, "texto": "+40% na área das minas"},
+	{"id": "ambar", "tipo": "ambar", "parte": "projetos", "nome": "Âmbar dos insetos", "custo": 250, "texto": "+15% de experiência nos estudos"},
+	{"id": "ovo", "tipo": "ovo", "parte": "projetos", "nome": "O ovo aberto", "custo": 250, "texto": "as ondas do estudo vêm com 15% menos insetos"},
 ]
 
 static var caminho := ARQUIVO
@@ -61,7 +66,8 @@ static func usar_bot(zerar := true) -> void:
 
 
 static func _vazio() -> Dictionary:
-	return {"versao": VERSAO, "sondas": 0, "especies": {}, "lugares": {}, "projetos": [], "planetas": [], "caixas": 0, "diarios": []}
+	return {"versao": VERSAO, "sondas": 0, "especies": {}, "lugares": {}, "por_bioma": {}, "projetos": [], "planetas": [], "caixas": 0,
+		"diarios": []}
 
 
 ## Lê do disco (o arquivo que falta, ou estragado, vale vazio).
@@ -74,7 +80,7 @@ static func ler() -> void:
 	if not d is Dictionary:
 		push_warning("ArquivoTerra: %s não abriu; começa vazio" % caminho)
 		return
-	for k in ["especies", "lugares", "projetos", "planetas", "diarios"]:
+	for k in ["especies", "lugares", "por_bioma", "projetos", "planetas", "diarios"]:
 		if (d as Dictionary).has(k) and typeof(d[k]) == typeof(dados[k]):
 			dados[k] = d[k]
 	dados["sondas"] = int((d as Dictionary).get("sondas", 0))  # (o JSON devolve os números como float)
@@ -138,10 +144,19 @@ static func lugares_do_tipo(tipo: String) -> int:
 	return int((dados["lugares"] as Dictionary).get(tipo, 0))
 
 
+## Os lugares do tipo `tipo` estudados nos planetas do `bioma` (desde a §215; os de antes contam só no total).
+static func lugares_no_bioma(bioma: String, tipo: String) -> int:
+	return int(((dados["por_bioma"] as Dictionary).get(bioma, {}) as Dictionary).get(tipo, 0))
+
+
 ## Um lugar do tipo `tipo` foi estudado (a transmissão). Se é o primeiro do tipo, a Terra responde com o projeto
 ## dele: devolve o projeto aberto agora, ou vazio. Não grava (a `ModoSonda` grava a transmissão inteira).
 static func estudou_lugar(tipo: String) -> Dictionary:
 	dados["lugares"][tipo] = lugares_do_tipo(tipo) + 1
+	if _partida >= 0 and _partida < planetas().size():
+		var b := String((planetas()[_partida] as Dictionary).get("bioma", ""))
+		if b != "":
+			((dados["por_bioma"] as Dictionary).get_or_add(b, {}) as Dictionary)[tipo] = lugares_no_bioma(b, tipo) + 1
 	var p := projeto_do_tipo(tipo)
 	if p.is_empty() or projeto_aberto(String(p["id"])):
 		return {}

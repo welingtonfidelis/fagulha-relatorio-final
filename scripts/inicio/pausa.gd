@@ -4,7 +4,9 @@ extends CanvasLayer
 ## menu) ou sair. Sair na calma grava o save (relatório §166); fora dela, volta ao último, e a pausa diz de quando ele
 ## é. Com o planeta estudado e a sonda ficando nele (relatório §164), aparece também "Partir para o próximo planeta".
 ## Os botões da sonda (doc §94, a D2) ficam numa tela própria, aberta pelo botão Controles (relatório §211; antes
-## ocupavam a direita da pausa). Com a pausa aberta, o HUD some: atrás fica só o mundo escurecido.
+## ocupavam a direita da pausa). Com a pausa aberta, o HUD some: atrás fica só o mundo escurecido. Embaixo do nome
+## do planeta, a ficha da colônia (relatório §215): as seis perguntas em ícones, as respondidas acesas. O botão "Arquivo
+## da Terra" abre a mesma tela do arquivo da órbita (relatório §217).
 
 ## Os botões da sonda, no mapa da pausa (GDD §14).
 const BOTOES := [
@@ -25,10 +27,14 @@ var _partir: Button  # só com o planeta estudado
 var _b_ajustes: Button
 var _b_controles: Button
 var ajustes: MenuAjustes  # a tela dos ajustes, aberta por cima
+var arquivo: TelaArquivo  # a tela do arquivo da Terra, aberta por cima
+var _b_arquivo: Button
 var _caixa: VBoxContainer  # a pausa: o título, o save e os botões
 var _controles: VBoxContainer  # a tela dos controles (relatório §211), no lugar da caixa
 var _linhas: VBoxContainer  # as linhas dos botões da sonda, refeitas a cada abertura
 var _b_voltar: Button  # o "Voltar" da tela dos controles
+var _ficha_titulo: Label
+var _ficha: FichaColonia
 
 
 func _ready() -> void:
@@ -48,7 +54,7 @@ func _ready() -> void:
 	caixa.position = Vector2(110, 0)
 	caixa.anchor_top = 0.5
 	caixa.anchor_bottom = 0.5
-	caixa.offset_top = -170
+	caixa.offset_top = -230
 	caixa.add_theme_constant_override("separation", 6)
 	_painel.add_child(caixa)
 	caixa.add_child(Estilo.rotulo("PAUSA", 44, Estilo.LARANJA))
@@ -58,11 +64,18 @@ func _ready() -> void:
 	_save.custom_minimum_size = Vector2(560, 0)
 	_save.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	caixa.add_child(_save)
+	var vao_f := Control.new()
+	vao_f.custom_minimum_size = Vector2(0, 8)
+	caixa.add_child(vao_f)
+	_ficha_titulo = Estilo.rotulo("", 16, Estilo.APAGADO)
+	caixa.add_child(_ficha_titulo)
+	_ficha = FichaColonia.new()
+	caixa.add_child(_ficha)
 	var vao := Control.new()
 	vao.custom_minimum_size = Vector2(0, 18)
 	caixa.add_child(vao)
 	for par in [["Voltar ao jogo", fechar], ["Partir para o próximo planeta", _partir_agora], ["Ajustes", _ajustes],
-			["Controles", _abrir_controles], ["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
+			["Controles", _abrir_controles], ["Arquivo da Terra", _arquivo], ["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
 		var b := Estilo.botao(par[0])
 		b.pressed.connect(func() -> void: Som.ui("ui_clique", -8.0))  # doc §117
 		b.pressed.connect(par[1])
@@ -71,6 +84,7 @@ func _ready() -> void:
 	_partir = _botoes[1]
 	_b_ajustes = _botoes[2]
 	_b_controles = _botoes[3]
+	_b_arquivo = _botoes[4]
 	# a tela dos controles: no meio, com o título, as linhas, a nota do aparelho e o Voltar
 	_controles = VBoxContainer.new()
 	_controles.anchor_left = 0.5
@@ -114,10 +128,24 @@ func abrir() -> void:
 	if _partir.visible:
 		_info.text += " · estudado"
 	_save.text = _texto_save()
+	_mostrar_ficha(m)
 	_caixa.visible = true
 	_controles.visible = false
 	_hud(false)
 	Estilo.encadear(_botoes)  # (só os botões à mostra entram na corrente)
+
+
+## A ficha da colônia (relatório §215): só na sonda, com as perguntas do planeta.
+func _mostrar_ficha(m: Mundo) -> void:
+	var so := jogo.sonda_no if jogo else null
+	var todas: Array[String] = so.perguntas() if so else []
+	_ficha_titulo.visible = not todas.is_empty()
+	_ficha.visible = not todas.is_empty()
+	if todas.is_empty():
+		return
+	var lidas := so.ficha()
+	_ficha_titulo.text = "ficha da colônia · %d de %d" % [lidas.size(), todas.size()]
+	_ficha.mostrar(todas, lidas, String(Mundo.DIFICIL.get(m.bioma_lugares(), "")))
 
 
 ## O HUD do jogo (a `HudJogo` e a mira, na camada `Jogo.tela`) some com a pausa aberta e volta com ela fechada.
@@ -206,8 +234,19 @@ func _ajustes() -> void:
 		_b_ajustes.grab_focus.call_deferred())
 
 
+## O arquivo da Terra (relatório §217) por cima da pausa, com o da partida na memória; fechando, volta ao botão dele.
+func _arquivo() -> void:
+	_painel.visible = false
+	arquivo = TelaArquivo.abrir(self, false)
+	arquivo.fechou.connect(func() -> void:
+		arquivo = null
+		_painel.visible = true
+		Estilo.encadear(_botoes)
+		_b_arquivo.grab_focus.call_deferred())
+
+
 func fechar() -> void:
-	if not visible or ajustes:
+	if not visible or ajustes or arquivo:
 		return
 	visible = false
 	get_tree().paused = false
@@ -242,7 +281,7 @@ func _input(ev: InputEvent) -> void:
 
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if not visible or ajustes:
+	if not visible or ajustes or arquivo:
 		return
 	if ev.is_action_pressed("menu") or ev.is_action_pressed("ui_cancel"):
 		if _controles.visible:

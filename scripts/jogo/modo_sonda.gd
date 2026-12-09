@@ -125,7 +125,7 @@ const MELHORIAS := [
 	{"id": "drone_forte", "parte": "drone", "nome": "Drone reforçado", "custo": 200, "texto": "metade a mais de vida no drone escaneador"},
 	{"id": "escaner_rapido", "parte": "drone", "nome": "Escâner rápido", "custo": 250, "texto": "o estudo leva um quarto a menos de tempo"},
 ]
-const SO_DRONE := ["drone_forte", "escaner_rapido", "pulso", "bateria"]  # ficam no drone: um corpo novo não as perde nem repete
+const SO_DRONE := ["drone_forte", "escaner_rapido", "pulso", "bateria", "carapaca"]  # ficam no drone: um corpo novo não as perde nem repete
 const PERNAS := 1.35  # a velocidade e a aceleração com as pernas rápidas
 const CORRIDA := 7.0  # m/s com a marcha de corrida
 const ESCANER_RAPIDO := 0.75  # o tempo do estudo com o escâner rápido
@@ -136,6 +136,14 @@ const BATERIA := 0.25  # a vida a mais no drone
 const CHEIRO := 0.5  # os insetos dos bandos da noite
 const TRIPE := 0.85  # o quanto das mordidas passa para o corpo
 const SOLDA := 2.0  # o conserto e a reposição: quantas vezes mais rápidos
+# os projetos dos achados só de um bioma (relatório §215)
+const VIDRO := 0.7  # a espera do canhão
+const CARAPACA := 0.75  # o quanto das mordidas passa para o drone
+const PRESO := 1.25  # o tempo entre duas ondas do estudo
+const CASCATA := 1.3  # o tempo de fogo até a metralhadora ferver
+const FLOR := 1.4  # a área das minas
+const AMBAR := 1.15  # a experiência dos estudos
+const OVO := 0.85  # os insetos de cada onda do estudo
 ## Ler uma carcaça (P4): com o drone guardado e nenhum lugar perto, △ a até `LER_PERTO` m de uma carcaça de espécie
 ## que o arquivo não tem.
 const LER := 8.0  # s
@@ -675,6 +683,11 @@ func _aplicar(id: String) -> void:
 		"bateria":
 			drone.vida_max += DroneEstudo.VIDA * BATERIA
 			drone.vida += DroneEstudo.VIDA * BATERIA
+		"carapaca":
+			drone.protege = CARAPACA
+		"cascata":
+			corpo.calor_folga = CASCATA
+		# (o vidro, o frio, o visgo, o âmbar e o ovo valem pela lista das compradas)
 
 
 ## Uma melhoria ou um projeto da Terra, pelo id.
@@ -913,8 +926,13 @@ func nivel_horda(l: Dictionary) -> int:
 	return clampi(nivel_de(l) + int(HORDA_FAMILIA.get(String(l.get("familia", "")), 0)), 1, FINAL_NIVEL)
 
 
-## A experiência de um estudo: o nível vezes `XP_NIVEL` (os achados, vezes `ACHADO_XP`; os marcos, mais `MARCO_XP`).
+## A experiência de um estudo: o nível vezes `XP_NIVEL` (os achados, vezes `ACHADO_XP`; os marcos, mais `MARCO_XP`);
+## com o âmbar dos insetos, `AMBAR` vezes isso.
 func xp_de(l: Dictionary) -> int:
+	return roundi(_xp_familia(l) * (AMBAR if compradas.has("ambar") else 1.0))
+
+
+func _xp_familia(l: Dictionary) -> int:
 	var n := nivel_de(l)
 	match String(l.get("familia", "")):
 		"achado":
@@ -987,7 +1005,7 @@ func _concluir() -> void:
 	xp_total += g
 	estudados += 1
 	jogo.partida.pesquisa.lugares.append(int(lugar["id"]))
-	jogo.planeta.atualizar(jogo.partida.pesquisa.lugares)
+	jogo.planeta.atualizar(jogo.partida.pesquisa.lugares, true)  # (o drone crava a baliza)
 	estado = Drone.VOLTANDO
 	drone.raio_ligado = false
 	_parar_laco()
@@ -1064,8 +1082,8 @@ func _ondas(delta: float) -> void:
 	_ondas_t -= delta
 	if _ondas_t > 0.0 or _sim == null:
 		return
-	_ondas_t = randf_range(ONDA_A_CADA.x, ONDA_A_CADA.y)
-	var n := roundi(ONDA[nivel_onda - 1] * pow(1.15, ondas))
+	_ondas_t = randf_range(ONDA_A_CADA.x, ONDA_A_CADA.y) * (PRESO if compradas.has("preso") else 1.0)
+	var n := roundi(ONDA[nivel_onda - 1] * pow(1.15, ondas) * (OVO if compradas.has("ovo") else 1.0))
 	var dir := _lados[ondas % _lados.size()]
 	var c: Vector3 = lugar["pos"]
 	var de := c + dir * SAIDA
@@ -1100,7 +1118,7 @@ func _ondas(delta: float) -> void:
 ## Quantas ondas o estudo de agora traz (os pontos embaixo do anel): as que cabem no tempo dele pela espera média,
 ## ou as que já vieram, se foram mais.
 func ondas_previstas() -> int:
-	var media := (ONDA_A_CADA.x + ONDA_A_CADA.y) * 0.5
+	var media := (ONDA_A_CADA.x + ONDA_A_CADA.y) * 0.5 * (PRESO if compradas.has("preso") else 1.0)
 	return maxi(ondas, 1 + floori(maxf(0.0, total - ONDA_PRIMEIRA) / media))
 
 

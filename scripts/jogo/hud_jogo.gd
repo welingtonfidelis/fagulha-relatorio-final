@@ -244,7 +244,7 @@ func _mira(p: Pilotagem, so: ModoSonda) -> void:
 	if a and a.tem.has("canhao"):
 		_arco(c, 140.0, 220.0, Color(VER, 0.35) if a.obuses <= 0 else Color(BRANCO, 0.22))
 		if a.obuses > 0:
-			var carga := 1.0 - clampf(a.canhao_espera / SondaArmas.CANHAO_ESPERA, 0.0, 1.0)
+			var carga := 1.0 - clampf(a.canhao_espera / a.espera_canhao(), 0.0, 1.0)
 			_arco(c, 140.0, 140.0 + 80.0 * carga, Color(BRANCO, 0.95 if carga >= 1.0 else 0.6))
 	# os foguetes e os morteiros carregados
 	if not p.sem_foguetes:
