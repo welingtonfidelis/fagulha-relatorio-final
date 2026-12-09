@@ -272,7 +272,9 @@ perde-se grande parte do brilho.
    - na floresta, a nascente no meio das raízes;
    - no alagado, a fonte limpa no meio da água parada.
 3. **Os achados:** três existem em todo planeta (a ossada, o cristal de veio, a pedra marcada), e cada bioma tem mais
-   dois que só existem nele. Cada tipo de achado abre um projeto da Terra, então o arquivo só se completa jogando os
+   dois que só existem nele. **A ossada muda com o bioma** (ele, 2026-12-09): o mesmo bicho não viveria em todos os
+   planetas, então cada bioma tem o seu esqueleto. O achado é o mesmo (os ossos de um bicho grande, com o projeto dos
+   pontos fracos), e o bicho é outro. Cada tipo de achado abre um projeto da Terra, então o arquivo só se completa jogando os
    quatro biomas.
 4. **Os marcos:** todo planeta tem a nave de quem veio antes, no estado do bioma (enterrada na areia, presa no gelo,
    tomada pelo mato, meio afundada). Cada bioma tem também um marco só dele.
@@ -312,3 +314,33 @@ A folha 2D dos quatro biomas. Para cada um:
 - a nave de quem veio antes, no estado do bioma.
 
 Tudo com a sonda para a escala e o chão de cada bioma.
+
+## 9. A folha 2D dos quatro biomas
+
+Ele aprovou a proposta da §8 e pediu mais duas coisas (2026-12-09):
+
+- **A ossada muda com o bioma:** está na §8.2.
+- **Duas notas para a lista futura** (`PLANO-SONDA` §7, junto com as trocas de corpo da sonda): insetos que só
+  existem num bioma, e a cor dos insetos mudando com o bioma.
+
+A folha é `tools/rascunhos_biomas.py` → `tools/capturas/lugares/folha_biomas.png`, mais uma folha por bioma
+(`folha_biomas_deserto.png`, `_gelo`, `_floresta`, `_alagado`).
+
+- **De onde vêm as peças:** usa as peças de `rascunhos_lugares.py`. O chão de cada bioma tem as cores do jogo
+  (`Mundo`).
+- **O que cada bioma mostra:**
+  - a pergunta difícil em destaque, de dia (com o drone lendo e a sonda de guarda) e de noite (lida, com a baliza);
+  - seis lugares embaixo: uma resposta comum, a ossada, os dois achados, o marco e a nave de quem veio antes.
+
+| Bioma | A pergunta difícil | A resposta comum | A ossada | Os dois achados | O marco | A nave de quem veio antes |
+|---|---|---|---|---|---|---|
+| Deserto | **água:** o poço numa fenda, entre lajes e mesas; de noite, o vapor sobe e a água brilha no fundo | o abrigo: a caverna na base da mesa | o verme da areia: a cabeça de boca redonda e as costelas em arco saindo da areia | o vidro de raio; a carapaça trocada, aberta pelas costas | a ossada colossal coberta pelas dunas | enterrada na areia até as pernas |
+| Gelo | **energia:** a fissura quente; o gelo derretido em poças, o vapor e a borda quebrada em lajes | a água: o lago congelado com o buraco no meio | o bicho de presas: o crânio largo, com o peito preso num bloco de gelo | o inseto dentro do bloco de gelo; a cascata congelada | a sombra de um bicho de 30 m sob o lago; o ponto é a garra que furou o gelo | presa no gelo, com pingentes nas pernas |
+| Floresta | **perigo:** o ninho sob as raízes de um toco gigante, com os ovos acesos e os insetos saindo | a água: a nascente entre as raízes | o bicho de galhos: os chifres em galhos, com musgo e uma árvore nova por dentro | a árvore que sangra resina; a flor-armadilha | a colmeia com cipós e uma árvore no alto | tomada pelo mato: cipós no casco e uma árvore em cima |
+| Alagado | **solo:** a ilha de rocha firme no meio da lama e da água | a água: a fonte limpa na água parada | o bicho nadador: as lombadas saindo da água e o crânio chato na lama | a poça de âmbar sob a árvore de raízes altas; o ovo gigante boiando | os monólitos meio afundados | meio afundada, com a sonda dela na margem |
+
+- **O gelo transparente:** nesta folha, o bloco e o lago de gelo deixam ver o que está dentro e embaixo. No jogo,
+  isso é um material transparente, que custa mais no PC; o lago do marco pode usar uma textura com a sombra pintada
+  por baixo.
+
+Falta a escolha dele: o que fica, o que muda e o que sai.

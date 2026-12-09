@@ -11080,3 +11080,34 @@ Falta a escolha dele.
 - **Nada mudou no jogo:** é só o documento.
 
 Falta o OK dele para a folha 2D dos quatro biomas.
+
+## 189. Os lugares de estudo: a folha dos quatro biomas
+
+2026-12-09. Ele aprovou a proposta da §188 ("vamos a folha") e pediu mais duas coisas:
+
+- **A ossada muda com o bioma:** o mesmo bicho não viveria em todos os planetas.
+- **Duas notas para a lista futura** (`PLANO-SONDA` §7): insetos que só existem num bioma, e a cor dos insetos
+  mudando com o bioma.
+
+A folha é `tools/rascunhos_biomas.py` (`docs/VISUAL-LUGARES.md` §9), com uma folha por bioma.
+
+- **Em cada bioma:**
+  - a pergunta difícil, de dia e de noite;
+  - a resposta comum;
+  - a ossada do bicho de lá;
+  - os dois achados;
+  - o marco;
+  - a nave de quem veio antes.
+- **As ossadas:**
+  - no deserto, o verme da areia;
+  - no gelo, o bicho de presas;
+  - na floresta, o bicho de galhos;
+  - no alagado, o bicho nadador.
+- **O chão:** tem as cores do jogo.
+- **Novidades do motor:**
+  - o corte do que afunda (na areia, no gelo e na água), usado na nave e nos monólitos;
+  - o gelo transparente, aceso para ficar chapado;
+  - uma nave que aceita peças do bioma no casco (cipós, pingentes).
+- **Nada mudou no jogo.**
+
+Falta a escolha dele.
