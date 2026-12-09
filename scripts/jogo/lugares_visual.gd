@@ -406,6 +406,10 @@ static func _material_chao(nome: String, importado: BaseMaterial3D) -> ShaderMat
 	if resto.contains("_luz_") or resto.contains("_noite_"):
 		m.set_shader_parameter("brilho", importado.emission if importado and importado.emission_enabled else Color.WHITE)
 		m.set_shader_parameter("brilho_forca", 2.2 if resto.contains("_luz_") else NOITE_FORCA * noite)
+	if resto.contains("_agua"):
+		# a água pintada (as poças, os regos): as marolas e as gotas da água dos lagos (relatório §214)
+		m.set_shader_parameter("agua", 1.0)
+		m.set_shader_parameter("chuva", Mundo.atual.chuva if Mundo.atual else 0.0)
 	return m
 
 
@@ -463,6 +467,8 @@ static func preparar() -> void:
 	for chave: String in _mats_bioma:
 		if chave.begins_with("chao"):
 			(_mats_bioma[chave] as ShaderMaterial).set_shader_parameter("base", _cor_chao())
+			if chave.contains("_agua"):
+				(_mats_bioma[chave] as ShaderMaterial).set_shader_parameter("chuva", Mundo.atual.chuva if Mundo.atual else 0.0)
 	for nome: String in _mats:
 		var m := _mats[nome] as ShaderMaterial  # o "furo" é um StandardMaterial3D (no segundo jogo da sessão, parava aqui)
 		if m and m.shader == _sh_lugar:

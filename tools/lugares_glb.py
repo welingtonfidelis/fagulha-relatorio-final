@@ -135,6 +135,7 @@ def chao(pecas, ref):
     camadas = sorted({p.vies for p in pecas})
     rr = g.rgb(ref)
     transl = _transl()
+    agua = getattr(rbio, "AGUA", set())
     out = []
     for p in pecas:
         k = camadas.index(p.vies)
@@ -165,7 +166,8 @@ def chao(pecas, ref):
         q.cores = [[rel + (opaco * min(1.0, _dist_borda(v, f) / borda),) for v in t] for t, f in zip(tris, polis)]
         q.no = "Chao"
         # (o gelo do chão não acende: na folha ele vai aceso só para a cor ficar chapada)
-        q.mat = "chao%d" % k + ("" if p.mat == "pecas" or p.cor in transl else "_" + p.mat)
+        q.mat = "chao%d" % k + ("_agua" if p.cor in agua else "") + ("" if p.mat == "pecas" or p.cor in transl
+                                                                     else "_" + p.mat)
         out.append(q)
     return out
 

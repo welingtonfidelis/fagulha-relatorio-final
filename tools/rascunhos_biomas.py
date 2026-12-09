@@ -65,6 +65,8 @@ rl.NOITE_COR.update({
     A["limpa"]: "#6ff2ff", A["onda"]: "#b8fbff", A["veia"]: "#c47aff",
 })
 TRANSL_N = "#2b4a66"
+# a água pintada no chão: no jogo, com as marolas e as gotas da água dos lagos (relatório §214)
+AGUA = {D["agua_funda"], G["poca"], F["agua"], A["agua"], A["agua2"], A["limpa"], rl.L["agua"]}
 rl.TRANSP.update({G["transl"]: 0.45, TRANSL_N: 0.5})
 rl.NOITE_TRANSP[G["transl"]] = TRANSL_N
 rb.EMITE.update(set(rl.NOITE_COR.values()))

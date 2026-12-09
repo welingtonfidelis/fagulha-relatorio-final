@@ -11815,3 +11815,27 @@ resina e os ovos do ninho acendem de noite, como na folha.
 
 **O bot.** A vitrine volta aos 28° da folha quando o chão dela é plano (desnível abaixo de 8 m, como na floresta) e
 sobe para 40° no chão acidentado.
+
+## 214. Os lugares, passo L6: o alagado
+
+2026-12-09. O sexto passo do plano (`docs/VISUAL-LUGARES.md` §10): "os modelos dele; o que afunda corta na água do
+jogo". O L5 ficou no commit 621f07c.
+
+**Como estava.** Os sete lugares do alagado já carregavam sem erro e com poucos triângulos: o maior é o marco dos
+monólitos, com 7,5 mil. Só a nave passa do teto, por causa da sonda morta; isso fica para a L8. De noite acendem a fonte
+limpa, o âmbar, as veias do ovo e as marcas dos monólitos, como na folha.
+
+**O que faltava: a água.** A folha afunda a ossada, os monólitos de fora e a nave numa água azul. Antes, no jogo, essa
+água virava só chão pintado num tom escuro: o que afundava parecia sair da lama.
+
+- **A água do jogo nos lugares.** O lugar fica sempre em chão seco (o relevo sobe a 1 m acima dos lagos em volta dele),
+  então não dá para usar a água de verdade. A água pintada (as cores de `rascunhos_biomas.AGUA`) agora leva o material
+  `chao<k>_agua`.
+- **O mesmo brilho dos lagos.** O `lugar_chao.gdshader` usa nela as mesmas marolas, os mesmos anéis das gotas da chuva
+  e o mesmo reflexo da água dos lagos. As funções saíram do `agua.gdshader` para `scripts/mundo/agua_ondas.gdshaderinc`,
+  que os dois incluem. A chuva vem do planeta (`Mundo.atual.chuva`).
+- **O resultado.** De dia, os anéis da chuva aparecem nas poças, e a ossada, os monólitos e a nave saem de dentro
+  delas. De noite, a água reflete o farol da sonda.
+
+**Nos outros biomas.** Também ganharam a água pintada a nascente da floresta e a poça de degelo da fissura quente do
+gelo. O deserto não tem lugar com essa cor. As fotos dos três biomas não pioraram.
