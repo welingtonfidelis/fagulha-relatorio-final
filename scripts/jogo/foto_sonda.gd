@@ -3227,9 +3227,15 @@ func _lugares() -> void:
 		var ra := float(med["ra"])
 		var meio := v0 + Vector3(0, minf(alto, 6.0) * 0.4, 0)
 		var d := maxf(tam * 1.7, ra * 1.15) + 6.0
+		# de mais alto que a folha (28°) onde o chão é acidentado (o gelo: os morros tapavam o lugar) e nos lugares grandes
+		# (os marcos, as naves), para caberem inteiros (relatório §212)
+		var alt_g := 28.0 if bioma == "deserto" else 40.0
+		if ra >= 18.0:
+			alt_g += 8.0
+			d = ra * 1.6 + 6.0
 		# do lado de onde a folha olha (giro de 34°, 28° de altura; tools/rascunhos_biomas.py): o lado desenhado
 		var olha := v.global_basis * Vector3(sin(deg_to_rad(34.0)), 0.0, -cos(deg_to_rad(34.0)))
-		var de := meio + olha * d * cos(deg_to_rad(28.0)) + Vector3(0, d * sin(deg_to_rad(28.0)), 0)
+		var de := meio + olha * d * cos(deg_to_rad(alt_g)) + Vector3(0, d * sin(deg_to_rad(alt_g)), 0)
 		_por_sonda(v0 + v.global_basis * Vector3(-(tam + 6.0), 0.0, -1.5), v0)
 		await _hora(0.3)
 		await _vista_lugar("%s_%s_dia" % [bioma, tipo], de, meio)

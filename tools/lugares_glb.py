@@ -39,6 +39,7 @@ CHAO_VIES = -9000.0  # as peças com o vies até aqui são o chão
 CHAO_LADO = 2.0  # m: o lado mais comprido dos triângulos do chão
 CHAO_Y0, CHAO_CAMADA = 0.02, 0.035  # m: a altura da camada de baixo e a de uma camada para a outra
 CHAO_BORDA = 2.0  # m: a largura da borda que some (no máximo; menos nos regos finos)
+CHAO_TRANSL = 0.55  # o gelo do chão leva o alfa da folha vezes isto (relatório §212)
 NUVEM = {rl.VAPOR, rl.GAS, rl.FUMO, rl.VAPOR_N, rl.GAS_N, rl.FUMO_N}
 # o chão de cada folha (a cor de referência das manchas)
 CHAO_FOLHA = {"deserto": rbio.D["chao"], "gelo": rbio.G["chao"], "floresta": rbio.F["chao"], "alagado": rbio.A["chao"]}
@@ -126,15 +127,20 @@ def _dist_borda(v, poli):
 
 def chao(pecas, ref):
     """As peças do chão como o jogo as deita: a face de cima em triângulos pequenos, cada camada na altura dela, a
-    cor relativa ao chão da folha `ref` e o alfa sumindo na borda (`Peca.cores`, por face e por canto)."""
+    cor relativa ao chão da folha `ref` e o alfa sumindo na borda (`Peca.cores`, por face e por canto). O gelo que se
+    vê através (as cores de `_transl`, o lago do marco do gelo) leva o alfa da folha: deixa ver a sombra pintada embaixo
+    dele (relatório §212)."""
     camadas = sorted({p.vies for p in pecas})
     rr = g.rgb(ref)
+    transl = _transl()
     out = []
     for p in pecas:
         k = camadas.index(p.vies)
         y = CHAO_Y0 + k * CHAO_CAMADA
         c = g.rgb(p.cor)
         rel = tuple(min(1.0, 0.5 * a / max(b, 0.02)) for a, b in zip(c, rr))
+        # (no jogo, o sol da neve clareia o gelo: mais ralo que na folha, para a sombra de baixo aparecer de dia)
+        opaco = rl.TRANSP.get(p.cor, 0.5) * CHAO_TRANSL if p.cor in transl else 1.0
         tris, polis = [], []
         for f, n in zip(p.faces, p.normais):
             if abs(n[1]) < 0.7 or max(q[1] for q in f) < max(q[1] for q in p.pts) - 1e-4:
@@ -145,14 +151,16 @@ def chao(pecas, ref):
                     polis.append(f)
         if not tris:
             continue
-        # a borda: até `CHAO_BORDA`, e no máximo 45% do raio de dentro da peça (o rego fino some antes do meio)
+        # a borda: até `CHAO_BORDA` e até metade do raio de dentro da peça, para o meio ficar cheio (a rachadura fina e
+        # o buraco pequeno do lago apareciam fracos com a borda mínima de 25 cm, relatório §212)
         meio = max(_dist_borda(v, f) for t, f in zip(tris, polis) for v in t)
-        borda = max(0.25, min(CHAO_BORDA, meio * 0.9))
+        borda = max(0.02, min(CHAO_BORDA, meio * 0.5))
         q = ps.Peca([[(v[0], y, v[2]) for v in t] for t in tris], p.cor, emite=p.emite, vies=p.vies, contorno=False)
         q.normais = [(0.0, 1.0, 0.0)] * len(q.faces)
-        q.cores = [[rel + (min(1.0, _dist_borda(v, f) / borda),) for v in t] for t, f in zip(tris, polis)]
+        q.cores = [[rel + (opaco * min(1.0, _dist_borda(v, f) / borda),) for v in t] for t, f in zip(tris, polis)]
         q.no = "Chao"
-        q.mat = "chao%d" % k + ("" if p.mat == "pecas" else "_" + p.mat)
+        # (o gelo do chão não acende: na folha ele vai aceso só para a cor ficar chapada)
+        q.mat = "chao%d" % k + ("" if p.mat == "pecas" or p.cor in transl else "_" + p.mat)
         out.append(q)
     return out
 

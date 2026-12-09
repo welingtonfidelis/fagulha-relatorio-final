@@ -11744,3 +11744,37 @@ separada acessada através de um botão no menu chamado controles já deve resol
 - **O HUD some com a pausa aberta** (`Pausa._hud`, a camada `Jogo.tela`): atrás fica só o mundo escurecido, sem os
   avisos embaixo do título.
 - **O bot:** `--foto-sonda --telas` tira também a foto `pausa_controles`.
+
+## 212. Os lugares, passo L4: o gelo
+
+2026-12-09. É o quarto passo do plano (`docs/VISUAL-LUGARES.md` §10).
+
+**O que já estava bom.** Os 13 lugares do gelo carregam sem erro, e todos ficam abaixo de 15 mil triângulos, menos a
+nave (72 mil com a sonda morta, como nos outros biomas; fica para a L8). Os blocos transparentes já deixam ver o que
+está dentro: o inseto no bloco do preso e as costelas no bloco da ossada. A fissura quente, a cascata e a ossada
+seguem a folha.
+
+**O que faltava.** Tudo estava no chão pintado dos lugares (`tools/lugares_glb.py`, `chao`):
+
+- **O lago do marco não mostrava o bicho.**
+  - O problema: na folha, o lago é um disco de gelo a 45% de opacidade sobre a sombra do bicho de 30 m. No jogo, o
+    disco virava uma camada do chão cheia e cobria a sombra.
+  - O conserto: as cores do gelo transparente agora levam o alfa da folha também no chão, vezes `CHAO_TRANSL` (0,55),
+    porque o sol na neve clareia o gelo no jogo.
+  - O disco também não acende mais. Na folha ele vai aceso só para a cor ficar chapada; no jogo, virava brilho.
+  - Agora a sombra comprida, com as patas, aparece de dia, e mais forte de noite.
+- **As rachaduras e o buraco do lago sumiam.**
+  - O problema: a borda que esmaece tinha no mínimo 25 cm. Um rego de 16 cm não chegava a 35% de opacidade no meio, e
+    o buraco de 1,8 m ficava só uma mancha.
+  - O conserto: a borda agora vai até metade do raio de dentro da peça (no máximo 2 m, como antes). O meio fica cheio,
+    e a rachadura fina aparece inteira.
+  - Isso vale para os quatro biomas.
+
+**O bot.** No gelo, os morros tapavam a vitrine vista a 28° de altura, o ângulo da folha. Agora a câmera sobe:
+
+- 40° nos biomas acidentados;
+- mais 8° nos lugares grandes (os marcos e as naves), que também ganham mais distância (o raio × 1,6) para caber
+  inteiros;
+- o deserto segue em 28°, menos nos lugares grandes.
+
+Para comparar uma rodada com a outra, use `--semente=12`.
