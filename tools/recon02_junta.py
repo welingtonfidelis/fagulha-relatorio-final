@@ -299,7 +299,7 @@ def main_bola():
              (("tres_quartos", "x", 0.0, 0.0, False, 74.0, "três quartos"),
               ("direita", "x", 0.0, 0.0, True, 88.0, "de lado"),
               ("frente", "x", 0.0, 0.0, True, 88.0, "de frente"))),
-            ("bola", "A bola dele", "A torre sobe 20 cm e se apoia numa bola grafite de 1 m, sem anéis. Ela gira os "
+            ("bola", "A bola dele", "A torre sobe 20 cm e se apoia numa bola grafite de 80 cm, sem anéis. Ela gira os "
                                     "360° de antes e inclina inteira para cima e para baixo, até %d°, em volta do meio "
                                     "da bola; o canhão vai junto com ela. As metralhadoras somam o berço por cima." % LIMITE,
              (("tres_quartos", "x", 0.0, 0.0, False, 74.0, "três quartos"),

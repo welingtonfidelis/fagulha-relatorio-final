@@ -503,7 +503,7 @@ torre, §200 do relatório). Nas encostas a torre pode se nivelar sozinha até e
 
 Ele desenhou a dele: só a bola entre a torre e o corpo, **sem anéis em cima ou embaixo**, e a torre só **para cima e
 para baixo** (sem inclinar de lado), girando os 360° de antes. No modelo (`tools/recon02.py`, `BOLA`): a torre subiu
-20 cm, a bola grafite tem 1 m (só a faixa do meio, de -48° a +48°: o resto fica dentro do corpo e da torre), a junta
+20 cm, a bola grafite tem 80 cm (era de 1 m; só a faixa do meio, de -52° a +52°: o resto fica dentro do corpo e da torre), a junta
 `Torre` fica no meio da bola, e o assento antigo da torre no teto saiu. Folha 2D: `python3 tools/recon02_junta.py
 --bola` -> `tools/capturas/junta/folha_bola.png`; fotos do jogo em `tools/capturas/junta/bola_3d.png`.
 

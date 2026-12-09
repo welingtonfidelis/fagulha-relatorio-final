@@ -45,13 +45,13 @@ TUDO = {"metralhadora2", "foguetes", "canhao", "morteiro", "minas", "lanca_chama
 COMECO = set()
 
 TORRE_Z = -0.05  # o eixo da torre
-# a torre numa bola (relatório §201/§202, o rascunho dele): a torre subiu 20 cm e se apoia numa bola de 1 m entre ela e
-# o corpo, sem anéis; no jogo ela inclina para cima e para baixo em volta do meio da bola e o canhão vai junto. A folha
+# a torre numa bola (relatório §201/§202, o rascunho dele): a torre subiu 20 cm e se apoia numa bola entre ela e o
+# corpo, sem anéis (de 1 m; na §203, 10 cm a menos de raio: 80 cm); no jogo ela inclina para cima e para baixo em volta do meio da bola e o canhão vai junto. A folha
 # dos caminhos (tools/recon02_junta.py) liga o pescoço de antes (`PESCOCO`) e desliga a bola.
 PESCOCO = False
 BOLA = True
 TORRE_EXTRA = 0.20
-BOLA_R = 0.50
+BOLA_R = 0.40
 UP = (0.0, 1.0, 0.0)
 X = (1.0, 0.0, 0.0)
 Z = (0.0, 0.0, 1.0)
@@ -887,9 +887,10 @@ def sonda(kit, com_drone=True, mente=None):
         P.append(cilindro((0, Y_TETO - 0.04, tz), (0, 2.30 + TORRE_SOBE, tz), 0.46, n=28, cor=COR["escuro"]))
         P.append(cilindro((0, Y_TETO - 0.01, tz), (0, Y_TETO + 0.04, tz), 0.49, n=28, cor=COR["grafite"]))
     if BOLA:
-        # só a faixa do meio: o resto fica dentro do corpo e da torre, mesmo com ela inclinada 20°
+        # só a faixa do meio: o resto fica dentro do corpo e da torre, mesmo com ela inclinada 20° (o teto e o fundo
+        # da torre cortam a bola a 17 cm do meio: asin(0,17 / 0,40) = 25°, mais os 20°)
         ps.no("Casco")
-        P.append(esfera((0.0, Y_TETO + TORRE_EXTRA / 2 + 0.07, tz), BOLA_R, lat0=-48.0, lat1=48.0, n=36, m=12,
+        P.append(esfera((0.0, Y_TETO + TORRE_EXTRA / 2 + 0.07, tz), BOLA_R, lat0=-52.0, lat1=52.0, n=36, m=13,
                         cor=COR["grafite"]))
         ps.no("Torre")
     # daqui até as armas do corpo, tudo é desenhado na altura de antes e sobe TORRE_SOBE no fim (`subir`)

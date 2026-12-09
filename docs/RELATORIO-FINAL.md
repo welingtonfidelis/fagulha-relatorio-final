@@ -11547,3 +11547,20 @@ maior 13,5°, nenhuma bala saindo pelo cano). O canhão, com alvos no chão em v
 dentro do morro ou no ar), erra em média 14,5°, e 12 de 30 passam dos 14° em que a granada sai pelo cano. É o preço
 de ele seguir a torre: numa encosta forte ou colado nas patas, quem acerta são as metralhadoras. No chão plano, o
 canhão acerta a partir de uns 4 m para a frente e para trás e de uns 7 m sobre os joelhos.
+
+## 203. A bola menor e o pedido do corpo novo
+
+2026-12-09. Ele: "reduz ela um pouco, coisa de uns 20cm de raio". Fiz 30 cm de raio (20 cm a menos); ele: "ficou
+pequeno demais, reduz apenas 10cm de raio". A bola ficou com 40 cm de raio (80 cm; `recon02.BOLA_R`), só a faixa de
+-52° a +52° (o teto e o fundo da torre cortam a bola a 17 cm do meio, 25°, mais os 20° que a torre inclina). O mapa
+de depressão não muda (ele mede os canos contra o corpo e as patas); a prova do bot segue sem nenhuma batida.
+
+O tamanho do mapa fica como está (ele, depois da explicação: o quadrado do terreno tem 4,2 km², a serra em volta
+ocupa a borda e os cantos, e o chão de dentro tem uns 2,4 km²).
+
+Ele mandou uma descrição para o corpo novo (escrita como um pedido para um gerador de imagens): quebrar a caixa em
+placas de armadura em camadas e anguladas, com chanfros e baias rebaixadas; alargar o meio, onde ficam as patas do
+meio, em ombros blindados com juntas, engrenagens e mangueiras à mostra; detalhes assimétricos (uma caixa de
+ventilação de um lado, um compartimento reforçado atrás à direita); emendas, rebites, alças, grades de escape, cabos
+blindados embaixo, um anel dentado da torre em cima e um encaixe redondo na frente; desgaste leve. Perguntou se a
+descrição basta ou se manda um desenho. Os pontos que ela deixa em aberto estão na resposta a ele.
