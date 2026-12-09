@@ -11778,3 +11778,40 @@ seguem a folha.
 - o deserto segue em 28°, menos nos lugares grandes.
 
 Para comparar uma rodada com a outra, use `--semente=12`.
+
+## 213. Os lugares, passo L5: a floresta
+
+2026-12-09. O L4 ficou no commit 67608d8, sem push, como ele pediu. Este é o quinto passo do plano
+(`docs/VISUAL-LUGARES.md` §10).
+
+**O que já estava bom.** Os 13 lugares carregam sem erro. Os bulbos das árvores, os fungos, as pontas das flores, a
+resina e os ovos do ninho acendem de noite, como na folha.
+
+**Os triângulos.** A flor-armadilha tinha 21,5 mil, a colmeia 16,3 mil e o ninho 15,1 mil, acima do teto de 15 mil.
+
+- **De onde vinham:**
+  - as pétalas, cada uma uma esfera de 144 triângulos, 11 por flor;
+  - o pólen, uns 125 grãos;
+  - os cipós da colmeia, 175 vigas;
+  - os bulbos e as copas das árvores.
+- **O conserto:** o exportador liga `rascunhos_biomas.JOGO`.
+  - As esferas pequenas e repetidas ficam com uns dois terços dos gomos (`gomos`).
+  - Os cipós sobem em passos de 1,3 m em vez de 0,66 m.
+  - A folha 2D fica como era.
+- **Agora:** o ninho tem 13,2 mil, a flor 12,8 mil e a colmeia 12,5 mil. O maior lugar de todos os biomas é o marco do
+  gelo, com 14,1 mil. Só as naves passam do teto, por causa da sonda morta; isso fica para a L8.
+
+**A cor do chão pintado, nos quatro biomas.** O musgo e a nascente da floresta saíam quase pretos no chão roxo.
+
+- **A causa:** o exportador guardava a mancha como a razão entre a cor dela e o chão da folha, calculada nos valores de
+  tela (sRGB). Só que o shader multiplica em luz linear. Assim, o que é mais claro que o chão saía fraco, e o que é mais
+  escuro saía escuro demais. O verde-água da nascente precisa de umas 9 vezes o verde do chão roxo, e não passava de 2.
+- **O conserto:** a razão agora é feita na luz linear e dividida por `CHAO_ESCALA` (12), e o shader multiplica de volta
+  (`escala`). Com o chão do planeta igual ao da folha, a mancha sai com a cor exata da folha.
+- **O resultado:**
+  - na floresta, o musgo fica verde e o rego da nascente, verde-água;
+  - no gelo, a sombra do bicho sob o lago fica mais funda;
+  - o deserto quase não muda.
+
+**O bot.** A vitrine volta aos 28° da folha quando o chão dela é plano (desnível abaixo de 8 m, como na floresta) e
+sobe para 40° no chão acidentado.

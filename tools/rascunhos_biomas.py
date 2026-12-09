@@ -28,6 +28,17 @@ from rascunhos_lugares import (FUMO, L, VAPOR, achatar, angulo_para, ao_redor, b
 
 B_COR = rl.B_COR
 
+# Ligado pelo exportador do jogo (`tools/lugares_glb.py`): as esferas pequenas e repetidas (as pétalas, o pólen, os
+# bulbos, as copas, os ovos) com menos gomos e os cipós da colmeia em passos maiores, para os lugares da floresta caberem
+# em 15 mil triângulos (relatório §213). A folha fica como era.
+JOGO = False
+
+
+def gomos(n, m):
+    """Os gomos de uma esfera pequena: `n` em volta e `m` de um polo ao outro; no jogo, uns dois terços."""
+    return (max(4, round(n * 0.67)), max(2, round(m * 0.67))) if JOGO else (n, m)
+
+
 # as cores de cada bioma (o chão é o do jogo; o resto, tons do mesmo chão)
 D = {"chao": "#9c603b", "mancha": "#87492b", "duna": "#b37148", "duna2": "#a5653f", "rocha": "#7d452b",
      "rocha2": "#62351f", "estrato": "#93583a", "fenda": "#1f130d", "agua_funda": "#27616b", "vidro": "#cfe3d8",
@@ -182,7 +193,8 @@ def arvore(c, h, sem, tronco=None, copa=None, copa2=None, bulbo=None):
                             n=6, cor=tronco))
     for k, (dx, dy, dz, rr) in enumerate(((0.0, 0.0, 0.0, 0.3), (0.18, -0.08, 0.1, 0.2), (-0.16, -0.05, -0.12, 0.22))):
         y0 = t[1] + dy * h
-        out += achatar([esfera((t[0] + dx * h, y0, t[2] + dz * h), rr * h, -25.0, 90.0, n=12, m=5,
+        cn, cm = (10, 4) if JOGO else (12, 5)
+        out += achatar([esfera((t[0] + dx * h, y0, t[2] + dz * h), rr * h, -25.0, 90.0, n=cn, m=cm,
                                cor=copa2 if k == 1 else copa)], 0.5, y0)
     for k in range(5):
         a = rng.uniform(0, math.tau)
@@ -190,7 +202,8 @@ def arvore(c, h, sem, tronco=None, copa=None, copa2=None, bulbo=None):
         top = (t[0] + math.cos(a) * d, t[1] - 0.12 * h, t[2] + math.sin(a) * d)
         bot = (top[0], top[1] - rng.uniform(0.6, 1.4), top[2])
         out.append(viga(top, bot, 0.03, tronco))
-        out.append(esfera(bot, 0.22, n=8, m=4, cor=bulbo))
+        bn, bm = gomos(8, 4)
+        out.append(esfera(bot, 0.22, n=bn, m=bm, cor=bulbo))
     return out
 
 
@@ -795,7 +808,7 @@ def f_perigo(estado):
         c = (math.cos(a) * 2.6, 0, 2.0 + math.sin(a) * 2.2)
         for j in range(4):
             out.append(esfera((c[0] + rng.uniform(-0.5, 0.5), 0.35 + j * 0.12, c[2] + rng.uniform(-0.5, 0.5)), 0.36,
-                              n=10, m=5, cor=L["ovo_vivo"], emite=True))
+                              n=8 if JOGO else 10, m=4 if JOGO else 5, cor=L["ovo_vivo"], emite=True))
     for k in range(6):
         a = rng.uniform(-0.4, math.pi + 0.4)
         d = rng.uniform(5, 9)
@@ -899,7 +912,8 @@ def f_resina(estado):
 
 
 def petala(comp, larg, esp, cor, ergue, yaw, base):
-    e = escalar([esfera((0, 0, 0), 1.0, n=12, m=6, cor=cor)], larg, esp, comp)
+    pn, pm = (8, 4) if JOGO else (12, 6)
+    e = escalar([esfera((0, 0, 0), 1.0, n=pn, m=pm, cor=cor)], larg, esp, comp)
     e = transformar(e, lambda q: (q[0], q[1], q[2] + comp * 0.92))
     return mover(rot(e, (0, 0, 0), rx=ergue), base, yaw)
 
@@ -918,17 +932,18 @@ def flor(c, alto, comp, rng, insetos=0, sem_pe=False):
         for t in (0.5, 0.8):
             p = (topo[0] + math.sin(a) * comp * 1.84 * t * 0.88, topo[1] + comp * 1.84 * t * 0.47 + 0.14,
                  topo[2] + math.cos(a) * comp * 1.84 * t * 0.88)
-            out.append(esfera(p, 0.1 * comp, n=6, m=3, cor=F["visgo"]))
+            out.append(esfera(p, 0.1 * comp, n=4 if JOGO else 6, m=2 if JOGO else 3, cor=F["visgo"]))
         tip = (topo[0] + math.sin(a) * comp * 1.84 * 0.97 * 0.88, topo[1] + comp * 1.84 * 0.97 * 0.47,
                topo[2] + math.cos(a) * comp * 1.84 * 0.97 * 0.88)
-        out.append(esfera(tip, 0.16 * comp, n=8, m=4, cor=F["petala2"]))
+        tn, tm = gomos(8, 4)
+        out.append(esfera(tip, 0.16 * comp, n=tn, m=tm, cor=F["petala2"]))
     out.append(disco(topo, comp * 0.45, C["furo"], y=alto + 0.1, alto=0.02, n=10, vies=0.0))
     for k in range(5):
         a = k * math.tau / 5
         b = (topo[0] + math.cos(a) * 0.2 * comp, alto + 0.1, topo[2] + math.sin(a) * 0.2 * comp)
         t = (b[0] + math.cos(a) * 0.2, alto + comp * 0.7, b[2] + math.sin(a) * 0.2)
         out.append(cilindro(b, t, 0.05, 0.03, n=4, cor=F["folha"]))
-        out.append(esfera(t, 0.1, n=6, m=3, cor=F["visgo"]))
+        out.append(esfera(t, 0.1, n=4 if JOGO else 6, m=2 if JOGO else 3, cor=F["visgo"]))
     for j in range(insetos):
         a = math.radians(j * 60.0 + 30)
         p = (topo[0] + math.sin(a) * comp * 1.1, topo[1] + comp * 0.75, topo[2] + math.cos(a) * comp * 1.1)
@@ -962,7 +977,7 @@ def f_marco(estado):
                               L["terra"]: F["rocha"]})
     for v in range(5):
         pts = []
-        for j in range(36):
+        for j in range(0, 36, 2 if JOGO else 1):
             y = j * 0.66
             rr = 6.2 * (1 - 0.85 * (y / 26.0) ** 1.3) * 1.02 + 0.3
             a = v * math.tau / 5 + j * 0.2

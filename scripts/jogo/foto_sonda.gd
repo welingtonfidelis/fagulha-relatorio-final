@@ -3227,9 +3227,9 @@ func _lugares() -> void:
 		var ra := float(med["ra"])
 		var meio := v0 + Vector3(0, minf(alto, 6.0) * 0.4, 0)
 		var d := maxf(tam * 1.7, ra * 1.15) + 6.0
-		# de mais alto que a folha (28°) onde o chão é acidentado (o gelo: os morros tapavam o lugar) e nos lugares grandes
+		# de mais alto que a folha (28°) onde a vitrine é acidentada (o gelo: os morros tapavam o lugar) e nos lugares grandes
 		# (os marcos, as naves), para caberem inteiros (relatório §212)
-		var alt_g := 28.0 if bioma == "deserto" else 40.0
+		var alt_g := 28.0 if nota < 8.0 else 40.0  # (o desnível da vitrine)
 		if ra >= 18.0:
 			alt_g += 8.0
 			d = ra * 1.6 + 6.0

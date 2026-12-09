@@ -30,6 +30,7 @@ import sys
 
 import proposta_sonda as ps
 import rascunhos_biomas as rbio
+rbio.JOGO = True  # (as esferas pequenas com menos gomos no jogo, relatório §213)
 import rascunhos_lugares as rl
 import recon02_glb as g
 
@@ -40,6 +41,7 @@ CHAO_LADO = 2.0  # m: o lado mais comprido dos triângulos do chão
 CHAO_Y0, CHAO_CAMADA = 0.02, 0.035  # m: a altura da camada de baixo e a de uma camada para a outra
 CHAO_BORDA = 2.0  # m: a largura da borda que some (no máximo; menos nos regos finos)
 CHAO_TRANSL = 0.55  # o gelo do chão leva o alfa da folha vezes isto (relatório §212)
+CHAO_ESCALA = 12.0  # a cor do chão vai dividida por isto (o `escala` do lugar_chao.gdshader): até 12 vezes o chão
 NUVEM = {rl.VAPOR, rl.GAS, rl.FUMO, rl.VAPOR_N, rl.GAS_N, rl.FUMO_N}
 # o chão de cada folha (a cor de referência das manchas)
 CHAO_FOLHA = {"deserto": rbio.D["chao"], "gelo": rbio.G["chao"], "floresta": rbio.F["chao"], "alagado": rbio.A["chao"]}
@@ -138,7 +140,10 @@ def chao(pecas, ref):
         k = camadas.index(p.vies)
         y = CHAO_Y0 + k * CHAO_CAMADA
         c = g.rgb(p.cor)
-        rel = tuple(min(1.0, 0.5 * a / max(b, 0.02)) for a, b in zip(c, rr))
+        # a razão na luz linear, como o shader multiplica (antes era nos valores de tela: o claro saía fraco e o escuro,
+        # escuro demais), dividida por `CHAO_ESCALA` (o shader multiplica de volta): o verde-água da nascente precisa de
+        # umas 11 vezes o verde do chão roxo da floresta (relatório §213)
+        rel = tuple(min(1.0, a / max(b, 1e-4) / CHAO_ESCALA) for a, b in zip(g.linear(c), g.linear(rr)))
         # (no jogo, o sol da neve clareia o gelo: mais ralo que na folha, para a sombra de baixo aparecer de dia)
         opaco = rl.TRANSP.get(p.cor, 0.5) * CHAO_TRANSL if p.cor in transl else 1.0
         tris, polis = [], []
