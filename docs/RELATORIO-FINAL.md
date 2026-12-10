@@ -13003,3 +13003,180 @@ A ossada, refotografada com o shader novo, saiu igual à do §238.
 A vitrine do bot no gelo, com a semente 12, cai num morro: o lugar se deita no relevo e a cabeça acompanha a
 encosta. Num lugar calmo isso não aparece. Falta ele jogar.
 
+## §241 Os lugares de estudo em alta: o plano em lotes e a folha do deserto (2026-12-10)
+
+Ele pediu, depois do commit b699578: "pode passar pra melhorar os outros itens pesquisáveis no mapa da mesma forma?".
+Ou seja, levar as perguntas e os achados ao padrão dos marcos, com uma folha de três caminhos no Cycles, com as
+texturas CC0, e depois o escolhido no jogo.
+
+**Quantos são.** Por bioma são 11 lugares de estudo, fora os dois marcos. Seis vêm da folha dos biomas (§9 do
+VISUAL-LUGARES) e são só daquele bioma: a pergunta difícil, a água (ou o abrigo, no deserto), a ossada e os dois
+achados. Os outros vêm dos oito comuns, que existem em todo planeta: ar, solo, energia, abrigo, perigo, água, cristal
+e pedra marcada. São 20 modelos próprios (5 por bioma) e 8 comuns, 28 ao todo, além da nave de quem veio antes.
+
+**Os lotes**, cada um com a sua folha:
+
+1. o deserto: o poço, o abrigo, a ossada do verme, o vidro de raio e a carapaça trocada (esta folha);
+2. os oito comuns, numa pele tingida por bioma;
+3. o gelo;
+4. a floresta;
+5. o alagado;
+6. a nave de quem veio antes, nas três quedas.
+
+Com os lotes 1 e 2 no jogo, o deserto fica inteiro em alta, e dá para jogar um planeta todo assim antes de seguir.
+
+**O kit** (`tools/kit_alta.py`):
+- peles novas:
+  - `alto_arenito`: as camadas do `cliff_side` e a rocha gasta do `rock_face_03`, em faixas vermelhas e claras pela
+    altura, e a areia assentada em cima;
+  - `alto_vidro`: o vidro verde e liso, com a crosta de areia fundida do `worn_rock_natural_01` e o chão queimado
+    do `burned_ground_01` no pé;
+  - `alto_casca`: a quitina cor de palha;
+  - `alto_duna`: a areia toda na cor do chão.
+- a vista `heroi` (de três quartos, do lado da leitura) e a `folha_lote` (uma linha por lugar, os três caminhos lado
+  a lado);
+- as peles sem a sombra de contato (`SEM_OCLUSAO`, os montes de areia);
+- as partes vazias são puladas.
+
+As quatro texturas novas vieram do Poly Haven e estão em `tools/texturas/LICENCA.txt`.
+
+**O script** é o `tools/achados_alta.py`:
+
+- `rochedo`, a mesa de arenito:
+  - a planta tem lados quase retos entre 7 a 10 cantos (as juntas da rocha);
+  - as camadas têm espessura e dureza sorteadas, e o degrau entre elas é reto;
+  - os sulcos da chuva são em V;
+  - o topo é fechado em anéis, porque a tampa de um polígono só fazia vincos em estrela.
+- `torno`: a forma de revolução com estratos na parede de dentro e a brecha, usada no sumidouro, na boca do poço e
+  na cratera.
+- `anel_costela`, `espinha` e `cabeca_verme`: o verme é um tubo de anéis de osso, e o crânio é um funil com três
+  fileiras de dentes virados para dentro.
+- `raio_vidro`: o tubo do raio em zigue-zague, com galhos (em pé ou deitados na areia) e a ponta oca, que acende de
+  noite.
+- `casca_metade`, `pata` e `casco`: a seção em C da quitina, aberta pelas costas, e as patas ocas em três gomos.
+
+**A folha** é `tools/capturas/achados_alta/deserto/folha.png`:
+
+| Lugar | A | B | C |
+| --- | --- | --- | --- |
+| O poço (a água) | a fenda: o planalto partido e o poço na boca dela | o sumidouro: o chão desabou em roda, com a água no fundo e a brecha | as lajes: três lajes caídas em tenda sobre o poço |
+| O abrigo | a boca na mesa: a caverna no pé da mesa em camadas | o arco: dois pilares e o vão de pedra | o rochedo partido: a pedra redonda rachada ao meio |
+| A ossada do verme | a cabeça: o crânio empinado e as lombadas de anéis | o túnel de costelas: os anéis em fila curva e o crânio tombado | a boca na areia: o crânio enterrado de pé, só a boca dentada no chão |
+| O vidro de raio | a árvore de raio: o tubo em pé, com os galhos | o leque: os tubos deitados pela areia queimada | a cratera vidrada: a borda fundida com os cacos |
+| A carapaça trocada | aberta pelas costas: o casco deitado, com as patas abertas | agarrada na pedra: o casco de pé no rochedo | meio enterrada: só as costas e as patas fora da duna |
+
+**O que as primeiras fotos mostraram e foi acertado:**
+- a rocha parecia barro mole e tinha a cor do chão: a cor ficou mais vermelha, com as faixas claras, e as camadas
+  viraram degraus retos;
+- os montes de areia desenhavam um disco no chão da folha: saíram, menos na carapaça enterrada. No jogo, o chão do
+  lugar já faz esse papel;
+- as lajes caíam para fora: o giro estava trocado;
+- a racha do rochedo saía preta: o corte foi trocado pelo lado achatado;
+- o verme enrolado lia como uma coroa em pernas: virou a boca na areia.
+
+**O custo.** A folha usa malhas densas: a rocha do poço A passa de 140 mil triângulos antes do desbaste. Os lugares
+são 11 por planeta, então o escolhido vai para o jogo desbastado até uns 20 a 25 mil triângulos cada, e conferido
+com o `--custo-lugares`.
+
+Falta ele escolher um caminho de cada lugar.
+
+## §242 Todos os lugares de estudo em alta, no jogo (2026-12-10)
+
+Ele viu a folha do deserto (§241) e mudou o rumo: "nao precisa fazer folhas de decisao dessa vez, como são muitos
+modelos, pode decidir por si mesmo. aplique as melhorias e texturas e mande apenas o final ja feito". Então eu
+escolhi um caminho para cada lugar, fiz todos no jogo e mandei só as fotos do jogo.
+
+**O que entrou.** São 44 lugares (11 por planeta, fora os dois marcos), saídos de 27 modelos:
+
+- **o deserto**, os cinco da folha:
+  - o poço: B, o sumidouro;
+  - o abrigo: B, o arco;
+  - a ossada: C, a boca na areia;
+  - o vidro: A, a árvore de raio;
+  - a carapaça: A, aberta pelas costas.
+- **os comuns**, um modelo de cada, que muda a rocha pelo bioma:
+  - o ar: a chaminé de enxofre de 8,5 m, com a crosta amarela e três bocas pequenas;
+  - o solo: os fungos gigantes; as lamelas acendem de noite, roxas e verdes;
+  - a energia: as colunas de basalto em volta da boca de magma, com as lajes pela fissura;
+  - o abrigo: a laje caída sobre dois rochedos. No deserto o abrigo é o arco;
+  - o perigo: o ninho de barro com as tocas que acendem vermelhas, os espinhos e os ovos vivos;
+  - o cristal: o rochedo partido e o feixe de prismas roxos, com os menores pelo veio;
+  - a pedra marcada: a lâmina dos sinais e o círculo de pedras, umas tombadas.
+  A água comum não entra: os quatro biomas têm a água própria.
+- **o gelo**:
+  - a fissura quente;
+  - o lago congelado com o buraco, a beira levantada e a crista de pressão;
+  - o bicho de presas, com o peito num bloco de gelo de ver através;
+  - o inseto dentro do bloco de gelo de ver através;
+  - a cascata congelada.
+- **a floresta**:
+  - o toco gigante com as raízes em arco por cima do ninho;
+  - a nascente entre as raízes, com o fio d'água;
+  - o bicho de galhos, com os chifres galhados e uma árvore nova no peito;
+  - a árvore que sangra resina, com a poça e os insetos presos;
+  - a flor-armadilha, com as pontas que acendem de noite.
+- **o alagado**:
+  - a ilha de rocha com a árvore morta e os juncos;
+  - a fonte limpa com as marolas e as pedras de passar;
+  - o nadador, com as costas em arcos saindo da água e as nadadeiras;
+  - a árvore de raízes altas pingando âmbar;
+  - o ovo gigante com as veias que acendem de noite.
+
+A nave de quem veio antes ficou como está: ela já é do Blender (§234–§235), com o material das máquinas da base
+gasto pelo bioma. Pele de rocha não cabe numa nave.
+
+**Os nomes na tela** mudaram com os modelos:
+- o poço do deserto: "um poço num sumidouro";
+- o abrigo do deserto: "um arco de rocha";
+- o abrigo comum: "uma laje de abrigo";
+- a energia comum: "uma boca de magma".
+
+**Como funciona:**
+
+- O `tools/achados_alta.py` monta e exporta os lugares em alta:
+  - `-- jogo <bioma>` exporta cada lugar para `assets/lugares/<bioma>/<tipo>_alto.glb`;
+  - `-- previa <bioma>` faz a foto de cada um no Cycles, para conferir antes do jogo;
+  - os modelos novos estão em `tools/achados_comuns.py` (os comuns) e `tools/achados_biomas.py` (os próprios do
+    gelo, da floresta e do alagado).
+- Cada lugar fica com uns 22 mil triângulos. O kit desbasta todas as partes na mesma razão até caber (`alvo`). A
+  colisão tem 5 mil.
+- As medidas novas (a leitura, a área e a altura) vão para o `tools/achados_alta.json`.
+- O `tools/lugares_glb.py` lê esse arquivo e tira do glb antigo o que o modelo novo substitui. Fica o chão da folha
+  (as manchas, os lagos, a lama, as rachas) e, no poço, no ar e na fissura do gelo, o vapor, o gás e a fumaça. As
+  medidas do jogo ganham `alta`, e o `LugaresVisual` põe o `<tipo>_alto.glb` junto do lugar, pelo mesmo caminho dos
+  marcos.
+- O kit ganhou:
+  - 18 peles novas: a rocha de cada bioma, o enxofre, o basalto, o barro do ninho, os chapéus e o pé dos fungos, a
+    casca das árvores, as copas, a pétala, o ovo, a neve e o osso com musgo e com limo;
+  - o material de ver através (`transl_<cor>`, com o alfa), usado nos blocos de gelo.
+- Duas texturas CC0 novas do Poly Haven, para a casca das árvores: `bark_brown_02` e `pine_bark`.
+- O bot de fotos aceita vários tipos de uma vez: `--tipo=ar,solo,agua`.
+
+**O que as fotos mostraram e foi acertado:**
+- as tocas do ninho estavam dentro do barro: agora seguem o perfil do monte;
+- o basalto saía preto, e as lajes da fissura pareciam rodas em pé: o basalto clareou e as lajes deitaram;
+- a pedra marcada tinha musgo no deserto: no deserto e no gelo ela fica sem o limo;
+- a água do buraco do lago congelado estava abaixo do chão;
+- as raízes altas da árvore do âmbar saíram finas como pernas de aranha: engrossaram.
+
+As fotos do jogo, de dia, dos 44 lugares estão juntas em `tools/capturas/achados_alta/jogo/folha.png`.
+
+**O custo** no Mac (`--foto-sonda --custo-lugares --semente=12`), com e sem os lugares, na média das 17 vistas:
+
+| Bioma | Quadro (sem os lugares) | Triângulos nos 13 lugares | Deitar os 13 lugares | Corpos sólidos |
+| --- | --- | --- | --- | --- |
+| Deserto | 6,6 ms (6,1) | 584 mil | 419 ms | 118 ms |
+| Gelo | 6,3 ms (5,9) | 406 mil | 398 ms | 98 ms |
+| Floresta | 8,4 ms (8,0) | 499 mil | 485 ms | 130 ms |
+| Alagado | 8,9 ms (8,7) | 509 mil | 413 ms | 115 ms |
+
+Os triângulos contam o LOD da importação.
+
+- **O quadro** mudou pouco: no §240, com só os marcos em alta, eram 6,2 ms no gelo, 8,2 ms na floresta e 8,8 ms no
+  alagado.
+- **Deitar os lugares no relevo** dobrou: de uns 200–300 ms para uns 400 ms. É na carga do planeta, por trás da
+  página do relatório.
+- **Os 60 fps no PC** são do refazer dos modelos (decisão dele, §220); falta medir lá.
+
+Falta ele jogar.
+

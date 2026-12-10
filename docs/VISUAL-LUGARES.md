@@ -387,3 +387,22 @@ Os modelos saem das mesmas peças das folhas, pelo exportador da sonda (`tools/r
   difícil se lê a qualquer hora, menos a água do deserto: o poço só se acha de noite, pelo vapor, e só se lê de
   noite.
 - **O save:** a ficha sai dos lugares lidos, que o save já guarda. Os tipos saem da semente do planeta.
+
+## 11. Os lugares em alta (relatório §241–§242)
+
+Depois dos marcos, os achados e as perguntas também foram para a alta: a malha densa, as texturas de foto CC0 e o
+`marco_alto.gdshader`. Ele viu a primeira folha (o deserto) e pediu que eu escolhesse sozinho, por serem muitos
+modelos ("pode decidir por si mesmo... mande apenas o final ja feito").
+
+- **O deserto:** o poço num sumidouro, o arco de rocha, a boca na areia, a árvore de vidro e a carapaça aberta.
+- **Os comuns** (um modelo de cada, a rocha muda pelo bioma): a chaminé de enxofre, os fungos gigantes, a boca de
+  magma entre as colunas de basalto, a laje de abrigo, o ninho de barro, o cristal partido e a pedra marcada.
+- **O gelo:** a fissura quente, o lago congelado com o buraco, o bicho de presas, o inseto preso no bloco de ver
+  através e a cascata congelada.
+- **A floresta:** o toco com o ninho sob as raízes, a nascente, o bicho de galhos, a árvore da resina e a
+  flor-armadilha.
+- **O alagado:** a ilha de rocha, a fonte, o nadador, a árvore do âmbar e o ovo gigante.
+- **A nave de quem veio antes** ficou como está (Blender, §234–§235).
+
+Cada lugar tem uns 22 mil triângulos e 5 mil de colisão. O glb antigo do lugar guarda só o chão pintado e o vapor,
+o gás ou a fumaça; o `<tipo>_alto.glb` vem junto (as medidas têm `alta`). Como refazer: PADRAO-MODELOS §8.

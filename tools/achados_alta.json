@@ -1,0 +1,481 @@
+{
+ "alagado/abrigo": {
+  "c": [
+   0.0,
+   3.0
+  ],
+  "ra": 16.0,
+  "alto": 5.2,
+  "caminho": "comum",
+  "manter": []
+ },
+ "alagado/agua": {
+  "c": [
+   0.0,
+   3.8
+  ],
+  "ra": 13.0,
+  "alto": 1.0,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "alagado/ambar": {
+  "c": [
+   0.0,
+   5.6
+  ],
+  "ra": 12.0,
+  "alto": 7.0,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "alagado/ar": {
+  "c": [
+   0.0,
+   0.0
+  ],
+  "ra": 15.0,
+  "alto": 8.0,
+  "caminho": "comum",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "alagado/cristal": {
+  "c": [
+   0.0,
+   4.2
+  ],
+  "ra": 20.0,
+  "alto": 7.6,
+  "caminho": "comum",
+  "manter": []
+ },
+ "alagado/energia": {
+  "c": [
+   0.0,
+   4.5
+  ],
+  "ra": 16.0,
+  "alto": 4.0,
+  "caminho": "comum",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "alagado/ossada": {
+  "c": [
+   -1.0,
+   4.2
+  ],
+  "ra": 14.0,
+  "alto": 2.2,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "alagado/ovo": {
+  "c": [
+   0.0,
+   4.6
+  ],
+  "ra": 12.0,
+  "alto": 4.6,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "alagado/pedra": {
+  "c": [
+   0.0,
+   3.2
+  ],
+  "ra": 16.0,
+  "alto": 7.8,
+  "caminho": "comum",
+  "manter": []
+ },
+ "alagado/perigo": {
+  "c": [
+   0.0,
+   6.2
+  ],
+  "ra": 14.0,
+  "alto": 5.0,
+  "caminho": "comum",
+  "manter": []
+ },
+ "alagado/solo": {
+  "c": [
+   0.0,
+   0.0
+  ],
+  "ra": 16.0,
+  "alto": 2.0,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "deserto/abrigo": {
+  "c": [
+   0.0,
+   1.5
+  ],
+  "ra": 12.0,
+  "alto": 8.0,
+  "caminho": "abrigo B",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "deserto/agua": {
+  "c": [
+   0.6,
+   3.0
+  ],
+  "ra": 14.0,
+  "alto": 3.0,
+  "caminho": "poco B",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "deserto/ar": {
+  "c": [
+   0.0,
+   0.0
+  ],
+  "ra": 15.0,
+  "alto": 8.0,
+  "caminho": "comum",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "deserto/carapaca": {
+  "c": [
+   0.5,
+   6.5
+  ],
+  "ra": 12.0,
+  "alto": 3.6,
+  "caminho": "carapaca A",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "deserto/cristal": {
+  "c": [
+   0.0,
+   4.2
+  ],
+  "ra": 20.0,
+  "alto": 7.6,
+  "caminho": "comum",
+  "manter": []
+ },
+ "deserto/energia": {
+  "c": [
+   0.0,
+   4.5
+  ],
+  "ra": 16.0,
+  "alto": 4.0,
+  "caminho": "comum",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "deserto/ossada": {
+  "c": [
+   0.0,
+   3.8
+  ],
+  "ra": 12.0,
+  "alto": 4.0,
+  "caminho": "ossada C",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "deserto/pedra": {
+  "c": [
+   0.0,
+   3.2
+  ],
+  "ra": 16.0,
+  "alto": 7.8,
+  "caminho": "comum",
+  "manter": []
+ },
+ "deserto/perigo": {
+  "c": [
+   0.0,
+   6.2
+  ],
+  "ra": 14.0,
+  "alto": 5.0,
+  "caminho": "comum",
+  "manter": []
+ },
+ "deserto/solo": {
+  "c": [
+   0.0,
+   4.2
+  ],
+  "ra": 15.0,
+  "alto": 6.5,
+  "caminho": "comum",
+  "manter": []
+ },
+ "deserto/vidro": {
+  "c": [
+   0.0,
+   2.6
+  ],
+  "ra": 12.0,
+  "alto": 5.5,
+  "caminho": "vidro A",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "floresta/abrigo": {
+  "c": [
+   0.0,
+   3.0
+  ],
+  "ra": 16.0,
+  "alto": 5.2,
+  "caminho": "comum",
+  "manter": []
+ },
+ "floresta/agua": {
+  "c": [
+   1.6,
+   3.4
+  ],
+  "ra": 12.0,
+  "alto": 6.0,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "floresta/ar": {
+  "c": [
+   0.0,
+   0.0
+  ],
+  "ra": 15.0,
+  "alto": 8.0,
+  "caminho": "comum",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "floresta/cristal": {
+  "c": [
+   0.0,
+   4.2
+  ],
+  "ra": 20.0,
+  "alto": 7.6,
+  "caminho": "comum",
+  "manter": []
+ },
+ "floresta/energia": {
+  "c": [
+   0.0,
+   4.5
+  ],
+  "ra": 16.0,
+  "alto": 4.0,
+  "caminho": "comum",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "floresta/flor": {
+  "c": [
+   0.0,
+   5.0
+  ],
+  "ra": 11.0,
+  "alto": 3.6,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "floresta/ossada": {
+  "c": [
+   0.5,
+   4.8
+  ],
+  "ra": 13.0,
+  "alto": 5.0,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "floresta/pedra": {
+  "c": [
+   0.0,
+   3.2
+  ],
+  "ra": 16.0,
+  "alto": 7.8,
+  "caminho": "comum",
+  "manter": []
+ },
+ "floresta/perigo": {
+  "c": [
+   0.0,
+   6.0
+  ],
+  "ra": 14.0,
+  "alto": 6.5,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "floresta/resina": {
+  "c": [
+   0.0,
+   4.8
+  ],
+  "ra": 16.0,
+  "alto": 8.0,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "floresta/solo": {
+  "c": [
+   0.0,
+   4.2
+  ],
+  "ra": 15.0,
+  "alto": 6.5,
+  "caminho": "comum",
+  "manter": []
+ },
+ "gelo/abrigo": {
+  "c": [
+   0.0,
+   3.0
+  ],
+  "ra": 16.0,
+  "alto": 5.2,
+  "caminho": "comum",
+  "manter": []
+ },
+ "gelo/agua": {
+  "c": [
+   0.0,
+   0.0
+  ],
+  "ra": 13.0,
+  "alto": 1.2,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "gelo/ar": {
+  "c": [
+   0.0,
+   0.0
+  ],
+  "ra": 15.0,
+  "alto": 8.0,
+  "caminho": "comum",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "gelo/cascata": {
+  "c": [
+   0.0,
+   2.8
+  ],
+  "ra": 14.0,
+  "alto": 8.0,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "gelo/cristal": {
+  "c": [
+   0.0,
+   4.2
+  ],
+  "ra": 20.0,
+  "alto": 7.6,
+  "caminho": "comum",
+  "manter": []
+ },
+ "gelo/energia": {
+  "c": [
+   0.0,
+   3.6
+  ],
+  "ra": 14.0,
+  "alto": 2.4,
+  "caminho": "próprio",
+  "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "gelo/ossada": {
+  "c": [
+   1.2,
+   6.6
+  ],
+  "ra": 14.0,
+  "alto": 4.0,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "gelo/pedra": {
+  "c": [
+   0.0,
+   3.2
+  ],
+  "ra": 16.0,
+  "alto": 7.8,
+  "caminho": "comum",
+  "manter": []
+ },
+ "gelo/perigo": {
+  "c": [
+   0.0,
+   6.2
+  ],
+  "ra": 14.0,
+  "alto": 5.0,
+  "caminho": "comum",
+  "manter": []
+ },
+ "gelo/preso": {
+  "c": [
+   0.0,
+   4.6
+  ],
+  "ra": 11.0,
+  "alto": 4.3,
+  "caminho": "próprio",
+  "manter": []
+ },
+ "gelo/solo": {
+  "c": [
+   0.0,
+   4.2
+  ],
+  "ra": 15.0,
+  "alto": 6.5,
+  "caminho": "comum",
+  "manter": []
+ }
+}

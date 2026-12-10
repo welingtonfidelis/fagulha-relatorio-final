@@ -139,3 +139,25 @@ Custo no Mac (`--foto-sonda --custo-lugares`, semente 12), no quadro com o marco
 - a catedral: +0,3 ms;
 - o círculo: +0,5 ms;
 - a cabeça: +0,6 ms (relatório §240).
+
+## 8. Os lugares de estudo em alta (relatório §242)
+
+Os achados e as perguntas seguem o §7, com estas diferenças:
+- **Os arquivos:**
+  - `tools/achados_alta.py` monta e exporta;
+  - `tools/achados_comuns.py` tem os sete comuns, com a rocha trocada pelo bioma;
+  - `tools/achados_biomas.py` tem os próprios do gelo, da floresta e do alagado;
+  - os do deserto saem das folhas do §241 (`ESCOLHA`).
+- **Os comandos** (Blender em segundo plano, `--python tools/achados_alta.py --`):
+  - `previa <bioma> [tipos]` faz a foto no Cycles de cada um, em `tools/capturas/achados_alta/<bioma>/`;
+  - `jogo <bioma> [tipos]` exporta `assets/lugares/<bioma>/<tipo>_alto.glb` e as medidas em
+    `tools/achados_alta.json`.
+  - Depois, rode `python3 tools/lugares_glb.py`. Ele mexe sem motivo nos `alagado/nave_*.glb`: volte esses três
+    com o `git checkout`.
+  - Por fim, importe no Godot.
+- **O orçamento:** 22 mil triângulos (`Marco.alvo`): o kit desbasta todas as partes na mesma razão até caber. A
+  colisão tem 5 mil (`col_alvo`).
+- **O que fica do glb antigo:** o chão pintado. O vapor da noite e o gás ficam só onde o modelo pede (`manter`).
+- **Ver através:** o material `transl_<cor>` sai com o alfa (`ALFA`, 0,45 por padrão) e a mistura ligada, como o
+  bloco de gelo do inseto preso.
+- **Conferir no jogo:** `--foto-sonda --lugares --bioma=<b> --semente=12 --tipo=a,b,c` fotografa vários de uma vez.

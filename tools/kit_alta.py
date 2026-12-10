@@ -75,6 +75,131 @@ PELES = {
                   "cor_a": "#b6d2ec", "cor_b": "#8fb5dc", "cor_c": "#eef2f8", "cor_pe": "chao",
                   "contraste_a": 1.2, "contraste_b": 1.5, "contraste_c": 1.0, "contraste_pe": 1.0,
                   "aspero_escala": 0.35, "aspero_pe": 0.8},
+    # os lugares do deserto (relatório §241, tools/achados_alta.py): o arenito das mesas e das fendas, em camadas
+    # (as do penhasco) e gasto (a rocha 03), com a areia assentada nas saliências e no pé
+    "alto_arenito": {"a": "cliff_side", "b": "rock_face_03", "c": "aerial_sand", "pe": "gravelly_sand",
+                     "escala_a": 0.16, "escala_b": 0.25, "escala_c": 0.35, "escala_pe": 0.5,
+                     "cor_a": "#99472a", "cor_b": "#c08f68", "cor_c": "#c08356", "cor_pe": "chao",
+                     "contraste_a": 1.45, "contraste_b": 1.4, "contraste_c": 1.0, "contraste_pe": 1.0,
+                     "aspero_escala": 1.0, "aspero_pe": 0.95},
+    # o vidro de raio: o vidro esverdeado e liso (o mármore), a crosta de areia fundida, o chão queimado no pé
+    "alto_vidro": {"a": "marble_rock_01", "b": "marble_rock_01", "c": "worn_rock_natural_01", "pe": "burned_ground_01",
+                   "escala_a": 0.45, "escala_b": 0.8, "escala_c": 0.5, "escala_pe": 0.35,
+                   "cor_a": "#bfe6d4", "cor_b": "#86c2ad", "cor_c": "#b08560", "cor_pe": "#4a3020",
+                   "contraste_a": 1.3, "contraste_b": 1.6, "contraste_c": 1.1, "contraste_pe": 1.0,
+                   "aspero_escala": 0.22, "aspero_pe": 0.95},
+    # os montes de areia que o vento juntou nos lugares: todo na cor do chão do planeta, para sumir nele
+    "alto_duna": {"a": "aerial_sand", "b": "gravelly_sand", "c": "aerial_sand", "pe": "gravelly_sand",
+                  "escala_a": 0.3, "escala_b": 0.5, "escala_c": 0.12, "escala_pe": 0.5,
+                  "cor_a": "chao", "cor_b": "chao", "cor_c": "chao", "cor_pe": "chao",
+                  "contraste_a": 1.1, "contraste_b": 1.0, "contraste_c": 1.0, "contraste_pe": 1.0,
+                  "aspero_escala": 1.0, "aspero_pe": 0.95},
+    # a carapaça trocada: a quitina cor de palha, a dobra mais escura, a areia nas dobras
+    "alto_casca": {"a": "rock_face", "b": "dark_rock", "c": "aerial_sand", "pe": "gravelly_sand",
+                   "escala_a": 0.4, "escala_b": 0.35, "escala_c": 0.4, "escala_pe": 0.5,
+                   "cor_a": "#e6c896", "cor_b": "#bf9a68", "cor_c": "#c48a5c", "cor_pe": "chao",
+                   "contraste_a": 1.3, "contraste_b": 1.3, "contraste_c": 1.0, "contraste_pe": 1.0,
+                   "aspero_escala": 0.55, "aspero_pe": 0.95},
+    # os lugares de estudo dos outros biomas e os comuns (relatório §241, achados_comuns.py e achados_biomas.py)
+    # a rocha de cada bioma: a escura com a neve em cima, a com o musgo verde-água, a com o limo do alagado
+    "alto_rocha_gelo": {"a": "dark_rock_02", "b": "rock_face", "c": "snow_02", "pe": "snow_field_aerial",
+        "escala_a": 0.18, "escala_b": 0.3, "escala_c": 0.4, "escala_pe": 0.25,
+        "cor_a": "#7a8194", "cor_b": "#5e6479", "cor_c": "#eef2f8", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.35, "contraste_c": 1.0, "contraste_pe": 1.0,
+        "aspero_escala": 0.8, "aspero_pe": 0.8},
+    "alto_rocha_floresta": {"a": "dark_rock_02", "b": "lichen_rock", "c": "mossy_rock", "pe": "mud_forest",
+        "escala_a": 0.18, "escala_b": 0.25, "escala_c": 0.3, "escala_pe": 0.4,
+        "cor_a": "#6a6272", "cor_b": "#596660", "cor_c": "#2f6a5a", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.3, "contraste_c": 1.25, "contraste_pe": 1.0,
+        "aspero_escala": 0.85, "aspero_pe": 0.9},
+    "alto_rocha_alagado": {"a": "dark_rock_02", "b": "lichen_rock", "c": "mossy_rock", "pe": "brown_mud",
+        "escala_a": 0.18, "escala_b": 0.25, "escala_c": 0.3, "escala_pe": 0.4,
+        "cor_a": "#7a8276", "cor_b": "#7d8772", "cor_c": "#5e7a3a", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.3, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.85, "aspero_pe": 0.9},
+    # o ar: a chaminé de rocha com a crosta de enxofre
+    "alto_enxofre": {"a": "rock_face", "b": "worn_rock_natural_01", "c": "aerial_sand", "pe": "gravelly_sand",
+        "escala_a": 0.3, "escala_b": 0.35, "escala_c": 0.4, "escala_pe": 0.5,
+        "cor_a": "#7a6e5e", "cor_b": "#948662", "cor_c": "#e0c64a", "cor_pe": "chao",
+        "contraste_a": 1.35, "contraste_b": 1.3, "contraste_c": 1.1, "contraste_pe": 1.0,
+        "aspero_escala": 0.85, "aspero_pe": 0.9},
+    # a energia: o basalto em colunas, a cinza por cima
+    "alto_basalto": {"a": "dark_rock", "b": "dark_rock_02", "c": "burned_ground_01", "pe": "burned_ground_01",
+        "escala_a": 0.25, "escala_b": 0.2, "escala_c": 0.35, "escala_pe": 0.35,
+        "cor_a": "#857c74", "cor_b": "#6a635c", "cor_c": "#8a7e72", "cor_pe": "#2a2624",
+        "contraste_a": 1.4, "contraste_b": 1.3, "contraste_c": 1.0, "contraste_pe": 1.0,
+        "aspero_escala": 0.9, "aspero_pe": 0.95},
+    # o perigo: o barro endurecido do ninho, a quitina dos restos
+    "alto_ninho": {"a": "brown_mud_dry", "b": "rock_face", "c": "brown_mud", "pe": "mud_forest",
+        "escala_a": 0.3, "escala_b": 0.25, "escala_c": 0.35, "escala_pe": 0.4,
+        "cor_a": "#94704e", "cor_b": "#6a5040", "cor_c": "#7c5c3c", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.3, "contraste_c": 1.1, "contraste_pe": 1.0,
+        "aspero_escala": 0.85, "aspero_pe": 0.9},
+    # o solo: os chapéus dos fungos (o roxo e o verde, as lamelas escuras por baixo) e o pé fibroso
+    "alto_chapeu": {"a": "brown_mud_dry", "b": "rock_boulder_cracked", "c": "rock_face", "pe": "mud_forest",
+        "escala_a": 0.35, "escala_b": 0.3, "escala_c": 0.6, "escala_pe": 0.4,
+        "cor_a": "#9a68b8", "cor_b": "#74508e", "cor_c": "#3d3040", "cor_pe": "chao",
+        "contraste_a": 1.25, "contraste_b": 1.3, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.6, "aspero_pe": 0.9},
+    "alto_chapeu2": {"a": "brown_mud_dry", "b": "rock_boulder_cracked", "c": "rock_face", "pe": "mud_forest",
+        "escala_a": 0.35, "escala_b": 0.3, "escala_c": 0.6, "escala_pe": 0.4,
+        "cor_a": "#7c9e58", "cor_b": "#5c7e44", "cor_c": "#3d3040", "cor_pe": "chao",
+        "contraste_a": 1.25, "contraste_b": 1.3, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.6, "aspero_pe": 0.9},
+    "alto_pe_fungo": {"a": "rock_boulder_dry", "b": "pine_bark", "c": "mossy_rock", "pe": "mud_forest",
+        "escala_a": 0.35, "escala_b": 0.45, "escala_c": 0.35, "escala_pe": 0.4,
+        "cor_a": "#d8cdb8", "cor_b": "#bfb29a", "cor_c": "#4e6541", "cor_pe": "chao",
+        "contraste_a": 1.2, "contraste_b": 1.1, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.8, "aspero_pe": 0.9},
+    # as árvores: a casca roxa da floresta e a escura do alagado, o musgo e o limo; as copas
+    "alto_tronco_floresta": {"a": "bark_brown_02", "b": "pine_bark", "c": "mossy_rock", "pe": "mud_forest",
+        "escala_a": 0.3, "escala_b": 0.35, "escala_c": 0.3, "escala_pe": 0.4,
+        "cor_a": "#6a4658", "cor_b": "#4c3244", "cor_c": "#2f6a5a", "cor_pe": "chao",
+        "contraste_a": 1.25, "contraste_b": 1.3, "contraste_c": 1.25, "contraste_pe": 1.0,
+        "aspero_escala": 0.9, "aspero_pe": 0.9},
+    "alto_tronco_alagado": {"a": "bark_brown_02", "b": "pine_bark", "c": "mossy_rock", "pe": "brown_mud",
+        "escala_a": 0.3, "escala_b": 0.35, "escala_c": 0.3, "escala_pe": 0.4,
+        "cor_a": "#5a5042", "cor_b": "#41392e", "cor_c": "#5e7a3a", "cor_pe": "chao",
+        "contraste_a": 1.25, "contraste_b": 1.3, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.9, "aspero_pe": 0.9},
+    "alto_copa": {"a": "mossy_rock", "b": "lichen_rock", "c": "mossy_rock", "pe": "mud_forest",
+        "escala_a": 0.4, "escala_b": 0.35, "escala_c": 0.25, "escala_pe": 0.4,
+        "cor_a": "#3a6a62", "cor_b": "#2c5550", "cor_c": "#6a4478", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.3, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.9, "aspero_pe": 0.9},
+    "alto_copa_alagado": {"a": "mossy_rock", "b": "lichen_rock", "c": "mossy_rock", "pe": "brown_mud",
+        "escala_a": 0.4, "escala_b": 0.35, "escala_c": 0.25, "escala_pe": 0.4,
+        "cor_a": "#4c6a40", "cor_b": "#4f6a3a", "cor_c": "#6e7c55", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.3, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.9, "aspero_pe": 0.9},
+    # a flor-armadilha: a pétala carnuda, a mais clara da beira e o visgo amarelo
+    "alto_petala": {"a": "marble_rock_01", "b": "rock_boulder_dry", "c": "aerial_sand", "pe": "mud_forest",
+        "escala_a": 0.5, "escala_b": 0.35, "escala_c": 0.4, "escala_pe": 0.4,
+        "cor_a": "#a8406f", "cor_b": "#d87aa4", "cor_c": "#e6d06a", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.3, "contraste_c": 1.0, "contraste_pe": 1.0,
+        "aspero_escala": 0.45, "aspero_pe": 0.9},
+    # a neve dos montes; o osso com o musgo (a floresta) e com o limo (o alagado)
+    "alto_neve": {"a": "snow_02", "b": "snow_field_aerial", "c": "snow_02", "pe": "snow_field_aerial",
+        "escala_a": 0.3, "escala_b": 0.25, "escala_c": 0.6, "escala_pe": 0.25,
+        "cor_a": "#eef2f8", "cor_b": "#dce4ef", "cor_c": "#c9d6e6", "cor_pe": "chao",
+        "contraste_a": 1.0, "contraste_b": 1.0, "contraste_c": 1.0, "contraste_pe": 1.0,
+        "aspero_escala": 0.8, "aspero_pe": 0.8},
+    "alto_osso_musgo": {"a": "rock_boulder_dry", "b": "rock_boulder_cracked", "c": "mossy_rock", "pe": "mud_forest",
+        "escala_a": 0.22, "escala_b": 0.3, "escala_c": 0.3, "escala_pe": 0.4,
+        "cor_a": "#d4cab0", "cor_b": "#bdb196", "cor_c": "#2f6a5a", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.5, "contraste_c": 1.25, "contraste_pe": 1.0,
+        "aspero_escala": 1.0, "aspero_pe": 0.9},
+    "alto_osso_limo": {"a": "rock_boulder_dry", "b": "rock_boulder_cracked", "c": "mossy_rock", "pe": "brown_mud",
+        "escala_a": 0.22, "escala_b": 0.3, "escala_c": 0.3, "escala_pe": 0.4,
+        "cor_a": "#d0c8ae", "cor_b": "#b4aa8e", "cor_c": "#5e7a3a", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.5, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.9, "aspero_pe": 0.6},
+    # o ovo gigante: a casca creme, a lisa, e as veias roxas
+    "alto_ovo": {"a": "rock_boulder_dry", "b": "marble_rock_01", "c": "rock_face", "pe": "brown_mud",
+        "escala_a": 0.35, "escala_b": 0.5, "escala_c": 0.5, "escala_pe": 0.4,
+        "cor_a": "#ddd4b6", "cor_b": "#c9bf9e", "cor_c": "#5e3f6e", "cor_pe": "chao",
+        "contraste_a": 1.15, "contraste_b": 1.2, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.5, "aspero_pe": 0.9},
 }
 
 
@@ -308,6 +433,9 @@ class Marco:
         self.tam = 20.0  # m: o raio do que importa (as vistas)
         self.alto = 10.0  # m: a altura (as vistas)
         self.fora = None  # (x, z) na folha: de que lado as vistas olham (sem ele, do lado da leitura)
+        self.alvo = None  # triângulos das partes desbastadas no jogo (os lugares pequenos, §241); sem ele, `desbaste`
+        self.col_alvo = 15000  # triângulos da `Colisao`
+        self.ra = None  # m: o raio da área do lugar no jogo (os lugares pequenos, §241)
 
     def parte(self, nome, subdiv=1, ruido=0.05, desbaste=0.4, solido=True):
         n = O.no(nome)
@@ -367,6 +495,9 @@ def _ehpele(nome):
     return nome.startswith("alto_")
 
 
+SEM_OCLUSAO = {"alto_duna"}  # (o monte de areia é o chão: a sombra de contato desenhava a borda dele)
+
+
 def mascaras(marco, malhas, chao_y=0.0, raios=16, dist=3.0, forca=0.85):
     """A cor dos vértices das peles (R, G, a oclusão, A) pelas máscaras do marco; nos `pecas`, a oclusão escurece a
     cor pintada. `malhas`: os bmesh densos de todas as partes (todos tapam o céu de todos)."""
@@ -383,11 +514,11 @@ def mascaras(marco, malhas, chao_y=0.0, raios=16, dist=3.0, forca=0.85):
         t.normal_update()
         for v in t.verts:
             mat = K.MATS[v.link_faces[0].material_index] if v.link_faces else "pecas"
-            if mat.startswith("noite_") or mat.startswith("luz_"):
+            if mat.startswith("noite_") or mat.startswith("luz_") or mat.startswith("transl_"):
                 continue
             co, nr = v.co, v.normal
             tapa = 0.0
-            if nr.length > 1e-6:
+            if nr.length > 1e-6 and mat not in SEM_OCLUSAO:
                 base = nr.to_track_quat("Z", "Y").to_matrix()
                 o = co + nr * 0.04
                 for d in dirs:
@@ -422,20 +553,31 @@ def preparar(marco, jogo):
                 col.from_mesh(me)
                 bpy.data.meshes.remove(me)
         bmesh.ops.triangulate(col, faces=col.faces)
-        col2 = leve(col, min(1.0, 15000.0 / max(1, len(col.faces))))
+        col2 = leve(col, min(1.0, float(marco.col_alvo) / max(1, len(col.faces))))
         col.free()
         col = col2
     densas = []
     for n, sub, ru, des, sol in marco.partes:
+        if not n.bm.faces:  # (a parte que ficou vazia: os montes de areia desligados)
+            n.bm.free()
+            n.bm = None
+            continue
         d = denso(n.bm, sub, ru, n.nome)
         print("  %s: %d triângulos densos" % (n.nome, len(d.faces)))
-        if jogo and des < 0.999:
-            d2 = leve(d, des)
-            d.free()
-            d = d2
-        densas.append((n.nome, d))
+        densas.append((n.nome, d, des))
         n.bm.free()
         n.bm = None
+    if jogo:
+        # o desbaste: o da parte, ou (com o `alvo`) a mesma razão em todas as desbastáveis até caber no alvo
+        fixos = sum(len(d.faces) for _, d, des in densas if des >= 0.999)
+        soltos = sum(len(d.faces) for _, d, des in densas if des < 0.999)
+        razao = min(1.0, max(0.05, (marco.alvo - fixos) / max(1, soltos))) if marco.alvo else None
+        for i, (nome, d, des) in enumerate(densas):
+            if des < 0.999:
+                d2 = leve(d, razao if razao is not None else des)
+                d.free()
+                densas[i] = (nome, d2, des)
+    densas = [(nome, d) for nome, d, _ in densas]
     mascaras(marco, [d for _, d in densas])
     return densas, col
 
@@ -445,6 +587,9 @@ def preparar(marco, jogo):
 # (o `brilho` dos `noite_*` na folha, de dia: 0, como no jogo; as tocas e os sinais ficam escuros)
 
 AMBIENTES = {
+    "deserto": {"ceu": (0.86, 0.62, 0.48), "ceu_forca": 0.7, "sol": (1.0, 0.88, 0.72), "sol_forca": 4.8,
+                "sol_alto": 36.0, "sol_rumo": 210.0, "chao": "aerial_sand", "chao_cor": "#a8683f", "chao_escala": 0.3,
+                "exposicao": -0.35, "brilho": 0.0},
     "floresta": {"ceu": (0.3, 0.24, 0.42), "ceu_forca": 1.0, "sol": (0.95, 0.88, 1.0), "sol_forca": 5.5,
                  "sol_alto": 40.0, "sol_rumo": 205.0, "chao": "mud_forest", "chao_cor": "#4a3658", "chao_escala": 0.3,
                  "exposicao": 0.6, "brilho": 0.0},
@@ -606,8 +751,9 @@ def _camera(sc, de, para, lente):
     sc.camera = ob
 
 
-def fotografar(marco, bioma, saida, prefixo):
-    """As três vistas do marco no Cycles: `saida/<prefixo>_{geral,lado,perto}.png`."""
+def fotografar(marco, bioma, saida, prefixo, so=None):
+    """As vistas do marco no Cycles: `saida/<prefixo>_<vista>.png`, as três da folha dos marcos (geral, lado,
+    perto) ou só as de `so` (a `heroi`, dos lugares pequenos: de três quartos, do lado da leitura)."""
     amb = AMBIENTES[bioma]
     leitura = V((marco.leitura.x, 0.0, -marco.leitura.z))
     sp, rumo = marco.sonda
@@ -645,7 +791,12 @@ def fotografar(marco, bioma, saida, prefixo):
         "perto": (leitura + fora * 9.0 + lado * 5.0 + V((0, 3.0, 0)), leitura.lerp(V((0, 0, 0)), 0.45)
                   + V((0, alto * 0.3, 0)), 22.0),
     }
+    d = max(tam * 1.6, alto * 1.8) + 4.0
+    alvo = leitura * 0.3 + V((0.0, alto * 0.32, 0.0))
+    vistas["heroi"] = (alvo + (fora + lado * 0.75).normalized() * d * 0.88 + V((0, d * 0.47, 0)), alvo, 26.0)
     for vista, (de, para, lente) in vistas.items():
+        if (so is None and vista == "heroi") or (so is not None and vista not in so):
+            continue
         _camera(sc, de, para, lente)
         sc.render.filepath = os.path.join(saida, "%s_%s.png" % (prefixo, vista))
         bpy.ops.render.render(write_still=True)
@@ -667,6 +818,13 @@ def exportar(marco, caminho):
             p = m.node_tree.nodes["Principled BSDF"]
             p.inputs["Emission Color"].default_value = (*K.EMISSAO[nome], 1.0)
             p.inputs["Emission Strength"].default_value = 1.0
+        if nome.startswith("transl_"):  # (o gelo de ver através: a cor e o alfa no material, que o jogo lê)
+            m.use_nodes = True
+            p = m.node_tree.nodes["Principled BSDF"]
+            c = O.rgb(nome[7:])
+            p.inputs["Base Color"].default_value = (*O.linear(c), 1.0)
+            p.inputs["Alpha"].default_value = O.ALFA.get(nome, 0.45)
+            m.surface_render_method = "BLENDED"
         mats.append(m)
     obs = []
     for nome, t in densas + [("Colisao", col)]:
@@ -695,6 +853,34 @@ def exportar(marco, caminho):
     print("OK %s: %.0f KB" % (os.path.relpath(caminho, RAIZ), os.path.getsize(caminho) / 1024.0))
     gravar_peles()
     copiar_texturas([n for n in marco.mascara])
+
+
+def folha_lote(titulo, itens, pasta, saida):
+    """A folha de um lote de lugares (relatório §241): uma linha por lugar, os três caminhos lado a lado na vista
+    `heroi`. `itens` = [(lugar, nome, [(caminho, nome, texto)])], as fotos `pasta/<lugar>_<caminho>_heroi.png`."""
+    chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    L, A = 560, 315
+    h = ["<html><body style='margin:0;background:#16191e;font:15px Helvetica,sans-serif;color:#e8e2d6'>",
+         "<div style='padding:14px 18px 4px;font-size:22px;letter-spacing:1px'>%s "
+         "<span style='font-size:14px;color:#9aa'>(Cycles, texturas CC0; a sonda dá a escala)</span></div>" % titulo]
+    for lugar, nome, cams in itens:
+        h.append("<div style='padding:12px 18px 0'><b style='font-size:20px;color:#f0b47a'>%s</b></div>" % nome)
+        h.append("<div style='display:flex;gap:6px;padding:6px 18px'>")
+        for k, rot, txt in cams:
+            h.append("<div style='width:%dpx'><img src='file://%s/%s_%s_heroi.png' style='width:%dpx;height:%dpx;"
+                     "display:block;border-radius:4px'><div style='padding:4px 2px 0;font-size:13px;line-height:1.3'>"
+                     "<b style='color:#f0b47a'>%s · %s</b> <span style='color:#b8b2a6'>— %s</span></div></div>"
+                     % (L, pasta, lugar, k, L, A, k, rot, txt))
+        h.append("</div>")
+    h.append("</body></html>")
+    with open(saida + ".html", "w") as f:
+        f.write("".join(h))
+    W, H = 3 * L + 48, 56 + len(itens) * (A + 92) + 16
+    subprocess.run([chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+                    "--allow-file-access-from-files", "--screenshot=" + saida, "--window-size=%d,%d" % (W, H),
+                    "file://" + saida + ".html"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    os.remove(saida + ".html")
+    print("FOLHA", saida)
 
 
 def folha(titulo, linhas, pasta, saida):

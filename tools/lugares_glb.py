@@ -34,6 +34,7 @@ rbio.JOGO = True  # (as esferas pequenas com menos gomos no jogo, relatório §2
 rbio.MARCO_3D = {"deserto", "gelo", "floresta", "alagado"}  # (os marcos refeitos em Blender, relatório §236)
 import rascunhos_lugares as rl
 import recon02_glb as g
+import json
 
 SAIDA = os.path.join(g.RAIZ, "assets", "lugares")
 MEDIDAS = os.path.join(g.RAIZ, "scripts", "jogo", "lugares_medidas.gd")
@@ -231,12 +232,43 @@ class Glb(g.Glb):
         return i
 
 
+# os lugares de estudo em alta (relatório §241, tools/achados_alta.py): "<bioma>/<tipo>" -> as medidas do modelo novo
+# (a leitura `c`, a área `ra` e, se mudaram, `rn` e `alto`) e o que o glb do lugar guarda (`manter`). O modelo vai em
+# `<bioma>/<tipo>_alto.glb`, que o jogo põe junto (`alta` nas medidas).
+ALTA_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "achados_alta.json")
+ALTA = json.load(open(ALTA_JSON)) if os.path.exists(ALTA_JSON) else {}
+
+
+def _so_o_que_fica(pecas, manter):
+    """O lugar em alta: o chão da folha e, do resto, só o que o modelo novo não tem (o vapor e as nuvens, os
+    `noturno_*`; com "transl", o que se vê através)."""
+    fica = []
+    for p in pecas:
+        if p.vies <= CHAO_VIES:
+            fica.append(p)
+        elif "noite" in manter and p.grupo == "noite":
+            fica.append(p)
+        elif "nuvem" in manter and p.cor in NUVEM:
+            fica.append(p)
+        elif "transl" in manter and p.cor in _transl():
+            fica.append(p)
+    return fica
+
+
 def exportar(bioma, tipo, fn, ref):
     ps.NOS.clear()
     ps.MARCAS.clear()
     _MORTAS.clear()
     pecas, m = fn("antes")
     m = dict(m)
+    alta = ALTA.get("%s/%s" % (bioma, tipo))
+    if alta:
+        pecas = _so_o_que_fica(pecas, alta.get("manter", ["noite", "nuvem"]))
+        m["c"] = (alta["c"][0], 0.0, alta["c"][1])
+        for k in ("ra", "rn", "alto"):
+            if k in alta:
+                m[k] = alta[k]
+        m["alta"] = True
     if _MORTAS:
         x, z, yaw = _MORTAS[0]
         m["morta"] = (x, -z, -yaw)  # no jogo: z espelhado, o giro ao contrário (graus)
@@ -280,7 +312,7 @@ def main():
             c = m["c"]
             medidas[bioma]["nave" if tipo.startswith("nave_") else tipo] = {
                 "rn": m["rn"], "ra": m["ra"], "alto": m["alto"], "marco": m.get("marco", 0.0), "c": (c[0], -c[2]),
-                "morta": m.get("morta"), "afunda": m.get("afunda")}
+                "morta": m.get("morta"), "afunda": m.get("afunda"), "alta": m.get("alta", False)}
             print("%s/%s.glb: %d peças, %d triângulos, %.0f KB" % (bioma, tipo, n, tris, tam / 1024.0))
     print("o lugar com mais triângulos: %d" % pior)
     if not so:
@@ -303,6 +335,8 @@ def gravar_medidas(medidas):
             morta = ', "morta": Vector3(%.2f, %.2f, %.1f)' % m["morta"] if m["morta"] else ""
             if m.get("afunda") is not None:
                 morta += ', "afunda": %.2f' % m["afunda"]
+            if m.get("alta"):
+                morta += ', "alta": true'  # (o modelo em alta `<tipo>_alto.glb`, relatório §241)
             linhas.append('\t\t"%s": {"rn": %.2f, "ra": %.2f, "alto": %.2f, "marco": %.2f, "c": Vector2(%.2f, %.2f)%s},'
                           % (tipo, m["rn"], m["ra"], m["alto"], m["marco"], m["c"][0], m["c"][1], morta))
         linhas.append("\t},")

@@ -10,8 +10,8 @@ extends Node3D
 ## (`realcar`). O farol some com a sonda bem perto e apaga quando o lugar é lido.
 ## O nome de cada tipo na tela (o de todo bioma; `NOMES_BIOMA` troca o que muda de cara em cada um).
 const NOMES := {
-	"agua": "uma fonte de água", "ar": "uma chaminé de gás", "solo": "um campo de fungos", "energia": "uma fissura quente",
-	"abrigo": "um arco de rocha", "perigo": "um ninho ativo",
+	"agua": "uma fonte de água", "ar": "uma chaminé de gás", "solo": "um campo de fungos", "energia": "uma boca de magma",
+	"abrigo": "uma laje de abrigo", "perigo": "um ninho ativo",
 	"cristal": "um cristal de veio", "pedra": "uma pedra marcada", "ossada": "uma ossada grande",
 	"vidro": "um vidro de raio", "carapaca": "uma carapaça trocada", "preso": "um bicho preso no gelo",
 	"cascata": "uma cascata congelada", "resina": "uma árvore que sangra resina", "flor": "uma flor-armadilha",
@@ -20,7 +20,7 @@ const NOMES := {
 	"colmeia": "uma colmeia tomada pelo mato", "monolitos": "os monólitos afundados",
 }
 const NOMES_BIOMA := {
-	"deserto": {"agua": "um poço numa fenda", "abrigo": "uma caverna na mesa", "ossada": "a ossada de um verme"},
+	"deserto": {"agua": "um poço num sumidouro", "abrigo": "um arco de rocha", "ossada": "a ossada de um verme"},
 	"gelo": {"agua": "um lago congelado", "energia": "uma fissura quente no gelo", "ossada": "a ossada de um bicho de presas"},
 	"floresta": {"agua": "uma nascente nas raízes", "perigo": "um ninho sob as raízes", "ossada": "a ossada de um bicho de galhos"},
 	"alagado": {"agua": "uma fonte limpa", "solo": "uma ilha de rocha firme", "ossada": "a ossada de um nadador"},

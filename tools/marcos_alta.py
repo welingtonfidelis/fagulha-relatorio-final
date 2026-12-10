@@ -427,7 +427,7 @@ def _masc_pedra(co, nr):
     return (r, min(1.0, limo), pe)
 
 
-def laje(no, w, d, h, y0, sem, perfil=None, lados=32, cortes=40, lasca=1.0):
+def laje(no, w, d, h, y0, sem, perfil=None, lados=32, cortes=40, lasca=1.0, pele=None):
     """A lâmina de pedra: afina para cima, gasta nas quinas, com o topo lascado e torto e as lascas tiradas das quinas.
     No próprio eixo: a base em `y0`, a face dos sinais em +z."""
     rng = random.Random(sem)
@@ -465,7 +465,7 @@ def laje(no, w, d, h, y0, sem, perfil=None, lados=32, cortes=40, lasca=1.0):
             p += nr * (0.1 * noise.fractal(p * 0.6 + off, 0.75, 2.0, 4) - corte)
             anel.append(p)
         rings.append(anel)
-    O.aneis(no, rings, PELE_P, KA_NADA, tampa0=False)
+    O.aneis(no, rings, pele or PELE_P, KA_NADA, tampa0=False)
 
 
 def sinais(no, alvo, quantos, w, y_de, y_ate, sem, minimo_y=0.6, face=1.0):

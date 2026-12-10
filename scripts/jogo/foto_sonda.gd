@@ -4172,7 +4172,8 @@ func _vista_base(nome: String, de: Vector3, alvo: Vector3) -> void:
 ## Com `--lugares`: os seis tipos, um de cada vez num chão plano perto da base, com a sonda ao lado para a escala (de
 ## três quartos, de perto e de noite; as medidas e os triângulos no log); os seis lado a lado; e um lugar de verdade
 ## na vista do jogo: de longe com o farol, chegando, o convite e o estudo; e os faróis do alto, de noite.
-## Em tools/capturas/lugares/. Com `--tipo=<tipo>`, só os desse tipo (de dia e de noite), e fecha.
+## Em tools/capturas/lugares/. Com `--tipo=<tipo>` (ou vários, `--tipo=ar,solo`), só esses (de dia e de noite), e
+## fecha.
 ## A nave de quem veio antes sai nas três quedas (relatório §235); `--queda=a` só nessa.
 func _lugares() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/lugares"))
@@ -4209,16 +4210,16 @@ func _lugares() -> void:
 	# os lugares do bioma (docs/VISUAL-LUGARES.md §10), um por vez na vitrine, de dia e de noite
 	var bioma := TerrenoTeste.mundo().bioma_lugares()
 	var pior := 0
-	var so_tipo := ""  # --tipo=nave: só esse, e para por aí
+	var so_tipos := PackedStringArray()  # --tipo=nave (ou --tipo=ar,solo,agua): só esses, e para por aí
 	var quedas := "abc"  # --queda=a: a nave caída só nessa queda (relatório §235; senão, as três)
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--tipo="):
-			so_tipo = a.substr(7)
+			so_tipos = a.substr(7).split(",")
 		elif a.begins_with("--queda="):
 			quedas = a.substr(8)
 	var fila: Array[String] = []
 	for tipo: String in (LugaresMedidas.D[bioma] as Dictionary):
-		if so_tipo != "" and tipo != so_tipo:
+		if not so_tipos.is_empty() and not so_tipos.has(tipo):
 			continue
 		if tipo == "nave":
 			for q in quedas:
@@ -4276,7 +4277,7 @@ func _lugares() -> void:
 		v.queue_free()
 		await get_tree().process_frame
 	print("SONDA LUGARES: o lugar com mais triângulos: %d" % pior)
-	if so_tipo != "":
+	if not so_tipos.is_empty():
 		_proximo_fase = 0
 		j.fechar(0)
 		return

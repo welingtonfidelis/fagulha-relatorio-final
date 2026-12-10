@@ -123,7 +123,9 @@ static func _montar_bioma(bioma: String, tipo: String, v: Node3D) -> Node3D:
 	_vestir_bioma(raiz)
 	var m := medidas(bioma, tipo)
 	if float(m.get("marco", 0.0)) > 0.0:
-		_marco_3d(raiz, bioma)
+		_alto_3d(raiz, "res://assets/lugares/%s/marco.glb" % bioma)
+	elif m.get("alta", false):  # os lugares de estudo em alta (relatório §241, tools/achados_alta.py)
+		_alto_3d(raiz, "res://assets/lugares/%s/%s_alto.glb" % [bioma, tipo])
 	if tipo == "nave":
 		_nave_caida(raiz, bioma, float(m.get("afunda", 0.0)))
 	if m.has("morta"):
@@ -140,12 +142,12 @@ static func _montar_bioma(bioma: String, tipo: String, v: Node3D) -> Node3D:
 	return raiz
 
 
-## O marco do bioma (`marco.glb` junto do lugar): o lugar traz o chão e o enfeite. Os quatro são os marcos em alta
-## (relatório §238–§240: a ossada por tools/ossada_alta.py, os outros por tools/marcos_alta.py), com a malha densa
-## (`*_alto`, nas peles de textura `alto_*` e nos `noite_*`/`pecas` da cor dos vértices) e o corpo sólido leve à
-## parte (`Colisao`), que não se desenha (`solido` usa ele e pula a densa).
-static func _marco_3d(raiz: Node3D, bioma: String) -> void:
-	var caminho := "res://assets/lugares/%s/marco.glb" % bioma
+## O modelo em alta junto do lugar, que traz o chão e o enfeite: o marco do bioma (`marco.glb`; relatório
+## §238–§240: a ossada por tools/ossada_alta.py, os outros por tools/marcos_alta.py) ou o lugar de estudo
+## (`<tipo>_alto.glb`, §241, tools/achados_alta.py). A malha densa (`*_alto`, nas peles de textura `alto_*` e nos
+## `noite_*`/`pecas` da cor dos vértices) e o corpo sólido leve à parte (`Colisao`), que não se desenha (`solido`
+## usa ele e pula a densa).
+static func _alto_3d(raiz: Node3D, caminho: String) -> void:
 	if not ResourceLoader.exists(caminho):
 		return
 	if not _cenas_bioma.has(caminho):

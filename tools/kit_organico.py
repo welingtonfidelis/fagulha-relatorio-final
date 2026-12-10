@@ -63,6 +63,9 @@ def suave(a, b, x):
     return t * t * (3.0 - 2.0 * t)
 
 
+ALFA = {}  # transl_<cor> -> o alfa
+
+
 def material(nome, noite=None):
     """Registra no kit um material dos lugares: `pecas`, `luz_<rrggbb>`, `noite_<rrggbb>` (com `noite`, a cor do
     brilho de noite) ou `alto_<pele>` (a pele de textura dos marcos em alta, tools/kit_alta.py). Devolve o nome."""
@@ -80,6 +83,10 @@ def material(nome, noite=None):
         c = rgb(nome[6:])
         K.CORES_PREVIA[nome] = (c, 0.0, 0.8, 0.0)
         K.EMISSAO[nome] = linear(rgb(noite or nome[6:]))
+    elif nome.startswith("transl_"):  # (o gelo de ver através, com o alfa `noite`; só nos lugares em alta)
+        c = rgb(nome[7:])
+        K.CORES_PREVIA[nome] = (c, 0.0, 0.15, 0.0)
+        ALFA[nome] = noite if noite is not None else 0.45
     else:
         raise ValueError(nome)
     return nome
