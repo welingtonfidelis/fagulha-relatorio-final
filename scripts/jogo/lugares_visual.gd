@@ -122,10 +122,10 @@ static func _montar_bioma(bioma: String, tipo: String, v: Node3D) -> Node3D:
 	v.add_child(raiz)
 	_vestir_bioma(raiz)
 	var m := medidas(bioma, tipo)
-	if float(m.get("marco", 0.0)) > 0.0:
+	if float(m.get("marco", 0.0)) > 0.0 and tipo != "nave":  # (a nave também é marco, mas o modelo dela é outro)
 		_alto_3d(raiz, "res://assets/lugares/%s/marco.glb" % bioma)
 	elif m.get("alta", false):  # os lugares de estudo em alta (relatório §241, tools/achados_alta.py)
-		_alto_3d(raiz, "res://assets/lugares/%s/%s_alto.glb" % [bioma, tipo])
+		_alto_3d(raiz, "res://assets/lugares/%s/%s_alto.glb" % [bioma, tipo if tipo != "nave" else "nave_" + queda])
 	if tipo == "nave":
 		_nave_caida(raiz, bioma, float(m.get("afunda", 0.0)))
 	if m.has("morta"):
@@ -482,11 +482,14 @@ static func _material_alto(nome: String) -> ShaderMaterial:
 	m.set_shader_parameter("tex_pe", tex.call(d["pe"] + "_diff"))
 	m.set_shader_parameter("tex_pe_n", tex.call(d["pe"] + "_nor_gl"))
 	for k: String in d:
-		if k in ["a", "b", "c", "pe"]:
+		if k in ["a", "b", "c", "pe", "chao_luz"]:
 			continue
 		if d[k] is String and d[k] == "chao":
-			# o pé na cor do chão do planeta (a `poeira` é a dele escurecida em 12%, `Base`): some no chão
-			m.set_shader_parameter(k, Acabamento.poeira.lightened(0.1))
+			# o pé na cor do chão do planeta (a `poeira` é a dele escurecida em 12%, `Base`): some no chão; a queda
+			# (relatório §243) clareia mais (`chao_luz`)
+			var luz := float(d.get("chao_luz", 1.0))
+			var c := Acabamento.poeira.lightened(0.1)
+			m.set_shader_parameter(k, Color(c.r * luz, c.g * luz, c.b * luz, c.a))
 		else:
 			m.set_shader_parameter(k, d[k])
 	return m
@@ -523,9 +526,9 @@ static func _cor_chao() -> Color:
 ## debaixo dele (o modelo é desenhado no plano; uma coluna fica de pé, que os vértices dela têm o mesmo chão, e o que é
 ## largo acompanha o relevo calmo do lugar). A sonda morta da nave desce inteira. As malhas viram de cada lugar (dois
 ## lugares iguais caem em relevos diferentes).
-static func deitar(raiz: Node3D, altura: Callable) -> void:
-	if raiz.find_child("Chao", true, false) == null:
-		return  # (os modelos antigos, do Blender, ficam como estão)
+static func deitar(raiz: Node3D, altura: Callable, forcar := false) -> void:
+	if not forcar and raiz.find_child("Chao", true, false) == null:
+		return  # (os modelos antigos, do Blender, ficam como estão; `forcar`: os ninhos em alta, relatório §243)
 	var y0 := raiz.global_position.y
 	var morta := raiz.find_child("SondaMorta", true, false) as Node3D
 	if morta:

@@ -120,6 +120,12 @@ func fotografar(jogo: Jogo) -> void:
 	if "--calma" in OS.get_cmdline_user_args():
 		await _calma()
 		return
+	if "--ninhos" in OS.get_cmdline_user_args():
+		await _ninhos_fotos()
+		return
+	if "--destrocos" in OS.get_cmdline_user_args():
+		await _destrocos_fotos()
+		return
 	if "--save" in OS.get_cmdline_user_args():
 		await _save()
 		return
@@ -504,6 +510,17 @@ func _custo_lugares() -> void:
 		raizes.append(r)
 		var c := _conta_malhas(r)
 		print("CUSTO: destroço %d: %d triângulos, %d superfícies, LOD %s" % [int(d["k"]), c[0], c[1], c[2]])
+		if d.get("queda") != null:  # o chão da queda em alta (relatório §243)
+			var q := d["queda"] as Node3D
+			raizes.append(q)
+			c = _conta_malhas(q)
+			print("CUSTO: queda %d: %d triângulos, %d superfícies, LOD %s" % [int(d["k"]), c[0], c[1], c[2]])
+	if j.ninhos:  # os ninhos em alta (relatório §243)
+		for n: Dictionary in j.ninhos.lista:
+			var v := n["visual"] as Node3D
+			raizes.append(v)
+			var c := _conta_malhas(v)
+			print("CUSTO: ninho %s: %d triângulos, %d superfícies, LOD %s" % [n["tipo"], c[0], c[1], c[2]])
 	print("CUSTO: %d triângulos nos lugares" % total_t)
 	if "--fotos" in OS.get_cmdline_user_args():
 		# as sondas mortas de perto (a dos destroços e a da nave), para comparar antes e depois de fundir
@@ -528,6 +545,13 @@ func _custo_lugares() -> void:
 		var de := alvo + dir * 30.0
 		de.y = TerrenoTeste.altura(de.x, de.z) + 6.0
 		vistas.append([String(l["tipo"]), de, alvo + Vector3(0, 3, 0)])
+	if j.ninhos:
+		for n: Dictionary in j.ninhos.lista:
+			var alvo: Vector3 = n["pos"]
+			var dir := Vector3(-alvo.x, 0.0, -alvo.z).normalized()
+			var de := alvo + dir * 35.0
+			de.y = TerrenoTeste.altura(de.x, de.z) + 8.0
+			vistas.append(["ninho %s" % n["tipo"], de, alvo + Vector3(0, 5, 0)])
 	for k in 4:
 		var a := TAU * k / 4.0 + 0.3
 		var de := Vector3(0, TerrenoTeste.altura(0, 0) + 30.0, 0)
@@ -2408,6 +2432,82 @@ func _calma() -> void:
 	await _calma_vigia()
 	await _calma_fps()
 	print("SONDA CALMA OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+## Os ninhos em alta (relatório §243): o primeiro de cada tipo de dia (de frente e de lado, com a sonda para a escala),
+## de noite acordado e, por fim, caído.
+func _ninhos_fotos() -> void:
+	so.drone.vida_max = 99999.0
+	so.drone.vida = so.drone.vida_max
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	var ns := j.ninhos
+	print("SONDA NINHOS: %d ninhos no %s" % [ns.lista.size(), ns.mundo.bioma])
+	var um := {}  # o primeiro de cada tipo
+	for n in ns.lista:
+		if not um.has(n["tipo"]):
+			um[n["tipo"]] = n
+	var olhar := func(n: Dictionary, quando: String) -> void:
+		var t: String = n["tipo"]
+		var p: Vector3 = n["pos"]
+		var fora := Vector3(p.x, 0, p.z).normalized()
+		var lado := fora.cross(Vector3.UP)
+		var alto: float = Ninhos.ALTO[t]
+		var dist := 11.0 + alto * (0.55 if t != "planta" else 0.85)  # (a planta inteira, com a copa)
+		_por_sonda(p - fora * (dist * 0.35) + lado * (dist * 0.45), p)
+		await _segundos(0.4)
+		await _vista("ninho_%s_%s" % [t, quando], p - fora * dist - lado * dist * 0.25 + Vector3(0, 2.5 + alto * 0.45, 0), p + Vector3(0, alto * (0.3 if t != "planta" else 0.42), 0))
+		if quando == "dia":
+			await _vista("ninho_%s_perto" % t, p - fora * dist * 0.45 - lado * dist * 0.35 + Vector3(0, 1.8 + alto * 0.12, 0), p + Vector3(0, alto * 0.18, 0))
+	await _hora(0.3)
+	for t: String in um:
+		await olhar.call(um[t], "dia")
+	await _hora(0.8)
+	so.bando._espera = 9999.0
+	for k in ns.lista.size():
+		ns.acordar(k, 1.0, 60.0)
+	await _segundos(3.0)
+	for t: String in um:
+		await olhar.call(um[t], "noite")
+	await _hora(0.3)
+	for t: String in um:
+		ns._cair(int(um[t]["k"]))
+	await _segundos(14.0)  # (a poeira da explosão assenta)
+	for t: String in um:
+		await olhar.call(um[t], "caido")
+	print("SONDA NINHOS OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+## Os destroços em alta (relatório §243): cada um de dia, de perto, com a sonda ao lado; o primeiro também de noite.
+func _destrocos_fotos() -> void:
+	so.drone.vida_max = 99999.0
+	so.drone.vida = so.drone.vida_max
+	so.destrocos.fixa = 0.3
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	var dc := so.destrocos
+	await _hora(0.3)
+	for i in dc.lista.size():
+		var d: Dictionary = dc.lista[i]
+		var p: Vector3 = d["pos"]
+		var fora := Vector3(p.x, 0, p.z).normalized()
+		var lado := fora.cross(Vector3.UP)
+		_por_sonda(p - fora * 11.0 - lado * 5.0, p)
+		await _segundos(0.4)
+		await _vista("destroco_%d_dia" % i, p + lado * 9.0 - fora * 7.0 + Vector3(0, 4.5, 0), p + Vector3(0, 0.4, 0))
+		await _vista("destroco_%d_alto" % i, p - lado * 4.0 + fora * 12.0 + Vector3(0, 9.0, 0), p)
+	await _hora(0.8)
+	so.bando._espera = 9999.0
+	var p0: Vector3 = dc.lista[0]["pos"]
+	var f0 := Vector3(p0.x, 0, p0.z).normalized()
+	await _vista("destroco_0_noite", p0 + f0.cross(Vector3.UP) * 9.0 - f0 * 7.0 + Vector3(0, 4.5, 0), p0 + Vector3(0, 0.4, 0))
+	print("SONDA DESTROCOS OK (%d fotos)" % _n)
 	j.fechar(0)
 
 

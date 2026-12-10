@@ -5,6 +5,9 @@ extends Node3D
 ## - a toca: um buraco fundo no chão, com a cratera de terra revirada e espinhos de quitina por cima da boca;
 ## - a colmeia: um monte torto de carne e resina, com três bocas no pé e respiros acesos no alto;
 ## - a planta gigante: um tronco torcido de 20 m com sacos de ovos na copa e tocas entre as raízes.
+## Os modelos em alta (relatório §243, tools/ninhos_alta.py): `assets/ninhos/<tipo>_<v>.glb`, duas variações por tipo
+## (`v` = k % 2), do Blender, com as texturas de foto (`marco_alto.gdshader`, as peles tingidas pelo bioma) e a brasa
+## que acorda (`ninho_brasa.gdshader`). Sem o glb, o desenho por código de antes.
 ## A sonda pode destruir um ninho: mexido, ele acorda (as bocas acendem e soltam esporos) e solta guardas que caçam
 ## longe e rondam a boca; caído, rende biomassa. O ciclo antigo (a sirene, a horda saindo de um ninho e o ninho
 ## caído crescendo de novo) saiu na limpeza do relatório §162.
@@ -18,6 +21,8 @@ const EXPLOSAO := 3.0  # o que estoura (granada, míssil, morteiro, canhão) fer
 const GOLPE_MAX := 0.5  # um golpe só tira até metade da vida: o canhão do cerco não derruba um ninho inteiro (doc §66)
 const BIOMASSA := 25
 const COR_BRILHO := Color(1.0, 0.38, 0.12)
+## O quanto a cor do bioma (`_cores`) entra nas peles dos ninhos em alta (o resto é a cor da folha).
+const TINTA := 0.6
 ## O raio de acerto em volta do meio (os tiros na cratera contam) e a altura de cada tipo.
 const RAIO := {"toca": 8.0, "colmeia": 6.5, "planta": 4.0}
 const ALTO := {"toca": 6.0, "colmeia": 12.0, "planta": 24.0}
@@ -32,6 +37,7 @@ var lista: Array[Dictionary] = []
 var _ruido: FastNoiseLite
 var _shader: Shader
 var _shader_folha: Shader
+var _shader_brasa: Shader
 var _som_t := 0.0
 var _t := 0.0
 
@@ -46,6 +52,7 @@ func montar(m: Mundo, sim_: Object, partida_: Partida, base_: Base) -> void:
 	_ruido.frequency = 0.9
 	_ruido.fractal_octaves = 3
 	_shader = load("res://scripts/jogo/ninho.gdshader")
+	_shader_brasa = load("res://scripts/jogo/ninho_brasa.gdshader")
 	_shader_folha = Shader.new()
 	_shader_folha.code = _shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode cull_disabled;")
 	for k in m.ninhos.size():
@@ -68,29 +75,33 @@ func _montar_ninho(k: int, d: Dictionary) -> void:
 	var n := {"k": k, "tipo": String(d["tipo"]), "pos": raiz.position, "ang": float(d["ang"]), "bocas": bocas,
 		"vida": VIDA, "morto": false, "guardas": 0, "acorda": 0.0, "brilho": 0.1, "acorda_t": 0.0,
 		"raiz": raiz, "visual": visual, "luzes": [], "dano_t": 0.0}
-	n["mat"] = _material(_shader)
-	n["mat_folha"] = _material(_shader_folha)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var folhas := SurfaceTool.new()
-	folhas.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cores := _cores()
 	var corpo := StaticBody3D.new()
 	corpo.name = "Corpo"
 	corpo.collision_layer = 1
 	corpo.collision_mask = 0
 	raiz.add_child(corpo)
 	n["corpo"] = corpo
-	match n["tipo"]:
-		"toca":
-			_toca(st, n, cores)
-		"colmeia":
-			_colmeia(st, n, cores, corpo)
-		"planta":
-			_planta(st, folhas, n, cores, corpo)
-	_malha(visual, st, n["mat"])
-	if n["tipo"] == "planta":
-		_malha(visual, folhas, n["mat_folha"])
+	var glb := "res://assets/ninhos/%s_%d.glb" % [n["tipo"], k % 2]
+	if ResourceLoader.exists(glb):
+		_alto(n, glb, corpo)
+	else:
+		n["mat"] = _material(_shader)
+		n["mat_folha"] = _material(_shader_folha)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var folhas := SurfaceTool.new()
+		folhas.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var cores := _cores()
+		match n["tipo"]:
+			"toca":
+				_toca(st, n, cores)
+			"colmeia":
+				_colmeia(st, n, cores, corpo)
+			"planta":
+				_planta(st, folhas, n, cores, corpo)
+		_malha(visual, st, n["mat"])
+		if n["tipo"] == "planta":
+			_malha(visual, folhas, n["mat_folha"])
 	# uma luz em cada boca (e na copa da planta), apagada até o ninho acordar
 	for b in bocas:
 		n["luzes"].append(_luz(raiz, b - raiz.position + Vector3(0, 1.0, 0), 10.0))
@@ -214,7 +225,7 @@ func _cair(k: int) -> void:
 ## O desenho do ninho caído (queimado, afundado) ou vivo de novo.
 func _queimar(n: Dictionary, sim_: bool, na_hora := false) -> void:
 	var visual: Node3D = n["visual"]
-	var mats: Array = [n["mat"], n["mat_folha"]]
+	var mats: Array = n.get("mats", [n["mat"], n["mat_folha"]])
 	var afunda := 0.0 if not sim_ else (-1.4 if n["tipo"] == "colmeia" else (-0.6 if n["tipo"] == "planta" else -0.3))
 	var inclina := 0.0 if not sim_ else (0.12 if n["tipo"] == "planta" else 0.0)
 	if na_hora:
@@ -280,6 +291,81 @@ func _process(delta: float) -> void:
 
 
 # ---------------------------------------------------------------- o desenho
+
+## O ninho em alta (relatório §243, tools/ninhos_alta.py): o modelo do Blender girado pelo ângulo do ninho e deitado no
+## relevo (a cratera das bocas já vem desenhada nele, com a mesma conta do `Mundo.cratera`), as peles tingidas pelo
+## bioma e a brasa (a das bocas, das veias e dos sacos) que acorda. O corpo sólido sai da `Colisao` do modelo (a toca
+## não tem: a cratera é do relevo, e os espinhos ficam no alto).
+func _alto(n: Dictionary, caminho: String, corpo: StaticBody3D) -> void:
+	var visual: Node3D = n["visual"]
+	var cena := (load(caminho) as PackedScene).instantiate() as Node3D
+	cena.name = "Modelo"
+	visual.add_child(cena)
+	cena.rotation.y = -float(n["ang"])
+	var brasa := ShaderMaterial.new()
+	brasa.shader = _shader_brasa
+	brasa.set_shader_parameter("brilho_cor", COR_BRILHO)
+	n["mat"] = brasa
+	n["mat_folha"] = brasa
+	var mats: Array = [brasa]
+	var tintas := _tintas()
+	var feitos := {}
+	var col: MeshInstance3D = null
+	for mi: MeshInstance3D in cena.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name).begins_with("Colisao"):
+			col = mi
+			continue
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			var nome: String = m.resource_name if m != null else ""
+			if nome.begins_with("luz_"):
+				mi.set_surface_override_material(s, brasa)
+			elif PelesAlto.D.has(nome):
+				if not feitos.has(nome):
+					var pm := LugaresVisual._material_alto(nome).duplicate() as ShaderMaterial
+					if tintas.has(nome):
+						pm.set_shader_parameter("cor_a", tintas[nome][0])
+						pm.set_shader_parameter("cor_b", tintas[nome][1])
+					feitos[nome] = pm
+					mats.append(pm)
+				mi.set_surface_override_material(s, feitos[nome])
+	n["mats"] = mats
+	var raiz: Node3D = n["raiz"]
+	LugaresVisual.deitar(raiz, func(x: float, z: float) -> float: return mundo.altura(x, z) - mundo.cratera(x, z), true)
+	if col:
+		if n["tipo"] != "toca":
+			var xf := Solido._relativo(col, raiz)
+			var faces := col.mesh.get_faces()
+			for i in faces.size():
+				faces[i] = xf * faces[i]
+			var forma := ConcavePolygonShape3D.new()
+			forma.set_faces(faces)
+			var cs := CollisionShape3D.new()
+			cs.shape = forma
+			corpo.add_child(cs)
+		col.get_parent().remove_child(col)
+		col.queue_free()
+	if n["tipo"] == "planta":  # a copa, onde fica a luz (a linha do tronco do tools/ninhos_alta.espinha_planta)
+		var torce := Vector3(cos(-0.8), 0.0, sin(-0.8))
+		var topo := torce * (sin(2.4) * 2.6 + 1.2) + Vector3(-torce.z, 0.0, torce.x) * sin(4.0) * 0.8 + Vector3(0, 21.0, 0)
+		n["copa"] = (topo + Vector3(0, -2.0, 0)).rotated(Vector3.UP, -float(n["ang"]))
+
+
+## As cores do bioma nas peles dos ninhos em alta: [a, b] de cada pele, a da folha puxada `TINTA` para a do bioma.
+func _tintas() -> Dictionary:
+	var c := _cores()
+	var barro: Color = (c["quitina"] as Color).lerp(c["carne"], 0.45)
+	var casca: Color = (c["carne"] as Color).lerp(Color(0.24, 0.18, 0.14), 0.4)
+	var r := {}
+	for par: Array in [["alto_ninho_carne", c["carne"]], ["alto_ninho_quitina", c["quitina"]], ["alto_ninho_barro", barro],
+			["alto_ninho_casca", casca], ["alto_ninho_folha", c["folha"]]]:
+		var d: Dictionary = PelesAlto.D.get(par[0], {})
+		var cor: Color = par[1]
+		var a0: Color = d.get("cor_a", cor)
+		var b0: Color = d.get("cor_b", cor)
+		r[par[0]] = [a0.lerp(cor.lightened(0.12), TINTA), b0.lerp(cor.darkened(0.05), TINTA)]
+	return r
+
 
 func _material(sh: Shader) -> ShaderMaterial:
 	var m := ShaderMaterial.new()

@@ -24,3 +24,5 @@ escolhidos vão copiadas para assets/lugares/texturas/, que o jogo lê pelo marc
 - cliff_side (Cliff Side): James Ray Cock (Photography), Jenelle van Heerden (Processing), Dario Barresi (Photography) — https://polyhaven.com/a/cliff_side
 - bark_brown_02 (Bark Brown 02): Rob Tuytel (All) — https://polyhaven.com/a/bark_brown_02
 - pine_bark (Pine Bark): Dimitrios Savva (All) — https://polyhaven.com/a/pine_bark
+- rusty_metal_02 (Rusty Metal 02): Rob Tuytel (All) — https://polyhaven.com/a/rusty_metal_02
+- rust_coarse_01 (Rust Coarse 01): Dimitrios Savva (Photography), Rico Cilliers (Processing) — https://polyhaven.com/a/rust_coarse_01

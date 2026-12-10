@@ -402,7 +402,32 @@ modelos ("pode decidir por si mesmo... mande apenas o final ja feito").
 - **A floresta:** o toco com o ninho sob as raízes, a nascente, o bicho de galhos, a árvore da resina e a
   flor-armadilha.
 - **O alagado:** a ilha de rocha, a fonte, o nadador, a árvore do âmbar e o ovo gigante.
-- **A nave de quem veio antes** ficou como está (Blender, §234–§235).
+- **A nave de quem veio antes** ficou como está (Blender, §234–§235); o chão da queda em volta dela foi para a
+  alta no §243.
 
 Cada lugar tem uns 22 mil triângulos e 5 mil de colisão. O glb antigo do lugar guarda só o chão pintado e o vapor,
 o gás ou a fumaça; o `<tipo>_alto.glb` vem junto (as medidas têm `alta`). Como refazer: PADRAO-MODELOS §8.
+
+## 12. Os ninhos, os destroços e o chão da nave em alta (relatório §243)
+
+O que mais o jogador encontra no mapa também foi para a alta, sem folhas (ele: "pode seguir pra nave, destrocos e
+ninhos"). As formas de antes ficaram; mudou o acabamento.
+
+- **Os ninhos da horda**, duas variações de cada:
+  - a toca: a boca funda na cratera, o beiço de carne, os espinhos curvos de quitina por cima, as veias acesas
+    descendo para a boca, as cascas de ovo e as placas soltas;
+  - a colmeia: as torres de barro com as caneluras sobre o pé largo, as três bocas em capuz com os dentes, os
+    respiros acesos nas torres;
+  - a planta gigante: o tronco torcido de casca em sulcos, as raízes em arco, as duas tocas entre elas, os sacos de
+    ovos com as veias acesas na copa e as folhas caídas.
+  A brasa acorda com o ninho e apaga quando ele cai; o caído escurece como carvão. As peles são tingidas pela cor do
+  bioma.
+- **Os destroços:** a sonda tombada veio raspando de trás. Ficam o sulco queimado, a terra levantada dos dois lados,
+  as lajes do chão quebradas, o monte empurrado na frente, as pedras jogadas e os pedaços pelo caminho: as chapas
+  tortas, os tubos e uma pata arrancada.
+- **A nave:** o rastro (a de lado) ou a cratera (as outras duas) ganharam a borda de terra, as lajes, as pedras, o
+  chão queimado e a sucata, na rocha de cada bioma. O enfeite do bioma de antes ficou (a areia contra o casco, os
+  pingentes, os cipós, a água).
+
+Como refazer: PADRAO-MODELOS §9.
+

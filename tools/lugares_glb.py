@@ -248,6 +248,8 @@ def _so_o_que_fica(pecas, manter):
             fica.append(p)
         elif "noite" in manter and p.grupo == "noite":
             fica.append(p)
+        elif "enfeite" in manter and p.grupo != "queda":  # (a nave, §243: o modelo novo só traz o chão da queda)
+            fica.append(p)
         elif "nuvem" in manter and p.cor in NUVEM:
             fica.append(p)
         elif "transl" in manter and p.cor in _transl():

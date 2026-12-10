@@ -89,12 +89,16 @@ func _lagos(sim: Object, base: Object) -> void:
 ## O material dos lagos: gelo liso, ou a água (`agua.gdshader`). A descida usa o mesmo.
 static func material_lago(m: Mundo) -> Material:
 	if m.lagos_de_gelo:
-		var gelo := StandardMaterial3D.new()
-		gelo.albedo_color = Color(0.62, 0.78, 0.9)
-		gelo.roughness = 0.12
-		gelo.metallic_specular = 0.7
-		gelo.clearcoat_enabled = true
-		gelo.clearcoat = 0.8
+		# o gelo liso, furado nas crateras das bocas dos ninhos (relatório §243)
+		var gelo := ShaderMaterial.new()
+		gelo.shader = load("res://scripts/mundo/lago_gelo.gdshader")
+		var furos: Array[Vector4] = []
+		for b: Array in m.bocas_com_cratera():
+			if furos.size() < 12:
+				var r := float(b[3]) * 0.85
+				furos.append(Vector4(float(b[0]), float(b[1]), r * r, 0.0))
+		gelo.set_shader_parameter("furos", furos)
+		gelo.set_shader_parameter("n_furos", furos.size())
 		return gelo
 	var agua := ShaderMaterial.new()
 	agua.shader = load("res://scripts/mundo/agua.gdshader")

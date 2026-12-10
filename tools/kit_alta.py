@@ -200,7 +200,67 @@ PELES = {
         "cor_a": "#ddd4b6", "cor_b": "#c9bf9e", "cor_c": "#5e3f6e", "cor_pe": "chao",
         "contraste_a": 1.15, "contraste_b": 1.2, "contraste_c": 1.2, "contraste_pe": 1.0,
         "aspero_escala": 0.5, "aspero_pe": 0.9},
+    # os ninhos da horda (relatório §243): a carne molhada, a quitina dos espinhos, o barro da colmeia, a casca e as
+    # folhas da planta gigante. No jogo, o `Ninhos` tinge as cores `a` e `b` com as do bioma (`_cores`).
+    "alto_ninho_carne": {"a": "brown_mud", "b": "mud_forest", "c": "marble_rock_01", "pe": "brown_mud_dry",
+        "escala_a": 0.45, "escala_b": 0.4, "escala_c": 0.5, "escala_pe": 0.4,
+        "cor_a": "#7a463a", "cor_b": "#5a302a", "cor_c": "#9a6428", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.3, "contraste_c": 1.1, "contraste_pe": 1.0,
+        "aspero_escala": 0.45, "aspero_pe": 0.9},
+    "alto_ninho_quitina": {"a": "rock_face", "b": "dark_rock", "c": "dark_rock_02", "pe": "brown_mud_dry",
+        "escala_a": 0.4, "escala_b": 0.35, "escala_c": 0.5, "escala_pe": 0.4,
+        "cor_a": "#c2ae8c", "cor_b": "#97836a", "cor_c": "#3a2e26", "cor_pe": "chao",
+        "contraste_a": 1.25, "contraste_b": 1.3, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.6, "aspero_pe": 0.9},
+    "alto_ninho_barro": {"a": "brown_mud_dry", "b": "rock_face", "c": "brown_mud", "pe": "brown_mud_dry",
+        "escala_a": 0.3, "escala_b": 0.22, "escala_c": 0.4, "escala_pe": 0.4,
+        "cor_a": "#9a785e", "cor_b": "#76594a", "cor_c": "#7a4420", "cor_pe": "chao",
+        "contraste_a": 1.25, "contraste_b": 1.3, "contraste_c": 1.15, "contraste_pe": 1.0,
+        "aspero_escala": 0.9, "aspero_pe": 0.9},
+    "alto_ninho_casca": {"a": "bark_brown_02", "b": "pine_bark", "c": "brown_mud", "pe": "mud_forest",
+        "escala_a": 0.25, "escala_b": 0.3, "escala_c": 0.4, "escala_pe": 0.4,
+        "cor_a": "#6a4a3e", "cor_b": "#4c342c", "cor_c": "#7a4420", "cor_pe": "chao",
+        "contraste_a": 1.3, "contraste_b": 1.3, "contraste_c": 1.15, "contraste_pe": 1.0,
+        "aspero_escala": 0.85, "aspero_pe": 0.9},
+    "alto_ninho_folha": {"a": "mossy_rock", "b": "lichen_rock", "c": "brown_mud", "pe": "mud_forest",
+        "escala_a": 0.5, "escala_b": 0.5, "escala_c": 0.5, "escala_pe": 0.4,
+        "cor_a": "#5a4a36", "cor_b": "#463a2a", "cor_c": "#2e241a", "cor_pe": "chao",
+        "contraste_a": 1.2, "contraste_b": 1.2, "contraste_c": 1.1, "contraste_pe": 1.0,
+        "aspero_escala": 0.7, "aspero_pe": 0.9},
+    # a queda (relatório §243): a terra revirada da floresta e a lama do alagado (na cor do chão, com o musgo e o limo
+    # por cima), a sucata das sondas (a tinta branca gasta, a ferrugem, a fuligem) e o chão queimado
+    # (`chao_luz`: a cor do chão vezes isto; o terreno do jogo sai mais claro que a poeira do planeta)
+    "alto_areia": {"a": "aerial_sand", "b": "gravelly_sand", "c": "aerial_sand", "pe": "gravelly_sand",
+        "escala_a": 0.3, "escala_b": 0.5, "escala_c": 0.12, "escala_pe": 0.5,
+        "cor_a": "chao", "cor_b": "chao", "cor_c": "chao", "cor_pe": "chao",
+        "contraste_a": 1.1, "contraste_b": 1.0, "contraste_c": 1.0, "contraste_pe": 1.0,
+        "aspero_escala": 1.0, "aspero_pe": 0.95, "chao_luz": 1.4},
+    "alto_terra": {"a": "mud_forest", "b": "brown_mud", "c": "mossy_rock", "pe": "mud_forest",
+        "escala_a": 0.35, "escala_b": 0.4, "escala_c": 0.4, "escala_pe": 0.4,
+        "cor_a": "chao", "cor_b": "chao", "cor_c": "#3a5e4a", "cor_pe": "chao",
+        "contraste_a": 1.25, "contraste_b": 1.2, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.9, "aspero_pe": 0.9, "chao_luz": 1.4},
+    "alto_lama": {"a": "brown_mud", "b": "mud_forest", "c": "mossy_rock", "pe": "brown_mud",
+        "escala_a": 0.35, "escala_b": 0.4, "escala_c": 0.4, "escala_pe": 0.4,
+        "cor_a": "chao", "cor_b": "chao", "cor_c": "#5e7a3a", "cor_pe": "chao",
+        "contraste_a": 1.25, "contraste_b": 1.2, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.45, "aspero_pe": 0.5, "chao_luz": 1.4},
+    "alto_sucata": {"a": "rusty_metal_02", "b": "rust_coarse_01", "c": "burned_ground_01", "pe": "gravelly_sand",
+        "escala_a": 0.7, "escala_b": 0.6, "escala_c": 0.5, "escala_pe": 0.5,
+        "cor_a": "#c9c1b2", "cor_b": "#8a4626", "cor_c": "#26201c", "cor_pe": "chao",
+        "contraste_a": 1.25, "contraste_b": 1.3, "contraste_c": 1.0, "contraste_pe": 1.0,
+        "aspero_escala": 0.75, "aspero_pe": 0.9, "chao_luz": 1.4},
+    "alto_queimado": {"a": "burned_ground_01", "b": "dark_rock", "c": "burned_ground_01", "pe": "gravelly_sand",
+        "escala_a": 0.25, "escala_b": 0.3, "escala_c": 0.12, "escala_pe": 0.5,
+        "cor_a": "#4a382c", "cor_b": "#2a221c", "cor_c": "#6a4630", "cor_pe": "chao",
+        "contraste_a": 1.2, "contraste_b": 1.2, "contraste_c": 1.0, "contraste_pe": 1.0,
+        "aspero_escala": 1.0, "aspero_pe": 0.95, "chao_luz": 1.4},
 }
+
+# o relevo do modelo no chão da folha (a cratera dos ninhos, relatório §243): (x, z) do jogo -> y, até `RELEVO_RAIO`
+# m do meio; lá o chão é uma malha fina à parte (a de longe tem um furo)
+RELEVO_EXTRA = None
+RELEVO_RAIO = 0.0
 
 
 def _arquivo(nome, mapa):
@@ -246,6 +306,8 @@ def gravar_peles():
             cor = s["cor_" + k]
             campos.append('"cor_%s": %s' % (k, '"chao"' if cor == "chao" else 'Color("%s")' % cor.lstrip("#")))
         campos.append('"aspero_escala": %.2f, "aspero_pe": %.2f' % (s["aspero_escala"], s["aspero_pe"]))
+        if "chao_luz" in s:  # (a cor do chão mais clara: a queda, relatório §243, casa com o terreno)
+            campos.append('"chao_luz": %.2f' % s["chao_luz"])
         ln.append('\t"%s": {%s},' % (nome, ", ".join(campos)))
     ln.append("}")
     with open(PELES_GD, "w") as f:
@@ -637,9 +699,11 @@ def _cena_base(amb):
     return sc
 
 
-def _plano(nome, raio, y, segs, relevo=None):
+def _plano(nome, raio, y, segs, relevo=None, furo=None):
     t = bmesh.new()
     bmesh.ops.create_grid(t, x_segments=segs, y_segments=segs, size=raio)
+    if furo:
+        bmesh.ops.delete(t, geom=[f for f in t.faces if f.calc_center_median().length < furo], context="FACES")
     for v in t.verts:
         x, z = v.co.x, v.co.y
         v.co = V((x, y + (relevo(x, z) if relevo else 0.0), z))
@@ -688,9 +752,14 @@ def _chao(amb):
         d = math.hypot(x, z)
         y = 0.15 * math.sin(x * 0.13) * math.cos(z * 0.11) * O.suave(liso, liso + 12.0, d)
         return y + O.suave(55.0, 150.0, d) * (5.0 + 4.0 * math.sin(x * 0.023 + 1.3) * math.cos(z * 0.019) +
-                                              2.5 * math.sin((x + z) * 0.05))
-    ob, me = _plano("Chao", 600.0, -0.02, 220, relevo)
-    me.materials.append(_material_chao(amb, amb["chao"], amb["chao_cor"], amb["chao_escala"]))
+                                              2.5 * math.sin((x + z) * 0.05)) + (RELEVO_EXTRA(x, z) if RELEVO_EXTRA else 0.0)
+    ob, me = _plano("Chao", 600.0, -0.02, 220, relevo, furo=RELEVO_RAIO if RELEVO_EXTRA else None)
+    mat_chao = _material_chao(amb, amb["chao"], amb["chao_cor"], amb["chao_escala"])
+    me.materials.append(mat_chao)
+    if RELEVO_EXTRA:
+        r = RELEVO_RAIO + 8.0
+        ob, me = _plano("ChaoPerto", r, -0.01, int(r * 2 / 0.3), relevo, furo=None)
+        me.materials.append(mat_chao)
     if "agua" in amb:
         ob, me = _disco("Agua", amb["agua_raio"], 0.1)
         m = bpy.data.materials.new("agua")

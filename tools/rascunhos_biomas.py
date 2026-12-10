@@ -322,10 +322,10 @@ def nave_queda(estado, q, bioma, k):
             for j, t in enumerate((0.2, 0.55, 0.9)):
                 c = lerp(a, b, t)
                 for lado in (-1.0, 1.0):
-                    out.append(monte((c[0] + nx * 4.6 * lado, 0.0, c[2] + nz * 4.6 * lado), 2.8, 0.4, k["berma"],
-                                     sem=35 + i * 7 + j * 2 + (lado > 0)))
+                    out.append(_da_queda(monte((c[0] + nx * 4.6 * lado, 0.0, c[2] + nz * 4.6 * lado), 2.8, 0.4,
+                                               k["berma"], sem=35 + i * 7 + j * 2 + (lado > 0))))
         fx, fz = d["frente"]
-        out.append(monte(_f(fx, fz), 5.5, 1.3, k["berma"], sem=37))
+        out.append(_da_queda(monte(_f(fx, fz), 5.5, 1.3, k["berma"], sem=37)))
         caminho = [(x, z) for x, z in d["rastro"]]
         for _ in range(18):
             i = rng.randrange(len(caminho) - 1)
@@ -333,7 +333,7 @@ def nave_queda(estado, q, bioma, k):
             x = caminho[i][0] + (caminho[i + 1][0] - caminho[i][0]) * t + rng.uniform(-3.5, 3.5)
             z = caminho[i][1] + (caminho[i + 1][1] - caminho[i][1]) * t + rng.uniform(-3.5, 3.5)
             if _livre(q, bioma, x, z, 0.3):
-                out += _caquinho(rng, x, z)
+                out += [_da_queda(c) for c in _caquinho(rng, x, z)]
     else:
         x, z, r = d["cratera"]
         out.append(mancha(_f(x, z), r, k["rego"], sem=34, vies=-9500.0))
@@ -341,18 +341,26 @@ def nave_queda(estado, q, bioma, k):
             a = j * math.tau / 8 + rng.uniform(-0.15, 0.15)
             px, pz = x + math.cos(a) * (r + 1.2), z + math.sin(a) * (r + 1.2)
             if _livre(q, bioma, px, pz, -1.5):
-                out.append(monte(_f(px, pz), rng.uniform(2.8, 3.6), rng.uniform(0.3, 0.5), k["berma"], sem=40 + j))
+                out.append(_da_queda(monte(_f(px, pz), rng.uniform(2.8, 3.6), rng.uniform(0.3, 0.5), k["berma"],
+                                           sem=40 + j)))
         for _ in range(26):
             a = rng.uniform(0, math.tau)
             dd = rng.uniform(r - 1.0, r + 9.0)
             px, pz = x + math.cos(a) * dd, z + math.sin(a) * dd
             if _livre(q, bioma, px, pz, 0.3):
-                out += _caquinho(rng, px, pz)
+                out += [_da_queda(c) for c in _caquinho(rng, px, pz)]
     out += rl.sonda_morta(rl.PONTO_C1, -150.0, incl=10.0)
     if estado == "depois":
         out.append(luz((rl.PONTO_C1[0], 2.9, rl.PONTO_C1[2]), 0.25, C["mente"]))
     return out, {"rn": 3.0, "ra": 26.0, "c": rl.PONTO_C1, "alto": 3.0, "marco": 15.0,
                  "afunda": nc.AFUNDA_BIOMA[bioma]}
+
+
+def _da_queda(p):
+    """Marca a peça do chão da queda (as bordas, os caquinhos, as lajes de gelo): o glb da nave em alta (relatório
+    §243, tools/quedas_alta.py) traz o dela e o tools/lugares_glb.py tira estas."""
+    p.grupo = "queda"
+    return p
 
 
 def _caquinho(rng, x, z):
@@ -852,7 +860,7 @@ def g_nave(estado, q="b"):
             continue
         laje = rot([caixa((0, 0, 0), (rng.uniform(1.6, 2.8), rng.uniform(0.5, 0.9), rng.uniform(1.8, 3.0)),
                           cor=G["gelo"] if feitas % 2 else G["gelo2"])], (0, 0, 0), rx=rng.uniform(25, 55))
-        out += mover(laje, _f(x, z, 1.0), math.degrees(math.atan2(-(x - 1.0), (z - 1.0))))
+        out += [_da_queda(c) for c in mover(laje, _f(x, z, 1.0), math.degrees(math.atan2(-(x - 1.0), (z - 1.0))))]
         feitas += 1
     return out, m
 

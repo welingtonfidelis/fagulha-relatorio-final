@@ -462,7 +462,8 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
   escolheu a catedral, o círculo e a cabeça, que já estão no jogo (relatório §240). Falta jogar. Os achados e as
   perguntas foram para a alta (relatório §241–§242, `tools/achados_alta.py`): ele pediu que eu escolhesse sem
   folhas, por serem muitos modelos. Os 44 lugares dos quatro biomas estão no jogo; a nave de quem veio antes ficou
-  como está. Falta jogar.
+  como está. Falta jogar. Depois os ninhos da horda, o chão dos destroços e o da nave foram para a alta (relatório
+  §243, `tools/ninhos_alta.py` e `tools/quedas_alta.py`). Falta jogar.
 - **As melhorias chegam pelos drones** (ele, 2026-12-08; feito, relatório §184). Quando o jogador pede a melhoria de um equipamento, os
   drones da base a trazem como trazem a munição (o drone de carga): um item por drone.
 - **O conserto anda pela sonda** (ele, 2026-12-08; feito, relatório §184). Os drones de manutenção, consertando, passam por pontos

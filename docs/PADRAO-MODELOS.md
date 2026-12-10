@@ -161,3 +161,25 @@ Os achados e as perguntas seguem o §7, com estas diferenças:
 - **Ver através:** o material `transl_<cor>` sai com o alfa (`ALFA`, 0,45 por padrão) e a mistura ligada, como o
   bloco de gelo do inseto preso.
 - **Conferir no jogo:** `--foto-sonda --lugares --bioma=<b> --semente=12 --tipo=a,b,c` fotografa vários de uma vez.
+
+## 9. Os ninhos e a queda em alta (relatório §243)
+
+Seguem o §7 e o §8, com estas diferenças:
+- **Os ninhos da horda** (`tools/ninhos_alta.py`):
+  - `previa [tipos]` faz a foto no Cycles em `tools/capturas/ninhos_alta/`;
+  - `jogo [tipos]` exporta `assets/ninhos/<tipo>_<v>.glb`, duas variações de cada tipo (toca, colmeia, planta);
+  - o modelo é feito com o ângulo do ninho em 0, e o `Ninhos` gira pelo `ang`;
+  - a cratera das bocas é a do `Mundo.cratera`, a mesma conta; na prévia ela vem no chão da folha
+    (`KA.RELEVO_EXTRA`);
+  - o que acende é `luz_ff611f`, trocado no jogo pelo `ninho_brasa.gdshader`, que acorda com o ninho;
+  - as peles `alto_ninho_*` são tingidas pelo bioma no jogo (`Ninhos._tintas`);
+  - o caído escurece pelo `morto` do `marco_alto.gdshader`;
+  - o corpo sólido sai da `Colisao` (a toca não tem).
+- **A queda** (`tools/quedas_alta.py`):
+  - `jogo [biomas]` exporta o chão em volta dos destroços (`assets/destrocos/<bioma>_<v>.glb`, duas variações) e o
+    da nave (`assets/lugares/<bioma>/nave_<q>_alto.glb`), e põe as medidas da nave no `tools/achados_alta.json`;
+  - o destroço é feito com a sonda no meio e a frente em -Z; o jogo gira pelo rumo dela e deita no relevo;
+  - o glb do lugar da nave guarda o enfeite do bioma e perde só o grupo "queda" (`manter` com "enfeite");
+  - depois, rode `python3 tools/lugares_glb.py`; agora os `alagado/nave_*.glb` mudam de verdade.
+- **As peles novas:** a carne, a quitina, o barro, a casca e a folha dos ninhos; a terra, a lama, a sucata e o chão
+  queimado da queda. A sucata usa duas texturas CC0 novas do Poly Haven: `rusty_metal_02` e `rust_coarse_01`.

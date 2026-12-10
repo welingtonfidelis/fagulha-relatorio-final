@@ -65,6 +65,39 @@
    "nuvem"
   ]
  },
+ "alagado/nave_a": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
+   "noite",
+   "nuvem"
+  ]
+ },
+ "alagado/nave_b": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
+   "noite",
+   "nuvem"
+  ]
+ },
+ "alagado/nave_c": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
+   "noite",
+   "nuvem"
+  ]
+ },
  "alagado/ossada": {
   "c": [
    -1.0,
@@ -186,6 +219,39 @@
   "alto": 4.0,
   "caminho": "comum",
   "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "deserto/nave_a": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
+   "noite",
+   "nuvem"
+  ]
+ },
+ "deserto/nave_b": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
+   "noite",
+   "nuvem"
+  ]
+ },
+ "deserto/nave_c": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
    "noite",
    "nuvem"
   ]
@@ -312,6 +378,39 @@
   "caminho": "próprio",
   "manter": []
  },
+ "floresta/nave_a": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
+   "noite",
+   "nuvem"
+  ]
+ },
+ "floresta/nave_b": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
+   "noite",
+   "nuvem"
+  ]
+ },
+ "floresta/nave_c": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
+   "noite",
+   "nuvem"
+  ]
+ },
  "floresta/ossada": {
   "c": [
    0.5,
@@ -424,6 +523,39 @@
   "alto": 2.4,
   "caminho": "próprio",
   "manter": [
+   "noite",
+   "nuvem"
+  ]
+ },
+ "gelo/nave_a": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
+   "noite",
+   "nuvem"
+  ]
+ },
+ "gelo/nave_b": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
+   "noite",
+   "nuvem"
+  ]
+ },
+ "gelo/nave_c": {
+  "c": [
+   8.0,
+   9.5
+  ],
+  "manter": [
+   "enfeite",
    "noite",
    "nuvem"
   ]

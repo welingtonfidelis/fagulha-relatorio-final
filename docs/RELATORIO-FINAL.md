@@ -13180,3 +13180,115 @@ Os triângulos contam o LOD da importação.
 
 Falta ele jogar.
 
+
+## §243 Os ninhos, os destroços e o chão da nave em alta (2026-12-10)
+
+Com os lugares de estudo em alta (§242) no commit, perguntei o que mais o jogador encontra no mapa com o acabamento
+antigo e sugeri começar pela nave, pelos destroços e pelos ninhos. Ele: "pode seguir pra nave, destrocos e ninhos".
+Como no §242, escolhi sozinho e mando só o final. As formas de antes ficaram; mudou o acabamento.
+
+**Os ninhos da horda** (`tools/ninhos_alta.py`, duas variações de cada tipo, a do ninho `k` é `k % 2`):
+- **a toca:**
+  - a boca funda no meio da cratera, com o beiço de carne, as dobras da garganta e a brasa no fundo;
+  - os dentes de quitina na beira;
+  - os espinhos grandes de quitina, com os gomos, saindo da borda e se curvando por cima da boca, e os menores pela
+    encosta;
+  - as veias acesas descendo pela cratera até a boca;
+  - as cascas de ovo, as placas de quitina soltas e os torrões da borda.
+- **a colmeia:**
+  - o pé largo de barro e a torre do meio com as caneluras;
+  - as torres do lado, inclinadas para fora, e as baixinhas;
+  - as três bocas em capuz no pé, com o buraco aceso, o beiço e os dentes;
+  - os respiros acesos nas torres;
+  - os torrões e as cascas de ovo na frente das bocas.
+- **a planta gigante:**
+  - o tronco torcido de 22 m, com os sulcos da casca girando para cima;
+  - as raízes em arco, fora das bocas, e as finas entre elas;
+  - as duas tocas entre as raízes;
+  - os sacos de ovos pendurados na copa, com as veias acesas;
+  - as folhas que caem da copa e as velhas no chão.
+
+No jogo:
+- O modelo é feito com o ângulo do ninho em 0, e o `Ninhos` gira pelo ângulo dele.
+- As bocas ficam onde o `Mundo` as põe. A cratera do relevo vem no chão da prévia, com a mesma conta do
+  `Mundo.cratera`, para conferir.
+- O modelo é deitado no relevo com a cratera (`LugaresVisual.deitar` ganhou o `forcar`, para os modelos sem o chão
+  da folha).
+- A brasa (as bocas, as veias, os sacos) usa um shader novo, o `ninho_brasa.gdshader`. Ela fica quase apagada de dia
+  e acende com o ninho acordado, como a de antes.
+- As peles de carne, de quitina, de barro, de casca e de folha são tingidas pela cor do bioma (`Ninhos._tintas`).
+- Quando o ninho cai, tudo escurece como carvão: o `marco_alto.gdshader` ganhou o `morto`.
+- O corpo sólido sai da `Colisao` do modelo (a colmeia e a planta). A toca não tem, como antes.
+- Sem o glb, o desenho por código de antes continua valendo.
+
+**Os destroços** (`tools/quedas_alta.py`, duas variações por bioma). A sonda morta é a mesma de antes (a sonda do
+jogo, enferrujada). Em volta dela entrou o chão da queda: ela veio raspando de trás e deixou:
+- o sulco queimado, que alarga até onde ela parou;
+- a terra levantada dos dois lados, mais alta perto dela, com a crista do lado do sulco;
+- as lajes do chão quebradas e deitadas para fora;
+- o monte empurrado na frente;
+- as pedras jogadas;
+- os pedaços pelo caminho: as chapas tortas, os tubos e a pata que ela perdeu.
+
+A terra, as lajes e as pedras mudam pelo bioma: a areia e o arenito no deserto, a neve e o gelo (com os cacos) no
+gelo, a terra com musgo e a rocha na floresta, a lama e a rocha com limo no alagado. O chão da queda é girado pelo
+rumo da sonda e deitado no relevo, e some de longe com ela. Não tem corpo sólido.
+
+**A nave de quem veio antes:** o modelo ficou (§234–§235). O chão em volta dela foi para a alta pelo mesmo
+`tools/quedas_alta.py`:
+- na queda a (de lado), o rastro ganhou as bordas de terra, o monte da frente, as lajes, o chão raspado e a sucata;
+- nas quedas b e c, a cratera ganhou a borda torta de terra e de lajes, o chão queimado (fora do alagado, onde a água
+  cobre), as pedras jogadas longe e a sucata.
+
+O glb antigo do lugar perde só as bordas e os caquinhos de antes (as peças do grupo "queda" do
+`tools/rascunhos_biomas.py`). O enfeite do bioma fica: a areia contra o casco, os pingentes, os cipós, a árvore, a
+água e os juncos. As lajes de gelo de caixa do gelo saíram, porque as novas as substituem.
+
+**Dois defeitos antigos achados nas fotos:**
+- A nave do deserto aparecia com a ossada gigante por cima. A nave também é marco (`marco` 15 nas medidas), e desde
+  o §238 (5624aaf) o `LugaresVisual` punha o `marco.glb` do bioma em todo lugar com `marco`. Agora a nave fica de
+  fora (`tipo != "nave"`).
+- No gelo, a placa de gelo dos lagos tampava a boca da toca: a cratera desce abaixo do nível dos lagos. O gelo dos
+  lagos agora é um shader (`scripts/mundo/lago_gelo.gdshader`, a mesma cor e o mesmo brilho) com um furo em cada
+  cratera de boca (`Mundo.bocas_com_cratera`).
+
+**O que as fotos mostraram e foi acertado:**
+- as veias da toca eram grossas e saltadas do chão: afinaram e encostaram;
+- os torrões eram grandes e redondos: achataram;
+- a planta gigante saía cortada no alto da foto: o bot afasta a câmera;
+- o ninho caído ficava cinza: escurece mais (carvão);
+- a terra levantada dos destroços parecia dois troncos: primeiro eram tubos redondos, depois uma faixa lisa. Ficou
+  uma faixa de chão com a crista perto do sulco, em montinhos que sobem e descem;
+- a terra e o chão queimado saíam uns 30% mais escuros que o terreno, com a borda marcada: as peles da queda
+  clareiam a cor do chão (`chao_luz` 1,4).
+
+**As peles e as texturas novas:**
+- as peles dos ninhos: a carne, a quitina, o barro, a casca e a folha;
+- as peles da queda: a terra, a lama, a sucata (a tinta branca gasta, a ferrugem, a fuligem) e o chão queimado;
+- duas texturas CC0 novas do Poly Haven, para a sucata: `rusty_metal_02` e `rust_coarse_01`.
+
+**O bot:** `--foto-sonda --ninhos` fotografa o primeiro ninho de cada tipo de dia, de perto, de noite acordado e
+caído; `--foto-sonda --destrocos` fotografa os quatro destroços. Os dois escondem a tela do jogo. O
+`--custo-lugares` agora conta os ninhos e o chão das quedas, e tem uma vista de cada ninho.
+
+As fotos do jogo ficam em `tools/capturas/ninhos_alta/jogo/` e `tools/capturas/quedas_alta/jogo/`. As de antes, em
+`tools/capturas/ninhos_alta/antes/`.
+
+**O custo** no Mac (`--foto-sonda --custo-lugares --semente=12`), agora com os ninhos e o chão das quedas entre os
+lugares, e uma vista a mais por ninho (22 vistas):
+
+| Bioma | Quadro (sem os lugares) | Ninhos | Chão das quedas | Montar os ninhos |
+| --- | --- | --- | --- | --- |
+| Deserto | 6,5 ms (6,0) | 170 mil tri | 4 × 14 mil | 466 ms |
+| Gelo | 6,4 ms (6,0) | 170 mil tri | 4 × 14 mil | 460 ms |
+| Floresta | 8,3 ms (8,0) | 215 mil tri | 4 × 14 mil | 672 ms |
+| Alagado | 8,8 ms (8,6) | 195 mil tri | 4 × 14 mil | 807 ms |
+
+- Cada ninho tem: a toca 30 mil triângulos, a colmeia 40 mil, a planta 45 mil, com o LOD da importação.
+- O chão da nave tem uns 26 mil, junto do lugar.
+- **O quadro** quase não mudou: no §242 eram 6,6, 6,3, 8,4 e 8,9 ms, com 17 vistas.
+- **Montar os ninhos** é na carga do planeta, por trás da página do relatório: é carregar o glb, deitar no relevo e
+  fazer o corpo sólido.
+- **Os 60 fps no PC** seguem para o refazer dos modelos (§220).
+
+Falta ele jogar.

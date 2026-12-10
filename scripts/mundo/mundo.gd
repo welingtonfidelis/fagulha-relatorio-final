@@ -192,6 +192,11 @@ func cratera(x: float, z: float) -> float:
 	return h
 
 
+## As bocas com cratera: [x, z, fundo, raio] de cada uma (o gelo dos lagos fura nelas, relatório §243).
+func bocas_com_cratera() -> Array:
+	return _bocas
+
+
 ## O quanto (x, z) é chão de ninho (0 longe, 1 na boca): a terra cavada e escura em volta, na cor do chão.
 func chao_de_ninho(x: float, z: float) -> float:
 	var t := 0.0

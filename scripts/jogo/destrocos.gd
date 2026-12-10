@@ -53,6 +53,7 @@ var _t := 0.0
 var _olhar_t := 0.0
 static var _ferrugem := {}  # o material do andador -> o mesmo enferrujado (os destroços dividem)
 static var _mat_marca: StandardMaterial3D
+static var _quedas := {}  # o glb do chão da queda (relatório §243) -> a cena
 
 
 func comecar(m: ModoSonda) -> void:
@@ -149,6 +150,7 @@ func _montar(k: int, p: Vector3, rng: RandomNumberGenerator, numero: int) -> voi
 	raiz.global_transform = Transform3D(Basis(Vector3.UP, rumo) * Basis(Vector3.FORWARD, lado) * Basis(Vector3.RIGHT, nariz),
 		p + Vector3(0, -rng.randf_range(0.95, 1.25), 0))
 	var an := corpo_morto(raiz, rng, k)
+	var queda := _queda(k, p, rumo)
 	# a luz vermelha em cima do casco, e a marca dela que se vê de longe
 	var luz := OmniLight3D.new()
 	luz.name = "Luz"
@@ -173,7 +175,37 @@ func _montar(k: int, p: Vector3, rng: RandomNumberGenerator, numero: int) -> voi
 	var topo := an.casco.to_global(Vector3(0, 1.0, 0))
 	marca.global_position = luz.global_position + Vector3(0, 0.25, 0)
 	lista.append({"k": k, "pos": p, "topo": topo, "raiz": raiz, "luz": luz, "marca": marca, "fase": rng.randf() * PISCA,
-		"visto": false, "lido": false, "sonda": numero})
+		"visto": false, "lido": false, "sonda": numero, "queda": queda})
+
+
+## O chão da queda em alta (relatório §243, tools/quedas_alta.py) em volta do destroço `k`: o sulco que ela raspou
+## vindo de trás, a terra e as lajes levantadas, o monte da frente, o chão queimado e os pedaços pelo caminho. Duas
+## variações por bioma (`k % 2`), giradas no rumo da sonda e deitadas no relevo; sem corpo sólido (as lajes e as
+## pedras são baixas). Some de longe com o corpo.
+func _queda(k: int, p: Vector3, rumo: float) -> Node3D:
+	var caminho := "res://assets/destrocos/%s_%d.glb" % [TerrenoTeste.mundo().bioma, k % 2]
+	if not ResourceLoader.exists(caminho):
+		return null
+	if not _quedas.has(caminho):
+		_quedas[caminho] = load(caminho)
+	var no := Node3D.new()
+	no.name = "Queda%d" % k
+	add_child(no)
+	no.global_transform = Transform3D(Basis(Vector3.UP, rumo), p)
+	var cena := (_quedas[caminho] as PackedScene).instantiate() as Node3D
+	no.add_child(cena)
+	LugaresVisual._vestir_bioma(cena)
+	var col := cena.find_child("Colisao", true, false)
+	if col:
+		col.get_parent().remove_child(col)
+		col.queue_free()
+	var m := TerrenoTeste.mundo()
+	LugaresVisual.deitar(no, func(x: float, z: float) -> float: return m.altura(x, z), true)
+	for mi: MeshInstance3D in no.find_children("*", "MeshInstance3D", true, false):
+		mi.visibility_range_end = VISTA
+		mi.visibility_range_end_margin = 30.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	return no
 
 
 ## O corpo de uma sonda morta debaixo de `raiz` (que já diz onde e como ele tomba): o andador parado, as patas

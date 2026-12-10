@@ -38,6 +38,7 @@ uniform float relevo = 1.0; // a força do relevo das texturas
 uniform float oclusao = 1.0;
 uniform float aspero_escala = 1.0; // a aspereza da textura `a` vezes isto (a quitina, o gelo: mais lisos)
 uniform float aspero_pe = 0.95;
+uniform float morto = 0.0; // o ninho caído (relatório §243): tudo carvão
 
 varying vec3 po;
 varying vec3 no;
@@ -82,8 +83,8 @@ void fragment() {
 	corpo = mix(corpo, pow(lc, contraste_c) * cor_c.rgb, cv.g) * clareia;
 	vec3 pe = pow(lp, contraste_pe) * cor_pe.rgb;
 	float s = cv.a;
-	ALBEDO = mix(corpo, pe, s) * mix(1.0, cv.b, oclusao);
-	ROUGHNESS = mix(clamp(tri(tex_a_r, po, w, escala_a).r * aspero_escala, 0.0, 1.0), aspero_pe, s);
+	ALBEDO = mix(mix(corpo, pe, s) * mix(1.0, cv.b, oclusao), vec3(0.03, 0.024, 0.02), morto * 0.9);
+	ROUGHNESS = mix(mix(clamp(tri(tex_a_r, po, w, escala_a).r * aspero_escala, 0.0, 1.0), aspero_pe, s), 0.95, morto);
 	SPECULAR = 0.4;
 	vec3 na = tri_n(tex_a_n, po, n, w, escala_a, relevo);
 	vec3 np = tri_n(tex_pe_n, po, n, w, escala_pe, relevo);
