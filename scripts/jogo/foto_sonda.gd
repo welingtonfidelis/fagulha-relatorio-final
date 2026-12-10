@@ -4262,6 +4262,15 @@ func _lugares() -> void:
 		await _vista_lugar("%s_%s_dia" % [bioma, nome_foto], de, meio)
 		if tipo == "nave":  # de cima, para ver o rastro, a cratera e as peças no chão (relatório §235)
 			await _vista_lugar("%s_%s_cima" % [bioma, nome_foto], v0 + Vector3(0.5, 80.0, 0.0), v0)
+		var leitura := modelo.find_child("Leitura", true, false) as Node3D
+		if float(med["marco"]) > 0.0 and leitura:  # de perto, no ponto de leitura do marco (relatório §236)
+			var lp := leitura.global_position
+			var fora := Vector3(lp.x - v0.x, 0.0, lp.z - v0.z)
+			fora = fora.normalized() if fora.length() > 1.0 else olha
+			# (o alvo um pouco para dentro, entre a leitura e o meio: o marco no quadro, não só o chão do lado)
+			var alvo := lp.lerp(Vector3(v0.x, lp.y, v0.z), 0.3) + Vector3(0, 3.0, 0)
+			await _vista_lugar("%s_%s_perto" % [bioma, nome_foto], lp + fora.rotated(Vector3.UP, 0.3) * 12.0
+					+ Vector3(0, 5.0, 0), alvo)
 		await _hora(0.8)
 		await _vista_lugar("%s_%s_noite" % [bioma, nome_foto], de, meio)
 		v.queue_free()
@@ -4315,6 +4324,8 @@ func _triangulos(no: Node) -> int:
 	var n := 0
 	for mi: MeshInstance3D in no.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == null:  # (as peças da sonda morta, fundidas na Junta: relatório §220)
+			continue
+		if mi.layers == 0:  # (o corpo sólido dos marcos em alta, que não se desenha: relatório §238)
 			continue
 		for k in mi.mesh.get_surface_count():
 			var arr := mi.mesh.surface_get_arrays(k)

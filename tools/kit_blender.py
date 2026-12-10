@@ -64,6 +64,10 @@ CORES_PREVIA = {
     "impresso": ((0.41, 0.39, 0.37), 0.18, 0.88, 0.0),
 }
 
+# o brilho exato (linear) dos materiais que o jogo lê do arquivo: os `noite_*` e `luz_*` dos lugares de estudo
+# (tools/kit_organico.py), onde o jogo pega a cor do brilho do material importado
+EMISSAO = {}
+
 
 
 def limpar_cena():
@@ -88,7 +92,10 @@ def material(nome):
     p.inputs["Base Color"].default_value = (*[c ** 2.2 for c in cor], 1.0)
     p.inputs["Metallic"].default_value = metal
     p.inputs["Roughness"].default_value = aspero
-    if luz > 0.0:
+    if nome in EMISSAO:
+        p.inputs["Emission Color"].default_value = (*EMISSAO[nome], 1.0)
+        p.inputs["Emission Strength"].default_value = 1.0
+    elif luz > 0.0:
         if "Emission Color" in p.inputs:
             p.inputs["Emission Color"].default_value = (*cor, 1.0)
         if "Emission Strength" in p.inputs:
@@ -348,7 +355,9 @@ def _rot_godot_para_blender(rot_g):
     return B.to_quaternion()
 
 
-def exportar_modelo(nome, builder_fn, saida):
+def exportar_modelo(nome, builder_fn, saida, cores=False):
+    """`cores`: a cor dos vértices (o atributo "Col", com a aspereza no alfa) vai no arquivo, como nos lugares de
+    estudo (tools/kit_organico.py)."""
     limpar_cena()
     _mats_cache.clear()
     col = bpy.context.scene.collection
@@ -418,11 +427,15 @@ def exportar_modelo(nome, builder_fn, saida):
         export_apply=False,
         export_yup=True,
         export_image_format="NONE",
+        **({"export_vertex_color": "NAME", "export_vertex_color_name": "Col"} if cores else {}),
     )
     tris = sum(len(ob.data.polygons) for ob, _ in obs.values() if ob.type == "MESH")
+    if cores:  # (os orgânicos vão em triângulos e quadrados: a conta que vale é a de triângulos)
+        tris = sum(len(p.vertices) - 2 for ob, _ in obs.values() if ob.type == "MESH" for p in ob.data.polygons)
     sups = sum(len({p.material_index for p in ob.data.polygons}) for ob, _ in obs.values() if ob.type == "MESH")
     tam = os.path.getsize(caminho) / 1024.0
-    print(f"OK {nome}.glb: {len(obs)} nós, {tris} polígonos, {sups} superfícies, {tam:.0f} KB")
+    print(f"OK {nome}.glb: {len(obs)} nós, {tris} {'triângulos' if cores else 'polígonos'}, {sups} superfícies, "
+          f"{tam:.0f} KB")
 
 
 __all__ = [n for n in dir() if not n.startswith("__")]

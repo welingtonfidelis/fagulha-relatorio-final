@@ -122,6 +122,8 @@ static func _montar_bioma(bioma: String, tipo: String, v: Node3D) -> Node3D:
 	v.add_child(raiz)
 	_vestir_bioma(raiz)
 	var m := medidas(bioma, tipo)
+	if float(m.get("marco", 0.0)) > 0.0:
+		_marco_3d(raiz, bioma)
 	if tipo == "nave":
 		_nave_caida(raiz, bioma, float(m.get("afunda", 0.0)))
 	if m.has("morta"):
@@ -136,6 +138,25 @@ static func _montar_bioma(bioma: String, tipo: String, v: Node3D) -> Node3D:
 		rng.seed = hash(bioma) % 1000
 		Destrocos.corpo_morto(morta, rng)
 	return raiz
+
+
+## O marco do bioma refeito em Blender (relatório §236, tools/marcos_blender.py): o arquivo `marco.glb` junto do
+## lugar, com a cor nos vértices como os outros modelos dos biomas. O lugar traz o chão e o enfeite. Os marcos em alta
+## (relatório §238, a ossada do deserto por tools/ossada_alta.py) trazem a malha densa (`*_alto`, no material das
+## texturas, `alto_*`) e o corpo sólido leve à parte (`Colisao`), que não se desenha (`solido` usa ele e pula a densa).
+static func _marco_3d(raiz: Node3D, bioma: String) -> void:
+	var caminho := "res://assets/lugares/%s/marco.glb" % bioma
+	if not ResourceLoader.exists(caminho):
+		return
+	if not _cenas_bioma.has(caminho):
+		_cenas_bioma[caminho] = load(caminho)
+	var cena := (_cenas_bioma[caminho] as PackedScene).instantiate() as Node3D
+	raiz.add_child(cena)
+	_vestir_bioma(cena)
+	var col := cena.find_child("Colisao", true, false) as MeshInstance3D
+	if col:
+		col.layers = 0  # (nenhuma câmera desenha)
+		col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A nave da base caída (relatório §235), na queda do planeta: o modelo do Blender, já no chão do lugar, com os
@@ -404,6 +425,9 @@ static func _material_bioma(nome: String, importado: BaseMaterial3D) -> Material
 	if nome.begins_with("chao"):
 		_mats_bioma[chave] = _material_chao(nome, importado)
 		return _mats_bioma[chave]
+	if ALTO.has(nome):
+		_mats_bioma[chave] = _material_alto(nome)
+		return _mats_bioma[chave]
 	if nome.begins_with("nuvem_"):
 		var nv := StandardMaterial3D.new()
 		nv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -433,6 +457,39 @@ static func _material_bioma(nome: String, importado: BaseMaterial3D) -> Material
 		_mats_bioma[chave] = t
 		return t
 	_mats_bioma[chave] = m
+	return m
+
+
+## Os materiais dos marcos em alta (relatório §238, `marco_alto.gdshader`): as texturas (CC0, do Poly Haven, em
+## assets/lugares/texturas: `a` e `b` as duas do corpo, `areia` a do pé), quantas vezes cada uma cabe num metro, o
+## brilho médio dela (para tingir sem mudar o brilho) e as cores; a areia é a do chão do planeta.
+const ALTO := {
+	"alto_osso": {"a": "rock_boulder_dry", "b": "rock_boulder_cracked", "areia": "gravelly_sand", "escala_a": 0.22,
+		"escala_b": 0.3, "escala_areia": 0.5, "media_a": 0.615, "media_b": 0.607, "media_areia": 0.453,
+		"cor_a": Color("d9cbb0"), "cor_b": Color("c9b796"), "cor_mancha": Color("a68a66"), "contraste_a": 1.3,
+		"contraste_b": 1.5, "contraste_mancha": 1.2, "clareia": 1.0},
+}
+static var _sh_alto: Shader
+
+
+static func _material_alto(nome: String) -> ShaderMaterial:
+	if _sh_alto == null:
+		_sh_alto = load("res://scripts/jogo/marco_alto.gdshader")
+	var d: Dictionary = ALTO[nome]
+	var m := ShaderMaterial.new()
+	m.shader = _sh_alto
+	var tex := func(t: String) -> Texture2D: return load("res://assets/lugares/texturas/%s_1k.jpg" % t)
+	m.set_shader_parameter("tex_a", tex.call(d["a"] + "_diff"))
+	m.set_shader_parameter("tex_a_n", tex.call(d["a"] + "_nor_gl"))
+	m.set_shader_parameter("tex_a_r", tex.call(d["a"] + "_rough"))
+	m.set_shader_parameter("tex_b", tex.call(d["b"] + "_diff"))
+	m.set_shader_parameter("tex_areia", tex.call(d["areia"] + "_diff"))
+	m.set_shader_parameter("tex_areia_n", tex.call(d["areia"] + "_nor_gl"))
+	for k: String in d:
+		if not k in ["a", "b", "areia"]:
+			m.set_shader_parameter(k, d[k])
+	# a areia na cor do chão do planeta (a `poeira` é a dele escurecida em 12%, `Base`): os montes somem no chão
+	m.set_shader_parameter("cor_areia", Acabamento.poeira.lightened(0.1))
 	return m
 
 
@@ -537,6 +594,7 @@ static var _lods_de := {}
 static func solido(raiz: Node3D) -> void:
 	var pular: Array[Node] = []
 	pular.append_array(raiz.find_children("Chao", "", true, false))
+	pular.append_array(raiz.find_children("*_alto", "MeshInstance3D", true, false))  # (a densa; a `Colisao` vale)
 	var morta := raiz.find_child("SondaMorta", true, false) as Node3D
 	if morta:
 		pular.append(morta)

@@ -455,7 +455,10 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
   nave da base, danificada por uma queda, com as pernas dobradas e o casco no chão (as pétalas são frágeis e não
   escoram nada). Folha 2D feita (`tools/rascunhos_nave_caida.py`, relatório §234): A de lado, B sentada e torta,
   C de cabeça para baixo. Ele pediu as três, sorteadas pela semente do planeta: feito no jogo (relatório §235,
-  `tools/nave_caida.py`); falta jogar. Os próximos lugares de estudo a refazer ficam para ele escolher.
+  `tools/nave_caida.py`). Depois os quatro marcos dos biomas, em Blender pelo kit orgânico (relatório §236,
+  `tools/kit_organico.py` + `tools/marcos_blender.py`). A ossada foi para o padrão em alta, com texturas CC0, a malha densa
+  e o `marco_alto.gdshader` (relatório §237–§238, `tools/ossada_alta.py`, PADRAO-MODELOS §7); falta jogar. Os outros três marcos
+  vão para esse padrão, e os achados e as perguntas ficam para ele escolher.
 - **As melhorias chegam pelos drones** (ele, 2026-12-08; feito, relatório §184). Quando o jogador pede a melhoria de um equipamento, os
   drones da base a trazem como trazem a munição (o drone de carga): um item por drone.
 - **O conserto anda pela sonda** (ele, 2026-12-08; feito, relatório §184). Os drones de manutenção, consertando, passam por pontos

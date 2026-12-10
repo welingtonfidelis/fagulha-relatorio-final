@@ -32,6 +32,13 @@ B_COR = rl.B_COR
 # bulbos, as copas, os ovos) com menos gomos e os cipós da colmeia em passos maiores, para os lugares da floresta caberem
 # em 15 mil triângulos (relatório §213). A folha fica como era.
 JOGO = False
+# os biomas cujo marco o jogo tira do Blender (tools/marcos_blender.py → <bioma>/marco.glb, relatório §236): no
+# arquivo do lugar ficam só o chão pintado e o enfeite (as árvores, os fungos, os juncos, a água)
+MARCO_3D = set()
+
+
+def _so_chao(pecas):
+    return [p for p in pecas if p.vies <= -9000.0]
 
 
 def gomos(n, m):
@@ -543,6 +550,13 @@ def d_carapaca(estado):
 def d_marco(estado):
     """A ossada colossal meio coberta pelas dunas."""
     pecas, m = rl.c_ossada(estado)
+    if "deserto" in MARCO_3D:
+        # a ossada em alta, o arco (relatório §238, tools/ossada_alta.py): a leitura na frente do focinho do crânio
+        # virado, e o bicho todo mede uns 45 m
+        m = dict(m, c=(6.0, 0.0, 23.0), ra=30.0, marco=24.0)
+        # a mancha grande da folha antiga não casa com o bicho novo (a borda dela aparecia clara ao lado das
+        # costelas): o chão fica só com uma marca mínima, que o `deitar` do jogo usa para reconhecer o modelo
+        return [mancha((0, 0, 0), 0.3, D["mancha"], sem=1, vies=-9700.0)], m
     pecas = [p for p in pecas if p.cor != L["chapeu2"]]
     pecas = recolorir(pecas, {L["mancha"]: D["mancha"]})
     for k, (x, z, rr, h) in enumerate(((-9.0, -22.0, 8.0, 3.2), (-3.0, -13.0, 5.5, 1.8), (6.0, -3.0, 4.5, 1.3),
@@ -751,6 +765,13 @@ def plano_elipse(c, rx, rz, yaw, cor, vies, y=0.03, n=18):
 
 def g_marco(estado):
     """O lago congelado com o bicho gigante embaixo; o ponto de leitura é a garra que furou o gelo na beira."""
+    out, m = _g_marco(estado)
+    if "gelo" in MARCO_3D:
+        return _so_chao(out), m
+    return out, m
+
+
+def _g_marco(estado):
     out = [disco((0, 0, 0), 19.0, G["lago_fundo"], y=0.0, alto=0.02, n=48, vies=-9900.0)]
     sil, v = G["bicho"], -9850.0
     out.append(plano_elipse((-2.0, 0, -2.0), 4.6, 8.5, 35.0, sil, v))
@@ -1032,7 +1053,10 @@ def f_marco(estado):
     pecas, m = rl.c_colmeia(estado)
     pecas = recolorir(pecas, {L["revirado"]: F["mancha"], L["barro"]: "#4d3b3d", L["barro2"]: "#3f3138",
                               L["terra"]: F["rocha"]})
-    for v in range(5):
+    tres_d = "floresta" in MARCO_3D
+    if tres_d:
+        pecas = _so_chao(pecas)
+    for v in range(0 if tres_d else 5):
         pts = []
         for j in range(0, 36, 2 if JOGO else 1):
             y = j * 0.66
@@ -1320,6 +1344,8 @@ def a_marco(estado):
     """O círculo de monólitos meio afundado; o ponto é a pedra do meio, numa ilha de lama."""
     pecas, m = rl.c_monolitos(estado)
     pecas = recolorir(pecas, {"#4c4846": A["lama"]})
+    if "alagado" in MARCO_3D:
+        pecas = _so_chao(pecas)
     anel = [p for p in pecas if math.hypot(p.centro[0], p.centro[2]) > 11.0]
     resto = [p for p in pecas if math.hypot(p.centro[0], p.centro[2]) <= 11.0]
     out = resto + cortar(descer(anel, 3.5), 0.02)

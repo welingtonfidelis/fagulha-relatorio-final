@@ -31,6 +31,7 @@ import sys
 import proposta_sonda as ps
 import rascunhos_biomas as rbio
 rbio.JOGO = True  # (as esferas pequenas com menos gomos no jogo, relatório §213)
+rbio.MARCO_3D = {"deserto", "gelo", "floresta", "alagado"}  # (os marcos refeitos em Blender, relatório §236)
 import rascunhos_lugares as rl
 import recon02_glb as g
 

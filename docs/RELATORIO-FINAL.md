@@ -12707,3 +12707,170 @@ bolotas), o rastro da queda a mais largo, menos neve e lajes no gelo, as árvore
 
 **O custo:** o lugar todo fica entre 54 e 61 mil triângulos (antes 40 a 48 mil): a sonda morta segue sendo a maior parte
 (35 a 41 mil), e a nave caída soma uns 12 mil. Fica para o refazer dos modelos, com os 60 fps no PC (§223).
+
+## 236. Os marcos dos biomas refeitos em Blender (o kit orgânico)
+
+**O que ele disse** (2026-12-10): "segue pros marcos do bioma pra refazer usando a ferramenta (se der) que adicionou
+cedo da mudança da base nova". A ferramenta é o kit do Blender da §222. Deu, mas não do jeito da base: o kit é
+hard-surface (chanfro, painel, chapa), e os marcos são osso, pedra, barro, gelo e areia.
+
+**O kit orgânico** (`tools/kit_organico.py`, o par do `kit_blender`; `docs/PADRAO-MODELOS.md` §6):
+- **as formas:**
+  - `tubo`: o tubo por uma curva, com o raio de cada ponto, a seção achatada e o bico (osso, costela, chifre, garra,
+    cipó);
+  - `aneis`: o loft com ruído (o crânio, a torre de barro, o monólito);
+  - `bolha`: a pedra, o torrão;
+  - `monte`: a areia e a neve que o vento empurrou, chegando ao chão sem degrau;
+  - `lamina`: o caco de gelo, a folha;
+  - `laje`: a placa quebrada.
+- **a cor nos vértices:** a cor vai no atributo "Col" (a cor da folha do bioma, com a aspereza no alfa), no
+  material `pecas`, como no resto dos lugares. O que acende de noite vai em `noite_<cor>`: os sinais dos monólitos
+  e as tocas da colmeia. O kit agora grava a cor dos vértices (`exportar_modelo(cores=True)`) e o brilho exato
+  (`EMISSAO`).
+- **a sombra de contato** (`sombrear`): cada vértice escurece pela parte do céu que outra peça ou o chão tapa. É o
+  que dá fundo às órbitas, às tocas e às juntas, e separa a peça do chão.
+
+**Os quatro marcos** (`tools/marcos_blender.py`), na forma da folha aprovada (§189), nos mesmos lugares e
+tamanhos:
+- **Deserto, a ossada colossal:**
+  - a coluna em vértebras (o corpo, o espinho deitado para a cauda e as asas), menores para a cauda, que afunda
+    na areia;
+  - as costelas da folha achatadas, com a cabeça no alto; as quebradas com a ponta rachada e o pedaço de baixo
+    caído;
+  - quatro vértebras do pescoço soltas na areia;
+  - o crânio de 11 m caído de lado, com a crista, as arcadas, as órbitas e as narinas furadas de verdade (o fundo
+    escuro lá dentro), os dentes, as presas, os chifres com os anéis e o queixo solto;
+  - as dunas da folha e os montes no pé das costelas, na cor do chão subindo para a da crista.
+- **Alagado, os monólitos:**
+  - as nove lâminas da folha (a mesma altura e inclinação, 3,5 m afundadas), com a quina gasta, o topo lascado, os
+    escorridos, o líquen em cima e o limo e o escuro molhado perto da água;
+  - a gola de lama no pé de cada uma;
+  - os sinais entalhados na face de dentro, que acendem de noite;
+  - as 28 pedras de passar e a pedra do meio, com os sinais.
+- **Floresta, a colmeia:**
+  - a torre de 26 m em camadas de barro, cada uma com o beiral e o musgo em cima;
+  - as sete tocas fundas com a beira torta (em brasa de noite);
+  - as cinco trepadeiras em espiral com as folhas;
+  - as três torres pequenas;
+  - a boca no pé, o ponto de leitura: um monte com a entrada funda;
+  - os torrões espalhados.
+- **Gelo, a garra:**
+  - a pata de quitina que furou o lago, com as juntas, os espinhos nas costas, a unha virada para baixo e o
+    segundo dedo, quase sem geada;
+  - as placas de gelo levantadas em volta do furo e os cacos;
+  - na beira, os montes de neve e os grupos de lâminas de gelo.
+  - O bicho sob o lago continua pintado no chão.
+
+**No jogo:**
+- **O arquivo:** cada marco vai em `assets/lugares/<bioma>/marco.glb`.
+- **O enfeite fica no arquivo do lugar:** o `<bioma>/<tipo>.glb` (do `lugares_glb.py`, com
+  `rascunhos_biomas.MARCO_3D`) traz só o chão pintado e o enfeite comum do bioma: as árvores, os fungos, os juncos,
+  a água. A folha 2D continua desenhando o marco antigo.
+- **A junção:** `LugaresVisual._marco_3d` junta os dois arquivos. O marco deita no relevo e ganha o corpo sólido
+  como o resto do lugar.
+
+**O bot:** nos marcos, o `--foto-sonda --lugares` tira também a vista de perto do ponto de leitura (`_perto`).
+
+**As fotos** (`tools/capturas/marcos_blender/`, semente 12: de dia, de perto e de noite). Ajustes pelas vistas de
+perto:
+- as órbitas do crânio eram bolas escuras por fora e pareciam óculos; viraram furos;
+- a garra ficou fosca e quase sem geada;
+- a beira das tocas ficou torta e com o pé chato (era um anel perfeito, como uma escotilha).
+
+Por causa da luz forte do gelo, a garra fica num cinza-azulado e não na quitina escura da folha, mas aparece bem
+contra a neve.
+
+**O custo** (o lugar todo, marco e arquivo do lugar juntos), antes e depois:
+
+| Marco | Antes | Agora |
+|---|---|---|
+| deserto, a ossada | 5,2 mil | 14,2 mil (o marco 11,9 mil) |
+| gelo, a garra | 14,1 mil | 14,7 mil (o marco 3,0 mil; o resto é o chão pintado do lago) |
+| floresta, a colmeia | 12,5 mil | 15,0 mil (o marco 7,0 mil) |
+| alagado, os monólitos | 7,5 mil | 12,8 mil (o marco 6,8 mil) |
+
+Todos dentro dos 15 mil, com os níveis de LOD da importação, e uma ou duas superfícies por marco.
+
+## §237 O piloto da qualidade: a ossada em alta (2026-12-10)
+
+Ele viu o antes e o depois da ossada e da colmeia (§236) e disse: "melhorou, mas menos do que eu esperava […] eram
+modelos temporários, eu esperava uma melhoria maior na qualidade". O que segurava a qualidade:
+- a forma da folha antiga (§189), tratada como final;
+- as regras técnicas (só a cor nos vértices, sem textura, 15 mil triângulos);
+- a falta de uma referência do nível que ele quer.
+
+Ele topou um piloto só na ossada, "livre das regras técnicas", sem se prender à folha e com texturas grátis de licença
+livre.
+
+**As texturas.** Do Poly Haven, licença CC0 (domínio público, sem trava nenhuma), em `tools/texturas/` (fora do Godot,
+com `.gdignore`), com o `LICENCA.txt`:
+- duas pedras secas, `rock_boulder_dry` e `rock_boulder_cracked`, que fazem o osso velho e rachado;
+- duas areias, `gravelly_sand` e `aerial_sand`.
+
+Cada uma vem com a cor, o relevo, a aspereza e a altura, em 1k. O Blender tinge a cor pela paleta do deserto do jogo
+(`rascunhos_biomas.D`): divide a textura pela média dela e multiplica pela cor. Assim fica o desenho da foto com a cor
+do jogo.
+
+**A ossada em alta** (`tools/ossada_alta.py`, pelo kit orgânico):
+- vértebras com o corpo cinturado, o arco, o espinho achatado deitado para a cauda, as asas e as juntas;
+- costelas achatadas que deitam para trás, com a cabeça e o tubérculo;
+- omoplatas e patas com as juntas grossas e as garras;
+- o crânio de 12 m com a crista, as órbitas, as janelas de trás e as narinas furadas de verdade, os dentes, as presas,
+  os chifres de carneiro com anéis e o queixo solto.
+
+No Blender, cada peça ganha a subdivisão e o relevo grande do ruído. O material do osso junta as duas pedras por uma
+máscara grande, as manchas do osso queimado e encardido, a areia que sobe do chão e assenta em cima, o escuro das
+juntas e o relevo fino das duas alturas.
+
+**A folha** (`tools/capturas/ossada_folha/folha.png`) tem três caminhos de composição:
+- **A, o arco:** de bruços, a coluna em arco alto, as patas esticadas e o crânio virado entre elas;
+- **B, tombado de lado:** as costelas de cima subindo como dedos, uma pata no ar, um chifre quebrado e caído;
+- **C, o crânio:** o crânio enorme (×1,7) meio enterrado, de boca aberta como uma caverna, e o resto saindo da areia
+  em arcos.
+
+Cada caminho tem três vistas (de cima, de lado e no ponto de leitura com a RECON-02 para a escala), renderizadas no
+Cycles pela GPU do Mac, cerca de 30 s cada caminho. O jogo desenha em tempo real, então lá vai ficar um pouco abaixo
+do Cycles; o que leva a qualidade para o jogo é o passo seguinte. Para o caminho que ele escolher:
+- a ossada leve, de até uns 40 mil triângulos, com LOD;
+- os mapas assados da alta (cor, relevo e oclusão) numa textura dela, com o material próprio no `_vestir_bioma`.
+
+## §238 A ossada A no jogo (2026-12-10)
+
+Ele viu a folha do §237: "aaaaaaaagora sim, fiquei impressionado. sua limitação artística anterior foi culpa minha
+te travando. a idei das texturas foi muito boa […] vamos na opção A da ossada". O padrão novo ficou em
+PADRAO-MODELOS §7.
+
+**O modelo** (`tools/ossada_alta.py -- jogo` → `assets/lugares/deserto/marco.glb`):
+- `Osso_alto`: o arco com a subdivisão e o relevo do Blender, desbastado de 256 mil para 102 mil triângulos, no
+  material `alto_osso`, com as máscaras nos vértices (as duas pedras, as manchas, a oclusão por 16 raios e a areia);
+- `Escuro`: o fundo das órbitas;
+- `Colisao`: o corpo sólido, com 14 mil triângulos, que não se desenha.
+
+Os montes de areia da folha ficaram fora do jogo. Com a cor deles diferente da do chão do planeta, cada um aparecia
+como um disco com borda.
+
+**O shader** (`scripts/jogo/marco_alto.gdshader`):
+- as texturas projetadas pelos três eixos no espaço do modelo, sem UV;
+- o relevo de cada eixo juntado pela normal (o "whiteout") e passado para a vista;
+- o tingimento pela média, igual ao do Blender, com a areia na cor do chão do planeta (`Acabamento.poeira`, clareada
+  10%).
+
+O `LugaresVisual` reconhece os materiais da tabela `ALTO`, põe a `Colisao` sem desenho (camadas 0, sem sombra) e o
+`solido` pula as malhas `*_alto`. O bot de triângulos também pula o que não se desenha.
+
+**O lugar:**
+- a leitura foi para a frente do focinho, no ponto (6, 23) da folha;
+- a área foi para 30 m e o tamanho do marco para 24 m;
+- a mancha grande do chão da folha antiga não casava com o bicho novo (a borda dela aparecia clara do lado das
+  costelas), então o chão do lugar ficou só com a marca mínima que o `deitar` usa para reconhecer o modelo.
+
+A foto de perto do bot agora mira entre a leitura e o meio do marco, e não só o chão do lado.
+
+**O custo** no Mac (`--custo-lugares`, deserto, semente 12):
+- com a ossada à vista, o quadro vai de 5,0 para 6,3 ms;
+- deitar os 13 lugares leva 234 ms e os corpos sólidos 109 ms, na carga;
+- o LOD tem 10 níveis.
+
+**As fotos** estão em `tools/capturas/ossada_folha/` (`jogo_*.png` e `jogo_antes_depois.png`: a primeira, a do §236
+e a de agora, de dia e de noite). Falta ele jogar, e também levar os outros três marcos para o mesmo padrão: a
+colmeia, os monólitos e a garra.

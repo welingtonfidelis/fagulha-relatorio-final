@@ -17,7 +17,7 @@ const D := {
 		"ossada": {"rn": 4.50, "ra": 16.00, "alto": 3.00, "marco": 0.00, "c": Vector2(-2.00, -0.50)},
 		"vidro": {"rn": 3.50, "ra": 12.00, "alto": 5.00, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"carapaca": {"rn": 4.00, "ra": 12.00, "alto": 2.00, "marco": 0.00, "c": Vector2(0.00, -0.00)},
-		"colosso": {"rn": 4.50, "ra": 26.00, "alto": 4.00, "marco": 16.00, "c": Vector2(4.50, -13.50)},
+		"colosso": {"rn": 4.50, "ra": 30.00, "alto": 4.00, "marco": 24.00, "c": Vector2(6.00, -23.00)},
 		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 0.60},
 	},
 	"gelo": {

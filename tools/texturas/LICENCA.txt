@@ -1,0 +1,8 @@
+Texturas do Poly Haven (https://polyhaven.com), licença CC0 (domínio público: uso livre, sem atribuição obrigatória).
+Baixadas em 2026-12-10, em 1k (jpg): cor (diff), relevo (nor_gl, OpenGL), aspereza (rough) e altura (disp).
+Usadas só pelo Blender (tools/marcos_blender.py), que assa os mapas de cada modelo; o jogo não as lê.
+
+- rock_boulder_dry (Rock Boulder Dry): Dimitrios Savva (Photography), Rico Cilliers (Processing) — https://polyhaven.com/a/rock_boulder_dry
+- rock_boulder_cracked (Rock Boulder Cracked): Dario Barresi (Processing), Dimitrios Savva (Photography) — https://polyhaven.com/a/rock_boulder_cracked
+- gravelly_sand (Gravelly Sand): Dario Barresi (All) — https://polyhaven.com/a/gravelly_sand
+- aerial_sand (Aerial Sand): Rob Tuytel (All) — https://polyhaven.com/a/aerial_sand
