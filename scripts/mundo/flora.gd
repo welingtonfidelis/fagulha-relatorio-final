@@ -358,6 +358,7 @@ func _mat(nome: String, cor := Color.WHITE, aspero := 0.85, brilho := 0.0) -> St
 	if _mats.has(chave):
 		return _mats[chave]
 	var m := StandardMaterial3D.new()
+	m.resource_name = nome  # (o bot `--perto` acha a flora pelo nome)
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true  # as cores dos vértices são escritas como na tela
 	m.albedo_color = cor
@@ -430,7 +431,10 @@ class Malha:
 		for k in lados:
 			tri(s, c0, aneis[0] + (k + 1) % lados, aneis[0] + k)
 
-	## Uma superfície de revolução em volta do eixo Y: `perfil` é [(raio, altura)], de cima para baixo ou não.
+	## Uma superfície de revolução em volta do eixo Y: `perfil` é [(raio, altura)]. A face de fora fica à direita de
+	## quem anda pelo perfil olhando o corte (raio para a direita, altura para cima): de cima para baixo, a de fora é
+	## a de fora mesmo; de baixo para cima, é a de dentro (o funil da árvore-tubo, por dentro). Até 2026-12-09 era o
+	## contrário e quase toda a flora feita no torno aparecia do avesso (relatório §218).
 	func torno(s: int, perfil: Array, lados: int, cor: Color, centro := Vector3.ZERO, ruido := 0.0, semente := 0) -> void:
 		var aneis: Array[int] = []
 		for i in perfil.size():
@@ -446,10 +450,12 @@ class Malha:
 				var a1 := aneis[i] + (k + 1) % lados
 				var b0 := aneis[i + 1] + k
 				var b1 := aneis[i + 1] + (k + 1) % lados
-				tri(s, a0, a1, b0)
-				tri(s, a1, b1, b0)
+				tri(s, a0, b0, a1)
+				tri(s, a1, b0, b1)
 
-	## Uma pedra: esfera deformada pelo ruído, achatada em Y. `neve` pinta o alto de branco.
+	## Uma pedra: esfera deformada pelo ruído, achatada em Y. `neve` pinta o alto de branco. A ordem dos triângulos
+	## deixa a face da frente (no Godot, a de sentido horário) para fora; até 2026-12-09 era para dentro, e a pedra
+	## meio enterrada parecia um buraco ou uma meia-lua cortada no chão (relatório §218).
 	func pedra(s: int, centro: Vector3, raio: float, cor: Color, ruido: FastNoiseLite, achata := 0.7, neve := false) -> void:
 		var lat := 7
 		var lon := 10
@@ -471,8 +477,8 @@ class Malha:
 				var a1 := ini + i * lon + (k + 1) % lon
 				var b0 := ini + (i + 1) * lon + k
 				var b1 := ini + (i + 1) * lon + (k + 1) % lon
-				tri(s, a0, a1, b0)
-				tri(s, a1, b1, b0)
+				tri(s, a0, b0, a1)
+				tri(s, a1, b0, b1)
 
 	func fazer() -> ArrayMesh:
 		var m := ArrayMesh.new()
@@ -657,8 +663,8 @@ func _arvore_tubo(casca: Color, luz: Color, k: int) -> Mesh:
 		m.tubo(s, _curva(Vector3(0, 1.6, 0) + fora * 0.5, fora * 2.4 + Vector3(0, -0.3, 0), 5, Vector3(0, 0.6, 0) + fora * 0.2), [0.5, 0.42, 0.3, 0.18, 0.05], 6, casca)
 	# a boca no alto: um funil aceso por dentro
 	var topo: Vector3 = pts[pts.size() - 1]
-	m.torno(s, [Vector2(0.45, -0.2), Vector2(0.8, 0.5), Vector2(1.6, 1.2), Vector2(1.9, 1.35)], 10, casca.lightened(0.1), topo)
-	m.torno(b, [Vector2(1.75, 1.3), Vector2(1.5, 1.15), Vector2(0.7, 0.45), Vector2(0.35, 0.0)], 10, luz, topo)
+	m.torno(s, [Vector2(1.9, 1.35), Vector2(1.6, 1.2), Vector2(0.8, 0.5), Vector2(0.45, -0.2)], 10, casca.lightened(0.1), topo)
+	m.torno(b, [Vector2(0.35, 0.0), Vector2(0.7, 0.45), Vector2(1.5, 1.15), Vector2(1.75, 1.3)], 10, luz, topo)  # (por dentro)
 	# fios que pendem da boca
 	for f in 6:
 		var a := TAU * f / 6.0

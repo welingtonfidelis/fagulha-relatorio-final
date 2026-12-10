@@ -443,8 +443,15 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
   jogo fechou. No Mac, um bot (`--foto-sonda --proximo`) apertou e soltou o ✕ e chegou ao planeta seguinte, sem fechar.
   Achados e consertados no caminho (relatório §167): a tela do fim trocava de cena no meio do toque (erro de script
   depois da troca) e podia trocar duas vezes; e o menu da órbita deixava os botões vivos durante o salto, então um
-  segundo ✕, ou o mouse parado em cima de "Sair", podia acionar o botão errado. **Falta confirmar a causa no log do
-  PC** (`~/.local/share/godot/app_userdata/Fagulha- Relatório Final/logs/`), que estava desligado.
+  segundo ✕, ou o mouse parado em cima de "Sair", podia acionar o botão errado. **O log do PC daquele dia se perdeu**
+  (lido em 2026-12-09): o de 12-08 ficou vazio, porque a build final só grava o log no disco aos pedaços e o que
+  estava na memória some quando o jogo fecha de repente. Desde então o `project.godot` grava a cada linha
+  (`application/run/flush_stdout_on_print`), valendo a partir da build seguinte à de 2026-12-09. Se fechar de novo,
+  ler o log logo depois (`~/.local/share/godot/app_userdata/Fagulha- Relatório Final/logs/`).
+- **Trocar a build com o jogo aberto estraga o que ele ainda não leu** (PC, 2026-12-09): o Godot reabre o executável
+  pelo nome a cada arquivo que lê do pacote, então, trocado o arquivo, ele lê a build nova nos endereços da velha
+  ("Cannot parse shader: mancha.gdshader" com lixo em UTF-8). Não é defeito do jogo: copiar a build só com o jogo
+  fechado.
 
 - **A câmera treme atrás do drone voltando à base** (ele, 2026-12-07): consertado no relatório §168. O drone solto é
   desenhado entre os passos da física, como o foco da câmera.

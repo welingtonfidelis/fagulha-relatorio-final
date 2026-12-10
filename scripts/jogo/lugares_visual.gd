@@ -450,6 +450,20 @@ static func deitar(raiz: Node3D, altura: Callable) -> void:
 		mi.mesh = nova
 
 
+## O corpo sólido do lugar (relatório §219): a malha exata do modelo, já deitado no relevo, menos o chão pintado
+## (`Chao`), o vapor e a sonda morta da nave, que ganha a caixa de cada peça. Antes, a sonda atravessava os
+## modelos dos lugares.
+static func solido(raiz: Node3D) -> void:
+	var pular: Array[Node] = []
+	pular.append_array(raiz.find_children("Chao", "", true, false))
+	var morta := raiz.find_child("SondaMorta", true, false) as Node3D
+	if morta:
+		pular.append(morta)
+	Solido.exato(raiz, pular, _mat_sumido)
+	if morta:
+		Solido.caixas(morta)
+
+
 ## A baliza da sonda, cravada pelo drone no lugar lido (docs/VISUAL-LUGARES.md §10, L7; relatório §215; a
 ## `rascunhos_lugares.baliza` da folha): a base sextavada, o mastro de 3,6 m, a bandeira na `cor` (a da pergunta; nos
 ## achados e marcos, o laranja da sonda), a caixa laranja no meio e a luz da mente no alto. A origem no chão.

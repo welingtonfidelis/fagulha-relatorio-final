@@ -24,6 +24,8 @@ const ANALOGICO_CHEIO := 0.93  # daqui para cima o analógico esquerdo conta com
 const COLISAO := 0.95  # o raio do casco que esbarra nos prédios, muros, ninhos e pedras
 const CASCO_ALTO := 1.9  # o meio dessas esferas, acima da origem
 const CASCO_PONTAS := 1.2  # m à frente e atrás do meio, são duas: o casco de seis patas é comprido (VISUAL-SONDA §9)
+const COLISAO_FOLGA := 0.08  # m: o ponto livre fica pelo menos isto longe de um sólido (relatório §219)
+const RENTE_SOLTA := 1.0  # s voltando ao ponto livre pela altura de lá antes de deixar sair andando (relatório §219)
 
 var jogo: Jogo
 var andador: Andador  # a máquina
@@ -94,6 +96,8 @@ var _livre := Vector3.INF  # a última posição sem esbarrar
 var _livre_base := Basis()  # e o giro dela (relatório §199: o giro também esbarra)
 var _comecou_preso := false
 var _esfera: SphereShape3D
+var _esfera_folga: SphereShape3D
+var _rente_t := 0.0  # s seguidos voltando ao ponto livre pela altura de lá
 var _faisca_t := 0.0
 var _motor: AudioStreamPlayer3D  # o ronco da máquina pilotada (doc §66)
 var _servo: AudioStreamPlayer3D  # a torre girando
@@ -124,6 +128,8 @@ func montar(j: Jogo) -> void:
 	andador.process_physics_priority = -2  # anda primeiro; depois a pilotagem lê onde ele ficou
 	_esfera = SphereShape3D.new()
 	_esfera.radius = COLISAO
+	_esfera_folga = SphereShape3D.new()
+	_esfera_folga.radius = COLISAO + COLISAO_FOLGA
 	andador.raio_presa = Num.ANDADOR_RAIO
 	_pontos_colisao = [Vector3(0, CASCO_ALTO, -CASCO_PONTAS), Vector3(0, CASCO_ALTO, CASCO_PONTAS)]
 	vida = vida_max
@@ -759,7 +765,12 @@ func _fumegar(liga: bool) -> void:
 ## A serra (o sinal do módulo não passa dela, doc §31) e o que for sólido (prédios, muros, ninhos e pedras): o
 ## andador não atravessa; esbarrando, ele volta ao último ponto livre, com o giro de lá (relatório §199: só o lugar
 ## voltava, e girando ele enfiava a ponta do casco num cristal; dali, todo passo esbarrava e ele não saía mais). Se
-## nem o ponto livre está livre (o casco subiu com os pés, ou começou encostado), ele sai andando para qualquer lado.
+## nem o ponto livre está livre (começou encostado), ele sai andando para qualquer lado.
+##
+## Relatório §219: o ponto livre fica pelo menos `COLISAO_FOLGA` longe dos sólidos, e, se na altura de agora do casco
+## ele encosta (as patas pisam um chão desigual em volta do sólido, e o casco sobe ou desce uns centímetros), a volta é
+## com a altura de lá. Só depois de `RENTE_SOLTA` s assim, sem um quadro livre, ele sai andando (o casco subiu com os
+## pés embaixo de algo). Antes, forçando contra um lugar de estudo, a sonda soltava e o atravessava.
 func _esbarrar() -> void:
 	var p := andador.global_position
 	var r := Vector2(p.x, p.z).length()
@@ -788,17 +799,31 @@ func _esbarrar() -> void:
 				andador.vel = Vector3.ZERO
 				andador.giro = 0.0
 				return
+			_rente_t += get_physics_process_delta_time()
+			if _rente_t < RENTE_SOLTA and not _bate(_livre):
+				esbarroes += 1
+				andador.global_position = _livre
+				andador.vel = Vector3.ZERO
+				andador.giro = 0.0
+				return
 			andador.global_basis = base
 			_comecou_preso = true  # nem lá está livre: deixa sair
 	else:
 		_comecou_preso = false
+		_rente_t = 0.0
+		if _bate(p, true):
+			return  # (perto demais do sólido para ser o ponto livre: ele fica onde estava)
 	_livre = p
 	_livre_base = andador.global_basis
 
 
-func _bate(p: Vector3) -> bool:
+## Se o casco em `p` encosta em algo sólido (o chão não conta). Com `folga`, as esferas um pouco maiores
+## (`COLISAO_FOLGA`): o ponto livre só é guardado com essa folga (relatório §219). Sem ela, forçando contra um sólido, a
+## sonda chegava a milímetros dele; dali, uns milímetros a mais na altura do casco encostavam o ponto livre, e ela
+## passava a atravessar o sólido como se tivesse começado presa.
+func _bate(p: Vector3, folga := false) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = _esfera
+	q.shape = _esfera_folga if folga else _esfera
 	q.collision_mask = 1 | 2
 	var xf := Transform3D(andador.global_basis, p)
 	for ponto in _pontos_colisao:

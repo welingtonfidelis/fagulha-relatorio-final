@@ -48,8 +48,12 @@ func altura(x: float, z: float) -> float:
 	return float(funcao_altura.call(x, z)) if funcao_altura.is_valid() else 0.0
 
 
+var _solido_us := 0  # o tempo dos corpos sólidos dos lugares (relatório §219)
+
+
 func montar(altura_: Callable, m: Mundo) -> void:
 	funcao_altura = altura_
+	_solido_us = 0
 	LugaresVisual.preparar()
 	var b := m.bioma_lugares()
 	for k in m.lugares.size():
@@ -65,6 +69,9 @@ func montar(altura_: Callable, m: Mundo) -> void:
 		v.rotation.y = rng.randf() * TAU
 		var modelo := LugaresVisual.montar(String(l[2]), v, b)
 		LugaresVisual.deitar(modelo, altura)
+		var t_sol := Time.get_ticks_usec()
+		LugaresVisual.solido(modelo)
+		_solido_us += Time.get_ticks_usec() - t_sol
 		var farol := LugaresVisual.farol(int(l[3]), _alto(modelo), k)
 		v.add_child(farol)
 		var familia: String = l[4] if l.size() > 4 else "achado"
@@ -78,6 +85,7 @@ func montar(altura_: Callable, m: Mundo) -> void:
 			pos.y = altura(pos.x, pos.z)
 		lugares.append({"id": k, "pos": pos, "centro": p, "tipo": String(l[2]), "familia": familia, "dados": int(l[3]),
 			"nome": nome(String(l[2]), b), "visual": v, "farol": farol, "lido": false, "medidas": med})
+	print("PLANETA: corpos sólidos de %d lugares em %.1f ms" % [lugares.size(), _solido_us / 1000.0])
 
 
 ## Os lugares não lidos a até `raio` de `p`, do mais perto ao mais longe.

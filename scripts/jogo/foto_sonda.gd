@@ -164,6 +164,12 @@ func fotografar(jogo: Jogo) -> void:
 	if "--presa" in OS.get_cmdline_user_args():
 		await _presa()
 		return
+	if "--perto" in OS.get_cmdline_user_args():
+		await _perto()
+		return
+	if "--solidos" in OS.get_cmdline_user_args():
+		await _solidos()
+		return
 	if "--encosta" in OS.get_cmdline_user_args():
 		await _encosta()
 		return
@@ -449,6 +455,277 @@ func _ultima_pergunta() -> Dictionary:
 			lidos.append(int(l["id"]))
 	j.planeta.atualizar(lidos)
 	return resta
+
+
+## Os lugares e os destroços sólidos (ele, 2026-12-09: "entrei na estrutura de um modulo de pouso quebrado"; relatório
+## §219): para cada um, a sonda vem de 22 m, do lado da base, andando reto para o meio dele por 9 s. Conta o quanto
+## chegou perto do meio e os esbarrões. Sem corpo sólido, ela passa pelo meio (a menos de 1 m).
+func _solidos() -> void:
+	var c := so.corpo
+	var an := c.andador
+	var alvos: Array = []
+	for l in j.planeta.lugares:
+		var v := l["visual"] as Node3D
+		alvos.append(["%s (%s, %s)" % [l["nome"], l["tipo"], l["familia"]], v.global_position, v.find_child("Solido", true, false) != null,
+			_meia_largura(v.get_node_or_null("Modelo") as Node3D, v.global_position)])
+	for d: Dictionary in so.destrocos.lista:
+		alvos.append(["destroço %d" % int(d["k"]), d["pos"], (d["raiz"] as Node).find_child("Solido", true, false) != null,
+			_meia_largura(d["raiz"] as Node3D, d["pos"])])
+	# as formas sólidas caem onde está o desenho? (a caixa das formas e a das malhas, no mundo) e quanto custam
+	for l in j.planeta.lugares:
+		var v := l["visual"] as Node3D
+		var modelo := v.get_node_or_null("Modelo") as Node3D
+		var sol := v.find_child("Solido", true, false) as StaticBody3D
+		var t0 := Time.get_ticks_usec()
+		var extra := Solido.exato(modelo, [] as Array[Node], null) if modelo else null
+		var t_ex := (Time.get_ticks_usec() - t0) / 1000.0
+		if extra:
+			extra.free()
+		var morta := v.find_child("SondaMorta", true, false) as Node3D
+		var t_cv := 0.0
+		if morta:
+			t0 = Time.get_ticks_usec()
+			var e2 := Solido.caixas(morta)
+			t_cv = (Time.get_ticks_usec() - t0) / 1000.0
+			if e2:
+				e2.free()
+		print("SOLIDO: %s: formas %s, desenho %s; exato %.1f ms%s" % [l["tipo"], _caixa_formas(sol), _caixa_malhas(modelo),
+			t_ex, (", sonda morta em caixas %.1f ms" % t_cv) if morta else ""])
+	for d: Dictionary in so.destrocos.lista:
+		var raiz := d["raiz"] as Node3D
+		print("SOLIDO: destroço %d: formas %s, desenho %s" % [int(d["k"]), _caixa_formas(raiz.find_child("Solido", true, false) as StaticBody3D),
+			_caixa_malhas(raiz.get_node_or_null("Corpo") as Node3D)])
+	var perto := 0
+	for a in alvos:
+		var alvo: Vector3 = a[1]
+		var dir := Vector3(-alvo.x, 0.0, -alvo.z).normalized()
+		var de := alvo + dir * maxf(22.0, float(a[3]) + 6.0)  # (de fora do modelo: os marcos grandes passam de 22 m)
+		de.y = TerrenoTeste.altura(de.x, de.z)
+		var ida := alvo - de
+		var rumo := atan2(-ida.x, -ida.z)
+		an.global_transform = Transform3D(Basis(Vector3.UP, rumo), de)
+		an.vel = Vector3.ZERO
+		an.cravar()
+		c._livre = Vector3.INF  # (como no Continuar: sem isto, o primeiro esbarrão a devolvia ao alvo de antes)
+		await get_tree().physics_frame
+		c._livre = an.global_position  # (o estado de quem chega andando: o ponto livre é ali, e não começou preso)
+		c._livre_base = an.global_basis
+		c._comecou_preso = false
+		await _segundos(0.4)
+		var e0: int = c.esbarroes
+		var soltou := 0
+		var dmin := INF
+		c.auto = true
+		c.auto_comando = Vector2(0, 1)
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 9000:
+			var antes_livre: Vector3 = c._livre
+			var antes_base: Basis = c._livre_base
+			var antes_pos := an.global_position
+			await get_tree().physics_frame
+			dmin = minf(dmin, Vector2(an.global_position.x - alvo.x, an.global_position.z - alvo.z).length())
+			if c._comecou_preso:
+				if soltou == 0:
+					var b0 := an.global_basis
+					an.global_basis = antes_base
+					var toca_livre: bool = c._bate(antes_livre)
+					var toca_livre_y: bool = c._bate(Vector3(antes_livre.x, an.global_position.y, antes_livre.z))
+					an.global_basis = b0
+					print("SOLIDO:   antes do quadro: livre %s, posição %s; agora %s; o livre de antes bate %s, com o y de agora %s; base igual %s" % [
+						antes_livre, antes_pos, an.global_position, toca_livre, toca_livre_y, antes_base.is_equal_approx(an.global_basis)])
+					var q := PhysicsShapeQueryParameters3D.new()
+					q.shape = c._esfera
+					q.collision_mask = 1 | 2
+					var xf := Transform3D(an.global_basis, an.global_position)
+					var toca := []
+					for ponto in c._pontos_colisao:
+						q.transform = Transform3D(Basis(), xf * ponto)
+						for h in c.get_world_3d().direct_space_state.intersect_shape(q, 8):
+							var o: Object = h.get("collider")
+							if o and not o.is_class("Terrain3D"):
+								toca.append("%s (a %s)" % [(o as Node).get_path() if o is Node else str(o), xf * ponto])
+					print("SOLIDO:   soltou em %s (livre %s, y agora %.2f, y do livre %.2f); toca %s" % [an.global_position, c._livre,
+						an.global_position.y, c._livre.y, toca])
+				soltou += 1
+		c.auto_comando = Vector2.ZERO
+		c.auto = false
+		if dmin > 60.0:
+			print("SOLIDO:   longe: posta em %s, ficou em %s; destruída %s, vida %.0f" % [de, an.global_position, c.destruido, c.vida])
+		if dmin < 1.0:
+			perto += 1
+		print("SOLIDO: %s: corpo sólido %s, chegou a %.1f m do meio, %d esbarrões, %d quadros soltos (começou preso); a %.0f m do meio do mapa, o limite ali %.0f m" % [
+			a[0], a[2], dmin, c.esbarroes - e0, soltou, Vector2(alvo.x, alvo.z).length(), TerrenoTeste.mundo().limite(alvo.x, alvo.z)])
+	print("SOLIDO: %d de %d deixaram a sonda chegar a menos de 1 m do meio" % [perto, alvos.size()])
+	j.fechar(0)
+
+
+## O quanto as malhas de `raiz` vão longe de `meio`, no chão (m).
+func _meia_largura(raiz: Node3D, meio: Vector3) -> float:
+	var r := 0.0
+	if raiz == null:
+		return r
+	for mi: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree() or mi.mesh == null or LugaresVisual._no_chao(mi):
+			continue
+		var b := mi.global_transform * mi.mesh.get_aabb()
+		for k in 8:
+			var q := b.get_endpoint(k)
+			r = maxf(r, Vector2(q.x - meio.x, q.z - meio.z).length())
+	return r
+
+
+## A caixa (no mundo) das formas de um corpo sólido: "x0..x1 y0..y1 z0..z1".
+func _caixa_formas(corpo: StaticBody3D) -> String:
+	if corpo == null:
+		return "nenhuma"
+	var cx := AABB()
+	var primeiro := true
+	for cs in corpo.get_children():
+		var f := (cs as CollisionShape3D).shape
+		var pts: PackedVector3Array = (f as ConvexPolygonShape3D).points if f is ConvexPolygonShape3D else (f as ConcavePolygonShape3D).get_faces()
+		pts = (cs as CollisionShape3D).global_transform * pts
+		for q in pts:
+			if primeiro:
+				cx = AABB(q, Vector3.ZERO)
+				primeiro = false
+			else:
+				cx = cx.expand(q)
+	return _txt_caixa(cx)
+
+
+func _caixa_malhas(raiz: Node3D) -> String:
+	if raiz == null:
+		return "-"
+	var cx := AABB()
+	var primeiro := true
+	for mi: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		var b := mi.global_transform * mi.mesh.get_aabb()
+		if primeiro:
+			cx = b
+			primeiro = false
+		else:
+			cx = cx.merge(b)
+	return _txt_caixa(cx)
+
+
+func _txt_caixa(b: AABB) -> String:
+	return "x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f" % [b.position.x, b.end.x, b.position.y, b.end.y, b.position.z, b.end.z]
+
+
+## O que está desenhado perto de um ponto (ele, 2026-12-09: modelos "cortados ou transparentes" no deserto): a sonda
+## no ponto de `--pos=x,z` (e `--rumo=`), e cada malha (MeshInstance3D) e cada MultiMesh com instâncias a menos de
+## `--raio=` m (30), com a malha, o material e a instância mais perto.
+func _perto() -> void:
+	var p := Vector3(-117.9, 0.0, -110.7)
+	var rumo := 1.379
+	var raio := 30.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pos="):
+			var v := a.get_slice("=", 1).split(",")
+			p = Vector3(float(v[0]), 0.0, float(v[1]))
+		elif a.begins_with("--rumo="):
+			rumo = float(a.get_slice("=", 1))
+		elif a.begins_with("--raio="):
+			raio = float(a.get_slice("=", 1))
+	var an := so.corpo.andador
+	p.y = TerrenoTeste.altura(p.x, p.z)
+	an.global_transform = Transform3D(Basis(Vector3.UP, rumo), p)
+	an.vel = Vector3.ZERO
+	an.cravar()
+	so.corpo._livre = Vector3.INF
+	await _segundos(1.0)
+	var p2 := Vector2(p.x, p.z)
+	var pilha: Array[Node] = [j]
+	while not pilha.is_empty():
+		var n: Node = pilha.pop_back()
+		for f in n.get_children():
+			pilha.append(f)
+		if n is MultiMeshInstance3D:
+			var mmi := n as MultiMeshInstance3D
+			var mm := mmi.multimesh
+			if mm == null or not mmi.is_visible_in_tree():
+				continue
+			var cont := 0
+			var dm := INF
+			var perto := Vector3.ZERO
+			var vis := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+			for i in vis:
+				var o := mmi.global_transform * mm.get_instance_transform(i).origin
+				var d := Vector2(o.x, o.z).distance_to(p2)
+				if d < raio:
+					cont += 1
+					if d < dm:
+						dm = d
+						perto = o
+			if cont > 0:
+				print("PERTO: multimesh %s: %d instâncias, a mais perto a %.1f m em %s (chão %.2f); malha %s, material %s" % [
+					mmi.get_path(), cont, dm, perto, TerrenoTeste.altura(perto.x, perto.z), _nome_res(mm.mesh),
+					_nome_res(mmi.material_override if mmi.material_override else (mm.mesh.surface_get_material(0) if mm.mesh and mm.mesh.get_surface_count() > 0 else null))])
+		elif n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if not mi.is_visible_in_tree() or mi.mesh == null:
+				continue
+			var o := mi.global_position
+			var d := Vector2(o.x, o.z).distance_to(p2)
+			if d < raio and not an.is_ancestor_of(mi):
+				print("PERTO: malha %s a %.1f m em %s (chão %.2f); malha %s, material %s" % [mi.get_path(), d, o,
+					TerrenoTeste.altura(o.x, o.z), _nome_res(mi.mesh), _nome_res(mi.material_override if mi.material_override else mi.get_active_material(0))])
+	await _tela("perto")
+	# de perto, a cópia mais perto de cada flora de `--flora=a,b` (pelo nome do material dela), de 3 lados
+	var nomes: PackedStringArray = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--flora="):
+			nomes = a.get_slice("=", 1).split(",")
+	for nome in nomes:
+		var achou := Transform3D()
+		var dm := INF
+		var tam := 1.0
+		var pilha2: Array[Node] = [j]
+		while not pilha2.is_empty():
+			var n: Node = pilha2.pop_back()
+			for f in n.get_children():
+				pilha2.append(f)
+			var mmi := n as MultiMeshInstance3D
+			if mmi == null or mmi.multimesh == null or mmi.multimesh.mesh == null or not mmi.is_visible_in_tree():
+				continue
+			var malha := mmi.multimesh.mesh
+			var tem := false
+			for k in malha.get_surface_count():
+				var mt := malha.surface_get_material(k)
+				if mt and mt.resource_name == nome:
+					tem = true
+			if not tem:
+				continue
+			for i in mmi.multimesh.instance_count:
+				var xf := mmi.global_transform * mmi.multimesh.get_instance_transform(i)
+				var d := Vector2(xf.origin.x, xf.origin.z).distance_to(p2)
+				if d < dm:
+					dm = d
+					achou = xf
+					tam = (xf.basis * malha.get_aabb().size).length()
+		if dm == INF:
+			print("PERTO: nenhuma flora %s" % nome)
+			continue
+		var alvo := achou.origin + Vector3(0, 0.25 * tam, 0)
+		print("PERTO: %s mais perto a %.1f m, em %s (chão %.2f), %.1f m de tamanho" % [nome, dm, achou.origin,
+			TerrenoTeste.altura(achou.origin.x, achou.origin.z), tam])
+		for lado in 3:
+			var a := TAU * lado / 3.0 + 0.4
+			var de := alvo + Vector3(cos(a), 0.0, sin(a)) * maxf(1.6 * tam, 1.2)
+			de.y = maxf(de.y, TerrenoTeste.altura(de.x, de.z) + 0.6) + 0.5 * tam
+			await _vista("perto_%s_%d" % [nome, lado], de, alvo)
+	j.fechar(0)
+
+
+func _nome_res(r: Resource) -> String:
+	if r == null:
+		return "-"
+	var s := r.resource_path if r.resource_path != "" else r.resource_name
+	if r is ShaderMaterial and (r as ShaderMaterial).shader:
+		s += " (shader %s)" % (r as ShaderMaterial).shader.resource_path
+	return "%s %s" % [r.get_class(), s]
 
 
 ## A sonda presa (ele, 2026-12-09, no gelo): no ponto de `--pos=x,z` (e `--rumo=`), o que há de sólido em volta e se

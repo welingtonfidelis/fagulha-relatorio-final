@@ -11967,3 +11967,92 @@ de agora. Fechando, a pausa volta no botão dele.
 - `--foto-arquivo` tira a página de cada aba (`arquivo_2_cheio`, `_3_lugares`, `_4_projetos`), um projeto fechado
   (`_5_fechado`) e uma espécie desconhecida (`_6_desconhecida`).
 - `--foto-sonda --telas` tira o arquivo aberto da pausa (`pausa_arquivo`).
+
+## 218. As pedras do avesso (e a flora do torno)
+
+**O que ele viu** (2026-12-09, no PC, deserto Araludroth VI, semente 660874127, em -117,9, -110,7): modelos que
+pareciam cortados ou transparentes no chão. Eram covinhas redondas com o fundo claro, meias-luas e uma lasca escura
+em forma de bumerangue. Eles continuavam lá depois de um minuto, então não eram marcas de bala, que duram 40 s.
+
+**Por quê:** a pedra da flora (`Flora.Malha.pedra`, usada nas pedras e nos seixos dos quatro biomas e nos afloramentos e
+agulhas do deserto) tinha os triângulos na ordem contrária. Para o Godot, a face da frente é a de sentido horário, e a
+pedra saía com a face da frente para dentro; o `generate_normals` dava as normais para dentro. A placa de vídeo cortava
+a face de fora, e o que se via era o lado de dentro do fundo da pedra. Numa pedra meio enterrada, isso parece um
+buraco, uma meia-lua (a borda de trás, com o chão aparecendo na frente) ou uma lasca fina e escura. O mesmo valia para o
+`torno` com o perfil de cima para baixo, que é quase todo: os bulbos acesos, o chapéu e as manchas do cogumelo, a copa
+da árvore-raiz, os lírios e as flores deles. O `tubo` estava certo, e o `Acabamento.pedra` (as pedras da base) escolhe a
+ordem de cada triângulo e também estava certo. Isso estava assim desde a primeira flora (2026-12-03).
+
+**O conserto:**
+
+- `pedra` e `torno` com os triângulos na outra ordem. A conta das normais deu 71 de 71 para fora na pedra e 24 de 24 no
+  torno (antes, 0).
+- No `torno`, de cima para baixo agora dá a face de fora; de baixo para cima, a de dentro. Os dois tornos da boca da
+  árvore-tubo, que já saíam certos (a casca por fora e a luz por dentro do funil), tiveram o perfil invertido para
+  continuar iguais.
+
+**O bot novo:** `--foto-sonda --perto --pos=x,z [--rumo=] [--raio=30] [--flora=pedra,seixo,...]` põe a sonda no ponto,
+lista cada malha e cada MultiMesh com cópias a menos de `raio` m (com a malha, o material e a cópia mais perto) e
+fotografa de perto, de três lados, a cópia mais perto de cada flora pedida (pelo nome do material, que agora vai no
+`resource_name`).
+
+- No deserto dele, antes: a pedra de 4,9 m a 4 m do ponto aparecia como a lasca escura, e os seixos como covinhas.
+  Depois, os dois aparecem cheios.
+- Na floresta, no alagado e no gelo (semente 12), depois: chapéus de cogumelo, copa, lírios e pedras inteiros.
+- **Para ele ver jogando:** a pedra cheia é mais clara que a areia, na cor de `cor_encosta`, e nunca tinha aparecido
+  assim. Se ficar destoando, é acerto de cor, para a fase de acabamento.
+
+**O log do PC:** desde esta build, o `project.godot` tem `application/run/flush_stdout_on_print`. A build final grava o
+log a cada linha, e ele não se perde mais quando o jogo fecha de repente (PLANO-SONDA §8).
+
+## 219. Os lugares de estudo e os destroços sólidos
+
+**O que ele disse** (2026-12-09, no PC, o mesmo deserto da §218): "entrei na estrutura de um modulo de pouso quebrado,
+falta colisao em alguns itens de pesquisa". O módulo de pouso quebrado é o destroço de uma sonda de antes (no log,
+ele tinha lido a caixa-preta do destroço 1) ou o marco "nave", a nave de quem veio antes.
+
+**Por quê:**
+
+- **Lugares:** nenhum modelo de lugar de estudo tinha corpo sólido, nem os antigos nem os dos biomas. A sonda só
+  esbarra no que está nas camadas 1 e 2 (prédios, ninhos, flora), então atravessava todos.
+- **Destroços:** o destroço tinha só uma bola de 1,5 m no casco. O corpo tombado da sonda morta tem uns 6 m, e as
+  patas não contavam.
+- **O esbarrão:** forçando contra um sólido, a sonda chegava a milímetros dele, e o ponto livre ficava rente. Na hora de
+  voltar, a regra conferia o ponto livre na altura de agora do casco. Uns milímetros de diferença, das patas pisando
+  um chão desigual, encostavam o ponto livre, e a regra da §199 ("nem o ponto livre está livre: deixa sair") soltava a
+  sonda, que atravessava o sólido. Com os lugares sólidos, isso aparecia em 11 de 17 alvos no deserto dele.
+
+**O conserto:**
+
+- **`Solido`** (scripts/jogo/solido.gd), um StaticBody3D na camada 1:
+  - `exato`: os triângulos de todas as malhas do modelo numa forma só, dos dois lados;
+  - `caixas`: a caixa de cada peça, como forma convexa. A casca convexa de verdade (`create_convex_shape`) custava
+    0,7 s por sonda morta.
+- **Lugares:** `LugaresVisual.solido` faz o corpo exato depois do `deitar`. Ficam de fora o chão pintado (`Chao`), as
+  bolas do vapor e a sonda morta da nave, que ganha as caixas.
+- **Destroços:** as caixas de cada peça, com as patas, no lugar da bola.
+- **O esbarrão** (`Pilotagem._esbarrar`):
+  - o ponto livre só é guardado se o casco estiver livre também com 8 cm de folga (`COLISAO_FOLGA`);
+  - se na altura de agora o ponto livre encosta, ela volta a ele com a altura de lá;
+  - só depois de 1 s assim (`RENTE_SOLTA`), sem um quadro livre, ela sai andando, que é o caso do casco que sobe com os
+    pés embaixo de algo.
+- **O que mais muda com a camada 1:** a câmera já desviava dela e agora não entra mais nos modelos; os tiros param
+  neles; a gosma cai em cima deles.
+
+**O custo na montagem:** no Mac, os 13 lugares custaram 45 ms no deserto e 86 ms na floresta (a nave e a flor da floresta
+têm uns 13 mil triângulos), e os 4 destroços, 8 ms. Com a casca convexa, eram 859 ms.
+
+**O bot novo:** `--foto-sonda --solidos` leva a sonda reto, de fora do modelo e do lado da base, até o meio de cada lugar
+e de cada destroço por 9 s. Ele conta o quanto ela chegou perto, os esbarrões e os quadros em que ela soltou.
+
+- Deserto dele (semente 660874127): 0 de 17 deixaram a sonda chegar a menos de 1 m do meio, e nenhum quadro solto.
+  Antes, 12 de 17.
+- Floresta (semente 12): 0 de 17.
+- `--presa` (o cristal do gelo da §199): a sonda forçou 195 vezes, ficou a 2,6 m de onde parou, e a ré saiu 2,6 m.
+- `--lugares` (deserto, semente 12): o estudo, o drone e a baliza, como antes (34 fotos).
+
+**O que ficou como está:**
+
+- A sonda esbarra pelo casco, nas duas bolas de 0,95 m a 1,9 m do chão. Ela passa por cima do que é mais baixo que
+  isso, como o poço numa fenda, e as patas podem atravessar uma pedra baixa.
+- Os insetos (o enxame em C++) não usam a física e continuam atravessando os modelos.

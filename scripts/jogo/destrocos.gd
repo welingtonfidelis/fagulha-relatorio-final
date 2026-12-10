@@ -148,17 +148,9 @@ func _montar(k: int, p: Vector3, rng: RandomNumberGenerator, numero: int) -> voi
 	raiz.global_transform = Transform3D(Basis(Vector3.UP, rumo) * Basis(Vector3.FORWARD, lado) * Basis(Vector3.RIGHT, nariz),
 		p + Vector3(0, -rng.randf_range(0.95, 1.25), 0))
 	var an := corpo_morto(raiz, rng, k)
-	# um corpo sólido barato: a sonda esbarra no casco (as patas soltas não contam)
-	var corpo := StaticBody3D.new()
-	corpo.name = "Solido"
-	corpo.collision_layer = 1
-	corpo.collision_mask = 0
-	var forma := CollisionShape3D.new()
-	var esfera := SphereShape3D.new()
-	esfera.radius = 1.5
-	forma.shape = esfera
-	corpo.add_child(forma)
-	an.casco.add_child(corpo)
+	# o corpo sólido: a caixa de cada peça, as patas também (relatório §219; antes, uma bola de 1,5 m no casco, e a
+	# sonda entrava no resto do corpo tombado)
+	Solido.caixas(an)
 	# a luz vermelha em cima do casco, e a marca dela que se vê de longe
 	var luz := OmniLight3D.new()
 	luz.name = "Luz"
