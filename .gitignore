@@ -15,3 +15,5 @@ enxame/**/*.os
 .sconsign.dblite
 # a extensão compilada (o GitHub Actions compila a de cada sistema; fica só o bin/enxame.gdextension)
 bin/libenxame*
+# cache do Python (o kit_blender importado pelos geradores)
+__pycache__/

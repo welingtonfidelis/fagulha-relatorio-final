@@ -190,9 +190,37 @@ func _vidas(so: ModoSonda) -> void:
 	var sem_corpo := c == null or c.destruido
 	var q := 0.0 if sem_corpo else clampf(c.vida / c.vida_max, 0.0, 1.0)
 	_linha_vida(size.y - MARGEM - 38.0, "corpo_perdido" if sem_corpo else "sonda", q, _rastro("sonda", q), BRANCO)
+	if not sem_corpo:
+		_carga(Vector2(MARGEM + 10.0, size.y - MARGEM - 38.0), c.pancada_espera)
 	var dr := so.drone
 	var qd := 0.0 if dr == null else clampf(dr.vida / dr.vida_max, 0.0, 1.0)
 	_linha_vida(size.y - MARGEM - 10.0, "drone", qd, _rastro("drone", qd), CIANO)
+
+
+## A descarga (□) pronta (relatório §226, o pedido dele: saber que há energia para soltar): um raio azul no ombro
+## do ícone da sonda, `icone` o meio dele, respirando devagar; quando fica pronta, ele salta junto com o anel da mira.
+## Carregando, o raio fica apagado, só o contorno.
+const RAIO_PONTOS := [Vector2(13.5, 2), Vector2(5, 13.5), Vector2(10.6, 13.5), Vector2(9.5, 22), Vector2(19, 9.8), Vector2(13.2, 9.8)]
+
+
+func _carga(icone: Vector2, espera: float) -> void:
+	var meio := icone + Vector2(12.0, -9.0)
+	var px := 15.0
+	if espera > 0.0:
+		Icones.desenhar(self, "pancada", meio, px, Color(BRANCO, 0.22), 1.4, false)
+		return
+	var k := 1.0
+	if _pancada_pulso >= 0.0:
+		k = 1.0 + 0.7 * (1.0 - _pancada_pulso / PANCADA_PULSO)
+	var a := 0.8 + 0.2 * sin(_t * 3.5)
+	var pts := PackedVector2Array()
+	var sombra := PackedVector2Array()
+	for v: Vector2 in RAIO_PONTOS:
+		var w := meio + (v - Vector2(12, 12)) * (px * k / 24.0)
+		pts.append(w)
+		sombra.append(w + Vector2(1.0, 1.5))
+	draw_colored_polygon(sombra, Color(0, 0, 0, 0.5 * a))
+	draw_colored_polygon(pts, Color(AZUL, a))
 
 
 func _linha_vida(y: float, icone: String, q: float, vista: float, cor: Color) -> void:
@@ -225,7 +253,7 @@ func _rastro(chave: String, q: float) -> float:
 ## Em volta da mira, um anel em quatro pedaços (o pedido dele: o calor e o canhão; os foguetes e os morteiros, §210):
 ## - à direita, o calor das metralhadoras, e à esquerda, a recarga do canhão, os dois enchendo de baixo para cima;
 ## - embaixo, um gomo por foguete carregado nas caixas, e em cima, um por morteiro nos tubos (laranja mirando);
-## - a pancada (□) não fica na tela: quando ela volta a ficar pronta, um anel abre e some em volta da mira.
+## - a descarga (□) não fica na tela: quando ela volta a ficar pronta, um anel azul abre e some em volta da mira.
 func _mira(p: Pilotagem, so: ModoSonda) -> void:
 	if HudTeste.sem_mira:
 		return
@@ -254,7 +282,7 @@ func _mira(p: Pilotagem, so: ModoSonda) -> void:
 		var cabe_m := mini(SondaArmas.MORTEIROS, a.morteiros + a.reserva_morteiros)
 		var cheios := a.morteiros if a.morteiro_recarga <= 0.0 else floori(cabe_m * (1.0 - a.morteiro_recarga / SondaArmas.MORTEIRO_RECARGA))
 		_gomos(c, 270.0, 1.0, SondaArmas.MORTEIROS, cheios, LAR if a.mirando_morteiro else BRANCO)
-	# a pancada pronta de novo
+	# a descarga pronta de novo (o anel azul, a cor do raio: relatório §225)
 	if _pancada_espera > 0.0 and p.pancada_espera <= 0.0:
 		_pancada_pulso = 0.0
 	_pancada_espera = p.pancada_espera
@@ -266,7 +294,7 @@ func _mira(p: Pilotagem, so: ModoSonda) -> void:
 		else:
 			var r := MIRA_R + 4.0 + 18.0 * ease(k, 0.4)
 			draw_arc(c, r, 0.0, TAU, 48, Color(0, 0, 0, 0.3 * (1.0 - k)), 4.0, true)
-			draw_arc(c, r, 0.0, TAU, 48, Color(BRANCO, 0.8 * (1.0 - k)), 2.0, true)
+			draw_arc(c, r, 0.0, TAU, 48, Color(AZUL, 0.85 * (1.0 - k)), 2.0, true)
 
 
 ## `de` gomos no anel da mira em volta de `meio` graus, `cheios` acesos a partir da esquerda da tela (`sentido` -1

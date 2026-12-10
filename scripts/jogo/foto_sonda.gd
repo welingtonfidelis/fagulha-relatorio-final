@@ -132,6 +132,13 @@ func fotografar(jogo: Jogo) -> void:
 	if "--camera-drone" in OS.get_cmdline_user_args():
 		await _camera_drone()
 		return
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--ponto="):
+			await _ponto(arg.trim_prefix("--ponto="))
+			return
+	if "--descarga" in OS.get_cmdline_user_args():
+		await _descarga()
+		return
 	if "--impacto" in OS.get_cmdline_user_args():
 		await _impacto()
 		return
@@ -1475,6 +1482,236 @@ func _provas_de_perto() -> void:
 	c.auto_metralha = true
 	await _segundos(3.0)
 	c.auto_metralha = false
+
+
+# ---------------------------------------------------------------- um ponto do medidor (relatório §226)
+
+## A sonda no ponto que o medidor anotou (`x,z,rumo`, o rumo como a bússola): as fotos dali e de cima, o que há de
+## sólido perto (a altura das formas acima do chão) e oito saídas de 3 s, cada uma com quanto andou e os esbarrões.
+func _ponto(texto: String) -> void:
+	var v := texto.split(",")
+	var c := so.corpo
+	var an := c.andador
+	var p := Vector3(float(v[0]), 0.0, float(v[1]))
+	p.y = TerrenoTeste.altura(p.x, p.z)
+	var rumo := deg_to_rad(float(v[2]) if v.size() > 2 else 0.0)
+	_sim.limpar()
+	c.auto = true
+	c.auto_comando = Vector2.ZERO
+	var colocar := func() -> void:
+		an.global_transform = Transform3D(Basis(Vector3.UP, -rumo), p)
+		an.vel = Vector3.ZERO
+		an.cravar()
+		c._livre = Vector3.INF
+	colocar.call()
+	await _segundos(1.0)
+	# o lugar mais perto e as formas sólidas a até 8 m: a altura delas acima do chão
+	for l in j.planeta.lugares:
+		var lp: Vector3 = l["pos"]
+		if Vector2(lp.x - p.x, lp.z - p.z).length() < 60.0:
+			print("SONDA PONTO: %s (%s) a %.1f m" % [l["nome"], l["tipo"], Vector2(lp.x - p.x, lp.z - p.z).length()])
+	var q := PhysicsShapeQueryParameters3D.new()
+	var bola := SphereShape3D.new()
+	bola.radius = 8.0
+	q.shape = bola
+	q.collision_mask = 1 | 2
+	q.transform = Transform3D(Basis(), p + Vector3.UP * 2.0)
+	for h in an.get_world_3d().direct_space_state.intersect_shape(q, 16):
+		var col := h.get("collider") as Node
+		if col == null or col.is_class("Terrain3D"):
+			continue
+		var baixo := INF
+		var alto := -INF
+		var n := 0
+		for cs in col.find_children("*", "CollisionShape3D", true, false):
+			var forma := (cs as CollisionShape3D).shape
+			if forma is ConcavePolygonShape3D:
+				var xf := (cs as CollisionShape3D).global_transform
+				var f := (forma as ConcavePolygonShape3D).get_faces()
+				for i in f.size():
+					var w := xf * f[i]
+					if Vector2(w.x - p.x, w.z - p.z).length() < 6.0:
+						var acima := w.y - TerrenoTeste.altura_rapida(w.x, w.z)
+						baixo = minf(baixo, acima)
+						alto = maxf(alto, acima)
+						n += 1
+		print("SONDA PONTO: sólido %s (%s): %d vértices a até 6 m, de %.2f a %.2f m acima do chão" % [col.name, col.get_parent().name if col.get_parent() else "", n, baixo, alto])
+	# no que o casco esbarra ali (as esferas do `Pilotagem._bate`)
+	var qb := PhysicsShapeQueryParameters3D.new()
+	var esf := SphereShape3D.new()
+	esf.radius = Pilotagem.COLISAO
+	qb.shape = esf
+	qb.collision_mask = 1 | 2
+	for ponto in c._pontos_colisao:
+		var centro := an.global_transform * ponto
+		qb.transform = Transform3D(Basis(), centro)
+		for h in an.get_world_3d().direct_space_state.intersect_shape(qb, 8):
+			var col: Object = h.get("collider")
+			var nome := "sem nó (rid %s)" % h.get("rid") if col == null else "%s %s" % [col.get_class(), (col as Node).get_path() if col is Node else ""]
+			var fundo := centro.y - Pilotagem.COLISAO - TerrenoTeste.altura(centro.x, centro.z)
+			print("SONDA PONTO: a esfera em %s (fundo a %.2f m do chão) encosta em %s, forma %d" % [centro.snapped(Vector3.ONE * 0.1), fundo, nome, int(h.get("shape"))])
+	# a barriga de verdade (as malhas do casco, sem as patas) e o topo do que há embaixo dela
+	var barriga := INF
+	var pernas: Array[Node] = []
+	for pt in an.patas:
+		pernas.append(pt.quadril)
+	var baixas := []
+	for mi: MeshInstance3D in an.casco.find_children("*", "MeshInstance3D", true, false):
+		var da_perna := false
+		for q0 in pernas:
+			if q0.is_ancestor_of(mi):
+				da_perna = true
+		if da_perna or not mi.is_visible_in_tree():
+			continue
+		var b := mi.global_transform * mi.get_aabb()
+		baixas.append([b.position.y - p.y, mi.name])
+		barriga = minf(barriga, b.position.y)
+	baixas.sort()
+	print("SONDA PONTO: a barriga do casco a %.2f m do chão (as mais baixas: %s); as esferas descem até %.2f m" % [barriga - p.y, baixas.slice(0, 6), Pilotagem.CASCO_ALTO - Pilotagem.COLISAO])
+	var topo := -INF
+	var onde_topo := Vector3.ZERO
+	for ix in range(-6, 7):
+		for iz in range(-6, 7):
+			var x := p + Vector3(ix * 0.5, 0, iz * 0.5)
+			var rq := PhysicsRayQueryParameters3D.create(x + Vector3.UP * 6.0, x - Vector3.UP * 2.0, 1 | 2)
+			var hit := an.get_world_3d().direct_space_state.intersect_ray(rq)
+			if hit.is_empty() or (hit["collider"] as Object).is_class("Terrain3D"):
+				continue
+			var acima := (hit["position"] as Vector3).y - TerrenoTeste.altura(x.x, x.z)
+			if acima > topo:
+				topo = acima
+				onde_topo = hit["position"]
+	print("SONDA PONTO: o mais alto sólido a até 3 m: %.2f m acima do chão em %s" % [topo, onde_topo.snapped(Vector3.ONE * 0.1)])
+	var fr := -an.global_basis.z.normalized()
+	var lado := an.global_basis.x.normalized()
+	await _vista("ponto_de_lado", p + lado * 9.0 - fr * 4.0 + Vector3.UP * 4.0, p + Vector3.UP * 1.0)
+	await _vista("ponto_de_frente", p + fr * 9.0 + lado * 2.0 + Vector3.UP * 3.5, p + Vector3.UP * 1.0)
+	await _vista("ponto_de_cima", p + Vector3.UP * 22.0 + fr * 0.1, p)
+	# oito saídas de 3 s
+	for k in 8:
+		colocar.call()
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var e0 := c.esbarroes
+		var ang := k * TAU / 8.0
+		c.auto_comando = Vector2(sin(ang), cos(ang))
+		await _segundos(3.0)
+		c.auto_comando = Vector2.ZERO
+		var d := an.global_position - p
+		print("SONDA PONTO: saída %d (%d°): andou %.1f m, %d esbarrões, casco a %.2f m do chão" % [k, roundi(rad_to_deg(ang)),
+			Vector2(d.x, d.z).length(), c.esbarroes - e0, an.global_position.y - TerrenoTeste.altura(an.global_position.x, an.global_position.z)])
+	_proximo_fase = 0
+	j.fechar(0)
+
+
+# ---------------------------------------------------------------- a descarga e o pisão (relatório §225)
+
+## O bando colado na sonda: quantos estão a até `r` m de `a`, por espécie.
+func _colados(a: Vector3, r: float) -> Dictionary:
+	var conta := {}
+	for i in (_sim.perto(a, r, 200) as PackedInt32Array):
+		var e := int(_sim.especie(i))
+		conta[e] = int(conta.get(e, 0)) + 1
+	return conta
+
+
+func _vivos3() -> String:
+	return "corredores %d, rastejadores %d, couraçados %d" % [_sim.vivos_especie(0), _sim.vivos_especie(5), _sim.vivos_especie(3)]
+
+
+## A descarga (□) com o bando colado, vista de lado e pela câmera do jogo; depois, a sonda anda por cima de uma
+## fila de corredores e rastejadores (o pisão). As armas ficam caladas: só a descarga e os pés.
+func _descarga() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_comando = Vector2.ZERO
+	var fr := -an.global_basis.z.normalized()
+	var p0 := an.global_position + fr * 45.0
+	_por_sonda(p0, p0 + fr * 10.0)
+	await _segundos(1.0)
+	for vez in (0 if "--so-pisao" in OS.get_cmdline_user_args() else 2):
+		var a := an.global_position
+		fr = -an.global_basis.z.normalized()
+		var lado := an.global_basis.x.normalized()
+		_sim.limpar()
+		c.vida = c.vida_max
+		c.pancada_espera = 0.0
+		for e in [[10, 0], [10, 5], [2, 3]]:
+			_sim.soltar(e[0], a, 3.5, e[1])
+		await _segundos(2.0)
+		var vida0 := c.vida
+		var col0 := _colados(a, 3.6)
+		var perto0 := int(_sim.contar(a, Num.DESCARGA_RAIO))
+		print("SONDA DESCARGA %d: antes: %s; colados (≤3,6 m) %s; no raio %d; vida %d" % [vez + 1, _vivos3(), col0, perto0, int(vida0)])
+		if vez == 0:
+			cam.global_position = a + lado * 9.0 - fr * 5.0 + Vector3.UP * 6.5
+			cam.look_at(a + Vector3.UP * 0.9, Vector3.UP)
+			cam.make_current()
+		else:
+			j.camera.cam.make_current()
+			await _segundos(0.6)
+			_n += 1
+			await j.foto("sonda/%02d_descarga_pronta" % _n)  # (o raio no ícone da sonda, embaixo à esquerda: relatório §226)
+		await get_tree().process_frame
+		var m0 := c.mortos_pancada
+		var j0 := c.jogados_pancada
+		c.auto_pancada = true
+		var t0 := Time.get_ticks_msec()
+		while c.jogados_pancada == j0 and c.mortos_pancada == m0 and Time.get_ticks_msec() - t0 < 1500:
+			await get_tree().process_frame
+		_n += 1
+		await j.foto("sonda/%02d_descarga_%s" % [_n, "de_lado" if vez == 0 else "jogo"])
+		print("SONDA DESCARGA %d: %d mortos, %d no choque; cravada %.2f s" % [vez + 1, c.mortos_pancada - m0, c.jogados_pancada - j0, c._cravada])
+		await _segundos(0.35)
+		_n += 1
+		await j.foto("sonda/%02d_descarga_%s_depois" % [_n, "de_lado" if vez == 0 else "jogo"])
+		var ja := 0.35
+		for t in [0.6, 1.5, 3.0]:
+			await _segundos(t - ja)
+			ja = t
+			print("SONDA DESCARGA %d: +%.1f s: colados %s, no raio %d" % [vez + 1, t, _colados(a, 3.6), int(_sim.contar(a, Num.DESCARGA_RAIO))])
+		print("SONDA DESCARGA %d: depois: %s; a sonda perdeu %d de vida em 3 s; espera %d s" % [vez + 1, _vivos3(), int(vida0 - c.vida), ceili(c.pancada_espera)])
+		var p1 := an.global_position + lado * 25.0
+		_por_sonda(p1, p1 + fr * 10.0)
+		await _segundos(0.8)
+	# o pisão contra a metralhadora: o mesmo bando denso de 30 corredores e 10 rastejadores a 9 m na frente, três
+	# vezes: a sonda passa por cima com o pé de antes (40 em 1,1 m), com o de agora, e parada atirando; e uma quarta
+	# com o bando a 35 m, atirando enquanto ele vem
+	for jeito in ["pisão de antes", "pisão de agora", "parada atirando", "atirando de longe"]:
+		_sim.limpar()
+		var p2 := an.global_position + an.global_basis.x.normalized() * 30.0
+		_por_sonda(p2, p2 + fr * 10.0)
+		await _segundos(0.6)
+		c.vida = c.vida_max
+		c.pisao = Vector2(1.1, 40.0) if jeito == "pisão de antes" else Vector2(Num.ANDADOR_PISAO_RAIO, Num.ANDADOR_PISAO_DANO)
+		var a := an.global_position
+		fr = -an.global_basis.z.normalized()
+		var longe := 35.0 if jeito == "atirando de longe" else 9.0
+		_sim.soltar(30, a + fr * longe, 2.5, 0)
+		_sim.soltar(10, a + fr * longe, 2.5, 5)
+		await _segundos(0.3)
+		var v0 := int(_sim.vivos())
+		var p0m := c.mortos_pisao
+		if "atirando" in jeito:
+			c.auto_metralha = true
+		else:
+			c.auto_comando = Vector2(0, 1)
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 6000:
+			if "atirando" in jeito:
+				var alvo := _mais_perto(an.global_position, 45.0)
+				if alvo.is_finite():
+					c.auto_mira = alvo + Vector3(0, 0.3, 0)
+			await get_tree().process_frame
+		c.auto_comando = Vector2.ZERO
+		c.auto_metralha = false
+		print("SONDA PISÃO: %s: %d de 40 mortos em 6 s (%d pelos pés); a sonda perdeu %d de vida" % [jeito,
+			v0 - int(_sim.vivos()), c.mortos_pisao - p0m, int(c.vida_max - c.vida)])
+	c.pisao = Vector2(Num.ANDADOR_PISAO_RAIO, Num.ANDADOR_PISAO_DANO)
+	_sim.limpar()
+	_proximo_fase = 0
+	j.fechar(0)
 
 
 # ---------------------------------------------------------------- o dia e a noite (relatório §161)
@@ -3692,6 +3929,8 @@ func _lugares() -> void:
 func _triangulos(no: Node) -> int:
 	var n := 0
 	for mi: MeshInstance3D in no.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:  # (as peças da sonda morta, fundidas na Junta: relatório §220)
+			continue
 		for k in mi.mesh.get_surface_count():
 			var arr := mi.mesh.surface_get_arrays(k)
 			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]

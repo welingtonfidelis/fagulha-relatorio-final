@@ -131,8 +131,11 @@ const ANDADOR_FOGUETE_ESPERA := 0.45  # s entre um foguete e o próximo
 const ANDADOR_RECARGA := 6.0  # s para as duas caixas encherem de novo, depois de esvaziar
 const ANDADOR_REPOE_APOS := 2.0  # s sem soltar foguete para as caixas pela metade começarem a encher (doc §52)
 const ANDADOR_REPOE := 0.5  # s por foguete, enchendo aos poucos (as 12 em 6 s, como a recarga das vazias)
-const ANDADOR_PISAO_RAIO := 1.1
-const ANDADOR_PISAO_DANO := 40.0  # o couraçado tem 40
+## O pé que desce esmaga só os pequenos (relatório §225): era 40 num raio de 1,1 m, e passar por cima do bando
+## matava mais que atirar (o couraçado, com 40, morria numa pisada). Agora o saltador (4) e o rastejador (3) morrem;
+## o corredor (8) aguenta uma pisada; o resto quase não sente.
+const ANDADOR_PISAO_RAIO := 0.9
+const ANDADOR_PISAO_DANO := 4.0
 const ANDADOR_TORRE_INCLINA := 0.7  # rad/s: a torre inclina na bola até a altura da mira (relatório §202)
 const ANDADOR_TORRE_GIRO := 1.8  # rad/s: a torre segue a mira (era 2,4; mais devagar na E1, doc §95: o robô é o herói)
 ## O calor da metralhadora do andador (doc §95, a E1; o pedido da §53.4, "com um limite de temperatura maior"): a
@@ -150,11 +153,13 @@ const CERCO_CANHAO_VEL := 140.0  # m/s, a granada
 const CERCO_MORTEIRO_DANO := 35.0
 const CERCO_MORTEIRO_AREA := 7.5
 
-# ---- a pancada do andador (□ / X, doc §67): o casco sobe e bate as patas no chão, em roda
-const MAQUINA_PANCADA_ESPERA := 8.0  # s entre uma e outra
-const MAQUINA_PANCADA_DANO := 12.0  # o corredor tem 8: os pequenos morrem; os grandes voam para fora, tontos
-const MAQUINA_PANCADA_FOLGA := 1.3  # m além dos pés que a onda ainda pega
-const MAQUINA_PANCADA_FORCA := 12.0  # m/s com que joga para fora quem sobrou (mais forte perto do meio)
+# ---- a descarga da sonda (□ / X, relatório §225; no lugar da pancada do doc §67): os pés cravam e um raio desce
+# pelas patas. É defesa de última linha, para quando o jogador não consegue manter distância, e não arma: quase não
+# mata, só solta os grudados e deixa o bando tonto um instante (o tonto do enxame, 1,2 s) para a sonda sair dali.
+const DESCARGA_ESPERA := 8.0  # s entre uma e outra (12 era muito, ele em 2026-12-10)
+const DESCARGA_RAIO := 5.0  # m do meio da sonda (os pés ficam a 2,9)
+const DESCARGA_DANO := 3.0  # o rastejador tem 3: só ele morre; o corredor (8) e o resto levam o choque
+const DESCARGA_FORCA := 2.5  # m/s: o choque faz pular e afasta um pouco (a pancada jogava a 12)
 
 
 ## O teor de uma jazida com `estoque` de metal (doc §72): multiplica o ritmo do extrator.

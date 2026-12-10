@@ -89,11 +89,11 @@ const DEPRESSAO_E: Array[int] = [-55, -55, -54, -54, -54, -55, -55, -55, -44, -3
 const DEPRESSAO_D: Array[int] = [-39, -30, -29, -30, -33, -32, -30, -32, -39, -43, -52, -55, -52, -54, -54, -54, -55, -55, -54, -52, -15, -15, -15, -15, -34, -34, -39, -42, -42, -47, -52, -53, -54, -54, -55, -55]
 const DEPRESSAO_FOLGA := 2.0  # graus a menos que o medido (as patas andam)
 
-const PANCADA_SOBE := 0.2  # s subindo
-const PANCADA_BATE := 0.29  # s: o casco no fundo, a hora da onda
-const PANCADA_FIM := 0.7
-const PANCADA_ALTO := 0.32  # m que o casco sobe
-const PANCADA_FUNDO := 0.14  # m que ele passa do normal na batida
+const DESCARGA_BATE := 0.12  # s: os pés cravados, a hora do raio
+const DESCARGA_SOLTA := 0.45  # s: até aqui a sonda fica cravada, tremendo com a corrente (não anda); o tonto do
+## enxame dura 1,2 s: sobra quase 1 s para a sonda sair dali
+const DESCARGA_FIM := 0.85
+const DESCARGA_CRAVA := 0.2  # m que o casco desce cravando
 
 signal pisou(pata: String, onde: Vector3)  # um pé chegou ao chão (a poeira, o som, o pisão nos insetos)
 signal mordido(dano: float)  # o enxame mordeu (quem pilota tira da vida)
@@ -587,10 +587,19 @@ func _corpo(delta: float) -> void:
 	_pancada_y = py
 
 
-## A pancada (doc §67): o casco sobe `PANCADA_ALTO`, desce batendo até `PANCADA_FUNDO` abaixo do normal em
-## `PANCADA_BATE` s e volta. Quem dá o dano é a `Pilotagem`, na hora da batida.
+## A descarga (□ / X, relatório §225; no lugar da pancada do doc §67): o casco desce `DESCARGA_CRAVA` em
+## `DESCARGA_BATE` s (os pés cravam), fica tremendo com a corrente até `DESCARGA_SOLTA` e volta. Quem dá o choque é
+## a `Pilotagem`, na hora em que crava.
 func pancada() -> void:
 	_pancada_t = 0.0
+
+
+## Os pontos de cada pata por onde o raio da descarga desce: o quadril da coxa, o joelho e o pé.
+func pontos_patas() -> Array:
+	var r := []
+	for p in patas:
+		r.append(PackedVector3Array([p.coxa.global_position, p.canela.global_position, p.pe_mundo]))
+	return r
 
 
 ## O quanto a pancada põe no casco agora.
@@ -600,13 +609,12 @@ func _altura_pancada(delta: float) -> float:
 	_pancada_t += delta
 	var t := _pancada_t
 	var y := 0.0
-	if t < PANCADA_SOBE:
-		y = PANCADA_ALTO * smoothstep(0.0, 1.0, t / PANCADA_SOBE)
-	elif t < PANCADA_BATE:
-		var f := (t - PANCADA_SOBE) / (PANCADA_BATE - PANCADA_SOBE)
-		y = lerpf(PANCADA_ALTO, -PANCADA_FUNDO, f * f)  # cai acelerando
-	elif t < PANCADA_FIM:
-		y = lerpf(-PANCADA_FUNDO, 0.0, smoothstep(0.0, 1.0, (t - PANCADA_BATE) / (PANCADA_FIM - PANCADA_BATE)))
+	if t < DESCARGA_BATE:
+		y = -DESCARGA_CRAVA * smoothstep(0.0, 1.0, t / DESCARGA_BATE)
+	elif t < DESCARGA_SOLTA:
+		y = -DESCARGA_CRAVA + 0.012 * sin(t * 95.0)  # o tremor da corrente
+	elif t < DESCARGA_FIM:
+		y = lerpf(-DESCARGA_CRAVA, 0.0, smoothstep(0.0, 1.0, (t - DESCARGA_SOLTA) / (DESCARGA_FIM - DESCARGA_SOLTA)))
 	else:
 		_pancada_t = -1.0
 	return y

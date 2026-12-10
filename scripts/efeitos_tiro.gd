@@ -318,6 +318,154 @@ static func onda_poeira(pai: Node, onde: Vector3, raio: float) -> void:
 		tw.tween_callback(chao.queue_free)
 
 
+## A descarga da sonda (□ / X, relatório §225): o raio que desce por cada pata (`pernas`: [quadril, joelho, pé] de
+## cada uma), os raios rentes ao chão que correm dos pés até `raio`, o anel azul que abre, os arcos que pulam nos
+## insetos (`alvos`), as faíscas nos pés e o clarão.
+const AZUL_DESCARGA := Color(0.45, 0.85, 1.0)
+
+
+static func descarga(pai: Node, onde: Vector3, raio: float, pernas: Array, alvos: Array) -> void:
+	if pai == null or not pai.is_inside_tree() or not onde.is_finite():
+		return
+	_contar("descarga")
+	var az := AZUL_DESCARGA
+	var pes: Array[Vector3] = []
+	for perna in pernas:
+		var pts: PackedVector3Array = perna
+		if pts.size() < 2 or not pts[pts.size() - 1].is_finite():
+			continue
+		var pe := pts[pts.size() - 1]
+		pes.append(pe)
+		raio_eletrico(pai, pts, az, 0.2, 0.45, 0.14, 3)
+		for junta in pts:  # as patas acesas: o brilho em cada junta
+			_leva(pai, junta, "light_02", az, true, 1, 0.45, 1.4, Vector2.ZERO, Vector3.ZERO, 0.0, 1.3)
+		_leva(pai, pe + Vector3(0, 0.12, 0), "spark_04", az.lerp(Color.WHITE, 0.4), true, 9, 0.45, 0.32, Vector2(2.0, 6.0), Vector3(0, -9.0, 0), 70.0, 0.4)
+	# os raios rentes ao chão: de cada pé para fora, até a borda
+	for pe in pes:
+		var fora := Vector3(pe.x - onde.x, 0.0, pe.z - onde.z)
+		if fora.length() < 0.1:
+			continue
+		fora = fora.normalized()
+		var rente := PackedVector3Array()
+		var d0 := Vector2(pe.x - onde.x, pe.z - onde.z).length()
+		for k in 6:
+			var d := lerpf(d0, raio, k / 5.0)
+			var p := onde + fora * d
+			rente.append(Vector3(p.x, TerrenoTeste.altura_rapida(p.x, p.z) + 0.12, p.z))
+		raio_eletrico(pai, rente, az, 0.13, 0.4, 0.3, 2)
+	# os arcos nos insetos: do pé mais perto até o bicho
+	for alvo in alvos:
+		var a: Vector3 = alvo
+		if not a.is_finite():
+			continue
+		var melhor := onde
+		for pe in pes:
+			if pe.distance_squared_to(a) < melhor.distance_squared_to(a):
+				melhor = pe
+		raio_eletrico(pai, PackedVector3Array([melhor + Vector3(0, 0.1, 0), a + Vector3(0, 0.45, 0)]), az, 0.09, 0.4, 0.22, 2)
+		_leva(pai, a + Vector3(0, 0.45, 0), "spark_06", az.lerp(Color.WHITE, 0.3), true, 4, 0.3, 0.3, Vector2(1.5, 4.0), Vector3(0, -6.0, 0), 80.0, 0.4)
+	# o anel azul que abre no chão
+	for dados in [["circle_02", Color(az.r, az.g, az.b, 1.0), 0.16, raio * 2.1], ["circle_05", Color(az.r, az.g, az.b, 0.7), 0.24, raio * 1.6]]:
+		var chao := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		q.orientation = PlaneMesh.FACE_Y
+		chao.mesh = q
+		var m := mat(dados[0], dados[1], true, false).duplicate() as StandardMaterial3D
+		chao.material_override = m
+		chao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chao.top_level = true
+		chao.position = onde + Vector3(0, 0.15, 0)
+		chao.scale = Vector3.ONE * float(dados[3]) * 0.3
+		pai.add_child(chao)
+		var tw := chao.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(chao, "scale", Vector3.ONE * float(dados[3]), float(dados[2])).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(m, "albedo_color:a", 0.0, 0.6).set_ease(Tween.EASE_IN)
+		tw.set_parallel(false)
+		tw.tween_callback(chao.queue_free)
+	# o clarão azul
+	var luz := OmniLight3D.new()
+	luz.light_color = az
+	luz.light_energy = 5.0
+	luz.omni_range = raio * 2.2
+	luz.shadow_enabled = false
+	luz.top_level = true
+	luz.position = onde + Vector3(0, 1.5, 0)
+	pai.add_child(luz)
+	var tl := luz.create_tween()
+	tl.tween_property(luz, "light_energy", 0.0, 0.4)
+	tl.tween_callback(luz.queue_free)
+
+
+## Um raio que passa por `pontos` (o mundo), quebrado em zigue-zague de `desvio` m: duas fitas cruzadas que acendem
+## (o miolo branco e a borda da cor, acima de 1 para brilhar), e mais `piscas` - 1 raios tortos de outro jeito, um
+## depois do outro, para piscar. Some em `vida` s.
+static func raio_eletrico(pai: Node, pontos: PackedVector3Array, cor: Color, largura: float, vida: float, desvio := 0.18, piscas := 2) -> void:
+	if pai == null or not pai.is_inside_tree() or pontos.size() < 2:
+		return
+	for volta in piscas:
+		var zig := PackedVector3Array()
+		for k in pontos.size() - 1:
+			var a := pontos[k]
+			var b := pontos[k + 1]
+			var n := maxi(2, ceili(a.distance_to(b) / 0.35))
+			var dir := (b - a).normalized()
+			var lado := dir.cross(Vector3.UP)
+			if lado.length() < 0.1:
+				lado = dir.cross(Vector3.RIGHT)
+			lado = lado.normalized()
+			var cima := dir.cross(lado).normalized()
+			for i in n:
+				var t := float(i) / n
+				var p := a.lerp(b, t)
+				if i > 0:
+					p += lado * randf_range(-desvio, desvio) + cima * randf_range(-desvio, desvio) * 0.6
+				zig.append(p)
+		zig.append(pontos[pontos.size() - 1])
+		for camada in [[Color(cor.r * 1.8, cor.g * 1.8, cor.b * 1.8, 0.85), largura], [Color(1.6, 1.8, 2.0, 1.0), largura * 0.38]]:
+			var im := ImmediateMesh.new()
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.albedo_color = camada[0]
+			var w: float = camada[1]
+			im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, m)
+			for k in zig.size() - 1:
+				var a := zig[k]
+				var b := zig[k + 1]
+				var dir := (b - a).normalized()
+				var l1 := dir.cross(Vector3.UP)
+				if l1.length() < 0.1:
+					l1 = dir.cross(Vector3.RIGHT)
+				l1 = l1.normalized() * w * 0.5
+				var l2 := dir.cross(l1).normalized() * w * 0.5
+				for l in [l1, l2]:
+					im.surface_add_vertex(a - l)
+					im.surface_add_vertex(a + l)
+					im.surface_add_vertex(b + l)
+					im.surface_add_vertex(a - l)
+					im.surface_add_vertex(b + l)
+					im.surface_add_vertex(b - l)
+			im.surface_end()
+			var mi := MeshInstance3D.new()
+			mi.mesh = im
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.top_level = true
+			pai.add_child(mi)
+			mi.global_transform = Transform3D.IDENTITY
+			mi.visible = volta == 0
+			var tw := mi.create_tween()
+			var comeca := vida * 0.28 * volta  # cada raio torto acende quando o de antes começa a apagar
+			if volta > 0:
+				tw.tween_interval(comeca)
+				tw.tween_callback(func() -> void: mi.visible = true)
+			tw.tween_property(m, "albedo_color:a", 0.0, vida - comeca).set_ease(Tween.EASE_IN)
+			tw.tween_callback(mi.queue_free)
+
+
 ## O anel que abre na superfície da água (P6): um círculo deitado que cresce até `raio` em `tempo` s e apaga.
 static func anel_agua(pai: Node, onde: Vector3, raio: float, tempo: float, claro := 1.0) -> void:
 	if pai == null or not pai.is_inside_tree() or not onde.is_finite():

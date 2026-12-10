@@ -22,7 +22,10 @@ const FOCO := Vector3(0, 0.75, 0.2)  # o ponto que a câmera segue, no espaço d
 const COR_BALA := Color(1.0, 0.72, 0.35)
 const ANALOGICO_CHEIO := 0.93  # daqui para cima o analógico esquerdo conta como "até o fim" (a marcha de corrida)
 const COLISAO := 0.95  # o raio do casco que esbarra nos prédios, muros, ninhos e pedras
-const CASCO_ALTO := 1.9  # o meio dessas esferas, acima da origem
+## O meio dessas esferas, acima da origem. Era 1,9: elas desciam até 0,95 m, 35 cm abaixo da barriga de verdade (1,3 m,
+## os tambores do quadril), e a sonda prendia em cima do mastro caído da nave do deserto, de 1,03 m (relatório §226).
+## Agora descem até 1,25 m: o que for mais baixo que a barriga fica entre as patas.
+const CASCO_ALTO := 2.2
 const CASCO_PONTAS := 1.2  # m à frente e atrás do meio, são duas: o casco de seis patas é comprido (VISUAL-SONDA §9)
 const COLISAO_FOLGA := 0.08  # m: o ponto livre fica pelo menos isto longe de um sólido (relatório §219)
 const RENTE_SOLTA := 1.0  # s voltando ao ponto livre pela altura de lá antes de deixar sair andando (relatório §219)
@@ -71,6 +74,7 @@ var mortos_canhao := 0
 var morteiros_soltos := 0
 var mortos_morteiro := 0
 var mortos_pisao := 0
+var pisao := Vector2(Num.ANDADOR_PISAO_RAIO, Num.ANDADOR_PISAO_DANO)  # raio e dano do pé (o bot compara com o de antes)
 var mordido := 0.0
 var esbarroes := 0
 
@@ -107,11 +111,12 @@ var _sons_feitos := false
 var potencias := 0  # testes: as vezes que foi ao máximo
 var auto_potencia := false  # testes: segura o Shift
 var _no_maximo := false
-var pancada_espera := 0.0  # s até a próxima pancada (□ / X, doc §67)
+var pancada_espera := 0.0  # s até a próxima descarga (□ / X, relatório §225; era a pancada do doc §67)
 var pancadas := 0  # testes
 var mortos_pancada := 0  # testes
 var jogados_pancada := 0  # testes: os que estavam em volta e voaram para fora
-var auto_pancada := false  # testes: pede uma pancada (fica pedindo até sair)
+var auto_pancada := false  # testes: pede uma descarga (fica pedindo até sair)
+var _cravada := 0.0  # s que a sonda ainda fica cravada pela descarga (não anda)
 var _pancada_t := -1.0  # s desde o começo da pancada (< 0: nenhuma)
 var _pontos_colisao: Array[Vector3] = []  # os meios das esferas do casco, no espaço da máquina
 
@@ -202,6 +207,8 @@ func _da_reserva(n: int) -> int:
 
 func _pilotando(delta: float) -> void:
 	andador.comando = auto_comando if auto else Input.get_vector("esquerda", "direita", "tras", "frente")
+	if _cravada > 0.0:
+		andador.comando = Vector2.ZERO  # cravada pela descarga
 	_mirar(delta)
 	_foguetes(delta)
 	_metralha(delta)
@@ -491,7 +498,7 @@ func _pisou(_pata: String, onde: Vector3) -> void:
 	var chao := Vector3(onde.x, TerrenoTeste.altura_rapida(onde.x, onde.z), onde.z)
 	var sim := _sim()
 	if sim != null:
-		var n := int(sim.area(chao, Num.ANDADOR_PISAO_RAIO, Num.ANDADOR_PISAO_DANO))
+		var n := int(sim.area(chao, pisao.x, pisao.y))
 		if n > 0:
 			mortos_pisao += n
 			SonsJogo.mortes(self, chao, n)
@@ -536,16 +543,19 @@ func _analogico() -> Vector2:
 	return melhor
 
 
-## A pancada (□ / X, doc §67): para quem cerca a máquina de perto. O casco sobe e desce batendo as patas no
-## chão; na batida, a onda fere tudo em volta até um pouco além dos pés (os pequenos morrem), joga para fora,
-## tontos, os que sobraram (`Enxame.empurrar`) e fere um ninho perto. Depois, `MAQUINA_PANCADA_ESPERA` s.
+## A descarga (□ / X, relatório §225; no lugar da pancada do doc §67): a defesa de última linha, para quando o
+## bando cola na sonda. Os pés cravam, um raio desce pelas patas e corre pelo chão até `DESCARGA_RAIO`: quem anda
+## ali leva o choque (só o rastejador morre), pula, fica tonto 1,2 s e se afasta um pouco, e quem estava grudado se
+## solta (`Enxame.empurrar`). Não fere ninho. A sonda fica cravada `Andador.DESCARGA_SOLTA` s. Depois,
+## `DESCARGA_ESPERA` s.
 func _pancada(delta: float) -> void:
 	pancada_espera = maxf(0.0, pancada_espera - delta)
+	_cravada = maxf(0.0, _cravada - delta)
 	if _pancada_t >= 0.0:
 		_pancada_t += delta
-		if _pancada_t >= Andador.PANCADA_BATE:
+		if _pancada_t >= Andador.DESCARGA_BATE:
 			_pancada_t = -1.0
-			_bater()
+			_descarregar()
 		return
 	if destruido or pancada_espera > 0.0:
 		return
@@ -554,34 +564,38 @@ func _pancada(delta: float) -> void:
 		return
 	auto_pancada = false
 	pancadas += 1
-	pancada_espera = Num.MAQUINA_PANCADA_ESPERA
+	pancada_espera = Num.DESCARGA_ESPERA
 	_pancada_t = 0.0
+	_cravada = Andador.DESCARGA_SOLTA
 	andador.pancada()
-	var s := Som.toque3d(self, "trava", andador.casco.global_position, -4.0, 10.0, 80.0)
+	var s := Som.toque3d(self, "ancora", andador.casco.global_position, -2.0, 10.0, 80.0)  # os pistões cravando
 	if s:
-		s.pitch_scale = 0.6
+		s.pitch_scale = 1.15
 
 
-## A batida da pancada: o dano em roda, quem sobrou voa para fora, a poeira, o som e o tranco.
-func _bater() -> void:
+## O raio da descarga: o choque em roda (quem anda; quem voa não sente), os raios nas patas e no chão, o som e o
+## tranco.
+func _descarregar() -> void:
 	var c := andador.global_position
 	c.y = TerrenoTeste.altura_rapida(c.x, c.z)
-	var raio := andador.raio_pes + Num.MAQUINA_PANCADA_FOLGA
+	var raio := Num.DESCARGA_RAIO
 	var sim := _sim()
+	var alvos: Array[Vector3] = []
 	if sim != null:
-		var n := int(sim.area(c + Vector3(0, 0.6, 0), raio, Num.MAQUINA_PANCADA_DANO))
+		for i in (sim.perto(c, raio, 10) as PackedInt32Array):
+			alvos.append(sim.posicao(i))
+		var n := int(sim.area(c + Vector3(0, 0.6, 0), raio, Num.DESCARGA_DANO))
 		mortos_pancada += n
 		SonsJogo.mortes(self, c, n)
-		jogados_pancada += int(sim.empurrar(c, raio, Num.MAQUINA_PANCADA_FORCA, 0.0))  # os que sobraram voam para fora
-	get_tree().call_group("maquinas", "levar_tiro", c, Num.MAQUINA_PANCADA_DANO, raio)  # um ninho perto
+		jogados_pancada += int(sim.empurrar(c, raio, Num.DESCARGA_FORCA, 0.0))  # pulam com o choque, tontos
 	get_tree().call_group("bichos", "assustar", c)
-	EfeitosTiro.onda_poeira(self, c, raio)
-	for som in [["golpe_chao", 4.0, 0.62], ["pouso_pesado", 2.0, 0.5]]:
-		var s := Som.toque3d(self, som[0], c, som[1], 22.0, 220.0)
+	EfeitosTiro.descarga(self, c, raio, andador.pontos_patas(), alvos)
+	for som in [["drone_dano_2", 6.0, 0.7], ["drone_dano_1", 2.0, 0.55], ["golpe_chao", -6.0, 0.45]]:
+		var s := Som.toque3d(self, som[0], c, som[1], 16.0, 160.0)
 		if s:
 			s.pitch_scale = som[2]
-	jogo.camera.tremer(0.55)
-	Vibra.tranco("golpe_chao")
+	jogo.camera.tremer(0.22)
+	Vibra.tranco("descarga")
 
 
 ## Os foguetes cheios: seis em cada caixa.

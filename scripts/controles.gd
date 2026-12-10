@@ -2,7 +2,7 @@ class_name Controles
 extends RefCounted
 ## Ações de teclado, mouse e controle da sonda (a lista está na pausa, `Pausa`). Os nomes de botão seguem o controle
 ## de Xbox; no DualSense: A = X, B = círculo, X = quadrado, Y = triângulo, START = Options, BACK = Create/Share.
-## Os nomes das ações vêm do robô do Fagulha (`espada` é a pancada, `soltar` o lança-chamas, `granada` os foguetes,
+## Os nomes das ações vêm do robô do Fagulha (`espada` é a descarga, `soltar` o lança-chamas, `granada` os foguetes,
 ## `roda` o morteiro, `mirar` o canhão): as imagens dos botões (`Botoes`) e os textos usam os mesmos nomes.
 
 static var _feito := false

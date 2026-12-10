@@ -12154,3 +12154,154 @@ extrator novo entra na frente da câmera, e de noite a base nova acende menos lu
 Os triângulos ficam baixos para a base toda (uns 45 mil com os três extratores). O que cresce são as superfícies:
 cada uma é uma chamada de desenho (e outra na sombra), e o extrator passa de 17 para 53, três vezes no mapa. Fica
 para medir no PC junto com o L8; se pesar, junta-se as peças por material como na sonda morta (§220).
+
+## 222. O kit de modelagem e o padrão dos modelos
+
+**O pedido** (ele, 2026-12-10): a IA que refez a base fez "um trabalho muito bom na mudança da textura e detalhes";
+o que fazer para eu ter essa capacidade. Não falta ferramenta: é o mesmo Blender e o mesmo Python. A diferença veio
+da régua de modelagem e do pedido. Os meus geradores antigos (`tools/base_glb.py`) montavam prismas crus em Python
+puro; a base nova modela no Blender, e toda peça já sai com quina chanfrada, painel rebaixado e acabamento em
+material próprio.
+
+**O que foi feito:**
+- **O kit** `tools/kit_blender.py`: as peças (`box`, `cyl`, `prism`, `strut`, `loft_rings`, `esfera`,
+  `torre_trelica`, `prato_parabolico`), os materiais com os nomes do `Andador._material`, o `NoBuilder` e a
+  exportação para .glb, tirados do `tools/base_blender.py`. O resumo da exportação passa a contar as superfícies.
+- **A base usa o kit:** `tools/base_blender.py` ficou só com os modelos (de 1.092 para 693 linhas). Refeita com o
+  kit, a base deu os mesmos nós, posições e contagens por material que a do commit (os bytes do .glb mudam a cada
+  exportação mesmo sem mudança, então os modelos do commit ficaram).
+- **O padrão** em `docs/PADRAO-MODELOS.md`: quando vale (modelo novo nasce no kit; o que já existe só quando ele
+  liberar o acabamento), a régua (chanfro, painel, camadas, toda face com função), os materiais, o orçamento
+  (15 mil triângulos e ~20 superfícies por modelo) e como conferir (antes e depois no mesmo planeta).
+- **Sem atlas:** o teste da nave caída com texturas em atlas foi recusado e desfeito no mesmo dia; fica anotado no
+  padrão.
+
+## 223. As decisões sobre o que corrige o jogo de hoje (2026-12-10)
+
+Da lista do que ainda corrigia ou melhorava a experiência que já existe, ele decidiu:
+
+- **O "som de telefone":** já estava resolvido. A `transmissao` foi trocada em 2026-12-08 pelo T1 que ele escolheu
+  (commit c5b9d51, docs/SONS.md §10). Ela entrou na lista por engano, tirada da nota antiga da §163.10. Nada mudou.
+- **Os 60 fps no PC** (os lugares do L8, §220, e a base nova, §221): ficam para o fim, quando os modelos forem
+  refeitos em maior qualidade (docs/PADRAO-MODELOS.md §4).
+- **O ✕ da tela da derrota que fechava o jogo no PC:** descartado. Saiu dos defeitos (PLANO-SONDA §8).
+- **O que estava feito e esperando ele jogar está aprovado** ("já testei, está ótimo"): o impacto dos tiros e na
+  água (§169–§170), o dia e a noite (P3), o save (§166), o arquivo da Terra e a tela do fim (P4), a calma (P5), a
+  torre na bola (§202) e os lugares do gelo, da floresta e do alagado (L4–L7).
+- **O berço mais aberto, onde a sonda é montada:** fica como está. Saiu da lista futura (PLANO-SONDA §7).
+
+**O que sobra para corrigir o jogo de hoje:** reimaginar a pancada do □ (PLANO-SONDA §7).
+
+## 224. A folha 2D da pancada do □ reimaginada
+
+**O pedido** (ele, 2026-12-08, PLANO-SONDA §7): reimaginar a pancada do □. Hoje (`Pilotagem._pancada`, `Num`) o
+casco sobe 32 cm e bate; a onda pega 4,2 m em volta dos pés, dá 12 de dano (os pequenos morrem), joga os outros
+para fora, tontos, fere um ninho perto e sacode os grudados. Volta em 8 s. Num bicho de seis patas e 3 m, o gesto
+quase não aparece.
+
+**A folha** (`python3 tools/rascunhos_pancada.py`, em `tools/capturas/rascunhos_pancada/folha.png`): para cada
+caminho, três quadros de lado (a sonda em silhueta, as patas pelo mesmo IK de duas peças do jogo), a vista de cima
+com a área e o que acontece com os insetos, e os números para começar. Cada caminho muda o papel do □:
+
+| Caminho | O gesto | Alcance | Dano | Recarga | O papel | Para fazer |
+|---|---|---|---|---|---|---|
+| Hoje | o casco sobe 32 cm e bate | 4,2 m em roda | 12 | 8 s | afasta quem cerca | — |
+| A. O bote | segurando, empina com as patas da frente no ar; soltando, crava as duas à frente | leque de 70°, 5–8 m | 30 | 6 s | golpe forte, mirado | médio |
+| B. O salto | os seis pistões disparam: sobe ~3 m, vai até 8 m, cai com as seis | onda de 6 m onde cai | 20 no meio, 8 na borda | 10 s | fuga e ataque | pesado |
+| C. A descarga | os pés cravam, um raio desce pelas patas e corre pelo chão | 6 m em roda | 10 + paralisa 2,5 s | 9 s | segura o bando parado | médio |
+
+- **A:** atrás e dos lados só o tranco (sacode os grudados, sem dano). O dano em leque sai de três áreas em fila,
+  sem mexer no C++.
+- **B:** saindo do chão os grudados caem. É o mais caro: a sonda hoje anda presa ao chão, e entram o voo, as pedras
+  e os lugares sólidos no caminho, a câmera e o drone no ar, e o risco de cair presa (§199).
+- **C:** ninguém é jogado longe; o bando fica parado em volta, na mira da torre. O enxame já tem o estado tonto (o
+  empurrão sem força); faltam o raio, o anel no chão e as patas acesas.
+- **Em todos:** a mira continua sem quadrinho (o anel abre quando o □ volta) e o ninho perto é ferido.
+
+**Esperando a escolha dele.**
+
+## 225. A descarga no lugar da pancada, e o pisão mais fraco
+
+**A escolha dele** (2026-12-10, sobre a folha da §224): o C, a onda de energia. "Só cuidado pra não deixar efetivo
+demais como arma, é uma função de defesa como última linha caso o jogador não consiga manter distância e atacar com
+armas." E a pergunta: qual o dano dos pés? Andar por cima dos insetos parecia mais eficaz que atirar.
+
+**O pisão era forte demais.** Cada pé que descia dava 40 de dano num raio de 1,1 m (`Num.ANDADOR_PISAO_DANO`, o
+comentário dizia "o couraçado tem 40"). Com seis patas, uns 7 a 8 pés descem por segundo andando: tudo o que
+ficava embaixo morria, até o couraçado. A metralhadora dá 2 por bala (o corredor tem 8: quatro balas).
+
+**O pisão agora:** 4 de dano num raio de 0,9 m. O saltador (4) e o rastejador (3) morrem numa pisada; o corredor
+(8) precisa de duas; o resto quase não sente. Passar por cima do bando deixa de limpar o caminho e a sonda leva as
+mordidas de quem ficou.
+
+**A descarga (□ / X)**, no lugar da pancada:
+
+- **O gesto:** os pistões cravam (o som da `ancora`), o casco desce 20 cm em 0,12 s e fica tremendo com a corrente
+  até 0,45 s, sem andar (`Andador.DESCARGA_*`); depois sobe.
+- **O choque** (`Pilotagem._descarregar`, `Num.DESCARGA_*`): 5 m em volta do meio da sonda, 3 de dano (só o
+  rastejador morre), e o empurrão fraco do enxame (2,5 m/s): quem anda ali pula, fica tonto 1,2 s (o estado
+  `ATORDOADO` do C++, sem mexer nele) e quem estava grudado se solta. Quem voa não sente. Não fere ninho (a pancada
+  feria). A recarga é de 12 s (a pancada era 8).
+- **O que se vê** (`EfeitosTiro.descarga` e `raio_eletrico`): um raio em zigue-zague desce por cada pata, do
+  quadril ao pé, piscando três vezes; as juntas acendem; de cada pé um raio corre rente ao chão até a borda; um
+  arco pula do pé mais perto em até dez insetos; o anel azul abre no chão e um clarão azul. O som é o choque do
+  drone mais grave, com uma batida baixa; o tranco do controle é o zumbido (`Vibra` "descarga").
+- **No HUD:** o anel que abre na mira quando o □ volta ficou azul; o ícone virou um raio. Os textos da pausa e do
+  arquivo da Terra dizem "descarga".
+
+**Medido** (bot `--foto-sonda --descarga [--so-pisao]`, deserto, semente 12; fotos em `tools/capturas/descarga/`):
+
+- **A descarga** com 10 corredores, 10 rastejadores e 2 couraçados soltos colados na sonda: 3 mortos (os
+  rastejadores), 4 a 6 no choque; os grudados caem na hora (0,6 s depois sobram de 0 a 3 a menos de 3,6 m) e o
+  bando volta a colar entre 1,5 e 3 s. A sonda fica cravada 0,32 s depois do choque. Volta em 12 s.
+- **O pisão contra a metralhadora**, o mesmo bando denso de 30 corredores e 10 rastejadores, 6 s, uma metralhadora:
+
+| Jeito | Mortos de 40 | Vida que a sonda perdeu |
+|---|---|---|
+| Passando por cima, o pé de antes (40 em 1,1 m) | 14 a 17 | 9 a 12 |
+| Passando por cima, o pé de agora (4 em 0,9 m) | 8 | 25 a 28 |
+| Parada atirando, o bando a 9 m | 1 a 3 | 22 a 26 |
+| Atirando de longe, o bando a 35 m | 10 | 0 |
+
+A impressão dele estava certa: passar por cima matava mais que atirar e quase não custava vida. Agora atirar de
+longe mata mais e não custa nada; passar por cima mata os pequenos e custa três vezes mais vida. Atirar com o bando
+já nos pés quase não mata: ele fica abaixo do ângulo da metralhadora (os berços descem até -35°). É para essa hora
+que existe a descarga.
+
+**Falta jogar.**
+
+## 226. Retorno da descarga: 8 s, o raio no ícone e o mastro caído
+
+**O que ele pediu** (2026-12-10, depois de jogar a §225 no Mac):
+
+- "Achei muito tempo 12 s pra carregar, deixa em 8."
+- Um detalhe no ícone da sonda, embaixo à esquerda, para saber que a energia está pronta para soltar: um ícone
+  diferente ou um raio em volta do de hoje.
+- Um defeito, no ponto em que ele abriu o medidor: a sonda ficou meio presa passando em cima da "antena caída da
+  sonda quebrada". Ele perguntou se vale consertar agora, já que o modelo vai ser refeito.
+
+**A recarga:** `Num.DESCARGA_ESPERA` 12 → 8 s, a mesma da pancada antiga. O resto da §225 fica igual.
+
+**O raio no ícone** (`HudJogo._carga`): um raio azul cheio, de 15 px, no ombro do ícone da sonda, respirando devagar,
+quando a descarga está pronta; ele salta junto com o anel azul da mira na hora em que fica pronta. Carregando, só o
+contorno apagado do raio. Sem número, sem glifo de botão. Um halo azul atrás dele foi tirado: sobre o chão laranja
+do deserto, ele virava um disco cinza. Foto ampliada em `tools/capturas/descarga/icone.png`.
+
+**O mastro caído:**
+
+- **O que era:** o medidor dele marcou (352, -238), rumo 140°, no deserto da semente 600575024. Ali não há destroço de
+  sonda: é a nave de quem veio antes (o marco nativo do deserto), a 25 m, com um mastro comprido caído, com um cone na
+  ponta. O topo do mastro fica a 1,03 m do chão.
+- **Por que prendia:** o casco esbarra por duas esferas de 0,95 m (`Pilotagem._bate`), com o meio a 1,9 m da origem:
+  elas desciam até 0,95 m. A barriga de verdade (os tambores do quadril) fica a 1,30 m. Então o mastro, que passa
+  livre embaixo do casco no desenho, encostava 8 cm nas esferas. Com a folga de 8 cm do ponto livre (§219), o ponto
+  livre não andava mais, e cada passo voltava a sonda para trás. No bot (`--foto-sonda --ponto=352.3,-238.2,140`,
+  novo): oito saídas de 3 s, cinco não andaram nada, com 2 a 10 esbarrões cada.
+- **O conserto:** o erro é das esferas, não do modelo, e valeria para o modelo novo também. `Pilotagem.CASCO_ALTO`
+  1,9 → 2,2: as esferas descem até 1,25 m, 5 cm abaixo da barriga. O que for mais baixo que isso fica entre as patas.
+  No mesmo ponto, as oito saídas andaram (as de 90° e 270° só giram, é o comando de lado), com 1 esbarrão no total.
+- **Os sólidos seguem sólidos:** `--foto-sonda --solidos` no deserto dele da §219 (semente 660874127): 0 de 17 lugares
+  e destroços deixaram a sonda chegar a menos de 1 m do meio, e nenhum quadro solto, como antes. O mais perto foi o
+  destroço 2 (1,4 m): a sonda morta tombada é baixa, e o casco passa por cima de parte dela.
+
+**Falta jogar.**

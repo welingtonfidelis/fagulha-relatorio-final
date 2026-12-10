@@ -14,7 +14,7 @@ signal caiu(k: int)
 const VIDA := 180.0
 const GUARDAS := 5  # os guardas que saem quando mexem no ninho (e outra leva na metade da vida)
 const GUARDA_RITMO := 3.0  # por segundo
-const EXPLOSAO := 3.0  # o que estoura (granada, míssil, morteiro, canhão, a pancada no chão) fere o ninho 3× (doc §37)
+const EXPLOSAO := 3.0  # o que estoura (granada, míssil, morteiro, canhão) fere o ninho 3× (doc §37)
 const GOLPE_MAX := 0.5  # um golpe só tira até metade da vida: o canhão do cerco não derruba um ninho inteiro (doc §66)
 const BIOMASSA := 25
 const COR_BRILHO := Color(1.0, 0.38, 0.12)

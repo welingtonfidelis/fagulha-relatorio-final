@@ -18,12 +18,12 @@ const VERSAO := 1
 ## As espécies, na ordem do `EnxameNo.NOMES`: o nome na tela, a vida (a do C++, `enxame/src/enxame.cpp`), a
 ## blindagem da frente e das costas (o quanto do dano passa; 1 sem) e o ponto fraco (GDD §8).
 const ESPECIES := [
-	{"nome": "Corredor", "vida": 8.0, "frente": 1.0, "costas": 1.0, "fraco": "frágil sozinho, perigoso em massa: rajadas na frente do bando e a pancada quando ele cerca"},
+	{"nome": "Corredor", "vida": 8.0, "frente": 1.0, "costas": 1.0, "fraco": "frágil sozinho, perigoso em massa: rajadas na frente do bando e a descarga quando ele cerca"},
 	{"nome": "Saltador", "vida": 4.0, "frente": 1.0, "costas": 1.0, "fraco": "pula para alcançar o drone: derrube-o antes do pulo, perto do drone"},
 	{"nome": "Zumbidor", "vida": 2.5, "frente": 1.0, "costas": 1.0, "fraco": "voa em nuvem e pega o drone no alto; duas balas bastam: mire acima da horda"},
 	{"nome": "Couraçado", "vida": 40.0, "frente": 0.25, "costas": 1.5, "fraco": "a frente é blindada e as costas não: o canhão, os estouros ou o tiro por trás"},
 	{"nome": "Cuspidor", "vida": 10.0, "frente": 1.0, "costas": 1.0, "fraco": "para longe e cospe ácido no drone: mire nele primeiro"},
-	{"nome": "Rastejador", "vida": 3.0, "frente": 1.0, "costas": 1.0, "fraco": "pequeno, vem em matilha colado nas patas: a pancada, os estouros e o lança-chamas"},
+	{"nome": "Rastejador", "vida": 3.0, "frente": 1.0, "costas": 1.0, "fraco": "pequeno, vem em matilha colado nas patas: a descarga, os estouros e o lança-chamas"},
 	{"nome": "Ferrão", "vida": 10.0, "frente": 1.0, "costas": 1.0, "fraco": "pica com a cauda de mais longe que os outros: não o deixe parar perto do drone"},
 	{"nome": "Escavador", "vida": 8.0, "frente": 1.0, "costas": 1.0, "fraco": "cava por baixo e sai perto: atire quando ele sai da terra"},
 	{"nome": "Vespa-bomba", "vida": 12.0, "frente": 1.0, "costas": 1.0, "fraco": "voa e estoura em quem está perto: derrube-a longe do drone"},

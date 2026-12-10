@@ -5,7 +5,8 @@ extends RefCounted
 
 const AJUSTE := {
 	# tranco: [fraco, forte, segundos]
-	"golpe_chao": [0.7, 1.0, 0.5],  # a pancada das patas da sonda no chão (□ / X, `Pilotagem._bater`)
+	"golpe_chao": [0.7, 1.0, 0.5],  # uma batida pesada no chão
+	"descarga": [1.0, 0.45, 0.45],  # a descarga da sonda (□ / X, `Pilotagem._descarregar`): o zumbido da corrente
 }
 
 ## Para os testes: o nome de cada tranco, na ordem.

@@ -11,7 +11,7 @@ extends CanvasLayer
 ## Os botões da sonda, no mapa da pausa (GDD §14).
 const BOTOES := [
 	"{mover} andar e virar", "{olhar} câmera e mira", "{atirar} metralhadoras", "{mirar} canhão", "{granada} foguetes",
-	"{roda} morteiro (segure: onde cai)", "{espada} pancada", "{soltar} lança-chamas", "{correr} corrida",
+	"{roda} morteiro (segure: onde cai)", "{espada} descarga", "{soltar} lança-chamas", "{correr} corrida",
 	"{agir} solta e chama o drone escaneador", "{sonda_pulso} pulso", "{sonda_apoio} drones de apoio",
 	"{sonda_aranha} aranha", "{sonda_mina} minas", "{drone} conserto e melhorias", "{menu} pausa",
 ]

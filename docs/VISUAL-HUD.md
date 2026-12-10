@@ -491,3 +491,5 @@ vazio, acho que cabe concentrar lá as notificações e alertas".
 - **A mira virou um anel em quatro pedaços:** o calor à direita, o canhão à esquerda, os foguetes carregados embaixo e
   os morteiros carregados em cima, um gomo por tiro.
 - **A pancada pronta de novo:** um anel abre e some em volta da mira.
+  Desde a §225–§226 do relatório, é a descarga: o anel ficou azul, e um raio azul cheio fica no ombro do ícone da
+  sonda, embaixo à esquerda, enquanto ela está pronta (carregando, só o contorno apagado).

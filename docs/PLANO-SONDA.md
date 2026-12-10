@@ -220,7 +220,7 @@ Os pontos para ele julgar:
 - **No teclado:** as setas ficaram com Z, B, Q e T no lugar de 1 a 4. São as teclas que as setas já tinham no robô,
   e só elas têm imagem de botão no jogo.
 
-### P3. Dia e noite (feita, relatório §161; falta ele jogar)
+### P3. Dia e noite (feita, relatório §161; aprovada jogando, 2026-12-10)
 
 - O tempo passando, com o céu, o sol e a lua: um dia de 20 min (12 de sol, 8 de noite).
 - Lugares só de dia e só de noite: os da noite brilham e rendem 50% a mais.
@@ -232,7 +232,7 @@ Os pontos para ele julgar:
   tropa, as máquinas e a missão saíram; o jogo antigo fica na marca `antes-da-limpeza`.
 - O save da sonda ainda não existe (Continuar apagado): fica para depois, com ele.
 
-### O save da sonda (feito, relatório §166; falta ele jogar)
+### O save da sonda (feito, relatório §166; aprovado jogando, 2026-12-10)
 
 O Continuar do menu volta à partida da sonda. Um save só, no mesmo arquivo de antes (`user://relatorio.save`, com a
 cópia `.anterior`); os saves do jogo antigo não abrem.
@@ -253,7 +253,7 @@ cópia `.anterior`); os saves do jogo antigo não abrem.
 5. **O arquivo da Terra:** o Continuar segue no mesmo registro de partida (não conta uma sonda nova).
 6. **O bot:** `--foto-sonda --save` joga um pouco, grava, monta o jogo de novo pelo save e confere que tudo voltou.
 
-### P4. O arquivo da Terra e o fim do planeta (feita, relatório §163; falta ele jogar)
+### P4. O arquivo da Terra e o fim do planeta (feita, relatório §163; aprovada jogando, 2026-12-10)
 
 - A transmissão a cada estudo e o arquivo entre partidas: espécies, lugares, projetos.
 - O estudo final e a transmissão que sobe.
@@ -313,7 +313,7 @@ cópia `.anterior`); os saves do jogo antigo não abrem.
    - os projetos, abertos e fechados.
 8. **O bot:** `--foto-sonda --arquivo` confere tudo isso com fotos.
 
-### P5. A calma (feita, relatório §165; falta ele jogar)
+### P5. A calma (feita, relatório §165; aprovada jogando, 2026-12-10)
 
 - Os sinais no caminho: rastros, sons longe, um inseto olhando de uma crista.
 - Os destroços das sondas que vieram antes.
@@ -352,7 +352,7 @@ existe; a cara fica para a P6.
 
 ### P6. A cara (por último, antes dos prints e da história)
 
-- **O impacto dos tiros** (ele, 2026-12-08; feito no relatório §169, falta ele jogar): a bala quase não deixava marca onde batia. Dá para melhorar, e não é
+- **O impacto dos tiros** (ele, 2026-12-08; feito no relatório §169, aprovado jogando em 2026-12-10): a bala quase não deixava marca onde batia. Dá para melhorar, e não é
   limite da Godot nem falta de trabalho 3D dele: é um trabalho de efeitos.
   - **No chão e na pedra:** poeira e terra espirrando, lascas voando, faísca na pedra, uma marca escura no chão
     (decal), um clarão curto e o som do impacto. As armas grandes (canhão, morteiro, foguete) com cratera marcada e a
@@ -413,7 +413,11 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
 
 ### A lista futura (pedidos dele para depois)
 
-- **Reimaginar a pancada do □** (ele, 2026-12-08). Hoje o casco sobe, bate no chão e solta uma onda em volta.
+- ~~**Reimaginar a pancada do □**~~ (ele, 2026-12-08): feito, relatório §225. Ele escolheu o C, a descarga (folha
+  em `tools/rascunhos_pancada.py`, §224), como defesa de última linha e não como arma: os pés cravam, um raio desce
+  pelas patas e corre 5 m pelo chão, solta os grudados e deixa o bando tonto um instante; só o rastejador morre.
+  O pisão dos pés caiu de 40 para 4 de dano (andar por cima do bando matava mais que atirar). Retorno dele
+  (§226): recarga de 8 s e um raio azul no ícone da sonda quando está pronta. Falta jogar.
 - **Uma oficina na base para trocar o corpo da sonda** (ele, 2026-12-08). Um lugar aonde o jogador leva a sonda para
   trocar de corpo. Os corpos são as outras propostas da folha do corpo (`docs/VISUAL-SONDA.md` §10: B casco de nave,
   C chassi aparente, e o liso de antes); o A é o de fábrica. O modelo já troca o corpo por uma função só (`CORPO` em
@@ -426,9 +430,6 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
 - **A fábrica é a casa da sonda** (ele, 2026-12-08). A sonda sempre aparece no berço da mesma fábrica da base, no
   jogo novo e em cada corpo novo; é lá que vão ficar as trocas de corpo e as mudanças visuais (a oficina de cima).
   Feito desde a §183: `BaseNave.vaga()` é o berço da fábrica, que já está de pé quando o jogo começa.
-- **Um berço mais aberto** (ele, 2026-12-09): "nao gostei do lugar onde a sonda nasce/é criada". A sonda é impressa
-  e montada pelos drones, então o lugar onde ela nasce deve ser mais aberto, em vez do galpão fechado da fábrica de
-  hoje (`BaseNave.vaga()`, `docs/VISUAL-BASE.md` §10). Primeiro uma folha 2D com três caminhos, quando ele pedir.
 - **As melhorias chegam pelos drones** (ele, 2026-12-08; feito, relatório §184). Quando o jogador pede a melhoria de um equipamento, os
   drones da base a trazem como trazem a munição (o drone de carga): um item por drone.
 - **O conserto anda pela sonda** (ele, 2026-12-08; feito, relatório §184). Os drones de manutenção, consertando, passam por pontos
@@ -439,15 +440,6 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
 
 ## 8. Os defeitos anotados (para quando houver espaço)
 
-- **O jogo fechou no ✕ da tela da derrota** (ele, 2026-12-08, no PC): perdeu, apertou ✕ para o próximo planeta e o
-  jogo fechou. No Mac, um bot (`--foto-sonda --proximo`) apertou e soltou o ✕ e chegou ao planeta seguinte, sem fechar.
-  Achados e consertados no caminho (relatório §167): a tela do fim trocava de cena no meio do toque (erro de script
-  depois da troca) e podia trocar duas vezes; e o menu da órbita deixava os botões vivos durante o salto, então um
-  segundo ✕, ou o mouse parado em cima de "Sair", podia acionar o botão errado. **O log do PC daquele dia se perdeu**
-  (lido em 2026-12-09): o de 12-08 ficou vazio, porque a build final só grava o log no disco aos pedaços e o que
-  estava na memória some quando o jogo fecha de repente. Desde então o `project.godot` grava a cada linha
-  (`application/run/flush_stdout_on_print`), valendo a partir da build seguinte à de 2026-12-09. Se fechar de novo,
-  ler o log logo depois (`~/.local/share/godot/app_userdata/Fagulha- Relatório Final/logs/`).
 - **Trocar a build com o jogo aberto estraga o que ele ainda não leu** (PC, 2026-12-09): o Godot reabre o executável
   pelo nome a cada arquivo que lê do pacote, então, trocado o arquivo, ele lê a build nova nos endereços da velha
   ("Cannot parse shader: mancha.gdshader" com lixo em UTF-8). Não é defeito do jogo: copiar a build só com o jogo
