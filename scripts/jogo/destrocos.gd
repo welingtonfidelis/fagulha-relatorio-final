@@ -72,7 +72,8 @@ func comecar(m: ModoSonda) -> void:
 	for d in lista:
 		var p: Vector3 = d["pos"]
 		txt.append("(%d, %d) a %d m da base" % [roundi(p.x), roundi(p.z), roundi(Vector2(p.x, p.z).length())])
-	print("SONDA: %d destroços em %.1f ms: %s" % [lista.size(), (Time.get_ticks_usec() - t0) / 1000.0, "; ".join(txt)])
+	print("SONDA: %d destroços em %.1f ms (as sondas mortas fundidas em %.1f ms desde o começo, %d moldes): %s" % [
+		lista.size(), (Time.get_ticks_usec() - t0) / 1000.0, _fundir_us / 1000.0, _moldes.size(), "; ".join(txt)])
 
 
 # ---------------------------------------------------------------- onde
@@ -148,9 +149,6 @@ func _montar(k: int, p: Vector3, rng: RandomNumberGenerator, numero: int) -> voi
 	raiz.global_transform = Transform3D(Basis(Vector3.UP, rumo) * Basis(Vector3.FORWARD, lado) * Basis(Vector3.RIGHT, nariz),
 		p + Vector3(0, -rng.randf_range(0.95, 1.25), 0))
 	var an := corpo_morto(raiz, rng, k)
-	# o corpo sólido: a caixa de cada peça, as patas também (relatório §219; antes, uma bola de 1,5 m no casco, e a
-	# sonda entrava no resto do corpo tombado)
-	Solido.caixas(an)
 	# a luz vermelha em cima do casco, e a marca dela que se vê de longe
 	var luz := OmniLight3D.new()
 	luz.name = "Luz"
@@ -208,7 +206,178 @@ static func corpo_morto(raiz: Node3D, rng: RandomNumberGenerator, k := 0) -> And
 			var mat := mi.get_surface_override_material(s) as ShaderMaterial
 			if mat:
 				mi.set_surface_override_material(s, _enferrujar(mat))
+	# o corpo sólido: a caixa de cada peça, as patas também (relatório §219; antes, uma bola de 1,5 m no casco, e a
+	# sonda entrava no resto do corpo tombado). Antes de fundir: depois, as peças não têm mais malha.
+	Solido.caixas(an)
+	_fundir(an)
 	return an
+
+
+## A sonda morta numa malha só, uma superfície por material (L8, relatório §220). Inteira, ela tinha de 70 a 85
+## peças, cada uma uma chamada de desenho (e outra na sombra), nos quatro destroços e na nave de quem veio antes.
+## As peças ficam (o Andador e a luz do casco as usam), sem malha.
+##
+## O `SurfaceTool` levava uns 50 ms por sonda. Agora a primeira sonda faz o molde (os índices, as cores e o UV de
+## cada peça, que não mudam com a pose) e, em cada sonda, só as posições e as normais passam pela pose dela. As
+## peças escondidas (as patas arrancadas, os foguetes) ficam nos vértices, sem os índices: a placa não as desenha, e
+## todas as sondas usam o mesmo molde.
+static func _fundir(an: Node3D) -> MeshInstance3D:
+	var t0 := Time.get_ticks_usec()
+	var pecas: Array[MeshInstance3D] = []
+	for mi: MeshInstance3D in an.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh:
+			pecas.append(mi)
+	var xfs: Array[Transform3D] = []
+	var chave := PackedStringArray()
+	for mi in pecas:
+		var xf := Solido._relativo(mi, an)
+		xfs.append(xf)
+		var t := "%d/%d" % [mi.mesh.get_instance_id(), int(xf.basis.determinant() < 0.0)]
+		for sup in mi.mesh.get_surface_count():
+			var mat := _mat_de(mi, sup)
+			t += "/%d" % (mat.get_instance_id() if mat else 0)
+		chave.append(t)
+	var k := "|".join(chave)
+	if not _moldes.has(k):
+		_moldes[k] = _molde(pecas, xfs)
+	var molde: Array = _moldes[k]
+	var mostra: Array[bool] = []
+	for mi in pecas:
+		mostra.append(_a_mostra(mi, an))
+	var m := ArrayMesh.new()
+	for g: Dictionary in molde:
+		var vs := PackedVector3Array()
+		var ns := PackedVector3Array()
+		var ix := PackedInt32Array()
+		for item: Array in g["itens"]:
+			var i: int = item[0]
+			var vi: PackedVector3Array = item[1]
+			var ni: PackedVector3Array = item[2]
+			var xf := xfs[i]
+			if mostra[i] and absf(xf.basis.determinant()) > 1e-9:
+				vs.append_array(xf * vi)
+				ns.append_array(Transform3D(xf.basis.inverse().transposed(), Vector3.ZERO) * ni)
+				ix.append_array(item[3])
+			else:
+				vs.append_array(vi)
+				ns.append_array(ni)
+		if ix.is_empty():
+			continue
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_NORMAL] = ns
+		if g["tem_cor"]:
+			arr[Mesh.ARRAY_COLOR] = g["cores"]
+		if g["tem_uv"]:
+			arr[Mesh.ARRAY_TEX_UV] = g["uv"]
+		arr[Mesh.ARRAY_INDEX] = ix
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		m.surface_set_material(m.get_surface_count() - 1, g["mat"])
+	var junta := MeshInstance3D.new()
+	junta.name = "Junta"
+	junta.mesh = m
+	junta.visibility_range_end = VISTA
+	junta.visibility_range_end_margin = 30.0
+	junta.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	an.add_child(junta)
+	for mi in pecas:
+		mi.mesh = null
+	_fundir_us += Time.get_ticks_usec() - t0
+	return junta
+
+
+## Os moldes da sonda morta, um por modelo (na prática, um só).
+static var _moldes := {}
+## Quanto tempo as sondas mortas levaram para fundir, desde o começo (µs), para o log.
+static var _fundir_us := 0
+
+
+## O molde: por material, [{mat, itens: [[peça, vértices, normais, índices]], cores, uv, tem_cor, tem_uv}]. Os
+## índices de cada peça já vêm com o deslocamento dela na malha junta, e os das peças espelhadas (escala negativa)
+## com os triângulos ao contrário, que senão viram do avesso.
+static func _molde(pecas: Array[MeshInstance3D], xfs: Array[Transform3D]) -> Array:
+	var grupos := {}
+	var ordem: Array = []
+	for i in pecas.size():
+		var mi := pecas[i]
+		var espelho := xfs[i].basis.determinant() < 0.0
+		for sup in mi.mesh.get_surface_count():
+			var mat := _mat_de(mi, sup)
+			var id := mat.get_instance_id() if mat else 0
+			if not grupos.has(id):
+				grupos[id] = {"mat": mat, "itens": [], "cores": PackedColorArray(), "uv": PackedVector2Array(), "n": 0,
+					"tem_cor": false, "tem_uv": false}
+				ordem.append(id)
+			var g: Dictionary = grupos[id]
+			var arr := mi.mesh.surface_get_arrays(sup)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var n := vs.size()
+			var ns: PackedVector3Array
+			if arr[Mesh.ARRAY_NORMAL] != null:
+				ns = arr[Mesh.ARRAY_NORMAL]
+			else:
+				ns.resize(n)
+				ns.fill(Vector3.UP)
+			var cs: PackedColorArray
+			if arr[Mesh.ARRAY_COLOR] != null:
+				cs = arr[Mesh.ARRAY_COLOR]
+				g["tem_cor"] = true
+			else:
+				cs.resize(n)
+				cs.fill(Color.WHITE)  # (o que o shader lê quando a malha não tem cor)
+			var gc: PackedColorArray = g["cores"]  # (os Packed vêm copiados: guarda de volta)
+			gc.append_array(cs)
+			g["cores"] = gc
+			var uv: PackedVector2Array
+			if arr[Mesh.ARRAY_TEX_UV] != null:
+				uv = arr[Mesh.ARRAY_TEX_UV]
+				g["tem_uv"] = true
+			else:
+				uv.resize(n)
+			var gu: PackedVector2Array = g["uv"]
+			gu.append_array(uv)
+			g["uv"] = gu
+			var idx: PackedInt32Array
+			if arr[Mesh.ARRAY_INDEX] != null:
+				idx = arr[Mesh.ARRAY_INDEX]
+			else:
+				idx.resize(n)
+				for t in n:
+					idx[t] = t
+			var base: int = g["n"]
+			var fora := PackedInt32Array()
+			fora.resize(idx.size())
+			for t in range(0, idx.size() - 2, 3):
+				fora[t] = idx[t] + base
+				fora[t + 1] = idx[t + (2 if espelho else 1)] + base
+				fora[t + 2] = idx[t + (1 if espelho else 2)] + base
+			g["itens"].append([i, vs, ns, fora])
+			g["n"] = base + n
+	var r: Array = []
+	for id in ordem:
+		r.append(grupos[id])
+	return r
+
+
+## O material que a superfície `sup` de `mi` desenha.
+static func _mat_de(mi: MeshInstance3D, sup: int) -> Material:
+	var mat := mi.get_surface_override_material(sup)
+	if mat == null:
+		mat = mi.material_override
+	if mat == null:
+		mat = mi.mesh.surface_get_material(sup)
+	return mat
+
+
+## Se `n` e os pais dele até `raiz` estão à mostra (vale também fora da árvore).
+static func _a_mostra(n: Node, raiz: Node) -> bool:
+	var p := n
+	while p != null and p != raiz:
+		if p is Node3D and not (p as Node3D).visible:
+			return false
+		p = p.get_parent()
+	return true
 
 
 ## A ferrugem: a cor de cada peça escurecida para o marrom, áspera, suja, com as manchas do estrago e as luzes

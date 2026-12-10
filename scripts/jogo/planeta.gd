@@ -49,11 +49,13 @@ func altura(x: float, z: float) -> float:
 
 
 var _solido_us := 0  # o tempo dos corpos sólidos dos lugares (relatório §219)
+var _deitar_us := 0  # o tempo de deitar os lugares no relevo, com os níveis de LOD (relatório §220)
 
 
 func montar(altura_: Callable, m: Mundo) -> void:
 	funcao_altura = altura_
 	_solido_us = 0
+	_deitar_us = 0
 	LugaresVisual.preparar()
 	var b := m.bioma_lugares()
 	for k in m.lugares.size():
@@ -68,7 +70,10 @@ func montar(altura_: Callable, m: Mundo) -> void:
 		rng.seed = k * 131 + 7
 		v.rotation.y = rng.randf() * TAU
 		var modelo := LugaresVisual.montar(String(l[2]), v, b)
-		LugaresVisual.deitar(modelo, altura)
+		var t_dei := Time.get_ticks_usec()
+		# na grade do Terrain3D, a mesma do chão desenhado, e bem mais rápida que o relevo exato (relatório §220)
+		LugaresVisual.deitar(modelo, TerrenoTeste.altura_rapida)
+		_deitar_us += Time.get_ticks_usec() - t_dei
 		var t_sol := Time.get_ticks_usec()
 		LugaresVisual.solido(modelo)
 		_solido_us += Time.get_ticks_usec() - t_sol
@@ -85,7 +90,8 @@ func montar(altura_: Callable, m: Mundo) -> void:
 			pos.y = altura(pos.x, pos.z)
 		lugares.append({"id": k, "pos": pos, "centro": p, "tipo": String(l[2]), "familia": familia, "dados": int(l[3]),
 			"nome": nome(String(l[2]), b), "visual": v, "farol": farol, "lido": false, "medidas": med})
-	print("PLANETA: corpos sólidos de %d lugares em %.1f ms" % [lugares.size(), _solido_us / 1000.0])
+	print("PLANETA: %d lugares deitados no relevo em %.1f ms, corpos sólidos em %.1f ms" % [lugares.size(), _deitar_us / 1000.0,
+		_solido_us / 1000.0])
 
 
 ## Os lugares não lidos a até `raio` de `p`, do mais perto ao mais longe.

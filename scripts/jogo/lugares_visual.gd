@@ -439,15 +439,43 @@ static func deitar(raiz: Node3D, altura: Callable) -> void:
 		var nova := ArrayMesh.new()
 		for s in mi.mesh.get_surface_count():
 			var a := mi.mesh.surface_get_arrays(s)
-			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var vs: PackedVector3Array = xf * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)  # (no mundo, de uma vez)
 			for i in vs.size():
-				var w := xf * vs[i]
-				w.y += float(altura.call(w.x, w.z)) - y0
-				vs[i] = inv * w
-			a[Mesh.ARRAY_VERTEX] = vs
-			nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+				var w := vs[i]
+				vs[i] = Vector3(w.x, w.y + float(altura.call(w.x, w.z)) - y0, w.z)
+			a[Mesh.ARRAY_VERTEX] = inv * vs
+			nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], _lods(mi.mesh, s))
 			nova.surface_set_material(s, mi.get_surface_override_material(s))
 		mi.mesh = nova
+
+
+## Os níveis de LOD da superfície `s` de `m`, os que a importação fez (L8, relatório §220). A malha deitada é
+## refeita, e sem eles os modelos ficavam inteiros a qualquer distância. Os índices valem para ela também: só a
+## altura dos vértices muda. Ficam guardados por malha: os de 16 bits saem um por um.
+static func _lods(m: Mesh, s: int) -> Dictionary:
+	var chave := "%d/%d" % [m.get_instance_id(), s]
+	if _lods_de.has(chave):
+		return _lods_de[chave]
+	var d := {}
+	var sup := RenderingServer.mesh_get_surface(m.get_rid(), s)
+	var n_idx := int(sup.get("index_count", 0))
+	var bytes_idx: PackedByteArray = sup.get("index_data", PackedByteArray())
+	var largura := bytes_idx.size() / n_idx if n_idx > 0 else 2
+	for lod: Dictionary in sup.get("lods", []):
+		var bytes: PackedByteArray = lod["index_data"]
+		var idx: PackedInt32Array
+		if largura == 4:
+			idx = bytes.to_int32_array()
+		else:
+			idx.resize(bytes.size() / 2)
+			for i in idx.size():
+				idx[i] = bytes.decode_u16(i * 2)
+		d[float(lod["edge_length"])] = idx
+	_lods_de[chave] = d
+	return d
+
+
+static var _lods_de := {}
 
 
 ## O corpo sólido do lugar (relatório §219): a malha exata do modelo, já deitado no relevo, menos o chão pintado
@@ -459,9 +487,7 @@ static func solido(raiz: Node3D) -> void:
 	var morta := raiz.find_child("SondaMorta", true, false) as Node3D
 	if morta:
 		pular.append(morta)
-	Solido.exato(raiz, pular, _mat_sumido)
-	if morta:
-		Solido.caixas(morta)
+	Solido.exato(raiz, pular, _mat_sumido)  # (a sonda morta já tem as caixas: Destrocos.corpo_morto)
 
 
 ## A baliza da sonda, cravada pelo drone no lugar lido (docs/VISUAL-LUGARES.md §10, L7; relatório §215; a

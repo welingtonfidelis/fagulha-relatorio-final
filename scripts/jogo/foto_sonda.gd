@@ -170,6 +170,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--solidos" in OS.get_cmdline_user_args():
 		await _solidos()
 		return
+	if "--custo-lugares" in OS.get_cmdline_user_args():
+		await _custo_lugares()
+		return
 	if "--encosta" in OS.get_cmdline_user_args():
 		await _encosta()
 		return
@@ -455,6 +458,117 @@ func _ultima_pergunta() -> Dictionary:
 			lidos.append(int(l["id"]))
 	j.planeta.atualizar(lidos)
 	return resta
+
+
+## O custo dos lugares de estudo na tela (L8, docs/VISUAL-LUGARES.md §10; relatório §220). Primeiro a conta de cada
+## modelo: os triângulos, as superfícies (as chamadas de desenho) e os níveis de LOD. Depois, com a câmera do jogo (o
+## mesmo campo de visão), uma vista de cada lugar, de uns 30 m, e quatro panoramas do alto da base. Em cada vista, o
+## tempo da placa de vídeo (média de 40 quadros), as chamadas de desenho e os triângulos, com os lugares e os destroços
+## à mostra e escondidos: a diferença é o que eles custam.
+func _custo_lugares() -> void:
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	cam.fov = j.camera.cam.fov
+	cam.far = j.camera.cam.far
+	cam.near = j.camera.cam.near
+	var raizes: Array[Node3D] = []
+	var total_t := 0
+	for l in j.planeta.lugares:
+		var v := l["visual"] as Node3D
+		raizes.append(v)
+		var c := _conta_malhas(v)
+		total_t += c[0]
+		print("CUSTO: %s (%s): %d triângulos, %d superfícies, LOD %s" % [l["tipo"], l["familia"], c[0], c[1], c[2]])
+	for d: Dictionary in so.destrocos.lista:
+		var r := d["raiz"] as Node3D
+		raizes.append(r)
+		var c := _conta_malhas(r)
+		print("CUSTO: destroço %d: %d triângulos, %d superfícies, LOD %s" % [int(d["k"]), c[0], c[1], c[2]])
+	print("CUSTO: %d triângulos nos lugares" % total_t)
+	if "--fotos" in OS.get_cmdline_user_args():
+		# as sondas mortas de perto (a dos destroços e a da nave), para comparar antes e depois de fundir
+		var mortas: Array = []
+		for d: Dictionary in so.destrocos.lista:
+			mortas.append(["destroco%d" % int(d["k"]), ((d["raiz"] as Node3D).get_node("Corpo") as Node3D).global_position])
+		for l in j.planeta.lugares:
+			var morta := (l["visual"] as Node3D).find_child("SondaMorta", true, false) as Node3D
+			if morta:
+				mortas.append(["nave", morta.global_position])
+		for mo: Array in mortas.slice(0, 2) + mortas.slice(mortas.size() - 1):
+			var c: Vector3 = mo[1]
+			for lado in 2:
+				var a := 0.6 + lado * 2.4
+				var de := c + Vector3(cos(a) * 8.0, 0, sin(a) * 8.0)
+				de.y = maxf(de.y, TerrenoTeste.altura(de.x, de.z)) + 3.0
+				await _vista("%s_%d" % [mo[0], lado], de, c + Vector3(0, 0.6, 0))
+	var vistas: Array = []
+	for l in j.planeta.lugares:
+		var alvo: Vector3 = (l["visual"] as Node3D).global_position
+		var dir := Vector3(-alvo.x, 0.0, -alvo.z).normalized()
+		var de := alvo + dir * 30.0
+		de.y = TerrenoTeste.altura(de.x, de.z) + 6.0
+		vistas.append([String(l["tipo"]), de, alvo + Vector3(0, 3, 0)])
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.3
+		var de := Vector3(0, TerrenoTeste.altura(0, 0) + 30.0, 0)
+		vistas.append(["panorama %d" % k, de, de + Vector3(cos(a), -0.12, sin(a)) * 100.0])
+	var soma := {}
+	for v in vistas:
+		var com := await _medir_vista(vp, v[1], v[2])
+		for r in raizes:
+			r.visible = false
+		var sem := await _medir_vista(vp, v[1], v[2])
+		for r in raizes:
+			r.visible = true
+		for c in ["quadro", "gpu", "cpu", "chamadas"]:
+			soma[c + "_com"] = float(soma.get(c + "_com", 0.0)) + float(com[c])
+			soma[c + "_sem"] = float(soma.get(c + "_sem", 0.0)) + float(sem[c])
+		print("CUSTO: vista %s: quadro %.1f ms (sem os lugares %.1f), GPU %.2f (%.2f), CPU de desenho %.2f (%.2f), %d chamadas (%d), %d mil triângulos (%d mil)" % [
+			v[0], com["quadro"], sem["quadro"], com["gpu"], sem["gpu"], com["cpu"], sem["cpu"], com["chamadas"], sem["chamadas"],
+			com["prims"] / 1000, sem["prims"] / 1000])
+	var nv := float(vistas.size())
+	print("CUSTO: média das %d vistas: quadro %.1f ms com os lugares (%.1f sem), GPU %.2f (%.2f), CPU de desenho %.2f (%.2f), %d chamadas (%d)" % [
+		vistas.size(), soma["quadro_com"] / nv, soma["quadro_sem"] / nv, soma["gpu_com"] / nv, soma["gpu_sem"] / nv, soma["cpu_com"] / nv,
+		soma["cpu_sem"] / nv, roundi(soma["chamadas_com"] / nv), roundi(soma["chamadas_sem"] / nv)])
+	j.fechar(0)
+
+
+func _medir_vista(vp: RID, de: Vector3, alvo: Vector3) -> Dictionary:
+	cam.global_position = de
+	cam.look_at(alvo, Vector3.UP)
+	cam.make_current()
+	for i in 25:
+		await get_tree().process_frame
+	var gpu := 0.0
+	var cpu := 0.0
+	var n := 40
+	var t0 := Time.get_ticks_usec()
+	for i in n:
+		await get_tree().process_frame
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)  # (o Metal não mede: 0 no Mac)
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+	return {"gpu": gpu / n, "cpu": cpu / n, "quadro": (Time.get_ticks_usec() - t0) / 1000.0 / n,
+		"chamadas": RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		"prims": RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)}
+
+
+## [triângulos, superfícies, níveis de LOD da maior malha] das malhas à mostra embaixo de `raiz`.
+func _conta_malhas(raiz: Node3D) -> Array:
+	var t := 0
+	var sup := 0
+	var lods := 0
+	var maior := 0
+	for mi: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		var n := mi.mesh.get_faces().size() / 3
+		t += n
+		sup += mi.mesh.get_surface_count()
+		if n > maior and mi.mesh.get_surface_count() > 0:
+			maior = n
+			lods = (RenderingServer.mesh_get_surface(mi.mesh.get_rid(), 0).get("lods", []) as Array).size()
+	return [t, sup, lods]
 
 
 ## Os lugares e os destroços sólidos (ele, 2026-12-09: "entrei na estrutura de um modulo de pouso quebrado"; relatório

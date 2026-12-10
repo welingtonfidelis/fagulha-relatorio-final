@@ -12056,3 +12056,63 @@ e de cada destroço por 9 s. Ele conta o quanto ela chegou perto, os esbarrões 
 - A sonda esbarra pelo casco, nas duas bolas de 0,95 m a 1,9 m do chão. Ela passa por cima do que é mais baixo que
   isso, como o poço numa fenda, e as patas podem atravessar uma pedra baixa.
 - Os insetos (o enxame em C++) não usam a física e continuam atravessando os modelos.
+
+## 220. L8: o custo dos lugares de estudo
+
+**O passo** (docs/VISUAL-LUGARES.md §10): no máximo 15 mil triângulos por lugar, os marcos com um modelo simples de
+longe, 60 fps no PC e o bot de fotos por bioma. O acabamento ("um pouco fraco", ele, 2026-12-09) fica para a passada de
+arte do fim (P6).
+
+**O bot novo:** `--foto-sonda --custo-lugares` faz a conta de cada lugar e de cada destroço: triângulos, superfícies
+(cada uma é uma chamada de desenho, e outra na sombra) e níveis de LOD. Depois mede, com o campo de visão da câmera do
+jogo, uma vista de cada lugar (de uns 30 m) e quatro panoramas do alto da base, com os lugares e os destroços à mostra
+e escondidos. Em cada vista: o quadro, a GPU, a CPU de desenho, as chamadas e os triângulos. Com `--fotos`, ele tira
+também as sondas mortas de perto. O Metal do Mac não mede a GPU, e o quadro do Mac fica preso nos 75 Hz da tela, então
+o número que vale aqui são as chamadas e os triângulos. A GPU sai do PC.
+
+**O que a conta mostrou** (floresta, semente 12):
+
+- **Os lugares:** já abaixo de 15 mil triângulos.
+- **A sonda morta:** cada destroço e a nave de quem veio antes têm uma sonda inteira tombada, de 35 a 41 mil
+  triângulos em 71 a 86 peças. Cada peça é uma chamada de desenho, e outra na sombra.
+- **Os níveis de LOD:** os modelos dos lugares chegam da importação com eles, mas o `deitar`, que refaz a malha no
+  relevo, os jogava fora. Os modelos ficavam inteiros a qualquer distância.
+- **Na tela:** os lugares e os destroços somavam 55 chamadas de desenho, em média, às umas 760 do resto da vista.
+
+**O que mudou:**
+
+- **A sonda morta numa malha só** (`Destrocos._fundir`): uma superfície por material, de 8 a 9 em vez de 71 a 86.
+  - **O molde:** o `SurfaceTool` levava uns 50 ms por sonda. Agora a primeira sonda faz o molde (os índices, as cores
+    e o UV de cada peça, que não mudam com a pose), uma vez por sessão, em uns 100 ms. Em cada sonda, só as posições e
+    as normais passam pela pose dela: os 4 destroços saem em 21 ms.
+  - **As peças escondidas** (as patas arrancadas, os foguetes) ficam nos vértices, sem os índices, e a placa não as
+    desenha. Assim todas as sondas usam o mesmo molde.
+  - **As peças espelhadas** (escala negativa) entram com os triângulos ao contrário, que senão viram do avesso.
+  - **As caixas do corpo sólido** (§219) agora saem em `corpo_morto`, antes de fundir.
+  - **A cara:** as fotos de antes e depois, de dois destroços e da nave, são iguais. O shader da chapa trabalha no
+    espaço do mundo, e a malha junta dá a mesma posição.
+- **Os níveis de LOD:** o `deitar` passa à malha nova os níveis da importação (`LugaresVisual._lods`). Os índices
+  valem para ela também, porque só a altura dos vértices muda. Os de 16 bits saem um por um e ficam guardados por
+  malha.
+- **O `deitar` na grade do Terrain3D** (`TerrenoTeste.altura_rapida`), a mesma do chão desenhado, em vez do relevo
+  exato. As posições vão ao mundo e voltam de uma vez, não vértice por vértice.
+
+**Os números no Mac** (semente 12; o deserto dele também nos sólidos):
+
+| Bioma | Lugares | Maior lugar | Chamadas a mais por vista | Deitar | Sólidos |
+|---|---|---|---|---|---|
+| floresta | 13 | 13,2 mil (perigo) | 17 (antes 55) | 200 ms (antes 280, sem LOD) | 100 ms |
+| deserto | 13 | 11,0 mil (solo) | 15 | 142 ms | 52 ms |
+| gelo | 13 | 11,0 mil (solo) | 14 | 152 ms | 50 ms |
+| alagado | 13 | 7,5 mil (monolitos, perigo) | 15 | 161 ms | 50 ms |
+
+- **A exceção é a nave de quem veio antes:** de 40 a 48 mil triângulos, dos quais 35 a 41 mil são a sonda morta. É o
+  mesmo modelo da sonda que o jogador vê de perto o tempo todo, e ela some a 320 m.
+- **Sem LOD:** alguns modelos ficaram sem níveis, porque a importação não conseguiu simplificá-los: a água do deserto,
+  a energia do gelo, a flor, a resina e a ossada da floresta. Todos abaixo de 13 mil triângulos.
+- **Os marcos com LOD:** colosso 5 níveis, monolitos 4, colmeia 2, o ninho (perigo) 8.
+- **O `deitar` por partes** (floresta): ler a malha 71 ms, a altura dos 107 mil vértices 59 ms, os níveis de LOD 71 ms.
+- **Os sólidos (§219) continuam:** no deserto dele, 0 de 17 deixaram a sonda chegar a 1 m do meio, sem quadro solto.
+
+**O que falta:** os 60 fps no PC. O bot está na build: no PC, ele mede a GPU (o Vulkan mede). Ele tem que rodar com
+o jogo dele fechado.
