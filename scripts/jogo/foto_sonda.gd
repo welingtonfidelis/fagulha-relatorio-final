@@ -136,6 +136,15 @@ func fotografar(jogo: Jogo) -> void:
 		if arg.begins_with("--ponto="):
 			await _ponto(arg.trim_prefix("--ponto="))
 			return
+	if "--corpo-novo" in OS.get_cmdline_user_args():
+		await _corpo_novo_filme()
+		return
+	if "--berco" in OS.get_cmdline_user_args():
+		await _berco()
+		return
+	if "--nave-fechada" in OS.get_cmdline_user_args():
+		await _nave_fechada()
+		return
 	if "--sujeira" in OS.get_cmdline_user_args():
 		await _sujeira()
 		return
@@ -1485,6 +1494,279 @@ func _provas_de_perto() -> void:
 	c.auto_metralha = true
 	await _segundos(3.0)
 	c.auto_metralha = false
+
+
+# ---------------------------------------------------------------- o corpo novo pela câmera do jogo (relatório §232)
+
+## Com `--corpo-novo`: a sonda quebra 40 m na frente do berço e o drone volta à base; fotos pela câmera do jogo (o
+## mouse travado), no tempo de verdade: o corpo caído, o drone na base (1, 7, 13 e 18 s da obra, cada momento com a
+## câmera reta, como fica no jogo, e olhando para baixo), o corpo novo e o drone entrando nele. Em
+## tools/capturas/corpo_novo/.
+func _corpo_novo_filme() -> void:
+	_sim.limpar()
+	await _hora(0.3)
+	so.corpo.auto = true
+	so.corpo.auto_comando = Vector2.ZERO
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/corpo_novo"))
+	for f in DirAccess.get_files_at(ProjectSettings.globalize_path("res://tools/capturas/corpo_novo")):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("res://tools/capturas/corpo_novo/" + f))
+	CameraSonda.fator_sens = 0.0  # o mouse em cima da janela do teste não gira a câmera
+	var vaga: Vector3 = j.base.nave.vaga().origin
+	_por_sonda(vaga + Vector3(0, 0, 40), vaga + Vector3(0, 0, 80))
+	await _segundos(1.5)
+	so.corpo.vida = 1.0
+	so.corpo._mordido(10.0)
+	await _segundos(1.0)
+	await j.foto("corpo_novo/1_caiu")
+	var t0 := Time.get_ticks_msec()
+	while so.estado == ModoSonda.Drone.PARA_BASE and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	print("CORPO NOVO: o drone chegou à base em %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	var n := 2
+	var feito := 0.0
+	for quando: float in [1.0, 7.0, 13.0, 18.0]:
+		await _segundos(quando - feito)
+		feito = quando
+		for olhar: Array in [["reto", -0.12], ["baixo", -0.85]]:
+			j.camera.yaw = PI
+			j.camera.pitch = olhar[1]
+			for f in 3:
+				await get_tree().process_frame
+			await j.foto("corpo_novo/%d_obra_%02ds_%s" % [n, int(quando), olhar[0]])
+		n += 1
+	j.camera.pitch = -0.12
+	t0 = Time.get_ticks_msec()
+	while so.estado == ModoSonda.Drone.NA_BASE and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	await _segundos(0.4)
+	await j.foto("corpo_novo/%d_corpo_novo" % n)
+	await _segundos(2.0)
+	await j.foto("corpo_novo/%d_drone_entrando" % (n + 1))
+	print("CORPO NOVO: pronto, drone estado %d, pilotando %s" % [so.estado, j.pilotando()])
+	_proximo_fase = 0
+	j.fechar(0)
+
+
+# ---------------------------------------------------------------- o berço da sonda (relatório §230)
+
+## Com `--berco`: o berço e a fábrica (relatório §230–§231). A vista do começo pela câmera do jogo, o berço de fora,
+## a pétala da nave e a fábrica pela frente e por trás e a planta de cima; com `--maquetes`, também as da folha.
+## (Antes:) O berço onde a sonda é montada: a visão do começo de hoje (a câmera do jogo, 8 m atrás e 4,3 m acima da sonda) e a
+## de cada caminho da folha (`tools/rascunhos_berco.py`), com uma plataforma de mentira, cinza, onde a sonda ficaria;
+## e a planta da base vista de cima. Em tools/capturas/berco/.
+func _berco() -> void:
+	_sim.limpar()
+	await _hora(0.3)
+	so.corpo.auto = true
+	so.corpo.auto_comando = Vector2.ZERO
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/berco"))
+	var nave: BaseNave = j.base.nave
+	var fab: Node3D = nave.predios["fabrica"]["no"]
+	var vaga := nave.vaga().origin
+	var fora := Vector3(vaga.x - fab.global_position.x, 0, vaga.z - fab.global_position.z).normalized()
+	var lado := fora.cross(Vector3.UP)
+	print("BERCO: fábrica em %s, berço a %.1f m do meio dela, para fora %s" % [fab.global_position,
+		Vector2(vaga.x - fab.global_position.x, vaga.z - fab.global_position.z).length(), fora])
+	var cinza := StandardMaterial3D.new()
+	cinza.albedo_color = Color(0.32, 0.33, 0.35)
+	cinza.roughness = 0.8
+	var laranja := StandardMaterial3D.new()
+	laranja.albedo_color = Color(0.92, 0.45, 0.14)
+	# hoje, e de fora
+	await _berco_vista("hoje", vaga, fora)
+	await _berco_fora("hoje_de_fora", vaga, fora, lado)
+	# a pétala da nave virada para a fábrica e os silos, pela frente e por trás
+	var np := nave.global_position
+	await _berco_ver("fabrica_e_nave", np + Vector3(-6, 10, 42), np + Vector3(-17, 6, 2))
+	await _berco_ver("fabrica_e_nave_atras", np + Vector3(-8, 12, -40), np + Vector3(-17, 7, 0))
+	# as maquetes da folha (tools/rascunhos_berco.py), só com --maquetes
+	if "--maquetes" in OS.get_cmdline_user_args():
+		var escuro := StandardMaterial3D.new()
+		escuro.albedo_color = Color(0.12, 0.13, 0.15)
+		var giro := Basis(Vector3.UP, atan2(-fora.x, -fora.z))
+		# A. o pátio aberto: a plataforma redonda, solta, 14 m para fora; os braços deitados dos lados
+		var mock := Node3D.new()
+		add_child(mock)
+		var pa := vaga + fora * 14.0
+		_berco_disco(mock, pa, 5.2, cinza, laranja)
+		for s in [-1.0, 1.0]:
+			var q: Vector3 = pa + lado * s * 6.4
+			_berco_caixa(mock, Vector3(1.0, 0.5, 4.0), Transform3D(giro, Vector3(q.x, TerrenoTeste.altura(q.x, q.z) + 0.25, q.z)), escuro)
+		await _berco_vista("a_patio", pa, fora)
+		await _berco_fora("a_patio_de_fora", pa, fora, lado)
+		mock.queue_free()
+		# B. o casulo que abre: a plataforma com quatro pétalas, 14 m para fora; abertas no começo, meio fechadas de fora
+		for ang in [0.0, 62.0]:
+			mock = Node3D.new()
+			add_child(mock)
+			_berco_disco(mock, pa, 4.4, cinza, laranja)
+			var y0 := TerrenoTeste.altura(pa.x, pa.z) + 0.2
+			for k2 in 4:
+				var o := fora.rotated(Vector3.UP, k2 * PI * 0.5)
+				var t := o.cross(Vector3.UP)
+				var zd := (o * cos(deg_to_rad(ang)) + Vector3.UP * sin(deg_to_rad(ang))).normalized()
+				var b := Basis(t, zd.cross(t), zd)
+				var dobra := Vector3(pa.x, y0, pa.z) + o * 4.7
+				_berco_caixa(mock, Vector3(5.6, 0.22, 5.0), Transform3D(b, dobra + zd * 2.5), cinza if k2 > 0 else laranja)
+			if ang == 0.0:
+				await _berco_vista("b_casulo", pa, fora)
+			else:
+				await _berco_fora("b_casulo_de_fora", pa, fora, lado)
+			mock.queue_free()
+		# C. o berço que gira: 10 m para fora, montada virada para a base; o disco gira e ela sai
+		mock = Node3D.new()
+		add_child(mock)
+		var pc := vaga + fora * 10.0
+		_berco_disco(mock, pc, 4.6, cinza, laranja)
+		for s in [-1.0, 1.0]:
+			var q: Vector3 = pc + lado * s * 5.6
+			_berco_caixa(mock, Vector3(0.7, 4.2, 0.7), Transform3D(giro, Vector3(q.x, TerrenoTeste.altura(q.x, q.z) + 2.1, q.z)), laranja)
+		await _berco_vista("c_gira_comeco", pc, -fora)
+		await _berco_vista("c_gira_depois", pc, fora)
+		await _berco_fora("c_gira_de_fora", pc, fora, lado)
+		mock.queue_free()
+	# a planta: de cima, a fábrica embaixo e a saída do berço para cima
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 90.0
+	var centro := nave.global_position.lerp(vaga, 0.5)
+	cam.global_transform = Transform3D(Basis.looking_at(Vector3.DOWN, fora), centro + Vector3.UP * 120.0)
+	cam.far = 400.0
+	cam.make_current()
+	for i in 6:
+		await get_tree().process_frame
+	await j.foto("berco/planta")
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	print("BERCO: planta com %.0f m de lado, no meio entre a nave e o berço; a saída do berço para cima" % cam.size)
+	_proximo_fase = 0
+	j.fechar(0)
+
+
+func _berco_ver(nome: String, de: Vector3, alvo: Vector3) -> void:
+	cam.global_position = de
+	cam.look_at(alvo, Vector3.UP)
+	cam.make_current()
+	for i in 4:
+		await get_tree().process_frame
+	await j.foto("berco/%s" % nome)
+
+
+## A sonda em `p`, olhando para `fora`, e a foto pela câmera do jogo, já assentada atrás dela.
+func _berco_vista(nome: String, p: Vector3, fora: Vector3, no_alto := false) -> void:
+	var an := so.corpo.andador
+	if not no_alto:
+		p.y = TerrenoTeste.altura(p.x, p.z)
+	an.global_transform = Transform3D(Basis(Vector3.UP, atan2(-fora.x, -fora.z)), p)
+	an.vel = Vector3.ZERO
+	an.cravar()
+	j.camera.yaw = atan2(-fora.x, -fora.z)
+	j.camera.pitch = -0.12
+	j.camera.cam.make_current()
+	await _segundos(2.5)
+	await j.foto("berco/%s" % nome)
+
+
+## A mesma plataforma vista de fora, de três quartos, com a fábrica atrás.
+func _berco_fora(nome: String, p: Vector3, fora: Vector3, lado: Vector3) -> void:
+	var de := p + fora * 22.0 + lado * 16.0
+	de.y = TerrenoTeste.altura(de.x, de.z) + 12.0
+	cam.global_position = de
+	cam.look_at(p + Vector3.UP * 3.0 - fora * 6.0, Vector3.UP)
+	cam.make_current()
+	for i in 4:
+		await get_tree().process_frame
+	await j.foto("berco/%s" % nome)
+
+
+func _berco_disco(pai: Node3D, p: Vector3, r: float, cor: Material, aro: Material) -> void:
+	var y := TerrenoTeste.altura(p.x, p.z)
+	for d: Array in [[r + 0.3, 0.1, aro], [r, 0.16, cor]]:
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = d[0]
+		c.bottom_radius = d[0]
+		c.height = d[1]
+		c.radial_segments = 48
+		mi.mesh = c
+		mi.material_override = d[2]
+		pai.add_child(mi)
+		mi.global_position = Vector3(p.x, y + float(d[1]) * 0.5, p.z)
+
+
+func _berco_caixa(pai: Node3D, tam: Vector3, xf: Transform3D, cor: Material) -> void:
+	var corpo := StaticBody3D.new()
+	corpo.collision_layer = 1
+	var forma := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = tam
+	forma.shape = bs
+	corpo.add_child(forma)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = tam
+	mi.mesh = bm
+	mi.material_override = cor
+	corpo.add_child(mi)
+	pai.add_child(corpo)
+	corpo.global_transform = xf
+
+
+# ---------------------------------------------------------------- a nave fechada (relatório §229)
+
+## A nave da base fechada, sozinha, num mundo à parte com o fundo transparente: as vistas para a folha da órbita do
+## menu (`tools/rascunhos_orbita.py`), em tools/capturas/nave_fechada/.
+func _nave_fechada() -> void:
+	var sv := SubViewport.new()
+	sv.size = Vector2i(1200, 1200)
+	sv.own_world_3d = true
+	sv.transparent_bg = true
+	sv.msaa_3d = Viewport.MSAA_4X
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(sv)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.62, 0.75)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var we := WorldEnvironment.new()
+	we.environment = env
+	sv.add_child(we)
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-30.0, -35.0, 0.0)
+	sol.light_energy = 1.5
+	sol.shadow_enabled = true
+	sv.add_child(sol)
+	var nave: Node3D = BaseNave.NAVE.instantiate()
+	sv.add_child(nave)
+	Andador.vestir(nave, Transform3D.IDENTITY)
+	BaseNave.fechar(nave)
+	var caixa := AABB()
+	var primeira := true
+	for mi: MeshInstance3D in nave.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree():
+			continue
+		var c := mi.global_transform * mi.get_aabb()
+		caixa = c if primeira else caixa.merge(c)
+		primeira = false
+	print("NAVE FECHADA: %.1f x %.1f x %.1f m, de %.1f a %.1f m de altura" % [caixa.size.x, caixa.size.z, caixa.size.y, caixa.position.y, caixa.end.y])
+	var meio := caixa.get_center()
+	var r := caixa.size.length() * 0.5
+	var cam := Camera3D.new()
+	cam.fov = 30.0
+	sv.add_child(cam)
+	var pasta := ProjectSettings.globalize_path("res://tools/capturas/nave_fechada")
+	DirAccess.make_dir_recursive_absolute(pasta)
+	var d := r / tan(deg_to_rad(15.0)) * 1.05
+	for v: Array in [["lado", Vector3(0, 0.05, 1)], ["tres_quartos", Vector3(0.75, 0.35, 0.8)], ["de_baixo", Vector3(0.6, -0.55, 0.7)],
+			["de_cima", Vector3(0.15, 1.0, 0.25)], ["costas", Vector3(-0.2, 0.15, -1)]]:
+		cam.look_at_from_position(meio + (v[1] as Vector3).normalized() * d, meio, Vector3.UP if absf((v[1] as Vector3).normalized().y) < 0.9 else Vector3.FORWARD)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var img := sv.get_texture().get_image()
+		var caminho := pasta.path_join("%s.png" % v[0])
+		print("FOTO %s %s" % [caminho, "ok" if img.save_png(caminho) == OK else "erro"])
+	_proximo_fase = 0
+	j.fechar(0)
 
 
 # ---------------------------------------------------------------- a sonda se suja (relatório §227)

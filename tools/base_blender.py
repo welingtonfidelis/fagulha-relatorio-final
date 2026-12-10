@@ -10,8 +10,9 @@ Coordenadas de trabalho: Godot (Y cima, -Z frente, +X direita).
 Conversão para Blender antes da exportação glTF (export_yup=True):
   G2B: (gx, gy, gz) -> (gx, -gz, gy)
 
-Executar:
+Executar (todos, ou só os nomes dados depois de `--`):
   /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/base_blender.py
+  /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/base_blender.py -- fabrica
 """
 import math
 import os
@@ -27,6 +28,9 @@ DOBRA_R = 4.4
 DOBRA_Y = 11.2
 PORTA_PIVO = (0.0, 3.4, -4.3)
 ARANHA_K = 2.6
+# O berço da sonda fica este tanto mais para a frente da saída do túnel (ele, 2026-12-10, relatório §231): a câmera do
+# começo, 8 m atrás e 6 m acima da sonda, ficava em cima do túnel, e a viga do portal escondia a sonda.
+AVANCO_BERCO = 8.0
 
 
 # ==============================================================================
@@ -316,12 +320,19 @@ def build_fabrica():
     box(pecas, (0.0, 3.95, z_portal - 0.38), (3.8, 0.14, 0.12), "luz_azul", bevel=0.01)
     box(pecas, (0.0, 1.9, z_portal + 0.2), (3.6, 3.8, 0.25), "furo", bevel=0.01)
 
-    nos.append(NoBuilder("Luz_Porta", (0.0, 3.6, -9.2), pecas, vazio=True))
-
-    # --- BERÇO ABERTO DE IMPRESSÃO 3D DA SONDA (em z = -9.4, aberto para -Z!)
-    zb = -9.4
+    # --- BERÇO ABERTO DE IMPRESSÃO 3D DA SONDA (em z = -9.4 - AVANCO_BERCO, aberto para -Z!)
+    zb = -9.4 - AVANCO_BERCO
+    nos.append(NoBuilder("Luz_Porta", (0.0, 3.6, zb + 0.2), pecas, vazio=True))
     berco = NoBuilder("Berco", (0.0, 0.0, zb), raiz)
     nos.append(berco)
+
+    # A passarela do portal até o berço: uma laje rente ao chão com as duas faixas de luz (nada de pé, para não
+    # tampar a câmera do começo)
+    z0, z1 = z_portal - 0.4, zb + 4.5
+    zm, comp = (z0 + z1) * 0.5, z0 - z1
+    box(berco, (0.0, 0.03, zm), (3.6, 0.06, comp), "grafite", bevel=0.01)
+    for sx in (-1.55, 1.55):
+        box(berco, (sx, 0.065, zm), (0.08, 0.02, comp), "luz_azul")
 
     # Fundação impressa + plataforma rente ao chão (piso interno a ~0.06m para os pés da sonda pisarem certo)
     prism(berco, (0.0, -1.2, zb), 5.1, 4.7, 1.24, 8, "impresso", fase=math.pi / 8, bevel=0.04)
@@ -347,33 +358,7 @@ def build_fabrica():
         fx, fz = math.sin(a) * 2.55, zb + math.cos(a) * 2.55
         prism(berco, (fx, 0.06, fz), 0.42, 0.36, 0.06, 6, "laranja", bevel=0.01)
 
-    # 2 Braços robóticos impressores laterais convergindo para o berço (deixa -Z livre!)
-    for ang_d in (116.0, -116.0):
-        a = R(ang_d)
-        bx, bz = math.sin(a) * 4.35, zb + math.cos(a) * 4.35
-        base_p = Vector((bx, 0.15, bz))
-        ombro = Vector((bx * 0.96, 2.9, zb + math.cos(a) * 3.85))
-        cotovelo = Vector((math.sin(a) * 2.95, 5.05, zb + math.cos(a) * 2.95))
-        cabecote = Vector((math.sin(a) * 1.95, 4.05, zb + math.cos(a) * 1.95))
-        prism(berco, base_p, 0.65, 0.52, 0.65, 8, "escuro", bevel=0.03)
-        strut(berco, base_p + Vector((0.0, 0.5, 0.0)), ombro, 0.42, 0.42, "grafite", bevel=0.03)
-        esfera(berco, ombro, 0.34, "laranja", n=12)
-        strut(berco, ombro, cotovelo, 0.32, 0.32, "casco", bevel=0.025)
-        cyl(berco, base_p + Vector((0.0, 0.9, 0.0)), ombro.lerp(cotovelo, 0.45), 0.10, "metal", n=10)
-        esfera(berco, cotovelo, 0.28, "laranja", n=12)
-        strut(berco, cotovelo, cabecote, 0.24, 0.24, "grafite", bevel=0.02)
-        # Cabeçote impressor laser apontado para o centro do berço
-        cyl(berco, cabecote, cabecote + (Vector((0.0, 2.0, zb)) - cabecote).normalized() * 0.55, 0.16, "metal", r1=0.07, n=12)
-        esfera(berco, cabecote + (Vector((0.0, 2.0, zb)) - cabecote).normalized() * 0.58, 0.09, "luz_azul", n=10)
-
-    # Arco estrutural traseiro sobre o berço com cabeçote impressor central suspenso
-    for s in (-1, 1):
-        strut(berco, (s * 3.8, 0.15, zb + 1.8), (s * 3.4, 5.4, zb + 1.6), 0.32, 0.32, "grafite", bevel=0.03)
-    torre_trelica(berco, (-3.4, 5.4, zb + 1.6), (3.4, 5.4, zb + 1.6), 0.26, 7, 0.05, "laranja", "grafite")
-    box(berco, (0.0, 5.15, zb + 1.6), (1.1, 0.45, 0.75), "escuro", bevel=0.03)
-    cyl(berco, (0.0, 4.95, zb + 1.6), (0.0, 4.15, zb + 0.55), 0.16, "metal", r1=0.08, n=12)
-    esfera(berco, (0.0, 4.10, zb + 0.52), 0.12, "luz_azul", n=10)
-    esfera(berco, (0.0, 4.88, zb + 1.25), 0.16, "luz_fogo", n=10)
+    # Sem braços (ele, 2026-12-10, relatório §233): o corpo novo é montado pelos drones da base, que soldam em volta.
 
     nos.append(NoBuilder("Vaga", (0.0, 0.08, zb), berco, vazio=True))
     return nos
@@ -686,8 +671,10 @@ MODELOS = (
 
 
 def main():
+    so = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for nome, fn in MODELOS:
-        exportar_modelo(nome, fn, SAIDA)
+        if not so or nome in so:
+            exportar_modelo(nome, fn, SAIDA)
 
 
 if __name__ == "__main__":

@@ -384,6 +384,10 @@ existe; a cara fica para a P6.
   builds saíam sem ícone. Da folha `tools/rascunhos_icone.py` ele escolheu o C, o emblema da missão:
   `python3 tools/icone_jogo.py` grava `assets/ui/icone.svg/.png` (o do projeto) e `icone_mac.svg/.png` (o do Mac, com
   a margem do Dock, ligado na exportação do macOS).
+- ~~**A órbita do menu com a nave da base**~~ (ele, 2026-12-10; descartado, relatório §229): a ideia era trocar o
+  módulo antigo da órbita pela nave da base fechada. Na folha (`tools/rascunhos_orbita.py`), a nave fechada ficou
+  ruim ("a base detalhada ficou boa em solo, mas a versão fechada dela em órbita ficou ruim"). A órbita fica como
+  está: o foguete e os painéis solares estão bons. Só a sombra da nave no planeta saiu.
 - ~~**Uma tela de carga sem cara de tela de carga**~~ (ele, 2026-12-08; feito, relatório §228): no lugar da cortina de
   poeira com a barra, um vídeo gravado da sonda pousando e da base se montando, e uma passagem leve do vídeo para o
   jogo. **O vídeo saiu** (ele, 2026-12-10): ficaria defasado a cada mudança de modelo, e a descida já estava (o módulo
@@ -439,12 +443,14 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
 - **A fábrica é a casa da sonda** (ele, 2026-12-08). A sonda sempre aparece no berço da mesma fábrica da base, no
   jogo novo e em cada corpo novo; é lá que vão ficar as trocas de corpo e as mudanças visuais (a oficina de cima).
   Feito desde a §183: `BaseNave.vaga()` é o berço da fábrica, que já está de pé quando o jogo começa.
-- **Reimaginar a plataforma onde a sonda é montada** (ele, 2026-12-10; voltou para a lista, depois de a §223 tirar).
+- ~~**Reimaginar a plataforma onde a sonda é montada**~~ (feito, relatório §231: o berço de hoje, 8 m mais à frente,
+  sem o arco e o pilar; a fábrica 6 m mais longe da nave) (ele, 2026-12-10; voltou para a lista, depois de a §223 tirar).
   O que mais incomoda é o prédio atrás dela, que tampa a visão inicial do jogador. No primeiro quadro depois da
   cortina, a câmera nasce atrás da sonda, dentro da fábrica: o teto cinza tampa o terço de baixo da tela, a viga
   laranja do pórtico cruza o meio e a sonda nem aparece (`tools/capturas/carga_hoje/inicio_9_pouso.png`). Caminho
-  dele: uma plataforma mais limpa, ou afastada do prédio. Vai pela folha 2D com três caminhos. Toca a tela de carga
-  (o caminho A da folha da carga, `tools/rascunhos_carga.py`, termina nesse berço) e a oficina de trocar o corpo.
+  dele: uma plataforma mais limpa, ou afastada do prédio. Toca a oficina de trocar o corpo. Folha 2D feita
+  (`tools/rascunhos_berco.py`, relatório §230): A o pátio aberto, B o casulo que abre, C o berço que gira. Ele
+  notou que o A já é o berço do jogo e pediu só para adiantá-lo.
 - **As melhorias chegam pelos drones** (ele, 2026-12-08; feito, relatório §184). Quando o jogador pede a melhoria de um equipamento, os
   drones da base a trazem como trazem a munição (o drone de carga): um item por drone.
 - **O conserto anda pela sonda** (ele, 2026-12-08; feito, relatório §184). Os drones de manutenção, consertando, passam por pontos

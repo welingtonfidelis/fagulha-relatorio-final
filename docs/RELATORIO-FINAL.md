@@ -12458,3 +12458,170 @@ feito nem medido.
 continua dentro da fábrica: é o berço da sonda, que voltou para a lista (§227.4).
 
 **Falta jogar** (o jogo novo e o Continuar).
+
+## 229. A órbita do menu com a nave da base: folha com três caminhos
+
+**O que ele pediu** (2026-12-10, depois de jogar a §228: "joguei, ficou bom"): "o modelo do módulo que desce e vira base
+está ótimo hoje, então vale levar esse modelo pra tela inicial, que ainda usa um modelo diferente na órbita do
+planeta. Vale refazer o conjunto todo da sonda na órbita e o módulo que pousa (usando o modelo que já temos na base,
+mas fechado pronto pra descer)." E, no meio do trabalho: "remove a sombra da sonda em órbita no planeta; não parece
+plausível um item pequeno assim fazer uma sombra tão grande num planeta."
+
+**A sombra:** era a mancha em forma de nave embaixo, à direita, no planeta do menu. Saiu: na órbita, nenhuma peça da
+nave projeta sombra (`Inicio._montar_nave`). Vale também para o conjunto novo.
+
+**A nave fechada:** a pose fechada da chegada (as pétalas dobradas a 99,5°, o mastro recolhido 8,4 m, a rampa erguida a
+124,4°) era de variáveis da `BaseNave`. Agora são constantes, e `BaseNave.fechar(no)` fecha qualquer cópia do
+`nave.glb`. A órbita vai usar essa função. Fechada, a nave tem 17,2 × 15,2 m e 20,9 m de altura: uma torre com as quatro
+pétalas dobradas sobre o corpo hexagonal, com as pernas de pouso.
+
+**Os bots novos:**
+
+- `--foto-sonda --nave-fechada`: a nave sozinha, num mundo à parte com o fundo transparente, de cinco lados (lado,
+  três quartos, de baixo, de cima, costas), em `tools/capturas/nave_fechada/`.
+- `--foto-orbita --sem-nave`: o fundo da órbita sem a nave, com e sem o menu (`tools/capturas/inicio_0_*.png`).
+
+**A folha:** `python3 tools/rascunhos_orbita.py` → `tools/capturas/rascunhos_orbita/folha.png`. A de hoje em cima e
+três caminhos, cada um no menu e numa planta em escala. A nave é a do jogo renderizada; o que a segura é desenho:
+
+- **A. A nave sozinha:** a nave quase sozinha na tela, com um anel de empuxo entre as pernas (12 m, quatro motores
+  pequenos, duas asas de painel de 11 m). A mais simples, e a que mais diz "esta é a base". Quando o jogo começa, o
+  anel acende. Modelo novo: o anel (pequeno).
+- **B. O rebocador:** o jeito da de hoje, com a nave no lugar do módulo antigo. Uma treliça de 46 m com dois tanques
+  dourados, o motor grande e duas asas de 27 m; a nave fica deitada, presa pela coroa das pétalas na ponta. Quando o
+  jogo começa, as garras soltam. Modelo novo: o rebocador (médio).
+- **C. A nave-mãe:** a nave pendurada num braço embaixo do casco de uma nave maior, que sai da tela, com mais berços em
+  fila, uns com naves iguais e outros vazios. O arquivo da Terra pode contar os vazios: as sondas que já desceram.
+  Conta que a missão vai a muitos planetas. Quando o jogo começa, o braço solta a nave. Modelo novo: um pedaço do
+  casco com os berços e o braço (o mais caro).
+
+O que for escolhido nasce no kit Blender (`tools/kit_blender.py`, docs/PADRAO-MODELOS.md). Quando o jogo começa, o
+momento (o anel, as garras, o braço) cabe nos 0,35 s antes de a página cobrir, ou pede uns segundos a mais.
+
+**A decisão dele:** nenhum. "Ficou ruim: a base detalhada ficou boa em solo, mas a versão fechada dela em órbita
+ficou ruim. Eu gosto da versão atual, o foguete e os painéis solares estão bons; só a sonda na ponta é muito
+diferente da em solo, que ficou destoante, mas acho que está bom como está." A órbita fica como está, com o módulo
+antigo. Fica só a sombra desligada. `BaseNave.fechar`, os dois bots e a folha ficam como registro.
+
+## 230. O berço da sonda: folha com três caminhos
+
+**O que ele pediu** (2026-12-10): "vamos à reimaginação da plataforma onde o robô é construído". O item estava na lista
+desde a §227.4: "o que mais incomoda é esse prédio atrás dela, que tampa a visão inicial do jogador ao iniciar o jogo.
+Uma plataforma mais limpa ou afastada do prédio deve resolver."
+
+**Hoje:** o berço faz parte do modelo da fábrica (`tools/base_blender.py`, o nó `Berco`). Fica 9,4 m na frente do meio
+dela, na saída do túnel, com o portal, o arco da treliça e os dois braços impressores. A sonda nasce virada para fora.
+A câmera do começo (`CameraSonda`) fica 8 m atrás e 6 m acima dela: em cima do túnel da fábrica. Daí a viga laranja do
+portal esconde a sonda, e a primeira imagem do jogo é a viga com o arco atrás (a foto do começo de verdade, no
+`--foto-orbita`, `inicio_5_jogo.png`, é igual).
+
+**Uma restrição medida:** a sonda só pisa no relevo do planeta (`Andador._chao` lê `TerrenoTeste.altura_rapida`), não
+em prédios. Um deck alto, de onde ela desceria por uma rampa, pediria pés que pisam em colisão. Por isso nenhum dos
+três caminhos sobe a sonda; todos a tiram de perto do prédio.
+
+**O bot novo:** `--foto-sonda --berco` (de preferência com `--bioma=deserto --semente=12`). Tira a vista do começo pela
+câmera do jogo e uma vista de fora. Faz isso para o berço de hoje e para cada caminho, com uma plataforma de maquete
+(discos e caixas, cinza e laranja), em `tools/capturas/berco/`, mais a planta de cima.
+
+**A folha:** `python3 tools/rascunhos_berco.py` → `tools/capturas/rascunhos_berco/folha.png`. Cada caminho tem a vista
+do começo, a vista de fora e um corte de lado em escala, com a câmera e o que ela vê:
+
+- **A. O pátio aberto:** o berço sai do prédio. Uma plataforma redonda e solta, 14 m mais longe, sem nada por cima. Os
+  drones levam as peças da fábrica até ela, e os braços de montagem deitam no chão quando a sonda fica pronta. No
+  começo, só a sonda e o planeta. Custo pequeno: o berço sai do modelo da fábrica, vira uma plataforma solta no kit
+  Blender, e a vaga, a trilha e o caminho dos drones de solda mudam de ponto.
+- **B. O casulo que abre:** uma cápsula de quatro pétalas, como as da nave, 14 m mais longe. A sonda é montada lá
+  dentro; no começo as pétalas abrem e deitam, e a da frente vira a rampa. É o gesto da nave que se abre ao pousar.
+  Volta a fechar para um corpo novo. Custo médio: a cápsula e a abertura (uns 2 s).
+- **C. O berço que gira:** 10 m mais longe, com a sonda montada virada para a base. A primeira imagem é a base inteira
+  com a sonda na frente; o disco gira meia volta (uns 3 s), com a câmera junto, e a sonda fica de frente para o
+  planeta. Custo médio: o disco, os braços e o giro com a câmera; o controle vem depois do giro, ou o giro termina se
+  o jogador mexer.
+
+**A escolha dele:** nenhum dos três como desenhado; ver a §231.
+
+## 231. O berço mais à frente, sem o arco, e a fábrica longe da pétala da nave
+
+**O que ele disse** (2026-12-10): "eu notei aqui no jogo que já temos uma opção legal: esse pátio A que sugeriu já é
+onde o robô aparece no jogo, então já temos isso. Desloca ele mais pra frente, mantendo o design e os braços mecânicos
+que tem em volta dele, mas remove essas vigas e pilar de metal. Outra coisa: move esse prédio que hoje é onde o pátio
+da sonda está mais pro lado, um pouco mais longe da base, porque um dos painéis solares está atravessando parte desse
+prédio."
+
+**O berço** (`tools/base_blender.py`, `build_fabrica`; `assets/base/fabrica.glb`):
+
+- Fica 8 m mais à frente da saída do túnel (`AVANCO_BERCO`), a 17,4 m do meio da fábrica, em vez de 9,4 m. Com isso,
+  a câmera do começo (8 m atrás e 6 m acima da sonda) fica 3 m na frente do portal, e não mais em cima do túnel.
+- Mantém o desenho: a plataforma octogonal, o anel, a grade de luz, os apoios das patas e os dois braços impressores.
+- Saíram o arco (os dois pilares, a treliça laranja e o cabeçote pendurado no meio).
+- Do portal até o berço há uma passarela rente ao chão, com as duas faixas de luz. Não tem nada de pé, para não tampar
+  a câmera.
+- A luz da porta (`Luz_Porta`) foi junto, para cima do berço.
+
+O jogo lê o berço pelo nó `Vaga` (`BaseNave.vaga()`), então a sonda, o corpo em obra, os drones de solda, o chão
+pisado e a trilha foram juntos sem mexer no código.
+
+**A fábrica:** a nave está girada meia volta no mundo, e a pétala virada para a fábrica vai até 13,8 m do meio da nave,
+a uns 10 m de altura. Com a fábrica em x = −18, o silo dela (centro a 13,1 m, 1,75 m de raio, topo a 10,3 m)
+atravessava a pétala. A fábrica foi para x = −24 (`BaseNave.ONDE`): o silo fica 2,5 m livre da ponta da pétala.
+Ganhou uma placa a mais do piso hexagonal no caminho da nave até ela. O berço fica a 32 m do meio da base, dentro da
+clareira plana de 45 m (`TerrenoTeste.BASE_RAIO`).
+
+**Ferramentas:**
+
+- `base_blender.py` aceita os nomes depois de `--` e exporta só esses:
+  `Blender --background --python tools/base_blender.py -- fabrica`.
+- O bot `--foto-sonda --berco` tira a vista do começo, o berço de fora, a pétala e a fábrica pela frente e por trás
+  (`fabrica_e_nave*.png`) e a planta.
+- As maquetes da folha da §230 só aparecem com `--maquetes`.
+
+**Falta:** ele jogar.
+
+## 232. Mais dois braços no berço, e o corpo novo pela câmera do jogo
+
+**O que ele pediu** (2026-12-10): "adiciona mais 2 braços torre na plataforma, na parte de trás do robô." O berço tem
+agora quatro braços impressores com o mesmo desenho (`build_fabrica`, ângulos ±116° e ±60°; o 0 aponta para a
+fábrica). Os dois de antes ficam na frente, dos lados; os dois novos, atrás da sonda. Na vista do começo, os de trás
+emolduram a sonda nos cantos de baixo, sem tampar nada (`tools/capturas/berco/hoje.png`).
+
+**A pergunta dele:** "quando a sonda quebra e o drone volta, como é construído outro corpo visualmente enquanto o
+jogador assiste?" Para responder com o que se vê, o bot novo `--foto-sonda --corpo-novo` quebra a sonda 40 m na
+frente do berço. Ele fotografa pela câmera do jogo, sem mexer nela e no tempo de verdade, em `tools/capturas/corpo_novo/`.
+
+**O que acontece hoje** (`ModoSonda`, estados `PARA_BASE` e `NA_BASE`; `BaseNave._aplicar_corpo_obra` e
+`_aplicar_drones`):
+
+1. O corpo quebra: aparece o aviso "corpo destruído · o drone volta à base". O drone sobe e voa a 15 m/s
+   (`VOO_BASE`) até 7 m acima do berço; nesse voo, só os insetos que voam o alcançam. De 40 m, chega em 1,9 s.
+2. O drone paira ali por 20 s (`CORPO_TEMPO`). No berço aparece uma cópia da sonda sem as armas, os foguetes e o
+   drone, e ela é "impressa" de baixo para cima. O shader corta tudo acima de uma altura que sobe de 0,15 m a 2,75 m
+   em 18 s, e a beira do corte brilha laranja, como solda. Os drones da base giram em volta, com o bico na altura
+   da beira.
+3. Aos 20 s, a cópia some e o corpo de verdade aparece no lugar, de uma vez, com as armas e as melhorias compradas.
+   A câmera corta para trás dele, e o drone desce e entra no peito pela frente.
+
+**O que o jogador vê:** a câmera segue o drone 7 m acima do berço com o ângulo que o jogador tinha. Nada a vira para
+a obra. Com o ângulo de sempre, quase reto, ela fica a uns 11 m de altura, e o berço, logo abaixo, cai fora do
+quadro. Nos 20 s, o jogador vê o horizonte, a carcaça ao longe, o drone e só as pontas dos braços do berço, a menos
+que olhe para baixo. Olhando para baixo (`*_baixo.png`), vê a impressão de cima, pequena: a beira laranja e os
+drones girando. Os braços do berço ficam parados, e as armas aparecem de repente no fim.
+
+(No primeiro filme a câmera virou sozinha no meio: era o mouse em cima da janela do teste, porque o jogo captura o
+mouse. O bot agora trava a sensibilidade, `CameraSonda.fator_sens = 0`.)
+
+Grade: `tools/capturas/corpo_novo/grade.png`.
+
+## 233. O berço sem braços; a câmera livre em volta do drone
+
+**O que ele disse** (2026-12-10): "o corpo é montado pelos drones, então os braços torre não fazem sentido em volta
+do pátio; pode remover. Deixa a câmera livre em volta do drone: o jogador pode olhar onde quiser, só não pode
+controlar ele."
+
+**O berço:** os quatro braços saíram (`build_fabrica`). Fica a plataforma octogonal com o anel, a grade de luz, os
+apoios das patas, a faixa de aviso e a passarela até o portal. Quem monta o corpo novo são os drones da base, que
+soldam em volta.
+
+**A câmera:** já é assim, sem mudar nada. Sem corpo, a câmera segue o drone e gira com o mouse e o analógico
+(`CameraSonda`), sem nada que a vire sozinha. O drone voa sozinho até a base e não aceita ordem: o △ não faz nada
+nesses estados, e o menu responde "sem corpo: espere o corpo novo" (`ModoSonda._pode_menu`).
+

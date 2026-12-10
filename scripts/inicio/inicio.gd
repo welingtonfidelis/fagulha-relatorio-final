@@ -8,6 +8,7 @@ extends Node3D
 ##
 ##   godot --path .                               abre aqui
 ##   godot --path . -- --foto-orbita              fotos do menu, da página da carga e do jogo (tools/capturas/inicio_*)
+##   godot --path . -- --foto-orbita --sem-nave   só o fundo da órbita, sem a nave (as folhas, relatório §229)
 ##   godot --path . -- --foto-ajustes             fotos da tela dos ajustes, uma por aba (tools/capturas/ajustes_*)
 ##   godot --path . -- --foto-arquivo             fotos do arquivo da Terra, vazio e cheio (tools/capturas/arquivo_*)
 ## `--sonda`, `--foto-sonda` e `--bioma=` vão direto para o jogo, sem passar pela órbita.
@@ -205,6 +206,10 @@ func _montar_nave() -> void:
 	add_child(nave)
 	nave.position = NAVE
 	nave.scale = Vector3.ONE * 1.4
+	# sem sombra no planeta (ele, 2026-12-10): uma nave de uns metros não escurece um pedaço do planeta visível da
+	# órbita; a sombra dela era a mancha em forma de nave embaixo, à direita
+	for g: GeometryInstance3D in nave.find_children("*", "GeometryInstance3D", true, false):
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # ---------------------------------------------------------------- o menu
@@ -431,6 +436,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _fotografar() -> void:
 	await _esperar(60)
+	if "--sem-nave" in _args:  # o fundo das folhas da órbita (relatório §229): sem a nave, com e sem o menu
+		nave.visible = false
+		await _esperar(2)
+		await foto("inicio_0_sem_nave")
+		_menu.visible = false
+		await _esperar(2)
+		await foto("inicio_0_vazio")
+		get_tree().quit()
+		return
 	await foto("inicio_1_orbita")
 	if not salvo.is_empty():
 		_novo()

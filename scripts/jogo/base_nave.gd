@@ -30,11 +30,16 @@ const ALTO_DESCIDA := 90.0  # m: de onde ela vem
 const ABRE := Vector2(10.5, 16.0)
 const MASTRO := Vector2(14.0, 18.0)
 const RAMPA := Vector2(17.0, 20.0)
-## Cada prédio: [onde (do meio da nave), giro (graus)].
+## A nave fechada, pronta para descer (a chegada e a órbita do menu, relatório §229).
+const MASTRO_FUNDO := 8.4  # m: recolhido, o farol fica logo acima da tampa
+const RAMPA_FECHADA := deg_to_rad(124.4)
+const PETALA_FECHADA := deg_to_rad(99.5)
+## Cada prédio: [onde (do meio da nave), giro (graus)]. A fábrica foi para -24 (era -18; ele, 2026-12-10, relatório
+## §231): a pétala da nave virada para ela chega a 13,8 m do meio, a uns 10 m de altura, e o silo atravessava a pétala.
 const ONDE := {
 	"refinaria": [Vector3(13.0, 0, -17.0), 0.0],
 	"hangar": [Vector3(22.0, 0, 4.0), 180.0],
-	"fabrica": [Vector3(-18.0, 0, 4.0), 180.0],
+	"fabrica": [Vector3(-24.0, 0, 4.0), 180.0],
 	"extra": [Vector3(24.0, 0, -9.0), 0.0],
 }
 const ORDEM := ["refinaria", "hangar", "fabrica", "extra"]
@@ -100,9 +105,6 @@ var _farol: OmniLight3D
 var _luz_porta: OmniLight3D
 var _faisca: OmniLight3D
 var _mastro_y := 0.0
-var _mastro_fundo := 8.4  # m: recolhido, o farol fica logo acima da tampa
-var _rampa_fechada := deg_to_rad(124.4)
-var _petala_fechada := deg_to_rad(99.5)
 var _nave_t := -1.0  # o instante da chegada já posto na nave
 var _ultima_chegada := -1.0
 var _cresce_t := 0.0
@@ -270,6 +272,20 @@ func _crescer(t: float) -> void:
 
 
 # ---------------------------------------------------------------- montar
+
+## Uma cópia de `nave.glb` (`no`, como saiu do `instantiate`) fechada: as pétalas dobradas, o mastro recolhido e a
+## rampa erguida, como na chegada antes de abrir. A órbita do menu usa (relatório §229).
+static func fechar(no: Node3D) -> void:
+	for k in 4:
+		var p: Node3D = no.find_child("Petala_%d" % k, true, false)
+		var fora := Vector3(p.position.x, 0, p.position.z).normalized()
+		p.basis = Basis(fora.cross(Vector3.UP).normalized(), PETALA_FECHADA)
+	var mastro: Node3D = no.find_child("Mastro", true, false)
+	mastro.position.y -= MASTRO_FUNDO
+	var rampa: Node3D = no.find_child("Rampa", true, false)
+	var fora_r := Vector3(rampa.position.x, 0, rampa.position.z).normalized()
+	rampa.basis = Basis(fora_r.cross(Vector3.UP).normalized(), RAMPA_FECHADA)
+
 
 func _vestir(no: Node3D) -> void:
 	Andador.vestir(no, Transform3D.IDENTITY)
@@ -796,7 +812,7 @@ func _patio_e_dutos() -> void:
 	var berco_p := vaga().origin
 	# Passarela da rampa da nave (+Z) em direção ao berço da fábrica, hangar e refinaria
 	for p_base in [nave_p + Vector3(0, 0, 10.5), nave_p + Vector3(-5.0, 0, 11.5),
-			nave_p + Vector3(-10.0, 0, 12.2), berco_p + Vector3(0, 0, 5.2),
+			nave_p + Vector3(-10.0, 0, 12.2), nave_p + Vector3(-16.5, 0, 14.0), berco_p + Vector3(0, 0, 5.2),
 			nave_p + Vector3(4.0, 0, -10.5), ref_p + Vector3(-5.5, 0, -2.5),
 			han_p + Vector3(0, 0, 5.0)]:
 		for dx in [-1.8, 0.0, 1.8]:
@@ -933,11 +949,11 @@ func _aplicar_nave(t: float) -> void:
 	var abre := smoothstep(ABRE.x, ABRE.y, t)
 	for p in petalas:
 		var fora := Vector3(p.position.x, 0, p.position.z).normalized()
-		p.basis = Basis(fora.cross(Vector3.UP).normalized(), _petala_fechada * (1.0 - abre))
-	mastro.position.y = _mastro_y - _mastro_fundo * (1.0 - smoothstep(MASTRO.x, MASTRO.y, t))
+		p.basis = Basis(fora.cross(Vector3.UP).normalized(), PETALA_FECHADA * (1.0 - abre))
+	mastro.position.y = _mastro_y - MASTRO_FUNDO * (1.0 - smoothstep(MASTRO.x, MASTRO.y, t))
 	var desce := smoothstep(RAMPA.x, RAMPA.y, t)
 	var fora_r := Vector3(rampa.position.x, 0, rampa.position.z).normalized()
-	rampa.basis = Basis(fora_r.cross(Vector3.UP).normalized(), _rampa_fechada * (1.0 - desce))
+	rampa.basis = Basis(fora_r.cross(Vector3.UP).normalized(), RAMPA_FECHADA * (1.0 - desce))
 	_luz_porta.light_energy = 1.6 if t > RAMPA.x else 0.0
 
 
