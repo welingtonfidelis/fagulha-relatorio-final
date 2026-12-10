@@ -742,18 +742,32 @@ func girar_canos(quer: float, delta: float) -> void:
 ## O casco queimando: 0 inteiro, 1 caído (o mesmo `estrago` e `queimado` da chapa dos prédios). Na primeira vez
 ## os materiais viram cópias deste andador, para o estrago não passar para outro.
 func estragar(e: float, queimado := 0.0) -> void:
-	if _mats_meus.is_empty():
-		for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-			for s in mi.get_surface_override_material_count():
-				var m := mi.get_surface_override_material(s)
-				if m == null:
-					continue
-				if not _mats_meus.has(m):
-					_mats_meus[m] = m.duplicate()
-				mi.set_surface_override_material(s, _mats_meus[m])
-	for m: ShaderMaterial in _mats_meus.values():
+	for m: ShaderMaterial in _meus().values():
 		m.set_shader_parameter("estrago", clampf(e, 0.0, 1.0))
 		m.set_shader_parameter("queimado", clampf(queimado, 0.0, 1.0))
+
+
+## A sujeira (relatório §227): `barro` e `gosma` de 0 a 1 nas chapas desta máquina (as cópias dela).
+func sujar(barro: float, gosma: float) -> void:
+	for m: ShaderMaterial in _meus().values():
+		m.set_shader_parameter("barro", clampf(barro, 0.0, 1.0))
+		m.set_shader_parameter("gosma", clampf(gosma, 0.0, 1.0))
+
+
+## As cópias dos materiais desta máquina (os guardados em `_mats` são de todas). Confere as peças a cada chamada:
+## as armas instaladas depois (a 2ª metralhadora, o canhão) chegam com os materiais de todas.
+func _meus() -> Dictionary:
+	var copias := _mats_meus.values()
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		for s in mi.get_surface_override_material_count():
+			var m := mi.get_surface_override_material(s)
+			if m == null or m in copias:
+				continue
+			if not _mats_meus.has(m):
+				_mats_meus[m] = m.duplicate()
+				copias.append(_mats_meus[m])
+			mi.set_surface_override_material(s, _mats_meus[m])
+	return _mats_meus
 
 
 ## O enxame mordeu (só quando `presa_ativa`).

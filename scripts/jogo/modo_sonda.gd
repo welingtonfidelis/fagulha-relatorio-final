@@ -353,6 +353,7 @@ func retrato() -> Dictionary:
 		"arquivo": ArquivoTerra.partida_atual(),
 		"pos": an.global_position, "rumo": atan2(z.x, z.z), "olhar": Vector2(jogo.camera.yaw, jogo.camera.pitch),
 		"vida": corpo.vida, "drone": drone.vida, "municao": armas.retrato(),
+		"barro": corpo.barro, "gosma": corpo.gosma,  # a sujeira (relatório §227)
 		"hora": dia_noite.hora, "noites": dia_noite.noites,
 		"ninhos": jogo.ninhos.retrato() if jogo.ninhos else [], "destrocos": destrocos.retrato(),
 		"base_obras": jogo.base.nave.retrato() if jogo.base.nave else {},
@@ -420,6 +421,8 @@ func _restaurar_sonda(r: Dictionary) -> void:
 		if SO_DRONE.has(id):
 			_aplicar(id)  # (as do drone: o `_novo_corpo` não as põe)
 	corpo.vida = clampf(float(r.get("vida", corpo.vida_max)), 1.0, corpo.vida_max)
+	corpo.barro = clampf(float(r.get("barro", 0.0)), 0.0, 1.0)
+	corpo.gosma = clampf(float(r.get("gosma", 0.0)), 0.0, 1.0)
 	drone.vida = clampf(float(r.get("drone", drone.vida_max)), 1.0, drone.vida_max)
 	armas.restaurar(r.get("municao", {}))
 	pendentes.assign(r.get("pendentes", []))

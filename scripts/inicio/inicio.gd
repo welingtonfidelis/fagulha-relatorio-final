@@ -1,12 +1,13 @@
 class_name Inicio
 extends Node3D
-## A primeira cena (doc §30): a nave na órbita do planeta e o menu ao lado. Novo jogo sorteia o planeta, salta até ele
-## e desce: a descida (`Descida`) é a tela de carga, e o jogo da sonda (`ModoSonda`) carrega por trás dela.
+## A primeira cena (doc §30): a nave na órbita do planeta e o menu ao lado. Novo jogo sorteia o planeta e corta para
+## a página do relatório dele, a tela de carga (`Carga` e `PaginaCarga`, relatório §228; a descida saiu): o jogo da
+## sonda (`ModoSonda`) carrega e monta por trás dela.
 ## Continuar desce no planeta do save e volta à partida da sonda (relatório §166); sem save, fica apagado. O Arquivo
 ## da Terra (P4) mostra o que as sondas mandaram até aqui (`TelaArquivo`).
 ##
 ##   godot --path .                               abre aqui
-##   godot --path . -- --foto-orbita              fotos do menu, da descida e do pouso (tools/capturas/inicio_*)
+##   godot --path . -- --foto-orbita              fotos do menu, da página da carga e do jogo (tools/capturas/inicio_*)
 ##   godot --path . -- --foto-ajustes             fotos da tela dos ajustes, uma por aba (tools/capturas/ajustes_*)
 ##   godot --path . -- --foto-arquivo             fotos do arquivo da Terra, vazio e cheio (tools/capturas/arquivo_*)
 ## `--sonda`, `--foto-sonda` e `--bioma=` vão direto para o jogo, sem passar pela órbita.
@@ -32,7 +33,7 @@ var ceu: ShaderMaterial
 var sol: DirectionalLight3D
 var planeta: Node3D
 var tela: CanvasLayer
-var descida: Descida
+var carga: Carga  # a carga do jogo novo ou do Continuar, com a página do relatório (§228)
 var ajustes: MenuAjustes  # a tela dos ajustes, aberta no lugar do menu (doc §91)
 var arquivo: TelaArquivo  # o arquivo da Terra, aberto no lugar do menu (P4)
 var _chao: MeshInstance3D
@@ -45,11 +46,9 @@ var _info: Label
 var _sub_continuar: Label
 var _confirma: VBoxContainer
 var _confirma_texto: Label
-var _destino: Label
-var _saltando := false  # o salto do jogo novo já começou (o Enter repetido não salta duas vezes)
-var _preto: ColorRect
+var _saltando := false  # o jogo novo já começou (o Enter repetido não começa dois)
 var _t := 0.0
-var _parada := true  # a câmera e a nave balançam devagar até a descida tomar conta
+var _parada := true  # a câmera e a nave balançam devagar
 var _args: PackedStringArray
 var _rodape: Label  # "✕ escolhe · ○ volta" ou "Enter escolhe · Esc volta", pelo aparelho em uso (doc §99)
 var _rodape_trocas := -1
@@ -316,21 +315,6 @@ func _montar_menu() -> void:
 	versao.offset_left = -110
 	versao.offset_top = -56
 	_menu.add_child(versao)
-	# o destino novo (no salto) e o preto do salto
-	_destino = Estilo.rotulo("", 30)
-	_destino.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_destino.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_destino.offset_left = -500
-	_destino.offset_right = 500
-	_destino.offset_top = -190
-	_destino.modulate.a = 0.0
-	tela.add_child(_destino)
-	_preto = ColorRect.new()
-	_preto.color = Color(0, 0, 0)
-	_preto.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_preto.modulate.a = 0.0
-	_preto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tela.add_child(_preto)
 	_atualizar_menu()
 
 
@@ -349,14 +333,14 @@ func _atualizar_menu() -> void:
 
 
 func _continuar() -> void:
-	if descida or salvo.is_empty():
+	if carga or salvo.is_empty():
 		return
 	_descer(mundo, true)
 
 
 ## Sem save, salta direto para um planeta sorteado; com save, primeiro avisa que ele se perde.
 func _novo() -> void:
-	if descida:
+	if carga:
 		return
 	if salvo.is_empty():
 		_comecar_novo()
@@ -370,7 +354,7 @@ func _novo() -> void:
 
 ## Os ajustes (doc §91) no lugar do menu; fechando, volta a ele, no botão Ajustes.
 func _ajustes() -> void:
-	if descida or ajustes:
+	if carga or ajustes:
 		return
 	_menu.visible = false
 	ajustes = MenuAjustes.abrir(self)
@@ -384,7 +368,7 @@ func _ajustes() -> void:
 
 ## O arquivo da Terra (P4) no lugar do menu; fechando, volta a ele, no botão do arquivo.
 func _arquivo() -> void:
-	if descida or arquivo or ajustes:
+	if carga or arquivo or ajustes:
 		return
 	_menu.visible = false
 	arquivo = TelaArquivo.abrir(self)
@@ -401,10 +385,11 @@ func _fechar_confirma() -> void:
 	Estilo.encadear(_botoes)
 
 
-## Salta até um planeta novo, sorteado (nunca o mesmo bioma do que está na tela), e desce. O save de antes se perde
-## (o Novo jogo avisou; o próximo planeta vem de uma partida que acabou).
+## Um planeta novo, sorteado (nunca o mesmo bioma do que está na tela): o menu some e a página do relatório dele
+## cobre a órbita (§228; antes, a nave saltava com um letreiro "NOVO DESTINO" e descia). O save de antes se perde (o
+## Novo jogo avisou; o próximo planeta vem de uma partida que acabou).
 func _comecar_novo() -> void:
-	if descida or _saltando:
+	if carga or _saltando:
 		return
 	_saltando = true
 	Salvo.apagar()
@@ -413,35 +398,21 @@ func _comecar_novo() -> void:
 	var todos: Array = _botoes + (_confirma.get_meta("botoes") as Array)
 	for b: Button in todos:
 		b.disabled = true
-	var novo := Mundo.sortear(mundo.bioma)
-	var tw := create_tween()
-	tw.tween_property(_menu, "modulate:a", 0.0, 0.35)
-	tw.tween_property(_preto, "modulate:a", 1.0, 0.45)
-	await tw.finished
-	_menu.visible = false
-	aplicar_planeta(novo)
-	_destino.text = "NOVO DESTINO\n%s · %s" % [novo.nome, novo.nome_bioma()]
-	var tw2 := create_tween()
-	tw2.tween_property(_preto, "modulate:a", 0.0, 0.8)
-	tw2.parallel().tween_property(_destino, "modulate:a", 1.0, 0.6)
-	tw2.tween_interval(1.3)
-	tw2.tween_property(_destino, "modulate:a", 0.0, 0.6)
-	await tw2.finished
-	_descer(novo, false)
+	_descer(Mundo.sortear(mundo.bioma), false)
 
 
+## Vai para o planeta `m`: o menu some e a página do relatório cobre a órbita enquanto o jogo carrega (§228).
 func _descer(m: Mundo, continuar: bool) -> void:
 	Mundo.atual = m
 	Salvo.continuar = continuar
-	_parada = false
 	var tw := create_tween()
-	tw.tween_property(_menu, "modulate:a", 0.0, 0.4)
+	tw.tween_property(_menu, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(func() -> void: _menu.visible = false)
-	descida = Descida.new()
-	descida.name = "Descida"
-	descida.inicio = self
-	add_child(descida)
-	descida.comecar("--foto-orbita" in _args)
+	carga = Carga.new()
+	carga.name = "Carga"
+	carga.inicio = self
+	add_child(carga)
+	carga.comecar(continuar, "--foto-orbita" in _args)
 
 
 func _input(ev: InputEvent) -> void:
@@ -449,7 +420,7 @@ func _input(ev: InputEvent) -> void:
 
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if descida or _menu == null or not _menu.visible:  # antes do menu montado (os bots vão direto ao jogo)
+	if carga or _menu == null or not _menu.visible:  # antes do menu montado (os bots vão direto ao jogo)
 		return
 	if (ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("menu")) and _confirma.visible:
 		_fechar_confirma()

@@ -161,6 +161,16 @@ const DESCARGA_RAIO := 5.0  # m do meio da sonda (os pés ficam a 2,9)
 const DESCARGA_DANO := 3.0  # o rastejador tem 3: só ele morre; o corredor (8) e o resto levam o choque
 const DESCARGA_FORCA := 2.5  # m/s: o choque faz pular e afasta um pouco (a pancada jogava a 12)
 
+# ---- a sonda se suja (relatório §227, P6): começa limpa; o barro sobe andando, a gosma com os insetos de perto, e a
+# água limpa um pouco. De 0 a 1 cada um.
+const BARRO_POR_METRO := 1.0 / 900.0  # andando: 900 m num bioma comum até o barro chegar à barriga
+const BARRO_BIOMA := {"alagado": 2.0, "floresta": 1.4, "deserto": 0.8, "gelo": 0.5}  # o resto, 1
+const BARRO_CORRENDO := 1.5  # na marcha de corrida espirra mais
+const GOSMA_PISAO := 0.03  # cada inseto esmagado pelos pés
+const GOSMA_DESCARGA := 0.02  # cada um morto pela descarga, colado nela
+const GOSMA_MORDIDA := 0.0015  # cada mordida (o bando grudado suja as patas)
+const AGUA_LIMPA := Vector2(0.06, 0.05)  # por segundo com os pés na água: o barro e a gosma ("limpa um pouco")
+
 
 ## O teor de uma jazida com `estoque` de metal (doc §72): multiplica o ritmo do extrator.
 static func teor(estoque: int) -> float:

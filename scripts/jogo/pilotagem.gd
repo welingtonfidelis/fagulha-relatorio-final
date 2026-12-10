@@ -117,6 +117,11 @@ var mortos_pancada := 0  # testes
 var jogados_pancada := 0  # testes: os que estavam em volta e voaram para fora
 var auto_pancada := false  # testes: pede uma descarga (fica pedindo até sair)
 var _cravada := 0.0  # s que a sonda ainda fica cravada pela descarga (não anda)
+## A sujeira (relatório §227): de 0 a 1; o corpo novo nasce limpo.
+var barro := 0.0
+var gosma := 0.0
+var _sujeira_posta := Vector2(-1.0, -1.0)
+var _sujo_de := Vector3.INF  # onde ela estava no quadro de antes (o quanto andou)
 var _pancada_t := -1.0  # s desde o começo da pancada (< 0: nenhuma)
 var _pontos_colisao: Array[Vector3] = []  # os meios das esferas do casco, no espaço da máquina
 
@@ -180,6 +185,7 @@ func _physics_process(delta: float) -> void:
 	_potencia(delta)
 	_sons(delta)
 	_sucata(delta)
+	_sujar(delta)
 	if recarga > 0.0:
 		recarga -= delta
 		if recarga <= 0.0:
@@ -501,6 +507,7 @@ func _pisou(_pata: String, onde: Vector3) -> void:
 		var n := int(sim.area(chao, pisao.x, pisao.y))
 		if n > 0:
 			mortos_pisao += n
+			gosma += n * Num.GOSMA_PISAO
 			SonsJogo.mortes(self, chao, n)
 	var s := Som.toque3d(self, "pouso_pesado", chao, -8.0, 9.0, 80.0)
 	if s:
@@ -508,6 +515,29 @@ func _pisou(_pata: String, onde: Vector3) -> void:
 	EfeitosTiro.fumaca_boca(self, chao + Vector3.UP * 0.05, Vector3.UP, 1.5)
 	if not destruido:
 		jogo.camera.tremer(0.06)
+
+
+## A sonda se suja (relatório §227, P6): o barro sobe com o que ela anda (o bioma e a corrida mudam o quanto), a gosma
+## com os insetos esmagados, mortos pela descarga e mordendo; com os pés na água, os dois descem. As chapas só mudam
+## quando a sujeira anda 1%.
+func _sujar(delta: float) -> void:
+	var p := andador.global_position
+	if not destruido and _sujo_de.is_finite():
+		var d := Vector2(p.x - _sujo_de.x, p.z - _sujo_de.z).length()
+		if d < 3.0:  # (um salto de lugar, do bot ou do Continuar, não conta)
+			var k := float(Num.BARRO_BIOMA.get(TerrenoTeste.mundo().bioma, 1.0))
+			if andador.potencia > 0.5:
+				k *= Num.BARRO_CORRENDO
+			barro += d * Num.BARRO_POR_METRO * k
+	_sujo_de = p
+	if TerrenoTeste.mundo().agua(p.x, p.z) != -INF:
+		barro -= Num.AGUA_LIMPA.x * delta
+		gosma -= Num.AGUA_LIMPA.y * delta
+	barro = clampf(barro, 0.0, 1.0)
+	gosma = clampf(gosma, 0.0, 1.0)
+	if absf(barro - _sujeira_posta.x) >= 0.01 or absf(gosma - _sujeira_posta.y) >= 0.01:
+		_sujeira_posta = Vector2(barro, gosma)
+		andador.sujar(barro, gosma)
 
 
 ## A marcha de corrida (relatório §151, a melhoria): com o analógico todo para a frente (`ANALOGICO_CHEIO`), ou
@@ -586,6 +616,7 @@ func _descarregar() -> void:
 			alvos.append(sim.posicao(i))
 		var n := int(sim.area(c + Vector3(0, 0.6, 0), raio, Num.DESCARGA_DANO))
 		mortos_pancada += n
+		gosma += n * Num.GOSMA_DESCARGA
 		SonsJogo.mortes(self, c, n)
 		jogados_pancada += int(sim.empurrar(c, raio, Num.DESCARGA_FORCA, 0.0))  # pulam com o choque, tontos
 	get_tree().call_group("bichos", "assustar", c)
@@ -610,6 +641,7 @@ func _mordido(dano: float) -> void:
 		return
 	dano *= Num.SONDA_MORDIDA * mordida_parte  # a sonda luta sozinha (relatório §149)
 	vida -= dano
+	gosma += Num.GOSMA_MORDIDA
 	mordido += dano
 	jogo.hud_jogo.mordida(dano * 0.5)
 	var e := 0.85 * (1.0 - clampf(vida / vida_max, 0.0, 1.0))

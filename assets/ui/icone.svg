@@ -1,0 +1,29 @@
+<svg width='512' height='512' viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'><g transform='translate(0 0) scale(1.000000)'>
+<defs>
+  <radialGradient id='campo' cx='0.5' cy='0.42' r='0.6'>
+    <stop offset='0' stop-color='#22364d'/><stop offset='1' stop-color='#0f1a28'/>
+  </radialGradient>
+  <clipPath id='disco'><circle cx='256' cy='256' r='176'/></clipPath>
+  <clipPath id='quadro'><rect x='0' y='0' width='512' height='512' rx='114'/></clipPath>
+</defs>
+<g clip-path='url(#quadro)'>
+  <rect width='512' height='512' fill='#121820'/>
+  <circle cx='256' cy='256' r='212' fill='#dd7631'/>
+  <circle cx='256' cy='256' r='190' fill='#121820'/>
+  <circle cx='256' cy='256' r='176' fill='url(#campo)'/>
+  <g clip-path='url(#disco)'>
+    <circle cx='256' cy='620' r='300' fill='#c8643a'/>
+    <circle cx='256' cy='628' r='300' fill='#a24c32'/>
+    <circle cx='150' cy='150' r='2.5' fill='#fff' opacity='0.8'/><circle cx='330' cy='120' r='2' fill='#fff' opacity='0.7'/>
+    <circle cx='372' cy='210' r='2.5' fill='#fff' opacity='0.6'/><circle cx='120' cy='245' r='2' fill='#fff' opacity='0.6'/>
+  </g>
+  <ellipse cx='256' cy='232' rx='150' ry='54' fill='none' stroke='#58d6ff' stroke-width='5' stroke-dasharray='14 12'
+    opacity='0.8' transform='rotate(-14 256 232)'/>
+  <g fill='none' stroke='#f1ece2' stroke-width='15' stroke-linecap='round' stroke-linejoin='round'>
+    <rect x='196' y='246' width='120' height='58' rx='10'/>
+    <path d='M214 304 L176 372 M256 304 L256 378 M298 304 L336 372'/>
+    <path d='M228 246 L228 222'/>
+  </g>
+  <circle cx='388' cy='196' r='24' fill='#20242b' stroke='#f1ece2' stroke-width='6'/>
+  <circle cx='388' cy='196' r='11' fill='#58d6ff'/>
+</g></g></svg>

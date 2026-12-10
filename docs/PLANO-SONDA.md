@@ -376,11 +376,20 @@ existe; a cara fica para a P6.
   **Tudo só visual** (ele, 2026-12-08): "quando for reconstruir a base, não precisa contar nada, tudo é apenas
   visual". Os extratores, os coletores e o vai e vem não contam metal nem biomassa; o que sobrou das contas e dos
   prédios do jogo antigo (relatório §162.4) sai na reconstrução.
-- **A sonda se suja** (ele, 2026-12-08): ela começa limpa e vai pegando barro e restos de inseto com o tempo e com as
-  lutas; passar numa poça de água limpa um pouco. Caminho provável: uma camada de sujeira no material do corpo, de 0
-  a 1, que sobe andando na lama e matando de perto e desce na água.
-- **Uma tela de carga sem cara de tela de carga** (ele, 2026-12-08): no lugar da cortina de poeira com a barra, um
-  vídeo gravado da sonda pousando e da base se montando, e uma passagem leve do vídeo para o jogo.
+- ~~**A sonda se suja**~~ (ele, 2026-12-08; feito, relatório §227, falta jogar): ela começa limpa e vai pegando barro
+  e restos de inseto com o tempo e com as lutas; passar numa poça de água limpa um pouco. Duas camadas nas chapas
+  (`barro` e `gosma`, de 0 a 1): o barro sobe dos pés com o que ela anda (mais no alagado e na floresta), a gosma
+  com os insetos esmagados, mortos pela descarga e mordendo; a água desce as duas devagar.
+- ~~**O ícone do jogo**~~ (ele, 2026-12-10; feito, relatório §228): era a cabeça do robô do Fagulha antigo, e as
+  builds saíam sem ícone. Da folha `tools/rascunhos_icone.py` ele escolheu o C, o emblema da missão:
+  `python3 tools/icone_jogo.py` grava `assets/ui/icone.svg/.png` (o do projeto) e `icone_mac.svg/.png` (o do Mac, com
+  a margem do Dock, ligado na exportação do macOS).
+- ~~**Uma tela de carga sem cara de tela de carga**~~ (ele, 2026-12-08; feito, relatório §228): no lugar da cortina de
+  poeira com a barra, um vídeo gravado da sonda pousando e da base se montando, e uma passagem leve do vídeo para o
+  jogo. **O vídeo saiu** (ele, 2026-12-10): ficaria defasado a cada mudança de modelo, e a descida já estava (o módulo
+  que descia não era a nave da base). Da folha sem vídeo (`tools/rascunhos_carga.py`, §227) ele escolheu o C, o
+  relatório: a descida e a cortina saíram; da órbita, um corte para a página do relatório do planeta, que a mente
+  escreve enquanto o jogo carrega e monta (`Carga` e `PaginaCarga`). Falta jogar. O que vem abaixo fica como registro.
   - **Dá para fazer.** A Godot toca vídeo (Ogg Theora). O último quadro do vídeo pode ser igual ao primeiro do jogo
     (a mesma câmera, a base já montada), e a passagem vira um esmaecer.
   - **O porém:** hoje a montagem do jogo roda em etapas no processo principal, e o chão sozinho leva de 4 a 6 s
@@ -430,6 +439,12 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
 - **A fábrica é a casa da sonda** (ele, 2026-12-08). A sonda sempre aparece no berço da mesma fábrica da base, no
   jogo novo e em cada corpo novo; é lá que vão ficar as trocas de corpo e as mudanças visuais (a oficina de cima).
   Feito desde a §183: `BaseNave.vaga()` é o berço da fábrica, que já está de pé quando o jogo começa.
+- **Reimaginar a plataforma onde a sonda é montada** (ele, 2026-12-10; voltou para a lista, depois de a §223 tirar).
+  O que mais incomoda é o prédio atrás dela, que tampa a visão inicial do jogador. No primeiro quadro depois da
+  cortina, a câmera nasce atrás da sonda, dentro da fábrica: o teto cinza tampa o terço de baixo da tela, a viga
+  laranja do pórtico cruza o meio e a sonda nem aparece (`tools/capturas/carga_hoje/inicio_9_pouso.png`). Caminho
+  dele: uma plataforma mais limpa, ou afastada do prédio. Vai pela folha 2D com três caminhos. Toca a tela de carga
+  (o caminho A da folha da carga, `tools/rascunhos_carga.py`, termina nesse berço) e a oficina de trocar o corpo.
 - **As melhorias chegam pelos drones** (ele, 2026-12-08; feito, relatório §184). Quando o jogador pede a melhoria de um equipamento, os
   drones da base a trazem como trazem a munição (o drone de carga): um item por drone.
 - **O conserto anda pela sonda** (ele, 2026-12-08; feito, relatório §184). Os drones de manutenção, consertando, passam por pontos

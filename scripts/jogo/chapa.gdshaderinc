@@ -35,6 +35,11 @@ instance uniform float corte = -100.0;
 // em obra (doc §71): a máquina nasce de baixo para cima; some o que fica acima desta altura, no espaço da máquina
 // parada (100: inteira), e a beira do corte brilha como a solda
 instance uniform float sobe = 100.0;
+// a sujeira que a sonda pega jogando (relatório §227): o barro sobe dos pés (0 limpa, 1 até a barriga e respingos
+// no casco) na cor da poeira do planeta, mais escura; a gosma dos insetos em manchas molhadas, mais embaixo
+uniform float barro : hint_range(0.0, 1.0) = 0.0;
+uniform float gosma : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 gosma_cor : source_color = vec4(0.5, 0.56, 0.14, 1.0);
 #endif
 
 void vertex() {
@@ -99,6 +104,34 @@ void fragment() {
 	c = mix(c, poeira.rgb * (0.7 + 0.35 * n1), p * 0.8);
 	r = mix(r, 0.96, p);
 	m = mix(m, 0.0, p);
+#ifdef MAQUINA
+	if (barro > 0.002) {
+		float nb = texture(ruido, uv * 0.8 + vec2(0.13, 0.57)).r;
+		float nb2 = texture(ruido, uv * 2.6 + vec2(0.41, 0.07)).r;
+		// a linha do barro: de 0,15 m (pouco) a 1,7 m (tudo, a barriga é 1,3 m), torta pelo ruído; os pés sempre primeiro
+		float linha = mix(0.15, 1.7, barro) * (0.65 + 0.45 * nb + 0.25 * nb2);
+		float b = 1.0 - smoothstep(linha - 0.25, linha + 0.03, h);
+		// os respingos acima da linha, em pingos, e o barro escorrendo pelos lados
+		float resp = smoothstep(0.83 - 0.2 * barro, 0.86 - 0.2 * barro, nb2) * (1.0 - smoothstep(linha, linha + 1.4, h));
+		float esc = smoothstep(0.62, 0.8, n2) * (1.0 - smoothstep(linha, linha + 0.9, h)) * (1.0 - step(0.7, an.y));
+		b = clamp(b + (resp + esc * 0.6) * barro, 0.0, 1.0) * clamp(barro * 3.0, 0.0, 1.0);
+		// embaixo molhado (escuro, brilha um pouco); em cima seco, da cor da poeira
+		float molhado = 1.0 - smoothstep(0.0, linha * 0.55, h);
+		c = mix(c, poeira.rgb * mix(0.62 + 0.22 * nb, 0.36 + 0.12 * nb2, molhado), b * 0.9);
+		r = mix(r, mix(0.92, 0.55, molhado), b);
+		m = mix(m, 0.0, b);
+	}
+	if (gosma > 0.002) {
+		float ng = texture(ruido, uv * 1.5 + vec2(0.77, 0.29)).r;
+		float ng2 = texture(ruido, uv * 5.0 + vec2(0.19, 0.83)).r;
+		// pingos pequenos (o ruído fino pesa mais), mais nas patas: some subindo de 0,6 a 2,2 m
+		float lim = 0.8 - 0.22 * gosma;
+		float g = smoothstep(lim, lim + 0.025, ng * 0.4 + ng2 * 0.6) * (1.0 - smoothstep(0.6, 2.2, h));
+		c = mix(c, gosma_cor.rgb * (0.55 + 0.5 * ng2), g * 0.9);
+		r = mix(r, 0.3, g);  // molhada: brilha
+		m = mix(m, 0.0, g);
+	}
+#endif
 	// o estrago: manchas queimadas que crescem, com a borda ainda em brasa quando é grande
 	vec3 e = brilho.rgb * brilho_forca;
 	if (estrago > 0.0) {

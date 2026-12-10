@@ -366,3 +366,8 @@ Ele, em 2026-12-09: "nao gostei do lugar onde a sonda nasce/é criada. Tava pens
 impressa e montada pelos drones. Vamos voltar a rascunhar isso depois." Fica na lista futura (`docs/PLANO-SONDA.md`
 §7). Quando for a vez, uma folha 2D com três caminhos para o berço da sonda, aberto, com os drones da obra
 imprimindo e montando a sonda à vista.
+
+Em 2026-12-10 ele tirou o berço da lista (relatório §223) e, no mesmo dia, mudou de ideia e o pôs de volta: "o que
+mais incomoda é esse prédio atrás dela que tampa a visão inicial do jogador ao iniciar o jogo. Uma plataforma mais
+limpa ou afastada do prédio deve resolver." No primeiro quadro do jogo, a câmera nasce dentro da fábrica, com o teto
+e a viga do pórtico na frente e a sonda escondida (`tools/capturas/carga_hoje/inicio_9_pouso.png`).

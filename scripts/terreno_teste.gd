@@ -14,6 +14,8 @@ static var terreno: Node3D
 ## O relevo e as cores calculados antes (`preparar`, numa thread, durante a descida): [mundo, alt, cor].
 static var _pronto: Array = []
 static var _tarefa: Thread
+## Quanto do relevo a thread já calculou (0 a 1), só para mostrar (a página da carga, relatório §228).
+static var feito := 0.0
 ## As alturas do Terrain3D (um ponto por metro) do mundo em `_hs_mundo`, para a `altura_rapida`.
 static var _hs := PackedFloat32Array()
 static var _hs_mundo: Mundo
@@ -55,15 +57,24 @@ static func esperar() -> void:
 		_tarefa = null
 
 
-## Calcula as imagens de altura e de cor do `Mundo.atual` numa thread (a descida chama). `montar` espera por ela.
+## O relevo da thread já está pronto (ou não há thread): a carga (§228) espera por isto antes de montar o jogo, com
+## a página andando, em vez de a montagem esperar parada.
+static func preparado() -> bool:
+	return _tarefa == null or not _tarefa.is_alive()
+
+
+## Calcula as imagens de altura e de cor do `Mundo.atual` numa thread (a carga chama). `montar` espera por ela.
 static func preparar() -> void:
 	var m := mundo()
 	if _tarefa != null or (not _pronto.is_empty() and _pronto[0] == m):
+		feito = 1.0
 		return
 	_pronto = []
-	# uma thread só, de prioridade baixa: o GDScript não ganhou nada repartindo as linhas pelo pool (doc §37)
+	feito = 0.0
+	# uma thread só: o GDScript não ganhou nada repartindo as linhas pelo pool (doc §37). Prioridade normal desde a
+	# §228: a descida precisava da linha principal livre; a página da carga não, e a espera é o relevo
 	_tarefa = Thread.new()
-	_tarefa.start(func() -> void: _pronto = _calcular(m), Thread.PRIORITY_LOW)
+	_tarefa.start(func() -> void: _pronto = _calcular(m), Thread.PRIORITY_NORMAL)
 	Longe.preparar(m)
 
 
@@ -82,6 +93,7 @@ static func _calcular(m: Mundo) -> Array:
 		var z := ORIGEM + j * PASSO
 		for i: int in _colunas(j, n, f0, f1):
 			hs[j * n + i] = m.altura(ORIGEM + i * PASSO, z)
+		feito = 0.5 * j / n
 	for j in n:
 		_preencher(hs, n, j, f0, f1)
 	var bc := PackedByteArray()
@@ -101,10 +113,12 @@ static func _calcular(m: Mundo) -> Array:
 			bc[k + 1] = clampi(roundi(c.g * 255.0), 0, 255)
 			bc[k + 2] = clampi(roundi(c.b * 255.0), 0, 255)
 			bc[k + 3] = 217  # 0,85
+		feito = 0.5 + 0.48 * j / n
 	for j in n:
 		_preencher_cor(bc, n, j, f0, f1)
 	var alt := Image.create_from_data(n, n, false, Image.FORMAT_RF, hs.to_byte_array())
 	var cor := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, bc)
+	feito = 1.0
 	return [m, alt, cor, hs]
 
 
@@ -187,8 +201,12 @@ static func montar(pai: Node3D, camera: Camera3D) -> Node3D:
 	if _tarefa != null:
 		_tarefa.wait_to_finish()
 		_tarefa = null
+	var esperou := Time.get_ticks_msec() - t0
+	var calculou := false
 	if _pronto.is_empty() or _pronto[0] != mundo():
 		_pronto = _calcular(mundo())
+		calculou = true
+	var t1 := Time.get_ticks_msec()
 	var alt: Image = _pronto[1]
 	var cor: Image = _pronto[2]
 	_hs = _pronto[3]
@@ -209,7 +227,9 @@ static func montar(pai: Node3D, camera: Camera3D) -> Node3D:
 	if camera:
 		t.call("set_camera", camera)
 	terreno = t
-	print("TERRENO: Terrain3D de %d m montado em %d ms" % [int(LADO), Time.get_ticks_msec() - t0])
+	print("TERRENO: Terrain3D de %d m montado em %d ms (esperou a thread %d, %s %d, o Terrain3D %d)" % [int(LADO),
+		Time.get_ticks_msec() - t0, esperou, "calculou aqui" if calculou else "relevo pronto", t1 - t0 - esperou,
+		Time.get_ticks_msec() - t1])
 	return t
 
 

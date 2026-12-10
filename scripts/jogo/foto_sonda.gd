@@ -136,6 +136,9 @@ func fotografar(jogo: Jogo) -> void:
 		if arg.begins_with("--ponto="):
 			await _ponto(arg.trim_prefix("--ponto="))
 			return
+	if "--sujeira" in OS.get_cmdline_user_args():
+		await _sujeira()
+		return
 	if "--descarga" in OS.get_cmdline_user_args():
 		await _descarga()
 		return
@@ -1482,6 +1485,79 @@ func _provas_de_perto() -> void:
 	c.auto_metralha = true
 	await _segundos(3.0)
 	c.auto_metralha = false
+
+
+# ---------------------------------------------------------------- a sonda se suja (relatório §227)
+
+## A sujeira: as fotos da sonda limpa, com barro, com gosma e com os dois (as mesmas duas vistas); depois, 12 s
+## andando (quanto barro pegou), um bando esmagado (quanta gosma) e, se o planeta tem água, 5 s num lago.
+func _sujeira() -> void:
+	var c := so.corpo
+	var an := c.andador
+	_sim.limpar()
+	await _hora(0.3)
+	c.auto = true
+	c.auto_comando = Vector2.ZERO
+	var m := TerrenoTeste.mundo()
+	var fr := -an.global_basis.z.normalized()
+	var p0 := an.global_position + fr * 40.0
+	_por_sonda(p0, p0 + fr * 10.0)
+	await _segundos(1.0)
+	var a := an.global_position
+	fr = -an.global_basis.z.normalized()
+	var lado := an.global_basis.x.normalized()
+	for estado in [["limpa", 0.0, 0.0], ["barro_meio", 0.45, 0.0], ["barro_todo", 1.0, 0.0], ["gosma", 0.0, 0.7], ["as_duas", 0.8, 0.6]]:
+		c.barro = estado[1]
+		c.gosma = estado[2]
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		await _vista("sujeira_%s_lado" % estado[0], a + lado * 6.5 + fr * 2.5 + Vector3.UP * 2.4, a + Vector3.UP * 1.2)
+		await _vista("sujeira_%s_perto" % estado[0], a + lado * 3.2 + fr * 3.4 + Vector3.UP * 1.1, a + Vector3.UP * 0.7 + fr * 1.2)
+	# andando: 12 s em frente
+	c.barro = 0.0
+	c.gosma = 0.0
+	c._sujo_de = Vector3.INF
+	await get_tree().physics_frame
+	var de := an.global_position
+	c.auto_comando = Vector2(0, 1)
+	await _segundos(12.0)
+	c.auto_comando = Vector2.ZERO
+	var andou := Vector2(an.global_position.x - de.x, an.global_position.z - de.z).length()
+	print("SONDA SUJEIRA: %s (%s): andou %.0f m em 12 s e pegou %.3f de barro (900 m num bioma comum até 1)" % [m.nome, m.bioma, andou, c.barro])
+	# esmagando: dez rastejadores embaixo, andando por cima
+	var g0 := c.gosma
+	var p0m := c.mortos_pisao
+	fr = -an.global_basis.z.normalized()
+	_sim.soltar(12, an.global_position + fr * 4.0, 2.0, 5)
+	c.auto_comando = Vector2(0, 1)
+	await _segundos(5.0)
+	c.auto_comando = Vector2.ZERO
+	print("SONDA SUJEIRA: %d esmagados e %d de vida perdida: a gosma foi de %.3f a %.3f" % [c.mortos_pisao - p0m, int(c.vida_max - c.vida), g0, c.gosma])
+	_sim.limpar()
+	# a água: um lago perto, se houver
+	var agua := Vector3.INF
+	for raio in [25.0, 45.0, 80.0, 140.0, 220.0, 320.0, 450.0]:
+		for k in 36:
+			var ang := k * TAU / 36.0
+			var p: Vector3 = an.global_position + Vector3(sin(ang), 0, cos(ang)) * float(raio)
+			if m.agua(p.x, p.z) > -INF and m.agua_nivel - m.altura(p.x, p.z) > 0.3:
+				agua = Vector3(p.x, m.agua_nivel, p.z)
+				break
+		if agua.is_finite():
+			break
+	if not agua.is_finite():
+		print("SONDA SUJEIRA: este planeta não tem água aberta")
+	else:
+		c.barro = 0.8
+		c.gosma = 0.6
+		_por_sonda(agua, agua + fr * 10.0)
+		c._sujo_de = Vector3.INF
+		await _segundos(5.0)
+		print("SONDA SUJEIRA: 5 s com os pés na água: barro 0,80 -> %.2f, gosma 0,60 -> %.2f" % [c.barro, c.gosma])
+		var b := an.global_position
+		await _vista("sujeira_lavando", b + an.global_basis.x.normalized() * 7.0 + Vector3.UP * 2.6, b + Vector3.UP * 1.0)
+	_proximo_fase = 0
+	j.fechar(0)
 
 
 # ---------------------------------------------------------------- um ponto do medidor (relatório §226)

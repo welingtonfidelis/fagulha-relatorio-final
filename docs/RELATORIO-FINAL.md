@@ -12305,3 +12305,156 @@ do deserto, ele virava um disco cinza. Foto ampliada em `tools/capturas/descarga
   destroço 2 (1,4 m): a sonda morta tombada é baixa, e o casco passa por cima de parte dela.
 
 **Falta jogar.**
+
+## 227. Os pontos menores: o ícone, a tela de carga e a sonda que se suja
+
+**O que ele pediu** (2026-12-10): descartar o que não estava no commit (o corredor que outra IA refez em
+`tools/insetos.py`, de que ele não gostou) e fechar os pontos menores antes: o ícone do jogo, a tela de carga ("um
+vídeo pode ficar defasado por mudanças em modelos que podem vir; até a forma atual já está defasada, porque o modelo
+da sonda descendo não é o mesmo da base montada") e a sonda que se suja.
+
+**O descarte:** `tools/insetos.py`, `assets/insetos/corredor.glb` e `assets/insetos/esqueletos.json` voltaram ao
+commit 38f61d9 (uma cópia do que saiu ficou na lixeira do Mac). A importação da Godot passou sem erro.
+
+### 227.1 O ícone do jogo: folha com três caminhos
+
+Hoje o ícone é a cabeça do robô do Fagulha antigo (Etapa 0), e as builds do PC e do Mac saem sem ícone próprio.
+`python3 tools/rascunhos_icone.py` → `tools/capturas/rascunhos_icone/folha.png`. Cada caminho grande e nos tamanhos de
+verdade (128, 64, 32 e 16 px), no fundo claro e no escuro:
+
+- **A. O olho da mente:** o drone de frente, grande, no céu quente do planeta (a foto do modelo do jogo). A imagem mais
+  forte que o jogo tem; lê bem até 32 px. Refeito por um bot quando o drone mudar.
+- **B. A sonda no horizonte:** a silhueta da sonda numa crista, contra o sol, com o drone soltando o leque do escâner.
+  Conta a história; em 32 e 16 px vira uma mancha escura.
+- **C. O emblema da missão:** um distintivo com o planeta, a sonda em traço (como os ícones do HUD) e a mente em
+  órbita. Não depende do modelo e lê bem pequeno; o mais frio dos três.
+
+### 227.2 A tela de carga: folha com três caminhos, sem vídeo
+
+Fotos da descida de hoje (`--foto-orbita`, com a foto nova da cortina, `Cortina.progresso`) em
+`tools/capturas/carga_hoje/`. Hoje: a descida dura 12,4 s, mas o que o jogo precisa carregar fica pronto em 1 s; a
+cortina (laranja, com texto e barra) cobre a montagem do jogo, que trava a tela (2,6 s no Mac, 3,5 s no PC), e abre
+na base pronta. No primeiro quadro do jogo, a câmera nasce dentro da fábrica e a sonda nem aparece (ver 227.4).
+
+`python3 tools/rascunhos_carga.py` → `tools/capturas/rascunhos_carga/folha.png`, a de hoje em cima e três caminhos,
+cada um com quatro quadros e a régua dos segundos:
+
+- **A. A chegada de verdade:** a nave da base desce (o mesmo `nave.glb` do jogo); o fogo da entrada, que já cobre a
+  tela inteira, vira a cortina e dura o que a montagem durar; o fogo se apaga dentro do jogo, e a chegada que a
+  `BaseNave` já tem (descer, abrir as pétalas, baixar a rampa) roda ali, com a sonda saindo do berço. Muda o modelo,
+  muda a descida. Custo médio.
+- **B. A câmera da mente:** a descida vista pela câmera do drone, com a telemetria (altura, velocidade, calor) por cima
+  do chão de verdade; a montagem é a estática do sinal (os trancos parecem interferência); o sinal limpa já no jogo.
+  Não mostra modelo nenhum. Custo médio.
+- **C. O relatório:** da órbita, um corte para a página do relatório deste planeta (nome, bioma, lugares, as seis
+  perguntas da colônia), que a mente escreve enquanto o jogo carrega e monta; uma linha laranja é o andamento. O mais
+  curto (uns 5 s) e o que mais conta a história; perde a descida. Custo baixo.
+
+### 227.3 A sonda se suja (P6)
+
+Duas camadas novas nas chapas das máquinas (`chapa.gdshaderinc`, só com `MAQUINA`), de 0 a 1, em cima da poeira
+que já existia:
+
+- **O barro** sobe dos pés: uma linha torta pelo ruído, de 0,15 m (pouco) a 1,7 m (tudo; a barriga é 1,3 m), com
+  pingos acima da linha e escorridos nos lados. Embaixo molhado (escuro, brilha um pouco), em cima seco, da cor da
+  poeira do planeta.
+- **A gosma** dos insetos: pingos pequenos, verdes, molhados (brilham), mais nas patas; somem subindo de 0,6 a 2,2 m.
+
+`Andador.sujar(barro, gosma)` passa os dois para as cópias dos materiais da sonda (as mesmas do estrago; agora elas
+pegam também as armas instaladas depois). A conta fica na `Pilotagem._sujar`, e as chapas só mudam quando a sujeira
+anda 1%:
+
+- **O barro** sobe com o que ela anda: 900 m num bioma comum até chegar à barriga, vezes 2 no alagado, 1,4 na
+  floresta, 0,8 no deserto, 0,5 no gelo, e 1,5 a mais correndo (`Num.BARRO_*`).
+- **A gosma:** 0,03 por inseto esmagado pelos pés, 0,02 por morto pela descarga e 0,0015 por mordida
+  (`Num.GOSMA_*`).
+- **A água** (os pés num lago, não no gelo): desce o barro 0,06 e a gosma 0,05 por segundo ("limpa um pouco").
+- **O corpo novo** nasce limpo; o save guarda os dois (`barro`, `gosma`).
+
+**O bot:** `--foto-sonda --sujeira` (fotos da sonda limpa, com barro pela metade, com todo o barro, com gosma e com
+os dois, de lado e de perto; depois 12 s andando, 12 rastejadores esmagados e 5 s num lago, se houver):
+
+- No deserto da semente 12: 38 m em 12 s deram 0,034 de barro; 11 esmagados deram 0,34 de gosma.
+- No alagado da semente 12: 39 m deram 0,086 de barro; na água, com a limpeza da 1ª versão (0,12 e 0,08 por
+  segundo), 5 s desceram o barro de 0,80 a 0,20 e a gosma de 0,60 a 0,20. Foi baixada para a metade, para limpar só
+  um pouco.
+
+As fotos estão em `tools/capturas/sonda/` (01–11). A 1ª versão do barro escurecia a pata inteira por igual, até 2,4 m;
+a da gosma eram manchas grandes até o casco, com cara de camuflagem. As duas foram refeitas.
+
+### 227.4 O berço da sonda volta para a lista
+
+Ele: "eu mudei de ideia, adiciona à lista pra reimaginarmos essa plataforma onde a sonda é construída. O que mais
+incomoda é esse prédio atrás dela, que tampa a visão inicial do jogador ao iniciar o jogo. Uma plataforma mais limpa
+ou afastada do prédio deve resolver." Na §223 ele tinha tirado esse ponto da lista. No primeiro quadro do jogo
+(`tools/capturas/carga_hoje/inicio_9_pouso.png`), a câmera nasce atrás da sonda, dentro da fábrica: o teto tampa o
+terço de baixo da tela, a viga do pórtico cruza o meio e a sonda não aparece. O ponto está anotado em PLANO-SONDA §7
+e VISUAL-BASE §11 e vai pela folha 2D com três caminhos. Ele toca o caminho A da tela de carga, que termina nesse
+berço.
+
+**Falta:** ele escolher o ícone e a tela de carga, e jogar a sujeira.
+
+## 228. O ícone C e a tela de carga C
+
+**A escolha dele** (2026-12-10, das folhas da §227): "ícone c, carga c".
+
+### 228.1 O ícone: o emblema da missão
+
+`python3 tools/icone_jogo.py` grava o emblema (o mesmo desenho da folha) em dois SVG e os passa para PNG pela própria
+Godot (`tools/svg_png.gd`, `Image.load_svg_from_string`; o Mac não tem conversor de SVG instalado e não precisa):
+
+- `assets/ui/icone.svg` e `icone.png` (512 px): o ícone do projeto (`application/config/icon`, que já apontava para o
+  `icone.png`): a janela no Linux e no Windows. O quadrado de cantos redondos ocupa tudo.
+- `assets/ui/icone_mac.svg` e `icone_mac.png` (1024 px): o do Mac, com a margem que o Dock espera (o desenho em 824
+  de 1024), ligado na predefinição de exportação do macOS (`application/icon`; antes vazia).
+
+O ícone antigo (a cabeça do robô da Etapa 0) foi trocado. A build com o ícone novo fica para a próxima ida ao PC e
+ao Mac.
+
+### 228.2 A tela de carga: a página do relatório
+
+**O que saiu:** a descida (`Descida`: o módulo se soltando, o fogo da entrada, as nuvens, os retrofoguetes, 12,4 s)
+e a cortina da poeira com a barra (`Cortina`). Também o letreiro "NOVO DESTINO" do salto no menu da órbita: a página
+já mostra o planeta. O `chao_descida.gdshader` fica (a paisagem ao longe, `Longe`, usa).
+
+**O que entrou:**
+
+- **A carga** (`scripts/inicio/carga.gd`, `Carga`): é a da descida, sem o filme. Os scripts são compilados um por
+  quadro; os modelos dos insetos e o relevo do Terrain3D carregam em threads; as plantas e as pedras do lugar são
+  sorteadas aos poucos, para o jogo reaproveitar. Depois o jogo monta em etapas, parado, como antes (doc §87).
+- **A página** (`scripts/inicio/pagina_carga.gd`, `PaginaCarga`): da órbita, o menu some e a página cobre a tela em
+  0,35 s. A mente escreve, com um cursor ciano piscando:
+  - "RELATÓRIO N · PARA A COLÔNIA" (N é a partida no arquivo da Terra);
+  - o nome do planeta;
+  - o bioma.
+  Embaixo, as seis perguntas da colônia aparecem uma de cada vez, com o andamento, nos mesmos ícones da ficha da
+  pausa. A difícil do bioma tem o nome em laranja. Montado o jogo, a mente escreve " · 13 lugares · 5 ninhos". No
+  Continuar, as perguntas já respondidas acendem em ciano. A linha laranja embaixo do nome é o andamento: a metade é
+  a carga, a outra metade a montagem. O olho da mente fica no canto da página, respirando enquanto escreve. Com tudo
+  escrito, a página fica 1,1 s e esmaece em 0,8 s direto no jogo. Não há botão nenhum.
+- **A pena:** a mente escreve só o que já existe, na ordem. Na 1ª versão, com a tela travada na montagem, o
+  " · lugares" entrava no meio do "floresta", e as perguntas apareciam antes de o nome terminar.
+
+**O relevo esperava parado:** na descida, a thread do relevo (`TerrenoTeste.preparar`) tinha os 12 s do filme. Sem
+o filme, a montagem começava com 1 s e a etapa do chão esperava a thread parada: 4,9 s de tela presa (`TERRENO`
+agora mostra a espera, o cálculo e o Terrain3D em separado). Agora a carga espera o relevo antes de montar
+(`TerrenoTeste.preparado()`), com a página andando, e a linha laranja segue a thread (`TerrenoTeste.feito`). A thread
+passou para a prioridade normal: a descida precisava da linha principal livre, e a página não precisa.
+
+**Os tempos no Mac** (`--foto-orbita`, jogo novo):
+
+| | antes (descida + cortina) | agora (página) |
+|---|---|---|
+| até o jogo montar | 12,4 s de descida + 2,6 s de cortina | 5,8–6,2 s de carga (a página andando) + 2,7 s de montagem |
+| tela presa | a montagem (2,6 s, debaixo da cortina) | a montagem (2,7 s, nas etapas; a página para entre elas) |
+| total até jogar (com os esmaeceres) | ~17 s | ~11 s |
+
+Na 1ª versão, com a montagem esperando a thread, levava 8,5 s, com 5 s de tela presa. O que segura a página é o
+relevo, calculado em GDScript. Calculá-lo no C++ do enxame é o caminho para encurtar a carga; fica anotado, não
+feito nem medido.
+
+**As fotos:** `--foto-orbita` agora fotografa `inicio_1_orbita`, `inicio_2_pagina` (1 s), `inicio_3_montando`,
+`inicio_4_pronta` e `inicio_5_jogo` (2,5 s depois do esmaecer), em `tools/capturas/`. O primeiro quadro do jogo
+continua dentro da fábrica: é o berço da sonda, que voltou para a lista (§227.4).
+
+**Falta jogar** (o jogo novo e o Continuar).
