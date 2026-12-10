@@ -48,11 +48,11 @@ const NOMES := {"refinaria": "refinaria", "hangar": "hangar", "fabrica": "fábri
 ## As cascas de cada prédio, na ordem em que sobem: [nome, de, até (a parte da obra), o quanto afina no topo (o raio
 ## de cima sobre o de baixo, tools/base_glb.py; -1: uma caixa)].
 const CASCAS := {
-	"refinaria": [["Casca_Chamine", 0.0, 1.0, 2.0 / 3.3]],
+	"refinaria": [["Casca_Chamine", 0.0, 1.0, 2.05 / 3.45]],
 	"hangar": [["Casca_1", 0.0, 0.45, 0.92], ["Casca_2", 0.45, 0.76, 0.92], ["Casca_3", 0.76, 1.0, 0.92]],
-	"fabrica": [["Casca_Salao", 0.0, 0.56, 0.9], ["Casca_Torre1", 0.56, 0.72, 0.8], ["Casca_Torre2", 0.72, 0.86, 0.8],
+	"fabrica": [["Casca_Salao", 0.0, 0.56, 0.88], ["Casca_Torre1", 0.56, 0.72, 0.8], ["Casca_Torre2", 0.72, 0.86, 0.8],
 			["Casca_Vestibulo", 0.86, 1.0, -1.0]],
-	"extra": [["Casca_Torre", 0.0, 1.0, 2.3 / 2.6]],
+	"extra": [["Casca_Torre", 0.0, 1.0, 1.85 / 2.8]],
 }
 ## O chão que cada prédio ocupa (meia largura em x e z, do meio dele, já girado): o enxame e a sonda contornam.
 const PISO := {"refinaria": Vector2(4.0, 4.0), "hangar": Vector2(5.0, 5.5), "fabrica": Vector2(7.5, 7.5),
@@ -106,6 +106,9 @@ var _petala_fechada := deg_to_rad(99.5)
 var _nave_t := -1.0  # o instante da chegada já posto na nave
 var _ultima_chegada := -1.0
 var _cresce_t := 0.0
+var _corpo_obra: Node3D
+var _corpo_malhas: Array[MeshInstance3D] = []
+var _corpo_t := 0.0
 
 
 func montar(base_: Base) -> void:
@@ -113,6 +116,7 @@ func montar(base_: Base) -> void:
 	name = "Nave"
 	_mat_impresso = ShaderMaterial.new()
 	_mat_impresso.shader = IMPRESSO
+	_mat_impresso.set_shader_parameter("poeira", Acabamento.poeira)
 	global_position = base.modulo.centro()
 	_resto = Node3D.new()
 	_resto.name = "Base"
@@ -151,9 +155,29 @@ func montar(base_: Base) -> void:
 	for k in DRONES:
 		_novo_drone(k)
 	_extratores()
+	_montar_corpo_obra()
 	_chao()
+	_patio_e_dutos()
 	_bloquear()
 	_aplicar(agora(), 0.0)
+
+
+func _montar_corpo_obra() -> void:
+	_corpo_obra = Andador.CENA.instantiate()
+	_corpo_obra.name = "CorpoEmObra"
+	_resto.add_child(_corpo_obra)
+	Andador.vestir(_corpo_obra, Transform3D.IDENTITY, true)
+	for n: String in ["Arma_E", "Municao_E", "Foguetes_E", "Foguetes_D", "Canhao", "Morteiros", "Bico", "Tambor",
+			"Aranha", "Apoio_E", "Apoio_D"]:
+		var x := _corpo_obra.find_child(n, true, false) as Node3D
+		if x:
+			x.visible = false
+	_corpo_malhas.clear()
+	for mi: MeshInstance3D in _corpo_obra.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_corpo_malhas.append(mi)
+	_corpo_obra.global_transform = vaga()
+	_corpo_obra.visible = false
 
 
 func agora() -> float:
@@ -280,6 +304,8 @@ func _predio(nome: String) -> void:
 	for n in ["Berco", "Maquinas"]:
 		var x: Node3D = no.find_child(n, true, false)
 		if x:
+			if n == "Berco":
+				x.global_position.y = base.altura(x.global_position.x, x.global_position.z)
 			outros.append(x)
 	var formas: Array = []
 	for c: Array in cascas:
@@ -295,40 +321,72 @@ func _predio(nome: String) -> void:
 			"luz": luz, "f": -1.0}
 
 
-## As estacas acesas em volta do prédio por vir.
+## As balizas holográficas no chão em volta do prédio por vir (projetores baixos + perímetro ciano tracejado).
 func _estacas(no: Node3D, nome: String) -> Node3D:
 	var raiz := Node3D.new()
 	raiz.name = "Estacas"
 	no.add_child(raiz)
-	var haste := CylinderMesh.new()
-	haste.top_radius = 0.05
-	haste.bottom_radius = 0.07
-	haste.height = 1.3
-	haste.radial_segments = 6
-	var bola := SphereMesh.new()
-	bola.radius = 0.13
-	bola.height = 0.26
-	bola.radial_segments = 8
-	bola.rings = 4
+	var base_pod := CylinderMesh.new()
+	base_pod.top_radius = 0.14
+	base_pod.bottom_radius = 0.22
+	base_pod.height = 0.34
+	base_pod.radial_segments = 6
+	var lente := CylinderMesh.new()
+	lente.top_radius = 0.11
+	lente.bottom_radius = 0.14
+	lente.height = 0.10
+	lente.radial_segments = 6
+	var fita := BoxMesh.new()
+	fita.size = Vector3(1.0, 0.03, 0.14)
 	var escuro := Acabamento.chapa(Color(0.2, 0.2, 0.21), 0.6, 0.45, 0.0, 0.0, 0.7)
+	var laranja := Acabamento.chapa(Color(0.92, 0.45, 0.14), 0.25, 0.5, 0.0, 0.0, 0.5)
 	var aceso := Acabamento.luz(Color(0.35, 0.85, 1.0), 3.0)
 	var piso: Vector2 = PISO[nome]
 	var n := 8
+	var pts: Array[Vector3] = []
 	for k in n:
 		var a := k * TAU / n
 		var q := Vector3(cos(a) * piso.x, 0.0, sin(a) * piso.y)
+		var gw := no.to_global(q)
+		var dy := base.altura(gw.x, gw.z) - no.global_position.y
+		var q_chao := Vector3(q.x, dy, q.z)
+		pts.append(q_chao)
 		var h := MeshInstance3D.new()
-		h.mesh = haste
+		h.mesh = base_pod
 		h.material_override = escuro
-		h.position = q + Vector3(0, 0.65, 0)
+		h.position = q_chao + Vector3(0, 0.17, 0)
 		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		raiz.add_child(h)
 		var b := MeshInstance3D.new()
-		b.mesh = bola
+		b.mesh = lente
 		b.material_override = aceso
-		b.position = q + Vector3(0, 1.38, 0)
+		b.position = q_chao + Vector3(0, 0.38, 0)
 		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		raiz.add_child(b)
+		var anel := MeshInstance3D.new()
+		anel.mesh = lente
+		anel.material_override = laranja
+		anel.scale = Vector3(1.15, 0.6, 1.15)
+		anel.position = q_chao + Vector3(0, 0.31, 0)
+		anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(anel)
+	for k in n:
+		var p0 := pts[k]
+		var p1 := pts[(k + 1) % n]
+		var d := p1 - p0
+		var segs := 3
+		for s in segs:
+			var c := p0.lerp(p1, (s + 0.5) / segs)
+			var gw := no.to_global(c)
+			c.y = base.altura(gw.x, gw.z) - no.global_position.y + 0.05
+			var tr := MeshInstance3D.new()
+			tr.mesh = fita
+			tr.material_override = aceso
+			tr.position = c
+			tr.rotation.y = atan2(-d.z, d.x)
+			tr.scale.x = (d.length() / segs) * 0.55
+			tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			raiz.add_child(tr)
 	return raiz
 
 
@@ -375,24 +433,52 @@ func _luz(marca: Node3D, cor: Color, alcance: float) -> OmniLight3D:
 
 func _cone_jato() -> MeshInstance3D:
 	var cone := CylinderMesh.new()
-	cone.top_radius = 0.75
-	cone.bottom_radius = 0.05
-	cone.height = 7.0
-	cone.radial_segments = 10
+	cone.top_radius = 0.62
+	cone.bottom_radius = 0.08
+	cone.height = 7.2
+	cone.radial_segments = 14
 	cone.rings = 1
+	cone.cap_top = false
+	cone.cap_bottom = false
 	var mi := MeshInstance3D.new()
 	mi.mesh = cone
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1.0, 0.55, 0.2, 0.75)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+void fragment() {
+	float v = clamp(1.0 - UV.y, 0.0, 1.0);
+	float nucleo = pow(v, 2.2);
+	ALBEDO = mix(vec3(1.0, 0.45, 0.12), vec3(1.0, 0.92, 0.72), nucleo);
+	ALPHA = smoothstep(0.0, 0.85, v) * 0.82;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
 	mi.material_override = m
-	mi.position.y = -3.5
+	mi.position.y = -3.6
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visible = false
 	return mi
+
+
+func _textura_fumo() -> GradientTexture2D:
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.35, 0.75, 1.0])
+	grad.colors = PackedColorArray([
+		Color(1, 1, 1, 0.85),
+		Color(1, 1, 1, 0.55),
+		Color(1, 1, 1, 0.14),
+		Color(1, 1, 1, 0.0),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.width = 64
+	tex.height = 64
+	return tex
 
 
 func _particulas_poeira() -> CPUParticles3D:
@@ -414,26 +500,28 @@ func _particulas_poeira() -> CPUParticles3D:
 	p.damping_min = 2.5
 	p.damping_max = 4.0
 	p.gravity = Vector3(0, 0.3, 0)
-	p.scale_amount_min = 2.0
-	p.scale_amount_max = 4.0
+	p.scale_amount_min = 2.8
+	p.scale_amount_max = 5.2
 	var curva := Curve.new()
-	curva.add_point(Vector2(0, 0.4))
-	curva.add_point(Vector2(1, 1.6))
+	curva.add_point(Vector2(0, 0.45))
+	curva.add_point(Vector2(1, 1.8))
 	p.scale_amount_curve = curva
-	var esfera := SphereMesh.new()
-	esfera.radius = 0.5
-	esfera.height = 1.0
-	esfera.radial_segments = 8
-	esfera.rings = 4
-	p.mesh = esfera
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.4, 1.4)
+	p.mesh = quad
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Acabamento.poeira.lightened(0.1)
-	m.albedo_color.a = 0.45
+	m.albedo_color = Acabamento.poeira.lightened(0.08)
+	m.albedo_color.a = 0.42
+	m.albedo_texture = _textura_fumo()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	p.material_override = m
 	var cor := Gradient.new()
-	cor.set_color(0, Color(1, 1, 1, 0.9))
+	cor.set_color(0, Color(1, 1, 1, 0.85))
 	cor.set_color(1, Color(1, 1, 1, 0.0))
 	p.color_ramp = cor
 	return p
@@ -443,32 +531,34 @@ func _particulas_vapor() -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "Vapor"
 	p.emitting = false
-	p.amount = 18
-	p.lifetime = 5.0
-	p.direction = Vector3(0.15, 1, 0)
-	p.spread = 12.0
-	p.initial_velocity_min = 1.2
-	p.initial_velocity_max = 2.0
-	p.gravity = Vector3(0.25, 0.15, 0)
-	p.scale_amount_min = 1.2
-	p.scale_amount_max = 2.0
+	p.amount = 26
+	p.lifetime = 5.2
+	p.direction = Vector3(0.18, 1, 0.05)
+	p.spread = 14.0
+	p.initial_velocity_min = 1.3
+	p.initial_velocity_max = 2.2
+	p.gravity = Vector3(0.28, 0.14, 0)
+	p.scale_amount_min = 1.6
+	p.scale_amount_max = 2.6
 	var curva := Curve.new()
-	curva.add_point(Vector2(0, 0.5))
-	curva.add_point(Vector2(1, 2.4))
+	curva.add_point(Vector2(0, 0.45))
+	curva.add_point(Vector2(1, 2.8))
 	p.scale_amount_curve = curva
-	var esfera := SphereMesh.new()
-	esfera.radius = 0.6
-	esfera.height = 1.2
-	esfera.radial_segments = 8
-	esfera.rings = 4
-	p.mesh = esfera
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.5, 1.5)
+	p.mesh = quad
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.86, 0.85, 0.82, 0.5)
+	m.albedo_color = Color(0.86, 0.85, 0.82, 0.36)
+	m.albedo_texture = _textura_fumo()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	p.material_override = m
 	var cor := Gradient.new()
-	cor.set_color(0, Color(1, 1, 1, 0.8))
+	cor.set_color(0, Color(1, 1, 1, 0.75))
 	cor.set_color(1, Color(1, 1, 1, 0.0))
 	p.color_ramp = cor
 	return p
@@ -481,15 +571,15 @@ func _novo_drone(k: int) -> void:
 	var modelo := DronePadrao.montar(raiz, DronePadrao.SOLDA, 1.0)  # (a frente do modelo é o -Z, como a do nó)
 	var feixe := MeshInstance3D.new()
 	var tubo := CylinderMesh.new()
-	tubo.top_radius = 0.025
-	tubo.bottom_radius = 0.045
+	tubo.top_radius = 0.010
+	tubo.bottom_radius = 0.022
 	tubo.height = 1.0
 	tubo.radial_segments = 8
 	tubo.cap_top = false
 	tubo.cap_bottom = false
 	feixe.mesh = tubo
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.62, 0.3, 0.55)
+	m.albedo_color = Color(1.0, 0.82, 0.55, 0.85)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -690,6 +780,91 @@ func _mm(xf: Array, malha: Mesh, mat: ShaderMaterial, nome: String) -> void:
 	mi.global_transform = Transform3D.IDENTITY
 
 
+## Placas hexagonais de piso sinterizado no pátio da nave/berço e dutos blindados ligando os prédios.
+func _patio_e_dutos() -> void:
+	# 1) Placas hexagonais de piso impresso (MultiMesh único)
+	var disco := CylinderMesh.new()
+	disco.top_radius = 1.05
+	disco.bottom_radius = 1.12
+	disco.height = 0.09
+	disco.radial_segments = 6
+	var centros: Array[Vector3] = []
+	var nave_p := global_position
+	var fab_p := global_position + (ONDE["fabrica"][0] as Vector3)
+	var ref_p := global_position + (ONDE["refinaria"][0] as Vector3)
+	var han_p := global_position + (ONDE["hangar"][0] as Vector3)
+	var berco_p := vaga().origin
+	# Passarela da rampa da nave (+Z) em direção ao berço da fábrica, hangar e refinaria
+	for p_base in [nave_p + Vector3(0, 0, 10.5), nave_p + Vector3(-5.0, 0, 11.5),
+			nave_p + Vector3(-10.0, 0, 12.2), berco_p + Vector3(0, 0, 5.2),
+			nave_p + Vector3(4.0, 0, -10.5), ref_p + Vector3(-5.5, 0, -2.5),
+			han_p + Vector3(0, 0, 5.0)]:
+		for dx in [-1.8, 0.0, 1.8]:
+			for dz in [-1.5, 0.0, 1.5]:
+				centros.append(p_base + Vector3(dx, 0, dz + (0.75 if absf(dx) > 0.1 else 0.0)))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = disco
+	mm.instance_count = centros.size()
+	for i in centros.size():
+		var c := centros[i]
+		c.y = base.altura(c.x, c.z) + 0.02
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI / 6.0), c))
+	var patio := MultiMeshInstance3D.new()
+	patio.name = "Patio"
+	patio.multimesh = mm
+	patio.material_override = Acabamento.chapa(Color(0.28, 0.27, 0.26), 0.2, 0.88, 0.0, 0.0, 0.9)
+	patio.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_resto.add_child(patio)
+
+	# 2) Dutos blindados assentados no terreno ligando Refinaria -> Nave -> Fábrica
+	var rotas := [
+		[ref_p + Vector3(-3.0, 0, 3.0), nave_p + Vector3(3.0, 0, -4.0), nave_p + Vector3(-2.0, 0, -4.5),
+				fab_p + Vector3(2.0, 0, -2.5)],
+		[ref_p + Vector3(-1.5, 0, 3.5), nave_p + Vector3(4.2, 0, -2.8)],
+	]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for rota: Array in rotas:
+		for i in range(rota.size() - 1):
+			_duto(st, rota[i] as Vector3, rota[i + 1] as Vector3, 0.14)
+	var dutos := MeshInstance3D.new()
+	dutos.name = "Dutos"
+	dutos.mesh = st.commit()
+	dutos.material_override = Acabamento.chapa(Color(0.20, 0.21, 0.23), 0.55, 0.50, 0.0, 0.0, 0.9)
+	dutos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_resto.add_child(dutos)
+
+
+func _duto(st: SurfaceTool, a: Vector3, b: Vector3, raio: float) -> void:
+	var comp := Vector2(b.x - a.x, b.z - a.z).length()
+	var n := maxi(4, ceili(comp / 1.5))
+	var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	var lado := Vector3(-dir.z, 0, dir.x)
+	var ant: Array[Vector3] = []
+	for i in n + 1:
+		var t := float(i) / n
+		var p := a.lerp(b, t)
+		p.y = base.altura(p.x, p.z) + raio * 0.72
+		var anel: Array[Vector3] = [
+			p + lado * raio,
+			p + lado * (raio * 0.6) + Vector3(0, raio * 0.85, 0),
+			p - lado * (raio * 0.6) + Vector3(0, raio * 0.85, 0),
+			p - lado * raio,
+		]
+		if i > 0:
+			for k in 3:
+				var q0 := ant[k]
+				var q1 := ant[k + 1]
+				var q2 := anel[k + 1]
+				var q3 := anel[k]
+				var nm := ((q1 - q0).cross(q2 - q0)).normalized()
+				for q in [q0, q1, q2, q0, q2, q3]:
+					st.set_normal(nm)
+					st.add_vertex(q)
+		ant = anel
+
+
 # ---------------------------------------------------------------- o tempo
 
 func _aplicar(t: float, delta: float) -> void:
@@ -710,9 +885,29 @@ func _aplicar(t: float, delta: float) -> void:
 	var prox := proximo()
 	for nome: String in ORDEM:
 		_aplicar_predio(nome, t, prox)
-	_aplicar_drones(t, obra, delta)
+	var h_obra := _aplicar_corpo_obra(delta)
+	_aplicar_drones(t, obra, delta, h_obra)
 	for e: Dictionary in extratores:
 		_passo_extrator(e, delta)
+
+
+func _aplicar_corpo_obra(delta: float) -> float:
+	if _corpo_obra == null:
+		return 1.5
+	var ativo := fazendo_corpo or corpo_bot
+	_corpo_obra.visible = ativo
+	if not ativo:
+		_corpo_t = 0.0
+		return 1.5
+	_corpo_obra.global_transform = vaga()
+	var h := 1.65
+	if not corpo_bot:
+		_corpo_t += delta
+		var frac := clampf(_corpo_t / 18.0, 0.05, 1.0)
+		h = lerpf(0.15, 2.75, frac)
+	for mi: MeshInstance3D in _corpo_malhas:
+		mi.set_instance_shader_parameter("sobe", h)
+	return h
 
 
 ## A nave no instante `t` da chegada (depois dela: pousada e aberta).
@@ -800,7 +995,7 @@ func _casca_em_obra(nome: String, t: float) -> Array:
 ## Os drones da base: imprimindo (rodam no topo da casca em obra), no berço (soldando o corpo novo) ou na manutenção
 ## (soldam um ponto de um prédio de pé, pousam e vão a outro). O bico da solda (`DronePadrao.ponta`) aponta para o
 ## ponto; o feixe sai dele.
-func _aplicar_drones(t: float, obra: String, delta: float) -> void:
+func _aplicar_drones(t: float, obra: String, delta: float, h_obra := 1.5) -> void:
 	var em := _casca_em_obra(obra, t) if obra != "" else []
 	var faisca_em := Vector3.INF
 	for d: Dictionary in drones:
@@ -821,10 +1016,10 @@ func _aplicar_drones(t: float, obra: String, delta: float) -> void:
 			d["m"] = ""
 		elif fazendo_corpo or corpo_bot:
 			var v := vaga().origin
-			var a := t * 0.45 + k * TAU / DRONES
+			var a := t * 0.55 + k * TAU / DRONES
 			var dir := Vector3(cos(a), 0, sin(a))
-			bico = v + dir * 0.7 + Vector3(0, 1.1 + 0.35 * sin(t * 1.3 + k * 2.0), 0)
-			alvo = v + dir * 2.4 + Vector3(0, 2.6, 0)
+			bico = v + dir * 0.85 + Vector3(0, h_obra, 0)
+			alvo = v + dir * 2.35 + Vector3(0, h_obra + 1.15, 0)
 			d["m"] = ""
 		else:
 			var m := _manutencao(d, delta)

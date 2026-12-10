@@ -275,6 +275,18 @@ static func _material(nome: String, liso: bool, limpo := false) -> ShaderMateria
 			m = Acabamento.chapa(Color(0.8, 0.79, 0.75), 0.35, 0.55, 0.0 if liso else 0.5, 0.0, 0.4)
 		"escuro":
 			m = Acabamento.chapa(Color(0.2, 0.2, 0.21), 0.6, 0.45, 0.0, 0.0, 0.7)
+		"grafite":
+			m = Acabamento.chapa(Color(0.24, 0.25, 0.28), 0.55, 0.46, 0.0, 0.0, 0.5)
+		"solar":
+			m = Acabamento.chapa(Color(0.08, 0.15, 0.28), 0.75, 0.22, 0.22, 0.0, 0.2)
+		"ouro":
+			m = Acabamento.chapa(Color(0.84, 0.63, 0.20), 0.88, 0.26, 0.35, 0.0, 0.3)
+		"vidro":
+			m = Acabamento.chapa(Color(0.14, 0.20, 0.26), 0.85, 0.10, 0.0, 0.0, 0.15)
+		"furo":
+			m = Acabamento.chapa(Color(0.04, 0.042, 0.048), 0.1, 0.92, 0.0, 0.0, 0.2)
+		"cristal":
+			m = _luz(Color(0.15, 0.45, 0.65), Color(0.35, 0.85, 1.0), 1.8)
 		"laranja":
 			m = Acabamento.chapa(Color(0.92, 0.45, 0.14), 0.25, 0.5, 0.0, 0.0, 0.6)
 		"metal":

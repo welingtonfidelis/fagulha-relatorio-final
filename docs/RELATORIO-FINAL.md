@@ -12116,3 +12116,41 @@ o número que vale aqui são as chamadas e os triângulos. A GPU sai do PC.
 
 **O que falta:** os 60 fps no PC. O bot está na build: no PC, ele mede a GPU (o Vulkan mede). Ele tem que rodar com
 o jogo dele fechado.
+
+## 221. Os modelos da base refeitos em Blender
+
+**O pedido** (ele, 2026-12-10): os modelos da base foram refeitos de propósito, com outra IA ajudando. Os prismas
+lisos de `tools/base_glb.py` deram lugar a peças industriais no nível de detalhe da RECON-02, feitas por
+`tools/base_blender.py` (Blender em segundo plano, exporta os mesmos `assets/base/*.glb`). A hierarquia de nós, as
+marcas e os nomes dos materiais continuam os que o `BaseNave` espera, então a obra, os drones e o save não mudam.
+
+**O que mudou:**
+- **Os modelos:** a nave com painéis em grade, janelas, bordas laranja, luzes e pernas finas de metal; o berço da
+  fábrica com quatro braços e uma treliça; o hangar e a torre mais baixos, com mastro; a refinaria e o extrator com
+  mais peças.
+- **O pátio** (`BaseNave._patio_e_dutos`): placas hexagonais de piso impresso numa MultiMesh só, uma passarela da
+  rampa da nave até o berço, e dutos blindados no chão ligando a refinaria, a nave e a fábrica.
+- **A obra:** as estacas acesas em volta do prédio por vir viraram balizas holográficas (projetores baixos e um
+  perímetro ciano tracejado); o corpo novo no berço tem montagem própria (`_montar_corpo_obra`).
+- **A casca impressa** (`impresso.gdshader`): camadas mais finas (0,32 → 0,14 m) com o cordão arredondado, grão
+  mineral, poeira, e o corte da obra mostra o preenchimento em treliça com a borda quente do laser.
+- **Os materiais novos** do `Andador._material`, usados pelos modelos: grafite, solar, ouro, vidro, furo e cristal.
+
+**Antes e depois:** o bot `--foto-sonda --base` no deserto, semente 12, nas duas versões, cada uma numa cópia do
+projeto (as fotos em `tools/capturas/base/antes_agora/`). Dois pontos para olhar: na vista da aranha de obra o
+extrator novo entra na frente da câmera, e de noite a base nova acende menos luzes.
+
+**O custo** (o que o arquivo de cada modelo guarda):
+
+| Modelo | Triângulos antes → agora | Superfícies antes → agora |
+|---|---|---|
+| nave | 2.576 → 13.780 | 11 → 40 |
+| fábrica | 788 → 6.516 | 10 → 21 |
+| hangar | 2.496 → 5.340 | 5 → 9 |
+| refinaria | 332 → 4.408 | 5 → 17 |
+| torre (extra) | 820 → 2.068 | 3 → 5 |
+| extrator (×3 no mapa) | 7.012 → 4.128 | 17 → 53 |
+
+Os triângulos ficam baixos para a base toda (uns 45 mil com os três extratores). O que cresce são as superfícies:
+cada uma é uma chamada de desenho (e outra na sombra), e o extrator passa de 17 para 53, três vezes no mapa. Fica
+para medir no PC junto com o L8; se pesar, junta-se as peças por material como na sonda morta (§220).
