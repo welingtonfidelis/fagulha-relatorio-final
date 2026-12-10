@@ -229,70 +229,130 @@ def rot_ponto(q, rx=0.0, rz=0.0):
 
 
 # ---------------------------------------------------------------- a nave de quem veio antes, em cada bioma
+# A nave caída é a nave da base (relatório §235): o modelo vem do Blender (tools/base_blender.py → assets/lugares/
+# nave_caida_<q>.glb, o mesmo nos quatro biomas), nas três quedas de tools/nave_caida.py, sorteadas pela semente do
+# planeta. Aqui fica só o enfeite de cada bioma em volta dela, um por queda (`<bioma>/nave_<q>.glb`): o rastro (a) ou
+# a cratera (b, c), a terra empurrada, os caquinhos, e a areia, o gelo, os cipós e a água nos pontos do casco que
+# `nave_caida.ponto` dá. A folha 2D dos biomas desenha só o enfeite (a nave não está nela).
 
-NAVE_EM, NAVE_YAW, NAVE_RX, NAVE_RZ = (1.0, 2.2, -1.0), 30.0, 6.0, -28.0
-
-
-def no_casco(q, dy=0.0):
-    """Um ponto do casco (no sistema dele, de pé) no mundo, com o casco tombado como em `nave_antiga`."""
-    x, y, z = rot_ponto(q, NAVE_RX, NAVE_RZ)
-    a = math.radians(NAVE_YAW)
-    c, s = math.cos(a), math.sin(a)
-    return (x * c + z * s + NAVE_EM[0], y + NAVE_EM[1] - dy, -x * s + z * c + NAVE_EM[2])
+import nave_caida as nc  # noqa: E402
 
 
-def nave_antiga(estado, k, dy=0.0, corte=None, extra=None, berma=True):
-    """A nave da sexta sonda (rl.c_nave) no estado do bioma: `k` as cores do chão (sulco, rego, berma); `dy` quanto o
-    casco afunda e `corte` a altura da areia, do gelo ou da água; `extra()` põe peças no casco antes de tombar."""
-    out = [mancha((-2, 0, -2), 15.0, k["sulco"], sem=33, vies=-9700.0)]
-    out += rego([(-3.0, 0, -3.0), (-10.0, 0, -10.0), (-17.0, 0, -16.0)], 6.0, k["rego"], vies=-9500.0)
-    viva = estado == "depois"
-    o = math.pi / 8
-    casco = [prisma_y((0, 0, 0), 4.6, 8, 0.0, 11.0, cor=L["velho"], fase=o),
-             prisma_y((0, 0, 0), 3.6, 8, 11.0, 11.9, cor=C["grafite"], fase=o),
-             prisma_y((0, 0, 0), 4.0, 8, -1.2, 0.0, cor=C["grafite"], fase=o)]
-    casco += rl.faixa_oito(4.6, 3.7, 4.2, L["velho_l"])
-    casco += rl.faixa_oito(4.6, 6.6, 6.9, C["mente"] if viva else C["grafite"], emite=viva)
-    casco += rl.faixa_oito(4.6, 8.4, 9.2, L["janela"], so=(0, 1, 2, 7))
-    ponta = None
-    for a, l in ((30, 9.0), (150, 6.5), (270, 4.0)):
-        f = (math.sin(math.radians(a)), math.cos(math.radians(a)))
-        q = (f[0] * 4.3, 5.4, f[1] * 4.3)
-        p = (f[0] * (4.3 + l * 0.8), 5.4 + l * 0.6, f[1] * (4.3 + l * 0.8))
-        casco.append(viga(q, p, 0.5, C["grafite"]))
-        casco.append(cilindro(p, (p[0] + f[0] * 0.3, p[1] + 0.3, p[2] + f[1] * 0.3), 0.62, n=10, cor=C["escuro"]))
-        ponta = ponta or (p[0] + f[0] * 0.4, p[1] + 0.7, p[2] + f[1] * 0.4)
-    casco.append(luz(ponta, 0.35, L["pisca"]))
-    casco.append(viga((0, 11.9, 0), (0.3, 15.5, 0), 0.28, C["grafite"]))
-    casco.append(cilindro((0.3, 15.5, 0), (0.5, 16.2, 0), 0.5, n=8, cor=C["laranja"]))
-    if extra:
-        casco += extra()
-    casco = mover(rot(casco, (0, 0, 0), rz=NAVE_RZ, rx=NAVE_RX), (NAVE_EM[0], NAVE_EM[1] - dy, NAVE_EM[2]), NAVE_YAW)
-    if corte is not None:
-        casco = cortar(casco, corte)
-    out += casco
-    if berma:
-        out.append(rocha((1.0, 0, -1.0), 6.4, 2.6, sem=58, cor=k["berma"], n=10, perfil=((0, 1), (0.5, 0.85), (1, 0.6))))
-    a, b = (-6.0, 0.4, 2.5), (-24.0, 0.4, 9.0)
-    for t0 in range(6):
-        p0, p1 = lerp(a, b, t0 / 6), lerp(a, b, (t0 + 1) / 6)
-        out.append(viga(p0, p1, 0.32, C["grafite"]))
-        out.append(viga((p0[0], 0.9, p0[2]), (p1[0], 0.9, p1[2]), 0.12, L["velho_l"] if t0 % 2 else C["grafite"]))
-    out.append(cilindro((-24.5, 0.6, 9.2), (-25.4, 2.6, 9.5), 2.2, 0.6, n=14, cor=L["velho"]))
-    out += mover(rot([caixa((0, 0, 0), (8.0, 0.35, 5.0), cor=L["velho"])], (0, 0, 0), rz=14), (9.0, 1.0, -7.0), 60.0)
-    out += mover(rot([caixa((0, 0, 0), (7.0, 0.35, 4.6), cor=C["painel"])], (0, 0, 0), rz=-48), (-9.0, 2.4, -3.0), 10.0)
-    rng = random.Random(21)
-    for _ in range(16):
-        c = (rng.uniform(-18, 16), 0.15, rng.uniform(-18, 16))
-        if math.hypot(c[0], c[2]) < 7:
-            continue
-        cor = rng.choice((L["velho"], C["grafite"], L["velho_l"], C["painel"]))
-        out += mover([caixa((0, 0.2, 0), (rng.uniform(0.6, 1.8), 0.4, rng.uniform(0.5, 1.4)), cor=cor)], c,
-                     rng.uniform(0, 180))
+def _f(x, z, y=0.0):
+    """Um ponto do jogo (x, z) no desenho da folha (z ao contrário)."""
+    return (x, y, -z)
+
+
+def _casco(q, p, bioma):
+    """O ponto `p` da nave (de pé) no desenho da folha, na queda `q`."""
+    return nc.folha(nc.ponto(q, p, bioma))
+
+
+def _eixo(q, bioma):
+    """O eixo do casco no chão do jogo: (x, z) do pé e do topo."""
+    a, b = nc.ponto(q, (0.0, 1.15, 0.0), bioma), nc.ponto(q, (0.0, 12.0, 0.0), bioma)
+    return (a[0], a[2]), (b[0], b[2])
+
+
+def _livre(q, bioma, x, z, folga):
+    """O ponto (x, z) do jogo está a `folga` m do casco (4,6 m em volta do eixo), das peças soltas, das chapas e da
+    leitura?"""
+    (ax, az), (bx, bz) = _eixo(q, bioma)
+    dx, dz = bx - ax, bz - az
+    t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / max(dx * dx + dz * dz, 1e-6)))
+    if math.hypot(x - ax - dx * t, z - az - dz * t) < 4.6 + folga:
+        return False
+    d = nc.DADOS[q]
+    for _, sx, sz, *_r in d["soltas"]:
+        if math.hypot(x - sx, z - sz) < 4.5 + folga:
+            return False
+    for cx, cz, *_r in d["chapas"]:
+        if math.hypot(x - cx, z - cz) < 3.0 + folga:
+            return False
+    return math.hypot(x - nc.LEITURA[0], z - nc.LEITURA[1]) > 3.5 + folga
+
+
+def _rentes(q, bioma, n, longe=3.5):
+    """Até `n` pontos do contorno do casco rentes ao chão (no jogo: x, z), um longe do outro, e a direção de fora."""
+    (ax, az), (bx, bz) = _eixo(q, bioma)
+    mx, mz = (ax + bx) / 2, (az + bz) / 2
+    pts = sorted((nc.ponto(q, c, bioma) for c in nc._contorno()), key=lambda w: w[1])
+    out = []
+    for w in pts:
+        if w[1] > 1.2 or len(out) >= n:
+            break
+        if all(math.hypot(w[0] - o[0], w[2] - o[1]) > longe for o in out):
+            k = math.hypot(w[0] - mx, w[2] - mz) or 1.0
+            out.append((w[0], w[2], (w[0] - mx) / k, (w[2] - mz) / k))
+    return out
+
+
+def _pernas_no_ar(q, bioma):
+    """Os segmentos das pernas (no desenho da folha), da queda `q`: (de, até)."""
+    out = []
+    for k in range(6):
+        pts = [_casco(q, p, bioma) for p in nc.perna(q, k)]
+        out += list(zip(pts, pts[1:]))
+    return out
+
+
+def nave_queda(estado, q, bioma, k):
+    """O enfeite comum da nave caída `q`: a mancha do chão, o rastro (a) ou a cratera (b, c) com a borda levantada,
+    a terra empurrada, os caquinhos e a sonda morta no pé. `k` as cores do chão (sulco, rego, berma)."""
+    d = nc.DADOS[q]
+    cx, cz = d["centro"]
+    rng = random.Random(21 + ord(q))
+    out = [mancha(_f(cx, cz), 13.0, k["sulco"], sem=33, vies=-9700.0)]
+    if q == "a":
+        pts = [_f(x, z) for x, z in d["rastro"]]
+        out += rego(pts, 8.0, k["rego"], vies=-9500.0)
+        # as bordas do rastro, levantadas, e a terra empurrada na frente da nave
+        for i in range(len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            dx, dz = b[0] - a[0], b[2] - a[2]
+            n = math.hypot(dx, dz)
+            nx, nz = -dz / n, dx / n
+            for j, t in enumerate((0.2, 0.55, 0.9)):
+                c = lerp(a, b, t)
+                for lado in (-1.0, 1.0):
+                    out.append(monte((c[0] + nx * 4.6 * lado, 0.0, c[2] + nz * 4.6 * lado), 2.8, 0.4, k["berma"],
+                                     sem=35 + i * 7 + j * 2 + (lado > 0)))
+        fx, fz = d["frente"]
+        out.append(monte(_f(fx, fz), 5.5, 1.3, k["berma"], sem=37))
+        caminho = [(x, z) for x, z in d["rastro"]]
+        for _ in range(18):
+            i = rng.randrange(len(caminho) - 1)
+            t = rng.random()
+            x = caminho[i][0] + (caminho[i + 1][0] - caminho[i][0]) * t + rng.uniform(-3.5, 3.5)
+            z = caminho[i][1] + (caminho[i + 1][1] - caminho[i][1]) * t + rng.uniform(-3.5, 3.5)
+            if _livre(q, bioma, x, z, 0.3):
+                out += _caquinho(rng, x, z)
+    else:
+        x, z, r = d["cratera"]
+        out.append(mancha(_f(x, z), r, k["rego"], sem=34, vies=-9500.0))
+        for j in range(8):
+            a = j * math.tau / 8 + rng.uniform(-0.15, 0.15)
+            px, pz = x + math.cos(a) * (r + 1.2), z + math.sin(a) * (r + 1.2)
+            if _livre(q, bioma, px, pz, -1.5):
+                out.append(monte(_f(px, pz), rng.uniform(2.8, 3.6), rng.uniform(0.3, 0.5), k["berma"], sem=40 + j))
+        for _ in range(26):
+            a = rng.uniform(0, math.tau)
+            dd = rng.uniform(r - 1.0, r + 9.0)
+            px, pz = x + math.cos(a) * dd, z + math.sin(a) * dd
+            if _livre(q, bioma, px, pz, 0.3):
+                out += _caquinho(rng, px, pz)
     out += rl.sonda_morta(rl.PONTO_C1, -150.0, incl=10.0)
-    if viva:
+    if estado == "depois":
         out.append(luz((rl.PONTO_C1[0], 2.9, rl.PONTO_C1[2]), 0.25, C["mente"]))
-    return out, {"rn": 3.0, "ra": 26.0, "c": rl.PONTO_C1, "alto": 3.0, "marco": 15.0}
+    return out, {"rn": 3.0, "ra": 26.0, "c": rl.PONTO_C1, "alto": 3.0, "marco": 15.0,
+                 "afunda": nc.AFUNDA_BIOMA[bioma]}
+
+
+def _caquinho(rng, x, z):
+    """Um caco de chapa no chão (no jogo: x, z)."""
+    cor = rng.choice((L["velho"], C["grafite"], L["velho_l"], C["painel"]))
+    return mover([caixa((0, 0.12, 0), (rng.uniform(0.5, 1.6), rng.uniform(0.15, 0.35), rng.uniform(0.4, 1.2)), cor=cor)],
+                 _f(x, z), rng.uniform(0, 180))
 
 
 # ---------------------------------------------------------------- deserto
@@ -491,12 +551,12 @@ def d_marco(estado):
     return pecas, m
 
 
-def d_nave(estado):
-    k = {"sulco": D["mancha"], "rego": D["queimado"], "berma": D["duna"]}
-    out, m = nave_antiga(estado, k, dy=2.6, corte=1.7, berma=False)
-    out.append(monte((1.0, 0, -1.0), 8.5, 2.0, D["duna"], sem=380))
-    out.append(monte((-6.0, 0, 5.0), 5.0, 1.4, D["duna2"], sem=381))
-    out.append(monte((7.0, 0, -9.0), 5.0, 1.6, D["duna2"], sem=382))
+def d_nave(estado, q="b"):
+    """A nave caída no deserto: a areia amontoada contra o casco onde ele encosta no chão."""
+    k = {"sulco": D["mancha"], "rego": D["queimado"], "berma": D["duna2"]}
+    out, m = nave_queda(estado, q, "deserto", k)
+    for j, (x, z, fx, fz) in enumerate(_rentes(q, "deserto", 3)):
+        out.append(monte(_f(x + fx * 1.2, z + fz * 1.2), 3.6, 1.3, D["duna2"], sem=380 + j))
     return out, m
 
 
@@ -742,37 +802,32 @@ def g_marco(estado):
     return out, {"rn": 3.0, "ra": 21.0, "c": pc, "alto": 4.0, "marco": 9.0}
 
 
-def g_nave(estado):
-    dy = 0.8
-
-    def gelo():
-        out = []
-        for a, l in ((30, 9.0), (150, 6.5)):
-            f = (math.sin(math.radians(a)), math.cos(math.radians(a)))
-            for t in (0.25, 0.5, 0.75):
-                q = (f[0] * (4.3 + l * 0.8 * t), 5.4 + l * 0.6 * t - 0.4, f[1] * (4.3 + l * 0.8 * t))
-                out.append(esfera(q, 0.01, n=4, m=2, cor=G["pingente"], grupo="ancora"))
-        return out
+def g_nave(estado, q="b"):
+    """A nave caída no gelo: pingentes nas pernas no ar, neve contra o casco, lajes de gelo em volta."""
     k = {"sulco": G["mancha"], "rego": G["racha"], "berma": G["gelo"]}
-    out, m = nave_antiga(estado, k, dy=dy, corte=1.1, extra=gelo, berma=False)
-    ancoras = [p for p in out if p.grupo == "ancora"]
-    out = [p for p in out if p.grupo != "ancora"]
+    out, m = nave_queda(estado, q, "gelo", k)
     rng = random.Random(49)
-    for a_ in ancoras:
-        c = a_.centro
-        for j in range(3):
-            out.append(pingente((c[0] + rng.uniform(-0.4, 0.4), c[1], c[2] + rng.uniform(-0.4, 0.4)),
-                                rng.uniform(0.8, 2.2), 0.2))
-    out.append(rocha((1.0, 0, -1.0), 8.0, 1.4, sem=500, cor=G["gelo"], n=12, perfil=((0, 1), (0.6, 0.9), (1, 0.78))))
-    for j in range(9):
-        a = j * math.tau / 9 + rng.uniform(-0.2, 0.2)
-        d = rng.uniform(6.0, 8.5)
+    for a, b in _pernas_no_ar(q, "gelo"):
+        for t in (0.3, 0.7):
+            c = lerp(a, b, t)
+            if c[1] > 1.6:
+                for _ in range(2):
+                    out.append(pingente((c[0] + rng.uniform(-0.3, 0.3), c[1] - 0.2, c[2] + rng.uniform(-0.3, 0.3)),
+                                        rng.uniform(0.6, min(1.8, c[1] - 0.6)), 0.18))
+    for j, (x, z, fx, fz) in enumerate(_rentes(q, "gelo", 3)):
+        out.append(monte(_f(x + fx * 1.0, z + fz * 1.0), 2.8, 0.8, G["neve"], sem=510 + j))
+    feitas = 0
+    for _ in range(60):
+        if feitas >= 7:
+            break
+        a, dd = rng.uniform(0, math.tau), rng.uniform(8.5, 13.0)
+        x, z = 1.0 + math.cos(a) * dd, 1.0 + math.sin(a) * dd
+        if not _livre(q, "gelo", x, z, 0.5):
+            continue
         laje = rot([caixa((0, 0, 0), (rng.uniform(1.6, 2.8), rng.uniform(0.5, 0.9), rng.uniform(1.8, 3.0)),
-                          cor=G["gelo"] if j % 2 else G["gelo2"])], (0, 0, 0), rx=rng.uniform(25, 55))
-        out += mover(laje, (1.0 + math.cos(a) * d, 1.0, -1.0 + math.sin(a) * d),
-                     math.degrees(math.atan2(-math.cos(a), -math.sin(a))))
-    for j, (x, z, rr) in enumerate(((-8.0, 6.0, 3.6), (9.0, -9.0, 4.0), (-12.0, -8.0, 4.4), (12.0, 5.0, 3.0))):
-        out.append(monte((x, 0, z), rr, 1.2, G["neve"], sem=510 + j))
+                          cor=G["gelo"] if feitas % 2 else G["gelo2"])], (0, 0, 0), rx=rng.uniform(25, 55))
+        out += mover(laje, _f(x, z, 1.0), math.degrees(math.atan2(-(x - 1.0), (z - 1.0))))
+        feitas += 1
     return out, m
 
 
@@ -999,35 +1054,47 @@ def f_marco(estado):
     return pecas, m
 
 
-def f_nave(estado):
-    def mato():
-        out = []
-        rng = random.Random(62)
-        for v in range(7):
-            a0 = v * math.tau / 7 + rng.uniform(-0.2, 0.2)
-            pts = []
-            for j in range(12):
-                y = 11.6 - j * 0.95
-                a = a0 + math.sin(j * 0.9 + v) * 0.12
-                pts.append((math.cos(a) * 4.75, y, math.sin(a) * 4.75))
-            for j in range(len(pts) - 1):
-                out.append(viga(pts[j], pts[j + 1], 0.2, F["musgo"]))
-        for j in range(6):
-            a = rng.uniform(0, math.tau)
-            y = rng.uniform(1.0, 10.0)
-            out += achatar([esfera((math.cos(a) * 4.6, y, math.sin(a) * 4.6), 0.9, n=10, m=5, cor=F["musgo2"])], 0.6, y)
-        out += transformar(arvore((0, 0, 0), 4.5, 620), lambda q: (q[0], q[1] + 11.9, q[2]))
-        return out
+def f_nave(estado, q="b"):
+    """A nave caída na floresta: cipós subindo pelas pernas, musgo no casco, uma árvore crescida nela (na barriga
+    virada da c, no rastro da a, ao lado da b) e a mata em volta."""
     k = {"sulco": F["mancha"], "rego": F["fundo"], "berma": F["musgo2"]}
-    out, m = nave_antiga(estado, k, extra=mato)
-    rng = random.Random(63)
-    for j, (x, z) in enumerate(((-12.0, -12.0), (10.0, -14.0), (-16.0, 2.0), (14.0, 2.0))):
-        out += arvore((x, 0, z), rng.uniform(9, 13), 630 + j)
+    out, m = nave_queda(estado, q, "floresta", k)
+    rng = random.Random(62)
+    for a, b in _pernas_no_ar(q, "floresta"):
+        out.append(viga((a[0], a[1] + 0.25, a[2]), (b[0], b[1] + 0.25, b[2]), 0.2, F["musgo"]))
+    # o musgo no casco, nas partes de cima
+    cima = sorted((_casco(q, c, "floresta") for c in nc._contorno()), key=lambda w: -w[1])
+    feitas = []
+    for w in cima:
+        if len(feitas) >= 6:
+            break
+        if all(math.dist(w, f) > 2.5 for f in feitas):
+            feitas.append(w)
+            out += achatar([esfera(w, 0.9, n=10, m=5, cor=F["musgo2"])], 0.6, w[1])
+    # a árvore crescida nela
+    d = nc.DADOS[q]
+    if q == "c":
+        base = _casco(q, (0.0, 1.6, 0.0), "floresta")  # a barriga, virada para cima
+    elif q == "a":
+        base = _f(*d["rastro"][1])
+    else:
+        base = _f(-15.5, 11.0)  # ao lado da pétala caída
+    out += transformar(arvore((0, 0, 0), 4.5 if q == "c" else 7.5, 620), lambda p: (p[0] + base[0], p[1] + base[1], p[2] + base[2]))
+    feitas = 0
+    for _ in range(40):
+        if feitas >= 3:
+            break
+        a, dd = rng.uniform(0, math.tau), rng.uniform(18.0, 24.0)
+        x, z = 1.0 + math.cos(a) * dd, 1.0 + math.sin(a) * dd
+        if _livre(q, "floresta", x, z, 1.5):
+            out += arvore(_f(x, z), rng.uniform(9, 13), 630 + feitas)
+            feitas += 1
     for j in range(14):
-        a = rng.uniform(0, math.tau)
-        d = rng.uniform(8, 16)
-        h = rng.uniform(0.5, 1.2)
-        out += rl.fungo((math.cos(a) * d, 0, math.sin(a) * d), h, h * 0.45, rng.choice((L["chapeu"], L["chapeu2"])))
+        a, dd = rng.uniform(0, math.tau), rng.uniform(7, 17)
+        x, z = 1.0 + math.cos(a) * dd, 1.0 + math.sin(a) * dd
+        if _livre(q, "floresta", x, z, 0.2):
+            h = rng.uniform(0.5, 1.2)
+            out += rl.fungo(_f(x, z), h, h * 0.45, rng.choice((L["chapeu"], L["chapeu2"])))
     return out, m
 
 
@@ -1268,18 +1335,23 @@ def a_marco(estado):
     return out, m
 
 
-def a_nave(estado):
+def a_nave(estado, q="b"):
+    """A nave caída no alagado: o casco mais afundado (`nave_caida.AFUNDA_BIOMA`), a água em volta, as marolas onde
+    o casco sai da água, juncos."""
     k = {"sulco": A["lama"], "rego": A["agua2"], "berma": A["lama"]}
-    out, m = nave_antiga(estado, k, dy=4.2, corte=0.02, berma=False)
-    out.append(agua((0, 0, -2), 19.0, 820))
-    out.append(mancha((rl.PONTO_C1[0], 0, rl.PONTO_C1[2]), 4.5, A["lama"], sem=821, vies=-9600.0, y=0.02))
+    out, m = nave_queda(estado, q, "alagado", k)
+    cx, cz = nc.DADOS[q]["centro"]
+    out.append(agua(_f(cx, cz - 1.0), 19.0, 820))
+    out.append(mancha(rl.PONTO_C1, 4.5, A["lama"], sem=821, vies=-9600.0, y=0.02))
     rng = random.Random(82)
-    for j in range(12):
-        a = rng.uniform(0, math.tau)
-        d = rng.uniform(9, 20)
-        out += juncos((math.cos(a) * d, 0, math.sin(a) * d), 8, rng, 1.2)
-    for c in ((1.0, 0, -1.0), (-6.0, 0, 2.0), (6.0, 0, -6.0)):
-        out += ps.anel_deitado(c, 5.6, 5.8, 0.02, 0.03, gomos=24, cor=A["onda"], vies=-9500.0, contorno=False)
+    for j in range(16):
+        a, dd = rng.uniform(0, math.tau), rng.uniform(9, 20)
+        x, z = cx + math.cos(a) * dd, cz + math.sin(a) * dd
+        if _livre(q, "alagado", x, z, 0.5):
+            out += juncos(_f(x, z), 8, rng, 1.2)
+    for x, z, fx, fz in _rentes(q, "alagado", 3, longe=4.5):
+        c = _f(x + fx * 0.6, z + fz * 0.6)
+        out += ps.anel_deitado(c, 3.0, 3.2, 0.02, 0.03, gomos=20, cor=A["onda"], vies=-9500.0, contorno=False)
     return out, m
 
 

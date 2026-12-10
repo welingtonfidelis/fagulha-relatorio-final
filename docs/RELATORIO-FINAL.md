@@ -12625,3 +12625,85 @@ soldam em volta.
 (`CameraSonda`), sem nada que a vire sozinha. O drone voa sozinho até a base e não aceita ordem: o △ não faz nada
 nesses estados, e o menu responde "sem corpo: espere o corpo novo" (`ModoSonda._pode_menu`).
 
+
+## 234. A nave de quem veio antes: três quedas da nave da base (folha 2D)
+
+**O que ele disse** (2026-12-10): "vamos seguir pra melhoria dos modelos dos itens pesquisaveis, começando pelo
+modulo caido que precisa ser igual ao modulo que temos na base hoje, mas danificado ou parcialmente destruido por uma
+queda". E, vendo as primeiras maquetes: "dobra as pernas do modulo de pouso, pra ficar claro que algo deu errado e ele
+nao conseguiu seguir com pouso planejado. A folha A e C estão ruins, nao tem como o modulo ficar apoiado nos paines
+solares (sao frageis demais) e o peso faria o corpo do mudulo cair e encostar completamente no solo".
+
+**Hoje:** o marco "nave de quem veio antes" (`Mundo.MARCOS`, em todos os biomas) é um casco de seis lados montado com
+as peças da folha 2D (`rascunhos_biomas.nave_antiga`, exportado por `tools/lugares_glb.py`), tombado, com o enfeite do
+bioma e a sonda morta no pé. Fotos novas dos quatro biomas: `--foto-sonda --lugares --tipo=nave` (o filtro
+`--tipo=` é novo; o bot fecha depois do tipo pedido).
+
+**As pernas dobradas no Blender:** `build_nave(pernas)` em `tools/base_blender.py` aceita seis poses (o joelho e o
+pé em raio e altura, a torção, `quebra` para a perna partida no joelho). `_poses_caida(c)` tem as dos três caminhos,
+exportadas só pelo nome (`-- nave_caida_a nave_caida_b nave_caida_c`) para `tools/capturas/nave_caida_folha/`,
+fora do jogo. A nave da base não muda. Na B, os pés ficam num chão inclinado (`CAIDA_PLANO`, 12°) que fica plano
+quando a nave é posta torta.
+
+**As maquetes:** `--foto-sonda --nave-caida [--caminho=abc]` lê o glb de cada caminho, gasta os materiais (ferrugem
+0,45, estrago 0,5, luzes apagadas), põe a nave torta com o casco no chão e as pétalas, a rampa e o mastro soltos como
+cópias no chão. A vitrine é o chão plano a 90–200 m da base sem pedras em volta (a flora sólida, camada 2, por
+`intersect_shape`). Nenhuma pétala escora a nave: na A só a de cima fica presa (aponta para o céu); na B as presas
+estão no alto, longe do chão; na C as quatro saíram.
+
+**A folha** (`tools/rascunhos_nave_caida.py` → `tools/capturas/rascunhos_nave_caida/folha.png`): a de hoje e a da
+base; depois os três caminhos, cada um com duas fotos do jogo, um corte de lado em escala (como caiu, o rastro ou a
+cratera, as peças pelo chão, a sonda para a escala), o que o modelo ganha, como fica em cada bioma e o custo.
+
+- **A. De lado:** entrou baixa, raspou e escorregou uns 30 m até deitar. As pernas de baixo amassadas sob o casco,
+  as de cima tortas no ar; três pétalas arrancadas pelo rastro, o mastro partido no começo dele.
+- **B. Sentada e torta:** desceu rápido demais; as pernas cederam abertas, uma partida, e a barriga cavou de um lado
+  (12°). Ainda tentou abrir as pétalas; o mastro torto, a rampa caída. A mais parecida com a base.
+- **C. De cabeça para baixo:** capotou e bateu de topo; o topo enterrado, as pernas para o ar dobradas por cima da
+  barriga, as quatro pétalas e o mastro espalhados.
+
+Os amassados, as chapas arrancadas, o rastro e a cratera ainda não estão no modelo: ficam para depois da escolha,
+no kit Blender. O enfeite de cada bioma e a sonda morta no pé seguem como estão.
+
+## 235. As três quedas no jogo, sorteadas pelo planeta
+
+**O que ele disse** (2026-12-10), vendo a folha da §234: "seria possivel usar as 3 de forma randomica? pra nao ficar
+repetitivo mudar de planeta e ver o modulo caido exatamente igual".
+
+**O sorteio:** a semente do planeta escolhe a queda (`LugaresVisual.queda_de`, `posmod(semente * 613 + 17, 3)`; o
+`Planeta` põe em `LugaresVisual.queda` antes de montar os lugares). A mesma semente dá sempre a mesma queda, e o save
+guarda a semente, então a nave não muda ao voltar ao jogo. O mesmo sorteio está em `tools/nave_caida.sorteio`.
+
+**As poses num lugar só:** `tools/nave_caida.py` (só números e contas, sem o Blender) tem as três quedas: as pernas,
+o giro e quanto o casco afunda, as pétalas, a rampa e o mastro presos ou soltos, as peças no chão, as chapas
+arrancadas, os amassados, o rastro (a) e a cratera (b, c). `ponto(q, p, bioma)` leva um ponto da nave de pé até o
+lugar; o Blender e a folha dos biomas usam a mesma conta, e as duas metades se encontram no jogo.
+
+**O modelo** (`tools/base_blender.py`, `build_nave_caida`): a nave da base com as pernas da queda, as chapas
+arrancadas (`build_nave(arrancar=...)`: o miolo à mostra, um pedaço torto no alto, os tubos rompidos), o casco
+amassado para dentro nos pontos do choque, as luzes trocadas por escuro, o mastro partido em dois na queda a e na c, e
+as peças soltas deitadas no chão. Já vem posta no lugar: `assets/lugares/nave_caida_<q>.glb`, a mesma nos quatro
+biomas, uns 6.400 polígonos. A nave da base não muda.
+
+**O enfeite de cada bioma** (`tools/rascunhos_biomas.py`, `nave_queda` + `d_nave`/`g_nave`/`f_nave`/`a_nave`, uma
+por queda: `assets/lugares/<bioma>/nave_<q>.glb`): o rastro de 30 m com as bordas levantadas e a terra empurrada na
+frente (a), ou a cratera com a borda (b, c); os caquinhos pelo caminho; e, nos pontos do casco rentes ao chão, a areia
+amontoada (deserto), a neve e os pingentes nas pernas no ar (gelo), os cipós nas pernas, o musgo e uma árvore crescida
+na nave (floresta: na barriga virada da c, no rastro da a), a água com marolas onde o casco sai dela (alagado). O casco
+afunda mais no bioma (`nave_caida.AFUNDA_BIOMA`: deserto 0,6 m, gelo 0,3, floresta 0, alagado 1,6), pelas medidas do
+lugar (`afunda`). A nave antiga de seis lados saiu (`<bioma>/nave.glb`).
+
+**No jogo** (`LugaresVisual._nave_caida`): o enfeite e o modelo da queda, com os materiais das máquinas gastos
+(ferrugem 0,45, estrago 0,5, sujeira 2, barro na floresta e no alagado; cópias guardadas, a base não muda). Ao
+deitar o lugar no relevo, cada peça da nave fica inteira e assenta pelo pivô dela (`deitar`); o corpo sólido é a
+malha exata, como nos outros lugares.
+
+**O bot:** `--foto-sonda --lugares --tipo=nave` fotografa as três quedas (`--queda=a` só uma), de dia, de cima e de
+noite. As maquetes da §234 (`--nave-caida`) saíram.
+
+**As fotos** (`tools/capturas/nave_caida_jogo/`, semente 12): as três quedas nos quatro biomas, de lado e de cima. Ajustes
+depois da primeira rodada: a areia amontoada do deserto mais escura e mais baixa (as dunas soltas em volta saíram, viravam
+bolotas), o rastro da queda a mais largo, menos neve e lajes no gelo, as árvores da floresta mais longe da nave.
+
+**O custo:** o lugar todo fica entre 54 e 61 mil triângulos (antes 40 a 48 mil): a sonda morta segue sendo a maior parte
+(35 a 41 mil), e a nave caída soma uns 12 mil. Fica para o refazer dos modelos, com os 60 fps no PC (§223).

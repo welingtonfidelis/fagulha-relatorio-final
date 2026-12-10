@@ -2,7 +2,7 @@ class_name LugaresMedidas
 ## As medidas dos lugares dos biomas, geradas por tools/lugares_glb.py (não editar à mão): o raio que o drone
 ## circula (`rn`, em volta da marca `Leitura`), o raio da área (`ra`), a altura (`alto`), o tamanho do marco
 ## (`marco`, 0 nos outros), o ponto da leitura no plano do lugar (`c`, x e z do jogo) e, na nave, a sonda morta
-## no pé dela (`morta`: x, z e o rumo em graus).
+## no pé dela (`morta`: x, z e o rumo em graus) e quanto o casco dela afunda mais no bioma (`afunda`).
 
 const D := {
 	"deserto": {
@@ -18,7 +18,7 @@ const D := {
 		"vidro": {"rn": 3.50, "ra": 12.00, "alto": 5.00, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"carapaca": {"rn": 4.00, "ra": 12.00, "alto": 2.00, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"colosso": {"rn": 4.50, "ra": 26.00, "alto": 4.00, "marco": 16.00, "c": Vector2(4.50, -13.50)},
-		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0)},
+		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 0.60},
 	},
 	"gelo": {
 		"agua": {"rn": 3.00, "ra": 13.00, "alto": 0.60, "marco": 0.00, "c": Vector2(0.00, -0.00)},
@@ -33,7 +33,7 @@ const D := {
 		"preso": {"rn": 3.50, "ra": 11.00, "alto": 4.20, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"cascata": {"rn": 4.00, "ra": 14.00, "alto": 4.00, "marco": 0.00, "c": Vector2(0.00, -1.00)},
 		"sob_gelo": {"rn": 3.00, "ra": 21.00, "alto": 4.00, "marco": 9.00, "c": Vector2(10.00, -12.00)},
-		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0)},
+		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 0.30},
 	},
 	"floresta": {
 		"agua": {"rn": 3.50, "ra": 12.00, "alto": 2.00, "marco": 0.00, "c": Vector2(0.00, -0.60)},
@@ -48,7 +48,7 @@ const D := {
 		"resina": {"rn": 3.50, "ra": 16.00, "alto": 9.00, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"flor": {"rn": 3.50, "ra": 11.00, "alto": 4.50, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"colmeia": {"rn": 3.50, "ra": 22.00, "alto": 2.80, "marco": 26.00, "c": Vector2(7.00, -11.00)},
-		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0)},
+		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 0.00},
 	},
 	"alagado": {
 		"agua": {"rn": 3.50, "ra": 13.00, "alto": 1.00, "marco": 0.00, "c": Vector2(0.00, -0.00)},
@@ -63,6 +63,6 @@ const D := {
 		"ambar": {"rn": 4.50, "ra": 12.00, "alto": 3.00, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"ovo": {"rn": 3.50, "ra": 12.00, "alto": 4.50, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"monolitos": {"rn": 3.00, "ra": 20.00, "alto": 1.30, "marco": 17.00, "c": Vector2(0.00, -0.00)},
-		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0)},
+		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 1.60},
 	},
 }

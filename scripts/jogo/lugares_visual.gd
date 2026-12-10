@@ -12,7 +12,9 @@ class_name LugaresVisual
 ##     um emissor de partículas que sobe da bola de baixo até a de cima, crescendo e sumindo (relatório §196, `_vapor`).
 ## O chão (`Chao`, em camadas `chao<k>`) se deita no relevo (`deitar`) e
 ##     tinge o chão do planeta (`lugar_chao.gdshader`); o modelo também acompanha o relevo. A nave de quem veio antes
-##     tem a sonda dela, morta, no pé (`Destrocos.corpo_morto`);
+##     tem a sonda dela, morta, no pé (`Destrocos.corpo_morto`), e é a nave da base caída (relatório §235): o modelo
+##     do Blender de uma das três quedas (`assets/lugares/nave_caida_<q>.glb`, sorteada pela semente do planeta,
+##     `queda`), com o enfeite do bioma para aquela queda (`<bioma>/nave_<q>.glb`);
 ##   - os antigos, do Blender (`tools/lugares.py`, um .glb por tipo em assets/lugares/), com os materiais do jogo
 ##     trocados pelo nome: os tipos que ainda não têm o do bioma.
 
@@ -56,6 +58,10 @@ const VAPOR_ALFA := 0.6  # o alfa de cada uma (umas por cima das outras somam)
 const VAPOR_NOITE := Color(0.24, 0.42, 0.45)  # a cor do vapor de noite (a da folha, VAPOR_N)
 ## A força das luzes da noite nos lugares dos biomas (0 de dia, 1 de noite; a `DiaNoite` põe).
 static var noite := 0.0
+## A queda da nave de quem veio antes neste planeta ("a" de lado, "b" sentada e torta, "c" de cabeça para baixo;
+## tools/nave_caida.py): o `Planeta` sorteia pela semente (`queda_de`).
+static var queda := "b"
+static var _mats_nave := {}  # o material da máquina + o bioma -> o material gasto da nave caída
 const PUXA_CHAO := 0.16  # m: o chão dos lugares puxado para a câmera, acima do relevo fino do Terrain3D
 const NOITE_FORCA := 2.4  # o brilho das luzes da noite, acesas
 
@@ -67,6 +73,11 @@ const PROVISORIO := {
 	"ambar": "resina", "ovo": "ninho", "nave": "sonda", "colosso": "ossada", "sob_gelo": "cristal", "colmeia": "ninho",
 	"monolitos": "pedra",
 }
+
+
+## A queda da nave caída no planeta da `semente` (o mesmo sorteio de `tools/nave_caida.sorteio`).
+static func queda_de(semente: int) -> String:
+	return "abc"[posmod(semente * 613 + 17, 3)]
 
 
 ## O lugar do tipo tem o modelo do bioma?
@@ -103,7 +114,7 @@ static func montar(tipo: String, v: Node3D, bioma := "") -> Node3D:
 
 
 static func _montar_bioma(bioma: String, tipo: String, v: Node3D) -> Node3D:
-	var caminho := "res://assets/lugares/%s/%s.glb" % [bioma, tipo]
+	var caminho := "res://assets/lugares/%s/%s.glb" % [bioma, tipo if tipo != "nave" else "nave_" + queda]
 	if not _cenas_bioma.has(caminho):
 		_cenas_bioma[caminho] = load(caminho)
 	var raiz := (_cenas_bioma[caminho] as PackedScene).instantiate() as Node3D
@@ -111,6 +122,8 @@ static func _montar_bioma(bioma: String, tipo: String, v: Node3D) -> Node3D:
 	v.add_child(raiz)
 	_vestir_bioma(raiz)
 	var m := medidas(bioma, tipo)
+	if tipo == "nave":
+		_nave_caida(raiz, bioma, float(m.get("afunda", 0.0)))
 	if m.has("morta"):
 		var q: Vector3 = m["morta"]
 		var morta := Node3D.new()
@@ -123,6 +136,38 @@ static func _montar_bioma(bioma: String, tipo: String, v: Node3D) -> Node3D:
 		rng.seed = hash(bioma) % 1000
 		Destrocos.corpo_morto(morta, rng)
 	return raiz
+
+
+## A nave da base caída (relatório §235), na queda do planeta: o modelo do Blender, já no chão do lugar, com os
+## materiais das máquinas gastos (ferrugem, queimado, a sujeira do bioma) e o casco afundado mais no bioma (`afunda`:
+## a areia, a água). As peças soltas ficam no chão.
+static func _nave_caida(raiz: Node3D, bioma: String, afunda: float) -> void:
+	var caminho := "res://assets/lugares/nave_caida_%s.glb" % queda
+	if not _cenas_bioma.has(caminho):
+		_cenas_bioma[caminho] = load(caminho)
+	var cena := (_cenas_bioma[caminho] as PackedScene).instantiate() as Node3D
+	raiz.add_child(cena)
+	Andador.vestir(cena, Transform3D.IDENTITY)
+	for mi: MeshInstance3D in cena.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(s, _gasto(mi.get_surface_override_material(s), bioma))
+	var casco := cena.find_child("Casco", true, false) as Node3D
+	if casco:
+		casco.position.y -= afunda
+
+
+static func _gasto(m: Material, bioma: String) -> Material:
+	if not m is ShaderMaterial:
+		return m
+	var chave := "%d/%s" % [m.get_instance_id(), bioma]
+	if not _mats_nave.has(chave):
+		var c := (m as ShaderMaterial).duplicate() as ShaderMaterial
+		c.set_shader_parameter("ferrugem", 0.45)
+		c.set_shader_parameter("estrago", 0.5)  # (acima de 0,55 a borda das manchas vira brasa)
+		c.set_shader_parameter("sujeira", 2.0)
+		c.set_shader_parameter("barro", {"floresta": 0.35, "alagado": 0.7}.get(bioma, 0.0))
+		_mats_nave[chave] = c
+	return _mats_nave[chave]
 
 
 static func _vestir_bioma(no: Node) -> void:
@@ -430,9 +475,17 @@ static func deitar(raiz: Node3D, altura: Callable) -> void:
 	if morta:
 		var w := morta.global_position
 		morta.global_position.y += float(altura.call(w.x, w.z)) - y0
+	# a nave caída (relatório §235): cada peça dela inteira (o casco, as pétalas, o mastro, as chapas), assentada no
+	# relevo pelo pivô dela, sem entortar
+	var nave := raiz.find_child("NaveCaida", true, false) as Node3D
+	if nave:
+		for f in nave.get_children():
+			if f is Node3D:
+				var w := (f as Node3D).global_position
+				(f as Node3D).global_position.y += float(altura.call(w.x, w.z)) - y0
 	var lista: Array = raiz.find_children("*", "MeshInstance3D", true, false)
 	for mi: MeshInstance3D in lista:
-		if morta and morta.is_ancestor_of(mi):
+		if (morta and morta.is_ancestor_of(mi)) or (nave and nave.is_ancestor_of(mi)):
 			continue
 		var xf := mi.global_transform
 		var inv := xf.affine_inverse()

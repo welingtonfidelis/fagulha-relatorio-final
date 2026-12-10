@@ -451,6 +451,11 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
   dele: uma plataforma mais limpa, ou afastada do prédio. Toca a oficina de trocar o corpo. Folha 2D feita
   (`tools/rascunhos_berco.py`, relatório §230): A o pátio aberto, B o casulo que abre, C o berço que gira. Ele
   notou que o A já é o berço do jogo e pediu só para adiantá-lo.
+- **Os modelos dos lugares de estudo** (ele, 2026-12-10), começando pela nave de quem veio antes: ela passa a ser a
+  nave da base, danificada por uma queda, com as pernas dobradas e o casco no chão (as pétalas são frágeis e não
+  escoram nada). Folha 2D feita (`tools/rascunhos_nave_caida.py`, relatório §234): A de lado, B sentada e torta,
+  C de cabeça para baixo. Ele pediu as três, sorteadas pela semente do planeta: feito no jogo (relatório §235,
+  `tools/nave_caida.py`); falta jogar. Os próximos lugares de estudo a refazer ficam para ele escolher.
 - **As melhorias chegam pelos drones** (ele, 2026-12-08; feito, relatório §184). Quando o jogador pede a melhoria de um equipamento, os
   drones da base a trazem como trazem a munição (o drone de carga): um item por drone.
 - **O conserto anda pela sonda** (ele, 2026-12-08; feito, relatório §184). Os drones de manutenção, consertando, passam por pontos

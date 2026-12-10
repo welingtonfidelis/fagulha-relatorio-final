@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dwi6wt21sn4u8"
-path="res://.godot/imported/nave.glb-7c2119a2e890b7009ab9ac49f9a4a972.scn"
+uid="uid://gvq30rsemuwp"
+path="res://.godot/imported/nave_caida_a.glb-06e4d4aa2734f39342d462867b6fee91.scn"
 
 [deps]
 
-source_file="res://assets/lugares/deserto/nave.glb"
-dest_files=["res://.godot/imported/nave.glb-7c2119a2e890b7009ab9ac49f9a4a972.scn"]
+source_file="res://assets/lugares/nave_caida_a.glb"
+dest_files=["res://.godot/imported/nave_caida_a.glb-06e4d4aa2734f39342d462867b6fee91.scn"]
 
 [params]
 

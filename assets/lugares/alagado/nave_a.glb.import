@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cgjgk641gcbxp"
-path="res://.godot/imported/nave.glb-6d463e276f1f246c1cfd133ba336e5fe.scn"
+uid="uid://ckstfi1bseyfo"
+path="res://.godot/imported/nave_a.glb-5390eb90f0cacba7b61c03cc1b5a7b5f.scn"
 
 [deps]
 
-source_file="res://assets/lugares/gelo/nave.glb"
-dest_files=["res://.godot/imported/nave.glb-6d463e276f1f246c1cfd133ba336e5fe.scn"]
+source_file="res://assets/lugares/alagado/nave_a.glb"
+dest_files=["res://.godot/imported/nave_a.glb-5390eb90f0cacba7b61c03cc1b5a7b5f.scn"]
 
 [params]
 

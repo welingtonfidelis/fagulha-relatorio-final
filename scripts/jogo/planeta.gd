@@ -57,6 +57,7 @@ func montar(altura_: Callable, m: Mundo) -> void:
 	_solido_us = 0
 	_deitar_us = 0
 	LugaresVisual.preparar()
+	LugaresVisual.queda = LugaresVisual.queda_de(m.semente)  # a nave caída deste planeta (relatório §235)
 	var b := m.bioma_lugares()
 	for k in m.lugares.size():
 		var l: Array = m.lugares[k]

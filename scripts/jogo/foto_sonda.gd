@@ -4172,7 +4172,8 @@ func _vista_base(nome: String, de: Vector3, alvo: Vector3) -> void:
 ## Com `--lugares`: os seis tipos, um de cada vez num chão plano perto da base, com a sonda ao lado para a escala (de
 ## três quartos, de perto e de noite; as medidas e os triângulos no log); os seis lado a lado; e um lugar de verdade
 ## na vista do jogo: de longe com o farol, chegando, o convite e o estudo; e os faróis do alto, de noite.
-## Em tools/capturas/lugares/.
+## Em tools/capturas/lugares/. Com `--tipo=<tipo>`, só os desse tipo (de dia e de noite), e fecha.
+## A nave de quem veio antes sai nas três quedas (relatório §235); `--queda=a` só nessa.
 func _lugares() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/lugares"))
 	j.hud_jogo.visible = false
@@ -4208,7 +4209,27 @@ func _lugares() -> void:
 	# os lugares do bioma (docs/VISUAL-LUGARES.md §10), um por vez na vitrine, de dia e de noite
 	var bioma := TerrenoTeste.mundo().bioma_lugares()
 	var pior := 0
+	var so_tipo := ""  # --tipo=nave: só esse, e para por aí
+	var quedas := "abc"  # --queda=a: a nave caída só nessa queda (relatório §235; senão, as três)
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--tipo="):
+			so_tipo = a.substr(7)
+		elif a.begins_with("--queda="):
+			quedas = a.substr(8)
+	var fila: Array[String] = []
 	for tipo: String in (LugaresMedidas.D[bioma] as Dictionary):
+		if so_tipo != "" and tipo != so_tipo:
+			continue
+		if tipo == "nave":
+			for q in quedas:
+				fila.append("nave/" + q)
+		else:
+			fila.append(tipo)
+	for item: String in fila:
+		var tipo := item.get_slice("/", 0)
+		var nome_foto := item.replace("/", "_")
+		if tipo == "nave":
+			LugaresVisual.queda = item.get_slice("/", 1)
 		var v := Node3D.new()
 		v.name = "Vitrine_" + tipo
 		j.planeta.add_child(v)
@@ -4222,7 +4243,7 @@ func _lugares() -> void:
 		var alto := float(med["alto"])
 		var tris := _triangulos(v)
 		pior = maxi(pior, tris)
-		print("SONDA LUGARES: %s/%s (%s): leitura %.1f m, área %.1f m, alto %.1f m, %d triângulos" % [bioma, tipo,
+		print("SONDA LUGARES: %s/%s (%s): leitura %.1f m, área %.1f m, alto %.1f m, %d triângulos" % [bioma, nome_foto,
 			Planeta.nome(tipo, bioma), float(med["rn"]), float(med["ra"]), alto, tris])
 		var ra := float(med["ra"])
 		var meio := v0 + Vector3(0, minf(alto, 6.0) * 0.4, 0)
@@ -4238,12 +4259,18 @@ func _lugares() -> void:
 		var de := meio + olha * d * cos(deg_to_rad(alt_g)) + Vector3(0, d * sin(deg_to_rad(alt_g)), 0)
 		_por_sonda(v0 + v.global_basis * Vector3(-(tam + 6.0), 0.0, -1.5), v0)
 		await _hora(0.3)
-		await _vista_lugar("%s_%s_dia" % [bioma, tipo], de, meio)
+		await _vista_lugar("%s_%s_dia" % [bioma, nome_foto], de, meio)
+		if tipo == "nave":  # de cima, para ver o rastro, a cratera e as peças no chão (relatório §235)
+			await _vista_lugar("%s_%s_cima" % [bioma, nome_foto], v0 + Vector3(0.5, 80.0, 0.0), v0)
 		await _hora(0.8)
-		await _vista_lugar("%s_%s_noite" % [bioma, tipo], de, meio)
+		await _vista_lugar("%s_%s_noite" % [bioma, nome_foto], de, meio)
 		v.queue_free()
 		await get_tree().process_frame
 	print("SONDA LUGARES: o lugar com mais triângulos: %d" % pior)
+	if so_tipo != "":
+		_proximo_fase = 0
+		j.fechar(0)
+		return
 	await _hora(0.3)
 	# um lugar de verdade, na vista do jogo
 	j.hud_jogo.visible = true

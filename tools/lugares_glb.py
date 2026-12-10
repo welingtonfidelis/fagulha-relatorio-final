@@ -52,15 +52,21 @@ COMUNS = {
     "agua": rl.b_agua, "ar": rl.b_ar, "solo": rl.b_solo, "energia": rl.b_energia, "abrigo": rl.b_abrigo,
     "perigo": rl.b_perigo, "cristal": rl.a_cristal, "pedra": rl.a_pedra,
 }
+def _naves(fn):
+    """A nave de quem veio antes: o enfeite de cada queda (relatório §235), `nave_<q>.glb`; o modelo da nave é o do
+    Blender (assets/lugares/nave_caida_<q>.glb). As medidas são as mesmas nas três: vão em `nave`."""
+    return {"nave_" + q: (lambda e, q=q: fn(e, q)) for q in "abc"}
+
+
 BIOMAS = {
     "deserto": {"agua": rbio.d_poco, "abrigo": rbio.d_abrigo, "ossada": rbio.d_ossada, "vidro": rbio.d_vidro,
-                "carapaca": rbio.d_carapaca, "colosso": rbio.d_marco, "nave": rbio.d_nave},
+                "carapaca": rbio.d_carapaca, "colosso": rbio.d_marco, **_naves(rbio.d_nave)},
     "gelo": {"energia": rbio.g_energia, "agua": rbio.g_agua, "ossada": rbio.g_ossada, "preso": rbio.g_preso,
-             "cascata": rbio.g_cascata, "sob_gelo": rbio.g_marco, "nave": rbio.g_nave},
+             "cascata": rbio.g_cascata, "sob_gelo": rbio.g_marco, **_naves(rbio.g_nave)},
     "floresta": {"perigo": rbio.f_perigo, "agua": rbio.f_agua, "ossada": rbio.f_ossada, "resina": rbio.f_resina,
-                 "flor": rbio.f_flor, "colmeia": rbio.f_marco, "nave": rbio.f_nave},
+                 "flor": rbio.f_flor, "colmeia": rbio.f_marco, **_naves(rbio.f_nave)},
     "alagado": {"solo": rbio.a_solo, "agua": rbio.a_agua, "ossada": rbio.a_ossada, "ambar": rbio.a_ambar,
-                "ovo": rbio.a_ovo, "monolitos": rbio.a_marco, "nave": rbio.a_nave},
+                "ovo": rbio.a_ovo, "monolitos": rbio.a_marco, **_naves(rbio.a_nave)},
 }
 
 # a aspereza pelo que a cor é: o claro do osso e do gelo mais liso, a terra e a rocha ásperas
@@ -271,8 +277,9 @@ def main():
             n, tris, tam, m = exportar(bioma, tipo, fn, ref)
             pior = max(pior, tris)
             c = m["c"]
-            medidas[bioma][tipo] = {"rn": m["rn"], "ra": m["ra"], "alto": m["alto"], "marco": m.get("marco", 0.0),
-                                    "c": (c[0], -c[2]), "morta": m.get("morta")}
+            medidas[bioma]["nave" if tipo.startswith("nave_") else tipo] = {
+                "rn": m["rn"], "ra": m["ra"], "alto": m["alto"], "marco": m.get("marco", 0.0), "c": (c[0], -c[2]),
+                "morta": m.get("morta"), "afunda": m.get("afunda")}
             print("%s/%s.glb: %d peças, %d triângulos, %.0f KB" % (bioma, tipo, n, tris, tam / 1024.0))
     print("o lugar com mais triângulos: %d" % pior)
     if not so:
@@ -285,7 +292,7 @@ def gravar_medidas(medidas):
         "## As medidas dos lugares dos biomas, geradas por tools/lugares_glb.py (não editar à mão): o raio que o drone",
         "## circula (`rn`, em volta da marca `Leitura`), o raio da área (`ra`), a altura (`alto`), o tamanho do marco",
         "## (`marco`, 0 nos outros), o ponto da leitura no plano do lugar (`c`, x e z do jogo) e, na nave, a sonda morta",
-        "## no pé dela (`morta`: x, z e o rumo em graus).",
+        "## no pé dela (`morta`: x, z e o rumo em graus) e quanto o casco dela afunda mais no bioma (`afunda`).",
         "",
         "const D := {",
     ]
@@ -293,6 +300,8 @@ def gravar_medidas(medidas):
         linhas.append('\t"%s": {' % bioma)
         for tipo, m in tipos.items():
             morta = ', "morta": Vector3(%.2f, %.2f, %.1f)' % m["morta"] if m["morta"] else ""
+            if m.get("afunda") is not None:
+                morta += ', "afunda": %.2f' % m["afunda"]
             linhas.append('\t\t"%s": {"rn": %.2f, "ra": %.2f, "alto": %.2f, "marco": %.2f, "c": Vector2(%.2f, %.2f)%s},'
                           % (tipo, m["rn"], m["ra"], m["alto"], m["marco"], m["c"][0], m["c"][1], morta))
         linhas.append("\t},")

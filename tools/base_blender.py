@@ -37,7 +37,11 @@ AVANCO_BERCO = 8.0
 # 1. NAVE-MÃE (nave.glb)
 # ==============================================================================
 
-def build_nave():
+def build_nave(pernas=None, arrancar=()):
+    """A nave da base. Para a nave caída (relatório §234–§235, `build_nave_caida`): `pernas`, seis poses (ou None),
+    cada uma um dict com `joelho` e `pe` em (raio, altura), `torce_joelho`/`torce_pe` em graus em volta do eixo e
+    `quebra` (a perna partida no joelho, sem a parte de baixo); `arrancar`, as faces (k = 0..7, 0 em +Z) sem a chapa
+    de fora (fica o miolo escuro e um pedaço torto da chapa, pendurado no alto)."""
     nos = []
     corpo = NoBuilder("Corpo", (0.0, 0.0, 0.0))
     nos.append(corpo)
@@ -76,6 +80,14 @@ def build_nave():
         ca, sa = math.cos(ang), math.sin(ang)
         # Em Godot: frente é -Z -> dir = (sin(ang), 0, cos(ang)), k=4 => ang=pi => (0,0,-1)
         nx, nz = math.sin(ang), math.cos(ang)
+        if k in arrancar and k != 4:
+            # a chapa arrancada: o miolo à mostra, os tubos rompidos e o pedaço que ficou, torto, no alto
+            box(corpo, (nx * 4.12, 6.4, nz * 4.12), (2.3, 5.4, 0.12), "furo", bevel=0.01, rot=(0.0, ang, 0.0))
+            box(corpo, (nx * 4.55, 9.35, nz * 4.55), (2.3, 1.5, 0.28), "casco", bevel=0.03, rot=(R(-28.0), ang, R(9.0)))
+            for s in (-0.7, 0.5):
+                cyl(corpo, (nx * 4.3 + ca * s, 4.0, nz * 4.3 - sa * s), (nx * 4.6 + ca * s, 6.3, nz * 4.7 - sa * s),
+                    0.09, "metal", n=8)
+            continue
         if k == 4:
             # Frente (-Z): câmara da porta / escotilha
             box(corpo, (0.0, 7.55, -4.42), (3.4, 1.4, 0.45), "casco", bevel=0.04, inset=0.14, inset_area=0.4)
@@ -119,11 +131,16 @@ def build_nave():
     # --- 6 Pernas articuladas com pistões hidráulicos e sapatas
     for k in range(6):
         a = R(30.0 + k * 60.0)
+        pose = (pernas[k] if pernas else None) or {}
         fx, fz = math.sin(a), math.cos(a)
-        lat_x, lat_z = math.cos(a), -math.sin(a)
+        aj = a + R(pose.get("torce_joelho", 0.0))
+        ap = a + R(pose.get("torce_pe", 0.0))
+        lat_x, lat_z = math.cos(aj), -math.sin(aj)
+        rj, yj = pose.get("joelho", (6.55, 5.85))
+        rp, yp = pose.get("pe", (7.65, 0.35))
         quadril = Vector((fx * 4.25, 5.45, fz * 4.25))
-        joelho = Vector((fx * 6.55, 5.85, fz * 6.55))
-        pe = Vector((fx * 7.65, 0.35, fz * 7.65))
+        joelho = Vector((math.sin(aj) * rj, yj, math.cos(aj) * rj))
+        pe = Vector((math.sin(ap) * rp, yp, math.cos(ap) * rp))
         ancora = Vector((fx * 4.45, 3.25, fz * 4.45))
 
         # Suporte do quadril no casco
@@ -135,6 +152,12 @@ def build_nave():
         # Articulação do joelho
         cyl(corpo, joelho - Vector((lat_x * 0.45, 0.0, lat_z * 0.45)), joelho + Vector((lat_x * 0.45, 0.0, lat_z * 0.45)), 0.48, "escuro", n=14)
         cyl(corpo, joelho - Vector((lat_x * 0.48, 0.0, lat_z * 0.48)), joelho + Vector((lat_x * 0.48, 0.0, lat_z * 0.48)), 0.30, "laranja", n=14)
+        if pose.get("quebra"):
+            # partida no joelho: um toco da perna de baixo e o pistão solto, pendurado
+            toco = joelho.lerp(pe, 0.22)
+            strut(corpo, joelho, toco, 0.46, 0.46, "casco", bevel=0.04)
+            cyl(corpo, ancora, ancora.lerp(toco, 0.6), 0.16, "laranja", n=10)
+            continue
         # Perna inferior telescópica
         meio_pe = joelho.lerp(pe, 0.52)
         strut(corpo, joelho, meio_pe, 0.46, 0.46, "casco", bevel=0.04)
@@ -144,7 +167,7 @@ def build_nave():
         cyl(corpo, ancora, mid_pist, 0.16, "laranja", n=10)
         cyl(corpo, mid_pist, meio_pe, 0.10, "metal", n=10)
         # Sapata articulada no chão
-        prism(corpo, (pe.x, 0.0, pe.z), 1.05, 0.85, 0.24, 8, "escuro", fase=o, bevel=0.03)
+        prism(corpo, (pe.x, pe.y - 0.35, pe.z), 1.05, 0.85, 0.24, 8, "escuro", fase=o, bevel=0.03)
         cyl(corpo, (pe.x, 0.22, pe.z), (pe.x, 0.42, pe.z), 0.32, "grafite", n=12)
 
     nos.append(NoBuilder("Luz_Porta", (0.0, 4.6, -7.0), corpo, vazio=True))
@@ -670,11 +693,166 @@ MODELOS = (
 )
 
 
+# ==============================================================================
+# A NAVE CAÍDA (assets/lugares/nave_caida_<q>.glb; relatório §234–§235)
+#    A nave da base que não conseguiu pousar, nas três quedas de tools/nave_caida.py (as poses, os amassados, as
+#    peças soltas): já posta no chão, no plano do lugar (o meio em 0), igual nos quatro biomas. Nós: `NaveCaida`
+#    (raiz), `Casco` (o corpo, com o que ficou preso nele) e cada peça solta no chão, com o pivô embaixo do meio
+#    dela (o jogo assenta cada uma no relevo: `LugaresVisual.deitar`).
+# ==============================================================================
+
+import nave_caida as NC  # noqa: E402
+
+PETALA_INCLINA = 9.36  # graus: a pétala aberta desce 1,55 m em 9,4 m; deitada no chão, fica reta
+RAMPA_INCLINA = 32.6  # graus: a rampa aberta, do casco ao chão
+MASTRO_PARTE = 16.4  # m: a altura onde o mastro partiu
+
+
+def _m4(linhas, t=(0.0, 0.0, 0.0)):
+    return Matrix(((linhas[0][0], linhas[0][1], linhas[0][2], t[0]),
+                   (linhas[1][0], linhas[1][1], linhas[1][2], t[1]),
+                   (linhas[2][0], linhas[2][1], linhas[2][2], t[2]),
+                   (0.0, 0.0, 0.0, 1.0)))
+
+
+def _gira_em(pivo, eixo, graus):
+    """A rotação de `graus` em volta de `eixo` passando por `pivo` (como Basis(eixo, ângulo) do Godot)."""
+    p = Vector(pivo)
+    return Matrix.Translation(p) @ Matrix.Rotation(R(graus), 4, Vector(eixo).normalized()) @ Matrix.Translation(-p)
+
+
+def _dobradica(pivo):
+    """O eixo da dobradiça de uma pétala (ou da rampa) com o pivô em `pivo`: fechar é girar positivo nele."""
+    fora = Vector((pivo[0], 0.0, pivo[2])).normalized()
+    return fora.cross(Vector((0.0, 1.0, 0.0)))
+
+
+def _amassar(bm, amassados, semente):
+    """Afunda o casco para dentro em volta de cada (ponto, raio, fundo), com um tremido para parecer chapa torta."""
+    import random
+    rng = random.Random(semente)
+    tremor = [0.7 + 0.6 * rng.random() for _ in range(len(bm.verts))]
+    for c, r, fundo in amassados:
+        c = Vector(c)
+        dentro = Vector((-c.x, 0.0, -c.z))
+        if dentro.length < 0.5:
+            dentro = Vector((0.0, -1.0 if c.y > 6.0 else 1.0, 0.0))
+        dentro.normalize()
+        for i, v in enumerate(bm.verts):
+            d = (v.co - c).length
+            if d < r:
+                f = (1.0 - d / r) ** 2
+                v.co += dentro * fundo * f * tremor[i]
+
+
+def _deitar_solta(bm, nome, x, z, rumo, inclina):
+    """A peça solta deitada no chão do lugar: reta, o meio em (x, z), girada `rumo` e inclinada `inclina` graus,
+    um pouco enterrada. Devolve o pivô (embaixo do meio dela, no chão)."""
+    if nome.startswith("Petala"):
+        k = int(nome[-1])
+        a = R((180, 90, 0, 270)[k])
+        pivo = (math.sin(a) * DOBRA_R, DOBRA_Y, math.cos(a) * DOBRA_R)
+        bmesh.ops.transform(bm, matrix=_gira_em(pivo, _dobradica(pivo), PETALA_INCLINA), verts=bm.verts)
+    elif nome == "Rampa":
+        bmesh.ops.transform(bm, matrix=_gira_em(PORTA_PIVO, _dobradica(PORTA_PIVO), RAMPA_INCLINA), verts=bm.verts)
+    else:  # o mastro: deitado ao longo de -Z
+        bmesh.ops.transform(bm, matrix=Matrix.Rotation(R(-90.0), 4, "X"), verts=bm.verts)
+    lo = Vector([min(v.co[i] for v in bm.verts) for i in range(3)])
+    hi = Vector([max(v.co[i] for v in bm.verts) for i in range(3)])
+    meio = (lo + hi) * 0.5
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(-meio), verts=bm.verts)
+    M = Matrix.Rotation(R(rumo), 4, "Y") @ Matrix.Rotation(R(inclina), 4, "X")
+    bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
+    baixo = min(v.co.y for v in bm.verts)
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(Vector((x, -baixo - 0.12, z))), verts=bm.verts)
+    return (x, 0.0, z)
+
+
+def _parte(bm, y, fica_baixo):
+    """Uma cópia de `bm` cortada na altura `y`: a parte de baixo ou a de cima."""
+    c = bm.copy()
+    geom = c.verts[:] + c.edges[:] + c.faces[:]
+    bmesh.ops.bisect_plane(c, geom=geom, plane_co=(0.0, y, 0.0), plane_no=(0.0, 1.0, 0.0),
+                           clear_outer=fica_baixo, clear_inner=not fica_baixo)
+    return c
+
+
+def build_nave_caida(q):
+    d = NC.DADOS[q]
+    nos = build_nave(d["pernas"], d["arrancar"])
+    nos = [n for n in nos if not n.vazio]
+    por = {n.nome: n for n in nos}
+    # as luzes apagadas
+    luzes = {M_IDX[m] for m in MATS if m.startswith("luz")}
+    for n in nos:
+        for f in n.bm.faces:
+            if f.material_index in luzes:
+                f.material_index = M_IDX["escuro"]
+    corpo = por["Corpo"]
+    corpo.nome = "Casco"
+    _amassar(corpo.bm, d["amassar"], ord(q))
+    raiz = NoBuilder("NaveCaida", (0.0, 0.0, 0.0), vazio=True)
+    corpo.pai = raiz
+    # o que fica preso, na pose da queda (em volta do pivô, no espaço da nave)
+    presos = []
+    for k in range(4):
+        pet = por["Petala_%d" % k]
+        if k in d["petalas"]:
+            bmesh.ops.transform(pet.bm, matrix=_gira_em(pet.pivo, _dobradica(pet.pivo), d["petalas"][k]),
+                                verts=pet.bm.verts)
+            presos.append(pet)
+    if d["rampa"] is not None:
+        r = por["Rampa"]
+        bmesh.ops.transform(r.bm, matrix=_gira_em(r.pivo, _dobradica(r.pivo), d["rampa"]), verts=r.bm.verts)
+        presos.append(r)
+    if d["mastro"] is not None:
+        m = por["Mastro"]
+        eixo, graus = d["mastro"]
+        bmesh.ops.transform(m.bm, matrix=_gira_em(m.pivo, eixo, graus), verts=m.bm.verts)
+        presos.append(m)
+    # o casco e o que ficou preso, postos no chão do lugar
+    rot, t = NC.transformacao(q)
+    M = _m4(rot, t)
+    for n in [corpo] + presos:
+        bmesh.ops.transform(n.bm, matrix=M, verts=n.bm.verts)
+        n.pivo = M @ n.pivo
+    out = [raiz, corpo] + presos
+    # as peças soltas, deitadas no chão
+    for nome, x, z, rumo, inclina in d["soltas"]:
+        if nome.startswith("Mastro_"):
+            bm = _parte(por["Mastro"].bm, MASTRO_PARTE, nome == "Mastro_baixo")
+        else:
+            bm = por[nome].bm.copy()
+        no = NoBuilder(nome, (0.0, 0.0, 0.0), raiz)
+        no.bm.free()
+        no.bm = bm
+        no.pivo = Vector(_deitar_solta(bm, nome, x, z, rumo, inclina))
+        out.append(no)
+    # as chapas arrancadas, no chão
+    for i, (x, z, rumo, inclina, (lw, la, le)) in enumerate(d["chapas"]):
+        no = NoBuilder("Chapa_%d" % i, (x, 0.0, z), raiz)
+        y = le * 0.5 + abs(math.sin(R(inclina))) * la * 0.5 - 0.15
+        box(no, (x, y, z), (lw, le, la), "casco", bevel=0.03, rot=(R(inclina), R(rumo), 0.0), inset=0.14,
+            inset_area=0.6)
+        out.append(no)
+    for n in nos:
+        if n not in out and n.bm is not None:
+            n.bm.free()
+    return out
+
+
+CAIDA = tuple(("nave_caida_" + q, (lambda q=q: build_nave_caida(q))) for q in NC.QUEDAS)
+SAIDA_LUGARES = os.path.join(RAIZ, "assets", "lugares")
+
+
 def main():
     so = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for nome, fn in MODELOS:
         if not so or nome in so:
             exportar_modelo(nome, fn, SAIDA)
+    for nome, fn in CAIDA:
+        if not so or nome in so:
+            exportar_modelo(nome, fn, SAIDA_LUGARES)
 
 
 if __name__ == "__main__":
