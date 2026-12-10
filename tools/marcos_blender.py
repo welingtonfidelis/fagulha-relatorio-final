@@ -10,8 +10,10 @@ Cada marco vai em assets/lugares/<bioma>/marco.glb (o nó `Marco`, nas coordenad
 árvores, os fungos, os juncos e a água continuam no <bioma>/<tipo>.glb do `tools/lugares_glb.py` (que, no jogo,
 deixa de fora o que este arquivo refaz); o jogo junta os dois (`LugaresVisual._montar_bioma`).
 
+Substituídos pelos marcos em alta (relatório §238–§239: tools/ossada_alta.py e tools/marcos_alta.py), que escrevem
+o mesmo marco.glb; estes só saem pedindo:
 Rodar: /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/marcos_blender.py
-       [-- deserto gelo floresta alagado]
+       -- --velho deserto gelo floresta alagado
 """
 import math
 import os
@@ -584,6 +586,12 @@ MARCOS = {"deserto": colosso, "alagado": monolitos, "floresta": colmeia, "gelo":
 
 def main():
     so = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    # os quatro marcos do jogo agora são os em alta (relatório §238–§239: tools/ossada_alta.py e
+    # tools/marcos_alta.py); estes, os do §236, só saem pedindo pelo nome e com --velho
+    if "--velho" not in so:
+        print("os marcos do jogo são os em alta (tools/ossada_alta.py, tools/marcos_alta.py); use -- --velho <bioma>")
+        return
+    so = [b for b in so if b != "--velho"]
     O.material("pecas")
     for bioma, fn in MARCOS.items():
         if so and bioma not in so:

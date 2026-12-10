@@ -64,13 +64,13 @@ def suave(a, b, x):
 
 
 def material(nome, noite=None):
-    """Registra no kit um material dos lugares: `pecas`, `luz_<rrggbb>` ou `noite_<rrggbb>` (com `noite`, a cor do
-    brilho de noite). Devolve o nome."""
+    """Registra no kit um material dos lugares: `pecas`, `luz_<rrggbb>`, `noite_<rrggbb>` (com `noite`, a cor do
+    brilho de noite) ou `alto_<pele>` (a pele de textura dos marcos em alta, tools/kit_alta.py). Devolve o nome."""
     if nome in K.M_IDX:
         return nome
     K.MATS.append(nome)
     K.M_IDX[nome] = len(K.MATS) - 1
-    if nome == "pecas":
+    if nome == "pecas" or nome.startswith("alto_"):  # (alto_*: a pele de textura dos marcos em alta, kit_alta)
         K.CORES_PREVIA[nome] = ((0.8, 0.8, 0.8), 0.0, 0.8, 0.0)
     elif nome.startswith("luz_"):
         c = rgb(nome[4:])

@@ -767,7 +767,12 @@ def g_marco(estado):
     """O lago congelado com o bicho gigante embaixo; o ponto de leitura é a garra que furou o gelo na beira."""
     out, m = _g_marco(estado)
     if "gelo" in MARCO_3D:
-        return _so_chao(out), m
+        # a cabeça em alta (relatório §239, tools/marcos_alta.py garra_c): o bicho põe a cabeça para fora no meio do
+        # lago, o corpo segue por baixo do gelo (a sombra); a leitura na frente das mandíbulas, já na neve. O furo
+        # escuro da garra antiga, na beira, sai.
+        chao = [p for p in _so_chao(out)
+                if not (p.cor == G["lago_fundo"] and math.dist(p.centro, (10.0, 0, 12.0)) < 3.0)]
+        return chao, dict(m, c=(0.0, 0.0, 22.0), ra=24.0, marco=16.0)
     return out, m
 
 
@@ -1055,7 +1060,10 @@ def f_marco(estado):
                               L["terra"]: F["rocha"]})
     tres_d = "floresta" in MARCO_3D
     if tres_d:
+        # a catedral em alta (relatório §239, tools/marcos_alta.py colmeia_a): a torre de 28 m com a boca no pé, de
+        # frente para a leitura; sem a árvore no topo, os fungos mais longe da torre (a base dela é mais larga)
         pecas = _so_chao(pecas)
+        m = dict(m, c=(0.0, 0.0, 15.0), ra=24.0, marco=28.0)
     for v in range(0 if tres_d else 5):
         pts = []
         for j in range(0, 36, 2 if JOGO else 1):
@@ -1065,14 +1073,15 @@ def f_marco(estado):
             pts.append((math.cos(a) * rr, y, math.sin(a) * rr))
         for j in range(len(pts) - 1):
             pecas.append(viga(pts[j], pts[j + 1], 0.24, F["musgo"]))
-    topo = arvore((0, 0, 0), 5.0, 601)
-    pecas += transformar(topo, lambda q: (q[0], q[1] + 25.4, q[2]))
+    if not tres_d:
+        topo = arvore((0, 0, 0), 5.0, 601)
+        pecas += transformar(topo, lambda q: (q[0], q[1] + 25.4, q[2]))
     rng = random.Random(60)
     for k, (x, z) in enumerate(((-13.0, -10.0), (12.0, -12.0), (-16.0, 6.0))):
         pecas += arvore((x, 0, z), rng.uniform(10, 13), 610 + k)
     for k in range(12):
         a = rng.uniform(0, math.tau)
-        d = rng.uniform(7, 12)
+        d = rng.uniform(12, 17) if tres_d else rng.uniform(7, 12)
         h = rng.uniform(0.5, 1.2)
         pecas += rl.fungo((math.cos(a) * d, 0, math.sin(a) * d), h, h * 0.45, rng.choice((L["chapeu"], L["chapeu2"])))
     return pecas, m
@@ -1345,7 +1354,10 @@ def a_marco(estado):
     pecas, m = rl.c_monolitos(estado)
     pecas = recolorir(pecas, {"#4c4846": A["lama"]})
     if "alagado" in MARCO_3D:
+        # o círculo em alta (relatório §239, tools/marcos_alta.py monolitos_a): dez lâminas a 15 m, dois pórticos e o
+        # altar dos sinais na ilha do meio; a leitura na frente do altar
         pecas = _so_chao(pecas)
+        m = dict(m, c=(0.0, 0.0, 4.5), ra=21.0, marco=17.0)
     anel = [p for p in pecas if math.hypot(p.centro[0], p.centro[2]) > 11.0]
     resto = [p for p in pecas if math.hypot(p.centro[0], p.centro[2]) <= 11.0]
     out = resto + cortar(descer(anel, 3.5), 0.02)

@@ -140,10 +140,10 @@ static func _montar_bioma(bioma: String, tipo: String, v: Node3D) -> Node3D:
 	return raiz
 
 
-## O marco do bioma refeito em Blender (relatório §236, tools/marcos_blender.py): o arquivo `marco.glb` junto do
-## lugar, com a cor nos vértices como os outros modelos dos biomas. O lugar traz o chão e o enfeite. Os marcos em alta
-## (relatório §238, a ossada do deserto por tools/ossada_alta.py) trazem a malha densa (`*_alto`, no material das
-## texturas, `alto_*`) e o corpo sólido leve à parte (`Colisao`), que não se desenha (`solido` usa ele e pula a densa).
+## O marco do bioma (`marco.glb` junto do lugar): o lugar traz o chão e o enfeite. Os quatro são os marcos em alta
+## (relatório §238–§240: a ossada por tools/ossada_alta.py, os outros por tools/marcos_alta.py), com a malha densa
+## (`*_alto`, nas peles de textura `alto_*` e nos `noite_*`/`pecas` da cor dos vértices) e o corpo sólido leve à
+## parte (`Colisao`), que não se desenha (`solido` usa ele e pula a densa).
 static func _marco_3d(raiz: Node3D, bioma: String) -> void:
 	var caminho := "res://assets/lugares/%s/marco.glb" % bioma
 	if not ResourceLoader.exists(caminho):
@@ -425,7 +425,7 @@ static func _material_bioma(nome: String, importado: BaseMaterial3D) -> Material
 	if nome.begins_with("chao"):
 		_mats_bioma[chave] = _material_chao(nome, importado)
 		return _mats_bioma[chave]
-	if ALTO.has(nome):
+	if PelesAlto.D.has(nome):
 		_mats_bioma[chave] = _material_alto(nome)
 		return _mats_bioma[chave]
 	if nome.begins_with("nuvem_"):
@@ -460,22 +460,15 @@ static func _material_bioma(nome: String, importado: BaseMaterial3D) -> Material
 	return m
 
 
-## Os materiais dos marcos em alta (relatório §238, `marco_alto.gdshader`): as texturas (CC0, do Poly Haven, em
-## assets/lugares/texturas: `a` e `b` as duas do corpo, `areia` a do pé), quantas vezes cada uma cabe num metro, o
-## brilho médio dela (para tingir sem mudar o brilho) e as cores; a areia é a do chão do planeta.
-const ALTO := {
-	"alto_osso": {"a": "rock_boulder_dry", "b": "rock_boulder_cracked", "areia": "gravelly_sand", "escala_a": 0.22,
-		"escala_b": 0.3, "escala_areia": 0.5, "media_a": 0.615, "media_b": 0.607, "media_areia": 0.453,
-		"cor_a": Color("d9cbb0"), "cor_b": Color("c9b796"), "cor_mancha": Color("a68a66"), "contraste_a": 1.3,
-		"contraste_b": 1.5, "contraste_mancha": 1.2, "clareia": 1.0},
-}
+## O material de uma pele dos marcos em alta (relatório §238–§239, `marco_alto.gdshader`): as texturas e os números
+## de `PelesAlto` (gerado pelo tools/kit_alta.py); o pé `chao` vai na cor do chão do planeta.
 static var _sh_alto: Shader
 
 
 static func _material_alto(nome: String) -> ShaderMaterial:
 	if _sh_alto == null:
 		_sh_alto = load("res://scripts/jogo/marco_alto.gdshader")
-	var d: Dictionary = ALTO[nome]
+	var d: Dictionary = PelesAlto.D[nome]
 	var m := ShaderMaterial.new()
 	m.shader = _sh_alto
 	var tex := func(t: String) -> Texture2D: return load("res://assets/lugares/texturas/%s_1k.jpg" % t)
@@ -483,13 +476,17 @@ static func _material_alto(nome: String) -> ShaderMaterial:
 	m.set_shader_parameter("tex_a_n", tex.call(d["a"] + "_nor_gl"))
 	m.set_shader_parameter("tex_a_r", tex.call(d["a"] + "_rough"))
 	m.set_shader_parameter("tex_b", tex.call(d["b"] + "_diff"))
-	m.set_shader_parameter("tex_areia", tex.call(d["areia"] + "_diff"))
-	m.set_shader_parameter("tex_areia_n", tex.call(d["areia"] + "_nor_gl"))
+	m.set_shader_parameter("tex_c", tex.call(d["c"] + "_diff"))
+	m.set_shader_parameter("tex_pe", tex.call(d["pe"] + "_diff"))
+	m.set_shader_parameter("tex_pe_n", tex.call(d["pe"] + "_nor_gl"))
 	for k: String in d:
-		if not k in ["a", "b", "areia"]:
+		if k in ["a", "b", "c", "pe"]:
+			continue
+		if d[k] is String and d[k] == "chao":
+			# o pé na cor do chão do planeta (a `poeira` é a dele escurecida em 12%, `Base`): some no chão
+			m.set_shader_parameter(k, Acabamento.poeira.lightened(0.1))
+		else:
 			m.set_shader_parameter(k, d[k])
-	# a areia na cor do chão do planeta (a `poeira` é a dele escurecida em 12%, `Base`): os montes somem no chão
-	m.set_shader_parameter("cor_areia", Acabamento.poeira.lightened(0.1))
 	return m
 
 

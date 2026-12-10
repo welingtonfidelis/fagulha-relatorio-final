@@ -109,18 +109,33 @@ anterior era culpa da trava e aprovou a ossada em alta. Para os marcos (dois por
     atlas nem de cor assada numa imagem.
 - **A malha densa:** o kit orgânico com mais lados, a subdivisão e o relevo do ruído aplicados no Blender, depois o
   desbaste (Decimate) para uns 100 mil triângulos. O LOD da importação faz o resto.
+- **As peles** (relatório §239–§240): cada material `alto_*` junta quatro texturas. O `tools/kit_alta.py` as
+  declara (`PELES`) e gera o `scripts/jogo/peles_alto.gd` com as médias medidas, que o `LugaresVisual` lê.
 - **As máscaras na cor dos vértices** (`Col`):
-  - R mistura as duas texturas;
-  - G são as manchas;
+  - R mistura as duas texturas do corpo (`a` e `b`);
+  - G põe a terceira (`c`: as manchas, o musgo, o limo, a geada);
   - B é a oclusão pelos raios;
-  - A é a areia, no pé e em cima.
+  - A é o pé (`pe`: a areia, a lama, a neve).
 - **O tingimento:** cada textura é dividida pelo brilho médio dela e multiplicada pela cor do jogo, então a foto dá
-  o desenho e a paleta dá a cor. A areia usa a cor do chão do planeta.
+  o desenho e a paleta dá a cor. O pé usa a cor do chão do planeta.
+- **As peças miúdas chapadas:** a exportação guarda o liso de cada face. Os sinais e as placas de gelo saem
+  chapados; lisos, os sinais finos pareciam varetas.
+- **O fundo dos furos vem escuro de dia** na cor dos vértices: o jogo não tem a sombra do Cycles lá dentro. O brilho
+  da noite é o do nome do material (`noite_*`).
 - **O corpo sólido à parte:** o nó `Colisao` é a forma sem subdivisão, com 1/4 dos triângulos, e não se desenha. A
   malha densa tem nome terminado em `_alto` e o `LugaresVisual.solido` a pula.
 - **Montes de areia ficam fora do jogo:** a cor deles nunca bate com a do chão do planeta, e a borda vira mancha. O
   pé do osso é que se cobre de areia pela máscara A.
 - **A folha:** três caminhos renderizados no Cycles, com as mesmas texturas, a sonda para a escala e três vistas cada
   (`tools/ossada_alta.py`). O caminho escolhido vai ao jogo pelo mesmo arquivo (`-- jogo`).
+- **O kit** (`tools/kit_alta.py`, relatório §239): as peles, o `Marco` com as partes e as máscaras, a cena de cada
+  bioma no Cycles, a folha e a exportação. Os marcos novos usam o kit (`tools/marcos_alta.py`); a ossada ficou no
+  arquivo dela.
+- **Os furos** (tocas, bocas): a malha furada de verdade e o fundo como a metade de trás de uma bola, virada do
+  avesso, para que o fundo fique na própria sombra. Uma bola inteira no furo aparece como um disco.
 
-Custo da ossada no Mac (`--custo-lugares`, deserto, semente 12): +1,3 ms no quadro com ela à vista (6,3 contra 5,0).
+Custo no Mac (`--foto-sonda --custo-lugares`, semente 12), no quadro com o marco à vista:
+- a ossada: +1,3 ms (6,3 contra 5,0);
+- a catedral: +0,3 ms;
+- o círculo: +0,5 ms;
+- a cabeça: +0,6 ms (relatório §240).

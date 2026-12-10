@@ -1,8 +1,20 @@
 Texturas do Poly Haven (https://polyhaven.com), licença CC0 (domínio público: uso livre, sem atribuição obrigatória).
 Baixadas em 2026-12-10, em 1k (jpg): cor (diff), relevo (nor_gl, OpenGL), aspereza (rough) e altura (disp).
-Usadas só pelo Blender (tools/marcos_blender.py), que assa os mapas de cada modelo; o jogo não as lê.
+Usadas pelo Blender nas folhas dos marcos em alta (tools/ossada_alta.py, tools/kit_alta.py); as dos marcos
+escolhidos vão copiadas para assets/lugares/texturas/, que o jogo lê pelo marco_alto.gdshader.
 
 - rock_boulder_dry (Rock Boulder Dry): Dimitrios Savva (Photography), Rico Cilliers (Processing) — https://polyhaven.com/a/rock_boulder_dry
 - rock_boulder_cracked (Rock Boulder Cracked): Dario Barresi (Processing), Dimitrios Savva (Photography) — https://polyhaven.com/a/rock_boulder_cracked
 - gravelly_sand (Gravelly Sand): Dario Barresi (All) — https://polyhaven.com/a/gravelly_sand
 - aerial_sand (Aerial Sand): Rob Tuytel (All) — https://polyhaven.com/a/aerial_sand
+- brown_mud_dry (Brown Mud Dry): Rob Tuytel (All) — https://polyhaven.com/a/brown_mud_dry
+- rock_face (Rock Face): Greg Zaal (Photography), Dario Barresi (Processing) — https://polyhaven.com/a/rock_face
+- mossy_rock (Mossy Rock): Rob Tuytel (All) — https://polyhaven.com/a/mossy_rock
+- mud_forest (Mud Forest): eye-candy.xyz (All) — https://polyhaven.com/a/mud_forest
+- dark_rock_02 (Dark Rock 02): Amal Kumar (All) — https://polyhaven.com/a/dark_rock_02
+- lichen_rock (Lichen Rock): Rico Cilliers (All) — https://polyhaven.com/a/lichen_rock
+- brown_mud (Brown Mud): Rob Tuytel (All) — https://polyhaven.com/a/brown_mud
+- dark_rock (Dark Rock): Amal Kumar (All) — https://polyhaven.com/a/dark_rock
+- snow_02 (Snow 02): Rob Tuytel (All) — https://polyhaven.com/a/snow_02
+- snow_field_aerial (Snow Field Aerial): Rob Tuytel (All) — https://polyhaven.com/a/snow_field_aerial
+- marble_rock_01 (Marble Rock 01): Amal Kumar (All) — https://polyhaven.com/a/marble_rock_01

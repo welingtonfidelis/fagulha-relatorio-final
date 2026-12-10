@@ -32,7 +32,7 @@ const D := {
 		"ossada": {"rn": 4.50, "ra": 14.00, "alto": 3.00, "marco": 0.00, "c": Vector2(-1.00, 0.50)},
 		"preso": {"rn": 3.50, "ra": 11.00, "alto": 4.20, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"cascata": {"rn": 4.00, "ra": 14.00, "alto": 4.00, "marco": 0.00, "c": Vector2(0.00, -1.00)},
-		"sob_gelo": {"rn": 3.00, "ra": 21.00, "alto": 4.00, "marco": 9.00, "c": Vector2(10.00, -12.00)},
+		"sob_gelo": {"rn": 3.00, "ra": 24.00, "alto": 4.00, "marco": 16.00, "c": Vector2(0.00, -22.00)},
 		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 0.30},
 	},
 	"floresta": {
@@ -47,7 +47,7 @@ const D := {
 		"ossada": {"rn": 4.50, "ra": 13.00, "alto": 3.00, "marco": 0.00, "c": Vector2(-1.00, -0.00)},
 		"resina": {"rn": 3.50, "ra": 16.00, "alto": 9.00, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"flor": {"rn": 3.50, "ra": 11.00, "alto": 4.50, "marco": 0.00, "c": Vector2(0.00, -0.00)},
-		"colmeia": {"rn": 3.50, "ra": 22.00, "alto": 2.80, "marco": 26.00, "c": Vector2(7.00, -11.00)},
+		"colmeia": {"rn": 3.50, "ra": 24.00, "alto": 2.80, "marco": 28.00, "c": Vector2(0.00, -15.00)},
 		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 0.00},
 	},
 	"alagado": {
@@ -62,7 +62,7 @@ const D := {
 		"ossada": {"rn": 4.50, "ra": 14.00, "alto": 2.60, "marco": 0.00, "c": Vector2(-2.00, -2.60)},
 		"ambar": {"rn": 4.50, "ra": 12.00, "alto": 3.00, "marco": 0.00, "c": Vector2(0.00, -0.00)},
 		"ovo": {"rn": 3.50, "ra": 12.00, "alto": 4.50, "marco": 0.00, "c": Vector2(0.00, -0.00)},
-		"monolitos": {"rn": 3.00, "ra": 20.00, "alto": 1.30, "marco": 17.00, "c": Vector2(0.00, -0.00)},
+		"monolitos": {"rn": 3.00, "ra": 21.00, "alto": 1.30, "marco": 17.00, "c": Vector2(0.00, -4.50)},
 		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 1.60},
 	},
 }

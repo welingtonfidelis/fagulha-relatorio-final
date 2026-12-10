@@ -12874,3 +12874,132 @@ A foto de perto do bot agora mira entre a leitura e o meio do marco, e não só 
 **As fotos** estão em `tools/capturas/ossada_folha/` (`jogo_*.png` e `jogo_antes_depois.png`: a primeira, a do §236
 e a de agora, de dia e de noite). Falta ele jogar, e também levar os outros três marcos para o mesmo padrão: a
 colmeia, os monólitos e a garra.
+
+## §239 A colmeia, os monólitos e a garra em alta: as folhas (2026-12-10)
+
+Depois do commit da ossada (5624aaf, sem push), ele disse "segue": levar os outros três marcos ao padrão da ossada.
+Cada um ganhou uma folha de três caminhos no Cycles, com texturas de foto CC0, a sonda para a escala e três vistas
+(de cima, de lado e no ponto de leitura). Nenhuma é presa à forma da folha antiga.
+
+**O kit** (`tools/kit_alta.py`), tirado do que a ossada fez:
+- **as peles** (`PELES`): cada material em alta junta quatro texturas, misturadas pela cor dos vértices:
+  - `a` e `b` formam o corpo, misturadas pelo R;
+  - `c` são as manchas (o musgo, o limo, a geada), pelo G;
+  - `pe` é o pé (a lama, a neve), pelo A, na cor do chão do planeta;
+  - o B é a oclusão.
+
+  As peles novas:
+  - `alto_colmeia`: barro seco, casca de pedra, musgo e lama da mata;
+  - `alto_pedra`: pedra escura, pedra com líquen, limo e lama;
+  - `alto_quitina`: pedra lisa e escura tingida de azul-noite, com geada;
+  - `alto_gelo`: mármore azulado para as placas do lago.
+- **o `Marco`**: as partes, cada uma com a sua subdivisão, o relevo, o desbaste do jogo e se entra no corpo sólido.
+  Leva também a máscara de cada pele, a leitura, a sonda e o lado das vistas.
+- **a cena de cada bioma** (`AMBIENTES`), sempre de dia, com as tocas e os sinais escuros como no jogo:
+  - a floresta roxa com o chão de lama;
+  - o alagado com a água em disco;
+  - o gelo com o lago de mármore. O chão fica liso debaixo da água e do lago, para não furar.
+- **a exportação** para o jogo: as partes em `<nome>_alto`, a `Colisao` leve e o `scripts/jogo/peles_alto.gd` com
+  as médias medidas das texturas.
+
+Foram baixadas 11 texturas novas do Poly Haven, todas CC0 (autores em `tools/texturas/LICENCA.txt`).
+
+**Os caminhos** (`tools/marcos_alta.py`; as folhas em `tools/capturas/marcos_alta/<marco>/folha.png`):
+
+A colmeia (floresta):
+- **A, a catedral:** a torre de 28 m com as caneluras e três torres grudadas. Tem as tocas fundas, a boca no pé e
+  trepadeiras que sobem tortas até meia altura.
+- **B, a colmeia aberta:** a ponta quebrou e caiu do lado. A parede da frente desabou numa brecha de 12 m, e por
+  dentro a torre é forrada de favos de seis lados com o fundo escuro.
+- **C, as cúpulas:** seis montes de barro ligados por túneis em arco, com a boca grande na cúpula da frente.
+
+Os monólitos (alagado):
+- **A, o círculo:** dez lâminas em roda, afundadas na lama, com dois pórticos (a verga em cima de duas) e uma
+  caindo para fora. O altar dos sinais fica na ilha do meio, com as pedras de passar.
+- **B, a avenida:** duas filas de lâminas, cada vez mais altas, até o portal torto e meio afundado no fim (a
+  leitura).
+- **C, o tombado:** o monólito de 31 m caído e partido em três. A base ainda está meio de pé, os sinais ficaram
+  para cima, e há pedras pequenas de pé, longe.
+
+O bicho sob o lago (gelo):
+- **A, a garra:** a pata de três gomos, com 16 m de altura, furando o gelo. A unha em gancho e os dois dedos
+  cravam no lago, há espinhos nas costas e as placas de gelo levantadas em volta.
+- **B, as costas:** o dorso furando o gelo em arco, placa atrás de placa, cada uma com a borda, o espinho grande e
+  os dois do lado.
+- **C, a cabeça:** a cabeça saindo do gelo, com o par de olhos grandes e dois pares pequenos, que de noite
+  acendem. Tem as mandíbulas grossas em foice com os dentes, uma antena inteira e uma quebrada.
+
+**Custo** (triângulos densos antes do desbaste do jogo, que leva para uns 40%):
+- colmeia: 110 a 130 mil;
+- monólitos: 110 a 170 mil;
+- garra: 25 a 45 mil.
+
+Falta ele escolher um caminho de cada. Depois disso, cada escolhido vai ao jogo pelo `-- jogo <marco> <caminho>`.
+Antes, o `marco_alto.gdshader` passa a ler a textura `c` e o pé com a cor do chão, e o `LugaresVisual` passa a ler as
+peles de `peles_alto.gd`, no lugar da tabela `ALTO`.
+
+## §240 A catedral, o círculo e a cabeça no jogo (2026-12-10)
+
+Ele escolheu pela folha do §239: "a,a,c". Foram para o jogo a colmeia A (a catedral), os monólitos A (o círculo) e
+o bicho sob o lago C (a cabeça). Com a ossada do §238, os quatro marcos estão em alta.
+
+**O caminho de cada um** (`tools/marcos_alta.py -- jogo <marco> <caminho>`):
+
+| Marco | Arquivo | Partes desenhadas | Colisão |
+| --- | --- | --- | --- |
+| Catedral | `floresta/marco.glb` | `Torre_alto` 39 mil, `Boca_alto` 13 mil, `Cipos_alto` 6 mil | 15 mil |
+| Círculo | `alagado/marco.glb` | `Pedras_alto` 59 mil, `Sinais_alto` 1 mil | 15 mil |
+| Cabeça | `gelo/marco.glb` | `Cabeca_alto` 13 mil, `Gelo_alto` 0,8 mil | 7,6 mil |
+
+A exportação também:
+- escreve `scripts/jogo/peles_alto.gd` (as cinco peles, com as médias medidas das texturas);
+- copia para `assets/lugares/texturas/` os mapas que o jogo lê de cada pele: a cor das quatro texturas, o relevo e a
+  aspereza da `a` e o relevo do pé. Foram 22 arquivos novos, com o `.import` da compressão de vídeo, dos mipmaps e
+  do relevo como mapa de normal.
+
+**O jogo:**
+- o `marco_alto.gdshader` lê a terceira textura (`c`, pelo G) e o pé (`pe`, pelo A), com o contraste do pé e a
+  aspereza da `a` multiplicada pela pele (a quitina e o gelo são mais lisos);
+- o `LugaresVisual` tira as peles do `PelesAlto` no lugar da tabela `ALTO`; o pé `chao` vai na cor do chão do
+  planeta.
+
+A ossada não mudou: a pele dela tem como `c` a mesma textura da `a`, que é a conta de antes.
+
+**Os lugares** (`tools/rascunhos_biomas.py`; as medidas regeradas pelo `tools/lugares_glb.py`):
+- colmeia: a leitura vai para a frente da boca, em (0, 15) da folha; a área fica em 24 m e o marco em 28 m. A
+  árvore em cima da torre antiga saiu, e os fungos se afastaram para 12 a 17 m, porque a base da torre nova é mais
+  larga.
+- monólitos: a leitura fica na frente do altar, em (0, 4,5), e a área em 21 m.
+- gelo: a leitura fica na frente das mandíbulas, já na neve, em (0, 22); a área vai para 24 m e o marco para 16 m.
+  O furo escuro da garra antiga, na beira do lago, saiu. A sombra do corpo debaixo do gelo, a da §212, agora
+  continua atrás da cabeça.
+
+O `tools/marcos_blender.py`, dos marcos do §236, só gera os marcos se pedir com `--velho`, para não sobrescrever os
+em alta.
+
+**O que as fotos do jogo mostraram e foi acertado:**
+- os sinais dos monólitos apareciam como varetas: a exportação deixava toda face lisa, e o sinal fino e liso
+  parecia um bastão. Agora cada face guarda o liso dela, e os sinais e as placas de gelo saem chapados. Os sinais
+  também passaram a ser postos na pedra já subdividida, a 3 cm dela.
+- o fundo das tocas vem quase preto de dia, na cor dos vértices. No Cycles ele ficava escuro pela sombra, que o
+  jogo não tem lá dentro.
+- a geada da quitina ficou só no que está bem de cima, e mais fraca: no jogo ela manchava a cabeça toda.
+
+As fotos estão em `tools/capturas/lugares/` (dia, perto e noite de cada um) e juntas em
+`tools/capturas/marcos_alta/jogo.png`. De noite, as tocas viram brasa, os sinais acendem e os olhos da cabeça
+acendem em azul.
+
+**O custo** no Mac (`--foto-sonda --custo-lugares --semente=12`), com o marco à vista, com e sem os lugares:
+
+| Bioma | Quadro na vista do marco | Média das 17 vistas | Deitar os 13 lugares | Corpos sólidos |
+| --- | --- | --- | --- | --- |
+| Floresta | 7,2 ms (6,9 sem) | 8,2 ms (8,0 sem) | 294 ms | 151 ms |
+| Alagado | 8,5 ms (8,0 sem) | 8,8 ms (8,7 sem) | 238 ms | 106 ms |
+| Gelo | 6,2 ms (5,6 sem) | 6,2 ms (5,9 sem) | 199 ms | 94 ms |
+
+Os triângulos contados com o LOD da importação são 79 mil na colmeia, 81 mil nos monólitos e 33 mil na cabeça.
+A ossada, refotografada com o shader novo, saiu igual à do §238.
+
+A vitrine do bot no gelo, com a semente 12, cai num morro: o lugar se deita no relevo e a cabeça acompanha a
+encosta. Num lugar calmo isso não aparece. Falta ele jogar.
+

@@ -458,7 +458,9 @@ O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no 
   `tools/nave_caida.py`). Depois os quatro marcos dos biomas, em Blender pelo kit orgânico (relatório §236,
   `tools/kit_organico.py` + `tools/marcos_blender.py`). A ossada foi para o padrão em alta, com texturas CC0, a malha densa
   e o `marco_alto.gdshader` (relatório §237–§238, `tools/ossada_alta.py`, PADRAO-MODELOS §7); falta jogar. Os outros três marcos
-  vão para esse padrão, e os achados e as perguntas ficam para ele escolher.
+  ganharam folhas de três caminhos em alta (relatório §239, `tools/kit_alta.py` + `tools/marcos_alta.py`); ele
+  escolheu a catedral, o círculo e a cabeça, que já estão no jogo (relatório §240). Falta jogar. Os achados e as
+  perguntas ficam para ele escolher depois.
 - **As melhorias chegam pelos drones** (ele, 2026-12-08; feito, relatório §184). Quando o jogador pede a melhoria de um equipamento, os
   drones da base a trazem como trazem a munição (o drone de carga): um item por drone.
 - **O conserto anda pela sonda** (ele, 2026-12-08; feito, relatório §184). Os drones de manutenção, consertando, passam por pontos
