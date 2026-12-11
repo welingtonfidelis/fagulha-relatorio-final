@@ -963,6 +963,18 @@ func _custo_base() -> void:
 	cam.near = j.camera.cam.near
 	var nv := j.base.nave
 	var m := nv.global_position
+	# `--veste` (relatório §250): a base crescida, com e sem o esqueleto dos prédios; sem ele, com e sem a vida
+	var veste := "--veste" in OS.get_cmdline_user_args()
+	var o_que := "o esqueleto" if veste else "a vida"
+	var mostrar := func(sim: bool) -> void:
+		if veste:
+			nv.mostrar_veste(sim)
+		else:
+			nv.mostrar_vida(sim)
+	if veste:
+		nv.forcado = 2000.0
+		nv.restaurar({"hangar": 100.0, "extra": 750.0})
+		await _segundos(1.0)
 	var vistas := [
 		["chegando", m + Vector3(12, 4.5, 50), m + Vector3(0, 3, 0)],
 		["passarela", m + Vector3(6, 4.5, 26), m + Vector3(-10, 1, 8)],
@@ -974,20 +986,20 @@ func _custo_base() -> void:
 	for hora: float in [0.35, 0.8]:
 		await _hora(hora)
 		for v: Array in vistas:
-			nv.mostrar_vida(true)
+			mostrar.call(true)
 			var com := await _medir_mediana(vp, v[1], v[2])
-			nv.mostrar_vida(false)
+			mostrar.call(false)
 			var sem := await _medir_mediana(vp, v[1], v[2])
-			nv.mostrar_vida(true)
+			mostrar.call(true)
 			n += 1
 			for c in ["quadro", "chamadas", "prims"]:
 				soma[c + "_com"] = float(soma.get(c + "_com", 0.0)) + float(com[c])
 				soma[c + "_sem"] = float(soma.get(c + "_sem", 0.0)) + float(sem[c])
-			print("CUSTO BASE: %s de %s: quadro %.1f ms (sem a vida %.1f), %d chamadas (%d), %d mil triângulos (%d mil)" % [
-				v[0], "noite" if hora > 0.5 else "dia", com["quadro"], sem["quadro"], com["chamadas"], sem["chamadas"],
+			print("CUSTO BASE: %s de %s: quadro %.1f ms (sem %s %.1f), %d chamadas (%d), %d mil triângulos (%d mil)" % [
+				v[0], "noite" if hora > 0.5 else "dia", com["quadro"], o_que, sem["quadro"], com["chamadas"], sem["chamadas"],
 				com["prims"] / 1000, sem["prims"] / 1000])
-	print("CUSTO BASE: %s, média das %d vistas: quadro %.1f ms com a vida (%.1f sem), %d chamadas (%d), %d mil triângulos (%d mil)" % [
-		TerrenoTeste.mundo().bioma, n, soma["quadro_com"] / n, soma["quadro_sem"] / n, roundi(soma["chamadas_com"] / n),
+	print("CUSTO BASE: %s, média das %d vistas: quadro %.1f ms com %s (%.1f sem), %d chamadas (%d), %d mil triângulos (%d mil)" % [
+		TerrenoTeste.mundo().bioma, n, soma["quadro_com"] / n, o_que, soma["quadro_sem"] / n, roundi(soma["chamadas_com"] / n),
 		roundi(soma["chamadas_sem"] / n), roundi(soma["prims_com"] / n / 1000.0), roundi(soma["prims_sem"] / n / 1000.0)])
 	j.fechar(0)
 
@@ -4715,6 +4727,11 @@ func _base() -> void:
 		print("SONDA BASE OK (%d fotos)" % _n)
 		j.fechar(0)
 		return
+	if "--veste" in OS.get_cmdline_user_args():  # só o esqueleto dos prédios (relatório §250)
+		await _veste_base(nv, tres)
+		print("SONDA BASE OK (%d fotos)" % _n)
+		j.fechar(0)
+		return
 	# a chegada (o vídeo do pouso, para depois): o relógio da chegada parado em cada instante
 	for passo: Array in [["chegada_descendo", 5.0], ["chegada_pousando", 9.6], ["chegada_abrindo", 13.5]]:
 		nv.chegada = float(passo[1])
@@ -4793,6 +4810,45 @@ func _base() -> void:
 	await _vida_base(nv, true)
 	print("SONDA BASE OK (%d fotos)" % _n)
 	j.fechar(0)
+
+
+## O esqueleto por fora dos prédios (relatório §250): o hangar recém-impresso, vestindo (os drones soldando na
+## linha) e vestido, a torre vestindo, e a fábrica e a refinaria, vestidas desde o começo; a base inteira vestida.
+func _veste_base(nv: BaseNave, tres: Array) -> void:
+	var han: Node3D = nv.predios["hangar"]["no"]
+	var tor: Node3D = nv.predios["extra"]["no"]
+	var fab: Node3D = nv.predios["fabrica"]["no"]
+	var ref: Node3D = nv.predios["refinaria"]["no"]
+	var vh: Array = [han.global_position + Vector3(13, 8, 13), han.global_position + Vector3(-1.5, 3.0, 0)]
+	var vt: Array = [tor.global_position + Vector3(13, 7, -11), tor.global_position + Vector3(0, 4.2, 0)]
+	var vf: Array = [fab.global_position + Vector3(12, 6, 24), fab.global_position + Vector3(0, 3, 6)]
+	var vr: Array = [ref.global_position + Vector3(-14, 6, -16), ref.global_position + Vector3(-3, 4, -2)]
+	var juntos := {"hangar": 100.0, "extra": 750.0}
+	# [o nome, o relógio, as obras, as vistas]: impressa em 250 s, vestida em 370 s; a torre em 1050 s e 1200 s
+	for passo: Array in [["hangar_impresso", 252.0, {"hangar": 100.0}, [vh]],
+			["hangar_vestindo", 310.0, {"hangar": 100.0}, [vh]],
+			["torre_vestindo", 1125.0, juntos, [vt]],
+			["vestida", 2000.0, juntos, [vh, vt, vf, vr, tres]]]:
+		nv.forcado = float(passo[1])
+		nv.restaurar(passo[2])
+		Engine.time_scale = 4.0
+		await _segundos(2.0)
+		Engine.time_scale = 1.0
+		print("SONDA BASE: %s (%.0f s): %s" % [passo[0], passo[1], ", ".join(nv.ORDEM.map(func(n: String) -> String:
+			return "%s %d%%/%d%%" % [n, roundi(nv.fracao(n) * 100.0), roundi(nv.vestido(n) * 100.0)]))])
+		var k := 0
+		for v: Array in passo[3]:
+			k += 1
+			await _vista_base("veste_%s_%d" % [passo[0], k], v[0], v[1])
+		if String(passo[0]) == "hangar_vestindo":
+			# de perto: um drone soldando na linha do esqueleto
+			var d: Dictionary = nv.drones[0]
+			var r: Node3D = d["raiz"]
+			var fora := r.global_position - han.global_position
+			fora.y = 0.0
+			fora = fora.normalized()
+			await _vista_base("veste_drone_soldando", r.global_position + fora * 4.5 + fora.cross(Vector3.UP) * 3.0
+					+ Vector3(0, 1.0, 0), r.global_position + Vector3(0, -0.8, 0) - fora * 0.6)
 
 
 ## A base viva (relatório §247): o monte de minério e a esteira, um drone de carga voando e entregando, a broca

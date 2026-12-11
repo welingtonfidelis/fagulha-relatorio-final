@@ -50,6 +50,12 @@ const PRONTOS := ["refinaria", "fabrica"]
 ## impressão leva (s)]. O primeiro estudo (100) já dá o hangar.
 const EXPANSAO := {"hangar": [100, 90.0, 150.0], "extra": [600, 420.0, 300.0]}
 const ORDEM_EXPANSAO := ["hangar", "extra"]
+## Depois da impressão, os drones soldam o esqueleto por fora de cada casca (docs/VISUAL-BASE.md §14, nós `Veste_*`
+## de tools/revestimento.py), de baixo para cima, na ordem das cascas: quanto leva (s). Só visual: o prédio já serve
+## quando a casca fica pronta. Os prontos do começo já vêm vestidos.
+const VESTE := {"hangar": 120.0, "extra": 150.0}
+## O quanto o esqueleto sai da parede da casca (m): os drones soldam nele, não na casca.
+const VESTE_FORA := 0.6
 const NOMES := {"refinaria": "refinaria", "hangar": "hangar", "fabrica": "fábrica", "extra": "torre"}
 ## As cascas de cada prédio, na ordem em que sobem: [nome, de, até (a parte da obra), o quanto afina no topo (o raio
 ## de cima sobre o de baixo, tools/base_glb.py; -1: uma caixa)].
@@ -93,7 +99,7 @@ var nave: Node3D
 var petalas: Array[Node3D] = []
 var rampa: Node3D
 var mastro: Node3D
-var predios := {}  # nome -> {no, cascas: [[mi, topo, de, ate, raio, meio, afina, meia]], pecas, outros, corpo, estacas, luz, f}
+var predios := {}  # nome -> {no, cascas: [[mi, topo, de, ate, raio, meio, afina, meia, veste, veste_topo, veste_pe]], pecas, outros, corpo, estacas, luz, f, v}
 var drones: Array[Dictionary] = []
 var extratores: Array[Dictionary] = []
 
@@ -231,6 +237,25 @@ func fracao(nome: String, t := -1.0) -> float:
 	return clampf((t - float(inicio[nome])) / float(EXPANSAO[nome][2]), 0.0, 1.0)
 
 
+## A parte do esqueleto já soldada num prédio (0 a 1): depois da impressão, no tempo de `VESTE`.
+func vestido(nome: String, t := -1.0) -> float:
+	if nome in PRONTOS:
+		return 1.0
+	if not inicio.has(nome):
+		return 0.0
+	if t < 0.0:
+		t = agora()
+	return clampf((t - float(inicio[nome]) - float(EXPANSAO[nome][2])) / float(VESTE[nome]), 0.0, 1.0)
+
+
+## O prédio impresso que os drones estão vestindo agora ("" sem nenhum).
+func vestindo(t: float) -> String:
+	for nome: String in ORDEM_EXPANSAO:
+		if inicio.has(nome) and fracao(nome, t) >= 1.0 and vestido(nome, t) < 1.0:
+			return nome
+	return ""
+
+
 ## O prédio em obra agora ("" sem nenhum).
 func em_obra(t: float) -> String:
 	for nome: String in ORDEM_EXPANSAO:
@@ -259,6 +284,7 @@ func restaurar(r: Dictionary) -> void:
 			inicio[String(k)] = float(r[k])
 	for d: Dictionary in predios.values():
 		d["f"] = -1.0  # (posto de novo no próximo passo, sem o som de pronto)
+		d["v"] = -1.0
 
 
 ## A base cresce: o próximo prédio começa quando a experiência e o tempo chegam, depois do anterior pronto.
@@ -320,9 +346,16 @@ func _predio(nome: String) -> void:
 	for c: Array in CASCAS[nome]:
 		var mi: MeshInstance3D = no.find_child(c[0], true, false)
 		var caixa := mi.get_aabb()
+		# o esqueleto por fora da casca (relatório §250), com a pele da sonda
+		var ve: MeshInstance3D = no.find_child("Veste_" + String(c[0]).trim_prefix("Casca_"), true, false)
+		var caixa_ve := ve.get_aabb() if ve else caixa
+		if ve:
+			for s in ve.mesh.get_surface_count():
+				ve.set_surface_override_material(s, _pele(ve.get_surface_override_material(s)))
 		cascas.append([mi, caixa.end.y, float(c[1]), float(c[2]), maxf(caixa.size.x, caixa.size.z) * 0.5,
 				Vector3(caixa.get_center().x, 0.0, caixa.get_center().z), float(c[3]),
-				Vector2(caixa.size.x, caixa.size.z) * 0.5])
+				Vector2(caixa.size.x, caixa.size.z) * 0.5, ve, caixa_ve.end.y, caixa_ve.position.y,
+				maxf(caixa_ve.size.x, caixa_ve.size.z) * 0.5])
 	var pecas: Node3D = no.find_child("Pecas", true, false)
 	var outros: Array[Node3D] = []
 	for n in ["Berco", "Maquinas"]:
@@ -334,7 +367,9 @@ func _predio(nome: String) -> void:
 	var formas: Array = []
 	for c: Array in cascas:
 		var meio: Vector3 = c[5]
-		formas.append([CylinderShape3D, meio + Vector3(0, float(c[1]) * 0.5, 0), Vector2(float(c[4]) * 0.9, float(c[1]))])
+		# (o raio alcança as colunas do esqueleto, que ficam por fora da casca)
+		var raio := maxf(float(c[4]) * 0.9, float(c[11]) * 0.85 if c[8] else 0.0)
+		formas.append([CylinderShape3D, meio + Vector3(0, float(c[1]) * 0.5, 0), Vector2(raio, float(c[1]))])
 	var corpo := _corpo_estatico(no, formas)
 	var estacas := _estacas(no, nome)
 	var luz: OmniLight3D = null
@@ -342,7 +377,27 @@ func _predio(nome: String) -> void:
 	if marca:
 		luz = _luz(marca, Color(0.55, 0.85, 1.0) if nome != "refinaria" else Color(1.0, 0.7, 0.4), 10.0)
 	predios[nome] = {"no": no, "cascas": cascas, "pecas": pecas, "outros": outros, "corpo": corpo, "estacas": estacas,
-			"luz": luz, "f": -1.0}
+			"luz": luz, "f": -1.0, "v": -1.0}
+
+
+var _peles := {}  # o material da chapa -> a cópia com a pele (o esqueleto dos prédios, relatório §250)
+
+
+## O bot de custo (`--custo-base --veste`): mostra ou esconde o esqueleto de todos os prédios.
+func mostrar_veste(sim: bool) -> void:
+	for d: Dictionary in predios.values():
+		for c: Array in d["cascas"]:
+			if c[8]:
+				(c[8] as MeshInstance3D).visible = sim
+
+
+## A chapa do esqueleto com a pele da sonda (a foto da chapa pintada, relatório §248), uma cópia por material.
+func _pele(m: Material) -> Material:
+	if not m is ShaderMaterial:
+		return m
+	if not _peles.has(m):
+		_peles[m] = Acabamento.pele((m as ShaderMaterial).duplicate())
+	return _peles[m]
 
 
 ## As balizas holográficas no chão em volta do prédio por vir (projetores baixos + perímetro ciano tracejado).
@@ -1248,10 +1303,12 @@ func _aplicar_predio(nome: String, t: float, prox: String) -> void:
 	var d: Dictionary = predios[nome]
 	var f := fracao(nome, t)
 	var antes := float(d["f"])
+	var v := vestido(nome, t)
 	(d["estacas"] as Node3D).visible = nome == prox
-	if absf(f - antes) <= 1e-5:
+	if absf(f - antes) <= 1e-5 and absf(v - float(d["v"])) <= 1e-5:
 		return
 	d["f"] = f
+	d["v"] = v
 	for c: Array in d["cascas"]:
 		var mi: MeshInstance3D = c[0]
 		var sub := clampf((f - float(c[2])) / (float(c[3]) - float(c[2])), 0.0, 1.0)
@@ -1259,6 +1316,12 @@ func _aplicar_predio(nome: String, t: float, prox: String) -> void:
 		var topo: float = c[1]
 		mi.set_instance_shader_parameter("nivel", 1000.0 if sub >= 1.0 else lerpf(0.02, topo, sub))
 		mi.set_instance_shader_parameter("fresco", 1.0 if (sub > 0.0 and sub < 1.0) else 0.0)
+		# o esqueleto sobe depois da impressão, com a beira quente da solda (o `sobe` da chapa da máquina)
+		var ve: MeshInstance3D = c[8]
+		if ve:
+			var sv := clampf((v - float(c[2])) / (float(c[3]) - float(c[2])), 0.0, 1.0)
+			ve.visible = sv > 0.0
+			ve.set_instance_shader_parameter("sobe", 100.0 if sv >= 1.0 else lerpf(float(c[10]), float(c[9]), sv))
 	(d["pecas"] as Node3D).visible = f >= 1.0
 	for o: Node3D in d["outros"]:
 		o.visible = f >= 1.0 or o.name != "Berco"
@@ -1283,6 +1346,16 @@ static func _parede(c: Array, y: float, a: float) -> float:
 	return r * cos(PI / 6.0) / cos(wrapf(a, -PI / 6.0, PI / 6.0))
 
 
+## O esqueleto em obra agora num prédio: [a casca dele, o nível da solda (m, local)], ou [] sem nenhum.
+func _veste_em_obra(nome: String, t: float) -> Array:
+	var v := vestido(nome, t)
+	for c: Array in predios[nome]["cascas"]:
+		if c[8] and v >= float(c[2]) and v < float(c[3]):
+			var sub := (v - float(c[2])) / (float(c[3]) - float(c[2]))
+			return [c, lerpf(maxf(float(c[10]), 0.3), float(c[9]), sub)]
+	return []
+
+
 ## A casca em obra agora num prédio: [a casca, o nível (m, local)], ou [] sem nenhuma.
 func _casca_em_obra(nome: String, t: float) -> Array:
 	var f := fracao(nome, t)
@@ -1295,11 +1368,18 @@ func _casca_em_obra(nome: String, t: float) -> Array:
 
 # ---------------------------------------------------------------- os drones
 
-## Os drones da base: imprimindo (rodam no topo da casca em obra), no berço (soldando o corpo novo) ou na manutenção
-## (soldam um ponto de um prédio de pé, pousam e vão a outro). O bico da solda (`DronePadrao.ponta`) aponta para o
+## Os drones da base: imprimindo (rodam no topo da casca em obra), vestindo (rodam na linha do esqueleto, por fora
+## dela), no berço (soldando o corpo novo) ou na manutenção (soldam um ponto de um prédio de pé, pousam e vão a outro). O bico da solda (`DronePadrao.ponta`) aponta para o
 ## ponto; o feixe sai dele.
 func _aplicar_drones(t: float, obra: String, delta: float, h_obra := 1.5) -> void:
 	var em := _casca_em_obra(obra, t) if obra != "" else []
+	var fora := 0.0
+	if em.is_empty():
+		var ve := vestindo(t)
+		if ve != "":
+			em = _veste_em_obra(ve, t)
+			obra = ve
+			fora = VESTE_FORA
 	var faisca_em := Vector3.INF
 	for d: Dictionary in drones:
 		var raiz: Node3D = d["raiz"]
@@ -1313,7 +1393,7 @@ func _aplicar_drones(t: float, obra: String, delta: float, h_obra := 1.5) -> voi
 			var a := t * 0.32 + k * TAU / DRONES
 			var dir := Vector3(cos(a), 0, sin(a))
 			var meio: Vector3 = c[5]
-			var r := _parede(c, nivel, a)
+			var r := _parede(c, nivel, a) + fora
 			bico = no.to_global(meio + dir * r + Vector3(0, nivel, 0))
 			alvo = no.to_global(meio + dir * (r + 1.0) + Vector3(0, nivel + 1.2, 0))
 			d["m"] = ""
@@ -1413,7 +1493,7 @@ func _ponto_manutencao() -> Array:
 	for nome: String in ORDEM:
 		if fracao(nome) >= 1.0:
 			for c: Array in predios[nome]["cascas"]:
-				opcoes.append([predios[nome]["no"], c])
+				opcoes.append([predios[nome]["no"], c, VESTE_FORA if c[8] and vestido(nome) >= 1.0 else 0.0])
 	opcoes.append([nave, null])
 	var o: Array = opcoes[randi() % opcoes.size()]
 	var no: Node3D = o[0]
@@ -1428,7 +1508,7 @@ func _ponto_manutencao() -> Array:
 	var topo: float = c[1]
 	var y := randf_range(minf(1.5, topo * 0.3), topo * 0.78)
 	var meio: Vector3 = c[5]
-	var r := _parede(c, y, a)
+	var r := _parede(c, y, a) + float(o[2])
 	return [no.to_global(meio + dir * (r + 1.0) + Vector3(0, y + 0.6, 0)), no.to_global(meio + dir * r + Vector3(0, y, 0))]
 
 

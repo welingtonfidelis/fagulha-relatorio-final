@@ -436,6 +436,8 @@ prédios e aí por fim vem os insetos."
    drones vestem cada prédio com placas do metal refinado, faixas e luzes, na língua da sonda, e isso cresce com o
    tempo e a experiência. A fábrica e a refinaria do começo já viriam vestidas; o hangar e a torre nascem rústicos e
    se vestem depois. Folha 2D com três jeitos de vestir antes de fazer; a textura do passo 1 serve às placas.
+   Feito (relatório §249–§250): a folha com A chapas/B esqueleto/C carenagem; ele escolheu o B, o esqueleto por
+   fora, que os drones soldam depois da impressão (VISUAL-BASE §14). Falta ele ver e jogar.
 4. **Os insetos**, conversados com ele antes de fazer (as espécies só de um bioma e a cor por bioma da lista futura
    entram aqui).
 

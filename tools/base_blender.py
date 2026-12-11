@@ -20,6 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit_blender import *  # noqa: E402,F403 (o kit: peças, materiais e exportação)
+import revestimento as RV  # noqa: E402 (o esqueleto por fora: docs/VISUAL-BASE.md §14)
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAIDA = os.path.join(RAIZ, "assets", "base")
@@ -317,6 +318,23 @@ def build_fabrica():
     nos.append(vest)
     box(vest, (0.0, 1.4, -4.1), (4.8, 5.2, 3.8), "impresso", bevel=0.06)
 
+    # O esqueleto por fora de cada casca (tools/revestimento.py; o jogo o mostra de baixo para cima depois da
+    # impressão). A frente do salão fica livre para o túnel; o túnel, aberto para o portal.
+    cost = [math.atan2(math.cos(a), math.sin(a)) for a in (k * math.pi / 4.0 + math.pi / 8.0 for k in range(8))]
+    v = NoBuilder("Veste_Salao", (0.0, 0.0, 0.0), raiz)
+    nos.append(v)
+    RV.esqueleto(v, RV.Prisma((0.0, -1.2, sz), 6.9, 6.2, 5.4, 8, math.pi / 8, cost, costela_fora=0.78,
+                              livres=((-math.pi / 2.0, 4.2),)))
+    RV.esqueleto(v, RV.Prisma((0.0, 4.1, sz), 6.0, 4.4, 1.5, 8, math.pi / 8, [], costela_fora=0.0, telhado=True))
+    for idx, (sx, sz_t, ht) in enumerate(((-4.9, 5.4, 8.6), (4.9, 5.4, 7.2))):
+        v = NoBuilder("Veste_Torre%d" % (idx + 1), (0.0, 0.0, 0.0), raiz)
+        nos.append(v)
+        RV.esqueleto(v, RV.Prisma((sx, -1.2, sz_t), 1.75, 1.40, ht + 1.2, 6, math.pi / 6,
+                                  [j * math.pi / 3.0 for j in range(6)], costela_fora=0.22))
+    v = NoBuilder("Veste_Vestibulo", (0.0, 0.0, 0.0), raiz)
+    nos.append(v)
+    RV.esqueleto(v, RV.Caixa(2.4, -1.2, 4.0, -6.0, -4.1))
+
     # Peças industriais da Terra acopladas aos prédios impressos
     pecas = NoBuilder("Pecas", (0.0, 0.0, 0.0), raiz)
     nos.append(pecas)
@@ -407,6 +425,17 @@ def build_refinaria():
         box(chamine, (rx, 2.8, rz), (0.48, 7.6, 0.72), "impresso", bevel=0.03, rot=(0.0, -a, 0.0))
     # Pedestal impresso do ciclone lateral
     prism(chamine, (2.9, -1.2, 1.4), 1.45, 1.25, 4.2, 6, "impresso", bevel=0.04)
+
+    # O esqueleto por fora (tools/revestimento.py), livre do lado do ciclone, dos radiadores (+Z) e da esteira
+    v = NoBuilder("Veste_Chamine", (0.0, 0.0, 0.0), raiz)
+    nos.append(v)
+    ciclone = math.atan2(1.4, 2.9)
+    esteira = math.atan2(-1.2, -1.55)
+    RV.esqueleto(v, RV.Prisma((0.0, -1.2, 0.0), 3.45, 3.05, 4.8, 8, math.pi / 8, [], costela_fora=0.05,
+                              livres=((ciclone, 4.0),)))
+    RV.esqueleto(v, RV.Prisma((0.0, 3.5, 0.0), 2.85, 2.05, 7.7, 6, math.pi / 6,
+                              [k * math.pi / 3.0 + math.pi / 6.0 for k in range(6)], costela_fora=0.05,
+                              livres=((ciclone, 12.0), (math.pi / 2.0, 6.2), (esteira, 9.0))))
 
     # Hardware da Terra acoplado à refinaria pronta
     pecas = NoBuilder("Pecas", (0.0, 0.0, 0.0), raiz)
@@ -502,6 +531,12 @@ def build_hangar():
             a = j * math.pi / 3.0
             box(c_no, (x + math.cos(a) * r * 0.96, h * 0.45, z + math.sin(a) * r * 0.96),
                 (0.32, h * 0.85, 0.44), "impresso", bevel=0.025, rot=(0.0, -a, 0.0))
+        # o esqueleto por fora (tools/revestimento.py); a baia de serviço da torre principal fica livre
+        v = NoBuilder("Veste_%d" % (k + 1), (0.0, 0.0, 0.0), raiz)
+        nos.append(v)
+        RV.esqueleto(v, RV.Prisma((x, -1.2, z), r * 1.14, r * 0.92, h + 1.2, 6, math.pi / 6,
+                                  [j * math.pi / 3.0 for j in range(6)], costela_fora=0.42,
+                                  livres=((-math.pi / 2.0, 3.0),) if k == 0 else ()))
 
     pecas = NoBuilder("Pecas", (0.0, 0.0, 0.0), raiz)
     nos.append(pecas)
@@ -555,21 +590,15 @@ def build_extra():
         box(torre, (math.cos(a) * 2.1, h * 0.44, math.sin(a) * 2.1),
             (0.36, h * 0.84, 0.55), "impresso", bevel=0.03, rot=(0.0, -a, 0.0))
 
+    # O esqueleto por fora (tools/revestimento.py; era o andaime das peças até a §250)
+    v = NoBuilder("Veste_Torre", (0.0, 0.0, 0.0), raiz)
+    nos.append(v)
+    RV.esqueleto(v, RV.Prisma((0.0, -1.2, 0.0), 2.8, 1.85, h + 1.2, 6, math.pi / 6,
+                              [k * math.pi / 3.0 for k in range(6)], costela_fora=0.35))
+
     pecas = NoBuilder("Pecas", (0.0, 0.0, 0.0), raiz)
     nos.append(pecas)
-    # Exoesqueleto / andaime externo de impressão contínua e relé orbital no topo
-    for k in range(4):
-        a = k * math.pi * 0.5 + math.pi * 0.25
-        cx, cz = math.cos(a) * 2.55, math.sin(a) * 2.55
-        strut(pecas, (cx, 0.0, cz), (cx * 0.82, h + 1.4, cz * 0.82), 0.22, 0.22, "grafite", bevel=0.02)
-    for ry in (3.0, 6.0, h + 0.1):
-        sc = 1.0 - (ry / (h + 2.0)) * 0.18
-        for k in range(4):
-            a0 = k * math.pi * 0.5 + math.pi * 0.25
-            a1 = (k + 1) * math.pi * 0.5 + math.pi * 0.25
-            p0 = (math.cos(a0) * 2.55 * sc, ry, math.sin(a0) * 2.55 * sc)
-            p1 = (math.cos(a1) * 2.55 * sc, ry, math.sin(a1) * 2.55 * sc)
-            strut(pecas, p0, p1, 0.16, 0.18, "laranja" if ry > 7.0 else "metal", bevel=0.015)
+    # O relé orbital no topo
     torre_trelica(pecas, (0.0, h, 0.0), (0.0, h + 3.2, 0.0), 0.42, 4, 0.05, "grafite", "metal")
     esfera(pecas, (0.0, h + 3.45, 0.0), 0.26, "luz_azul", n=12)
     return nos

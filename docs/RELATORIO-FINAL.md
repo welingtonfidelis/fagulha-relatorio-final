@@ -13554,3 +13554,75 @@ O bot `--foto-sonda --pele-sonda` fotografa a sonda com a aranha e os drones de 
 `tools/capturas/pele_sonda/`, e mede o custo. A folha é `tools/capturas/pele_sonda/folha.png`.
 
 **Falta:** ele ver a sonda e jogar, e medir o custo no PC (a build vai no fim).
+
+## §249 O revestimento dos prédios: a folha (2026-12-10)
+
+A pergunta dele depois da base viva: se os drones imprimem uma sonda bem acabada, por que os prédios ficam com o
+acabamento rústico? A resposta (VISUAL-BASE §13): a casca impressa com o chão do planeta é só a primeira fase. Depois
+os drones **vestem** cada prédio com o metal refinado, na língua da sonda (as chapas brancas com a pele da §248, as
+faixas laranja e as luzes ciano). A fábrica e a refinaria já começam vestidas; o hangar e a torre nascem rústicos e se
+vestem com o tempo, de baixo para cima, com os drones soldando na linha da obra.
+
+A folha `tools/rascunhos_revestimento.py` roda no Blender. Monta o hangar e a fábrica do jogo
+(`tools/base_blender.py`), veste os prismas impressos deles de três jeitos e renderiza no Cycles, na luz do deserto,
+com a pele da sonda nas chapas:
+
+- **A. As chapas em níveis (a armadura da sonda):** fileiras de chapas brancas entre as costelas impressas, uma
+  faixa laranja embaixo e a coroa grafite com a luz.
+- **B. O esqueleto por fora:** colunas nas quinas com a ponta laranja e a luz, anéis a cada 2 m, travas em X nas
+  faces alternadas e chapas só na coroa. A casca fica à mostra entre as vigas.
+- **C. A carenagem lisa (o casco da nave):** uma casca de metal contínua por cima de tudo, com frisos a cada 1,6 m,
+  a faixa de luz no alto, a faixa laranja embaixo e a porta em moldura.
+
+Em cada linha da folha: o hangar vestindo (60%, dois drones de manutenção soldando na fileira de cima, montados
+como no jogo: o corpo `drone.glb` com o bico `drone_solda.glb` no engate, 1,4× para ler na folha), o hangar vestido
+e a fábrica vestida (o salão, o telhado, o túnel da frente e os dois silos; o vão do portal fica aberto como hoje). Em cima, a casca de hoje para comparar. As fotos e a folha ficam em `tools/capturas/revestimento/`.
+
+Na luz do Cycles, a média da foto da chapa é a linear do jogo (0,0456): o `media()` do kit lê os pixels na escala do
+arquivo (0,23), e a primeira foto saiu escura. Os marcos em alta usam essa média do arquivo nos dois lados (o Cycles
+e o `marco_alto.gdshader`), então ficam iguais nos dois e como foram aprovados; só a folha nova usa a linear.
+
+**Falta:** ele escolher o jeito. Depois, no jogo: o revestimento como peças novas no `base_blender.py`, vestidas
+pelo relógio da obra e pelos drones de manutenção.
+
+## §250 O esqueleto por fora no jogo (2026-12-11)
+
+Ele escolheu o B da folha da §249: "vamos de b". Os quatro prédios da base ganharam o esqueleto por fora, que os
+drones soldam depois da impressão (VISUAL-BASE §14).
+
+**A geometria.** O código do esqueleto saiu da folha para `tools/revestimento.py` (o `Prisma`, a `Caixa` e o
+`esqueleto`), e a folha passou a usá-lo. O `tools/base_blender.py` põe o esqueleto de cada casca num nó `Veste_<nome>`.
+Ficam livres a baia de serviço do hangar, a frente do salão da fábrica (onde o túnel entra) e, na refinaria, o
+ciclone, os radiadores e a esteira. O andaime das peças da torre saiu: o esqueleto ficou no lugar dele.
+
+Antes de mexer, conferi que o `base_blender.py` do commit gera os mesmos modelos que estão no jogo (os quatro com o
+mesmo tamanho).
+
+| Modelo | Polígonos antes | Com o esqueleto |
+|---|---|---|
+| A fábrica | 1.864 | 9.308 |
+| O hangar | 2.778 | 7.802 |
+| A refinaria | 2.106 | 5.274 |
+| A torre | 1.042 | 2.942 |
+
+**No jogo** (`scripts/jogo/base_nave.gd`):
+- A obra tem duas fases. Primeiro a casca é impressa, como antes. Depois vem a veste: 120 s no hangar e 150 s na
+  torre (`VESTE`). A fábrica e a refinaria já começam vestidas.
+- O esqueleto sobe casca por casca, cortado na linha da obra pelo `sobe` da chapa da máquina, com a beira quente da
+  solda. Não precisou de shader novo.
+- O prédio serve desde que a casca fica pronta; a veste é só visual, e o save continua igual.
+- Os drones da base rodam na linha do esqueleto. Na manutenção de um prédio vestido, soldam o esqueleto, 0,6 m fora
+  da casca.
+- As peças do esqueleto vestem a pele da sonda (§248). As quinas gastas ficam de fora: os modelos da base não têm o UV
+  delas.
+- O corpo sólido de cada casca agora alcança as colunas do esqueleto.
+
+**O custo** (`--custo-base --veste`, Mac, deserto, a base crescida, mediana do quadro em oito vistas de dia e de
+noite): 10,3 ms com o esqueleto e 10,2 ms sem, +31 chamadas e +22 mil triângulos. O pior caso é o hangar de noite,
+com +0,4 ms.
+
+**As fotos** (`--foto-sonda --base --veste`, em `tools/capturas/base/`, e a grade em
+`tools/capturas/base/veste_folha.png`): o hangar recém-impresso, vestindo, um drone soldando de perto e vestido; a
+torre vestindo; a fábrica, a refinaria e a base inteira vestidas.
+
+**Falta:** ele ver e jogar, e medir no PC (a build vai no fim).

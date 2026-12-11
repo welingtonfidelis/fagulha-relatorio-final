@@ -424,3 +424,68 @@ havia: as aranhas de obra indo às jazidas, os drones soldando, as manchas e as 
   +20 mil triângulos.
 - `--filme-base` (com `--fixed-fps 30`) grava quatro trechos de 5 s em `tools/capturas/base_filme/`: o drone de
   carga, a tremonha, a broca e a noite.
+
+## 13. O revestimento: a casca impressa é a primeira fase (2026-12-10; ele escolheu o B em 2026-12-11)
+
+**A pergunta dele.** "Se os drones são capazes de imprimir uma sonda bem acabada como a que usamos no jogo, por que os
+prédios e construções teriam esse acabamento rústico que estão hoje?"
+
+**A resposta.** A casca impressa com o chão do planeta é só a primeira fase da obra: é barata e sai em volume. Depois
+os drones **vestem** cada prédio com o metal refinado da refinaria, na língua da sonda: as chapas brancas com a pele
+(relatório §248), as faixas laranja e as luzes ciano. A casca continua à mostra no rodapé, onde o prédio nasce do chão.
+
+**No tempo do jogo:**
+- A fábrica e a refinaria já começam vestidas (a base chegou antes, §10).
+- O hangar e a torre nascem rústicos e se vestem depois, pelo tempo e pela experiência, como já crescem hoje.
+- Vestir é de baixo para cima, com os drones soldando as placas na linha da obra, como na impressão.
+
+**Os três jeitos de vestir** (a folha `tools/rascunhos_revestimento.py`, no Blender, com o hangar e a fábrica de
+verdade, `tools/base_blender.py`):
+
+- **A. As chapas em níveis (a armadura da sonda).** Fileiras de chapas brancas entre as costelas impressas, com
+  folga nas juntas, uma faixa laranja embaixo e uma coroa grafite com luz no alto. As costelas ficam à mostra: o
+  prédio lê como impresso por dentro e blindado por fora, como o corpo A da sonda.
+- **B. O esqueleto por fora.** Colunas de metal nas quinas, anéis em volta a cada 2 m e travas em X em algumas faces,
+  com chapas só na coroa. A casca fica à mostra entre as vigas: lê como obra industrial reforçada, e é a mais barata
+  de vestir aos poucos.
+- **C. A carenagem lisa (o casco da nave).** Uma casca de metal contínua por cima de tudo, de quinas arredondadas,
+  com frisos, uma faixa de luz e as portas em moldura. A casca impressa só aparece no rodapé: o prédio fica com a
+  cara da nave-mãe.
+
+A folha mostra, para cada jeito, o hangar vestindo (os drones soldando na linha da obra), o hangar vestido e a
+fábrica vestida, com a casca de hoje em cima para comparar.
+
+## 14. O esqueleto por fora no jogo (2026-12-11, relatório §250)
+
+Ele escolheu o B. Cada casca impressa ganha o seu esqueleto: colunas grafite nas quinas (com a ponta laranja e a luz
+ciano), anéis de metal a cada 2 m, travas em X nas faces alternadas e a coroa de chapas brancas com a faixa laranja e
+a luz. O telhado do salão da fábrica vai todo de chapas. Entre as vigas, a casca impressa continua à mostra.
+
+**A geometria.** `tools/revestimento.py` (o `Prisma`, a `Caixa` e o `esqueleto`) é o mesmo código da folha. O
+`tools/base_blender.py` põe o esqueleto de cada casca `Casca_<nome>` num nó `Veste_<nome>` do modelo:
+
+| Prédio | Os nós | Livre |
+|---|---|---|
+| A fábrica | `Veste_Salao` (o salão e o telhado), `Veste_Torre1`, `Veste_Torre2`, `Veste_Vestibulo` (só os lados e o tampo) | a frente do salão, onde o túnel entra |
+| O hangar | `Veste_1`, `Veste_2`, `Veste_3` | a baia de serviço da torre principal |
+| A refinaria | `Veste_Chamine` (as duas partes da chaminé) | o ciclone, os radiadores e a esteira |
+| A torre | `Veste_Torre` (no lugar do andaime das peças) | — |
+
+Nas faces livres não há travas, e os anéis e a coroa só vão acima da altura dada.
+
+**No jogo** (`scripts/jogo/base_nave.gd`):
+- `VESTE` é quanto leva vestir depois da impressão: 120 s no hangar e 150 s na torre. A fábrica e a refinaria já
+  começam vestidas.
+- `vestido(nome)` dá a parte soldada. O esqueleto sobe casca por casca, na ordem das cascas, cortado na linha da
+  obra pelo `sobe` da chapa da máquina (o mesmo do corpo novo no berço), com a beira quente da solda.
+- O prédio já serve quando a casca fica pronta: a veste é só visual, e o save não muda (sai do começo da obra).
+- Os drones da base rodam na linha do esqueleto (`VESTE_FORA`, 0,6 m fora da casca). Na manutenção de um prédio
+  vestido, soldam o esqueleto.
+- As peças do esqueleto vestem a pele da sonda (a foto da chapa pintada, §248), sem as quinas gastas (os prédios não
+  têm o UV delas).
+- O corpo sólido de cada casca cresce até as colunas.
+
+**Bot.**
+- `--foto-sonda --base --veste` fotografa o hangar recém-impresso, vestindo (com um drone soldando de perto) e
+  vestido, a torre vestindo e a base crescida (o hangar, a torre, a fábrica, a refinaria e de três quartos).
+- `--custo-base --veste` mede a base crescida com e sem o esqueleto.
