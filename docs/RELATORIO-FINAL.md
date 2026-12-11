@@ -13793,3 +13793,227 @@ alta e, no fim, tirar do C++ as que saíram.
 **Falta:**
 - ele jogar e acertar o equilíbrio, porque bichos maiores mordem de mais longe;
 - ver os rastejadores grudados nas patas no tamanho novo.
+
+## §255 Os insetos em alta: a folha dos três caminhos (2026-12-11)
+
+Ele jogou com os insetos maiores e achou que o perigo melhorou. Pediu para remodelar e texturizar os insetos. Esta é
+a folha dos três caminhos do visual, começando pelo corredor e pelo alfa (o couraçado novo: o corredor maior, com
+mais placas). O caminho escolhido vale depois para as seis espécies.
+
+**A folha:** `tools/capturas/insetos_alta/folha.png`, feita por `tools/insetos_alta.py`
+(`blender -b --factory-startup -P tools/insetos_alta.py -- folha`). Cada caminho tem três vistas no Cycles: o grupo
+com a sonda ao fundo, de perto no bote (as foices erguidas e a boca aberta) e de lado. Os bichos estão no tamanho do
+jogo (corredor 1,22; alfa 1,6).
+
+**Os três caminhos:**
+- **A, a quitina de guerra:** a quitina escura e molhada em placas serrilhadas e a gola alta, que deixa o bicho
+  corcunda. As pontas são de osso, e as frestas e os olhos ficam em brasa. Tem pinças grandes e foices.
+- **B, o couro e o osso:** o osso por cima da carne viva e molhada, com o crânio de órbitas fundas e a boca redonda
+  de dentes. O abdome tem costelas e pústulas acesas.
+- **C, a crosta do planeta:** lajes lascadas de rocha sobre um núcleo em brasa que brilha pelas juntas, com cristais
+  e foices de obsidiana. É o bicho que nasce das fendas.
+
+**Como é feito:**
+- As peças são as do jogo: tórax, cabeça, mandíbulas, abdome, coxa e canela de cada par, braço e foice. Cada uma
+  fica no próprio espaço, como o C++ espera.
+- A pose é a do jogo (`insetos.pose`, que agora se importa com `-- biblioteca`). O que a folha mostra é o que o enxame
+  consegue mexer.
+- As peles são as do kit dos marcos: quatro texturas CC0 misturadas pela cor dos vértices, com a oclusão de cada peça
+  no canal azul. As três peles novas (`alto_quitina`, `alto_carne`, `alto_crosta`) por enquanto só existem na folha.
+- **Patas 0,8 do comprimento de hoje:** com 1,3 + 2,0, os joelhos ficavam a 2,4 m e o bicho tinha cara de aranha.
+  Com 0,8, ficam a 1,9 m. Isso vai para o `esqueletos.json` no passo do jogo.
+- **Mandíbulas mais à frente:** as pinças passam do focinho.
+- **Sem subdivisão nem desbaste:** os dois comiam primeiro os espinhos pequenos. As peças já nascem na conta:
+
+| Caminho | Corredor | Alfa |
+|---|---|---|
+| A | 11 mil triângulos | 12 mil |
+| B | 11 mil | 11 mil |
+| C | 9 mil | 10 mil |
+
+  O corredor de hoje tem 7,3 mil.
+
+**Os erros do caminho:**
+- **O relevo dos marcos (5 cm):** entortava a luz numa pata de 10 cm. Nos insetos baixou para 1,2 cm.
+- **O sol do deserto dos marcos (210°):** deixava os bichos contra a luz e pretos. A folha usa 35°, com o sol atrás da
+  câmera.
+- **Seis patas:** deixavam o B e o C com cara de aranha. Os três caminhos ficaram com o esqueleto do jogo, de quatro
+  patas e as foices.
+
+**O que ainda é rascunho:**
+- A cara do A ainda lê como focinho redondo de frente.
+- As veias da carne do B quase não aparecem.
+- As lajes do C ainda formam gomos regulares nas patas.
+
+O caminho escolhido recebe o acabamento no passo seguinte: as seis espécies em alta, a pele no shader do inseto e a
+medida no PC.
+
+## §256 Os inimigos alienígenas: a folha 2D das três famílias (2026-12-11)
+
+**O retorno dele à folha da §255:** as texturas ficaram boas, mas os bichos ainda pareciam insetos da Terra. Ele quer
+algo agressivo, feito para lutar e sobreviver em outro planeta. Mandou cinco modelos de outros jogos como referência
+(em `enemy-models/`, fora do projeto). Ele perguntou se podíamos alterar um pouco essas malhas. A resposta foi não:
+são personagens de outros jogos. Delas só se tira a leitura das qualidades, e a forma nasce aqui (memória
+`feedback-insetos-alienigenas`).
+
+**As qualidades que ele apontou, cada uma presa a uma função do ninho:**
+
+| Espécie | Função | A qualidade |
+|---|---|---|
+| Rastejador | o pequeno, em bando | — |
+| Corredor | o soldado | esguio, patas afiadas, braços em lâmina, boca de cortar |
+| Cuspidor | a artilharia | o canhão natural no corpo: vira, mira e dispara |
+| Zumbidor | o que voa | voa, pousa e luta, braços de foice |
+| Couraçado | o alfa e aríete | tanque de carne e couraça, que esmaga |
+| Matriz | a mãe colossal | placas no alto do corpo, patas cheias de partes de cortar |
+
+**O que tira a cara de inseto, nas três famílias:**
+- não há cabeça com antena nem pescoço;
+- as bocas abrem para os lados;
+- os membros acabam em arma, não em pé;
+- os órgãos acesos ficam à mostra.
+
+Tudo cabe no esqueleto do jogo: peças rígidas, patas e braços de dois segmentos e asas.
+
+**As três famílias:**
+- **A. A couraça:** o escudo de cima é uma peça só e esconde a cara. Debaixo da aba ficam a fileira de olhos em brasa
+  e a boca de quatro garras. Por baixo do escudo fica a carne escura. As canelas têm uma placa e a beira de serra. O
+  cuspidor é um cano que sai de trás e aponta por cima do corpo. Usa a pele da quitina (§255 A).
+- **B. A carne aberta:** não há cabeça. A boca abre em pétalas de osso no peito ou na ponta do pescoço. O corredor
+  fica de pé como um centauro, com o antebraço de osso afiado. As costelas ficam por fora e as pústulas acesas fazem
+  as vezes de olhos. O couraçado bate com um crânio-aríete, e a matriz é uma gaiola de ossos. Usa a pele de carne e
+  osso (§255 B).
+- **C. A crosta:** lajes lascadas sobre o núcleo em brasa, com armas de cristal de obsidiana e uma viseira em fenda.
+  O cuspidor é um vulcão que anda, o couraçado é uma cunha de pedra e a matriz é uma montanha de lajes. Usa a pele da
+  crosta (§255 C).
+
+**Como é feita:**
+- O gerador é `tools/rascunhos_aliens.py`, no motor de peças 3D chapadas das folhas da sonda (`proposta_sonda`), com
+  a sonda RECON-02 de `recon02.py` na mesma escala.
+- Em cima vem a fila de lado, com a sonda de frente para os seis. Embaixo, cada um de três quartos, e o zumbidor visto
+  mais de cima para as asas abrirem.
+- Saída em `tools/capturas/aliens/`: `folha_a.png`, `folha_b.png`, `folha_c.png` e `folha.png` com as três.
+- O comando:
+
+```bash
+python3 tools/rascunhos_aliens.py
+```
+
+**Os acertos depois da 1ª prova:**
+- As patas da A eram varas de aranha. Ganharam a placa e a serra na canela.
+- A caveira do couraçado B tinha olhos redondos de desenho animado. Virou fenda funda com três luzes pequenas.
+- O aríete da C era uma caixa. Virou cunha lascada.
+- A barriga acesa da matriz C era uma laje laranja. Virou bolsas.
+- A bolsa da matriz A, que parecia um balão, encolheu e colou na barriga.
+
+**O próximo passo:** a família escolhida vai para o 3D em alta, como na §255: as seis espécies com as peles CC0, o
+`esqueletos.json`, a pele no shader do inseto, a medida no PC e, no fim, a limpeza das quatro espécies que saíram do
+C++.
+
+## §257 A couraça em alta: as seis no jogo, com a pele de cada bioma (2026-12-11)
+
+Ele escolheu a família A, a couraça, e pediu que as texturas variassem entre os biomas. As seis espécies foram
+refeitas em 3D e estão no jogo, com uma pele própria para cada bioma. As cores e as fotos mudam entre os planetas,
+não é só uma tinta por cima.
+
+**O gerador:** `tools/aliens_alta.py`, no Blender, sobre as peças do `insetos_alta.py` (§255):
+
+```bash
+blender -b --factory-startup -P tools/aliens_alta.py -- pele
+blender -b --factory-startup -P tools/aliens_alta.py -- exportar
+blender -b --factory-startup -P tools/aliens_alta.py -- estudo corredor gelo rapido
+blender -b --factory-startup -P tools/aliens_alta.py -- folha deserto rapido herois
+```
+
+Depois de `pele` ou `exportar`, rodar `godot --headless --path . --import`. Sem isso o jogo lê os pacotes velhos e a
+pele sai branca.
+
+**As formas (o que mudou da folha 2D para o 3D):**
+- **O escudo é um perfil só:** em cada ponto do corpo há uma largura, uma altura e uma seção quase quadrada, com a
+  crista no alto e uma quina de cada lado. As chapas são trechos desse perfil, separadas por uma fenda com a brasa no
+  fundo.
+- **A beira da frente de cada chapa levanta:** a de trás cobre a da frente, e os degraus sobem para trás, como na
+  folha. Na primeira prova as chapas eram arcos soltos, em telhado. Pareciam um tatuzinho-de-jardim e foram
+  refeitas.
+- **As chapas são facetadas,** como armadura lascada; lisas, pareciam plástico.
+- **Os olhos em brasa ficam na beira de baixo da viseira,** dos dois lados. Escondidos debaixo dela, como na folha,
+  não se viam nem de frente.
+- **As patas:** a coxa é um músculo de carne com a chapa por cima. A canela vira lança: o colar de casco no joelho, a
+  serra por dentro e a ponta de osso em que o bicho anda.
+- **Os braços** do corredor e do zumbidor acabam em lâmina com serra e gancho.
+- **Cada espécie:**
+  - o cuspidor tem o cano por cima do corpo, com anéis de casco, ácido aceso entre eles, uma coroa de dentes na boca
+    e a bolsa verde na base;
+  - o zumbidor tem asas em folha (nervura de casco e membrana) e o ferrão;
+  - o couraçado tem a proa-aríete baixa, a corcova alta e as presas;
+  - a matriz tem a bolsa das crias acesa entre as costelas da barriga.
+
+**A pele por bioma (o pedido dele):**
+- **Quatro fotos CC0 por bioma** (Poly Haven, já baixadas em `tools/texturas`):
+
+  | Bioma | Casco | Poeira |
+  |---|---|---|
+  | deserto | tiger_rock | aerial_sand |
+  | gelo | rock_face | snow_02 |
+  | floresta | lichen_rock | mossy_rock |
+  | alagado | tiger_rock | brown_mud |
+
+  A carne (dark_rock_02) e o osso (marble_rock_01) são as mesmas fotos nos quatro.
+- **As cores de cada bioma:**
+  - deserto: casco vermelho-escuro;
+  - gelo: azul-acinzentado com neve;
+  - floresta: roxo com líquen e musgo;
+  - alagado: oliva com lama.
+- **Os pacotes:** `assets/insetos/pele/<bioma>_cor.png` guarda o brilho das quatro fotos, um em cada canal.
+  `<bioma>_rel.png` guarda o relevo e a aspereza do casco. As cores, as médias e os contrastes ficam em
+  `scripts/enxame/peles_insetos.gd` (`PelesInsetos`, gerado; não editar à mão).
+- **O shader:** o `inseto_corpo.gdshader` ganhou o tipo 3, a couraça. Ele lê o pacote em caixa no espaço da peça,
+  tinge e mistura pela cor dos vértices:
+  - R vai da carne ao casco;
+  - G é a poeira do bioma;
+  - B é a oclusão;
+  - A é o osso.
+
+  A elite roxa, o tom de cada bicho, a luz de contorno, a carcaça e a queima seguem como eram.
+- **O jogo:** o `EnxameNo` escolhe o bioma pelo planeta. Um planeta sem bioma usa a pele do deserto.
+- **A prévia:** a do Cycles faz a mesma conta com os mesmos pacotes.
+
+**O cuspe sai da boca do cano:** o esqueleto do cuspidor ganhou `boca`. O C++ (`Enxame::saida_cuspe`) vira esse ponto
+pelo rumo do bicho, e o cuspe sai do cano em vez de 0,6 m acima do corpo. O C++ está na versão 2026121101, com a
+biblioteca do Mac refeita. **A `.so` do Linux ainda está por refazer no PC.**
+
+**O custo:** o bot novo `--foto-sonda --custo-insetos` põe uma horda de 303 das seis espécies parada na frente da
+sonda e mede três vistas. Também mede com a casca simples (o tipo 0), para separar o custo da pele do das malhas.
+- **A primeira versão:** 20,1 ms no Mac, contra 16,8 ms com os modelos de antes. Os triângulos eram quase os mesmos,
+  mas os vértices tinham dobrado: as facetas davam três vértices por triângulo.
+- **O acerto:**
+  - as faces facetadas saem lisas no `.glb`, marcadas no U = 1, e o shader refaz a normal chapada pela derivada da
+    posição;
+  - a face de dentro das chapas ficou lisa.
+
+  O corredor caiu de 13,7 mil vértices para 6,4 mil (eram 7,0 mil antes).
+- **Agora:** 15,4 ms com a pele e 15,1 ms com a casca simples, contra 16,8 ms antes. Ficou mais barato que os
+  modelos velhos, e a pele custa 0,3 ms.
+- **Triângulos dos vivos, com as patas dobradas:**
+
+  | Espécie | Antes | Agora |
+  |---|---|---|
+  | rastejador | 6.704 | 5.058 |
+  | corredor | 8.384 | 9.400 |
+  | cuspidor | 6.974 | 8.852 |
+  | zumbidor | 6.064 | 7.136 |
+  | couraçado | 8.828 | 9.476 |
+  | matriz | 10.704 | 12.468 |
+
+  As carcaças seguem com 750.
+
+**As fotos:**
+- `tools/capturas/aliens_alta/folha.png`: o Cycles, as seis de três quartos e a fila com a sonda.
+- `tools/capturas/aliens_alta/jogo/<bioma>_<vista>.png`: o bot `--foto-sonda --insetos --bioma=<bioma>` nos quatro
+  biomas.
+
+**Falta:**
+- ele jogar e aprovar;
+- refazer a `.so` do Linux no PC (C++ 2026121101) e a build;
+- a medida no PC;
+- no fim, limpar do C++ as quatro espécies que saíram (saltador, ferrão, escavador e bombardeiro).

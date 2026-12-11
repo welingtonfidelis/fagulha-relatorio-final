@@ -33,7 +33,7 @@ const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (vir
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026120901
+const ENXAME_VERSAO := 2026121101
 ## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto. Era o do robô de 1,70 m (relatório §147); com
 ## a sonda de 4,2 m eles ficavam abaixo da barriga dela e não pareciam perigo (relatório §253). Desde a §254, pela
 ## sonda (a barriga a 1,2 m do chão, o teto da torre a 3,3 m): o rastejador com ~1 m, o corredor com ~2,8 m (o lombo
@@ -48,7 +48,7 @@ const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "bra
 ## abre espaço para uns 1.500, mais nos pequenos). Passando disso, a peça cresce no C++ (doc §88).
 const CABE := [400, 300, 200, 120, 120, 800, 200, 100, 100, 16]
 ## O material de cada superfície, pelo nome que vem do Blender: o `tipo` do inseto_corpo.gdshader.
-const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2}
+const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2, "couraca": 3}
 
 ## O enxame da cena, para o tiro achar sem procurar na árvore.
 static var atual: EnxameNo
@@ -132,6 +132,7 @@ func _montar_corpos() -> void:
 		m.shader = load("res://scripts/enxame/inseto_corpo.gdshader")
 		m.set_shader_parameter("tipo", MATERIAIS[nome])
 		mats[nome] = m
+	_pele(mats["couraca"])
 	var m_asa := ShaderMaterial.new()
 	m_asa.shader = load("res://scripts/enxame/inseto_asa.gdshader")
 	mats["asa"] = m_asa
@@ -172,6 +173,27 @@ func _montar_corpos() -> void:
 			inst.set_meta("peca", peca)  # a prova de carga separa as carcaças dos vivos (doc §83)
 			sim.ligar_malha(esp, peca, inst.multimesh.get_rid(), n, maxi(n, teto))
 		raiz.free()
+
+
+## A pele da couraça pelo bioma do planeta (relatório §257): o pacote das fotos, as médias, as cores e os contrastes
+## (`PelesInsetos`, gerado pelo tools/aliens_alta.py -- pele). Planeta sem bioma: a do deserto.
+static func pele_bioma() -> String:
+	var b := TerrenoTeste.mundo().bioma
+	return b if PelesInsetos.D.has(b) else "deserto"
+
+
+static func _pele(m: ShaderMaterial, bioma := "") -> void:
+	if bioma == "":
+		bioma = pele_bioma()
+	var d: Dictionary = PelesInsetos.D[bioma]
+	m.set_shader_parameter("pele_cor", load("res://assets/insetos/pele/%s_cor.png" % bioma))
+	m.set_shader_parameter("pele_rel", load("res://assets/insetos/pele/%s_rel.png" % bioma))
+	m.set_shader_parameter("pele_media", d["media"])
+	m.set_shader_parameter("pele_contraste", PelesInsetos.CONTRASTE)
+	for k: String in ["a", "b", "c", "pe"]:
+		m.set_shader_parameter("pele_" + k, d["cor_" + k])  # (Color: o source_color passa para linear)
+	m.set_shader_parameter("pele_ladrilho", PelesInsetos.LADRILHO)
+	m.set_shader_parameter("pele_aspero", PelesInsetos.ASPERO)
 
 
 func _multimesh(malha: Mesh, n: int, mat: Material, sombra: bool) -> MultiMeshInstance3D:

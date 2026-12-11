@@ -129,6 +129,8 @@ void Enxame::definir_corpo(int esp, const Dictionary &d) {
 	c.cauda = float(d.get("cauda", 0.0));
 	c.cabeca = v3(d.get("cabeca", Array()));
 	c.abdomen = v3(d.get("abdomen", Array()));
+	c.tem_boca = d.has("boca");
+	c.boca = c.tem_boca ? v3(d.get("boca", Array())) : Vector3();
 	const Array md = d.get("mandibulas", Array());
 	for (int k = 0; k < 2 && k < md.size(); k++) {
 		c.mand[k] = v3(md[k]);
@@ -361,6 +363,21 @@ void Enxame::desenhar(float alfa, const Vector3 &camera, float dt) {
 	}
 	(void)camera;
 	ms_desenho_ = float(agora_ms_c() - t0);
+}
+
+// De onde sai o cuspe do bicho `i` em (x, y, z) (y no chão): a boca do esqueleto, virada pelo rumo e na escala dele
+// (o cano do cuspidor, relatório §257); sem boca, 0,6 m acima do centro, como antes.
+Vector3 Enxame::saida_cuspe(int i, float x, float y, float z) const {
+	const Corpo &cp = corpos_[esp_[i]];
+	const Especie &e = especies_[esp_[i]];
+	const float yc = y + e.centro * esc_[i];
+	if (!cp.ok || !cp.tem_boca) {
+		return Vector3(x, yc + 0.6f, z);
+	}
+	const float s = cp.escala * esc_[i];
+	const float sh = std::sin(head_[i]), ch = std::cos(head_[i]);
+	const Vector3 b = cp.boca * s;
+	return Vector3(x + sh * b.z + ch * b.x, yc + b.y, z + ch * b.z - sh * b.x);
 }
 
 void Enxame::desenhar_corpo(int i, float alfa, float dt) {

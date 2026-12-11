@@ -147,6 +147,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--custo-paisagem" in OS.get_cmdline_user_args():
 		await _custo_paisagem()
 		return
+	if "--custo-insetos" in OS.get_cmdline_user_args():
+		await _custo_insetos()
+		return
 	if "--paisagem" in OS.get_cmdline_user_args():
 		await _paisagem_fotos()
 		return
@@ -731,6 +734,77 @@ func _custo_paisagem() -> void:
 		TerrenoTeste.mundo().bioma, " (antes)" if "--antes" in OS.get_cmdline_user_args() else "", vistas.size(), soma["quadro_com"] / nv, soma["quadro_sem"] / nv,
 		soma["gpu_com"] / nv, soma["gpu_sem"] / nv, roundi(soma["chamadas_com"] / nv), roundi(soma["chamadas_sem"] / nv),
 		roundi(soma["prims_com"] / nv / 1000.0), roundi(soma["prims_sem"] / nv / 1000.0)])
+	j.fechar(0)
+
+
+## O custo da couraça (relatório §257): uma horda de 300 das seis espécies parada na frente da sonda, medida de três
+## vistas com a pele por bioma (o tipo 3 do inseto_corpo.gdshader) e com a casca simples de antes (o tipo 0, a cor dos
+## vértices), para separar o que a pele custa do que as malhas custam.
+func _custo_insetos() -> void:
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	so.drone.vida_max = 99999.0
+	so.drone.vida = so.drone.vida_max
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	so.corpo.auto = false
+	so.corpo.auto_metralha = false
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	cam.fov = j.camera.cam.fov
+	cam.far = j.camera.cam.far
+	cam.near = j.camera.cam.near
+	await _hora(0.38)
+	var a := _ponto_calmo(2, 140.0)
+	var fr := Vector3(a.x, 0, a.z).normalized()
+	_por_sonda(a, a + fr * 10.0)
+	await _segundos(1.0)
+	var lado := fr.cross(Vector3.UP)
+	var leva := [[EnxameNo.RASTEJADOR, 110], [EnxameNo.CORREDOR, 90], [EnxameNo.CUSPIDOR, 30], [EnxameNo.ZUMBIDOR, 40],
+		[EnxameNo.COURACADO, 28], [EnxameNo.MATRIZ, 2]]
+	var k := 0
+	for q: Array in leva:
+		for i in int(q[1]):
+			var p: Vector3 = a + fr * (25.0 + 30.0 * fmod(k * 0.6180339, 1.0)) + lado * (36.0 * fmod(k * 0.7548776, 1.0) - 18.0)
+			p.y = TerrenoTeste.altura(p.x, p.z)
+			_sim.soltar(1, p, 0.3, int(q[0]))
+			k += 1
+	var t0 := Time.get_ticks_msec()
+	while int(_sim.vivos()) < k and Time.get_ticks_msec() - t0 < 8000:
+		await get_tree().process_frame
+	await _segundos(0.5)
+	j.enxame.process_mode = Node.PROCESS_MODE_DISABLED
+	var peles: Array[ShaderMaterial] = []
+	for mi: MultiMeshInstance3D in j.enxame.find_children("*", "MultiMeshInstance3D", true, false):
+		var malha := mi.multimesh.mesh
+		for s_ in malha.get_surface_count():
+			var m := malha.surface_get_material(s_) as ShaderMaterial
+			var tp: Variant = m.get_shader_parameter("tipo") if m else null
+			if tp != null and int(tp) == 3 and m not in peles:
+				peles.append(m)
+	var cima := Vector3(0, 1, 0)
+	var vistas := [["da sonda", a - fr * 6.0 + cima * (TerrenoTeste.altura(a.x, a.z) - a.y + 5.0), a + fr * 35.0 + cima * 1.0],
+		["do alto", a + fr * 5.0 + cima * 40.0, a + fr * 40.0], ["de perto", a + fr * 18.0 + cima * 3.0, a + fr * 35.0 + cima * 1.5]]
+	var soma := {}
+	for v: Array in vistas:
+		var com := await _medir_vista(vp, v[1], v[2])
+		for m in peles:
+			m.set_shader_parameter("tipo", 0)
+		var sem := await _medir_vista(vp, v[1], v[2])
+		for m in peles:
+			m.set_shader_parameter("tipo", 3)
+		for c in ["quadro", "gpu", "prims"]:
+			soma[c + "_com"] = float(soma.get(c + "_com", 0.0)) + float(com[c])
+			soma[c + "_sem"] = float(soma.get(c + "_sem", 0.0)) + float(sem[c])
+		print("CUSTO INSETOS: vista %s: quadro %.1f ms com a pele (%.1f com a casca simples), GPU %.2f (%.2f), %d mil triângulos, %d chamadas" % [
+			v[0], com["quadro"], sem["quadro"], com["gpu"], sem["gpu"], com["prims"] / 1000, com["chamadas"]])
+	var nv := float(vistas.size())
+	print("CUSTO INSETOS: %s, %d vivos, %d peles, média: quadro %.1f ms com a pele (%.1f sem), GPU %.2f (%.2f), %d mil triângulos" % [
+		EnxameNo.pele_bioma(), int(_sim.vivos()), peles.size(), soma["quadro_com"] / nv, soma["quadro_sem"] / nv, soma["gpu_com"] / nv,
+		soma["gpu_sem"] / nv, roundi(soma["prims_com"] / nv / 1000.0)])
+	j.enxame.process_mode = Node.PROCESS_MODE_INHERIT
 	j.fechar(0)
 
 

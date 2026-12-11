@@ -1987,5 +1987,7 @@ if MODO in ("folha", "estagio3"):
     folha()
 elif MODO == "escala":
     escala()
+elif MODO == "biblioteca":
+    pass  # (importado por outro gerador, que usa a pose: tools/insetos_alta.py)
 else:
     exportar()

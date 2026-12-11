@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026120901;
+	static constexpr int VERSAO = 2026121101;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -252,6 +252,8 @@ private:
 		float escala = 1.0f, altura = 1.0f, raio = 0.5f;
 		float cauda = 0.0f; // o ferrão: quanto o abdome (a cauda) gira para a frente no golpe, em radianos
 		Vector3 cabeca, abdomen, mand[2];
+		Vector3 boca; // de onde sai o cuspe (o cano do cuspidor, relatório §257), no espaço do corpo
+		bool tem_boca = false;
 		std::vector<Perna> pernas;
 		std::vector<Braco> bracos;
 		std::vector<Asa> asas;
@@ -532,6 +534,7 @@ private:
 	void morder_estruturas(float dt);
 	float couraca(int i, float sx, float sz) const;
 	void lancar_cuspe(const Vector3 &de, const Vector3 &ate, std::vector<Cuspe> &saida) const;
+	Vector3 saida_cuspe(int i, float x, float y, float z) const;
 	void mover_cuspes(float dt);
 	int achar_no_segmento(const Vector3 &a, const Vector3 &b, float grossura, float &t_saida) const;
 	void compactar();

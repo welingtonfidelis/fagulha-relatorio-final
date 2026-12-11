@@ -1888,7 +1888,7 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 						aviso_[i] = AVISO_CUSPE;
 						espera_[i] = CUSPE_AVISO;
 					} else if (espera_[i] <= 0.0f) {
-						lancar_cuspe(Vector3(x, y + e.centro * esc_[i] + 0.6f, z), pr.pos + Vector3(0.0f, 0.6f, 0.0f), pedidos);
+						lancar_cuspe(saida_cuspe(i, x, y, z), pr.pos + Vector3(0.0f, 0.6f, 0.0f), pedidos);
 						espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7)) - CUSPE_AVISO;
 						armado_[i] = 0;
 						bate_[i] = 1.0f;
@@ -2072,7 +2072,7 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 			} else if (espera_[i] <= 0.0f) {
 				const float cx = gx0_ + (float(cs % gnx_) + 0.5f) * gp_;
 				const float cz = gz0_ + (float(cs / gnx_) + 0.5f) * gp_;
-				lancar_cuspe(Vector3(x, y + e.centro * esc_[i] + 0.6f, z), Vector3(cx, altura(cx, cz) + 0.8f, cz), pedidos);
+				lancar_cuspe(saida_cuspe(i, x, y, z), Vector3(cx, altura(cx, cz) + 0.8f, cz), pedidos);
 				espera_[i] = CUSPE_INTERVALO * (0.85f + 0.3f * ruido(i, 7)) - CUSPE_AVISO;
 				armado_[i] = 0;
 				bate_[i] = 1.0f;
