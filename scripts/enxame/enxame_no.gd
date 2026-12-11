@@ -33,7 +33,7 @@ const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (vir
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026121101
+const ENXAME_VERSAO := 2026121102
 ## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto. Era o do robô de 1,70 m (relatório §147); com
 ## a sonda de 4,2 m eles ficavam abaixo da barriga dela e não pareciam perigo (relatório §253). Desde a §254, pela
 ## sonda (a barriga a 1,2 m do chão, o teto da torre a 3,3 m): o rastejador com ~1 m, o corredor com ~2,8 m (o lombo
@@ -45,7 +45,7 @@ const TAMANHO := {"corredor": 1.22, "saltador": 0.82, "zumbidor": 1.27, "couraca
 	"rastejador": 1.25, "ferrao": 0.8, "escavador": 0.82, "bombardeiro": 0.9, "matriz": 1.71}
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
-	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2"]
+	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2", "cauda_0", "cauda_1", "cauda_2"]
 ## Quantos de cada espécie cabem no desenho no começo (a horda da §28 vai de dezenas a umas centenas; a B6, doc §86,
 ## abre espaço para uns 1.500, mais nos pequenos). Passando disso, a peça cresce no C++ (doc §88).
 const CABE := [400, 300, 200, 120, 120, 800, 200, 100, 100, 16]

@@ -3152,7 +3152,39 @@ func _insetos_fotos() -> void:
 	await _vista("insetos_perto", a + lado * 2.0 + fr * 3.0 + Vector3(0, 1.6, 0), a + lado * 3.0 + fr * 12.0 + Vector3(0, 1.8, 0))
 	# os rastejadores de perto (o modelo dele, relatório §262), de três quartos
 	await _vista("insetos_rastejador", a - lado * 0.5 + fr * 4.5 + Vector3(0, 1.7, 0), a - lado * 5.0 + fr * 10.0 + Vector3(0, 0.7, 0))
+	# soltos: só rastejadores, vindo de lado até a sonda (a cauda balança), atacando e mortos sem voar (a carcaça
+	# no lugar; relatório §263)
+	_sim.area(a + fr * 12.0, 30.0, 99999.0)
 	j.enxame.process_mode = Node.PROCESS_MODE_INHERIT
+	await _segundos(0.4)
+	for k in 4:
+		var p: Vector3 = a - lado * (9.0 + 1.2 * (k % 2)) + fr * (1.7 * k - 1.5)
+		p.y = TerrenoTeste.altura(p.x, p.z)
+		_sim.soltar(1, p, 0.3, EnxameNo.RASTEJADOR)
+	t0 = Time.get_ticks_msec()
+	while int(_sim.vivos()) < 4 and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+	await _segundos(0.6)
+	j.enxame.process_mode = Node.PROCESS_MODE_DISABLED
+	await _vista("insetos_andando", a - lado * 6.0 + fr * 8.5 + Vector3(0, 1.4, 0), a - lado * 6.0 + fr * 1.0 + Vector3(0, 0.7, 0))
+	j.enxame.process_mode = Node.PROCESS_MODE_INHERIT
+	await _segundos(2.2)
+	j.enxame.process_mode = Node.PROCESS_MODE_DISABLED
+	await _vista("insetos_ataque", a - lado * 7.5 + fr * 5.0 + Vector3(0, 2.0, 0), a - lado * 1.5 + Vector3(0, 0.8, 0))
+	j.enxame.process_mode = Node.PROCESS_MODE_INHERIT
+	_sim.cone(a + Vector3(0, 0.6, 0), -lado, 1.4, 16.0, 99999.0, false)
+	await _segundos(2.5)
+	await _vista("insetos_mortos", a - lado * 6.5 + fr * 3.5 + Vector3(0, 2.4, 0), a - lado * 2.0 + Vector3(0, 0.2, 0))
+	await _vista("insetos_mortos_cima", a - lado * 3.0 + fr * 0.5 + Vector3(0, 6.0, 0), a - lado * 3.0 - fr * 0.3)
+	# uma carcaça de perto (a mais longe da sonda, para a perna dela não tapar)
+	var cs: PackedFloat32Array = _sim.carcacas_perto(a, 14.0)
+	var alvo := Vector3.INF
+	for k in range(0, cs.size(), 4):
+		var c := Vector3(cs[k], cs[k + 1], cs[k + 2])
+		if int(cs[k + 3]) == EnxameNo.RASTEJADOR and (alvo == Vector3.INF or c.distance_to(a) > alvo.distance_to(a)):
+			alvo = c
+	if alvo != Vector3.INF:
+		await _vista("insetos_morto_perto", alvo - lado * 3.2 + fr * 2.0 + Vector3(0, 1.7, 0), alvo + Vector3(0, 0.25, 0))
 	j.fechar(0)
 
 

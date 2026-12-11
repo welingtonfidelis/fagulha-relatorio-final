@@ -14218,3 +14218,53 @@ pede crédito. Se o plano dele for pago, o modelo é dele.
 - ver no jogo a carcaça e o andar (o bot congela os bichos parados);
 - decidir se os outros insetos seguem o mesmo caminho, porque o rastejador agora destoa do estilo deles;
 - a cor por bioma: a textura é uma só.
+
+## §263 A cauda em juntas e a carcaça de barriga no chão (2026-12-11)
+
+Ele marcou numa foto três pontos da cauda: a base, a curva lá no alto e o começo do ferrão. Pediu:
+- juntas nesses pontos;
+- a cauda mexendo um pouco no andar;
+- uma morte que não deixe o bicho flutuar nem deitado de um jeito estranho. A carcaça de antes era o bicho de
+  costas, com a cauda apontando para baixo; como ela era o ponto mais baixo, o corpo todo ficava no ar.
+
+**A cauda** (`tools/rastejador_tripo.py`):
+- O abdome agora é cortado em quatro: o abdome e as peças `cauda_0` (da base até a curva), `cauda_1` (a parte de
+  cima, com as farpas) e `cauda_2` (o ferrão).
+- O corte é pelo plano de cada junta, com a normal no meio da direção de antes e da de depois. A peça de depois
+  entra 2,5 cm na de antes, para a junta dobrada não abrir buraco.
+- O esqueleto ganha `rabo` (as juntas no espaço do abdome parado), `rabo_ang` (o ângulo de cada osso em volta do X)
+  e `rabo_balanco`. A `cauda` (o giro do abdome no golpe) caiu de 0,45 para 0,3, porque agora a cauda também se
+  curva.
+
+**No C++** (`enxame_corpo.cpp`, versão 2026121102), as peças novas `cauda_0..2` se encadeiam depois do abdome, cada
+uma girando na junta dela:
+- **de lado, no andar:** uma onda que vai da base para a ponta, cada pedaço atrasado do anterior (0,12 rad cada).
+  Parado, balança devagar;
+- **para a frente:** armando o golpe, a cauda recua; no golpe, curva por cima do corpo como um escorpião. Com as
+  foices erguidas, fica um pouco curvada para a frente.
+
+As outras espécies não têm `rabo` e não mudam. A .so do Linux precisa ser refeita no PC.
+
+**A carcaça** é montada no Blender a partir das peças inteiras, antes do desbaste:
+- o corpo desce até a barriga encostar no chão (0,26 m);
+- as seis patas abertas, com os pés no chão um pouco mais para fora (o mesmo IK de dois ossos do jogo);
+- as foices caídas na frente, com a ponta no chão;
+- a cabeça apoiada nas presas;
+- a cauda deitada para trás, virada um pouco de lado, com a ponta do ferrão no chão.
+
+A cauda da carcaça dobra lisa: cada vértice mistura os ossos das juntas pela distância ao plano, então não abre
+buraco. São 750 triângulos, como antes.
+
+**No jogo:** o bot `--foto-sonda --insetos` ganhou o fim com quatro rastejadores vindo de lado até a sonda (andando,
+atacando), mortos pelo cone, que não arremessa, e uma carcaça de perto. As fotos estão em
+`tools/capturas/rastejador_tripo/jogo/`. A carcaça fica de barriga no chão, com a cauda deitada atrás, e nada
+fica no ar.
+
+**O custo no Mac**, com o bot `--custo-insetos`:
+- **Triângulos:** 8.034 vivos, contra 7.900 antes.
+- **A horda de 303 insetos:** 19,0 ms por quadro, contra 17,9 ms antes (+18 chamadas de desenho, das três peças
+  novas com sombra).
+
+**Falta:**
+- ele jogar;
+- refazer a .so do Linux no PC na próxima build.

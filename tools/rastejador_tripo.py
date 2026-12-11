@@ -45,6 +45,12 @@ PIVO_CABECA = V((0.0, 0.62, 0.53))
 PIVO_ABDOMEN = V((0.0, 0.56, -0.16))
 ORIGEM = V((0.0, 0.5, 0.1))  # a origem do tórax (o jogo põe o corpo nela, na `altura` sobre o chão)
 OMBRO = V((0.3, 0.68, 0.44))  # (aproximado: o caminho da foice acha o certo)
+# a cauda em juntas (relatório §263): as três juntas que ele marcou na foto (a base da cauda, a curva lá no alto e o
+# começo do ferrão) e a ponta, pelo meio da cauda
+RABO = [V((0.0, 0.85, -0.33)), V((0.0, 1.37, -0.63)), V((0.0, 1.44, -0.86))]
+PONTA_RABO = V((0.0, 1.43, -1.0))
+RABO_DOBRA = 0.025  # a peça de depois entra um pouco na de antes: a junta dobrada não abre buraco
+RABO_BALANCO = 0.12  # o balanço de lado de cada pedaço no andar (rad)
 
 
 # ================================================================ o modelo
@@ -264,7 +270,7 @@ def fotos(ob, nome):
 # ================================================================ o corte e as peças
 
 PE_DE = {0: "frente", 1: "meio", 2: "tras"}
-ALVO = {"torax": 1100, "abdomen": 1700, "cabeca": 1000, "mandibula": 160, "coxa": 200, "canela": 220, "braco": 220,
+ALVO = {"torax": 1100, "abdomen": 1800, "cabeca": 1000, "mandibula": 160, "coxa": 200, "canela": 220, "braco": 220,
         "foice": 380, "carcaca": 750}
 GIRO_CABECA = 0.12  # (o C++ inclina a cabeça -0,12 rad parada e o abdome 0,06: as peças vêm desfeitas disso)
 GIRO_ABDOMEN = 0.06
@@ -395,7 +401,27 @@ def montar():
     # o corpo
     pc["torax"] = (pedacos["torax"], Matrix.Translation(-ORIGEM))
     pc["cabeca"] = (pedacos["cabeca"], rot_x(GIRO_CABECA) @ Matrix.Translation(-PIVO_CABECA))
-    pc["abdomen"] = (pedacos["abdomen"], rot_x(-GIRO_ABDOMEN) @ Matrix.Translation(-PIVO_ABDOMEN))
+    # a carcaça sai das peças inteiras, antes do desbaste
+    car = carcaca(pedacos, escolhidas, foices, todas)
+    # o abdome e a cauda em três pedaços, cada um girando na junta dele (o C++ encadeia: a junta e o ângulo de
+    # cada pedaço no espaço do abdome parado; a peça tem +Z ao longo do osso)
+    m_ab = rot_x(-GIRO_ABDOMEN) @ Matrix.Translation(-PIVO_ABDOMEN)
+    rabo = dividir_rabo(pedacos.pop("abdomen"))
+    soma = sum(len(b.faces) for b in rabo.values())
+    alvos = {n: max(120, round(ALVO["abdomen"] * len(b.faces) / soma)) for n, b in rabo.items()}
+    pc["abdomen"] = (rabo["abdomen"], m_ab)
+    js = [m_ab @ p for p in RABO + [PONTA_RABO]]
+    esq["rabo"], esq["rabo_ang"] = [], []
+    for k in range(len(RABO)):
+        d_ = js[k + 1] - js[k]
+        a = math.atan2(-d_.y, d_.z)
+        if esq["rabo_ang"] and a - esq["rabo_ang"][-1] > math.pi:  # (sem pular de -π para π)
+            a -= 2.0 * math.pi
+        esq["rabo"].append(curto(js[k]))
+        esq["rabo_ang"].append(round(a, 4))
+        pc["cauda_%d" % k] = (rabo["cauda_%d" % k], rot_x(-a) @ Matrix.Translation(-js[k]) @ m_ab)
+    esq["rabo_balanco"] = RABO_BALANCO
+    esq["cauda"] = 0.3
     esq["cabeca"] = curto(PIVO_CABECA - ORIGEM)
     esq["abdomen"] = curto(PIVO_ABDOMEN - ORIGEM)
     mand = []
@@ -434,20 +460,159 @@ def montar():
     # cada peça: desbastada e no próprio espaço
     d = {}
     for nome, (bm_, m) in pc.items():
-        alvo = ALVO.get(nome.split("_")[0], 300)
+        alvo = alvos[nome] if nome in alvos else ALVO.get(nome.split("_")[0], 300)
         bm_ = leve(bm_, alvo)
         bmesh.ops.transform(bm_, matrix=m, verts=bm_.verts)
         d[nome] = bm_
-    # a carcaça: o bicho inteiro de costas (a pose do modelo), no chão em y = 0
-    car = t.copy()
-    bmesh.ops.delete(car, geom=[v for v in car.verts if dist_corpo(v.co) > 4.2], context="VERTS")
     car = leve(car, ALVO["carcaca"])
-    m = rot_z(math.pi * 0.92) @ Matrix.Translation(-V((0.0, 0.42, ORIGEM.z)))
-    bmesh.ops.transform(car, matrix=m, verts=car.verts)
-    baixo = min(v.co.y for v in car.verts)
-    bmesh.ops.translate(car, vec=V((0.0, -baixo - 0.06, 0.0)), verts=car.verts)
+    bmesh.ops.translate(car, vec=V((0.0, 0.0, -ORIGEM.z)), verts=car.verts)
     d["carcaca"] = car
     return d, esq
+
+
+# ================================================================ a cauda e a carcaça (relatório §263)
+
+def rabo_planos():
+    """Em cada junta da cauda, o plano do corte: a normal no meio da direção de antes e da de depois."""
+    pts = [PIVO_ABDOMEN] + RABO + [PONTA_RABO]
+    out = []
+    for k in range(len(RABO)):
+        a = (pts[k + 1] - pts[k]).normalized()
+        b = (pts[k + 2] - pts[k + 1]).normalized()
+        out.append((RABO[k], (a + b).normalized()))
+    return out
+
+
+def dividir_rabo(ab):
+    """O abdome em abdome + cauda_0..2, pelos planos das juntas (cada face pelo meio dela). A peça de depois leva
+    também as faces até RABO_DOBRA antes do plano: dobrada, a junta não abre."""
+    planos = rabo_planos()
+    nomes = ["abdomen"] + ["cauda_%d" % k for k in range(len(RABO))]
+    grupos = {n: set() for n in nomes}
+    ab.faces.ensure_lookup_table()
+    for f in ab.faces:
+        c = f.calc_center_median()
+        k = 0
+        for i, (p, n) in enumerate(planos):
+            s = (c - p).dot(n)
+            if s <= 0.0:
+                if s > -RABO_DOBRA:
+                    grupos[nomes[i + 1]].add(f.index)
+                break
+            k = i + 1
+        grupos[nomes[k]].add(f.index)
+    # (uma face na dobra fica em duas peças; mas não em três: só a de antes e a de depois)
+    out = {}
+    for nome, fica in grupos.items():
+        c = ab.copy()
+        c.faces.ensure_lookup_table()
+        bmesh.ops.delete(c, geom=[f for f in c.faces if f.index not in fica], context="FACES")
+        bmesh.ops.delete(c, geom=[v for v in c.verts if not v.link_faces], context="VERTS")
+        out[nome] = c
+    ab.free()
+    return out
+
+
+def ik(a, alvo, l1, l2, polo):
+    """O joelho e a ponta de um membro de dois ossos de `a` até `alvo`, com o joelho para o `polo`."""
+    d = alvo - a
+    dist = min(d.length, (l1 + l2) * 0.995)
+    dir_ = d.normalized()
+    x = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+    h = math.sqrt(max(l1 * l1 - x * x, 0.0))
+    p = (polo - dir_ * polo.dot(dir_)).normalized()
+    return a + dir_ * x + p * h, a + dir_ * dist
+
+
+def pose_membro(raiz, meio, ponta, raiz2, alvo, polo_extra):
+    """As duas matrizes que levam um membro da pose do modelo para a nova (a raiz em `raiz2`, a ponta no `alvo`),
+    com o joelho para o mesmo lado de antes (mais o `polo_extra`)."""
+    dir_ = (ponta - raiz).normalized()
+    perp = ((meio - raiz) - dir_ * (meio - raiz).dot(dir_)).normalized()
+    meio2, ponta2 = ik(raiz2, alvo, (meio - raiz).length, (ponta - meio).length, perp + polo_extra)
+    dir2 = (ponta2 - raiz2).normalized()
+    perp2 = ((meio2 - raiz2) - dir2 * (meio2 - raiz2).dot(dir2)).normalized()
+    return (base(raiz2, meio2, perp2).inverted() @ base(raiz, meio, perp),
+            base(meio2, ponta2, perp2).inverted() @ base(meio, ponta, perp))
+
+
+def suave(a, b, x):
+    u = max(0.0, min(1.0, (x - a) / (b - a)))
+    return u * u * (3.0 - 2.0 * u)
+
+
+def carcaca(pedacos, escolhidas, foices, todas):
+    """O bicho morto, de barriga no chão: o corpo deitado, as patas abertas com os pés no chão, as foices caídas
+    na frente, a cabeça apoiada nas presas e a cauda deitada para trás, a ponta no chão (antes ele ficava de costas
+    em cima da cauda, que apontava para baixo: o bicho todo flutuava). A cauda dobra lisa (cada vértice entre os
+    ossos das juntas, pela distância ao plano), sem abrir buraco; as patas e as foices, peça a peça."""
+    vale = {id(v[0]) for v in escolhidas.values()}
+    pecas = {n: b.copy() for n, b in pedacos.items()}
+    # quanto o corpo desce: a barriga (o tórax e o abdome antes da cauda) encosta no chão
+    p0, n0 = rabo_planos()[0]
+    barriga = min([v.co.y for v in pecas["torax"].verts] +
+                  [v.co.y for v in pecas["abdomen"].verts if (v.co - p0).dot(n0) < 0.0])
+    desce = V((0.0, -(barriga - 0.01), 0.0))
+    poe = {}  # nome: matriz
+    for n in ("torax",):
+        poe[n] = Matrix.Translation(desce)
+    # a cabeça: gira para cima (as presas no chão) até nada dela passar do chão
+    for giro in [x * 0.05 for x in range(0, 14)]:
+        mc = Matrix.Translation(desce + PIVO_CABECA) @ rot_x(-giro) @ Matrix.Translation(-PIVO_CABECA)
+        mm = {}
+        for s_, nome in ((1, "mandibula_e"), (-1, "mandibula_d")):
+            j = V((MAND[0].x * s_, MAND[0].y, MAND[0].z))
+            mm[nome] = mc @ Matrix.Translation(j) @ rot_y(s_ * 0.35) @ Matrix.Translation(-j)
+        baixo = min(min((m @ v.co).y for v in pecas[n].verts) for n, m in [("cabeca", mc)] + list(mm.items()))
+        if baixo > -0.03:
+            break
+    poe["cabeca"] = mc
+    poe.update(mm)
+    # as patas (dos dois lados): o quadril desce com o corpo; o pé no chão, um pouco mais para fora
+    for linha, (pe, joelho, quadril, k) in todas["pernas"]:
+        par = 0 if pe.z > 0.45 else (1 if pe.z > -0.3 else 2)
+        suf = "_%d" % par if id(linha) in vale else "_x%d" % par
+        q2 = quadril + desce
+        fora = V((pe.x - quadril.x, 0.0, pe.z - quadril.z)) * 1.12
+        alvo = V((q2.x + fora.x, 0.02, q2.z + fora.z))
+        poe["coxa" + suf], poe["canela" + suf] = pose_membro(quadril, joelho, pe, q2, alvo, V((0.0, 0.6, 0.0)))
+    # as foices: caídas na frente, a ponta no chão
+    for linha, (ponta, cot, ombro, k) in todas["foices"]:
+        suf = "" if linha is foices[0][0] else "_x"
+        o2 = ombro + desce
+        alvo = V((ombro.x * 1.9, 0.04, o2.z + 0.8))
+        poe["braco" + suf], poe["foice" + suf] = pose_membro(ombro, cot, ponta, o2, alvo, V((0.0, 0.8, 0.0)))
+    # a cauda: os ossos parados e os deitados (a base gira para trás e um pouco de lado; a ponta toca o chão)
+    pts = RABO + [PONTA_RABO]
+    ang = [math.atan2(-(pts[k + 1] - pts[k]).y, (pts[k + 1] - pts[k]).z) for k in range(len(RABO))]
+    pr = [Matrix.Translation(pts[k]) @ rot_x(ang[k]) for k in range(len(RABO))]
+    giros = [-1.3, 0.0, 0.25]  # (em cada junta: a base deita a cauda para trás; o ferrão volta um pouco no fim)
+    lados = [0.3, 0.15, 0.1]  # (e cada junta a vira um pouco de lado)
+    pd, p_ = [], pts[0] + desce
+    for k in range(len(RABO)):
+        rk = rot_y(sum(lados[:k + 1])) @ rot_x(ang[k] + sum(giros[:k + 1]))
+        pd.append(Matrix.Translation(p_) @ rk)
+        p_ = p_ + (rk @ V((0.0, 0.0, (pts[k + 1] - pts[k]).length)))
+    ossos_r = [Matrix.Translation(desce)] + [pd[k] @ pr[k].inverted() for k in range(len(RABO))]
+    planos = rabo_planos()
+    ab = pecas.pop("abdomen")
+    for v in ab.verts:
+        h = [suave(-0.07, 0.07, (v.co - p).dot(n)) for p, n in planos]
+        w = [1.0 - h[0], h[0] * (1.0 - h[1]), h[0] * h[1] * (1.0 - h[2]), h[0] * h[1] * h[2]]
+        v.co = sum(((m @ v.co) * wk for m, wk in zip(ossos_r, w)), V((0.0, 0.0, 0.0)))
+    # tudo junto
+    out = bmesh.new()
+    me = bpy.data.meshes.new("_car")
+    for nome, b in list(pecas.items()) + [("abdomen", ab)]:
+        if nome != "abdomen":
+            bmesh.ops.transform(b, matrix=poe.get(nome, Matrix.Translation(desce)), verts=b.verts)
+        b.to_mesh(me)
+        out.from_mesh(me)
+        b.free()
+    bpy.data.meshes.remove(me)
+    print("CARCACA: desce %.2f, cabeça %.2f rad, de %.2f a %.2f de altura" % (
+        -desce.y, giro, min(v.co.y for v in out.verts), max(v.co.y for v in out.verts)))
+    return out
 
 
 def rot_z(a):
@@ -510,6 +675,7 @@ def corte():
     t = carregar()
     escolhidas, foices, todas = partes(t)
     pedacos = cortar(t, ossos(escolhidas, foices, todas))
+    pedacos.update(dividir_rabo(pedacos.pop("abdomen")))
     cores = [(0.9, 0.2, 0.2, 1), (0.2, 0.8, 0.3, 1), (0.25, 0.4, 1.0, 1), (1.0, 0.85, 0.1, 1), (0.9, 0.3, 0.9, 1),
              (0.2, 0.9, 0.9, 1), (1.0, 0.55, 0.1, 1), (0.6, 0.6, 0.6, 1), (0.5, 0.25, 0.1, 1), (1, 1, 1, 1)]
     obs = []
@@ -519,6 +685,8 @@ def corte():
         m = bpy.data.materials.new("c%d" % i)
         m.diffuse_color = {"torax": (0.25, 0.4, 1.0, 1), "abdomen": (0.9, 0.2, 0.2, 1), "cabeca": (1.0, 0.85, 0.1, 1),
                            "mandibula_e": (1, 1, 1, 1), "mandibula_d": (1, 1, 1, 1)}.get(nome, cores[i % len(cores)])
+        if nome.startswith("cauda"):
+            m.diffuse_color = [(1.0, 0.55, 0.1, 1), (0.2, 0.9, 0.9, 1), (1, 1, 1, 1)][int(nome[-1])]
         if nome.startswith(("coxa", "braco")):
             m.diffuse_color = (0.2, 0.8, 0.3, 1)
         elif nome.startswith(("canela", "foice")):
@@ -530,8 +698,31 @@ def corte():
     fotos(obs[0], "corte")
 
 
+def foto_carcaca():
+    """A carcaça como vai para o jogo (desbastada), de lado, de cima e de frente."""
+    os.makedirs(SAIDA, exist_ok=True)
+    t = carregar()
+    escolhidas, foices, todas = partes(t)
+    pedacos = cortar(t, ossos(escolhidas, foices, todas))
+    car = leve(carcaca(pedacos, escolhidas, foices, todas), ALVO["carcaca"])
+    print("CARCACA: %d triângulos" % len(car.faces))
+    ob = objeto("carcaca", car)
+    m = bpy.data.materials.new("c")
+    m.diffuse_color = (0.75, 0.55, 0.4, 1)
+    ob.data.materials.clear()
+    ob.data.materials.append(m)
+    bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 0, 0))
+    chao = bpy.context.object
+    mc = bpy.data.materials.new("chao")
+    mc.diffuse_color = (0.25, 0.3, 0.35, 1)
+    chao.data.materials.append(mc)
+    fotos(ob, "carcaca")
+
+
 if __name__ == "__main__":
-    if "analise" in ARGS:
+    if "carcaca" in ARGS:
+        foto_carcaca()
+    elif "analise" in ARGS:
         analise()
     elif "corte" in ARGS:
         corte()

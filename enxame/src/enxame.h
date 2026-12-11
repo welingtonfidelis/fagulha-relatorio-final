@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026121101;
+	static constexpr int VERSAO = 2026121102;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -251,6 +251,13 @@ private:
 		bool ok = false, voa = false;
 		float escala = 1.0f, altura = 1.0f, raio = 0.5f;
 		float cauda = 0.0f; // o ferrão: quanto o abdome (a cauda) gira para a frente no golpe, em radianos
+		// a cauda em juntas (o rastejador dele, relatório §263): até três pedaços depois do abdome. Cada um tem a junta
+		// e o ângulo do osso (em volta do X) no espaço do abdome parado; a peça tem +Z ao longo do osso. Balançam de
+		// lado no andar e se curvam para a frente no golpe
+		Vector3 rabo[3];
+		float rabo_ang[3] = { 0.0f, 0.0f, 0.0f };
+		int n_rabo = 0;
+		float rabo_balanco = 0.0f; // o balanço de lado de cada pedaço, em radianos
 		Vector3 cabeca, abdomen, mand[2];
 		Vector3 boca; // de onde sai o cuspe (o cano do cuspidor, relatório §257), no espaço do corpo
 		bool tem_boca = false;
@@ -261,7 +268,7 @@ private:
 	// As peças de cada espécie, um MultiMesh cada (pelo nome da malha no .glb).
 	enum : int {
 		P_TORAX = 0, P_ABDOMEN, P_CABECA, P_MAND_E, P_MAND_D, P_BRACO, P_FOICE, P_ASA, P_CARCACA,
-		P_COXA0, P_CANELA0, P_COXA1, P_CANELA1, P_COXA2, P_CANELA2, P_PECAS
+		P_COXA0, P_CANELA0, P_COXA1, P_CANELA1, P_COXA2, P_CANELA2, P_CAUDA0, P_CAUDA1, P_CAUDA2, P_PECAS
 	};
 	// Uma peça de uma espécie no desenho: um MultiMesh. `buf` tem o espaço todo (`cap`, o CABE do GDScript); para a
 	// placa de vídeo vai só `envio`, do tamanho reservado no MultiMesh (`aloc`, a potência de 2 acima dos que estão

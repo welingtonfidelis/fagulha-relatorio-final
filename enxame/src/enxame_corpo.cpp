@@ -25,7 +25,7 @@ constexpr int BUF = 20; // floats por instância: transform 12 + cor 4 + dado li
 constexpr int ALOC_MIN = 16; // o menor MultiMesh reservado
 constexpr int ALOC_ENCOLHE = 180; // quadros com menos de 1/4 do reservado antes de encolher
 const char *NOMES_PECA[] = { "torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
-	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2" };
+	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2", "cauda_0", "cauda_1", "cauda_2" };
 
 // O tamanho a reservar para `n` em uso: a potência de 2 acima (no mínimo ALOC_MIN), até `cap`.
 int tamanho_reserva(int n, int cap) {
@@ -131,6 +131,14 @@ void Enxame::definir_corpo(int esp, const Dictionary &d) {
 	c.abdomen = v3(d.get("abdomen", Array()));
 	c.tem_boca = d.has("boca");
 	c.boca = c.tem_boca ? v3(d.get("boca", Array())) : Vector3();
+	const Array rb = d.get("rabo", Array());
+	c.n_rabo = std::min(int(rb.size()), 3);
+	const Array ra = d.get("rabo_ang", Array());
+	for (int k = 0; k < c.n_rabo; k++) {
+		c.rabo[k] = v3(rb[k]);
+		c.rabo_ang[k] = k < ra.size() ? float(ra[k]) : 0.0f;
+	}
+	c.rabo_balanco = float(d.get("rabo_balanco", 0.0));
 	const Array md = d.get("mandibulas", Array());
 	for (int k = 0; k < 2 && k < md.size(); k++) {
 		c.mand[k] = v3(md[k]);
@@ -512,7 +520,31 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	an_dobra_[i] += (dobra_alvo - an_dobra_[i]) * std::min(1.0f, dt * 4.0f);
 	const float pica = cp.cauda * (f_golpe - 0.35f * f_arma + an_dobra_[i]);
 	const Basis Ra = Basis(Vector3(0.0f, 1.0f, 0.0f), balanco) * Basis(Vector3(1.0f, 0.0f, 0.0f), 0.06f + 0.3f * erg + pica);
-	escrever_peca(esp, P_ABDOMEN, cs * Transform3D(Ra, cp.abdomen), flash, fe, 0.0f, tom);
+	const Transform3D ta = cs * Transform3D(Ra, cp.abdomen);
+	escrever_peca(esp, P_ABDOMEN, ta, flash, fe, 0.0f, tom);
+	// a cauda em juntas (relatório §263): cada pedaço gira na junta dele, em cima do anterior. No andar balança de
+	// lado em onda (cada pedaço atrasado do anterior); parado, devagar; armando, recua; no golpe, curva para a frente
+	// por cima do corpo
+	if (cp.n_rabo > 0) {
+		Transform3D tr = ta;
+		Vector3 ant;
+		float a_ant = 0.0f;
+		const float anda = std::min(1.0f, vel * 0.5f);
+		for (int k = 0; k < cp.n_rabo; k++) {
+			const float onda = fase * 2.0f * PI_C - 0.9f * float(k);
+			const float lento = tempo_ * 1.3f + tom * 7.0f - 0.7f * float(k);
+			// de lado: em volta do Y da peça (o X dela é o lado do bicho); para a frente: em volta do X
+			const float giro = cp.rabo_balanco * (anda * std::sin(onda) + (1.0f - anda) * 0.45f * std::sin(lento));
+			const float curva = 0.05f * anda * std::sin(2.0f * onda) + 0.3f * f_golpe - 0.12f * f_arma + 0.06f * erg;
+			const Vector3 o = Basis(Vector3(1.0f, 0.0f, 0.0f), -a_ant).xform(cp.rabo[k] - ant);
+			const Basis r = Basis(Vector3(1.0f, 0.0f, 0.0f), cp.rabo_ang[k] - a_ant) *
+					Basis(Vector3(0.0f, 1.0f, 0.0f), giro) * Basis(Vector3(1.0f, 0.0f, 0.0f), curva);
+			tr = tr * Transform3D(r, o);
+			ant = cp.rabo[k];
+			a_ant = cp.rabo_ang[k];
+			escrever_peca(esp, P_CAUDA0 + k, tr, flash, fe, 0.0f, tom);
+		}
+	}
 
 	// as patas
 	const Vector3 lead = Vector3(vxw, 0.0f, vzw) * 0.22f;
