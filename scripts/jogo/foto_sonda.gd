@@ -83,7 +83,6 @@ var _n := 0
 var _sim: Object
 var _atirando := false
 var _sem_tiro := false
-var _grudados_max := 0  # o mais de insetos grudados no drone num quadro (relatório §150: tem de ser 0)
 var _mira_fixa := Vector3.INF  # o bot mira aqui em vez do inseto mais perto (o morteiro e a aranha, relatório §155)
 
 
@@ -1753,7 +1752,6 @@ func _estudo(l: Dictionary, fotos: bool) -> bool:
 			para = para.normalized()
 			await _vista("escaner_%d" % k, dp + para.cross(Vector3.UP) * 5.5 - para * 1.5 + Vector3(0, 1.2, 0), (dp + so.drone.alvo) * 0.5)
 	_atirando = true
-	_grudados_max = 0
 	so.corpo.auto = true
 	Engine.time_scale = 2.0
 	var fotos_luta := 0 if fotos else 1
@@ -1761,9 +1759,6 @@ func _estudo(l: Dictionary, fotos: bool) -> bool:
 	var pior_fps := 999.0
 	while so.estado == ModoSonda.Drone.SAINDO or so.estado == ModoSonda.Drone.ESTUDANDO:
 		await get_tree().process_frame
-		var ip := j.enxame.indice_presa(so.drone)
-		if ip >= 0:
-			_grudados_max = maxi(_grudados_max, int(_sim.presos(ip)))
 		var vivos := int(_sim.vivos())
 		if fotos_luta == 0 and vivos > 20 and _perto_do_lugar(lp, 30.0) > 6:
 			fotos_luta += 1
@@ -1782,9 +1777,9 @@ func _estudo(l: Dictionary, fotos: bool) -> bool:
 	Engine.time_scale = 1.0
 	_atirando = false
 	so.corpo.auto = false
-	print("SONDA FOTO: fim do estudo de nível %d: estado %d, estudados %d, experiência %d, drone %d%%, corpo %d de %d, %d ondas, %d insetos, %d mortos, pior fps %d, grudados no drone %d, mordidas no drone %d" % [
+	print("SONDA FOTO: fim do estudo de nível %d: estado %d, estudados %d, experiência %d, drone %d%%, corpo %d de %d, %d ondas, %d insetos, %d mortos, pior fps %d, mordidas no drone %d" % [
 		so.nivel, so.estado, so.estudados, so.xp, roundi(so.drone.vida / so.drone.vida_max * 100.0), int(so.corpo.vida), int(so.corpo.vida_max), so.ondas, so.insetos, so.mortos(), int(pior_fps),
-		_grudados_max, so.drone.mordidas])
+		so.drone.mordidas])
 	await _tela("estudo_acabou_nivel_%d" % so.nivel)
 	if j.partida.fase == Partida.Fase.FIM:
 		await _segundos(1.0)

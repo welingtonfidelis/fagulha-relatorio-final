@@ -404,27 +404,18 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	const int esp = esp_[i];
 	const Corpo &cp = corpos_[esp];
 	if (!cp.ok || est_[i] == TUNEL) {
-		return; // o escavador embaixo da terra não aparece (doc §76)
+		return; // o preso cavando, embaixo da terra, não aparece (doc §90)
 	}
 	n_desenho_++;
 	const float s = cp.escala * esc_[i];
 	const float tom = tom_[i];
 	const uint8_t est = est_[i];
 
-	// a posição, interpolada (quem está grudado vai em cima da presa de agora)
-	float x, y, z, h;
-	if (est == PRESO && presa_[i] < n_presas_) {
-		const Presa &pr = presas_[presa_[i]];
-		x = pr.pos.x + offx_[i];
-		y = pr.pos.y + offy_[i];
-		z = pr.pos.z + offz_[i];
-		h = head_[i];
-	} else {
-		x = ox_[i] + (px_[i] - ox_[i]) * alfa;
-		y = oy_[i] + (py_[i] - oy_[i]) * alfa;
-		z = oz_[i] + (pz_[i] - oz_[i]) * alfa;
-		h = ohead_[i] + ang_dif_c(ohead_[i], head_[i]) * alfa;
-	}
+	// a posição, interpolada
+	const float x = ox_[i] + (px_[i] - ox_[i]) * alfa;
+	const float y = oy_[i] + (py_[i] - oy_[i]) * alfa;
+	const float z = oz_[i] + (pz_[i] - oz_[i]) * alfa;
+	const float h = ohead_[i] + ang_dif_c(ohead_[i], head_[i]) * alfa;
 	const float ivt = 1.0f / std::max(1e-3f, tick_dt_);
 	const float vxw = (px_[i] - ox_[i]) * ivt, vyw = (py_[i] - oy_[i]) * ivt, vzw = (pz_[i] - oz_[i]) * ivt;
 	const float vel = std::sqrt(vxw * vxw + vzw * vzw);
@@ -446,7 +437,7 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	}
 	const bool cavando = est == CAVA || est == SAI;
 	if (cavando) {
-		// as pás jogam a terra, sem parar (doc §76)
+		// as foices (ou a boca) jogam a terra, sem parar (o preso que cava, doc §90)
 		f_golpe = 0.5f + 0.5f * std::sin(tempo_ * 11.0f + tom * 9.0f);
 		f_arma = 0.0f;
 	}
@@ -475,7 +466,7 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 		base_y = y + cp.altura * s;
 		pit = est == CAVA ? -0.75f : 0.55f;
 	} else {
-		base_y = y + cp.altura * s * 0.75f; // no ar (bote, salto, tonto) ou grudado
+		base_y = y + cp.altura * s * 0.75f; // no ar (tonto)
 	}
 	if (!pok_[i]) {
 		an_y_[i] = base_y;
@@ -502,7 +493,7 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	escrever_peca(esp, P_TORAX, cs, flash, fe, 0.0f, tom);
 	// a cabeça olha a presa (até uns 35° para o lado)
 	float olhar_alvo = 0.0f;
-	if (atac_[i] || est == PRESO) {
+	if (atac_[i]) {
 		const int p = presa_[i];
 		if (p < n_presas_) {
 			olhar_alvo = std::clamp(ang_dif_c(h, std::atan2(presas_[p].pos.x - x, presas_[p].pos.z - z)), -0.6f, 0.6f);
@@ -517,20 +508,17 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	// as mandíbulas mastigam o ar; abrem de vez armando o golpe
 	float boca_alvo = 0.25f + 0.2f * std::sin(tempo_ * 9.0f + tom * 17.0f) * std::sin(tempo_ * 1.3f + tom * 5.0f);
 	boca_alvo = std::max(boca_alvo, f_arma * 1.0f);
-	if (f_golpe > 0.3f || est == PRESO) {
+	if (f_golpe > 0.3f) {
 		boca_alvo = 0.05f + 0.5f * std::fabs(std::sin(tempo_ * 14.0f));
 	}
 	an_boca_[i] += (boca_alvo - an_boca_[i]) * std::min(1.0f, dt * 12.0f);
 	const float boca = an_boca_[i];
 	escrever_peca(esp, P_MAND_E, cab * Transform3D(Basis(Vector3(0.0f, 1.0f, 0.0f), boca * 0.6f), cp.mand[0] - cp.cabeca), flash, fe, 0.0f, tom);
 	escrever_peca(esp, P_MAND_D, cab * Transform3D(Basis(Vector3(0.0f, 1.0f, 0.0f), -boca * 0.6f), cp.mand[1] - cp.cabeca), flash, fe, 0.0f, tom);
-	// o abdome balança com o passo e levanta quando empina; a cauda do ferrão recua armando e gira inteira para a
-	// frente no golpe, por cima do corpo
+	// o abdome balança com o passo e levanta quando empina; com `cauda` no esqueleto (era o ferrão), ele recua armando
+	// e gira inteiro para a frente no golpe, por cima do corpo
 	const float balanco = 0.07f * std::sin(fase * 2.0f * PI_C) * std::min(1.0f, vel * 0.4f) + 0.04f * std::sin(tempo_ * 1.1f + tom * 9.0f);
-	// a vespa-bomba no mergulho (doc §76): o saco dobra para a frente, por baixo do corpo
-	const float dobra_alvo = (cp.voa && voo_[i] == 1) ? 1.0f : 0.0f;
-	an_dobra_[i] += (dobra_alvo - an_dobra_[i]) * std::min(1.0f, dt * 4.0f);
-	const float pica = cp.cauda * (f_golpe - 0.35f * f_arma + an_dobra_[i]);
+	const float pica = cp.cauda * (f_golpe - 0.35f * f_arma);
 	const Basis Ra = Basis(Vector3(0.0f, 1.0f, 0.0f), balanco) * Basis(Vector3(1.0f, 0.0f, 0.0f), 0.06f + 0.3f * erg + pica);
 	const Transform3D ta = cs * Transform3D(Ra, cp.abdomen);
 	escrever_peca(esp, P_ABDOMEN, ta, flash, fe, 0.0f, tom);
@@ -622,7 +610,7 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 		} else if (cp.voa) {
 			foot = cs.xform(pp.pe + Vector3(0.0f, 0.05f * std::sin(tempo_ * 3.0f + k), 0.0f));
 		} else {
-			// no ar ou grudado: as patas encolhem e se abrem
+			// no ar (tonto) ou cavando: as patas encolhem e se abrem
 			foot = cs.xform(pp.quadril + (pp.pe - pp.quadril) * Vector3(0.8f, 0.45f, 0.8f));
 		}
 		Vector3 joelho, perp;
@@ -640,9 +628,6 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 		Vector3 alvo = b.guarda + Vector3(0.0f, vai, vai * 0.5f);
 		alvo = alvo.lerp(b.erguida, erg * (1.0f - f_golpe));
 		alvo = alvo.lerp(b.golpe, f_golpe);
-		if (est == PRESO || est == BOTE) {
-			alvo = b.golpe;
-		}
 		const Vector3 ow = cs.xform(b.ombro);
 		const Vector3 aw = cs.xform(alvo);
 		Vector3 cot, perp;
@@ -652,7 +637,7 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 		d = d.length_squared() > 1e-8f ? d.normalized() : Vector3(0.0f, 0.0f, 1.0f);
 		escrever_peca(esp, P_FOICE, seg(cot, cot + d * (b.l2 * s), perp, s), flash, fe, 0.0f, tom);
 	}
-	// as asas batem rápido (no chão, tonto ou grudado, dobram)
+	// as asas batem rápido (no chão ou tonto, dobram)
 	for (const Asa &a : cp.asas) {
 		const bool batendo = cp.voa && est != ATORDOADO;
 		const float bat = batendo ? std::sin(tempo_ * 46.0f + tom * 20.0f + a.fase * 6.28f) * 0.85f + 0.2f : -0.6f;

@@ -155,7 +155,7 @@ const CERCO_MORTEIRO_AREA := 7.5
 
 # ---- a descarga da sonda (□ / X, relatório §225; no lugar da pancada do doc §67): os pés cravam e um raio desce
 # pelas patas. É defesa de última linha, para quando o jogador não consegue manter distância, e não arma: quase não
-# mata, só solta os grudados e deixa o bando tonto um instante (o tonto do enxame, 1,2 s) para a sonda sair dali.
+# mata, só deixa o bando tonto um instante (o tonto do enxame, 1,2 s) para a sonda sair dali.
 const DESCARGA_ESPERA := 8.0  # s entre uma e outra (12 era muito, ele em 2026-12-10)
 const DESCARGA_RAIO := 5.0  # m do meio da sonda (os pés ficam a 2,9)
 const DESCARGA_DANO := 3.0  # o rastejador tem 3: só ele morre; o corredor (8) e o resto levam o choque

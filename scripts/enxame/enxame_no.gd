@@ -10,44 +10,42 @@ extends Node3D
 const TICK := 0.05
 const PASSOS_MAX := 3  # passos por quadro, no máximo, para não afundar quando o quadro demora
 const CORREDOR := 0
-const SALTADOR := 1
 const ZUMBIDOR := 2
 const COURACADO := 3
 const CUSPIDOR := 4
 const RASTEJADOR := 5
-const FERRAO := 6
 # o estágio 3 (doc §76)
-const ESCAVADOR := 7
-const BOMBARDEIRO := 8
 const MATRIZ := 9
-## As espécies que saíram (relatório §254: menos tipos, com mais acabamento): o saltador, o ferrão, o escavador e a
-## vespa-bomba. O C++ ainda sabe fazê-las e os índices ficam (o save e as tabelas vão de 0 a 9), mas a horda não as
-## traz e o arquivo da Terra não as mostra.
-const FORA := [SALTADOR, FERRAO, ESCAVADOR, BOMBARDEIRO]
+## As vagas vazias: o 1, o 6, o 7 e o 8 eram o saltador, o ferrão, o escavador e a vespa-bomba, que saíram (relatório
+## §254: menos tipos, com mais acabamento). Os números das outras ficam (o save e as tabelas vão de 0 a 9); o C++ não
+## solta ninguém numa vaga vazia, a horda não as traz e o arquivo da Terra não as mostra.
+const FORA := [1, 6, 7, 8]
 
 
 static func ativa(esp: int) -> bool:
 	return not FORA.has(esp)
-const BOMBA_RAIO := 4.5  # o estouro da vespa (o mesmo do C++)
 const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (viram biomassa, doc §10)
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026121103
+const ENXAME_VERSAO := 2026121104
 ## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto. Era o do robô de 1,70 m (relatório §147); com
 ## a sonda de 4,2 m eles ficavam abaixo da barriga dela e não pareciam perigo (relatório §253). Desde a §254, pela
 ## sonda (a barriga a 1,2 m do chão, o teto da torre a 3,3 m): o rastejador com ~1 m, o corredor com ~2,8 m (o lombo
 ## na altura da barriga), o cuspidor com ~3 m, o zumbidor com ~1 m de corpo e 4 m de asa, a matriz com ~7,5 m. O
-## couraçado fica com ~3 m até o modelo novo (hoje ele é o aríete comprido). As que saíram ficam como estavam.
+## couraçado fica com ~3 m até o modelo novo (hoje ele é o aríete comprido).
 ## (Os modelos Tripo dele, §262–§265, ficaram guardados na branch `insetos-tripo`: destoavam do resto do jogo.)
-const TAMANHO := {"corredor": 1.22, "saltador": 0.82, "zumbidor": 1.27, "couracado": 1.6, "cuspidor": 1.38,
-	"rastejador": 1.44, "ferrao": 0.8, "escavador": 0.82, "bombardeiro": 0.9, "matriz": 1.71}
+const TAMANHO := {"corredor": 1.22, "zumbidor": 1.27, "couracado": 1.6, "cuspidor": 1.38, "rastejador": 1.44,
+	"matriz": 1.71}
+## Os nomes pelo número da espécie. Nas vagas vazias (`FORA`) fica o nome de quem saiu, só para guardar o lugar (e a
+## chave de um arquivo da Terra antigo): elas não têm corpo nem saem na horda.
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
 	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2", "cauda_0", "cauda_1", "cauda_2"]
 ## Quantos de cada espécie cabem no desenho no começo (a horda da §28 vai de dezenas a umas centenas; a B6, doc §86,
-## abre espaço para uns 1.500, mais nos pequenos). Passando disso, a peça cresce no C++ (doc §88).
-const CABE := [400, 300, 200, 120, 120, 800, 200, 100, 100, 16]
+## abre espaço para uns 1.500, mais nos pequenos). Passando disso, a peça cresce no C++ (doc §88). As vagas vazias
+## (`FORA`) ficam em zero.
+const CABE := [400, 0, 200, 120, 120, 800, 0, 0, 0, 16]
 ## O material de cada superfície, pelo nome que vem do Blender: o `tipo` do inseto_corpo.gdshader.
 ## A `foto` (o tipo 4): a cor do modelo pelo UV, na textura da espécie (`assets/insetos/foto/<espécie>_cor.png`; o
 ## rastejador feito por ele, relatório §262).
@@ -55,9 +53,6 @@ const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2, "couraca": 3, "foto": 
 
 ## O enxame da cena, para o tiro achar sem procurar na árvore.
 static var atual: EnxameNo
-
-## A vespa-bomba estourou em `onde` (doc §76): o jogo treme a câmera perto.
-signal estourou(onde: Vector3)
 
 var max_insetos := 1200  # vivos ao mesmo tempo no C++; o resto da horda espera na fila (doc §86: o PC segura uns 1.000)
 var max_carcacas := int(Preferencias.valor("carcacas"))  # 1500, ou o do ajuste do jogador (doc §91)
@@ -72,12 +67,9 @@ var mordida_onde := Vector3.ZERO  # onde foi a última
 var mortos_vistos := 0  # as mortes que a fila do C++ entregou (a gosma, `Visceral`)
 var respingos := 0  # testes
 var dano_alvo := 0.0
-var saltos_muro := 0
-var estouros := 0  # testes: as vespas que estouraram
-var cavadas := 0  # testes: os escavadores que entraram na terra
+var cavadas := 0  # testes: os presos que entraram na terra para sair adiante (doc §90)
 var saidas := 0  # e os que saíram
 var avisos_cuspe := 0  # testes: os gorgolejos do cuspidor (doc §116)
-var avisos_mergulho := 0  # e os assobios do mergulho da vespa
 
 ## O aviso de biblioteca errada (vazio se a versão bate). Fica para os testes e o HUD lerem.
 static var versao_errada := ""
@@ -123,7 +115,8 @@ func montar(origem: Vector2, passo: float, nx: int, nz: int, altura: Callable) -
 	return true
 
 
-## Os corpos das dez espécies: o esqueleto vai para o C++ e cada peça do .glb vira um MultiMesh.
+## Os corpos das espécies: o esqueleto vai para o C++ e cada peça do .glb vira um MultiMesh. As vagas vazias (`FORA`)
+## não têm corpo.
 func _montar_corpos() -> void:
 	var esq: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/insetos/esqueletos.json"))
 	if not esq is Dictionary:
@@ -140,6 +133,8 @@ func _montar_corpos() -> void:
 	m_asa.shader = load("res://scripts/enxame/inseto_asa.gdshader")
 	mats["asa"] = m_asa
 	for esp in NOMES.size():
+		if not ativa(esp):
+			continue
 		var nome: String = NOMES[esp]
 		var dados: Dictionary = esq.get(nome, {})
 		var cena := load("res://assets/insetos/%s.glb" % nome) as PackedScene
@@ -252,7 +247,6 @@ func _process(delta: float) -> void:
 				mordida_onde = _vistas[k].global_position + Vector3(0, 0.6, 0)
 				_vistas[k].call("levar_mordida", danos[k])
 		dano_alvo += sim.tirar_dano_alvo()
-		saltos_muro += sim.tirar_saltos_muro()
 		_acc -= TICK
 		passos += 1
 	if _acc > TICK:
@@ -267,27 +261,19 @@ func _process(delta: float) -> void:
 		var ev: PackedFloat32Array = sim.tirar_eventos()
 		if ev.size() > 0:
 			_eventos(ev)
-	# de novo, com as posições deste quadro: quem está grudado é desenhado em cima delas
+	# de novo, com as posições deste quadro: a cabeça de quem ataca olha a presa onde ela está agora
 	_mandar_presas()
 	var cam := get_viewport().get_camera_3d()
 	sim.desenhar(_acc / TICK, cam.global_position if cam else Vector3.ZERO, delta)
 	_desenhar_acido()
 
 
-## O estágio 3 (doc §76): o estouro da vespa (fogo, os torrões, o estrondo), a terra que voa onde o escavador entra
-## e sai, e as crias caindo do saco da matriz.
+## Os eventos do C++: a terra que voa onde um preso entra e sai do chão (doc §90), as crias caindo do saco da matriz
+## (doc §76) e o gorgolejo do cuspidor (doc §116).
 func _eventos(ev: PackedFloat32Array) -> void:
 	for k in range(0, ev.size(), 4):
 		var p := Vector3(ev[k], ev[k + 1], ev[k + 2])
 		match int(ev[k + 3]):
-			0:
-				estouros += 1
-				if p.y - sim.altura(p.x, p.z) > 3.0:
-					EfeitosTiro.explosao(self, p, BOMBA_RAIO * 0.7)  # derrubada no alto: a bola de fogo, sem chão
-				else:
-					EfeitosTiro.estouro(self, p, BOMBA_RAIO)
-				Som.toque3d(self, Som.variacao("explosao", 2), p, 3.0, 20.0, 220.0)
-				estourou.emit(p)
 			1:
 				cavadas += 1
 				EfeitosTiro.onda_poeira(self, p, 1.4)
@@ -302,10 +288,6 @@ func _eventos(ev: PackedFloat32Array) -> void:
 				# o gorgolejo do cuspidor, 0,6 s antes do ácido sair (doc §116)
 				avisos_cuspe += 1
 				Som.toque3d(self, "cuspidor_gorgolejo", p, -1.0, 9.0, 75.0)
-			5:
-				# o assobio descendo da vespa que começou o mergulho (doc §116)
-				avisos_mergulho += 1
-				Som.toque3d(self, Som.variacao("vespa_mergulho", 2), p, 1.0, 16.0, 170.0)
 
 
 ## As bolhas de ácido no ar e o chiado verde onde caem.
@@ -376,17 +358,10 @@ func _mandar_presas() -> void:
 			continue
 		pos.append(n.global_position)
 		raios.append(float(n.get("raio_presa")))
-		# o jeito da presa (bits): 1 no ar, o caça voando (doc §80), só quem voa o alcança; 2 ninguém gruda nela,
-		# o drone da sonda (doc §150)
-		ar.append((1 if n.get("no_ar") == true else 0) | (2 if n.get("sem_grudar") == true else 0))
+		# o jeito da presa (bits): 1 no ar, o caça voando (doc §80), só quem voa o alcança
+		ar.append(1 if n.get("no_ar") == true else 0)
 		_vistas.append(n)
 	if cortadas > _cortadas_max:
 		_cortadas_max = cortadas
 		push_warning("ENXAME: %d presas ficaram de fora da caça (o teto do C++ é %d)" % [cortadas, _presas_max])
 	sim.definir_presas(pos, raios, ar)
-
-
-## O índice de `n` entre as presas mandadas ao C++ neste quadro (-1 se ele não é presa agora): o que o `presos` do
-## enxame pede.
-func indice_presa(n: Node) -> int:
-	return _vistas.find(n)

@@ -1,6 +1,6 @@
 // O enxame (doc §20 e §28). Portado da ideia do Outpost 7 (posto-avancado/src/sim/swarm.ts): campo de fluxo até
 // os alvos, hash espacial para separar os vizinhos, fila de saída e carcaças. Aqui o robô e os coletores também
-// são presas, os muros e prédios têm vida e são mordidos, o saltador gruda e o zumbidor voa (Etapa 1, doc §26).
+// são presas, os muros e prédios têm vida e são mordidos, e o zumbidor voa (Etapa 1, doc §26).
 // Desde a §28 a horda vem em ondas: chega numa frente larga, espera fora do alcance das torres e investe junta;
 // em volta do robô só uns poucos atacam de cada vez, com o golpe armado à vista, e os outros cercam numa roda.
 // O desenho dos corpos (as patas por IK) fica no enxame_corpo.cpp.
@@ -45,17 +45,10 @@ constexpr int VAGAS_MORDIDA = 3;
 constexpr float CUSTO_VIDA = 40.0f; // cada 40 de vida custa uma célula a mais de caminho
 constexpr float CAMPO_INTERVALO = 3.0f; // com vida mudando, o campo se refaz no máximo a cada tanto
 
-// Saltador (doc §12.1): bote até 6 m, gruda na presa e morde até ser sacudido; pula o muro com a pilha alta.
-constexpr float BOTE_ALCANCE = 6.0f;
-constexpr float BOTE_TEMPO = 0.45f;
-constexpr float BOTE_VEL = 3.0f; // vezes a velocidade dele
-constexpr float BOTE_ALTURA = 0.9f;
-constexpr float BOTE_ESPERA = 3.0f;
-constexpr int PRESOS_MAX = 3; // grudados numa presa ao mesmo tempo
-constexpr float INTERVALO_PRESO = 0.7f;
-constexpr float SALTO_TEMPO = 0.8f;
-constexpr float SALTO_ALTURA = 4.5f;
-constexpr int SALTO_PILHA = 5; // quantos empurrando a célula do muro para o saltador pular
+// Sacudido (a descarga da sonda, `empurrar`): voa, cai e fica tonto TEMPO_TONTO. Quem nasce espera um tanto sorteado
+// até ESPERA_VOLTA antes do primeiro ataque de espécie (o cuspe, o mergulho, as crias), e quem sai do tonto espera
+// ESPERA_VOLTA inteiro. (Era a espera entre os botes do saltador, que saiu: relatório §254.)
+constexpr float ESPERA_VOLTA = 3.0f;
 constexpr float TEMPO_TONTO = 1.2f;
 constexpr float GRAVIDADE = 20.0f;
 
@@ -69,8 +62,7 @@ constexpr float CUSPE_ALCANCE = 14.0f;
 constexpr float CUSPE_MURO = 9.0f; // vê o muro no caminho a até isso e cospe nele
 constexpr float CUSPE_INTERVALO = 2.4f;
 constexpr float CUSPE_AVISO = 0.6f; // o gorgolejo vem esse tanto antes do cuspe (doc §116)
-constexpr int AVISO_CUSPE = 4; // os eventos de som (doc §116): 4 o cuspidor vai cuspir, 5 a vespa mergulha
-constexpr int AVISO_MERGULHO = 5;
+constexpr int AVISO_CUSPE = 4; // o evento de som (doc §116): o cuspidor vai cuspir
 constexpr float CUSPE_DANO = 8.0f; // na presa (no robô, come a blindagem primeiro)
 constexpr float CUSPE_DANO_ESTR = 30.0f; // em cada estrutura no respingo
 constexpr float CUSPE_G = 14.0f;
@@ -79,17 +71,12 @@ constexpr float RECUO_TEMPO = 40.0f; // recuando, some depois disso mesmo sem ch
 constexpr float GUARDA_CACA = 55.0f; // os guardas de um ninho caçam até essa distância (doc §37)
 constexpr float GUARDA_RODA = 6.0f; // e, sem ninguém, rondam a boca a esse tanto
 
-// O estágio 3 (doc §76). O escavador: na hora de investir, longe da base, afunda na terra e anda embaixo dela até
-// uma saída dentro da base, perto de um prédio do lado de onde veio; sai lá dentro e ataca como os outros.
+// Cavar (doc §90, a C1; o jeito é o do escavador da §76, que saiu): o preso afunda na terra, anda embaixo dela e sobe
+// adiante.
 constexpr float CAVA_TEMPO = 1.6f; // afundando
 constexpr float CAVA_FUNDO = 2.2f; // m abaixo do chão, vezes a escala
 constexpr float SAI_TEMPO = 1.3f; // saindo
 constexpr float TUNEL_VEL = 3.0f; // m/s embaixo da terra
-constexpr float TUNEL_MIN = 12.0f; // mas nunca menos que isso (o aviso no chão precisa de tempo)
-constexpr float TUNEL_FORA = 6.0f; // cava a mais disso além do raio da base
-constexpr float TUNEL_ENTRE = 0.8f; // saem um depois do outro
-constexpr float TUNEL_FICA = 20.0f; // o buraco fica aberto
-constexpr float TUNEL_JUNTA = 30.0f; // da mesma onda, cavando a até isso da entrada: o mesmo túnel
 // O vigia dos presos (doc §90, a C1): quem quer andar e não sai de perto (VIGIA_PASSO) por VIGIA_T segue a seta da
 // própria célula; por VIGIA_CAVA, cava e sai adiante (FUGA_PASSOS células pelo campo) ou, sem caminho onde está, na
 // célula com caminho mais perto (até FUGA_BUSCA).
@@ -102,14 +89,6 @@ constexpr int FUGA_PASSOS = 8;
 constexpr float FUGA_BUSCA = 80.0f;
 constexpr float FUGA_MIN = 1.5f; // s embaixo da terra, no mínimo
 constexpr float RETA_CONCORDA = 0.2f; // quem investe só puxa para a reta se ela e o campo concordam
-// A vespa-bomba: espera com a onda; investindo, escolhe o prédio mais perto (o muro conta três vezes mais longe),
-// voa alto até perto dele e mergulha. Chegando, ou morrendo de qualquer jeito, estoura.
-constexpr float BOMBA_ALTURA = 9.0f;
-constexpr float BOMBA_MERGULHO = 16.0f; // a essa distância do alvo (no plano), mergulha
-constexpr float BOMBA_ACERTO = 2.2f; // chegou ao alvo (além do raio dela)
-constexpr float BOMBA_RAIO = 4.5f;
-constexpr float BOMBA_DANO_ESTR = 150.0f; // em cada estrutura (a torre leve tem 300; o muro, 400)
-constexpr float BOMBA_DANO = 30.0f; // na presa, no meio (a metade na borda); o robô tem 120
 // A matriz: com a onda parada ou investindo (ou com uma presa perto), solta crias por baixo do saco. As crias são
 // rastejadores menores e mais fracos. O tiro nas costas (no saco) dobra o dano e mata uma cria de dentro.
 constexpr int MATRIZ_CRIAS = 18;
@@ -139,21 +118,17 @@ float ang_dif(float a, float b) {
 Enxame::Enxame() {
 	// Doc §28: poucos e fortes. Vida em tiros de pistola; velocidade em m/s; mordida, o dano de cada golpe no
 	// robô (que tem 120 de vida). O raio, a escala e a altura do meio do corpo vêm do esqueleto (definir_corpo);
-	// os daqui valem para os testes sem corpo.
-	// { vida, vel, raio, escala, mordida, voa, salta }
-	especies_[CORREDOR] = { 8.0f, 7.0f, 0.72f, 1.0f, 6.0f, false, false }; // o guerreiro: foices, a massa
+	// os daqui valem para os testes sem corpo. As vagas 1, 6, 7 e 8 ficam vazias (relatório §254).
+	// { vida, vel, raio, escala, mordida, voa }
+	especies_[CORREDOR] = { 8.0f, 7.0f, 0.72f, 1.0f, 6.0f, false }; // o guerreiro: foices, a massa
 	especies_[CORREDOR].centro = 1.0f;
 	especies_[CORREDOR].vagas = 3;
 	especies_[CORREDOR].cerco = 4.5f;
-	especies_[SALTADOR] = { 4.0f, 8.5f, 0.5f, 1.0f, 2.5f, false, true }; // bote, gruda, pula muro, flanqueia
-	especies_[SALTADOR].centro = 0.6f;
-	especies_[SALTADOR].flanco = 1.6f;
-	especies_[SALTADOR].caca = 1.3f;
-	especies_[ZUMBIDOR] = { 2.5f, 11.0f, 0.5f, 1.1f, 4.0f, true, false }; // voa: roda, mergulha, sobe
+	especies_[ZUMBIDOR] = { 2.5f, 11.0f, 0.5f, 1.1f, 4.0f, true }; // voa: roda, mergulha, sobe
 	especies_[ZUMBIDOR].centro = 0.0f;
 	// Estágio 2. O couraçado: blindado na frente, fraco atrás, abre brecha no muro. O cuspidor: fica longe e
 	// cospe ácido na presa ou no muro.
-	especies_[COURACADO] = { 40.0f, 3.8f, 1.09f, 1.15f, 10.0f, false, false };
+	especies_[COURACADO] = { 40.0f, 3.8f, 1.09f, 1.15f, 10.0f, false };
 	especies_[COURACADO].centro = 0.83f;
 	especies_[COURACADO].frente = 0.25f;
 	especies_[COURACADO].costas = 1.5f;
@@ -163,41 +138,22 @@ Enxame::Enxame() {
 	especies_[COURACADO].alcance = 0.8f;
 	especies_[COURACADO].cerco = 4.5f;
 	especies_[COURACADO].flanco = 0.6f;
-	especies_[CUSPIDOR] = { 10.0f, 5.0f, 0.62f, 1.0f, 3.0f, false, false };
+	especies_[CUSPIDOR] = { 10.0f, 5.0f, 0.62f, 1.0f, 3.0f, false };
 	especies_[CUSPIDOR].centro = 1.05f;
 	especies_[CUSPIDOR].cospe = true;
 	especies_[CUSPIDOR].biomassa = 2.0f;
 	especies_[CUSPIDOR].caca = 1.2f;
-	// Os comuns da §29. O rastejador: fraco e rápido, vem em matilha e cerca de perto (quatro mordem de cada vez).
-	// O ferrão: a cauda pica de mais longe (o `alcance`), então para antes e cerca mais aberto.
-	especies_[RASTEJADOR] = { 3.0f, 9.5f, 0.41f, 0.9f, 3.0f, false, false };
+	// O comum da §29. O rastejador: fraco e rápido, vem em matilha e cerca de perto (quatro mordem de cada vez).
+	especies_[RASTEJADOR] = { 3.0f, 9.5f, 0.41f, 0.9f, 3.0f, false };
 	especies_[RASTEJADOR].centro = 0.32f;
 	especies_[RASTEJADOR].vagas = 4;
 	especies_[RASTEJADOR].alcance = 0.35f;
 	especies_[RASTEJADOR].cerco = 2.5f;
 	especies_[RASTEJADOR].flanco = 1.3f;
 	especies_[RASTEJADOR].biomassa = 0.5f;
-	especies_[FERRAO] = { 10.0f, 6.0f, 0.68f, 1.05f, 7.0f, false, false };
-	especies_[FERRAO].centro = 0.82f;
-	especies_[FERRAO].vagas = 2;
-	especies_[FERRAO].alcance = 1.0f;
-	especies_[FERRAO].cerco = 5.0f;
-	especies_[FERRAO].biomassa = 1.5f;
-	// O estágio 3 (doc §76). O escavador: a vida e a velocidade do corredor (§12.1), baixo, com as pás.
-	especies_[ESCAVADOR] = { 8.0f, 7.0f, 0.75f, 1.0f, 6.0f, false, false };
-	especies_[ESCAVADOR].centro = 0.6f;
-	especies_[ESCAVADOR].vagas = 2;
-	especies_[ESCAVADOR].alcance = 0.7f;
-	especies_[ESCAVADOR].cerco = 4.0f;
-	especies_[ESCAVADOR].biomassa = 1.5f;
-	especies_[ESCAVADOR].cava = true;
-	// A vespa-bomba: 1,5 vez a vida e 1,2 vez a velocidade do corredor; não morde, estoura.
-	especies_[BOMBARDEIRO] = { 12.0f, 8.5f, 0.75f, 1.25f, 0.0f, true, false };
-	especies_[BOMBARDEIRO].centro = 0.0f;
-	especies_[BOMBARDEIRO].biomassa = 1.5f;
-	especies_[BOMBARDEIRO].bomba = true;
-	// A matriz (a elite): 25 vezes a vida do corredor e 0,4 da velocidade; a frente dura, o saco fraco.
-	especies_[MATRIZ] = { 200.0f, 2.8f, 1.6f, 1.9f, 18.0f, false, false };
+	// O estágio 3 (doc §76). A matriz (a elite): 25 vezes a vida do corredor e 0,4 da velocidade; a frente dura, o
+	// saco fraco.
+	especies_[MATRIZ] = { 200.0f, 2.8f, 1.6f, 1.9f, 18.0f, false };
 	especies_[MATRIZ].centro = 1.9f;
 	especies_[MATRIZ].vagas = 1;
 	especies_[MATRIZ].alcance = 1.6f;
@@ -208,6 +164,9 @@ Enxame::Enxame() {
 	especies_[MATRIZ].frente = 0.7f;
 	especies_[MATRIZ].costas = 2.0f;
 	especies_[MATRIZ].matriz = true;
+	for (const int e : { CORREDOR, ZUMBIDOR, COURACADO, CUSPIDOR, RASTEJADOR, MATRIZ }) {
+		especies_[e].existe = true;
+	}
 }
 
 Enxame::~Enxame() {
@@ -221,7 +180,7 @@ Enxame::~Enxame() {
 void Enxame::configurar(int max_insetos, int max_carcacas) {
 	max_ = std::max(1, max_insetos);
 	cap_carc_ = std::max(0, max_carcacas);
-	for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offy_, &offz_, &lado_, &pend_, &recuo_, &bate_, &vig_x_, &vig_z_, &vig_t_, &segue_ }) {
+	for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offz_, &lado_, &pend_, &recuo_, &bate_, &vig_x_, &vig_z_, &vig_t_, &segue_ }) {
 		v->assign(max_, 0.0f);
 	}
 	for (auto *v : { &esp_, &vivo_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &fuga_, &aviso_, &armado_ }) {
@@ -229,11 +188,8 @@ void Enxame::configurar(int max_insetos, int max_carcacas) {
 	}
 	onda_.assign(max_, -1);
 	casa_.assign(max_, -1);
-	tun_.assign(max_, -1);
-	alvo_e_.assign(max_, -1);
 	crias_.assign(max_, 0);
 	elite_.assign(max_, 0);
-	estoura_.assign(max_, 0);
 	mord_cel_.assign(max_, -1);
 	hord_.assign(max_, 0);
 	hcel_.assign(max_, 0);
@@ -244,14 +200,13 @@ void Enxame::configurar(int max_insetos, int max_carcacas) {
 	}
 	pt_.assign(size_t(max_) * PERNAS_MAX, -1.0f);
 	pok_.assign(max_, 0);
-	for (auto *v : { &an_y_, &an_pit_, &an_rol_, &an_erg_, &an_olhar_, &an_bate_, &an_boca_, &an_dobra_ }) {
+	for (auto *v : { &an_y_, &an_pit_, &an_rol_, &an_erg_, &an_olhar_, &an_bate_, &an_boca_ }) {
 		v->assign(max_, 0.0f);
 	}
 	n_ = vivos_ = 0;
 	carc_prox_ = carc_ativas_ = 0;
 	ondas_.clear();
 	onda_atual_ = -1;
-	tuneis_.clear();
 	eventos_.clear();
 }
 
@@ -273,7 +228,6 @@ void Enxame::definir_chao(float origem_x, float origem_z, float passo, int nx, i
 	estr_.assign(nx * nz, -1);
 	mtick_.assign(nx * nz, -1);
 	mn_.assign(nx * nz, 0);
-	pn_.assign(nx * nz, 0);
 	estruturas_.clear();
 	caidas_.clear();
 	hnx_ = int(std::ceil(nx * passo / hp_)) + 1;
@@ -425,7 +379,7 @@ void Enxame::definir_especie(int esp, float vida, float velocidade, float raio, 
 }
 
 void Enxame::definir_robo(const Vector3 &pos, bool no_ar) {
-	presas_[0] = { pos, robo_raio_, no_ar, true };
+	presas_[0] = { pos, robo_raio_, no_ar };
 	n_presas_ = std::max(n_presas_, 1);
 }
 
@@ -438,9 +392,9 @@ void Enxame::definir_perseguicao(float raio) {
 	persegue_ = std::max(0.0f, raio);
 }
 
-// Todas as presas de uma vez (a 0 é o robô). Chamado a cada quadro: quem está grudado é desenhado em cima da
-// posição daqui, sem atraso. Cada byte de `no_ar` é um jeito: o bit 1 é "no ar" (só quem voa alcança) e o bit 2 é
-// "ninguém gruda" (o drone da sonda, doc §150: o saltador morde de baixo, como os outros).
+// Todas as presas de uma vez (a 0 é o robô). Chamado a cada quadro: a cabeça de quem ataca olha a posição daqui, sem
+// atraso. Cada byte de `no_ar` é um jeito: o bit 1 é "no ar" (só quem voa alcança). (O bit 2, "ninguém gruda", saiu
+// com o saltador: relatório §254.)
 void Enxame::definir_presas(const PackedVector3Array &posicoes, const PackedFloat32Array &raios, const PackedByteArray &no_ar) {
 	const int n = std::min(int(posicoes.size()), PRESAS_MAX);
 	for (int k = 0; k < n; k++) {
@@ -448,7 +402,6 @@ void Enxame::definir_presas(const PackedVector3Array &posicoes, const PackedFloa
 		presas_[k].pos = posicoes[k];
 		presas_[k].raio = k < raios.size() ? raios[k] : 0.45f;
 		presas_[k].ar = (jeito & 1) != 0;
-		presas_[k].gruda = (jeito & 2) == 0;
 	}
 	n_presas_ = n;
 }
@@ -526,8 +479,8 @@ PackedInt32Array Enxame::estruturas_caidas() {
 	return r;
 }
 
-// Quem empurra uma célula de estrutura a morde, até VAGAS_MORDIDA por célula; os de trás só empurram (e
-// contam para a pilha do saltador). Roda fora das threads, depois do movimento.
+// Quem empurra uma célula de estrutura a morde, até VAGAS_MORDIDA por célula; os de trás só empurram. Roda fora das
+// threads, depois do movimento.
 void Enxame::morder_estruturas(float dt) {
 	for (int i = 0; i < n_; i++) {
 		const int c = mord_cel_[i];
@@ -541,10 +494,6 @@ void Enxame::morder_estruturas(float dt) {
 		if (mtick_[c] != tick_) {
 			mtick_[c] = tick_;
 			mn_[c] = 0;
-			pn_[c] = 0;
-		}
-		if (pn_[c] < 65535) {
-			pn_[c]++;
 		}
 		if (mn_[c] >= VAGAS_MORDIDA) {
 			continue;
@@ -562,10 +511,10 @@ void Enxame::morder_estruturas(float dt) {
 // ------------------------------------------------------------------ horda
 
 void Enxame::soltar(int quantidade, const Vector3 &centro, float raio, int especie) {
-	if (quantidade <= 0) {
+	if (quantidade <= 0 || !existe(especie)) {
 		return;
 	}
-	Ordem o{ quantidade, centro, raio, std::clamp(especie, 0, ESPECIES - 1) };
+	Ordem o{ quantidade, centro, raio, especie };
 	fila_.push_back(o);
 }
 
@@ -585,10 +534,10 @@ int Enxame::nova_onda(const Vector3 &de, int campo) {
 // `centro`, e até `fundo` para trás (para longe da base). O lugar de cada um na frente decide para que lado do
 // arco de espera ele vai: a onda chega e abre em volta da base.
 void Enxame::soltar_frente(int quantidade, const Vector3 &centro, const Vector3 &lateral, float largura, float fundo, int especie) {
-	if (quantidade <= 0) {
+	if (quantidade <= 0 || !existe(especie)) {
 		return;
 	}
-	Ordem o{ quantidade, centro, 0.0f, std::clamp(especie, 0, ESPECIES - 1) };
+	Ordem o{ quantidade, centro, 0.0f, especie };
 	o.onda = onda_atual_;
 	Vector3 l(lateral.x, 0.0f, lateral.z);
 	o.lateral = l.length_squared() > 1e-6f ? l.normalized() : Vector3(1.0f, 0.0f, 0.0f);
@@ -600,10 +549,10 @@ void Enxame::soltar_frente(int quantidade, const Vector3 &centro, const Vector3 
 // A onda saindo de um ninho (doc §37): de um ponto (a boca), `por_segundo` de cada vez, como quem sai de um buraco.
 // O lado de cada um no arco de espera é sorteado: a onda abre em leque depois de sair.
 void Enxame::soltar_ninho(int quantidade, const Vector3 &centro, float raio, int especie, float por_segundo) {
-	if (quantidade <= 0) {
+	if (quantidade <= 0 || !existe(especie)) {
 		return;
 	}
-	Ordem o{ quantidade, centro, std::max(0.0f, raio), std::clamp(especie, 0, ESPECIES - 1) };
+	Ordem o{ quantidade, centro, std::max(0.0f, raio), especie };
 	o.onda = onda_atual_;
 	o.ritmo = std::max(0.0f, por_segundo);
 	fila_.push_back(o);
@@ -612,14 +561,14 @@ void Enxame::soltar_ninho(int quantidade, const Vector3 &centro, float raio, int
 // Os guardas de um ninho mexido (doc §37): saem da boca, caçam quem estiver perto (bem mais longe que os outros) e,
 // sem ninguém, voltam para perto da casa. Na horda, investem com ela (`guardas_investem`).
 void Enxame::soltar_guarda(int quantidade, const Vector3 &centro, float raio, int especie, int casa, float por_segundo) {
-	if (quantidade <= 0 || casa < 0 || casa > 30000) {
+	if (quantidade <= 0 || casa < 0 || casa > 30000 || !existe(especie)) {
 		return;
 	}
 	if (int(casas_.size()) <= casa) {
 		casas_.resize(casa + 1, centro);
 	}
 	casas_[casa] = centro;
-	Ordem o{ quantidade, centro, std::max(0.0f, raio), std::clamp(especie, 0, ESPECIES - 1) };
+	Ordem o{ quantidade, centro, std::max(0.0f, raio), especie };
 	o.casa = casa;
 	o.ritmo = std::max(0.0f, por_segundo);
 	fila_.push_back(o);
@@ -701,17 +650,14 @@ void Enxame::limpar() {
 	for (int p = 0; p < PRESAS_MAX; p++) {
 		dano_presa_[p] = 0.0f;
 		acido_presa_[p] = 0.0f;
-		presos_n_[p] = 0;
 	}
 	cuspes_.clear();
 	respingos_.clear();
 	mortes_.clear();
 	dano_alvo_ = 0.0f;
-	saltos_muro_ = 0;
 	ondas_.clear();
 	onda_atual_ = -1;
 	casas_.clear();
-	tuneis_.clear();
 	eventos_.clear();
 	apagar_campos();
 	for (int p = 0; p < PRESAS_MAX; p++) {
@@ -729,11 +675,11 @@ void Enxame::recuar(const Vector3 &ponto) {
 			continue;
 		}
 		if (est_[i] == CAVA || est_[i] == TUNEL) {
-			tirar(i); // o escavador embaixo da terra volta por baixo (doc §76)
+			tirar(i); // o preso cavando (doc §90) volta por baixo da terra
 			continue;
 		}
 		if (!especies_[esp_[i]].voa) {
-			py_[i] = altura(px_[i], pz_[i]); // quem estava grudado ou no meio do salto cai no chão
+			py_[i] = altura(px_[i], pz_[i]); // quem estava no ar (tonto) ou saindo da terra fica no chão
 		}
 		est_[i] = RECUA;
 		t_est_[i] = 0.0f;
@@ -759,6 +705,17 @@ int Enxame::vivos_especie(int esp) const {
 }
 
 // ------------------------------------------------------------------ ajudantes
+
+// Uma vaga vazia (1, 6, 7 e 8: as que saíram, relatório §254) ou um número fora de 0..9 não solta ninguém, e avisa
+// uma vez no log. Antes o número era preso entre 0 e 9, e uma espécie que saiu ainda nascia.
+bool Enxame::existe(int esp) const {
+	if (esp >= 0 && esp < ESPECIES && especies_[esp].existe) {
+		return true;
+	}
+	WARN_PRINT_ONCE(String::utf8("Enxame: a espécie ") + String::num_int64(esp) +
+			String::utf8(" não existe (as vagas 1, 6, 7 e 8 ficaram vazias): não sai ninguém"));
+	return false;
+}
 
 float Enxame::sorte() {
 	uint32_t x = rng_;
@@ -1093,7 +1050,7 @@ void Enxame::montar_hash() {
 	}
 	std::vector<int> cursor(hini_.begin(), hini_.end() - 1);
 	for (int i = 0; i < n_; i++) {
-		if (est_[i] != TUNEL) { // embaixo da terra: fora do hash (não leva tiro e não empurra ninguém, doc §76)
+		if (est_[i] != TUNEL) { // embaixo da terra: fora do hash (não leva tiro e não empurra ninguém, doc §90)
 			hord_[cursor[hcel_[i]]++] = i;
 		}
 	}
@@ -1139,9 +1096,6 @@ void Enxame::ferir(int i, float dano) {
 	vivo_[i] = 0;
 	vivos_--;
 	mortos_++;
-	if (especies_[esp_[i]].bomba) {
-		explodir(i); // a vespa-bomba estoura de qualquer jeito (doc §76): derrubada perto do muro, fere o muro
-	}
 	// para a gosma (doc §49): onde e de que espécie; se ninguém lê, a fila não passa de 512 mortes
 	if (mortes_.size() < 512 * 4) {
 		const float cy = py_[i] + especies_[esp_[i]].centro * esc_[i];
@@ -1152,7 +1106,7 @@ void Enxame::ferir(int i, float dano) {
 		if (c.idade >= carc_vida_) {
 			carc_ativas_++;
 		}
-		// Quem voava, pulava ou estava grudado cai no chão: a carcaça sai de onde o bicho estava e cai (doc §112).
+		// Quem voava ou estava no ar cai no chão: a carcaça sai de onde o bicho estava e cai (doc §112).
 		c = { px_[i], altura(px_[i], pz_[i]), pz_[i], head_[i], esc_[i], tom_[i], 0.0f, esp_[i] };
 		nascer_queda(c, i);
 		carc_prox_ = (carc_prox_ + 1) % cap_carc_;
@@ -1230,16 +1184,14 @@ void Enxame::compactar() {
 			continue;
 		}
 		if (w != r) {
-			for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offy_, &offz_, &lado_, &pend_, &recuo_, &bate_, &an_y_, &an_pit_, &an_rol_, &an_erg_, &an_olhar_, &an_bate_, &an_boca_, &an_dobra_, &vig_x_, &vig_z_, &vig_t_, &segue_ }) {
+			for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offz_, &lado_, &pend_, &recuo_, &bate_, &an_y_, &an_pit_, &an_rol_, &an_erg_, &an_olhar_, &an_bate_, &an_boca_, &vig_x_, &vig_z_, &vig_t_, &segue_ }) {
 				(*v)[w] = (*v)[r];
 			}
-			for (auto *v : { &esp_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &pok_, &estoura_, &fuga_, &aviso_, &armado_ }) {
+			for (auto *v : { &esp_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &pok_, &fuga_, &aviso_, &armado_ }) {
 				(*v)[w] = (*v)[r];
 			}
 			onda_[w] = onda_[r];
 			casa_[w] = casa_[r];
-			tun_[w] = tun_[r];
-			alvo_e_[w] = alvo_e_[r];
 			crias_[w] = crias_[r];
 			elite_[w] = elite_[r];
 			const size_t k3 = size_t(PERNAS_MAX) * 3;
@@ -1415,9 +1367,9 @@ void Enxame::passo(float dt) {
 			esc_[i] = (o.esc > 0.0f ? o.esc : 1.0f) * (0.92f + 0.16f * sorte());
 			est_[i] = ANDA;
 			t_est_[i] = 0.0f;
-			espera_[i] = sorte() * BOTE_ESPERA;
+			espera_[i] = sorte() * ESPERA_VOLTA;
 			presa_[i] = 0;
-			offx_[i] = offy_[i] = offz_[i] = 0.0f;
+			offx_[i] = offz_[i] = 0.0f;
 			mord_cel_[i] = -1;
 			lado_[i] = lado;
 			onda_[i] = int16_t(o.onda);
@@ -1426,9 +1378,7 @@ void Enxame::passo(float dt) {
 			atac_[i] = golpes_[i] = voo_[i] = 0;
 			pend_[i] = recuo_[i] = bate_[i] = 0.0f;
 			pok_[i] = 0;
-			an_erg_[i] = an_bate_[i] = an_olhar_[i] = an_boca_[i] = an_dobra_[i] = 0.0f;
-			tun_[i] = -1;
-			alvo_e_[i] = -1;
+			an_erg_[i] = an_bate_[i] = an_olhar_[i] = an_boca_[i] = 0.0f;
 			crias_[i] = int16_t(e.matriz ? MATRIZ_CRIAS : 0);
 			// a elite (doc §78): só dos comuns da horda (nem a matriz, nem as crias, nem os da casa); o sorteio só
 			// corre com elites ligadas, para não mudar a sequência dos outros
@@ -1438,7 +1388,6 @@ void Enxame::passo(float dt) {
 				vida_[i] *= ELITE_VIDA;
 				esc_[i] *= ELITE_ESC;
 			}
-			estoura_[i] = 0;
 			vig_x_[i] = x;
 			vig_z_[i] = z;
 			vig_t_[i] = segue_[i] = 0.0f;
@@ -1464,18 +1413,11 @@ void Enxame::passo(float dt) {
 
 	montar_hash();
 
-	// Quantos já estão grudados em cada presa (o saltador só gruda se houver vaga).
-	for (int p = 0; p < PRESAS_MAX; p++) {
-		presos_n_[p] = 0;
-	}
+	// Quem tem a vez de atacar cada presa (os outros cercam).
 	for (int p = 0; p < PRESAS_MAX; p++) {
 		atac_n_[p] = 0;
 	}
 	for (int i = 0; i < n_; i++) {
-		if (vivo_[i] && est_[i] == PRESO && presa_[i] < PRESAS_MAX) {
-			presos_n_[presa_[i]]++;
-		}
-		// quem tem a vez de atacar uma presa (os outros cercam)
 		if (vivo_[i] && atac_[i] && presa_[i] < PRESAS_MAX) {
 			atac_n_[presa_[i]]++;
 		}
@@ -1489,7 +1431,6 @@ void Enxame::passo(float dt) {
 	const int lotes = n_ < 2000 ? 1 : LOTES;
 	for (int l = 0; l < LOTES; l++) {
 		dano_alvo_lote_[l] = 0.0f;
-		saltos_lote_[l] = 0;
 		for (int p = 0; p < PRESAS_MAX; p++) {
 			dano_presa_lote_[l][p] = 0.0f;
 		}
@@ -1504,7 +1445,6 @@ void Enxame::passo(float dt) {
 	}
 	for (int l = 0; l < lotes; l++) {
 		dano_alvo_ += dano_alvo_lote_[l];
-		saltos_muro_ += saltos_lote_[l];
 		for (int p = 0; p < PRESAS_MAX; p++) {
 			dano_presa_[p] += dano_presa_lote_[l][p];
 		}
@@ -1518,10 +1458,8 @@ void Enxame::passo(float dt) {
 			aviso_[i] = 0;
 		}
 	}
-	// o estágio 3 (doc §76): o túnel, o estouro e as crias mexem em estruturas e na fila, então ficam aqui
-	cuidar_tuneis(dt);
+	// a fuga dos presos (doc §90) e as crias da matriz (doc §76) mexem no estado e na fila, então ficam aqui
 	cuidar_fugas(dt);
-	cuidar_bombas();
 	cuidar_matrizes();
 	morder_estruturas(dt);
 	for (int l = 0; l < lotes; l++) {
@@ -1579,7 +1517,6 @@ void Enxame::mover_lote(int lote) {
 	std::vector<Cuspe> &pedidos = pedidos_lote_[lote];
 	pedidos.clear();
 	float dano_alvo = 0.0f;
-	int saltos = 0;
 	for (int i = ini; i < fim; i++) {
 		mord_cel_[i] = -1;
 		if (!vivo_[i]) {
@@ -1592,31 +1529,7 @@ void Enxame::mover_lote(int lote) {
 		espera_[i] = std::max(0.0f, espera_[i] - dt);
 		t_est_[i] += dt;
 		if (est_[i] == CAVA || est_[i] == TUNEL || est_[i] == SAI) {
-			continue; // o escavador no túnel anda na thread principal (cuidar_tuneis, doc §76)
-		}
-
-		// ---- grudado numa presa: anda com ela e morde ----
-		if (est_[i] == PRESO) {
-			const int p = presa_[i];
-			if (p < n_presas_) {
-				const Presa &pr = presas_[p];
-				px_[i] = pr.pos.x + offx_[i];
-				py_[i] = pr.pos.y + offy_[i];
-				pz_[i] = pr.pos.z + offz_[i];
-				vx_[i] = vz_[i] = 0.0f;
-				head_[i] = std::atan2(-offx_[i], -offz_[i]); // de frente para a presa
-				fase_[i] = ofase_[i] + 1.5f * dt;
-				if (mord_[i] <= 0.0f) {
-					dano_presa[p] += e.mordida * forca(i);
-					bate_[i] = 1.0f;
-					mord_[i] = INTERVALO_PRESO * (0.8f + 0.4f * ruido(i, 4));
-				}
-				continue;
-			}
-			// A presa sumiu: cai.
-			est_[i] = ATORDOADO;
-			t_est_[i] = 0.0f;
-			vx_[i] = vy_[i] = vz_[i] = 0.0f;
+			continue; // o preso cavando anda na thread principal (cuidar_fugas, doc §90)
 		}
 
 		// ---- sacudido: voa longe, cai e fica tonto ----
@@ -1644,30 +1557,8 @@ void Enxame::mover_lote(int lote) {
 			if (t_est_[i] >= TEMPO_TONTO && ny <= chao + 0.01f) {
 				est_[i] = ANDA;
 				t_est_[i] = 0.0f;
-				espera_[i] = BOTE_ESPERA;
+				espera_[i] = ESPERA_VOLTA;
 			}
-			continue;
-		}
-
-		// ---- pulando o muro ----
-		if (est_[i] == SALTO_MURO) {
-			const float f = std::min(1.0f, t_est_[i] / SALTO_TEMPO);
-			float nx = x + vx_[i] * dt, nz = z + vz_[i] * dt;
-			if (f >= 1.0f) {
-				nx = offx_[i];
-				nz = offz_[i];
-				est_[i] = ANDA;
-				t_est_[i] = 0.0f;
-				espera_[i] = BOTE_ESPERA;
-				vx_[i] *= 0.3f;
-				vz_[i] *= 0.3f;
-			}
-			const float y1 = altura(offx_[i], offz_[i]);
-			px_[i] = nx;
-			pz_[i] = nz;
-			py_[i] = offy_[i] + (y1 - offy_[i]) * f + SALTO_ALTURA * 4.0f * f * (1.0f - f);
-			head_[i] = ohead_[i];
-			fase_[i] = ofase_[i] + 0.5f * dt;
 			continue;
 		}
 
@@ -1677,11 +1568,10 @@ void Enxame::mover_lote(int lote) {
 		if (e.voa) {
 			mover_voo(i, dt, dano_presa, dano_alvo);
 		} else {
-			mover_chao(i, dt, dano_presa, dano_alvo, saltos, pedidos);
+			mover_chao(i, dt, dano_presa, dano_alvo, pedidos);
 		}
 	}
 	dano_alvo_lote_[lote] = dano_alvo;
-	saltos_lote_[lote] = saltos;
 }
 
 // O ponto do inseto no arco de espera: do lado de onde a onda veio, aberto para os lados pelo `lado_` dele,
@@ -1709,7 +1599,7 @@ void Enxame::separar(int i, float x, float z, float raio, float dx, float dz, fl
 			const int c = j * hnx_ + k;
 			for (int q = hini_[c]; q < hini_[c + 1] && vistos < VIZINHOS_MAX; q++) {
 				const int o = hord_[q];
-				if (o == i || !vivo_[o] || especies_[esp_[o]].voa || est_[o] == SALTO_MURO || est_[o] == PRESO) {
+				if (o == i || !vivo_[o] || especies_[esp_[o]].voa) {
 					continue;
 				}
 				const float ox = x - ox_[o], oz = z - oz_[o];
@@ -1748,7 +1638,7 @@ void Enxame::separar(int i, float x, float z, float raio, float dx, float dz, fl
 	lado = std::clamp(lado, -1.3f, 1.3f);
 }
 
-void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, int &saltos, std::vector<Cuspe> &pedidos) {
+void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, std::vector<Cuspe> &pedidos) {
 	const Especie &e = especies_[esp_[i]];
 	const float raio = e.raio * esc_[i];
 	const float vel = e.vel * (0.85f + 0.3f * tom_[i]);
@@ -1761,64 +1651,6 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 	float fx = 0.0f, fz = 0.0f; // para onde olhar (0: o rumo do passo)
 	int alvo_p = -1;
 	segue_[i] = std::max(0.0f, segue_[i] - dt);
-
-	// ---- o bote do saltador: rápido, num arco, até a presa; encostando, gruda (se houver vaga) ----
-	if (est_[i] == BOTE) {
-		const int p = presa_[i];
-		const float f = std::min(1.0f, t_est_[i] / BOTE_TEMPO);
-		if (p < n_presas_) {
-			const Presa &pr = presas_[p];
-			const float rx = pr.pos.x - x, rz = pr.pos.z - z;
-			const float dh = std::sqrt(rx * rx + rz * rz);
-			if (dh <= raio + pr.raio + 0.35f && std::fabs(y - pr.pos.y) < 1.8f) {
-				if (pr.gruda && presos_n_[p] < PRESOS_MAX) {
-					const float a = std::atan2(x - pr.pos.x, z - pr.pos.z) + (ruido(i, 6) - 0.5f) * 0.8f;
-					const float r = pr.raio + raio * 0.3f;
-					est_[i] = PRESO;
-					t_est_[i] = 0.0f;
-					offx_[i] = std::sin(a) * r;
-					offz_[i] = std::cos(a) * r;
-					offy_[i] = 0.25f + 0.55f * ruido(i, 5);
-					px_[i] = pr.pos.x + offx_[i];
-					py_[i] = pr.pos.y + offy_[i];
-					pz_[i] = pr.pos.z + offz_[i];
-					head_[i] = std::atan2(-offx_[i], -offz_[i]);
-					fase_[i] = ofase_[i];
-					vx_[i] = vz_[i] = 0.0f;
-					return;
-				}
-				// Sem vaga: uma mordida só, e acaba o bote.
-				dano_presa[p] += e.mordida * forca(i);
-				bate_[i] = 1.0f;
-				est_[i] = ANDA;
-				t_est_[i] = 0.0f;
-				espera_[i] = BOTE_ESPERA;
-			} else if (dh > 1e-3f) {
-				vx_[i] = rx / dh * vel * BOTE_VEL;
-				vz_[i] = rz / dh * vel * BOTE_VEL;
-			}
-		}
-		if (est_[i] == BOTE) {
-			float nx = x + vx_[i] * dt, nz = z + vz_[i] * dt;
-			if (bloqueado(nx, nz) && !bloqueado(x, z)) {
-				nx = x;
-				nz = z;
-			}
-			px_[i] = nx;
-			pz_[i] = nz;
-			py_[i] = altura(nx, nz) + BOTE_ALTURA * 4.0f * f * (1.0f - f);
-			head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(vx_[i], vz_[i])) * vira;
-			fase_[i] = ofase_[i] + 0.2f * dt;
-			if (f >= 1.0f) {
-				est_[i] = ANDA;
-				t_est_[i] = 0.0f;
-				espera_[i] = BOTE_ESPERA;
-				vx_[i] *= 0.4f;
-				vz_[i] *= 0.4f;
-			}
-			return;
-		}
-	}
 
 	// ---- o golpe armado: cai agora, se a presa ainda estiver ao alcance (dá para esquivar) ----
 	if (pend_[i] > 0.0f) {
@@ -1897,16 +1729,6 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 					dx = rx / d;
 					dz = rz / d;
 				}
-			} else if (e.salta && espera_[i] <= 0.0f && d < BOTE_ALCANCE && d > 2.0f && !pr.ar && pr.gruda && presos_n_[alvo_p] < PRESOS_MAX) {
-				est_[i] = BOTE;
-				t_est_[i] = 0.0f;
-				presa_[i] = uint8_t(alvo_p);
-				vx_[i] = rx / d * vel * BOTE_VEL;
-				vz_[i] = rz / d * vel * BOTE_VEL;
-				px_[i] = x;
-				py_[i] = y;
-				pz_[i] = z;
-				return;
 			} else {
 				// A vez de atacar: só `vagas` de cada vez em cima da mesma presa; os outros cercam numa roda.
 				bool vez = atac_[i] && presa_[i] == alvo_p;
@@ -2080,37 +1902,12 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 			break;
 		}
 	}
-	// Uma estrutura logo na frente: morde (ou, sendo saltador com a pilha alta, pula o muro).
+	// Uma estrutura logo na frente: morde.
 	const bool dentro = bloqueado(x, z); // nasceu ou foi empurrado para dentro de algo: deixa sair
 	if (!parado && !dentro && (dx != 0.0f || dz != 0.0f)) {
 		const float sonda = raio + 0.35f;
 		const int cs = estrutura_em(x + dx * sonda, z + dz * sonda);
 		if (cs >= 0) {
-			const Estrutura &s = estruturas_[estr_[cs]];
-			if (e.salta && est_[i] == ANDA && s.tipo == PAREDE && espera_[i] <= 0.0f && mtick_[cs] == tick_ - 1 && pn_[cs] >= SALTO_PILHA) {
-				for (int k = 2; k <= 5; k++) {
-					const float lx = x + dx * gp_ * k, lz = z + dz * gp_ * k;
-					if (!bloqueado(lx, lz)) {
-						est_[i] = SALTO_MURO;
-						t_est_[i] = 0.0f;
-						offx_[i] = lx;
-						offz_[i] = lz;
-						offy_[i] = y;
-						vx_[i] = (lx - x) / SALTO_TEMPO;
-						vz_[i] = (lz - z) / SALTO_TEMPO;
-						head_[i] = std::atan2(dx, dz);
-						saltos++;
-						break;
-					}
-				}
-				if (est_[i] == SALTO_MURO) {
-					px_[i] = x;
-					py_[i] = y;
-					pz_[i] = z;
-					fase_[i] = ofase_[i];
-					return;
-				}
-			}
 			if (est_[i] != RECUA) {
 				mord_cel_[i] = cs;
 				if (mord_[i] <= 0.0f) {
@@ -2212,10 +2009,6 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, in
 // módulo.
 void Enxame::mover_voo(int i, float dt, float *dano_presa, float &dano_alvo) {
 	const Especie &e = especies_[esp_[i]];
-	if (e.bomba) {
-		mover_bomba(i, dt, dano_alvo);
-		return;
-	}
 	const float raio = e.raio * esc_[i];
 	const float vel = e.vel * (0.85f + 0.3f * tom_[i]);
 	const float x = ox_[i], y = oy_[i], z = oz_[i];
@@ -2380,221 +2173,11 @@ void Enxame::mover_voo(int i, float dt, float *dano_presa, float &dano_alvo) {
 	fase_[i] = ofase_[i] + 3.0f * dt;
 }
 
-// ------------------------------------------------------------------ o estágio 3 (doc §76)
+// ------------------------------------------------------------------ os presos que cavam (doc §90) e a matriz (doc §76)
 
 void Enxame::evento(float x, float y, float z, int tipo) {
 	if (eventos_.size() < 512 * 4) {
 		eventos_.insert(eventos_.end(), { x, y, z, float(tipo) });
-	}
-}
-
-// A saída do túnel: perto de um prédio de dentro da base (até `BASE_MEDIDA` do módulo), de preferência do lado de
-// onde o escavador vem; sem prédio, perto do módulo. O ponto tem de estar livre (com folga para o bicho sair) e ter
-// caminho até o módulo. Devolve o índice do túnel novo, ou -1 se não achou lugar.
-int Enxame::abrir_tunel(float x, float z, int onda) {
-	if (alvos_.empty()) {
-		return -1;
-	}
-	const Vector3 m = alvos_[0];
-	const float ang0 = std::atan2(x - m.x, z - m.z);
-	std::vector<int> lado, todos;
-	for (size_t s = 0; s < estruturas_.size(); s++) {
-		const Estrutura &st = estruturas_[s];
-		if (!st.viva || st.tipo == PAREDE) {
-			continue;
-		}
-		const float cx = gx0_ + float(st.i0 + st.i1 + 1) * 0.5f * gp_ - m.x;
-		const float cz = gz0_ + float(st.j0 + st.j1 + 1) * 0.5f * gp_ - m.z;
-		if (cx * cx + cz * cz > BASE_MEDIDA * BASE_MEDIDA) {
-			continue;
-		}
-		todos.push_back(int(s));
-		if (cx * cx + cz * cz < 1.0f || std::fabs(ang_dif(ang0, std::atan2(cx, cz))) < 1.75f) {
-			lado.push_back(int(s));
-		}
-	}
-	const std::vector<int> &lista = lado.empty() ? todos : lado;
-	for (int tenta = 0; tenta < 48; tenta++) {
-		float cx = m.x, cz = m.z, meia = 4.0f;
-		if (!lista.empty()) {
-			const Estrutura &st = estruturas_[lista[std::min(int(lista.size()) - 1, int(sorte() * float(lista.size())))]];
-			cx = gx0_ + float(st.i0 + st.i1 + 1) * 0.5f * gp_;
-			cz = gz0_ + float(st.j0 + st.j1 + 1) * 0.5f * gp_;
-			meia = 0.5f * gp_ * float(std::max(st.i1 - st.i0 + 1, st.j1 - st.j0 + 1));
-		}
-		// do lado do prédio virado para a entrada, aberto até a volta inteira nas últimas tentativas
-		const float abre = tenta < 24 ? 1.4f : 6.28f;
-		const float a = std::atan2(x - cx, z - cz) + (sorte() - 0.5f) * abre;
-		const float r = meia + 2.5f + 3.5f * sorte();
-		const float sx = cx + std::sin(a) * r, sz = cz + std::cos(a) * r;
-		const int c = celula(sx, sz);
-		if (c < 0 || bloqueado(sx, sz) || !std::isfinite(dist_[c])) {
-			continue;
-		}
-		bool folga = true;
-		for (int oz = -1; oz <= 1 && folga; oz++) {
-			for (int ox = -1; ox <= 1 && folga; ox++) {
-				folga = !bloqueado(sx + ox * gp_, sz + oz * gp_);
-			}
-		}
-		if (!folga) {
-			continue;
-		}
-		Tunel t;
-		t.entrada = Vector3(x, altura(x, z), z);
-		t.saida = Vector3(sx, altura(sx, sz), sz);
-		t.onda = onda;
-		t.id = ++tunel_id_;
-		tuneis_.push_back(t);
-		return int(tuneis_.size()) - 1;
-	}
-	return -1;
-}
-
-// O escavador (doc §76). Investindo, longe da base e sem presa, ele afunda; embaixo da terra, anda reto até a saída
-// do túnel dele, fora do hash (não leva tiro); chegando, espera a vez (saem um depois do outro) e sobe. Fora da
-// terra, ataca como os outros, e não cava de novo.
-void Enxame::cuidar_tuneis(float dt) {
-	for (Tunel &t : tuneis_) {
-		t.t += dt;
-		t.dentro = t.cavando = 0;
-		t.falta = std::numeric_limits<float>::infinity();
-	}
-	const bool tem_base = !alvos_.empty();
-	const Vector3 m = tem_base ? alvos_[0] : Vector3();
-	const float longe = raio_base_ + TUNEL_FORA;
-	for (int i = 0; i < n_; i++) {
-		if (!vivo_[i] || !especies_[esp_[i]].cava) {
-			continue;
-		}
-		const int k = tun_[i];
-		const uint8_t est = est_[i];
-		const float s = esc_[i] * especies_[esp_[i]].escala;
-		if (k >= 0 && (k >= int(tuneis_.size()) || (est != CAVA && est != TUNEL && est != SAI))) {
-			tun_[i] = -1; // jogado longe enquanto cavava: perdeu o túnel e pode cavar de novo
-			continue;
-		}
-		if (k == -1) {
-			if (!tem_base || est != ANDA || modo_[i] != INVESTE || casa_[i] >= 0 || atac_[i] || pend_[i] > 0.0f || campo_de(i) != 0) {
-				continue;
-			}
-			const float dx = px_[i] - m.x, dz = pz_[i] - m.z;
-			if (dx * dx + dz * dz < longe * longe) {
-				continue;
-			}
-			int tk = -1;
-			for (size_t q = 0; q < tuneis_.size(); q++) {
-				const Tunel &t = tuneis_[q];
-				if (t.aberto && t.onda == onda_[i] && (t.primeira < 0.0f || t.t - t.primeira < TUNEL_FICA - 5.0f) &&
-						Vector2(t.entrada.x - px_[i], t.entrada.z - pz_[i]).length() < TUNEL_JUNTA) {
-					tk = int(q);
-					break;
-				}
-			}
-			if (tk < 0) {
-				tk = abrir_tunel(px_[i], pz_[i], onda_[i]);
-			}
-			if (tk < 0) {
-				tun_[i] = -2; // não achou onde sair: anda como os outros
-				continue;
-			}
-			tun_[i] = int16_t(tk);
-			est_[i] = CAVA;
-			t_est_[i] = 0.0f;
-			vx_[i] = vy_[i] = vz_[i] = 0.0f;
-			atac_[i] = 0;
-			Tunel &nt = tuneis_[tk];
-			head_[i] = std::atan2(nt.saida.x - px_[i], nt.saida.z - pz_[i]);
-			// já conta neste passo: senão o túnel novo, vazio, fecharia logo abaixo
-			nt.cavando++;
-			nt.falta = std::min(nt.falta, CAVA_TEMPO + std::max(TUNEL_MIN, Vector2(nt.saida.x - px_[i], nt.saida.z - pz_[i]).length() / TUNEL_VEL));
-			evento(px_[i], altura(px_[i], pz_[i]), pz_[i], 1);
-			continue;
-		}
-		if (k < 0) {
-			continue; // -2: já cavou
-		}
-		Tunel &t = tuneis_[k];
-		if (est == CAVA) {
-			const float f = std::min(1.0f, t_est_[i] / CAVA_TEMPO);
-			py_[i] = altura(px_[i], pz_[i]) - CAVA_FUNDO * s * f * f;
-			t.cavando++;
-			const float d = Vector2(t.saida.x - px_[i], t.saida.z - pz_[i]).length();
-			t.falta = std::min(t.falta, CAVA_TEMPO - t_est_[i] + std::max(TUNEL_MIN, d / TUNEL_VEL));
-			if (f >= 1.0f) {
-				// a saída de cada um, um pouco em volta da do túnel (se a volta estiver livre)
-				float ex = t.saida.x, ez = t.saida.z;
-				const float a = sorte() * 2.0f * PI_F, r = 1.2f * sorte();
-				if (!bloqueado(ex + std::sin(a) * r, ez + std::cos(a) * r)) {
-					ex += std::sin(a) * r;
-					ez += std::cos(a) * r;
-				}
-				const float T = std::max(TUNEL_MIN, Vector2(ex - px_[i], ez - pz_[i]).length() / TUNEL_VEL);
-				est_[i] = TUNEL;
-				t_est_[i] = 0.0f;
-				offx_[i] = ex;
-				offz_[i] = ez;
-				espera_[i] = T;
-				vx_[i] = (ex - px_[i]) / T;
-				vz_[i] = (ez - pz_[i]) / T;
-			}
-		} else if (est == TUNEL) {
-			t.dentro++;
-			if (espera_[i] > 0.0f) {
-				px_[i] += vx_[i] * dt;
-				pz_[i] += vz_[i] * dt;
-			} else {
-				px_[i] = offx_[i];
-				pz_[i] = offz_[i];
-			}
-			py_[i] = altura(px_[i], pz_[i]) - CAVA_FUNDO * s;
-			t.falta = std::min(t.falta, std::max(espera_[i], t.ultima + TUNEL_ENTRE - t.t));
-			if (espera_[i] <= 0.0f && t.t - t.ultima >= TUNEL_ENTRE) {
-				est_[i] = SAI;
-				t_est_[i] = 0.0f;
-				vx_[i] = vz_[i] = 0.0f;
-				t.ultima = t.t;
-				t.sairam++;
-				if (t.primeira < 0.0f) {
-					t.primeira = t.t;
-				}
-				head_[i] = ohead_[i] = std::atan2(m.x - px_[i], m.z - pz_[i]);
-				ox_[i] = px_[i];
-				oz_[i] = pz_[i];
-				evento(px_[i], altura(px_[i], pz_[i]), pz_[i], 2);
-			}
-		} else { // SAI
-			const float f = std::min(1.0f, t_est_[i] / SAI_TEMPO);
-			py_[i] = altura(px_[i], pz_[i]) - CAVA_FUNDO * s * (1.0f - f) * (1.0f - f);
-			if (f >= 1.0f) {
-				est_[i] = ANDA;
-				t_est_[i] = 0.0f;
-				modo_[i] = INVESTE;
-				tun_[i] = -2;
-				espera_[i] = 0.0f;
-			}
-		}
-	}
-	// o túnel fecha quando ninguém mais está nele e o buraco já ficou aberto o tempo dele (ou todos morreram cavando)
-	bool algum = false;
-	for (Tunel &t : tuneis_) {
-		if (!t.aberto) {
-			continue;
-		}
-		if (t.dentro == 0 && t.cavando == 0 && (t.primeira < 0.0f || t.t - t.primeira > TUNEL_FICA)) {
-			t.aberto = false;
-		} else {
-			algum = true;
-		}
-	}
-	if (!algum && !tuneis_.empty()) {
-		bool usando = false;
-		for (int i = 0; i < n_ && !usando; i++) {
-			usando = vivo_[i] && tun_[i] >= 0;
-		}
-		if (!usando) {
-			tuneis_.clear();
-		}
 	}
 }
 
@@ -2668,8 +2251,8 @@ bool Enxame::saida_fuga(int i, float &sx, float &sz) const {
 }
 
 // Os presos que cavam (doc §90, a C1), na thread principal: o vigia pediu (`fuga_` 1), aqui se acha a saída e ele
-// afunda; embaixo da terra anda reto até ela (fora do hash: não leva tiro) e sobe. É o cavar do escavador (§76), com
-// a mesma terra voando, mas sozinho e sem túnel na tela.
+// afunda; embaixo da terra anda reto até ela (fora do hash: não leva tiro) e sobe. É o cavar do escavador da §76 (que
+// saiu), com a mesma terra voando, mas sozinho e sem túnel.
 void Enxame::cuidar_fugas(float dt) {
 	for (int i = 0; i < n_; i++) {
 		if (!vivo_[i] || fuga_[i] == 0) {
@@ -2737,231 +2320,6 @@ void Enxame::cuidar_fugas(float dt) {
 			}
 		} else {
 			fuga_[i] = 0; // jogado longe no meio (sacudido) ou recuando: desiste
-		}
-	}
-}
-
-PackedFloat32Array Enxame::tuneis() const {
-	PackedFloat32Array r;
-	for (const Tunel &t : tuneis_) {
-		if (!t.aberto) {
-			continue;
-		}
-		const float falta = t.primeira >= 0.0f ? -(t.t - t.primeira) : (std::isfinite(t.falta) ? t.falta : 999.0f);
-		for (float v : { float(t.id), t.saida.x, t.saida.y, t.saida.z, falta, float(t.dentro + t.cavando), float(t.sairam), t.entrada.x, t.entrada.y, t.entrada.z }) {
-			r.push_back(v);
-		}
-	}
-	return r;
-}
-
-// A vespa-bomba (doc §76), nas threads do movimento: só lê as estruturas. Com a onda chegando ou esperando, paira no
-// ponto dela do arco; investindo, escolhe o prédio mais perto, voa alto até perto dele e mergulha. Chegando, pede o
-// estouro (`estoura_`), que a thread principal faz.
-void Enxame::mover_bomba(int i, float dt, float &dano_alvo) {
-	(void)dano_alvo;
-	const Especie &e = especies_[esp_[i]];
-	const float raio = e.raio * esc_[i];
-	const float vel = e.vel * (0.85f + 0.3f * tom_[i]);
-	const float x = ox_[i], y = oy_[i], z = oz_[i];
-	const float chao = altura(x, z);
-	const float balanco = 0.4f * std::sin((t_est_[i] + tom_[i] * 7.0f) * 1.5f);
-	float tx = x, tz = z, ty = chao + BOMBA_ALTURA + balanco;
-	float quer = vel;
-	float acel = std::min(1.0f, 2.5f * dt);
-	if (est_[i] == RECUA) {
-		tx = recua_.x;
-		tz = recua_.z;
-		voo_[i] = 0;
-	} else if (modo_[i] != INVESTE && onda_[i] >= 0 && size_t(onda_[i]) < ondas_.size()) {
-		voo_[i] = 0;
-		ponto_espera(i, tx, tz);
-		ty = chao + 6.0f + balanco;
-		const float ex = tx - x, ez = tz - z;
-		if (modo_[i] == CHEGA && ex * ex + ez * ez < 64.0f) {
-			modo_[i] = ESPERA;
-		}
-		quer = modo_[i] == ESPERA ? vel * 0.3f : vel;
-	} else {
-		int a = alvo_e_[i];
-		if (a < 0 || a >= int(estruturas_.size()) || !estruturas_[a].viva) {
-			const int antes = a;
-			a = -1;
-			float melhor = std::numeric_limits<float>::infinity();
-			for (size_t s = 0; s < estruturas_.size(); s++) {
-				const Estrutura &st = estruturas_[s];
-				if (!st.viva) {
-					continue;
-				}
-				const float cx = gx0_ + float(st.i0 + st.i1 + 1) * 0.5f * gp_ - x;
-				const float cz = gz0_ + float(st.j0 + st.j1 + 1) * 0.5f * gp_ - z;
-				const float d = std::sqrt(cx * cx + cz * cz) * (st.tipo == PAREDE ? 3.0f : 1.0f);
-				if (d < melhor) {
-					melhor = d;
-					a = int(s);
-				}
-			}
-			alvo_e_[i] = a;
-			if (antes >= 0 && voo_[i] == 1) {
-				voo_[i] = 0; // o alvo caiu no meio do mergulho: sobe e escolhe outro
-				t_est_[i] = 0.0f;
-			}
-		}
-		bool tem = false;
-		Vector3 alvo;
-		if (a >= 0) {
-			const Estrutura &st = estruturas_[a];
-			alvo.x = gx0_ + float(st.i0 + st.i1 + 1) * 0.5f * gp_;
-			alvo.z = gz0_ + float(st.j0 + st.j1 + 1) * 0.5f * gp_;
-			alvo.y = altura(alvo.x, alvo.z) + 1.5f;
-			tem = true;
-		} else if (!alvos_.empty() || campo_de(i) > 0) {
-			alvo = alvo_perto(campo_de(i), x, z) + Vector3(0.0f, 1.0f, 0.0f);
-			tem = true;
-		}
-		if (tem) {
-			const float rx = alvo.x - x, rz = alvo.z - z;
-			const float dh = std::sqrt(rx * rx + rz * rz);
-			if (voo_[i] != 1) {
-				voo_[i] = 0;
-				tx = alvo.x;
-				tz = alvo.z;
-				ty = std::max(chao, alvo.y) + BOMBA_ALTURA + balanco;
-				if (dh < BOMBA_MERGULHO) {
-					voo_[i] = 1;
-					t_est_[i] = 0.0f;
-					aviso_[i] = AVISO_MERGULHO; // o assobio do mergulho (doc §116)
-				}
-			} else {
-				tx = alvo.x;
-				ty = alvo.y;
-				tz = alvo.z;
-				quer = vel * 1.9f;
-				acel = std::min(1.0f, 5.0f * dt);
-				const float dy = y - alvo.y;
-				const float lim = BOMBA_ACERTO + raio;
-				if (dh * dh + dy * dy < lim * lim || y < chao + 0.6f || t_est_[i] > 5.0f) {
-					estoura_[i] = 1;
-				}
-			}
-		}
-	}
-	float dx = tx - x, dy = ty - y, dz = tz - z;
-	const float l = std::sqrt(dx * dx + dy * dy + dz * dz);
-	if (l > 1e-3f) {
-		dx /= l;
-		dy /= l;
-		dz /= l;
-	}
-	if (voo_[i] != 1) {
-		quer = std::min(quer, l * 3.0f + 1.0f);
-	}
-	const float vx = vx_[i] + (dx * quer - vx_[i]) * acel;
-	const float vy = vy_[i] + (dy * quer - vy_[i]) * acel;
-	const float vz = vz_[i] + (dz * quer - vz_[i]) * acel;
-	// separação só entre quem voa
-	float sx = 0.0f, sz = 0.0f;
-	int vistos = 0;
-	const int hc = hcel_[i];
-	const int hi = hc % hnx_, hj = hc / hnx_;
-	for (int j = std::max(0, hj - 1); j <= std::min(hnz_ - 1, hj + 1) && vistos < VIZINHOS_MAX; j++) {
-		for (int k = std::max(0, hi - 1); k <= std::min(hnx_ - 1, hi + 1) && vistos < VIZINHOS_MAX; k++) {
-			const int c = j * hnx_ + k;
-			for (int q = hini_[c]; q < hini_[c + 1] && vistos < VIZINHOS_MAX; q++) {
-				const int o = hord_[q];
-				if (o == i || !vivo_[o] || !especies_[esp_[o]].voa) {
-					continue;
-				}
-				const float ox = x - ox_[o], oz = z - oz_[o];
-				const float soma = (raio + especies_[esp_[o]].raio * esc_[o]) * 1.5f;
-				const float d2 = ox * ox + oz * oz;
-				if (d2 >= soma * soma) {
-					continue;
-				}
-				vistos++;
-				if (d2 > 1e-8f) {
-					const float d = std::sqrt(d2);
-					sx += ox * (soma - d) / d;
-					sz += oz * (soma - d) / d;
-				}
-			}
-		}
-	}
-	const float k_sep = voo_[i] == 1 ? 0.1f : 0.4f; // no mergulho, quase não desvia
-	const float nx = x + vx * dt + sx * k_sep;
-	const float nz = z + vz * dt + sz * k_sep;
-	const float ny = std::max(altura(nx, nz) + 0.4f, y + vy * dt);
-	px_[i] = nx;
-	py_[i] = ny;
-	pz_[i] = nz;
-	vx_[i] = vx;
-	vy_[i] = vy;
-	vz_[i] = vz;
-	if (vx * vx + vz * vz > 0.25f) {
-		head_[i] = ohead_[i] + ang_dif(ohead_[i], std::atan2(vx, vz)) * std::min(1.0f, 6.0f * dt);
-	}
-	fase_[i] = ofase_[i] + 3.0f * dt;
-}
-
-// A vespa que chegou ao alvo estoura (a morte dela faz o estouro: `ferir`).
-void Enxame::cuidar_bombas() {
-	for (int i = 0; i < n_; i++) {
-		if (vivo_[i] && estoura_[i]) {
-			estoura_[i] = 0;
-			ferir(i, vida_[i] + 1.0f);
-		}
-	}
-}
-
-// O estouro da vespa: fere as estruturas a até BOMBA_RAIO (contando a altura: no alto, derrubada longe do chão, não
-// pega o muro) e as presas (mais no meio). Os insetos em volta não sentem.
-void Enxame::explodir(int i) {
-	const float x = px_[i], y = py_[i], z = pz_[i];
-	evento(x, y, z, 0);
-	const float chao = altura(x, z);
-	const float acima = std::max(0.0f, y - (chao + 4.0f)); // as estruturas vão até uns 4 m
-	if (acima < BOMBA_RAIO && gnx_ > 0) {
-		const float rh = std::sqrt(BOMBA_RAIO * BOMBA_RAIO - acima * acima);
-		const int n = int(std::ceil(rh / gp_));
-		std::vector<int> feitas;
-		bool alvo = false;
-		for (int oz = -n; oz <= n; oz++) {
-			for (int ox = -n; ox <= n; ox++) {
-				const float cx = x + ox * gp_, cz = z + oz * gp_;
-				if (float(ox * ox + oz * oz) * gp_ * gp_ > (rh + gp_) * (rh + gp_)) {
-					continue;
-				}
-				const int cel = estrutura_em(cx, cz);
-				if (cel < 0) {
-					continue;
-				}
-				const int e = estr_[cel];
-				if (std::find(feitas.begin(), feitas.end(), e) != feitas.end()) {
-					continue;
-				}
-				feitas.push_back(e);
-				Estrutura &s = estruturas_[e];
-				if (!s.viva) {
-					continue;
-				}
-				alvo = alvo || s.tipo == ALVO;
-				s.vida -= BOMBA_DANO_ESTR;
-				vida_mudou_ = true;
-				if (s.vida <= 0.0f) {
-					derrubar(e);
-				}
-			}
-		}
-		if (!alvo && !alvos_.empty() && Vector2(alvos_[0].x - x, alvos_[0].z - z).length() < rh + 2.0f) {
-			dano_alvo_ += BOMBA_DANO_ESTR; // o módulo sem estrutura (as cenas de teste)
-		}
-	}
-	for (int p = 0; p < n_presas_; p++) {
-		const Vector3 meio = presas_[p].pos + Vector3(0.0f, 0.6f, 0.0f);
-		const float d = meio.distance_to(Vector3(x, y, z));
-		const float lim = BOMBA_RAIO + presas_[p].raio;
-		if (d < lim) {
-			dano_presa_[p] += BOMBA_DANO * (1.0f - 0.5f * d / lim);
 		}
 	}
 }
@@ -3045,8 +2403,8 @@ int Enxame::area(const Vector3 &centro, float raio, float dano) {
 	return mortos;
 }
 
-// O primeiro inseto no caminho de a até b: o índice e, em `t`, a fração do caminho; -1 se não há nenhum. Quem
-// está grudado numa presa não entra (o tiro não acerta o bicho nas costas do robô: ele tem que se sacudir).
+// O primeiro inseto no caminho de a até b: o índice e, em `t`, a fração do caminho; -1 se não há nenhum. Quem está
+// embaixo da terra nem entra no hash.
 int Enxame::achar_no_segmento(const Vector3 &a, const Vector3 &b, float grossura, float &t_saida) const {
 	const Vector3 ab = b - a;
 	const float len2 = ab.length_squared();
@@ -3072,7 +2430,7 @@ int Enxame::achar_no_segmento(const Vector3 &a, const Vector3 &b, float grossura
 				const int hc = j * hnx_ + k;
 				for (int q = hini_[hc]; q < hini_[hc + 1]; q++) {
 					const int i = hord_[q];
-					if (i >= n_ || !vivo_[i] || est_[i] == PRESO) {
+					if (i >= n_ || !vivo_[i]) {
 						continue;
 					}
 					const Especie &e = especies_[esp_[i]];
@@ -3133,8 +2491,7 @@ int Enxame::cone(const Vector3 &origem, const Vector3 &direcao, float angulo, fl
 	na_caixa(origem.x - alcance, origem.z - alcance, origem.x + alcance, origem.z + alcance, [&](int i) {
 		const Vector3 v(px_[i] - origem.x, py_[i] + especies_[esp_[i]].centro * esc_[i] - origem.y, pz_[i] - origem.z);
 		const float l = v.length();
-		// Grudado no robô, a espada pega mesmo atrás (é o golpe que limpa as costas).
-		if (l < 1e-3f || l > alcance || (est_[i] != PRESO && v.dot(d) / l < cosmin)) {
+		if (l < 1e-3f || l > alcance || v.dot(d) / l < cosmin) {
 			return;
 		}
 		const float f = couraca(i, origem.x, origem.z);
@@ -3168,7 +2525,7 @@ PackedVector3Array Enxame::cadeia(const Vector3 &a, const Vector3 &b, float salt
 		int prox = -1;
 		float melhor = salto * salto;
 		na_caixa(p.x - salto, p.z - salto, p.x + salto, p.z + salto, [&](int o) {
-			if (est_[o] == PRESO || std::find(feitos.begin(), feitos.end(), o) != feitos.end()) {
+			if (std::find(feitos.begin(), feitos.end(), o) != feitos.end()) {
 				return;
 			}
 			const float dx = px_[o] - p.x, dy = py_[o] - py_[i], dz = pz_[o] - p.z;
@@ -3280,15 +2637,11 @@ PackedInt32Array Enxame::perto(const Vector3 &ponto, float raio, int maximo) con
 }
 
 // O inseto mais perto de `ponto` até `raio` (para as torres): o meio do corpo dele, ou INF se não há nenhum.
-// Quem está grudado numa presa fica de fora (a torre não atira no robô).
 Vector3 Enxame::mais_perto(const Vector3 &ponto, float raio) const {
 	const float inf = std::numeric_limits<float>::infinity();
 	Vector3 r(inf, inf, inf);
 	float melhor = raio * raio;
 	na_caixa(ponto.x - raio, ponto.z - raio, ponto.x + raio, ponto.z + raio, [&](int i) {
-		if (est_[i] == PRESO) {
-			return;
-		}
 		const Especie &e = especies_[esp_[i]];
 		const float cy = py_[i] + e.centro * esc_[i];
 		const float dx = px_[i] - ponto.x, dy = cy - ponto.y, dz = pz_[i] - ponto.z;
@@ -3322,8 +2675,7 @@ Vector3 Enxame::mais_perto_voa(const Vector3 &ponto, float raio) const {
 
 // O meio do bando mais denso no chão entre `minimo` e `raio` de `ponto` (a torre pesada, doc §78), ou INF. Olha até
 // uns 24 insetos do anel, conta quantos há a até `area` de cada um e devolve a média dos vizinhos do que tem mais
-// (no empate, o mais perto). Quem voa, quem recua e quem está grudado numa presa ficam de fora; quem está embaixo da
-// terra nem entra no hash.
+// (no empate, o mais perto). Quem voa e quem recua ficam de fora; quem está embaixo da terra nem entra no hash.
 Vector3 Enxame::mais_denso(const Vector3 &ponto, float raio, float minimo, float area) const {
 	const float inf = std::numeric_limits<float>::infinity();
 	Vector3 r(inf, inf, inf);
@@ -3332,7 +2684,7 @@ Vector3 Enxame::mais_denso(const Vector3 &ponto, float raio, float minimo, float
 	cand.reserve(64);
 	auto serve = [&](int i) {
 		const int st = est_[i];
-		return !especies_[esp_[i]].voa && st != PRESO && st != RECUA;
+		return !especies_[esp_[i]].voa && st != RECUA;
 	};
 	na_caixa(ponto.x - raio, ponto.z - raio, ponto.x + raio, ponto.z + raio, [&](int i) {
 		if (!serve(i)) {
@@ -3414,39 +2766,9 @@ PackedInt32Array Enxame::especies_perto(const Vector3 &ponto, float raio) const 
 	return r;
 }
 
-// A esquiva do robô sacode quem está grudado nele: saem voando para fora, com `dano`, e ficam tontos.
-int Enxame::sacudir(int presa, float forca, float dano) {
-	int t = 0;
-	for (int i = 0; i < n_; i++) {
-		if (!vivo_[i] || est_[i] != PRESO || presa_[i] != presa) {
-			continue;
-		}
-		float ux = offx_[i], uz = offz_[i];
-		const float l = std::sqrt(ux * ux + uz * uz);
-		if (l > 1e-3f) {
-			ux /= l;
-			uz /= l;
-		} else {
-			ux = 1.0f;
-			uz = 0.0f;
-		}
-		est_[i] = ATORDOADO;
-		t_est_[i] = 0.0f;
-		vx_[i] = ux * forca;
-		vz_[i] = uz * forca;
-		vy_[i] = 3.0f + forca * 0.3f;
-		t++;
-		ferir(i, dano);
-	}
-	if (presa >= 0 && presa < PRESAS_MAX) {
-		presos_n_[presa] = 0;
-	}
-	return t;
-}
-
-// A pancada de uma máquina (doc §67): quem anda no chão a até `raio` de `centro` (e até 4 m acima ou abaixo dele)
-// voa para fora com `forca` m/s, mais forte perto do meio, cai tonto e leva `dano`. Quem estava grudado numa
-// presa se solta. Quem voa não sente. Devolve quantos foram jogados.
+// A pancada de uma máquina (doc §67; hoje a descarga da sonda): quem anda no chão a até `raio` de `centro` (e até 4 m
+// acima ou abaixo dele) voa para fora com `forca` m/s, mais forte perto do meio, cai tonto e leva `dano`. Quem voa não
+// sente. Devolve quantos foram jogados.
 int Enxame::empurrar(const Vector3 &centro, float raio, float forca, float dano) {
 	morte_tipo_ = MORTE_ARREMESSO; // a pancada joga os mortos longe (doc §112)
 	morte_de_ = centro;
@@ -3481,13 +2803,6 @@ int Enxame::empurrar(const Vector3 &centro, float raio, float forca, float dano)
 	});
 	morte_tipo_ = MORTE_TOMBO;
 	return t;
-}
-
-int Enxame::presos(int presa) const {
-	if (presa < 0 || presa >= PRESAS_MAX) {
-		return 0;
-	}
-	return presos_n_[presa];
 }
 
 Vector3 Enxame::posicao(int i) const {
@@ -3545,12 +2860,6 @@ PackedFloat32Array Enxame::tirar_dano_presas() {
 		dano_presa_[p] = 0.0f;
 	}
 	return r;
-}
-
-int Enxame::tirar_saltos_muro() {
-	const int s = saltos_muro_;
-	saltos_muro_ = 0;
-	return s;
 }
 
 PackedFloat32Array Enxame::tirar_acido_presas() {
@@ -3730,15 +3039,12 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("mais_perto", "ponto", "raio"), &Enxame::mais_perto);
 	ClassDB::bind_method(D_METHOD("mais_perto_voa", "ponto", "raio"), &Enxame::mais_perto_voa);
 	ClassDB::bind_method(D_METHOD("tirar_eventos"), &Enxame::tirar_eventos);
-	ClassDB::bind_method(D_METHOD("tuneis"), &Enxame::tuneis);
 	ClassDB::bind_method(D_METHOD("crias_total"), &Enxame::crias_total);
 	ClassDB::bind_method(D_METHOD("fugas"), &Enxame::fugas);
 	ClassDB::bind_method(D_METHOD("contar", "ponto", "raio"), &Enxame::contar);
 	ClassDB::bind_method(D_METHOD("mais_denso", "ponto", "raio", "minimo", "area"), &Enxame::mais_denso);
 	ClassDB::bind_method(D_METHOD("especies_perto", "ponto", "raio"), &Enxame::especies_perto);
-	ClassDB::bind_method(D_METHOD("sacudir", "presa", "forca", "dano"), &Enxame::sacudir);
 	ClassDB::bind_method(D_METHOD("empurrar", "centro", "raio", "forca", "dano"), &Enxame::empurrar);
-	ClassDB::bind_method(D_METHOD("presos", "presa"), &Enxame::presos);
 	ClassDB::bind_method(D_METHOD("posicao", "i"), &Enxame::posicao);
 	ClassDB::bind_method(D_METHOD("especie", "i"), &Enxame::especie);
 	ClassDB::bind_method(D_METHOD("rumo", "i"), &Enxame::rumo);
@@ -3748,7 +3054,6 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tirar_dano_robo"), &Enxame::tirar_dano_robo);
 	ClassDB::bind_method(D_METHOD("tirar_dano_alvo"), &Enxame::tirar_dano_alvo);
 	ClassDB::bind_method(D_METHOD("tirar_dano_presas"), &Enxame::tirar_dano_presas);
-	ClassDB::bind_method(D_METHOD("tirar_saltos_muro"), &Enxame::tirar_saltos_muro);
 	ClassDB::bind_method(D_METHOD("definir_corpo", "esp", "esqueleto"), &Enxame::definir_corpo);
 	ClassDB::bind_method(D_METHOD("ligar_malha", "esp", "peca", "multimesh", "capacidade", "teto"), &Enxame::ligar_malha, DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("desenhados_peca", "esp", "peca"), &Enxame::desenhados_peca);

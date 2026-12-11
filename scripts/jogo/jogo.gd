@@ -139,8 +139,6 @@ func _ready() -> void:
 	partida.acabou.connect(_ao_acabar)
 	base.modulo_caiu.connect(func() -> void: partida.perder("O módulo caiu."))
 	base.noticia.connect(hud_jogo.noticia)
-	if enxame:  # o estouro da vespa (doc §76)
-		enxame.estourou.connect(_ao_estourar)
 	ninhos.caiu.connect(_ao_cair_ninho)
 	paisagem = Paisagem.new()
 	paisagem.name = "Paisagem"
@@ -357,11 +355,6 @@ func onde() -> Vector3:
 
 
 # ---------------------------------------------------------------- os sinais
-
-## A vespa-bomba estourou (doc §76): perto, a câmera treme.
-func _ao_estourar(p: Vector3) -> void:
-	camera.tremer(clampf(1.2 - camera.foco.distance_to(p) * 0.05, 0.0, 0.8))
-
 
 ## Um ninho caiu (doc §37).
 func _ao_cair_ninho(k: int) -> void:

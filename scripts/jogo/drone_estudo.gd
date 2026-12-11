@@ -38,7 +38,6 @@ void fragment() {
 var presa_ativa := false
 var raio_presa := 0.45
 var no_ar := false
-var sem_grudar := true  # o saltador não sobe nele (doc §150): morde de baixo, como os outros
 var vida := VIDA
 var vida_max := VIDA  # o drone reforçado (relatório §151) tem mais
 var protege := 1.0  # as placas de carapaça (relatório §215): o quanto da mordida passa, além do `DANO`

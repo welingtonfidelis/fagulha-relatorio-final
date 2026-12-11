@@ -1612,6 +1612,11 @@ def reduzir_carcaca(ob):
 
 
 def exportar():
+    # os insetos do jogo saem do tools/aliens_alta.py desde a §257 (a couraça, só as seis que ficaram); este exportar
+    # refaria os modelos velhos e as quatro espécies que saíram do C++ (relatório §267)
+    if "--velhos" not in sys.argv:
+        raise SystemExit("insetos.py exportar: os modelos do jogo saem de tools/aliens_alta.py -- exportar "
+                         "(relatório §257, §267); para refazer os velhos mesmo assim: -- exportar --velhos")
     os.makedirs(SAIDA, exist_ok=True)
     tudo = construir(dict(ESPECIES, **ESTAGIO3))  # as dez, na ordem do C++ (doc §76)
     esqs = {}

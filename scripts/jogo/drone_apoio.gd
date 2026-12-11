@@ -27,7 +27,6 @@ const COR_BALA := Color(1.0, 0.8, 0.45)
 var presa_ativa := false
 var raio_presa := 0.4
 var no_ar := true
-var sem_grudar := true
 
 ## As balas acabaram (relatório §157): ele volta ao encaixe e só sai de novo depois que a base repuser.
 signal sem_balas

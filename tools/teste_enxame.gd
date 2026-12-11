@@ -1,11 +1,11 @@
 extends SceneTree
 ## Bateria do enxame (doc §26, §27 e §28), sem janela:
 ##   godot --headless --path . -s tools/teste_enxame.gd
-## Confere, num chão plano: o muro mordido e derrubado, o saltador pulando o muro, o bote que gruda no robô e a
-## sacudida da esquiva, o zumbidor caçando o robô no ar e o recuo da horda; na Etapa 2, a carapaça do couraçado,
-## o ácido do cuspidor, o arco elétrico e o recolher das carcaças; na §28, a onda que chega aberta, espera fora
-## do alcance das torres e investe junta (ou quando provocada), e o cerco em que só uns poucos atacam de cada vez;
-## na §29, os comuns novos: a matilha de rastejadores (quatro mordem de cada vez) e o ferrão que pica de longe.
+## Confere, num chão plano: o muro mordido e derrubado, o zumbidor caçando o robô no ar e o recuo da horda; na
+## Etapa 2, a carapaça do couraçado, o ácido do cuspidor, o arco elétrico e o recolher das carcaças; na §28, a onda
+## que chega aberta, espera fora do alcance das torres e investe junta (ou quando provocada), e o cerco em que só uns
+## poucos atacam de cada vez; na §29, a matilha de rastejadores (quatro mordem de cada vez). (O saltador e o ferrão
+## saíram na relatório §254, e os testes deles com eles.)
 ## Imprime "ENXAME OK" ou o que falhou.
 
 var _falhas: Array[String] = []
@@ -17,7 +17,6 @@ func _initialize() -> void:
 		quit(1)
 		return
 	_muro()
-	_bote()
 	_zumbidor()
 	_recuo()
 	_couracado()
@@ -59,8 +58,7 @@ func _rodar(e: Object, segundos: float) -> void:
 		e.passo(0.05)
 
 
-## Um quadrado de muro de 20 m em volta do módulo: o enxame morde, derruba um trecho e chega ao módulo; os
-## saltadores pulam o muro com a pilha alta.
+## Um quadrado de muro de 20 m em volta do módulo: o enxame morde, derruba um trecho e chega ao módulo.
 func _muro() -> void:
 	print("muro")
 	var e := _novo()
@@ -73,12 +71,9 @@ func _muro() -> void:
 		muros.append(e.estrutura(-22, x, -20, x + 4, 2000.0, 0))
 		muros.append(e.estrutura(20, x, 22, x + 4, 2000.0, 0))
 	e.soltar(120, Vector3(0, 0, -90), 10.0, 0)
-	e.soltar(40, Vector3(0, 0, -90), 10.0, 1)
-	var saltos := 0
 	var caidos := 0
 	for i in 1800:  # 90 s
 		e.passo(0.05)
-		saltos += int(e.tirar_saltos_muro())
 		caidos += (e.estruturas_caidas() as PackedInt32Array).size()
 	var norte_ferido := false
 	for k in 10:
@@ -86,33 +81,7 @@ func _muro() -> void:
 			norte_ferido = true
 	_conferir(norte_ferido, "o lado fraco (norte) do muro foi mordido")
 	_conferir(caidos > 0, "um trecho do muro caiu (%d)" % caidos)
-	_conferir(saltos > 0, "saltadores pularam o muro (%d)" % saltos)
 	_conferir(e.vida_estrutura(modulo) < 3000.0, "o módulo foi mordido (vida %.0f)" % e.vida_estrutura(modulo))
-
-
-## O robô parado no chão com saltadores perto: eles dão o bote e grudam; a esquiva sacode.
-func _bote() -> void:
-	print("bote")
-	var e := _novo()
-	e.definir_raio_robo(0.45)
-	var robo := Vector3(40, 0, 40)
-	e.definir_presas(PackedVector3Array([robo]), PackedFloat32Array([0.45]), PackedByteArray([0]))
-	e.soltar(20, robo + Vector3(0, 0, 14), 3.0, 1)
-	var grudados := 0
-	for i in 80:  # 4 s
-		e.definir_presas(PackedVector3Array([robo]), PackedFloat32Array([0.45]), PackedByteArray([0]))
-		e.passo(0.05)
-		grudados = maxi(grudados, int(e.presos(0)))
-	_conferir(grudados > 0 and grudados <= 3, "saltadores grudaram no robô (%d, máximo 3)" % grudados)
-	var dano: PackedFloat32Array = e.tirar_dano_presas()
-	_conferir(dano.size() == 1 and dano[0] > 0.0, "os grudados morderam (%.1f)" % (dano[0] if dano.size() > 0 else 0.0))
-	# o tiro não acerta quem está grudado
-	var no_tiro: Vector3 = e.primeiro(robo + Vector3(-3, 0.6, 0), robo + Vector3(3, 0.6, 0), 0.4)
-	var s: int = e.sacudir(0, 8.0, 0.2)
-	_conferir(s > 0, "a esquiva sacudiu %d" % s)
-	e.passo(0.05)
-	_conferir(int(e.presos(0)) == 0, "ninguém ficou grudado depois da sacudida")
-	_conferir(not no_tiro.is_finite() or no_tiro.distance_to(robo) > 0.5, "o tiro passa por quem está grudado")
 
 
 ## O robô voando a 20 m: os zumbidores sobem até ele, rodam em volta e mergulham; os corredores embaixo não
@@ -301,8 +270,7 @@ func _ondas() -> void:
 	e.definir_espera(30.0, 25.0)
 	var de := Vector3(0, 0, -115)
 	var onda: int = e.nova_onda(de)
-	e.soltar_frente(50, de, Vector3(1, 0, 0), 70.0, 18.0, 0)
-	e.soltar_frente(10, de, Vector3(1, 0, 0), 70.0, 18.0, 1)
+	e.soltar_frente(60, de, Vector3(1, 0, 0), 70.0, 18.0, 0)
 	var parou := -1.0
 	var investiu := -1.0
 	var perto_demais := 0
@@ -382,8 +350,7 @@ func _cerco() -> void:
 	_conferir(roda >= 12, "os outros cercam em volta (%d a até 9 m)" % roda)
 
 
-## Os comuns da §29: os rastejadores mordem em quatro de cada vez; o ferrão para mais longe que o corredor e pica
-## dali (a cauda alcança).
+## O comum da §29: os rastejadores mordem em quatro de cada vez.
 func _comuns() -> void:
 	print("comuns")
 	var robo := Vector3(40, 0, 40)
@@ -398,20 +365,3 @@ func _comuns() -> void:
 		dano += (e.tirar_dano_presas() as PackedFloat32Array)[0]
 	_conferir(max_vez == 4, "quatro rastejadores com a vez (%d)" % max_vez)
 	_conferir(dano > 0.0, "os rastejadores morderam (dano %.0f)" % dano)
-	var parou := {}
-	for esp in [0, 6]:
-		e = _novo()
-		e.soltar(1, robo + Vector3(0, 0, 12), 0.0, esp)
-		var perto := INF
-		dano = 0.0
-		for i in 160:
-			e.definir_presas(PackedVector3Array([robo]), PackedFloat32Array([0.45]), PackedByteArray([0]))
-			e.passo(0.05)
-			var p: Vector3 = e.posicao(0)
-			if i > 5:
-				perto = minf(perto, Vector2(p.x - robo.x, p.z - robo.z).length())
-			dano += (e.tirar_dano_presas() as PackedFloat32Array)[0]
-		parou[esp] = perto
-		_conferir(dano > 0.0, "a espécie %d acertou o robô (dano %.0f)" % [esp, dano])
-	print("  o corredor parou a %.1f m do robô; o ferrão, a %.1f m" % [parou[0], parou[6]])
-	_conferir(parou[6] > parou[0] + 0.3, "o ferrão pica de mais longe que o corredor (%.1f m contra %.1f m)" % [parou[6], parou[0]])

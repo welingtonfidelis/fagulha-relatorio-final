@@ -33,7 +33,6 @@ const PATAS := [Vector3(-1, 0, -0.5), Vector3(1, 0, -0.5), Vector3(-1, 0, 0.0), 
 var presa_ativa := false
 var raio_presa := 0.75
 var no_ar := false
-var sem_grudar := true
 
 ## As balas acabaram (relatório §157): ela segue cravada, mas não atira até a base repor.
 signal sem_balas

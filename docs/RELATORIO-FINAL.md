@@ -14404,3 +14404,40 @@ tela e o △ continua (`tools/capturas/sonda/*_marcador_*.png`). No deserto, a m
 (o topo dela mais 1,8 m) e a do colosso a 5,8 m, no pé dele.
 
 **Falta:** ele jogar.
+
+## §267 As quatro espécies que saíram, limpas do C++ (2026-12-11)
+
+O pedido dele: "pode limpar as especieis que sairam do c++". O saltador, o ferrão, o escavador e a vespa-bomba
+saíram na §254, mas o C++ ainda sabia fazê-los. O trabalho foi feito por um ajudante; eu conferi compilando e rodando
+o bot.
+
+**Os números das espécies ficam:** 1, 6, 7 e 8 viram vagas vazias, para as outras não mudarem de número (o save, o
+arquivo da Terra e as tabelas do GDScript vão de 0 a 9). Soltar uma vaga vazia não solta nada e dá um aviso no log.
+Antes, um número fora de 0 a 9 caía dentro da faixa (o 42 virava uma matriz).
+
+**O que saiu do C++** (`enxame.cpp`: de 3.768 para 3.073 linhas; versão 2026121104):
+- **do saltador:** o bote, o grudar na presa (com `presos` e `sacudir`) e o pulo do muro (com a contagem dos saltos);
+- **do escavador:** os túneis (`tuneis`, `cuidar_tuneis`). O cavar dos presos (§90) ficou, porque usa só o estado de
+  cavar, sem túnel;
+- **da vespa-bomba:** o mergulho, o estouro (também ao morrer) e os eventos dele;
+- **do ferrão:** só os números dele.
+
+**No GDScript:**
+- o `EnxameNo` perdeu as constantes dos quatro, o sinal do estouro e o "ninguém gruda" das presas;
+- `NOMES` guarda os nomes velhos nas vagas, para o arquivo da Terra antigo ainda casar, e `CABE` tem 0 nelas;
+- o `jogo.gd` perdeu o tremor da câmera do estouro;
+- os testes `tools/teste_enxame.gd` e `tools/foto_enxame.gd` saíram dos bichos que não existem mais.
+
+**Os arquivos:** os quatro `.glb` e as entradas deles no `esqueletos.json`. O `tools/insetos.py -- exportar`, que
+refaria os modelos velhos com os dez, agora para com um aviso, a não ser com `--velhos`.
+
+**Ficaram, de propósito:**
+- o `_base_fora_do_enxame` (`modo_sonda.gd`): o módulo fora da grade nasceu por causa da vespa, mas tirar muda o jogo;
+- o som `vespa_mergulho`, a `cauda` do corpo (sempre 0) e os tipos de estrutura (ninguém mais separa);
+- as tabelas `MISTURA` de 10 colunas, com zeros nas vagas.
+
+**As provas:** as duas bibliotecas do Mac compilam sem aviso novo. O bot `--foto-sonda --insetos` (11 vivos, sem
+erro), o `tools/teste_presos.gd` (os presos ainda cavam) e o `tools/teste_enxame.gd` passam.
+
+**Falta:** refazer a `.so` do Linux na próxima build do PC. A que está lá é a 2026121103, da build de hoje às 17:36, que
+ainda tem as quatro.

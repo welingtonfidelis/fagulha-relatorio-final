@@ -31,26 +31,23 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026121103;
+	static constexpr int VERSAO = 2026121104;
 
-	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
+	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor. Os números 1, 6, 7 e 8 eram o
+	// saltador, o ferrão, o escavador e a vespa-bomba, que saíram (relatório §254): ficam vazios, para as outras não
+	// mudarem de número (o save e as tabelas do GDScript vão de 0 a 9), e soltar um deles não solta nada.
 	static constexpr int CORREDOR = 0;
-	static constexpr int SALTADOR = 1;
 	static constexpr int ZUMBIDOR = 2;
 	// Etapa 2 (estágio 2 do planeta).
 	static constexpr int COURACADO = 3;
 	static constexpr int CUSPIDOR = 4;
-	// Os comuns da §29, para variar a mesma horda: o rastejador (pequeno, rápido, em matilha) e o ferrão (a cauda
-	// em arco que pica de mais longe).
+	// O comum da §29, para variar a mesma horda: o rastejador (pequeno, rápido, em matilha).
 	static constexpr int RASTEJADOR = 5;
-	static constexpr int FERRAO = 6;
-	// O estágio 3 (doc §76): o escavador (G1, a toupeira) cava um túnel e sai dentro da base; o bombardeiro (B1, a
-	// vespa-bomba) mergulha num prédio e estoura; a matriz (M1, a rainha-sacola) solta crias enquanto vive.
-	static constexpr int ESCAVADOR = 7;
-	static constexpr int BOMBARDEIRO = 8;
+	// O estágio 3 (doc §76): a matriz (M1, a rainha-sacola) solta crias enquanto vive.
 	static constexpr int MATRIZ = 9;
 
-	// Tipos de estrutura: o saltador pula a parede; o alvo (o módulo) e o prédio, não.
+	// Tipos de estrutura (o GDScript diz qual ao criar). Hoje nenhuma regra do enxame os separa: quem lia (o saltador
+	// pulando a parede, a vespa-bomba escolhendo o prédio) saiu com eles.
 	static constexpr int PAREDE = 0;
 	static constexpr int ALVO = 1;
 	static constexpr int PREDIO = 2;
@@ -127,9 +124,7 @@ public:
 	int contar(const Vector3 &ponto, float raio) const;
 	Vector3 mais_denso(const Vector3 &ponto, float raio, float minimo, float area) const; // a torre pesada (doc §78)
 	PackedInt32Array especies_perto(const Vector3 &ponto, float raio) const;
-	int sacudir(int presa, float forca, float dano);
 	int empurrar(const Vector3 &centro, float raio, float forca, float dano);
-	int presos(int presa) const;
 	Vector3 posicao(int i) const;
 	int especie(int i) const; // a espécie do inseto `i` (-1 se não há)
 	float rumo(int i) const; // para onde o inseto `i` está virado (rad; x = sin, z = cos)
@@ -142,17 +137,14 @@ public:
 	float tirar_dano_robo();
 	float tirar_dano_alvo();
 	PackedFloat32Array tirar_dano_presas();
-	int tirar_saltos_muro();
 	PackedFloat32Array tirar_acido_presas();
 	PackedVector3Array tirar_respingos();
 	PackedFloat32Array tirar_mortes();
 	PackedVector3Array cuspes() const;
-	// O estágio 3 (doc §76). Os eventos: 4 números cada (x, y, z, tipo), com o tipo 0 o estouro da vespa, 1 o
-	// escavador entrando na terra, 2 saindo e 3 as crias caindo da matriz. Os túneis abertos: 10 números cada (id,
-	// a saída x, y, z, quanto falta para o primeiro sair (negativo: há quanto tempo o buraco abriu), quantos ainda
-	// estão embaixo, quantos já saíram, a entrada x, y, z).
+	// Os eventos: 4 números cada (x, y, z, tipo), com o tipo 1 um preso entrando na terra (doc §90), 2 saindo, 3 as
+	// crias caindo da matriz (doc §76) e 4 o gorgolejo do cuspidor (doc §116). O 0 e o 5 (o estouro e o mergulho da
+	// vespa-bomba) saíram com ela.
 	PackedFloat32Array tirar_eventos();
-	PackedFloat32Array tuneis() const;
 	int crias_total() const; // as crias ainda no saco das matrizes vivas
 	int fugas() const { return fugas_; } // quantos presos já cavaram para sair (doc §90, a C1)
 
@@ -191,14 +183,11 @@ private:
 	// O que o inseto está fazendo.
 	enum : uint8_t {
 		ANDA = 0, // segue o campo, persegue a presa perto, morde
-		BOTE = 1, // o saltador pulando numa presa
-		PRESO = 2, // o saltador grudado numa presa, mordendo
-		SALTO_MURO = 3, // o saltador pulando um muro
 		ATORDOADO = 4, // sacudido para longe: cai e fica tonto
 		RECUA = 5, // a horda acabou: volta para a borda e some
-		CAVA = 6, // o escavador afundando na terra (doc §76)
+		CAVA = 6, // o preso afundando na terra para sair adiante (doc §90)
 		TUNEL = 7, // embaixo da terra, a caminho da saída: não aparece e não leva tiro
-		SAI = 8, // saindo da terra, dentro da base
+		SAI = 8, // saindo da terra
 	};
 
 	struct Especie {
@@ -208,7 +197,6 @@ private:
 		float escala = 1.0f;
 		float mordida = 1.0f;
 		bool voa = false;
-		bool salta = false;
 		float frente = 1.0f; // o dano que entra pela frente (o couraçado: a carapaça)
 		float costas = 1.0f; // e pelas costas
 		float estr = 1.0f; // quanto a mordida dele vale numa estrutura (o couraçado abre brecha)
@@ -218,11 +206,10 @@ private:
 		float alcance = 0.5f; // a folga do golpe, além do raio
 		int vagas = 3; // quantos atacam a mesma presa ao mesmo tempo; os outros cercam e esperam a vez
 		float caca = 1.0f; // o raio de perseguição, vezes o do enxame
-		float flanco = 1.0f; // o quanto o ponto de espera abre para os lados (o saltador flanqueia)
+		float flanco = 1.0f; // o quanto o ponto de espera abre para os lados (o rastejador abre mais; a matriz, menos)
 		float cerco = 3.0f; // a distância da roda em volta da presa, além dos raios
-		bool cava = false; // o escavador: cava um túnel até dentro da base (doc §76)
-		bool bomba = false; // a vespa-bomba: mergulha num prédio e estoura (e estoura ao morrer)
 		bool matriz = false; // solta crias; o tiro nas costas (o saco) mata as crias de dentro
+		bool existe = false; // as vagas vazias (1, 6, 7 e 8) ficam em false: soltar uma delas não solta nada
 	};
 	struct Onda {
 		Vector3 de;
@@ -251,7 +238,7 @@ private:
 		bool ok = false, voa = false;
 		float escala = 1.0f, altura = 1.0f, raio = 0.5f;
 		float tamanho = 1.0f; // (o TAMANHO do enxame_no.gd, que já vem dentro do `escala`: a carcaça usa só ele)
-		float cauda = 0.0f; // o ferrão: quanto o abdome (a cauda) gira para a frente no golpe, em radianos
+		float cauda = 0.0f; // quanto o abdome (a cauda) gira para a frente no golpe, em radianos (era o do ferrão)
 		// a cauda em juntas (os modelos dele, relatório §263–§264): até três pedaços depois do abdome. Cada um tem a
 		// junta e a base do osso no espaço do abdome parado (a peça tem +Z ao longo do osso e o X no eixo da curva da
 		// cauda). Balançam de lado no andar (em volta do Y) e se curvam para a frente no golpe (em volta do X)
@@ -303,18 +290,6 @@ private:
 		int casa = -1; // os guardas de um ninho (doc §37): o índice da casa deles
 		float esc = 0.0f, vida_k = 1.0f; // as crias da matriz (doc §76): menores e mais fracas (0: o tamanho de sempre)
 	};
-	// O túnel de um escavador (doc §76). Os escavadores da mesma onda que cavam perto usam o mesmo, e saem um depois
-	// do outro no mesmo ponto, dentro da base.
-	struct Tunel {
-		Vector3 entrada, saida;
-		int id = 0, onda = -1;
-		float t = 0.0f; // desde que o primeiro cavou
-		float primeira = -1.0f; // quando o primeiro saiu (em `t`)
-		float ultima = -1e9f; // quando o último saiu
-		float falta = 1e9f; // até o próximo sair (calculado a cada passo; começa "sem conta" para o min)
-		int dentro = 0, cavando = 0, sairam = 0;
-		bool aberto = true;
-	};
 	struct Carcaca {
 		float x, y, z, head, esc, tom, idade;
 		int esp;
@@ -329,7 +304,6 @@ private:
 		Vector3 pos;
 		float raio = 0.45f;
 		bool ar = false;
-		bool gruda = true; // o saltador pode grudar nela (o drone da sonda não: doc §150)
 	};
 	struct Estrutura {
 		int i0 = 0, j0 = 0, i1 = -1, j1 = -1;
@@ -350,8 +324,10 @@ private:
 	std::vector<float> head_, ohead_; // rumo (rad) agora e antes
 	std::vector<float> fase_, ofase_; // fase das patas (voltas)
 	std::vector<float> vida_, golpe_, mord_, tom_, esc_;
-	std::vector<float> t_est_, espera_; // tempo no estado; espera até o próximo bote
-	std::vector<float> offx_, offy_, offz_; // grudado: onde, em volta da presa; no salto: aonde vai
+	// tempo no estado; a espera até o próximo ataque de espécie (o cuspe, o mergulho, as crias) ou, embaixo da terra,
+	// até sair
+	std::vector<float> t_est_, espera_;
+	std::vector<float> offx_, offz_; // o preso que cava (doc §90): onde ele sai da terra
 	std::vector<uint8_t> esp_, vivo_, est_, presa_;
 	std::vector<int> mord_cel_; // célula da estrutura que mordeu neste tick (-1: nenhuma)
 	// a horda e o ataque (doc §28)
@@ -367,30 +343,25 @@ private:
 	std::vector<int16_t> casa_; // o guarda de um ninho (doc §37): o índice em `casas_`; -1, não é guarda
 	std::vector<Vector3> casas_;
 	// o estágio 3 (doc §76)
-	std::vector<int16_t> tun_; // o túnel do escavador: o índice em `tuneis_`; -1 ainda não cavou; -2 já cavou
-	std::vector<int> alvo_e_; // a estrutura que a vespa-bomba escolheu (-1: nenhuma)
 	std::vector<int16_t> crias_; // as crias no saco da matriz
 	std::vector<uint8_t> elite_; // a elite (doc §78): maior, mais dura, morde mais
 	float elite_frac_ = 0.0f;
 	static constexpr float ELITE_VIDA = 2.5f, ELITE_MORDIDA = 1.5f, ELITE_ESC = 1.2f;
 	inline float forca(int i) const { return elite_[i] ? ELITE_MORDIDA : 1.0f; }
-	std::vector<uint8_t> estoura_; // a vespa chegou ao alvo: a thread principal estoura
 	// O vigia dos presos (doc §90, a C1): quem quer andar e não sai do lugar. `vig_x_`/`vig_z_` é onde ele estava
 	// quando andou pela última vez, `vig_t_` há quanto tempo não sai de perto dali; `segue_`, o tempo seguindo a seta
 	// da própria célula; `fuga_`, 1 pedindo para cavar (a thread principal decide) e 2 cavando, embaixo da terra ou
 	// saindo.
 	std::vector<float> vig_x_, vig_z_, vig_t_, segue_;
 	std::vector<uint8_t> fuga_;
-	// os avisos de som (doc §116, a I2): a thread de cada inseto marca aqui (`AVISO_CUSPE`, `AVISO_MERGULHO`) e o
-	// passo, depois das threads, vira evento; `armado_`: o cuspidor já gorgolejou e cospe na próxima vez
+	// os avisos de som (doc §116, a I2): a thread de cada inseto marca aqui (`AVISO_CUSPE`) e o passo, depois das
+	// threads, vira evento; `armado_`: o cuspidor já gorgolejou e cospe na próxima vez
 	std::vector<uint8_t> aviso_, armado_;
 	int fugas_ = 0;
 	void cuidar_fugas(float dt);
 	bool saida_fuga(int i, float &sx, float &sz) const;
 	bool fila_a_frente(int campo, int c) const;
 	int seta(int campo, int c) const; // a célula para onde a seta da célula `c` aponta (-1: nenhuma)
-	std::vector<Tunel> tuneis_;
-	int tunel_id_ = 0;
 	std::vector<float> eventos_; // x, y, z, tipo (o GDScript lê e zera)
 
 	Especie especies_[ESPECIES];
@@ -444,7 +415,7 @@ private:
 	std::vector<Estrutura> estruturas_;
 	std::vector<int> caidas_;
 	std::vector<int> mtick_; // tick em que a célula foi mordida pela última vez
-	std::vector<uint16_t> mn_, pn_; // quem morde e quem empurra a célula no tick `mtick_` (o saltador lê para pular)
+	std::vector<uint16_t> mn_; // quantos mordem a célula no tick `mtick_` (até VAGAS_MORDIDA)
 	float campo_t_ = 0.0f; // tempo desde o último campo
 	bool vida_mudou_ = false;
 
@@ -465,11 +436,9 @@ private:
 	std::vector<Vector3> respingos_; // onde o ácido caiu (o GDScript desenha e zera)
 	std::vector<float> mortes_; // quem morreu desde a última leitura: x, y (o meio do corpo), z, espécie (doc §49)
 	std::vector<Cuspe> pedidos_lote_[LOTES]; // os cuspes pedidos por cada lote de threads
-	int presos_n_[PRESAS_MAX] = {};
 
 	// eventos
 	float dano_alvo_ = 0.0f;
-	int saltos_muro_ = 0;
 
 	// fila de saída e recuo
 	std::vector<Ordem> fila_;
@@ -492,7 +461,7 @@ private:
 	std::vector<float> pe_, pde_, ppara_; // os pés no mundo, de onde o passo saiu e aonde vai (3 por pé)
 	std::vector<float> pt_; // o passo de cada pé: -1 firme no chão, 0..1 no ar
 	std::vector<uint8_t> pok_; // os pés já foram postos no chão
-	std::vector<float> an_y_, an_pit_, an_rol_, an_erg_, an_olhar_, an_bate_, an_boca_, an_dobra_;
+	std::vector<float> an_y_, an_pit_, an_rol_, an_erg_, an_olhar_, an_bate_, an_boca_;
 	void escrever_peca(int esp, int peca, const Transform3D &t, float c0, float c1, float c2, float c3);
 	void desenhar_corpo(int i, float alfa, float dt);
 
@@ -513,11 +482,11 @@ private:
 	int lotes_ = 1;
 	float dano_presa_lote_[LOTES][PRESAS_MAX] = {};
 	float dano_alvo_lote_[LOTES] = {};
-	int saltos_lote_[LOTES] = {};
 	void mover_lote(int lote);
 	float ruido(int i, int salt) const;
 
 	// ajudantes
+	bool existe(int esp) const; // a espécie `esp` pode sair (não é uma vaga vazia nem um número fora de 0..9)
 	float sorte();
 	int celula(float x, float z) const;
 	bool bloqueado(float x, float z) const; // chão fechado ou estrutura
@@ -531,7 +500,7 @@ private:
 	void lancar_campo();
 	void esperar_campo(bool usar);
 	void ponto_espera(int i, float &x, float &z) const;
-	void mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, int &saltos, std::vector<Cuspe> &pedidos);
+	void mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, std::vector<Cuspe> &pedidos);
 	void mover_voo(int i, float dt, float *dano_presa, float &dano_alvo);
 	void separar(int i, float x, float z, float raio, float dx, float dz, float &sx, float &sz, float &lado) const;
 	void montar_hash();
@@ -549,11 +518,6 @@ private:
 	void medir_base();
 	void cuidar_ondas(float dt);
 	// o estágio 3 (doc §76), na thread principal depois do movimento
-	void cuidar_tuneis(float dt);
-	int abrir_tunel(float x, float z, int onda);
-	void mover_bomba(int i, float dt, float &dano_alvo);
-	void cuidar_bombas();
-	void explodir(int i);
 	void cuidar_matrizes();
 	void acertou_saco(int i, float f);
 	void evento(float x, float y, float z, int tipo);

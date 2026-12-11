@@ -575,8 +575,8 @@ func _analogico() -> Vector2:
 
 ## A descarga (□ / X, relatório §225; no lugar da pancada do doc §67): a defesa de última linha, para quando o
 ## bando cola na sonda. Os pés cravam, um raio desce pelas patas e corre pelo chão até `DESCARGA_RAIO`: quem anda
-## ali leva o choque (só o rastejador morre), pula, fica tonto 1,2 s e se afasta um pouco, e quem estava grudado se
-## solta (`Enxame.empurrar`). Não fere ninho. A sonda fica cravada `Andador.DESCARGA_SOLTA` s. Depois,
+## ali leva o choque (só o rastejador morre), pula, fica tonto 1,2 s e se afasta um pouco (`Enxame.empurrar`). Não
+## fere ninho. A sonda fica cravada `Andador.DESCARGA_SOLTA` s. Depois,
 ## `DESCARGA_ESPERA` s.
 func _pancada(delta: float) -> void:
 	pancada_espera = maxf(0.0, pancada_espera - delta)
