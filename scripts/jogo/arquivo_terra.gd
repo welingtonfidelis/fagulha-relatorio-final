@@ -144,6 +144,14 @@ static func _numero(v: float) -> String:
 
 # ---------------------------------------------------------------- os lugares e os projetos
 
+## Os estudos de todas as partidas (as tintas da `Pintura` abrem com eles).
+static func estudos() -> int:
+	var n := 0
+	for v: Variant in (dados["lugares"] as Dictionary).values():
+		n += int(v)
+	return n
+
+
 static func lugares_do_tipo(tipo: String) -> int:
 	return int((dados["lugares"] as Dictionary).get(tipo, 0))
 

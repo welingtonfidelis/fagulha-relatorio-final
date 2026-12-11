@@ -2,9 +2,14 @@ class_name Pintura
 ## A pintura das partes da sonda (relatório §268–§269): cada parte (o corpo, a torre, as armas, as patas e o drone) numa
 ## das tintas de `ESQUEMAS`. A tinta troca as três cores do modelo no `chapa.gdshaderinc` (`tinta_casco`,
 ## `tinta_laranja` e `tinta_grafite`, parâmetros de instância em sRGB; alfa 0 é a cor de fábrica). A escolha é do
-## jogador e não da partida: fica em `ARQUIVO`, de uma partida para a outra, como o arquivo da Terra. As tintas dos
-## biomas abrem quando o marco do bioma (o segundo de `Mundo.MARCOS`, o que só ele tem) foi estudado em alguma partida.
-## A tela é a parte "pintura" do `MenuOficina` (o caminho A de tools/rascunhos_pintura.py).
+## jogador e não da partida: fica em `ARQUIVO`, de uma partida para a outra, como o arquivo da Terra. A tela é a parte
+## "pintura" do `MenuOficina` (o caminho A de tools/rascunhos_pintura.py).
+##
+## As tintas abrem aos poucos (relatório §270), pelo que já se fez em todas as partidas (o arquivo da Terra): de
+## começo, só a de fábrica; a noite com `NOITE_ESTUDOS` estudos (no meio do primeiro planeta); a de cada bioma com o
+## marco que só ele tem (o segundo de `Mundo.MARCOS`) estudado; o alerta com o primeiro planeta estudado até o fim; a
+## marinha com `MARINHA_ESTUDOS` estudos (lá pelo terceiro planeta). Uma tinta nova mais ou menos a cada meia hora de
+## jogo, quando a sonda de sempre começa a cansar. A que abre vem com a notícia e o ponto no pincel (`conferir`).
 
 const ARQUIVO := "user://pintura.json"
 const ARQUIVO_BOT := "user://pintura_bot.json"
@@ -22,9 +27,13 @@ const ESQUEMAS := [
 	["marinha", "marinha", ["#33506f", "#e3e1d8", "#1f2a38"]],
 ]
 const UNIFORMES := ["tinta_casco", "tinta_laranja", "tinta_grafite"]
+const NOITE_ESTUDOS := 5
+const MARINHA_ESTUDOS := 30
 
 static var caminho := ARQUIVO
 static var tintas := {}  # a parte -> o id do esquema (a que falta, a de fábrica)
+static var conhecidas: Array[String] = []  # as tintas que já abriram e tiveram a notícia
+static var novas: Array[String] = []  # as abertas que o jogador ainda não viu na grade (o ponto no pincel)
 static var _lido := false
 
 
@@ -32,6 +41,8 @@ static var _lido := false
 static func usar_bot() -> void:
 	caminho = ARQUIVO_BOT
 	tintas = {}
+	conhecidas.clear()
+	novas.clear()
 	_lido = true
 
 
@@ -40,16 +51,23 @@ static func ler() -> void:
 		return
 	_lido = true
 	tintas = {}
+	conhecidas.clear()
+	novas.clear()
 	if not FileAccess.file_exists(caminho):
 		return
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(caminho))
 	if not d is Dictionary:
 		push_warning("Pintura: %s não abriu; a sonda fica de fábrica" % caminho)
 		return
+	var t: Dictionary = d.get("tintas", d)  # (o de antes da §270 era só as tintas)
 	for p: String in PARTES:
-		var e := String((d as Dictionary).get(p, "fabrica"))
+		var e := String(t.get(p, "fabrica"))
 		if indice(e) >= 0:
 			tintas[p] = e
+	for k: String in ["conhecidas", "novas"]:
+		for e: Variant in d.get(k, []):
+			if indice(String(e)) >= 0:
+				(conhecidas if k == "conhecidas" else novas).append(String(e))
 
 
 static func gravar() -> void:
@@ -57,7 +75,7 @@ static func gravar() -> void:
 	if f == null:
 		push_warning("Pintura: não deu para gravar %s (erro %d)" % [caminho, FileAccess.get_open_error()])
 		return
-	f.store_string(JSON.stringify(tintas, "\t"))
+	f.store_string(JSON.stringify({"tintas": tintas, "conhecidas": conhecidas, "novas": novas}, "\t"))
 
 
 ## A tinta da parte `p`.
@@ -90,11 +108,66 @@ static func marco(id: String) -> String:
 	return String(Mundo.MARCOS[id][1]) if Mundo.MARCOS.has(id) else ""
 
 
-## A tinta `id` está aberta: as que não são de bioma, sempre; as dos biomas, com o marco dele estudado (no teste com
-## tudo liberado, todas).
+## A tinta `id` está aberta (no teste com tudo liberado, todas).
 static func aberta(id: String) -> bool:
+	if ModoSonda.teste:
+		return true
+	match id:
+		"fabrica":
+			return true
+		"noite":
+			return ArquivoTerra.estudos() >= NOITE_ESTUDOS
+		"alerta":
+			return ArquivoTerra.vencidos() >= 1
+		"marinha":
+			return ArquivoTerra.estudos() >= MARINHA_ESTUDOS
 	var m := marco(id)
-	return m == "" or ModoSonda.teste or ArquivoTerra.lugares_do_tipo(m) > 0
+	return m != "" and ArquivoTerra.lugares_do_tipo(m) > 0
+
+
+## O que abre a tinta fechada `id`, para o card: [o ícone, o número] (os estudos que faltam; o marco do bioma; o
+## planeta estudado até o fim).
+static func falta(id: String) -> Array:
+	match id:
+		"noite":
+			return ["lugar", str(maxi(1, NOITE_ESTUDOS - ArquivoTerra.estudos()))]
+		"marinha":
+			return ["lugar", str(maxi(1, MARINHA_ESTUDOS - ArquivoTerra.estudos()))]
+		"alerta":
+			return ["terra", ""]
+	return [marco(id), ""]
+
+
+## As tintas que abriram desde a última vez: a notícia de cada uma no `hud` e o ponto no pincel. Devolve as novas.
+## (No teste com tudo liberado, nada: as tintas que ele abrir de verdade ainda vêm com a notícia.)
+static func conferir(hud: HudJogo) -> Array[String]:
+	var r: Array[String] = []
+	if ModoSonda.teste:
+		return r
+	ler()
+	for es: Array in ESQUEMAS:
+		var e := String(es[0])
+		if e == "fabrica" or conhecidas.has(e) or not aberta(e):
+			continue
+		conhecidas.append(e)
+		novas.append(e)
+		r.append(e)
+	if r.is_empty():
+		return r
+	gravar()
+	for e in r:
+		if hud:
+			hud.noticia("tinta nova: %s" % nome(e), "na oficina, no pincel", "pincel")
+		print("PINTURA: abriu a tinta %s" % e)
+	return r
+
+
+## A grade das tintas abriu: as novas foram vistas (o ponto no pincel apaga).
+static func visto() -> void:
+	if novas.is_empty():
+		return
+	novas.clear()
+	gravar()
 
 
 # ---------------------------------------------------------------- no modelo

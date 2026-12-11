@@ -576,6 +576,8 @@ func _coluna(h: HudJogo, a: float) -> void:
 			if i > 0 and _estado(_item(i)) == "pode":
 				h.draw_circle(r.end - Vector2(5.0, QUADRO - 5.0), 3.2, Color(HudJogo.LAR, a))
 				break
+		if PARTES[k][0] == "pintura" and not Pintura.novas.is_empty():  # (uma tinta nova, ainda não vista)
+			h.draw_circle(r.end - Vector2(5.0, QUADRO - 5.0), 3.2, Color(HudJogo.LAR, a))
 
 
 ## Embaixo, a fila da parte (relatório §198, a fila do caminho 2): a escolhida no meio, maior e laranja, com o anel
@@ -753,9 +755,15 @@ func _pedido(h: HudJogo, r: Rect2, e: String, it: Dictionary, texto := "pedir") 
 			caixa.border_color = Color(HudJogo.BRANCO, 0.3)
 			caixa.set_border_width_all(2)
 			h.draw_style_box(caixa, r)
-			# o cadeado e o lugar cujo primeiro estudo abre o projeto
-			Icones.desenhar(h, "cadeado", c - Vector2(16.0, 0.0), 18.0, Color(HudJogo.BRANCO, 0.6), 2.0, false)
-			Icones.desenhar(h, String(it.get("tipo", "lugar")), c + Vector2(16.0, 0.0), 22.0, HudJogo.OURO, 1.5, false)
+			# o cadeado e o que abre: o lugar cujo primeiro estudo abre o projeto; nas melhorias, a ficha da colônia e
+			# quantas perguntas (relatório §270); nas tintas, o que a `Pintura.falta` diz
+			var tipo := String(it.get("tipo", "terra"))
+			var n := str(int(it["ficha"])) if it.has("ficha") else String(it.get("n", ""))
+			var dx := 10.0 if n != "" else 0.0
+			Icones.desenhar(h, "cadeado", c - Vector2(16.0 + dx, 0.0), 18.0, Color(HudJogo.BRANCO, 0.6), 2.0, false)
+			Icones.desenhar(h, tipo, c + Vector2(16.0 - dx, 0.0), 22.0, HudJogo.OURO, 1.5, false)
+			if n != "":
+				h.escrever(c + Vector2(36.0, 6.0), n, 17, HudJogo.OURO, true)
 
 
 ## O retângulo `r` com os dois cantos de cima redondos (raio `k`), em pontos para o polígono.
@@ -890,6 +898,7 @@ func confirmar() -> void:
 	if not _grade:
 		_grade = true
 		_antes = Pintura.tintas.duplicate()
+		Pintura.visto()
 		_tinta = maxi(0, Pintura.indice(Pintura.de(String(_partes_pinta()[0]))))
 		Som.ui("ui_clique")
 		return
@@ -1034,6 +1043,8 @@ func _card_pintura(h: HudJogo, x: float, y: float) -> void:
 		if not aberta:
 			h.draw_circle(c, rr - 1.0, Color(ESCURO, 0.55))
 			Icones.desenhar(h, "cadeado", c, 16.0, Color(HudJogo.BRANCO, 0.85), 2.0, false)
+		elif Pintura.novas.has(e):  # (nova, ainda não vista na grade)
+			h.draw_circle(c + Vector2(rr, -rr) * 0.78, 4.0, HudJogo.LAR)
 		h.escrever(c + Vector2(0.0, 52.0), Pintura.nome(e), 14, Color(HudJogo.LAR, al) if usada else Color(HudJogo.APAGADO, al), true)
 	# embaixo: o pedido. Sem a grade, "pintar"; com ela, "usar" (ou o cadeado e o marco que abre a escolhida)
 	var yy := y1 + 24.0 + linhas * GRADE_PASSO
@@ -1049,7 +1060,8 @@ func _card_pintura(h: HudJogo, x: float, y: float) -> void:
 	if Pintura.aberta(ef):
 		_pedido(h, r, "pode", {}, "usar")
 	else:
-		_pedido(h, r, "fechado", {"tipo": Pintura.marco(ef)})
+		var fa := Pintura.falta(ef)
+		_pedido(h, r, "fechado", {"tipo": fa[0], "n": fa[1]})
 
 
 ## A ficha de uma tinta: um disco em três faixas (o casco em cima, o laranja no meio, o grafite embaixo); `e` vazio, a

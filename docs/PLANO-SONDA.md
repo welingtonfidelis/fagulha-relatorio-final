@@ -461,7 +461,8 @@ prédios e aí por fim vem os insetos."
 - **Personalizar as cores** (ele, 2026-12-08): das patas, da torre, do corpo, das luzes e do drone, cada parte com a
   sua cor. Hoje a cor vai no vértice (`chapa_maquina`, `cor_vertice`); para trocar, cada parte precisa do seu tom no
   material. Feito (relatório §268–§269): as tintas por peça no shader e a pintura na oficina (o caminho A da
-  folha), oito tintas, as dos biomas abertas pelo marco do bioma.
+  folha), oito tintas que abrem aos poucos (§270: a noite com 5 estudos, a de cada bioma no marco dele, o alerta
+  com o primeiro planeta vencido, a marinha com 30 estudos). As melhorias abrem com a ficha da colônia (§270).
 - **Insetos de cada bioma** (ele, 2026-12-09): espécies que só existem num bioma, além das de todo planeta.
   A proposta (2026-12-11), deixada para outro momento ("os insetos atuais ja mudam de cor por bioma e por agora
   basta"): um nativo por bioma nos estágios altos, na couraça: o enterrado do deserto (sobe da areia), o patinador

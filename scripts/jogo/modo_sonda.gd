@@ -50,8 +50,10 @@ extends Node
 signal onda_nasceu(de: Vector3)
 
 ## O modo de teste (relatório §156): a chave do "tudo liberado" (`Jogo.TUDO_LIBERADO`) na sonda. A experiência nunca
-## fica abaixo de `TESTE_XP`, que paga todas as melhorias e armas juntas (3.350).
+## fica abaixo de `TESTE_XP`, que paga todas as melhorias e armas juntas (2.890, relatório §270).
 static var teste := false
+## As travas das melhorias pela ficha (`MELHORIAS` "ficha"); os bots que compram tudo de uma vez as tiram.
+static var travas := true
 const TESTE_XP := 4000
 var _teste_avisado := false
 ## O bioma da partida que acabou: a próxima sorteia outro (recomeçar em outro planeta).
@@ -118,21 +120,25 @@ const RETOMA := 4.0  # s de calma até a base mandar de novo o pedido que a luta
 const REPOE := 3.0  # s de trabalho para repor o que se gastou: a munição (§157), as minas, a aranha, os drones de apoio (§155)
 ## As melhorias (relatório §151) e as armas (§155: todas, e tudo se soma; `SondaArmas`).
 ## `parte`: onde a peça vai (o título da lista; as armas numa coluna, o corpo e o drone na outra).
+## `ficha`: as perguntas da colônia respondidas neste planeta que abrem a melhoria (relatório §270): a Terra manda o
+## projeto conforme a ficha anda. Com os preços, o ritmo de tools/ritmo.gd: a primeira no segundo estudo, uma por estudo
+## no começo e um pouco mais no meio; quem estuda tudo tem as armas todas lá pelos três quartos do planeta, antes do
+## último estudo; quem vai direto às perguntas, quase todas.
 const MELHORIAS := [
-	{"id": "metralhadora2", "parte": "armas", "nome": "Segunda metralhadora", "custo": 150, "texto": "a outra metralhadora rotativa, do lado da primeira"},
-	{"id": "foguetes", "parte": "armas", "nome": "Foguetes", "custo": 250, "texto": "segure {granada}: a rajada de 12 das caixas da torre"},
-	{"id": "canhao", "parte": "armas", "nome": "Canhão", "custo": 300, "texto": "{mirar} um tiro pesado onde está a mira"},
-	{"id": "morteiro", "parte": "armas", "nome": "Morteiro", "custo": 300, "texto": "segure {roda}: mostra onde cai; solte: seis tubos"},
-	{"id": "minas", "parte": "armas", "nome": "Minas", "custo": 200, "texto": "{sonda_mina} solta uma embaixo da sonda; leva seis"},
-	{"id": "lanca_chamas", "parte": "armas", "nome": "Lança-chamas", "custo": 250, "texto": "segure {soltar}: jato curto que queima quem chega"},
-	{"id": "aranha", "parte": "armas", "nome": "Torre de guarda aranha", "custo": 350, "texto": "{sonda_aranha} desce, anda até a mira e crava"},
-	{"id": "apoio", "parte": "armas", "nome": "Drones de apoio", "custo": 300, "texto": "{sonda_apoio} dois drones lutam no alto um tempo"},
-	{"id": "blindagem", "parte": "corpo", "nome": "Blindagem", "custo": 150, "texto": "metade a mais de vida no corpo"},
-	{"id": "pernas", "parte": "corpo", "nome": "Pernas rápidas", "custo": 150, "texto": "anda a 4,6 m/s em vez de 3,4 e vira mais rápido"},
-	{"id": "corrida", "parte": "corpo", "nome": "Marcha de corrida", "custo": 200, "texto": "{correr} andando para a frente: corre a 7 m/s"},
-	{"id": "pulso", "parte": "drone", "nome": "Pulso do drone", "custo": 300, "texto": "{sonda_pulso} anel de choque em volta do drone"},
-	{"id": "drone_forte", "parte": "drone", "nome": "Drone reforçado", "custo": 200, "texto": "metade a mais de vida no drone escaneador"},
-	{"id": "escaner_rapido", "parte": "drone", "nome": "Escâner rápido", "custo": 250, "texto": "o estudo leva um quarto a menos de tempo"},
+	{"id": "metralhadora2", "parte": "armas", "nome": "Segunda metralhadora", "ficha": 0, "custo": 150, "texto": "a outra metralhadora rotativa, do lado da primeira"},
+	{"id": "minas", "parte": "armas", "nome": "Minas", "ficha": 1, "custo": 180, "texto": "{sonda_mina} solta uma embaixo da sonda; leva seis"},
+	{"id": "foguetes", "parte": "armas", "nome": "Foguetes", "ficha": 2, "custo": 220, "texto": "segure {granada}: a rajada de 12 das caixas da torre"},
+	{"id": "lanca_chamas", "parte": "armas", "nome": "Lança-chamas", "ficha": 2, "custo": 240, "texto": "segure {soltar}: jato curto que queima quem chega"},
+	{"id": "morteiro", "parte": "armas", "nome": "Morteiro", "ficha": 3, "custo": 260, "texto": "segure {roda}: mostra onde cai; solte: seis tubos"},
+	{"id": "apoio", "parte": "armas", "nome": "Drones de apoio", "ficha": 3, "custo": 260, "texto": "{sonda_apoio} dois drones lutam no alto um tempo"},
+	{"id": "canhao", "parte": "armas", "nome": "Canhão", "ficha": 4, "custo": 280, "texto": "{mirar} um tiro pesado onde está a mira"},
+	{"id": "aranha", "parte": "armas", "nome": "Torre de guarda aranha", "ficha": 4, "custo": 300, "texto": "{sonda_aranha} desce, anda até a mira e crava"},
+	{"id": "blindagem", "parte": "corpo", "nome": "Blindagem", "ficha": 0, "custo": 150, "texto": "metade a mais de vida no corpo"},
+	{"id": "pernas", "parte": "corpo", "nome": "Pernas rápidas", "ficha": 2, "custo": 150, "texto": "anda a 4,6 m/s em vez de 3,4 e vira mais rápido"},
+	{"id": "corrida", "parte": "corpo", "nome": "Marcha de corrida", "ficha": 4, "custo": 180, "texto": "{correr} andando para a frente: corre a 7 m/s"},
+	{"id": "drone_forte", "parte": "drone", "nome": "Drone reforçado", "ficha": 1, "custo": 120, "texto": "metade a mais de vida no drone escaneador"},
+	{"id": "escaner_rapido", "parte": "drone", "nome": "Escâner rápido", "ficha": 3, "custo": 180, "texto": "o estudo leva um quarto a menos de tempo"},
+	{"id": "pulso", "parte": "drone", "nome": "Pulso do drone", "ficha": 5, "custo": 220, "texto": "{sonda_pulso} anel de choque em volta do drone"},
 ]
 const SO_DRONE := ["drone_forte", "escaner_rapido", "pulso", "bateria", "carapaca"]  # ficam no drone: um corpo novo não as perde nem repete
 const PERNAS := 1.35  # a velocidade e a aceleração com as pernas rápidas
@@ -282,6 +288,7 @@ func comecar(j: Jogo, r := {}) -> void:
 	_mortos0 = int(_sim.mortos()) if _sim else 0
 	ArquivoTerra.ler()
 	Pintura.ler()
+	get_tree().create_timer(8.0).timeout.connect(_conferir_tintas)  # (a tinta que a partida de antes abriu)
 	if de_volta:
 		ArquivoTerra.continuar_partida(int(r.get("arquivo", -1)), TerrenoTeste.mundo().nome, TerrenoTeste.mundo().bioma)
 	else:
@@ -1038,15 +1045,37 @@ func _concluir() -> void:
 	if final():
 		_vencer()
 		return
+	_conferir_tintas()
 	if String(lugar.get("familia", "")) == "pergunta":
 		var f := ficha()
 		var todas := perguntas()
+		_avisar_novas(f.size())
 		print("SONDA: pergunta respondida: %s; a ficha da colônia: %d de %d %s" % [lugar["tipo"], f.size(), todas.size(), f])
 		if f.size() >= todas.size() and final_id < 0:
 			_pedir_final()
 		else:
 			jogo.hud_jogo.noticia("a colônia sabe: %s" % Planeta.PERGUNTA.get(String(lugar["tipo"]), lugar["tipo"]),
 				"a ficha: %d de %d" % [f.size(), todas.size()], "terra", HudJogo.CIANO)
+
+
+## A ficha chegou a `n` perguntas: as melhorias que abrem com ela (`MELHORIAS` "ficha") entram na oficina, com a
+## notícia (relatório §270).
+func _avisar_novas(n: int) -> void:
+	if teste or not travas:
+		return
+	var novas: Array = MELHORIAS.filter(func(m: Dictionary) -> bool: return int(m.get("ficha", 0)) == n)
+	if novas.is_empty():
+		return
+	var nomes := ", ".join(novas.map(func(m: Dictionary) -> String: return String(m["nome"]).to_lower()))
+	var id := String(novas[0]["id"])
+	jogo.hud_jogo.noticia("nova na oficina" if novas.size() == 1 else "novas na oficina", nomes, id if Icones.D.has(id) else "conserto")
+	print("SONDA: a ficha em %d abriu %s" % [n, nomes])
+
+
+## As tintas que o arquivo da Terra abriu desde a última vez (`Pintura.conferir`): a notícia de cada uma.
+func _conferir_tintas() -> void:
+	if jogo and jogo.hud_jogo:
+		Pintura.conferir(jogo.hud_jogo)
 
 
 ## △ / E com o drone fora: ele volta e o estudo se perde.
@@ -2047,6 +2076,9 @@ func _itens() -> Array:
 	return MELHORIAS + ArquivoTerra.PROJETOS
 
 
-## Um projeto da Terra que o arquivo ainda não tem (fica apagado na lista, com o lugar que o abre).
+## Um projeto da Terra que o arquivo ainda não tem (fica apagado na lista, com o lugar que o abre); uma melhoria que a
+## ficha ainda não abriu (com o cadeado e quantas perguntas abrem).
 func _fechado(m: Dictionary) -> bool:
-	return m.has("tipo") and not ArquivoTerra.projeto_aberto(String(m["id"]))
+	if m.has("tipo"):
+		return not ArquivoTerra.projeto_aberto(String(m["id"]))
+	return travas and not teste and ficha().size() < int(m.get("ficha", 0))  # (relatório §270)

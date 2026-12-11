@@ -14518,3 +14518,70 @@ OK".
 - O cancelar volta as tintas.
 - O arquivo foi gravado.
 - O bot `--menu` das melhorias continua certo ("as setas andaram... certo").
+
+## §270 O ritmo: as armas pela ficha da colônia e as tintas aos poucos (2026-12-11)
+
+O pedido dele: "não vamos liberar armas e pinturas muito rápido". A experiência deve ser divertida e equilibrada. A cor
+nova deve chegar quando o jogador estiver enjoando do mesmo estilo da sonda. As armas não podem sair todas muito
+rápido, mas também não podem demorar tanto que a última só chegue na etapa final.
+
+**A medida** (`tools/ritmo.gd`, `godot --headless --path . -s tools/ritmo.gd -- 1.4`):
+- Roda 100 planetas: os quatro biomas, 25 sementes cada.
+- Usa os lugares, os níveis, as famílias e as horas do jogo, com dois jogadores:
+  - o completo estuda tudo, de dentro para fora (13 estudos);
+  - o direto faz as seis perguntas e os achados de nível 1 do caminho (7,8 estudos).
+- O argumento multiplica a experiência. Nos jogos dele no PC, ela rendeu uns 40% a mais que a conta: 970 em 5 estudos
+  no deserto, contra uns 690 aqui, por causa das carcaças e dos lugares da noite.
+
+**Antes** (os preços da §155, sem travas):
+- A primeira arma vinha no 2º estudo.
+- O completo só tinha todas as armas com 94% do planeta, já na etapa final.
+- O direto nunca tinha todas.
+- O começo era barato e o fim, caro demais para o que sobrava.
+
+**Agora** (`ModoSonda.MELHORIAS` "ficha"):
+- Cada melhoria abre com as perguntas da colônia respondidas neste planeta: a Terra manda o projeto conforme a ficha
+  anda. Sem a ficha, a melhoria fica fechada, com o cadeado, o ícone da ficha e quantas perguntas abrem.
+- Quando a ficha abre melhorias, a notícia diz "nova(s) na oficina" com os nomes.
+- No teste com tudo liberado e nos bots que compram tudo (`ModoSonda.travas = false`), não há trava.
+- As listas estão na ordem em que as melhorias abrem.
+- Os preços sobem com a ficha. Juntas, as melhorias custam 2.890 (eram 3.350).
+
+| Ficha | Armas | Corpo | Drone |
+|---|---|---|---|
+| 0 | segunda metralhadora 150 | blindagem 150 | — |
+| 1 | minas 180 | — | drone reforçado 120 |
+| 2 | foguetes 220, lança-chamas 240 | pernas 150 | — |
+| 3 | morteiro 260, drones de apoio 260 | — | escâner rápido 180 |
+| 4 | canhão 280, torre aranha 300 | corrida 180 | — |
+| 5 | — | — | pulso 220 |
+
+**O resultado medido** (experiência × 1,4, perto da dele):
+- A primeira arma vem no 2º estudo. As compras ficam em uma por estudo no começo e uma e meia no meio.
+- O completo tem todas as armas no estudo 9,5 (73% do planeta) e tudo no 10,8 (83%). Sobram dois estudos e o último,
+  com a sonda completa, e a experiência que sobra vai para os projetos da Terra.
+- O direto tem metade das armas no estudo 5,9 (76%). Em metade dos planetas, ele tem todas no fim.
+- Com a experiência da conta pura (× 1,0), o completo tem todas as armas com 83% do planeta.
+
+**As tintas** (`Pintura.aberta`, pelo arquivo da Terra, de todas as partidas):
+
+| Tinta | Abre com |
+|---|---|
+| fábrica | desde o começo |
+| noite | 5 estudos (o meio do primeiro planeta) |
+| a de cada bioma | o marco que só aquele bioma tem |
+| alerta | o primeiro planeta estudado até o fim |
+| marinha | 30 estudos (lá pelo terceiro planeta) |
+
+- Isso dá mais ou menos uma tinta nova a cada meia hora.
+- A tinta que abre vem com a notícia "tinta nova" e um ponto laranja no pincel e na ficha dela, até a grade ser aberta.
+- A conferência acontece a cada estudo e 8 s depois do começo da partida. O alerta da vitória aparece no planeta
+  seguinte.
+- Na fechada, o lugar do pedido mostra o que falta: os estudos que faltam, o marco ou o planeta.
+- O arquivo `user://pintura.json` agora guarda as tintas, as já conhecidas e as novas. O formato antigo ainda abre.
+
+**Conferido:**
+- `--menu`: as setas na ordem nova, certas; "o canhão sem a ficha: travado, certo".
+- `--menu-pintura`: "SONDA MENU PINTURA OK". De começo só a fábrica abre; com 5 estudos, a noite abre com a notícia,
+  uma vez só, e a grade apaga o ponto.
+- `--foto-sonda`: "a ficha em 1 abriu minas, drone reforçado"; as 14 compradas sem travas; "SONDA FOTO OK".

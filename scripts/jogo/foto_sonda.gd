@@ -284,12 +284,14 @@ func fotografar(jogo: Jogo) -> void:
 	await _conserto()
 	print("SONDA FOTO: pode abrir as melhorias? %s" % ("sim" if so._pode_menu() == "" else so._pode_menu()))
 	so.xp += 3400  # tudo (relatório §155: as armas novas também)
+	ModoSonda.travas = false  # (sem a ficha: as travas da §270)
 	so.abrir_menu()
 	await _segundos(0.4)
 	await _tela("melhorias")
 	for i in ModoSonda.MELHORIAS.size():
 		so.sel = i + 1  # (a linha 0 é o conserto)
 		so.comprar()
+	ModoSonda.travas = true
 	so.fechar_menu()
 	await _entrega()
 	var an := so.corpo.andador
@@ -4873,6 +4875,18 @@ func _menu_oficina() -> void:
 		await _segundos(1.4)
 		print("SONDA MENU: %s com a câmera a %d°" % [id, roundi(rad_to_deg(so.oficina._az))])
 		await j.foto("telas/oficina_%s" % id)
+	# a trava da ficha (relatório §270): o canhão abre com quatro perguntas; sem nenhuma, não se pede nem com
+	# experiência sobrando
+	so.xp = 2000
+	for i in itens.size():
+		if String(itens[i]["id"]) == "canhao":
+			so.sel = i + 1
+	so.oficina._provar()
+	so.comprar()
+	await _segundos(1.0)
+	await j.foto("telas/oficina_trava_canhao")
+	print("SONDA MENU: o canhão sem a ficha: %s" % ("travado, certo" if not so.pendentes.has("canhao") and so.oficina._estado(itens[so.sel - 1]) == "fechado" else "ERRADO, pediu"))
+	so.xp = 280
 	# as setas (§198): cima e baixo trocam a parte, voltando à escolhida dela; esquerda e direita andam pela fila e
 	# param nas pontas. Do conserto: ↓ armas (a 1ª), → →, ↓ corpo, →, ↑ armas (a de antes), ← ← ←, ↑ conserto
 	so.sel = 0
@@ -4884,8 +4898,8 @@ func _menu_oficina() -> void:
 		so.oficina.mover(dir)
 		await _segundos(0.35)
 		andou.append(so.oficina._id(so.sel))
-	var espera := ["metralhadora2", "foguetes", "canhao", "blindagem", "pernas", "canhao", "foguetes", "metralhadora2",
-		"metralhadora2", "conserto"]
+	var espera := ["metralhadora2", "minas", "foguetes", "blindagem", "pernas", "foguetes", "minas", "metralhadora2",
+		"metralhadora2", "conserto"]  # (na ordem da ficha, relatório §270)
 	print("SONDA MENU: as setas andaram por %s: %s" % [", ".join(andou), "certo" if andou == espera else "ERRADO (esperava %s)" % ", ".join(espera)])
 	# as fotos de cada parte, com a fila embaixo
 	for k in [1, 2, 3, 4]:
@@ -5391,6 +5405,17 @@ func _menu_pintura() -> void:
 	await _segundos(0.6)
 	var of := so.oficina
 	var erros: Array[String] = []
+	# as tintas abrem com o arquivo (relatório §270): de começo, só a de fábrica; com cinco estudos, a noite, com a
+	# notícia e o ponto no pincel
+	for e in ["noite", "alerta", "marinha", "deserto"]:
+		if Pintura.aberta(e):
+			erros.append("a tinta %s aberta no começo" % e)
+	ArquivoTerra.dados["lugares"]["agua"] = Pintura.NOITE_ESTUDOS
+	var abriu := Pintura.conferir(j.hud_jogo)
+	if abriu != ["noite"] or Pintura.novas != ["noite"]:
+		erros.append("com cinco estudos abriu %s" % [abriu])
+	if not Pintura.conferir(j.hud_jogo).is_empty():
+		erros.append("a notícia da noite veio duas vezes")
 	# a coluna: do conserto, cima não sai; baixo cinco vezes chega à pintura, na sonda inteira
 	for i in 5:
 		of.mover(Vector2.DOWN)
@@ -5403,8 +5428,10 @@ func _menu_pintura() -> void:
 		of.mover(Vector2.RIGHT)
 	await _segundos(1.2)
 	await j.foto("telas/pintura_1_patas")
-	# a grade: o pedido abre; direita até a noite (o deserto, fechado, não pinta)
+	# a grade: o pedido abre (a noite foi vista: o ponto apaga); direita até a noite (o deserto, fechado, não pinta)
 	so.comprar()
+	if not Pintura.novas.is_empty():
+		erros.append("a grade aberta não apagou as novas")
 	of.mover(Vector2.RIGHT)
 	await _segundos(0.3)
 	if Pintura.de("patas") != "fabrica":
@@ -5445,7 +5472,7 @@ func _menu_pintura() -> void:
 		erros.append("o cancelar não voltou as tintas (%s)" % JSON.stringify(Pintura.tintas))
 	# o arquivo
 	var lido: Variant = JSON.parse_string(FileAccess.get_file_as_string(Pintura.ARQUIVO_BOT))
-	if not lido is Dictionary or String(lido.get("patas", "")) != "noite" or String(lido.get("armas", "")) != "noite":
+	if not lido is Dictionary or String(lido.get("tintas", {}).get("patas", "")) != "noite" or String(lido.get("tintas", {}).get("armas", "")) != "noite":
 		erros.append("o arquivo: %s" % str(lido))
 	so.fechar_menu()
 	await _segundos(0.6)
