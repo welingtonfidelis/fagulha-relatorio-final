@@ -217,5 +217,6 @@ sem trocar a cor das peças:
   a cor da peça; a aspereza e o relevo também vêm dela.
 - **As quinas gastas, sem imagem assada:** o exportador grava no UV a distância até a quina viva (`QUINAS`). Cada face
   vira um leque do centro; não contam a emenda com outra peça, a dobra suave nem o degrau baixo (§248).
-- Um modelo novo entra pelo nome em `QUINAS`, e o jogo veste as peças com o material `pecas_pele`.
+- Hoje estão em `QUINAS` a sonda, o drone escaneador e os destacáveis. Um modelo novo entra pelo nome ali, e o
+  `Andador.vestir` veste a pele sozinho em toda peça que traz as quinas no UV.
 

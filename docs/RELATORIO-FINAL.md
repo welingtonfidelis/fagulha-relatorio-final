@@ -13511,17 +13511,46 @@ quinas nos vértices do modelo.
   - a dobra suave (a força cresce de 38° a 80°);
   - o degrau baixo. Os aros da lente, por exemplo, são discos de 4 mm empilhados, e a faixa visível de cada um tem
     só 12 a 14 mm. Na primeira versão eles descascavam inteiros.
-- O drone (`mente.glb`) foi de 6.804 para 11.584 triângulos, porque os quadrados viram quatro triângulos.
-  Os outros modelos não mudaram.
+- Só a face com quina viva que se veja vira leque. A face miúda (menos de 6 mm do centro à beira, como a de um
+  parafuso) e a face sem quina viva ficam no leque do primeiro canto, como antes.
 
 **No jogo.** `chapa_pele.gdshader` é a chapa da máquina com `#define PELE` (`chapa.gdshaderinc`). O material
-`pecas_pele` do `Andador._material` passa pelo `Acabamento.pele`, e o `DroneEstudo` o veste nas peças. Os parâmetros
+`pecas_pele` do `Andador._material` passa pelo `Acabamento.pele`. O `Andador.vestir` o põe sozinho em toda peça que
+traz as quinas no UV. Os parâmetros
 `pele` e `gasto` (0 ou 1) fazem antes, A e B no mesmo modelo. **Ele escolheu o B** (2026-12-10): "vamos de b".
 
 **O bot.** `--foto-sonda --pele` fotografa o drone encaixado e voando ao lado da sonda (frente, lado, cima, trás) e
 a sonda inteira, nos três estados, em `tools/capturas/pele/`. A folha `tools/capturas/pele/folha.png` põe antes, A e
 B lado a lado.
 
-**Depois:** a sonda pelo mesmo caminho (pedido dele, com o commit sem push até a sonda acabar): o exportador já faz as quinas de
-qualquer modelo pelo `QUINAS`, e aí entram o custo no PC (a sonda ocupa muito mais tela que o drone) e os
-destacáveis (o drone padrão e a aranha).
+**A sonda** (pedido dele: "pode ir pra sonda", com o commit sem push até ela acabar). O exportador passou a gravar
+as quinas na sonda e nos destacáveis, e o `vestir` veste a pele em todos: a sonda, o drone escaneador, a aranha, os
+drones de apoio, de carga e de manutenção, as ferramentas deles, a caixa de munição e o corpo novo impresso na base.
+
+| Modelo | Triângulos antes | Com as quinas |
+|---|---|---|
+| A sonda (`recon02.glb`) | 68.300 | 87.186 |
+| O drone escaneador (`mente.glb`) | 6.804 | 7.736 |
+| O drone padrão (`drone.glb`) | 3.748 | 4.204 |
+| A aranha (`aranha.glb`) | 7.024 | 8.444 |
+
+O custo no Mac (`--pele-sonda`, a mediana do quadro na mesma malha, com o shader de antes e com o da pele):
+
+| Vista | Com a pele | Sem |
+|---|---|---|
+| A do jogo (atrás e acima) | 11,9 ms | 11,5 ms |
+| Três quartos | 9,4 ms | 9,1 ms |
+| A torre enchendo a tela | 7,1 ms | 6,3 ms |
+
+**De muito perto** (menos de 1 m) aparecem dois defeitos da projeção pelos três eixos:
+- as emendas retas da foto (as juntas da chapa dela) cruzam algumas peças;
+- nas faces inclinadas das patas, a foto estica em diagonal.
+
+Da distância do jogo não se veem. Se incomodarem, o caminho é projetar a foto no plano de cada face, que o exportador
+já conhece.
+
+O bot `--foto-sonda --pele-sonda` fotografa a sonda com a aranha e os drones de apoio nas baias, antes e com a pele
+(do jogo, três quartos, lado, costas, a torre, uma pata e a baia da aranha de perto), em
+`tools/capturas/pele_sonda/`, e mede o custo. A folha é `tools/capturas/pele_sonda/folha.png`.
+
+**Falta:** ele ver a sonda e jogar, e medir o custo no PC (a build vai no fim).

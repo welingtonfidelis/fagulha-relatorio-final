@@ -247,6 +247,10 @@ static func vestir(no: Node, xf: Transform3D, limpo := false) -> void:
 			for s in mi.mesh.get_surface_count():
 				var m := mi.mesh.surface_get_material(s)
 				var nome: String = m.resource_name if m != null else mi.mesh.surface_get_name(s)
+				# as peças que trazem a distância às quinas no UV (tools/recon02_glb.py, `QUINAS`) vestem a pele
+				# (relatório §248): a foto da chapa pintada e a tinta gasta nas quinas
+				if nome == "pecas" and mi.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_TEX_UV:
+					nome = "pecas_pele"
 				mi.set_surface_override_material(s, _material(nome, liso, limpo))
 			mi.set_instance_shader_parameter("repouso", x.origin)
 		vestir(f, x, limpo)

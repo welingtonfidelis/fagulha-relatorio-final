@@ -557,5 +557,6 @@ guarda a cor de cada parte, o barro e a gosma. Começou pelo drone escaneador (a
   o modelo traz nos vértices (sem imagem assada).
 
 Folha: `tools/capturas/pele/folha.png` (bot `--foto-sonda --pele`). Detalhes no relatório §248 e no PADRAO-MODELOS
-§11. Ele escolheu o B ("vamos de b"); a sonda e os destacáveis vão pelo mesmo caminho.
+§11. Ele escolheu o B ("vamos de b"). A sonda e os destacáveis (a aranha, os drones, as ferramentas e a caixa de
+munição) ganharam a mesma pele: folha `tools/capturas/pele_sonda/folha.png` (bot `--foto-sonda --pele-sonda`).
 

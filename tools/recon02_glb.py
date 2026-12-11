@@ -33,9 +33,11 @@ import recon02_mente as rm
 RAIZ = os.path.dirname(r.AQUI)
 SAIDA = os.path.join(RAIZ, "assets", "armaduras")
 LISO = math.cos(math.radians(38.0))
-# os modelos que levam a distância às quinas no UV (a pele, relatório §248): por ora só o drone escaneador
-QUINAS = {"mente"}
+# os modelos que levam a distância às quinas no UV (a pele, relatório §248): o drone escaneador, a sonda e os
+# destacáveis
+QUINAS = {"mente", "recon02", "drone", "drone_arma", "drone_solda", "caixa_municao", "aranha"}
 LONGE = 1.0  # o UV.x de uma beira que não é quina viva (m)
+RAIO_MIN = 0.006  # a face mais miúda que isso (m, do centro à beira) não gasta: o gasto dela não se veria
 
 # a aspereza de cada cor da prancha (vai no alfa do vértice; o metal sai dela no shader: 1,05 - aspereza)
 ASPERO = {
@@ -358,10 +360,9 @@ def _leques(no, pr, faces, normais, cor, k_peca, todas):
         raio = min(_dist_reta(c, f[i], f[(i + 1) % len(f)]) for i in range(len(f)))
         if raio < 1e-5:
             continue
+        forcas = []
         for i in range(len(f)):
             a, b = f[i], f[(i + 1) % len(f)]
-            if dot(cross(sub(a, c), sub(b, c)), cross(sub(a, c), sub(b, c))) < 1e-14:
-                continue
             outras = [j for j in beiras.get(tuple(sorted((_chave(a), _chave(b)))), []) if j != jf]
             # viva: a outra face da beira dobra mais que o liso (ou não há outra: a beira solta), e essa outra face
             # não está encostada em outra peça (aí é uma emenda); quanto mais a dobra, mais gasta (as de 80° ou mais,
@@ -374,9 +375,22 @@ def _leques(no, pr, faces, normais, cor, k_peca, todas):
                     ang = math.degrees(math.acos(max(-1.0, min(1.0, cosd))))
                     degrau = max(_dist_reta(v, a, b) for v in faces[j])
                     forca = max(forca, min(1.0, (ang - 38.0) / 42.0) * min(1.0, max(0.0, (degrau - 0.004) / 0.01)))
-            viva = forca > 0.05
-            if viva:
-                uvs = ((0.0, raio), (0.0, raio), (_dist_reta(c, a, b) / forca, raio))
+            forcas.append(forca)
+        if raio < RAIO_MIN or max(forcas) <= 0.05:
+            # sem quina que se veja gastar (a face miúda, como a de um parafuso, ou sem quina viva): o leque do
+            # primeiro canto, como sem as quinas, para não gastar triângulos
+            ids = [vert(v, nl[i], (LONGE, raio)) for i, v in enumerate(f)]
+            for i in range(1, len(ids) - 1):
+                pa, pb, pc = f[0], f[i], f[i + 1]
+                if dot(cross(sub(pb, pa), sub(pc, pa)), cross(sub(pb, pa), sub(pc, pa))) >= 1e-14:
+                    pr["idx"] += [ids[0], ids[i], ids[i + 1]]
+            continue
+        for i in range(len(f)):
+            a, b = f[i], f[(i + 1) % len(f)]
+            if dot(cross(sub(a, c), sub(b, c)), cross(sub(a, c), sub(b, c))) < 1e-14:
+                continue
+            if forcas[i] > 0.05:
+                uvs = ((0.0, raio), (0.0, raio), (_dist_reta(c, a, b) / forcas[i], raio))
             else:
                 uvs = ((LONGE, raio),) * 3
             pr["idx"] += [vert(a, nl[i], uvs[0]), vert(b, nl[(i + 1) % len(f)], uvs[1]), vert(c, nc, uvs[2])]

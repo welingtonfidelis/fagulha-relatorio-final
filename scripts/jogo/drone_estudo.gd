@@ -81,9 +81,7 @@ func _ready() -> void:
 	# em materiais deste drone, que mudam de cor
 	var modelo: Node3D = CENA.instantiate()
 	_vis.add_child(modelo)
-	Andador.vestir(modelo, Transform3D.IDENTITY, true)
-	# a pele (relatório §248): a foto da chapa pintada e a tinta gasta nas quinas
-	DronePadrao.pintar(modelo, "pecas", Andador._material("pecas_pele", false, true))
+	Andador.vestir(modelo, Transform3D.IDENTITY, true)  # (com a pele, relatório §248)
 	_chamas = modelo.find_child("Chamas", true, false)
 	_mat_olho = _brilho(Color(0.35, 0.85, 1.0), 3.0, Color(0.1, 0.1, 0.1))
 	_mat_olho_fundo = _brilho(Color(0.18, 0.6, 0.8), 2.2, Color(0.05, 0.1, 0.12))

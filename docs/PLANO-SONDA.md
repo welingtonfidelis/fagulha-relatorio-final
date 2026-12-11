@@ -430,7 +430,7 @@ prédios e aí por fim vem os insetos."
    desgaste assado no Blender (a tinta gasta só nas quinas e o escuro nos cantos); C, uma textura pintada por peça
    (a melhor, mas cada mudança do modelo refaz tudo e a cor por parte fica difícil). A recomendação é a B, testada
    primeiro no drone, que é pequeno e rápido de comparar.
-2. **A textura da sonda**, pelo B (em andamento; o push espera a sonda acabar).
+2. **A textura da sonda**, pelo B (feita, relatório §248, com os destacáveis; falta ele ver e jogar).
 3. **O revestimento dos prédios da base.** A pergunta dele: se os drones imprimem uma sonda tão acabada, por que os
    prédios são rústicos? A proposta: a casca impressa com o chão do planeta é só a primeira fase da obra; depois os
    drones vestem cada prédio com placas do metal refinado, faixas e luzes, na língua da sonda, e isso cresce com o

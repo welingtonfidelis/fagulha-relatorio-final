@@ -126,6 +126,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--destrocos" in OS.get_cmdline_user_args():
 		await _destrocos_fotos()
 		return
+	if "--pele-sonda" in OS.get_cmdline_user_args():
+		await _pele_sonda()
+		return
 	if "--pele" in OS.get_cmdline_user_args():
 		await _pele()
 		return
@@ -780,6 +783,87 @@ func _pele() -> void:
 			await j.foto("pele/%s_%s" % [v[0], e[0]])
 	print("SONDA PELE OK (%d fotos)" % (vistas.size() * 3))
 	j.fechar(0)
+
+
+## A pele da sonda (relatório §248): a sonda com a aranha e os drones de apoio nas baias, antes e com a pele B, de
+## vários lados, e o custo (a mediana do quadro com a sonda enchendo a tela, com o shader de antes e com o da pele, na
+## mesma malha). As fotos em tools/capturas/pele_sonda/<vista>_<estado>.png.
+func _pele_sonda() -> void:
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	await _hora(float(_arg("--hora=", "0.3")))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/pele_sonda"))
+	for id in ["aranha", "apoio"]:
+		so.compradas.append(id)
+		so._aplicar(id)
+	var an := so.corpo.andador
+	var p := _ponto_calmo(2, 120.0)
+	_por_sonda(p, p + Vector3(0, 0, -10))
+	await _segundos(2.0)
+	cam.fov = 40.0
+	var x := an.global_basis.x.normalized()
+	var fr := (-an.global_basis.z).normalized()
+	var up := Vector3.UP
+	var c := an.global_position
+	var torre := an.peca("Torre").global_position
+	var ar := an.peca("Aranha").global_position
+	var pata := c + x * 1.6 + fr * 1.4
+	pata.y = TerrenoTeste.altura(pata.x, pata.z) + 0.7
+	var vistas := [
+		["jogo", c - fr * 8.5 + up * 4.2, c + fr * 3.0 + up * 0.8],
+		["tres_quartos", c + fr * 6.5 + x * 5.0 + up * 2.6, c + up * 1.3],
+		["lado", c + x * 7.5 + up * 1.6, c + up * 1.2],
+		["costas", c - fr * 6.0 - x * 3.5 + up * 2.8, c + up * 1.2],
+		["torre_perto", torre + fr * 2.4 + x * 1.6 + up * 0.9, torre],
+		["pata_perto", pata + x * 1.8 + fr * 1.0 + up * 0.3, pata],
+		["aranha_perto", ar + x * 1.6 - fr * 0.8 + up * 0.5, ar],
+	]
+	var mats := _mats_pele()
+	print("SONDA PELE: %d materiais com a pele na cena" % mats.size())
+	for v: Array in vistas:
+		for e: Array in [["0_antes", 0.0], ["1_depois", 1.0]]:
+			for m: ShaderMaterial in mats:
+				m.set_shader_parameter("pele", e[1])
+				m.set_shader_parameter("gasto", e[1])
+			cam.global_position = v[1]
+			cam.look_at(v[2], up)
+			cam.make_current()
+			for i in 4:
+				await get_tree().process_frame
+			await j.foto("pele_sonda/%s_%s" % [v[0], e[0]])
+	# o custo: a mesma malha com o shader de antes e com o da pele, a sonda enchendo a tela
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var pele_sh: Shader = mats[0].shader
+	var antes_sh: Shader = load("res://scripts/jogo/chapa_maquina.gdshader")
+	for v: Array in [vistas[0], vistas[1], vistas[4]]:
+		var med := {}
+		for qual in ["antes", "pele", "antes2", "pele2"]:
+			for m: ShaderMaterial in mats:
+				m.shader = pele_sh if qual.begins_with("pele") else antes_sh
+			var r := await _medir_mediana(vp, v[1], v[2])
+			med[qual] = r["quadro"]
+		print("SONDA PELE CUSTO: %s: quadro %.2f ms com a pele, %.2f ms sem (duas vezes cada: %.2f/%.2f e %.2f/%.2f)" % [
+			v[0], (med["pele"] + med["pele2"]) * 0.5, (med["antes"] + med["antes2"]) * 0.5, med["pele"], med["pele2"],
+			med["antes"], med["antes2"]])
+	for m: ShaderMaterial in mats:
+		m.shader = pele_sh
+	print("SONDA PELE OK (%d fotos)" % (vistas.size() * 2))
+	j.fechar(0)
+
+
+## Os materiais com a pele (relatório §248) em tudo o que está na cena (as cópias da sonda e as de todos).
+func _mats_pele() -> Array[ShaderMaterial]:
+	var r: Array[ShaderMaterial] = []
+	for mi: MeshInstance3D in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.get_surface_override_material_count():
+			var m := mi.get_surface_override_material(s) as ShaderMaterial
+			if m and m.shader and m.shader.resource_path.ends_with("chapa_pele.gdshader") and not m in r:
+				r.append(m)
+	return r
 
 
 ## A caixa de tudo o que se vê abaixo de `no`, no mundo.
@@ -4141,7 +4225,7 @@ func _isolar(raizes: Array, rig: Node) -> void:
 # ---------------------------------------------------------------- os destacáveis de perto (--destacaveis)
 
 func _destacaveis() -> void:
-	await _hora(12.0)
+	await _hora(0.3)  # (era 12.0, que no relógio de frações é o nascer do sol)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/destacaveis/jogo"))
 	j.hud_jogo.visible = false
 	var sa := so.armas
