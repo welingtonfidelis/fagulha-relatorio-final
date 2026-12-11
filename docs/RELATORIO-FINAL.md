@@ -14698,3 +14698,24 @@ Medido no gelo, na semente 4242, nas mesmas encostas:
 **Falta:**
 - Ele jogar.
 - A conferir com ele: o vapor nos joelhos da folha não entrou (é acabamento).
+
+## §273 A fauna: a folha 2D, três caminhos (2026-12-11)
+
+Ele deixou a oficina de trocar o corpo para outro momento e pediu a fauna (PLANO-SONDA §7): "outros seres vivos de
+cada bioma, além dos insetos da horda, para o planeta parecer mais vivo", com poucas espécies.
+
+A folha sai de `python3 tools/rascunhos_fauna.py`, em `tools/capturas/rascunhos_fauna/folha.png`. Os quadros são de lado, em
+metros, com a sonda em cinza para dar a escala. As luzes são as da noite, nas cores da flora de cada bioma. Os três
+caminhos mudam o papel dos bichos, porque a regra da calma (P5) pede que cada sinal diga alguma coisa a quem joga:
+
+| Caminho | Os bichos | No jogo | Para fazer |
+|---|---|---|---|
+| A. Os gigantes de longe | o andarilho (tripé de 45 m que varre a areia com fios), o monte que anda (gelo), o cacho de bolhas de gás (floresta), a coroa de barbatanas (alagado); os piões no céu de todo planeta | só se veem a 150 m ou mais, numa volta na beira da serra; não mudam o jogo | médio; leve no PC |
+| B. Os que avisam | bandos de 5 a 8: os aros (rolam), as lentes (remam no gelo de barriga), os novelos de fios (fecham e caem), as boias de três olhos (afundam) | abrem caminho a 15 m; quando uma onda nasce, os bandos perto do estudo fogem para longe dela e mostram de que lado ela vem; não há bicho perto de ninho vivo | médio; leve no PC |
+| C. A cadeia | presas (os saltões de um pé, as velas, os lampiões, os tapetes) e o carniceiro de todo planeta | 1 em cada 3 insetos da onda corre atrás de um bando perto; o carniceiro come uma carcaça em 40 s, e a espécie nova tem de ser lida antes | pesado: o enxame em C++ ganha outro alvo |
+
+- Nos três, a sonda não fere os bichos.
+- Todos são de outro mundo. Na primeira versão da folha, os balões e os sinos lembravam água-viva e o lampião tinha
+  patas de aranha. Viraram o cacho de bolhas, os novelos de fios e o vaso sobre pés curtos.
+
+Minha sugestão: o B agora, e um gigante do A no acabamento. Falta ele escolher.
