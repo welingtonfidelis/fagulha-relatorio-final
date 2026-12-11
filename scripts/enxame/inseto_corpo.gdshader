@@ -7,6 +7,8 @@
 // couraça em alta (relatório §257): quatro fotos CC0 por bioma num pacote só (o brilho da carne, do casco, da poeira e
 // do osso, um em cada canal; e o relevo e a aspereza do casco), em caixa no espaço da peça, tingidas pela cor do bioma
 // e misturadas pela cor dos vértices: R a carne→casco, G a poeira, B a oclusão, A o osso (tools/aliens_alta.py).
+// 4 a foto: a cor do modelo pelo UV, numa textura da espécie (o rastejador feito por ele, relatório §262;
+// tools/rastejador_tripo.py).
 shader_type spatial;
 render_mode cull_back;
 
@@ -30,6 +32,8 @@ uniform vec3 pele_pe : source_color = vec3(0.92, 0.88, 0.78);
 uniform float pele_ladrilho = 1.25;  // metros da peça por ladrilho do pacote
 uniform float pele_aspero = 0.6;
 uniform float pele_relevo = 0.9;
+// a foto (o tipo 4): a cor do modelo pelo UV
+uniform sampler2D foto_cor : source_color, hint_default_white, filter_linear_mipmap, repeat_disable;
 
 const vec3 PISO = vec3(0.028, 0.018, 0.011);  // a cor mais escura da casca, linear (doc §109)
 const vec2 CONTORNO = vec2(18.0, 70.0);  // m da câmera em que a luz de contorno começa a crescer e fica inteira
@@ -159,6 +163,26 @@ void fragment() {
 		CLEARCOAT_ROUGHNESS = 0.3;
 		vec3 nm = tri_relevo(rx, ry, rz, n, w, pele_relevo * (1.0 - 0.6 * cv.a));
 		NORMAL = normalize(nm.x * normalize(v_ex) + nm.y * normalize(v_ey) + nm.z * normalize(v_ez));
+		float longe = smoothstep(CONTORNO.x, CONTORNO.y, length(VERTEX));
+		RIM = mix(0.25, 0.65, longe);
+		RIM_TINT = mix(0.6, 0.9, longe);
+		if (v_elite > 0.5) {
+			RIM = 0.45;
+			EMISSION = roxo * 0.012;
+		}
+	} else if (tipo == 4) {
+		vec3 c = texture(foto_cor, UV).rgb * 0.8;  // (a foto já traz um pouco de luz)
+		c *= 1.0 + t * 0.3;
+		c = mix(c, c.gbr, abs(t) * 0.06);
+		vec3 lum_peso = vec3(0.2126, 0.7152, 0.0722);
+		vec3 tinta = casca_tom.rgb / max(dot(casca_tom.rgb, lum_peso), 0.01);
+		c = mix(c, dot(c, lum_peso) * tinta, casca_tom.a) * casca_escuro;
+		c = mix(c, c * vec3(0.7, 0.36, 0.46), v_elite);
+		ALBEDO = c;
+		ROUGHNESS = 0.58;
+		SPECULAR = 0.35;
+		CLEARCOAT = 0.1;
+		CLEARCOAT_ROUGHNESS = 0.35;
 		float longe = smoothstep(CONTORNO.x, CONTORNO.y, length(VERTEX));
 		RIM = mix(0.25, 0.65, longe);
 		RIM_TINT = mix(0.6, 0.9, longe);

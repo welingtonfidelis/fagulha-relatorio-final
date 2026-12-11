@@ -502,6 +502,12 @@ prédios e aí por fim vem os insetos."
   ponto só.
 - **O escaneamento mexe** (ele, 2026-12-08; feito, relatório §184). Escaneando um lugar, o drone sobe, desce, se aproxima de uns pontos e
   se afasta de outros ao acaso, para parecer um escaneamento de verdade.
+- **A sonda escala** (ele, 2026-12-11, para discutir depois): "é possível ter um tipo de animacao e andar diferente
+  enquanto a sonda sobe uma inclinacao maior (tipo montanhas ou morros) de uns 40 graus ou mais? estilo escalada, mas
+  como uma maquina faria". Ainda não conversamos. O que dá para propor: o corpo se inclina com o morro e chega
+  perto do chão; as patas sobem uma de cada vez, cravando a ponta em vez de pisar plano; a passada fica curta e
+  lenta; ganchos ou travas na ponta; e os pistões e as luzes mostram o esforço. O andar de hoje (o tripé de seis
+  patas com IK) e o limite de rampa da física decidem até onde ela chega.
 
 ## 8. Os defeitos anotados (para quando houver espaço)
 

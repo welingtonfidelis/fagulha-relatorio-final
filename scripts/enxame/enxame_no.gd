@@ -39,8 +39,10 @@ const ENXAME_VERSAO := 2026121101
 ## sonda (a barriga a 1,2 m do chão, o teto da torre a 3,3 m): o rastejador com ~1 m, o corredor com ~2,8 m (o lombo
 ## na altura da barriga), o cuspidor com ~3 m, o zumbidor com ~1 m de corpo e 4 m de asa, a matriz com ~7,5 m. O
 ## couraçado fica com ~3 m até o modelo novo (hoje ele é o aríete comprido). As que saíram ficam como estavam.
+## O rastejador feito por ele (relatório §262): 2,5 m da boca à ponta da cauda, as foices erguidas a 1,4 m e a ponta
+## da cauda a 1,9 m.
 const TAMANHO := {"corredor": 1.22, "saltador": 0.82, "zumbidor": 1.27, "couracado": 1.6, "cuspidor": 1.38,
-	"rastejador": 1.44, "ferrao": 0.8, "escavador": 0.82, "bombardeiro": 0.9, "matriz": 1.71}
+	"rastejador": 1.25, "ferrao": 0.8, "escavador": 0.82, "bombardeiro": 0.9, "matriz": 1.71}
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
 	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2"]
@@ -48,7 +50,9 @@ const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "bra
 ## abre espaço para uns 1.500, mais nos pequenos). Passando disso, a peça cresce no C++ (doc §88).
 const CABE := [400, 300, 200, 120, 120, 800, 200, 100, 100, 16]
 ## O material de cada superfície, pelo nome que vem do Blender: o `tipo` do inseto_corpo.gdshader.
-const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2, "couraca": 3}
+## A `foto` (o tipo 4): a cor do modelo pelo UV, na textura da espécie (`assets/insetos/foto/<espécie>_cor.png`; o
+## rastejador feito por ele, relatório §262).
+const MATERIAIS := {"quitina": 0, "brasa": 1, "acido": 2, "couraca": 3, "foto": 4}
 
 ## O enxame da cena, para o tiro achar sem procurar na árvore.
 static var atual: EnxameNo
@@ -166,6 +170,9 @@ func _montar_corpos() -> void:
 			for k in malha.get_surface_count():
 				var sm := malha.surface_get_material(k)
 				var qual := sm.resource_name if sm else "quitina"
+				if qual == "foto":
+					malha.surface_set_material(k, _foto(nome, mats))
+					continue
 				malha.surface_set_material(k, mats.get(qual, mats["quitina"]))
 			# sem sombra: a asa (fina demais) e a carcaça, deitada no chão, onde a sombra some embaixo dela (doc §84)
 			var inst := _multimesh(malha, n, null, peca not in ["asa", "carcaca"])
@@ -173,6 +180,18 @@ func _montar_corpos() -> void:
 			inst.set_meta("peca", peca)  # a prova de carga separa as carcaças dos vivos (doc §83)
 			sim.ligar_malha(esp, peca, inst.multimesh.get_rid(), n, maxi(n, teto))
 		raiz.free()
+
+
+## O material da foto de uma espécie (um por espécie, guardado em `mats` com o nome dela).
+func _foto(nome: String, mats: Dictionary) -> ShaderMaterial:
+	var chave := "foto_" + nome
+	if not mats.has(chave):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scripts/enxame/inseto_corpo.gdshader")
+		m.set_shader_parameter("tipo", MATERIAIS["foto"])
+		m.set_shader_parameter("foto_cor", load("res://assets/insetos/foto/%s_cor.png" % nome))
+		mats[chave] = m
+	return mats[chave]
 
 
 ## A pele da couraça pelo bioma do planeta (relatório §257): o pacote das fotos, as médias, as cores e os contrastes

@@ -952,12 +952,19 @@ def contar(d):
     return sum(v for k, v in tri.items() if k != "carcaca") + dobro + 3 * tri.get("asa", 0), tri
 
 
+# as espécies que vêm de outro lugar (o `exportar` não as refaz)
+DE_FORA = {"rastejador": "tools/rastejador_tripo.py (o modelo dele, relatório §262)"}
+
+
 def exportar():
     K.limpar_cena()
     caminho_j = os.path.join(INSETOS, "esqueletos.json")
     with open(caminho_j) as f:
         esqs = json.load(f)
     for esp in ESPECIES:
+        if esp in DE_FORA:
+            print("INSETO %s: fica o de %s" % (esp, DE_FORA[esp]))
+            continue
         d, esq = montar(esp)
         total, tri = contar(d)
         obs = [para_objeto(nome, t, facetas=True) for nome, t in d.items()]

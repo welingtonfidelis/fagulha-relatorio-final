@@ -3150,6 +3150,8 @@ func _insetos_fotos() -> void:
 	await _vista("insetos_lado", a - lado * 24.0 + fr * 15.0 + Vector3(0, 3.0, 0), a + fr * 15.0 + Vector3(0, 2.0, 0))
 	await _vista("insetos_frente", a + fr * 40.0 + lado * 6.0 + Vector3(0, 4.0, 0), a + fr * 10.0 + Vector3(0, 2.0, 0))
 	await _vista("insetos_perto", a + lado * 2.0 + fr * 3.0 + Vector3(0, 1.6, 0), a + lado * 3.0 + fr * 12.0 + Vector3(0, 1.8, 0))
+	# os rastejadores de perto (o modelo dele, relatório §262), de três quartos
+	await _vista("insetos_rastejador", a - lado * 0.5 + fr * 4.5 + Vector3(0, 1.7, 0), a - lado * 5.0 + fr * 10.0 + Vector3(0, 0.7, 0))
 	j.enxame.process_mode = Node.PROCESS_MODE_INHERIT
 	j.fechar(0)
 

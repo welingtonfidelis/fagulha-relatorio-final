@@ -14012,8 +14012,209 @@ sonda e mede três vistas. Também mede com a casca simples (o tipo 0), para sep
 - `tools/capturas/aliens_alta/jogo/<bioma>_<vista>.png`: o bot `--foto-sonda --insetos --bioma=<bioma>` nos quatro
   biomas.
 
+**No PC (2026-12-11):** a `.so` do Linux foi refeita lá (C++ 2026121101) e a build foi para o `~/Games` (o save
+ficou em `~/Builds/relatorio-final/save-2026-12-11`). O mesmo bot `--custo-insetos`, aberto com janela pelo
+`systemd-run` no Modo Jogo, mediu os novos e, numa build à parte, os modelos velhos (os `.glb` do commit anterior):
+
+| Bioma | Velhos (GPU) | Novos (GPU) | Pele contra casca simples |
+|---|---|---|---|
+| gelo | 7,39 ms | 6,41 ms | +0,03 ms |
+| deserto | 5,86 ms | 6,10 ms | +0,03 ms |
+
+A diferença entre velhos e novos fica no ruído (o chão e a flora mudam de uma rodada para outra: de 450 a 640 mil
+triângulos). Com 303 vivos, a GPU do PC fica entre 5,4 e 7,3 ms nas três vistas, longe dos 16,7 ms dos 60 fps. A
+build à parte foi apagada depois.
+
 **Falta:**
 - ele jogar e aprovar;
-- refazer a `.so` do Linux no PC (C++ 2026121101) e a build;
-- a medida no PC;
 - no fim, limpar do C++ as quatro espécies que saíram (saltador, ferrão, escavador e bombardeiro).
+
+## §258 O rastejador esguio: folha 2D de três caminhos (2026-12-11)
+
+Jogando a couraça no PC (a build da §257), ele achou o jogo fluido, mas os insetos ainda não estão bons. Pediu mais
+estatura e escolheu fazer isso com patas maiores, em vez de tudo maior. Notou que o couraçado também tem as pernas
+pequenas, e reclamou: "estão gordinhos demais, nao passam a sensacao de medo ou terror ao ver uma horda. rascunha o
+rastejador de maneira q ele fique com pernas maiores e corpo mais esgui".
+
+**As medidas de hoje** (no Blender, na escala do jogo, em pé):
+- rastejador: 1,0 m de alto, barriga a 0,2 m, 2,3 m de comprido e 2,5 m de patas abertas;
+- corredor: 2,4 m de alto (até os espinhos das costas), barriga a 0,8 m, 4,1 m de comprido e 3,2 m de largura;
+- cada um varia 8% para mais ou para menos ao nascer (`enxame.cpp`).
+
+**A folha** (`tools/rascunhos_rastejador.py` → `tools/capturas/rastejador/folha.png`, no desenho dos
+`rascunhos_aliens`) mantém a couraça: o escudo em placas com brasa nas frestas, a cabeça em cunha com três olhos em
+brasa na beira, a boca de garras e as patas finas que acabam em lâmina. Os três caminhos:
+
+| Caminho | Como é | Alto | Barriga | Comprido | Patas abertas |
+|---|---|---|---|---|---|
+| A. O pernalta | o corpo lá em cima, em seis patas retas como estacas | 2,0 m | 1,2 m | 2,7 m | 2,4 m |
+| B. O ceifeiro | o corpo-dardo baixo, entre seis patas em arco muito acima dele, e o rabo-chicote | 2,3 m | 0,6 m | 4,0 m | 3,6 m |
+| C. O bote | quatro patas, as de trás com o joelho para trás; as da frente viram duas lanças erguidas | 1,9 m | 0,7 m | 3,3 m | 2,5 m |
+
+A folha mostra os três na mesma escala ao lado do rastejador de hoje e da sonda. Cada um aparece de três quartos, de
+frente e de cima, e numa horda de nove vindo, para julgar o medo.
+
+**Falta:** ele escolher o caminho. A regra de patas e corpo do escolhido vale depois para o corredor e o couraçado.
+
+## §259 O rastejador: a proposta nova pela descrição dele (2026-12-11)
+
+Da folha da §258 ele gostou do C (o bote), "mas o corpo ainda nao ta bom", e mandou uma descrição para a proposta nova:
+- **Silhueta e postura:** agressiva, inclinada para a frente, sem olhos visíveis; o corpo compacto no centro e a
+  crista dorsal pontuda, angulada para trás.
+- **Cabeça e mandíbulas:** sem rosto; a frente é tomada por mandíbulas enormes e alongadas em pinça horizontal. A
+  beira de dentro tem fileiras de dentes serrilhados, e embaixo fica uma mandíbula menor e espinhosa, curvada para
+  cima.
+- **Braços:** dois, longos e articulados, dobrados sobre as costas, acabando em lâminas de foice.
+- **Pernas:** quatro, longas, finas e de várias juntas, como as de aranha, acabando em ponta, sem pé nem dedo.
+- **Cor:** a quitina preta e brilhante, de aspecto úmido, cortada por listras serrilhadas laranja e âmbar nas
+  juntas, nos lados da carapaça e na beira das mandíbulas.
+
+**A folha** (`tools/rascunhos_rastejador2.py` → `tools/capturas/rastejador/proposta.png`) segue a descrição com a
+forma nossa:
+- o corpo de placas, com a brasa fina nas frestas;
+- as lâminas da crista, mais altas no meio das costas;
+- as pinças achatadas e abertas, com nove dentes por dentro e a beira de fora acesa;
+- as foices: o úmero sobe do ombro até acima das costas, e a lâmina volta por cima da cabeça com a ponta para baixo,
+  com a serra na beira de baixo;
+- as patas: três segmentos com anéis de serra acesos nas juntas.
+
+Mede 2,1 m de alto, com a barriga a 0,7 m, 3,2 m de comprido e 2,6 m de patas abertas. A folha mostra a escala com
+a sonda, o rastejador de hoje e o C, a proposta de três quartos pela frente e por trás, as quatro vistas (frente,
+lado, costas e cima) e uma horda de nove.
+
+**No jogo:** com quatro patas e dois braços, o esqueleto do rastejador fica como o do corredor (`braco` e `foice`).
+As patas de três juntas viram uma dobra fixa na canela, porque o IK do enxame é de dois segmentos. Falta decidir se
+o preto com laranja vira a cor de todos os biomas ou se a pele por bioma (§257) continua por baixo.
+
+**Para discutir depois:** a sonda escalando morros de 40° ou mais, como uma máquina faria (PLANO-SONDA §7).
+
+## §260 O rastejador em alta: o estudo 3D pelas qualidades da referência (2026-12-11)
+
+Ele viu a proposta 2D (§259) e disse: "ainda nao é o que eu esperava". Mandou a foto de um boneco dos insetos de um
+filme de guerra contra aracnídeos, como a referência forte que quer lembrar ao ver os nossos: "o seu modelo tem o
+corpo redondo demais, as patas tem nenhum detalhe sendo quase um cilindro fino".
+
+**O limite:** a forma daquele personagem não entra no jogo. A cabeça chata em martelo, a silhueta e a pintura dele
+ficam de fora. Entram as qualidades:
+- nada redondo: chapas facetadas, a seção em losango achatado, as quinas vivas, as beiras em lâmina;
+- patas com anatomia: o fêmur com quilha de lâminas, anéis e farpas; a patela na junta com esporão; a tíbia em
+  anéis, com a dobra de uma terceira junta (fixa na canela, porque o IK do jogo é de dois segmentos); a ponta em
+  lâmina com serra;
+- as listras serrilhadas e tortas só perto das juntas e nos lados, no preto da quitina molhada.
+
+**O estudo** (`tools/rastejador_alta.py`, `blender -b --factory-startup -P tools/rastejador_alta.py -- estudo`) usa a
+peça do `aliens_alta` e o esqueleto do corredor: duas patas por lado, `braco` e `foice`, e as pinças nas
+`mandibula_e/d`, que no jogo abrem para os lados. Segue a descrição da §259:
+- sem olhos, a cabeça baixa em cunha;
+- as pinças horizontais com nove dentes por dentro e farpas por fora;
+- a mandíbula de baixo espinhosa, que sobe;
+- a crista de lâminas para trás e o abdome erguido atrás, com o espinho da ponta para cima (a postura inclinada para
+  a frente);
+- as foices dobradas sobre as costas, com onze dentes de osso.
+
+No Cycles, a cor do estudo troca a do deserto por preto, âmbar e osso, e o verniz sobe para 0,45 (molhado). São uns
+10.500 triângulos vivos, na escala 1,3: cerca de 2 m de alto.
+
+O primeiro passe saiu com listras demais (parecia vespa) e espinhos claros nos lados (parecia pinha). As faixas
+foram para perto das juntas, as lâminas ficaram pretas com o bico de osso, as pinças e as patas engrossaram, e as
+patelas ficaram facetadas.
+
+Fotos e folha em `tools/capturas/rastejador_alta/`.
+
+**Falta:**
+- ele ver;
+- decidir a cor no jogo: o canal G, que hoje é a poeira do bioma, pode virar as listras (âmbar no deserto, e por
+  bioma nos outros);
+- levar ao jogo: o `.glb`, o esqueleto novo do rastejador no `esqueletos.json` e o custo.
+
+## §261 O rastejador pelo rascunho dele (2026-12-11)
+
+Ele viu o estudo da §260 e trouxe um rascunho próprio, "Fauna xeno-biológica · predador de enxame". Guardei o
+rascunho em `tools/referencias/rastejador_rascunho_dele.webp`. O que o rascunho pede:
+- a carapaça segmentada, tipo trilobita;
+- a cauda longa, segmentada e com farpas, que sobe atrás;
+- mandíbulas horizontais assimétricas;
+- nenhum olho, só sensores de vibração;
+- duas foices raptoriais nas costas, erguidas;
+- quatro patas de agulha com as juntas saltadas e as unhas em gancho na ponta;
+- preto com manchas âmbar e vermelhas.
+
+**O estudo refeito** (`tools/rastejador_alta.py`):
+- **A carapaça:** `trilobita` corta o tórax em 5 chapas e o abdome em 5. Cada segmento tem as pontas dos lados
+  para fora e para trás, e não há frestas acesas.
+- **A cauda:** `cauda`, nove anéis de casco encaixados (a boca de cada um mais larga que o anterior). Cada anel tem
+  uma farpa em cima e duas nos lados, e a ponta é um ferrão curvo. Sobe uns 45° para trás e fica dentro da peça
+  `abdomen`, que é rígida no jogo e balança junto.
+- **A cabeça:** sem olhos. A `maxila` de cima é grande, fixa na cabeça e cai em gancho, com duas fileiras de dentes.
+  A de baixo é a `mandibula_e/d`: duas metades que sobem, com dentes por cima, e abrem para os lados no jogo.
+- **As foices:** `braco` e `foice`. O ombro fica nas costas e a guarda é alta e à frente da cabeça (o golpe desce
+  na frente). A foice é uma lâmina larga em gancho, com dez dentes de osso e um esporão na base.
+- **As patas:** a coxa é facetada, com farpas pretas e um anel saltado no joelho. A canela tem o anel e a dobra da
+  junta falsa, depois a agulha comprida com mais um anel, e termina nas duas unhas em gancho.
+- **A cor:** preto molhado, com manchas âmbar e vermelhas tiradas do ruído, mais nos lados e na beira de trás de
+  cada chapa.
+- **O custo:** uns 10.400 triângulos vivos, cerca do dobro do rastejador de hoje (o alvo dele soma uns 5 mil com seis patas). O alvo do abdome subiu para
+  3.200 por causa da cauda.
+
+**Falta:**
+- ele ver e aprovar;
+- decidir a cor das manchas por bioma (o canal G);
+- levar ao jogo: o `.glb`, o esqueleto do rastejador de quatro patas com braços no `esqueletos.json` e o custo com
+  a horda no PC.
+
+## §262 O rastejador é o modelo dele (2026-12-11)
+
+Ele fez o rastejador no Tripo a partir do próprio rascunho (§261) e pediu para usar esse modelo no jogo. O modelo
+veio como uma malha só, com uns 14 mil triângulos e a cor numa textura de 2k (baixou em 2k por conselho meu). Está
+guardado em `tools/referencias/rastejador_tripo/` (`modelo.fbx` e `textura.jpg`). Pus um `.gdignore` em
+`tools/referencias` para o Godot não importar as referências.
+
+**O corte** (`tools/rastejador_tripo.py`):
+- **As juntas, sozinhas:**
+  - os pés são os seis grupos mais baixos;
+  - de cada pé e da ponta de cada foice, o caminho pela malha até o tórax dá a linha do meio do membro (o centro
+    dos anéis de mesma distância);
+  - o quadril e o ombro ficam onde a linha chega ao corpo;
+  - o joelho e o cotovelo são o ponto mais longe da reta.
+- **O lado de cada par:** o modelo não é simétrico, então de cada par de patas vale o lado mais dobrado, e o jogo
+  espelha o outro.
+- **As peças:** cada triângulo vai para o osso mais perto, com a distância dividida pela grossura do osso. O
+  resultado:
+  - tórax com a carapaça;
+  - abdome com a cauda inteira;
+  - cabeça com a maxila de cima;
+  - as duas presas de baixo como `mandibula_e/d`, que abrem para os lados;
+  - três pares de coxa e canela: as patas da frente, curtas sob a cabeça, as do meio e as de trás;
+  - braço e foice.
+- **O esqueleto** sai das mesmas juntas, então o bicho parado fica na pose do modelo. A cabeça e o abdome vêm
+  desfeitos da inclinação que o C++ aplica parado. A `cauda` é 0,45: no golpe, o abdome gira e a cauda vem para a
+  frente.
+- **A carcaça** é o bicho inteiro, de costas, com 750 triângulos.
+- **Os números:** 7.900 triângulos vivos, contra uns 5 mil do anterior. O `TAMANHO` é 1,25: 2,5 m da boca à ponta
+  da cauda, as foices erguidas a 1,4 m e a ponta da cauda a 1,9 m.
+- O `aliens_alta.py -- exportar` não refaz mais o rastejador (`DE_FORA`).
+
+**No jogo:** o tipo 4 do `inseto_corpo.gdshader` lê a cor pelo UV numa textura da espécie
+(`assets/insetos/foto/rastejador_cor.png`, 1k, compactada na placa). O material `foto` do `.glb` vira um material
+por espécie no `enxame_no.gd`. A textura já traz um pouco de luz, por isso a cor entra a 0,8, com pouco verniz; no
+primeiro teste ele saiu prateado. O bot `--foto-sonda --insetos` ganhou a vista dos rastejadores de perto. As fotos
+estão em `tools/capturas/rastejador_tripo/jogo/`.
+
+**O custo no Mac**, com o bot `--custo-insetos` no deserto (303 vivos, 110 deles rastejadores):
+
+| | Quadro | Triângulos |
+|---|---|---|
+| Rastejador velho | 16,2 ms | 467 mil |
+| Rastejador dele | 17,9 ms | 598 mil |
+
+No PC essa horda dava uns 6 ms, então a sobra para os 16,7 ms continua grande. Se pesar, dá para baixar os alvos das
+peças.
+
+**A licença:** o modelo foi gerado no Tripo. No plano gratuito, o Tripo publica os modelos sob CC BY 4.0, o que
+pede crédito. Se o plano dele for pago, o modelo é dele.
+
+**Falta:**
+- ele jogar;
+- ver no jogo a carcaça e o andar (o bot congela os bichos parados);
+- decidir se os outros insetos seguem o mesmo caminho, porque o rastejador agora destoa do estilo deles;
+- a cor por bioma: a textura é uma só.
