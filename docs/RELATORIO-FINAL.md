@@ -14585,3 +14585,40 @@ rápido, mas também não podem demorar tanto que a última só chegue na etapa 
 - `--menu-pintura`: "SONDA MENU PINTURA OK". De começo só a fábrica abre; com 5 estudos, a noite abre com a notícia,
   uma vez só, e a grade apaga o ponto.
 - `--foto-sonda`: "a ficha em 1 abriu minas, drone reforçado"; as 14 compradas sem travas; "SONDA FOTO OK".
+
+## §271 A sonda nos morros: a folha dos três caminhos (2026-12-11)
+
+O pedido dele, que estava na lista futura: "é possível ter um tipo de animação e andar diferente enquanto a sonda sobe
+uma inclinação maior (tipo montanhas ou morros) de uns 40 graus ou mais? estilo escalada, mas como uma máquina faria".
+
+**Hoje** (`Andador._corpo` e `_alvo`):
+- O pé cai na vertical, onde cairia no plano, e o casco copia o chão pela média dos pés.
+- A passada (o tripé) e a velocidade são as do plano. Ela sobe qualquer rampa igual: só a borda do mapa a segura
+  (`Pilotagem._esbarrar`).
+
+**A medida** (`tools/rampas.gd`, `godot --headless --path . -s tools/rampas.gd`):
+- 24 planetas (6 sementes por bioma), numa grade de 6 m, dentro da serra.
+
+| Bioma | 30° ou mais | 40° ou mais | O mais íngreme |
+|---|---|---|---|
+| gelo (as cristas) | 45% | 24% | 68° |
+| deserto (os lados das mesas) | 10% | 6% | 81° |
+| alagado | 0,6% | — | 56° |
+| floresta | — | — | 51° |
+
+O morro importa no gelo, onde é um quarto do chão, e nas mesas do deserto.
+
+**A folha** (`tools/rascunhos_escalada.py`, saída em `tools/capturas/rascunhos_escalada/folha.png`):
+- Os quadros são de lado. O IK de duas peças é resolvido em 3D, com o pé 1,2 m para fora do quadril, e o desenho é a
+  sombra dele: de lado, as patas não ficam dobradas demais.
+- **A. A garra:** de 25° para cima, o tripé vira a onda, uma pata no ar por vez. O casco fica rente ao morro, os pés
+  giram e cravam a ponta, com jato de neve e vapor nos pistões. A velocidade cai: 60% a 45°, 30% a 60°, e acima de 65°
+  ela escorrega meio passo.
+- **B. A âncora:** de 35° para cima, ela para e dispara um arpão 12 m morro acima, e o guincho a puxa a 2,2 m/s. Sobe
+  até 75°, os lados das mesas. No cabo, anda reto até a âncora; no alto, a âncora solta e volta enrolando. Pede uma
+  peça nova.
+- **C. O nível:** o casco fica sempre reto, de frente e de lado, como uma escavadeira aranha: as patas de cima dobram
+  e as de baixo esticam. Chega até 34°, que é o alcance das patas; acima disso, só em zigue-zague.
+- No pé da folha: a tabela que compara os caminhos (começa em, sobe até, a 45°, a mira, no gelo, para fazer).
+
+Falta ele escolher.
