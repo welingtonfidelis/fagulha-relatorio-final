@@ -8,6 +8,7 @@ const LARANJA := Color(0.95, 0.45, 0.12)
 static var poeira := Color(0.5, 0.38, 0.3)  # a cor do chão do planeta em volta da base (a `Base` acerta)
 static var _shader: Shader
 static var _shader_maquina: Shader
+static var _shader_pele: Shader
 static var _ruido: NoiseTexture2D
 static var _malhas := {}
 
@@ -55,6 +56,24 @@ static func maquina(m: ShaderMaterial) -> ShaderMaterial:
 	m.shader = _shader_maquina
 	for k in params:
 		m.set_shader_parameter(k, params[k])
+	return m
+
+
+## A chapa da máquina com a pele (relatório §248, `chapa_pele.gdshader`): a foto de chapa pintada por cima da cor das
+## peças e a tinta gasta nas quinas (o modelo traz a distância a elas no UV: tools/recon02_glb.py, `QUINAS`).
+static func pele(m: ShaderMaterial) -> ShaderMaterial:
+	if _shader_pele == null:
+		_shader_pele = load("res://scripts/jogo/chapa_pele.gdshader")
+	var params := {}
+	for u in m.shader.get_shader_uniform_list():
+		params[u.name] = m.get_shader_parameter(u.name)
+	m.shader = _shader_pele
+	for k in params:
+		m.set_shader_parameter(k, params[k])
+	const T := "res://assets/armaduras/texturas/blue_metal_plate_%s_1k.jpg"
+	m.set_shader_parameter("pele_cor", load(T % "diff"))
+	m.set_shader_parameter("pele_n", load(T % "nor_gl"))
+	m.set_shader_parameter("pele_r", load(T % "rough"))
 	return m
 
 

@@ -126,6 +126,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--destrocos" in OS.get_cmdline_user_args():
 		await _destrocos_fotos()
 		return
+	if "--pele" in OS.get_cmdline_user_args():
+		await _pele()
+		return
 	if "--filme-base" in OS.get_cmdline_user_args():
 		await _base_filme()
 		return
@@ -720,6 +723,76 @@ func _custo_paisagem() -> void:
 		soma["gpu_com"] / nv, soma["gpu_sem"] / nv, roundi(soma["chamadas_com"] / nv), roundi(soma["chamadas_sem"] / nv),
 		roundi(soma["prims_com"] / nv / 1000.0), roundi(soma["prims_sem"] / nv / 1000.0)])
 	j.fechar(0)
+
+
+## A pele do drone (relatório §248): o drone escaneador de perto, encaixado na sonda e voando ao lado dela, em três
+## estados: antes (a chapa só), A (a foto da chapa pintada por cima) e B (a A com a tinta gasta nas quinas). As fotos
+## em tools/capturas/pele/<vista>_<estado>.png.
+func _pele() -> void:
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	await _hora(float(_arg("--hora=", "0.3")))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/pele"))
+	var an := so.corpo.andador
+	var p := _ponto_calmo(2, 120.0)
+	_por_sonda(p, p + Vector3(0, 0, -10))
+	await _segundos(1.5)
+	cam.fov = 38.0
+	var x := an.global_basis.x.normalized()
+	var fr := (-an.global_basis.z).normalized()
+	var up := Vector3.UP
+	var d := so.drone.global_position
+	# um segundo drone parado no ar ao lado da sonda, com os jatos acesos, olhando para a câmera
+	var solto := DroneEstudo.new()
+	j.add_child(solto)
+	var ps := an.global_position + x * 7.0 + fr * 4.0
+	ps.y = TerrenoTeste.altura(ps.x, ps.z) + 2.4
+	solto.global_position = ps
+	solto.voando = true
+	var olha := ps + fr * 3.0 + x * 1.2
+	solto.look_at(Vector3(olha.x, ps.y, olha.z), up)
+	await _segundos(0.5)
+	var mat := Andador._material("pecas_pele", false, true)
+	var c := an.global_position
+	var aabb := _caixa(solto)
+	print("SONDA PELE: o drone mede %s m" % str(aabb.size))
+	var vistas := [
+		["encaixado_frente", d + fr * 1.6 + x * 0.5 + up * 0.15, d],
+		["encaixado_3_4", d + fr * 1.2 + x * 1.0 + up * 0.5, d],
+		["voando_frente", ps + fr * 1.3 + x * 0.5 + up * 0.25, ps],
+		["voando_lado", ps + x * 1.4 - fr * 0.3 + up * 0.15, ps],
+		["voando_de_cima", ps + fr * 0.6 - x * 0.5 + up * 1.2, ps],
+		["voando_de_tras", ps - fr * 1.3 - x * 0.6 + up * 0.3, ps],
+		["sonda_inteira", c + fr * 10.0 + x * 7.0 + up * 3.6, c + up * 1.4],
+	]
+	for v: Array in vistas:
+		for e: Array in [["0_antes", 0.0, 0.0], ["1_a", 1.0, 0.0], ["2_b", 1.0, 1.0]]:
+			mat.set_shader_parameter("pele", e[1])
+			mat.set_shader_parameter("gasto", e[2])
+			cam.global_position = v[1]
+			cam.look_at(v[2], up)
+			cam.make_current()
+			for i in 4:
+				await get_tree().process_frame
+			await j.foto("pele/%s_%s" % [v[0], e[0]])
+	print("SONDA PELE OK (%d fotos)" % (vistas.size() * 3))
+	j.fechar(0)
+
+
+## A caixa de tudo o que se vê abaixo de `no`, no mundo.
+static func _caixa(no: Node3D) -> AABB:
+	var cx := AABB()
+	var primeira := true
+	for mi: MeshInstance3D in no.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree():
+			continue
+		var b := mi.global_transform * mi.get_aabb()
+		cx = b if primeira else cx.merge(b)
+		primeira = false
+	return cx
 
 
 ## O filme da base viva (relatório §247; rodar com `--fixed-fps 30`): um drone de carga subindo com a caixa sobre a

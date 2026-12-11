@@ -546,3 +546,16 @@ Depois, a pedido dele (§206):
 - **Discos dos tambores:** saíram as molduras redondas e a engrenagem, que os tambores das patas atravessavam.
 - **Anéis da bola:** um anel baixo e justo na bola, como uma borracha de vedação, no teto e embaixo da torre, com a
   base larga e na cor dos detalhes (`vedacao_bola`, §207–§208; os colares altos da §206 saíram pelo desenho dele).
+
+## 14. A pele: a foto da chapa e as quinas gastas (2026-12-10, ele escolheu o B)
+
+Ele perguntou se não era melhor pôr texturas na sonda e no drone. A pele vai por cima do material de hoje, que
+guarda a cor de cada parte, o barro e a gosma. Começou pelo drone escaneador (a mente), com dois caminhos:
+
+- **A, a foto:** a chapa pintada do Poly Haven (CC0), projetada pelos três eixos.
+- **B, a foto + as quinas gastas:** a tinta gasta nas quinas vivas, mostrando o metal, pela distância às quinas que
+  o modelo traz nos vértices (sem imagem assada).
+
+Folha: `tools/capturas/pele/folha.png` (bot `--foto-sonda --pele`). Detalhes no relatório §248 e no PADRAO-MODELOS
+§11. Ele escolheu o B ("vamos de b"); a sonda e os destacáveis vão pelo mesmo caminho.
+

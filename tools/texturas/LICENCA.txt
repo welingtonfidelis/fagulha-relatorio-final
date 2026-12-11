@@ -41,3 +41,4 @@ biomas (relatório §244) são passadas por tools/chao_alta.py para assets/chao/
 - brown_mud_03 (Brown Mud 03): Rob Tuytel (All) — https://polyhaven.com/a/brown_mud_03
 - river_small_rocks (River Small Rocks): Rob Tuytel (Photography, Processing), Rico Cilliers (Minor adjustment) — https://polyhaven.com/a/river_small_rocks
 - rock_ground (Rock Ground): Rob Tuytel (All) — https://polyhaven.com/a/rock_ground
+- blue_metal_plate (Blue Metal Plate): Rob Tuytel (All) — https://polyhaven.com/a/blue_metal_plate

@@ -42,10 +42,56 @@ uniform float gosma : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 gosma_cor : source_color = vec4(0.5, 0.56, 0.14, 1.0);
 #endif
 
+#ifdef PELE
+// a pele (relatório §248, `chapa_pele.gdshader`): uma foto de chapa pintada (CC0, assets/armaduras/texturas) projetada
+// pelos três eixos no espaço da máquina parada, por cima da cor das peças (o brilho dela dividido pela média, o
+// desenho em volta de 1), e a tinta gasta nas quinas vivas pela distância que o modelo traz no UV
+// (tools/recon02_glb.py, `QUINAS`): x até a quina (m), y o raio da face (0: o modelo não traz)
+uniform sampler2D pele_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D pele_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D pele_r : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float pele : hint_range(0.0, 1.0) = 1.0; // 0: a chapa de antes
+uniform float pele_escala = 1.0; // vezes por metro
+uniform float pele_media = 0.0456; // o brilho médio da foto (linear)
+uniform float pele_media_r = 0.2845; // a aspereza média dela
+uniform float pele_contraste = 1.0;
+uniform float pele_relevo = 0.7;
+uniform float gasto : hint_range(0.0, 1.0) = 1.0; // a tinta gasta nas quinas (0: nada)
+uniform float gasto_largura = 0.006; // m (o fio fino; as lascas chegam a 3 vezes isso)
+uniform vec4 gasto_cor : source_color = vec4(0.72, 0.71, 0.69, 1.0); // o metal por baixo da tinta
+varying vec2 quina;
+
+vec3 tri(sampler2D t, vec3 p, vec3 w, float s) {
+	return texture(t, p.zy * s).rgb * w.x + texture(t, p.xz * s).rgb * w.y + texture(t, p.xy * s).rgb * w.z;
+}
+
+// o ruído da chapa nos três eixos (a amostra de outro jeito de filtro não pode passar pela mesma função)
+float tri_ruido(vec3 p, vec3 w, float s) {
+	return texture(ruido, p.zy * s).r * w.x + texture(ruido, p.xz * s).r * w.y + texture(ruido, p.xy * s).r * w.z;
+}
+
+// o relevo da foto nos três eixos, juntado pela normal (o "whiteout", como no `marco_alto.gdshader`)
+vec3 tri_n(sampler2D t, vec3 p, vec3 n, vec3 w, float s, float forca) {
+	vec2 ax = (texture(t, p.zy * s).rg * 2.0 - 1.0) * forca;
+	vec2 ay = (texture(t, p.xz * s).rg * 2.0 - 1.0) * forca;
+	vec2 az = (texture(t, p.xy * s).rg * 2.0 - 1.0) * forca;
+	vec3 tx = vec3(ax, sqrt(max(0.0, 1.0 - dot(ax, ax))));
+	vec3 ty = vec3(ay, sqrt(max(0.0, 1.0 - dot(ay, ay))));
+	vec3 tz = vec3(az, sqrt(max(0.0, 1.0 - dot(az, az))));
+	tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
+	ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
+	tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
+	return normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
+}
+#endif
+
 void vertex() {
 #ifdef MAQUINA
 	pm = VERTEX + repouso;
 	nm = normalize(NORMAL);
+#ifdef PELE
+	quina = UV;
+#endif
 #else
 	pm = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	nm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -72,6 +118,32 @@ void fragment() {
 		r = cv.a;
 		m = clamp(1.05 - cv.a, 0.0, 1.0); // o concreto áspero quase sem metal, a chapa lisa mais metálica
 	}
+#ifdef PELE
+	vec3 nn = normalize(nm);
+	vec3 w3 = pow(abs(nn), vec3(4.0));
+	w3 /= max(w3.x + w3.y + w3.z, 0.0001);
+	if (pele > 0.0) {
+		float lp = dot(tri(pele_cor, pm, w3, pele_escala), vec3(0.2126, 0.7152, 0.0722)) / pele_media;
+		c *= mix(1.0, pow(max(lp, 0.0), pele_contraste), pele);
+		float rp = tri(pele_r, pm, w3, pele_escala).r / pele_media_r;
+		r = clamp(mix(r, r * rp, pele), 0.05, 1.0);
+	}
+	if (gasto > 0.0 && quina.y > 0.0) {
+		// um fio fino que some e volta pela quina, e de vez em quando uma lasca mais funda; nunca passa de 30% da face
+		float nq = tri_ruido(pm, w3, 3.0);
+		float nq2 = tri_ruido(pm + vec3(0.31, 0.17, 0.53), w3, 8.0);
+		float lasca = smoothstep(0.6, 0.78, nq * 0.45 + nq2 * 0.55);
+		float larg = gasto_largura * gasto * (smoothstep(0.3, 0.7, nq) * 1.1 + lasca * 1.8);
+		larg = min(larg, quina.y * 0.25);
+		float g = 1.0 - smoothstep(larg * 0.5, larg, quina.x);
+		// a beira da tinta: um fio escuro logo depois do metal
+		float fio = (1.0 - smoothstep(larg, larg + 0.003, quina.x)) * (1.0 - g) * step(0.0005, larg);
+		c *= 1.0 - 0.2 * fio;
+		c = mix(c, gasto_cor.rgb * (0.85 + 0.3 * nq2), g);
+		m = mix(m, 1.0, g);
+		r = mix(r, 0.28 + 0.2 * nq2, g);
+	}
+#endif
 	if (ferrugem > 0.0) {
 		float claro = dot(c, vec3(0.333));
 		c = mix(c, vec3(0.13, 0.032, 0.008) * (0.4 + 2.5 * claro), ferrugem);
@@ -157,4 +229,8 @@ void fragment() {
 	e += vec3(1.0, 0.45, 0.12) * 4.0 * (1.0 - smoothstep(0.0, 0.07, sobe - pm.y)) * step(sobe, 99.0);
 #endif
 	EMISSION = e * (1.0 - queimado);
+#ifdef PELE
+	vec3 np = tri_n(pele_n, pm, nn, w3, pele_escala, pele_relevo * pele);
+	NORMAL = normalize((VIEW_MATRIX * (MODEL_MATRIX * vec4(np, 0.0))).xyz);
+#endif
 }

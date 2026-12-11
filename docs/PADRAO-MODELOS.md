@@ -207,3 +207,15 @@ Seguem o §7 e o §8, com estas diferenças:
   - o LOD é o da importação do Godot, escolhido por bloco do `MultiMesh`.
 - **O bot:** `--foto-sonda --paisagem --bioma=<b>` fotografa o chão de perto e de longe, a encosta, a vista, cada
   tipo de planta (a cópia mais perto da base) e a noite, e conta as cópias e os triângulos de cada tipo.
+
+## 11. A pele da sonda e do drone (relatório §248)
+
+A sonda e os drones saem do `tools/recon02_glb.py` (a cor e a aspereza nos vértices). A pele vai **por cima** disso,
+sem trocar a cor das peças:
+- **A foto:** uma textura CC0 de chapa pintada (`assets/armaduras/texturas`, a fonte em `tools/texturas`) projetada
+  pelos três eixos no espaço da máquina parada (`chapa_pele.gdshader`). O brilho dela dividido pela média multiplica
+  a cor da peça; a aspereza e o relevo também vêm dela.
+- **As quinas gastas, sem imagem assada:** o exportador grava no UV a distância até a quina viva (`QUINAS`). Cada face
+  vira um leque do centro; não contam a emenda com outra peça, a dobra suave nem o degrau baixo (§248).
+- Um modelo novo entra pelo nome em `QUINAS`, e o jogo veste as peças com o material `pecas_pele`.
+

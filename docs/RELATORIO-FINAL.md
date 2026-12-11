@@ -13481,3 +13481,47 @@ De noite são +0,4 ms, pelas sete luzes dos postes. A média simples do quadro n
 **Um descuido meu:** ao limpar as fotos do bot, apaguei também as duas folhas da base (`folha_base.png` e
 `folha_obra.png`, fora do git). Refiz as duas pelos próprios geradores (`tools/rascunhos_base.py` e
 `rascunhos_base2.py`). Agora só apago as fotos numeradas.
+
+## §248 A pele do drone (2026-12-10)
+
+**O pedido dele.** "Faz sentido colocar texturas na sonda e no drone ao invés de tentar fazer os materiais como
+fizemos?" A resposta: sim, mas **por cima** do material de hoje, e não no lugar dele. O material de hoje guarda a
+cor de cada parte (que a personalização das cores vai usar), o barro e a gosma. O que faltava era o detalhe miúdo:
+o risco, a tinta gasta e o brilho que varia. A ordem dele: primeiro o drone, depois a sonda, o revestimento dos
+prédios da base e, por fim, os insetos (PLANO-SONDA, "A ordem de agora").
+
+**Os caminhos** (o C ficou só na conversa: uma textura pintada por peça refaz tudo a cada mudança do modelo e
+atrapalha a cor por parte):
+
+- **A, a foto:** uma foto de chapa pintada, a Blue Metal Plate do Poly Haven (CC0, em
+  `assets/armaduras/texturas`), projetada pelos três eixos no espaço da máquina parada, sem UV, como nos marcos. O
+  brilho dela, dividido pela média, multiplica a cor de cada peça. A aspereza e o relevo também vêm dela.
+- **B, a foto + as quinas gastas:** a tinta gasta nas quinas vivas, mostrando o metal por baixo, com um fio escuro
+  na beira da tinta. É um fio fino que some e volta, com uma lasca mais funda de vez em quando.
+
+**Sem imagem assada.** O PADRAO-MODELOS proíbe cor assada em imagem (o atlas da nave caída foi recusado). Por isso o
+desgaste não sai de um mapa do Blender: o exportador (`tools/recon02_glb.py`, `QUINAS`) grava a distância até as
+quinas nos vértices do modelo.
+
+- Cada face das peças vira um leque a partir do centro dela. No UV de cada vértice vão a distância até a quina
+  daquele triângulo (em metros) e o raio da face. O shader gasta a tinta até uma largura que varia pelo ruído e
+  nunca passa de 25% da face.
+- **Quina viva** é onde as faces dobram mais que o liso (38°). Não conta:
+  - a emenda com outra peça (a face do lado encostada numa face de outra peça, virada contra ela);
+  - a dobra suave (a força cresce de 38° a 80°);
+  - o degrau baixo. Os aros da lente, por exemplo, são discos de 4 mm empilhados, e a faixa visível de cada um tem
+    só 12 a 14 mm. Na primeira versão eles descascavam inteiros.
+- O drone (`mente.glb`) foi de 6.804 para 11.584 triângulos, porque os quadrados viram quatro triângulos.
+  Os outros modelos não mudaram.
+
+**No jogo.** `chapa_pele.gdshader` é a chapa da máquina com `#define PELE` (`chapa.gdshaderinc`). O material
+`pecas_pele` do `Andador._material` passa pelo `Acabamento.pele`, e o `DroneEstudo` o veste nas peças. Os parâmetros
+`pele` e `gasto` (0 ou 1) fazem antes, A e B no mesmo modelo. **Ele escolheu o B** (2026-12-10): "vamos de b".
+
+**O bot.** `--foto-sonda --pele` fotografa o drone encaixado e voando ao lado da sonda (frente, lado, cima, trás) e
+a sonda inteira, nos três estados, em `tools/capturas/pele/`. A folha `tools/capturas/pele/folha.png` põe antes, A e
+B lado a lado.
+
+**Depois:** a sonda pelo mesmo caminho (pedido dele, com o commit sem push até a sonda acabar): o exportador já faz as quinas de
+qualquer modelo pelo `QUINAS`, e aí entram o custo no PC (a sonda ocupa muito mais tela que o drone) e os
+destacáveis (o drone padrão e a aranha).

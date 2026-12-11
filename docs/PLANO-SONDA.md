@@ -418,6 +418,27 @@ A ordem dele:
 
 O impacto dos tiros (§169 e §170) já foi feito antes da fase, porque mexe no jogar.
 
+#### A ordem de agora (ele, 2026-12-10, depois da base viva)
+
+"Vamos começar pela textura do drone, deixe anotado pra seguir depois pela textura da sonda, revestimento dos
+prédios e aí por fim vem os insetos."
+
+1. **A textura do drone** (feita, relatório §248; ele escolheu o B, a foto com as quinas gastas). Hoje a sonda e o drone têm só o material feito à mão (a cor
+   por parte, o ruído de poeira, o barro e a gosma). Falta o detalhe miúdo: arranhão, tinta gasta, brilho que varia.
+   A textura entra **por cima** do material de hoje, sem tirar a cor por parte (que a personalização das cores vai
+   usar) nem o barro. Os caminhos: A, uma textura CC0 de metal pintado projetada presa ao modelo; B, a A mais o
+   desgaste assado no Blender (a tinta gasta só nas quinas e o escuro nos cantos); C, uma textura pintada por peça
+   (a melhor, mas cada mudança do modelo refaz tudo e a cor por parte fica difícil). A recomendação é a B, testada
+   primeiro no drone, que é pequeno e rápido de comparar.
+2. **A textura da sonda**, pelo B (em andamento; o push espera a sonda acabar).
+3. **O revestimento dos prédios da base.** A pergunta dele: se os drones imprimem uma sonda tão acabada, por que os
+   prédios são rústicos? A proposta: a casca impressa com o chão do planeta é só a primeira fase da obra; depois os
+   drones vestem cada prédio com placas do metal refinado, faixas e luzes, na língua da sonda, e isso cresce com o
+   tempo e a experiência. A fábrica e a refinaria do começo já viriam vestidas; o hangar e a torre nascem rústicos e
+   se vestem depois. Folha 2D com três jeitos de vestir antes de fazer; a textura do passo 1 serve às placas.
+4. **Os insetos**, conversados com ele antes de fazer (as espécies só de um bioma e a cor por bioma da lista futura
+   entram aqui).
+
 ## 7. Em aberto (decisões dele)
 
 - O desenho do drone escaneador (P6, pela folha).

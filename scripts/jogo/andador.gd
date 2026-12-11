@@ -261,7 +261,8 @@ static func _material(nome: String, liso: bool, limpo := false) -> ShaderMateria
 	if nome.begins_with("luz_") and cor_luz.length() == 6 and Color.html_is_valid(cor_luz):
 		nome = "luz_cor"  # as luzes da RECON-02, uma por cor (o farol, as faixas laranja, a câmera)
 	match nome:
-		"pecas":  # a RECON-02 (tools/recon02_glb.py): a cor e a aspereza vêm dos vértices, as juntas são modeladas
+		"pecas", "pecas_pele":  # a RECON-02 (tools/recon02_glb.py): a cor e a aspereza vêm dos vértices, as juntas
+			# são modeladas; com a pele (relatório §248), a foto da chapa pintada e a tinta gasta nas quinas por cima
 			m = Acabamento.chapa(Color.WHITE, 0.3, 0.6, 0.0, 0.0, 0.35)
 			m.set_shader_parameter("cor_vertice", 1.0)
 		"luz_cor":
@@ -307,6 +308,8 @@ static func _material(nome: String, liso: bool, limpo := false) -> ShaderMateria
 	if limpo:
 		m.set_shader_parameter("sujeira", 0.0)
 	Acabamento.maquina(m)
+	if nome == "pecas_pele":
+		Acabamento.pele(m)
 	_mats[chave] = m
 	return m
 

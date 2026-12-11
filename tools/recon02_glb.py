@@ -13,7 +13,11 @@ saem num .glb, sem passar pelo Blender, para o jogo e a prancha nunca se separar
   brilha vai em materiais à parte, um por cor, e o que o jogo acende e apaga tem nome próprio (a faixa da mente, o
   encaixe, o olho, o pulso);
 - a normal é lisa dentro de cada peça onde as faces dobram menos que 38° (os cilindros e as esferas ficam redondos,
-  as quinas das caixas ficam vivas).
+  as quinas das caixas ficam vivas);
+- nos modelos com `QUINAS` (a pele da relatório §248), cada face das peças vira um leque do centro dela, e o UV de
+  cada vértice guarda a distância até a quina viva daquele triângulo (x, em metros; 1 quando a beira não é quina
+  viva) e o raio da face (y, a menor distância do centro a uma beira): o shader gasta a tinta nas quinas sem
+  imagem assada (docs/PADRAO-MODELOS.md: nada de cor assada em imagem).
 
 Saída: assets/armaduras/recon02.glb e assets/armaduras/mente.glb. Rodar: python3 tools/recon02_glb.py
 """
@@ -29,6 +33,9 @@ import recon02_mente as rm
 RAIZ = os.path.dirname(r.AQUI)
 SAIDA = os.path.join(RAIZ, "assets", "armaduras")
 LISO = math.cos(math.radians(38.0))
+# os modelos que levam a distância às quinas no UV (a pele, relatório §248): por ora só o drone escaneador
+QUINAS = {"mente"}
+LONGE = 1.0  # o UV.x de uma beira que não é quina viva (m)
 
 # a aspereza de cada cor da prancha (vai no alfa do vértice; o metal sai dela no shader: 1,05 - aspereza)
 ASPERO = {
@@ -190,15 +197,39 @@ def montar(pecas):
 
 # ---------------------------------------------------------------- a malha
 
-def malha(no):
-    """Por material: (posições, normais, cores, índices) no espaço da junta."""
+def _chave(v):
+    return (round(v[0], 5), round(v[1], 5), round(v[2], 5))
+
+
+def _dist_reta(p, a, b):
+    """A distância de `p` à reta de `a` a `b`."""
+    ab = sub(b, a)
+    n = math.sqrt(dot(ab, ab))
+    if n < 1e-9:
+        return 0.0
+    c = cross(ab, sub(p, a))
+    return math.sqrt(dot(c, c)) / n
+
+
+def malha(no, quinas=False):
+    """Por material: (posições, normais, cores, índices e, com `quinas`, os UVs das quinas) no espaço da junta."""
     prims = {}
-    for p in no.pecas:
+    # com as quinas: as faces de todas as peças da junta (a quina encostada em outra peça não é viva)
+    todas = []
+    if quinas:
+        for k, p in enumerate(no.pecas):
+            for f, n in zip(p.faces, p.normais):
+                if len(f) >= 3:
+                    todas.append((k, [jogo(v) for v in f], jogo(n)))
+    for k, p in enumerate(no.pecas):
         mat = material_de(p)
-        pr = prims.setdefault(mat, {"pos": [], "nor": [], "cor": [], "idx": [], "chave": {}})
+        pr = prims.setdefault(mat, {"pos": [], "nor": [], "cor": [], "uv": [], "idx": [], "chave": {}})
         cor = rgb(p.cor) + (aspero(p.cor),)
         faces = [[jogo(v) for v in f] for f in p.faces]
         normais = [jogo(n) for n in p.normais]
+        if quinas and mat == "pecas":
+            _leques(no, pr, faces, normais, cor, k, todas)
+            continue
         # a normal lisa: em cada canto, a média das faces da peça que dobram pouco
         canto = {}
         for f, n in zip(faces, normais):
@@ -248,12 +279,116 @@ def malha(no):
     return prims
 
 
+def _dentro(q, f, n):
+    """Se `q` (no plano da face convexa `f`, de normal `n`) cai dentro dela."""
+    for i, a in enumerate(f):
+        b = f[(i + 1) % len(f)]
+        if dot(cross(sub(b, a), sub(q, a)), n) < -1e-7:
+            return False
+    return True
+
+
+def _tapada(a, b, s, ns, k, todas):
+    """Se a face `s` (normal `ns`) da peça `k`, junto da beira `a`-`b`, está encostada numa face de outra peça (a
+    quina de `a`-`b` é então uma emenda, não uma beira solta): 4 mm para dentro de `s`, no meio da beira, há uma face
+    de outra peça virada contra ela, no mesmo plano."""
+    cs = tuple(sum(v[i] for v in s) / len(s) for i in range(3))
+    meio = tuple((a[i] + b[i]) * 0.5 for i in range(3))
+    para = unit(cross(ns, sub(b, a)))
+    if dot(para, sub(cs, meio)) < 0:
+        para = tuple(-x for x in para)
+    q = tuple(meio[i] + para[i] * 0.004 for i in range(3))
+    for kk, g, ng in todas:
+        if kk == k or dot(ng, ns) > -0.98 or abs(dot(sub(q, g[0]), ng)) > 0.003:
+            continue
+        if _dentro(q, g if dot(_normal_poligono(g), ng) >= 0 else g[::-1], ng):
+            return True
+    return False
+
+
+def _normal_poligono(f):
+    nw = [0.0, 0.0, 0.0]
+    for i, a in enumerate(f):
+        b = f[(i + 1) % len(f)]
+        nw[0] += (a[1] - b[1]) * (a[2] + b[2])
+        nw[1] += (a[2] - b[2]) * (a[0] + b[0])
+        nw[2] += (a[0] - b[0]) * (a[1] + b[1])
+    return tuple(nw)
+
+
+def _leques(no, pr, faces, normais, cor, k_peca, todas):
+    """As faces de uma peça em leques do centro, com o UV das quinas (ver o topo)."""
+    canto = {}
+    beiras = {}  # a beira (as duas pontas, sem ordem) e as faces que a usam (o índice)
+    for j, (f, n) in enumerate(zip(faces, normais)):
+        for i, v in enumerate(f):
+            lst = canto.setdefault(_chave(v), [])
+            if all(dot(n, m) < 0.9999 for m in lst):
+                lst.append(n)
+            k = tuple(sorted((_chave(v), _chave(f[(i + 1) % len(f)]))))
+            beiras.setdefault(k, []).append(j)
+
+    def vert(v, nn, uv):
+        lv = mat_t_vec(no.rot, sub(v, no.pos))
+        ln = unit(mat_t_vec(no.rot, nn))
+        ch = (round(lv[0], 5), round(lv[1], 5), round(lv[2], 5), round(ln[0], 3), round(ln[1], 3), round(ln[2], 3),
+              cor, round(uv[0], 4), round(uv[1], 4))
+        if ch not in pr["chave"]:
+            pr["chave"][ch] = len(pr["pos"])
+            pr["pos"].append(lv)
+            pr["nor"].append(ln)
+            pr["cor"].append(cor)
+            pr["uv"].append(uv)
+        return pr["chave"][ch]
+
+    for jf, (f, n) in enumerate(zip(faces, normais)):
+        if len(f) < 3:
+            continue
+        if dot(_normal_poligono(f), n) < 0:
+            f = f[::-1]
+        nl = []
+        for v in f:
+            s = [0.0, 0.0, 0.0]
+            for m in canto[_chave(v)]:
+                if dot(m, n) >= LISO:
+                    s = [s[0] + m[0], s[1] + m[1], s[2] + m[2]]
+            nl.append(unit(tuple(s)) if any(s) else n)
+        c = tuple(sum(v[i] for v in f) / len(f) for i in range(3))
+        nc = unit(tuple(sum(m[i] for m in nl) for i in range(3)))
+        raio = min(_dist_reta(c, f[i], f[(i + 1) % len(f)]) for i in range(len(f)))
+        if raio < 1e-5:
+            continue
+        for i in range(len(f)):
+            a, b = f[i], f[(i + 1) % len(f)]
+            if dot(cross(sub(a, c), sub(b, c)), cross(sub(a, c), sub(b, c))) < 1e-14:
+                continue
+            outras = [j for j in beiras.get(tuple(sorted((_chave(a), _chave(b)))), []) if j != jf]
+            # viva: a outra face da beira dobra mais que o liso (ou não há outra: a beira solta), e essa outra face
+            # não está encostada em outra peça (aí é uma emenda); quanto mais a dobra, mais gasta (as de 80° ou mais,
+            # inteiras; as de 38°, nada), e o degrau baixo gasta pouco (a beira de um disco de 4 mm, como os aros da
+            # lente, some de 14 mm para baixo): a distância vai dividida por isso
+            forca = 1.0 if not outras else 0.0
+            for j in outras:
+                cosd = dot(normais[j], n)
+                if cosd < LISO and not _tapada(a, b, faces[j], normais[j], k_peca, todas):
+                    ang = math.degrees(math.acos(max(-1.0, min(1.0, cosd))))
+                    degrau = max(_dist_reta(v, a, b) for v in faces[j])
+                    forca = max(forca, min(1.0, (ang - 38.0) / 42.0) * min(1.0, max(0.0, (degrau - 0.004) / 0.01)))
+            viva = forca > 0.05
+            if viva:
+                uvs = ((0.0, raio), (0.0, raio), (_dist_reta(c, a, b) / forca, raio))
+            else:
+                uvs = ((LONGE, raio),) * 3
+            pr["idx"] += [vert(a, nl[i], uvs[0]), vert(b, nl[(i + 1) % len(f)], uvs[1]), vert(c, nc, uvs[2])]
+
+
 # ---------------------------------------------------------------- o glb
 
 class Glb:
     cor_sempre = False  # a cor nos vértices de todos os materiais (os lugares, tools/lugares_glb.py), não só nas peças
 
-    def __init__(self):
+    def __init__(self, quinas=False):
+        self.quinas = quinas
         self.bin = bytearray()
         self.g = {"asset": {"version": "2.0", "generator": "fagulha tools/recon02_glb.py"}, "scene": 0,
                   "scenes": [{"nodes": []}], "nodes": [], "meshes": [], "materials": [], "accessors": [],
@@ -301,7 +436,7 @@ class Glb:
             g["translation"] = [round(x, 6) for x in t]
         if rl != IDENT:
             g["rotation"] = [round(x, 7) for x in quat(rl)]
-        prims = malha(n) if n.pecas else {}
+        prims = malha(n, self.quinas) if n.pecas else {}
         if prims:
             gp = []
             amostra = {}
@@ -319,6 +454,9 @@ class Glb:
                 if nome == "pecas" or self.cor_sempre:
                     at["COLOR_0"] = self._acessor(b"".join(struct.pack("<4f", *c) for c in pr["cor"]), "VEC4", 5126,
                                                   len(pos), 34962)
+                if pr.get("uv") and len(pr["uv"]) == len(pos):
+                    at["TEXCOORD_0"] = self._acessor(b"".join(struct.pack("<2f", *u) for u in pr["uv"]), "VEC2", 5126,
+                                                     len(pos), 34962)
                 if len(pos) < 65536:
                     ai = self._acessor(struct.pack("<%dH" % len(pr["idx"]), *pr["idx"]), "SCALAR", 5123,
                                        len(pr["idx"]), 34963)
@@ -407,7 +545,7 @@ def main():
     for nome, fn in (("recon02", sonda), ("mente", mente)) + DESTACAVEIS:
         pecas = fn()
         raizes, nos = montar(pecas)
-        g = Glb()
+        g = Glb(quinas=nome in QUINAS)
         tam = g.gravar(raizes, os.path.join(SAIDA, nome + ".glb"))
         print("%s.glb: %d peças, %d juntas, %d triângulos, %.0f KB" % (nome, len(pecas), len(nos), g.tris, tam / 1024.0))
 

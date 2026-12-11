@@ -1,0 +1,4 @@
+As texturas desta pasta são do Poly Haven, com a licença CC0 (domínio público): podem ser usadas, mudadas e
+distribuídas sem pedir nem dar crédito. A fonte completa (com o deslocamento) fica em tools/texturas/.
+
+- blue_metal_plate (Blue Metal Plate): Rob Tuytel (All) — https://polyhaven.com/a/blue_metal_plate
