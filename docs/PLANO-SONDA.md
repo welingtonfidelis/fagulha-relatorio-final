@@ -449,6 +449,11 @@ prédios e aí por fim vem os insetos."
 
 ### A lista futura (pedidos dele para depois)
 
+- **A história** (ele, 2026-12-11: "vamos pra historia, o restante pode ser depois"). Folha 2D feita
+  (relatório §276, `tools/rascunhos_historia.py`): A a Arca (uma nave com gente dormindo; no fim, o destino), B o que
+  guarda o planeta (a horda é um ser só; no fim, transmitir ou calar), C a mesma fagulha (as sondas de antes são a
+  mesma mente; as suas quedas viram destroços; no fim, a Terra responde). Falta ele escolher.
+
 - ~~**Reimaginar a pancada do □**~~ (ele, 2026-12-08): feito, relatório §225. Ele escolheu o C, a descarga (folha
   em `tools/rascunhos_pancada.py`, §224), como defesa de última linha e não como arma: os pés cravam, um raio desce
   pelas patas e corre 5 m pelo chão, solta os grudados e deixa o bando tonto um instante; só o rastejador morre.

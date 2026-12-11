@@ -14813,3 +14813,35 @@ correu 2 m na direção dela. Com o filtro, correu 13 a 21 m para longe.
 
 Numa rodada do gelo, antes do log que diz em quê o bicho estava, um bicho ficou dentro de um sólido. Não se repetiu
 nas três seguintes. O bot agora escreve em quê, para a próxima vez.
+
+## §276 A folha da história (2026-12-11)
+
+Ele pediu: "vamos pra historia, o restante pode ser depois". O resto da lista futura (a oficina de trocar o corpo, a
+fauna A e C, os insetos nativos) fica para depois.
+
+**O que existe hoje:**
+- O mundo está posto: a Terra manda sondas, o drone é a mente (a fagulha) e a horda acorda com o estudo.
+- Há pedaços soltos: as 12 linhas das caixas-pretas, a ficha da colônia com as seis perguntas, o feixe do último
+  estudo e o Arquivo da Terra entre as partidas.
+- Falta o fio: ninguém responde, não há mistério e não há fim.
+- O rascunho antigo da §4 (a sétima sonda, o enxame que é um só, o "venham ou não venham") nunca foi decidido.
+
+**A folha** (`tools/rascunhos_historia.py`, `tools/capturas/rascunhos_historia/folha.png`) tem três caminhos. Cada um
+traz o arco pelos quatro planetas vencidos, como as falas aparecem no jogo e o fim.
+
+Nos três:
+- O arco anda pelos planetas vencidos: quatro, um por bioma na ordem do sorteio, e depois sem fim.
+- A história se conta onde o jogo já fala: a descida, o aviso em cima à esquerda, a tela do fim e uma página nova no
+  Arquivo da Terra.
+- Não há cena nem voz falada; as linhas são poucas e curtas.
+
+| Caminho | A ideia | Quem fala | O fim | Para fazer |
+|---|---|---|---|---|
+| **A. A Arca** | uma nave com 3.400 pessoas dormindo espera os relatórios | a Arca e a vigia, a única acordada | o relatório final escolhe o destino entre os planetas vencidos, ou nenhum | médio: umas 30 falas, a nota de cada planeta pela ficha, a tela do relatório final |
+| **B. O que guarda o planeta** | a horda é um ser só, o mesmo em todo planeta | a própria sonda, num diário | no coração dele (um lugar novo), transmitir tudo ou calar | médio a pesado: as falas abrem com as leituras; o coração e a tela da escolha |
+| **C. A mesma fagulha** | as sondas de antes são a mesma mente, com a voz da sua | as caixas-pretas, e no fim a Terra | a primeira resposta da Terra: "Recebido." | baixo a médio: onde o drone caiu numa partida, nasce um destroço numa partida seguinte, com a linha daquela partida |
+
+A folha diz que dá para juntar: o C cabe em qualquer um, e o A e o B se somam. Quatro planetas no arco é uma
+proposta; quantos planetas fica com ele (PLANO-SONDA §7).
+
+**Falta:** ele escolher.
