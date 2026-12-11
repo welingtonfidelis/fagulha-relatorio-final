@@ -78,8 +78,6 @@ func montar(altura_: Callable, m: Mundo) -> void:
 		var t_sol := Time.get_ticks_usec()
 		LugaresVisual.solido(modelo)
 		_solido_us += Time.get_ticks_usec() - t_sol
-		var farol := LugaresVisual.farol(int(l[3]), _alto(modelo), k)
-		v.add_child(farol)
 		var familia: String = l[4] if l.size() > 4 else "achado"
 		# os modelos dos biomas: o drone lê em volta da marca `Leitura` (no pé de um marco, não no meio dele), com
 		# as medidas da folha; o resto do jogo mede o lugar dali
@@ -89,6 +87,13 @@ func montar(altura_: Callable, m: Mundo) -> void:
 			var c: Vector2 = med["c"]
 			pos = v.global_transform * Vector3(c.x, 0.0, c.y)
 			pos.y = altura(pos.x, pos.z)
+		var farol := LugaresVisual.farol(int(l[3]), _alto(modelo), k)
+		v.add_child(farol)
+		if float(med.get("marco", 0.0)) > 0.0:
+			# o marco: o farol no pé dele, onde o drone lê, e a marca na altura da leitura (relatório §266). No meio,
+			# a faixa ficava dentro do modelo e a marca no alto dele (a 30 m na colmeia), fora da vista da sonda
+			farol.global_position = pos
+			(farol.get_node("Marca") as Node3D).position.y = float(med["alto"]) + 1.8
 		lugares.append({"id": k, "pos": pos, "centro": p, "tipo": String(l[2]), "familia": familia, "dados": int(l[3]),
 			"nome": nome(String(l[2]), b), "visual": v, "farol": farol, "lido": false, "medidas": med})
 	print("PLANETA: %d lugares deitados no relevo em %.1f ms, corpos sólidos em %.1f ms" % [lugares.size(), _deitar_us / 1000.0,
@@ -228,7 +233,11 @@ func _alto(modelo: Node3D) -> float:
 	var y := 2.0
 	for mi in modelo.find_children("*", "MeshInstance3D", true, false):
 		var g := mi as MeshInstance3D
-		var bb := g.get_aabb()
+		if g.layers == 0:
+			continue  # (o corpo sólido, `Colisao`, não se desenha)
+		# só o que se vê: as bolas do vapor não se desenham e subiam a marca bem acima do modelo (na chaminé do ar,
+		# 20,6 m num modelo de 8,5 m; relatório §266)
+		var bb := LugaresVisual.caixa_visivel(g)
 		var xf := modelo.global_transform.affine_inverse() * g.global_transform
 		for i in 8:
 			y = maxf(y, (xf * bb.get_endpoint(i)).y)

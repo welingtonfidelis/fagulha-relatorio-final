@@ -167,13 +167,15 @@ static func _no_mundo(m: ModoSonda, h: HudJogo) -> void:
 	# o lugar mais perto: o nível embaixo da marca do farol; perto o bastante para o drone sair, o anel vazio pulsando
 	var l := m.lugar_mais_perto()
 	if not l.is_empty() and m._dist(l["pos"]) < LUGAR_VISTO:
+		var perto := not m.lugar_perto().is_empty()
+		if perto:  # (o botão fica em cima da sonda, com o lugar fora da tela também; relatório §266)
+			_acao(m, h, "escanear")
 		var c := na_tela(h, _topo(m, l))
 		if c.is_finite():
 			var nv := m.nivel_de(l)
 			var cor := HudJogo.OURO if int(l["id"]) == m.final_id else cia
-			if not m.lugar_perto().is_empty():
+			if perto:
 				_anel(h, c, ANEL, 0.0, Color(cor, 0.5 + 0.35 * sin(m._t * 4.0)))
-				_acao(m, h, "escanear")
 			for i in nv:
 				var pd := c + Vector2((i - (nv - 1) * 0.5) * 9.0, 28.0)
 				h.draw_circle(pd, 2.6, NIVEIS[mini(nv, 5) - 1])

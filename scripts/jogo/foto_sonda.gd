@@ -219,6 +219,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--lugares" in OS.get_cmdline_user_args():
 		await _lugares()
 		return
+	if "--marcador" in OS.get_cmdline_user_args():
+		await _marcador()
+		return
 	if "--presa" in OS.get_cmdline_user_args():
 		await _presa()
 		return
@@ -5289,6 +5292,35 @@ func _lugares() -> void:
 	j.planeta.realcar(m, 2000.0)  # o escâner: o feixe alto de todos (relatório §194)
 	await _vista_lugar("farois_de_noite", m + Vector3(0, 70, 0) - de_base * 30.0, m - de_base * 400.0)
 	print("SONDA LUGARES OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+## Com `--marcador` (relatório §266): a sonda chegando na chaminé do ar, na boca de magma, num marco e na nave, na
+## vista do jogo com a tela: a marca do farol em cima do modelo (não no alto do vapor) e o botão do estudo.
+func _marcador() -> void:
+	await _hora(0.3)
+	var m := j.base.modulo.centro()
+	var feitos := {}
+	for l: Dictionary in j.planeta.lugares:
+		var tipo := String(l["tipo"])
+		var med: Dictionary = l.get("medidas", {})
+		var qual := tipo if tipo in ["ar", "energia", "nave"] else ("marco" if float(med.get("marco", 0.0)) > 0.0 else "")
+		if qual == "" or feitos.has(qual):
+			continue
+		feitos[qual] = true
+		var lp: Vector3 = l["pos"]
+		var rl := float(so._raio_de.get(int(l["id"]), 2.0))
+		var de_base := Vector3(m.x - lp.x, 0, m.z - lp.z).normalized()
+		var mk := (l["visual"] as Node3D).get_node_or_null("Farol/Marca") as Node3D
+		print("SONDA MARCADOR: %s (%s): a marca a %.1f m do chão" % [l["nome"], tipo, mk.global_position.y - lp.y if mk else -1.0])
+		_por_sonda(lp + de_base * (rl + 4.0), lp)
+		await _segundos(2.4)
+		await _tela("marcador_" + qual)
+		# a câmera virada para o lado: o lugar fora da tela, e o botão do estudo fica
+		if qual == "ar":
+			j.camera.yaw += 1.6
+			await _tela("marcador_ar_de_lado")
+	print("SONDA MARCADOR OK (%d fotos)" % _n)
 	j.fechar(0)
 
 

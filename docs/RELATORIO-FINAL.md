@@ -14369,3 +14369,38 @@ sem, e 498 mil triângulos.
 **Falta:**
 - ele jogar e dizer se as pernas bastam;
 - refazer a .so do Linux no PC na próxima build (C++ 2026121103).
+
+## §266 O marcador dos lugares de estudo no topo do modelo (2026-12-11)
+
+O defeito que ele anotou (PLANO-SONDA §8): na chaminé de gás, o marcador ficava bem acima do modelo. Ele precisava
+virar a câmera para cima até ver o marcador, e só então aparecia o △ de estudar.
+
+**A causa:** a altura da marca (`Planeta._alto`) somava a caixa inteira das malhas do modelo. Nos lugares com vapor,
+as bolas da coluna de fumaça e de gás (`nuvem_*`) ficam na malha, mas não se desenham, porque as partículas tomam o
+lugar delas (§196). Por isso a marca subia até o alto do vapor invisível. Medido nos quatro biomas, com o topo do que
+se vê:
+
+| Lugar | A marca antes | O topo do modelo |
+|---|---|---|
+| a chaminé de gás (ar), nos quatro biomas | 20,6 m | 8,5 m |
+| a boca de magma (energia), em três biomas | 9,6 m | 3,9 m |
+| a boca de magma no gelo | 9,3 m | 2,4 m |
+| a fonte de água do deserto | 11,5 m | 2,75 m |
+
+Os outros lugares já estavam certos (a copa da árvore na fonte da floresta, na resina e no âmbar é o modelo mesmo).
+
+**O conserto:**
+- `LugaresVisual.caixa_visivel` dá a caixa só das superfícies que se desenham. Ela é guardada por malha, e só percorre
+  os vértices das malhas que têm vapor. O `Planeta._alto` usa essa caixa e pula o corpo sólido, que não se desenha.
+- **O △ não depende mais da marca na tela:** perto do lugar, o botão do estudo fica em cima da sonda mesmo com o lugar
+  fora da vista (`TelaSonda._no_mundo`). O anel continua em volta da marca.
+- **Nos marcos**, o farol inteiro (a faixa e a marca) vai para o pé deles, no ponto onde o drone lê, e a marca fica na
+  altura da leitura. Antes, no meio do marco, a faixa ficava dentro do modelo e a marca no alto dele, a 30 m na
+  colmeia e a 18 m no colosso, fora da vista da sonda.
+
+**As fotos:** um modo novo do bot, `--foto-sonda --marcador`. Ele leva a sonda até a chaminé, a boca de magma, um marco
+e a nave, na vista do jogo com a tela. Na chaminé tira mais uma foto com a câmera virada para o lado: o lugar sai da
+tela e o △ continua (`tools/capturas/sonda/*_marcador_*.png`). No deserto, a marca da chaminé ficou a 10,3 m do chão
+(o topo dela mais 1,8 m) e a do colosso a 5,8 m, no pé dele.
+
+**Falta:** ele jogar.

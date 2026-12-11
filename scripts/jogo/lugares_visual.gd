@@ -50,6 +50,7 @@ static var _sh_chao: Shader
 static var _noturnos := {}  # o nome do material que só aparece de noite -> o alfa dele, aceso
 static var _colunas := {}  # a malha de um modelo e a superfície do vapor -> as colunas dela (`_colunas_de`)
 static var _mat_sumido: StandardMaterial3D
+static var _caixas := {}  # a malha -> a caixa do que se desenha dela (`caixa_visivel`)
 static var _tex_vapor: ImageTexture
 const VAPOR_VEL := 1.2  # m/s: a fumaça subindo
 const VAPOR_DENSO := 4.5  # partículas por raio de bola ao longo da coluna
@@ -208,6 +209,34 @@ static func _vestir_bioma(no: Node) -> void:
 				else:
 					mi.set_surface_override_material(s, _material_bioma(nome, m as BaseMaterial3D))
 		_vestir_bioma(f)
+
+
+## A caixa do que se desenha da malha de `mi`: sem as superfícies sumidas (as bolas do vapor, `_sumido`), que
+## ficam na caixa da malha (relatório §266). Guardada por malha (os lugares do mesmo tipo dividem a malha).
+static func caixa_visivel(mi: MeshInstance3D) -> AABB:
+	if mi.mesh == null:  # (as peças da sonda morta, fundidas na Junta: relatório §220)
+		return mi.get_aabb()
+	var sumidas: Array[int] = []
+	for s in mi.mesh.get_surface_count():
+		if _mat_sumido != null and mi.get_surface_override_material(s) == _mat_sumido:
+			sumidas.append(s)
+	if sumidas.is_empty():
+		return mi.get_aabb()
+	var chave := mi.mesh.get_instance_id()
+	if not _caixas.has(chave):
+		var cx := AABB()
+		var tem := false
+		for s in mi.mesh.get_surface_count():
+			if s in sumidas:
+				continue
+			for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				if tem:
+					cx = cx.expand(v)
+				else:
+					cx = AABB(v, Vector3.ZERO)
+					tem = true
+		_caixas[chave] = cx
+	return _caixas[chave]
 
 
 ## O material que não desenha nada (as bolas do vapor, trocadas pelas partículas).

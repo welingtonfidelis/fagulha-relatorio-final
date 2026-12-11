@@ -462,6 +462,9 @@ prédios e aí por fim vem os insetos."
   sua cor. Hoje a cor vai no vértice (`chapa_maquina`, `cor_vertice`); para trocar, cada parte precisa do seu tom no
   material.
 - **Insetos de cada bioma** (ele, 2026-12-09): espécies que só existem num bioma, além das de todo planeta.
+  A proposta (2026-12-11), deixada para outro momento ("os insetos atuais ja mudam de cor por bioma e por agora
+  basta"): um nativo por bioma nos estágios altos, na couraça: o enterrado do deserto (sobe da areia), o patinador
+  do gelo, o pendurado da floresta (cai das copas) e o nadador do alagado (anda na água funda).
 - **A cor dos insetos muda com o bioma** (ele, 2026-12-09): a mesma espécie com outra cor em cada bioma.
 - **Mais fauna nos planetas** (ele, 2026-12-11), para conversar depois: outros seres vivos de cada bioma, além dos
   insetos da horda, para o planeta parecer mais vivo. Não precisa ser um número gigante de espécies novas; a ideia
@@ -523,4 +526,6 @@ prédios e aí por fim vem os insetos."
 - **O marcador de alguns lugares de estudo fica muito acima do modelo** (ele, 2026-12-11): na chaminé de gás, por
   exemplo, o marcador fica bem mais alto que o topo do modelo. Ele precisou virar a câmera para cima até ver o
   marcador, e só então apareceu a ação △ estudar. Suspeita: a altura do marcador (e do teste "está na tela" que
-  acende o △) vem de uma altura fixa ou do modelo antigo, não do topo do modelo em alta (§241–§242). Por consertar.
+  acende o △) vem de uma altura fixa ou do modelo antigo, não do topo do modelo em alta (§241–§242). Consertado
+  no relatório §266: a altura contava as bolas do vapor, que não se desenham; o △ agora aparece com o lugar fora da
+  tela; nos marcos, o farol fica no pé deles, onde o drone lê.
