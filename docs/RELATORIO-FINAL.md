@@ -14778,3 +14778,38 @@ O bot principal (floresta): "SONDA FOTO OK", sem erro, pior fps 104 no Mac.
 **Falta:**
 - Ele jogar.
 - A conferir com ele: os bichos não desviam das árvores nem das pedras grandes; atravessam.
+
+## §275 Os bichos desviam dos sólidos (2026-12-11)
+
+O que faltava na §274: os bichos atravessavam árvores e pedras grandes. Agora cada destino novo de um bicho (um passo
+calmo perto da casa, uma fuga) só vale se dois raios da física passarem:
+- um raio reto do bicho até o destino, a 0,7 m do chão;
+- um raio de cima para baixo no destino, para ver se há algo em pé ali.
+
+Os raios olham as camadas das árvores e dos sólidos (lugares, ninhos, prédios, pedras grandes). O terreno está na
+mesma camada que os sólidos, então um raio que bate no próprio chão, numa lombada, não conta como obstáculo.
+
+- **Na fuga:** se o caminho reto está fechado, o bicho tenta virar até ±126° e encurtar a fuga para 60%. Se nada
+  passa, fica onde está.
+- **Calmo:** se a casa está atrás de um sólido, ele espera o próximo sorteio.
+- **Ao nascer:** os bandos e cada bicho também nascem só em chão livre.
+
+Os raios saem só quando um bicho escolhe destino, não a cada quadro. O custo por quadro continua entre 0,06 e 0,2 ms.
+
+**O bot** (`--fauna`) agora:
+- conta os bichos dentro de algo sólido no fim, e diz em quê;
+- conta os caminhos recusados;
+- se a sonda empaca a caminho do primeiro bando, tenta outro.
+
+| Bioma | Rodadas | Dentro de sólido | Caminhos recusados |
+|---|---|---|---|
+| deserto | 1 | 0 | 5 |
+| gelo | 3 | 0 | 0 a 1 |
+| floresta | 1 | 0 | 0 |
+| alagado | 1 | 0 | 0 |
+
+Antes do filtro do chão, a primeira versão recusava 36 caminhos no gelo. A lente não conseguia fugir da onda e
+correu 2 m na direção dela. Com o filtro, correu 13 a 21 m para longe.
+
+Numa rodada do gelo, antes do log que diz em quê o bicho estava, um bicho ficou dentro de um sólido. Não se repetiu
+nas três seguintes. O bot agora escreve em quê, para a próxima vez.

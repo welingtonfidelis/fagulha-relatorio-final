@@ -5585,31 +5585,46 @@ func _fauna() -> void:
 	await _vista("fauna_calmos", alvo + lado * 6.0 - de_base * 2.5 + Vector3.UP * 1.4, alvo)
 	await _vista("fauna_bando", alvo + lado * 14.0 - de_base * 6.0 + Vector3.UP * 5.0, alvo)
 	j.camera.cam.make_current()
-	# 2) a sonda anda até eles: o bando abre caminho
-	var sustos0: int = fa.sustos
-	c.auto_comando = Vector2(0.0, 1.0)
+	# 2) a sonda anda até eles: o bando abre caminho (se a sonda empaca no caminho, tenta o bando seguinte)
 	var perto_min := INF
 	var custo := 0
 	var quadros := 0
-	var foto := false
-	var s0 := c.andador.global_position
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 9000:
-		await get_tree().process_frame
-		var s := c.andador.global_position
-		custo += fa.tempo_us
-		quadros += 1
-		for b: Object in bd.bichos:
-			if b.estado != Fauna.ESCONDIDO and b.fecha < 0.5:
-				perto_min = minf(perto_min, Fauna._xz(b.pos - s).length())
-		if not foto and fa.sustos > sustos0:
-			foto = true
-			await _segundos(0.6)
-			await _tela_olhando("fauna_fogem", fa._centro(bd))
-	c.auto_comando = Vector2.ZERO
+	var andou := 0.0
+	var fugiu := false
+	for tenta in mini(3, bds.size()):
+		var bdx: Object = bds[(tenta * 2) % bds.size()] if tenta > 0 else bd
+		var cx: Vector3 = fa._centro(bdx)
+		var dx := Fauna._xz(cx).normalized()
+		if tenta > 0:
+			_por_sonda(cx + dx * 30.0, cx)
+			await _segundos(1.5)
+		var sustos0: int = fa.sustos
+		c.auto_comando = Vector2(0.0, 1.0)
+		perto_min = INF
+		var foto := false
+		var s0 := c.andador.global_position
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 9000:
+			await get_tree().process_frame
+			var s := c.andador.global_position
+			custo += fa.tempo_us
+			quadros += 1
+			for b: Object in bdx.bichos:
+				if b.estado != Fauna.ESCONDIDO and b.fecha < 0.5:
+					perto_min = minf(perto_min, Fauna._xz(b.pos - s).length())
+			if not foto and fa.sustos > sustos0:
+				foto = true
+				await _segundos(0.6)
+				await _tela_olhando("fauna_fogem", fa._centro(bdx))
+		c.auto_comando = Vector2.ZERO
+		andou = c.andador.global_position.distance_to(s0)
+		fugiu = fa.sustos > sustos0
+		if andou > 10.0:
+			break
+		print("SONDA FAUNA: a sonda empacou a caminho do bando (%.1f m); tenta outro" % andou)
 	print("SONDA FAUNA: a sonda andou %.1f m até o bando: fugiu %s, o mais perto à vista ficou a %.1f m; custo %.3f ms por quadro" % [
-		c.andador.global_position.distance_to(s0), fa.sustos > sustos0, perto_min, custo / 1000.0 / maxf(1.0, quadros)])
-	if fa.sustos == sustos0 or perto_min < 8.0:
+		andou, fugiu, perto_min, custo / 1000.0 / maxf(1.0, quadros)])
+	if not fugiu or perto_min < 8.0:
 		print("SONDA FAUNA: ERRADO: o bando devia abrir caminho")
 		certo = false
 	# 3) uma onda nasce do outro lado de outro bando: ele corre para longe dela, ou se esconde
@@ -5671,6 +5686,12 @@ func _fauna() -> void:
 		print("SONDA FAUNA: o ninho %d caiu: chegou um bando? %s" % [k, chegou])
 		if not chegou:
 			print("SONDA FAUNA: AVISO: sem chão bom perto do ninho %d" % k)
+	var presos: int = fa.presos()
+	print("SONDA FAUNA: %d de %d bichos dentro de algo sólido (árvore, pedra, lugar, prédio); %d caminhos recusados por um sólido" % [
+		presos, fa.contar(), fa.desvios])
+	if presos > 0:
+		print("SONDA FAUNA: ERRADO: um bicho dentro de um sólido")
+		certo = false
 	print("SONDA FAUNA " + ("OK" if certo else "ERRADO"))
 	j.fechar(0 if certo else 1)
 

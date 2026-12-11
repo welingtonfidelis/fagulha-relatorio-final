@@ -10,7 +10,9 @@ extends Node3D
 ## barriga, o novelo (floresta) fecha os fios num caroço e cai, a boia (alagado) recolhe os olhos e afunda.
 ## Os modelos: `assets/fauna/<bicho>.glb` (tools/fauna_blender.py); os sons: `fauna_<bicho>` (tools/sons_fauna.py).
 ## Só os bandos a menos de `ANIMA` m da câmera se mexem; os outros ficam parados e somem pela distância de desenho.
-## A sonda não fere os bichos, e eles não fecham o chão para ninguém.
+## A sonda não fere os bichos, e eles não fecham o chão para ninguém. Eles desviam do que é sólido (as árvores e as
+## pedras grandes, os lugares, os ninhos e os prédios): cada destino novo só vale se um raio da física chega até ele
+## sem bater (`_passa`).
 
 const BICHO := {"deserto": "aro", "gelo": "lente", "floresta": "novelo", "alagado": "boia"}
 const BANDOS := 6
@@ -36,6 +38,9 @@ const ARO_ALTO := 0.56  # m: o meio do aro de pé
 const ARO_RAIO := 0.62  # m: o raio de rolar (com os espinhos)
 const NOVELO_ALTO := 0.95
 const SOMBRA := ["Corpo", "Miolo"]  # as partes que fazem sombra
+var desvios := 0  # destinos recusados porque havia algo sólido no caminho (bot)
+const SOLIDO := 1 | 2  # as camadas que eles não atravessam: o terreno e o que é sólido (1), as árvores (2)
+const RAIO_ALTO := 0.7  # m acima do chão: a altura dos raios
 
 enum {CALMO, ANDA, FOGE, ESCONDIDO}
 
@@ -194,10 +199,11 @@ func _espantar(bd: Bando, de: Vector3, porque: String) -> void:
 
 ## Onde o bicho em `p` para, correndo `longe` m em `dir`: o rumo mais perto dele que dá em chão bom.
 func _destino(p: Vector3, dir: Vector3, longe: float) -> Vector3:
-	for a in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6]:
-		var q := p + dir.rotated(Vector3.UP, a) * longe
-		if _chao_bom(q.x, q.z, 30.0):
-			return Vector3(q.x, 0.0, q.z)
+	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.2, -2.2]:
+		for k: float in [1.0, 0.6]:
+			var q := p + dir.rotated(Vector3.UP, a) * longe * k
+			if _chao_bom(q.x, q.z, 30.0) and _passa(p, q):
+				return Vector3(q.x, 0.0, q.z)
 	return p
 
 
@@ -212,7 +218,7 @@ func _mover(b: Bicho, bd: Bando, dt: float, s: Vector3) -> void:
 			b.giro += 0.15 * dt * b.deitado  # (o aro deitado gira devagar)
 			b.t -= dt
 			if b.t <= 0.0:
-				b.alvo = _perto_da_casa(bd)
+				b.alvo = _perto_da_casa(bd, b.pos)
 				b.estado = ANDA
 		ANDA:
 			_ir(b, passo.x, dt)
@@ -322,7 +328,7 @@ func _novo_bando(casa: Vector3, ninho := -1) -> Bando:
 		b.pos = casa
 		for t in 8:
 			var q := casa + Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)) * ESPALHA
-			if _chao_bom(q.x, q.z):
+			if _chao_bom(q.x, q.z) and _livre(q):
 				b.pos = Vector3(q.x, 0.0, q.z)
 				break
 		b.rumo = _rng.randf() * TAU
@@ -359,12 +365,13 @@ func _vestir(b: Bicho) -> void:
 		caroco.visible = false
 
 
-func _perto_da_casa(bd: Bando) -> Vector3:
+func _perto_da_casa(bd: Bando, de: Vector3) -> Vector3:
 	for t in 6:
 		var q := bd.casa + Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)) * ESPALHA
-		if _chao_bom(q.x, q.z):
+		if _chao_bom(q.x, q.z) and _passa(de, q):
 			return Vector3(q.x, 0.0, q.z)
-	return bd.casa
+	# (a casa atrás de um sólido: fica onde está até o próximo sorteio)
+	return de
 
 
 ## Um bando chega perto do ninho `k` caído.
@@ -385,7 +392,7 @@ func _casa_perto(p: Vector3, faixa: Vector2, perto_de_ninho := false) -> Vector3
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(faixa.x, faixa.y)
 		var q := Vector3(p.x + cos(a) * r, 0.0, p.z + sin(a) * r)
-		if _xz(q).length() < LONGE_BASE or not _chao_bom(q.x, q.z):
+		if _xz(q).length() < LONGE_BASE or not _chao_bom(q.x, q.z) or not _livre(q):
 			continue
 		var livre := true
 		for l in lugares:
@@ -423,6 +430,57 @@ func _chao_bom(x: float, z: float, rampa := RAMPA_MAX) -> bool:
 		return false
 	var n := _normal(x, z)
 	return rad_to_deg(acos(clampf(n.y, -1.0, 1.0))) < rampa
+
+
+## Nada sólido em pé em `q` (o raio desce de 3 m até perto do chão).
+func _livre(q: Vector3) -> bool:
+	var y := _base_y(q)
+	return _raio(Vector3(q.x, y + 3.0, q.z), Vector3(q.x, y + 0.3, q.z))
+
+
+## O bicho em `a` chega a `b` andando reto sem bater em nada sólido.
+func _passa(a: Vector3, b: Vector3) -> bool:
+	if _raio(Vector3(a.x, _base_y(a) + RAIO_ALTO, a.z), Vector3(b.x, _base_y(b) + RAIO_ALTO, b.z)) and _livre(b):
+		return true
+	desvios += 1
+	return false
+
+
+func _raio(de: Vector3, ate: Vector3) -> bool:
+	if not is_inside_tree():
+		return true
+	var q := PhysicsRayQueryParameters3D.create(de, ate, SOLIDO)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	if r.is_empty():
+		return true
+	# o terreno está na mesma camada dos sólidos: um raio que bate no próprio chão (uma lombada no caminho) não é
+	# um obstáculo; a rampa do destino já foi vista em `_chao_bom`
+	var h: Vector3 = r["position"]
+	return h.y < TerrenoTeste.altura_rapida(h.x, h.z) + 0.35
+
+
+## A altura de onde o bicho anda: o chão, ou a água da boia.
+func _base_y(q: Vector3) -> float:
+	if bicho == "boia" and mundo.agua_nivel > -INF:
+		return mundo.agua_nivel
+	return TerrenoTeste.altura_rapida(q.x, q.z)
+
+
+## Quantos bichos estão dentro de algo sólido agora (bot).
+func presos() -> int:
+	var n := 0
+	for bd in bandos:
+		for b in bd.bichos:
+			if not _livre(b.pos):
+				n += 1
+				var y := _base_y(b.pos)
+				var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+					Vector3(b.pos.x, y + 3.0, b.pos.z), Vector3(b.pos.x, y + 0.3, b.pos.z), SOLIDO))
+				var o: Object = r.get("collider")
+				print("FAUNA: um %s dentro de %s (%s) em %s, %.1f m acima do chão, estado %d" % [bicho,
+					o.name if o is Node else str(o), (o.get_parent().name if o is Node and o.get_parent() else "-"),
+					b.pos.round(), (r["position"] as Vector3).y - y, b.estado])
+	return n
 
 
 func _normal(x: float, z: float) -> Vector3:
