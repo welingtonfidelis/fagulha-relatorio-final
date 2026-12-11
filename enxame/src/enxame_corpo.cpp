@@ -123,6 +123,7 @@ void Enxame::definir_corpo(int esp, const Dictionary &d) {
 	ERR_FAIL_INDEX(esp, ESPECIES);
 	Corpo c;
 	c.escala = float(d.get("escala", 1.0));
+	c.tamanho = float(d.get("tamanho", 1.0));
 	c.altura = float(d.get("altura", 1.0));
 	c.raio = float(d.get("raio", 0.5));
 	c.voa = bool(d.get("voa", false));
@@ -133,10 +134,15 @@ void Enxame::definir_corpo(int esp, const Dictionary &d) {
 	c.boca = c.tem_boca ? v3(d.get("boca", Array())) : Vector3();
 	const Array rb = d.get("rabo", Array());
 	c.n_rabo = std::min(int(rb.size()), 3);
-	const Array ra = d.get("rabo_ang", Array());
+	const Array ra = d.get("rabo_base", Array());
 	for (int k = 0; k < c.n_rabo; k++) {
 		c.rabo[k] = v3(rb[k]);
-		c.rabo_ang[k] = k < ra.size() ? float(ra[k]) : 0.0f;
+		const Array b = k < ra.size() ? Array(ra[k]) : Array();
+		if (b.size() >= 9) {
+			for (int col = 0; col < 3; col++) {
+				c.rabo_b[k].set_column(col, Vector3(float(b[col * 3]), float(b[col * 3 + 1]), float(b[col * 3 + 2])));
+			}
+		}
 	}
 	c.rabo_balanco = float(d.get("rabo_balanco", 0.0));
 	const Array md = d.get("mandibulas", Array());
@@ -261,6 +267,9 @@ void Enxame::reservar(Saida &s, int quantas) {
 
 void Enxame::escrever_peca(int esp, int peca, const Transform3D &t, float c0, float c1, float c2, float c3) {
 	Saida &s = saidas_[esp][peca];
+	if (!s.rid.is_valid()) {
+		return; // a espécie não tem essa peça (o corredor dele não tem mandíbulas soltas, relatório §264)
+	}
 	if (s.n >= s.cap) {
 		// passou do CABE da espécie (doc §88, a C5): a peça dobra até o teto, que nenhuma horda alcança (todos os
 		// vivos do C++ de uma espécie só). Antes, o bicho a mais mordia sem aparecer.
@@ -321,11 +330,14 @@ void Enxame::desenhar(float alfa, const Vector3 &camera, float dt) {
 			continue;
 		}
 		const int e = std::clamp(c.esp, 0, ESPECIES - 1);
+		// o tamanho da espécie também (o TAMANHO do enxame_no.gd; relatório §264): a malha da carcaça já vem na escala
+		// do esqueleto, mas sem o TAMANHO, e saía menor que o bicho vivo (o corredor dele, 2,2 vezes, morria pela metade)
+		const float esc = c.esc * corpos_[e].tamanho;
 		// Nos últimos 8 s a carcaça afunda no chão.
 		const float afunda = std::max(0.0f, c.idade - (carc_vida_ - 8.0f)) / 8.0f;
 		// a queda e o debater (doc §112, a H3): no ar, gira; pousada, volta à pose (o `rol` some em 0,2 s) e treme
 		// por 1 s, cada vez menos
-		float rol = 0.0f, pit = 0.0f, y = c.y - afunda * 0.8f * c.esc;
+		float rol = 0.0f, pit = 0.0f, y = c.y - afunda * 0.8f * esc;
 		if (c.cai) {
 			rol = c.rol;
 			y = c.ay;
@@ -339,7 +351,7 @@ void Enxame::desenhar(float alfa, const Vector3 &camera, float dt) {
 		if (rol != 0.0f || pit != 0.0f) {
 			b = b * Basis(Vector3(0.0f, 0.0f, 1.0f), rol) * Basis(Vector3(1.0f, 0.0f, 0.0f), pit);
 		}
-		b = b.scaled(Vector3(c.esc, c.esc, c.esc));
+		b = b.scaled(Vector3(esc, esc, esc));
 		// a queimada: o dado livre .x diz o quanto (as brasas apagam em 6 s)
 		const float queima = c.morte == MORTE_QUEIMA ? 0.5f + 0.5f * std::max(0.0f, 1.0f - c.idade / 6.0f) : 0.0f;
 		escrever_peca(e, P_CARCACA, Transform3D(b, Vector3(c.x, y, c.z)), queima, 0.0f, 1.0f, c.tom);
@@ -528,7 +540,7 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 	if (cp.n_rabo > 0) {
 		Transform3D tr = ta;
 		Vector3 ant;
-		float a_ant = 0.0f;
+		Basis b_ant;
 		const float anda = std::min(1.0f, vel * 0.5f);
 		for (int k = 0; k < cp.n_rabo; k++) {
 			const float onda = fase * 2.0f * PI_C - 0.9f * float(k);
@@ -536,12 +548,11 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 			// de lado: em volta do Y da peça (o X dela é o lado do bicho); para a frente: em volta do X
 			const float giro = cp.rabo_balanco * (anda * std::sin(onda) + (1.0f - anda) * 0.45f * std::sin(lento));
 			const float curva = 0.05f * anda * std::sin(2.0f * onda) + 0.3f * f_golpe - 0.12f * f_arma + 0.06f * erg;
-			const Vector3 o = Basis(Vector3(1.0f, 0.0f, 0.0f), -a_ant).xform(cp.rabo[k] - ant);
-			const Basis r = Basis(Vector3(1.0f, 0.0f, 0.0f), cp.rabo_ang[k] - a_ant) *
-					Basis(Vector3(0.0f, 1.0f, 0.0f), giro) * Basis(Vector3(1.0f, 0.0f, 0.0f), curva);
-			tr = tr * Transform3D(r, o);
+			const Basis inv = b_ant.transposed();
+			const Basis r = inv * cp.rabo_b[k] * Basis(Vector3(0.0f, 1.0f, 0.0f), giro) * Basis(Vector3(1.0f, 0.0f, 0.0f), curva);
+			tr = tr * Transform3D(r, inv.xform(cp.rabo[k] - ant));
 			ant = cp.rabo[k];
-			a_ant = cp.rabo_ang[k];
+			b_ant = cp.rabo_b[k];
 			escrever_peca(esp, P_CAUDA0 + k, tr, flash, fe, 0.0f, tom);
 		}
 	}

@@ -3152,21 +3152,24 @@ func _insetos_fotos() -> void:
 	await _vista("insetos_perto", a + lado * 2.0 + fr * 3.0 + Vector3(0, 1.6, 0), a + lado * 3.0 + fr * 12.0 + Vector3(0, 1.8, 0))
 	# os rastejadores de perto (o modelo dele, relatório §262), de três quartos
 	await _vista("insetos_rastejador", a - lado * 0.5 + fr * 4.5 + Vector3(0, 1.7, 0), a - lado * 5.0 + fr * 10.0 + Vector3(0, 0.7, 0))
+	# os corredores de perto (o modelo dele, relatório §264)
+	await _vista("insetos_corredor", a + lado * 6.0 + fr * 6.5 + Vector3(0, 2.6, 0), a + lado * 0.5 + fr * 14.5 + Vector3(0, 1.4, 0))
 	# soltos: só rastejadores, vindo de lado até a sonda (a cauda balança), atacando e mortos sem voar (a carcaça
 	# no lugar; relatório §263)
 	_sim.area(a + fr * 12.0, 30.0, 99999.0)
 	j.enxame.process_mode = Node.PROCESS_MODE_INHERIT
 	await _segundos(0.4)
-	for k in 4:
-		var p: Vector3 = a - lado * (9.0 + 1.2 * (k % 2)) + fr * (1.7 * k - 1.5)
+	for k in 6:
+		var p: Vector3 = a - lado * (9.0 + 1.2 * (k % 2) + (3.0 if k >= 4 else 0.0)) + fr * (1.7 * k - 1.5 - (5.0 if k >= 4 else 0.0))
 		p.y = TerrenoTeste.altura(p.x, p.z)
-		_sim.soltar(1, p, 0.3, EnxameNo.RASTEJADOR)
+		_sim.soltar(1, p, 0.3, EnxameNo.CORREDOR if k >= 4 else EnxameNo.RASTEJADOR)
 	t0 = Time.get_ticks_msec()
-	while int(_sim.vivos()) < 4 and Time.get_ticks_msec() - t0 < 5000:
+	while int(_sim.vivos()) < 6 and Time.get_ticks_msec() - t0 < 5000:
 		await get_tree().process_frame
 	await _segundos(0.6)
 	j.enxame.process_mode = Node.PROCESS_MODE_DISABLED
 	await _vista("insetos_andando", a - lado * 6.0 + fr * 8.5 + Vector3(0, 1.4, 0), a - lado * 6.0 + fr * 1.0 + Vector3(0, 0.7, 0))
+	await _vista("insetos_corredor_andando", a - lado * 10.5 + fr * 11.0 + Vector3(0, 2.6, 0), a - lado * 10.5 + fr * 1.0 + Vector3(0, 1.4, 0))
 	j.enxame.process_mode = Node.PROCESS_MODE_INHERIT
 	await _segundos(2.2)
 	j.enxame.process_mode = Node.PROCESS_MODE_DISABLED
@@ -3185,6 +3188,12 @@ func _insetos_fotos() -> void:
 			alvo = c
 	if alvo != Vector3.INF:
 		await _vista("insetos_morto_perto", alvo - lado * 3.2 + fr * 2.0 + Vector3(0, 1.7, 0), alvo + Vector3(0, 0.25, 0))
+	alvo = Vector3.INF
+	for k in range(0, cs.size(), 4):
+		if int(cs[k + 3]) == EnxameNo.CORREDOR:
+			alvo = Vector3(cs[k], cs[k + 1], cs[k + 2])
+	if alvo != Vector3.INF:
+		await _vista("insetos_corredor_morto", alvo - lado * 5.5 + fr * 3.5 + Vector3(0, 3.0, 0), alvo + Vector3(0, 0.4, 0))
 	j.fechar(0)
 
 

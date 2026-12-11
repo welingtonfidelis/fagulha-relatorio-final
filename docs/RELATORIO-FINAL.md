@@ -14227,7 +14227,7 @@ Ele marcou numa foto três pontos da cauda: a base, a curva lá no alto e o come
 - uma morte que não deixe o bicho flutuar nem deitado de um jeito estranho. A carcaça de antes era o bicho de
   costas, com a cauda apontando para baixo; como ela era o ponto mais baixo, o corpo todo ficava no ar.
 
-**A cauda** (`tools/rastejador_tripo.py`):
+**A cauda** (`tools/rastejador_tripo.py`, hoje `tools/tripo_insetos.py`, §264):
 - O abdome agora é cortado em quatro: o abdome e as peças `cauda_0` (da base até a curva), `cauda_1` (a parte de
   cima, com as farpas) e `cauda_2` (o ferrão).
 - O corte é pelo plano de cada junta, com a normal no meio da direção de antes e da de depois. A peça de depois
@@ -14268,3 +14268,57 @@ fica no ar.
 **Falta:**
 - ele jogar;
 - refazer a .so do Linux no PC na próxima build.
+
+## §264 O corredor é o modelo dele (2026-12-11)
+
+Ele mandou um segundo modelo feito no Tripo para ser o corredor: um bicho de quatro patas finas, duas pinças rentes ao
+chão na frente, sem mandíbulas soltas, e uma cauda grande de escorpião. A cauda sobe atrás, dá a volta lá em cima e
+desce o ferrão por cima do meio do corpo. Os arquivos dele estão em `tools/referencias/corredor_tripo/` (o FBX e a
+textura de 2k).
+
+**A ferramenta virou uma só** (`tools/tripo_insetos.py`, antes `tools/rastejador_tripo.py`):
+- Cada espécie tem uma ficha em `ESPECIES`: escala, giro, eixos do corpo, juntas da cauda, filtros das patas e das
+  pinças, poses do golpe e da morte, alvos de triângulos.
+- Para rodar: `blender -b --factory-startup -P tools/tripo_insetos.py -- <analise|corte|carcaca|exportar> <espécie>`.
+- O rastejador saiu igual ao de antes: mesmos triângulos e mesmo esqueleto. Só a cauda mudou de formato, de
+  `rabo_ang` para `rabo_base` (a base inteira de cada osso).
+- O modelo do corredor veio girado uns 32° em volta do vertical. A ficha agora tem `YAW` para endireitar.
+- A ficha escolhe o lado de cada par de patas (`LADO_PAR`). A pinça que vale é a da direita, porque a da esquerda
+  cruza para o meio.
+- O corte da cauda do corredor segue uma linha pelo meio dos anéis (`RABO_LINHA`), não planos, porque a cauda dá a
+  volta por cima do corpo.
+
+**As juntas da cauda** ficam na base, na volta de trás e no começo do ferrão. O corte deu:
+- `cauda_0`: da base até as costas;
+- `cauda_1`: a volta por cima;
+- `cauda_2`: o ferrão.
+
+**No C++** (versão 2026121103):
+- **A cauda:** cada osso agora tem a base inteira (`rabo_base`), não só um ângulo em volta do X. Isso serve tanto para
+  a cauda reta do rastejador quanto para a cauda torta do corredor.
+- **Peças que faltam:** uma espécie sem uma peça (o corredor não tem mandíbulas) não escreve nela e não dá aviso.
+- **A carcaça cresce pelo `TAMANHO` da espécie:**
+  - Antes ela saía no tamanho do esqueleto, menor que o bicho vivo (o corredor de 2,2 vezes morria pela metade).
+  - O `enxame_no.gd` passa o `tamanho` à parte, porque as malhas das carcaças antigas já têm a escala do esqueleto.
+  - Isso conserta todas as espécies: as carcaças do couraçado, da matriz e das outras também eram menores que elas
+    vivas.
+
+**A carcaça do corredor:**
+- A barriga encosta no chão pelos 5% mais baixos do tórax (`BARRIGA`), não pelo ponto mais baixo. As bases das patas e
+  das pinças penduradas embaixo deixavam o corpo no ar, em cima das patas duras.
+- As patas abrem 1,45 vezes para fora.
+- A cauda desenrola e deita para trás.
+
+**O tamanho:** `TAMANHO` do corredor passou de 1,22 para 2,2. Assim o corpo fica do tamanho do corredor de antes. A
+cauda chega a uns 4 m de altura, mais alta que a sonda: é o bicho mais alto da horda depois da matriz.
+
+**As fotos:** o bot `--foto-sonda --insetos` ganhou o corredor de perto, dois corredores andando junto com os
+rastejadores, e a carcaça do corredor de perto (fotos 06, 08 e 13 em `tools/capturas/sonda/`).
+
+**O custo no Mac**, com o bot `--custo-insetos` no deserto:
+- **Triângulos:** 6.989 vivos e 749 na carcaça.
+- **A horda de 303 insetos:** 16,6 ms por quadro em média, contra 19,0 ms no §263, e 557 mil triângulos.
+
+**Falta:**
+- ele jogar;
+- refazer a .so do Linux no PC na próxima build (C++ 2026121103).

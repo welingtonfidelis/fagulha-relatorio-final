@@ -953,7 +953,8 @@ def contar(d):
 
 
 # as espécies que vêm de outro lugar (o `exportar` não as refaz)
-DE_FORA = {"rastejador": "tools/rastejador_tripo.py (o modelo dele, relatório §262)"}
+DE_FORA = {"rastejador": "tools/tripo_insetos.py (o modelo dele, relatório §262)",
+           "corredor": "tools/tripo_insetos.py (o modelo dele, relatório §264)"}
 
 
 def exportar():

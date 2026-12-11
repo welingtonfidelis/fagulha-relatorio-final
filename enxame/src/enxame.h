@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026121102;
+	static constexpr int VERSAO = 2026121103;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor.
 	static constexpr int CORREDOR = 0;
@@ -250,12 +250,13 @@ private:
 	struct Corpo {
 		bool ok = false, voa = false;
 		float escala = 1.0f, altura = 1.0f, raio = 0.5f;
+		float tamanho = 1.0f; // (o TAMANHO do enxame_no.gd, que já vem dentro do `escala`: a carcaça usa só ele)
 		float cauda = 0.0f; // o ferrão: quanto o abdome (a cauda) gira para a frente no golpe, em radianos
-		// a cauda em juntas (o rastejador dele, relatório §263): até três pedaços depois do abdome. Cada um tem a junta
-		// e o ângulo do osso (em volta do X) no espaço do abdome parado; a peça tem +Z ao longo do osso. Balançam de
-		// lado no andar e se curvam para a frente no golpe
+		// a cauda em juntas (os modelos dele, relatório §263–§264): até três pedaços depois do abdome. Cada um tem a
+		// junta e a base do osso no espaço do abdome parado (a peça tem +Z ao longo do osso e o X no eixo da curva da
+		// cauda). Balançam de lado no andar (em volta do Y) e se curvam para a frente no golpe (em volta do X)
 		Vector3 rabo[3];
-		float rabo_ang[3] = { 0.0f, 0.0f, 0.0f };
+		Basis rabo_b[3];
 		int n_rabo = 0;
 		float rabo_balanco = 0.0f; // o balanço de lado de cada pedaço, em radianos
 		Vector3 cabeca, abdomen, mand[2];

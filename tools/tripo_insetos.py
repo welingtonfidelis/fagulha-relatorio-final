@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""O rastejador pelo modelo dele (relatório §262): o modelo que ele fez no Tripo a partir do rascunho (§261),
-cortado nas peças do jogo.
+"""Os insetos que ele fez no Tripo, cortados nas peças do jogo: o rastejador (relatório §262–§263) e o corredor
+(§264). Cada espécie tem uma ficha em ESPECIES (onde ficam o corpo, a cabeça, as juntas da cauda, quais pontas são
+as foices ou as pinças, a pose de morto).
 
-O modelo vem numa malha só (`tools/referencias/rastejador_tripo/modelo.fbx`, ~14 mil triângulos) com a textura de
-cor em 2k. O jogo anima os insetos por peças rígidas (`PECAS` do `enxame_no.gd`: tórax, abdome, cabeça, mandíbulas,
-coxa e canela de cada par de patas, braço e foice), cada uma no próprio espaço (a junta na origem, a frente em +Z, o
-alto em +Y; os segmentos ao longo de +Z, com +Y para o lado do joelho). Aqui:
-- as juntas: os pés são os pontos mais baixos; de cada pé (e da ponta de cada foice) o caminho pela malha até o
-  corpo dá a linha do meio do membro (os anéis de mesma distância pela malha), o quadril (onde o caminho chega no
-  corpo) e o joelho (o ponto mais longe da reta quadril–pé);
+Cada modelo vem numa malha só (`tools/referencias/<espécie>_tripo/modelo.fbx`) com a textura de cor em 2k. O jogo
+anima os insetos por peças rígidas (`PECAS` do `enxame_no.gd`: tórax, abdome, cabeça, mandíbulas, coxa e canela de
+cada par de patas, braço e foice, os três pedaços da cauda), cada uma no próprio espaço (a junta na origem, a frente
+em +Z, o alto em +Y; os segmentos ao longo de +Z, com +Y para o lado do joelho). Aqui:
+- as juntas: os pés são os pontos mais baixos; de cada pé (e da ponta de cada foice ou pinça) o caminho pela malha
+  até o corpo dá a linha do meio do membro (os anéis de mesma distância pela malha), o quadril (onde o caminho chega
+  no corpo) e o joelho (o ponto mais longe da reta quadril–pé);
 - cada triângulo vai para o osso mais perto (a distância dividida pela grossura do osso);
-- cada peça é desbastada até o alvo e levada para o espaço dela; a carcaça é o bicho inteiro, de costas;
+- o abdome é cortado de novo nas juntas da cauda;
+- cada peça é desbastada até o alvo e levada para o espaço dela; a carcaça é o bicho morto de barriga no chão;
 - o esqueleto do jogo sai das mesmas juntas, então o bicho parado fica na pose do modelo.
 
-  blender -b --factory-startup -P tools/rastejador_tripo.py -- analise     (as juntas e o corte, em fotos)
-  blender -b --factory-startup -P tools/rastejador_tripo.py -- exportar    (o .glb, a textura e o esqueletos.json)
+  blender -b --factory-startup -P tools/tripo_insetos.py -- analise <espécie>   (as juntas, em fotos)
+  blender -b --factory-startup -P tools/tripo_insetos.py -- corte <espécie>     (o corte, uma cor por peça)
+  blender -b --factory-startup -P tools/tripo_insetos.py -- carcaca <espécie>   (a carcaça, em fotos)
+  blender -b --factory-startup -P tools/tripo_insetos.py -- exportar <espécie>  (o .glb, a textura e o esqueletos.json)
 """
 import heapq
 import json
@@ -28,29 +32,113 @@ from mathutils import Matrix, Vector as V
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
-REF = os.path.join(AQUI, "referencias", "rastejador_tripo")
 INSETOS = os.path.join(RAIZ, "assets", "insetos")
-SAIDA = os.path.join(AQUI, "capturas", "rastejador_tripo")
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
-K = 2.0  # o modelo (1 de comprimento) nas unidades do esqueleto; o jogo multiplica pelo TAMANHO do enxame_no.gd
 G2B = Matrix(((1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)))  # (o jogo, Y para cima, no Blender, Z para cima)
-
-# o corpo pelo meio (x = 0), nas unidades do jogo: (y, z) de cada ponto e a grossura
-EIXO_CABECA = [((0.62, 0.53), 0.17), ((0.55, 0.75), 0.15), ((0.5, 0.97), 0.1)]
-EIXO_TORAX = [((0.6, 0.5), 0.24), ((0.56, 0.2), 0.25), ((0.56, -0.12), 0.24)]
-EIXO_ABDOMEN = [((0.58, -0.15), 0.22), ((0.66, -0.36), 0.18), ((0.9, -0.62), 0.14), ((1.16, -0.8), 0.11),
-                ((1.36, -0.92), 0.08), ((1.44, -1.0), 0.05)]
-PIVO_CABECA = V((0.0, 0.62, 0.53))
-PIVO_ABDOMEN = V((0.0, 0.56, -0.16))
-ORIGEM = V((0.0, 0.5, 0.1))  # a origem do tórax (o jogo põe o corpo nela, na `altura` sobre o chão)
-OMBRO = V((0.3, 0.68, 0.44))  # (aproximado: o caminho da foice acha o certo)
-# a cauda em juntas (relatório §263): as três juntas que ele marcou na foto (a base da cauda, a curva lá no alto e o
-# começo do ferrão) e a ponta, pelo meio da cauda
-RABO = [V((0.0, 0.85, -0.33)), V((0.0, 1.37, -0.63)), V((0.0, 1.44, -0.86))]
-PONTA_RABO = V((0.0, 1.43, -1.0))
+# (o C++ inclina a cabeça -0,12 rad parada e o abdome 0,06: as peças vêm desfeitas disso; as mandíbulas paradas
+# abrem uns 0,15 rad)
+GIRO_CABECA = 0.12
+GIRO_ABDOMEN = 0.06
+BOCA = 0.25 * 0.6
 RABO_DOBRA = 0.025  # a peça de depois entra um pouco na de antes: a junta dobrada não abre buraco
-RABO_BALANCO = 0.12  # o balanço de lado de cada pedaço no andar (rad)
+
+# As fichas, nas unidades do esqueleto (o modelo vezes K; o jogo multiplica pelo TAMANHO do enxame_no.gd). Os eixos
+# do corpo: (y, z) de cada ponto pelo meio (x = 0), ou (x, y, z), e a grossura.
+ESPECIES = {
+    "rastejador": {
+        "K": 2.0, "YAW": 0.0, "DESLOCA": (0.0, 0.0, 0.0),
+        "EIXO_CABECA": [((0.62, 0.53), 0.17), ((0.55, 0.75), 0.15), ((0.5, 0.97), 0.1)],
+        "EIXO_TORAX": [((0.6, 0.5), 0.24), ((0.56, 0.2), 0.25), ((0.56, -0.12), 0.24)],
+        "EIXO_ABDOMEN": [((0.58, -0.15), 0.22), ((0.66, -0.36), 0.18), ((0.9, -0.62), 0.14), ((1.16, -0.8), 0.11),
+                         ((1.36, -0.92), 0.08), ((1.44, -1.0), 0.05)],
+        "PIVO_CABECA": (0.0, 0.62, 0.53),
+        "PIVO_ABDOMEN": (0.0, 0.56, -0.16),
+        "ORIGEM": (0.0, 0.5, 0.1),  # a origem do tórax (o jogo põe o corpo nela, na `altura` sobre o chão)
+        "CENTRO": (0.0, 0.55, 0.15),  # (de onde o caminho de cada membro parte, no meio do tórax)
+        "RAIO": 0.55,
+        # as mandíbulas de baixo (as presas que sobem), pela foto de lado e de frente: a junta e a ponta
+        "MAND": ((0.1, 0.41, 0.56), (0.11, 0.29, 0.84)),
+        "PE_Y": 0.1, "PE_JUNTA": 0.18,  # (os pés: os vértices abaixo de PE_Y, juntos até PE_JUNTA)
+        "PE_FILTRO": lambda p: True,
+        "LADO_PAR": {},  # (de cada par, o lado que vale; sem ele, o mais dobrado)
+        "BARRIGA": 0.0,  # (a carcaça: a fração da barriga que afunda no chão)
+        "PAR": lambda pe: 0 if pe.z > 0.45 else (1 if pe.z > -0.3 else 2),
+        # as pontas das foices: o vértice mais à frente de cada lado acima do meio do corpo
+        "PONTA_BRACO": lambda v, lado: v.co.x * lado > 0.15 and v.co.y > 0.55 and v.co.z > 0.6,
+        "BRACO_LADO": 1,  # (de que lado é a foice que vale)
+        # o golpe na frente da boca, rente ao chão; erguida: as foices para o alto (do lado de +x)
+        "GOLPE": (0.2, 0.08, 1.15), "ERGUIDA": (0.3, 1.35, 0.7),
+        # a cauda em juntas (§263): as três que ele marcou na foto (a base da cauda, a curva lá no alto e o começo
+        # do ferrão) e a ponta; o corte em cada junta é um plano
+        "RABO": [(0.0, 0.85, -0.33), (0.0, 1.37, -0.63), (0.0, 1.44, -0.86)],
+        "PONTA_RABO": (0.0, 1.43, -1.0),
+        "RABO_LINHA": None,
+        "RABO_BALANCO": 0.12, "CAUDA": 0.3,
+        "ALVO": {"torax": 1100, "abdomen": 1800, "cabeca": 1000, "mandibula": 160, "coxa": 200, "canela": 220,
+                 "braco": 220, "foice": 380, "carcaca": 750},
+        # a carcaça: os pés um pouco mais para fora; as foices caídas na frente; a cauda deitada para trás
+        "PE_FORA": 1.12,
+        "BRACO_MORTO": lambda ombro, o2: V((ombro.x * 1.9, 0.04, o2.z + 0.8)),
+        "GIROS_MORTO": [-1.3, 0.0, 0.25], "LADOS_MORTO": [0.3, 0.15, 0.1],
+    },
+    # o corredor (§264): o escorpião de quatro patas finas, duas pinças rentes ao chão na frente e a cauda enrolada
+    # por cima do corpo; a cabeça pequena, com as presas presas nela (sem mandíbulas soltas). O modelo vem virado uns
+    # 32° de lado: o YAW o endireita
+    "corredor": {
+        "K": 2.0, "YAW": 0.56, "DESLOCA": (0.0, 0.0, 0.0),
+        "EIXO_CABECA": [((0.55, 0.45), 0.2), ((0.48, 0.62), 0.17), ((0.4, 0.78), 0.11)],
+        "EIXO_TORAX": [((0.66, 0.4), 0.28), ((0.7, 0.1), 0.33), ((0.72, -0.2), 0.3)],
+        # o abdome é curto: logo atrás do tórax a cauda sobe para trás, dá a volta lá em cima e desce o ferrão na
+        # frente, por cima do meio do corpo (a linha do meio pelos anéis a partir da ponta do ferrão)
+        "EIXO_ABDOMEN": [((0, 0.72, -0.22), 0.28), ((0, 0.86, -0.45), 0.2), ((0.03, 0.97, -0.62), 0.16), ((0.06, 1.1, -0.76), 0.14), ((0.12, 1.35, -0.84), 0.13), ((0.14, 1.58, -0.8), 0.12), ((0.12, 1.72, -0.7), 0.11), ((0.08, 1.8, -0.55), 0.1), ((0.04, 1.85, -0.4), 0.09), ((0, 1.8, -0.26), 0.08), ((-0.02, 1.66, -0.17), 0.07), ((-0.04, 1.55, -0.1), 0.05), ((-0.05, 1.42, -0.06), 0.04), ((-0.04, 1.29, -0.06), 0.03)],
+        "PIVO_CABECA": (0.0, 0.58, 0.42),
+        "PIVO_ABDOMEN": (0.0, 0.72, -0.22),
+        "ORIGEM": (0.0, 0.7, 0.1),
+        "CENTRO": (0.0, 0.7, 0.1),
+        "RAIO": 0.45,
+        "MAND": None,
+        "PE_Y": 0.13, "PE_JUNTA": 0.32,
+        "PE_FILTRO": lambda p: not (p.z > 0.7 and abs(p.x) < 0.55),  # (as pinças também encostam no chão)
+        "PAR": lambda pe: 0 if pe.z > -0.2 else 1,
+        # as pinças: rentes ao chão na frente, entre as patas da frente; a da direita vai mais para fora
+        "PONTA_BRACO": lambda v, lado: (v.co.x > 0.3 if lado > 0 else v.co.x < 0.25) and v.co.z > 0.7
+        and v.co.y < 0.4 and abs(v.co.x) < 0.55,
+        # a pinça da esquerda cruza para o meio: vale a da direita. As patas: a da frente que abre de lado e a de trás
+        # que abre para trás e de lado (a aranha larga)
+        "LADO_PAR": {0: 1, 1: -1},
+        "BARRIGA": 0.05,
+        "BRACO_LADO": 1,
+        "GOLPE": (0.25, 0.15, 1.2), "ERGUIDA": (0.45, 0.85, 0.85),
+        # três juntas: a base da cauda, a volta de trás e o começo do ferrão
+        "RABO": [(0.0, 0.86, -0.45), (0.13, 1.45, -0.83), (-0.01, 1.68, -0.18)],
+        "PONTA_RABO": (-0.04, 1.29, -0.06),
+        "RABO_LINHA": [(0, 0.72, -0.22), (0, 0.86, -0.45), (0.03, 0.97, -0.62), (0.06, 1.1, -0.76), (0.12, 1.35, -0.84), (0.14, 1.58, -0.8), (0.12, 1.72, -0.7), (0.08, 1.8, -0.55), (0.04, 1.85, -0.4), (0, 1.8, -0.26), (-0.02, 1.66, -0.17), (-0.04, 1.55, -0.1), (-0.05, 1.42, -0.06), (-0.04, 1.29, -0.06)],
+        "RABO_BALANCO": 0.1, "CAUDA": 0.15,
+        "ALVO": {"torax": 1400, "abdomen": 2000, "cabeca": 600, "coxa": 200, "canela": 240, "braco": 220,
+                 "foice": 400, "carcaca": 750},
+        "PE_FORA": 1.45,
+        "BRACO_MORTO": lambda ombro, o2: V((ombro.x * 1.5, 0.05, o2.z + 0.5)),
+        # a cauda desenrola e deita para trás
+        "GIROS_MORTO": [-1.2, -1.5, -0.9], "LADOS_MORTO": [0.25, 0.15, 0.1],
+    },
+}
+NOME = ""
+
+
+def usar(nome):
+    """Põe a ficha da espécie nos nomes do módulo (os vetores viram Vector)."""
+    global NOME, REF, SAIDA
+    NOME = nome
+    f = dict(ESPECIES[nome])
+    for k in ("PIVO_CABECA", "PIVO_ABDOMEN", "ORIGEM", "CENTRO", "PONTA_RABO", "GOLPE", "ERGUIDA", "DESLOCA"):
+        f[k] = V(f[k])
+    f["RABO"] = [V(p) for p in f["RABO"]]
+    f["MAND"] = tuple(V(p) for p in f["MAND"]) if f["MAND"] else None
+    f["RABO_LINHA"] = [V(p) for p in f["RABO_LINHA"]] if f["RABO_LINHA"] else None
+    globals().update(f)
+    REF = os.path.join(AQUI, "referencias", "%s_tripo" % nome)
+    SAIDA = os.path.join(AQUI, "capturas", "%s_tripo" % nome)
 
 
 # ================================================================ o modelo
@@ -63,7 +151,8 @@ def carregar():
     ob = [o for o in bpy.context.scene.objects if o.type == "MESH"][0]
     t = bmesh.new()
     t.from_mesh(ob.data)
-    m = G2B.inverted().to_4x4() @ Matrix.Scale(K, 4) @ ob.matrix_world
+    m = (Matrix.Translation(DESLOCA) @ Matrix.Rotation(YAW, 4, "Y") @ G2B.inverted().to_4x4() @ Matrix.Scale(K, 4)
+         @ ob.matrix_world)
     bmesh.ops.transform(t, matrix=m, verts=t.verts)
     bmesh.ops.triangulate(t, faces=t.faces)
     t.verts.ensure_lookup_table()
@@ -114,7 +203,7 @@ def dist_linha(p, pts):
 
 
 def eixo(pts):
-    return [V((0.0, y, z)) for (y, z), _ in pts], [r for _, r in pts]
+    return [V((0.0, *p)) if len(p) == 2 else V(p) for p, _ in pts], [r for _, r in pts]
 
 
 def dist_corpo(p):
@@ -133,11 +222,11 @@ def dist_corpo(p):
 
 def pes(t):
     """Os pés: os grupos de vértices rentes ao chão (o ponto mais baixo de cada um)."""
-    baixo = [v for v in t.verts if v.co.y < 0.1]
+    baixo = [v for v in t.verts if v.co.y < PE_Y and PE_FILTRO(v.co)]
     grupos = []
     for v in baixo:
         for g in grupos:
-            if (V((v.co.x, 0, v.co.z)) - V((g[0].co.x, 0, g[0].co.z))).length < 0.18:
+            if (V((v.co.x, 0, v.co.z)) - V((g[0].co.x, 0, g[0].co.z))).length < PE_JUNTA:
                 g.append(v)
                 break
         else:
@@ -155,7 +244,7 @@ def membro(t, viz, ini, alvo_corpo=1.25, passo=0.035):
     dist, ant = dijkstra(viz, ini)
     # o caminho até o meio do tórax
     centro = min((i for i in range(len(t.verts)) if dist[i] < math.inf),
-                 key=lambda i: (t.verts[i].co - V((0.0, 0.55, 0.15))).length)  # (na malha da ponta)
+                 key=lambda i: (t.verts[i].co - CENTRO).length)  # (na malha da ponta)
     caminho = []
     i = centro
     while i != -1:
@@ -193,9 +282,9 @@ def achar(t):
     for i in pes(t):
         linha, _ = membro(t, viz, i)
         out["pernas"].append((linha, juntas(linha)))
-    # as pontas das foices: o vértice mais à frente de cada lado acima do meio do corpo
+    # as pontas das foices (ou das pinças): o vértice mais à frente de cada lado, entre os da ficha
     for lado in (1, -1):
-        cand = [v for v in t.verts if v.co.x * lado > 0.15 and v.co.y > 0.55 and v.co.z > 0.6]
+        cand = [v for v in t.verts if PONTA_BRACO(v, lado)]
         ponta = max(cand, key=lambda v: v.co.z)
         linha, _ = membro(t, viz, ponta.index, alvo_corpo=1.1)
         out["foices"].append((linha, juntas(linha)))
@@ -241,6 +330,11 @@ def analise():
             bola(p, 0.03, cor)
     for p in (PIVO_CABECA, PIVO_ABDOMEN, ORIGEM):
         bola(p, 0.035, (1, 0, 1, 1))
+    for e in (EIXO_CABECA, EIXO_TORAX, EIXO_ABDOMEN):
+        for p in eixo(e)[0]:
+            bola(p, 0.02, (1, 1, 1, 1))
+    for p in RABO + [PONTA_RABO]:
+        bola(p, 0.04, (0.0, 1.0, 1.0, 1))
     fotos(ob, "juntas")
 
 
@@ -270,13 +364,6 @@ def fotos(ob, nome):
 # ================================================================ o corte e as peças
 
 PE_DE = {0: "frente", 1: "meio", 2: "tras"}
-ALVO = {"torax": 1100, "abdomen": 1800, "cabeca": 1000, "mandibula": 160, "coxa": 200, "canela": 220, "braco": 220,
-        "foice": 380, "carcaca": 750}
-GIRO_CABECA = 0.12  # (o C++ inclina a cabeça -0,12 rad parada e o abdome 0,06: as peças vêm desfeitas disso)
-GIRO_ABDOMEN = 0.06
-BOCA = 0.25 * 0.6  # (as mandíbulas paradas abrem uns 0,15 rad)
-# as mandíbulas de baixo (as presas que sobem), pela foto de lado e de frente: a junta e a ponta
-MAND = (V((0.1, 0.41, 0.56)), V((0.11, 0.29, 0.84)))
 
 
 def partes(t):
@@ -284,16 +371,18 @@ def partes(t):
     a = achar(t)
     pares = {}
     for linha, (pe, joelho, quadril, k) in a["pernas"]:
-        par = 0 if pe.z > 0.45 else (1 if pe.z > -0.3 else 2)
+        par = PAR(pe)
         razao = desvio(joelho, pe, quadril) / (quadril - pe).length
         pares.setdefault(par, []).append((razao, linha, pe, joelho, quadril, k))
     escolhidas = {}
     for par, lst in sorted(pares.items()):
         lst.sort(key=lambda x: -x[0])
+        if par in LADO_PAR:  # (a ficha escolhe o lado)
+            lst.sort(key=lambda x: x[2].x * LADO_PAR[par] < 0.0)
         escolhidas[par] = lst[0][1:]
         print("PAR %s: o lado x=%+.2f (dobra %.2f contra %.2f)" % (PE_DE[par], lst[0][2].x, lst[0][0],
                                                                    lst[1][0] if len(lst) > 1 else -1))
-    foices = sorted(a["foices"], key=lambda f: -f[1][0].x)  # (o lado de +x)
+    foices = sorted(a["foices"], key=lambda f: -f[1][0].x * BRACO_LADO)  # (o que vale primeiro)
     return escolhidas, foices, a
 
 
@@ -304,12 +393,12 @@ def ossos(escolhidas, foices, todas):
     for e, nome in ((EIXO_CABECA, "cabeca"), (EIXO_TORAX, "torax"), (EIXO_ABDOMEN, "abdomen")):
         ps, rs = eixo(e)
         out.append((nome, ps, rs))
-    for s_, nome in ((1, "mandibula_e"), (-1, "mandibula_d")):
+    for s_, nome in ((1, "mandibula_e"), (-1, "mandibula_d")) if MAND else ():
         a, b = MAND
         out.append((nome, [V((a.x * s_, a.y, a.z)), V((b.x * s_, b.y, b.z))], [0.06, 0.05]))
     vale = {id(v[0]) for v in escolhidas.values()}
     for linha, (pe, joelho, quadril, k) in todas["pernas"]:
-        par = 0 if pe.z > 0.45 else (1 if pe.z > -0.3 else 2)
+        par = PAR(pe)
         sufixo = "_%d" % par if id(linha) in vale else "_x%d" % par
         out.append(("canela" + sufixo, linha[:k + 1], [0.05] * (k + 1)))
         out.append(("coxa" + sufixo, linha[k:], [0.06] * (len(linha) - k)))
@@ -397,41 +486,38 @@ def montar():
     escolhidas, foices, todas = partes(t)
     pedacos = cortar(t, ossos(escolhidas, foices, todas))
     pc = {}
-    esq = {"escala": 1.0, "altura": round(ORIGEM.y, 3), "raio": 0.55, "voa": False, "cauda": 0.45}
+    esq = {"escala": 1.0, "altura": round(ORIGEM.y, 3), "raio": RAIO, "voa": False}
     # o corpo
     pc["torax"] = (pedacos["torax"], Matrix.Translation(-ORIGEM))
     pc["cabeca"] = (pedacos["cabeca"], rot_x(GIRO_CABECA) @ Matrix.Translation(-PIVO_CABECA))
     # a carcaça sai das peças inteiras, antes do desbaste
     car = carcaca(pedacos, escolhidas, foices, todas)
-    # o abdome e a cauda em três pedaços, cada um girando na junta dele (o C++ encadeia: a junta e o ângulo de
-    # cada pedaço no espaço do abdome parado; a peça tem +Z ao longo do osso)
+    # o abdome e a cauda em três pedaços, cada um girando na junta dele (o C++ encadeia: a junta e a base de cada
+    # pedaço no espaço do abdome parado; a peça tem +Z ao longo do osso e o X no eixo da curva da cauda)
     m_ab = rot_x(-GIRO_ABDOMEN) @ Matrix.Translation(-PIVO_ABDOMEN)
     rabo = dividir_rabo(pedacos.pop("abdomen"))
     soma = sum(len(b.faces) for b in rabo.values())
     alvos = {n: max(120, round(ALVO["abdomen"] * len(b.faces) / soma)) for n, b in rabo.items()}
     pc["abdomen"] = (rabo["abdomen"], m_ab)
-    js = [m_ab @ p for p in RABO + [PONTA_RABO]]
-    esq["rabo"], esq["rabo_ang"] = [], []
-    for k in range(len(RABO)):
-        d_ = js[k + 1] - js[k]
-        a = math.atan2(-d_.y, d_.z)
-        if esq["rabo_ang"] and a - esq["rabo_ang"][-1] > math.pi:  # (sem pular de -π para π)
-            a -= 2.0 * math.pi
-        esq["rabo"].append(curto(js[k]))
-        esq["rabo_ang"].append(round(a, 4))
-        pc["cauda_%d" % k] = (rabo["cauda_%d" % k], rot_x(-a) @ Matrix.Translation(-js[k]) @ m_ab)
+    esq["rabo"], esq["rabo_base"] = [], []
+    for k, (j, b) in enumerate(rabo_ossos()):
+        f = m_ab @ (Matrix.Translation(j) @ b.to_4x4())  # (o osso no espaço do abdome)
+        esq["rabo"].append(curto(f.translation))
+        esq["rabo_base"].append([round(f[r][c], 5) for c in range(3) for r in range(3)])  # (as colunas X, Y, Z)
+        pc["cauda_%d" % k] = (rabo["cauda_%d" % k], f.inverted() @ m_ab)
     esq["rabo_balanco"] = RABO_BALANCO
-    esq["cauda"] = 0.3
+    esq["cauda"] = CAUDA
     esq["cabeca"] = curto(PIVO_CABECA - ORIGEM)
     esq["abdomen"] = curto(PIVO_ABDOMEN - ORIGEM)
     mand = []
-    for s_, nome in ((1, "mandibula_e"), (-1, "mandibula_d")):
+    for s_, nome in ((1, "mandibula_e"), (-1, "mandibula_d")) if MAND else ():
         j = V((MAND[0].x * s_, MAND[0].y, MAND[0].z))
         na_cabeca = rot_x(GIRO_CABECA) @ (j - PIVO_CABECA)  # (a junta no espaço da cabeça)
         mand.append(curto(PIVO_CABECA - ORIGEM + na_cabeca))
         pc[nome] = (pedacos[nome], rot_y(-s_ * BOCA) @ Matrix.Translation(-na_cabeca) @ rot_x(GIRO_CABECA)
                     @ Matrix.Translation(-PIVO_CABECA))
-    esq["mandibulas"] = mand
+    if mand:
+        esq["mandibulas"] = mand
     # as patas: do lado que vale, o corte e o osso; o C++ espelha o x para o outro lado
     esq["pernas"] = []
     for par, (linha, pe, joelho, quadril, k) in sorted(escolhidas.items()):
@@ -445,16 +531,15 @@ def montar():
                               "pe": esp(pe - V((0.0, ORIGEM.y, ORIGEM.z))), "polo": esp(perp)})
         pc["coxa_%d" % par] = (pedacos["coxa_%d" % par], base(quadril, joelho, perp))
         pc["canela_%d" % par] = (pedacos["canela_%d" % par], base(joelho, pe, perp))
-    # as foices (o lado de +x)
+    # as foices ou as pinças (o lado que vale; o esqueleto vai do lado de +x)
     linha, (ponta, cot, ombro, k) = foices[0]
     dir_ = (ponta - ombro).normalized()
     perp = ((cot - ombro) - dir_ * (cot - ombro).dot(dir_)).normalized()
-    rel = lambda v: [round(v.x, 4), round(v.y, 4), round(v.z, 4)]  # noqa: E731
+    s_ = 1.0 if ombro.x > 0 else -1.0
+    rel = lambda v: [round(v.x * s_, 4), round(v.y, 4), round(v.z, 4)]  # noqa: E731
     esq["bracos"] = {"ombro": rel(ombro - ORIGEM), "l1": round((cot - ombro).length, 4),
                      "l2": round((ponta - cot).length, 4), "guarda": rel(ponta - ORIGEM),
-                     # o golpe na frente da boca, rente ao chão; erguida: as foices para o alto
-                     "golpe": rel(V((0.2, 0.08, 1.15)) - ORIGEM), "erguida": rel(V((0.3, 1.35, 0.7)) - ORIGEM),
-                     "polo": rel(perp)}
+                     "golpe": curto(GOLPE - ORIGEM), "erguida": curto(ERGUIDA - ORIGEM), "polo": rel(perp)}
     pc["braco"] = (pedacos["braco"], base(ombro, cot, perp))
     pc["foice"] = (pedacos["foice"], base(cot, ponta, perp))
     # cada peça: desbastada e no próprio espaço
@@ -472,29 +557,64 @@ def montar():
 
 # ================================================================ a cauda e a carcaça (relatório §263)
 
-def rabo_planos():
-    """Em cada junta da cauda, o plano do corte: a normal no meio da direção de antes e da de depois."""
-    pts = [PIVO_ABDOMEN] + RABO + [PONTA_RABO]
+def rabo_param(p):
+    """Quanto `p` passou de cada junta da cauda (positivo: depois dela). Sem RABO_LINHA, pelo plano da junta (a
+    normal no meio da direção de antes e da de depois: a cauda do rastejador, quase reta); com ela, pelo comprimento
+    ao longo da linha do meio da cauda até o ponto da linha mais perto (a do corredor, enrolada por cima do corpo)."""
+    if RABO_LINHA is None:
+        pts = [PIVO_ABDOMEN] + RABO + [PONTA_RABO]
+        out = []
+        for k in range(len(RABO)):
+            a = (pts[k + 1] - pts[k]).normalized()
+            b = (pts[k + 2] - pts[k + 1]).normalized()
+            out.append((p - RABO[k]).dot((a + b).normalized()))
+        return out
+    s = ao_longo(p)
+    return [s - ao_longo(j) for j in RABO]
+
+
+def ao_longo(p):
+    """O comprimento ao longo da RABO_LINHA até o ponto dela mais perto de `p`."""
+    melhor, s_melhor, s = math.inf, 0.0, 0.0
+    for a, b in zip(RABO_LINHA, RABO_LINHA[1:]):
+        ab = b - a
+        L = ab.length
+        u = max(0.0, min(1.0, (p - a).dot(ab) / max(L * L, 1e-12)))
+        d = (p - (a + ab * u)).length
+        if d < melhor:
+            melhor, s_melhor = d, s + u * L
+        s += L
+    return s_melhor
+
+
+def rabo_ossos():
+    """Os ossos da cauda no espaço do modelo: (a junta, a base em colunas X, Y, Z). Z ao longo do osso; X no eixo da
+    curva da cauda (a soma dos giros de um osso para o outro), para o lado de +x: em volta dele o golpe curva a
+    cauda para a frente, e em volta do Y ela balança de lado."""
+    pts = RABO + [PONTA_RABO]
+    ds = [(pts[k + 1] - pts[k]).normalized() for k in range(len(RABO))]
+    n = V((0.0, 0.0, 0.0))
+    for a, b in zip([(RABO[0] - PIVO_ABDOMEN).normalized()] + ds, ds):
+        n += a.cross(b)
+    n = n.normalized() if n.length > 1e-6 else V((1.0, 0.0, 0.0))
+    if n.x < 0.0:
+        n = -n
     out = []
-    for k in range(len(RABO)):
-        a = (pts[k + 1] - pts[k]).normalized()
-        b = (pts[k + 2] - pts[k + 1]).normalized()
-        out.append((RABO[k], (a + b).normalized()))
+    for k, z in enumerate(ds):
+        x = (n - z * n.dot(z)).normalized()
+        out.append((pts[k], Matrix((x, z.cross(x), z)).transposed()))
     return out
 
 
 def dividir_rabo(ab):
-    """O abdome em abdome + cauda_0..2, pelos planos das juntas (cada face pelo meio dela). A peça de depois leva
-    também as faces até RABO_DOBRA antes do plano: dobrada, a junta não abre."""
-    planos = rabo_planos()
+    """O abdome em abdome + cauda_0..2, pelas juntas (cada face pelo meio dela). A peça de depois leva também as
+    faces até RABO_DOBRA antes da junta: dobrada, a junta não abre."""
     nomes = ["abdomen"] + ["cauda_%d" % k for k in range(len(RABO))]
     grupos = {n: set() for n in nomes}
     ab.faces.ensure_lookup_table()
     for f in ab.faces:
-        c = f.calc_center_median()
         k = 0
-        for i, (p, n) in enumerate(planos):
-            s = (c - p).dot(n)
+        for i, s in enumerate(rabo_param(f.calc_center_median())):
             if s <= 0.0:
                 if s > -RABO_DOBRA:
                     grupos[nomes[i + 1]].add(f.index)
@@ -549,9 +669,13 @@ def carcaca(pedacos, escolhidas, foices, todas):
     vale = {id(v[0]) for v in escolhidas.values()}
     pecas = {n: b.copy() for n, b in pedacos.items()}
     # quanto o corpo desce: a barriga (o tórax e o abdome antes da cauda) encosta no chão
-    p0, n0 = rabo_planos()[0]
-    barriga = min([v.co.y for v in pecas["torax"].verts] +
-                  [v.co.y for v in pecas["abdomen"].verts if (v.co - p0).dot(n0) < 0.0])
+    ys = sorted([v.co.y for v in pecas["torax"].verts] +
+                [v.co.y for v in pecas["abdomen"].verts if rabo_param(v.co)[0] < 0.0])
+    # (BARRIGA: a fração dos vértices que pode afundar no chão; o tórax do corredor tem as bases das pinças e das
+    # patas penduradas embaixo, e pelo ponto mais baixo o corpo ficava no ar em cima das patas)
+    barriga = ys[int(BARRIGA * (len(ys) - 1))]
+    print("BARRIGA: o mais baixo %.2f, 2%% %.2f, 5%% %.2f, 10%% %.2f, 20%% %.2f; vale %.2f" % (
+        ys[0], ys[len(ys) // 50], ys[len(ys) // 20], ys[len(ys) // 10], ys[len(ys) // 5], barriga))
     desce = V((0.0, -(barriga - 0.01), 0.0))
     poe = {}  # nome: matriz
     for n in ("torax",):
@@ -560,7 +684,7 @@ def carcaca(pedacos, escolhidas, foices, todas):
     for giro in [x * 0.05 for x in range(0, 14)]:
         mc = Matrix.Translation(desce + PIVO_CABECA) @ rot_x(-giro) @ Matrix.Translation(-PIVO_CABECA)
         mm = {}
-        for s_, nome in ((1, "mandibula_e"), (-1, "mandibula_d")):
+        for s_, nome in ((1, "mandibula_e"), (-1, "mandibula_d")) if MAND else ():
             j = V((MAND[0].x * s_, MAND[0].y, MAND[0].z))
             mm[nome] = mc @ Matrix.Translation(j) @ rot_y(s_ * 0.35) @ Matrix.Translation(-j)
         baixo = min(min((m @ v.co).y for v in pecas[n].verts) for n, m in [("cabeca", mc)] + list(mm.items()))
@@ -570,34 +694,30 @@ def carcaca(pedacos, escolhidas, foices, todas):
     poe.update(mm)
     # as patas (dos dois lados): o quadril desce com o corpo; o pé no chão, um pouco mais para fora
     for linha, (pe, joelho, quadril, k) in todas["pernas"]:
-        par = 0 if pe.z > 0.45 else (1 if pe.z > -0.3 else 2)
+        par = PAR(pe)
         suf = "_%d" % par if id(linha) in vale else "_x%d" % par
         q2 = quadril + desce
-        fora = V((pe.x - quadril.x, 0.0, pe.z - quadril.z)) * 1.12
+        fora = V((pe.x - quadril.x, 0.0, pe.z - quadril.z)) * PE_FORA
         alvo = V((q2.x + fora.x, 0.02, q2.z + fora.z))
         poe["coxa" + suf], poe["canela" + suf] = pose_membro(quadril, joelho, pe, q2, alvo, V((0.0, 0.6, 0.0)))
     # as foices: caídas na frente, a ponta no chão
     for linha, (ponta, cot, ombro, k) in todas["foices"]:
         suf = "" if linha is foices[0][0] else "_x"
         o2 = ombro + desce
-        alvo = V((ombro.x * 1.9, 0.04, o2.z + 0.8))
+        alvo = BRACO_MORTO(ombro, o2)
         poe["braco" + suf], poe["foice" + suf] = pose_membro(ombro, cot, ponta, o2, alvo, V((0.0, 0.8, 0.0)))
-    # a cauda: os ossos parados e os deitados (a base gira para trás e um pouco de lado; a ponta toca o chão)
-    pts = RABO + [PONTA_RABO]
-    ang = [math.atan2(-(pts[k + 1] - pts[k]).y, (pts[k + 1] - pts[k]).z) for k in range(len(RABO))]
-    pr = [Matrix.Translation(pts[k]) @ rot_x(ang[k]) for k in range(len(RABO))]
-    giros = [-1.3, 0.0, 0.25]  # (em cada junta: a base deita a cauda para trás; o ferrão volta um pouco no fim)
-    lados = [0.3, 0.15, 0.1]  # (e cada junta a vira um pouco de lado)
-    pd, p_ = [], pts[0] + desce
-    for k in range(len(RABO)):
-        rk = rot_y(sum(lados[:k + 1])) @ rot_x(ang[k] + sum(giros[:k + 1]))
-        pd.append(Matrix.Translation(p_) @ rk)
-        p_ = p_ + (rk @ V((0.0, 0.0, (pts[k + 1] - pts[k]).length)))
-    ossos_r = [Matrix.Translation(desce)] + [pd[k] @ pr[k].inverted() for k in range(len(RABO))]
-    planos = rabo_planos()
+    # a cauda: cada osso gira na junta dele (como no C++), em cima do anterior: para trás (em volta do X) e de lado
+    # (em volta do Y); cada vértice mistura os ossos pela distância às juntas, e a cauda dobra lisa
+    fr = [Matrix.Translation(j) @ b.to_4x4() for j, b in rabo_ossos()]
+    g_ant, f_ant = Matrix.Translation(desce), Matrix.Identity(4)
+    ossos_r = [Matrix.Translation(desce)]
+    for k, f in enumerate(fr):
+        g = g_ant @ f_ant.inverted() @ f @ rot_y(LADOS_MORTO[k]) @ rot_x(GIROS_MORTO[k])
+        ossos_r.append(g @ f.inverted())
+        g_ant, f_ant = g, f
     ab = pecas.pop("abdomen")
     for v in ab.verts:
-        h = [suave(-0.07, 0.07, (v.co - p).dot(n)) for p, n in planos]
+        h = [suave(-0.07, 0.07, s) for s in rabo_param(v.co)]
         w = [1.0 - h[0], h[0] * (1.0 - h[1]), h[0] * h[1] * (1.0 - h[2]), h[0] * h[1] * h[2]]
         v.co = sum(((m @ v.co) * wk for m, wk in zip(ossos_r, w)), V((0.0, 0.0, 0.0)))
     # tudo junto
@@ -649,23 +769,23 @@ def exportar():
     for ob in obs:
         ob.select_set(True)
     bpy.context.view_layer.objects.active = obs[0]
-    bpy.ops.export_scene.gltf(filepath=os.path.join(INSETOS, "rastejador.glb"), export_format="GLB",
+    bpy.ops.export_scene.gltf(filepath=os.path.join(INSETOS, NOME + ".glb"), export_format="GLB",
                               use_selection=True, export_apply=False, export_yup=True, export_image_format="NONE")
     caminho_j = os.path.join(INSETOS, "esqueletos.json")
     with open(caminho_j) as f:
         esqs = json.load(f)
-    esqs["rastejador"] = esq
+    esqs[NOME] = esq
     with open(caminho_j, "w") as f:
         json.dump(esqs, f, indent=1)
     # a cor em 1k (a 2k dele fica na referência)
     img = bpy.data.images.load(os.path.join(REF, "textura.jpg"))
     img.scale(1024, 1024)
-    img.filepath_raw = os.path.join(INSETOS, "foto", "rastejador_cor.png")
+    img.filepath_raw = os.path.join(INSETOS, "foto", NOME + "_cor.png")
     os.makedirs(os.path.dirname(img.filepath_raw), exist_ok=True)
     img.file_format = "PNG"
     img.save()
-    print("INSETO rastejador: %d triângulos vivos, carcaça %d (%s)" % (
-        total, tri["carcaca"], ", ".join("%s %d" % kv for kv in sorted(tri.items()))))
+    print("INSETO %s: %d triângulos vivos, carcaça %d (%s)" % (
+        NOME, total, tri["carcaca"], ", ".join("%s %d" % kv for kv in sorted(tri.items()))))
     print("ESQ", json.dumps(esq))
 
 
@@ -720,11 +840,5 @@ def foto_carcaca():
 
 
 if __name__ == "__main__":
-    if "carcaca" in ARGS:
-        foto_carcaca()
-    elif "analise" in ARGS:
-        analise()
-    elif "corte" in ARGS:
-        corte()
-    elif "exportar" in ARGS:
-        exportar()
+    usar(ARGS[1] if len(ARGS) > 1 else "rastejador")
+    {"analise": analise, "corte": corte, "carcaca": foto_carcaca, "exportar": exportar}[ARGS[0]]()

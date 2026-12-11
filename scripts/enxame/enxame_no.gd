@@ -33,7 +33,7 @@ const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (vir
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026121102
+const ENXAME_VERSAO := 2026121103
 ## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto. Era o do robô de 1,70 m (relatório §147); com
 ## a sonda de 4,2 m eles ficavam abaixo da barriga dela e não pareciam perigo (relatório §253). Desde a §254, pela
 ## sonda (a barriga a 1,2 m do chão, o teto da torre a 3,3 m): o rastejador com ~1 m, o corredor com ~2,8 m (o lombo
@@ -41,7 +41,7 @@ const ENXAME_VERSAO := 2026121102
 ## couraçado fica com ~3 m até o modelo novo (hoje ele é o aríete comprido). As que saíram ficam como estavam.
 ## O rastejador feito por ele (relatório §262): 2,5 m da boca à ponta da cauda, as foices erguidas a 1,4 m e a ponta
 ## da cauda a 1,9 m.
-const TAMANHO := {"corredor": 1.22, "saltador": 0.82, "zumbidor": 1.27, "couracado": 1.6, "cuspidor": 1.38,
+const TAMANHO := {"corredor": 2.2, "saltador": 0.82, "zumbidor": 1.27, "couracado": 1.6, "cuspidor": 1.38,
 	"rastejador": 1.25, "ferrao": 0.8, "escavador": 0.82, "bombardeiro": 0.9, "matriz": 1.71}
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
@@ -149,6 +149,7 @@ func _montar_corpos() -> void:
 			continue
 		dados = dados.duplicate()
 		dados["escala"] = float(dados.get("escala", 1.0)) * float(TAMANHO.get(nome, 1.0))
+		dados["tamanho"] = float(TAMANHO.get(nome, 1.0))  # (a carcaça cresce só por ele; relatório §264)
 		sim.definir_corpo(esp, dados)
 		var raiz := cena.instantiate()
 		var asas := (dados.get("asas", []) as Array).size()
