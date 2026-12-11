@@ -281,6 +281,7 @@ func comecar(j: Jogo, r := {}) -> void:
 	_sim = j.enxame.sim if j.enxame else null
 	_mortos0 = int(_sim.mortos()) if _sim else 0
 	ArquivoTerra.ler()
+	Pintura.ler()
 	if de_volta:
 		ArquivoTerra.continuar_partida(int(r.get("arquivo", -1)), TerrenoTeste.mundo().nome, TerrenoTeste.mundo().bioma)
 	else:
@@ -650,6 +651,7 @@ func _novo_corpo() -> void:
 	pendentes.clear()
 	quer_conserto = false
 	corpo.vida = corpo.vida_max
+	Pintura.pintar_sonda(self)  # (as tintas do jogador, relatório §269)
 
 
 func _aplicar(id: String) -> void:
@@ -1938,6 +1940,9 @@ func fechar_menu() -> void:
 ## A linha `sel` da lista: a 0 é o conserto; as outras, as melhorias e os projetos da Terra (os fechados não se
 ## compram). Comprada, a peça entra nos pedidos e os drones de manutenção a trazem da base (relatório §151).
 func comprar() -> void:
+	if oficina.na_pintura():
+		oficina.confirmar()
+		return
 	if sel == 0:
 		var por := pedir_conserto()
 		if por != "":
@@ -1979,7 +1984,8 @@ func entrada(event: InputEvent) -> bool:
 			comprar()
 			return true
 		if event.is_action_pressed("drone") or event.is_action_pressed("soltar") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("agir"):
-			fechar_menu()
+			if not oficina.voltar():  # (com a grade das tintas aberta, o cancelar só a fecha)
+				fechar_menu()
 			return true
 		return false
 	if event.is_action_pressed("agir"):

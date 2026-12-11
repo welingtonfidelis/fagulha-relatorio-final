@@ -1,0 +1,140 @@
+class_name Pintura
+## A pintura das partes da sonda (relatório §268–§269): cada parte (o corpo, a torre, as armas, as patas e o drone) numa
+## das tintas de `ESQUEMAS`. A tinta troca as três cores do modelo no `chapa.gdshaderinc` (`tinta_casco`,
+## `tinta_laranja` e `tinta_grafite`, parâmetros de instância em sRGB; alfa 0 é a cor de fábrica). A escolha é do
+## jogador e não da partida: fica em `ARQUIVO`, de uma partida para a outra, como o arquivo da Terra. As tintas dos
+## biomas abrem quando o marco do bioma (o segundo de `Mundo.MARCOS`, o que só ele tem) foi estudado em alguma partida.
+## A tela é a parte "pintura" do `MenuOficina` (o caminho A de tools/rascunhos_pintura.py).
+
+const ARQUIVO := "user://pintura.json"
+const ARQUIVO_BOT := "user://pintura_bot.json"
+const PARTES := ["corpo", "torre", "armas", "patas", "drone"]
+## [id, nome, [casco, laranja, grafite] em sRGB]. A de fábrica tem as cores do modelo (tools/recon02.py `COR`), só para
+## a ficha na tela.
+const ESQUEMAS := [
+	["fabrica", "fábrica", ["#ddd7c8", "#dd7631", "#3e4146"]],
+	["deserto", "deserto", ["#c9a46a", "#7a3f1d", "#4a3f33"]],
+	["gelo", "gelo", ["#e6edf2", "#3a7bd5", "#2f3a46"]],
+	["floresta", "floresta", ["#66703f", "#c9a03a", "#2e3326"]],
+	["alagado", "alagado", ["#6f7f79", "#2c9c8c", "#2b3433"]],
+	["noite", "noite", ["#2f343b", "#c43a30", "#16181b"]],
+	["alerta", "alerta", ["#e2b53a", "#232326", "#3e4146"]],
+	["marinha", "marinha", ["#33506f", "#e3e1d8", "#1f2a38"]],
+]
+const UNIFORMES := ["tinta_casco", "tinta_laranja", "tinta_grafite"]
+
+static var caminho := ARQUIVO
+static var tintas := {}  # a parte -> o id do esquema (a que falta, a de fábrica)
+static var _lido := false
+
+
+## Os bots: o arquivo deles, zerado (a sonda de fábrica; nunca o do jogador).
+static func usar_bot() -> void:
+	caminho = ARQUIVO_BOT
+	tintas = {}
+	_lido = true
+
+
+static func ler() -> void:
+	if _lido:
+		return
+	_lido = true
+	tintas = {}
+	if not FileAccess.file_exists(caminho):
+		return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(caminho))
+	if not d is Dictionary:
+		push_warning("Pintura: %s não abriu; a sonda fica de fábrica" % caminho)
+		return
+	for p: String in PARTES:
+		var e := String((d as Dictionary).get(p, "fabrica"))
+		if indice(e) >= 0:
+			tintas[p] = e
+
+
+static func gravar() -> void:
+	var f := FileAccess.open(caminho, FileAccess.WRITE)
+	if f == null:
+		push_warning("Pintura: não deu para gravar %s (erro %d)" % [caminho, FileAccess.get_open_error()])
+		return
+	f.store_string(JSON.stringify(tintas, "\t"))
+
+
+## A tinta da parte `p`.
+static func de(p: String) -> String:
+	return String(tintas.get(p, "fabrica"))
+
+
+static func indice(id: String) -> int:
+	for k in ESQUEMAS.size():
+		if ESQUEMAS[k][0] == id:
+			return k
+	return -1
+
+
+static func nome(id: String) -> String:
+	var k := indice(id)
+	return String(ESQUEMAS[k][1]) if k >= 0 else id
+
+
+static func cores(id: String) -> Array[Color]:
+	var out: Array[Color] = []
+	var k := indice(id)
+	for h: String in ESQUEMAS[maxi(k, 0)][2]:
+		out.append(Color(h))
+	return out
+
+
+## O marco que abre a tinta `id` (as dos biomas), ou vazio.
+static func marco(id: String) -> String:
+	return String(Mundo.MARCOS[id][1]) if Mundo.MARCOS.has(id) else ""
+
+
+## A tinta `id` está aberta: as que não são de bioma, sempre; as dos biomas, com o marco dele estudado (no teste com
+## tudo liberado, todas).
+static func aberta(id: String) -> bool:
+	var m := marco(id)
+	return m == "" or ModoSonda.teste or ArquivoTerra.lugares_do_tipo(m) > 0
+
+
+# ---------------------------------------------------------------- no modelo
+
+## A parte de uma malha da sonda, pelo nome dela e das juntas de cima (as do `recon02.glb`).
+static func parte_da_malha(mi: Node, raiz: Node) -> String:
+	var n: Node = mi
+	while n != null and n != raiz:
+		var s := String(n.name)
+		for pre: String in ["Quadril", "Coxa", "Canela", "Pe_", "Pistao", "Dedo"]:
+			if s.begins_with(pre):
+				return "patas"
+		for pre: String in ["Arma_", "Canos_", "Foguetes_", "Municao_", "Canhao", "Morteiros", "Bico", "Tampa_"]:
+			if s.begins_with(pre):
+				return "armas"
+		if s == "Torre":
+			return "torre"
+		if s == "Casco":
+			return "corpo"
+		n = n.get_parent()
+	return "corpo"
+
+
+## Pinta as malhas de `raiz`: todas na parte `parte`, ou cada uma na dela (`parte_da_malha`). `quais` é a parte -> o
+## esquema (vazio: as tintas do jogador).
+static func pintar(raiz: Node, parte := "", quais := {}) -> void:
+	if raiz == null:
+		return
+	var t: Dictionary = quais if not quais.is_empty() else tintas
+	for mi: Node in raiz.find_children("*", "MeshInstance3D", true, false):
+		var e := String(t.get(parte if parte != "" else parte_da_malha(mi, raiz), "fabrica"))
+		var cs := cores(e)
+		for k in 3:
+			var c: Color = cs[k] if e != "fabrica" else Color(0, 0, 0, 0)
+			(mi as GeometryInstance3D).set_instance_shader_parameter(UNIFORMES[k], Vector4(c.r, c.g, c.b, c.a))
+
+
+## A sonda de `modo` inteira: o corpo e o drone.
+static func pintar_sonda(modo: ModoSonda, quais := {}) -> void:
+	if modo.corpo and modo.corpo.andador:
+		pintar(modo.corpo.andador, "", quais)
+	if modo.drone:
+		pintar(modo.drone, "drone", quais)

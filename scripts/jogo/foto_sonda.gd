@@ -224,6 +224,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--pintura" in OS.get_cmdline_user_args():
 		await _pintura()
 		return
+	if "--menu-pintura" in OS.get_cmdline_user_args():
+		await _menu_pintura()
+		return
 	if "--presa" in OS.get_cmdline_user_args():
 		await _presa()
 		return
@@ -5293,56 +5296,6 @@ func _lugares() -> void:
 	j.fechar(0)
 
 
-## Os esquemas de tinta da folha da pintura (relatório §268, tools/rascunhos_pintura.py): [casco, laranja, grafite] em
-## sRGB; vazio, a cor de fábrica.
-const ESQUEMAS_PINTURA := {
-	"fabrica": [],
-	"deserto": ["#c9a46a", "#7a3f1d", "#4a3f33"],
-	"gelo": ["#e6edf2", "#3a7bd5", "#2f3a46"],
-	"floresta": ["#66703f", "#c9a03a", "#2e3326"],
-	"alagado": ["#6f7f79", "#2c9c8c", "#2b3433"],
-	"noite": ["#2f343b", "#c43a30", "#16181b"],
-	"alerta": ["#e2b53a", "#232326", "#3e4146"],
-	"marinha": ["#33506f", "#e3e1d8", "#1f2a38"],
-}
-
-
-## A parte da sonda de uma malha, pelo nome dela e das juntas de cima (relatório §268): o corpo, a torre, as armas,
-## as patas ou o drone.
-func _parte_pintura(mi: Node) -> String:
-	var n: Node = mi
-	while n != null:
-		var nome := String(n.name)
-		for pre in ["Quadril", "Coxa", "Canela", "Pe_", "Pistao", "Dedo"]:
-			if nome.begins_with(pre):
-				return "patas"
-		for pre in ["Arma_", "Canos_", "Foguetes_", "Municao_", "Canhao", "Morteiros", "Bico", "Tampa_"]:
-			if nome.begins_with(pre):
-				return "armas"
-		if nome == "Torre":
-			return "torre"
-		if nome == "Casco":
-			return "corpo"
-		if n == so.drone:
-			return "drone"
-		n = n.get_parent()
-	return "corpo"
-
-
-## Pinta a sonda: `tintas` é parte -> o nome do esquema (`ESQUEMAS_PINTURA`); a parte que falta fica de fábrica.
-func _pintar(tintas: Dictionary) -> void:
-	var malhas: Array[Node] = so.corpo.andador.find_children("*", "MeshInstance3D", true, false)
-	if so.drone:
-		malhas.append_array(so.drone.find_children("*", "MeshInstance3D", true, false))
-	for mi: Node in malhas:
-		var g := mi as GeometryInstance3D
-		var e: Array = ESQUEMAS_PINTURA.get(String(tintas.get(_parte_pintura(mi), "fabrica")), [])
-		for k in 3:
-			var nome: String = ["tinta_casco", "tinta_laranja", "tinta_grafite"][k]
-			var c := Color(String(e[k])) if not e.is_empty() else Color(0, 0, 0, 0)
-			g.set_instance_shader_parameter(nome, Vector4(c.r, c.g, c.b, c.a))
-
-
 ## Com `--pintura` (relatório §268): as fotos da folha da pintura das partes. A sonda com tudo instalado no ângulo da
 ## oficina, em cada esquema inteiro e em misturas por parte, e as partes de perto; os pontos das partes na tela em
 ## tools/capturas/pintura/pontos.json.
@@ -5383,19 +5336,20 @@ func _pintura() -> void:
 	f.store_string(JSON.stringify(pontos, "  "))
 	f.close()
 	# os esquemas inteiros
-	for e: String in ESQUEMAS_PINTURA:
-		_pintar({"corpo": e, "torre": e, "armas": e, "patas": e, "drone": e})
+	for es: Array in Pintura.ESQUEMAS:
+		var e := String(es[0])
+		Pintura.pintar_sonda(so, {"corpo": e, "torre": e, "armas": e, "patas": e, "drone": e})
 		for i in 4:
 			await get_tree().process_frame
 		await j.foto("pintura/inteira_%s" % e)
 	# as misturas: uma parte de cada vez noutra tinta, o resto de fábrica; e uma sonda de duas tintas
 	for par: Array in [["patas", "noite"], ["torre", "alerta"], ["corpo", "deserto"], ["drone", "gelo"]]:
-		_pintar({par[0]: par[1]})
+		Pintura.pintar_sonda(so, {par[0]: par[1]})
 		for i in 4:
 			await get_tree().process_frame
 		await j.foto("pintura/so_%s_%s" % [par[0], par[1]])
 	var mista := {"corpo": "marinha", "torre": "marinha", "armas": "noite", "patas": "noite", "drone": "marinha"}
-	_pintar(mista)
+	Pintura.pintar_sonda(so, mista)
 	for i in 4:
 		await get_tree().process_frame
 	await j.foto("pintura/mista")
@@ -5417,6 +5371,85 @@ func _pintura() -> void:
 		await j.foto("pintura/perto_%s" % par[0])
 	Engine.time_scale = 1.0
 	print("SONDA PINTURA OK %s" % JSON.stringify(pontos))
+	j.fechar(0)
+
+
+## Com `--menu-pintura` (relatório §269): a pintura na oficina. As patas de perto; a grade aberta andando até a noite (o
+## deserto no caminho está fechado: a sonda não muda); a noite nas patas e nas armas; a sonda inteira mista; a grade da
+## sonda inteira numa tinta fechada e o cancelar (as tintas voltam); as fotos em telas/pintura_*.png e o arquivo
+## user://pintura_bot.json conferido.
+func _menu_pintura() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/telas"))
+	await _hora(0.42)
+	for id in ["metralhadora2", "foguetes", "minas", "aranha", "apoio"]:
+		so.compradas.append(id)
+		so._aplicar(id)
+	_por_sonda(Vector3(48.0, 0.0, 10.0), Vector3.ZERO)
+	await _segundos(1.5)
+	so.xp = 280
+	so.abrir_menu()
+	await _segundos(0.6)
+	var of := so.oficina
+	var erros: Array[String] = []
+	# a coluna: do conserto, cima não sai; baixo cinco vezes chega à pintura, na sonda inteira
+	for i in 5:
+		of.mover(Vector2.DOWN)
+	if of._id(so.sel) != "pintura_tudo":
+		erros.append("a coluna chegou em %s" % of._id(so.sel))
+	of.mover(Vector2.DOWN)
+	if of._id(so.sel) != "pintura_tudo":
+		erros.append("baixo saiu da pintura")
+	for i in 4:
+		of.mover(Vector2.RIGHT)
+	await _segundos(1.2)
+	await j.foto("telas/pintura_1_patas")
+	# a grade: o pedido abre; direita até a noite (o deserto, fechado, não pinta)
+	so.comprar()
+	of.mover(Vector2.RIGHT)
+	await _segundos(0.3)
+	if Pintura.de("patas") != "fabrica":
+		erros.append("a tinta fechada pintou (%s)" % Pintura.de("patas"))
+	await j.foto("telas/pintura_2_grade_fechada")
+	for i in 4:
+		of.mover(Vector2.RIGHT)
+	await _segundos(0.4)
+	await j.foto("telas/pintura_3_grade_noite")
+	so.comprar()
+	# as armas na noite também
+	of.mover(Vector2.LEFT)
+	so.comprar()
+	for i in 5:
+		of.mover(Vector2.RIGHT)
+	so.comprar()
+	await _segundos(1.0)
+	await j.foto("telas/pintura_4_armas_noite")
+	# a sonda inteira: mista
+	for i in 3:
+		of.mover(Vector2.LEFT)
+	await _segundos(1.0)
+	await j.foto("telas/pintura_5_tudo_mista")
+	# a grade da sonda inteira, numa fechada (o alagado), e o cancelar: as tintas voltam
+	var antes := Pintura.tintas.duplicate()
+	so.comprar()
+	of.mover(Vector2.DOWN)
+	await _segundos(0.4)
+	await j.foto("telas/pintura_6_tudo_fechada")
+	so.comprar()  # (fechada: não fica)
+	if not of._grade:
+		erros.append("a fechada foi aceita")
+	of.mover(Vector2.RIGHT)  # a noite
+	await _segundos(0.5)
+	await j.foto("telas/pintura_7_tudo_noite")
+	of.voltar()
+	if Pintura.tintas != antes:
+		erros.append("o cancelar não voltou as tintas (%s)" % JSON.stringify(Pintura.tintas))
+	# o arquivo
+	var lido: Variant = JSON.parse_string(FileAccess.get_file_as_string(Pintura.ARQUIVO_BOT))
+	if not lido is Dictionary or String(lido.get("patas", "")) != "noite" or String(lido.get("armas", "")) != "noite":
+		erros.append("o arquivo: %s" % str(lido))
+	so.fechar_menu()
+	await _segundos(0.6)
+	print("SONDA MENU PINTURA %s %s" % ["OK" if erros.is_empty() else "ERRADO:", "; ".join(erros)])
 	j.fechar(0)
 
 

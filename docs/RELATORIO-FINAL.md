@@ -14478,3 +14478,43 @@ cores"). Antes da tela, a folha 2D com três caminhos.
   como recompensa. O pincel do card leva ao ajuste por parte.
 
 **Falta:** ele escolher o caminho.
+
+## §269 A pintura na oficina: o caminho A no jogo (2026-12-11)
+
+Ele escolheu o caminho A da folha da §268: "gostei da opção de pintura a, na oficina".
+
+**Como funciona** (`scripts/jogo/pintura.gd`, a classe `Pintura`):
+- Cada parte tem uma tinta: corpo, torre, armas, patas e drone. Há oito tintas: fábrica, deserto, gelo, floresta,
+  alagado, noite, alerta e marinha.
+- A escolha é do jogador, não da partida. Ela fica em `user://pintura.json` e vale de uma partida para a outra, como o
+  arquivo da Terra. Os bots usam `user://pintura_bot.json`, zerado, então a sonda deles é sempre de fábrica.
+- As tintas dos biomas (deserto, gelo, floresta e alagado) começam fechadas. Cada uma abre quando o marco que só aquele
+  bioma tem foi estudado em alguma partida: o colosso, o lugar sob o gelo, a colmeia e os monólitos. No teste com tudo
+  liberado, todas abrem.
+- A tinta se aplica a cada corpo novo (`_novo_corpo`), ao drone e na hora em que se escolhe.
+- As partes saem do nome das juntas do modelo (`parte_da_malha`). O bot `--pintura` da §268 agora usa a mesma classe.
+
+**A tela** (`MenuOficina`):
+- A coluna ganhou a sexta parte, o pincel.
+- O carrossel embaixo tem a sonda inteira e as cinco partes. Cada uma mostra a ficha da tinta dela: um disco com o casco,
+  o laranja e o grafite. Embaixo da escolhida fica o nome da tinta, ou "mista" quando as partes têm tintas diferentes.
+- Na sonda, um ponto por parte. O da escolhida fica laranja, com a linha até o card; na sonda inteira, todos ficam
+  laranja.
+- O card mostra a parte de perto pela câmera da peça e a grade 4 × 2 das tintas. A fechada aparece apagada, com o
+  cadeado.
+- Os botões:
+  - o pedido ("pintar") abre a grade;
+  - as setas andam por ela e a sonda já aparece na tinta (a fechada não pinta);
+  - o pedido de novo ("usar") fica com a tinta;
+  - na fechada, o lugar do pedido mostra o cadeado e o marco que a abre;
+  - o cancelar fecha a grade e volta à tinta de antes; fechar o menu com a grade aberta também volta.
+- Ícones novos: `pincel` e `torre`.
+
+**Conferido** (bot `--foto-sonda --menu-pintura`, fotos em `tools/capturas/telas/pintura_*.png`): "SONDA MENU PINTURA
+OK".
+- A coluna chega à pintura e não passa dela.
+- A tinta fechada não pinta e não é aceita.
+- A noite fica nas patas e nas armas, e a sonda inteira aparece mista.
+- O cancelar volta as tintas.
+- O arquivo foi gravado.
+- O bot `--menu` das melhorias continua certo ("as setas andaram... certo").

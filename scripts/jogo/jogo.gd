@@ -79,6 +79,7 @@ func _ready() -> void:
 	ModoSonda.teste = not fotografar and pede_teste
 	if fotografar or "--foto-orbita" in args:
 		ArquivoTerra.usar_bot(not FotoSonda.volta_do_save)  # (o arquivo da Terra dos bots, zerado: nunca o do jogador)
+		Pintura.usar_bot()  # (a sonda dos bots, de fábrica)
 	_montagem_t = Time.get_ticks_usec()
 	_escolher_mundo(args)
 	_preparar()

@@ -9,13 +9,18 @@ extends Node3D
 ## caminho 1 de tools/rascunhos_menu.py com a fila do 2): à esquerda, a coluna das partes (conserto, armas, corpo,
 ## drone, projetos da Terra), que cima e baixo trocam; embaixo, a fila da parte como um carrossel, a escolhida no meio e
 ## maior, que esquerda e direita andam (`mover`). Só os pontos da parte acendem na sonda. O pedido e o fechar seguem
-## com a `ModoSonda`.
+## com a `ModoSonda`. A última parte da coluna é a pintura (relatório §269, o caminho A de tools/rascunhos_pintura.py):
+## a fila tem a sonda inteira e as partes dela (`PINTA`), cada uma com a ficha da tinta; o card mostra a parte de perto e
+## a grade das tintas (`Pintura.ESQUEMAS`). O pedido abre a grade (`confirmar`): as setas andam nela e a sonda já
+## aparece na tinta; o pedido de novo fica com ela, o cancelar volta à de antes (`voltar`).
 
 ## A peça do modelo onde cada melhoria entra (`Andador.peca`). A blindagem aponta o casco (entre a torre e o drone).
 const ANCORA := {
 	"metralhadora2": "Arma_E", "foguetes": "Foguetes_D", "canhao": "Canhao", "morteiro": "Morteiros", "minas": "Tambor",
 	"lanca_chamas": "Bico", "aranha": "Aranha", "apoio": "Apoio_D", "blindagem": "", "pernas": "Coxa_MD",
 	"corrida": "Coxa_FD", "pulso": "Doca_Mente", "drone_forte": "Doca_Mente", "escaner_rapido": "Doca_Mente",
+	"pintura_corpo": "Casco", "pintura_torre": "Torre", "pintura_armas": "Arma_D", "pintura_patas": "Coxa_MD",
+	"pintura_drone": "Doca_Mente",
 }
 ## O que cada uma faz, numa linha e sem botões (o `texto` das listas tem os botões; tools/rascunhos_hud2.py `CURTO`).
 const CURTO := {
@@ -56,8 +61,16 @@ const GIRO := 3.5  # 1/s
 const ATRAS := 95.0  # graus da vista: o ponto da peça está atrás do corpo, apagado
 const ESCURO := Color(0.055, 0.047, 0.039)
 ## As partes (relatório §198): o id da parte nas listas e o ícone, de cima para baixo na coluna.
-const PARTES := [["conserto", "conserto"], ["armas", "metralhadora"], ["corpo", "sonda"], ["drone", "drone"], ["projetos", "terra"]]
-const NOME_PARTE := {"conserto": "CONSERTO", "armas": "ARMAS", "corpo": "CORPO", "drone": "DRONE", "projetos": "PROJETOS DA TERRA"}
+const PARTES := [["conserto", "conserto"], ["armas", "metralhadora"], ["corpo", "sonda"], ["drone", "drone"], ["projetos", "terra"],
+	["pintura", "pincel"]]
+const NOME_PARTE := {"conserto": "CONSERTO", "armas": "ARMAS", "corpo": "CORPO", "drone": "DRONE", "projetos": "PROJETOS DA TERRA",
+	"pintura": "PINTURA"}
+## As linhas da pintura (relatório §269), depois das da lista (`_pinta`): [a parte (`Pintura.PARTES`; "tudo", a sonda
+## inteira), o ícone, o nome no card].
+const PINTA := [["tudo", "sonda", "SONDA INTEIRA"], ["corpo", "casco", "CORPO"], ["torre", "torre", "TORRE"],
+	["armas", "metralhadora", "ARMAS"], ["patas", "pernas", "PATAS"], ["drone", "drone", "DRONE"]]
+const GRADE := 4  # tintas por linha no card
+const GRADE_PASSO := 88.0  # px entre as linhas da grade
 const COLUNA := Vector2(70.0, 250.0)  # o meio do quadro de cima
 const COLUNA_PASSO := 64.0
 const QUADRO := 52.0
@@ -82,6 +95,9 @@ var _fila_j := 0.0  # onde a fila está, correndo até a escolhida
 var _vinheta: GradientTexture2D
 var _caixa_card: StyleBoxFlat
 var _t := 0.0
+var _grade := false  # a grade das tintas aberta (a pintura)
+var _tinta := 0  # a escolhida na grade (`Pintura.ESQUEMAS`)
+var _antes := {}  # as tintas de antes de abrir a grade (o cancelar volta a elas)
 
 
 func _ready() -> void:
@@ -128,6 +144,7 @@ func abrir() -> void:
 		_az = -VOLTA_AZ  # (um morro do lado de começo: o outro)
 	_az_alvo = _az
 	_ida = 0.0
+	_grade = false
 	_cam.global_transform = _de
 	_cam.fov = _fov_de
 	_cam.make_current()
@@ -142,6 +159,7 @@ func abrir() -> void:
 
 
 func fechar() -> void:
+	voltar()
 	_desprovar()
 	_vista.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if modo.jogo and modo.jogo.camera:
@@ -245,18 +263,37 @@ func _process(delta: float) -> void:
 func _id(i: int) -> String:
 	if i <= 0:
 		return "conserto"
+	var k := _pinta(i)
+	if k >= 0:
+		return "pintura_" + String(PINTA[k][0])
 	return String(modo._itens()[i - 1]["id"])
 
 
 func _item(i: int) -> Dictionary:
 	if i <= 0:
 		return {"id": "conserto", "parte": "conserto", "nome": "Conserto", "custo": 0}
+	var k := _pinta(i)
+	if k >= 0:
+		return {"id": "pintura_" + String(PINTA[k][0]), "parte": "pintura", "nome": String(PINTA[k][2]), "custo": 0}
 	return modo._itens()[i - 1]
+
+
+## A linha `i` da pintura: o índice dela em `PINTA`, ou -1 (as outras linhas).
+func _pinta(i: int) -> int:
+	var k := i - modo._itens().size() - 1
+	return k if k >= 0 and k < PINTA.size() else -1
+
+
+## A escolhida é da pintura (o pedido e o cancelar da `ModoSonda` passam por aqui: `confirmar`, `voltar`).
+func na_pintura() -> bool:
+	return _pinta(modo.sel) >= 0
 
 
 ## "instalada", "a caminho", "fechado", "pode" (dá para pedir) ou "falta" (falta experiência).
 func _estado(it: Dictionary) -> String:
 	var id := String(it["id"])
+	if String(it["parte"]) == "pintura":
+		return "pintura"
 	if modo.compradas.has(id):
 		return "instalada"
 	if modo.pendentes.has(id):
@@ -275,7 +312,7 @@ func _ancora3d(id: String) -> Vector3:
 		if t and dm:
 			return (t.global_position + dm.global_position) * 0.5 - Vector3.UP * 0.3
 	var nome := String(ANCORA.get(id, ""))
-	var no := an.peca(nome) if nome != "" else null
+	var no := (an.casco if nome == "Casco" else an.peca(nome)) if nome != "" else null
 	return no.global_position if no else an.global_position + Vector3.UP * 1.5
 
 
@@ -314,10 +351,18 @@ func _foco_peca() -> Transform3D:
 			alto = 1.3
 		"blindagem":
 			dist = 4.4
-		"pernas", "corrida":
+		"pernas", "corrida", "pintura_patas":
 			dist = 3.6
 			pp -= Vector3.UP * 0.6
-		"pulso", "drone_forte", "escaner_rapido":
+		"pintura_corpo":
+			dist = 4.6
+			alto = 1.6
+		"pintura_torre":
+			dist = 3.6
+			alto = 1.2
+		"pintura_armas":
+			dist = 2.8
+		"pulso", "drone_forte", "escaner_rapido", "pintura_drone":
 			dist = 2.2
 	var de := pp + fora.normalized() * dist + Vector3.UP * alto
 	return Transform3D(Basis.looking_at(pp - de, Vector3.UP), de)
@@ -355,6 +400,10 @@ func _linhas(k: int) -> Array[int]:
 	if pid == "conserto":
 		out.append(0)
 		return out
+	if pid == "pintura":
+		for n in PINTA.size():
+			out.append(modo._itens().size() + 1 + n)
+		return out
 	var itens := modo._itens()
 	for i in itens.size():
 		if String(itens[i]["parte"]) == pid:
@@ -366,6 +415,8 @@ func _linhas(k: int) -> Array[int]:
 func _parte_de(sel: int) -> int:
 	if sel <= 0:
 		return 0
+	if _pinta(sel) >= 0:
+		return PARTES.size() - 1
 	var pid := String(modo._itens()[sel - 1]["parte"])
 	for k in PARTES.size():
 		if PARTES[k][0] == pid:
@@ -376,6 +427,9 @@ func _parte_de(sel: int) -> int:
 ## As setas (relatório §198): cima e baixo trocam a parte, voltando à escolhida da última vez nela (ou à primeira);
 ## esquerda e direita andam pela fila da parte e param nas pontas.
 func mover(dir: Vector2) -> void:
+	if _grade:
+		_mover_tinta(dir)
+		return
 	var antes := modo.sel
 	var parte := _parte_de(modo.sel)
 	if absf(dir.y) > absf(dir.x):
@@ -403,7 +457,10 @@ func desenhar(h: HudJogo) -> void:
 	var a := smoothstep(0.0, 1.0, _ida)
 	h.draw_texture_rect(_vinheta, Rect2(Vector2.ZERO, h.size), false, Color(1, 1, 1, a))
 	var cx0 := h.size.x - CARD_W - 40.0
-	_na_sonda(h, a)
+	if na_pintura():
+		_na_sonda_pintura(h, a)
+	else:
+		_na_sonda(h, a)
 	_em_cima(h, cx0)
 	_coluna(h, a)
 	_fila(h, cx0, a)
@@ -446,6 +503,11 @@ func _na_sonda(h: HudJogo, a: float) -> void:
 			if sel:
 				sel_p = p
 			_ponto(h, p, _id(i), _estado(itens[i - 1]), sel, ap)
+	_linha_card(h, sel_p, a)
+
+
+## A linha do ponto da escolhida até o card.
+func _linha_card(h: HudJogo, sel_p: Vector2, a: float) -> void:
 	if sel_p.is_finite():
 		var cy := 150.0 + 150.0
 		var cx0 := h.size.x - CARD_W - 40.0
@@ -520,6 +582,9 @@ func _coluna(h: HudJogo, a: float) -> void:
 ## tracejado; as vizinhas menores e apagando para os lados, cada uma na cor do estado (✓ as instaladas). Embaixo da
 ## escolhida, o custo (ou o ✓, o "a caminho", o cadeado) e um traço por item, o dela mais comprido.
 func _fila(h: HudJogo, cx0: float, a: float) -> void:
+	if na_pintura():
+		_fila_pintura(h, cx0, a)
+		return
 	var ls := _linhas(_parte_de(modo.sel))
 	var j := ls.find(modo.sel)
 	_fila_j = lerpf(_fila_j, float(j), 1.0 - exp(-FILA_ANDA * get_process_delta_time() / maxf(Engine.time_scale, 0.01)))
@@ -574,6 +639,9 @@ func _fila(h: HudJogo, cx0: float, a: float) -> void:
 ## O card da escolhida: a peça de perto (ou, nos projetos, o ícone grande), o tipo, o ícone e o nome, a linha do que
 ## faz, os números e o custo com o "pedir".
 func _card(h: HudJogo, x: float, y: float) -> void:
+	if na_pintura():
+		_card_pintura(h, x, y)
+		return
 	var it := _item(modo.sel)
 	var id := String(it["id"])
 	var e := "conserto" if modo.sel == 0 else _estado(it)
@@ -592,16 +660,8 @@ func _card(h: HudJogo, x: float, y: float) -> void:
 	else:
 		h.draw_colored_polygon(pts, Color(0.16, 0.12, 0.06, 0.9))
 		Icones.desenhar(h, id, rf.get_center() - Vector2(0.0, 18.0), 96.0, Color(HudJogo.OURO, 0.9), 1.1)
-	var y0 := rf.position.y + FOTO_H * 0.55
+	_sombras_foto(h, rf)
 	var y1 := rf.end.y
-	h.draw_polygon(PackedVector2Array([Vector2(rf.position.x, y0), Vector2(rf.end.x, y0), Vector2(rf.end.x, y1), Vector2(rf.position.x, y1)]),
-		PackedColorArray([Color(ESCURO, 0.0), Color(ESCURO, 0.0), Color(ESCURO, 0.95), Color(ESCURO, 0.95)]))
-	# a sombra de cima, para o tipo se ler em cima da foto
-	var topo := _cantos_de_cima(Rect2(rf.position, Vector2(rf.size.x, 58.0)), 12.0)
-	var cores := PackedColorArray()
-	for p in topo:
-		cores.append(Color(ESCURO, 0.8 * (1.0 - (p.y - rf.position.y) / 58.0)))
-	h.draw_polygon(topo, cores)
 	var parte := String(it["parte"])
 	var cor_tipo := HudJogo.OURO if parte == "projetos" else HudJogo.LAR
 	h.escrever(Vector2(x + 18.0, y + 28.0), String(TIPO.get(parte, "CONSERTO")), 16, cor_tipo)
@@ -640,8 +700,21 @@ func _card(h: HudJogo, x: float, y: float) -> void:
 	_pedido(h, Rect2(x + CARD_W - 18.0 - 120.0, yc - 27.0, 120.0, 38.0), e, it)
 
 
-## O "pedir" na ponta do card, ou o estado da peça no lugar dele.
-func _pedido(h: HudJogo, r: Rect2, e: String, it: Dictionary) -> void:
+## As sombras da foto do card: embaixo, para o nome; em cima, para o tipo se ler em cima da foto.
+func _sombras_foto(h: HudJogo, rf: Rect2) -> void:
+	var y0 := rf.position.y + FOTO_H * 0.55
+	var y1 := rf.end.y
+	h.draw_polygon(PackedVector2Array([Vector2(rf.position.x, y0), Vector2(rf.end.x, y0), Vector2(rf.end.x, y1), Vector2(rf.position.x, y1)]),
+		PackedColorArray([Color(ESCURO, 0.0), Color(ESCURO, 0.0), Color(ESCURO, 0.95), Color(ESCURO, 0.95)]))
+	var topo := _cantos_de_cima(Rect2(rf.position, Vector2(rf.size.x, 58.0)), 12.0)
+	var cores := PackedColorArray()
+	for p in topo:
+		cores.append(Color(ESCURO, 0.8 * (1.0 - (p.y - rf.position.y) / 58.0)))
+	h.draw_polygon(topo, cores)
+
+
+## O "pedir" na ponta do card (ou o `texto` no lugar dele), ou o estado da peça no lugar dele.
+func _pedido(h: HudJogo, r: Rect2, e: String, it: Dictionary, texto := "pedir") -> void:
 	var caixa := StyleBoxFlat.new()
 	caixa.set_corner_radius_all(19)
 	caixa.anti_aliasing = true
@@ -658,7 +731,7 @@ func _pedido(h: HudJogo, r: Rect2, e: String, it: Dictionary) -> void:
 		"pode":
 			caixa.bg_color = HudJogo.LAR
 			h.draw_style_box(caixa, r)
-			h.escrever(c + Vector2(0.0, 6.0), "pedir", 18, escuro, true)
+			h.escrever(c + Vector2(0.0, 6.0), texto, 18, escuro, true)
 		"falta":
 			caixa.bg_color = Color(HudJogo.BRANCO, 0.1)
 			h.draw_style_box(caixa, r)
@@ -791,3 +864,212 @@ static func _n(v: float) -> String:
 	if is_equal_approx(v, roundf(v)):
 		return str(roundi(v))
 	return ("%.1f" % v).replace(".", ",")
+
+
+# ---------------------------------------------------------------- a pintura (relatório §269)
+
+## As partes da linha de pintura escolhida (a sonda inteira: todas).
+func _partes_pinta() -> Array:
+	var k := _pinta(modo.sel)
+	return Pintura.PARTES if k <= 0 else [String(PINTA[k][0])]
+
+
+## A tinta da linha `n` de `PINTA`; a sonda inteira com partes em tintas diferentes, vazio (mista).
+func _tinta_de(n: int) -> String:
+	if n > 0:
+		return Pintura.de(String(PINTA[n][0]))
+	var e := Pintura.de(Pintura.PARTES[0])
+	for p: String in Pintura.PARTES:
+		if Pintura.de(p) != e:
+			return ""
+	return e
+
+
+## O pedido na pintura: abre a grade das tintas na da parte; com a grade aberta, fica com a escolhida (a fechada não).
+func confirmar() -> void:
+	if not _grade:
+		_grade = true
+		_antes = Pintura.tintas.duplicate()
+		_tinta = maxi(0, Pintura.indice(Pintura.de(String(_partes_pinta()[0]))))
+		Som.ui("ui_clique")
+		return
+	if not Pintura.aberta(String(Pintura.ESQUEMAS[_tinta][0])):
+		Som.ui("ui_negado")  # (o card mostra o cadeado e o marco que a abre)
+		return
+	_grade = false
+	Pintura.gravar()
+	Som.ui("ui_clique")
+	print("SONDA: pintou %s" % JSON.stringify(Pintura.tintas))
+
+
+## O cancelar com a grade aberta: a sonda volta às tintas de antes e a grade fecha. Devolve se usou o cancelar.
+func voltar() -> bool:
+	if not _grade:
+		return false
+	_grade = false
+	Pintura.tintas = _antes
+	Pintura.pintar_sonda(modo)
+	Som.ui("ui_clique", -14.0)
+	return true
+
+
+## As setas na grade: esquerda e direita andam pelas tintas em ordem; cima e baixo trocam de linha.
+func _mover_tinta(dir: Vector2) -> void:
+	var j := _tinta
+	if absf(dir.y) > absf(dir.x):
+		j += GRADE * (1 if dir.y > 0.0 else -1)
+	else:
+		j += 1 if dir.x > 0.0 else -1
+	if j < 0 or j >= Pintura.ESQUEMAS.size():
+		Som.ui("ui_negado", -18.0)
+		return
+	_tinta = j
+	# a sonda já na tinta escolhida (a fechada: a de antes)
+	var e := String(Pintura.ESQUEMAS[j][0])
+	var t := _antes.duplicate()
+	if Pintura.aberta(e):
+		for p: String in _partes_pinta():
+			t[p] = e
+	Pintura.tintas = t
+	Pintura.pintar_sonda(modo)
+	Som.ui("ui_clique", -14.0)
+
+
+## Os pontos na sonda, na pintura: um em cada parte, com o ícone dela; o da escolhida (todos, na sonda inteira)
+## laranja, e a linha até o card.
+func _na_sonda_pintura(h: HudJogo, a: float) -> void:
+	var k := _pinta(modo.sel)
+	var sel_p := Vector2.INF
+	for n in range(1, PINTA.size()):
+		var id := "pintura_" + String(PINTA[n][0])
+		var p3 := _ancora3d(id)
+		if _cam.is_position_behind(p3):
+			continue
+		var p := _cam.unproject_position(p3)
+		var ap := a * (0.3 if _atras(id) else 1.0)
+		var sel := n == k or k == 0
+		var cor := Color(HudJogo.LAR if sel else HudJogo.BRANCO, (1.0 if sel else 0.6) * ap)
+		var r := 22.0 if n == k else 17.0
+		h.draw_circle(p, r, Color(0.08, 0.06, 0.05, 0.78 * ap))
+		h.draw_arc(p, r, 0.0, TAU, 40, cor, 2.4 if sel else 1.6, true)
+		Icones.desenhar(h, String(PINTA[n][1]), p, r, cor, 1.6, false)
+		if n == k:
+			_tracejado(h, p, 32.0, Color(HudJogo.LAR, a))
+		if n == k or (k == 0 and n == 1):
+			sel_p = p
+	_linha_card(h, sel_p, a)
+
+
+## Embaixo, na pintura: a sonda inteira e as partes, a escolhida no meio e maior; embaixo das outras, a ficha da tinta
+## delas; embaixo da escolhida, a ficha e o nome da tinta.
+func _fila_pintura(h: HudJogo, cx0: float, a: float) -> void:
+	var j := _pinta(modo.sel)
+	_fila_j = lerpf(_fila_j, float(j), 1.0 - exp(-FILA_ANDA * get_process_delta_time() / maxf(Engine.time_scale, 0.01)))
+	var meio := Vector2(cx0 * 0.5, h.size.y - FILA_Y)
+	for n in PINTA.size():
+		var d := float(n) - _fila_j
+		var ad := absf(d)
+		var x := meio.x + signf(d) * (ad * FILA_PASSO + minf(ad, 1.0) * 14.0)
+		var r := lerpf(FILA_R.x, FILA_R.y, minf(ad, 3.0) / 3.0)
+		var al := a * maxf(0.22, 1.0 - 0.22 * ad)
+		var sel := n == j
+		var cor := Color(HudJogo.LAR if sel else HudJogo.BRANCO, (1.0 if sel else 0.7) * al)
+		var p := Vector2(x, meio.y)
+		h.draw_circle(p, r, Color(0.08, 0.06, 0.05, 0.8 * al))
+		h.draw_arc(p, r, 0.0, TAU, 40, cor, 2.4 if sel else 1.5, true)
+		Icones.desenhar(h, String(PINTA[n][1]), p, r * 1.05, cor, 1.6, false)
+		if sel:
+			_tracejado(h, p, r + 9.0, Color(HudJogo.LAR, a))
+		else:
+			_ficha_tinta(h, p + Vector2(0.0, r + 13.0), 6.5, _tinta_de(n), Color(HudJogo.BRANCO, 0.5 * al), 1.0, al)
+	# embaixo da escolhida: a ficha e o nome da tinta
+	var y := meio.y + FILA_R.x + 30.0
+	var e := _tinta_de(j)
+	var txt := Pintura.nome(e) if e != "" else "mista"
+	var tw := h._fonte.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	_ficha_tinta(h, Vector2(meio.x - tw * 0.5 - 6.0, y - 6.0), 8.0, e, Color(HudJogo.BRANCO, 0.6 * a), 1.0, a)
+	h.escrever(Vector2(meio.x - tw * 0.5 + 8.0, y), txt, 17, Color(HudJogo.BRANCO, a))
+	var w := (PINTA.size() - 1) * 11.0 + 12.0
+	var x0 := meio.x - w * 0.5
+	for n in PINTA.size():
+		var largo := 18.0 if n == j else 6.0
+		var xn := x0 + n * 11.0 + (12.0 if n > j else 0.0)
+		h.draw_rect(Rect2(xn, y + 12.0, largo, 3.0), Color(HudJogo.LAR, a) if n == j else Color(HudJogo.BRANCO, 0.3 * a))
+
+
+## O card da pintura: a parte de perto (a câmera da peça; a sonda toda, na sonda inteira), o tipo, o ícone e o nome, e a
+## grade das tintas, a da parte com o anel laranja. Com a grade aberta, a escolhida maior e com o anel tracejado, e a
+## sonda já nela; a fechada fica apagada, com o cadeado (e, escolhida, o marco que a abre no lugar do pedido).
+func _card_pintura(h: HudJogo, x: float, y: float) -> void:
+	var k := _pinta(modo.sel)
+	var linhas := ceili(float(Pintura.ESQUEMAS.size()) / GRADE)
+	var alto := FOTO_H + 24.0 + linhas * GRADE_PASSO + 76.0
+	h.draw_style_box(_caixa_card, Rect2(x, y, CARD_W, alto))
+	var rf := Rect2(x + 2.0, y + 2.0, CARD_W - 4.0, FOTO_H)
+	var pts := _cantos_de_cima(rf, 12.0)
+	var uv := PackedVector2Array()
+	for p in pts:
+		uv.append((p - rf.position) / rf.size)
+	h.draw_colored_polygon(pts, Color.WHITE, uv, _vista.get_texture())
+	_sombras_foto(h, rf)
+	var y1 := rf.end.y
+	h.escrever(Vector2(x + 18.0, y + 28.0), "PINTURA", 16, HudJogo.LAR)
+	Icones.desenhar(h, String(PINTA[k][1]), Vector2(x + 35.0, y1 - 26.0), 34.0, HudJogo.LAR, 1.4)
+	h.escrever(Vector2(x + 64.0, y1 - 15.0), String(PINTA[k][2]), 26, HudJogo.BRANCO)
+	# a grade
+	var atual := _tinta_de(k)
+	var passo := (CARD_W - 28.0) / GRADE
+	for n in Pintura.ESQUEMAS.size():
+		var e := String(Pintura.ESQUEMAS[n][0])
+		var c := Vector2(x + 14.0 + passo * (n % GRADE + 0.5), y1 + 40.0 + (n / GRADE) * GRADE_PASSO)
+		var aberta := Pintura.aberta(e)
+		var foco := _grade and n == _tinta
+		var usada := e == (String(Pintura.ESQUEMAS[_tinta][0]) if _grade else atual)
+		var al := 1.0 if aberta else 0.4
+		var rr := 25.0 if foco else 20.0
+		var borda := Color(HudJogo.LAR, al) if usada else Color(HudJogo.BRANCO, 0.4 * al)
+		_ficha_tinta(h, c, rr, e, borda, 2.6 if usada else 1.2, al)
+		if foco:
+			_tracejado(h, c, rr + 8.0, HudJogo.LAR)
+		if not aberta:
+			h.draw_circle(c, rr - 1.0, Color(ESCURO, 0.55))
+			Icones.desenhar(h, "cadeado", c, 16.0, Color(HudJogo.BRANCO, 0.85), 2.0, false)
+		h.escrever(c + Vector2(0.0, 52.0), Pintura.nome(e), 14, Color(HudJogo.LAR, al) if usada else Color(HudJogo.APAGADO, al), true)
+	# embaixo: o pedido. Sem a grade, "pintar"; com ela, "usar" (ou o cadeado e o marco que abre a escolhida)
+	var yy := y1 + 24.0 + linhas * GRADE_PASSO
+	h.draw_line(Vector2(x + 18.0, yy), Vector2(x + CARD_W - 18.0, yy), Color(HudJogo.BRANCO, 0.15), 1.0)
+	var yc := yy + 38.0
+	var r := Rect2(x + CARD_W - 18.0 - 120.0, yc - 27.0, 120.0, 38.0)
+	if not _grade:
+		_pedido(h, r, "pode", {}, "pintar")
+		return
+	var ef := String(Pintura.ESQUEMAS[_tinta][0])
+	_ficha_tinta(h, Vector2(x + 32.0, yc - 8.0), 12.0, ef, Color(HudJogo.BRANCO, 0.5), 1.0, 1.0)
+	h.escrever(Vector2(x + 54.0, yc), Pintura.nome(ef), 22, HudJogo.BRANCO)
+	if Pintura.aberta(ef):
+		_pedido(h, r, "pode", {}, "usar")
+	else:
+		_pedido(h, r, "fechado", {"tipo": Pintura.marco(ef)})
+
+
+## A ficha de uma tinta: um disco em três faixas (o casco em cima, o laranja no meio, o grafite embaixo); `e` vazio, a
+## sonda mista (o casco de cada parte num gomo).
+func _ficha_tinta(h: CanvasItem, c: Vector2, r: float, e: String, borda: Color, larg: float, al: float) -> void:
+	if e == "":
+		var n := Pintura.PARTES.size()
+		for k in n:
+			var a0 := -PI * 0.5 + TAU * k / n
+			h.draw_arc(c, r * 0.5, a0, a0 + TAU / n, 8, Color(Pintura.cores(Pintura.de(Pintura.PARTES[k]))[0], al), r, true)
+	else:
+		var cs := Pintura.cores(e)
+		var faixas := [[-0.985, 0.1], [0.1, 0.6], [0.6, 0.985]]  # em raios, de cima para baixo
+		for k in 3:
+			var pts := PackedVector2Array()
+			for i in 11:  # o lado direito, descendo
+				var yy := lerpf(faixas[k][0], faixas[k][1], i / 10.0)
+				pts.append(c + Vector2(sqrt(1.0 - yy * yy), yy) * r)
+			for i in 11:  # o esquerdo, subindo
+				var yy := lerpf(faixas[k][1], faixas[k][0], i / 10.0)
+				pts.append(c + Vector2(-sqrt(1.0 - yy * yy), yy) * r)
+			h.draw_colored_polygon(pts, Color(cs[k], al))
+	h.draw_arc(c, r, 0.0, TAU, 40, borda, larg, true)

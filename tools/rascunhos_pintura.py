@@ -34,7 +34,7 @@ r1.ICONES["pincel"] = ('<path d="M14.5 4.5l5 5-8 8-5-5z"/><path d="M6.5 12.5c-2 
                        '3 .7 6.3-.2 7.5-3.5"/><path d="M16.5 2.5l5 5"/>')
 r1.ICONES["torre"] = '<rect x="5" y="9" width="14" height="7" rx="1.5"/><path d="M8 9V6.5h8V9M19 12h3M12 16v4M8 20h8"/>'
 
-# os esquemas (os mesmos do bot, `ESQUEMAS_PINTURA` em scripts/jogo/foto_sonda.gd): casco, laranja, grafite
+# os esquemas (os mesmos do jogo, `Pintura.ESQUEMAS` em scripts/jogo/pintura.gd): casco, laranja, grafite
 ESQUEMAS = [
     ("fabrica", "fábrica", ["#ddd7c8", "#dd7631", "#3e4146"], ""),
     ("deserto", "deserto", ["#c9a46a", "#7a3f1d", "#4a3f33"], ""),
