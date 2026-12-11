@@ -153,6 +153,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--fissura" in OS.get_cmdline_user_args():
 		await _fissura_fotos()
 		return
+	if "--insetos" in OS.get_cmdline_user_args():
+		await _insetos_fotos()
+		return
 	if "--save" in OS.get_cmdline_user_args():
 		await _save()
 		return
@@ -3016,6 +3019,65 @@ func _fissura_fotos() -> void:
 		await _vista("fenda_sem_chao_baixo", c + lado * 5.0 + Vector3(0, -3.0, 0), c + Vector3(0, -1.5, 0))
 		TerrenoTeste.terreno.visible = true
 	j.fechar(0)  # (sem isto a janela ficava parada na última vista)
+
+
+## Os insetos de hoje de dia na frente da sonda, no tamanho do jogo (relatório §254): solta as seis espécies num campo
+## aberto, deixa os pés assentarem e congela o enxame para as fotos (a câmera do jogo, de lado e de perto).
+func _insetos_fotos() -> void:
+	so.drone.vida_max = 99999.0
+	so.drone.vida = so.drone.vida_max
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	so.corpo.auto = false
+	so.corpo.auto_metralha = false
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	# um campo aberto a uns 140 m da base, olhando para fora
+	var m := TerrenoTeste.mundo()
+	var a := Vector3.ZERO
+	var melhor := INF
+	for k in 24:
+		var ang := TAU * k / 24.0
+		var p := Vector3(cos(ang), 0, sin(ang)) * 140.0
+		var desnivel := 0.0
+		for d: Vector2 in [Vector2(0, 0), Vector2(15, 0), Vector2(-15, 0), Vector2(0, 30), Vector2(8, 20), Vector2(-8, 20)]:
+			var q: Vector3 = p + Vector3(p.z, 0, -p.x).normalized() * d.x + p.normalized() * d.y
+			desnivel += absf(m.altura(q.x, q.z) - m.altura(p.x, p.z))
+		if m.altura(p.x, p.z) > m.agua_nivel + 1.0 and desnivel < melhor:
+			melhor = desnivel
+			a = p
+	var fr := a.normalized()
+	_por_sonda(a, a + fr * 10.0)
+	await _hora(0.38)
+	await _segundos(1.0)
+	var an := so.corpo.andador
+	a = an.global_position
+	fr = -an.global_basis.z
+	var lado := an.global_basis.x
+	var poe := [[EnxameNo.RASTEJADOR, -4.0, 8.0], [EnxameNo.RASTEJADOR, -6.5, 10.0], [EnxameNo.RASTEJADOR, -2.5, 10.5],
+		[EnxameNo.RASTEJADOR, -5.0, 12.5], [EnxameNo.CORREDOR, 0.5, 12.0], [EnxameNo.CORREDOR, -3.0, 16.0],
+		[EnxameNo.CORREDOR, 3.5, 17.5], [EnxameNo.ZUMBIDOR, 2.0, 9.5], [EnxameNo.CUSPIDOR, 8.0, 18.0],
+		[EnxameNo.COURACADO, 6.5, 11.5], [EnxameNo.MATRIZ, -2.0, 28.0]]
+	for q: Array in poe:
+		var p: Vector3 = a + lado * float(q[1]) + fr * float(q[2])
+		p.y = TerrenoTeste.altura(p.x, p.z)
+		_sim.soltar(1, p, 0.3, int(q[0]))
+	var t0 := Time.get_ticks_msec()
+	while int(_sim.vivos()) < poe.size() and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+	await _segundos(0.35)
+	j.enxame.process_mode = Node.PROCESS_MODE_DISABLED  # (congelados: os pés no chão, como estavam)
+	print("SONDA INSETOS: %d vivos na frente da sonda em (%d, %d), tamanhos %s" % [int(_sim.vivos()), roundi(a.x), roundi(a.z),
+		EnxameNo.TAMANHO])
+	j.camera.yaw = atan2(-fr.x, -fr.z)
+	j.camera.pitch = -0.12  # (a de quem começa a jogar)
+	await _tela("insetos_camera")
+	await _vista("insetos_lado", a - lado * 24.0 + fr * 15.0 + Vector3(0, 3.0, 0), a + fr * 15.0 + Vector3(0, 2.0, 0))
+	await _vista("insetos_frente", a + fr * 40.0 + lado * 6.0 + Vector3(0, 4.0, 0), a + fr * 10.0 + Vector3(0, 2.0, 0))
+	await _vista("insetos_perto", a + lado * 2.0 + fr * 3.0 + Vector3(0, 1.6, 0), a + lado * 3.0 + fr * 12.0 + Vector3(0, 1.8, 0))
+	j.enxame.process_mode = Node.PROCESS_MODE_INHERIT
+	j.fechar(0)
 
 
 func _paisagem_fotos() -> void:

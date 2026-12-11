@@ -24,12 +24,14 @@ const PERTO := 90.0  # m: o que conta como perto da sonda
 const DURA := 150.0
 const TAMANHO := [7, 10, 13, 16]  # pelo nível da área
 ## A mistura pelo nível da área, na ordem do `EnxameNo.NOMES` (corredor, saltador, zumbidor, couraçado, cuspidor,
-## rastejador, ferrão, escavador, vespa-bomba, matriz).
+## rastejador, ferrão, escavador, vespa-bomba, matriz), pelos papéis da relatório §254: perto da base, rastejadores e
+## poucos corredores; longe, mais corredores, o cuspidor e, na área 4, um couraçado. O zumbidor muda com o bioma
+## (`ModoSonda.mistura`).
 const MISTURA := [
-	[0.7, 0.0, 0.0, 0.0, 0.0, 0.3, 0.0, 0.0, 0.0, 0.0],
-	[0.55, 0.1, 0.1, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0],
-	[0.5, 0.1, 0.1, 0.0, 0.0, 0.2, 0.1, 0.0, 0.0, 0.0],
-	[0.45, 0.1, 0.12, 0.0, 0.05, 0.18, 0.1, 0.0, 0.0, 0.0],
+	[0.25, 0.0, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0],
+	[0.35, 0.0, 0.08, 0.0, 0.0, 0.6, 0.0, 0.0, 0.0, 0.0],
+	[0.5, 0.0, 0.1, 0.0, 0.05, 0.4, 0.0, 0.0, 0.0, 0.0],
+	[0.5, 0.0, 0.12, 0.06, 0.08, 0.35, 0.0, 0.0, 0.0, 0.0],
 ]
 
 var modo: ModoSonda
@@ -141,7 +143,7 @@ func soltar(rumo := Vector3.ZERO) -> void:
 		n = maxi(2, roundi(n * ModoSonda.CHEIRO))  # o cheiro de ninho (P4): o bando vem menor
 	_campo = sim.novo_campo(PackedVector3Array([c]), c, 6.0)
 	var onda: int = sim.nova_onda(de, _campo)
-	var mist: Array = MISTURA[nv - 1]
+	var mist: Array = ModoSonda.mistura(MISTURA[nv - 1])
 	var soltos := 0
 	var vindas: Array[int] = []
 	for esp in mist.size():

@@ -463,6 +463,9 @@ prédios e aí por fim vem os insetos."
   material.
 - **Insetos de cada bioma** (ele, 2026-12-09): espécies que só existem num bioma, além das de todo planeta.
 - **A cor dos insetos muda com o bioma** (ele, 2026-12-09): a mesma espécie com outra cor em cada bioma.
+- **Mais fauna nos planetas** (ele, 2026-12-11), para conversar depois: outros seres vivos de cada bioma, além dos
+  insetos da horda, para o planeta parecer mais vivo. Não precisa ser um número gigante de espécies novas; a ideia
+  é diversificar.
 - **A fábrica é a casa da sonda** (ele, 2026-12-08). A sonda sempre aparece no berço da mesma fábrica da base, no
   jogo novo e em cada corpo novo; é lá que vão ficar as trocas de corpo e as mudanças visuais (a oficina de cima).
   Feito desde a §183: `BaseNave.vaga()` é o berço da fábrica, que já está de pé quando o jogo começa.

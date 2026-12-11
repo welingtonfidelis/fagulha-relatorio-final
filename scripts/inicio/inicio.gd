@@ -521,7 +521,7 @@ func _fotografar_arquivo() -> void:
 func _arquivo_de_exemplo() -> void:
 	var d := ArquivoTerra.dados
 	d["sondas"] = 3
-	for e: int in [EnxameNo.CORREDOR, EnxameNo.SALTADOR, EnxameNo.RASTEJADOR, EnxameNo.COURACADO, EnxameNo.MATRIZ]:
+	for e: int in [EnxameNo.CORREDOR, EnxameNo.CUSPIDOR, EnxameNo.RASTEJADOR, EnxameNo.COURACADO, EnxameNo.MATRIZ]:
 		d["especies"][EnxameNo.NOMES[e]] = {"planeta": "Poeira" if e < 4 else "Vidro", "data": "2026-12-07"}
 	d["lugares"] = {"nave": 4, "ossada": 2, "cristal": 3, "pedra": 1, "vidro": 1, "preso": 2, "colosso": 1}
 	d["por_bioma"] = {"deserto": {"nave": 3, "ossada": 1, "cristal": 2, "vidro": 1, "colosso": 1},

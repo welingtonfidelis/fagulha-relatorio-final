@@ -13697,3 +13697,99 @@ cima com e sem o modelo, e `--sem-chao` a vista sem o terreno. O bot fecha o jog
 janela ficava parada na última vista.
 
 **Falta:** ele ver e jogar, e medir no PC (a build vai no fim).
+
+## §253 Os insetos de hoje ao lado da sonda: a folha (2026-12-11)
+
+Antes de conversar sobre os insetos, ele pediu uma folha com os modelos de hoje e o tamanho deles ao lado da sonda.
+Ele também deixou uma nota para depois, na lista futura do PLANO-SONDA §7: mais fauna nos planetas, seres de cada
+bioma, sem precisar de muitas espécies novas.
+
+**A folha:**
+- Gerada por `blender -b --factory-startup -P tools/insetos.py -- escala tools/capturas/insetos_escala`; o
+  resultado é o `folha.png` dessa pasta.
+- Mostra as dez espécies em fila de perfil, com a régua em metros, e a mesma fila vista de cima.
+- Tem uma vista pela câmera do jogo e cada espécie de perto, num chão quadriculado de 1 m.
+- O tamanho de cada bicho é o do jogo: o `escala` do esqueleto vezes o `TAMANHO` do `enxame_no.gd`, que a folha lê
+  do script.
+- A sonda é o `recon02.glb` com a mente no encaixe.
+
+**As medidas** (altura × comprimento):
+
+| | Altura | Comprimento |
+|---|---|---|
+| A sonda | 4,2 m até a antena (3,3 m até o teto da torre) | 5,0 × 5,1 m de patas abertas |
+| Rastejador | 0,6 m | 1,5 m |
+| Saltador | 1,1 m | 1,6 m |
+| Escavador | 1,1 m | 2,2 m |
+| Corredor | 1,8 m | 2,4 m |
+| Ferrão | 2,2 m | 1,8 m |
+| Cuspidor | 1,8 m | 2,0 m |
+| Couraçado | 1,9 m | 4,0 m |
+| Matriz | 4,4 m | 6,8 m |
+| Zumbidor | 0,7 m de corpo, voa a ~3 m | 2,1 m |
+| Bombardeiro | 1,1 m de corpo, voa a ~3 m | 3,0 m |
+
+**O que a folha mostra:**
+- Os tamanhos do `TAMANHO` foram acertados para o robô de 1,70 m (relatório §147). Os comuns tinham o lombo na
+  altura do peito dele.
+- Com a sonda de 4,2 m, todos ficam abaixo da barriga dela, menos a matriz. O lombo dos comuns fica em torno de
+  1 m, e a barriga da sonda fica a 1,2 m do chão.
+- Pela câmera do jogo, o bando parece de bichos pequenos.
+- As dez espécies têm a mesma família de cor: casca ocre e marrom, brasa nas frestas. Só o saco do cuspidor sai do
+  tom, em verde.
+
+## §254 Menos insetos, maiores (2026-12-11)
+
+Ele concordou que os insetos estavam pequenos demais e não pareciam perigo para a sonda. Pediu menos tipos, com
+mais qualidade, e deu o papel de cada um:
+- **Rastejador:** menor que os outros e bem comum.
+- **Corredor:** o soldado e o trabalhador comum. Vem pouco nos grupos iniciais e é o que mais existe nos ninhos.
+- **Cuspidor:** mais raro; só aparece na ameaça média ou grande ao ninho.
+- **Couraçado:** o macho alfa do ninho, muito parecido com o corredor, um pouco maior e com mais placas.
+- **Zumbidor:** comum onde os ninhos são em árvores; às vezes acompanha os grupos do chão.
+- **Matriz:** rara, a mãe do ninho; só aparece nos casos extremos de ameaça (a frase dele cortou aqui).
+
+Este é o passo 1 da ordem combinada. Os próximos: a folha em alta para o visual mais assustador, os seis modelos em
+alta e, no fim, tirar do C++ as que saíram.
+
+**As que saíram:**
+- O saltador, o ferrão, o escavador e a vespa-bomba ficam com mistura zero (`EnxameNo.FORA`).
+- Os índices de 0 a 9 continuam: o C++, as tabelas e o save usam esses números. O C++ ainda sabe fazer as quatro,
+  então não precisou refazer a biblioteca do PC.
+- O arquivo da Terra mostra só as seis, em duas fileiras de três, e não conta as outras, mesmo que um arquivo antigo
+  tenha lido alguma.
+
+**As misturas pelos papéis** (`ModoSonda.MISTURA` e `BandoNoite.MISTURA`): o nível é o tamanho do incômodo ao ninho.
+- Nível 1: 25% de corredores e 85% de rastejadores (a onda de 12 traz 3 e 10).
+- Nível 3: entram o cuspidor e o couraçado.
+- Nível 5: a matriz.
+- O zumbidor vale 2,5× onde o ninho é a planta gigante (floresta e alagado) e 0,5× no resto (`ModoSonda.mistura`).
+
+**O tamanho, pela sonda** (`EnxameNo.TAMANHO`):
+
+| Espécie | Altura | Comprimento |
+|---|---|---|
+| Rastejador | 1 m | — |
+| Corredor | 2,8 m | — |
+| Cuspidor | 3 m | — |
+| Zumbidor | 1 m de corpo | 4 m de asa |
+| Matriz | 7,5 m | — |
+| Couraçado (o aríete de hoje, até o modelo novo) | 3 m | 6,3 m |
+
+- O alcance da mordida e o espaço de cada bicho crescem juntos, porque o C++ multiplica o raio pela escala. A
+  velocidade ficou igual.
+- A primeira onda de cada nível ficou um quarto menor (12, 22, 36, 54 e 75), para não lotar a tela.
+
+**Os testes:**
+- `--foto-sonda --noite --bando` na floresta, nível 3: 16 insetos, com 7 corredores, 5 rastejadores, 3 zumbidores e
+  1 cuspidor.
+- `--foto-sonda --arquivo`: a onda 1 com 13 insetos (3 corredores e 10 rastejadores), sem erro.
+- `--foto-arquivo`: a página das seis espécies.
+- O bot novo `--foto-sonda --insetos`: solta as seis espécies de dia na frente da sonda, congela o enxame e
+  fotografa pela câmera do jogo, de lado, de frente e de perto. As fotos ficam em `tools/capturas/sonda/0N_insetos_*`.
+- O roteiro padrão do `--foto-sonda` falhou na floresta antes da horda: não achou o lugar de nível 1 e seguiu com um
+  lugar vazio. Isso é do roteiro do bot, não desta mudança.
+
+**Falta:**
+- ele jogar e acertar o equilíbrio, porque bichos maiores mordem de mais longe;
+- ver os rastejadores grudados nas patas no tamanho novo.

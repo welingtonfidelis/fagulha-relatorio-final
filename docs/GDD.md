@@ -137,26 +137,27 @@ consertar, repor, melhorar (fora da luta) ← fugir ou vencer ← o estudo trans
 
 - **As ondas:** a primeira vem 8 s depois de o drone sair. As outras chegam a cada 15 a 22 s, nascem a 85 m do
   lugar e vêm de dois ou três lados **(feito)**.
-- **O tamanho:** a primeira onda tem 16, 30, 48, 72 ou 100 insetos, conforme o nível. Cada onda seguinte tem 15% a
-  mais.
+- **O tamanho:** a primeira onda tem 12, 22, 36, 54 ou 75 insetos, conforme o nível. Cada onda seguinte tem 15% a
+  mais. Era um quarto a mais até os bichos crescerem (relatório §254).
 - **O fim:** acabado o estudo, a horda que sobrou vem atrás da sonda. Ela desiste quando a sonda se afasta 80 m do
   lugar, ou depois de 45 s **(feito)**.
-- **A água:** os insetos atravessam a água rasa, até 1 m de fundo (a cabeça dos comuns fica a uns 1 m do chão). Só a
-  água mais funda fecha o caminho deles **(feito)**.
-- **As espécies e a mistura:** o nível 1 só tem corredores e alguns saltadores. As outras entram com o nível:
+- **A água:** os insetos atravessam a água rasa, até 1 m de fundo. Só a água mais funda fecha o caminho deles
+  **(feito)**.
+- **As espécies e a mistura** (relatório §254): seis espécies, menos tipos com mais acabamento. O nível do lugar é o
+  tamanho do incômodo ao ninho. No pequeno vêm rastejadores e poucos corredores; o cuspidor e o couraçado entram no
+  médio; a matriz só no extremo:
 
-| Espécie | O que faz | A partir do nível |
-|---|---|---|
-| Corredor | rápido e em bando: a massa que vem na sonda | 1 |
-| Saltador | pula para alcançar o drone | 1 |
-| Rastejador | pequeno, vem em matilha colado nas patas: estouros e o lança-chamas | 2 |
-| Zumbidor | voa em nuvem e pega o drone no alto | 2 |
-| Couraçado | a frente é blindada e as costas não: o canhão ou os estouros | 3 |
-| Cuspidor | para longe e cospe ácido: mirar nele primeiro | 3 |
-| Ferrão | pica com a cauda, de mais longe que os outros | 3 |
-| Vespa-bomba | voa alto e mergulha para estourar em cima da sonda e do drone | 4 |
-| Matriz | lenta e dura de frente, solta crias | 5 (só no último estudo) |
-| Escavador | cava por baixo | fora das ondas da sonda |
+| Espécie | Quem é | Tamanho | A partir do nível |
+|---|---|---|---|
+| Rastejador | o menor e o mais comum: vem em matilha colado nas patas | ~1 m | 1 |
+| Corredor | o soldado e o trabalhador do ninho: poucos no começo, a maioria nos ninhos e nas ondas grandes | ~2,8 m | 1 |
+| Zumbidor | comum onde o ninho é a planta gigante (floresta e alagado); no resto, alguns acompanham o bando | ~1 m de corpo, 4 m de asa | 1 |
+| Cuspidor | raro: só na ameaça média ou grande; para longe e cospe ácido | ~3 m | 3 |
+| Couraçado | o macho alfa: um corredor maior e blindado (o modelo novo vem com a fase dos insetos) | ~3 m | 3 |
+| Matriz | a mãe do ninho, rara: só no caso extremo; lenta, dura de frente, solta crias | ~7,5 m | 5 |
+
+  O saltador, o ferrão, o escavador e a vespa-bomba saíram. O C++ ainda sabe fazê-los
+  (`EnxameNo.FORA`).
 
 - **O enxame** roda em C++ e aguenta 1.200 insetos vivos a 60 fps no PC.
 - **Os bandos pequenos à noite** **(feito)**. De vez em quando, no caminho entre os lugares, um bando de 7, 10, 13

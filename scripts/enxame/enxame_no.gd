@@ -20,17 +20,27 @@ const FERRAO := 6
 const ESCAVADOR := 7
 const BOMBARDEIRO := 8
 const MATRIZ := 9
+## As espécies que saíram (relatório §254: menos tipos, com mais acabamento): o saltador, o ferrão, o escavador e a
+## vespa-bomba. O C++ ainda sabe fazê-las e os índices ficam (o save e as tabelas vão de 0 a 9), mas a horda não as
+## traz e o arquivo da Terra não as mostra.
+const FORA := [SALTADOR, FERRAO, ESCAVADOR, BOMBARDEIRO]
+
+
+static func ativa(esp: int) -> bool:
+	return not FORA.has(esp)
 const BOMBA_RAIO := 4.5  # o estouro da vespa (o mesmo do C++)
 const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (viram biomassa, doc §10)
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
 const ENXAME_VERSAO := 2026120901
-## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto (a decisão D5 do plano da defesa do posto,
-## relatório §147): com o robô de 1,70 m, os comuns ficam com o lombo na altura do peito dele, para a horda ser lida
-## como massa; o couraçado e a matriz continuam grandes, para assustar quando aparecem.
-const TAMANHO := {"corredor": 0.8, "saltador": 0.82, "zumbidor": 0.85, "couracado": 1.0, "cuspidor": 0.82,
-	"rastejador": 0.85, "ferrao": 0.8, "escavador": 0.82, "bombardeiro": 0.9, "matriz": 1.0}
+## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto. Era o do robô de 1,70 m (relatório §147); com
+## a sonda de 4,2 m eles ficavam abaixo da barriga dela e não pareciam perigo (relatório §253). Desde a §254, pela
+## sonda (a barriga a 1,2 m do chão, o teto da torre a 3,3 m): o rastejador com ~1 m, o corredor com ~2,8 m (o lombo
+## na altura da barriga), o cuspidor com ~3 m, o zumbidor com ~1 m de corpo e 4 m de asa, a matriz com ~7,5 m. O
+## couraçado fica com ~3 m até o modelo novo (hoje ele é o aríete comprido). As que saíram ficam como estavam.
+const TAMANHO := {"corredor": 1.22, "saltador": 0.82, "zumbidor": 1.27, "couracado": 1.6, "cuspidor": 1.38,
+	"rastejador": 1.44, "ferrao": 0.8, "escavador": 0.82, "bombardeiro": 0.9, "matriz": 1.71}
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
 	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2"]

@@ -19,7 +19,7 @@ const Y_GRADE := 280.0
 const CARD_X := 1030.0
 const CARD_W := 460.0
 const PLANETAS := 3  # os últimos, embaixo
-const COLUNAS := [5, 7, 5]  # por página
+const COLUNAS := [3, 7, 5]  # por página (as seis espécies de hoje em duas fileiras)
 const VAZIO := Color(0.957, 0.945, 0.918, 0.22)
 const FRACO := Color(0.957, 0.945, 0.918, 0.5)
 const FUNDO_ITEM := Color(0.055, 0.063, 0.07, 0.5)
@@ -84,8 +84,12 @@ func montar() -> void:
 	itens.clear()
 	match aba:
 		0:
+			var i := 0
 			for e in ArquivoTerra.ESPECIES.size():
-				itens.append([Rect2(X0 + (e % 5) * 160.0, Y_GRADE + floori(e / 5.0) * 176.0, 150.0, 150.0), e])
+				if not EnxameNo.ativa(e):
+					continue  # (as que saíram da horda, relatório §254)
+				itens.append([Rect2(X0 + (i % COLUNAS[0]) * 160.0, Y_GRADE + floori(i / float(COLUNAS[0])) * 176.0, 150.0, 150.0), e])
+				i += 1
 		1:
 			for k in BIOMAS.size():
 				var b: String = BIOMAS[k]

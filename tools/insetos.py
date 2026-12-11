@@ -11,6 +11,8 @@
 #   Folha para discutir:  blender -b --factory-startup -P tools/insetos.py -- folha /caminho/folha.png
 #   Para o jogo:          blender -b --factory-startup -P tools/insetos.py -- exportar assets/insetos
 #   O estágio 3 (§75):    blender -b --factory-startup -P tools/insetos.py -- estagio3 /caminho/folha.png
+#   Os de hoje e a sonda: blender -b --factory-startup -P tools/insetos.py -- escala /caminho/pasta
+#                         (as dez no tamanho do jogo ao lado da sonda RECON-02; relatório §253)
 #
 # Cada espécie sai num .glb com uma malha por peça, cada peça no próprio espaço (a junta na origem; o segmento
 # de pata ao longo de +Z, com o "alto" em +Y; a frente do bicho em +Z, a esquerda em +X, como na Godot). O C++
@@ -1631,7 +1633,359 @@ def exportar():
     print("ok", SAIDA)
 
 
+# ---------------------------------------------------------------- os de hoje e a sonda (relatório §253)
+PAPEL = {
+    "rastejador": "pequeno e chato, vem em matilha e gruda nas patas",
+    "saltador": "patas de pulo: salta de longe em cima da presa",
+    "corredor": "o comum: corre e golpeia com as foices",
+    "ferrao": "a cauda em arco pica de mais longe",
+    "cuspidor": "a artilharia: o saco de ácido cospe de longe",
+    "couracado": "o aríete blindado: aguenta muito e empurra",
+    "zumbidor": "voa a uns 3 m e mergulha",
+    "escavador": "cava por baixo do chão e sai perto (estágio 3)",
+    "bombardeiro": "voa e mergulha com o saco de fogo (estágio 3)",
+    "matriz": "a rainha: as crias caem do saco de ovos (estágio 3)",
+}
+NOME_TELA = {"couracado": "couraçado", "ferrao": "ferrão"}
+
+
+def tamanho_jogo():
+    """O multiplicador `TAMANHO` de cada espécie no jogo (scripts/enxame/enxame_no.gd), por cima do `escala`."""
+    import re
+    txt = open(os.path.join(RAIZ, "scripts/enxame/enxame_no.gd")).read()
+    bloco = txt[txt.index("const TAMANHO := {"):]
+    bloco = bloco[:bloco.index("}")]
+    return {k: float(v) for k, v in re.findall(r'"(\w+)": *([0-9.]+)', bloco)}
+
+
+def escala():
+    """A folha dos insetos de hoje com a sonda: o perfil com a régua, de cima, a vista da câmera do jogo e cada um
+    de perto, todos no tamanho do jogo (o `escala` do esqueleto × o `TAMANHO` do enxame)."""
+    import subprocess
+    os.makedirs(SAIDA, exist_ok=True)
+    PW, PH = 1280, 720
+    TAM = tamanho_jogo()
+    tudo = construir(dict(ESPECIES, **ESTAGIO3))
+    # a sonda: o modelo do jogo, parado na pose do desenho; a mente no encaixe dela
+    bpy.ops.import_scene.gltf(filepath=os.path.join(RAIZ, "assets/armaduras/recon02.glb"))
+    sonda = list(bpy.context.selected_objects)
+    doca = next((o for o in sonda if o.name.startswith("Doca_Mente")), None)
+    if doca is not None:
+        bpy.ops.import_scene.gltf(filepath=os.path.join(RAIZ, "assets/armaduras/mente.glb"))
+        mente = list(bpy.context.selected_objects)
+        for o in mente:
+            if o.parent is None:
+                o.parent = doca
+                o.matrix_parent_inverse.identity()
+                o.location = (0, 0, 0)
+                o.rotation_mode = "XYZ"
+                o.rotation_euler = (0, 0, 0)
+        sonda += mente
+    for o in sonda:
+        if o.type == "MESH" and any(k in o.name.lower() for k in ("chama", "jato")):
+            o.hide_render = True
+    raiz_sonda = [o for o in sonda if o.parent is None]
+    bpy.context.view_layer.update()
+    base_sonda = {o.name: o.matrix_world.copy() for o in raiz_sonda}  # (o casco nasce na altura do quadril)
+
+    def caixa(obs):
+        lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
+        for o in obs:
+            if o.type != "MESH" or o.hide_render:
+                continue
+            m = o.matrix_world
+            for v in o.data.vertices:
+                p = m @ v.co
+                lo = Vector(map(min, lo, p))
+                hi = Vector(map(max, hi, p))
+        return lo, hi  # (Blender: z para cima)
+
+    def por_sonda(x, z, rumo=0.0):
+        """A sonda em (x, z) do Godot, de frente para -Z girada `rumo` (rad, para a esquerda)."""
+        xf = Matrix.Translation(G2B.to_3x3() @ V(x, 0, z)) @ Matrix.Rotation(rumo, 4, "Z")
+        for o in raiz_sonda:
+            o.matrix_world = xf @ base_sonda[o.name]
+        bpy.context.view_layer.update()
+
+    # o chão com o quadriculado de 1 m (a escala em todas as vistas)
+    chao = bpy.data.objects.new("chao", bpy.data.meshes.new("chao"))
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=120.0)
+    bm.to_mesh(chao.data)
+    bm.free()
+    mc = bpy.data.materials.new("chao")
+    mc.use_nodes = True
+    nt = mc.node_tree
+    pb = nt.nodes["Principled BSDF"]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    xd = nt.nodes.new("ShaderNodeTexChecker")
+    xd.inputs["Scale"].default_value = 1.0
+    xd.inputs["Color1"].default_value = (0.20, 0.13, 0.09, 1)
+    xd.inputs["Color2"].default_value = (0.25, 0.17, 0.12, 1)
+    # o Checker com escala 1 faz quadrados de 0,5: as coordenadas vão pela metade
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (0.5, 0.5, 0.5)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], xd.inputs["Vector"])
+    nt.links.new(xd.outputs["Color"], pb.inputs["Base Color"])
+    pb.inputs["Roughness"].default_value = 0.95
+    chao.data.materials.append(mc)
+    col.objects.link(chao)
+
+    def luz(nome, tipo, loc, alvo, energia, tam=1.0, cor=(1, 1, 1)):
+        d = bpy.data.lights.new(nome, tipo)
+        d.energy = energia
+        d.color = cor
+        if tipo == "AREA":
+            d.size = tam
+        o = bpy.data.objects.new(nome, d)
+        o.location = loc
+        o.rotation_euler = (Vector(alvo) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+        col.objects.link(o)
+
+    luz("sol", "SUN", (-6, -8, 9), (0, 0, 0), 3.2, cor=(1.0, 0.92, 0.8))
+    luz("ceu", "SUN", (8, 6, 7), (0, 0, 0), 0.8, cor=(0.7, 0.8, 1.0))
+    world = bpy.data.worlds.new("ceu")
+    scene.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.42, 0.36, 0.32, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.7
+    scene.render.engine = "BLENDER_EEVEE"
+    try:
+        scene.view_settings.view_transform = "AgX"
+        scene.view_settings.look = "AgX - Medium High Contrast"
+        scene.eevee.taa_render_samples = 32
+    except Exception as ex:
+        print("eevee", ex)
+    cam_d = bpy.data.cameras.new("cam")
+    cam = bpy.data.objects.new("cam", cam_d)
+    col.objects.link(cam)
+    scene.camera = cam
+
+    def mirar(loc_g, alvo_g, lente=50, orto=None, fov=None):
+        cam.location = G2B.to_3x3() @ V(loc_g)
+        cam.rotation_euler = (G2B.to_3x3() @ (V(alvo_g) - V(loc_g))).to_track_quat("-Z", "Y").to_euler()
+        cam_d.sensor_fit = "AUTO"
+        if orto:
+            cam_d.type = "ORTHO"
+            cam_d.ortho_scale = orto
+        else:
+            cam_d.type = "PERSP"
+            cam_d.lens = lente
+            if fov:
+                cam_d.sensor_fit = "VERTICAL"
+                cam_d.angle_y = math.radians(fov)
+
+    vistos = []
+
+    def limpar():
+        for o in vistos:
+            bpy.data.objects.remove(o)
+        vistos.clear()
+
+    def render(nome, w=PW, h=PH):
+        scene.render.resolution_x = w
+        scene.render.resolution_y = h
+        caminho = os.path.join(SAIDA, nome + ".png")
+        scene.render.filepath = caminho
+        bpy.ops.render.render(write_still=True)
+        return caminho
+
+    def bicho(nome, x, z, rumo, alto=None, andando=False, elite=False, **kw):
+        P, esq, obs = tudo[nome]
+        s = esq["escala"] * TAM.get(nome, 1.0) * (1.2 if elite else 1.0)
+        esq = dict(esq, escala=s)
+        h = esq["altura"] * s if alto is None else alto
+        c = corpo_em(x, z, rumo, h, kw.pop("inclina", 0.0))
+        pes = None
+        if not esq.get("voa"):
+            pes = []
+            for perna in esq["pernas"]:
+                for lado in (1, -1):
+                    pl = V(perna["pe"])
+                    pl.x *= lado
+                    fw = c @ (pl * s)
+                    fw.y = 0.0
+                    pes.append(fw)
+            if andando:
+                for k in range(len(pes)):
+                    if (k + k // 2) % 2 == 0:
+                        pes[k] += (c.to_3x3() @ V(0, 0, 0.35 * s)) + V(0, 0.3 * s, 0)
+        novos = montar(pose(esq, c, pes=pes, **kw), obs)
+        vistos.extend(novos)
+        return novos
+
+    # 1. as medidas: cada um parado, de frente para +X, no tamanho do jogo
+    VOO = 3.0  # ALTURA_VOO do enxame (enxame.cpp)
+    medidas = {}
+    ordem = ["rastejador", "saltador", "escavador", "corredor", "ferrao", "cuspidor", "couracado", "matriz",
+             "zumbidor", "bombardeiro"]
+    for nome in ordem:
+        limpar()
+        voa = tudo[nome][1].get("voa")
+        obs = bicho(nome, 0, 0, R(90), alto=VOO if voa else None, boca=0.3)
+        bpy.context.view_layer.update()
+        lo, hi = caixa(obs)
+        medidas[nome] = {"alto": hi.z - (lo.z if voa else 0.0), "comp": hi.x - lo.x, "larg": hi.y - lo.y,
+                         "x0": lo.x, "x1": hi.x, "topo": hi.z, "voa": bool(voa)}
+    limpar()
+    por_sonda(0, 0, R(90))  # de frente para +X
+    lo, hi = caixa(sonda)
+    # o topo da torre sem a antena e o prato: o teto da cabeça (y 2,98 + TORRE_SOBE no desenho)
+    altos = sorted(((caixa([o])[1].z, o.name) for o in sonda if o.type == "MESH"), reverse=True)
+    print("ESCALA os mais altos da sonda:", ["%s %.2f" % (n, z) for z, n in altos[:6]])
+    hi_t = Vector((0, 0, 2.98 + 0.30))
+    medidas["sonda"] = {"alto": hi.z, "torre": hi_t.z, "comp": hi.x - lo.x, "larg": hi.y - lo.y, "x0": lo.x, "x1": hi.x}
+    for k, m in medidas.items():
+        print("ESCALA %-12s altura %.2f m, comprimento %.2f m, largura %.2f m%s" % (
+            k, m["alto"], m["comp"], m["larg"], " (voa)" if m.get("voa") else ""))
+    with open(os.path.join(SAIDA, "medidas.json"), "w") as f:
+        json.dump(medidas, f, indent=1)
+
+    # 2. o perfil: a sonda e os dez em fila, do menor ao maior, com a régua (a folha desenha as linhas)
+    GAP = 1.1
+    xs = {}
+    x = 0.0
+    for nome in ["sonda"] + ordem:
+        m = medidas[nome]
+        xs[nome] = x - m["x0"]
+        x += m["comp"] + GAP
+    largura = x - GAP
+    cx = largura / 2.0
+    for nome in ordem:
+        bicho(nome, xs[nome] - cx, 0, R(90), alto=VOO if medidas[nome]["voa"] else None, bate=0.2, boca=0.3)
+    por_sonda(xs["sonda"] - cx, 0, R(90))
+    PERFIL_W, PERFIL_H = 2400, 440
+    orto = largura + 1.6
+    alto_cam = orto * PERFIL_H / PERFIL_W / 2 - 0.45  # o chão a 0,45 m da beira de baixo
+    mirar((0.0, alto_cam, 60.0), (0.0, alto_cam, 0.0), orto=orto)
+    render("perfil", PERFIL_W, PERFIL_H)
+    ppm = PERFIL_W / orto
+    perfil = {"ppm": ppm, "chao": PERFIL_H / 2 + alto_cam * ppm, "w": PERFIL_W, "h": PERFIL_H,
+              "x": {k: PERFIL_W / 2 + (xs[k] - cx + (medidas[k]["x0"] + medidas[k]["x1"]) / 2) * ppm for k in xs}}
+    # 3. de cima: quanto chão cada um ocupa
+    mirar((0.0, 40.0, 0.001), (0.0, 0.0, 0.0), orto=orto)
+    cam.rotation_euler = (0, 0, 0)
+    render("de_cima", PERFIL_W, 300)
+    # 4. pela câmera do jogo: atrás e acima da sonda (camera_sonda.gd: ALTO 4,34, OMBRO 0,51, LONGE 8,07, pitch
+    # -0,12, campo de 70°), com um bando misturado na frente
+    limpar()
+    por_sonda(0, 0, 0.0)
+    import random
+    random.seed(7)
+    for k in range(9):
+        bicho("corredor", random.uniform(-7, 7), -random.uniform(7, 16), R(180 + random.uniform(-25, 25)),
+              andando=k % 2 == 0, boca=random.uniform(0, 1))
+    for k in range(7):
+        bicho("rastejador", random.uniform(-6, 6), -random.uniform(5, 10), R(180 + random.uniform(-35, 35)),
+              andando=k % 2 == 1, boca=random.uniform(0, 1))
+    bicho("saltador", -5.5, -6.5, R(150), andando=True)
+    bicho("ferrao", 4.8, -11.0, R(200))
+    bicho("cuspidor", -3.5, -19.0, R(185))
+    bicho("couracado", 2.0, -18.0, R(175))
+    bicho("zumbidor", 3.5, -9.0, R(190), alto=VOO, bate=0.5)
+    bicho("matriz", -1.0, -29.0, R(180))
+    foco_y = 1.75
+    piv = V(0.509, foco_y + 4.34, 0.0)
+    d = V(0, math.sin(-0.12), -math.cos(-0.12))
+    cam_p = piv - d * 8.071
+    mirar(tuple(cam_p), tuple(piv + d * 10.0), fov=70.0)
+    render("camera_jogo")
+    # 5. cada um de perto, de três quartos, no quadriculado de 1 m (a sonda sai do quadro)
+    por_sonda(-500.0, 0.0)
+    perto = []
+    for nome in ordem:
+        limpar()
+        m = medidas[nome]
+        voa = m["voa"]
+        # (os voadores mais de lado, para o corpo não sumir atrás das asas)
+        bicho(nome, 0, 0, R(100 if voa else 35), alto=(1.2 * m["alto"] + 0.6) if voa else None, boca=0.5, bate=0.3)
+        tam = max(m["comp"], m["larg"], m["alto"] * 1.4)
+        dist = (0.95 if voa else 1.25) * tam + 1.4
+        if voa:  # o corpo no meio do quadro e a sombra no chão embaixo
+            alvo_y = 1.2 * m["alto"] + 0.6
+            mirar((dist * 0.82, alvo_y + dist * 0.30, dist * 0.82), (0.0, alvo_y * 0.62, 0.0), lente=50)
+        else:
+            alvo_y = m["topo"] * 0.5
+            mirar((dist * 0.82, alvo_y + dist * 0.42, dist * 0.82), (0.0, alvo_y * 0.8, 0.0), lente=50)
+        perto.append((nome, render("perto_" + nome, 760, 520)))
+    limpar()
+
+    # a folha (o Chrome monta): o perfil com a régua, de cima, a câmera do jogo e os dez de perto
+    chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    W = PERFIL_W + 36
+    hs = ["<html><body style='margin:0;background:#16191e;font:15px Helvetica,sans-serif;color:#e8e2d6'>",
+          "<div style='padding:16px 18px 6px;font-size:24px;letter-spacing:1px'>Os insetos de hoje e a sonda "
+          "<span style='font-size:15px;color:#9aa'>(os modelos do jogo no tamanho do jogo; quadriculado de 1 m; "
+          "a elite é 1,2× maior e cada bicho varia ±8%)</span></div>"]
+    # o perfil
+    pf = perfil
+    hs.append("<div style='position:relative;margin:6px 18px;width:%dpx;height:%dpx'>" % (pf["w"], pf["h"] + 54))
+    hs.append("<img src='file://%s/perfil.png' style='position:absolute;left:0;top:0;width:%dpx;height:%dpx;"
+              "border-radius:4px'>" % (SAIDA, pf["w"], pf["h"]))
+    for mm in (1, 2, 3, 4):
+        y = pf["chao"] - mm * pf["ppm"]
+        if y < 4:
+            continue
+        hs.append("<div style='position:absolute;left:0;top:%.0fpx;width:%dpx;border-top:1px dashed rgba(255,255,255,"
+                  "0.28)'></div><div style='position:absolute;left:6px;top:%.0fpx;font-size:13px;color:#ddd;"
+                  "text-shadow:0 1px 2px #000'>%d m</div>" % (y, pf["w"], y - 18, mm))
+    for nome, xp in pf["x"].items():
+        m = medidas[nome]
+        rot = "a sonda" if nome == "sonda" else NOME_TELA.get(nome, nome)
+        if nome == "sonda":
+            txt = "%.1f m (torre %.1f m)" % (m["alto"], m["torre"])
+        elif m["voa"]:
+            txt = "%.1f m de corpo, voa a ~3 m" % m["alto"]
+        else:
+            txt = "%.1f m" % m["alto"]
+        hs.append("<div style='position:absolute;left:%.0fpx;top:%dpx;width:200px;margin-left:-100px;text-align:center;"
+                  "line-height:1.25'><b style='color:%s;font-size:15px'>%s</b><br><span style='font-size:13px;"
+                  "color:#b8b2a6'>%s</span></div>" % (xp, pf["h"] + 6, "#7ac8f0" if nome == "sonda" else "#f0b47a", rot, txt))
+    hs.append("</div>")
+    hs.append("<div style='padding:4px 18px 0;color:#9aa;font-size:14px'>De cima: o chão que cada um ocupa</div>")
+    hs.append("<img src='file://%s/de_cima.png' style='margin:4px 18px;width:%dpx;height:300px;border-radius:4px;"
+              "display:block'>" % (SAIDA, pf["w"]))
+    # a câmera do jogo
+    hs.append("<div style='display:flex;gap:14px;padding:10px 18px 0;align-items:flex-start'>")
+    hs.append("<img src='file://%s/camera_jogo.png' style='width:1280px;height:720px;border-radius:4px'>" % SAIDA)
+    ms = medidas["sonda"]
+    linhas = ["<b style='font-size:19px;color:#f0b47a'>Pela câmera do jogo</b>",
+              "Atrás e acima da sonda, como no jogo (8 m atrás, 70° de campo): um bando de corredores e rastejadores, "
+              "um saltador, um ferrão, um zumbidor, o cuspidor e o couraçado mais atrás, e a matriz no fundo, a 29 m.",
+              "<br><b style='color:#7ac8f0'>A sonda:</b> %.1f m até a antena, %.1f m até o teto da torre, %.1f × %.1f m "
+              "de patas abertas." % (ms["alto"], ms["torre"], ms["comp"], ms["larg"]),
+              "<br><b style='color:#f0b47a'>As medidas no jogo</b> (altura × comprimento):"]
+    for nome in ordem:
+        m = medidas[nome]
+        linhas.append("<span style='color:#e8e2d6'>%s</span> <span style='color:#b8b2a6'>%.1f × %.1f m%s</span>" % (
+            NOME_TELA.get(nome, nome), m["alto"], m["comp"], " (voa)" if m["voa"] else ""))
+    hs.append("<div style='width:%dpx;line-height:1.5;font-size:15px'>%s</div>" % (W - 1280 - 50, "<br>".join(linhas)))
+    hs.append("</div>")
+    # os dez de perto
+    hs.append("<div style='display:flex;flex-wrap:wrap;gap:12px;padding:14px 18px 18px'>")
+    for nome, png in perto:
+        m = medidas[nome]
+        hs.append("<div style='width:%dpx'><img src='file://%s' style='width:%dpx;height:%dpx;display:block;"
+                  "border-radius:4px'><div style='padding:5px 2px 0;font-size:14px;line-height:1.3'><b style='color:"
+                  "#f0b47a;font-size:16px'>%s</b> <span style='color:#e8e2d6'>%.1f m</span> <span style='color:"
+                  "#b8b2a6'>— %s</span></div></div>" % (464, png, 464, 318, NOME_TELA.get(nome, nome), m["alto"],
+                                                        PAPEL[nome]))
+    hs.append("</div></body></html>")
+    saida = os.path.join(SAIDA, "folha.png")
+    with open(saida + ".html", "w") as f:
+        f.write("".join(hs))
+    H = 70 + pf["h"] + 54 + 30 + 300 + 20 + 720 + 30 + 2 * (318 + 60) + 30
+    subprocess.run([chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+                    "--allow-file-access-from-files", "--screenshot=" + saida, "--window-size=%d,%d" % (W, H),
+                    "file://" + saida + ".html"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    os.remove(saida + ".html")
+    print("FOLHA", saida)
+
+
 if MODO in ("folha", "estagio3"):
     folha()
+elif MODO == "escala":
+    escala()
 else:
     exportar()

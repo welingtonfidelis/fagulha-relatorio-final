@@ -116,7 +116,11 @@ static func ler_especie(esp: int, planeta: String) -> bool:
 
 
 static func especies_lidas() -> int:
-	return (dados["especies"] as Dictionary).size()
+	var n := 0
+	for e in EnxameNo.NOMES.size():
+		if EnxameNo.ativa(e) and tem_especie(e):
+			n += 1
+	return n  # (as que saíram, `EnxameNo.FORA`, não contam: um arquivo antigo pode ter lido alguma)
 
 
 ## "vida 8 · 4 balas"; com blindagem, "· de frente 80, por trás 14" (a bala da sonda faz `Num.ANDADOR_DANO`).

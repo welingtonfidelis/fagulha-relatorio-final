@@ -76,16 +76,25 @@ const ONDA_PRIMEIRA := 8.0
 const ONDA_A_CADA := Vector2(15.0, 22.0)
 const SAIDA := 85.0  # m do lugar: onde cada onda nasce
 const TEMPO := [60.0, 90.0, 120.0, 150.0, 180.0]  # s de estudo por nível
-const ONDA := [16, 30, 48, 72, 100]  # insetos na primeira onda de cada nível; cada onda seguinte, 15% a mais
+## Insetos na primeira onda de cada nível; cada onda seguinte, 15% a mais. Um quarto a menos desde a §254: os bichos
+## cresceram (o corpo ocupa mais do dobro do chão) e a onda lotava.
+const ONDA := [12, 22, 36, 54, 75]
 ## A mistura de cada nível, em fração da onda, na ordem do `EnxameNo.NOMES`: corredor, saltador, zumbidor,
-## couraçado, cuspidor, rastejador, ferrão, escavador, vespa-bomba, matriz.
+## couraçado, cuspidor, rastejador, ferrão, escavador, vespa-bomba, matriz. O nível é o tamanho do incômodo ao
+## ninho (relatório §254): no pequeno, rastejadores e poucos corredores; o corredor, o soldado do ninho, cresce com
+## ele; o cuspidor e o couraçado (os machos alfa) só a partir do médio (3); a matriz só no extremo (5). As quatro
+## que saíram (`EnxameNo.FORA`) ficam em zero. O zumbidor muda com o bioma (`mistura`).
 const MISTURA := [
-	[1.0, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-	[0.8, 0.15, 0.06, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0],
-	[0.7, 0.15, 0.08, 0.03, 0.05, 0.3, 0.05, 0.0, 0.0, 0.0],
-	[0.65, 0.15, 0.1, 0.05, 0.07, 0.3, 0.08, 0.0, 0.03, 0.0],
-	[0.6, 0.15, 0.12, 0.06, 0.08, 0.3, 0.1, 0.0, 0.05, 0.01],
+	[0.25, 0.0, 0.05, 0.0, 0.0, 0.85, 0.0, 0.0, 0.0, 0.0],
+	[0.4, 0.0, 0.07, 0.0, 0.0, 0.7, 0.0, 0.0, 0.0, 0.0],
+	[0.55, 0.0, 0.08, 0.04, 0.06, 0.5, 0.0, 0.0, 0.0, 0.0],
+	[0.6, 0.0, 0.1, 0.06, 0.09, 0.4, 0.0, 0.0, 0.0, 0.0],
+	[0.6, 0.0, 0.1, 0.08, 0.1, 0.35, 0.0, 0.0, 0.0, 0.01],
 ]
+## O zumbidor é comum onde o ninho é a planta gigante (a floresta e o alagado, `Mundo.TIPOS_NINHO`); no resto, só
+## alguns acompanham o bando do chão.
+const ZUMBIDOR_ARVORE := 2.5
+const ZUMBIDOR_CHAO := 0.5
 const XP_NIVEL := 100  # a experiência de um estudo: o nível vezes isto
 const XP_NOITE := 1.5  # os lugares que só se leem de noite rendem mais (relatório §161)
 ## As famílias de lugares (docs/VISUAL-LUGARES.md §10): os achados são mais curtos, com a horda de um nível abaixo e
@@ -1092,7 +1101,7 @@ func _ondas(delta: float) -> void:
 	var de := c + dir * SAIDA
 	de.y = TerrenoTeste.altura(de.x, de.z)
 	var id: int = _sim.nova_onda(de, _campo)
-	var mist: Array = MISTURA[nivel_onda - 1]
+	var mist: Array = mistura(MISTURA[nivel_onda - 1])
 	var soltos := 0
 	var vindas: Array[int] = []
 	for esp in mist.size():
@@ -1237,6 +1246,16 @@ func _acabou(_motivo: String) -> void:
 
 ## A primeira vez que cada espécie vem nesta partida, a tela a apresenta: as lidas, uma a uma, com a vida e o ponto
 ## fraco; as desconhecidas, juntas num cartão só.
+## Uma linha das misturas (`MISTURA`, `BandoNoite.MISTURA`) no bioma da partida: o zumbidor mais comum onde há ninho
+## em árvore.
+static func mistura(linha: Array) -> Array:
+	var m := linha.duplicate()
+	var b := TerrenoTeste.mundo().bioma
+	var tipos: Array = Mundo.TIPOS_NINHO.get(b, Mundo.TIPOS_NINHO["padrao"])
+	m[EnxameNo.ZUMBIDOR] = float(m[EnxameNo.ZUMBIDOR]) * (ZUMBIDOR_ARVORE if tipos.has("planta") else ZUMBIDOR_CHAO)
+	return m
+
+
 func apresentar(esps: Array[int]) -> void:
 	var lidas_aqui: Array[String] = []
 	var desconhecidas := 0
