@@ -14719,3 +14719,62 @@ caminhos mudam o papel dos bichos, porque a regra da calma (P5) pede que cada si
   patas de aranha. Viraram o cacho de bolhas, os novelos de fios e o vaso sobre pés curtos.
 
 Minha sugestão: o B agora, e um gigante do A no acabamento. Falta ele escolher.
+
+## §274 A fauna no jogo: os que avisam (2026-12-11)
+
+Ele escolheu o B da folha (§273): "vamos iniciar com B, mas gostei das outras propostas". O A e o C ficam na lista
+futura.
+
+**Os bichos.** Saem do kit orgânico (`tools/fauna_blender.py`, em `assets/fauna/<bicho>.glb`). A cor vai nos
+vértices; as luzes de sempre vão em `luz_*` e as da noite em `noite_*`.
+
+| Bioma | Bicho | Triângulos | Partes que mexem |
+|---|---|---|---|
+| deserto | o aro, 1,1 m | 1.776 | o corpo (rola; parado, deita) |
+| gelo | a lente, 1,4 m | 1.232 | as quatro patas-remo |
+| floresta | o novelo, 0,9 m | 3.726 | os fios, o miolo e o caroço |
+| alagado | a boia, 1 m | 1.904 | os três olhos de talo |
+
+- A membrana do aro acende laranja de noite, os cristais da lente lilás, os fios do novelo rosa, e os olhos da boia
+  ficam acesos sempre.
+- A primeira lente tinha patas altas com joelho e parecia uma aranha. Virou um remo curto e chato, rente ao gelo.
+
+**O jogo** (`Fauna`, `scripts/mundo/fauna.gd`, montada depois da paisagem):
+- **Os bandos:** 6 por planeta, de 5 a 8 bichos, a 22–55 m dos lugares de estudo (os mais perto da base primeiro),
+  longe da base (80 m), dos ninhos vivos (80 m) e uns dos outros (35 m). Os de terra moram fora da água e de encosta
+  (22°); a boia, na água funda.
+- **Calmos:** cada bicho anda um pouco em volta da casa de vez em quando. O aro deitado gira devagar e levanta para
+  rolar; a lente rema; o novelo bóia a 0,95 m, girando os fios; a boia balança e mexe os olhos.
+- **A sonda a 15 m:** o bando todo foge dela, 16 a 26 m. O aro levanta e rola a 7,5 m/s; a lente recolhe os remos e
+  desliza a 6,5 m/s; o novelo fecha os fios num caroço e cai; a boia recolhe os olhos e afunda, nadando para longe. O
+  novelo e a boia se abrem de novo depois de 6 s sem susto e com a sonda longe. Depois, todos voltam para casa
+  devagar.
+- **A onda:** quando uma onda nasce (`ModoSonda._ondas` chama `Fauna.onda`), fogem os bandos a menos de 65 m dela ou
+  do lugar. O susto anda a 12 m/s a partir dela: o bando mais perto foge primeiro, longe de onde ela nasceu. Cada
+  susto toca o som do bicho (`fauna_<bicho>`, `tools/sons_fauna.py`: o alarme de dois trinados e o barulho do jeito
+  de fugir), e o aro e a lente levantam poeira.
+- **O ninho caído:** 120 s depois, um bando chega a 35–60 m dele.
+- **O custo:** só os bandos a menos de 120 m da câmera se mexem. Os bichos somem a 140 m, e só o corpo faz sombra.
+
+**O bot** (`--foto-sonda --fauna --bioma=<b>`):
+- Fotografa o bando calmo.
+- Anda com a sonda até ele: ele precisa abrir caminho, sem nenhum à vista a menos de 8 m.
+- Solta uma onda de mentira do outro lado de outro bando: ele precisa correr 6 m ou mais para longe dela, ou se
+  esconder.
+- Fotografa de noite.
+- Derruba um ninho de mentira e confere que um bando chega.
+
+Nos quatro biomas: "SONDA FAUNA OK".
+
+| Bioma | Bichos | Correram da onda | Custo por quadro |
+|---|---|---|---|
+| deserto | 41 | 18,7 m | 0,065 ms |
+| gelo | 36 | 21 m | 0,099 ms |
+| floresta | 38 | todos escondidos | 0,064 ms |
+| alagado | 38 | todos afundados | 0,072 ms |
+
+O bot principal (floresta): "SONDA FOTO OK", sem erro, pior fps 104 no Mac.
+
+**Falta:**
+- Ele jogar.
+- A conferir com ele: os bichos não desviam das árvores nem das pedras grandes; atravessam.

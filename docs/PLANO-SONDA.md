@@ -472,7 +472,10 @@ prédios e aí por fim vem os insetos."
   insetos da horda, para o planeta parecer mais vivo. Não precisa ser um número gigante de espécies novas; a ideia
   é diversificar. Folha 2D feita (relatório §273, `tools/rascunhos_fauna.py`): A os gigantes de longe, B os que
   avisam (bandos que fogem e mostram de onde vem a onda), C a cadeia (a horda caça presas; o carniceiro come as
-  carcaças). Falta ele escolher. A oficina de trocar o corpo ficou para outro momento (ele, 2026-12-11).
+  carcaças). Ele escolheu começar pelo B (feito, relatório §274, `scripts/mundo/fauna.gd`, bot `--fauna`; falta
+  jogar) e gostou dos outros: o A (um gigante por bioma, ao longe, e os piões no céu) e o C (as presas que a horda
+  caça e o carniceiro das carcaças) ficam para depois. A oficina de trocar o corpo ficou para outro momento (ele,
+  2026-12-11).
 - **A fábrica é a casa da sonda** (ele, 2026-12-08). A sonda sempre aparece no berço da mesma fábrica da base, no
   jogo novo e em cada corpo novo; é lá que vão ficar as trocas de corpo e as mudanças visuais (a oficina de cima).
   Feito desde a §183: `BaseNave.vaga()` é o berço da fábrica, que já está de pé quando o jogo começa.

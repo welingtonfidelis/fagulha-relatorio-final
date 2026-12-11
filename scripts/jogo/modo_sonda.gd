@@ -1131,6 +1131,8 @@ func _ondas(delta: float) -> void:
 	var c: Vector3 = lugar["pos"]
 	var de := c + dir * SAIDA
 	de.y = TerrenoTeste.altura(de.x, de.z)
+	if jogo.fauna:  # (os bandos perto fogem dela e mostram de que lado ela vem, relatório §274)
+		jogo.fauna.onda(de, c)
 	var id: int = _sim.nova_onda(de, _campo)
 	var mist: Array = mistura(MISTURA[nivel_onda - 1])
 	var soltos := 0

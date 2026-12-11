@@ -25,6 +25,7 @@ var ninhos: Ninhos
 var escaner: Escaner
 var pilotagem: Pilotagem  # o corpo da sonda: o andador (`_criar_maquina`), null até a `ModoSonda` pedir um
 var paisagem: Paisagem
+var fauna: Fauna
 var pausa: Pausa
 var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
 var ambiente: Ambiente  # o som do planeta, que se cala na horda (doc §115)
@@ -148,6 +149,10 @@ func _ready() -> void:
 	await _etapa("as plantas e as pedras", 0.76)
 	paisagem.montar(TerrenoTeste.mundo(), camera.cam, enxame.sim if enxame else null, base)
 	ambiente.rajada = func() -> float: return paisagem.rajada
+	fauna = Fauna.new()
+	fauna.name = "Fauna"
+	add_child(fauna)
+	fauna.montar(TerrenoTeste.mundo(), ninhos, planeta.lugares, camera.cam, onde)
 	_marcar("paisagem")
 	print("JOGO: montado em %d ms (%s)" % [_montagem_soma / 1000, ", ".join(_montagem)])
 	pausa = Pausa.new()
