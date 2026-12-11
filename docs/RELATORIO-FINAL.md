@@ -14622,3 +14622,79 @@ O morro importa no gelo, onde é um quarto do chão, e nas mesas do deserto.
 - No pé da folha: a tabela que compara os caminhos (começa em, sobe até, a 45°, a mira, no gelo, para fazer).
 
 Falta ele escolher.
+
+## §272 A sonda nos morros: o casco de nível e a garra (2026-12-11)
+
+Ele escolheu juntar os dois caminhos da folha (§271): o C, o casco de nível, até uns 30°, e o A, a garra, acima disso.
+Tudo está em `Andador` (`scripts/jogo/andador.gd`).
+
+**A rampa.**
+- A cada quadro, a sonda mede a normal do chão a 2,2 m para cada lado do meio (`_medir_rampa`), suavizada.
+- Dela saem `rampa` (os graus) e `garra`: 0 até 26° (`GARRA_DE`), 1 a partir de 40° (`GARRA_ATE`), e anda até o
+  alvo em meio segundo.
+- A `onda` (o andar novo das patas) liga com a garra acima de 0,6 e desliga abaixo de 0,4.
+
+**Até 30°, o nível (o C).**
+- O casco copia só 60% do morro para a frente e 70% de lado (`NIVEL_FRENTE`, `NIVEL_LADO`); antes copiava tudo.
+- As patas de baixo esticam e as de cima dobram.
+- As medidas do modelo mandam: a coxa tem 0,89 m e a canela 2,09 m, e do quadril ao pé a pata vai de 1,2 m a 3,0 m. No
+  descanso ela está com 1,54 m, quase toda dobrada. Num morro de 30° com o casco reto de verdade, as de cima não dobram
+  o bastante; por isso ele copia um pouco do morro.
+- O casco sobe ou desce o que as patas precisam para alcançar os pés (`_alcance`). Ele conta os seis pés no descanso,
+  meio passo adiante e meio passo atrás, e escolhe a altura em que nenhuma pata fica dobrada ou esticada além do que
+  dá. Contando onde os pés estão no instante, o casco pulava 30 cm a cada passada.
+
+**Acima, a garra (o A).**
+- O casco cola no morro: a inclinação vem da normal do chão, e ele fica 20 cm mais baixo (`RENTE`).
+- O desenho dos pés deita no morro e cada pé desce pela normal até o chão (`_apoio`, `_no_chao_n`, por bisseção).
+- O tripé vira a onda (`_onda_passos`): de cada lado, uma pata no ar por vez, de trás para a frente. O lado direito
+  começa um terço depois. Cada pé fica no chão o dobro do tempo, e o alvo vai um passo inteiro adiante.
+- Os pés giram 22° com a ponta para dentro do chão (`CRAVA`).
+- O baque da pisada fica mais seco e a poeira, quase o dobro (`Pilotagem._pisou`).
+
+**A velocidade pela rampa** (`fator_rampa`):
+
+| Rampa | Velocidade |
+|---|---|
+| até 15° | toda |
+| 30° | 85% |
+| 45° | 60% |
+| 60° | 30% |
+| 70° ou mais | 20% |
+
+- Na garra, a marcha de corrida não vale.
+- O escorregar acima de 65° da folha ficou de fora. Lugares de estudo podem ficar no alto das mesas, e a sonda não
+  pode ficar sem chegar lá.
+
+**O pé fora de alcance** (`_ao_alcance`): na garra e nos morros, o pé que a pata não alcança anda pelo chão, de 15 em
+15 cm, até ela chegar. Acontece passando uma crista, quando o chão do outro lado cai longe.
+
+**O bot** (`--foto-sonda --morro --bioma=gelo [--semente=N]`):
+- Acha encostas firmes de 0°, 20°, 33°, 45° e 58°, anda 3 s em cada uma (morro acima, e de lado nas de 33° e 45°) e
+  fotografa.
+- Mede a rampa, a garra, a velocidade, as patas no ar juntas, o quanto um pé cravado fica longe de onde a pata alcança,
+  e o tempo da física.
+- `--morro-antigo` roda o andar de antes, para comparar; `--morro-detalhe` mostra os pés quadro a quadro.
+
+Medido no gelo, na semente 4242, nas mesmas encostas:
+
+| Encosta | Pé longe da pata: antes | Agora | Velocidade agora | Física: antes → agora |
+|---|---|---|---|---|
+| 20° | 0,36 m | 0,24 m | 87% | 0,54 → 0,66 ms |
+| 33° | 1,42 m | 0,12 m | 60%, já na garra | 0,75 → 0,87 ms |
+| 45° | 0,38 m | 0,40 m | 59%, em onda, no máximo duas patas no ar | 0,61 → 0,87 ms |
+| 58°, passando uma crista | 3,79 m | 1,75 m, por um instante | — | 0,63 → 1,01 ms |
+| de lado, 33° e 45° | 0,27 m | 0,00 a 0,04 m | — | — |
+
+- Escalando, a física custa uns 0,3 ms a mais por quadro.
+- "SONDA MORRO OK".
+
+**O bot principal:**
+- Perto da nave caída, ela voltava ao último ponto livre, longe, e o estudo começava sem lugar (32 mil erros no log, com
+  o bot dizendo OK).
+- `_por_sonda` agora zera o ponto livre, como o Continuar faz: "SONDA FOTO OK", sem erro.
+- `--descarga`: os mortos e o choque, como antes.
+
+**Falta:**
+- Ele jogar.
+- A conferir com ele: o vapor nos joelhos da folha não entrou (é acabamento).

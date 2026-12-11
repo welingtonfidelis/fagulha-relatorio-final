@@ -511,7 +511,8 @@ prédios e aí por fim vem os insetos."
   enquanto a sonda sobe uma inclinacao maior (tipo montanhas ou morros) de uns 40 graus ou mais? estilo escalada, mas
   como uma maquina faria". Folha 2D feita (relatório §271, `tools/rascunhos_escalada.py`): A a garra (rente,
   uma pata por vez, o cravo), B a âncora (o arpão e o guincho), C o nível (o casco reto, como uma escavadeira
-  aranha). A medida (`tools/rampas.gd`): no gelo, 24% do chão passa de 40°; no deserto, 6%. Falta ele escolher.
+  aranha). A medida (`tools/rampas.gd`): no gelo, 24% do chão passa de 40°; no deserto, 6%. Ele escolheu juntar
+  o C até 30° com a garra do A acima: feito (relatório §272, bot `--morro`). Falta jogar.
   Antes da folha: O que dá para propor: o corpo se inclina com o morro e chega
   perto do chão; as patas sobem uma de cada vez, cravando a ponta em vez de pisar plano; a passada fica curta e
   lenta; ganchos ou travas na ponta; e os pistões e as luzes mostram o esforço. O andar de hoje (o tripé de seis

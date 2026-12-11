@@ -221,6 +221,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--marcador" in OS.get_cmdline_user_args():
 		await _marcador()
 		return
+	if "--morro" in OS.get_cmdline_user_args():
+		await _morro()
+		return
 	if "--pintura" in OS.get_cmdline_user_args():
 		await _pintura()
 		return
@@ -1689,6 +1692,7 @@ func _por_sonda(p: Vector3, olha: Vector3) -> void:
 	an.global_transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), p)
 	an.vel = Vector3.ZERO
 	an.cravar()
+	so.corpo._livre = Vector3.INF  # (como no Continuar: sem isto, encostada num sólido, ela voltava aonde estava antes)
 	j.camera.yaw = atan2(-d.x, -d.z)
 	j.camera.pitch = -0.2
 
@@ -5540,3 +5544,153 @@ func _tela_lugar(nome: String) -> void:
 	_n += 1
 	await j.foto("lugares/%02d_%s" % [_n, nome])
 
+
+
+## `--morro` (relatório §272): a sonda nos morros. Procura no planeta (melhor no gelo, `--bioma=gelo`) encostas
+## firmes de 0°, 20°, 33°, 45° e 58° e, em cada uma, põe a sonda virada para cima (e, nas de 33° e 45°, de lado) e anda
+## 3 s. Mede a rampa, a garra, a onda, a velocidade, quantas patas ficam no ar juntas e o quanto um pé cravado fica
+## longe de onde a pata alcança (a IK que não chega) e o tempo da física; fotografa de lado. Fotos em
+## tools/capturas/sonda/morro_*. Com `--morro-antigo`, o andar de antes da §272 (para comparar); com
+## `--morro-detalhe`, os pés quadro a quadro (^ no ar, : cravado; < dobrada além do que dá, > esticada).
+func _morro() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_comando = Vector2.ZERO
+	_sim.limpar()
+	Andador.morro_antigo = "--morro-antigo" in OS.get_cmdline_user_args()
+	var certo := true
+	for caso in [[0.0, false], [20.0, false], [33.0, false], [45.0, false], [58.0, false], [33.0, true], [45.0, true]]:
+		var graus: float = caso[0]
+		var de_lado: bool = caso[1]
+		var lugar := _encosta_firme(graus)
+		if lugar.is_empty():
+			print("SONDA MORRO: sem encosta de %d° neste planeta" % int(graus))
+			continue
+		var p: Vector3 = lugar["p"]
+		var sobe: Vector3 = lugar["sobe"]  # para cima do morro, na horizontal
+		var rumo := sobe if not de_lado else Vector3(-sobe.z, 0.0, sobe.x)
+		_por_sonda(p, p + rumo * 10.0)
+		_sim.limpar()
+		await _segundos(1.2)
+		var x0 := an.global_position
+		var falhou0 := an.alcance_falhou
+		c.auto_comando = Vector2(0.0, 1.0)
+		var ar_max := 0
+		var em_onda := 0
+		var fisica := 0.0
+		var erro_max := 0.0
+		var rampa_med := 0.0
+		var quadros := 0
+		var t0 := Time.get_ticks_msec()
+		var foto_feita := false
+		while Time.get_ticks_msec() - t0 < 3000:
+			await get_tree().physics_frame
+			var ar := 0
+			for pa in an.patas:
+				if pa.t >= 0.0:
+					ar += 1
+				else:
+					erro_max = maxf(erro_max, pa.pe.global_position.distance_to(pa.pe_mundo))
+			ar_max = maxi(ar_max, ar)
+			em_onda += 1 if an.onda else 0
+			fisica += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+			rampa_med += an.rampa
+			quadros += 1
+			if "--morro-detalhe" in OS.get_cmdline_user_args() and quadros % 15 == 0:
+				var txt := ""
+				for pa in an.patas:
+					var rr: Vector3 = an.casco.global_transform.affine_inverse() * pa.pe_mundo - pa.h
+					var du := Vector2(rr.x, rr.z).length() - Vector2(pa.j.x, pa.j.z).length()
+					var dist := Vector2(du, rr.y - pa.j.y).length()
+					var tipo := "<" if dist < absf(pa.l1 - pa.l2) else (">" if dist > pa.l1 + pa.l2 else "")
+					txt += "%s%s%.2f%s " % [pa.nome, "^" if pa.t >= 0.0 else ":", pa.pe.global_position.distance_to(pa.pe_mundo), tipo]
+				print("  t=%.1f rampa %.0f garra %.2f onda %s v %.2f casco %.2f | %s" % [(Time.get_ticks_msec() - t0) / 1000.0,
+					an.rampa, an.garra, an.onda, Vector2(an.vel.x, an.vel.z).length(), an.casco.position.y, txt])
+			if not foto_feita and Time.get_ticks_msec() - t0 > 1800:
+				foto_feita = true
+				var fr := -an.global_basis.z.normalized()
+				var lado := an.global_basis.x.normalized()
+				var meio := an.casco.global_position
+				cam.global_position = _acima_do_chao(meio + (lado * 8.5 - fr * 3.5 if not de_lado else -fr * 10.0) + Vector3.UP * 2.0, 2.0)
+				cam.look_at(meio, Vector3.UP)
+				cam.make_current()
+				_n += 1
+				await j.foto("sonda/morro_%02d_%d%s" % [_n, int(graus), "_de_lado" if de_lado else ""])
+				if graus == 45.0 and not de_lado:  # de perto, um pé da frente cravado
+					var pe: Vector3 = an.patas[0].pe_mundo
+					cam.global_position = _acima_do_chao(pe - lado * 4.2 - fr * 2.2 + Vector3.UP * 1.2, 1.6)
+					cam.look_at(pe, Vector3.UP)
+					_n += 1
+					await j.foto("sonda/morro_%02d_pe_cravado" % _n)
+				j.camera.cam.make_current()
+		var anda := Vector2(an.global_position.x - x0.x, an.global_position.z - x0.z).length()
+		c.auto_comando = Vector2.ZERO
+		rampa_med /= maxf(1.0, quadros)
+		var v := Vector2(an.vel.x, an.vel.z).length()
+		print("SONDA MORRO %d°%s: medida %.0f°, garra %.2f, onda %s, %.2f m/s (%.0f%%, fator %.2f), andou %.1f m, no ar juntas %d, pé longe da pata até %.2f m, sem altura boa em %d quadros, física %.2f ms" % [
+			int(graus), " de lado" if de_lado else "", rampa_med, an.garra, an.onda, v, 100.0 * v / an.vel_frente,
+			an.fator_rampa(), anda, ar_max, erro_max, an.alcance_falhou - falhou0, 1000.0 * fisica / maxf(1.0, quadros)])
+		# (as encostas do gelo são cristas: passando por cima de uma, a garra solta e volta; o andar de antes, com
+		# `--morro-antigo`, deixava um pé cravado até 1,4 m longe da pata a 33° e 3,8 m a 58°; o de agora, passando
+		# a crista de 58° e descendo do outro lado, ainda estica uma pata até 1,8 m por um instante)
+		var onda_parte := float(em_onda) / maxf(1.0, quadros)
+		if graus >= 45.0 and onda_parte < 0.5:
+			certo = false
+			print("SONDA MORRO: ERRADO: a %d° a garra devia andar em onda a maior parte do tempo (%.0f%%)" % [int(graus), 100.0 * onda_parte])
+		if ar_max > 3:
+			certo = false
+			print("SONDA MORRO: ERRADO: %d patas no ar juntas" % ar_max)
+		if graus <= 20.0 and onda_parte > 0.0:
+			certo = false
+			print("SONDA MORRO: ERRADO: a %d° a sonda não devia estar na garra" % int(graus))
+		if erro_max > (0.6 if graus < 50.0 else 2.0) and not Andador.morro_antigo:
+			certo = false
+			print("SONDA MORRO: ERRADO: um pé cravado ficou %.2f m longe de onde a pata alcança" % erro_max)
+		await _segundos(0.6)
+	print("SONDA MORRO %s" % ("OK" if certo else "ERRADO"))
+	j.fechar(0 if certo else 1)
+
+
+## Uma encosta firme de `graus` (±3°) perto da base: a rampa medida a 2,2 m e a 5 m morro acima quase iguais. Devolve
+## o ponto e a direção de subir (na horizontal), ou {} se não achou.
+func _encosta_firme(graus: float) -> Dictionary:
+	var rnd := RandomNumberGenerator.new()
+	rnd.seed = 7 + int(graus)
+	var melhor := {}
+	var erro := 1e9
+	for i in 6000:
+		var a := rnd.randf() * TAU
+		var r := rnd.randf_range(Mundo.BASE_RAIO + 15.0, 420.0)
+		var p := Vector3(cos(a) * r, 0.0, sin(a) * r)
+		var g := _rampa_em(p)
+		var sobe := Vector3(g.x, 0.0, g.y)
+		if sobe.length() < 1e-4:
+			if graus <= 0.5:
+				p.y = TerrenoTeste.altura(p.x, p.z)
+				return {"p": p, "sobe": Vector3.FORWARD}
+			continue
+		var ang := rad_to_deg(atan(sobe.length()))
+		sobe = sobe.normalized()
+		var g2 := _rampa_em(p + sobe * 5.0)
+		var g3 := _rampa_em(p - sobe * 4.0)
+		var ang2 := rad_to_deg(atan(g2.length()))
+		var ang3 := rad_to_deg(atan(g3.length()))
+		var e := absf(ang - graus) + absf(ang2 - graus) * 0.6 + absf(ang3 - graus) * 0.6
+		if e < erro:
+			erro = e
+			p.y = TerrenoTeste.altura(p.x, p.z)
+			melhor = {"p": p, "sobe": sobe}
+	return melhor if erro < 9.0 else {}
+
+
+## `p` erguido até ficar `folga` m acima do chão (a câmera não entra no morro).
+func _acima_do_chao(p: Vector3, folga: float) -> Vector3:
+	return Vector3(p.x, maxf(p.y, TerrenoTeste.altura(p.x, p.z) + folga), p.z)
+
+
+## O gradiente do chão (dh/dx, dh/dz) a 2,2 m para cada lado.
+func _rampa_em(p: Vector3) -> Vector2:
+	var d := 2.2
+	return Vector2((TerrenoTeste.altura(p.x + d, p.z) - TerrenoTeste.altura(p.x - d, p.z)) / (2.0 * d),
+		(TerrenoTeste.altura(p.x, p.z + d) - TerrenoTeste.altura(p.x, p.z - d)) / (2.0 * d))

@@ -509,10 +509,12 @@ func _pisou(_pata: String, onde: Vector3) -> void:
 			mortos_pisao += n
 			gosma += n * Num.GOSMA_PISAO
 			SonsJogo.mortes(self, chao, n)
-	var s := Som.toque3d(self, "pouso_pesado", chao, -8.0, 9.0, 80.0)
+	# na garra (relatório §272), o pé crava a ponta: o baque é mais seco e o chão espirra mais
+	var g := andador.garra
+	var s := Som.toque3d(self, "pouso_pesado", chao, -8.0 + 2.0 * g, 9.0, 80.0)
 	if s:
-		s.pitch_scale = randf_range(0.55, 0.68)
-	EfeitosTiro.fumaca_boca(self, chao + Vector3.UP * 0.05, Vector3.UP, 1.5)
+		s.pitch_scale = randf_range(0.55, 0.68) + 0.3 * g
+	EfeitosTiro.fumaca_boca(self, chao + Vector3.UP * 0.05, Vector3.UP, 1.5 + 1.3 * g)
 	if not destruido:
 		jogo.camera.tremer(0.06)
 
