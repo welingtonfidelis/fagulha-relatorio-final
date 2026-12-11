@@ -235,6 +235,8 @@ static func anotar_partida(campos: Dictionary) -> void:
 
 
 static func planetas() -> Array:
+	if dados.is_empty():  # (a página da carga do Continuar pergunta antes do jogo ler o arquivo)
+		ler()
 	return dados["planetas"]
 
 

@@ -173,6 +173,9 @@ func altura(x: float, z: float) -> float:
 	var h := relevo(x, z) * sobe + serra(x, z, d)
 	if d > NINHO_R.x - 20.0 and d < NINHO_R.y + 20.0:
 		h += cratera(x, z)
+	var bf := _bits_fenda(x, z)
+	if bf != 0:
+		h += _fenda_vala(x, z, bf)
 	return h
 
 
@@ -387,6 +390,9 @@ func cor(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) -> C
 		c = c.lerp(rocha, s)
 		if neve_no_alto:
 			c = c.lerp(Color(0.92, 0.94, 0.98), _suave(68.0, 92.0, h) * _suave(0.5, 0.78, ny))
+	var fd := fenda_degelo(x, z)
+	if fd > 0.0:  # o chão molhado em volta da fenda (relatório §251)
+		c = c.lerp(c * FENDA_ESCURO, fd)
 	return c
 
 
@@ -424,6 +430,13 @@ func textura(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) 
 			c = maxf(smoothstep(0.65, 0.82, miuda) * 0.6, smoothstep(0.95, 0.85, ny) * 0.7)
 		_:
 			return 1  # o autoshader
+	var fd := fenda_degelo(x, z)
+	if fd > 0.0:  # o cascalho em volta da fenda (relatório §251); na floresta, a rocha de musgo (o cascalho são raízes)
+		if bioma == "floresta":
+			r = maxf(r, fd)
+		else:
+			c = maxf(c, fd)
+			m *= 1.0 - fd
 	r = maxf(r, smoothstep(18.0, 34.0, h))  # a serra
 	# as duas mais fortes entre o chão (plano, mancha ou cascalho) e a rocha
 	var resto := 1.0 - r
@@ -860,10 +873,190 @@ func _sortear_anel_de_fora(ocupado: Array[Vector2]) -> void:
 			var a := r.randf() * TAU
 			var d := sqrt(r.randf_range(Num.FISSURA_FORA.x * Num.FISSURA_FORA.x, Num.FISSURA_FORA.y * Num.FISSURA_FORA.y))
 			var p := Vector2(cos(a), sin(a)) * d
-			if _livre(p, ocupado, 45.0):
+			if _livre(p, ocupado, 45.0) and _seco(p, 12.0):  # (a fenda dentro de um lago: relatório §251)
 				fissuras_longe.append([p.x, p.y])
 				ocupado.append(p)
 				break
+	_preparar_fendas()
+
+
+# ---------------------------------------------------------------- a fenda das fissuras (relatório §251)
+
+## A fissura é uma fenda de 16 m (tools/fissura_alta.py, o caminho A): a vala rasa no relevo, aqui, e a boca funda no
+## modelo (assets/fissura/fenda.glb), com o Terrain3D furado em cima dela (`fenda_furo`). A linha é a da folha: a
+## mesma Catmull-Rom de 90 pontos pelos `FENDA_PONTOS`, no espaço do modelo (x ao longo, z de lado), girada `ang`.
+const FENDA_PONTOS: Array[Vector2] = [Vector2(-7.8, 0.3), Vector2(-5.9, -0.25), Vector2(-3.9, 0.35), Vector2(-1.8, -0.3),
+	Vector2(0.3, 0.25), Vector2(2.4, -0.4), Vector2(4.5, 0.25), Vector2(6.5, -0.2), Vector2(8.3, 0.15)]
+const FENDA_N := 90
+const FENDA_R := 20.0  # (a vala, o furo e o chão molhado ficam a menos disso do meio)
+const FENDA_ESCURO := 0.6  # a cor do chão molhado em volta (o mapa de cor do Terrain3D vezes isto)
+## [x, z, ang] de cada fissura: as da `Base` e as do anel de fora.
+var fendas: Array = []
+var _fenda_linha := PackedVector2Array()
+var _fenda_xs := PackedFloat32Array()
+var _fenda_u := PackedFloat32Array()
+## Uma grade de 8 m do mapa todo: as fendas (um bit cada) a menos de `FENDA_R` da célula. O relevo, a cor e as
+## camadas do chão perguntam por cada ponto (1,4 milhão), e só os das caixas das fendas fazem a conta.
+const GRADE_FENDA := 8.0
+const GRADE_FENDA_N := 280
+const GRADE_FENDA_0 := -1120.0
+var _grade_fenda := PackedInt32Array()
+
+
+func _preparar_fendas() -> void:
+	if _fenda_linha.is_empty():
+		var p: Array[Vector2] = [FENDA_PONTOS[0] * 2.0 - FENDA_PONTOS[1]]
+		p.append_array(FENDA_PONTOS)
+		p.append(FENDA_PONTOS[-1] * 2.0 - FENDA_PONTOS[-2])
+		var seg := p.size() - 3
+		for i in FENDA_N:
+			var uu := float(i) / (FENDA_N - 1) * seg
+			var k := mini(int(uu), seg - 1)
+			var t := uu - k
+			var p0 := p[k]
+			var p1 := p[k + 1]
+			var p2 := p[k + 2]
+			var p3 := p[k + 3]
+			_fenda_linha.append(0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t
+				+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t * t * t))
+		var soma := 0.0
+		for i in FENDA_N:
+			if i > 0:
+				soma += _fenda_linha[i].distance_to(_fenda_linha[i - 1])
+			_fenda_u.append(soma)
+			_fenda_xs.append(_fenda_linha[i].x)
+		for i in FENDA_N:
+			_fenda_u[i] /= soma
+	fendas.clear()
+	_grade_fenda = PackedInt32Array()
+	_grade_fenda.resize(GRADE_FENDA_N * GRADE_FENDA_N)
+	var todas: Array = Base.FISSURAS + fissuras_longe
+	for k in todas.size():
+		var f: Array = todas[k]
+		var r := RandomNumberGenerator.new()
+		r.seed = hash(Vector2i(roundi(float(f[0]) * 10.0), roundi(float(f[1]) * 10.0)))
+		fendas.append([float(f[0]), float(f[1]), r.randf() * PI])
+		var i0 := clampi(int((float(f[0]) - FENDA_R - GRADE_FENDA_0) / GRADE_FENDA), 0, GRADE_FENDA_N - 1)
+		var i1 := clampi(int((float(f[0]) + FENDA_R - GRADE_FENDA_0) / GRADE_FENDA), 0, GRADE_FENDA_N - 1)
+		var j0 := clampi(int((float(f[1]) - FENDA_R - GRADE_FENDA_0) / GRADE_FENDA), 0, GRADE_FENDA_N - 1)
+		var j1 := clampi(int((float(f[1]) + FENDA_R - GRADE_FENDA_0) / GRADE_FENDA), 0, GRADE_FENDA_N - 1)
+		for j in range(j0, j1 + 1):
+			for i in range(i0, i1 + 1):
+				_grade_fenda[j * GRADE_FENDA_N + i] |= 1 << k
+
+
+func _bits_fenda(x: float, z: float) -> int:
+	var i := int((x - GRADE_FENDA_0) * (1.0 / GRADE_FENDA))
+	var j := int((z - GRADE_FENDA_0) * (1.0 / GRADE_FENDA))
+	if i < 0 or j < 0 or i >= GRADE_FENDA_N or j >= GRADE_FENDA_N or _grade_fenda.is_empty():
+		return 0
+	return _grade_fenda[j * GRADE_FENDA_N + i]
+
+
+## O furo das fendas num material com o `fendas.gdshaderinc` (o gelo e a água dos lagos).
+func furar_fendas(mat: ShaderMaterial) -> void:
+	var fs: Array[Vector4] = []
+	for f: Array in fendas:
+		if fs.size() < 8:
+			fs.append(Vector4(float(f[0]), float(f[1]), cos(float(f[2])), sin(float(f[2]))))
+	mat.set_shader_parameter("fendas", fs)
+	mat.set_shader_parameter("n_fendas", fs.size())
+
+
+## O ângulo da fissura em (x, z) (a `Base` gira o modelo por ele); 0 se não tem.
+func fenda_ang(x: float, z: float) -> float:
+	for f: Array in fendas:
+		if absf(float(f[0]) - x) < 0.5 and absf(float(f[1]) - z) < 0.5:
+			return f[2]
+	return 0.0
+
+
+## A vala da fenda em (x, z): o quanto o chão desce (negativo). `Base` deita o modelo em `altura - fenda`.
+func fenda(x: float, z: float) -> float:
+	var bf := _bits_fenda(x, z)
+	return _fenda_vala(x, z, bf) if bf != 0 else 0.0
+
+
+## Se o ponto (x, z) do terreno sai (o furo do Terrain3D em cima da boca): os triângulos de cada ponto furado somem, e
+## a boca fica limpa se todo ponto a até 0,71 m dela (meia diagonal do metro) sai.
+func fenda_furo(x: float, z: float) -> bool:
+	var q := _fenda_local(x, z, -1)
+	if q.x < 0.0:
+		return false
+	var a := _fenda_afina(q.y)
+	return a > 0.12 and q.x < 0.08 + 0.55 * a + 0.3 * a + 0.72
+
+
+## O chão molhado em volta da fenda, de 0 a 1: o Terrain3D pinta o cascalho do bioma e escurece a cor (`textura` e
+## `cor`). Inteiro até passar a saia do modelo (o degelo, `raio_degelo` da folha: até uns 5,4 m da linha), e some
+## em 2,8 m, com a borda torta.
+func fenda_degelo(x: float, z: float) -> float:
+	var bf := _bits_fenda(x, z)
+	if bf == 0:
+		return 0.0
+	var q := _fenda_local(x, z, bf)
+	if q.x < 0.0:
+		return 0.0
+	var r := 5.4 + 0.9 * _fenda_afina(q.y) + 0.8 * _n2.get_noise_2d(x * 1.9 + 300.0, z * 1.9)
+	return 1.0 - smoothstep(r, r + 2.8, q.x)
+
+
+## A vala: a conta do `vala_a` da folha (sem o relevo miúdo).
+func _fenda_vala(x: float, z: float, bits: int) -> float:
+	var q := _fenda_local(x, z, bits)
+	if q.x < 0.0:
+		return 0.0
+	var a := _fenda_afina(q.y)
+	var b := 0.08 + 0.55 * a
+	return -0.45 * a * (1.0 - smoothstep(b * 0.9, 0.9 + 1.5 * a, q.x))
+
+
+func _fenda_afina(u: float) -> float:
+	return pow(sin(PI * clampf(u, 0.0, 1.0)), 0.7)
+
+
+## (distância à linha, u de 0 a 1) do ponto (x, z) na fenda mais perto das `bits` (-1: todas); x < 0 longe de todas.
+func _fenda_local(x: float, z: float, bits: int) -> Vector2:
+	for k in fendas.size():
+		if bits != -1 and (bits & (1 << k)) == 0:
+			continue
+		var f: Array = fendas[k]
+		var dx := x - float(f[0])
+		var dz := z - float(f[1])
+		if absf(dx) > FENDA_R or absf(dz) > FENDA_R:
+			continue
+		# no espaço do modelo (o nó girado `ang` em y): a inversa da rotação
+		var c := cos(float(f[2]))
+		var s := sin(float(f[2]))
+		var lx := dx * c - dz * s
+		var lz := dx * s + dz * c
+		if absf(lz) > 10.5 or lx < -18.5 or lx > 19.0:
+			continue
+		var i0 := _fenda_xs.bsearch(lx)
+		var melhor := INF
+		var um := 0.0
+		for i in range(maxi(0, i0 - 16), mini(FENDA_N - 1, i0 + 16)):
+			var pa := _fenda_linha[i]
+			var ab := _fenda_linha[i + 1] - pa
+			var ap := Vector2(lx, lz) - pa
+			var t := clampf(ap.dot(ab) / ab.length_squared(), 0.0, 1.0)
+			var d2 := (ap - ab * t).length_squared()
+			if d2 < melhor:
+				melhor = d2
+				um = _fenda_u[i] + (_fenda_u[i + 1] - _fenda_u[i]) * t
+		return Vector2(sqrt(melhor), um)
+	return Vector2(-1.0, 0.0)
+
+
+## Se o chão em volta de `p` (até `raio`) fica 0,6 m acima dos lagos (a água ou o gelo).
+func _seco(p: Vector2, raio: float) -> bool:
+	if agua_nivel == -INF:
+		return true
+	for k in 9:
+		var q := p + (Vector2.from_angle(k * TAU / 8.0) * raio if k < 8 else Vector2.ZERO)
+		if altura(q.x, q.y) < agua_nivel + 0.6:
+			return false
+	return true
 
 
 func _livre(p: Vector2, ocupado: Array[Vector2], dist: float) -> bool:

@@ -13626,3 +13626,74 @@ com +0,4 ms.
 torre vestindo; a fábrica, a refinaria e a base inteira vestidas.
 
 **Falta:** ele ver e jogar, e medir no PC (a build vai no fim).
+
+## §251 A fissura: a folha (2026-12-11)
+
+Ele abriu um log no Mac em cima da fissura da base em (-124, -6), no gelo. O pedido: "essa faixa que é pra ser um tipo
+de abertura no solo precisa de melhorias visuais, é só um conjunto de retangulos com brilho no centro hoje".
+
+A folha em alta (`tools/fissura_alta.py`, Cycles, as texturas CC0 do kit, em `tools/capturas/fissura_alta/folha.png`)
+mostrou três caminhos, cada um de longe, de lado, de perto e de noite:
+- **A, a fenda:** uma rachadura funda e torta de 16 m. Tem paredes de rocha em camadas, a brasa lá no fundo, o
+  enxofre na boca e lajes da crosta levantadas pela beira. Em volta, o chão onde o gelo derreteu.
+- **B, a costura de brasa:** uma crosta de basalto rachada em linhas acesas.
+- **C, os respiros:** bocas de sal e enxofre soltando vapor.
+
+Ele escolheu o A: "A fenda".
+
+De passagem, consertei o erro do Continuar no log dele: a página da carga perguntava os planetas do arquivo da Terra
+antes do jogo ler o arquivo (`ArquivoTerra.planetas` agora lê antes, se precisar).
+
+## §252 A fenda no jogo (2026-12-11)
+
+As sete fissuras do mapa, as cinco da base e as duas do anel de fora, viraram a fenda do A, nos quatro biomas.
+
+**O modelo** (`tools/fissura_alta.py -- jogo` → `assets/fissura/fenda.glb`, 22 mil triângulos, corpo sólido de 2.500):
+- O que vai para o jogo:
+  - as paredes até 4 m de fundo;
+  - as lajes;
+  - a brasa;
+  - riscos no chão;
+  - a saia do degelo em volta.
+- Feito sobre chão liso: quem deita a fenda no relevo é o Godot.
+- As peles `alto_fenda` e `alto_degelo` passaram para o `kit_alta.PELES`. As do B e do C só existem na folha.
+- O kit ganhou a parte `SoColisao*`: só entra no corpo sólido e não se desenha. É a tampa da boca, por onde a sonda
+  passa por cima.
+- Saíram do jogo as poças, que espelhavam o céu como buracos brancos.
+- A beira de pedra afina nas pontas: a ponta cortada reta aparecia.
+
+**O terreno** (`Mundo` e `TerrenoTeste`):
+- A linha da fenda é a mesma conta do Blender: a Catmull-Rom de 90 pontos, girada por um ângulo que sai da posição.
+- **A vala:** o `Mundo.altura` cava a vala rasa, até 0,45 m. O fundo da boca é do modelo.
+- **O furo:** os pontos do Terrain3D em cima da boca ganham o bit do buraco no controle (cerca de 320 pontos por mapa).
+  O Terrain3D tira os triângulos em volta de cada ponto furado. A saia do modelo cobre essa beira e é sólida.
+- **O chão em volta** (`Mundo.fenda_degelo`):
+  - as camadas pintam o cascalho do bioma (na floresta, a rocha de musgo), de metro em metro perto da fenda; de
+    2 em 2 m a borda saía em degraus;
+  - a cor fica 0,6 mais escura, até uns 5 m da linha, e some em mais 2,8 m com a borda torta.
+- **O que tampava a boca:** o gelo e a água dos lagos são um plano do mapa todo, um pouco abaixo do chão.
+  - Com o terreno furado, eles apareciam na boca. Agora têm a fenda descontada (`fendas.gdshaderinc`, uma caixa
+    girada por fenda).
+  - Os véus de neve e areia do vento continuam passando por cima da boca. Cortados, faziam recortes retos.
+- As fissuras do anel de fora não caem mais dentro de um lago (`_seco`).
+- As contas da fenda só rodam nas células de 8 m em volta delas (`_grade_fenda`).
+
+**A Base** (`Base._fenda`; sem o modelo, ficam as caixas de antes):
+- O modelo é girado e deitado no relevo sem a vala, com o corpo sólido.
+- A brasa é o `ninho_brasa.gdshader` aceso a 0,7. Duas luzes laranja ficam dentro da boca, e o vapor sai por ela toda.
+- O pé das peles vira a textura do chão do bioma, na mesma escala e no tom do mapa de cor (`_fenda_saia`). A pedra
+  vai metade para o tom do chão; na floresta e no alagado ela saía clara como gesso.
+- A saia usa a variante `fenda_saia.gdshader` do `marco_alto`, cujo corpo foi para o `marco_alto.gdshaderinc`. A borda
+  dela some no chão em manchas e ela é fosca. Lisa, espelhava o céu e saía branca.
+- Assim a saia fica uma auréola um pouco mais escura que o chão: molhado no gelo e no alagado, queimado no deserto.
+
+**O custo** (Mac): 22 mil triângulos por fenda, que somem a 320 m. Para o carregamento, uma medida limpa nos mesmos
+360 mil pontos com e sem as fendas: o relevo fica 4% mais caro, a cor 2% e as camadas 7%, só na área da base. No mapa
+todo isso dá menos de 0,1 s. Os quadros por segundo não foram medidos.
+
+**As fotos** (`--foto-sonda --fissura --bioma=<b>`, em `tools/capturas/fissura_jogo/`, e a grade em
+`tools/capturas/fissura_jogo/folha.png`): os quatro biomas de longe, de perto e de noite. `--de-cima` tira a vista de
+cima com e sem o modelo, e `--sem-chao` a vista sem o terreno. O bot fecha o jogo no fim: antes deste conserto, a
+janela ficava parada na última vista.
+
+**Falta:** ele ver e jogar, e medir no PC (a build vai no fim).

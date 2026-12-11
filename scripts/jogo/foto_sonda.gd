@@ -150,6 +150,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--paisagem" in OS.get_cmdline_user_args():
 		await _paisagem_fotos()
 		return
+	if "--fissura" in OS.get_cmdline_user_args():
+		await _fissura_fotos()
+		return
 	if "--save" in OS.get_cmdline_user_args():
 		await _save()
 		return
@@ -2960,6 +2963,61 @@ func _destrocos_fotos() -> void:
 
 ## O chão e a flora (relatório §244): o chão de perto e de meia distância, a encosta mais forte, a vista larga, cada
 ## tipo de planta e de pedra (a cópia mais perto da base) e a vista de noite.
+## A fenda das fissuras (relatório §251): a mais perto de (-124, -6), a que ele marcou no gelo, de dia e de noite,
+## com a sonda do lado para a escala; e o que custa (os triângulos do modelo, os pontos furados no terreno).
+func _fissura_fotos() -> void:
+	so.drone.vida_max = 99999.0
+	so.drone.vida = so.drone.vida_max
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	var m := TerrenoTeste.mundo()
+	var f: Array = m.fendas[0]
+	for g: Array in m.fendas:
+		if Vector2(g[0], g[1]).distance_to(Vector2(-124, -6)) < Vector2(f[0], f[1]).distance_to(Vector2(-124, -6)):
+			f = g
+	var ang := float(f[2])
+	var c := Vector3(f[0], m.altura(f[0], f[1]) - m.fenda(f[0], f[1]), f[1])
+	var ao_longo := Vector3(cos(ang), 0, -sin(ang))  # (o x do modelo girado `ang`)
+	var lado := Vector3(sin(ang), 0, cos(ang))
+	var tri := 0
+	for fv: Dictionary in j.base.fissuras:
+		var v := fv["visual"] as Node3D
+		if v and v.global_position.distance_to(Vector3(c.x, v.global_position.y, c.z)) < 1.0:
+			for mi: MeshInstance3D in v.find_children("*", "MeshInstance3D", true, false):
+				for s_ in mi.mesh.get_surface_count():
+					tri += (mi.mesh.surface_get_array_index_len(s_) if mi.mesh.surface_get_array_index_len(s_) > 0 else mi.mesh.surface_get_array_len(s_)) / 3
+	print("SONDA FISSURA: %d fendas; a de (%d, %d) gira %d°; %d triângulos; %d pontos furados no terreno" % [
+		m.fendas.size(), roundi(f[0]), roundi(f[1]), roundi(rad_to_deg(ang)), tri, TerrenoTeste.fendas_furos])
+	_por_sonda(c + lado * 6.5 + ao_longo * 9.0, c)
+	await _hora(0.35)
+	await _vista("fenda_geral", c - ao_longo * 11.0 + lado * 13.0 + Vector3(0, 10.0, 0), c + Vector3(0, -0.6, 0))
+	await _vista("fenda_lado", c + lado * 15.0 + ao_longo * 1.5 + Vector3(0, 2.4, 0), c)
+	await _vista("fenda_perto", c + lado * 3.9 + ao_longo * 1.2 + Vector3(0, 3.0, 0), c - lado * 0.3 + Vector3(0, -1.8, 0))
+	await _vista("fenda_ponta", c + ao_longo * 11.0 + lado * 2.5 + Vector3(0, 3.2, 0), c - ao_longo * 2.0)
+	await _hora(0.8)
+	await _segundos(1.0)
+	await _vista("fenda_noite", c - ao_longo * 8.0 + lado * 10.0 + Vector3(0, 7.5, 0), c + Vector3(0, -0.4, 0))
+	await _vista("fenda_noite_perto", c + lado * 3.9 + ao_longo * 1.2 + Vector3(0, 3.0, 0), c - lado * 0.3 + Vector3(0, -1.8, 0))
+	if "--de-cima" in OS.get_cmdline_user_args():  # (de cima, com e sem o modelo: o chão pintado em volta)
+		await _hora(0.5)
+		await _vista("fenda_cima", c + Vector3(0, 30.0, 0.01), c)
+		for fv: Dictionary in j.base.fissuras:
+			(fv["visual"] as Node3D).visible = false
+		await _vista("fenda_cima_sem_modelo", c + Vector3(0, 30.0, 0.01), c)
+		for fv: Dictionary in j.base.fissuras:
+			(fv["visual"] as Node3D).visible = true
+	if "--sem-chao" in OS.get_cmdline_user_args():  # (o modelo sem o terreno em volta: o que ele desenha)
+		await _hora(0.35)
+		TerrenoTeste.terreno.visible = false
+		await _vista("fenda_sem_chao", c + lado * 6.0 + ao_longo * 1.2 + Vector3(0, 1.0, 0), c + Vector3(0, -1.8, 0))
+		await _vista("fenda_sem_chao_baixo", c + lado * 5.0 + Vector3(0, -3.0, 0), c + Vector3(0, -1.5, 0))
+		TerrenoTeste.terreno.visible = true
+	j.fechar(0)  # (sem isto a janela ficava parada na última vista)
+
+
 func _paisagem_fotos() -> void:
 	so.drone.vida_max = 99999.0
 	so.drone.vida = so.drone.vida_max

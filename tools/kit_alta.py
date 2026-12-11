@@ -261,6 +261,19 @@ PELES = {
         "cor_a": "#4a382c", "cor_b": "#2a221c", "cor_c": "#6a4630", "cor_pe": "chao",
         "contraste_a": 1.2, "contraste_b": 1.2, "contraste_c": 1.0, "contraste_pe": 1.0,
         "aspero_escala": 1.0, "aspero_pe": 0.95, "chao_luz": 1.4},
+    # a fissura da base (relatório §251, tools/fissura_alta.py): a fenda, a rocha em camadas da parede, a escura do
+    # fundo, o enxofre da boca e o pé no chão molhado; o degelo em volta, o cascalho molhado, a lama, as pedrinhas, e
+    # a borda que volta para o chão do planeta
+    "alto_fenda": {"a": "rock_face", "b": "dark_rock", "c": "aerial_sand", "pe": "gravelly_sand",
+                   "escala_a": 0.3, "escala_b": 0.3, "escala_c": 0.45, "escala_pe": 0.5,
+                   "cor_a": "#b3aaa0", "cor_b": "#7c746c", "cor_c": "#e2c65a", "cor_pe": "#6a6662",
+                   "contraste_a": 1.35, "contraste_b": 1.3, "contraste_c": 1.1, "contraste_pe": 1.0,
+                   "aspero_escala": 0.85, "aspero_pe": 0.6},
+    "alto_degelo": {"a": "gravelly_sand", "b": "brown_mud", "c": "river_small_rocks", "pe": "snow_02",
+                    "escala_a": 0.5, "escala_b": 0.4, "escala_c": 0.5, "escala_pe": 0.25,
+                    "cor_a": "#524e4a", "cor_b": "#3e3834", "cor_c": "#6a6660", "cor_pe": "chao",
+                    "contraste_a": 1.2, "contraste_b": 1.1, "contraste_c": 1.2, "contraste_pe": 1.0,
+                    "aspero_escala": 0.55, "aspero_pe": 0.8},
 }
 
 # o relevo do modelo no chão da folha (a cratera dos ninhos, relatório §243): (x, z) do jogo -> y, até `RELEVO_RAIO`
@@ -626,7 +639,9 @@ def preparar(marco, jogo):
         col = col2
     densas = []
     for n, sub, ru, des, sol in marco.partes:
-        if not n.bm.faces:  # (a parte que ficou vazia: os montes de areia desligados)
+        # (a parte que ficou vazia: os montes de areia desligados; e a `SoColisao*`, que só entra no corpo sólido: a
+        # tampa da fenda, relatório §251)
+        if not n.bm.faces or n.nome.startswith("SoColisao"):
             n.bm.free()
             n.bm = None
             continue

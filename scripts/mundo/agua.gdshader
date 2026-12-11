@@ -11,12 +11,16 @@ uniform sampler2D tela_prof : hint_depth_texture, filter_nearest;
 varying vec3 v_mundo;
 
 #include "res://scripts/mundo/agua_ondas.gdshaderinc"
+#include "res://scripts/mundo/fendas.gdshaderinc"
 
 void vertex() {
 	v_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
+	if (na_fenda(v_mundo.xz)) {
+		discard;
+	}
 	float prof = texture(tela_prof, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, prof, 1.0);
 	v.xyz /= v.w;

@@ -97,6 +97,9 @@ static func preparar() -> void:
 	Longe.preparar(m)
 
 
+static var fendas_furos := 0  # (os pontos furados nas fendas, para o log)
+
+
 ## O relevo e as cores do mapa todo (doc §37). Com 2 km de lado são 4 milhões de pontos, e o GDScript não fica mais
 ## rápido em várias threads. Então perto da base (a `FINO` metros) cada metro é calculado; fora, um ponto a cada 2 m
 ## e os do meio pela média dos vizinhos. São 1,4 milhão de cálculos em vez de 4.
@@ -146,6 +149,26 @@ static func _calcular(m: Mundo) -> Array:
 		_preencher_cor(bc, n, j, f0, f1)
 		if alto:
 			_preencher_controle(ct, n, j)
+	# o furo das fendas (relatório §251): o bit 2 do controle (o buraco do Terrain3D) nos pontos em cima da boca; o
+	# modelo da fenda traz as paredes, o chão em volta e a tampa sólida
+	var furos := 0
+	for f: Array in m.fendas:
+		var i0 := maxi(0, int((float(f[0]) - Mundo.FENDA_R - ORIGEM) / PASSO))
+		var i1 := mini(n - 1, int((float(f[0]) + Mundo.FENDA_R - ORIGEM) / PASSO) + 1)
+		for j in range(maxi(0, int((float(f[1]) - Mundo.FENDA_R - ORIGEM) / PASSO)),
+				mini(n - 1, int((float(f[1]) + Mundo.FENDA_R - ORIGEM) / PASSO) + 1)):
+			for i in range(i0, i1):
+				var x := ORIGEM + i * PASSO
+				var z := ORIGEM + j * PASSO
+				if alto and m.fenda_degelo(x, z) > 0.0:
+					# o cascalho em volta, de metro em metro (de 2 em 2 m a borda saía em degraus)
+					var e := hs[j * n + mini(i + 1, n - 1)] - hs[j * n + maxi(i - 1, 0)]
+					var s := hs[mini(j + 1, n - 1) * n + i] - hs[maxi(j - 1, 0) * n + i]
+					ct[j * n + i] = m.textura(x, z, hs[j * n + i], 1.0 / sqrt(1.0 + (e * e + s * s) / (4.0 * PASSO * PASSO)))
+				if m.fenda_furo(x, z):
+					ct[j * n + i] |= 4
+					furos += 1
+	fendas_furos = furos
 	var alt := Image.create_from_data(n, n, false, Image.FORMAT_RF, hs.to_byte_array())
 	var cor := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, bc)
 	var controle := Image.create_from_data(n, n, false, Image.FORMAT_RF, ct.to_byte_array())
@@ -271,9 +294,9 @@ static func montar(pai: Node3D, camera: Camera3D) -> Node3D:
 	if camera:
 		t.call("set_camera", camera)
 	terreno = t
-	print("TERRENO: Terrain3D de %d m montado em %d ms (esperou a thread %d, %s %d, o Terrain3D %d)" % [int(LADO),
+	print("TERRENO: Terrain3D de %d m montado em %d ms (esperou a thread %d, %s %d, o Terrain3D %d; %d pontos furados nas fendas)" % [int(LADO),
 		Time.get_ticks_msec() - t0, esperou, "calculou aqui" if calculou else "relevo pronto", t1 - t0 - esperou,
-		Time.get_ticks_msec() - t1])
+		Time.get_ticks_msec() - t1, fendas_furos])
 	return t
 
 

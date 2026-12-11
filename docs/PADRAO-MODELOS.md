@@ -220,3 +220,15 @@ sem trocar a cor das peças:
 - Hoje estão em `QUINAS` a sonda, o drone escaneador e os destacáveis. Um modelo novo entra pelo nome ali, e o
   `Andador.vestir` veste a pele sozinho em toda peça que traz as quinas no UV.
 
+
+## 12. A fenda das fissuras (relatório §251–§252)
+
+Um modelo que **abre o chão**. O Terrain3D é furado em cima dele (o bit 2 do controle) e o modelo traz o resto:
+- **A saia:** cobre a beira do furo, porque o Terrain3D tira os triângulos em volta de cada ponto furado, até 1,42 m.
+  Ela é sólida.
+- **A tampa:** a parte `SoColisao*`, que só entra no corpo sólido.
+- **O pé das peles** vira a textura do chão do bioma no jogo (`Base._fenda_saia`).
+- **A borda da saia** some em manchas (`fenda_saia.gdshader`, a variante do `marco_alto` com `discard`). O `discard`
+  fica só nela: custaria a todos os modelos em alta.
+- Os planos que passam por baixo do chão (o gelo e a água dos lagos) precisam do furo também
+  (`fendas.gdshaderinc`).

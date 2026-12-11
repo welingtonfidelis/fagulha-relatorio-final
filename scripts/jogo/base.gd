@@ -877,9 +877,14 @@ func ajustar_jazida(j: Dictionary) -> void:
 
 
 ## Uma fissura: uma rachadura escura no chão, acesa por dentro, soltando vapor. O gerador geotérmico vai em cima
-## (2 × 2 células, com o canto em `cel`).
+## (2 × 2 células, com o canto em `cel`). Com o modelo, a fenda em alta (`_fenda`); sem ele, as caixas de antes.
 func _fissura(p: Vector3) -> void:
 	var c0 := cel(p)
+	if ResourceLoader.exists(FENDA_GLB):
+		var fv := _fenda(p)
+		fissuras.append({"pos": Vector3(p.x, TerrenoTeste.mundo().altura(p.x, p.z), p.z), "cel": c0, "gerador": null,
+			"visual": fv})
+		return
 	var centro := meio(c0, Vector2i(2, 2))
 	var v := Node3D.new()
 	add_child(v)
@@ -921,6 +926,174 @@ func _fissura(p: Vector3) -> void:
 	luz.position.y = 0.6
 	v.add_child(luz)
 	fissuras.append({"pos": centro, "cel": c0, "gerador": null, "visual": v})
+
+
+## A fenda em alta (relatório §251, tools/fissura_alta.py, o caminho A que ele escolheu): o modelo do Blender girado
+## pelo ângulo da fissura (`Mundo.fenda_ang`) e deitado no relevo sem a vala (que o `Mundo` cava e o modelo já traz);
+## em cima da boca o Terrain3D está furado (`Mundo.fenda_furo`), e o chão sólido de lá é o do modelo (a tampa e o
+## degelo, na `Colisao`). A brasa lá no fundo pulsa (o `ninho_brasa.gdshader`, aceso), duas luzes acendem as paredes
+## por dentro e o vapor sai pela boca toda.
+const FENDA_GLB := "res://assets/fissura/fenda.glb"
+const FENDA_BRILHO := 0.7  # (o `brilho` do ninho_brasa: 0,12 é a brasa do ninho dormindo, 1 a horda saindo)
+const FENDA_LONGE := 320.0  # m: de onde o modelo some
+var _fenda_cena: PackedScene
+var _fenda_brasa: ShaderMaterial
+
+func _fenda(p: Vector3) -> Node3D:
+	if _fenda_cena == null:
+		_fenda_cena = load(FENDA_GLB)
+		_fenda_brasa = ShaderMaterial.new()
+		_fenda_brasa.shader = load("res://scripts/jogo/ninho_brasa.gdshader")
+		_fenda_brasa.set_shader_parameter("brilho", FENDA_BRILHO)
+		_fenda_brasa.set_shader_parameter("brilho_cor", Color(1.0, 0.4, 0.12))
+	var mundo := TerrenoTeste.mundo()
+	var ang := mundo.fenda_ang(p.x, p.z)
+	var raiz := Node3D.new()
+	raiz.name = "Fenda"
+	add_child(raiz)
+	raiz.global_position = Vector3(p.x, 0.0, p.z)
+	var cena := _fenda_cena.instantiate() as Node3D
+	cena.name = "Modelo"
+	cena.rotation.y = ang
+	raiz.add_child(cena)
+	LugaresVisual._vestir_bioma(cena)
+	var col: MeshInstance3D = null
+	var saias := {}  # (o pé das peles da fenda no cascalho do chão: um material de cada, por fenda)
+	for mi: MeshInstance3D in cena.find_children("*", "MeshInstance3D", true, false):
+		var nome := String(mi.name)
+		if nome.begins_with("Colisao"):
+			col = mi
+			continue
+		mi.visibility_range_end = FENDA_LONGE
+		if not (nome.begins_with("Paredes") or nome.begins_with("Lajes")):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # (o chão, as poças, os riscos, a brasa)
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			if m != null and m.resource_name.begins_with("luz_"):
+				mi.set_surface_override_material(s, _fenda_brasa)
+			elif m != null and m.resource_name in ["alto_degelo", "alto_fenda"]:
+				var antes := mi.get_surface_override_material(s)
+				if not saias.has(antes):
+					saias[antes] = _fenda_saia(antes, p, m.resource_name == "alto_degelo")
+				mi.set_surface_override_material(s, saias[antes])
+	var chao := func(x: float, z: float) -> float: return mundo.altura(x, z) - mundo.fenda(x, z)
+	LugaresVisual.deitar(raiz, chao, true)
+	if col:
+		var xf := Solido._relativo(col, raiz)
+		var faces := col.mesh.get_faces()
+		for i in faces.size():  # (o `deitar` já deitou a `Colisao` com o resto)
+			faces[i] = xf * faces[i]
+		var forma := ConcavePolygonShape3D.new()
+		forma.set_faces(faces)
+		var corpo := StaticBody3D.new()
+		corpo.name = "Corpo"
+		corpo.collision_layer = 1
+		corpo.collision_mask = 0
+		raiz.add_child(corpo)
+		var cs := CollisionShape3D.new()
+		cs.shape = forma
+		corpo.add_child(cs)
+		col.get_parent().remove_child(col)
+		col.queue_free()
+	# o vapor e as luzes, no espaço da fenda (x ao longo da boca), na altura do chão do meio
+	var dentro := Node3D.new()
+	dentro.name = "Boca"
+	raiz.add_child(dentro)
+	dentro.position.y = float(chao.call(p.x, p.z))
+	dentro.rotation.y = ang
+	var vp := Base.vapor(40, Vector3(6.0, 0.1, 0.35), 0.13)
+	vp.position = Vector3(0.25, -0.5, 0.0)
+	vp.visibility_range_end = 220.0
+	dentro.add_child(vp)
+	for x: float in [-2.6, 3.0]:
+		var luz := OmniLight3D.new()
+		luz.light_color = Color(1.0, 0.48, 0.18)
+		luz.light_energy = 1.6
+		luz.omni_range = 5.5
+		luz.omni_attenuation = 1.4
+		luz.position = Vector3(x, -1.4, 0.0)
+		luz.distance_fade_enabled = true
+		luz.distance_fade_begin = 90.0
+		luz.distance_fade_length = 30.0
+		dentro.add_child(luz)
+	return raiz
+
+
+## A saia do degelo (e a beira de pedra da boca) vai sumindo no chão do Terrain3D, que em volta da fenda é o cascalho
+## do bioma escurecido (`Mundo.fenda_degelo`): o pé da pele vira a mesma textura, na mesma escala e na cor média dela
+## vezes o mapa de cor.
+func _fenda_saia(base_mat: Material, p: Vector3, saia: bool) -> Material:
+	var mundo := TerrenoTeste.mundo()
+	if not (base_mat is ShaderMaterial and ChaoAlto.D.has(mundo.bioma)):
+		return base_mat
+	var camada: Array = ChaoAlto.D[mundo.bioma][3 if mundo.bioma == "floresta" else 2]
+	var alb := "res://assets/chao/%s/%s_albedo.webp" % [mundo.bioma, camada[0]]
+	var nor := "res://assets/chao/%s/%s_normal.webp" % [mundo.bioma, camada[0]]
+	if not (ResourceLoader.exists(alb) and ResourceLoader.exists(nor)):
+		return base_mat
+	var media := _media_textura(alb)  # (linear: o shader lê a textura como cor)
+	var lum := maxf(0.02, media.r * 0.2126 + media.g * 0.7152 + media.b * 0.0722)
+	# a cor do mapa onde a saia acaba (a uns 3 m da linha, de lado): o `Mundo.cor` já escurecido
+	var q := p + Vector3(0.0, 0.0, 3.2).rotated(Vector3.UP, mundo.fenda_ang(p.x, p.z))
+	var cm := mundo.cor(q.x, q.z, mundo.altura(q.x, q.z), 1.0)
+	var m := (base_mat as ShaderMaterial).duplicate() as ShaderMaterial
+	if saia:
+		# (trocar o shader de um material zera os valores: copiados de volta, um por um)
+		m = ShaderMaterial.new()
+		m.shader = load("res://scripts/jogo/fenda_saia.gdshader")
+		var antes := base_mat as ShaderMaterial
+		for u: Dictionary in antes.shader.get_shader_uniform_list():
+			m.set_shader_parameter(u["name"], antes.get_shader_parameter(u["name"]))
+	m.set_shader_parameter("tex_pe", load(alb))
+	m.set_shader_parameter("tex_pe_n", load(nor))
+	m.set_shader_parameter("escala_pe", float(camada[2]))
+	m.set_shader_parameter("media_pe", lum)
+	m.set_shader_parameter("contraste_pe", 1.0)
+	m.set_shader_parameter("aspero_pe", 0.95)
+	# fosca como o chão: lisa (a pele do degelo é molhada), ela espelhava o céu claro de lado e saía branca
+	m.set_shader_parameter("aspero_escala", 1.6 if saia else 1.25)
+	# (o mapa de cor do Terrain3D vezes a textura, em linear; 0,96: as manchas do Terrain3D. Assim a saia sai um
+	# pouco mais escura que o chão em volta: a auréola da fenda quente, o chão molhado ou queimado. Como número, sem
+	# passar de sRGB, ou a meio caminho, ela virava um tapete cinza claro no deserto e no alagado)
+	var cl := cm.srgb_to_linear()
+	var chao := Color(media.r * cl.r, media.g * cl.g, media.b * cl.b) * 0.96
+	m.set_shader_parameter("cor_pe", chao.linear_to_srgb())
+	if not saia:
+		# a pedra da beira e das paredes puxada para o tom do chão do planeta (no escuro da floresta e do alagado ela
+		# saía clara como gesso); o enxofre fica
+		for k: String in ["cor_a", "cor_b"]:
+			var c0 := (base_mat as ShaderMaterial).get_shader_parameter(k) as Color
+			m.set_shader_parameter(k, c0.srgb_to_linear().lerp(chao * (1.6 if k == "cor_a" else 1.15), 0.55).linear_to_srgb())
+	if saia:
+		# a saia toda no tom do chão (o cascalho molhado, a lama, as pedrinhas: só o desenho das fotos muda), e a
+		# borda que some em manchas
+		m.set_shader_parameter("cor_a", (chao * 0.85).linear_to_srgb())
+		m.set_shader_parameter("cor_b", (chao * 0.62).linear_to_srgb())
+		m.set_shader_parameter("cor_c", (chao * 1.05).linear_to_srgb())
+		print("FENDA: a saia no chão de %s: a textura %s (média %s), o mapa de cor %s, o pé %s" % [mundo.bioma,
+			camada[0], media, cm, chao.linear_to_srgb()])
+	return m
+
+
+static var _medias := {}
+
+## A cor média de uma textura, em linear (guardada): a imagem reduzida a 16 × 16.
+static func _media_textura(caminho: String) -> Color:
+	if _medias.has(caminho):
+		return _medias[caminho]
+	var img := (load(caminho) as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	img.convert(Image.FORMAT_RGBA8)
+	img.resize(16, 16, Image.INTERPOLATE_BILINEAR)
+	var c := Color(0, 0, 0)
+	for j in 16:
+		for i in 16:
+			var px := img.get_pixel(i, j).srgb_to_linear()
+			c += Color(px.r, px.g, px.b) / 256.0
+	_medias[caminho] = c
+	return c
 
 
 ## Uma coluna de vapor (a fissura, o geotérmico, a Forja).

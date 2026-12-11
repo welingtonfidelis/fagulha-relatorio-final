@@ -120,12 +120,14 @@ static func material_lago(m: Mundo) -> Material:
 				furos.append(Vector4(float(b[0]), float(b[1]), r * r, 0.0))
 		gelo.set_shader_parameter("furos", furos)
 		gelo.set_shader_parameter("n_furos", furos.size())
+		m.furar_fendas(gelo)
 		return gelo
 	var agua := ShaderMaterial.new()
 	agua.shader = load("res://scripts/mundo/agua.gdshader")
 	agua.set_shader_parameter("cor_raso", m.cor_plano.lerp(Color(0.3, 0.45, 0.42), 0.5))
 	agua.set_shader_parameter("cor_fundo", Color(0.03, 0.07, 0.08))
 	agua.set_shader_parameter("chuva", m.chuva)
+	m.furar_fendas(agua)
 	return agua
 
 

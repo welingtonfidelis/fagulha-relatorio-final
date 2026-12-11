@@ -6,6 +6,8 @@ uniform vec3 cor : source_color = vec3(0.62, 0.78, 0.9);
 uniform vec4 furos[12]; // x, z, raio², 0
 uniform int n_furos = 0;
 
+#include "res://scripts/mundo/fendas.gdshaderinc"
+
 varying vec3 w_pos;
 
 void vertex() {
@@ -13,6 +15,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (na_fenda(w_pos.xz)) {
+		discard;
+	}
 	for (int i = 0; i < n_furos; i++) {
 		vec2 d = w_pos.xz - furos[i].xy;
 		if (dot(d, d) < furos[i].z) {

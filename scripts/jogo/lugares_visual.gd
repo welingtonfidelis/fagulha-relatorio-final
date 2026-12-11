@@ -670,7 +670,14 @@ static func acender_noite(f: float) -> void:
 ## A poeira do planeta muda de um para outro: os materiais guardados pegam a deste (a `Base` acerta antes).
 static func preparar() -> void:
 	for chave: String in _mats_bioma:
-		if chave.begins_with("chao"):
+		if PelesAlto.D.has(chave):  # (o pé `chao` das peles em alta: no segundo planeta da sessão ficava o do primeiro)
+			var d: Dictionary = PelesAlto.D[chave]
+			var c := Acabamento.poeira.lightened(0.1)
+			var luz := float(d.get("chao_luz", 1.0))
+			for k: String in d:
+				if not k in ["a", "b", "c", "pe", "chao_luz"] and d[k] is String and d[k] == "chao":
+					(_mats_bioma[chave] as ShaderMaterial).set_shader_parameter(k, Color(c.r * luz, c.g * luz, c.b * luz, c.a))
+		elif chave.begins_with("chao"):
 			(_mats_bioma[chave] as ShaderMaterial).set_shader_parameter("base", _cor_chao())
 			if chave.contains("_agua"):
 				(_mats_bioma[chave] as ShaderMaterial).set_shader_parameter("chuva", Mundo.atual.chuva if Mundo.atual else 0.0)
