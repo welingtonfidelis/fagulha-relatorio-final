@@ -165,6 +165,7 @@ func _ready() -> void:
 	# a base cresce com o tempo no planeta e a experiência ganha (VISUAL-BASE §10), avisando em cima à esquerda
 	base.nave.relogio = func() -> float: return sonda_no._t
 	base.nave.experiencia = func() -> int: return sonda_no.xp_total
+	base.nave.escuro = func() -> float: return smoothstep(0.6, 0.1, sonda_no.dia_noite.luz) if sonda_no.dia_noite else 0.0
 	base.nave.obra_comecou.connect(func(nome: String) -> void:
 		hud_jogo.alerta("base", "a base cresce", "%s em obra" % BaseNave.NOMES[nome], HudJogo.CIANO))
 	base.nave.obra_pronta.connect(func(nome: String) -> void:

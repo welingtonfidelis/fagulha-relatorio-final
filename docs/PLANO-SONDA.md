@@ -371,7 +371,7 @@ existe; a cara fica para a P6.
 - O drone escaneador: folha 2D com três caminhos, depois o 3D. Os drones de manutenção.
 - A tela da sonda vista de lado, no lugar da lista do conserto e das melhorias.
 - As vistas e a arte do lugar, com as referências dele.
-- **A base viva** (ele, 2026-12-08): robôs extratores entrando e saindo com os recursos; outras máquinas e drones
+- ~~**A base viva**~~ (ele, 2026-12-08; feita, relatório §247, VISUAL-BASE §12, falta jogar): robôs extratores entrando e saindo com os recursos; outras máquinas e drones
   construindo e consertando; o chão em volta pisoteado e amassado; o lugar da base com mais cara de coisa feita.
   **Tudo só visual** (ele, 2026-12-08): "quando for reconstruir a base, não precisa contar nada, tudo é apenas
   visual". Os extratores, os coletores e o vai e vem não contam metal nem biomassa; o que sobrou das contas e dos

@@ -126,6 +126,15 @@ func fotografar(jogo: Jogo) -> void:
 	if "--destrocos" in OS.get_cmdline_user_args():
 		await _destrocos_fotos()
 		return
+	if "--filme-base" in OS.get_cmdline_user_args():
+		await _base_filme()
+		return
+	if "--custo-base" in OS.get_cmdline_user_args():
+		await _custo_base()
+		return
+	if "--ceu" in OS.get_cmdline_user_args():
+		await _ceu_fotos()
+		return
 	if "--clima" in OS.get_cmdline_user_args():
 		await _clima_filme()
 		return
@@ -634,6 +643,28 @@ func _clima_filme() -> void:
 	j.fechar(0)
 
 
+## As luas do céu de noite e de dia (relatório §246: as estrelas brilhavam através delas), uma foto de cada, do alto
+## de um ponto calmo, com o disco no meio do quadro.
+func _ceu_fotos() -> void:
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	cam.fov = 28.0  # (o disco grande no quadro)
+	var m := TerrenoTeste.mundo()
+	var de := _ponto_calmo(2, 120.0)
+	de.y = TerrenoTeste.altura(de.x, de.z) + 6.0
+	for h: float in [0.8, 0.35]:
+		await _hora(h)
+		for k in m.luas.size():
+			var l: Dictionary = m.luas[k]
+			print("SONDA CÉU: lua %d: raio %.3f, faixas %s, rumo %s" % [k, float(l["raio"]), str(l["faixas"]), str(l["dir"])])
+			await _vista("%s_lua%d" % ["noite" if h > 0.5 else "dia", k], de, de + (l["dir"] as Vector3).normalized() * 100.0)
+	print("SONDA CÉU OK (%d luas)" % m.luas.size())
+	j.fechar(0)
+
+
 ## O valor de `--chave=valor` da linha de comando, ou `padrao`.
 static func _arg(prefixo: String, padrao: String) -> String:
 	for a in OS.get_cmdline_user_args():
@@ -689,6 +720,139 @@ func _custo_paisagem() -> void:
 		soma["gpu_com"] / nv, soma["gpu_sem"] / nv, roundi(soma["chamadas_com"] / nv), roundi(soma["chamadas_sem"] / nv),
 		roundi(soma["prims_com"] / nv / 1000.0), roundi(soma["prims_sem"] / nv / 1000.0)])
 	j.fechar(0)
+
+
+## O filme da base viva (relatório §247; rodar com `--fixed-fps 30`): um drone de carga subindo com a caixa sobre a
+## passarela, uma aranha voltando e despejando na tremonha com a esteira andando, a broca minerando e, de noite, as
+## balizas acendendo em fila. Os quadros em tools/capturas/base_filme/<vista>/qNNN.png.
+func _base_filme() -> void:
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	cam.fov = j.camera.cam.fov
+	var nv := j.base.nave
+	var m := nv.global_position
+	_por_sonda(m + Vector3(-5, 0, 27), m)
+	var trem: Vector3 = (nv.predios["refinaria"]["no"].find_child("Tremonha", true, false) as Node3D).global_position
+	var pasta := ProjectSettings.globalize_path("res://tools/capturas/base_filme")
+	var e: Dictionary = nv.extratores[0]
+	var e1: Dictionary = nv.extratores[1] if nv.extratores.size() > 1 else e
+	for v: Array in [["1_passarela", 0.3], ["2_tremonha", 0.3], ["3_broca", 0.3], ["4_noite", 0.8]]:
+		await _hora(float(v[1]))
+		var nome: String = v[0]
+		var de := Vector3.ZERO
+		var alvo := Vector3.ZERO
+		match nome:
+			"1_passarela":
+				if not nv.cargas.is_empty():
+					nv.cargas[0]["i"] = 0
+					nv.cargas[0]["f"] = 1.6
+				var pega := nv._pega
+				de = pega + Vector3(8, 3.5, -12)
+				alvo = pega + Vector3(0, 7.0, 0)
+			"2_tremonha":
+				nv._por_na_lida(e1, 0.93)
+				de = trem + Vector3(-9, 4.0, 7)
+				alvo = trem + Vector3(1.0, 2.2, -1.0)
+			"3_broca":
+				nv._por_na_lida(e, 0.499)
+				e["fase"] = "minera"
+				e["t"] = nv.MINERA + 0.5
+				e["i"] = (e["ida"] as PackedVector3Array).size() - 1
+				await _segundos(0.2)
+				var no: Node3D = e["no"]
+				var fr := -no.global_basis.z
+				de = no.global_position + no.global_basis.x * 5.5 + fr * 4.0 + Vector3(0, 1.2, 0)
+				alvo = no.global_position + fr * 2.2
+			_:  # do fim de uma trilha, olhando a fila de balizas até a tremonha
+				var ida: PackedVector3Array = (nv.extratores[nv.extratores.size() - 1] as Dictionary)["ida"]
+				var fim := ida[ida.size() - 1]
+				var para := (trem - fim).normalized()
+				de = fim - para * 3.0 + para.cross(Vector3.UP) * 3.5 + Vector3(0, 5.0, 0)
+				alvo = trem + Vector3(0, 1.0, 0)
+		cam.global_position = de
+		cam.look_at(alvo, Vector3.UP)
+		cam.make_current()
+		for i in 20:
+			await get_tree().process_frame
+		var dir := pasta.path_join(nome)
+		DirAccess.make_dir_recursive_absolute(dir)
+		for f in 150:
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			img.resize(960, 540, Image.INTERPOLATE_BILINEAR)
+			img.save_png(dir.path_join("q%03d.png" % f))
+			await get_tree().process_frame
+		print("SONDA BASE FILME: %s" % nome)
+	print("SONDA BASE FILME OK")
+	j.fechar(0)
+
+
+## O custo da base viva (relatório §247): o quadro em seis vistas da base (de dia e de noite), com e sem o que ela
+## acrescentou (as coisas, as balizas, os postes, a esteira, os drones de carga, a poeira).
+func _custo_base() -> void:
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	cam.fov = j.camera.cam.fov
+	cam.far = j.camera.cam.far
+	cam.near = j.camera.cam.near
+	var nv := j.base.nave
+	var m := nv.global_position
+	var vistas := [
+		["chegando", m + Vector3(12, 4.5, 50), m + Vector3(0, 3, 0)],
+		["passarela", m + Vector3(6, 4.5, 26), m + Vector3(-10, 1, 8)],
+		["refinaria", m + Vector3(-2, 4.5, -32), m + Vector3(10, 2, -18)],
+		["hangar", m + Vector3(40, 4.5, 14), m + Vector3(22, 2, 2)],
+	]
+	var soma := {}
+	var n := 0
+	for hora: float in [0.35, 0.8]:
+		await _hora(hora)
+		for v: Array in vistas:
+			nv.mostrar_vida(true)
+			var com := await _medir_mediana(vp, v[1], v[2])
+			nv.mostrar_vida(false)
+			var sem := await _medir_mediana(vp, v[1], v[2])
+			nv.mostrar_vida(true)
+			n += 1
+			for c in ["quadro", "chamadas", "prims"]:
+				soma[c + "_com"] = float(soma.get(c + "_com", 0.0)) + float(com[c])
+				soma[c + "_sem"] = float(soma.get(c + "_sem", 0.0)) + float(sem[c])
+			print("CUSTO BASE: %s de %s: quadro %.1f ms (sem a vida %.1f), %d chamadas (%d), %d mil triângulos (%d mil)" % [
+				v[0], "noite" if hora > 0.5 else "dia", com["quadro"], sem["quadro"], com["chamadas"], sem["chamadas"],
+				com["prims"] / 1000, sem["prims"] / 1000])
+	print("CUSTO BASE: %s, média das %d vistas: quadro %.1f ms com a vida (%.1f sem), %d chamadas (%d), %d mil triângulos (%d mil)" % [
+		TerrenoTeste.mundo().bioma, n, soma["quadro_com"] / n, soma["quadro_sem"] / n, roundi(soma["chamadas_com"] / n),
+		roundi(soma["chamadas_sem"] / n), roundi(soma["prims_com"] / n / 1000.0), roundi(soma["prims_sem"] / n / 1000.0)])
+	j.fechar(0)
+
+
+## Como `_medir_vista`, mas o quadro é a mediana de 90 (os engasgos de carga não puxam a média).
+func _medir_mediana(vp: RID, de: Vector3, alvo: Vector3) -> Dictionary:
+	cam.global_position = de
+	cam.look_at(alvo, Vector3.UP)
+	cam.make_current()
+	for i in 60:
+		await get_tree().process_frame
+	var tempos: Array[float] = []
+	var t := Time.get_ticks_usec()
+	for i in 90:
+		await get_tree().process_frame
+		var agora := Time.get_ticks_usec()
+		tempos.append((agora - t) / 1000.0)
+		t = agora
+	tempos.sort()
+	return {"quadro": tempos[tempos.size() / 2],
+		"chamadas": RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		"prims": RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)}
 
 
 func _medir_vista(vp: RID, de: Vector3, alvo: Vector3) -> Dictionary:
@@ -4373,7 +4537,7 @@ func _base() -> void:
 	DirAccess.make_dir_recursive_absolute(pasta)
 	j.hud_jogo.visible = false
 	j.hud.visible = false
-	await _hora(10.0)
+	await _hora(0.3)  # (era 10.0, que dá 0: o sol nascendo)
 	var b := j.base
 	var nv := b.nave
 	var m := b.modulo.centro()
@@ -4387,6 +4551,13 @@ func _base() -> void:
 	# a sonda na frente, fora do caminho
 	_por_sonda(m + Vector3(-5, 0, 27), m)
 	var tres: Array = [m + Vector3(48, 32, 46), m + Vector3(0, 6, 0)]
+	if "--vida" in OS.get_cmdline_user_args():  # só as fotos da base viva (relatório §247)
+		await _vida_base(nv, false)
+		await _hora(0.8)
+		await _vida_base(nv, true)
+		print("SONDA BASE OK (%d fotos)" % _n)
+		j.fechar(0)
+		return
 	# a chegada (o vídeo do pouso, para depois): o relógio da chegada parado em cada instante
 	for passo: Array in [["chegada_descendo", 5.0], ["chegada_pousando", 9.6], ["chegada_abrindo", 13.5]]:
 		nv.chegada = float(passo[1])
@@ -4448,6 +4619,7 @@ func _base() -> void:
 	if ex:
 		var diante := ex.global_basis.x * 4.5 - ex.global_basis.z * 6.5 + Vector3(0, 0.6, 0)
 		await _vista_base("aranha_de_obra", ex.global_position + diante, ex.global_position + Vector3(0, -0.3, 0))
+	await _vida_base(nv, false)
 	# a vista do jogo: a sonda chegando, a câmera atrás dela
 	var dir := Vector3(0.3, 0, 1.0).normalized()
 	_por_sonda(m + dir * 40.0, m)
@@ -4456,13 +4628,53 @@ func _base() -> void:
 	await _segundos(0.8)
 	_n += 1
 	await j.foto("base/%02d_vista_do_jogo" % _n)
-	await _hora(23.0)
+	await _hora(0.8)  # (era 23.0, que dá 0: o sol nascendo)
 	await _segundos(0.5)
 	_n += 1
 	await j.foto("base/%02d_vista_do_jogo_noite" % _n)
 	await _vista_base("tres_quartos_noite", tres[0], tres[1])
+	await _vida_base(nv, true)
 	print("SONDA BASE OK (%d fotos)" % _n)
 	j.fechar(0)
+
+
+## A base viva (relatório §247): o monte de minério e a esteira, um drone de carga voando e entregando, a broca
+## minerando; de noite, os postes acesos e as balizas das trilhas.
+func _vida_base(nv: BaseNave, noite: bool) -> void:
+	var trem: Vector3 = (nv.predios["refinaria"]["no"].find_child("Tremonha", true, false) as Node3D).global_position
+	var m := nv.global_position
+	if noite:
+		await _vista_base("vida_noite_passarela", m + Vector3(6, 5.0, 27), m + Vector3(-10, 1, 12))
+		await _vista_base("vida_noite_trilha", trem + Vector3(-16, 7, 14), trem + Vector3(-4, 0, 0))
+		return
+	await _vista_base("vida_tremonha", trem + Vector3(-6, 4.0, -9), trem + Vector3(1.0, 2.5, 1.5))
+	if not nv.cargas.is_empty():
+		var c: Dictionary = nv.cargas[0]
+		var r: Node3D = c["raiz"]
+		c["i"] = 2
+		c["f"] = 2.5
+		await _segundos(0.2)
+		var p := r.global_position
+		print("SONDA BASE: drone de carga em %s, para %s, com a caixa %s" % [str(p.round()), c["vai"], str((c["carga"] as Node3D).visible)])
+		await _vista_base("vida_drone_carga", p + Vector3(7, -1.0, 7), p + Vector3(0, -0.8, 0))
+		c["i"] = 4
+		c["f"] = 0.4
+		await _segundos(0.2)
+		p = r.global_position
+		var fora := Vector3(p.x - m.x, 0, p.z - m.z).normalized()
+		await _vista_base("vida_entrega", p + fora * 8.0 + fora.cross(Vector3.UP) * 4.0 + Vector3(0, 0.5, 0), p + Vector3(0, -1.8, 0))
+	if not nv.extratores.is_empty():
+		var e: Dictionary = nv.extratores[0]
+		var ida: PackedVector3Array = e["ida"]
+		nv._por_na_lida(e, 0.499)
+		e["fase"] = "minera"
+		e["t"] = nv.MINERA - 0.2
+		e["i"] = ida.size() - 1
+		await _segundos(1.4)
+		var no: Node3D = e["no"]
+		var fr := -no.global_basis.z
+		var la := no.global_basis.x
+		await _vista_base("vida_broca", no.global_position + la * 5.5 + fr * 4.0 + Vector3(0, 1.2, 0), no.global_position + fr * 2.2)
 
 
 func _vista_base(nome: String, de: Vector3, alvo: Vector3) -> void:

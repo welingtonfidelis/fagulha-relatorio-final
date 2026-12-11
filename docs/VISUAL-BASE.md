@@ -371,3 +371,56 @@ Em 2026-12-10 ele tirou o berço da lista (relatório §223) e, no mesmo dia, mu
 mais incomoda é esse prédio atrás dela que tampa a visão inicial do jogador ao iniciar o jogo. Uma plataforma mais
 limpa ou afastada do prédio deve resolver." No primeiro quadro do jogo, a câmera nasce dentro da fábrica, com o teto
 e a viga do pórtico na frente e a sonda escondida (`tools/capturas/carga_hoje/inicio_9_pouso.png`).
+
+## 12. A base viva
+
+Ele, em 2026-12-08 (PLANO-SONDA §6, P6): robôs extratores entrando e saindo com os recursos, outras máquinas e
+drones construindo e consertando, o chão em volta pisoteado e amassado, o lugar com mais cara de coisa feita; tudo
+só visual. Em 2026-12-10 ele pediu para fazer ("faz o 3"), e as escolhas ficaram comigo (relatório §247). O que já
+havia: as aranhas de obra indo às jazidas, os drones soldando, as manchas e as pegadas do chão (§10).
+
+**O chão** (`BaseNave._pintar_chao`):
+- O pátio em volta da nave e dos prédios e as trilhas das aranhas e do berço trocam a camada do Terrain3D pela
+  pisada do bioma, de 1 em 1 m, depois que a base monta (`PISADO`: [pátio, trilha]).
+
+  | Bioma | Pátio | Trilha |
+  |---|---|---|
+  | deserto | mancha (barro rachado) | cascalho |
+  | gelo | cascalho | cascalho |
+  | floresta | plano (a terra, sem as folhas) | plano |
+  | alagado | cascalho | mancha (lama) |
+
+- A cor do chão escurece e perde um pouco da cor (até 16% no pátio e 36% na trilha). A rocha das encostas fica.
+- As manchas e as pegadas de antes (`_chao`) continuam por cima.
+
+**As coisas** (`tools/base_vida.py` → `assets/base/vida.glb`, no kit, com os materiais da base):
+- Caixa branca e caixa longa laranja, tambor, tanque deitado, bobina de cabo, pilha de lingotes, estante de peças,
+  poste de luz, baliza de trilha e o monte de minério; ~4,5 mil polígonos no todo.
+- Ficam por prédio (`COISAS`): o monte atrás da tremonha, os lingotes e os tambores na refinaria, as caixas
+  empilhadas e o tanque no hangar, as estantes, as bobinas e as caixas na fábrica, tanques e caixas ao pé da nave,
+  sete postes na passarela.
+- Uma `MultiMesh` por tipo; as maiores têm caixa de colisão (a sonda esbarra).
+- **As balizas** marcam as trilhas a cada 6,5 m, alternando os lados; a luz azul acende em fila, da jazida para a
+  tremonha, o caminho do minério (`baliza.gdshader`).
+- **Os postes** acendem de noite: uma luz de recorte para baixo cada um, sem sombra.
+
+**O vai e vem** (`BaseNave._vai_e_vem`):
+- **Dois drones de carga** (o drone padrão 2,2 vezes, com a caixa nos cabos): pegam uma caixa na pilha de lingotes da
+  refinaria, sobem acima das pétalas da nave, levam às caixas do hangar (sem ele, às da fábrica) e às da fábrica,
+  soltam e voltam vazios. Cada um num ciclo de oito trechos, no relógio próprio.
+- **A broca:** a aranha minerando levanta poeira da cor do chão e solta faíscas.
+- **O despejo:** quando a aranha despeja, sobe a poeira da boca da tremonha e a pancada soa.
+- **A esteira:** os cristais sobem da tremonha ao alto da refinaria.
+- **O som:** o ronco de máquina na refinaria (ouve-se até 32 m).
+
+**Bot:**
+- `--foto-sonda --base` ganhou as vistas da base viva: o monte e a esteira, o drone de carga voando e entregando, a
+  broca minerando e, de noite, a passarela e uma trilha. A noite agora é noite (o bot pedia `_hora(23.0)`, que dava o
+  sol nascendo) e o dia é de manhã (era o nascer do sol).
+- `--vida` faz só essas vistas; `--sem-vida` monta a base como era antes (para o antes e agora, em
+  `tools/capturas/base_viva/`).
+- `--custo-base` mede o quadro (a mediana de 90) em quatro vistas, de dia e de noite, com e sem o que a base viva
+  acrescentou. No Mac, no deserto: 10,4 ms com e 10,3 sem (de noite, +0,4 ms, as luzes dos postes), +47 chamadas,
+  +20 mil triângulos.
+- `--filme-base` (com `--fixed-fps 30`) grava quatro trechos de 5 s em `tools/capturas/base_filme/`: o drone de
+  carga, a tremonha, a broca e a noite.

@@ -13432,3 +13432,52 @@ O clima novo custa de 0,3 a 0,5 ms: os véus são duas ou três camadas transpar
 chão das partículas é refeito quando a câmera anda.
 
 Falta ele jogar.
+
+## §246 As estrelas atrás das luas (2026-12-10)
+
+Ele, jogando: "o planeta que vejo a noite no céu está transparente, consigo ver estrelas brilhando por ele", na
+floresta, o gigante gasoso de anel. No `ceu.gdshader` as estrelas entravam antes das luas, e o disco de cada lua
+misturava 35% do que estava atrás dele (o brilho do ar), com as estrelas junto. Agora elas entram depois das luas,
+tapadas pelo disco e pelo anel (o anel deixa passar 40%, como antes).
+
+O bot: `--foto-sonda --ceu` fotografa cada lua de noite e de dia, de perto (campo de 28°), de um ponto calmo. Todo
+planeta da floresta tem o gigante de anel; a semente 3 o põe baixo no céu. As fotos de antes e de agora ficam em
+`tools/capturas/ceu/`.
+
+## §247 A base viva (2026-12-10)
+
+**O pedido** (ele, 2026-12-08, PLANO-SONDA §6, P6; "faz o 3" em 2026-12-10): robôs extratores entrando e saindo
+com os recursos, máquinas e drones trabalhando, o chão em volta pisoteado, o lugar com cara de coisa feita; só
+visual. Sem folha 2D: são coisas miúdas no estilo da base que ele já aprovou, e ele pediu para fazer e depois
+discutir os insetos. O que foi feito está em `docs/VISUAL-BASE.md` §12. Em resumo:
+
+- **O chão pisado:** o pátio e as trilhas trocam a camada do Terrain3D pela pisada do bioma e escurecem
+  (`BaseNave._pintar_chao`, uns 3,2 mil pontos de 1 m). O Terrain3D aceita a troca depois de montado
+  (`set_control_base_id` e `update_maps`), sem mexer na thread do relevo.
+- **As coisas:** caixas, tambores, tanques, bobinas, lingotes, estantes, postes, balizas e o monte de minério,
+  modelados no kit (`tools/base_vida.py` → `assets/base/vida.glb`). São 34 coisas em volta dos prédios, 17 balizas
+  nas trilhas e 7 postes, numa `MultiMesh` por tipo.
+- **De noite:** os postes acendem, e as balizas piscam em fila até a tremonha.
+- **O vai e vem:**
+  - dois drones de carga levam caixas da refinaria ao hangar e à fábrica;
+  - a broca levanta poeira e faíscas;
+  - o despejo na tremonha levanta poeira e soa;
+  - os cristais sobem pela esteira;
+  - a refinaria ronca.
+- **O bot da base:** as vistas novas (`--vida` só elas), a noite que era o nascer do sol, o custo (`--custo-base`)
+  e o filme (`--filme-base`).
+
+**O custo** (Mac, deserto, a mediana do quadro em oito vistas):
+
+| | Com a base viva | Sem |
+|---|---|---|
+| Quadro | 10,4 ms | 10,3 ms |
+| Chamadas | 1.106 | 1.059 |
+| Triângulos | 677 mil | 657 mil |
+
+De noite são +0,4 ms, pelas sete luzes dos postes. A média simples do quadro não servia: os engasgos de carga (35 a
+87 ms) caíam ao acaso nas duas medidas.
+
+**Um descuido meu:** ao limpar as fotos do bot, apaguei também as duas folhas da base (`folha_base.png` e
+`folha_obra.png`, fora do git). Refiz as duas pelos próprios geradores (`tools/rascunhos_base.py` e
+`rascunhos_base2.py`). Agora só apago as fotos numeradas.

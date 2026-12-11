@@ -82,13 +82,17 @@ void sky() {
 	// o quanto o ar apaga o que está atrás dele: no horizonte, tudo; no alto, pouco
 	float ar = (1.0 - espaco) * mix(0.25, 1.0, pow(1.0 - clamp(d.y, 0.0, 1.0), 4.0));
 	vec3 sol_dir = LIGHT0_ENABLED ? LIGHT0_DIRECTION : vec3(0.0, 1.0, 0.0);
+	// as estrelas entram depois das luas, tapadas pelo disco e pelo anel (antes entravam primeiro, e o disco deixava
+	// passar o que estava atrás dele: brilhavam através da lua, relatório §246)
+	vec3 est = vec3(0.0);
 	if (!AT_CUBEMAP_PASS) {
 		float vis = max(estrelas, espaco) * (1.0 - ar);
 		// no chão, abaixo do horizonte não há céu; no espaço (a órbita) há estrelas para todo lado (doc §37)
 		if (vis > 0.001 && (d.y > -0.05 || espaco > 0.5)) {
-			cor += estrelas_em(d) * vis;
+			est = estrelas_em(d) * vis;
 		}
 	}
+	float tapa = 0.0;
 	for (int k = 0; k < 3; k++) {
 		if (k >= luas) {
 			break;
@@ -117,6 +121,7 @@ void sky() {
 		vec3 anel_tom = tom * energia * max(dot(sol_dir, -m) * 0.5 + 0.5, 0.15);
 		if (anel_m > 0.0 && q >= 1.0) {
 			cor = mix(cor, anel_tom, anel_m * 0.6 * some);
+			tapa = max(tapa, anel_m * 0.6);
 		}
 		if (q < 1.0) {
 			vec3 n = normalize(eixo_x * uv.x + eixo_y * uv.y - m * sqrt(1.0 - q));
@@ -130,11 +135,13 @@ void sky() {
 			}
 			float borda = smoothstep(1.0, 0.96, q);
 			cor = mix(cor, sup * luz * energia + cor * 0.35, borda * some);
+			tapa = max(tapa, borda);
 			if (anel_m > 0.0 && !atras) {
 				cor = mix(cor, anel_tom, anel_m * 0.6 * some);
 			}
 		}
 	}
+	cor += est * (1.0 - tapa);
 	if (LIGHT0_ENABLED) {
 		float s = dot(d, sol_dir);
 		float sol_disco = smoothstep(cos(sol_tamanho), cos(sol_tamanho * 0.85), s);

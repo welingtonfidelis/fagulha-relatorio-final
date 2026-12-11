@@ -23,6 +23,7 @@ const REFINARIA := preload("res://assets/base/refinaria.glb")
 const EXTRA := preload("res://assets/base/extra.glb")
 const EXTRATOR := preload("res://assets/base/extrator.glb")
 const IMPRESSO := preload("res://scripts/jogo/impresso.gdshader")
+const VIDA := preload("res://assets/base/vida.glb")  # as coisas da base viva (tools/base_vida.py, relatório §247)
 
 ## A chegada (s, no relógio `chegada`): a nave desce, abre as pétalas, sobe o mastro e baixa a rampa.
 const DESCE := Vector2(1.0, 10.0)
@@ -78,6 +79,7 @@ const TREMONHA_LONGE := 2.6  # m: onde a aranha para, antes da boca da tremonha
 ## O relógio do planeta (o `_t` da sonda) e a experiência ganha (`xp_total`); sem eles, o próprio relógio e nada.
 var relogio := Callable()
 var experiencia := Callable()
+var escuro := Callable()  # 0 de dia, 1 de noite: os postes acendem (relatório §247)
 ## O bot: `forcado` (>= 0) põe o relógio num instante (e a base não cresce sozinha); `chegada` (>= 0) mostra a
 ## chegada nesse instante, sem o resto da base.
 var forcado := -1.0
@@ -159,7 +161,13 @@ func montar(base_: Base) -> void:
 	_extratores()
 	_montar_corpo_obra()
 	_chao()
+	var viva := not "--sem-vida" in OS.get_cmdline_user_args()  # (o bot compara com a base de antes da §247)
+	if viva:
+		_pintar_chao()
 	_patio_e_dutos()
+	if viva:
+		_coisas()
+		_vai_e_vem()
 	_bloquear()
 	_aplicar(agora(), 0.0)
 
@@ -739,6 +747,80 @@ func _chao() -> void:
 	_mm(t, malha, _mat_chao(sh, Rastros.COR), "Trilhas")
 
 
+## O chão batido pintado nas camadas do Terrain3D (relatório §247): o pátio em volta da nave e dos prédios e as
+## trilhas das aranhas e do berço trocam a camada do bioma pela pisada ([pátio, trilha]: 0 plano, 1 mancha,
+## 2 cascalho), e a cor do chão escurece um pouco na trilha. As manchas e as pegadas de `_chao` ficam por cima. Só onde
+## o bioma tem o chão em alta; a rocha das encostas fica.
+const PISADO := {"deserto": [1, 2], "gelo": [2, 2], "floresta": [0, 0], "alagado": [2, 1]}
+const PATIO_RAIO := 30.0  # m em volta da nave: até onde o pátio vai
+const TRILHA_LARGA := Vector2(1.1, 2.6)  # m do meio da trilha: inteira até o primeiro, some no segundo
+
+
+func _pintar_chao() -> void:
+	var m := TerrenoTeste.mundo()
+	if TerrenoTeste.terreno == null or m == null or not PISADO.has(m.bioma) or not TerrenoTeste.chao_alto(m.bioma):
+		return
+	var dados: Object = TerrenoTeste.terreno.get("data")
+	if dados == null:
+		return
+	var camadas: Array = PISADO[m.bioma]
+	var ruido := FastNoiseLite.new()
+	ruido.seed = 977
+	ruido.frequency = 0.09
+	var segs: Array[PackedVector3Array] = []
+	for e: Dictionary in extratores:
+		segs.append(e["ida"])
+	var berco := vaga().origin
+	segs.append(PackedVector3Array([berco + Vector3(0, 0, 2.0), berco + Vector3(0, 0, 16.0)]))
+	var c0 := global_position
+	var feitos := 0
+	var r := int(maxf(PATIO_RAIO, 62.0))
+	for iz in range(-r, r + 1):
+		for ix in range(-r, r + 1):
+			var p := Vector3(roundf(c0.x) + ix, 0, roundf(c0.z) + iz)
+			var wp := smoothstep(PATIO_RAIO, PATIO_RAIO - 12.0, Vector2(p.x - c0.x, p.z - c0.z).length())
+			for nome: String in ORDEM:
+				var q := c0 + (ONDE[nome][0] as Vector3)
+				var raio := maxf((PISO[nome] as Vector2).x, (PISO[nome] as Vector2).y) + 4.0
+				wp = maxf(wp, smoothstep(raio + 5.0, raio, Vector2(p.x - q.x, p.z - q.z).length()))
+			var rr := ruido.get_noise_2d(p.x, p.z) * 0.5 + 0.5
+			wp = clampf(wp * (0.45 + 0.9 * rr) - 0.1, 0.0, 1.0)
+			var wt := 0.0
+			for pts in segs:
+				for i in range(pts.size() - 1):
+					var q := Geometry3D.get_closest_point_to_segment(p, Vector3(pts[i].x, 0, pts[i].z), Vector3(pts[i + 1].x, 0, pts[i + 1].z))
+					wt = maxf(wt, smoothstep(TRILHA_LARGA.y, TRILHA_LARGA.x, q.distance_to(p)))
+			wt = clampf(wt * (0.8 + 0.4 * rr), 0.0, 1.0)
+			if wp < 0.04 and wt < 0.04:
+				continue
+			var camada: int = camadas[1] if wt >= wp else camadas[0]
+			var w := maxf(wp, wt)
+			p.y = base.altura(p.x, p.z)
+			var velha: int = dados.call("get_control_base_id", p)
+			if velha == 3:  # a rocha
+				continue
+			if velha == camada:
+				dados.call("set_control_blend", p, minf(float(dados.call("get_control_blend", p)), 1.0 - w))
+			elif w >= 0.5:
+				dados.call("set_control_overlay_id", p, velha)
+				dados.call("set_control_base_id", p, camada)
+				dados.call("set_control_blend", p, 1.0 - w)
+			else:
+				dados.call("set_control_overlay_id", p, camada)
+				dados.call("set_control_blend", p, w)
+			# a cor: o batido mais escuro e mais apagado, a trilha mais que o pátio
+			var cor: Color = dados.call("get_color", p)
+			var esc := maxf(0.16 * wp, 0.36 * wt)
+			var cinza := cor.get_luminance()
+			var nova := Color(cor.r, cor.g, cor.b).lerp(Color(cinza, cinza, cinza), esc * 0.6).darkened(esc)
+			nova.a = cor.a
+			dados.call("set_color", p, nova)
+			feitos += 1
+	dados.call("update_maps", 1, true, false)  # o controle
+	dados.call("update_maps", 2, true, false)  # a cor
+	print("BASE: chão batido pintado em %d pontos (%s)" % [feitos, m.bioma])
+
+
 func _mat_chao(sh: Shader, cor: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = sh
@@ -852,6 +934,205 @@ func _patio_e_dutos() -> void:
 	_resto.add_child(dutos)
 
 
+## As coisas da base viva (relatório §247): [tipo, onde, giro (graus), altura a mais]. `onde` é do meio de um prédio
+## ("nave", "tremonha" ou um de `ONDE`), girado com ele. Os tipos são os nós de assets/base/vida.glb.
+const COISAS := [
+	# a refinaria: o monte de minério atrás da tremonha, os lingotes que saem dela, os tambores
+	["Monte", "tremonha", Vector3(-1.2, 0, -5.2), 0.0, 0.0],
+	["Pilha", "refinaria", Vector3(5.6, 0, 2.2), 15.0, 0.0],
+	["Pilha", "refinaria", Vector3(6.0, 0, 4.0), -8.0, 0.0],
+	["Pilha", "refinaria", Vector3(7.7, 0, 3.0), 80.0, 0.0],
+	["Tambor", "refinaria", Vector3(5.2, 0, -3.6), 0.0, 0.0],
+	["Tambor", "refinaria", Vector3(5.9, 0, -4.2), 40.0, 0.0],
+	["Tambor", "refinaria", Vector3(5.4, 0, -4.9), 70.0, 0.0],
+	["Tambor", "refinaria", Vector3(6.4, 0, -3.3), 10.0, 0.0],
+	# o hangar: as caixas que chegam, empilhadas, e o tanque
+	["Caixa", "hangar", Vector3(-7.0, 0, 1.5), 90.0, 0.0],
+	["Caixa", "hangar", Vector3(-7.0, 0, 3.4), 92.0, 0.0],
+	["Caixa", "hangar", Vector3(-7.0, 0, 2.4), 86.0, 1.2],
+	["CaixaL", "hangar", Vector3(-8.2, 0, -4.0), 0.0, 0.0],
+	["Tanque", "hangar", Vector3(-9.0, 0, 6.5), 90.0, 0.0],
+	["Tambor", "hangar", Vector3(6.6, 0, 3.2), 0.0, 0.0],
+	["Tambor", "hangar", Vector3(7.3, 0, 3.9), 30.0, 0.0],
+	# a fábrica: as estantes de peças do lado da nave; atrás dela (a trilha da aranha passa pela frente), as bobinas, as
+	# chapas e as caixas
+	["Estante", "fabrica", Vector3(-9.0, 0, 1.0), 90.0, 0.0],
+	["Estante", "fabrica", Vector3(-9.0, 0, -2.0), 90.0, 0.0],
+	["Bobina", "fabrica", Vector3(-2.5, 0, 10.8), 20.0, 0.0],
+	["Bobina", "fabrica", Vector3(-4.0, 0, 10.2), -10.0, 0.0],
+	["CaixaL", "fabrica", Vector3(6.0, 0, 10.0), 0.0, 0.0],
+	["Caixa", "fabrica", Vector3(3.0, 0, 10.5), 0.0, 0.0],
+	["Pilha", "fabrica", Vector3(0.5, 0, 10.3), 90.0, 0.0],
+	# a nave: os tanques ao pé, as caixas descarregadas perto da rampa
+	["Tanque", "nave", Vector3(-8.5, 0, -7.0), 35.0, 0.0],
+	["Caixa", "nave", Vector3(7.2, 0, 7.8), 10.0, 0.0],
+	["Caixa", "nave", Vector3(8.6, 0, 9.4), -20.0, 0.0],
+	["CaixaL", "nave", Vector3(-7.4, 0, 6.2), 75.0, 0.0],
+	["Tambor", "nave", Vector3(6.4, 0, 9.4), 0.0, 0.0],
+	# os postes da passarela (a cabeça vira para o -Z do poste)
+	["Poste", "nave", Vector3(2.6, 0, 13.2), 180.0, 0.0],
+	["Poste", "nave", Vector3(-7.0, 0, 14.6), 160.0, 0.0],
+	["Poste", "nave", Vector3(-14.0, 0, 16.6), 180.0, 0.0],
+	["Poste", "nave", Vector3(7.0, 0, -13.0), 0.0, 0.0],
+	["Poste", "hangar", Vector3(-4.0, 0, 8.4), 90.0, 0.0],
+	["Poste", "refinaria", Vector3(-8.5, 0, 1.0), -90.0, 0.0],
+	["Poste", "fabrica", Vector3(5.6, 0, 9.0), 90.0, 0.0],
+]
+## As caixas de colisão das coisas maiores (a sonda esbarra): meia largura em x, altura, meia largura em z.
+const SOLIDAS := {"Caixa": Vector3(0.9, 1.2, 0.6), "CaixaL": Vector3(1.3, 1.0, 0.5), "Tanque": Vector3(1.7, 1.85, 0.8),
+		"Estante": Vector3(1.2, 2.2, 0.4), "Pilha": Vector3(0.75, 0.8, 0.55), "Monte": Vector3(2.3, 1.4, 2.3)}
+const BALIZA_PASSO := 6.5  # m entre as balizas de uma trilha (alternando os lados)
+const BALIZA_LADO := 2.3  # m do meio da trilha
+const PISCA := preload("res://scripts/jogo/baliza.gdshader")
+
+var _postes: Array[SpotLight3D] = []
+var _vida_nos: Array[Node3D] = []  # o que a base viva acrescentou (o bot de custo esconde, para comparar)
+var _vida_ligada := true
+
+
+## Mostra ou esconde o que a base viva acrescentou (as coisas, as balizas, os postes, a esteira, os drones de carga,
+## a poeira); o chão pintado fica. Para o bot medir o custo (`--custo-base`).
+func mostrar_vida(sim: bool) -> void:
+	_vida_ligada = sim
+	for n in _vida_nos:
+		if is_instance_valid(n):
+			n.visible = sim
+
+
+func _coisas() -> void:
+	var cena: Node3D = VIDA.instantiate()
+	var malhas := {}
+	for mi: MeshInstance3D in cena.find_children("*", "MeshInstance3D", true, false):
+		var m := mi.mesh.duplicate() as Mesh
+		for s in m.get_surface_count():
+			var mat := m.surface_get_material(s)
+			var nome: String = mat.resource_name if mat != null else m.surface_get_name(s)
+			m.surface_set_material(s, Andador._material(nome, false, true))
+		malhas[String(mi.name)] = m
+	cena.free()
+	var trem: Node3D = predios["refinaria"]["no"].find_child("Tremonha", true, false)
+	var por_tipo := {}
+	var solido := StaticBody3D.new()
+	solido.name = "Coisas"
+	solido.collision_layer = 1
+	solido.collision_mask = 0
+	_resto.add_child(solido)
+	for c: Array in COISAS:
+		var de: String = c[1]
+		var centro := global_position
+		var giro := 0.0
+		if de == "tremonha":
+			centro = trem.global_position
+			giro = (predios["refinaria"]["no"] as Node3D).global_rotation.y
+		elif ONDE.has(de):
+			centro = global_position + (ONDE[de][0] as Vector3)
+			giro = deg_to_rad(float(ONDE[de][1]))
+		var p: Vector3 = centro + (c[2] as Vector3).rotated(Vector3.UP, giro)
+		var ang := giro + deg_to_rad(float(c[3]))
+		var y := base.altura(p.x, p.z)
+		var tipo: String = c[0]
+		if float(c[4]) <= 0.0:  # no chão: o canto mais baixo, para não flutuar na encosta
+			var meia: Vector3 = SOLIDAS.get(tipo, Vector3(0.4, 0, 0.4))
+			for k in 4:
+				var q := p + Vector3(meia.x * (1 if k & 1 else -1), 0, meia.z * (1 if k & 2 else -1)).rotated(Vector3.UP, ang)
+				y = minf(y, base.altura(q.x, q.z))
+		var xf := Transform3D(Basis(Vector3.UP, ang), Vector3(p.x, y + float(c[4]), p.z))
+		if tipo == "Pilha" and de == "refinaria" and not _pega.is_finite():
+			_pega = xf.origin + Vector3(0, 0.8, 0)
+		if tipo == "Caixa" and de in ["hangar", "fabrica"]:
+			var topo := xf.origin + Vector3(0, 1.2, 0)
+			if not _solta.has(de) or topo.y > (_solta[de] as Vector3).y:
+				_solta[de] = topo
+		if not por_tipo.has(tipo):
+			por_tipo[tipo] = []
+		por_tipo[tipo].append(xf)
+		if SOLIDAS.has(tipo):
+			var meia: Vector3 = SOLIDAS[tipo]
+			for e: Dictionary in extratores:  # (o bot avisa: a aranha passaria por dentro)
+				var ida: PackedVector3Array = e["ida"]
+				for i in range(ida.size() - 1):
+					var q := Geometry3D.get_closest_point_to_segment(Vector3(p.x, 0, p.z), Vector3(ida[i].x, 0, ida[i].z), Vector3(ida[i + 1].x, 0, ida[i + 1].z))
+					if q.distance_to(Vector3(p.x, 0, p.z)) < maxf(meia.x, meia.z) + 1.6:
+						print("BASE: %s de %s em cima da trilha da aranha %d" % [tipo, de, int(e["k"])])
+			var forma := CollisionShape3D.new()
+			var caixa := BoxShape3D.new()
+			caixa.size = Vector3(meia.x * 2.0, meia.y, meia.z * 2.0)
+			forma.shape = caixa
+			solido.add_child(forma)
+			forma.global_transform = xf * Transform3D(Basis(), Vector3(0, meia.y * 0.5, 0))
+		if tipo == "Poste":
+			var luz := SpotLight3D.new()
+			luz.light_color = Color(1.0, 0.78, 0.55)
+			luz.light_energy = 0.0
+			luz.spot_range = 9.0
+			luz.spot_angle = 52.0
+			luz.spot_attenuation = 0.8
+			luz.shadow_enabled = false
+			_resto.add_child(luz)
+			luz.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).rotated(Vector3.UP, ang), xf * Vector3(0, 3.3, -0.8))
+			_postes.append(luz)
+	for tipo: String in por_tipo:
+		_mm_coisa(malhas[tipo], por_tipo[tipo], [], tipo)
+	# as balizas das trilhas: piscam em fila, da jazida para a tremonha (o caminho do minério)
+	var bal: Array = []
+	var fases: Array = []
+	for e: Dictionary in extratores:
+		var pts: PackedVector3Array = e["ida"]
+		var total := 0.0
+		for i in range(pts.size() - 1):
+			total += Vector2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z).length()
+		var andado := 0.0
+		var proxima := 5.0
+		var lado := 1.0
+		for i in range(pts.size() - 1):
+			var a := pts[i]
+			var b := pts[i + 1]
+			var reta := Vector3(b.x - a.x, 0, b.z - a.z)
+			var l := reta.length()
+			if l < 0.1:
+				continue
+			var dir := reta / l
+			while proxima <= andado + l:
+				if proxima > total - 6.0:
+					break
+				var c := a + dir * (proxima - andado) + Vector3(-dir.z, 0, dir.x) * BALIZA_LADO * lado
+				c.y = base.altura(c.x, c.z)
+				bal.append(Transform3D(Basis(Vector3.UP, randf() * TAU), c))
+				fases.append((total - proxima) * 0.045)
+				proxima += BALIZA_PASSO
+				lado = -lado
+			andado += l
+	if not bal.is_empty():
+		var m := (malhas["Baliza"] as Mesh).duplicate() as Mesh
+		var pisca := ShaderMaterial.new()
+		pisca.shader = PISCA
+		for s in m.get_surface_count():
+			var mat := m.surface_get_material(s)
+			if mat == Andador._material("luz_azul", false, true):
+				m.surface_set_material(s, pisca)
+		_mm_coisa(m, bal, fases, "Balizas")
+	print("BASE: %d coisas, %d balizas, %d postes" % [COISAS.size(), bal.size(), _postes.size()])
+
+
+func _mm_coisa(malha: Mesh, xfs: Array, fases: Array, nome: String) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = not fases.is_empty()
+	mm.mesh = malha
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+		if not fases.is_empty():
+			mm.set_instance_custom_data(i, Color(float(fases[i]), 0, 0, 0))
+	var mi := MultiMeshInstance3D.new()
+	mi.name = nome
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_resto.add_child(mi)
+	mi.global_transform = Transform3D.IDENTITY
+	_vida_nos.append(mi)
+
+
 func _duto(st: SurfaceTool, a: Vector3, b: Vector3, raio: float) -> void:
 	var comp := Vector2(b.x - a.x, b.z - a.z).length()
 	var n := maxi(4, ceili(comp / 1.5))
@@ -897,6 +1178,10 @@ func _aplicar(t: float, delta: float) -> void:
 	if _cresce_t <= 0.0:
 		_cresce_t = 0.5
 		_crescer(t)
+	var noite := float(escuro.call()) if escuro.is_valid() else 0.0
+	for luz in _postes:
+		luz.light_energy = 2.6 * noite
+		luz.visible = noite > 0.01 and _vida_ligada
 	var obra := em_obra(t)
 	var prox := proximo()
 	for nome: String in ORDEM:
@@ -905,6 +1190,8 @@ func _aplicar(t: float, delta: float) -> void:
 	_aplicar_drones(t, obra, delta, h_obra)
 	for e: Dictionary in extratores:
 		_passo_extrator(e, delta)
+	_passo_cargas(delta)
+	_passo_esteira()
 
 
 func _aplicar_corpo_obra(delta: float) -> float:
@@ -1154,6 +1441,272 @@ func _descanso(k: int) -> Vector3:
 	return global_position + Vector3(cos(a) * 2.2, 12.6, sin(a) * 2.2)
 
 
+# ---------------------------------------------------------------- o vai e vem (relatório §247)
+
+## Os drones de carga da base: levam uma caixa de lingotes da pilha da refinaria para as caixas do hangar (sem ele, as
+## da fábrica) e da fábrica, uma por vez, e voltam vazios. São o drone padrão maior, com a caixa pendurada nos cabos
+## como o `DroneCarga`. Só visual: cada um no relógio próprio, num ciclo de oito trechos.
+const CARGA_K := 2.2
+const CARGA_ALTO := 12.0  # m acima do mais alto dos dois pontos: passa por cima das pétalas da nave
+const CARGA_VOO := 6.0  # m/s
+const CARGA_SOBE := 2.6  # s subindo ou descendo
+const CARGA_PARA := 2.8  # s pegando ou soltando
+const ESTEIRA := [Vector3(-6.0, 2.62, -4.6), Vector3(-1.55, 8.02, -1.2)]  # (no prédio da refinaria) tools/base_blender.py
+const ESTEIRA_PEDRAS := 7
+const ESTEIRA_PASSO := 0.07  # voltas por segundo
+
+var cargas: Array[Dictionary] = []
+var _pega := Vector3.INF  # o topo da pilha de lingotes da refinaria
+var _solta := {}  # "hangar"/"fabrica" -> o topo das caixas de lá
+var _esteira: MultiMesh
+var _despejo: CPUParticles3D
+
+
+func _vai_e_vem() -> void:
+	var cor_poeira := Acabamento.poeira
+	var m := TerrenoTeste.mundo()
+	if m:
+		cor_poeira = m.cor_plano.lightened(0.5)
+	for e: Dictionary in extratores:
+		e["poeira"] = _nuvem(cor_poeira, 40, 2.2, 1.4, Vector2(0.8, 2.2))
+		e["faiscas"] = _faiscas()
+	var trem: Node3D = predios["refinaria"]["no"].find_child("Tremonha", true, false)
+	_despejo = _nuvem(cor_poeira, 30, 2.4, 1.2, Vector2(1.0, 2.6))
+	_despejo.one_shot = true
+	_despejo.explosiveness = 0.75
+	_despejo.global_position = trem.global_position + Vector3(0, 3.7, 0)
+	Som.laco3d(predios["refinaria"]["no"], "maquina_motor_loop", -17.0, 3.0, 32.0)
+	# as pedras que sobem pela esteira da tremonha à refinaria
+	var pedra := Acabamento.cilindro(0.06, 0.17, 0.3, 5)
+	pedra.material = Andador._material("cristal", false, true)
+	_esteira = MultiMesh.new()
+	_esteira.transform_format = MultiMesh.TRANSFORM_3D
+	_esteira.mesh = pedra
+	_esteira.instance_count = ESTEIRA_PEDRAS
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "Esteira"
+	mi.multimesh = _esteira
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_resto.add_child(mi)
+	_vida_nos.append(mi)
+	mi.global_transform = Transform3D.IDENTITY
+	_passo_esteira()
+	if not _pega.is_finite():
+		return
+	var cabo_mat := Acabamento.chapa(Color(0.1, 0.1, 0.1), 0.7, 0.4, 0.0, 0.0, 0.0)
+	var em_cima := DronePadrao.ENGATE * CARGA_K
+	var cabo := 0.22 * CARGA_K
+	var caixa := Vector3(0.5, 0.26, 0.34) * CARGA_K
+	for k in 2:
+		var raiz := Node3D.new()
+		raiz.name = "DroneCarga%d" % k
+		_resto.add_child(raiz)
+		var modelo := DronePadrao.montar(raiz, null, CARGA_K)
+		var carga := Node3D.new()
+		carga.name = "Carga"
+		raiz.add_child(carga)
+		var cx: Node3D = DronePadrao.CAIXA.instantiate()
+		cx.scale = Vector3.ONE * CARGA_K
+		cx.position = Vector3(0, -(em_cima + cabo + caixa.y * 0.5), 0)
+		carga.add_child(cx)
+		Andador.vestir(cx, Transform3D.IDENTITY, true)
+		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			var a := Vector3(s.x * 0.05, 0.005, s.y * 0.04) * CARGA_K - Vector3(0, em_cima, 0)
+			var b := Vector3(s.x * (caixa.x * 0.5 - 0.06 * CARGA_K), -(em_cima + cabo) + 0.03 * CARGA_K, s.y * (caixa.z * 0.5 - 0.06 * CARGA_K))
+			var d := b - a
+			var l := d.length()
+			var fio := MeshInstance3D.new()
+			fio.mesh = Acabamento.cilindro(0.012, 0.012, 1.0, 5)
+			fio.material_override = cabo_mat
+			var bb := Basis.looking_at(d / l, Vector3.FORWARD if absf(d.normalized().y) > 0.98 else Vector3.UP)
+			fio.transform = Transform3D(bb * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, l, 1.0)), (a + b) * 0.5)
+			carga.add_child(fio)
+		var c := {"raiz": raiz, "modelo": modelo, "carga": carga, "quer": "hangar" if k == 0 else "fabrica",
+				"vai": "", "i": 2 + 4 * k, "f": 2.0 + k * 1.5, "rumo": 0.0, "alto": em_cima + cabo + caixa.y}
+		c["vai"] = _destino(c)
+		cargas.append(c)
+	_passo_cargas(0.0)
+
+
+func _destino(c: Dictionary) -> String:
+	var quer: String = c["quer"]
+	if quer == "hangar" and fracao("hangar") < 1.0:
+		quer = "fabrica"
+	return quer if _solta.has(quer) else ""
+
+
+## Os oito trechos do ciclo de um drone de carga: [s de cada um], e os pontos [pega, solta, pega no alto, solta no alto].
+func _trechos(c: Dictionary) -> Array:
+	var p0 := _pega + Vector3(0, float(c["alto"]), 0)
+	var p1: Vector3 = (_solta[c["vai"]] as Vector3) + Vector3(0, float(c["alto"]), 0)
+	var y := maxf(p0.y, p1.y) + CARGA_ALTO
+	var a0 := Vector3(p0.x, y, p0.z)
+	var a1 := Vector3(p1.x, y, p1.z)
+	var voo := a0.distance_to(a1) / CARGA_VOO
+	return [[CARGA_PARA, CARGA_SOBE, voo, CARGA_SOBE, CARGA_PARA, CARGA_SOBE, voo, CARGA_SOBE], [p0, p1, a0, a1]]
+
+
+func _passo_cargas(delta: float) -> void:
+	for c: Dictionary in cargas:
+		var raiz: Node3D = c["raiz"]
+		if not _vida_ligada:
+			raiz.visible = false
+			continue
+		if String(c["vai"]) == "":
+			c["vai"] = _destino(c)
+			raiz.visible = false
+			continue
+		raiz.visible = true
+		var tr := _trechos(c)
+		var durs: Array = tr[0]
+		c["f"] = float(c["f"]) + delta
+		while float(c["f"]) >= float(durs[int(c["i"])]):
+			c["f"] = float(c["f"]) - float(durs[int(c["i"])])
+			c["i"] = (int(c["i"]) + 1) % 8
+			if int(c["i"]) == 0:  # na pilha da refinaria: a próxima viagem vai aonde houver caixas
+				c["vai"] = _destino(c)
+				if String(c["vai"]) == "":
+					return
+				tr = _trechos(c)
+				durs = tr[0]
+		var pts: Array = tr[1]
+		var p0: Vector3 = pts[0]
+		var p1: Vector3 = pts[1]
+		var a0: Vector3 = pts[2]
+		var a1: Vector3 = pts[3]
+		var i := int(c["i"])
+		var u := clampf(float(c["f"]) / maxf(float(durs[i]), 0.01), 0.0, 1.0)
+		var s := smoothstep(0.0, 1.0, u)
+		var p := p0
+		var leva := true
+		var voando := 0.0
+		match i:
+			0:
+				leva = u > 0.35  # engata a caixa de cima da pilha
+			1:
+				p = p0.lerp(a0, s)
+			2:
+				p = a0.lerp(a1, s)
+				voando = sin(PI * u)
+			3:
+				p = a1.lerp(p1, s)
+			4:
+				p = p1
+				leva = u < 0.6  # solta em cima das caixas
+			5:
+				p = p1.lerp(a1, s)
+				leva = false
+			6:
+				p = a1.lerp(a0, s)
+				leva = false
+				voando = sin(PI * u)
+			_:
+				p = a0.lerp(p0, s)
+				leva = false
+		var rumo_quer := float(c["rumo"])
+		if i == 2:
+			rumo_quer = atan2(-(a1.x - a0.x), -(a1.z - a0.z))
+		elif i == 6:
+			rumo_quer = atan2(-(a0.x - a1.x), -(a0.z - a1.z))
+		c["rumo"] = lerp_angle(float(c["rumo"]), rumo_quer, minf(1.0, delta * 2.0)) if delta > 0.0 else rumo_quer
+		var balanco := sin(Time.get_ticks_msec() * 0.0013 + float(c["alto"])) * 0.03
+		raiz.global_position = p + Vector3(0, sin(Time.get_ticks_msec() * 0.002) * 0.05 * (1.0 - voando), 0)
+		raiz.rotation = Vector3(-0.2 * voando, float(c["rumo"]), balanco)
+		(c["carga"] as Node3D).visible = leva
+		(c["carga"] as Node3D).rotation.x = 0.15 * voando
+		(c["modelo"] as DronePadrao).girar(delta, 40.0)
+
+
+## As pedras andando na esteira da tremonha até o alto da refinaria.
+func _passo_esteira() -> void:
+	if _esteira == null:
+		return
+	var ref: Node3D = predios["refinaria"]["no"]
+	var xf := ref.global_transform
+	var a: Vector3 = ESTEIRA[0]
+	var b: Vector3 = ESTEIRA[1]
+	var giro := Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z))
+	for k in ESTEIRA_PEDRAS:
+		var u := fposmod(_t_proprio * ESTEIRA_PASSO + float(k) / ESTEIRA_PEDRAS, 1.0)
+		var p := a.lerp(b, u)
+		var x := Transform3D(giro * Basis(Vector3.UP, k * 1.7), p)
+		_esteira.set_instance_transform(k, xf * x)
+
+
+## A aranha despejou a carga na tremonha: a poeira sobe da boca dela e a pancada soa.
+func _despejar() -> void:
+	if _despejo == null:
+		return
+	_despejo.restart()
+	Som.toque3d(self, "golpe_chao", _despejo.global_position, -14.0, 4.0, 40.0)
+
+
+## Uma nuvem de poeira (a broca minerando, o despejo na tremonha), da cor do chão.
+func _nuvem(cor: Color, quantas: int, vida: float, tam: float, vel: Vector2) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.amount = quantas
+	p.lifetime = vida
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.4
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 70.0
+	p.initial_velocity_min = vel.x
+	p.initial_velocity_max = vel.y
+	p.damping_min = 1.2
+	p.damping_max = 2.2
+	p.gravity = Vector3(0, -0.35, 0)
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 2.0
+	var curva := Curve.new()
+	curva.add_point(Vector2(0, 0.5))
+	curva.add_point(Vector2(1, 1.8))
+	p.scale_amount_curve = curva
+	var quad := QuadMesh.new()
+	quad.size = Vector2(tam, tam)
+	p.mesh = quad
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(cor.r, cor.g, cor.b, 0.75)
+	m.albedo_texture = _textura_fumo()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	p.material_override = m
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.8))
+	g.set_color(1, Color(1, 1, 1, 0.0))
+	p.color_ramp = g
+	_resto.add_child(p)
+	_vida_nos.append(p)
+	return p
+
+
+## As faíscas da broca na pedra: riscos curtos e quentes que caem.
+func _faiscas() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.amount = 16
+	p.lifetime = 0.5
+	p.local_coords = false
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 80.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 5.0
+	p.gravity = Vector3(0, -12.0, 0)
+	p.particle_flag_align_y = true
+	var risco := BoxMesh.new()
+	risco.size = Vector3(0.025, 0.16, 0.025)
+	p.mesh = risco
+	p.material_override = Acabamento.luz(Color(1.0, 0.62, 0.25), 5.0)
+	_resto.add_child(p)
+	_vida_nos.append(p)
+	return p
+
+
 # ---------------------------------------------------------------- as aranhas de obra
 
 func _passo_extrator(e: Dictionary, delta: float) -> void:
@@ -1174,6 +1727,7 @@ func _passo_extrator(e: Dictionary, delta: float) -> void:
 				if int(e["i"]) < 0:
 					e["fase"] = "despeja"
 					e["t"] = DESPEJA
+					_despejar()
 		"minera":
 			andando = false
 			broca = 22.0
@@ -1193,6 +1747,16 @@ func _passo_extrator(e: Dictionary, delta: float) -> void:
 			or e["fase"] == "minera" and float(e["t"]) < MINERA * 0.4
 	if e["broca"] and broca > 0.0:
 		(e["broca"] as Node3D).rotate_object_local(Vector3.FORWARD, broca * delta)
+	if e.has("poeira"):
+		var minerando := broca > 0.0 and float(e["t"]) < MINERA - 0.6
+		var po: CPUParticles3D = e["poeira"]
+		var fa: CPUParticles3D = e["faiscas"]
+		if minerando:
+			var bp: Vector3 = (e["broca"] as Node3D).global_position if e["broca"] else (e["no"] as Node3D).global_position
+			po.global_position = Vector3(bp.x, base.altura(bp.x, bp.z) + 0.25, bp.z)
+			fa.global_position = bp
+		po.emitting = minerando
+		fa.emitting = minerando
 	_patas(e, andando)
 
 
