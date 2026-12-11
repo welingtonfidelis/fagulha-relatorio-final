@@ -14441,3 +14441,40 @@ erro), o `tools/teste_presos.gd` (os presos ainda cavam) e o `tools/teste_enxame
 
 **Falta:** refazer a `.so` do Linux na próxima build do PC. A que está lá é a 2026121103, da build de hoje às 17:36, que
 ainda tem as quatro.
+
+## §268 A pintura das partes: as tintas no shader e a folha 2D (2026-12-11)
+
+Das ideias guardadas, ele escolheu: "apenas pintar partes por enquanto basta" (PLANO-SONDA §7, "Personalizar as
+cores"). Antes da tela, a folha 2D com três caminhos.
+
+**As tintas no jogo (já funcionando, sem tela ainda):**
+- O `chapa.gdshaderinc` (a máquina) ganhou três tintas por peça, `tinta_casco`, `tinta_laranja` e `tinta_grafite`.
+  São parâmetros de instância em sRGB; o alfa 0 deixa a cor de fábrica.
+- A cor do vértice diz qual tinta usar. O laranja é o saturado e quente. O casco é o quente e pouco saturado, com o
+  que sai dele mais escuro (o friso e o fundo dos painéis). O grafite é o escuro neutro, não o vidro azulado.
+- Cada tinta guarda o claro e o escuro da cor de fábrica, então os frisos e os fundos seguem a tinta.
+- O prata, o cinza, o vidro e as luzes não mudam.
+- Não precisou mexer no modelo: a prancha já usa poucas cores.
+
+**As partes** (pelo nome das juntas, `_parte_pintura` no bot):
+- o corpo: o casco e o que fica nele;
+- a torre: a torre e os berços;
+- as armas: metralhadoras, canhão, foguetes, morteiros e bico;
+- as patas: quadris, coxas, canelas, pés, pistões e dedos;
+- o drone.
+
+**O bot `--foto-sonda --pintura`:** a sonda com tudo instalado, no ângulo da oficina e de dia. Tira:
+- os oito esquemas inteiros: fábrica, deserto, gelo, floresta, alagado, noite, alerta e marinha;
+- quatro misturas, com uma parte por vez em outra tinta;
+- a marinha com as patas e as armas da noite;
+- as partes de perto e os pontos das partes na tela (`tools/capturas/pintura/`).
+
+**A folha** (`tools/rascunhos_pintura.py` → `tools/capturas/rascunhos_pintura/folha.png`, no estilo C do HUD):
+- **A. Mais uma parte da oficina:** o pincel entra na coluna do menu. O carrossel passa pelas partes da sonda. O card
+  mostra a parte de perto, já pintada, e as oito tintas.
+- **B. Na própria sonda:** um ponto em cada parte. A escolhida abre um anel de tintas em volta dela, e a sonda muda
+  na hora.
+- **C. Os esquemas da missão:** a sonda inteira numa tinta. Os esquemas dos biomas se ganham estudando o marco deles,
+  como recompensa. O pincel do card leva ao ajuste por parte.
+
+**Falta:** ele escolher o caminho.

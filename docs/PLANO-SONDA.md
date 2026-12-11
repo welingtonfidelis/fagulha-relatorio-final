@@ -460,7 +460,8 @@ prédios e aí por fim vem os insetos."
   `tools/recon02.py`).
 - **Personalizar as cores** (ele, 2026-12-08): das patas, da torre, do corpo, das luzes e do drone, cada parte com a
   sua cor. Hoje a cor vai no vértice (`chapa_maquina`, `cor_vertice`); para trocar, cada parte precisa do seu tom no
-  material.
+  material. Feito em parte (relatório §268): as tintas por peça no shader, sem tela; a folha 2D da tela
+  (`tools/rascunhos_pintura.py`, A oficina/B na sonda/C esquemas) espera a escolha dele.
 - **Insetos de cada bioma** (ele, 2026-12-09): espécies que só existem num bioma, além das de todo planeta.
   A proposta (2026-12-11), deixada para outro momento ("os insetos atuais ja mudam de cor por bioma e por agora
   basta"): um nativo por bioma nos estágios altos, na couraça: o enterrado do deserto (sobe da areia), o patinador

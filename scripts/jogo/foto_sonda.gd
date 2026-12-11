@@ -221,6 +221,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--marcador" in OS.get_cmdline_user_args():
 		await _marcador()
 		return
+	if "--pintura" in OS.get_cmdline_user_args():
+		await _pintura()
+		return
 	if "--presa" in OS.get_cmdline_user_args():
 		await _presa()
 		return
@@ -5287,6 +5290,133 @@ func _lugares() -> void:
 	j.planeta.realcar(m, 2000.0)  # o escâner: o feixe alto de todos (relatório §194)
 	await _vista_lugar("farois_de_noite", m + Vector3(0, 70, 0) - de_base * 30.0, m - de_base * 400.0)
 	print("SONDA LUGARES OK (%d fotos)" % _n)
+	j.fechar(0)
+
+
+## Os esquemas de tinta da folha da pintura (relatório §268, tools/rascunhos_pintura.py): [casco, laranja, grafite] em
+## sRGB; vazio, a cor de fábrica.
+const ESQUEMAS_PINTURA := {
+	"fabrica": [],
+	"deserto": ["#c9a46a", "#7a3f1d", "#4a3f33"],
+	"gelo": ["#e6edf2", "#3a7bd5", "#2f3a46"],
+	"floresta": ["#66703f", "#c9a03a", "#2e3326"],
+	"alagado": ["#6f7f79", "#2c9c8c", "#2b3433"],
+	"noite": ["#2f343b", "#c43a30", "#16181b"],
+	"alerta": ["#e2b53a", "#232326", "#3e4146"],
+	"marinha": ["#33506f", "#e3e1d8", "#1f2a38"],
+}
+
+
+## A parte da sonda de uma malha, pelo nome dela e das juntas de cima (relatório §268): o corpo, a torre, as armas,
+## as patas ou o drone.
+func _parte_pintura(mi: Node) -> String:
+	var n: Node = mi
+	while n != null:
+		var nome := String(n.name)
+		for pre in ["Quadril", "Coxa", "Canela", "Pe_", "Pistao", "Dedo"]:
+			if nome.begins_with(pre):
+				return "patas"
+		for pre in ["Arma_", "Canos_", "Foguetes_", "Municao_", "Canhao", "Morteiros", "Bico", "Tampa_"]:
+			if nome.begins_with(pre):
+				return "armas"
+		if nome == "Torre":
+			return "torre"
+		if nome == "Casco":
+			return "corpo"
+		if n == so.drone:
+			return "drone"
+		n = n.get_parent()
+	return "corpo"
+
+
+## Pinta a sonda: `tintas` é parte -> o nome do esquema (`ESQUEMAS_PINTURA`); a parte que falta fica de fábrica.
+func _pintar(tintas: Dictionary) -> void:
+	var malhas: Array[Node] = so.corpo.andador.find_children("*", "MeshInstance3D", true, false)
+	if so.drone:
+		malhas.append_array(so.drone.find_children("*", "MeshInstance3D", true, false))
+	for mi: Node in malhas:
+		var g := mi as GeometryInstance3D
+		var e: Array = ESQUEMAS_PINTURA.get(String(tintas.get(_parte_pintura(mi), "fabrica")), [])
+		for k in 3:
+			var nome: String = ["tinta_casco", "tinta_laranja", "tinta_grafite"][k]
+			var c := Color(String(e[k])) if not e.is_empty() else Color(0, 0, 0, 0)
+			g.set_instance_shader_parameter(nome, Vector4(c.r, c.g, c.b, c.a))
+
+
+## Com `--pintura` (relatório §268): as fotos da folha da pintura das partes. A sonda com tudo instalado no ângulo da
+## oficina, em cada esquema inteiro e em misturas por parte, e as partes de perto; os pontos das partes na tela em
+## tools/capturas/pintura/pontos.json.
+func _pintura() -> void:
+	var pasta := "res://tools/capturas/pintura"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(pasta))
+	await _hora(0.42)  # (de dia, o sol alto: as cores sem o tom do fim da tarde)
+	for m in ModoSonda.MELHORIAS:
+		so.compradas.append(String(m["id"]))
+		so._aplicar(String(m["id"]))
+	_por_sonda(Vector3(48.0, 0.0, 10.0), Vector3.ZERO)
+	await _segundos(1.5)
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	var an := so.corpo.andador
+	var x := an.global_basis.x.normalized()
+	var fr := (-an.global_basis.z).normalized()
+	var meio := an.global_position + Vector3.UP * 1.5
+	var oficina := func() -> void:
+		cam.global_position = meio + fr * 6.6 + x * 5.2 + Vector3.UP * 2.6
+		cam.look_at(meio - x * 0.6 - Vector3.UP * 0.3, Vector3.UP)
+		cam.fov = 40.0
+		cam.make_current()
+	oficina.call()
+	Engine.time_scale = 0.0
+	var tela := get_viewport().get_visible_rect().size
+	var escala := 1600.0 / tela.x
+	var pontos := {}
+	for par: Array in [["corpo", "Casco"], ["torre", "Torre"], ["armas", "Arma_D"], ["patas", "Coxa_FD"]]:
+		var no := an.casco if par[1] == "Casco" else an.peca(String(par[1]))
+		if no:
+			var q := cam.unproject_position(no.global_position) * escala
+			pontos[par[0]] = [roundi(q.x), roundi(q.y)]
+	if so.drone:
+		var q := cam.unproject_position(so.drone.global_position) * escala
+		pontos["drone"] = [roundi(q.x), roundi(q.y)]
+	var f := FileAccess.open(pasta + "/pontos.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(pontos, "  "))
+	f.close()
+	# os esquemas inteiros
+	for e: String in ESQUEMAS_PINTURA:
+		_pintar({"corpo": e, "torre": e, "armas": e, "patas": e, "drone": e})
+		for i in 4:
+			await get_tree().process_frame
+		await j.foto("pintura/inteira_%s" % e)
+	# as misturas: uma parte de cada vez noutra tinta, o resto de fábrica; e uma sonda de duas tintas
+	for par: Array in [["patas", "noite"], ["torre", "alerta"], ["corpo", "deserto"], ["drone", "gelo"]]:
+		_pintar({par[0]: par[1]})
+		for i in 4:
+			await get_tree().process_frame
+		await j.foto("pintura/so_%s_%s" % [par[0], par[1]])
+	var mista := {"corpo": "marinha", "torre": "marinha", "armas": "noite", "patas": "noite", "drone": "marinha"}
+	_pintar(mista)
+	for i in 4:
+		await get_tree().process_frame
+	await j.foto("pintura/mista")
+	# as partes de perto, para o card (na mistura de duas tintas)
+	var centro := an.global_position + Vector3.UP * 1.4
+	for par: Array in [["patas", "Coxa_FD"], ["torre", "Torre"], ["corpo", "Casco"], ["armas", "Arma_D"]]:
+		var no := an.casco if par[1] == "Casco" else an.peca(String(par[1]))
+		if no == null:
+			continue
+		var pp := no.global_position
+		var fora := pp - centro
+		fora.y = 0.0
+		fora = (fora.normalized() if fora.length() > 0.2 else fr) * 0.7 + fr * 0.5
+		cam.global_position = pp + fora.normalized() * (3.6 if par[0] == "corpo" else 2.4) + Vector3.UP * 0.7
+		cam.look_at(pp, Vector3.UP)
+		cam.fov = 34.0
+		for i in 3:
+			await get_tree().process_frame
+		await j.foto("pintura/perto_%s" % par[0])
+	Engine.time_scale = 1.0
+	print("SONDA PINTURA OK %s" % JSON.stringify(pontos))
 	j.fechar(0)
 
 
