@@ -431,3 +431,19 @@ ninhos"). As formas de antes ficaram; mudou o acabamento.
 
 Como refazer: PADRAO-MODELOS §9.
 
+
+## 13. O chão e a flora em alta (relatório §244)
+
+O chão e as plantas também foram para a alta, sem folhas (ele: "chao e flora"). O mapa, o relevo e os pontos das
+plantas ficaram; mudou o acabamento.
+
+- **O chão:** quatro texturas de foto por bioma (CC0), escolhidas ponto a ponto: o plano, a mancha, o cascalho e a
+  rocha nas encostas e na serra. O deserto tem a areia, o barro rachado e as pedrinhas; o gelo, a neve, a neve
+  pisada e as pedras; a floresta, o chão da mata, as folhas caídas e as raízes; o alagado, a lama, a lama molhada na
+  beira da água e os seixos na margem. O mapa de cor do planeta segue pintando por cima.
+- **A flora:** as agulhas de arenito em camadas, o arco, as costelas de osso, os bulbos acesos (o deserto); os
+  cristais com o miolo aceso, a agulha de gelo, as pedras de quinas com neve (o gelo); as árvores-tubo com a boca
+  acesa e os fios, os fungos gigantes de lamelas acesas, os tufos de bulbos (a floresta); a árvore de raízes em arco
+  com as gotas acesas, os juncos, os lírios (o alagado). Os tamanhos e os pontos são os de antes.
+
+Como refazer: PADRAO-MODELOS §10.

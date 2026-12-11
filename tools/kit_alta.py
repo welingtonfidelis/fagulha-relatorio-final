@@ -75,6 +75,12 @@ PELES = {
                   "cor_a": "#b6d2ec", "cor_b": "#8fb5dc", "cor_c": "#eef2f8", "cor_pe": "chao",
                   "contraste_a": 1.2, "contraste_b": 1.5, "contraste_c": 1.0, "contraste_pe": 1.0,
                   "aspero_escala": 0.35, "aspero_pe": 0.8},
+    # os cristais da flora do gelo (relatório §244): o gelo de cima, mais azul, que o de antes era de um azul forte
+    "alto_cristal": {"a": "marble_rock_01", "b": "marble_rock_01", "c": "snow_02", "pe": "snow_field_aerial",
+                     "escala_a": 0.2, "escala_b": 0.35, "escala_c": 0.4, "escala_pe": 0.25,
+                     "cor_a": "#5d9be6", "cor_b": "#2f68c8", "cor_c": "#dce8f6", "cor_pe": "chao",
+                     "contraste_a": 1.2, "contraste_b": 1.4, "contraste_c": 1.0, "contraste_pe": 1.0,
+                     "aspero_escala": 0.3, "aspero_pe": 0.8},
     # os lugares do deserto (relatório §241, tools/achados_alta.py): o arenito das mesas e das fendas, em camadas
     # (as do penhasco) e gasto (a rocha 03), com a areia assentada nas saliências e no pé
     "alto_arenito": {"a": "cliff_side", "b": "rock_face_03", "c": "aerial_sand", "pe": "gravelly_sand",

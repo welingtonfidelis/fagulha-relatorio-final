@@ -13292,3 +13292,143 @@ lugares, e uma vista a mais por ninho (22 vistas):
 - **Os 60 fps no PC** seguem para o refazer dos modelos (§220).
 
 Falta ele jogar.
+
+## §244 O chão e a flora em alta (2026-12-10)
+
+Com os ninhos e a queda no commit (§243, c2caf86), sobravam no mapa com o acabamento antigo os insetos, o chão e a
+flora. Ele: "chao e flora". Como no §242 e no §243, escolhi sozinho e mando só o final. O mapa, o relevo e os pontos
+das plantas ficaram; mudou o acabamento.
+
+**O chão** (`tools/chao_alta.py`):
+- antes eram duas texturas feitas à mão para todos os biomas (o grão e a rocha), pelo autoshader do Terrain3D, e o
+  mapa de cor do planeta por cima;
+- agora são quatro texturas de foto por bioma (CC0, Poly Haven), em quatro camadas:
+
+| Bioma | Plano | Mancha | Cascalho | Rocha |
+| --- | --- | --- | --- | --- |
+| Deserto | areia (`sand_01`) | barro rachado (`mud_cracked_dry_03`) | chão de pedrinhas (`dry_ground_rocks`) | rocha em faixas (`tiger_rock`) |
+| Gelo | neve (`snow_02`) | neve pisada (`snow_03`) | pedras no gelo (`rocks_ground_02`) | paredão (`rock_face_04`) |
+| Floresta | chão da mata (`forest_ground_04`) | folhas caídas (`forest_leaves_04`) | raízes (`roots`) | rocha com musgo (`mossy_rock`) |
+| Alagado | lama (`brown_mud_02`) | lama molhada (`brown_mud_03`) | seixos de rio (`river_small_rocks`) | chão de pedra (`rock_ground`) |
+
+- a ferramenta passa as fotos para o formato do Terrain3D: a cor quase sem tinta (o mapa de cor do planeta segue
+  pintando), a altura no alfa (as pedras saem por cima da areia na mistura) e a aspereza no alfa do relevo;
+- quem escolhe a camada de cada ponto é o `Mundo.textura`, de 2 em 2 m, com as mesmas manchas do mapa de cor:
+  - a rocha nas encostas fortes e na serra, nos quatro biomas;
+  - o deserto: o barro rachado nas manchas, as pedrinhas no pé das encostas e o topo das mesas de pedra;
+  - a floresta: as folhas caídas nas mesmas manchas que o mapa de cor já pintava de folha;
+  - o alagado: a lama molhada na beira da água e a faixa de seixos na margem;
+  - o gelo: a neve pisada e as pedras em manchas.
+- `assets/chao/` tem 32 texturas de 1024 (31 MB).
+
+**A flora** (`tools/flora_alta.py`): os 35 modelos das plantas e das pedras que o `Flora` espalha, pelo kit dos
+marcos em alta, com as peles dos lugares de estudo do mesmo bioma. As formas e os tamanhos são os de antes:
+- **o deserto:**
+  - as agulhas de arenito em camadas, tortas e de planta elíptica (três alturas);
+  - o arco de pedra;
+  - as costelas do bicho gigante, de osso, umas caídas (as costelas grandes são as mesmas, maiores);
+  - as pedras, os afloramentos de mesas pequenas, os seixos;
+  - os bulbos de ponta laranja acesa, com os espinhos.
+- **o gelo:** os cristais com o miolo aceso (azul, e um lilás), numa pele de gelo mais azul (`alto_cristal`), que os de
+  antes eram de um azul forte; a agulha de gelo com as menores em volta, as pedras de quinas com neve por cima e os
+  seixos de gelo.
+- **a floresta:**
+  - as árvores-tubo de casca, com as raízes de escora e a boca acesa no alto (ciano ou rosa), com os fios que pendem;
+  - os fungos gigantes de lamelas acesas e manchas de luz no chapéu;
+  - os tufos de bulbos ciano e rosa, as folhas, a pedra com musgo e as raízes baixas.
+- **o alagado:** a árvore de raízes em arco com as gotas acesas penduradas, os juncos com o pendão, os lírios (um com
+  a flor acesa), a pedra molhada e as folhas.
+- cada modelo é uma malha só, uma superfície por pele ou luz, sem corpo sólido: a colisão segue a coluna de antes,
+  da caixa do desenho;
+- o `Flora` continua fazendo as malhas antigas, que o sorteio delas anda o mesmo gerador: as plantas ficam nos
+  mesmos pontos;
+- os miúdos (seixos, folhas, juncos, lírios, bulbos, raízes) ficam abaixo de 450 triângulos, que vão às dezenas de
+  milhares pelo mapa.
+
+**O bot:**
+- `--foto-sonda --paisagem` fotografa o chão de perto e de meia distância, a encosta mais forte, a vista, cada tipo
+  de planta e de pedra (a cópia mais perto da base) e a noite; conta as cópias e os triângulos de cada tipo;
+- `--foto-sonda --custo-paisagem` mede o quadro em 20 vistas (16 do chão, na altura da câmera da sonda, e 4 do alto),
+  com e sem a flora;
+- `--antes` volta o chão e a flora antigos, para comparar.
+
+As fotos ficam em `tools/capturas/paisagem_alta/`: `antes/`, `depois/` e as folhas `<bioma>_antes_depois.png`.
+
+**O custo** no Mac (`--foto-sonda --custo-paisagem --semente=12`, média das 20 vistas):
+
+| Bioma | Quadro antes (sem a flora) | Quadro agora (sem a flora) | Triângulos na tela antes → agora |
+| --- | --- | --- | --- |
+| Deserto | 6,0 ms (5,7) | 6,5 ms (6,1) | 918 mil → 515 mil |
+| Gelo | 5,5 ms (5,3) | 6,3 ms (5,9) | 633 mil → 447 mil |
+| Floresta | 7,7 ms (5,8) | 7,4 ms (6,2) | 1.672 mil → 532 mil |
+| Alagado | 8,4 ms (6,5) | 7,9 ms (6,8) | 1.666 mil → 445 mil |
+
+- **O chão** custa de 0,3 a 0,6 ms a mais: são quatro texturas de foto e a mistura pela altura.
+- **A flora** ficou mais barata na floresta e no alagado: os modelos têm o LOD da importação, e as malhas antigas
+  não tinham nenhum.
+- **A carga:** o relevo calcula a camada de cada ponto junto da cor, por trás da página do relatório. No Mac o
+  cálculo subiu de 5,1–5,8 s para 6,4–7,3 s (o Terrain3D, de 0,8 para 1,0 s). Já está com as manchas tiradas uma vez
+  só para a cor e para a camada, e com o `smoothstep` direto (o `Mundo.textura` caiu de 0,95 para 0,57 µs por
+  ponto).
+- **Os 60 fps no PC** seguem para o refazer dos modelos (§220).
+
+Falta ele jogar.
+
+## §245 O clima dos biomas: o vento rente ao chão (2026-12-10)
+
+Depois do chão e da flora (§244), ele: "queria ver se da pra melhorar os efeitos de clima nos biomas, por exemplo o
+efeito de vendo no deserto esta ruim com aquelas linhas horizontais se movendo e uma areia bem simples voando". As
+linhas eram a areia soprada do doc §122: fiapos retos, todos iguais, correndo a um palmo do chão na direção do vento,
+numa caixa plana em volta da câmera.
+
+**O vento rente ao chão** (`scripts/mundo/vento_chao.gdshader`, `Paisagem._veu`):
+- é uma grade de 90 a 110 m em volta de quem olha, que anda de 2 em 2 m e se deita no relevo pela altura do mapa
+  (`TerrenoTeste.textura_altura`, uma textura de meio float de 2.048 de lado, 8 MB);
+- em cima dela, o que o vento arrasta é um ruído esticado na direção dele:
+  - **os fios** (a areia, a neve): as cristas do ruído viram fios finos e compridos que serpenteiam de lado, em duas
+    escalas que correm em velocidades diferentes; um ruído mais largo diz onde há fios, as manchas da areia que
+    corre;
+  - **a névoa** (o alagado, a floresta, o véu de neve): manchas macias e lentas;
+- as frentes das rajadas passam por cima, mais devagar que os fios, e a borda some em volta de quem olha;
+- encosta no chão e nas pedras sem corte (a profundidade da tela), recebe a luz e as sombras do chão e de noite fica
+  escuro;
+- são duas ou três camadas por bioma, de 4 cm a 1,6 m do chão, cada uma no seu ponto do ruído.
+
+**Por bioma:**
+- **o deserto:** os fios de areia em duas camadas (4 e 16 cm), de 8 a 10 m/s, e um véu baixo de poeira a meio metro;
+  mais os grãos que o vento leva aos pulos e quicam no chão; os fiapos retos saíram;
+- **o gelo:** os fios de neve rente ao chão e dois véus brancos que correm por cima (35 cm e 1,1 m), que se veem
+  passando pelas pedras e pelas sombras; os grãos de neve; mais flocos caindo, de tamanhos variados, levados pela
+  rajada;
+- **o alagado:** a névoa baixa e lenta sobre o chão e a água, em duas camadas; a chuva some no chão e lá respinga
+  (o respingo nasce onde a gota bateu, na água também); a gota que passava colada na câmera virava um risco enorme e
+  agora some perto dela;
+- **a floresta:** a névoa baixa, em duas camadas; os esporos acesos ficaram.
+
+**As rajadas** (`Paisagem.rajada`) eram só da chuva (doc §120) e agora são do vento de todo bioma: sobem e descem a
+força dos véus, a quantidade e a velocidade dos grãos, a poeira do deserto e o vento que leva a neve. O laço do vento
+(`Ambiente`) sobe e desce com elas, uns 5 dB e um pouco do tom.
+
+**O chão das partículas** (`Paisagem._chao_das_particulas`): um mapa de altura que segue a câmera (64 m, 512 pontos,
+refeito quando ela anda), com o relevo, as pedras, as plantas e a água. A chuva e a neve somem nele, os grãos quicam.
+Os véus ficam numa camada de desenho que ele não vê.
+
+**O bot:** `--foto-sonda --clima` grava os quadros de três vistas (na altura da câmera da sonda, de lado para o vento;
+contra o vento; do alto) em `tools/capturas/clima/<bioma>/`, com `--fixed-fps 30` (cada quadro anda 1/30 s de jogo,
+por mais que gravar demore); `--quadros=` e `--hora=` mudam a duração e a hora. `--veu-teste` pinta os véus de
+vermelho, para ver onde eles desenham. Os filmes de antes e de agora, lado a lado (o Blender junta os quadros num
+MP4), ficam em `tools/capturas/clima/<bioma>_antes_agora.mp4`; os quadros não ficam no projeto.
+
+**O custo** no Mac (`--foto-sonda --custo-paisagem --semente=12`, média das 20 vistas), contra o mesmo do §244:
+
+| Bioma | Quadro no §244 | Quadro agora |
+| --- | --- | --- |
+| Deserto | 6,5 ms | 6,8 ms |
+| Gelo | 6,3 ms | 6,7 ms |
+| Floresta | 7,4 ms | 7,9 ms |
+| Alagado | 7,9 ms | 8,2 ms |
+
+O clima novo custa de 0,3 a 0,5 ms: os véus são duas ou três camadas transparentes sobre o chão perto de quem olha, e o
+chão das partículas é refeito quando a câmera anda.
+
+Falta ele jogar.

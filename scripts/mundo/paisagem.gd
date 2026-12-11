@@ -10,9 +10,14 @@ var _clima: Array[GPUParticles3D] = []
 var flora: Flora
 var _chuva_p: GPUParticles3D
 var _chuva_t := 0.0
-var rajada := 1.0  # a força da chuva agora (doc §120): de 0,3 nas calmarias a 1 nas rajadas
-var _areia_p: GPUParticles3D
-const AREIA_CALMA := 0.36  # a areia soprada usa tanto das partículas (a tempestade do jogo antigo usava todas)
+## A força do vento agora (doc §120; desde o relatório §245 em todo bioma): de 0,3 nas calmarias a 1 nas rajadas. A
+## chuva fica mais densa e mais torta, a areia e a neve correm mais e mais grossas.
+var rajada := 1.0
+var _graos_p: GPUParticles3D  # a areia (ou a neve) que pula rente ao chão
+var _neve_p: GPUParticles3D
+var _poeira_p: GPUParticles3D
+var _veus: Array[MeshInstance3D] = []  # o que o vento arrasta rente ao chão (`vento_chao.gdshader`)
+const CAMADA_VEU := 1 << 19  # (a camada de desenho dos véus: o chão das partículas não os vê)
 
 
 func montar(m: Mundo, camera: Camera3D, sim: Object, base: Object = null) -> void:
@@ -29,10 +34,9 @@ func montar(m: Mundo, camera: Camera3D, sim: Object, base: Object = null) -> voi
 		_neve(m.neve)
 	if m.poeira > 0.0:
 		_poeira(m.poeira)
-	if m.bioma == "deserto":
-		_areia()
 	if m.esporos > 0.0:
 		_esporos(m.esporos)
+	_vento_do_bioma()
 	flora = Flora.new()
 	flora.name = "Flora"
 	add_child(flora)
@@ -44,25 +48,42 @@ func _process(delta: float) -> void:
 	if cam == null:
 		return
 	var p := cam.global_position
+	var chao := TerrenoTeste.altura_rapida(p.x, p.z)
 	for c in _clima:
 		if c.has_meta("rente"):  # colada no chão embaixo de quem olha
-			c.global_position = Vector3(p.x, mundo.altura(p.x, p.z) + float(c.get_meta("rente")), p.z)
+			c.global_position = Vector3(p.x, chao + float(c.get_meta("rente")), p.z)
 		else:
 			c.global_position = Vector3(p.x, p.y + float(c.get_meta("alto", 0.0)), p.z)
-	if _chuva_p:
-		_rajadas(delta)
+	if not _veus.is_empty():
+		var meio := Vector3(snappedf(p.x, 2.0), 0.0, snappedf(p.z, 2.0))  # (de 2 em 2 m: a grade não escorrega no relevo)
+		for v in _veus:
+			v.global_position = meio
+			var mat := v.material_override as ShaderMaterial
+			mat.set_shader_parameter("centro", p)
+			mat.set_shader_parameter("forca", lerpf(0.45, 1.0, rajada))
+	_rajadas(delta)
 
 
-## A chuva em rajadas (doc §120, a J4): três ondas lentas somadas sobem e descem a força, sem repetir tão cedo; na
-## rajada a chuva fica mais densa e mais torta.
+## O vento em rajadas (doc §120, a J4): três ondas lentas somadas sobem e descem a força, sem repetir tão cedo. Na
+## rajada a chuva fica mais densa e mais torta; a areia e a neve rente ao chão, mais grossas e mais rápidas.
 func _rajadas(delta: float) -> void:
 	_chuva_t += delta
 	var t := _chuva_t
 	var v := 0.5 * sin(t * TAU / 23.0) + 0.3 * sin(t * TAU / 9.7 + 1.3) + 0.2 * sin(t * TAU / 5.3 + 4.1)
 	rajada = clampf(0.62 + 0.55 * v, 0.3, 1.0)
-	_chuva_p.amount_ratio = rajada
-	var pm := _chuva_p.process_material as ParticleProcessMaterial
-	pm.direction = Vector3(0.05 + 0.35 * rajada, -1.0, 0.03 + 0.15 * rajada)
+	if _chuva_p:
+		_chuva_p.amount_ratio = rajada
+		var pm := _chuva_p.process_material as ParticleProcessMaterial
+		pm.direction = Vector3(0.05 + 0.35 * rajada, -1.0, 0.03 + 0.15 * rajada)
+	if _graos_p:
+		_graos_p.amount_ratio = lerpf(0.25, 1.0, rajada)
+		_graos_p.speed_scale = lerpf(0.75, 1.15, rajada)
+	if _poeira_p:
+		_poeira_p.speed_scale = lerpf(0.6, 1.3, rajada)
+	if _neve_p:
+		var pn := _neve_p.process_material as ParticleProcessMaterial
+		var vento := Vector3(cos(mundo._vento), 0, sin(mundo._vento))
+		pn.gravity = vento * lerpf(0.4, 2.6, rajada) + Vector3(0, -0.6, 0)
 
 
 # ---------------------------------------------------------------- os lagos
@@ -179,6 +200,32 @@ func _chuva(forca: float) -> void:
 	var caixa := Vector3(28, 1, 28)
 	var p := _particulas(int(5000 * forca), 1.0, caixa, 14.0)
 	_chuva_p = p
+	# (§245) a gota some no chão, e lá respinga
+	_chao_das_particulas()
+	var resp := _particulas(int(2600 * forca), 0.32, caixa, 0.0)
+	resp.emitting = false
+	resp.set_meta("alto", -1000.0)  # (o respingo nasce onde a gota bateu: o lugar dele não importa)
+	resp.visibility_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000))
+	var pr := ParticleProcessMaterial.new()
+	pr.direction = Vector3.UP
+	pr.spread = 55.0
+	pr.initial_velocity_min = 0.9
+	pr.initial_velocity_max = 2.2
+	pr.gravity = Vector3(0, -9.8, 0)
+	pr.scale_min = 0.5
+	pr.scale_max = 1.2
+	var alfa_r := Gradient.new()
+	alfa_r.set_color(0, Color(1, 1, 1, 1))
+	alfa_r.set_color(1, Color(1, 1, 1, 0))
+	var rampa_r := GradientTexture1D.new()
+	rampa_r.gradient = alfa_r
+	pr.color_ramp = rampa_r
+	resp.process_material = pr
+	var qr := QuadMesh.new()
+	qr.size = Vector2(0.05, 0.05)
+	qr.material = _mat_particula(Color(0.82, 0.88, 0.92, 0.45), 0.0, load("res://assets/fx/kenney/circle_05.png"), 0.6)
+	resp.draw_pass_1 = qr
+	p.sub_emitter = p.get_path_to(resp)
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = caixa
@@ -188,10 +235,15 @@ func _chuva(forca: float) -> void:
 	pm.initial_velocity_max = 28.0
 	pm.gravity = Vector3(0, -9.8, 0)
 	pm.particle_flag_align_y = true
+	pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
+	pm.sub_emitter_mode = ParticleProcessMaterial.SUB_EMITTER_AT_COLLISION
+	pm.sub_emitter_amount_at_collision = 1
+	pm.scale_min = 0.7
+	pm.scale_max = 1.3
 	p.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2(0.012, 0.55)
-	var mat := _mat_particula(Color(0.78, 0.84, 0.9, 0.18))
+	var mat := _mat_particula(Color(0.78, 0.84, 0.9, 0.18), 0.0, null, 1.5)  # (a gota colada na câmera virava um risco enorme)
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	mat.billboard_keep_scale = true
 	q.material = mat
@@ -200,8 +252,11 @@ func _chuva(forca: float) -> void:
 
 func _neve(forca: float) -> void:
 	var caixa := Vector3(30, 2, 30)
-	var p := _particulas(int(3500 * forca), 7.0, caixa, 12.0)
+	var p := _particulas(int(5200 * forca), 7.0, caixa, 12.0)
+	_neve_p = p
+	_chao_das_particulas()
 	var pm := ParticleProcessMaterial.new()
+	pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = caixa
 	pm.direction = Vector3(0.6, -1, 0.2)
@@ -210,20 +265,21 @@ func _neve(forca: float) -> void:
 	pm.initial_velocity_max = 3.0
 	pm.gravity = Vector3(0.8, -0.6, 0.3)
 	pm.turbulence_enabled = true
-	pm.turbulence_noise_strength = 0.6
+	pm.turbulence_noise_strength = 0.9
 	pm.turbulence_noise_scale = 3.0
-	pm.scale_min = 0.6
-	pm.scale_max = 1.4
+	pm.scale_min = 0.35
+	pm.scale_max = 1.6
 	p.process_material = pm
 	var q := QuadMesh.new()
-	q.size = Vector2(0.1, 0.1)
-	q.material = _mat_particula(Color(0.95, 0.97, 1.0, 0.9), 0.0, load("res://assets/fx/kenney/circle_05.png"), 0.8)
+	q.size = Vector2(0.2, 0.2)
+	q.material = _mat_particula(Color(0.97, 0.98, 1.0, 1.0), 0.0, load("res://assets/fx/kenney/circle_05.png"), 0.8)
 	p.draw_pass_1 = q
 
 
 func _poeira(forca: float) -> void:
 	var caixa := Vector3(60, 4, 60)
 	var p := _particulas(int(50 * forca), 12.0, caixa, 2.0)
+	_poeira_p = p
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = caixa
@@ -253,54 +309,174 @@ func _poeira(forca: float) -> void:
 	p.draw_pass_1 = q
 
 
-## A areia soprada rente ao chão (doc §122, a J3): fiapos finos e compridos correndo com o vento, em volta de quem
-## olha, a um palmo do chão.
-func _areia() -> void:
-	var caixa := Vector3(20, 0.2, 20)
-	var p := _particulas(900, 2.2, caixa, 0.0)
-	p.amount_ratio = AREIA_CALMA
-	_areia_p = p
-	p.set_meta("rente", 0.3)
+## O vento de cada bioma rente ao chão (relatório §245; antes, no deserto, eram fiapos retos correndo a um palmo do
+## chão, doc §122): os véus do `vento_chao.gdshader` (a areia em fios, a neve solta, a névoa baixa) e, no deserto e no
+## gelo, os grãos que pulam e quicam no chão com o vento.
+func _vento_do_bioma() -> void:
+	match mundo.bioma:
+		"deserto":
+			var areia := mundo.cor_plano.lightened(0.38)
+			_veu(areia, [
+				{"linhas": true, "sobre": 0.04, "alfa": 0.85, "velocidade": 8.0, "escala": 6.0, "alonga": 9.0, "espessura": 0.1,
+					"fios": 0.5, "macio": 0.12, "torce": 0.6, "torce_escala": 6.0, "fase": 0.0, "calma": 0.15},
+				{"linhas": true, "sobre": 0.16, "alfa": 0.6, "velocidade": 10.5, "escala": 4.0, "alonga": 10.0, "espessura": 0.12,
+					"fios": 0.52, "macio": 0.14, "torce": 1.0, "torce_escala": 4.0, "fase": 0.31, "calma": 0.15},
+				{"sobre": 0.45, "alfa": 0.2, "velocidade": 12.0, "escala": 1.4, "alonga": 6.0, "fios": 0.55, "macio": 0.25,
+					"torce": 2.5, "torce_escala": 2.0, "fase": 0.67, "calma": 0.1},
+			])
+			_graos(1400, areia, Vector2(5.0, 9.0), 0.1)
+		"gelo":
+			# a neve solta: os fios rente ao chão e, por cima, o véu branco que corre e esconde o chão em ondas (no
+			# branco, o que se vê é ele passando pelas pedras e pelas sombras)
+			var neve := Color(0.95, 0.97, 1.0)
+			_veu(neve, [
+				{"linhas": true, "sobre": 0.04, "alfa": 0.9, "velocidade": 6.5, "escala": 5.0, "alonga": 9.0, "espessura": 0.12,
+					"fios": 0.48, "macio": 0.14, "torce": 0.8, "torce_escala": 5.0, "fase": 0.11, "calma": 0.2},
+				{"sobre": 0.35, "alfa": 0.6, "velocidade": 8.5, "escala": 1.8, "alonga": 5.0, "fios": 0.5, "macio": 0.25,
+					"torce": 2.2, "torce_escala": 2.5, "fase": 0.47, "calma": 0.35, "encosta": 0.6},
+				{"sobre": 1.1, "alfa": 0.32, "velocidade": 10.0, "escala": 1.0, "alonga": 4.0, "fios": 0.52, "macio": 0.3,
+					"torce": 3.0, "torce_escala": 1.5, "fase": 0.83, "calma": 0.3, "encosta": 1.2},
+			])
+			_graos(900, neve, Vector2(4.0, 7.0), 0.08)
+		"alagado":
+			var nevoa := mundo.nevoa.lerp(Color(0.88, 0.92, 0.92), 0.45)
+			_veu(nevoa, [
+				{"sobre": 0.4, "alfa": 0.48, "velocidade": 0.9, "escala": 0.45, "alonga": 2.5, "fios": 0.42, "macio": 0.35,
+					"torce": 4.0, "torce_escala": 0.8, "fase": 0.2, "calma": 0.6, "encosta": 0.8},
+				{"sobre": 1.4, "alfa": 0.3, "velocidade": 0.6, "escala": 0.3, "alonga": 2.0, "fios": 0.45, "macio": 0.35,
+					"torce": 6.0, "torce_escala": 0.6, "fase": 0.73, "calma": 0.6, "encosta": 1.5},
+			], 55.0)
+		"floresta":
+			var nevoa := mundo.nevoa.lerp(Color(0.7, 0.85, 0.85), 0.35)
+			_veu(nevoa, [
+				{"sobre": 0.4, "alfa": 0.38, "velocidade": 0.6, "escala": 0.4, "alonga": 2.2, "fios": 0.44, "macio": 0.35,
+					"torce": 4.0, "torce_escala": 0.8, "fase": 0.4, "calma": 0.6, "encosta": 0.8},
+				{"sobre": 1.6, "alfa": 0.22, "velocidade": 0.4, "escala": 0.28, "alonga": 2.0, "fios": 0.46, "macio": 0.35,
+					"torce": 6.0, "torce_escala": 0.6, "fase": 0.9, "calma": 0.6, "encosta": 1.5},
+			], 55.0)
+
+
+static var _ruido: NoiseTexture2D
+
+
+## O ruído dos véus: liso, sem emenda, com mipmaps (de longe os fios viram névoa em vez de chiar).
+static func _ruido_vento() -> NoiseTexture2D:
+	if _ruido == null:
+		var fn := FastNoiseLite.new()
+		fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		fn.frequency = 0.012
+		fn.fractal_octaves = 4
+		_ruido = NoiseTexture2D.new()
+		_ruido.width = 512
+		_ruido.height = 512
+		_ruido.seamless = true
+		_ruido.generate_mipmaps = true
+		_ruido.noise = fn
+	return _ruido
+
+
+## As camadas do véu rente ao chão, uma grade de `raio` em volta de quem olha (`_process` a leva de 2 em 2 m).
+func _veu(cor: Color, camadas: Array, raio := 45.0) -> void:
+	var alt := TerrenoTeste.textura_altura()
+	if alt == null:
+		return
+	var malha := PlaneMesh.new()
+	malha.size = Vector2(raio * 2.0 + 8.0, raio * 2.0 + 8.0)
+	malha.subdivide_width = int(raio)
+	malha.subdivide_depth = int(raio)
+	var vento := Vector2(cos(mundo._vento), sin(mundo._vento))
+	var shader: Shader = load("res://scripts/mundo/vento_chao.gdshader")
+	for c: Dictionary in camadas:
+		var mi := MeshInstance3D.new()
+		mi.name = "Veu"
+		mi.mesh = malha
+		mi.layers = CAMADA_VEU
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(-raio - 8.0, -400.0, -raio - 8.0), Vector3(raio * 2.0 + 16.0, 800.0, raio * 2.0 + 16.0))
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("altura", alt)
+		mat.set_shader_parameter("alt_origem", Vector2(TerrenoTeste.ORIGEM - 0.5 * TerrenoTeste.PASSO, TerrenoTeste.ORIGEM - 0.5 * TerrenoTeste.PASSO))
+		mat.set_shader_parameter("alt_lado", TerrenoTeste.LADO)
+		mat.set_shader_parameter("ruido", _ruido_vento())
+		mat.set_shader_parameter("raio", raio)
+		mat.set_shader_parameter("vento", vento)
+		mat.set_shader_parameter("cor", cor)
+		for chave: String in c:
+			mat.set_shader_parameter(chave, c[chave])
+		if "--veu-teste" in OS.get_cmdline_user_args():
+			mat.set_shader_parameter("cor", Color.RED)
+			mat.set_shader_parameter("alfa", 3.0)
+			mat.set_shader_parameter("calma", 1.0)
+		mi.material_override = mat
+		add_child(mi)
+		_veus.append(mi)
+
+
+## O chão que as partículas do clima enxergam (relatório §245): o relevo, as pedras, as plantas e a água em volta de
+## quem olha, num mapa de altura que segue a câmera. A chuva e a neve somem nele (a chuva respinga) e os grãos de
+## areia quicam.
+var _chao_p: GPUParticlesCollisionHeightField3D
+
+
+func _chao_das_particulas() -> void:
+	if _chao_p:
+		return
+	_chao_p = GPUParticlesCollisionHeightField3D.new()
+	_chao_p.size = Vector3(64, 120, 64)
+	_chao_p.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_512
+	_chao_p.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
+	_chao_p.follow_camera_enabled = true
+	_chao_p.heightfield_mask = 0xFFFFF & ~CAMADA_VEU
+	add_child(_chao_p)
+
+
+## Os grãos (de areia ou de neve) que o vento leva aos pulos rente ao chão: nascem numa caixa em volta de quem olha,
+## saem quase deitados na direção do vento, caem e quicam no chão (`_chao_das_particulas`), e o tamanho é o de um
+## risquinho esticado na velocidade.
+func _graos(qtd: int, cor: Color, vel: Vector2, largura: float) -> void:
+	_chao_das_particulas()
+	var caixa := Vector3(16, 1.2, 16)
+	var p := _particulas(qtd, 1.8, caixa, 0.0)
+	p.set_meta("rente", 0.9)
+	p.collision_base_size = 0.02
+	_graos_p = p
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = caixa
 	var vento := Vector3(cos(mundo._vento), 0, sin(mundo._vento))
-	pm.direction = vento
-	pm.spread = 3.0
-	pm.initial_velocity_min = 7.0
-	pm.initial_velocity_max = 12.0
-	pm.gravity = Vector3.ZERO
-	pm.scale_min = 0.6
+	pm.direction = (vento + Vector3(0, 0.22, 0)).normalized()
+	pm.spread = 9.0
+	pm.initial_velocity_min = vel.x
+	pm.initial_velocity_max = vel.y
+	pm.gravity = vento * 2.5 + Vector3(0, -7.0, 0)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.8
+	pm.turbulence_noise_scale = 2.5
+	pm.turbulence_influence_min = 0.05
+	pm.turbulence_influence_max = 0.15
+	pm.collision_mode = ParticleProcessMaterial.COLLISION_RIGID
+	pm.collision_bounce = 0.35
+	pm.collision_friction = 0.15
+	pm.particle_flag_align_y = true
+	pm.scale_min = 0.5
 	pm.scale_max = 1.4
 	var alfa := Gradient.new()
 	alfa.set_color(0, Color(1, 1, 1, 0))
 	alfa.set_color(1, Color(1, 1, 1, 0))
-	alfa.add_point(0.25, Color(1, 1, 1, 1))
-	alfa.add_point(0.7, Color(1, 1, 1, 1))
+	alfa.add_point(0.15, Color(1, 1, 1, 1))
+	alfa.add_point(0.75, Color(1, 1, 1, 1))
 	var rampa := GradientTexture1D.new()
 	rampa.gradient = alfa
 	pm.color_ramp = rampa
 	p.process_material = pm
-	# o fiapo: duas tiras em cruz, uma deitada e uma em pé, as duas compridas na direção do vento (o vento não muda,
-	# e as partículas não giram: a malha já vem virada)
-	var cor := mundo.cor_plano.lightened(0.22)
-	var mat := _mat_particula(Color(cor.r, cor.g, cor.b, 0.24), 0.0, null, 1.2)
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var lado := Vector3(-vento.z, 0, vento.x)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_color(Color.WHITE)
-	for larg: Vector3 in [lado * 0.02, Vector3(0, 0.02, 0)]:
-		var a := -vento * 0.7 - larg
-		var b := vento * 0.7 - larg
-		var c := vento * 0.7 + larg
-		var d := -vento * 0.7 + larg
-		for v in [a, b, c, a, c, d]:
-			st.add_vertex(v)
-	var fiapo := st.commit()
-	fiapo.surface_set_material(0, mat)
-	p.draw_pass_1 = fiapo
+	var q := QuadMesh.new()
+	q.size = Vector2(largura * 0.25, largura * 1.6)
+	var mat := _mat_particula(Color(cor.r, cor.g, cor.b, 0.75), 0.0, load("res://assets/fx/kenney/circle_05.png"), 0.8)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	mat.billboard_keep_scale = true
+	q.material = mat
+	p.draw_pass_1 = q
 
 
 func _esporos(forca: float) -> void:

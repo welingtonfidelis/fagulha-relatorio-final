@@ -1,7 +1,8 @@
 Texturas do Poly Haven (https://polyhaven.com), licença CC0 (domínio público: uso livre, sem atribuição obrigatória).
 Baixadas em 2026-12-10, em 1k (jpg): cor (diff), relevo (nor_gl, OpenGL), aspereza (rough) e altura (disp).
-Usadas pelo Blender nas folhas dos marcos em alta (tools/ossada_alta.py, tools/kit_alta.py); as dos marcos
-escolhidos vão copiadas para assets/lugares/texturas/, que o jogo lê pelo marco_alto.gdshader.
+Usadas pelo Blender nos modelos em alta (tools/ossada_alta.py, tools/kit_alta.py e as ferramentas dele); as das
+peles escolhidas vão copiadas para assets/lugares/texturas/, que o jogo lê pelo marco_alto.gdshader. As do chão dos
+biomas (relatório §244) são passadas por tools/chao_alta.py para assets/chao/<bioma>/, que o Terrain3D lê.
 
 - rock_boulder_dry (Rock Boulder Dry): Dimitrios Savva (Photography), Rico Cilliers (Processing) — https://polyhaven.com/a/rock_boulder_dry
 - rock_boulder_cracked (Rock Boulder Cracked): Dario Barresi (Processing), Dimitrios Savva (Photography) — https://polyhaven.com/a/rock_boulder_cracked
@@ -26,3 +27,17 @@ escolhidos vão copiadas para assets/lugares/texturas/, que o jogo lê pelo marc
 - pine_bark (Pine Bark): Dimitrios Savva (All) — https://polyhaven.com/a/pine_bark
 - rusty_metal_02 (Rusty Metal 02): Rob Tuytel (All) — https://polyhaven.com/a/rusty_metal_02
 - rust_coarse_01 (Rust Coarse 01): Dimitrios Savva (Photography), Rico Cilliers (Processing) — https://polyhaven.com/a/rust_coarse_01
+- sand_01 (Sand 01): Rob Tuytel (All) — https://polyhaven.com/a/sand_01
+- mud_cracked_dry_03 (Mud Cracked Dry 03): Dario Barresi (Processing), Dimitrios Savva (Photography) — https://polyhaven.com/a/mud_cracked_dry_03
+- dry_ground_rocks (Dry Ground Rocks): Rob Tuytel (All) — https://polyhaven.com/a/dry_ground_rocks
+- tiger_rock (Tiger Rock): Dario Barresi (All) — https://polyhaven.com/a/tiger_rock
+- snow_03 (Snow 03): Rob Tuytel (All) — https://polyhaven.com/a/snow_03
+- rocks_ground_02 (Rocks Ground 02): Rob Tuytel (All) — https://polyhaven.com/a/rocks_ground_02
+- rock_face_04 (Rock Face 04): Dimitrios Savva (All) — https://polyhaven.com/a/rock_face_04
+- forest_ground_04 (Forest Ground 04): Rob Tuytel (Photography, Processing), Rico Cilliers (Minor adjustment) — https://polyhaven.com/a/forest_ground_04
+- forest_leaves_04 (Forest Leaves 04): Rob Tuytel (All) — https://polyhaven.com/a/forest_leaves_04
+- roots (Roots): Dario Barresi (Processing), Dimitrios Savva (Photography) — https://polyhaven.com/a/roots
+- brown_mud_02 (Brown Mud 02): Rob Tuytel (All) — https://polyhaven.com/a/brown_mud_02
+- brown_mud_03 (Brown Mud 03): Rob Tuytel (All) — https://polyhaven.com/a/brown_mud_03
+- river_small_rocks (River Small Rocks): Rob Tuytel (Photography, Processing), Rico Cilliers (Minor adjustment) — https://polyhaven.com/a/river_small_rocks
+- rock_ground (Rock Ground): Rob Tuytel (All) — https://polyhaven.com/a/rock_ground

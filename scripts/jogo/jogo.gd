@@ -148,6 +148,7 @@ func _ready() -> void:
 	_marcar("sinais")
 	await _etapa("as plantas e as pedras", 0.76)
 	paisagem.montar(TerrenoTeste.mundo(), camera.cam, enxame.sim if enxame else null, base)
+	ambiente.rajada = func() -> float: return paisagem.rajada
 	_marcar("paisagem")
 	print("JOGO: montado em %d ms (%s)" % [_montagem_soma / 1000, ", ".join(_montagem)])
 	pausa = Pausa.new()

@@ -33,6 +33,25 @@ static func altura(x: float, z: float) -> float:
 
 ## A altura lida da grade do Terrain3D (bilinear): bem mais rápida que a `altura`, para quem pergunta o mapa todo
 ## (o enxame, a base, os lagos). Fora da grade, ou antes dela, pergunta ao relevo.
+## A altura do mapa numa textura (meio float, 1 m), para o que o shader deita no relevo: o vento rente ao chão
+## (relatório §245). O texel `i` é o vértice `ORIGEM + i`: o shader lê com a origem meio passo antes.
+static var _tex_altura: Texture2D
+static var _tex_altura_mundo: Mundo
+
+
+static func textura_altura() -> Texture2D:
+	if _tex_altura != null and _tex_altura_mundo == _hs_mundo:
+		return _tex_altura
+	if _hs.is_empty():
+		return null
+	var n := int(LADO / PASSO)
+	var img := Image.create_from_data(n, n, false, Image.FORMAT_RF, _hs.to_byte_array())
+	img.convert(Image.FORMAT_RH)
+	_tex_altura = ImageTexture.create_from_image(img)
+	_tex_altura_mundo = _hs_mundo
+	return _tex_altura
+
+
 static func altura_rapida(x: float, z: float) -> float:
 	if _hs_mundo != mundo():
 		return altura(x, z)
@@ -98,6 +117,12 @@ static func _calcular(m: Mundo) -> Array:
 		_preencher(hs, n, j, f0, f1)
 	var bc := PackedByteArray()
 	bc.resize(n * n * 4)
+	# o controle (relatório §244): as camadas do chão em alta, onde o bioma tem; sem elas, o autoshader
+	var alto := chao_alto(m.bioma)
+	var ct := PackedInt32Array()
+	ct.resize(n * n)
+	if not alto:
+		ct.fill(1)
 	for j in n:
 		var z := ORIGEM + j * PASSO
 		var j0 := maxi(j - 1, 0) * n
@@ -107,19 +132,25 @@ static func _calcular(m: Mundo) -> Array:
 			var e := hs[j * n + mini(i + 1, n - 1)] - hs[j * n + maxi(i - 1, 0)]
 			var s := hs[j1 + i] - hs[j0 + i]
 			var ny := 1.0 / sqrt(1.0 + (e * e + s * s) / (4.0 * PASSO * PASSO))
-			var c := m.cor(ORIGEM + i * PASSO, z, h, ny)
+			var mv := m.manchas(ORIGEM + i * PASSO, z)
+			var c := m.cor(ORIGEM + i * PASSO, z, h, ny, mv)
 			var k := (j * n + i) * 4
 			bc[k] = clampi(roundi(c.r * 255.0), 0, 255)
 			bc[k + 1] = clampi(roundi(c.g * 255.0), 0, 255)
 			bc[k + 2] = clampi(roundi(c.b * 255.0), 0, 255)
 			bc[k + 3] = 217  # 0,85
+			if alto and (i & 1) == 0 and (j & 1) == 0:  # (de 2 em 2 m: a camada não pede mais, e custa)
+				ct[j * n + i] = m.textura(ORIGEM + i * PASSO, z, h, ny, mv)
 		feito = 0.5 + 0.48 * j / n
 	for j in n:
 		_preencher_cor(bc, n, j, f0, f1)
+		if alto:
+			_preencher_controle(ct, n, j)
 	var alt := Image.create_from_data(n, n, false, Image.FORMAT_RF, hs.to_byte_array())
 	var cor := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, bc)
+	var controle := Image.create_from_data(n, n, false, Image.FORMAT_RF, ct.to_byte_array())
 	feito = 1.0
-	return [m, alt, cor, hs]
+	return [m, alt, cor, hs, controle]
 
 
 ## As colunas calculadas na linha `j`: na parte fina todas; fora dela, as pares das linhas pares.
@@ -164,6 +195,18 @@ static func _preencher(hs: PackedFloat32Array, n: int, j: int, f0: int, f1: int)
 		else:
 			var i1 := i + 1 if i + 1 < n else i - 1
 			hs[o + i] = (hs[a + i - 1] + hs[a + i1] + hs[b + i - 1] + hs[b + i1]) * 0.25
+
+
+## O controle dos pontos não calculados (o controle vai de 2 em 2 m): a camada do vizinho calculado (um inteiro não
+## se mistura pela média).
+static func _preencher_controle(ct: PackedInt32Array, n: int, j: int) -> void:
+	var o := j * n
+	if j % 2 == 0:
+		for i in range(1, n, 2):
+			ct[o + i] = ct[o + i - 1]
+		return
+	for i in n:
+		ct[o + i] = ct[o - n + i]
 
 
 static func _preencher_cor(bc: PackedByteArray, n: int, j: int, f0: int, f1: int) -> void:
@@ -223,7 +266,8 @@ static func montar(pai: Node3D, camera: Camera3D) -> Node3D:
 	var mat: Object = t.get("material")
 	mat.set("world_background", 0)
 	_texturas(t, mat)
-	t.get("data").call("import_images", [alt, _controle(alt.get_width()), cor], Vector3(ORIGEM, 0, ORIGEM), 0.0, 1.0)
+	var controle: Image = _pronto[4] if _pronto.size() > 4 else _controle(alt.get_width())
+	t.get("data").call("import_images", [alt, controle, cor], Vector3(ORIGEM, 0, ORIGEM), 0.0, 1.0)
 	if camera:
 		t.call("set_camera", camera)
 	terreno = t
@@ -246,14 +290,27 @@ static func _controle(n: int) -> Image:
 ## As texturas do chão (doc §31, feitas por `tools/texturas_chao.gd`): o grão no plano e a rocha nas encostas, que
 ## o autoshader do Terrain3D mistura pela inclinação (no autoshader, o "overlay" é o plano e a "base", a encosta).
 ## Por cima, a cor do bioma (o mapa de cor) e manchas grandes de variação. Sem os arquivos, um branco liso.
+## O chão em alta (relatório §244) vale para o bioma que tem as camadas no `ChaoAlto`; `--antes` volta ao antigo
+## (para o bot medir a diferença).
+static func chao_alto(bioma: String) -> bool:
+	return ChaoAlto.D.has(bioma) and not "--antes" in OS.get_cmdline_user_args()
+
+
 static func _texturas(t: Node3D, mat: Object) -> void:
 	var lista := [["Grao", "grao", 0.18], ["Rocha", "rocha", 0.06]]
+	var bioma := mundo().bioma
+	var alto := chao_alto(bioma)
+	if alto:
+		# o chão em alta (relatório §244): as quatro camadas do bioma, escolhidas ponto a ponto pelo mapa de controle
+		lista = []
+		for d: Array in ChaoAlto.D[bioma]:
+			lista.append([d[0], "%s/%s" % [bioma, d[0]], d[2]])
 	for k in lista.size():
 		var d: Array = lista[k]
 		var ta: Object = ClassDB.instantiate("Terrain3DTextureAsset")
 		ta.set("name", d[0])
-		var alb := "res://assets/chao/%s_albedo.png" % d[1]
-		var nor := "res://assets/chao/%s_normal.png" % d[1]
+		var alb := "res://assets/chao/%s_albedo.%s" % [d[1], "webp" if alto else "png"]
+		var nor := "res://assets/chao/%s_normal.%s" % [d[1], "webp" if alto else "png"]
 		if ResourceLoader.exists(alb) and ResourceLoader.exists(nor):
 			ta.set("albedo_texture", load(alb))
 			ta.set("normal_texture", load(nor))
@@ -264,6 +321,13 @@ static func _texturas(t: Node3D, mat: Object) -> void:
 		ta.set("detiling_rotation", 0.25)
 		ta.set("detiling_shift", 0.35)
 		t.get("assets").call("set_texture_asset", k, ta)
+	if alto:
+		mat.set("auto_shader_enabled", false)
+		mat.set("projection_enabled", true)
+		mat.call("set_shader_param", "height_blending", true)
+		mat.call("set_shader_param", "blend_sharpness", 0.6)
+		_variacao(mat)
+		return
 	mat.set("auto_shader_enabled", true)
 	# nas encostas fortes a textura vai de lado, e não esticada de cima (doc §121, a J5): o paredão do gelo e da serra
 	# era uma mancha riscada
@@ -272,6 +336,11 @@ static func _texturas(t: Node3D, mat: Object) -> void:
 	mat.call("set_shader_param", "auto_overlay_texture", 0)
 	mat.call("set_shader_param", "auto_slope", 2.2)
 	mat.call("set_shader_param", "blend_sharpness", 0.75)
+	_variacao(mat)
+
+
+## As manchas grandes de variação por cima de tudo.
+static func _variacao(mat: Object) -> void:
 	var manchas := NoiseTexture2D.new()
 	manchas.width = 256
 	manchas.height = 256

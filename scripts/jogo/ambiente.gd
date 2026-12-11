@@ -26,6 +26,8 @@ const SOLTOS := {
 var partida: Partida
 ## () -> Vector3: onde está quem ouve (a sonda, `Jogo.onde`).
 var ouvinte: Callable
+## () -> float: a rajada do vento agora, de 0,3 a 1 (`Paisagem.rajada`, relatório §245): o laço sobe e desce com ela.
+var rajada: Callable
 var centro := Vector3.ZERO  # o meio da base
 var bioma := "deserto"
 var lugares: Array[Vector3] = []
@@ -84,7 +86,9 @@ func _process(delta: float) -> void:
 	calado = alvo <= CALADO_DB
 	var vel := (LONGE_DB - CALADO_DB) / (CALAR if alvo < db else VOLTAR)
 	db = move_toward(db, alvo, vel * delta)
-	_laco.volume_db = db
+	var r := float(rajada.call()) if rajada.is_valid() else 1.0
+	_laco.volume_db = db + lerpf(-4.0, 1.5, inverse_lerp(0.3, 1.0, r))
+	_laco.pitch_scale = lerpf(0.96, 1.04, inverse_lerp(0.3, 1.0, r))
 	if calado or db < PERTO_DB - 6.0:
 		return
 	_solto_t -= delta

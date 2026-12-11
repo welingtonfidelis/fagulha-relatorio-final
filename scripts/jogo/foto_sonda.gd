@@ -126,6 +126,15 @@ func fotografar(jogo: Jogo) -> void:
 	if "--destrocos" in OS.get_cmdline_user_args():
 		await _destrocos_fotos()
 		return
+	if "--clima" in OS.get_cmdline_user_args():
+		await _clima_filme()
+		return
+	if "--custo-paisagem" in OS.get_cmdline_user_args():
+		await _custo_paisagem()
+		return
+	if "--paisagem" in OS.get_cmdline_user_args():
+		await _paisagem_fotos()
+		return
 	if "--save" in OS.get_cmdline_user_args():
 		await _save()
 		return
@@ -574,6 +583,111 @@ func _custo_lugares() -> void:
 	print("CUSTO: média das %d vistas: quadro %.1f ms com os lugares (%.1f sem), GPU %.2f (%.2f), CPU de desenho %.2f (%.2f), %d chamadas (%d)" % [
 		vistas.size(), soma["quadro_com"] / nv, soma["quadro_sem"] / nv, soma["gpu_com"] / nv, soma["gpu_sem"] / nv, soma["cpu_com"] / nv,
 		soma["cpu_sem"] / nv, roundi(soma["chamadas_com"] / nv), roundi(soma["chamadas_sem"] / nv)])
+	j.fechar(0)
+
+
+## O clima em movimento (relatório §245): quadros seguidos de três vistas (na altura da câmera da sonda, de lado
+## para o vento; contra o vento; do alto), em tools/capturas/clima/<bioma>/<vista>/. Rode com `--fixed-fps 30`: cada
+## quadro anda 1/30 s de jogo, por mais que gravar demore.
+func _clima_filme() -> void:
+	so.drone.vida_max = 99999.0
+	so.drone.vida = so.drone.vida_max
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	j.paisagem.cam = cam  # (o clima segue a câmera do bot)
+	cam.fov = j.camera.cam.fov
+	await _hora(float(_arg("--hora=", "0.35")))
+	var m := TerrenoTeste.mundo()
+	var p := _ponto_calmo(2, 120.0)
+	var vento := Vector3(cos(m._vento), 0, sin(m._vento))
+	var lado := vento.cross(Vector3.UP)
+	var quadros := int(_arg("--quadros=", "75"))
+	var vistas := [
+		["lado", p - lado * 9.0 + Vector3(0, 3.2, 0), p + lado * 25.0 + Vector3(0, 1.0, 0)],
+		["contra", p + vento * 6.0 + Vector3(0, 3.6, 0), p - vento * 30.0 + Vector3(0, 1.0, 0)],
+		["alto", p - lado * 22.0 + Vector3(0, 16.0, 0), p + lado * 10.0],
+	]
+	var pasta := ProjectSettings.globalize_path("res://tools/capturas/clima/%s" % m.bioma)
+	for v: Array in vistas:
+		var de: Vector3 = v[1]
+		de.y += TerrenoTeste.altura(de.x, de.z)
+		var alvo: Vector3 = v[2]
+		alvo.y += TerrenoTeste.altura(alvo.x, alvo.z)
+		cam.global_position = de
+		cam.look_at(alvo, Vector3.UP)
+		cam.make_current()
+		for i in 45:
+			await get_tree().process_frame
+		var dir := pasta.path_join(String(v[0]))
+		DirAccess.make_dir_recursive_absolute(dir)
+		for f in quadros:
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			img.resize(960, 540, Image.INTERPOLATE_BILINEAR)
+			img.save_png(dir.path_join("q%03d.png" % f))
+			await get_tree().process_frame
+		print("SONDA CLIMA: %s/%s: %d quadros" % [m.bioma, v[0], quadros])
+	print("SONDA CLIMA OK")
+	j.fechar(0)
+
+
+## O valor de `--chave=valor` da linha de comando, ou `padrao`.
+static func _arg(prefixo: String, padrao: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(prefixo):
+			return a.substr(prefixo.length())
+	return padrao
+
+
+## O custo do chão e da flora (relatório §244): o quadro em vistas do chão (a altura da câmera da sonda, para oito
+## lados a 60 m da base e a 250 m) e do alto, com e sem a flora. Com `--antes`, o chão e a flora antigos, para comparar.
+func _custo_paisagem() -> void:
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	cam.fov = j.camera.cam.fov
+	cam.far = j.camera.cam.far
+	cam.near = j.camera.cam.near
+	await _hora(0.35)
+	var flora: Node3D = j.paisagem.flora
+	var vistas: Array = []
+	for k in 8:
+		var a := TAU * k / 8.0 + 0.2
+		var d := Vector3(cos(a), 0, sin(a))
+		for raio: float in [60.0, 250.0]:
+			var de := d * raio
+			de.y = TerrenoTeste.altura(de.x, de.z) + 4.5
+			var alvo := de + d * 40.0
+			alvo.y = TerrenoTeste.altura(alvo.x, alvo.z) + 2.0
+			vistas.append(["chão %d a %d m" % [k, raio], de, alvo])
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.3
+		var de := Vector3(0, TerrenoTeste.altura(0, 0) + 30.0, 0)
+		vistas.append(["alto %d" % k, de, de + Vector3(cos(a), -0.12, sin(a)) * 100.0])
+	var soma := {}
+	for v in vistas:
+		var com := await _medir_vista(vp, v[1], v[2])
+		flora.visible = false
+		var sem := await _medir_vista(vp, v[1], v[2])
+		flora.visible = true
+		for c in ["quadro", "gpu", "chamadas", "prims"]:
+			soma[c + "_com"] = float(soma.get(c + "_com", 0.0)) + float(com[c])
+			soma[c + "_sem"] = float(soma.get(c + "_sem", 0.0)) + float(sem[c])
+		print("CUSTO PAISAGEM: vista %s: quadro %.1f ms (sem a flora %.1f), GPU %.2f (%.2f), %d chamadas (%d), %d mil triângulos (%d mil)" % [
+			v[0], com["quadro"], sem["quadro"], com["gpu"], sem["gpu"], com["chamadas"], sem["chamadas"], com["prims"] / 1000, sem["prims"] / 1000])
+	var nv := float(vistas.size())
+	print("CUSTO PAISAGEM: %s%s, média das %d vistas: quadro %.1f ms com a flora (%.1f sem), GPU %.2f (%.2f), %d chamadas (%d), %d mil triângulos (%d mil)" % [
+		TerrenoTeste.mundo().bioma, " (antes)" if "--antes" in OS.get_cmdline_user_args() else "", vistas.size(), soma["quadro_com"] / nv, soma["quadro_sem"] / nv,
+		soma["gpu_com"] / nv, soma["gpu_sem"] / nv, roundi(soma["chamadas_com"] / nv), roundi(soma["chamadas_sem"] / nv),
+		roundi(soma["prims_com"] / nv / 1000.0), roundi(soma["prims_sem"] / nv / 1000.0)])
 	j.fechar(0)
 
 
@@ -2509,6 +2623,101 @@ func _destrocos_fotos() -> void:
 	await _vista("destroco_0_noite", p0 + f0.cross(Vector3.UP) * 9.0 - f0 * 7.0 + Vector3(0, 4.5, 0), p0 + Vector3(0, 0.4, 0))
 	print("SONDA DESTROCOS OK (%d fotos)" % _n)
 	j.fechar(0)
+
+
+## O chão e a flora (relatório §244): o chão de perto e de meia distância, a encosta mais forte, a vista larga, cada
+## tipo de planta e de pedra (a cópia mais perto da base) e a vista de noite.
+func _paisagem_fotos() -> void:
+	so.drone.vida_max = 99999.0
+	so.drone.vida = so.drone.vida_max
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	var m := TerrenoTeste.mundo()
+	await _hora(0.35)
+	var p := _ponto_calmo(2, 120.0)
+	var fora := Vector3(p.x, 0, p.z).normalized()
+	var lado := fora.cross(Vector3.UP)
+	await _vista("chao_perto", p + Vector3(0, 2.2, 0), p + fora * 4.0)
+	await _vista("chao_medio", p - fora * 6.0 + Vector3(0, 7.0, 0), p + fora * 24.0)
+	# a encosta mais forte do território
+	var melhor := Vector3.ZERO
+	var inc := 0.0
+	for i in 240:
+		var a := TAU * i / 60.0
+		var r := 140.0 + 110.0 * floorf(i / 60.0)
+		var q := Vector3(cos(a), 0, sin(a)) * r
+		if r > m.raio_serra(q.x, q.z) - 30.0 or m.agua(q.x, q.z) > -INF:
+			continue
+		var d := absf(m.altura(q.x + 2, q.z) - m.altura(q.x - 2, q.z)) + absf(m.altura(q.x, q.z + 2) - m.altura(q.x, q.z - 2))
+		if d > inc:
+			inc = d
+			melhor = q
+	melhor.y = m.altura(melhor.x, melhor.z)
+	var fm := Vector3(melhor.x, 0, melhor.z).normalized()
+	await _vista("encosta", melhor - fm * 26.0 + fm.cross(Vector3.UP) * 6.0 + Vector3(0, 7.0, 0), melhor)
+	# a vista larga, da beira da clareira até a serra
+	var pv := fora * 70.0
+	pv.y = m.altura(pv.x, pv.z)
+	await _vista("vista", pv + Vector3(0, 9.0, 0), pv + fora * 200.0 + Vector3(0, 10.0, 0))
+	await _vista("vista_lado", pv + lado * 20.0 + Vector3(0, 4.0, 0), pv + lado * 20.0 + fora * 60.0 - lado * 30.0)
+	# cada tipo: a cópia mais perto da base, a mais de 55 m
+	var tipos := {}
+	var conta := {}
+	for mi: Node in j.paisagem.flora.get_children():
+		if not mi is MultiMeshInstance3D:
+			continue
+		var t := String(mi.get_meta("tipo", ""))
+		var mm0 := (mi as MultiMeshInstance3D).multimesh
+		if not conta.has(t):
+			conta[t] = [0, _tri_malha(mm0.mesh), mm0.mesh.get_aabb()]
+		conta[t][0] += mm0.instance_count
+		if t == "" or t.begins_with("serra") or t.ends_with("_serra"):
+			continue
+		var mm := (mi as MultiMeshInstance3D).multimesh
+		for i in mm.instance_count:
+			var x := mm.get_instance_transform(i)
+			var r := Vector2(x.origin.x, x.origin.z).length()
+			if r < 55.0 or m.agua(x.origin.x, x.origin.z) > -INF and t != "lirio":
+				continue
+			if not tipos.has(t) or r < tipos[t][1]:
+				tipos[t] = [x, r, mm.mesh.get_aabb()]
+	var total := 0
+	for t: String in conta:
+		var cc: Array = conta[t]
+		total += int(cc[0]) * int(cc[1])
+		print("SONDA PAISAGEM: %s: %d cópias, %d triângulos cada (%d mil no todo), caixa %s" % [t, cc[0], cc[1], int(cc[0]) * int(cc[1]) / 1000, (cc[2] as AABB).size])
+	print("SONDA PAISAGEM: a flora toda: %d mil triângulos" % (total / 1000))
+	var nomes := tipos.keys()
+	nomes.sort()
+	for t: String in nomes:
+		var x: Transform3D = tipos[t][0]
+		var bb: AABB = tipos[t][2]
+		var esc := x.basis.get_scale().x
+		var alto := maxf(bb.size.y * esc, 0.4)
+		var larg := maxf(bb.size.x, bb.size.z) * esc
+		var tam := maxf(alto, larg)
+		var c := x.origin + Vector3(0, alto * 0.4, 0)
+		var f := Vector3(x.origin.x, 0, x.origin.z).normalized()
+		var dist := 1.6 + tam * 1.5
+		await _vista("tipo_" + t, c - f * dist + f.cross(Vector3.UP) * dist * 0.45 + Vector3(0, 0.6 + tam * 0.45, 0), c)
+	await _hora(0.8)
+	so.bando._espera = 9999.0
+	await _vista("noite_vista", pv + Vector3(0, 9.0, 0), pv + fora * 200.0 + Vector3(0, 10.0, 0))
+	await _vista("noite_perto", p - fora * 6.0 + Vector3(0, 7.0, 0), p + fora * 24.0)
+	print("SONDA PAISAGEM OK (%d fotos, %d tipos)" % [_n, nomes.size()])
+	j.fechar(0)
+
+
+static func _tri_malha(m: Mesh) -> int:
+	var n := 0
+	for k in m.get_surface_count():
+		var a := m.surface_get_arrays(k)
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		n += ix.size() / 3 if ix.size() > 0 else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return n
 
 
 ## De noite, sem o bando de sempre (o bot chama o dele).

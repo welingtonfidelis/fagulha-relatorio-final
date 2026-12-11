@@ -183,3 +183,27 @@ Seguem o §7 e o §8, com estas diferenças:
   - depois, rode `python3 tools/lugares_glb.py`; agora os `alagado/nave_*.glb` mudam de verdade.
 - **As peles novas:** a carne, a quitina, o barro, a casca e a folha dos ninhos; a terra, a lama, a sucata e o chão
   queimado da queda. A sucata usa duas texturas CC0 novas do Poly Haven: `rusty_metal_02` e `rust_coarse_01`.
+
+## 10. O chão e a flora em alta (relatório §244)
+
+- **O chão** (`tools/chao_alta.py`, no Blender em segundo plano):
+  - são quatro texturas de foto por bioma (CC0, Poly Haven), nas camadas `plano`, `mancha`, `cascalho` e `rocha`;
+  - elas são passadas ao formato do Terrain3D em `assets/chao/<bioma>/<camada>_albedo.webp` (a cor quase sem tinta,
+    com a altura no alfa) e `_normal.webp` (a aspereza no alfa);
+  - o mapa de cor do planeta continua pintando por cima, como no chão antigo;
+  - o tamanho de cada textura no chão vai em `scripts/mundo/chao_alto.gd` (`ChaoAlto.D`), escrito pela ferramenta;
+  - quem escolhe a camada de cada ponto é o `Mundo.textura`, pelas mesmas manchas do mapa de cor, de 2 em 2 m;
+  - as `.import` das texturas do chão precisam de `mipmaps/generate=true` e `detect_3d/compress_to=0`: o Terrain3D
+    junta todas num arranjo e pede o mesmo formato.
+- **A flora** (`tools/flora_alta.py`):
+  - `jogo [bioma ou bioma/tipo]` exporta `assets/flora/<bioma>/<tipo>.glb`, uma malha só por modelo (`Flora`), uma
+    superfície por pele ou luz, sem a `Colisao`;
+  - os tipos têm os nomes do `Flora` (`"nome"` em cada `_espalhar`); `Flora.APELIDOS` reaproveita um modelo (as
+    costelas grandes, a árvore da serra, o cristal da serra, as pedras da serra);
+  - o tamanho é o da malha antiga, que a colisão sai da caixa do desenho;
+  - as peles são as dos lugares de estudo do mesmo bioma, e as luzes (`luz_*`) ficam sempre acesas, como antes;
+  - os miúdos (seixos, folhas, juncos, lírios, bulbos, raízes) ficam abaixo de 450 triângulos, que vão às dezenas de
+    milhares pelo mapa;
+  - o LOD é o da importação do Godot, escolhido por bloco do `MultiMesh`.
+- **O bot:** `--foto-sonda --paisagem --bioma=<b>` fotografa o chão de perto e de longe, a encosta, a vista, cada
+  tipo de planta (a cópia mais perto da base) e a noite, e conta as cópias e os triângulos de cada tipo.

@@ -86,20 +86,20 @@ func _folego() -> void:
 func _deserto() -> void:
 	var faixas := [mundo.cor_plano.darkened(0.15), mundo.cor_mancha, mundo.cor_encosta.lightened(0.15), mundo.cor_alto]
 	for k in 3:
-		await _espalhar(_agulha_rocha(faixas, k), 14, {"raio_min": 90.0, "esc": Vector2(0.7, 1.4), "afunda": 0.6, "colide": 1.6})
-	await _espalhar(_arco(faixas), 4, {"raio_min": 110.0, "esc": Vector2(0.8, 1.2), "afunda": 1.2, "arco": true})
+		await _espalhar(_agulha_rocha(faixas, k), 14, {"nome": "agulha%d" % k, "raio_min": 90.0, "esc": Vector2(0.7, 1.4), "afunda": 0.6, "colide": 1.6})
+	await _espalhar(_arco(faixas), 4, {"nome": "arco", "raio_min": 110.0, "esc": Vector2(0.8, 1.2), "afunda": 1.2, "arco": true})
 	var osso := Color(0.86, 0.8, 0.68)
-	await _espalhar(_costelas(osso), 6, {"raio_min": 95.0, "esc": Vector2(0.8, 1.3), "afunda": 0.8, "colide": 2.5})
+	await _espalhar(_costelas(osso), 6, {"nome": "costelas", "raio_min": 95.0, "esc": Vector2(0.8, 1.3), "afunda": 0.8, "colide": 2.5})
 	for k in 3:
-		await _espalhar(_pedra(mundo.cor_encosta.lerp(mundo.cor_plano, 0.4), 1.0, 0.25 + 0.1 * k), 60, {"raio_min": 60.0, "esc": Vector2(0.5, 2.6), "afunda": 0.3, "colide": 1.2, "plano": 0.6})
-	await _espalhar(_bulbos(Color(0.55, 0.6, 0.45), Color(1.0, 0.55, 0.25)), 160, {"raio_min": 52.0, "esc": Vector2(0.6, 1.4), "afunda": 0.05, "plano": 0.8})
-	await _espalhar(_seixos(mundo.cor_encosta.lerp(mundo.cor_plano, 0.5)), 1400, {"raio_min": 47.0, "esc": Vector2(0.6, 1.5), "afunda": 0.03, "longe": 120.0})
+		await _espalhar(_pedra(mundo.cor_encosta.lerp(mundo.cor_plano, 0.4), 1.0, 0.25 + 0.1 * k), 60, {"nome": "pedra%d" % k, "raio_min": 60.0, "esc": Vector2(0.5, 2.6), "afunda": 0.3, "colide": 1.2, "plano": 0.6})
+	await _espalhar(_bulbos(Color(0.55, 0.6, 0.45), Color(1.0, 0.55, 0.25)), 160, {"nome": "bulbos", "raio_min": 52.0, "esc": Vector2(0.6, 1.4), "afunda": 0.05, "plano": 0.8})
+	await _espalhar(_seixos(mundo.cor_encosta.lerp(mundo.cor_plano, 0.5)), 1400, {"nome": "seixos", "raio_min": 47.0, "esc": Vector2(0.6, 1.5), "afunda": 0.03, "longe": 120.0})
 	await _pe_da_serra(mundo.cor_serra.lerp(mundo.cor_encosta, 0.3), false)
 	# perto da base (doc §122, a J3): afloramentos de rocha e costelas gigantes como marcos (no fim, para o sorteio
 	# do que já existia não mudar)
 	for k in 2:
-		await _espalhar(_afloramento(faixas, k), 9, {"raio_min": 58.0, "esc": Vector2(0.8, 1.35), "afunda": 0.7, "colide": 3.0})
-	await _espalhar(_costelas(osso.lightened(0.04)), 1, {"raio_min": 80.0, "esc": Vector2(2.6, 3.4), "afunda": 0.9, "costelas": true})
+		await _espalhar(_afloramento(faixas, k), 9, {"nome": "afloramento%d" % k, "raio_min": 58.0, "esc": Vector2(0.8, 1.35), "afunda": 0.7, "colide": 3.0})
+	await _espalhar(_costelas(osso.lightened(0.04)), 1, {"nome": "costelas_grandes", "raio_min": 80.0, "esc": Vector2(2.6, 3.4), "afunda": 0.9, "costelas": true})
 
 
 func _floresta() -> void:
@@ -107,47 +107,47 @@ func _floresta() -> void:
 	var luz_a := Color(0.3, 1.0, 0.85)
 	var luz_b := Color(0.95, 0.35, 0.9)
 	for k in 3:
-		await _espalhar(_arvore_tubo(casca.lerp(Color(0.2, 0.24, 0.2), k * 0.3), luz_a if k != 1 else luz_b, k), 45, {"raio_min": 85.0, "esc": Vector2(0.75, 1.35), "afunda": 0.4, "colide": 1.0, "plano": 0.7})
+		await _espalhar(_arvore_tubo(casca.lerp(Color(0.2, 0.24, 0.2), k * 0.3), luz_a if k != 1 else luz_b, k), 45, {"nome": "arvore%d" % k, "raio_min": 85.0, "esc": Vector2(0.75, 1.35), "afunda": 0.4, "colide": 1.0, "plano": 0.7})
 	for k in 2:
-		await _espalhar(_fungo(Color(0.55, 0.35, 0.6) if k == 0 else Color(0.3, 0.5, 0.55), luz_b if k == 0 else luz_a), 70, {"raio_min": 66.0, "esc": Vector2(0.5, 1.6), "afunda": 0.1, "colide": 0.9, "plano": 0.75})
-	await _espalhar(_bulbos(Color(0.25, 0.2, 0.3), luz_a), 350, {"raio_min": 50.0, "esc": Vector2(0.7, 1.6), "afunda": 0.05, "plano": 0.75})
-	await _espalhar(_bulbos(Color(0.25, 0.2, 0.3), luz_b), 250, {"raio_min": 50.0, "esc": Vector2(0.7, 1.6), "afunda": 0.05, "plano": 0.75})
-	await _espalhar(_folhas(Color(0.2, 0.36, 0.34), Color(0.45, 0.25, 0.5)), 1600, {"raio_min": 47.0, "esc": Vector2(0.6, 1.5), "afunda": 0.05, "plano": 0.7, "longe": 140.0})
-	await _espalhar(_pedra(Color(0.22, 0.24, 0.22), 1.0, 0.3), 90, {"raio_min": 60.0, "esc": Vector2(0.5, 2.2), "afunda": 0.4, "colide": 1.3, "plano": 0.6})
+		await _espalhar(_fungo(Color(0.55, 0.35, 0.6) if k == 0 else Color(0.3, 0.5, 0.55), luz_b if k == 0 else luz_a), 70, {"nome": "fungo%d" % k, "raio_min": 66.0, "esc": Vector2(0.5, 1.6), "afunda": 0.1, "colide": 0.9, "plano": 0.75})
+	await _espalhar(_bulbos(Color(0.25, 0.2, 0.3), luz_a), 350, {"nome": "bulbos_a", "raio_min": 50.0, "esc": Vector2(0.7, 1.6), "afunda": 0.05, "plano": 0.75})
+	await _espalhar(_bulbos(Color(0.25, 0.2, 0.3), luz_b), 250, {"nome": "bulbos_b", "raio_min": 50.0, "esc": Vector2(0.7, 1.6), "afunda": 0.05, "plano": 0.75})
+	await _espalhar(_folhas(Color(0.2, 0.36, 0.34), Color(0.45, 0.25, 0.5)), 1600, {"nome": "folhas", "raio_min": 47.0, "esc": Vector2(0.6, 1.5), "afunda": 0.05, "plano": 0.7, "longe": 140.0})
+	await _espalhar(_pedra(Color(0.22, 0.24, 0.22), 1.0, 0.3), 90, {"nome": "pedra", "raio_min": 60.0, "esc": Vector2(0.5, 2.2), "afunda": 0.4, "colide": 1.3, "plano": 0.6})
 	await _pe_da_serra(mundo.cor_serra, false)
 	# as árvores-tubo sobem a encosta da serra, sem colisão (o robô não chega lá)
-	await _espalhar(_arvore_tubo(casca, luz_a, 0), 160, {"serra": true, "esc": Vector2(0.8, 1.5), "afunda": 0.4, "plano": 0.55})
+	await _espalhar(_arvore_tubo(casca, luz_a, 0), 160, {"nome": "arvore_serra", "serra": true, "esc": Vector2(0.8, 1.5), "afunda": 0.4, "plano": 0.55})
 	# raízes baixas no chão (doc §123, a J6), sem colisão: o robô pisa por cima
 	for k in 2:
-		await _espalhar(_raizes(casca.lerp(Color(0.2, 0.16, 0.14), 0.4 * k), k), 140, {"raio_min": 50.0, "esc": Vector2(0.7, 1.5), "afunda": 0.05, "plano": 0.7, "longe": 160.0})
+		await _espalhar(_raizes(casca.lerp(Color(0.2, 0.16, 0.14), 0.4 * k), k), 140, {"nome": "raizes%d" % k, "raio_min": 50.0, "esc": Vector2(0.7, 1.5), "afunda": 0.05, "plano": 0.7, "longe": 160.0})
 
 
 func _alagado() -> void:
 	var casca := Color(0.2, 0.18, 0.15)
-	await _espalhar(_arvore_raiz(casca, Color(0.25, 0.35, 0.22), Color(0.6, 0.95, 1.0)), 70, {"raio_min": 85.0, "esc": Vector2(0.8, 1.3), "afunda": 0.2, "colide": 0.9, "beira": Vector2(-0.6, 3.0)})
-	await _espalhar(_juncos(Color(0.3, 0.36, 0.2), Color(0.5, 0.42, 0.25)), 2200, {"raio_min": 50.0, "esc": Vector2(0.6, 1.4), "afunda": 0.05, "beira": Vector2(-0.7, 1.8), "longe": 150.0})
-	await _espalhar(_lirio(Color(0.18, 0.32, 0.2), Color(1.0, 0.6, 0.85)), 700, {"raio_min": 50.0, "esc": Vector2(0.6, 1.6), "agua": true})
-	await _espalhar(_pedra(Color(0.17, 0.18, 0.18), 1.0, 0.3), 120, {"raio_min": 58.0, "esc": Vector2(0.5, 2.4), "afunda": 0.4, "colide": 1.3, "plano": 0.6})
-	await _espalhar(_folhas(Color(0.22, 0.3, 0.18), Color(0.3, 0.32, 0.16)), 900, {"raio_min": 47.0, "esc": Vector2(0.6, 1.3), "afunda": 0.05, "plano": 0.75, "longe": 120.0})
+	await _espalhar(_arvore_raiz(casca, Color(0.25, 0.35, 0.22), Color(0.6, 0.95, 1.0)), 70, {"nome": "arvore", "raio_min": 85.0, "esc": Vector2(0.8, 1.3), "afunda": 0.2, "colide": 0.9, "beira": Vector2(-0.6, 3.0)})
+	await _espalhar(_juncos(Color(0.3, 0.36, 0.2), Color(0.5, 0.42, 0.25)), 2200, {"nome": "juncos", "raio_min": 50.0, "esc": Vector2(0.6, 1.4), "afunda": 0.05, "beira": Vector2(-0.7, 1.8), "longe": 150.0})
+	await _espalhar(_lirio(Color(0.18, 0.32, 0.2), Color(1.0, 0.6, 0.85)), 700, {"nome": "lirio", "raio_min": 50.0, "esc": Vector2(0.6, 1.6), "agua": true})
+	await _espalhar(_pedra(Color(0.17, 0.18, 0.18), 1.0, 0.3), 120, {"nome": "pedra", "raio_min": 58.0, "esc": Vector2(0.5, 2.4), "afunda": 0.4, "colide": 1.3, "plano": 0.6})
+	await _espalhar(_folhas(Color(0.22, 0.3, 0.18), Color(0.3, 0.32, 0.16)), 900, {"nome": "folhas", "raio_min": 47.0, "esc": Vector2(0.6, 1.3), "afunda": 0.05, "plano": 0.75, "longe": 120.0})
 	await _pe_da_serra(mundo.cor_serra, false)
 
 
 func _gelo() -> void:
 	var luz := Color(0.45, 0.85, 1.0)
 	for k in 3:
-		await _espalhar(_cristais(Color(0.55, 0.75, 0.95), luz if k != 2 else Color(0.8, 0.5, 1.0), k), 45, {"raio_min": 80.0, "esc": Vector2(0.6, 1.5), "afunda": 0.3, "colide": 1.1})
-	await _espalhar(_agulha_gelo(Color(0.75, 0.85, 0.95)), 70, {"raio_min": 90.0, "esc": Vector2(0.7, 1.6), "afunda": 0.4, "colide": 0.9})
+		await _espalhar(_cristais(Color(0.55, 0.75, 0.95), luz if k != 2 else Color(0.8, 0.5, 1.0), k), 45, {"nome": "cristal%d" % k, "raio_min": 80.0, "esc": Vector2(0.6, 1.5), "afunda": 0.3, "colide": 1.1})
+	await _espalhar(_agulha_gelo(Color(0.75, 0.85, 0.95)), 70, {"nome": "agulha", "raio_min": 90.0, "esc": Vector2(0.7, 1.6), "afunda": 0.4, "colide": 0.9})
 	for k in 2:
-		await _espalhar(_pedra(Color(0.2, 0.21, 0.26), 1.0, 0.3 + 0.1 * k, true), 110, {"raio_min": 58.0, "esc": Vector2(0.5, 2.4), "afunda": 0.35, "colide": 1.2})
-	await _espalhar(_seixos(Color(0.7, 0.82, 0.95), true), 1200, {"raio_min": 47.0, "esc": Vector2(0.6, 1.5), "afunda": 0.03, "longe": 120.0})
+		await _espalhar(_pedra(Color(0.2, 0.21, 0.26), 1.0, 0.3 + 0.1 * k, true), 110, {"nome": "pedra%d" % k, "raio_min": 58.0, "esc": Vector2(0.5, 2.4), "afunda": 0.35, "colide": 1.2})
+	await _espalhar(_seixos(Color(0.7, 0.82, 0.95), true), 1200, {"nome": "seixos", "raio_min": 47.0, "esc": Vector2(0.6, 1.5), "afunda": 0.03, "longe": 120.0})
 	await _pe_da_serra(mundo.cor_serra, true)
-	await _espalhar(_cristais(Color(0.55, 0.75, 0.95), luz, 1), 60, {"serra": true, "esc": Vector2(1.2, 2.4), "afunda": 0.5})
+	await _espalhar(_cristais(Color(0.55, 0.75, 0.95), luz, 1), 60, {"nome": "cristal_serra", "serra": true, "esc": Vector2(1.2, 2.4), "afunda": 0.5})
 
 
 ## Pedras grandes no pé da serra e subindo a encosta: o chão não termina liso na montanha.
 func _pe_da_serra(cor: Color, neve: bool) -> void:
 	for k in 2:
-		await _espalhar(_pedra(cor.lerp(mundo.cor_plano, 0.15 * k), 1.0, 0.35 + 0.15 * k, neve), 140, {"serra": true, "esc": Vector2(1.5, 5.0), "afunda": 0.5})
+		await _espalhar(_pedra(cor.lerp(mundo.cor_plano, 0.15 * k), 1.0, 0.35 + 0.15 * k, neve), 140, {"nome": "serra%d" % k, "serra": true, "esc": Vector2(1.5, 5.0), "afunda": 0.5})
 
 
 # ---------------------------------------------------------------- o espalhar
@@ -156,6 +156,7 @@ func _pe_da_serra(cor: Color, neve: bool) -> void:
 ## da colisão por unidade de escala; sem ela, só desenho), plano (inclinação mínima, 1 = só plano), beira
 ## (alturas em volta da água: [abaixo, acima]), agua (só em cima da água), longe (some depois disso), arco.
 func _espalhar(malha: Mesh, qtd: int, o: Dictionary) -> void:
+	malha = _alta(String(o.get("nome", "")), malha)
 	var xs: Array[Transform3D] = []
 	var fechos: Array = []  # [x, z, r, topo, largo] de cada coluna
 	var guardado: Array = _sorteio_guardado.get(_chave, [])
@@ -173,6 +174,41 @@ func _espalhar(malha: Mesh, qtd: int, o: Dictionary) -> void:
 	for f: Array in fechos:
 		_fechar(f[0], f[1], f[2], f[3], f[4])
 	await _desenhar(malha, xs, o)
+
+
+## A flora em alta (relatório §244): o modelo do tools/flora_alta.py (assets/flora/<bioma>/<nome>.glb) no lugar da
+## malha feita aqui, quando o bioma tem. A malha de antes continua sendo feita (o sorteio dela anda o `_rng`, e as
+## plantas ficam nos mesmos pontos); a colisão sai da caixa do desenho novo, que tem o tamanho do antigo.
+const APELIDOS := {"costelas_grandes": "costelas", "arvore_serra": "arvore0", "cristal_serra": "cristal1"}
+static var _altas := {}
+
+
+func _alta(nome: String, malha: Mesh) -> Mesh:
+	if nome == "" or "--antes" in OS.get_cmdline_user_args():
+		return malha
+	var arq: String = APELIDOS.get(nome, nome)
+	if arq.begins_with("serra"):
+		arq = "pedra" + arq.substr(5)  # (as pedras do pé da serra são as do chão)
+	var cam := "res://assets/flora/%s/%s.glb" % [mundo.bioma, arq]
+	if not ResourceLoader.exists(cam) and arq.begins_with("pedra"):
+		cam = "res://assets/flora/%s/pedra.glb" % mundo.bioma
+	if _altas.has(cam):
+		return _altas[cam]
+	if not ResourceLoader.exists(cam):
+		return malha
+	var no := (load(cam) as PackedScene).instantiate()
+	var mi := no.find_children("*", "MeshInstance3D", true, false)
+	if mi.is_empty():
+		no.free()
+		return malha
+	var m := (mi[0] as MeshInstance3D).mesh
+	for s in m.get_surface_count():
+		var mat := m.surface_get_material(s)
+		var nome_m: String = mat.resource_name if mat != null else m.surface_get_name(s)
+		m.surface_set_material(s, LugaresVisual._material_bioma(nome_m, mat as BaseMaterial3D))
+	no.free()
+	_altas[cam] = m
+	return m
 
 
 ## O sorteio de `_espalhar`: as cópias que cabem e, em `fechos`, as colunas de colisão delas.
@@ -277,6 +313,8 @@ func _desenhar(malha: Mesh, xs: Array[Transform3D], o: Dictionary) -> void:
 			mm.set_instance_transform(i, lista[i])
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
+		mi.name = "%s_%d_%d" % [o.get("nome", "planta"), k.x, k.y]
+		mi.set_meta("tipo", o.get("nome", "planta"))  # (o bot das fotos acha cada tipo por aqui)
 		if o.has("longe"):
 			mi.visibility_range_end = float(o["longe"]) + lado * 0.5
 			mi.visibility_range_end_margin = 20.0

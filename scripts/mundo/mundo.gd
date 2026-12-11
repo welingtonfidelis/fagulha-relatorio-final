@@ -371,8 +371,8 @@ func agua(x: float, z: float) -> float:
 
 ## A cor do chão em (x, z), com a altura `h` e a inclinação `ny` (1 plano, 0 parede). Nas montanhas, a rocha da
 ## serra; no gelo e no relevo de sempre, neve nos picos.
-func cor(x: float, z: float, h: float, ny: float) -> Color:
-	var c := _cor_chao(x, z, h, ny)
+func cor(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) -> Color:
+	var c := _cor_chao(x, z, h, ny, mv)
 	var dd := x * x + z * z
 	if dd > (NINHO_R.x - 25.0) * (NINHO_R.x - 25.0) and dd < (NINHO_R.y + 25.0) * (NINHO_R.y + 25.0):
 		var t := chao_de_ninho(x, z)
@@ -390,8 +390,77 @@ func cor(x: float, z: float, h: float, ny: float) -> Color:
 	return c
 
 
-func _cor_chao(x: float, z: float, h: float, ny: float) -> Color:
-	var mancha := _n3.get_noise_2d(x * 3.1, z * 3.1) * 0.5 + 0.5
+## As texturas do chão em (x, z) (relatório §244), para o mapa de controle do Terrain3D: as camadas de `ChaoAlto` (0
+## plano, 1 mancha, 2 cascalho, 3 rocha) pesadas pelas mesmas manchas do mapa de cor, e as duas mais fortes vão no
+## ponto (a de baixo, a de cima e quanto da de cima). Devolve o inteiro do controle (sem o bit do autoshader).
+## `mv`: as `manchas` do ponto, quando quem chama já tirou (o relevo do Terrain3D passa as mesmas ao `cor` e aqui, e
+## poupa um ruído por ponto na carga).
+func textura(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) -> int:
+	if mv.x < 0.0:
+		mv = manchas(x, z)
+	var mancha := mv.x
+	var miuda := _n2.get_noise_2d(x * 2.3 + 40.0, z * 2.3) * 0.5 + 0.5
+	var r := 0.0  # a rocha
+	var m := 0.0  # a mancha
+	var c := 0.0  # o cascalho
+	match bioma:
+		"deserto":
+			r = smoothstep(0.86, 0.62, ny)
+			m = smoothstep(0.35, 0.75, mancha) * 0.85
+			# o cascalho no pé das encostas e em manchas miúdas
+			c = maxf(smoothstep(0.985, 0.9, ny) * 0.75, smoothstep(0.6, 0.8, miuda) * 0.7)
+			r = maxf(r, smoothstep(9.5, 13.0, h) * 0.55)  # o topo das mesas, de pedra
+		"floresta":
+			r = smoothstep(0.88, 0.66, ny)
+			m = smoothstep(0.32, 0.6, mv.y * 0.5 + 0.5) * 0.9
+			c = maxf(smoothstep(0.55, 0.75, miuda) * 0.8, smoothstep(0.98, 0.92, ny) * 0.5)
+		"alagado":
+			r = smoothstep(0.85, 0.62, ny)
+			m = maxf(smoothstep(0.3, 0.8, mancha) * 0.7, 1.0 - smoothstep(agua_nivel - 0.1, agua_nivel + 0.6, h))  # lama molhada na beira
+			c = maxf(smoothstep(0.62, 0.8, miuda) * 0.7, smoothstep(agua_nivel + 1.6, agua_nivel + 0.5, h) * smoothstep(agua_nivel - 0.4, agua_nivel + 0.2, h) * 0.8)
+		"gelo":
+			r = smoothstep(0.82, 0.58, ny)
+			m = smoothstep(0.4, 0.8, mancha) * 0.8
+			c = maxf(smoothstep(0.65, 0.82, miuda) * 0.6, smoothstep(0.95, 0.85, ny) * 0.7)
+		_:
+			return 1  # o autoshader
+	r = maxf(r, smoothstep(18.0, 34.0, h))  # a serra
+	# as duas mais fortes entre o chão (plano, mancha ou cascalho) e a rocha
+	var resto := 1.0 - r
+	var chao := 1 if m >= c else 2
+	var wc := resto * maxf(m, c)  # a mancha ou o cascalho
+	var wp := resto - wc  # o plano
+	var a := 0
+	var wa := wp
+	var b := chao
+	var wb := wc
+	if wc > wp:
+		a = chao
+		wa = wc
+		b = 0
+		wb = wp
+	if r > wb:  # a rocha entra no lugar da mais fraca
+		if r > wa:
+			b = a
+			wb = wa
+			a = 3
+			wa = r
+		else:
+			b = 3
+			wb = r
+	return (a << 27) | (b << 22) | (clampi(roundi(wb / maxf(wa + wb, 0.0001) * 255.0), 0, 255) << 14)
+
+
+## As manchas de um ponto, o ruído que o `cor` e o `textura` usam: x a mancha grande, y as folhas caídas da floresta.
+func manchas(x: float, z: float) -> Vector2:
+	return Vector2(_n3.get_noise_2d(x * 3.1, z * 3.1) * 0.5 + 0.5,
+		_n2.get_noise_2d(x * 0.6 + 50.0, z * 0.6) if bioma == "floresta" else 0.0)
+
+
+func _cor_chao(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) -> Color:
+	if mv.x < 0.0:
+		mv = manchas(x, z)
+	var mancha := mv.x
 	match bioma:
 		"padrao":
 			var c := cor_plano
@@ -415,7 +484,7 @@ func _cor_chao(x: float, z: float, h: float, ny: float) -> Color:
 			# a segunda camada (doc §123, a J6), por cima da terra baixa (a base fica nela): placas de musgo de borda
 			# nítida, de uns 50 m, e folhas caídas em manchas
 			c = c.lerp(Color(0.15, 0.3, 0.27), _suave(0.1, 0.2, _ns.get_noise_2d(x * 0.9, z * 0.9)) * 0.7)
-			c = c.lerp(Color(0.36, 0.24, 0.22), _suave(0.32, 0.44, _n2.get_noise_2d(x * 0.6 + 50.0, z * 0.6)) * 0.45)
+			c = c.lerp(Color(0.36, 0.24, 0.22), _suave(0.32, 0.44, mv.y) * 0.45)
 			# e musgo miúdo, de uns 10 m, em todo canto (perto da base também)
 			c = c.lerp(Color(0.17, 0.32, 0.28), _suave(0.25, 0.4, _n2.get_noise_2d(x * 1.8, z * 1.8 + 90.0)) * 0.55)
 			c = c.lerp(cor_alto, _suave(9.0, 13.0, h) * 0.5)
