@@ -39,10 +39,9 @@ const ENXAME_VERSAO := 2026121103
 ## sonda (a barriga a 1,2 m do chão, o teto da torre a 3,3 m): o rastejador com ~1 m, o corredor com ~2,8 m (o lombo
 ## na altura da barriga), o cuspidor com ~3 m, o zumbidor com ~1 m de corpo e 4 m de asa, a matriz com ~7,5 m. O
 ## couraçado fica com ~3 m até o modelo novo (hoje ele é o aríete comprido). As que saíram ficam como estavam.
-## O rastejador feito por ele (relatório §262): 2,5 m da boca à ponta da cauda, as foices erguidas a 1,4 m e a ponta
-## da cauda a 1,9 m.
-const TAMANHO := {"corredor": 2.2, "saltador": 0.82, "zumbidor": 1.27, "couracado": 1.6, "cuspidor": 1.38,
-	"rastejador": 1.25, "ferrao": 0.8, "escavador": 0.82, "bombardeiro": 0.9, "matriz": 1.71}
+## (Os modelos Tripo dele, §262–§265, ficaram guardados na branch `insetos-tripo`: destoavam do resto do jogo.)
+const TAMANHO := {"corredor": 1.22, "saltador": 0.82, "zumbidor": 1.27, "couracado": 1.6, "cuspidor": 1.38,
+	"rastejador": 1.44, "ferrao": 0.8, "escavador": 0.82, "bombardeiro": 0.9, "matriz": 1.71}
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]
 const PECAS := ["torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
 	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2", "cauda_0", "cauda_1", "cauda_2"]

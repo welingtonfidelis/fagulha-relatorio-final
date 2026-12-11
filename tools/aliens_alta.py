@@ -561,7 +561,36 @@ def barriga(no_, placas, sem):
               fn=IA.pinta(r=0.25, rn=0.3, g=0.15, gn=0.3, sem=sem + i))
 
 
+# As pernas mais longas (relatório §265, a ideia da §258 sem trocar os corpos: "aumentar um pouco as pernas"): por
+# espécie, (o comprimento da coxa e da canela, a abertura do pé para o lado e para a frente, a descida do pé). O
+# quadril fica; o pé desce mais e o corpo sobe junto (a `altura`). O couraçado, de pernas curtas, ganha mais.
+PERNAS_LONGAS = {"rastejador": (1.35, 1.15, 1.6), "corredor": (1.2, 1.1, 1.3), "cuspidor": (1.3, 1.1, 1.5),
+                 "zumbidor": (1.25, 1.25, 1.25), "couracado": (1.55, 1.2, 1.9), "matriz": (1.15, 1.05, 1.25)}
+_ESP_ATUAL = ""
+
+
+def alongar(esq):
+    """As pernas do esqueleto `esq` mais longas pela PERNAS_LONGAS da espécie em montagem (uma vez só)."""
+    if esq.get("_longas") or _ESP_ATUAL not in PERNAS_LONGAS:
+        return
+    fl, fh, fv = PERNAS_LONGAS[_ESP_ATUAL]
+    chao = []
+    for p in esq["pernas"]:
+        q, pe = V(p["quadril"]), V(p["pe"])
+        d = pe - q
+        novo = q + V((d.x * fh, d.y * fv, d.z * fh))
+        p["pe"] = [round(c, 4) for c in novo]
+        p["l1"] = round(p["l1"] * fl, 4)
+        p["l2"] = round(p["l2"] * fl, 4)
+        assert (novo - q).length < 0.98 * (p["l1"] + p["l2"]), (_ESP_ATUAL, p)
+        chao.append(-novo.y)
+    if not esq.get("voa"):
+        esq["altura"] = round(max(chao), 4)
+    esq["_longas"] = True
+
+
 def patas(pc, esq, coxa_r, canela_r, dentes=5, espora=0.6, placa_ate=0.5):
+    alongar(esq)
     for p in esq["pernas"]:
         k = p["par"]
         r0, r1 = coxa_r[k] if isinstance(coxa_r[0], (tuple, list)) else coxa_r
@@ -888,9 +917,13 @@ _MONTADOS = {}
 def montar(esp):
     """As peças prontas (bmesh triangulado, com a oclusão), o esqueleto e a carcaça (guardadas: a cena do Cycles
     apaga as malhas a cada bioma)."""
+    global _ESP_ATUAL
     if esp in _MONTADOS:
         return _MONTADOS[esp]
+    _ESP_ATUAL = esp
     pc, esq = ESPECIES[esp]()
+    alongar(esq)  # (a espécie sem `patas`)
+    esq.pop("_longas", None)
     d = {}
     for nome, no_ in pc.items():
         d[nome] = IA.acabar(no_, alvo(esp, nome))
@@ -952,20 +985,12 @@ def contar(d):
     return sum(v for k, v in tri.items() if k != "carcaca") + dobro + 3 * tri.get("asa", 0), tri
 
 
-# as espécies que vêm de outro lugar (o `exportar` não as refaz)
-DE_FORA = {"rastejador": "tools/tripo_insetos.py (o modelo dele, relatório §262)",
-           "corredor": "tools/tripo_insetos.py (o modelo dele, relatório §264)"}
-
-
 def exportar():
     K.limpar_cena()
     caminho_j = os.path.join(INSETOS, "esqueletos.json")
     with open(caminho_j) as f:
         esqs = json.load(f)
     for esp in ESPECIES:
-        if esp in DE_FORA:
-            print("INSETO %s: fica o de %s" % (esp, DE_FORA[esp]))
-            continue
         d, esq = montar(esp)
         total, tri = contar(d)
         obs = [para_objeto(nome, t, facetas=True) for nome, t in d.items()]

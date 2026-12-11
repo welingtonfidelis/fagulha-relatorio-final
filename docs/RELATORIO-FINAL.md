@@ -14322,3 +14322,50 @@ rastejadores, e a carcaça do corredor de perto (fotos 06, 08 e 13 em `tools/cap
 **Falta:**
 - ele jogar;
 - refazer a .so do Linux no PC na próxima build (C++ 2026121103).
+
+## §265 Os modelos Tripo guardados; a couraça volta com as pernas mais longas (2026-12-11)
+
+Ele mandou mais um modelo Tripo, o zumbidor (sem textura nem UV), e eu abri o UV, assei a cor e cortei as asas em
+peças. Antes de levar ao jogo, ele parou: "os modelos novos sao bons, mas destoam em acabamento do resto do nosso
+jogo, estao tao bem acabados que parecem de outro jogo". Pediu para guardar e voltar à ideia da §258: "aumentar um
+pouco as pernas dos insetos que estavamos usando e seguir deles".
+
+**Guardado na branch `insetos-tripo`** (local, sem push; commit dfb19a7 por cima do 10f0e29):
+- o rastejador (§262–§263) e o corredor (§264) do jogo;
+- o zumbidor em andamento: `tools/referencias/zumbidor_tripo/` (o original, a textura assada e o modelo com UV), o
+  passo `pintar` do `tools/tripo_insetos.py` (UV automático e a cor assada no Cycles), as asas como peças do voador e a
+  carcaça de asas abertas.
+
+**No main, a couraça da §257 volta:** os `.glb`, o `esqueletos.json` e o `tools/aliens_alta.py` do commit 826f5ef, e o
+`TAMANHO` de antes (rastejador 1,44, corredor 1,22). Saíram do main o `tools/tripo_insetos.py`, as fotos em
+`assets/insetos/foto/` e as referências dos dois modelos.
+
+**Ficam no main**, porque não atrapalham e servem para depois:
+- o C++ 2026121103: a cauda em juntas, peças que faltam sem aviso e a carcaça pelo `TAMANHO`. Isso conserta a couraça
+  também: as carcaças dela eram menores que os bichos vivos (o rastejador morria com 70% do tamanho);
+- o tipo 4 (`foto`) do `inseto_corpo.gdshader`.
+
+**As pernas mais longas** (`PERNAS_LONGAS` no `aliens_alta.py`, aplicadas em `patas()` e `montar()`): para cada
+espécie, a coxa e a canela crescem por um fator, o pé abre para os lados e desce mais. O quadril fica onde estava e o
+corpo sobe junto, pela `altura`.
+
+| Espécie | Coxa e canela | Pé para os lados | Pé para baixo | Altura do corpo |
+|---|---|---|---|---|
+| rastejador | 1,35× | 1,15× | 1,6× | 0,36 → 0,54 |
+| corredor | 1,2× | 1,1× | 1,3× | 1,0 → 1,27 |
+| cuspidor | 1,3× | 1,1× | 1,5× | 0,8 → 1,16 |
+| zumbidor | 1,25× | 1,25× | 1,25× | (voa) |
+| couraçado | 1,55× | 1,2× | 1,9× | 0,8 → 1,32 |
+| matriz | 1,15× | 1,05× | 1,25× | 1,42 → 1,75 |
+
+O couraçado, que tinha as pernas mais curtas (§258), ganhou mais. Os corpos e os triângulos são os mesmos da §257.
+
+**As fotos:** o bot `--foto-sonda --insetos --bioma=deserto`, em `tools/capturas/sonda/`. A foto 02 (de lado) vai
+junto com a mesma vista da §257 (`tools/capturas/aliens_alta/jogo/deserto_lado.png`).
+
+**O custo no Mac**, com o bot `--custo-insetos` no deserto e 303 vivos: 17,2 ms por quadro em média com a pele, 16,6
+sem, e 498 mil triângulos.
+
+**Falta:**
+- ele jogar e dizer se as pernas bastam;
+- refazer a .so do Linux no PC na próxima build (C++ 2026121103).

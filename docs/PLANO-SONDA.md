@@ -520,3 +520,7 @@ prédios e aí por fim vem os insetos."
   desenhado entre os passos da física, como o foco da câmera.
 - **No menu do começo, "Arquivo da Terra" fica sempre destacado** (ele, 2026-12-08): consertado no relatório §168. O
   destaque é só o do foco; o mouse parado num botão não o acende mais.
+- **O marcador de alguns lugares de estudo fica muito acima do modelo** (ele, 2026-12-11): na chaminé de gás, por
+  exemplo, o marcador fica bem mais alto que o topo do modelo. Ele precisou virar a câmera para cima até ver o
+  marcador, e só então apareceu a ação △ estudar. Suspeita: a altura do marcador (e do teste "está na tela" que
+  acende o △) vem de uma altura fixa ou do modelo antigo, não do topo do modelo em alta (§241–§242). Por consertar.
