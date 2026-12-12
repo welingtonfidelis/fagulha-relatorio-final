@@ -221,6 +221,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--marcador" in OS.get_cmdline_user_args():
 		await _marcador()
 		return
+	if "--contemplar" in OS.get_cmdline_user_args():
+		await _contemplar()
+		return
 	if "--historia-final" in OS.get_cmdline_user_args():
 		await _historia_final()
 		return
@@ -5649,6 +5652,90 @@ func _historia() -> void:
 		certo = false
 	print("SONDA HISTORIA " + ("OK" if certo else "ERRADO"))
 	j.fechar(0 if certo else 1)
+
+
+## Os pensamentos da sonda (relatório §283): andar e parar dá um pensamento; ficar parada muito mais tempo (o jogo
+## largado ligado) não dá outro; andar e parar girando a câmera dá um de quem olha; com muitas paradas no arquivo, o
+## tom vivo. Fotos em *_pensamento_*.
+func _contemplar() -> void:
+	var h := j.historia
+	var pe := h.pensamentos
+	var c := so.corpo
+	c.auto = true
+	c.auto_comando = Vector2.ZERO
+	_sim.limpar()
+	pe.rapido = true
+	h.rapido = true
+	var certo := true
+	await _segundos(3.0)
+	# 1) andar e parar
+	var n0 := pe.pensados
+	await _andar_parar(2.5)
+	certo = await _ate_pensar(n0 + 1, 12.0) and certo
+	print("SONDA CONTEMPLAR: 1ª parada: %s (%s)" % [pe.ultimo.get("id", "-"), pe.ultimo.get("modo_parada", "-")])
+	if String(pe.ultimo.get("modo_parada", "")) != "ouvir":
+		certo = false
+	await _tela("pensamento_1_ouvir")
+	# 2) largado: muito tempo parada, nenhum outro
+	await _segundos(14.0)
+	print("SONDA CONTEMPLAR: largado 14 s: %d pensamentos (devia ficar 1)" % pe.pensados)
+	if pe.pensados != n0 + 1:
+		certo = false
+	# 3) andar, parar e girar a câmera: quem olha
+	await _andar_parar(2.5)
+	var t0 := Time.get_ticks_msec()
+	while not so.parada and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+	for i in 60:
+		j.camera.yaw += 0.02
+		await get_tree().process_frame
+	certo = await _ate_pensar(n0 + 2, 12.0) and certo
+	print("SONDA CONTEMPLAR: 2ª parada, girando: %s (%s)" % [pe.ultimo.get("id", "-"), pe.ultimo.get("modo_parada", "-")])
+	if String(pe.ultimo.get("modo_parada", "")) != "ver":
+		certo = false
+	await _tela("pensamento_2_ver")
+	# 4) muitas paradas no arquivo: o tom vivo
+	Historia._dados()["contemplou"] = 25
+	await _andar_parar(2.5)
+	certo = await _ate_pensar(n0 + 3, 12.0) and certo
+	print("SONDA CONTEMPLAR: com 25 paradas: %s, tom %d" % [pe.ultimo.get("id", "-"), int(pe.ultimo.get("tom", -1))])
+	if int(pe.ultimo.get("tom", -1)) != 4:
+		certo = false
+	await _tela("pensamento_3_viva")
+	# 5) andando sem parar: nada
+	var n1 := pe.pensados
+	c.auto_comando = Vector2(0, 1)
+	await _segundos(8.0)
+	c.auto_comando = Vector2.ZERO
+	print("SONDA CONTEMPLAR: andando 8 s: %d novos (devia 0)" % (pe.pensados - n1))
+	if pe.pensados != n1:
+		certo = false
+	# o arquivo: os pensamentos na conversa
+	var arq := TelaArquivo.abrir(j, false)
+	arq.trocar_aba(3)
+	arq.escolher("pensamentos")
+	await _segundos(0.4)
+	await _tela("pensamento_4_arquivo")
+	arq.fechar()
+	print("SONDA CONTEMPLAR " + ("OK" if certo else "ERRADO"))
+	j.fechar(0 if certo else 1)
+
+
+func _andar_parar(s: float) -> void:
+	so.corpo.auto_comando = Vector2(0, 1)
+	await _segundos(s)
+	so.corpo.auto_comando = Vector2.ZERO
+
+
+func _ate_pensar(n: int, limite: float) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while j.historia.pensamentos.pensados < n and Time.get_ticks_msec() - t0 < limite * 1000.0:
+		await get_tree().process_frame
+	if j.historia.pensamentos.pensados < n:
+		print("SONDA CONTEMPLAR: ERRADO: nenhum pensamento em %.0f s (parada %s, calma %s)" % [limite, so.parada, so.calma()])
+		return false
+	await _segundos(0.6)
+	return true
 
 
 ## O relatório final e o depois do fim (relatório §282): três planetas vencidos antes deste no arquivo dos bots, o

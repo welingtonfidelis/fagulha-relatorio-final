@@ -193,6 +193,7 @@ var tempo_us := 0
 var relatorio: RelatorioFinal  # a página do relatório final, aberta
 var vivas: Array[Dictionary] = []  # os lugares das sondas ainda ligadas neste planeta (o depois do fim)
 var _chamou := false  # o aviso da sonda ligada mais perto já saiu nesta partida
+var pensamentos: Pensamentos  # a sonda pensando nas paradas (relatório §283)
 
 
 # ---------------------------------------------------------------- o arquivo
@@ -625,6 +626,10 @@ func montar(j: Jogo) -> void:
 	capitulo = capitulo_de(ArquivoTerra.partida_atual())
 	_dados()
 	j.partida.acabou.connect(_acabou)
+	pensamentos = Pensamentos.new()
+	pensamentos.name = "Pensamentos"
+	add_child(pensamentos)
+	pensamentos.montar(self)
 	if modo.dia_noite:
 		modo.dia_noite.virou.connect(_virou)
 	# a partida depois de uma queda: a sonda nova é outra cópia, e a vigia sabe

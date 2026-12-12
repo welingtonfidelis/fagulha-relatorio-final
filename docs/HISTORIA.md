@@ -221,3 +221,12 @@ O jogo continua depois do relatório final, com tudo o que foi comprado. Os trê
   prólogo pela órbita.
 - Os bots `--historia` (com ficar) e `--historia-final`.
 
+## 13. Os pensamentos da sonda (relatório §283)
+
+- Quem para para olhar ou ouvir o planeta lê a sonda pensar: um pensamento por parada (andou 8 m, parou 14 s na
+  calma), nunca dois seguidos para o jogo largado.
+- O tom cresce com as paradas no jogo todo: o registro (0), a curiosa (3), a pessoal (7), a sentida (13), a viva (21).
+- Os pensamentos ligados à história: depois do nome da Dalva, de "eram você", do protocolo das sondas antigas, de
+  uma queda (a cópia lembra do que não viveu) e do depois do fim.
+- No arquivo: a aba CONVERSA, "os pensamentos". O jeito de mostrar na partida espera a escolha dele (folha §283).
+

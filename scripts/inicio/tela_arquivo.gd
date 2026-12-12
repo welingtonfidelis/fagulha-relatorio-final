@@ -107,7 +107,7 @@ func montar() -> void:
 				itens.append([Rect2(X0 + (i % 5) * 160.0, Y_GRADE + floori(i / 5.0) * 128.0, 150.0, 118.0), ArquivoTerra.PROJETOS[i]])
 		3:
 			# o prólogo, os quatro planetas, as quedas e o depois do fim (relatório §282, caminho 2 da folha)
-			var ids: Array = ["prologo", 0, 1, 2, 3, "quedas"]
+			var ids: Array = ["prologo", 0, 1, 2, 3, "quedas", "pensamentos"]
 			if Historia.pos_jogo():
 				ids.append("depois")
 			for i in ids.size():
@@ -253,6 +253,14 @@ static func falas_de(id: Variant) -> Array:
 					Historia.ARCA_COR]]
 			"quedas":
 				return Historia.conversa_quedas()
+			"pensamentos":
+				var r: Array = []
+				for pid in Pensamentos.pensou():
+					var p := Pensamentos.de(String(pid))
+					if not p.is_empty():
+						r.append(["a sonda · %s" % Pensamentos.NOMES_TOM[int(p["tom"])], String(p["t"]),
+							Color(0.62, 0.74, 0.82).lerp(Color(1.0, 0.86, 0.66), int(p["tom"]) / 4.0)])
+				return r
 			"depois":
 				return Historia.conversa_depois()
 		return []
@@ -479,6 +487,11 @@ class Desenho extends Control:
 						nome = "as quedas"
 						sub = str(falas.size())
 						cor = HudJogo.FERRUGEM
+					"pensamentos":
+						icone = "sonda"
+						nome = "os pensamentos"
+						sub = str(falas.size())
+						cor = Color(0.62, 0.74, 0.82).lerp(Color(1.0, 0.86, 0.66), Pensamentos.tom() / 4.0)
 					"depois":
 						icone = "sonda"
 						nome = "a rede"
@@ -513,8 +526,10 @@ class Desenho extends Control:
 		var tipo := "CONVERSA"
 		var titulo := ""
 		if id is String:
-			titulo = {"prologo": "O prólogo", "quedas": "As quedas", "depois": "O depois do fim"}.get(id, "")
-			tipo = {"prologo": "A ARCA", "quedas": "AS SONDAS QUE VOCÊ FOI", "depois": "A REDE"}.get(id, tipo)
+			titulo = {"prologo": "O prólogo", "quedas": "As quedas", "pensamentos": "Os pensamentos",
+				"depois": "O depois do fim"}.get(id, "")
+			tipo = {"prologo": "A ARCA", "quedas": "AS SONDAS QUE VOCÊ FOI", "pensamentos": "AS PARADAS",
+				"depois": "A REDE"}.get(id, tipo)
 		else:
 			var vencidos := Historia.vencidos_para_o_final()
 			titulo = "Planeta %d" % (int(id) + 1)

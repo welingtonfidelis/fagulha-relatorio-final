@@ -15102,3 +15102,39 @@ Os bots:
 Fotos em `tools/capturas/sonda/*historia_final*`, `*historia_rede*`, `*historia_arquivo*` e
 `tools/capturas/arquivo_7_conversa.png`.
 
+## §283 Os pensamentos da sonda, e a folha da pausa (2026-12-11)
+
+Ele pediu: quem para com frequência para apreciar a vista, ver ou ouvir o planeta, lê pensamentos da sonda que ficam
+cada vez mais vivos; quem corre de estudo em estudo quase não cria vínculo. E com cuidado para não disparar vários
+pensamentos para quem largou o jogo ligado: um por calma, sem mexer no controle, depois de uma ação.
+
+**A parada que conta** (`Pensamentos`, `scripts/jogo/pensamentos.gd`, filho da `Historia`): a sonda andou 8 m desde
+o último pensamento (a ação), parou e ficou 14 s parada na calma (sem inseto perto, drone guardado, fora de menu),
+longe de uma fala do rádio (8 s) e de outro pensamento (70 s). Sai um por parada; para o próximo, ela tem de andar de
+novo. Quem largou o jogo vê no máximo um. Se a câmera girou na parada, o pensamento é de quem olha; tudo quieto, de
+quem ouve.
+
+**O tom** vem de quantas paradas já deram pensamento, no jogo todo (`historia.contemplou`, no arquivo): 0 o registro
+(a sonda só mede: "Vento constante. Nada para anotar."), 3 a curiosa, 7 a pessoal, 13 a sentida e 21 a viva ("Eu paro
+porque quero. Não está em protocolo nenhum. Acho que isso sou eu."). São 52 pensamentos, uns de cada bioma, da
+noite ou do dia, de quem olha ou de quem ouve, e uns que só saem depois de uma fala da história (a Dalva dizer o
+nome, a sonda saber que é a nona, o protocolo das sondas antigas), depois de uma queda (a cópia lembra de uma colina
+que nunca viu) e no depois do fim. Escolhe o de tom mais alto que ainda não saiu, o mais justo para o lugar; sem
+nenhum novo, o mais antigo. O vínculo é de quem joga: passa de uma cópia da sonda para a seguinte.
+
+Na tela, por enquanto, é um aviso (título "pensamento", sem o chiado do rádio), com a cor esquentando do azul frio ao
+dourado com o tom. A aba CONVERSA do arquivo ganhou "os pensamentos", na ordem em que saíram.
+
+O bot `--contemplar` anda e para (sai um, de quem ouve), fica 14 s largado (nenhum outro), anda, para e gira a câmera
+(um de quem olha), põe 25 paradas no arquivo (o tom vivo) e anda 8 s sem parar (nenhum). **SONDA CONTEMPLAR OK**.
+O `--historia` segue **OK**.
+
+**A folha** (`tools/rascunhos_pausa_pensamento.py` → `tools/capturas/rascunhos_historia/folha_pausa_pensamento.png`):
+- **A pausa:** com a ficha e a rede, a coluna centrada passou da tela (o "Sair do jogo" some embaixo) e em cima sobra
+  um vão grande. Os caminhos: 1 duas colunas (os botões do alto à esquerda, o planeta num cartão à direita); 2 a
+  coluna compacta, do alto; 3 a fileira de ícones embaixo, com o planeta no alto.
+- **O pensamento:** 1 o aviso, como agora; 2 a legenda no terço de baixo, sem caixa, entrando e saindo devagar; 3 o
+  texto pequeno em cima da sonda, no mundo.
+
+**Falta:** ele escolher um caminho de cada.
+
