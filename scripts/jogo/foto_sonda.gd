@@ -3268,8 +3268,18 @@ func _folha_modelos() -> void:
 			primeira = false
 	print("FOLHA: a sonda em (%d, %d), caixa %s" % [roundi(an.global_position.x), roundi(an.global_position.z), caixa.size])
 	await _tres_vistas("folha_sonda", caixa.get_center(), fr, maxf(caixa.size.y, maxf(caixa.size.x, caixa.size.z)))
-	# o rastejador: solto na frente da sonda, anda um pouco para ela e congela
+	# o rastejador: solto a 14 m da sonda, anda um pouco para ela e congela. O lugar é o primeiro em volta dela (da
+	# frente para os lados) onde as três câmeras veem o bicho sem pedra no meio (relatório §290: a de frente pegou uma).
+	var tam := 1.9 * float(EnxameNo.TAMANHO["rastejador"])  # (o bicho de 1,0 tem uns 1,9 m da boca à ponta da cauda)
 	var solta := an.global_position + fr * 14.0
+	for k in 16:
+		var ang := (k + 1) / 2 * (TAU / 16.0) * (1.0 if k % 2 == 0 else -1.0)
+		var q := an.global_position + fr.rotated(Vector3.UP, ang) * 14.0
+		q.y = TerrenoTeste.altura(q.x, q.z)
+		var vai := Vector3(an.global_position.x - q.x, 0.0, an.global_position.z - q.z).normalized()
+		if _vistas_livres(q + vai * 2.0 + Vector3(0, tam * 0.22, 0), vai, tam):
+			solta = q
+			break
 	solta.y = TerrenoTeste.altura(solta.x, solta.z)
 	_sim.soltar(1, solta, 0.3, EnxameNo.RASTEJADOR)
 	var t0 := Time.get_ticks_msec()
@@ -3288,7 +3298,6 @@ func _folha_modelos() -> void:
 	var pos: Vector3 = _sim.posicao(i)
 	var h := float(_sim.rumo(i))
 	var f := Vector3(sin(h), 0.0, cos(h))
-	var tam := 1.9 * float(EnxameNo.TAMANHO["rastejador"])  # (o bicho de 1,0 tem uns 1,9 m da boca à ponta da cauda)
 	print("FOLHA: o rastejador em (%.1f, %.1f), rumo %.2f, tamanho %.2f" % [pos.x, pos.z, h, tam])
 	await _tres_vistas("folha_rastejador", pos + Vector3(0, tam * 0.22, 0), f, tam)
 	an.visible = true
@@ -3299,11 +3308,32 @@ func _folha_modelos() -> void:
 
 ## Frente, costas e lado de uma coisa de `tam` m em volta de `centro`, de frente para `f` (a câmera do bot, 45°).
 func _tres_vistas(nome: String, centro: Vector3, f: Vector3, tam: float) -> void:
+	var c := _tres_cameras(centro, f, tam)
+	await _vista(nome + "_frente", c[0], centro)
+	await _vista(nome + "_costas", c[1], centro)
+	await _vista(nome + "_lado", c[2], centro)
+
+
+func _tres_cameras(centro: Vector3, f: Vector3, tam: float) -> Array[Vector3]:
 	var dist := tam * 0.5 / tan(deg_to_rad(cam.fov * 0.5)) * 1.45
 	var dir := f.cross(Vector3.UP).normalized()
-	await _vista(nome + "_frente", centro + f * dist + Vector3(0, dist * 0.2, 0), centro)
-	await _vista(nome + "_costas", centro - f * dist + Vector3(0, dist * 0.2, 0), centro)
-	await _vista(nome + "_lado", centro + dir * dist + Vector3(0, dist * 0.14, 0), centro)
+	return [centro + f * dist + Vector3(0, dist * 0.2, 0), centro - f * dist + Vector3(0, dist * 0.2, 0),
+		centro + dir * dist + Vector3(0, dist * 0.14, 0)]
+
+
+## Se as três câmeras da `_tres_vistas` veem o `centro` sem nada sólido no meio (o raio da física, até 0,6 m antes,
+## valendo também a câmera que começa dentro de uma pedra) e acima do chão.
+func _vistas_livres(centro: Vector3, f: Vector3, tam: float) -> bool:
+	var espaco := get_viewport().world_3d.direct_space_state
+	for de: Vector3 in _tres_cameras(centro, f, tam):
+		if de.y < TerrenoTeste.altura(de.x, de.z) + 0.5:
+			return false
+		var ate := de + (centro - de) * maxf(0.0, 1.0 - 0.6 / maxf(0.01, de.distance_to(centro)))
+		var q := PhysicsRayQueryParameters3D.create(de, ate)
+		q.hit_from_inside = true
+		if not espaco.intersect_ray(q).is_empty():
+			return false
+	return true
 
 
 func _paisagem_fotos() -> void:

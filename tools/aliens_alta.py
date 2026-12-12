@@ -23,6 +23,7 @@ A pele (o pedido dele: "as texturas variam entre biomas"): quatro fotos CC0 por 
   blender -b --factory-startup -P tools/aliens_alta.py -- exportar           (os seis .glb e o esqueletos.json)
   blender -b --factory-startup -P tools/aliens_alta.py -- estudo <espécie> [bioma] [rapido]
   blender -b --factory-startup -P tools/aliens_alta.py -- folha [rapido]     (as seis e a sonda, nos quatro biomas)
+  blender -b --factory-startup -P tools/aliens_alta.py -- conceito [espécie]  (frente, costas e lado, como a folha dele)
 """
 import json
 import math
@@ -561,10 +562,11 @@ def barriga(no_, placas, sem):
               fn=IA.pinta(r=0.25, rn=0.3, g=0.15, gn=0.3, sem=sem + i))
 
 
-# As pernas mais longas (relatório §265, a ideia da §258 sem trocar os corpos: "aumentar um pouco as pernas"): por
+# As pernas mais longas (relatório §265, a ideia da §258 sem trocar os corpos: "aumentar um pouco as pernas"; o
+# rastejador de 4 pares, §290, já nasce com as dele e saiu daqui): por
 # espécie, (o comprimento da coxa e da canela, a abertura do pé para o lado e para a frente, a descida do pé). O
 # quadril fica; o pé desce mais e o corpo sobe junto (a `altura`). O couraçado, de pernas curtas, ganha mais.
-PERNAS_LONGAS = {"rastejador": (1.35, 1.15, 1.6), "corredor": (1.2, 1.1, 1.3), "cuspidor": (1.3, 1.1, 1.5),
+PERNAS_LONGAS = {"corredor": (1.2, 1.1, 1.3), "cuspidor": (1.3, 1.1, 1.5),
                  "zumbidor": (1.25, 1.25, 1.25), "couracado": (1.55, 1.2, 1.9), "matriz": (1.15, 1.05, 1.25)}
 _ESP_ATUAL = ""
 
@@ -618,43 +620,248 @@ def viseira(no_, pl, comp, larg, sem, desce=0.35):
         IA.espinho(no_, b, b + V((s_ * 0.18, -desce, 1.0)).normalized() * comp, larg, PELE, sem=sem + s_, de=0.25)
 
 
+# ---------------------------------------------------------------- o rastejador de quatro pares (relatório §290)
+# Do conceito dele ("O RASTEJADOR (CONCEITO DE REVISÃO) • INFANTARIA OPERÁRIA"), na escala da folha: 2,25 m da ponta
+# das mandíbulas ao fim do casco, o alto do casco a 1,26 m, 2,2 m de pata a pata. O esqueleto fica em metros (a
+# `escala` desfaz o TAMANHO de 1,44) e a origem do tórax no quadril, a H0 do chão.
+H0 = 0.62
+
+
+def _y(h):
+    """A altura do chão (m) no espaço do tórax."""
+    return h - H0
+
+
+def anel(no_, z, r, larg=0.022, sec=(1.0, 1.0)):
+    """O anel de brasa da junta, em volta do eixo z da peça (a luz entre dois gomos da pata)."""
+    IA.tubo(no_, [(0.0, 0.0, z - larg), (0.0, 0.0, z + larg)], r, BRASA, IA.luz_fn, n=3, lados=8, secao=sec)
+
+
+def manga_dura(no_, sg, z0, z1, r0, r1, sem, arco=210.0, aba=0.0, esp=0.022, m=7):
+    """A placa facetada por cima do gomo (as do conceito são de quinas vivas)."""
+    sc = sg.secao
+    IA.placa(no_, z0, z1, r0 * sc[1] * 1.12, r0 * sc[0] * 1.12, r1 * sc[1] * 1.12, r1 * sc[0] * 1.12, sg.y, PELE,
+             casco(sem), arco=arco, esp=esp, n=3, m=m, aba=aba, sem=sem, borda=0.12, smooth=False)
+
+
+def coxa4(nome, L, r0, r1, sem):
+    """A coxa: sobe do quadril (debaixo do escudo) ao joelho alto, blindada, com a brasa nas duas juntas e a quina
+    do joelho para cima."""
+    co = O.no(nome)
+    sg = IA.segmento(co, L, r0, r1, PELE, casco(sem), arco=0.06, bojo=0.22, lados=6, secao=(1.15, 0.85), n=6,
+                     smooth=False)
+    manga_dura(co, sg, 0.05, L * 0.9, r0 * 1.05, r1 * 1.05, sem, aba=r0 * 0.15)
+    anel(co, 0.015, r0 * 0.85)
+    anel(co, L - 0.01, r1 * 0.9)
+    b = sg.borda(0.95, (0, 1))
+    IA.espinho(co, b - V((0, 0.02, 0.04)), b + V((0.0, r1 * 1.3, r1 * 0.5)), r1 * 0.9, PELE, fn=casco(sem + 2), lados=4,
+               sem=sem + 2)
+    return co
+
+
+def canela4(nome, L, r0, sem, junta=0.5):
+    """A canela: o gomo blindado até a junta acesa e a garra longa de osso até o pé (curva para dentro na ponta)."""
+    ca = O.no(nome)
+    Lc = L * junta
+    sg = IA.segmento(ca, Lc, r0, r0 * 0.68, PELE, casco(sem), arco=0.03, bojo=0.3, lados=6, secao=(1.12, 0.85),
+                     n=6, smooth=False)
+    manga_dura(ca, sg, 0.0, Lc * 0.9, r0 * 1.12, r0 * 0.74, sem + 3, aba=r0 * 0.12)
+    anel(ca, Lc + 0.005, r0 * 0.68)
+    zg = L - Lc
+    pts = [(0.0, 0.0, Lc - 0.03), (0.0, 0.004, Lc + zg * 0.35), (0.0, -0.012, Lc + zg * 0.72), (0.0, -0.05, L)]
+    IA.tubo(ca, pts, lambda u: r0 * 0.7 * (1.0 - u) ** 0.65 + 0.004, PELE,
+            IA.ponta_fn(pts[0], pts[-1], a0=0.82, a1=1.0, de=0.0, r=0.5, rn=0.2, sem=sem), n=9, lados=6,
+            secao=(1.0, 0.78), ponta=True, smooth=False)
+    return ca
+
+
+def domo(no_, pf, cortes, sem, degrau=0.07, sobre=0.09, esp=0.05, m=13, passo=0.09, ruido=0.018, telhado=False,
+         fim=False, luz=(0.0, 0.95), alto=0.0, flanco=0.25, avanca=0.0, inclina=0.0):
+    """As chapas do casco pelo perfil `pf`, de corte em corte (da frente para trás), cada uma passando `sobre` metros
+    por cima da vizinha (não abre janela para dentro). Sem `telhado`, a beira da frente de cada uma levanta `degrau`
+    sobre a de trás da anterior (o tórax: os degraus sobem para o alto); com ele, a de trás levanta sobre a da frente
+    da seguinte, como telha (o abdome: de costas, a brasa aparece debaixo de cada uma). `fim`: a última levanta atrás
+    também (a beira que cobre a peça seguinte). `alto` > 0: a beira da frente sobe mais no alto (cos^alto do ângulo,
+    `flanco` dela nos lados), o serrote do lombo visto de lado. A brasa fica debaixo de cada beira levantada, só na
+    faixa `luz` (de 0 no alto a 1 no pé da chapa; o tórax só nos flancos). `avanca`: a beira levantada vem para a
+    frente no alto (o dente aponta para a frente, como no desenho de lado); `inclina`: o pé de cada costura vem para
+    a frente (inclina·(1 − cos) do ângulo), as costuras em diagonal no flanco."""
+    tmax = R(pf.tmax)
+
+    def zi(z, th):
+        return z + inclina * (1.0 - math.cos(th))
+    off = V((sem * 1.7, sem * 3.3, 0.0))
+    nc = len(cortes) - 1
+
+    def kf(th):
+        if alto <= 0.0:
+            return 1.0
+        return flanco + (1.0 - flanco) * max(0.0, math.cos(th)) ** alto
+
+    def faixa(zs, lev):
+        for lado in (-1, 1):
+            g = []
+            for z in zs:
+                linha = []
+                for c in range(m // 2 + 1):
+                    th = lado * tmax * (luz[0] + (luz[1] - luz[0]) * c / (m // 2))
+                    linha.append(pf.ponto(zi(z, th), th, 0.4 * lev * kf(th) / max(0.2, pf.h(z))))
+                g.append(linha)
+            IA.casca(no_, g, pf.y, 0.008, BRASA, IA.luz_fn, borda=0.0)
+
+    for i, (za, zb) in enumerate(zip(cortes, cortes[1:])):
+        frente = 0.0 if telhado else (degrau if i > 0 else 0.0)
+        tras = degrau if (telhado and i + 1 < nc) or (fim and i + 1 == nc) else 0.0
+        zf = za + (sobre if frente else 0.0)
+        zt = zb - (sobre if tras else 0.0)
+        n = max(3, int(abs(zf - zt) / passo) + 2)
+        grade = []
+        for r in range(n):
+            u = r / (n - 1)
+            z = zf + (zt - zf) * u
+            linha = []
+            for c in range(m):
+                th = -tmax + 2.0 * tmax * c / (m - 1)
+                ua = max(0.0, 1.0 - (zf - z) / max(0.05, 2.0 * sobre))  # (a beira sobe nos primeiros 2·sobre)
+                ub = max(0.0, 1.0 - (z - zt) / max(0.05, 2.0 * sobre))
+                sobe = (frente * ua * ua * kf(th) + tras * ub * ub) / max(0.2, pf.h(z))
+                q = pf.ponto(zi(z, th), th, sobe)
+                if frente and avanca:
+                    q.z += avanca * ua * ua * max(0.0, math.cos(th)) ** 2
+                q += (q - V((0.0, pf.y(z), z))).normalized() * ruido * noise.noise(q * 2.5 + off)
+                linha.append(q)
+            grade.append(linha)
+        IA.casca(no_, grade, pf.y, esp, PELE, casco(sem + i), borda=0.15, smooth=False, liso_dentro=True)
+        if frente:
+            faixa((za + sobre * 0.85, za - 0.01), frente)
+        if tras:
+            faixa((zb + 0.01, zb - sobre * 0.85), tras)
+
+
+def tampa(no_, pf, z0, z1, sem, k=0.97, m=11):
+    """O fundo escuro da boca do casco (a carne debaixo da aba, atrás da viseira): o miolo que fecha a abertura."""
+    tmax = R(pf.tmax)
+    aneis = [[pf.ponto(z, -tmax + 2.0 * tmax * c / (m - 1), k - 1.0) for c in range(m)] for z in (z0, z1)]
+    O.aneis(no_, aneis, PELE, carne(sem), smooth=False)
+
+
+def viseira_v(no_, topo, R0, Lz, chev, inclina, arco, sem, esp=0.045, n=3, m=5, quilha=0.04, fundo=0.12):
+    """O escudo da cara, de frente um V (relatório §290): a casca curva em volta de um eixo que desce pela frente,
+    larga no alto, com a beira de cima em chevron (as pontas mais baixas) e a brasa logo acima dela, e fechando num
+    bico embaixo, onde fica a boca. `topo`: o meio da beira de cima; `inclina`: graus que o pé vem para a frente.
+    O V fecha só na largura: o meio fica a R0 do eixo de cima a baixo e os lados recuam `fundo` (a curva)."""
+    tmp = O.no("_viseira")
+    a = R(arco / 2.0)
+    grade, luz = [], [[], []]
+    for i in range(n):
+        u = i / (n - 1)
+        linha = []
+        for k in range(m):
+            v = -1.0 + 2.0 * k / (m - 1)
+            th = a * v
+            z0 = chev * abs(v) ** 1.3
+            z = z0 + (Lz - z0) * u
+            larg = R0 * (1.0 - 0.9 * u ** 1.25)
+            y = R0 - fundo * (1.0 - math.cos(th)) + quilha * max(0.0, 1.0 - 2.0 * abs(v)) * (1.0 - u)
+            linha.append(V((larg * math.sin(th), y, z)))
+            if i == 0:
+                for j, dz in enumerate((0.015, -0.1)):
+                    luz[j].append(V((R0 * 0.97 * math.sin(th), R0 - 0.025 - fundo * (1.0 - math.cos(th)), z0 + dz)))
+        grade.append(linha)
+    IA.casca(tmp, grade, 0.0, esp, PELE, casco(sem), borda=0.25, smooth=False)
+    IA.casca(tmp, luz, 0.0, 0.012, BRASA, IA.luz_fn, borda=0.0)
+    t = R(inclina)
+    M = Matrix(((1.0, 0.0, 0.0), (0.0, math.sin(t), -math.cos(t)), (0.0, math.cos(t), math.sin(t)))).to_4x4()
+    M.translation = V(topo) - R0 * V((0.0, math.sin(t), math.cos(t)))
+    bmesh.ops.transform(tmp.bm, matrix=M, verts=tmp.bm.verts)
+    no_.anexar(tmp.bm)
+
+
+def mandibula4(nome, s, sem):
+    """A pinça de osso de lado da boca: sai para fora e para a frente e volta para dentro em gancho, com a serra no
+    gume de fora (de frente, as duas abraçam a boca)."""
+    m = O.no(nome)
+    pts = [(0.0, 0.0, 0.0), (s * 0.15, -0.01, 0.08), (s * 0.25, -0.07, 0.17), (s * 0.22, -0.16, 0.26),
+           (s * 0.08, -0.21, 0.31)]
+    IA.tubo(m, pts, lambda u: 0.05 * (1.0 - u ** 1.6) + 0.006, PELE,
+            IA.ponta_fn(pts[0], pts[-1], a0=0.3, a1=1.0, de=0.0, r=0.5, rn=0.2, sem=sem), n=12, lados=6,
+            secao=(1.15, 0.4), ponta=True, smooth=False)
+    cs = O.catmull([V(q) for q in pts], 12)
+    meio = V((s * 0.1, -0.1, 0.17))  # (o centro do C: a serra aponta para longe dele)
+    for k, j in enumerate((3, 5, 7, 9)):
+        p = cs[j]
+        d = (cs[j + 1] - cs[j - 1]).normalized()
+        fora = p - meio
+        fora = (fora - d * fora.dot(d)).normalized()
+        IA.espinho(m, p, p + fora * (0.06 - 0.008 * k) + d * 0.03, 0.024, PELE,
+                   fn=IA.ponta_fn(p, p + fora * 0.06, a0=0.6, de=0.0), lados=4, sem=sem + k)
+    IA.placa(m, -0.02, 0.12, 0.05, 0.035, 0.045, 0.03, lambda z: 0.0, PELE, casco(sem), arco=200.0, esp=0.012, n=3,
+             m=6, gira=s * 30.0, borda=0.1, smooth=False)
+    return m
+
+
 def rastejador():
-    esq = {"escala": 0.9, "altura": 0.36, "raio": 0.45, "voa": False, "cabeca": [0.0, -0.1, 0.42],
-           "abdomen": [0.0, 0.0, -0.3], "mandibulas": [[0.09, -0.13, 0.56], [-0.09, -0.13, 0.56]],
+    esq = {"escala": round(1.0 / 1.44, 4), "altura": H0, "raio": 0.58, "voa": False,
+           "cabeca": [0.0, _y(0.44), 0.86], "abdomen": [0.0, 0.05, -0.12],
+           "mandibulas": [[0.12, _y(0.42), 0.93], [-0.12, _y(0.42), 0.93]],
            "pernas": [
-               {"par": 0, "quadril": [0.3, -0.06, 0.22], "l1": 0.45, "l2": 0.72, "pe": [0.82, -0.36, 0.68], "polo": [0.2, 1.0, 0.1]},
-               {"par": 1, "quadril": [0.33, -0.06, 0.0], "l1": 0.45, "l2": 0.72, "pe": [0.95, -0.36, 0.0], "polo": [0.2, 1.0, 0.0]},
-               {"par": 2, "quadril": [0.3, -0.06, -0.22], "l1": 0.45, "l2": 0.72, "pe": [0.82, -0.36, -0.62], "polo": [0.2, 1.0, -0.1]}]}
+               {"par": 0, "quadril": [0.3, -0.04, 0.4], "l1": 0.62, "l2": 0.95, "pe": [0.86, -H0, 0.86], "polo": [0.3, 1.0, 0.25]},
+               {"par": 1, "quadril": [0.36, -0.04, 0.14], "l1": 0.62, "l2": 0.95, "pe": [1.02, -H0, 0.3], "polo": [0.3, 1.0, 0.05]},
+               {"par": 2, "quadril": [0.36, -0.04, -0.13], "l1": 0.62, "l2": 0.95, "pe": [1.02, -H0, -0.3], "polo": [0.3, 1.0, -0.05]},
+               {"par": 3, "quadril": [0.3, -0.04, -0.4], "l1": 0.62, "l2": 0.95, "pe": [0.88, -H0, -0.86], "polo": [0.3, 1.0, -0.25]}]}
     pc = {}
+    # o casco inteiro num perfil só: (z, meia largura, meia altura, centro), com o alto do conceito de lado
+    nos = [(0.78, 0.38, 0.95, 0.7), (0.6, 0.43, 1.03, 0.72), (0.4, 0.46, 1.1, 0.74), (0.2, 0.47, 1.18, 0.75),
+           (0.0, 0.48, 1.2, 0.76), (-0.3, 0.48, 1.17, 0.76), (-0.58, 0.43, 1.06, 0.73), (-0.8, 0.34, 0.9, 0.68),
+           (-0.97, 0.18, 0.68, 0.6)]
+    cr = 0.04
+    PF = Perfil([(z, w, topo - c - cr, _y(c)) for z, w, topo, c in nos], p=1.85, crista=cr, tmax=122.0)
     t = O.no("torax")
-    miolo(t, [(0, -0.07, 0.46), (0, -0.05, 0.05), (0, -0.07, -0.32)], lambda u: 0.14 + 0.05 * math.sin(math.pi * u),
-          (0.7, 1.35), 1)
-    PT = Perfil([(0.66, 0.08, 0.04, -0.1), (0.48, 0.25, 0.14, -0.06), (0.15, 0.37, 0.24, -0.03),
-                 (-0.3, 0.39, 0.26, -0.03)], p=2.6, crista=0.035, tmax=124.0)
-    carapaca(t, PT, [0.66, 0.28, -0.3], 1, degrau=0.04, esp=0.035, fenda=0.025)
-    olhos_beira(t, PT, (0.5, 0.42, 0.34), (0.022, 0.02, 0.018))
-    esporas(t, PT, (0.4, 0.15, -0.1), 0.17, 0.03, 20, desce=0.35)
-    viseira(t, (0.66, 0.3, 0.08, 0.04, 0.3, 0.2, PT.y, 0.0), 0.22, 0.035, 5)
-    quilha(t, [((0, 0.24, 0.1), 0.13, 0.07), ((0, 0.24, -0.16), 0.12, 0.07)], 30)
-    barriga(t, [(0.4, -0.3, 0.18, 0.08, 0.24, 0.1, -0.08)], 40)
+    miolo(t, [(0, _y(0.6), 0.8), (0, _y(0.62), 0.4), (0, _y(0.62), -0.18)], lambda u: 0.27 + 0.05 * math.sin(math.pi * u),
+          (0.75, 1.25), 1)
+    domo(t, PF, [0.78, 0.56, 0.33, 0.1, -0.12], 1, degrau=0.075, fim=True, luz=(0.55, 0.88), alto=1.4, avanca=0.05,
+         inclina=0.1, flanco=0.15)
+    tampa(t, PF, 0.77, 0.66, 8)
+    viseira_v(t, (0.0, _y(0.92), 0.8), 0.31, 0.43, 0.13, 34.0, 150.0, 9)
+    barriga(t, [(0.78, -0.16, 0.26, 0.17, 0.3, 0.2, _y(0.6))], 40)
     pc["torax"] = t
     ab = O.no("abdomen")
-    miolo(ab, [(0, -0.05, -0.26), (0, -0.03, -0.55), (0, -0.07, -0.84)], lambda u: 0.2 * (1.0 - 0.6 * u) + 0.03,
-          (0.6, 1.3), 2)
-    PA = Perfil([(-0.24, 0.36, 0.24, -0.03), (-0.48, 0.42, 0.27, -0.01), (-0.75, 0.28, 0.18, -0.04),
-                 (-0.96, 0.05, 0.04, -0.07)], p=2.6, crista=0.035, tmax=122.0)
-    carapaca(ab, PA, [-0.24, -0.58, -0.96], 5, degrau=0.04, esp=0.035, fenda=0.025)
-    esporas(ab, PA, (-0.4, -0.66), 0.15, 0.028, 50, desce=0.35)
-    quilha(ab, [((0, 0.24, -0.44), 0.12, 0.07)], 60)
+    miolo(ab, [(0, _y(0.62), -0.05), (0, _y(0.62), -0.5), (0, _y(0.58), -0.9)], lambda u: 0.29 * (1.0 - 0.55 * u) + 0.03,
+          (0.75, 1.25), 2)
+    domo(ab, PF, [-0.1, -0.36, -0.6, -0.8, -1.0], 5, degrau=0.06, telhado=True, inclina=0.1)
+    tampa(ab, PF, -0.9, -0.985, 9)
+    barriga(ab, [(-0.1, -0.82, 0.3, 0.2, 0.18, 0.12, _y(0.6))], 50)
+    b = V((0.0, _y(0.56), -0.9))  # o bico de osso de trás (de costas, o V claro embaixo)
+    IA.espinho(ab, b, b + V((0.0, -0.1, -0.2)), 0.13, PELE, fn=IA.ponta_fn(b, b + V((0, -0.1, -0.2)), a0=0.5, de=0.0),
+               lados=4, sem=61)
     pivo(ab, esq["abdomen"])
     pc["abdomen"] = ab
     c = O.no("cabeca")
-    cara(c, 0.34, 0.6, 0.12, 0.09, -0.1, [(0.1, -0.07, 0.5), (0.075, -0.1, 0.57)], [0.026, 0.021],
-         [(0.05, -0.17, 0.55), (0.06, -0.24, 0.66), (0.015, -0.27, 0.74)], 0.026, 70)
+    boca_c = V((0.0, _y(0.39), 0.97))
+    IA.tubo(c, [(0, _y(0.45), 0.76), (0, _y(0.42), 0.9), boca_c], lambda u: 0.14 * (1.0 - 0.3 * u), PELE, carne(70),
+            lados=10, secao=(0.8, 1.0))
+    for k in range(4):  # as presas de cima e de baixo, e as duas grandes do canto
+        x = (k - 1.5) * 0.036
+        q = V((x, _y(0.46), 1.0 - 0.01 * abs(k - 1.5)))
+        IA.espinho(c, q, q + V((0.0, -0.065 + 0.01 * abs(k - 1.5), 0.015)), 0.016, PELE,
+                   fn=IA.ponta_fn(q, q + V((0, -0.08, 0)), a0=0.85, de=0.0), lados=5, sem=71 + k)
+    for k in range(3):
+        x = (k - 1) * 0.04
+        q = V((x, _y(0.32), 0.99))
+        IA.espinho(c, q, q + V((0.0, 0.055, 0.015)), 0.015, PELE, fn=IA.ponta_fn(q, q + V((0, 0.06, 0)), a0=0.85, de=0.0),
+                   lados=5, sem=76 + k)
+    for s_ in (-1, 1):
+        q = V((s_ * 0.075, _y(0.46), 0.98))
+        IA.espinho(c, q, q + V((s_ * 0.012, -0.21, 0.05)), 0.02, PELE, fn=IA.ponta_fn(q, q + V((0, -0.2, 0)), a0=0.85, de=0.0),
+                   lados=5, sem=80 + s_)
     pivo(c, esq["cabeca"])
     pc["cabeca"] = c
-    boca(pc, esq, 0.26, 0.032, 80)
-    patas(pc, esq, (0.06, 0.045), 0.05, dentes=3, espora=0.5)
+    pc["mandibula_e"] = mandibula4("mandibula_e", 1, 85)
+    pc["mandibula_d"] = mandibula4("mandibula_d", -1, 86)
+    for p in esq["pernas"]:
+        k = p["par"]
+        pc["coxa_%d" % k] = coxa4("coxa_%d" % k, p["l1"], 0.072, 0.056, 10 * k + 1)
+        pc["canela_%d" % k] = canela4("canela_%d" % k, p["l2"], 0.052, 10 * k + 5)
     return pc, esq
 
 
@@ -887,7 +1094,7 @@ ESPECIES = {"rastejador": rastejador, "corredor": corredor, "cuspidor": cuspidor
             "couracado": couracado, "matriz": matriz}
 # os triângulos de cada peça (o desbaste só passa de 1,25 vez isto)
 ALVO = {
-    "rastejador": {"torax": 900, "abdomen": 700, "cabeca": 500, "mandibula": 160, "coxa": 220, "canela": 220},
+    "rastejador": {"torax": 1500, "abdomen": 1100, "cabeca": 300, "mandibula": 160, "coxa": 170, "canela": 200},
     "corredor": {"torax": 1700, "abdomen": 1500, "cabeca": 800, "mandibula": 220, "coxa": 380, "canela": 380,
                  "braco": 260, "foice": 420},
     "cuspidor": {"torax": 1600, "abdomen": 2600, "cabeca": 800, "mandibula": 220, "coxa": 380, "canela": 380},
@@ -1193,6 +1400,42 @@ def estudo(esp, bioma):
         bpy.data.objects.remove(o)
 
 
+def conceito(esp, bioma):
+    """As três vistas da folha de conceito dele (relatório §290), sem perspectiva e na escala da folha (337 px por
+    metro, o chão na mesma linha): de frente, de costas e de lado com a cabeça à esquerda."""
+    os.makedirs(SAIDA, exist_ok=True)
+    sc = cena(bioma)
+    sc.cycles.samples = 32
+    sc.render.resolution_x, sc.render.resolution_y = 780, 520
+    sc.render.film_transparent = True
+    for o in list(sc.collection.objects):
+        if o.type == "MESH":
+            bpy.data.objects.remove(o)
+    sol = next(o for o in sc.collection.objects if o.type == "LIGHT")
+    obs, esq, total = construir_foto(esp)
+    s = escala_jogo(esp, esq)
+    print("CONCEITO %s: %d triângulos vivos, escala %.3f" % (esp, total, s))
+    por(obs, esq, 0.0, 0.0, 0.0, s, boca=0.3)
+    h = 0.564
+    for nome, de, para in (("frente", (0.0, h, 30.0), (0.0, h, 0.0)), ("costas", (0.0, h, -30.0), (0.0, h, 0.0)),
+                           ("lado", (30.0, h, 0.12), (0.0, h, 0.12))):
+        IA.camera(sc, de, para, 50.0)
+        olho = (V(de) - V(para)).normalized()
+        luz = (olho + V((0.0, 1.1, 0.0)) + olho.cross(V((0.0, 1.0, 0.0))) * 0.5).normalized()
+        sol.rotation_euler = (K.G2B @ luz).to_track_quat("Z", "Y").to_euler()
+        sc.camera.data.type = "ORTHO"
+        sc.camera.data.ortho_scale = 780.0 / 337.0
+        IA.render(sc, "conceito_%s_%s" % (esp, nome))
+    IA.camera(sc, (1.7, 1.5, 2.3), (0.0, 0.6, 0.25), 38.0)
+    olho = V((1.7, 0.9, 2.05)).normalized()
+    sol.rotation_euler = (K.G2B @ (olho + V((0.0, 1.1, 0.0)) + V((-0.4, 0.0, 0.3))).normalized()).to_track_quat(
+        "Z", "Y").to_euler()
+    sc.camera.data.type = "PERSP"
+    IA.render(sc, "conceito_%s_34" % esp)
+    IA.camera(sc, (0.55, 0.95, 2.4), (0.0, 0.6, 0.85), 30.0)
+    IA.render(sc, "conceito_%s_cara" % esp)
+
+
 def heroi(esp, bioma):
     """Uma espécie de três quartos, de perto."""
     sc = cena(bioma)
@@ -1259,6 +1502,10 @@ if __name__ == "__main__" and ARGS:
         _bi = next((a for a in ARGS[1:] if a in BIOMAS), "deserto")
         K.limpar_cena()
         estudo(_esp, _bi)
+    elif MODO == "conceito":
+        _esp = ARGS[1] if len(ARGS) > 1 and ARGS[1] in ESPECIES else "rastejador"
+        K.limpar_cena()
+        conceito(_esp, next((a for a in ARGS[1:] if a in BIOMAS), "deserto"))
     elif MODO == "folha":
         os.makedirs(SAIDA, exist_ok=True)
         _so = [a for a in ARGS[1:] if a in BIOMAS] or list(BIOMAS)

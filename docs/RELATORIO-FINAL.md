@@ -15277,3 +15277,68 @@ O bot novo `--foto-sonda --folha-modelos` (no deserto, de dia, no campo mais pla
 
 São três vistas de cada um, de frente, de costas e de lado, com a câmera do bot (45°) um pouco acima. As folhas
 estão em `tools/capturas/folhas/folha_rastejador.png` e `folha_sonda.png`, e as fotos soltas em `tools/capturas/sonda/`.
+
+## §290 O rastejador novo, de quatro pares, do conceito dele (2026-12-12)
+
+O pedido, com a folha de conceito dele ("O RASTEJADOR (CONCEITO DE REVISÃO) • INFANTARIA OPERÁRIA", de frente, de
+costas e de lado, com a régua de 1 m): "cria esse modelo aqui no blender o mais próximo que conseguir".
+
+**As medidas da folha** (a régua dá 337 px por metro):
+- 2,25 m da ponta das pinças ao fim do casco;
+- o alto do casco a 1,26 m do chão;
+- 2,2 m de pata a pata;
+- o casco tem 0,95 m de largura.
+
+**O C++ com quatro pares** (versão 2026121201). O desenho tem quatro pares de patas, e o enxame só montava três:
+- `PERNAS_MAX` foi de 6 para 8;
+- o `par` vai até 3, com as peças novas `coxa_3` e `canela_3` no fim da lista, para as outras não mudarem de número
+  (`enxame.h`, `enxame_corpo.cpp` e o `PECAS` do `enxame_no.gd`);
+- o passo em diagonal, `(par + lado) % 2`, já serve para quatro pares: dois lados alternam como numa aranha.
+
+As outras espécies não mudam (o `exportar` só trocou o `rastejador.glb` e a entrada dele no `esqueletos.json`).
+
+**O modelo** (`rastejador()` em `tools/aliens_alta.py`):
+- **O esqueleto em metros.** A `escala` é 1/1,44, o que desfaz o `TAMANHO`. A origem fica no quadril, a 0,62 m do
+  chão. O raio de choque continua 0,58 m.
+- **O casco**, um perfil só da cara à cauda. A seção é uma superelipse de expoente 1,85, com crista, pontuda em cima
+  como no desenho de frente.
+  - O tórax sobe em degraus. A beira da frente de cada chapa levanta no alto e aponta para a frente: é o serrote do
+    lombo visto de lado.
+  - O abdome é de telhas. A beira de trás de cada chapa levanta; de costas, a brasa aparece debaixo de cada uma.
+  - Cada chapa passa 9 cm por cima da vizinha, e o casco não abre janela para dentro.
+  - As costuras dos flancos são inclinadas, com o pé para a frente.
+  - O brilho do tórax fica só nos flancos. De frente aparece só o chevron.
+- **A cara.**
+  - Uma viseira em V de facetas grandes, com quilha no meio, inclinada 34° com o bico para a frente. Por cima dela, a
+    faixa de brasa em chevron.
+  - O fundo escuro de carne tapa a boca do casco, na frente e atrás.
+  - A boca tem presas em cima e embaixo, mais as duas grandes do canto.
+  - As pinças de osso em C, com a serra por fora, são as mandíbulas do jogo.
+- **As patas.**
+  - A coxa é blindada e sobe do quadril ao joelho alto, a uns 0,9 m.
+  - Os anéis de brasa ficam no quadril e no joelho.
+  - A canela afina até a junta acesa, de onde sai a garra longa de osso até o pé.
+- **O modo de foto novo:** `blender -b --factory-startup -P tools/aliens_alta.py -- conceito rastejador`.
+  - Tira as três vistas do desenho sem perspectiva e na mesma escala (337 px/m), com o fundo transparente e o sol do
+    lado da câmera.
+  - Tira também uma de três quartos e uma da cara, de perto.
+
+**A folha:** `tools/capturas/folhas/folha_rastejador_conceito.png`, com o conceito, o Blender e o jogo (deserto), de
+frente, de costas e de lado.
+
+O bot `--folha-modelos` agora escolhe, em volta da sonda, um lugar onde as três câmeras veem o bicho sem pedra no
+meio. Na primeira rodada, a de frente pegou uma pedra, e a de lado começou dentro de outra.
+
+**Os números:**
+- 6.180 triângulos vivos, contra uns 5 mil do anterior (as oito patas custam o dobro de uma, como antes), e a carcaça
+  com 750.
+- O custo no Mac, com o bot `--custo-insetos` no deserto: 303 vivos, 110 deles rastejadores.
+
+| | quadro médio | triângulos |
+|---|---|---|
+| antes | 15,6 ms | 477 mil |
+| agora | 16,3 ms | 507 mil |
+
+**Falta:**
+- refazer a `.so` do Linux no PC antes da próxima build (C++ 2026121201), senão o jogo avisa que a biblioteca é outra;
+- ele ver no jogo e dizer se ficou como o desenho.

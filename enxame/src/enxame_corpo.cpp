@@ -25,7 +25,8 @@ constexpr int BUF = 20; // floats por instância: transform 12 + cor 4 + dado li
 constexpr int ALOC_MIN = 16; // o menor MultiMesh reservado
 constexpr int ALOC_ENCOLHE = 180; // quadros com menos de 1/4 do reservado antes de encolher
 const char *NOMES_PECA[] = { "torax", "abdomen", "cabeca", "mandibula_e", "mandibula_d", "braco", "foice", "asa", "carcaca",
-	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2", "cauda_0", "cauda_1", "cauda_2" };
+	"coxa_0", "canela_0", "coxa_1", "canela_1", "coxa_2", "canela_2", "cauda_0", "cauda_1", "cauda_2",
+	"coxa_3", "canela_3" };
 
 // O tamanho a reservar para `n` em uso: a potência de 2 acima (no mínimo ALOC_MIN), até `cap`.
 int tamanho_reserva(int n, int cap) {
@@ -152,7 +153,7 @@ void Enxame::definir_corpo(int esp, const Dictionary &d) {
 	const Array pernas = d.get("pernas", Array());
 	for (int k = 0; k < pernas.size(); k++) {
 		const Dictionary p = pernas[k];
-		const int par = std::clamp(int(p.get("par", k)), 0, 2);
+		const int par = std::clamp(int(p.get("par", k)), 0, 3);
 		for (int lado = 0; lado < 2 && int(c.pernas.size()) < PERNAS_MAX; lado++) {
 			const float l = lado == 0 ? 1.0f : -1.0f;
 			Perna pp;
@@ -161,8 +162,8 @@ void Enxame::definir_corpo(int esp, const Dictionary &d) {
 			pp.polo = espelho(v3(p["polo"]), l);
 			pp.l1 = float(p["l1"]);
 			pp.l2 = float(p["l2"]);
-			pp.coxa = P_COXA0 + 2 * par;
-			pp.canela = P_CANELA0 + 2 * par;
+			pp.coxa = par < 3 ? P_COXA0 + 2 * par : P_COXA3;
+			pp.canela = par < 3 ? P_CANELA0 + 2 * par : P_CANELA3;
 			pp.grupo = (par + lado) % 2; // em diagonal: o par da frente de um lado com o de trás do outro
 			c.pernas.push_back(pp);
 		}
