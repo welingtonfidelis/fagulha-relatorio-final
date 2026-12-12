@@ -3222,10 +3222,28 @@ func _insetos_fotos() -> void:
 	j.fechar(0)
 
 
+## O tamanho de cada espécie para a folha (relatório §291), da caixa do bicho posado no Blender
+## (`tools/folha_insetos.py`, em tools/capturas/aliens_alta/folha_medidas.json): (o lado maior de largura e
+## comprimento, e o meio da altura acima do pé; o zumbidor já está no ar, e a posição dele é a do corpo), em metros.
+const FOLHA_TAM := {"rastejador": [2.74, 0.6], "corredor": [4.11, 1.39], "cuspidor": [5.05, 2.38],
+	"zumbidor": [4.54, 0.1], "couracado": [8.55, 2.71], "matriz": [13.36, 5.18]}
+
+
 ## As folhas de foto (relatório §289): a sonda e um rastejador no chão, de dia, de frente, de costas e de lado. A sonda
 ## como começa (o drone na doca); o rastejador sozinho, solto na frente dela e congelado com os pés no chão, com a
-## sonda e o drone escondidos.
+## sonda e o drone escondidos. Com `--especie=<nome>` (relatório §291), só o bicho daquela espécie, sem a sonda.
 func _folha_modelos() -> void:
+	var esp_nome := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--especie="):
+			esp_nome = a.substr(10)
+	var com_sonda := esp_nome == ""
+	if esp_nome == "":
+		esp_nome = "rastejador"
+	if not FOLHA_TAM.has(esp_nome) or esp_nome not in EnxameNo.NOMES:
+		print("FOLHA ERRADO: não sei a espécie %s" % esp_nome)
+		j.fechar(1)
+		return
 	so.drone.vida_max = 99999.0
 	so.drone.vida = so.drone.vida_max
 	so.sons_longe._espera = INF
@@ -3267,21 +3285,23 @@ func _folha_modelos() -> void:
 			caixa = bb if primeira else caixa.merge(bb)
 			primeira = false
 	print("FOLHA: a sonda em (%d, %d), caixa %s" % [roundi(an.global_position.x), roundi(an.global_position.z), caixa.size])
-	await _tres_vistas("folha_sonda", caixa.get_center(), fr, maxf(caixa.size.y, maxf(caixa.size.x, caixa.size.z)))
-	# o rastejador: solto a 14 m da sonda, anda um pouco para ela e congela. O lugar é o primeiro em volta dela (da
+	if com_sonda:
+		await _tres_vistas("folha_sonda", caixa.get_center(), fr, maxf(caixa.size.y, maxf(caixa.size.x, caixa.size.z)))
+	# o bicho: solto a 14 m da sonda, anda um pouco para ela e congela. O lugar é o primeiro em volta dela (da
 	# frente para os lados) onde as três câmeras veem o bicho sem pedra no meio (relatório §290: a de frente pegou uma).
-	var tam := 1.9 * float(EnxameNo.TAMANHO["rastejador"])  # (o bicho de 1,0 tem uns 1,9 m da boca à ponta da cauda)
-	var solta := an.global_position + fr * 14.0
+	var tam := float(FOLHA_TAM[esp_nome][0])
+	var meio := float(FOLHA_TAM[esp_nome][1])
+	var solta := an.global_position + fr * (14.0 + tam)
 	for k in 16:
 		var ang := (k + 1) / 2 * (TAU / 16.0) * (1.0 if k % 2 == 0 else -1.0)
 		var q := an.global_position + fr.rotated(Vector3.UP, ang) * 14.0
 		q.y = TerrenoTeste.altura(q.x, q.z)
 		var vai := Vector3(an.global_position.x - q.x, 0.0, an.global_position.z - q.z).normalized()
-		if _vistas_livres(q + vai * 2.0 + Vector3(0, tam * 0.22, 0), vai, tam):
+		if _vistas_livres(q + vai * 2.0 + Vector3(0, meio, 0), vai, tam):
 			solta = q
 			break
 	solta.y = TerrenoTeste.altura(solta.x, solta.z)
-	_sim.soltar(1, solta, 0.3, EnxameNo.RASTEJADOR)
+	_sim.soltar(1, solta, 0.3, EnxameNo.NOMES.find(esp_nome))
 	var t0 := Time.get_ticks_msec()
 	while int(_sim.vivos()) < 1 and Time.get_ticks_msec() - t0 < 5000:
 		await get_tree().process_frame
@@ -3291,15 +3311,15 @@ func _folha_modelos() -> void:
 	so.drone.visible = false
 	var ids: PackedInt32Array = _sim.perto(solta, 20.0, 4)
 	if ids.is_empty():
-		print("FOLHA ERRADO: o rastejador não apareceu")
+		print("FOLHA ERRADO: o %s não apareceu" % esp_nome)
 		j.fechar(1)
 		return
 	var i := ids[0]
 	var pos: Vector3 = _sim.posicao(i)
 	var h := float(_sim.rumo(i))
 	var f := Vector3(sin(h), 0.0, cos(h))
-	print("FOLHA: o rastejador em (%.1f, %.1f), rumo %.2f, tamanho %.2f" % [pos.x, pos.z, h, tam])
-	await _tres_vistas("folha_rastejador", pos + Vector3(0, tam * 0.22, 0), f, tam)
+	print("FOLHA: o %s em (%.1f, %.1f, %.1f), rumo %.2f, tamanho %.2f" % [esp_nome, pos.x, pos.y, pos.z, h, tam])
+	await _tres_vistas("folha_" + esp_nome, pos + Vector3(0, meio, 0), f, tam)
 	an.visible = true
 	so.drone.visible = true
 	print("FOLHA MODELOS OK")

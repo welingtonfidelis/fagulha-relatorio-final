@@ -15342,3 +15342,74 @@ meio. Na primeira rodada, a de frente pegou uma pedra, e a de lado começou dent
 **Falta:**
 - refazer a `.so` do Linux no PC antes da próxima build (C++ 2026121201), senão o jogo avisa que a biblioteca é outra;
 - ele ver no jogo e dizer se ficou como o desenho.
+
+## §291 O rastejador do Fable, aprovado, e as folhas das outras espécies (2026-12-12)
+
+**O que ele achou da §290:** "a textura muito escura e esconde um pouco os detalhes. a cabeca do seu modelo esta
+enfiado pra dentro do corpo, de lado só aparece as presas". Ele pediu que uma sessão com o modelo Fable tentasse o
+mesmo bicho a partir da folha dele, para comparar. E corrigiu a leitura do desenho: "sao 3 pares de patas e nao 4".
+
+A versão do Fable foi aprovada ("modelo do fable está aprovado. pode colocar ele no lugar do nosso atual") e é a que
+fica. A minha correção da §290, que ficou pela metade e ainda tinha 4 pares, está só como patch em
+`tools/capturas/conceito/rastejador_opus_em_andamento.patch` (a folha dele e os recortes também estão nessa pasta).
+
+**O rastejador novo** (`rastejador()` em `tools/aliens_alta.py`, refeito do zero pelo Fable):
+- **3 pares de patas** (`coxa_0`–`coxa_2`, `canela_0`–`canela_2`). O C++ continua aceitando 4 pares (2026121201),
+  e com 3 funciona do mesmo jeito.
+- **O casco:** um domo em ogiva com 6 chapas em telha, 3 no tórax e 3 no abdome.
+  - A beira de trás de cada chapa levanta, o que dá o serrote de lado.
+  - As costuras são inclinadas, com frestas de brasa no flanco. De costas aparecem 2 arcos de brasa.
+  - O bico de osso fica atrás, embaixo.
+- **A cabeça:** uma cunha blindada que sai do casco para a frente, de z ≈ 0,47 a 0,94 m. Tem capuz de 3 chapas e,
+  embaixo, a carne com a boca escura e as presas. O chevron de brasa fica no tórax, logo acima dela.
+- **As pinças:** lâminas de osso em C, com a serra no gume.
+- **A pele:** mais clara, só pela pintura dos vértices dele. O shader e as paletas das outras espécies não mudaram.
+
+**Os dois ajustes que ele pediu depois de ver:**
+- **"a pata entrar no corpo quando ele anda"**
+  - A causa: correndo, ele ergue o pé até 0,39 m. Com a coxa curta, a conta da pata virava o joelho para dentro do
+    casco no meio do passo.
+  - Uma junta do quadril, um toco curto, sai de baixo da beira do casco. A coxa gira na ponta dela, a 0,56–0,60 m
+    do eixo.
+  - A coxa passou a 0,76–0,80 m e a canela a 0,92–0,94 m.
+  - O modo novo `blender ... -- passo rastejador` confere as patas contra o tórax e o abdome na mesma conta do jogo.
+    Ele cobre 228 poses: o pé de −0,7 a 1,1 m para a frente, ±0,15 m para o lado e do chão a 0,39 m. Nenhuma pata
+    cruza o corpo.
+  - O preço: os joelhos abriram, e a postura ficou mais larga que a do desenho, com uns 2,3 m de pata a pata.
+- **"a parte de baixo do corpo do inseto poderia nao ser tão reto"**
+  - A barriga agora é de gomos que estufam para baixo e para os lados e apertam nas costuras.
+  - O fundo faz um arco: 0,37 m do chão no meio, subindo para 0,47 m na cabeça e 0,54 m no rabo.
+
+**Os números:**
+- 5.166 triângulos vivos, sem desbaste (eram 6.180 na §290), e a carcaça com 749.
+- `--custo-insetos` no Mac: 16,2 ms por quadro. Essa medida rodou junto com um render do Blender.
+- O `exportar` refeito do gerador dá os mesmos arquivos, e só o rastejador muda.
+
+**As folhas:**
+- `tools/capturas/folhas/folha_rastejador_fable.png`: o conceito, o Blender e o jogo, de frente, de costas e de lado.
+- `folha_rastejador_fable_passo.png`: o passo, em 4 fases no Blender e 4 fotos do jogo.
+- As outras espécies, uma folha cada (`folha_corredor.png`, `folha_cuspidor.png`, `folha_zumbidor.png`,
+  `folha_couracado.png`, `folha_matriz.png`): o Blender sem perspectiva em cima e o jogo (deserto) embaixo, de
+  frente, de costas e de lado.
+
+Para fazer as folhas das espécies:
+- **`tools/folha_insetos.py`** é um script do Blender que usa o gerador como biblioteca. Ele enquadra cada bicho pela
+  caixa dele e grava a caixa em `folha_medidas.json`.
+
+  | espécie | largura | altura | comprimento |
+  |---|---|---|---|
+  | corredor | 3,97 | 2,90 | 4,11 |
+  | cuspidor | 5,05 | 4,89 | 4,54 |
+  | zumbidor | 4,54 | 1,94 | 3,81 |
+  | couraçado | 5,79 | 5,56 | 8,55 |
+  | matriz | 13,36 | 10,57 | 12,40 |
+
+- **O bot `--folha-modelos`** aceita `--especie=<nome>`, que tira só o bicho, sem a sonda. O enquadramento vem da
+  tabela `FOLHA_TAM`. O zumbidor já voa, e a posição dele é a do corpo.
+- **`tools/folha_insetos_montar.py`** junta as fotos numa folha por espécie.
+
+**O jeito de trabalhar daqui em diante:** ele vai trazer mais folhas de conceito, e a sessão do Fable faz os próximos.
+
+**Falta:**
+- refazer a `.so` do Linux no PC antes da próxima build (C++ 2026121201);
+- ele ver o rastejador andando no jogo.
