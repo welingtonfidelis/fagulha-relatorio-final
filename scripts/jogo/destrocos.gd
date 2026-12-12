@@ -62,13 +62,21 @@ func comecar(m: ModoSonda) -> void:
 	var ps := _sortear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = TerrenoTeste.mundo().semente * 271 + 3
+	# os números das sondas de antes: menores que o desta (a primeira partida é a sonda 9, relatório §279)
+	var teto := maxi(6, Historia.numero() - 1)
 	var numeros: Array[int] = []
 	for k in ps.size():
-		var n := rng.randi_range(2, 19)
+		var n := rng.randi_range(1, teto)
 		while numeros.has(n):
-			n = n % 19 + 2
+			n = n % teto + 1
 		numeros.append(n)
 		_montar(k, ps[k], rng, n)
+	# a queda de uma sonda do jogador neste bioma vira um destes destroços (docs/HISTORIA.md §5)
+	var q := Historia.queda_no(TerrenoTeste.mundo().bioma, Historia.numero())
+	if not q.is_empty() and not lista.is_empty():
+		lista[0]["minha_queda"] = q
+		lista[0]["sonda"] = int(q.get("sonda", 0))
+		print("SONDA: o destroço 0 é a queda da sonda %d" % int(q.get("sonda", 0)))
 	var txt: Array[String] = []
 	for d in lista:
 		var p: Vector3 = d["pos"]
@@ -535,6 +543,15 @@ func ler(k: int) -> String:
 	var d: Dictionary = lista[k]
 	d["lido"] = true
 	d["visto"] = true
+	# a história (relatório §279): a queda do jogador, ou uma das sondas de antes que diz quem era
+	var h: Historia = modo.jogo.historia if modo and modo.jogo else null
+	if h:
+		var s := h.linha_caixa(d)
+		if not s.is_empty():
+			d["historia"] = String(s["id"])
+			d["sonda"] = int(s["n"])
+			ArquivoTerra.contar_caixa()
+			return String(s["t"])
 	var lidas: Array = ArquivoTerra.diarios()
 	var semente := TerrenoTeste.mundo().semente
 	var i := posmod(semente * 7 + k * 5, DIARIO.size())

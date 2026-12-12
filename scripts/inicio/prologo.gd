@@ -1,0 +1,235 @@
+class_name Prologo
+extends Node
+## O prólogo (docs/HISTORIA.md §10, folha tools/rascunhos_arca.py, caminho 1; relatório §280): uns 30 s, uma vez,
+## no primeiro Novo jogo. São cinco planos, com a fala da Arca em legenda, uma linha por plano:
+## 1. a Arca, um ponto longe;
+## 2. o casco passando;
+## 3. o módulo se soltando da doca;
+## 4. o módulo sozinho rumo ao planeta;
+## 5. a órbita de hoje, e a página do relatório cobre.
+## ✕ (ou ○) pula. Monta na cena da órbita (`Inicio`): o céu, o sol, o planeta e o módulo (`Nave`) são os dela; a
+## Arca é a única peça nova (`Arca`).
+
+signal acabou
+
+const PLANOS := [6.0, 6.5, 7.0, 7.0, 3.5]  # s de cada plano
+const CORTE := 0.45  # s do escuro entre dois planos
+const SOLTA := 1.8  # s do plano 3 até os grampos soltarem
+const LONGE := Vector3(-3000.0, 900.0, 2600.0)  # onde a Arca passa (longe do planeta: ele fica fora dos três primeiros)
+
+var inicio: Inicio
+var mundo: Mundo  # o planeta de destino
+var _arca: Arca
+var _legenda: Label
+var _escuro: ColorRect
+var _tela: CanvasLayer
+var _t := 0.0
+var _plano := -1
+var _fim := false
+var _nave_pai: Node
+var _total := 0.0
+var _legendas: Array[String] = []
+var fotografar := false  # (bot) uma foto no meio de cada plano
+var _doca_solta := Vector3.ZERO  # onde a doca estava quando o módulo se soltou
+var _fill: DirectionalLight3D  # a luz de enchimento da Arca (no espaço, o lado da sombra ficava preto)
+
+
+func _ready() -> void:
+	for p: float in PLANOS:
+		_total += p
+	var n := Historia.ANTES + int(ArquivoTerra.dados.get("sondas", 0)) + 1
+	_legendas.assign(["Arca.", "3.400 dormindo.", "Arca para a sonda %d." % n, "Aguardamos o seu relatório.", ""])
+	_arca = Arca.new()
+	_arca.name = "Arca"
+	inicio.add_child(_arca)
+	_arca.capitulo(Historia.capitulo_agora())
+	_arca.position = LONGE
+	_fill = DirectionalLight3D.new()
+	_fill.light_color = Color(0.55, 0.65, 0.85)
+	_fill.light_energy = 0.6
+	_fill.shadow_enabled = false
+	inicio.add_child(_fill)
+	_fill.look_at_from_position(Vector3.ZERO, Vector3(-0.85, 0.2, -0.35), Vector3.UP)  # (acende o lado que o sol não pega)
+	_tela = CanvasLayer.new()
+	_tela.layer = 110
+	add_child(_tela)
+	_escuro = ColorRect.new()
+	_escuro.color = Color(0.0, 0.0, 0.0)
+	_escuro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_escuro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tela.add_child(_escuro)
+	_legenda = Label.new()
+	_legenda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_legenda.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_legenda.offset_top = -120.0
+	_legenda.offset_bottom = -80.0
+	_legenda.add_theme_font_size_override("font_size", 24)
+	_legenda.add_theme_color_override("font_color", Historia.ARCA_COR)
+	_legenda.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	_legenda.add_theme_constant_override("shadow_offset_x", 0)
+	_legenda.add_theme_constant_override("shadow_offset_y", 2)
+	_legenda.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_legenda.add_theme_constant_override("outline_size", 7)
+	_legenda.modulate.a = 0.0
+	_tela.add_child(_legenda)
+	if mundo:
+		inicio.aplicar_planeta(mundo)
+	inicio._parada = false
+	_nave_pai = inicio.nave.get_parent()
+	print("PROLOGO: começou (%.0f s, a Arca no capítulo %d)" % [_total, Historia.capitulo_agora()])
+
+
+func _process(delta: float) -> void:
+	if _fim:
+		return
+	_t += delta
+	var ini := 0.0
+	var k := 0
+	while k < PLANOS.size() and _t >= ini + float(PLANOS[k]):
+		ini += float(PLANOS[k])
+		k += 1
+	if k >= PLANOS.size():
+		_terminar()
+		return
+	if k != _plano:
+		_plano = k
+		_legenda.text = _legendas[k]
+		if fotografar:
+			_foto_no_meio(k)
+	var u := _t - ini
+	var dur := float(PLANOS[k])
+	var q := u / dur
+	# o escuro abre no começo do plano e fecha no fim (no último, a página do relatório cobre)
+	_escuro.modulate.a = 1.0 - clampf(u / CORTE, 0.0, 1.0)
+	if k < PLANOS.size() - 1:
+		_escuro.modulate.a = maxf(_escuro.modulate.a, clampf((u - dur + CORTE) / CORTE, 0.0, 1.0))
+	_legenda.modulate.a = clampf((u - 0.6) / 0.6, 0.0, 1.0) * clampf((dur - 0.5 - u) / 0.5, 0.0, 1.0)
+	match k:
+		0: _plano_longe(q)
+		1: _plano_casco(q)
+		2: _plano_doca(q, u)
+		3: _plano_rumo(q)
+		4: _plano_orbita(u)
+
+
+## 1. A Arca muito longe, atravessando devagar: um risco com o brilho do motor.
+func _plano_longe(q: float) -> void:
+	inicio.planeta.visible = false
+	inicio.nave.visible = false
+	_arca.visible = true
+	var cam := inicio.cam
+	cam.position = LONGE + Vector3(-640.0, 130.0, -660.0)
+	_arca.rotation = Vector3(0.0, -0.75, 0.04)
+	var frente := -_arca.basis.z
+	_arca.position = LONGE + frente * lerpf(-150.0, 150.0, q)
+	cam.look_at(LONGE + frente * 40.0, Vector3.UP)
+
+
+## 2. O casco passando perto: os vagões de sono deslizam, com as janelas acesas.
+func _plano_casco(q: float) -> void:
+	inicio.planeta.visible = false
+	inicio.nave.visible = false
+	_arca.rotation = Vector3.ZERO
+	_arca.position = LONGE + Vector3(0.0, 0.0, lerpf(30.0, -40.0, q))
+	var cam := inicio.cam
+	cam.position = LONGE + Vector3(17.0, 9.0, 10.0)
+	cam.look_at(LONGE + Vector3(0.0, -1.0, -22.0), Vector3.UP)
+	cam.rotate_object_local(Vector3.FORWARD, lerpf(-0.06, 0.03, q))
+
+
+## 3. O módulo se solta da doca: os foguetinhos empurram, ele fica para trás, e a Arca segue em frente.
+func _plano_doca(q: float, u: float) -> void:
+	inicio.planeta.visible = false
+	_arca.visible = true
+	var nave := inicio.nave
+	nave.visible = true
+	nave.scale = Vector3.ONE
+	_arca.rotation = Vector3.ZERO
+	_arca.position = LONGE + Vector3(0.0, 0.0, -30.0 * q * q)
+	if u < SOLTA:
+		_doca_solta = _arca.doca()
+	var s := clampf((u - SOLTA) / 4.5, 0.0, 1.0)
+	var rcs := u >= SOLTA and u < SOLTA + 1.0
+	for r: GPUParticles3D in nave._rcs:
+		r.emitting = rcs
+	# o módulo: o escudo para a frente da Arca (-Z), o motor para trás, as asas em pé, a porta para fora (+X)
+	nave.basis = Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)).rotated(Vector3.UP, -0.3 * s * s)
+	nave.position = _doca_solta + Vector3(4.0 * s, 0.5 * s, 0.0)
+	var cam := inicio.cam
+	cam.position = _doca_solta + Vector3(6.5, 2.2, 6.0)
+	cam.look_at(_doca_solta + Vector3(-4.0, -0.6, -12.0), Vector3.UP)
+
+
+## 4. O módulo sozinho rumo ao planeta, com o motor aceso; o planeta cresce.
+func _plano_rumo(q: float) -> void:
+	_arca.visible = false
+	inicio.planeta.visible = true
+	var nave := inicio.nave
+	nave.visible = true
+	for r: GPUParticles3D in nave._rcs:
+		r.emitting = false
+	nave.motor(true)
+	var de := Vector3(0.25, 0.3, 1.0).normalized()
+	var dist := lerpf(720.0, 430.0, q * (2.0 - q))
+	var centro := Inicio.CENTRO
+	var p := centro + de * dist
+	var lado := de.cross(Vector3.UP).normalized()
+	nave.position = p + lado * 2.0 - Vector3.UP * 0.4
+	# o eixo do módulo (-Y) aponta para o planeta
+	var y := -(centro - nave.position).normalized()
+	var x := y.cross(Vector3.FORWARD).normalized()
+	nave.basis = Basis(x, y, x.cross(y)).rotated(y, q * 0.8)
+	var cam := inicio.cam
+	cam.position = p + de * 7.5 + Vector3.UP * 1.6 + lado * 1.0
+	cam.look_at(centro.lerp(nave.position, 0.25), Vector3.UP)
+
+
+## 5. A órbita de hoje: o menu sem o menu. A página do relatório entra no fim.
+func _plano_orbita(u: float) -> void:
+	var nave := inicio.nave
+	if u < 0.05:
+		_fill.visible = false
+		nave.motor(false)
+		nave.scale = Vector3.ONE * 1.4
+		_arca.visible = false
+		inicio.planeta.visible = true
+		nave.visible = true
+		inicio._parada = true
+	if u >= float(PLANOS[4]) - 1.2:
+		_terminar()
+
+
+func _terminar() -> void:
+	if _fim:
+		return
+	_fim = true
+	Historia.marcar("prologo")
+	inicio.planeta.visible = true
+	inicio.nave.visible = true
+	inicio.nave.motor(false)
+	inicio.nave.scale = Vector3.ONE * 1.4
+	inicio._parada = true
+	_arca.queue_free()
+	_fill.queue_free()
+	var tw := create_tween()
+	tw.tween_property(_legenda, "modulate:a", 0.0, 0.25)
+	tw.parallel().tween_property(_escuro, "modulate:a", 0.0, 0.25)
+	print("PROLOGO: acabou aos %.1f s" % _t)
+	acabou.emit()
+	tw.tween_callback(queue_free)
+
+
+## ✕ ou ○ pulam o prólogo.
+func _input(ev: InputEvent) -> void:
+	if _fim or _t < 0.6:
+		return
+	if ev.is_action_pressed("ui_accept") or ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("menu"):
+		get_viewport().set_input_as_handled()
+		print("PROLOGO: pulado aos %.1f s" % _t)
+		_terminar()
+
+
+func _foto_no_meio(k: int) -> void:
+	await get_tree().create_timer(float(PLANOS[k]) * (0.55 if k < 4 else 0.3)).timeout
+	if not _fim:
+		await inicio.foto("prologo_%d" % (k + 1))

@@ -26,6 +26,7 @@ var escaner: Escaner
 var pilotagem: Pilotagem  # o corpo da sonda: o andador (`_criar_maquina`), null até a `ModoSonda` pedir um
 var paisagem: Paisagem
 var fauna: Fauna
+var historia: Historia  # (relatório §279)
 var pausa: Pausa
 var sons_jogo: SonsJogo  # a música, o enxame em volta e as mordidas (doc §48)
 var ambiente: Ambiente  # o som do planeta, que se cala na horda (doc §115)
@@ -162,6 +163,10 @@ func _ready() -> void:
 	sonda_no.name = "ModoSonda"
 	add_child(sonda_no)
 	sonda_no.comecar(self, _salvo.get("retrato", {}))
+	historia = Historia.new()
+	historia.name = "Historia"
+	add_child(historia)
+	historia.montar(self)
 	medidor = Medidor.new()
 	medidor.name = "Medidor"
 	medidor.jogo = self

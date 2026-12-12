@@ -136,11 +136,12 @@ A derrota vira parte da história: é ali que cópia e continuidade se encontram
 As 12 linhas de hoje (`Destrocos.DIARIO`) ficam e saem primeiro: já são as sondas de antes, e o medo aparece aos
 poucos nelas ("Não sei quantas vezes mais ele volta", "Se o drone cair, não sobra nada de mim").
 
-Do planeta 2 em diante entram as linhas que dizem quem elas eram, com o número da sonda:
-- "Sonda 4. Faz três anos que ninguém responde. Continuo mandando, para o caso de alguém ler."
-- "Sonda 6. Desliguei os faróis para economizar. No escuro eles não me acham. Eu também não me acho."
-- "Sonda 7. Tenho medo de cair. Não por mim: pela que vem depois e não vai saber de mim."
-- "Sonda 3. Se você está lendo isto, você sou eu. Não estude o poço de noite."
+Do planeta 2 em diante entram as linhas que dizem quem elas eram, com o número da sonda (no jogo, elas saem antes
+das 12 de hoje, duas por planeta):
+- "Sonda 4. Faz três anos que ninguém responde. Continuo mandando, para o caso de alguém ler." (planeta 2)
+- "Sonda 6. Desliguei os faróis para economizar. No escuro eles não me acham. Eu também não me acho." (planeta 2)
+- "Sonda 7. Tenho medo de cair. Não por mim: pela que vem depois e não vai saber de mim." (planeta 3)
+- "Sonda 3. Se você está lendo isto, você sou eu. Cuidado com a noite. Eu não tive." (planeta 4)
 - "Sonda 2. Lembro do hangar e de uma mão no meu casco. Se você também lembra, a mão era a mesma." (planeta 3)
 - "Sonda 5. Ainda estou aqui. Faz trinta anos que ninguém responde. Se a Arca vier, não deixa me apagarem."
   (planeta 4: o destroço dela ainda pisca e responde ao drone)
@@ -180,8 +181,26 @@ O jogo continua depois do relatório final, com tudo o que foi comprado. Os trê
   - a página da conversa no arquivo, com folha.
 - **O bot `--historia`:** passa pelos quatro planetas com o arquivo de teste e confere cada gatilho.
 
-## 10. Em aberto (decisões dele)
+## 10. As escolhas dele (2026-12-11)
 
-- A escolha final: o caminho 1, 2 ou 3 da folha.
-- O depois do fim: o caminho 1, 2 ou 3 (ou juntar).
-- O nome da vigia (Dalva é a proposta) e os números (3.400 pessoas, 61 anos, o turno de vinte anos).
+- **A escolha final: o caminho 1, o protocolo.** O destino, e cumprir ou não o protocolo que desliga as sondas no
+  pouso; "nenhum" segue valendo.
+- **O depois do fim: o caminho 2, as sondas que ficaram.** Ir de planeta em planeta buscar as sondas antigas ainda
+  ligadas; cada uma resgatada entra na rede e dá um presente.
+- **A animação: o caminho 1, o prólogo** (~30 s, uma vez no primeiro jogo, para rever no arquivo), **com a Arca C, o
+  escudo e o trem** (folha `tools/rascunhos_arca.py`, relatório §278).
+- Ficam como estão, até ele dizer: o nome da vigia (Dalva) e os números (3.400 pessoas, 61 anos, o turno de vinte
+  anos).
+
+## 11. O que já está no jogo (relatório §279)
+
+- `Historia` (`scripts/jogo/historia.gd`): as falas dos quatro planetas, a fila da calma (a primeira fala da vigia
+  depois de 60 s de partida; uma a cada 5 min, depois de 20 s de calma seguida; as falas com gatilho, 4 s de calma;
+  7 s entre duas seguidas), o que foi visto no `ArquivoTerra` (`historia.vistas`), e a vigia vira "Dalva" depois de
+  dizer o nome.
+- O aviso com os ícones `arca` e `vigia` e o som `historia_radio` (`tools/sons_historia.py`).
+- A linha da Arca no alto da página da carga; as linhas da Arca e da vigia na tela do fim.
+- As caixas-pretas da história, com o número da sonda (as de antes são sempre menores que a desta); a queda do jogador
+  vai para `historia.quedas` e vira o destroço 0 de uma partida seguinte do mesmo bioma, e a sonda responde.
+- A vigia, na partida depois de uma queda: "Mandaram a sonda 10. Eu sei que você não é a mesma...".
+- O bot `--historia` passa pelos quatro capítulos e confere cada gatilho.

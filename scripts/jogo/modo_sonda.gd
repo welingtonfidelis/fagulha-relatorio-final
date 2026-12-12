@@ -1042,6 +1042,8 @@ func _concluir() -> void:
 			HudJogo.OURO, [String(p["texto"])])
 		print("SONDA: a Terra respondeu: projeto %s" % p["id"])
 	transmitir()
+	if jogo.historia:
+		jogo.historia.estudo()
 	if final():
 		_vencer()
 		return
@@ -1424,6 +1426,8 @@ func _leu_caixa(k: int) -> void:
 		["o que sobrou nela: %s" % sobrou, ia], Destrocos.CARTAO)
 	print("SONDA: caixa-preta do destroço %d lida (sonda %d): \"%s\"; sobrou: %s; %s" % [k, int(d["sonda"]), linha, sobrou,
 		("revelou %s (id %d) a %d m da sonda" % [l["nome"], int(l["id"]), roundi(_dist(l["pos"]))]) if not l.is_empty() else "nenhum lugar"])
+	if jogo.historia:
+		jogo.historia.caixa_lida(d)
 
 
 ## Com a ficha da colônia completa, a Terra pede o último estudo: no marco do bioma; lido ele, na nave de quem veio
@@ -1454,6 +1458,8 @@ func _pedir_final() -> void:
 	jogo.hud_jogo.alerta("terra", "a Terra pede o último estudo", "%s · a %d m" % [melhor["nome"], roundi(_dist(pf))], HudJogo.OURO,
 		["a %s da base · %d s com a horda do nível %d" % [jogo.partida.nome_lado(atan2(pf.z - mc.z, pf.x - mc.x)),
 		int(tempo_estudo(FINAL_NIVEL)), FINAL_NIVEL]], ALERTA_FINAL)
+	if jogo.historia:
+		jogo.historia.pediu_final()
 	print("SONDA: a Terra pede o último estudo: %s (id %d, nível %d pela distância), a %d m da base" % [melhor["nome"], final_id,
 		int(_nivel_de.get(final_id, 1)), roundi(Vector2(pf.x, pf.z).length())])
 

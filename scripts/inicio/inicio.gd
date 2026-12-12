@@ -71,7 +71,7 @@ func _ready() -> void:
 	Botoes.comecar()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
-	if "--foto-orbita" in _args or "--foto-ajustes" in _args or "--foto-arquivo" in _args:
+	if "--foto-orbita" in _args or "--foto-ajustes" in _args or "--foto-arquivo" in _args or "--foto-prologo" in _args:
 		Salvo.arquivo = "user://teste_inicio.save"
 		ArquivoTerra.usar_bot()  # (o arquivo da Terra dos bots, zerado)
 	Preferencias.iniciar()  # os ajustes do jogador (doc §91)
@@ -91,6 +91,8 @@ func _ready() -> void:
 		_fotografar_ajustes()
 	elif "--foto-arquivo" in _args:
 		_fotografar_arquivo()
+	elif "--foto-prologo" in _args:
+		_fotografar_prologo()
 
 
 func _process(delta: float) -> void:
@@ -403,7 +405,26 @@ func _comecar_novo() -> void:
 	var todos: Array = _botoes + (_confirma.get_meta("botoes") as Array)
 	for b: Button in todos:
 		b.disabled = true
-	_descer(Mundo.sortear(mundo.bioma), false)
+	var m := Mundo.sortear(mundo.bioma)
+	# o prólogo, uma vez, no primeiro Novo jogo (relatório §280)
+	if not Historia.vista("prologo") and not "--foto-orbita" in _args:
+		_prologo(m)
+		return
+	_descer(m, false)
+
+
+## O prólogo da Arca (`Prologo`); no fim, a página do relatório cobre a órbita, como sempre.
+func _prologo(m: Mundo, fotografar := false) -> void:
+	var tw := create_tween()
+	tw.tween_property(_menu, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(func() -> void: _menu.visible = false)
+	var p := Prologo.new()
+	p.name = "Prologo"
+	p.inicio = self
+	p.mundo = m
+	p.fotografar = fotografar
+	p.acabou.connect(func() -> void: _descer(m, false))
+	add_child(p)
 
 
 ## Vai para o planeta `m`: o menu some e a página do relatório cobre a órbita enquanto o jogo carrega (§228).
@@ -454,6 +475,20 @@ func _fotografar() -> void:
 		_descer(mundo, true)
 	else:
 		_comecar_novo()
+
+
+## O prólogo da Arca (relatório §280): uma foto no meio de cada plano; fecha quando a página do relatório entra.
+func _fotografar_prologo() -> void:
+	await _esperar(30)
+	_saltando = true
+	_prologo(Mundo.sortear(mundo.bioma), true)
+	var p := get_node("Prologo") as Prologo
+	await p.acabou
+	await _esperar(20)
+	await foto("prologo_6_pagina")
+	var certo := Historia.vista("prologo")
+	print("PROLOGO FOTO " + ("OK" if certo else "ERRADO"))
+	get_tree().quit(0 if certo else 1)
 
 
 ## A tela dos ajustes (doc §91), o menu e cada aba: `--foto-ajustes` (e `--ajuste=texto:1.5` para o texto maior).

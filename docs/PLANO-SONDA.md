@@ -458,7 +458,10 @@ prédios e aí por fim vem os insetos."
   (`tools/rascunhos_historia_a.py`) espera a escolha dele.
   A animação da Arca no espaço e do módulo indo ao planeta (ele, 2026-12-11): folha `tools/rascunhos_arca.py`
   (relatório §278), 1 o prólogo, 2 a viagem a cada planeta, 3 o menu na Arca; e a forma: A o fuso com o anel, B o
-  cacho, C o escudo e o trem. Espera a escolha dele.
+  cacho, C o escudo e o trem. Ele escolheu (2026-12-11: "historia 1, pos game 2. animacao vamos na 1 com nave c"):
+  o fim 1, o protocolo; o depois 2, as sondas que ficaram; o prólogo com a Arca C. O motor da história já está no
+  jogo (relatório §279; `scripts/jogo/historia.gd`, bot `--historia`). Falta: a Arca C no kit Blender, o prólogo,
+  a folha das telas do relatório final e do arquivo, e depois o fim e o depois do fim.
 
 - ~~**Reimaginar a pancada do □**~~ (ele, 2026-12-08): feito, relatório §225. Ele escolheu o C, a descarga (folha
   em `tools/rascunhos_pancada.py`, §224), como defesa de última linha e não como arma: os pés cravam, um raio desce

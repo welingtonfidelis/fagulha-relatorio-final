@@ -14945,3 +14945,87 @@ As formas da Arca, uns 2 km:
 Nas três, a luz âmbar do corredor da vigia fica sempre acesa. Dali em diante, a Arca acompanha a história.
 
 **Falta:** ele escolher a animação e a forma, além do fim e do depois da §277.
+
+## §279 O motor da história: a Arca, a vigia e as quedas (2026-12-11)
+
+Ele escolheu: "historia 1, pos game 2. animacao vamos na 1 com nave c". Isso quer dizer:
+- o fim é o 1, o protocolo;
+- o depois do fim é o 2, as sondas que ficaram;
+- a animação é o prólogo, com a Arca C, o escudo e o trem.
+
+As escolhas estão anotadas no `docs/HISTORIA.md` §10. Este passo põe no jogo o que o roteiro já tinha, dos quatro
+planetas; o fim e o depois ainda esperam a folha das telas.
+
+**A `Historia`** (`scripts/jogo/historia.gd`) nasce com a partida, depois do modo da sonda:
+- **As falas.** São dados: quem fala (a Arca, a vigia, a sonda), de que planeta em diante e o gatilho. Os gatilhos
+  são a descida, o primeiro estudo, a calma, a noite, a segunda caixa-preta, a fala de antes, o pedido do último
+  estudo e a vitória.
+- **O arco.** Anda pelos planetas vencidos, e o capítulo fica fixo na partida.
+- **O arquivo.** O que já foi dito fica no arquivo da Terra (`historia.vistas`), fora do save. Fala vista não volta,
+  e a que não coube num planeta passa para o seguinte.
+- **A calma.** A vigia fala só na calma:
+  - a primeira vez, depois de 60 s de partida;
+  - depois, uma a cada 5 min;
+  - sempre depois de 20 s de calma seguida.
+
+  As falas com gatilho entram na frente, com 4 s de calma. Entre duas falas seguidas há 7 s: a de antes ainda
+  está na tela, e fica uma conversa.
+- **O aviso.** Sai em cima à esquerda, por 16 s, com o ícone novo da Arca (o trem de módulos com o escudo) ou da
+  vigia (o rádio), e com o som novo `historia_radio`: chiado curto e dois bipes, baixo
+  (`tools/sons_historia.py`). Depois de dizer o nome, a vigia vira "Dalva" no título.
+- **A descida.** A linha da Arca aparece no alto da página da carga, sem atrasar a carga: "Arca para a sonda 9. São
+  3.400 dormindo e 61 anos de viagem. Aguardamos o seu relatório." A sonda é a 9 na primeira partida e conta mais
+  uma a cada partida nova.
+- **A tela do fim.** Na vitória, a Arca e a vigia respondem ("Ficha recebida. Planeta 1 de 4." e "Guardei a sua
+  ficha junto com as minhas coisas..."). Na queda do drone, se a vigia já falou: "Perdi o seu sinal. Vou ficar
+  olhando para a tela mais um pouco."
+
+**As caixas-pretas.** Do 2º planeta em diante, as linhas de quem as sondas eram saem antes das 12 de hoje, com o
+número da sonda, duas por planeta. A do hangar (sonda 2) e a da sonda 5, que ainda está ligada, saem na primeira
+caixa do 3º e do 4º planeta. A sonda responde à do hangar ("Eu lembro da mão. Só uma de nós esteve lá."). Os números
+das sondas de antes agora são sempre menores que o desta.
+
+**As quedas.** Quando o drone cai, a queda vai para o arquivo (`historia.quedas`) com o bioma, se era noite, em que
+estudo, quantos corpos foram perdidos e o lugar. Numa partida seguinte do mesmo bioma, ela vira o destroço 0, e a
+caixa-preta conta a queda: "Caí no gelo, de noite, no terceiro estudo. Perdi o corpo duas vezes. Estudava uma chaminé
+de gás." A sonda responde: "Essa era eu. Eu não lembro de cair." Na partida depois da queda, a vigia sabe: "Mandaram a
+sonda 10. Eu sei que você não é a mesma. Vou falar com você do mesmo jeito."
+
+**O bot `--historia`** usa o arquivo dos bots, zerado, e esperas curtas. Ele passa pelos quatro capítulos e confere
+cada fala: as da calma, a noite, o "Recebido.", a assinatura, "Eram você... Você é a nona.", o nome, o hangar e a
+resposta, a sonda 5, o pedido do último estudo, a queda no arquivo e lida de volta, a cópia e as duas linhas da tela
+do fim. No gelo deu **SONDA HISTORIA OK**, com 0,03 ms por quadro. Fotos em `tools/capturas/sonda/*_historia_*`.
+
+**Falta:**
+- a Arca C no kit Blender e o prólogo;
+- a folha das telas do relatório final (o protocolo) e do arquivo (a conversa e a rede);
+- depois, o fim e o depois do fim.
+
+## §280 A Arca C e o prólogo (2026-12-11)
+
+**A Arca** (`tools/arca_blender.py` → `assets/arca/arca.glb`, no kit; `scripts/inicio/arca.gd`) é a forma C da folha
+§278, o escudo e o trem. A escala é a do módulo da órbita (1 unidade = 10 m), e a Arca tem uns 2,1 km. As partes, da
+frente para trás:
+- o bloco de gelo lascado na frente, em facetas, preso por seis vigas;
+- a ponte da vigia, com a luz âmbar do corredor (que segue pelos vãos do trem) e o prato da antena;
+- o trem de 16 vagões de sono em volta da espinha, com três janelas acesas em cada face;
+- três pares de radiadores;
+- o tanque com a folha dourada, o motor com a chama azul, e a doca laranja onde o módulo viaja preso.
+
+São 10 mil polígonos e 965 KB. O jogo troca os materiais do kit pelas chapas da Arca. A Arca acompanha a história
+(`capitulo(c)`): o gelo gasta 14% a cada planeta, e as janelas do vagão 14 apagam do 3º planeta em diante.
+
+**O prólogo** (`scripts/inicio/prologo.gd`) roda uma vez, no primeiro Novo jogo: o arquivo da Terra guarda
+`prologo` nas falas vistas. Tem 30 s em cinco planos, com a fala da Arca em legenda:
+1. "Arca.": ela longe, um risco com a chama;
+2. "3.400 dormindo.": o casco passando perto, com as janelas;
+3. "Arca para a sonda 9.": o módulo se solta da doca com os foguetinhos, e a Arca segue;
+4. "Aguardamos o seu relatório.": o módulo sozinho, de motor aceso, rumo ao planeta de destino, que cresce;
+5. a órbita de hoje, e a página do relatório cobre como sempre.
+
+✕ ou ○ pulam. Monta na cena da órbita: o céu, o sol, o planeta e o módulo (`Nave`) são os dela, e a Arca é a única
+peça nova. No espaço, o lado da Arca sem sol ficava preto; uma luz de enchimento fria resolveu.
+
+O bot `--foto-prologo` tira uma foto no meio de cada plano e uma da página, e deu **PROLOGO FOTO OK**. As fotos estão
+em `tools/capturas/prologo/`. O bot da órbita (`--foto-orbita`) pula o prólogo, e a página da carga mostra a linha da
+Arca no alto. Rever o prólogo no arquivo entra com a folha da página da conversa.

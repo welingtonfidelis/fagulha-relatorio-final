@@ -761,6 +761,12 @@ func _fim(partida: Partida) -> void:
 	if not venceu and partida.estudado:
 		y += 22.0
 		_texto(Vector2(cx, y), "o planeta já estava estudado: o arquivo da Terra o guarda", 16, Color(OURO, 0.85), true)
+	# a história (relatório §279): a Arca e a vigia respondem
+	var h: Node = jogo.get("historia")
+	if h:
+		for l: Array in h.call("linhas_fim"):
+			y += 26.0
+			_texto(Vector2(cx, y), "%s: “%s”" % [String(l[0]), String(l[1])], 17, l[2] as Color, true)
 	if not r.is_empty():
 		# o resumo: um ícone, o número grande e o nome pequeno embaixo
 		var linhas: Array = r["linhas"]

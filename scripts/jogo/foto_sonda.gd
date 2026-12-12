@@ -221,6 +221,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--marcador" in OS.get_cmdline_user_args():
 		await _marcador()
 		return
+	if "--historia" in OS.get_cmdline_user_args():
+		await _historia()
+		return
 	if "--fauna" in OS.get_cmdline_user_args():
 		await _fauna()
 		return
@@ -5548,6 +5551,110 @@ func _tela_lugar(nome: String) -> void:
 	await j.foto("lugares/%02d_%s" % [_n, nome])
 
 
+
+# ---------------------------------------------------------------- a história (relatório §279)
+
+## A história da Arca (`Historia`, docs/HISTORIA.md), com o arquivo dos bots zerado e as esperas curtas: passa pelos
+## quatro capítulos e confere cada gatilho (as falas da calma, a noite, o primeiro estudo, as caixas-pretas que dizem
+## quem as sondas eram, o pedido do último estudo), a queda que vira destroço e a sonda lendo a própria queda, e as
+## linhas da tela do fim. Fotos em tools/capturas/sonda/*_historia_*.
+func _historia() -> void:
+	var h := j.historia
+	var c := so.corpo
+	c.auto = true
+	c.auto_comando = Vector2.ZERO
+	_sim.limpar()
+	h.rapido = true
+	var certo := true
+	print("SONDA HISTORIA: capítulo %d, sonda %d; a descida: \"%s\"" % [h.capitulo, Historia.numero(),
+		Historia.linha_descida(true)])
+	# 0) a calma, a noite e o primeiro estudo
+	h.capitulo = 0
+	certo = await _ate_ver(["v0a", "v0b"], 40.0) and certo
+	await _tela("historia_vigia")
+	h._virou(true)
+	h.estudo()
+	certo = await _ate_ver(["v0n", "recebido"], 20.0) and certo
+	# 1) a segunda caixa-preta: a assinatura, e a vigia diz que eram ela; o nome
+	h.capitulo = 1
+	h.caixas = 0
+	await _ler_caixa_bot(0)
+	await _ler_caixa_bot(1)
+	certo = await _ate_ver(["c_4", "assinatura", "eram_voce"], 25.0) and certo
+	await _tela("historia_eram_voce")
+	certo = await _ate_ver(["v1a", "v1b", "nome"], 40.0) and certo
+	var eram := Historia._formatar(String(_fala("eram_voce")["t"]), Historia.numero())
+	if Historia.numero() == 9 and not eram.ends_with("a nona."):
+		print("SONDA HISTORIA: ERRADO: \"%s\"" % eram)
+		certo = false
+	# 2) o hangar, e a sonda que lembra
+	h.capitulo = 2
+	h.caixas = 0
+	await _ler_caixa_bot(2)
+	certo = await _ate_ver(["c2_mao", "mao_eu", "v2a", "v2b", "v2c"], 50.0) and certo
+	# 3) a sonda 5 ainda ligada, e a vigia antes do último estudo
+	h.capitulo = 3
+	h.caixas = 0
+	await _ler_caixa_bot(3)
+	h.pediu_final()
+	certo = await _ate_ver(["c3_ainda", "v3f", "v3a", "v3b"], 50.0) and certo
+	await _tela("historia_dalva")
+	# 4) a queda: vai para o arquivo, vira destroço numa partida seguinte, e a sonda lê a própria queda
+	h._anotar_queda()
+	var q := Historia.queda_no(TerrenoTeste.mundo().bioma, Historia.numero() + 1)
+	print("SONDA HISTORIA: a queda no arquivo: %s" % q)
+	if q.is_empty() or not Historia.linha_queda(q).begins_with("Caí "):
+		print("SONDA HISTORIA: ERRADO: a queda não foi para o arquivo")
+		certo = false
+	else:
+		so.destrocos.lista[0]["minha_queda"] = q
+		await _ler_caixa_bot(0)
+		await _segundos(0.3)
+		await _tela("historia_queda")
+		var t0 := Time.get_ticks_msec()
+		while int(Historia._dados().get("eu_cai", 0)) < 1 and Time.get_ticks_msec() - t0 < 15000:
+			await get_tree().process_frame
+		if int(Historia._dados().get("eu_cai", 0)) < 1 or not bool(q.get("lida", false)):
+			print("SONDA HISTORIA: ERRADO: a sonda não leu a própria queda")
+			certo = false
+	print("SONDA HISTORIA: a cópia, na partida seguinte: \"%s\"" % Historia._formatar(Historia.COPIA[0], Historia.numero() + 1))
+	print("SONDA HISTORIA: custo %.3f ms no último quadro" % (h.tempo_us / 1000.0))
+	# 5) a tela do fim do primeiro planeta
+	h.capitulo = 0
+	j.partida.vencer("A transmissão final chegou à Terra.")
+	await _segundos(1.5)
+	await _tela("historia_fim")
+	if h.linhas_fim().size() != 2:
+		print("SONDA HISTORIA: ERRADO: a tela do fim tem %d linhas da história" % h.linhas_fim().size())
+		certo = false
+	print("SONDA HISTORIA " + ("OK" if certo else "ERRADO"))
+	j.fechar(0 if certo else 1)
+
+
+## Espera as falas `ids` saírem (até `limite` s); diz as que faltaram.
+func _ate_ver(ids: Array, limite: float) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < limite * 1000.0:
+		if ids.all(func(i: String) -> bool: return Historia.vista(i)):
+			return true
+		await get_tree().process_frame
+	var faltam := ids.filter(func(i: String) -> bool: return not Historia.vista(i))
+	print("SONDA HISTORIA: ERRADO: não saíram %s em %d s" % [faltam, int(limite)])
+	return false
+
+
+## Lê a caixa-preta do destroço `k` como o drone leria (o aviso, a linha e o que vem depois).
+func _ler_caixa_bot(k: int) -> void:
+	so.destrocos.lista[k]["lido"] = false
+	so._leu_caixa(k)
+	await _segundos(0.4)
+
+
+func _fala(id: String) -> Dictionary:
+	for f: Dictionary in Historia.FALAS:
+		if String(f["id"]) == id:
+			return f
+	return {}
 
 # ---------------------------------------------------------------- a fauna (relatório §274)
 

@@ -67,7 +67,7 @@ static func usar_bot(zerar := true) -> void:
 
 static func _vazio() -> Dictionary:
 	return {"versao": VERSAO, "sondas": 0, "especies": {}, "lugares": {}, "por_bioma": {}, "projetos": [], "planetas": [], "caixas": 0,
-		"diarios": []}
+		"diarios": [], "historia": {"vistas": [], "quedas": []}}
 
 
 ## Lê do disco (o arquivo que falta, ou estragado, vale vazio).
@@ -86,6 +86,8 @@ static func ler() -> void:
 	dados["sondas"] = int((d as Dictionary).get("sondas", 0))  # (o JSON devolve os números como float)
 	dados["caixas"] = int((d as Dictionary).get("caixas", 0))
 	dados["diarios"] = (dados["diarios"] as Array).map(func(i: Variant) -> int: return int(i))
+	if (d as Dictionary).get("historia") is Dictionary:  # (relatório §279)
+		dados["historia"] = d["historia"]
 
 
 static func gravar() -> void:
@@ -202,6 +204,12 @@ static func ler_caixa(i: int) -> void:
 	var lidas: Array = dados.get_or_add("diarios", [])
 	if not lidas.has(i):
 		lidas.append(i)
+	gravar()
+
+
+## Uma caixa-preta lida com a linha da história (`Historia.linha_caixa`), fora do diário.
+static func contar_caixa() -> void:
+	dados["caixas"] = int(dados.get("caixas", 0)) + 1
 	gravar()
 
 

@@ -39,6 +39,7 @@ var _lidas: Array[String] = []
 var _pronto_t := -1.0  # quando a página ficou toda escrita
 var _saindo := false
 var _fotos := {}
+var _arca: PackedStringArray = []  # a linha da Arca da descida (relatório §279), quebrada na largura da página
 
 
 func _ready() -> void:
@@ -68,6 +69,22 @@ func _ready() -> void:
 	for k in _todas.size():
 		_vistas.append(-1.0)
 	_dificil = String(Mundo.DIFICIL.get(mundo.bioma_lugares(), ""))
+	_arca = _quebrar(Historia.linha_descida(continuar), 19, LARGO)
+
+
+func _quebrar(t: String, tam: int, largura: float) -> PackedStringArray:
+	var linhas := PackedStringArray()
+	var atual := ""
+	for p in t.split(" ", false):
+		var prova := p if atual == "" else atual + " " + p
+		if atual != "" and _fonte.get_string_size(prova, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x > largura:
+			linhas.append(atual)
+			atual = p
+		else:
+			atual = prova
+	if atual != "":
+		linhas.append(atual)
+	return linhas
 
 
 ## A página cobre a órbita em `segundos`.
@@ -160,6 +177,15 @@ func _desenhar() -> void:
 	var nome := mundo.nome.left(clampi(n - nh, 0, nn))
 	var bio := (_bioma + _extra).left(maxi(n - nh - nn, 0))
 	_folha.draw_string(_fonte_esp, Vector2(x0, y0), cab, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Estilo.APAGADO, 0.85))
+	# a Arca, em cima da página: o que chegou dela na descida (relatório §279)
+	if not _arca.is_empty():
+		var a := clampf((_t - 0.3) / 0.8, 0.0, 1.0)
+		var ya := y0 - 46.0 - 26.0 * (_arca.size() - 1)
+		_folha.draw_string(_fonte_esp, Vector2(x0, ya - 30.0), "ARCA", HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
+			Color(Historia.ARCA_COR, 0.7 * a))
+		for k in _arca.size():
+			_folha.draw_string(_fonte, Vector2(x0, ya + 26.0 * k), _arca[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 19,
+				Color(Historia.ARCA_COR, 0.92 * a))
 	_folha.draw_string(_fonte, Vector2(x0 - 3.0, y0 + 62.0), nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Estilo.TEXTO)
 	_folha.draw_string(_fonte, Vector2(x0, y0 + 98.0), bio, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Estilo.LARANJA)
 	# o cursor da mente, no fim da linha que ela escreve, até a página ficar pronta
