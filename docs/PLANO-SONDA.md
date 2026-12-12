@@ -456,6 +456,9 @@ prédios e aí por fim vem os insetos."
   a vida dela, a sonda descobrindo que as caídas eram ela e o fim pesando as vidas e as sondas abandonadas, mais um
   depois do fim. Roteiro em `docs/HISTORIA.md` (relatório §277); a folha do fim e do depois
   (`tools/rascunhos_historia_a.py`) espera a escolha dele.
+  A animação da Arca no espaço e do módulo indo ao planeta (ele, 2026-12-11): folha `tools/rascunhos_arca.py`
+  (relatório §278), 1 o prólogo, 2 a viagem a cada planeta, 3 o menu na Arca; e a forma: A o fuso com o anel, B o
+  cacho, C o escudo e o trem. Espera a escolha dele.
 
 - ~~**Reimaginar a pancada do □**~~ (ele, 2026-12-08): feito, relatório §225. Ele escolheu o C, a descarga (folha
   em `tools/rascunhos_pancada.py`, §224), como defesa de última linha e não como arma: os pés cravam, um raio desce

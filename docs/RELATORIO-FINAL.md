@@ -14906,3 +14906,42 @@ Os do depois se juntam.
 
 **Falta:** ele escolher o fim e o depois, e ler as falas. A tela do relatório final e a página da conversa no
 arquivo ganham folha própria depois disso.
+
+## §278 A folha da Arca: a animação e a forma (2026-12-11)
+
+Ele pediu: "poderiamos colocar uma animacao simples mostrando a nave colonia pelo espaço enorme e o modulo com a base
+se aproximando de algum planeta. se precisar de arte 3d podemos procurar".
+
+**O que existe hoje:**
+- O menu é a órbita: a `Nave` (o módulo de pouso do meio da base, preso ao estágio de órbita) sobre o planeta.
+- Novo jogo corta para a página do relatório (§228: a descida de 12 s saiu, pela escolha dele).
+- O céu, a nebulosa e o planeta já são shaders do jogo. A única forma nova é a Arca.
+
+**Arte de fora:** não precisa. A Arca nasce no kit Blender como os outros modelos (PADRAO-MODELOS), para a cara do
+jogo ficar igual. Se faltar detalhe no casco, entram texturas CC0, como nos marcos.
+
+**A folha** (`tools/rascunhos_arca.py`, `tools/capturas/rascunhos_arca/folha.png`) traz o roteiro de câmera em
+quadros.
+
+A animação:
+
+| Caminho | O que é | Quando | Quanto |
+|---|---|---|---|
+| 1. O prólogo | a Arca muito longe, o casco passando, o módulo se soltando, o módulo sozinho rumo ao planeta, a órbita | uma vez, na primeira partida; fica no arquivo para rever | uns 30 s |
+| 2. A viagem a cada planeta | a Arca solta o módulo, ele vira para o planeta sorteado (com as cores dele), queima o motor e a página cobre | a cada Novo jogo | uns 10 s, com a carga por baixo |
+| 3. O menu na Arca | a Arca é o fundo do menu, com o planeta pequeno ao longe; Novo jogo solta o módulo | sempre, no menu | uns 5 s na saída |
+
+- No 1 e no 2, a fala da Arca do roteiro vai em legenda.
+- O 1 e o 3 se juntam.
+
+As formas da Arca, uns 2 km:
+
+| Forma | O que é | O módulo 14 apagado |
+|---|---|---|
+| A. O fuso com o anel | a espinha, o escudo redondo e o anel que gira com os módulos de sono | um módulo do anel |
+| B. O cacho | cachos de cápsulas de sono ao longo da espinha, um por módulo | um cacho inteiro |
+| C. O escudo e o trem | um bloco de gelo na frente e o trem de módulos com os radiadores | um vagão; o gelo vai gastando |
+
+Nas três, a luz âmbar do corredor da vigia fica sempre acesa. Dali em diante, a Arca acompanha a história.
+
+**Falta:** ele escolher a animação e a forma, além do fim e do depois da §277.
