@@ -594,6 +594,17 @@ func nivel_de(l: Dictionary) -> int:
 	return int(_nivel_de.get(int(l["id"]), 1))
 
 
+## Um lugar de estudo que nasce com a partida já montada (o resgate de uma sonda ligada, `Historia`): entra na lista
+## do planeta com o nível, o raio e a altura da leitura.
+func adicionar_lugar(l: Dictionary, nivel_: int, raio: float, alto: float) -> void:
+	var id := int(l["id"])
+	_nivel_de[id] = nivel_
+	_raio_de[id] = raio
+	_alto_de[id] = alto
+	jogo.planeta.lugares.append(l)
+	jogo.planeta.atualizar(jogo.partida.pesquisa.lugares)
+
+
 ## O lugar não estudado e aberto agora mais perto da sonda, ou vazio.
 func lugar_mais_perto() -> Dictionary:
 	var fora := jogo.partida.pesquisa.lugares.duplicate()
@@ -1032,6 +1043,11 @@ func _concluir() -> void:
 	_parar_laco()
 	_fim_das_ondas()
 	Som.toque3d(drone, "escaneado", drone.global_position, -2.0, 12.0, 90.0)
+	if String(lugar["tipo"]) == Historia.TIPO_VIVA:  # (o resgate de uma sonda ligada: a rede, relatório §282)
+		print("SONDA: resgate concluído (%s), +%d de experiência; %d ondas, %d insetos" % [lugar["nome"], g, ondas, insetos])
+		if jogo.historia:
+			jogo.historia.resgatou(lugar)
+		return
 	jogo.hud_jogo.alerta("terra", "estudo transmitido", "%s · +%d de experiência" % [lugar["nome"], g], HudJogo.CIANO)
 	print("SONDA: estudo concluído (%s, nível %d), +%d de experiência; %d ondas, %d insetos" % [lugar["nome"], nivel, g, ondas, insetos])
 	# a transmissão (P4): o tipo do lugar entra no arquivo da Terra; o primeiro de um tipo abre um projeto
@@ -1259,7 +1275,8 @@ func transmitir() -> void:
 
 
 func _registro() -> Dictionary:
-	return {"estudos": estudados, "xp": xp_total, "mortos": mortos(), "corpos": corpos, "tempo": roundi(_t)}
+	return {"estudos": estudados, "xp": xp_total, "mortos": mortos(), "corpos": corpos, "tempo": roundi(_t),
+		"ficha": ficha(), "perguntas": perguntas().size()}  # (a ficha vai ao relatório final, relatório §282)
 
 
 ## A partida acabou, vencida ou perdida (`Partida.acabou`): o registro final dela no arquivo.

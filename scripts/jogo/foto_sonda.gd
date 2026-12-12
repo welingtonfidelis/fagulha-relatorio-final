@@ -221,6 +221,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--marcador" in OS.get_cmdline_user_args():
 		await _marcador()
 		return
+	if "--historia-final" in OS.get_cmdline_user_args():
+		await _historia_final()
+		return
 	if "--historia" in OS.get_cmdline_user_args():
 		await _historia()
 		return
@@ -5627,7 +5630,120 @@ func _historia() -> void:
 	if h.linhas_fim().size() != 2:
 		print("SONDA HISTORIA: ERRADO: a tela do fim tem %d linhas da história" % h.linhas_fim().size())
 		certo = false
+	# 6) ficar no planeta estudado (relatório §282): o capítulo não anda, e a vigia fala de quem ficou
+	j.ficar_no_planeta()
+	var cap := Historia.capitulo_de(ArquivoTerra.partida_atual())
+	print("SONDA HISTORIA: ficou; o capítulo deste planeta pelo arquivo: %d (o da partida: %d)" % [cap, h.capitulo])
+	if cap != 0:
+		print("SONDA HISTORIA: ERRADO: ficando, o capítulo andou")
+		certo = false
+	certo = await _ate_ver(["ficar_1", "ficar_2"], 30.0) and certo
+	await _tela("historia_ficou")
+	# 7) partir, pela pausa: a vigia se despede na tela do fim
+	j.partir()
+	await _segundos(1.0)
+	var lf := h.linhas_fim()
+	print("SONDA HISTORIA: partiu: %s" % [lf.map(func(l: Array) -> String: return "%s: %s" % [l[0], l[1]])])
+	if lf.size() != 1 or not Historia.PARTIR.has(String(lf[0][1])):
+		print("SONDA HISTORIA: ERRADO: a tela do fim depois de ficar")
+		certo = false
 	print("SONDA HISTORIA " + ("OK" if certo else "ERRADO"))
+	j.fechar(0 if certo else 1)
+
+
+## O relatório final e o depois do fim (relatório §282): três planetas vencidos antes deste no arquivo dos bots, o
+## último estudo, a página do relatório (o destino aqui, poupar as sondas), a resposta, ficar, a rede (o chamado, o
+## resgate simulado, a voz), a pausa com a fileira da rede e a conversa no arquivo. Fotos em *_final_* e *_rede_*.
+func _historia_final() -> void:
+	var h := j.historia
+	var c := so.corpo
+	c.auto = true
+	c.auto_comando = Vector2.ZERO
+	_sim.limpar()
+	h.rapido = true
+	var certo := true
+	var ps := ArquivoTerra.planetas()
+	for par: Array in [["Poeira", "deserto", ["agua", "ar", "solo", "energia", "abrigo", "perigo"]],
+			["Vidro", "gelo", ["agua", "solo", "energia", "abrigo", "perigo"]],
+			["Musgo", "floresta", ["ar", "solo", "energia", "perigo"]]]:
+		ps.append({"nome": par[0], "bioma": par[1], "estudos": 8, "xp": 2000, "venceu": true, "acabou": true, "ficha": par[2],
+			"perguntas": 6})
+	for id in ["prologo", "v0a", "recebido", "v0b", "f0a", "f0b", "c_4", "v1a", "assinatura", "eram_voce", "nome", "c2_mao",
+			"mao_eu", "v2a", "c3_ainda", "v3b", "v3f"]:
+		Historia.marcar(id)
+	h.capitulo = Historia.capitulo_de(ArquivoTerra.partida_atual())
+	print("SONDA HISTORIA FINAL: capítulo %d; pendente %s" % [h.capitulo, h.final_pendente()])
+	if not h.final_pendente():
+		certo = false
+	j.partida.vencer("A transmissão final chegou à Terra.")
+	await _segundos(1.6)
+	var rf := h.relatorio
+	if rf == null:
+		print("SONDA HISTORIA FINAL: ERRADO: a página do relatório final não abriu")
+		j.fechar(1)
+		return
+	await _tela("historia_final_pagina")
+	rf.destino = 0
+	rf.poupar = true
+	rf.sel = rf._n() + 1
+	await _segundos(0.4)
+	await _tela("historia_final_escolha")
+	rf._transmitir()
+	await _segundos(2.2)
+	await _tela("historia_final_resposta")
+	var t0 := Time.get_ticks_msec()
+	while is_instance_valid(rf) and Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().process_frame
+	await _segundos(1.0)
+	await _tela("historia_final_fim")
+	var e := Historia.escolha()
+	print("SONDA HISTORIA FINAL: a escolha: %s; a tela do fim: %s" % [e, h.linhas_fim().map(func(l: Array) -> String: return String(l[0]))])
+	if String(e.get("protocolo", "")) != "poupar" or h.linhas_fim().size() != 3:
+		print("SONDA HISTORIA FINAL: ERRADO: a escolha ou a resposta")
+		certo = false
+	# o depois: ficar, e as sondas ligadas deste planeta chamam
+	j.ficar_no_planeta()
+	print("SONDA HISTORIA FINAL: ligadas aqui: %d (quer %d)" % [h.vivas.size(), Historia.ligadas(TerrenoTeste.mundo().nome)])
+	if h.vivas.is_empty():
+		print("SONDA HISTORIA FINAL: ERRADO: nenhuma sonda ligada no planeta")
+		j.fechar(1)
+		return
+	t0 = Time.get_ticks_msec()
+	while not h._chamou and Time.get_ticks_msec() - t0 < 15000:
+		await get_tree().process_frame
+	certo = await _ate_ver(["depois_0"], 20.0) and certo
+	var viva: Dictionary = h.vivas[0]
+	await _tela_olhando("historia_rede_chamado", viva["pos"])
+	# o resgate (simulado: o estudo no destroço acabou)
+	so.lugar = viva
+	so._concluir()
+	await _segundos(1.0)
+	var n := int(viva["sonda"])
+	var k := int(viva["destroco"])
+	print("SONDA HISTORIA FINAL: resgate da sonda %d: na rede %s, o destroço ainda pisca de ligada %s" % [n, Historia.na_rede(n),
+		bool(so.destrocos.lista[k].get("viva", false))])
+	if not Historia.na_rede(n) or bool(so.destrocos.lista[k].get("viva", false)):
+		certo = false
+	await _tela("historia_rede_resgate")
+	certo = await _ate_ver(["rede_%d_0" % n], 30.0) and certo
+	await _tela("historia_rede_voz")
+	# a pausa, com a fileira da rede
+	j.pausa.abrir()
+	await _segundos(0.5)
+	await _tela("historia_rede_pausa")
+	j.pausa.fechar()
+	await _segundos(0.3)
+	# a conversa no arquivo: um capítulo e a rede
+	var arq := TelaArquivo.abrir(j, false)
+	arq.trocar_aba(3)
+	arq.escolher(1)
+	await _segundos(0.4)
+	await _tela("historia_arquivo_capitulo")
+	arq.escolher("depois")
+	await _segundos(0.4)
+	await _tela("historia_arquivo_rede")
+	arq.fechar()
+	print("SONDA HISTORIA FINAL " + ("OK" if certo else "ERRADO"))
 	j.fechar(0 if certo else 1)
 
 

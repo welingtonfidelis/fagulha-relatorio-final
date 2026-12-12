@@ -35,6 +35,8 @@ var _linhas: VBoxContainer  # as linhas dos botões da sonda, refeitas a cada ab
 var _b_voltar: Button  # o "Voltar" da tela dos controles
 var _ficha_titulo: Label
 var _ficha: FichaColonia
+var _rede_titulo: Label  # a rede, no depois do fim (relatório §282)
+var _rede: FileiraRede
 
 
 func _ready() -> void:
@@ -71,6 +73,10 @@ func _ready() -> void:
 	caixa.add_child(_ficha_titulo)
 	_ficha = FichaColonia.new()
 	caixa.add_child(_ficha)
+	_rede_titulo = Estilo.rotulo("", 16, Estilo.APAGADO)
+	caixa.add_child(_rede_titulo)
+	_rede = FileiraRede.new()
+	caixa.add_child(_rede)
 	var vao := Control.new()
 	vao.custom_minimum_size = Vector2(0, 18)
 	caixa.add_child(vao)
@@ -129,10 +135,27 @@ func abrir() -> void:
 		_info.text += " · estudado"
 	_save.text = _texto_save()
 	_mostrar_ficha(m)
+	_mostrar_rede()
 	_caixa.visible = true
 	_controles.visible = false
 	_hud(false)
 	Estilo.encadear(_botoes)  # (só os botões à mostra entram na corrente)
+
+
+## A rede (relatório §282): só no depois do fim, com as sondas trazidas e as ainda ligadas neste planeta.
+func _mostrar_rede() -> void:
+	var h: Historia = jogo.historia if jogo else null
+	var ve := h != null and Historia.pos_jogo()
+	_rede_titulo.visible = ve
+	_rede.visible = ve
+	if not ve:
+		return
+	var aqui: Array = []
+	for l in h.vivas:
+		if not bool(l.get("lido", false)):
+			aqui.append(int(l["sonda"]))
+	_rede_titulo.text = "a rede · %d de %d" % [Historia.rede().size(), Historia.REDE.size()]
+	_rede.mostrar(Historia.rede(), aqui)
 
 
 ## A ficha da colônia (relatório §215): só na sonda, com as perguntas do planeta.

@@ -191,6 +191,10 @@ O jogo continua depois do relatório final, com tudo o que foi comprado. Os trê
   escudo e o trem** (folha `tools/rascunhos_arca.py`, relatório §278).
 - Ficam como estão, até ele dizer: o nome da vigia (Dalva) e os números (3.400 pessoas, 61 anos, o turno de vinte
   anos).
+- **As telas (2026-12-11, "3,2,3"):** o relatório final é a página do relatório (3); a conversa no arquivo são os
+  capítulos (2); a rede são as vozes na partida (3).
+- **Ficar no meio da história:** o capítulo é o do planeta (os vencidos antes dele); ficando, a Dalva fala de quem
+  ficou, e a revelação seguinte só vem no planeta seguinte.
 
 ## 11. O que já está no jogo (relatório §279)
 
@@ -204,3 +208,16 @@ O jogo continua depois do relatório final, com tudo o que foi comprado. Os trê
   vai para `historia.quedas` e vira o destroço 0 de uma partida seguinte do mesmo bioma, e a sonda responde.
 - A vigia, na partida depois de uma queda: "Mandaram a sonda 10. Eu sei que você não é a mesma...".
 - O bot `--historia` passa pelos quatro capítulos e confere cada gatilho.
+
+## 12. O fim e o depois no jogo (relatório §282)
+
+- Ficar: as falas `FICAR` (uma a cada 10 min), a despedida ao partir (`PARTIR`), a queda depois de ficar
+  (`PERDI_FICOU`); o Continuar não muda o capítulo.
+- O relatório final: `RelatorioFinal` (`scripts/jogo/relatorio_final.gd`), as respostas em `FINS` e `FIM_AQUI`; a
+  escolha fica em `historia.escolha` e marca o depois do fim.
+- A rede: `REDE` (oito sondas antigas, a primeira fala e as da calma), `DEPOIS` (a Dalva pelo tamanho da rede), o
+  resgate como estudo (`Historia.TIPO_VIVA`), 250 de experiência; a fileira na pausa (`FileiraRede`).
+- A conversa: a aba CONVERSA do arquivo da Terra (`Historia.conversa`, `conversa_depois`, `conversa_quedas`); rever o
+  prólogo pela órbita.
+- Os bots `--historia` (com ficar) e `--historia-final`.
+

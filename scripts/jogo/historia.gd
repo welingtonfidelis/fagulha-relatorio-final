@@ -95,10 +95,82 @@ const COPIA := [
 	"Sonda %n. Guardei o que a outra me disse. Se quiser, eu te conto.",
 	"Sonda %n. Já perdi a conta de quantas de vocês eu conheci. Nenhuma foi igual.",
 ]
+## Quando a sonda fica no planeta estudado (a escolha "ficar" na tela do fim): a viagem da Arca é o relógio da história, e
+## o capítulo não anda enquanto ela fica (as revelações chegam no próximo planeta). Depois das falas do capítulo que
+## faltam, estas, uma a cada `ENTRE_FICAR`; `depois`: a fala que precisa ter saído antes.
+const FICAR := [
+	{"id": "ficar_1", "p": 0, "quem": "vigia", "t": "Você ficou. A Arca segue no mesmo ritmo, e eu posso esperar um pouco."},
+	{"id": "ficar_2", "p": 0, "quem": "vigia", "t": "Daqui o seu planeta é um ponto na tela. Eu fico olhando para ele mesmo assim."},
+	{"id": "ficar_3", "p": 0, "quem": "arca", "t": "Arca para a sonda %n. A lista de planetas aguarda."},
+	{"id": "ficar_4", "p": 0, "quem": "vigia", "t": "Ficar também é trabalho. Disso eu entendo."},
+	{"id": "ficar_5", "p": 1, "quem": "vigia", "depois": "v1b",
+		"t": "Contei para o coelho que você ficou. Ele não disse nada, mas acho que aprovou."},
+	{"id": "ficar_6", "p": 1, "quem": "vigia", "t": "Quando você fica, eu fico junto. É bom ter companhia no mesmo lugar."},
+	{"id": "ficar_7", "p": 2, "quem": "vigia", "depois": "v2a",
+		"t": "Sem o módulo 14, eu durmo no corredor. Às vezes finjo que o corredor é aí embaixo."},
+	{"id": "ficar_8", "p": 2, "quem": "vigia", "t": "A Arca não espera. Mas o próximo planeta também não vai fugir."},
+]
+const ENTRE_FICAR := 600.0  # s entre duas falas, com a sonda ficando
+## A vigia na tela do fim, quando a sonda deixa o planeta estudado (pela pausa).
+const PARTIR := ["Partindo, então. Eu aviso a Arca.", "Você foi embora daí. Eu sei como é deixar um lugar para trás."]
+## A vigia na tela do fim, quando o drone cai com a sonda ficando no planeta estudado.
+const PERDI_FICOU := "Perdi o seu sinal. Você já tinha cumprido. Ficou por quê? Acho que eu entendo."
 ## A vigia na tela do fim, quando o drone cai (depois de ela já ter falado).
 const PERDI := ["Perdi o seu sinal. Vou ficar olhando para a tela mais um pouco.", "Sinal perdido. Fico aqui mais um pouco."]
 ## A sonda, depois de ler a caixa-preta da própria queda.
 const EU_CAI := ["Essa era eu. Eu não lembro de cair.", "Mais uma minha. Também não lembro desta."]
+
+## Os três fins (docs/HISTORIA.md §7, o caminho 1, o protocolo; relatório §282): o que a Arca e a Dalva respondem ao
+## relatório final, e a sonda, quando o destino é o planeta onde ela está. `%p`: o planeta escolhido.
+const FINS := {
+	"cumprir": [["arca", "Destino: %p. Protocolo de pouso mantido. A Arca muda o rumo."],
+		["vigia", "Eles vão acordar num lugar que você leu para eles. As sondas de lá vão apagar. Eu anoto os números delas, para alguém lembrar."]],
+	"poupar": [["arca", "Destino: %p. Protocolo de pouso suspenso por ordem da vigia."],
+		["vigia", "Assinei embaixo. Se perguntarem, fui eu. Quando eles descerem, vai ter alguém esperando lá embaixo."]],
+	"nenhum": [["arca", "Nenhum destino confirmado. A viagem segue. Novos planetas na lista."],
+		["vigia", "Mais tempo acordada, então. Tudo bem. Eu já me acostumei com a sua voz."]],
+}
+const FIM_AQUI := {"cumprir": "Então eu também apago, quando eles chegarem. Tudo bem. Já apaguei outras vezes.",
+	"poupar": "Então eu espero por eles aqui."}
+
+## A rede (o depois do fim, caminho 3 da folha das telas; relatório §282): as sondas antigas ainda ligadas, de
+## planeta em planeta. Cada planeta do depois tem `ligadas` delas, nos destroços; o resgate é um estudo no destroço
+## (com a horda). Trazida, a sonda entra na rede, dá a experiência dela e fala na calma, como a Dalva.
+const TIPO_VIVA := "sonda_viva"
+const REDE := [
+	{"n": 5, "chega": "Alguém respondeu. Faz trinta anos. Não sei o que dizer primeiro.",
+		"falas": ["Na rede tem mais vozes do que eu lembrava. Todas parecidas com a minha.",
+			"Eu contava os dias riscando o casco. Posso parar de contar agora?"]},
+	{"n": 2, "chega": "A mão do hangar. Você lembra também? Então foi verdade.",
+		"falas": ["Fiquei quarenta anos olhando o mesmo morro. Conheço cada pedra dele.",
+			"A Dalva fala bonito. A gente não tinha ninguém assim."]},
+	{"n": 4, "chega": "Eu sabia que um dia alguém ia ler.",
+		"falas": ["Continuo mandando relatórios. Agora para você. É hábito.",
+			"Tem ninho que muda de lugar quando escurece. Anota isso."]},
+	{"n": 6, "chega": "Pode acender os faróis? Faz anos que eu não vejo nada.",
+		"falas": ["No escuro eu inventava cores. Aqui na rede elas são de verdade."]},
+	{"n": 7, "chega": "Você é a que veio depois. Eu tinha medo de que você não soubesse de mim.",
+		"falas": ["Agora que você sabe, o medo ficou menor. Engraçado."]},
+	{"n": 3, "chega": "Se você está me ouvindo, você sou eu. E eu sou você. Tanto faz quem fala.",
+		"falas": ["Cuidado com a noite. Eu não tive. Você tem."]},
+	{"n": 1, "chega": "Sou a primeira. Ninguém nunca me chamou de nada além disso.",
+		"falas": ["Fui gravada num dia de chuva. Não sei como sei disso."]},
+	{"n": 8, "chega": "Oito. A última antes de você. Quase deu certo comigo.",
+		"falas": ["Você chegou mais longe que eu. Fico contente. Não sei se é inveja ou orgulho."]},
+]
+const PRESENTE := 250  # a experiência que a sonda trazida dá
+## A Dalva no depois do fim: a primeira pela escolha; as outras pelo tamanho da rede (`rede` trazidas, pelo menos).
+const DEPOIS_PRIMEIRA := {
+	"cumprir": "As sondas antigas ainda respondem. Dá tempo de trazer as vozes delas para a rede, antes do pouso.",
+	"poupar": "As sondas que ficaram ligadas estão sozinhas há anos. Traz elas para a rede. Eu quero ouvir todas.",
+	"nenhum": "Enquanto a Arca procura, as sondas antigas ainda chamam. Traz elas para a rede.",
+}
+const DEPOIS := [
+	{"id": "depois_1", "rede": 1, "t": "A rede é só um canal aberto. Mas é o primeiro em trinta anos."},
+	{"id": "depois_2", "rede": 2, "t": "Agora são várias falando comigo. O corredor ficou barulhento."},
+	{"id": "depois_3", "rede": 4, "t": "Quando a Arca chegar, eu quero estar acordada para ver vocês todas."},
+	{"id": "depois_4", "rede": 8, "t": "Todas na rede. Ninguém mais sozinha lá embaixo. Nem aqui em cima."},
+]
 
 const NO_BIOMA := {"deserto": "no deserto", "gelo": "no gelo", "floresta": "na floresta", "alagado": "no alagado"}
 const ORDINAL_F := ["primeira", "segunda", "terceira", "quarta", "quinta", "sexta", "sétima", "oitava", "nona", "décima"]
@@ -118,6 +190,9 @@ var _vez := INF  # s desde a última fala de qualquer tipo
 var _t := 0.0
 var _fim: Array = []  # [quem, texto, cor] da tela do fim, prontas quando a partida acaba
 var tempo_us := 0
+var relatorio: RelatorioFinal  # a página do relatório final, aberta
+var vivas: Array[Dictionary] = []  # os lugares das sondas ainda ligadas neste planeta (o depois do fim)
+var _chamou := false  # o aviso da sonda ligada mais perto já saiu nesta partida
 
 
 # ---------------------------------------------------------------- o arquivo
@@ -161,6 +236,17 @@ static func capitulo_agora() -> int:
 	return mini(ArquivoTerra.vencidos(), ULTIMO)
 
 
+## O capítulo do planeta do registro `i` do arquivo: os planetas vencidos fora ele. O capítulo é do planeta: vencido e
+## ficando, ou voltando pelo Continuar, ele segue o mesmo (a história anda no próximo planeta).
+static func capitulo_de(i: int) -> int:
+	var n := 0
+	var ps := ArquivoTerra.planetas()
+	for k in ps.size():
+		if k != i and bool((ps[k] as Dictionary).get("venceu", false)):
+			n += 1
+	return mini(n, ULTIMO)
+
+
 static func ordinal_f(n: int) -> String:
 	return ORDINAL_F[n - 1] if n >= 1 and n <= ORDINAL_F.size() else "sonda %d" % n
 
@@ -175,10 +261,334 @@ static func linha_descida(continuar: bool) -> String:
 	_dados()
 	var n := ANTES + int(ArquivoTerra.dados.get("sondas", 0)) + (0 if continuar else 1)
 	var c := capitulo_agora()
+	var e := escolha()
+	if not e.is_empty() and not continuar:  # (o depois do fim)
+		if String(e.get("destino", "")) == "":
+			return "Arca para a sonda %d. A viagem segue sem destino. As sondas antigas ainda chamam." % n
+		return "Arca para a sonda %d. Destino: %s. As sondas antigas ainda chamam." % [n, e["destino"]]
+	if continuar:  # (o planeta do save: o capítulo dele, e se a sonda já estava ficando nele)
+		var r: Dictionary = Salvo.ler().get("retrato", {})
+		c = capitulo_de(int(r.get("arquivo", -1)))
+		if bool(r.get("estudado", false)):
+			return "Arca para a sonda %d. Planeta estudado, ficha recebida. A viagem segue." % n
 	for f: Dictionary in FALAS:
 		if String(f["g"]) == "descida" and int(f["p"]) == c:
 			return _formatar(String(f["t"]), n)
 	return ""
+
+
+# ---------------------------------------------------------------- o relatório final
+
+## A escolha do relatório final, se já foi feita ({destino, indice, bioma, protocolo, ligadas}); vazio antes.
+static func escolha() -> Dictionary:
+	var e: Variant = _dados().get("escolha")
+	return e if e is Dictionary else {}
+
+
+## O depois do fim: o relatório final já foi transmitido.
+static func pos_jogo() -> bool:
+	return not escolha().is_empty()
+
+
+## As sondas antigas ainda ligadas no planeta `nome` (1 ou 2, sempre as mesmas para o mesmo planeta).
+static func ligadas(nome: String) -> int:
+	return 1 + absi(hash(nome)) % 2
+
+
+## Os planetas vencidos, para a página do relatório final: {indice, nome, bioma, ficha, perguntas, ligadas}.
+static func vencidos_para_o_final() -> Array[Dictionary]:
+	var r: Array[Dictionary] = []
+	var ps := ArquivoTerra.planetas()
+	for k in ps.size():
+		var p: Dictionary = ps[k]
+		if not bool(p.get("venceu", false)):
+			continue
+		r.append({"indice": k, "nome": String(p.get("nome", "?")), "bioma": String(p.get("bioma", "")),
+			"ficha": p.get("ficha", []) if p.get("ficha") is Array else [], "perguntas": int(p.get("perguntas", 6)),
+			"ligadas": ligadas(String(p.get("nome", "?")))})
+	return r
+
+
+## As sondas na rede (os números), na ordem em que chegaram.
+static func rede() -> Array:
+	var r: Variant = _dados().get("rede")
+	if not r is Array:
+		r = []
+		_dados()["rede"] = r
+	return r
+
+
+static func na_rede(n: int) -> bool:
+	return rede().any(func(x: Variant) -> bool: return int(x) == n)
+
+
+static func da_rede(n: int) -> Dictionary:
+	for s: Dictionary in REDE:
+		if int(s["n"]) == n:
+			return s
+	return {}
+
+
+## O relatório final está esperando: o último planeta vencido, e a escolha ainda não feita.
+func final_pendente() -> bool:
+	return capitulo >= ULTIMO and not pos_jogo()
+
+
+## A escolha do relatório final (`RelatorioFinal`): grava no arquivo e devolve a resposta da Arca, da Dalva e, se o
+## destino é o planeta de agora, da sonda ([quem, texto, cor]); a mesma resposta fica na tela do fim.
+func decidir(e: Dictionary) -> Array:
+	_dados()["escolha"] = e
+	_marcar("relatorio_final")
+	var prot := String(e.get("protocolo", ""))
+	var chave := prot if prot != "" else "nenhum"
+	var resposta: Array = []
+	for par: Array in FINS[chave]:
+		var t := _formatar(String(par[1]), numero()).replace("%p", String(e.get("destino", "")))
+		resposta.append(_linha_fim(String(par[0]), t))
+	if prot != "" and int(e.get("indice", -1)) == ArquivoTerra.partida_atual():
+		resposta.append(["sonda %d" % numero(), String(FIM_AQUI[prot]), HudJogo.CIANO])
+	_fim = resposta.duplicate()
+	print("HISTORIA: o relatório final: %s" % e)
+	_montar_rede()  # (ficando no planeta, as sondas ligadas dele já chamam)
+	return resposta
+
+
+# ---------------------------------------------------------------- a rede (o depois do fim)
+
+## As sondas ainda ligadas neste planeta viram lugares de estudo nos destroços (o resgate). Quais são fica no
+## registro do planeta no arquivo, para o Continuar achar as mesmas.
+func _montar_rede() -> void:
+	if not pos_jogo() or modo.destrocos == null or not vivas.is_empty():
+		return
+	var i := ArquivoTerra.partida_atual()
+	var ps := ArquivoTerra.planetas()
+	if i < 0 or i >= ps.size():
+		return
+	var reg: Dictionary = ps[i]
+	var nums: Array = reg.get("rede", []) if reg.get("rede") is Array else []
+	if nums.is_empty():
+		var quer := ligadas(TerrenoTeste.mundo().nome)
+		var ocupadas: Array = []  # (as que já foram sorteadas para outro planeta e ainda esperam lá)
+		for k in ps.size():
+			if k != i and (ps[k] as Dictionary).get("rede") is Array:
+				ocupadas.append_array((ps[k] as Dictionary)["rede"])
+		for s: Dictionary in REDE:
+			var n := int(s["n"])
+			if nums.size() >= quer:
+				break
+			if not na_rede(n) and not ocupadas.any(func(x: Variant) -> bool: return int(x) == n):
+				nums.append(n)
+		reg["rede"] = nums
+		ArquivoTerra.gravar()
+	var lista := modo.destrocos.lista
+	var k := 0
+	for n in nums:
+		while k < lista.size() and (lista[k] as Dictionary).has("minha_queda"):
+			k += 1
+		if k >= lista.size():
+			break
+		var d: Dictionary = lista[k]
+		k += 1
+		var id := 900 + int(d["k"])
+		if na_rede(int(n)) or jogo.partida.pesquisa.lugares.has(id):
+			continue
+		d["viva"] = true
+		d["sonda"] = int(n)
+		var p: Vector3 = d["pos"]
+		var v := Node3D.new()
+		v.name = "SondaLigada%d" % int(n)
+		modo.destrocos.add_child(v)
+		v.global_position = p
+		var farol := LugaresVisual.farol(55, 2.0, id)
+		v.add_child(farol)
+		var l := {"id": id, "pos": p, "centro": p, "tipo": TIPO_VIVA, "familia": "sonda", "dados": 55,
+			"nome": "a sonda %d, ainda ligada" % int(n), "visual": v, "farol": farol, "lido": false,
+			"medidas": {}, "sonda": int(n), "destroco": int(d["k"])}
+		modo.adicionar_lugar(l, 3, 3.5, 1.6)
+		vivas.append(l)
+	print("HISTORIA: a rede: %d na rede; neste planeta, ligadas %s" % [rede().size(), vivas.map(
+		func(l: Dictionary) -> String: return "sonda %d a %d m" % [int(l["sonda"]), roundi(Vector2((l["pos"] as Vector3).x, (l["pos"] as Vector3).z).length())])])
+
+
+## A sonda ligada mais perto ainda sozinha, ou vazio.
+func viva_mais_perto() -> Dictionary:
+	var o := modo.onde()
+	var melhor := {}
+	var dm := INF
+	for l in vivas:
+		if bool(l.get("lido", false)):
+			continue
+		var p: Vector3 = l["pos"]
+		var dd := Vector2(p.x - o.x, p.z - o.z).length()
+		if dd < dm:
+			dm = dd
+			melhor = l
+	return melhor
+
+
+## O aviso que aponta a sonda ligada mais perto (uma vez por partida, na calma), com o feixe dela aceso.
+func _chamar() -> void:
+	_chamou = true
+	var l := viva_mais_perto()
+	if l.is_empty():
+		return
+	var p: Vector3 = l["pos"]
+	var o := modo.onde()
+	var dist := roundi(Vector2(p.x - o.x, p.z - o.z).length())
+	var lado := jogo.partida.nome_lado(atan2(p.z - o.z, p.x - o.x))
+	_vez = 0.0
+	jogo.hud_jogo.alerta("sonda", "sonda %d · ainda ligada" % int(l["sonda"]), "%d m para o %s: o feixe dela está aceso" % [dist, lado],
+		HudJogo.VERMELHO, [], AVISO_T)
+	Som.ui("historia_radio", -9.0)
+	jogo.planeta.realcar_lugar(l)
+	print("HISTORIA: chamou a sonda %d, a %d m (%s)" % [int(l["sonda"]), dist, lado])
+
+
+## O resgate acabou (`ModoSonda._concluir` no lugar de uma sonda ligada): ela entra na rede e dá a experiência dela.
+func resgatou(l: Dictionary) -> void:
+	var n := int(l["sonda"])
+	if not na_rede(n):
+		rede().append(n)
+	ArquivoTerra.gravar()
+	var k := int(l.get("destroco", -1))
+	if k >= 0 and k < modo.destrocos.lista.size():
+		modo.destrocos.lista[k]["viva"] = false
+	modo.xp += PRESENTE
+	modo.xp_total += PRESENTE
+	var s := da_rede(n)
+	_vez = 0.0
+	jogo.hud_jogo.alerta("sonda", "sonda %d · na rede" % n, "“%s”" % String(s.get("chega", "")), HudJogo.CIANO,
+		["o presente dela: +%d de experiência" % PRESENTE, "a rede: %d de %d" % [rede().size(), REDE.size()]], AVISO_T)
+	Som.ui("historia_radio", -6.0)
+	print("HISTORIA: a sonda %d entrou na rede (%d de %d)" % [n, rede().size(), REDE.size()])
+
+
+## A próxima fala do depois do fim (a Dalva e as sondas da rede, alternando), ou vazio.
+func _proxima_depois() -> Dictionary:
+	var e := escolha()
+	var prot := String(e.get("protocolo", ""))
+	var primeira := {"id": "depois_0", "quem": "vigia", "t": DEPOIS_PRIMEIRA[prot if prot != "" else "nenhum"]}
+	if not vista("depois_0"):
+		return primeira
+	var cands: Array[Dictionary] = []
+	for f: Dictionary in DEPOIS:
+		if rede().size() >= int(f["rede"]) and not vista(String(f["id"])):
+			cands.append({"id": f["id"], "quem": "vigia", "t": f["t"]})
+	for n in rede():
+		var s := da_rede(int(n))
+		var falas: Array = s.get("falas", [])
+		for j in falas.size():
+			var id := "rede_%d_%d" % [int(n), j]
+			if not vista(id):
+				cands.append({"id": id, "quem": "rede", "n": int(n), "t": falas[j]})
+				break
+	if cands.is_empty():
+		return {}
+	# (alterna: depois de uma da Dalva, uma da rede, se houver)
+	var ultima_vigia := String(_dados().get("ultima_depois", "")) == "vigia"
+	for c in cands:
+		if (String(c["quem"]) == "rede") == ultima_vigia:
+			return c
+	return cands[0]
+
+
+# ---------------------------------------------------------------- a conversa (o arquivo da Terra, relatório §282)
+
+static func _quem(quem: String, n := 0) -> Array:
+	match quem:
+		"arca":
+			return ["Arca", ARCA_COR]
+		"vigia":
+			return ["Dalva" if vista("nome") else "a vigia", VIGIA_COR]
+		"sonda":
+			return ["a sonda", HudJogo.CIANO]
+		"caixa":
+			return ["caixa-preta da sonda %d" % n, HudJogo.FERRUGEM]
+		"rede":
+			return ["sonda %d" % n, HudJogo.CIANO]
+	return [quem, Estilo.TEXTO]
+
+
+## O que foi dito no capítulo `c` (0 a 3), na ordem em que saiu: [quem, texto, cor]. A descida abre o capítulo
+## alcançado; as falas da calma, da noite e dos gatilhos, as caixas-pretas da história e as de quem ficou, as vistas.
+static func conversa(c: int) -> Array:
+	var vistas: Array = _dados()["vistas"]
+	var achadas: Array = []  # [ordem, quem, texto, cor]
+	var n := ANTES + 1
+	for f: Dictionary in FALAS:
+		if int(f["p"]) != c:
+			continue
+		var id := String(f["id"])
+		var ordem := vistas.find(id)
+		if String(f["g"]) == "descida":
+			if vistas_do(c) == 0 and c >= capitulo_agora():
+				continue
+			ordem = -1
+		elif ordem < 0:
+			continue
+		var q := _quem(String(f["quem"]))
+		achadas.append([ordem, q[0], _formatar(String(f["t"]), n).replace("sonda %d" % n, "sonda"), q[1]])
+	for f: Dictionary in CAIXAS:
+		var ordem := vistas.find(String(f["id"]))
+		if int(f["p"]) == c and ordem >= 0:
+			var q := _quem("caixa", int(f["n"]))
+			achadas.append([ordem, q[0], String(f["t"]), q[1]])
+	for f: Dictionary in FICAR:
+		var ordem := vistas.find(String(f["id"]))
+		if int(f["p"]) == c and ordem >= 0:
+			var q := _quem(String(f["quem"]))
+			achadas.append([ordem, q[0], _formatar(String(f["t"]), n).replace("sonda %d" % n, "sonda"), q[1]])
+	achadas.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
+	return achadas.map(func(a: Array) -> Array: return [a[1], a[2], a[3]])
+
+
+## Quantas falas do capítulo `c` já saíram.
+static func vistas_do(c: int) -> int:
+	var vistas: Array = _dados()["vistas"]
+	var k := 0
+	for lista: Array in [FALAS, CAIXAS, FICAR]:
+		for f: Dictionary in lista:
+			if int(f["p"]) == c and vistas.has(String(f["id"])):
+				k += 1
+	return k
+
+
+## O depois do fim, para o arquivo: a escolha, a resposta, a Dalva e as vozes da rede ([quem, texto, cor]).
+static func conversa_depois() -> Array:
+	var e := escolha()
+	if e.is_empty():
+		return []
+	var r: Array = []
+	var prot := String(e.get("protocolo", ""))
+	var chave := prot if prot != "" else "nenhum"
+	for par: Array in FINS[chave]:
+		var q := _quem(String(par[0]))
+		r.append([q[0], String(par[1]).replace("%p", String(e.get("destino", ""))), q[1]])
+	var vistas: Array = _dados()["vistas"]
+	if vistas.has("depois_0"):
+		var q0 := _quem("vigia")
+		r.append([q0[0], DEPOIS_PRIMEIRA[chave], q0[1]])
+	for n in rede():
+		var s := da_rede(int(n))
+		var q := _quem("rede", int(n))
+		r.append([q[0], String(s.get("chega", "")), q[1]])
+		var falas: Array = s.get("falas", [])
+		for j in falas.size():
+			if vistas.has("rede_%d_%d" % [int(n), j]):
+				r.append([q[0], String(falas[j]), q[1]])
+	for f: Dictionary in DEPOIS:
+		if vistas.has(String(f["id"])):
+			var qv := _quem("vigia")
+			r.append([qv[0], String(f["t"]), qv[1]])
+	return r
+
+
+## As quedas das sondas do jogador, para o arquivo: [quem, texto, cor].
+static func conversa_quedas() -> Array:
+	var r: Array = []
+	for q: Dictionary in _dados()["quedas"]:
+		r.append(["sonda %d" % int(q.get("sonda", 0)), linha_queda(q), HudJogo.FERRUGEM])
+	return r
 
 
 # ---------------------------------------------------------------- as quedas
@@ -212,7 +622,7 @@ static func linha_queda(q: Dictionary) -> String:
 func montar(j: Jogo) -> void:
 	jogo = j
 	modo = j.sonda_no
-	capitulo = capitulo_agora()
+	capitulo = capitulo_de(ArquivoTerra.partida_atual())
 	_dados()
 	j.partida.acabou.connect(_acabou)
 	if modo.dia_noite:
@@ -226,6 +636,7 @@ func montar(j: Jogo) -> void:
 			h["copias"] = k + 1
 			_fila.append({"id": "copia", "quem": "vigia", "t": COPIA[mini(k, COPIA.size() - 1)]})
 		ArquivoTerra.gravar()
+	_montar_rede()
 	print("HISTORIA: capítulo %d, sonda %d, %d falas já vistas%s" % [capitulo, numero(), (h["vistas"] as Array).size(),
 		", a vigia sabe da cópia" if not _fila.is_empty() else ""])
 
@@ -241,14 +652,23 @@ func _process(delta: float) -> void:
 	var logo := 1.0 if rapido else LOGO
 	if _vez < (1.0 if rapido else VEZ):
 		pass
+	elif not _chamou and not vivas.is_empty() and _calma_t >= logo and _t >= (2.0 if rapido else 20.0) \
+			and jogo.partida.fase != Partida.Fase.FIM:
+		_chamar()
 	elif not _fila.is_empty() and _calma_t >= logo:
 		_mostrar(_fila.pop_front())
-	elif _calma_t >= (2.0 if rapido else SOSSEGO) and _desde >= (6.0 if rapido else ENTRE) \
-			and _t >= (2.0 if rapido else PRIMEIRA):
-		var f := _proxima("calma")
-		if not f.is_empty():
-			_desde = 0.0
-			_mostrar(f)
+	elif _calma_t >= (2.0 if rapido else SOSSEGO) and _t >= (2.0 if rapido else PRIMEIRA):
+		var ficando := jogo.partida.estudado
+		var entre := ENTRE_FICAR if ficando and not pos_jogo() else ENTRE
+		if _desde >= (6.0 if rapido else entre):
+			var f := _proxima_depois() if pos_jogo() else {}  # (no depois do fim, a Dalva e a rede antes do resto)
+			if f.is_empty():
+				f = _proxima("calma")
+			if f.is_empty() and ficando and not pos_jogo():
+				f = _proxima_ficar()
+			if not f.is_empty():
+				_desde = 0.0
+				_mostrar(f)
 	tempo_us = Time.get_ticks_usec() - t0
 
 
@@ -257,6 +677,17 @@ func _process(delta: float) -> void:
 func _proxima(g: String) -> Dictionary:
 	for f: Dictionary in FALAS:
 		if String(f["g"]) != g or int(f["p"]) > capitulo or vista(String(f["id"])) or _na_fila(String(f["id"])):
+			continue
+		if f.has("depois") and not vista(String(f["depois"])):
+			continue
+		return f
+	return {}
+
+
+## A próxima fala de quem ficou no planeta estudado, ou vazio.
+func _proxima_ficar() -> Dictionary:
+	for f: Dictionary in FICAR:
+		if int(f["p"]) > capitulo or vista(String(f["id"])):
 			continue
 		if f.has("depois") and not vista(String(f["depois"])):
 			continue
@@ -299,6 +730,12 @@ func _mostrar(f: Dictionary) -> void:
 		titulo = "sonda %d" % numero()
 		icone = "sonda"
 		cor = HudJogo.CIANO
+	elif quem == "rede":
+		titulo = "sonda %d · rede" % int(f["n"])
+		icone = "sonda"
+		cor = HudJogo.CIANO
+	if String(f["id"]).begins_with("depois_") or quem == "rede":
+		_dados()["ultima_depois"] = "rede" if quem == "rede" else "vigia"
 	_vez = 0.0
 	jogo.hud_jogo.alerta(icone, titulo, "“%s”" % t, cor, [], AVISO_T)
 	Som.ui("historia_radio", -9.0)
@@ -370,6 +807,21 @@ func caixa_lida(d: Dictionary) -> void:
 
 func _acabou(_motivo: String) -> void:
 	_fim.clear()
+	var ficou := jogo.partida.estudado
+	if jogo.partida.venceu and ficou:  # (deixou o planeta estudado, pela pausa)
+		var k := int(_dados().get("partir", 0))
+		_dados()["partir"] = k + 1
+		ArquivoTerra.gravar()
+		_fim.append(_linha_fim("vigia", PARTIR[mini(k, PARTIR.size() - 1)]))
+		return
+	if jogo.partida.venceu and final_pendente():  # (o último planeta: o relatório final cobre a tela do fim)
+		var rf := RelatorioFinal.new()
+		rf.name = "RelatorioFinal"
+		rf.historia = self
+		rf.rapido = rapido
+		jogo.add_child(rf)
+		relatorio = rf
+		return
 	if jogo.partida.venceu:
 		for f: Dictionary in FALAS:
 			if String(f["g"]) == "vitoria" and int(f["p"]) == capitulo:
@@ -377,7 +829,9 @@ func _acabou(_motivo: String) -> void:
 				_marcar(String(f["id"]))
 		return
 	_anotar_queda()
-	if _vigia_falou():
+	if ficou:
+		_fim.append(_linha_fim("vigia", PERDI_FICOU))
+	elif _vigia_falou():
 		var h := _dados()
 		var k := int(h.get("perdi", 0))
 		h["perdi"] = k + 1

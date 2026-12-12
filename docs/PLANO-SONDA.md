@@ -463,7 +463,9 @@ prédios e aí por fim vem os insetos."
   jogo (relatório §279; `scripts/jogo/historia.gd`, bot `--historia`). Falta: a Arca C no kit Blender, o prólogo,
   a folha das telas do relatório final e do arquivo, e depois o fim e o depois do fim. A Arca C e o prólogo entraram
   (relatório §280); a folha das telas (o relatório final, a conversa e a rede, `tools/rascunhos_telas_historia.py`,
-  §281) espera a escolha dele.
+  §281) espera a escolha dele. Ele escolheu "3,2,3" (a página do relatório, os capítulos, as vozes na partida), e
+  entraram (relatório §282): o relatório final com as falas dos três fins, a rede com o resgate das sondas ligadas,
+  a aba CONVERSA no arquivo, e ficar no meio da história sem o capítulo andar.
 
 - ~~**Reimaginar a pancada do □**~~ (ele, 2026-12-08): feito, relatório §225. Ele escolheu o C, a descarga (folha
   em `tools/rascunhos_pancada.py`, §224), como defesa de última linha e não como arma: os pés cravam, um raio desce

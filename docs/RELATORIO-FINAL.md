@@ -15059,3 +15059,46 @@ Em todas, o resgate é um estudo no destroço da sonda ligada, com a horda.
 
 **Falta:** ele escolher um caminho de cada tela, que pode ser juntando caminhos. Depois vêm as falas dos três fins
 (cumprir, poupar, nenhum) e o depois.
+
+## §282 O relatório final, a conversa no arquivo, a rede, e ficar no meio da história (2026-12-11)
+
+Ele escolheu "3,2,3": a página do relatório para o fim, os capítulos para a conversa e as vozes na partida para a rede.
+E perguntou como a história segue se ele vencer um planeta no meio e **ficar** nele.
+
+**Ficar no planeta.** Antes, ficar e depois Continuar fazia o capítulo andar, porque o capítulo contava os planetas
+vencidos, e o de agora já contava. Agora o capítulo é o do planeta: os vencidos antes dele (`Historia.capitulo_de`).
+Ficar segura a história ali: a Dalva fala de quem ficou (`FICAR`, uma fala a cada 10 min, em vez de 5), e a revelação
+do capítulo seguinte só vem no planeta seguinte. Partir, pela pausa, tem a despedida dela na tela do fim; cair depois
+de ficar tem outra ("Você já tinha cumprido. Ficou por quê?"). Ficar depois do 4º é o depois do fim. A página da
+carga, no Continuar de um planeta estudado, diz "Planeta estudado, ficha recebida. A viagem segue."
+
+**O relatório final (caminho 3).** Sai na tela do fim do último estudo do 4º planeta (`RelatorioFinal`, por cima do
+fim). É a página da carga, agora a final: a linha da Arca, "Para onde a Arca vai", os planetas vencidos com o anel do
+bioma, as sondas ainda ligadas (pontos vermelhos) e a ficha de cada um, e "nenhum · seguir procurando". Embaixo, o
+destino escrito com o cursor, o protocolo de pouso (cumprir ou poupar as sondas, com o peso em vermelho) e transmitir.
+A resposta se escreve na página (a Arca, a Dalva e, quando o destino é o planeta de agora, a sonda), e as mesmas linhas
+ficam na tela do fim. As falas dos três fins estão em `Historia.FINS` e `FIM_AQUI`.
+
+**A rede (caminho 3).** No depois do fim, cada planeta tem uma ou duas sondas antigas ainda ligadas, nos destroços
+(fixas por planeta, guardadas no arquivo). O destroço delas pisca três vezes e para (o SOS), e um feixe de lugar
+de estudo sobe dele. Na calma, um aviso aponta a mais perto ("sonda 5 · ainda ligada · 490 m para o sudoeste"). O
+resgate é um estudo no destroço, com a horda; no fim, a sonda entra na rede, diz a primeira fala e dá 250 de
+experiência. As trazidas falam na calma, alternando com a Dalva (`REDE`, `DEPOIS`). A pausa mostra a fileira da rede
+(`FileiraRede`): as trazidas em ciano, as ligadas deste planeta em vermelho. No HUD, nada novo.
+
+**A conversa no arquivo (caminho 2).** A aba CONVERSA: o prólogo (✕ revê, na órbita), um item por planeta com os
+pontos das falas, as quedas e, no depois, a rede. O card mostra as falas do item em ordem, com quem falou na cor
+dele; quando não cabem, ✕ passa a página.
+
+Os bots:
+- `--historia`: agora também fica no planeta e confere que o capítulo não andou, que a Dalva falou de quem ficou e
+  que a despedida saiu ao partir. **SONDA HISTORIA OK**.
+- `--historia-final` (novo): põe três planetas vencidos no arquivo dos bots e vence o 4º; escolhe o destino aqui e
+  poupar, transmite, confere a escolha e a tela do fim; fica, confere o chamado da sonda ligada, simula o resgate,
+  confere a rede e a voz, e fotografa a pausa e a conversa. **SONDA HISTORIA FINAL OK**.
+- `--foto-sonda` (deserto): **SONDA FOTO OK**, 23 fotos, 0 SCRIPT ERROR, pior fps 77.
+- `--foto-arquivo`: **ARQUIVO FOTO OK**, com a foto da aba nova.
+
+Fotos em `tools/capturas/sonda/*historia_final*`, `*historia_rede*`, `*historia_arquivo*` e
+`tools/capturas/arquivo_7_conversa.png`.
+

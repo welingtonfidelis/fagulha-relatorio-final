@@ -379,6 +379,8 @@ func _arquivo() -> void:
 		return
 	_menu.visible = false
 	arquivo = TelaArquivo.abrir(self)
+	arquivo.pode_rever = true
+	arquivo.rever_prologo.connect(_rever_prologo)
 	arquivo.fechou.connect(func() -> void:
 		arquivo = null
 		_menu.visible = true
@@ -411,6 +413,24 @@ func _comecar_novo() -> void:
 		_prologo(m)
 		return
 	_descer(m, false)
+
+
+## Do arquivo da Terra (a conversa, relatório §282): o prólogo de novo, com a Arca do capítulo de agora; no fim, o
+## arquivo volta.
+func _rever_prologo() -> void:
+	if arquivo:
+		arquivo.queue_free()
+		arquivo = null
+	_menu.visible = false
+	var p := Prologo.new()
+	p.name = "Prologo"
+	p.inicio = self
+	p.mundo = mundo
+	p.rever = true
+	p.acabou.connect(func() -> void:
+		aplicar_planeta(mundo)
+		_arquivo())
+	add_child(p)
 
 
 ## O prólogo da Arca (`Prologo`); no fim, a página do relatório cobre a órbita, como sempre.
@@ -548,6 +568,11 @@ func _fotografar_arquivo() -> void:
 	arquivo.escolher(EnxameNo.ZUMBIDOR)
 	await _esperar(4)
 	await foto("arquivo_6_desconhecida")
+	# a conversa (relatório §282): o prólogo, que se revê daqui
+	arquivo.trocar_aba(3)
+	arquivo.escolher("prologo")
+	await _esperar(4)
+	await foto("arquivo_7_conversa")
 	print("ARQUIVO FOTO OK")
 	get_tree().quit()
 

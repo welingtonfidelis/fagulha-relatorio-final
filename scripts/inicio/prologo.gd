@@ -30,6 +30,7 @@ var _nave_pai: Node
 var _total := 0.0
 var _legendas: Array[String] = []
 var fotografar := false  # (bot) uma foto no meio de cada plano
+var rever := false  # do arquivo: não marca nada, e a sonda da legenda é a primeira
 var _doca_solta := Vector3.ZERO  # onde a doca estava quando o módulo se soltou
 var _fill: DirectionalLight3D  # a luz de enchimento da Arca (no espaço, o lado da sombra ficava preto)
 
@@ -37,7 +38,7 @@ var _fill: DirectionalLight3D  # a luz de enchimento da Arca (no espaço, o lado
 func _ready() -> void:
 	for p: float in PLANOS:
 		_total += p
-	var n := Historia.ANTES + int(ArquivoTerra.dados.get("sondas", 0)) + 1
+	var n := Historia.ANTES + (1 if rever else int(ArquivoTerra.dados.get("sondas", 0)) + 1)
 	_legendas.assign(["Arca.", "3.400 dormindo.", "Arca para a sonda %d." % n, "Aguardamos o seu relatório.", ""])
 	_arca = Arca.new()
 	_arca.name = "Arca"
@@ -203,7 +204,8 @@ func _terminar() -> void:
 	if _fim:
 		return
 	_fim = true
-	Historia.marcar("prologo")
+	if not rever:
+		Historia.marcar("prologo")
 	inicio.planeta.visible = true
 	inicio.nave.visible = true
 	inicio.nave.motor(false)

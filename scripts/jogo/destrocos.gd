@@ -482,6 +482,8 @@ func _process(delta: float) -> void:
 		noite = smoothstep(0.6, 0.1, modo.dia_noite.luz)
 	for d in lista:
 		var k := _pisca(_t + float(d["fase"]) if fixa < 0.0 else fixa)
+		if bool(d.get("viva", false)):
+			k = _pisca_viva(_t + float(d["fase"]))
 		var luz: OmniLight3D = d["luz"]
 		luz.light_energy = LUZ * k * (0.3 + 0.7 * noite)
 		luz.visible = k > 0.01
@@ -498,6 +500,15 @@ func _process(delta: float) -> void:
 static func _pisca(t: float) -> float:
 	var f := fmod(t, PISCA)
 	return smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.5, 0.95, f))
+
+
+## A sonda ainda ligada (o depois do fim, `Historia`): três piscadas curtas e uma pausa, a cada 2 s.
+static func _pisca_viva(t: float) -> float:
+	var f := fmod(t, 2.0)
+	if f > 1.05:
+		return 0.0
+	var g := fmod(f, 0.35)
+	return 1.4 * smoothstep(0.0, 0.04, g) * (1.0 - smoothstep(0.14, 0.24, g))
 
 
 ## Os destroços que a sonda vê (a menos de `VISTO` m) entram na bússola; os lugares que ela passa perto ficam
@@ -527,7 +538,7 @@ func perto() -> Dictionary:
 	var melhor := {}
 	var dm := LER_PERTO
 	for d in lista:
-		if bool(d["lido"]):
+		if bool(d["lido"]) or bool(d.get("viva", false)):  # (a ligada se resgata com um estudo)
 			continue
 		var p: Vector3 = d["pos"]
 		var dist := Vector2(p.x - o.x, p.z - o.z).length()

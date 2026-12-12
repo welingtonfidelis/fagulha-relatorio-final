@@ -8,8 +8,9 @@ extends CanvasLayer
 ## Terra") e na pausa (relatório §217).
 
 signal fechou
+signal rever_prologo  # (a conversa: o prólogo escolhido, na órbita)
 
-const ABAS := [["inseto", "ESPÉCIES"], ["lugar", "LUGARES"], ["terra", "PROJETOS"]]
+const ABAS := [["inseto", "ESPÉCIES"], ["lugar", "LUGARES"], ["terra", "PROJETOS"], ["vigia", "CONVERSA"]]
 const BIOMAS := ["deserto", "gelo", "floresta", "alagado"]
 const COR_BIOMA := {"deserto": Color("#c27a4a"), "gelo": Color("#c2ccdb"), "floresta": Color("#6a4a86"),
 	"alagado": Color("#6f8a6a")}
@@ -19,7 +20,10 @@ const Y_GRADE := 280.0
 const CARD_X := 1030.0
 const CARD_W := 460.0
 const PLANETAS := 3  # os últimos, embaixo
-const COLUNAS := [3, 7, 5]  # por página (as seis espécies de hoje em duas fileiras)
+const COLUNAS := [3, 7, 5, 3]  # por página (as seis espécies de hoje em duas fileiras)
+const CONVERSA_X := 640.0  # o card da conversa, mais largo que os outros (as falas)
+const CONVERSA_W := 850.0
+const CONVERSA_ALTO := 480.0
 const VAZIO := Color(0.957, 0.945, 0.918, 0.22)
 const FRACO := Color(0.957, 0.945, 0.918, 0.5)
 const FUNDO_ITEM := Color(0.055, 0.063, 0.07, 0.5)
@@ -30,6 +34,8 @@ var na_aba := false  # a seleção nas abas, em vez de nos itens
 var itens: Array = []  # os itens da página: [Rect2, dados]
 var rect_abas: Array[Rect2] = []
 var _tela: Desenho
+var pagina := 0  # a página do card da conversa (✕ passa)
+var pode_rever := false  # na órbita, o prólogo se revê; na pausa, não
 
 
 ## Abre por cima de `pai` (a órbita ou a pausa), que esconde o seu menu e volta a ele no `fechou`. `reler` lê o
@@ -99,6 +105,13 @@ func montar() -> void:
 		2:
 			for i in ArquivoTerra.PROJETOS.size():
 				itens.append([Rect2(X0 + (i % 5) * 160.0, Y_GRADE + floori(i / 5.0) * 128.0, 150.0, 118.0), ArquivoTerra.PROJETOS[i]])
+		3:
+			# o prólogo, os quatro planetas, as quedas e o depois do fim (relatório §282, caminho 2 da folha)
+			var ids: Array = ["prologo", 0, 1, 2, 3, "quedas"]
+			if Historia.pos_jogo():
+				ids.append("depois")
+			for i in ids.size():
+				itens.append([Rect2(X0 + (i % 3) * 166.0, Y_GRADE + floori(i / 3.0) * 166.0, 156.0, 156.0), ids[i]])
 	sel = clampi(sel, 0, itens.size() - 1)
 	_tela.queue_redraw()
 
@@ -106,7 +119,7 @@ func montar() -> void:
 ## Escolhe o item da página de agora cujo dado é `dado` (o bot das fotos).
 func escolher(dado: Variant) -> void:
 	for k in itens.size():
-		if itens[k][1] == dado:
+		if typeof(itens[k][1]) == typeof(dado) and itens[k][1] == dado:
 			sel = k
 	na_aba = false
 	_tela.queue_redraw()
@@ -118,6 +131,7 @@ func trocar_aba(nova: int) -> void:
 		return
 	aba = nova
 	sel = 0
+	pagina = 0
 	Som.ui("ui_clique", -14.0)
 	montar()
 
@@ -154,6 +168,7 @@ func _mover(d: Vector2i) -> void:
 		Som.ui("ui_negado", -18.0)
 		return
 	sel = novo
+	pagina = 0
 	Som.ui("ui_clique", -14.0)
 	_tela.queue_redraw()
 
@@ -179,6 +194,8 @@ func _input(ev: InputEvent) -> void:
 		_mover(Vector2i.UP)
 	elif _apertou(ev, ["ui_down", "tras"]):
 		_mover(Vector2i.DOWN)
+	elif aba == 3 and not na_aba and (ev.is_action_pressed("ui_accept") or ev.is_action_pressed("pular")):
+		_escolher_conversa()
 	elif ev.is_action_pressed("roda"):
 		trocar_aba(aba - 1)
 	elif ev.is_action_pressed("granada"):
@@ -198,10 +215,48 @@ func _input(ev: InputEvent) -> void:
 			if rect_abas[k].has_point(p):
 				trocar_aba(k)
 				usou = true
+		if aba == 3 and not usou:
+			for k in itens.size():
+				if (itens[k][0] as Rect2).has_point(p):
+					sel = k
+					_escolher_conversa()
+					usou = true
 	else:
 		usou = false
 	if usou:
 		get_viewport().set_input_as_handled()
+
+
+## ✕ na conversa: o prólogo se revê (na órbita); num capítulo comprido, passa a página do card.
+func _escolher_conversa() -> void:
+	var id: Variant = itens[sel][1]
+	if id is String and id == "prologo":
+		if pode_rever and Historia.vista("prologo"):
+			Som.ui("ui_clique", -8.0)
+			rever_prologo.emit()
+		else:
+			Som.ui("ui_negado", -18.0)
+		return
+	pagina += 1
+	Som.ui("ui_clique", -14.0)
+	_tela.queue_redraw()
+
+
+## As falas do item da conversa `id`: [quem, texto, cor].
+static func falas_de(id: Variant) -> Array:
+	if id is String:
+		match id:
+			"prologo":
+				if not Historia.vista("prologo"):
+					return []
+				return [["Arca", "Arca. 3.400 dormindo. Arca para a sonda %d. Aguardamos o seu relatório." % (Historia.ANTES + 1),
+					Historia.ARCA_COR]]
+			"quedas":
+				return Historia.conversa_quedas()
+			"depois":
+				return Historia.conversa_depois()
+		return []
+	return Historia.conversa(int(id))
 
 
 ## O bioma de um tipo de lugar que só existe nele (os achados nativos e os marcos), ou "" (os de todo planeta).
@@ -269,6 +324,8 @@ class Desenho extends Control:
 				_lugares()
 			2:
 				_projetos()
+			3:
+				_conversa()
 		_planetas()
 
 	func _abas() -> void:
@@ -394,6 +451,106 @@ class Desenho extends Control:
 		var onde := TelaArquivo.sem_artigo(String(Planeta.NOMES.get(tipo, tipo))) + (" · %s" % b if b != "" else " · todo planeta")
 		_card("PROJETO DA TERRA · %s" % ("ABERTO" if ab else "FECHADO"), String(pj["nome"]), String(pj["id"]),
 			HudJogo.OURO if ab else TelaArquivo.VAZIO, [], String(pj["texto"]), [tipo, onde, TelaArquivo.FRACO], str(int(pj["custo"])))
+
+	# ---- a conversa (relatório §282)
+
+	func _conversa() -> void:
+		var vencidos := Historia.vencidos_para_o_final()
+		for k in dono.itens.size():
+			var r: Rect2 = dono.itens[k][0]
+			var id: Variant = dono.itens[k][1]
+			var falas := TelaArquivo.falas_de(id)
+			var tem := not falas.is_empty() if not (id is String and id == "prologo") else Historia.vista("prologo")
+			_caixa_item(r, k == dono.sel)
+			var c := r.get_center()
+			var icone := "vigia"
+			var nome := ""
+			var sub := ""
+			var cor := HudJogo.CIANO
+			if id is String:
+				match id:
+					"prologo":
+						icone = "arca"
+						nome = "o prólogo"
+						sub = "rever" if dono.pode_rever and tem else ""
+						cor = Historia.ARCA_COR
+					"quedas":
+						icone = "sonda"
+						nome = "as quedas"
+						sub = str(falas.size())
+						cor = HudJogo.FERRUGEM
+					"depois":
+						icone = "sonda"
+						nome = "a rede"
+						sub = "%d de %d" % [Historia.rede().size(), Historia.REDE.size()]
+						cor = HudJogo.CIANO
+			else:
+				var cap := int(id)
+				nome = "planeta %d" % (cap + 1)
+				sub = String(vencidos[cap]["nome"]) if cap < vencidos.size() else ""
+				cor = Historia.VIGIA_COR
+				var n_falas := falas.size()
+				var pts := mini(n_falas, 12)
+				for i in pts:
+					draw_circle(Vector2(c.x - (pts - 1) * 4.5 + i * 9.0, c.y + 58), 2.3, cor if tem else TelaArquivo.VAZIO)
+			if not tem:
+				cor = TelaArquivo.VAZIO
+			Icones.desenhar(self, icone, c + Vector2(0, -24), 48.0, cor, 1.4, tem)
+			_texto(Vector2(r.position.x, c.y + 26), nome, 15, Estilo.TEXTO if tem else TelaArquivo.VAZIO, r.size.x,
+				HORIZONTAL_ALIGNMENT_CENTER)
+			if sub != "":
+				_texto(Vector2(r.position.x, c.y + 46), sub, 13, TelaArquivo.FRACO, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_card_conversa(dono.itens[dono.sel][1])
+
+	## O card da conversa: o item, e as falas dele em ordem, uma página por vez.
+	func _card_conversa(id: Variant) -> void:
+		var x := TelaArquivo.CONVERSA_X
+		var y := TelaArquivo.Y_GRADE
+		var w := TelaArquivo.CONVERSA_W
+		var alto := TelaArquivo.CONVERSA_ALTO
+		draw_rect(Rect2(x, y, w, alto), Color(0.055, 0.063, 0.07, 0.86))
+		draw_rect(Rect2(x, y, 3.0, alto), Estilo.LARANJA)
+		var tipo := "CONVERSA"
+		var titulo := ""
+		if id is String:
+			titulo = {"prologo": "O prólogo", "quedas": "As quedas", "depois": "O depois do fim"}.get(id, "")
+			tipo = {"prologo": "A ARCA", "quedas": "AS SONDAS QUE VOCÊ FOI", "depois": "A REDE"}.get(id, tipo)
+		else:
+			var vencidos := Historia.vencidos_para_o_final()
+			titulo = "Planeta %d" % (int(id) + 1)
+			if int(id) < vencidos.size():
+				tipo = "CAPÍTULO · %s" % String(vencidos[int(id)]["nome"]).to_upper()
+		_texto(Vector2(x + 28, y + 34), tipo, 14, Estilo.LARANJA)
+		_texto(Vector2(x + 28, y + 70), titulo, 28, Estilo.TEXTO)
+		var falas := TelaArquivo.falas_de(id)
+		if falas.is_empty():
+			var vazio := "ainda não" if not (id is String and id == "prologo") else "no primeiro Novo jogo"
+			_texto(Vector2(x + 28, y + 112), vazio, 17, TelaArquivo.FRACO)
+			return
+		# as páginas: as falas que cabem, a partir da página escolhida
+		var larg := w - 56.0
+		var paginas: Array = [[]]
+		var usado := 0.0
+		var cabe := alto - 130.0
+		for f: Array in falas:
+			var h := 22.0 + _f.get_multiline_string_size(String(f[1]), HORIZONTAL_ALIGNMENT_LEFT, larg, 16).y + 12.0
+			if usado + h > cabe and not (paginas[-1] as Array).is_empty():
+				paginas.append([])
+				usado = 0.0
+			(paginas[-1] as Array).append(f)
+			usado += h
+		var pg := dono.pagina % paginas.size()
+		var yy := y + 108.0
+		for f: Array in paginas[pg]:
+			_texto(Vector2(x + 28, yy), String(f[0]), 13, f[2] as Color)
+			yy += 20.0
+			draw_multiline_string(_f, Vector2(x + 28, yy), String(f[1]), HORIZONTAL_ALIGNMENT_LEFT, larg, 16, -1,
+				Color(Estilo.TEXTO, 0.88))
+			yy += _f.get_multiline_string_size(String(f[1]), HORIZONTAL_ALIGNMENT_LEFT, larg, 16).y + 14.0
+		if paginas.size() > 1:
+			for i in paginas.size():
+				draw_rect(Rect2(x + w - 28 - (paginas.size() - i) * 16.0, y + alto - 22.0, 10.0, 4.0),
+					Estilo.LARANJA if i == pg else TelaArquivo.VAZIO)
 
 	# ---- o card do escolhido
 
