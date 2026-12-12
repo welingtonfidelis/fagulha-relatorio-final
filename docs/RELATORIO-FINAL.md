@@ -15605,3 +15605,66 @@ zumbidor.
 - ver no jogo o golpe e a carcaça (no jogo ele só foi visto andando);
 - os biomas: no gelo ele sai branco-azulado;
 - a `.so` do Linux no PC.
+
+## §296 A matriarca da folha dele, pelo Fable (2026-12-12)
+
+O usuário trouxe a folha "A MATRIARCA (CONCEITO DE REVISÃO) • RAINHA DA COLÔNIA"
+(`tools/capturas/conceito/matriz_conceito.jpg`, 348 px por metro). Pediu que uma das sessões Fable fizesse o modelo.
+Ela foi para a mesma sessão do rastejador, do corredor, do cuspidor e do zumbidor, no checkout principal. A sonda
+(§297) foi em paralelo para outra sessão, num worktree.
+
+Ele aprovou: "aprovado".
+
+**O bicho** (`matriz()` em `tools/aliens_alta.py`, refeito do zero):
+- **Patas:** 4 pares compridas e espinhosas, com a garra de osso. A contagem no desenho foi conferida: são 4 mesmo.
+  - A pata dobra no tornozelo aceso, não no joelho. A peça `coxa_k` é rígida: coxa, joelho alto e canela. A
+    `canela_k` é só a garra.
+  - Com a dobra no joelho, a coxa entrava no casco a cada passo. A única versão limpa ficava com cara de mesa.
+- **Casco:** placas com a brasa nas costuras e os espinhos de osso.
+- **Saco de crias:** usa o material da brasa (`tipo` 1), com o favo em fitas escuras e as chapas em chevron por cima.
+  Nenhum shader foi mexido.
+- **Cabeça:** a crista de espinhos, a linha de brasa em V e as duas mandíbulas de osso.
+- **Triângulos:** 6.664 vivos, contra 12.468 de antes. A carcaça tem 749.
+- **Custo:** `--custo-insetos` no Mac, no deserto com 303 vivos, deu 16,0 ms por quadro com a pele e 15,1 ms sem.
+  Não houve medida antes da troca.
+
+**Tamanho:**
+- Ela ficou pela régua da folha, como os outros insetos: 2,19 m de pata a pata, 2,68 m até o espinho mais alto e
+  2,53 m das mandíbulas ao fim do saco. A `escala` passou de 1,9 para 0,5848.
+- A de antes tinha uns 13,4 m de largura e 10,6 m de altura no jogo (`escala` 1,9 × `TAMANHO` 1,71). Os "7,5 m"
+  citados no pedido estavam errados.
+- O raio de jogo cai de 2,76 m para 1,1 m, e a altura onde o tiro mira, de 5,7 m para 1,6 m.
+- Para voltar ao tamanho de chefe, basta subir a `escala`. A regra é `escala` = 0,267 × largura em metros; para a
+  largura de antes, cerca de 3,57. O raio, a mira e a saída das crias acompanham.
+
+**As crias e o saco:**
+- O jogo solta as crias num círculo de 0,9 m de raio, com o centro 1,4 m atrás do centro dela. O aviso sai a 1 m
+  de altura.
+- O saco termina a 1,2 m (1,3 m com as chapas e os espinhos). O centro do círculo cai uns 15 cm atrás do fim do
+  saco, na altura do meio dele.
+
+**Conferido na conta do jogo** (`-- passo matriz`):
+- Em 324 poses, nenhuma pata cruza o casco, a cabeça, as mandíbulas ou o saco.
+- As patas vizinhas não se cruzam (320 poses), e a cabeça com as mandíbulas também não (152 poses).
+- A garra não chega ao chão em algumas poses extremas: até 22 cm no par da frente quando ela empina, até 16 cm no
+  par de trás no golpe, e até 6 cm parada com o pé no limite da frente.
+
+**O que ficou diferente do desenho:**
+- Os joelhos ficaram a 1,75 m, em vez de ~1,94 m, e a parte de cima das patas ficou mais reta e grossa.
+- O saco ficou um pouco mais estreito (0,77 m em vez de 0,88 m) para livrar as patas de trás. O favo é de
+  hexágonos regulares, e não de células orgânicas.
+- O casco é mais liso, e no deserto a pele sai mais clara que o marrom escuro da folha.
+- A cabeça fica meio escondida sob o capuz do casco, e as mandíbulas são menos serrilhadas.
+
+**Outros arquivos:**
+- O conferidor de patas do couraçado (`passo_patas`) passou a ler uma tabela por espécie (`PATAS_CONTA`), mantendo
+  os padrões dele.
+- `FOLHA_TAM["matriz"]` em `scripts/jogo/foto_sonda.gd` ficou `[2.7, 1.34]`.
+- Refeito depois da aprovação, o `exportar` dá arquivos idênticos aos entregues para todas as espécies, e no
+  `esqueletos.json` só a chave `matriz` mudou.
+
+**As folhas:** `tools/capturas/folhas/folha_matriz_fable.png` e `folha_matriz_fable_passo.png`.
+
+**Falta:**
+- ver no jogo a carcaça dela, as crias saindo e o tiro no saco por trás numa partida de verdade;
+- a `.so` do Linux no PC.
