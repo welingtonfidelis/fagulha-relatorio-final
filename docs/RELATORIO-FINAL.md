@@ -15258,3 +15258,8 @@ São glifos de botão na tela, a exceção que ele pediu à regra do HUD limpo (
 Conferido: o bot novo `--pular-prologo` (com o prólogo já visto: o Novo jogo passa o prólogo; um toque de 0,3 s não
 pula; segurando, pula com 1,0 s; "PULAR PROLOGO OK"), `--foto-prologo` (PROLOGO FOTO OK) e `--foto-arquivo` (ARQUIVO
 FOTO OK, com a foto nova `arquivo_8_conversa_dica`).
+
+**No PC** ("pode fechar e reabrir depois q subir a build"): o jogo aberto foi fechado, o save copiado para
+`~/Builds/relatorio-final/save-2026-12-12c`, a build do commit b8345e2 foi para `~/Games/RelatorioFinal` (a `.so` do
+enxame é a do PC, 17bfce7f); o teste rápido lá saiu com 0, sem erro de script, e o jogo foi reaberto pela Steam.
+Falta ele jogar e pular o prólogo com o controle.
