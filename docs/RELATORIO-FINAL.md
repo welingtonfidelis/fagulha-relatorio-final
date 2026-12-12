@@ -15183,7 +15183,7 @@ forte da garganta e some até a boca (`pow(1 - t, 2.4)`), respirando 18% a cada 
 22 virado para a câmera, logo depois da boca: dentro do bocal ele virava uma tampa). De longe, no plano 1, sobra um
 ponto azul pequeno na popa; de trás, o bocal aceso por dentro.
 
-**O modelo** (`tools/arca_blender.py`, de ~5 mil para 30 mil faces, 61 mil triângulos):
+**O modelo** (`tools/arca_blender.py`: 30 mil faces, 61 mil triângulos; o arquivo foi de 1,0 para 2,7 MB):
 - o escudo: a lente de gelo em 22 facetas com lascas soltas na frente, a placa de trás com o friso, 12 grampos com a
   ponta laranja, as caixas de serviço, e a armação com o anel de vigas e a treliça até a ponte;
 - a ponte: os aros, a segunda fileira de janelas (os quartos da vigia), a antena grande e o mastro com duas
