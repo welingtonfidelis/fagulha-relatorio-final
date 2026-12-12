@@ -36,6 +36,7 @@ var rect_abas: Array[Rect2] = []
 var _tela: Desenho
 var pagina := 0  # a página do card da conversa (✕ passa)
 var pode_rever := false  # na órbita, o prólogo se revê; na pausa, não
+var _trocas := -1  # (o aparelho em uso mudou: a dica do ✕ do prólogo se redesenha)
 
 
 ## Abre por cima de `pai` (a órbita ou a pausa), que esconde o seu menu e volta a ele no `fechou`. `reler` lê o
@@ -183,6 +184,9 @@ static func _apertou(ev: InputEvent, acoes: Array) -> bool:
 
 func _input(ev: InputEvent) -> void:
 	Botoes.observar(ev)
+	if _trocas != Botoes.trocas:
+		_trocas = Botoes.trocas
+		_tela.queue_redraw()
 	var usou := true
 	if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("menu"):
 		fechar()
@@ -539,9 +543,12 @@ class Desenho extends Control:
 		_texto(Vector2(x + 28, y + 70), titulo, 28, Estilo.TEXTO)
 		var falas := TelaArquivo.falas_de(id)
 		if falas.is_empty():
-			var vazio := "ainda não" if not (id is String and id == "prologo") else "no primeiro Novo jogo"
+			var vazio := "ainda não" if not (id is String and id == "prologo") else "no Novo jogo"
 			_texto(Vector2(x + 28, y + 112), vazio, 17, TelaArquivo.FRACO)
 			return
+		if id is String and id == "prologo" and dono.pode_rever:
+			# a dica (relatório §288): o botão de escolher assiste o prólogo de novo
+			Botoes.desenhar(self, _f, Vector2(x + 28, y + alto - 30.0), "{pular}  assistir", 18, Estilo.TEXTO)
 		# as páginas: as falas que cabem, a partir da página escolhida
 		var larg := w - 56.0
 		var paginas: Array = [[]]

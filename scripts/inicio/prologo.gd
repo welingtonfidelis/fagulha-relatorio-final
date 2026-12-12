@@ -1,13 +1,14 @@
 class_name Prologo
 extends Node
-## O prólogo (docs/HISTORIA.md §10, folha tools/rascunhos_arca.py, caminho 1; relatório §280): uns 30 s, uma vez,
-## no primeiro Novo jogo. São cinco planos, com a fala da Arca em legenda, uma linha por plano:
+## O prólogo (docs/HISTORIA.md §10, folha tools/rascunhos_arca.py, caminho 1; relatório §280): uns 30 s, em todo
+## Novo jogo (desde a §288; antes, só no primeiro). São cinco planos, com a fala da Arca em legenda, uma linha por plano:
 ## 1. a Arca, um ponto longe;
 ## 2. o casco passando;
 ## 3. o módulo se soltando da doca;
 ## 4. o módulo sozinho rumo ao planeta;
 ## 5. a órbita de hoje, e a página do relatório cobre.
-## ✕ (ou ○) pula. Monta na cena da órbita (`Inicio`): o céu, o sol, o planeta e o módulo (`Nave`) são os dela; a
+## Segurar ✕ (ou ○, ou Esc) por `SEGURA` pula, com a dica no canto (`Dica`: o botão num anel que enche). Monta na cena
+## da órbita (`Inicio`): o céu, o sol, o planeta e o módulo (`Nave`) são os dela; a
 ## Arca é a única peça nova (`Arca`).
 
 signal acabou
@@ -16,6 +17,9 @@ const PLANOS := [6.0, 6.5, 7.0, 7.0, 3.5]  # s de cada plano
 const CORTE := 0.45  # s do escuro entre dois planos
 const SOLTA := 1.8  # s do plano 3 até os grampos soltarem
 const LONGE := Vector3(-3000.0, 900.0, 2600.0)  # onde a Arca passa (longe do planeta: ele fica fora dos três primeiros)
+const SEGURA := 1.0  # s segurando ✕ para pular
+const DICA_COMECO := 5.0  # s em que a dica fica à mostra no começo (depois, só quando aperta um botão)
+const DICA_FICA := 3.0  # s que ela fica depois de soltar
 
 var inicio: Inicio
 var mundo: Mundo  # o planeta de destino
@@ -35,6 +39,9 @@ var _doca_solta := Vector3.ZERO  # onde a doca estava quando o módulo se soltou
 var _fill: DirectionalLight3D  # a luz de enchimento da Arca (no espaço, o lado da sombra ficava preto)
 var _medidas: Array = []  # (bot) por plano: [quadros, soma da GPU, pior GPU, soma do quadro, pior quadro] em ms
 var _pula := 0  # (bot) quadros fora da medida: o da foto trava uns 140 ms gravando o PNG
+var _segura := 0.0  # s segurando o botão de pular
+var _mexeu := -100.0  # quando apertou um botão pela última vez (a dica volta)
+var _dica: Dica
 
 
 func _ready() -> void:
@@ -75,6 +82,14 @@ func _ready() -> void:
 	_legenda.add_theme_constant_override("outline_size", 7)
 	_legenda.modulate.a = 0.0
 	_tela.add_child(_legenda)
+	_dica = Dica.new()
+	_dica.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_dica.offset_left = -330.0
+	_dica.offset_top = -112.0
+	_dica.offset_right = -56.0
+	_dica.offset_bottom = -56.0
+	_dica.modulate.a = 0.0
+	_tela.add_child(_dica)
 	if mundo:
 		inicio.aplicar_planeta(mundo)
 	inicio._parada = false
@@ -91,6 +106,9 @@ func _process(delta: float) -> void:
 	if _fim:
 		return
 	_t += delta
+	_segurar(delta)
+	if _fim:
+		return
 	var ini := 0.0
 	var k := 0
 	while k < PLANOS.size() and _t >= ini + float(PLANOS[k]):
@@ -250,14 +268,81 @@ func _medir(k: int, delta: float) -> void:
 	m[4] = maxf(float(m[4]), q)
 
 
-## ✕ ou ○ pulam o prólogo.
+## Os botões de pular não vão para o menu de trás; qualquer botão traz a dica de volta.
 func _input(ev: InputEvent) -> void:
-	if _fim or _t < 0.6:
+	Botoes.observar(ev)
+	if _fim:
 		return
-	if ev.is_action_pressed("ui_accept") or ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("menu"):
+	if ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton:
+		if ev.is_pressed():
+			_mexeu = _t
+	if _pulando(ev):
 		get_viewport().set_input_as_handled()
-		print("PROLOGO: pulado aos %.1f s" % _t)
+
+
+static func _pulando(ev: InputEvent) -> bool:
+	for a: String in ["ui_accept", "pular", "ui_cancel", "menu"]:
+		if ev.is_action(a):
+			return true
+	return false
+
+
+## Segurar ✕ (ou ○, ou Esc) enche o anel da dica; cheio, pula. Soltando antes, ele esvazia depressa.
+func _segurar(delta: float) -> void:
+	var aperta := false
+	for a: String in ["ui_accept", "pular", "ui_cancel", "menu"]:
+		aperta = aperta or Input.is_action_pressed(a)
+	if aperta and _t > 0.6:
+		_segura += delta
+		_mexeu = _t
+	else:
+		_segura = maxf(_segura - delta * 3.0, 0.0)
+	var q := clampf(_segura / SEGURA, 0.0, 1.0)
+	var mostra := 0.0
+	if _t < DICA_COMECO:
+		mostra = clampf((_t - 0.8) / 0.6, 0.0, 1.0) * clampf((DICA_COMECO - _t) / 0.8, 0.0, 1.0)
+	mostra = maxf(mostra, clampf((DICA_FICA - (_t - _mexeu)) / 0.8, 0.0, 1.0))
+	var alvo := 1.0 if q > 0.0 else mostra * 0.75
+	_dica.modulate.a = move_toward(_dica.modulate.a, alvo, delta * 4.0)
+	if not is_equal_approx(_dica.cheio, q):
+		_dica.cheio = q
+		_dica.queue_redraw()
+	if q >= 1.0:
+		print("PROLOGO: pulado aos %.1f s (segurou %.1f s)" % [_t, _segura])
 		_terminar()
+
+
+## A dica de pular, no canto de baixo: "segure para pular" e o botão (✕ no controle, Espaço no teclado) num anel
+## que enche enquanto segura.
+class Dica extends Control:
+	var cheio := 0.0
+	var _trocas := -1
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(_delta: float) -> void:
+		if _trocas != Botoes.trocas:
+			_trocas = Botoes.trocas
+			queue_redraw()
+
+	func _draw() -> void:
+		var f := ThemeDB.fallback_font
+		var c := Vector2(size.x - 28.0, size.y * 0.5)
+		draw_circle(c, 27.0, Color(0.0, 0.0, 0.0, 0.45))
+		draw_arc(c, 25.0, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.22), 3.0, true)
+		if cheio > 0.0:
+			draw_arc(c, 25.0, -PI * 0.5, -PI * 0.5 + TAU * cheio, 48, Estilo.LARANJA, 4.0, true)
+		var tex := Botoes.textura("x" if Botoes.controle else "k_espaco")
+		if tex:
+			var lado := 34.0
+			draw_texture_rect(tex, Rect2(c - Vector2(lado, lado) * 0.5, Vector2(lado, lado)), false)
+		var t := "segure para pular"
+		var tam := 19
+		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+		var p := Vector2(c.x - 42.0 - w, c.y + tam * 0.36)
+		draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 6, Color(0.0, 0.0, 0.0, 0.7))
+		draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(Estilo.TEXTO, 0.92))
 
 
 func _foto_no_meio(k: int) -> void:

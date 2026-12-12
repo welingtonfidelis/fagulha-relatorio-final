@@ -71,7 +71,8 @@ func _ready() -> void:
 	Botoes.comecar()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
-	if "--foto-orbita" in _args or "--foto-ajustes" in _args or "--foto-arquivo" in _args or "--foto-prologo" in _args:
+	if "--foto-orbita" in _args or "--foto-ajustes" in _args or "--foto-arquivo" in _args or "--foto-prologo" in _args \
+			or "--pular-prologo" in _args:
 		Salvo.arquivo = "user://teste_inicio.save"
 		ArquivoTerra.usar_bot()  # (o arquivo da Terra dos bots, zerado)
 	Preferencias.iniciar()  # os ajustes do jogador (doc §91)
@@ -93,6 +94,8 @@ func _ready() -> void:
 		_fotografar_arquivo()
 	elif "--foto-prologo" in _args:
 		_fotografar_prologo()
+	elif "--pular-prologo" in _args:
+		_pular_prologo()
 
 
 func _process(delta: float) -> void:
@@ -408,8 +411,8 @@ func _comecar_novo() -> void:
 	for b: Button in todos:
 		b.disabled = true
 	var m := Mundo.sortear(mundo.bioma)
-	# o prólogo, uma vez, no primeiro Novo jogo (relatório §280)
-	if not Historia.vista("prologo") and not "--foto-orbita" in _args:
+	# o prólogo em todo Novo jogo (relatório §288; na §280, só no primeiro); segurar ✕ pula
+	if not "--foto-orbita" in _args:
 		_prologo(m)
 		return
 	_descer(m, false)
@@ -511,6 +514,44 @@ func _fotografar_prologo() -> void:
 	get_tree().quit(0 if certo else 1)
 
 
+## (bot, relatório §288) O prólogo passa em todo Novo jogo, mesmo já visto, e segurar ✕ pula: um toque curto não
+## pula, segurar 1 s pula. Fotografa a dica no começo e o anel pela metade.
+func _pular_prologo() -> void:
+	await _esperar(30)
+	Historia.marcar("prologo")
+	Botoes.controle = true
+	Botoes.trocas += 1
+	_comecar_novo()
+	var p := get_node_or_null("Prologo") as Prologo
+	var certo := p != null
+	print("PULAR: o prólogo %s no Novo jogo já visto" % ("começou" if certo else "NÃO começou"))
+	if not certo:
+		get_tree().quit(1)
+		return
+	var acabou := [false]
+	p.acabou.connect(func() -> void: acabou[0] = true)
+	await get_tree().create_timer(2.5).timeout
+	await foto("prologo_dica")
+	# um toque curto (0,3 s) não pula
+	Input.action_press("ui_accept")
+	await get_tree().create_timer(0.3).timeout
+	Input.action_release("ui_accept")
+	await get_tree().create_timer(0.8).timeout
+	var curto: bool = not acabou[0]
+	print("PULAR: toque curto %s" % ("não pulou" if curto else "PULOU"))
+	# segurar: no meio, o anel pela metade; com 1 s, pula
+	Input.action_press("ui_accept")
+	await get_tree().create_timer(0.5).timeout
+	await foto("prologo_segurando")
+	await get_tree().create_timer(0.9).timeout
+	Input.action_release("ui_accept")
+	var longo: bool = acabou[0]
+	print("PULAR: segurando %s" % ("pulou" if longo else "NÃO pulou"))
+	certo = curto and longo
+	print("PULAR PROLOGO " + ("OK" if certo else "ERRADO"))
+	get_tree().quit(0 if certo else 1)
+
+
 ## A tela dos ajustes (doc §91), o menu e cada aba: `--foto-ajustes` (e `--ajuste=texto:1.5` para o texto maior).
 func _fotografar_ajustes() -> void:
 	await _esperar(40)
@@ -568,11 +609,17 @@ func _fotografar_arquivo() -> void:
 	arquivo.escolher(EnxameNo.ZUMBIDOR)
 	await _esperar(4)
 	await foto("arquivo_6_desconhecida")
-	# a conversa (relatório §282): o prólogo, que se revê daqui
+	# a conversa (relatório §282): o prólogo, que se revê daqui (com a dica do ✕, §288: já visto)
 	arquivo.trocar_aba(3)
 	arquivo.escolher("prologo")
 	await _esperar(4)
 	await foto("arquivo_7_conversa")
+	Historia.marcar("prologo")
+	Botoes.controle = true
+	Botoes.trocas += 1
+	arquivo.escolher("prologo")
+	await _esperar(4)
+	await foto("arquivo_8_conversa_dica")
 	print("ARQUIVO FOTO OK")
 	get_tree().quit()
 

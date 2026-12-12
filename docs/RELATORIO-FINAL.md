@@ -15235,3 +15235,26 @@ três eixos, custa uns 6 ms no plano mais perto). O quadro fica nos 60 fps, com 
 
 Depois o jogo foi reaberto pelo atalho da Steam. Falta ele jogar e ver o prólogo novo (pelo arquivo, CONVERSA →
 o prólogo, ou numa partida nova).
+
+## §288 O prólogo em todo Novo jogo, segurar ✕ para pular e a dica no arquivo (2026-12-12)
+
+Ele começou um jogo novo no PC e não viu o prólogo: na §280 ele passava uma vez, no primeiro Novo jogo, e ele já o
+tinha visto na build da §285 (a marca "prologo" já estava no arquivo da Terra antes desta build). O pedido: "muda pra
+sempre mostrar o prologo em todo novo jogo, coloca o botao x com dica de segurar pra pular o video, coloca também no
+menu onde da pra ir e ver o video novamente uma dica que se apertar x assiste o video".
+
+- **Todo Novo jogo** passa o prólogo (`Inicio._comecar_novo`); a marca "prologo" continua, só para o arquivo saber
+  se ele já foi visto.
+- **Pular é segurar.** Antes um toque em ✕, ○ ou Options pulava na hora; agora segurar um deles por 1 s
+  (`Prologo.SEGURA`) pula, e um toque curto não faz nada. A dica fica no canto de baixo à direita: "segure para
+  pular" e o botão (✕ no controle, Espaço no teclado) num anel que enche de laranja enquanto segura e esvazia
+  depressa ao soltar. Ela aparece nos 5 primeiros segundos e volta por 3 s a cada botão apertado.
+- **No arquivo** (CONVERSA → o prólogo, na órbita), o card ganhou embaixo a dica "✕ assistir" (Espaço no
+  teclado), que segue o aparelho em uso. Na pausa ela não aparece (lá o prólogo não se revê). O card de quem ainda
+  não viu diz "no Novo jogo".
+
+São glifos de botão na tela, a exceção que ele pediu à regra do HUD limpo (só aqui: no vídeo e no card dele).
+
+Conferido: o bot novo `--pular-prologo` (com o prólogo já visto: o Novo jogo passa o prólogo; um toque de 0,3 s não
+pula; segurando, pula com 1,0 s; "PULAR PROLOGO OK"), `--foto-prologo` (PROLOGO FOTO OK) e `--foto-arquivo` (ARQUIVO
+FOTO OK, com a foto nova `arquivo_8_conversa_dica`).
