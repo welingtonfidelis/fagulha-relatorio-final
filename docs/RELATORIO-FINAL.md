@@ -15210,3 +15210,28 @@ Conferido: `--foto-prologo` (PROLOGO FOTO OK), e uma vista de teste de lado e de
 1 vê a Arca quase de través, então o brilho ali é só um ponto). A folha `tools/capturas/prologo/arca_antes_depois.png`
 põe os planos 1 a 3 antes e depois. O módulo de pouso (plano 4) continua com a chama dele: ele não foi citado, e ali
 ele está freando para descer.
+
+## §287 A build no PC com a Arca nova, e o custo do prólogo medido lá (2026-12-12)
+
+A pedido ("manda a build pro pc, pode reabrir o jogo"), do commit 21ccc50:
+- o bot do prólogo (`--foto-prologo`) agora mede cada plano: o tempo da GPU (o Vulkan mede; o Metal do Mac dá 0) e
+  o quadro, médio e pior, sem o escuro dos cortes e sem os quadros da foto (gravar o PNG trava uns 140 ms);
+- o jogo aberto no PC foi fechado (`kill -TERM`), o save copiado para `~/Builds/relatorio-final/save-2026-12-12b`, a
+  build foi para `~/Games/RelatorioFinal` (a `.so` do enxame é a do PC, 17bfce7f);
+- o teste rápido lá (sem janela, 1.500 quadros, `--sonda`): saiu com 0, nenhum erro de script, montado em 16,9 s;
+- o bot do prólogo com janela no Modo Jogo (`systemd-run`, RTX 3060 Ti, 1600×900, preso nos 60 Hz):
+
+| Plano | GPU média | GPU pior | Quadro médio | Quadro pior |
+|---|---|---|---|---|
+| 1 longe | 4,09 ms | 8,11 ms | 16,57 ms | 32,54 ms |
+| 2 o casco | 5,80 ms | 6,17 ms | 16,60 ms | 24,50 ms |
+| 3 a doca | 3,93 ms | 8,23 ms | 16,69 ms | 24,39 ms |
+| 4 rumo ao planeta | 5,08 ms | 6,61 ms | 16,62 ms | 24,30 ms |
+| 5 a órbita | 4,97 ms | 8,70 ms | 16,75 ms | 29,76 ms |
+
+A GPU fica bem abaixo dos 16,7 ms dos 60 fps em todos os planos (a Arca nova, com 61 mil triângulos e a chapa pelos
+três eixos, custa uns 6 ms no plano mais perto). O quadro fica nos 60 fps, com um ou outro quadro dobrado (24 a
+32 ms), sem relação com a GPU. No Mac, sem a GPU medida, o quadro médio ficou entre 2 e 8 ms.
+
+Depois o jogo foi reaberto pelo atalho da Steam. Falta ele jogar e ver o prólogo novo (pelo arquivo, CONVERSA →
+o prólogo, ou numa partida nova).
