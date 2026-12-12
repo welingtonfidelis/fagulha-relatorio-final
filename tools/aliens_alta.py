@@ -1907,49 +1907,621 @@ def zumbidor():
     return pc, esq
 
 
-def couracado():
-    esq = {"escala": 1.15, "altura": 0.8, "raio": 0.95, "voa": False, "cabeca": [0.0, -0.32, 1.55],
-           "abdomen": [0.0, 0.0, -0.6], "mandibulas": [[0.22, -0.42, 1.74], [-0.22, -0.42, 1.74]],
-           "pernas": [
-               {"par": 0, "quadril": [0.62, -0.22, 0.75], "l1": 0.52, "l2": 0.66, "pe": [1.05, -0.8, 1.1], "polo": [0.4, 1.0, 0.3]},
-               {"par": 1, "quadril": [0.62, -0.22, -0.7], "l1": 0.52, "l2": 0.68, "pe": [1.05, -0.8, -1.2], "polo": [0.4, 1.0, -0.2]}]}
-    pc = {}
-    t = O.no("torax")
-    miolo(t, [(0, -0.2, 1.4), (0, -0.08, 0.5), (0, -0.07, -0.6)], lambda u: 0.42 + 0.14 * math.sin(math.pi * u),
-          (0.75, 1.25), 1)
-    # o aríete: a proa grossa que desce e cobre a cara; atrás, as chapas da corcova
-    PT = Perfil([(2.1, 0.18, 0.08, -0.42), (1.8, 0.55, 0.36, -0.27), (1.3, 0.86, 0.7, -0.06),
-                 (0.6, 0.98, 0.98, 0.14), (-0.66, 0.94, 0.92, 0.14)], p=2.8, crista=0.1, tmax=114.0)
-    carapaca(t, PT, [2.1, 1.22, 0.25, -0.66], 1, degrau=0.12, esp=0.1, fenda=0.05, passo=0.13)
-    olhos_beira(t, PT, (1.85, 1.68, 1.5), (0.05, 0.045, 0.04))
-    esporas(t, PT, (1.45, 1.1, 0.7, 0.3, -0.1, -0.45), 0.42, 0.08, 10, desce=0.55)
-    viseira(t, (2.1, 1.22, 0.18, 0.08, 0.8, 0.62, PT.y, 0.0), 0.62, 0.1, 5)
-    quilha(t, [((0, 0.3, 1.7), 0.22, 0.1), ((0, 0.78, 1.15), 0.4, 0.18), ((0, 1.16, 0.5), 0.5, 0.22),
-               ((0, 1.14, -0.2), 0.46, 0.22)], 40)
-    for s_ in (-1, 1):  # as presas
-        IA.tubo(t, [(s_ * 0.46, -0.44, 1.5), (s_ * 0.62, -0.44, 1.95), (s_ * 0.58, -0.22, 2.35)],
-                lambda u: 0.12 * (1.0 - u) + 0.01, PELE, osso((s_ * 0.46, -0.44, 1.5), (s_ * 0.58, -0.22, 2.35), de=0.15),
-                n=10, lados=9, ponta=True)
-    barriga(t, [(1.3, -0.6, 0.5, 0.2, 0.55, 0.22, -0.22)], 55)
-    pc["torax"] = t
-    ab = O.no("abdomen")
-    miolo(ab, [(0, -0.06, -0.55), (0, -0.02, -1.2), (0, -0.12, -1.95)], lambda u: 0.44 * (1.0 - 0.6 * u) + 0.06,
-          (0.8, 1.2), 2)
-    PA = Perfil([(-0.52, 0.88, 0.88, 0.12), (-1.0, 0.8, 0.7, 0.02), (-1.45, 0.52, 0.42, -0.08),
-                 (-1.85, 0.08, 0.07, -0.16)], p=2.8, crista=0.1, tmax=114.0)
-    carapaca(ab, PA, [-0.52, -1.15, -1.85], 5, degrau=0.1, esp=0.09, fenda=0.05, passo=0.13)
-    esporas(ab, PA, (-0.8, -1.3, -1.6), 0.38, 0.07, 60)
-    quilha(ab, [((0, 1.02, -0.82), 0.4, 0.2), ((0, 0.72, -1.3), 0.32, 0.16)], 90)
-    pivo(ab, esq["abdomen"])
-    pc["abdomen"] = ab
+# ================================================================ o couraçado da folha dele (relatório §294)
+# A folha `tools/capturas/conceito/couracado_conceito.jpg` (348 px por metro): 2,28 m de pata a pata, 2,37 m da ponta
+# das mandíbulas ao fim do casco, o alto do casco a 1,84 m e o espinho mais alto a 2,11 m, a beira do casco a 1 m, os
+# quadris a 0,82 m. O domo em faixas blindadas que se cobrem como telhas a partir da mais alta (para a frente e para
+# trás), com a brasa nas costuras; na frente, o escudo em chevron e a cabeça baixa debaixo dele, com as duas
+# mandíbulas de osso serrilhadas; três pares de patas curtas e grossas, em coluna: a coxa quase deitada, do quadril
+# (a bola com o anel de brasa, debaixo da beira do casco) ao joelho, e a canela blindada quase a prumo, com os
+# espinhos de osso e o pé largo de garras curtas. As medidas estão em metros do chão (`GK`); o esqueleto fica em
+# metros (a `escala` desfaz o TAMANHO de 1,6) e a origem do tórax a HK.
+# O jogo (o C++ 2026121201): o tórax leva o escudo, as três faixas da frente, a barriga e os quadris; o abdome, as
+# faixas de trás (ele balança de lado com o passo e levanta quando o bicho empina: as faixas dele entram por baixo
+# da última do tórax); a cabeça gira na beira de trás do capuz, debaixo do escudo.
+HK = 1.1  # a altura da origem do tórax (o `centro` do jogo, onde o tiro mira: o meio do casco)
+CO_CABECA = 0.13  # a cabeça nasce com o focinho baixo: o jogo a ergue 0,12 rad no descanso (o Blender, 0,15)
+CO_ABDOME = 0.07  # e o abdome, 0,06 (o Blender, 0,08)
+CO_BOCA = 0.18  # as mandíbulas nascem fechadas: o jogo as abre 0,15 rad no descanso (o Blender, 0,18)
+CO_VEL = 3.8  # a velocidade dele no C++ (m/s): o pé sobe 0,2 + 0,02 por m/s
+CO_QUADRIL_FOLGA = 0.3  # o raio em volta do quadril onde a coxa encaixa na bola (fora da conta dos toques)
+
+
+def co_lin(nos):
+    """A função em linha reta de nó a nó (z, valor)."""
+    nos = sorted(nos)
+
+    def f(z):
+        if z <= nos[0][0]:
+            return nos[0][1]
+        for (za, va), (zb, vb) in zip(nos, nos[1:]):
+            if z <= zb:
+                return va + (vb - va) * (z - za) / (zb - za)
+        return nos[-1][1]
+    return f
+
+
+# o casco: o alto, a meia largura e a altura da linha mais larga (dali para baixo, a aba), por z
+CO_TOPO = co_lin([(0.9, 1.3), (0.8, 1.44), (0.68, 1.59), (0.58, 1.68), (0.45, 1.75), (0.3, 1.79), (0.17, 1.8),
+                  (0.0, 1.79), (-0.18, 1.75), (-0.35, 1.69), (-0.5, 1.6), (-0.62, 1.5), (-0.8, 1.28), (-0.95, 1.07),
+                  (-1.04, 0.97)])
+CO_W = co_lin([(0.9, 0.4), (0.8, 0.48), (0.68, 0.57), (0.5, 0.66), (0.36, 0.71), (0.1, 0.74), (-0.2, 0.74),
+               (-0.45, 0.69), (-0.7, 0.57), (-0.9, 0.4), (-1.04, 0.23)])
+CO_BEIRA = co_lin([(0.9, 1.03), (0.66, 1.08), (0.3, 1.12), (-0.5, 1.12), (-0.8, 1.06), (-1.04, 0.95)])
+CO_COLS = (-1.2, -1.0, -0.78, -0.54, -0.28, 0.0, 0.28, 0.54, 0.78, 1.0, 1.2)
+CO_ZIG = (0.0, 0.028, -0.022, 0.03, -0.012, 0.02)  # a costura em zigue-zague, da crista (0) à aba (5)
+# as faixas: (a frente, o fim, a beira que levanta e cobre a vizinha, se a brasa vaza debaixo dela)
+CO_FAIXAS_T = ((0.8, 0.64, "frente", False), (0.64, 0.376, "frente", True), (0.376, 0.02, "ambas", True),
+               (0.02, -0.35, "tras", True))
+CO_FAIXAS_A = ((-0.35, -0.61, "tras", True), (-0.61, -0.8, "tras", True), (-0.8, -0.95, "tras", True),
+               (-0.95, -1.04, "tras", False))
+# a barriga, debaixo do casco: (z, o alto, o fundo, a meia largura)
+CO_MIOLO = ((0.8, 1.0, 0.8, 0.14), (0.64, 1.08, 0.62, 0.3), (0.36, 1.1, 0.52, 0.42), (0.0, 1.1, 0.5, 0.44),
+            (-0.4, 1.1, 0.52, 0.42), (-0.7, 1.05, 0.6, 0.32), (-0.9, 0.98, 0.72, 0.18))
+# as patas: (o quadril, onde o pé pisa, a coxa, a canela, para onde o joelho dobra). A coxa é mais longa que a do
+# desenho (0,35 m): andando, o jogo leva o pé até uns 0,35 m à frente do descanso (e mais ao arrancar), e com ela
+# curta a pata da frente não alcançava. O pé da frente pisa um pouco mais perto do corpo que no desenho, pelo mesmo
+# motivo.
+CO_PATAS = (((0.44, 0.75, 0.36), (0.89, 0.0, 0.54), 0.46, 0.72, (1.0, 0.0, 0.3)),
+            ((0.48, 0.75, -0.03), (0.9, 0.0, -0.2), 0.43, 0.72, (1.0, 0.0, 0.0)),
+            ((0.44, 0.75, -0.5), (0.83, 0.0, -0.92), 0.45, 0.72, (1.0, 0.0, -0.3)))
+
+
+def GK(x, h, z):
+    """O ponto a `h` metros do chão, no espaço do tórax do couraçado."""
+    return V((x, h - HK, z))
+
+
+def co_dorso(z, a, sobe=0.0, aba=0.1):
+    """O casco em z: `a` da linha mais larga esquerda (−1) à crista (0) e à direita (1), `sobe` metros para fora;
+    além de 1 (até 1,2), a aba que desce `aba` metros e entra. No meio a seção é em arco; na frente e atrás, em
+    telhado (de frente, as beiras das faixas em chevron)."""
+    w, yb = CO_W(z), CO_BEIRA(z)
+    alto = CO_TOPO(z) - yb
+    aa = abs(a)
+    if aa <= 1.0:
+        m = O.suave(0.56, 0.72, z) + O.suave(-0.74, -0.92, z)
+        fx = math.sin(aa * math.pi / 2.0) * (1.0 - m) + aa * m
+        fy = math.cos(aa * math.pi / 2.0) * (1.0 - m) + (1.0 - aa ** 1.5) * m
+        p = GK(math.copysign(w * fx, a), yb + alto * fy, z)
+    else:
+        e = (aa - 1.0) / 0.2
+        p = GK(math.copysign(w * (1.0 - 0.1 * e), a), yb - aba * e, z)
+    if sobe:
+        p += (p - GK(0.0, yb - 0.25, z)).normalized() * sobe
+    return p
+
+
+def co_espinho(no_, a, b, larg, sem=0, cima=None, dobra=0.0, fn=None, lados=4, esp=None):
+    """O espinho barato de osso (a base, o meio e o bico), com o meio saindo `dobra` do comprimento para `cima`."""
+    a, b = V(a), V(b)
+    eixo = b - a
+    z = eixo.normalized()
+    c = V(cima) if cima is not None else (V((0.0, 1.0, 0.0)) if abs(z.y) < 0.9 else V((0.0, 0.0, 1.0)))
+    x = z.cross(c).normalized()
+    y = x.cross(z)
+    esp = esp or larg
+    t = bmesh.new()
+    aneis = []
+    for f, r, sai in ((0.0, 1.0, 0.0), (0.5, 0.62, dobra)):
+        ce = a + eixo * f + y * sai * eixo.length
+        aneis.append([t.verts.new(ce + x * math.cos(k * math.tau / lados + 0.785) * larg * r
+                                  + y * math.sin(k * math.tau / lados + 0.785) * esp * r) for k in range(lados)])
+    bico = t.verts.new(b)
+    for k in range(lados):
+        k2 = (k + 1) % lados
+        t.faces.new((aneis[0][k], aneis[0][k2], aneis[1][k2], aneis[1][k]))
+        t.faces.new((aneis[1][k], aneis[1][k2], bico))
+    t.faces.new(list(reversed(aneis[0])))
+    bmesh.ops.recalc_face_normals(t, faces=t.faces)
+    O.anexar(no_, t, PELE, fn or osso_r(a, b, 0.82, sem), False)
+
+
+def co_faixa(no_, za, zb, sem, cobre="tras", degrau=0.06, brasa=True, aba=0.1):
+    """Uma faixa do casco, de `za` (a frente) a `zb`, da aba de um lado à do outro por cima da crista. A beira que
+    `cobre` (a de trás, nas faixas de trás da mais alta; a da frente, nas da frente) levanta `degrau` e passa por
+    cima da vizinha; a outra afunda e entra por baixo. A `brasa` vaza debaixo da beira levantada."""
+    tras = cobre != "frente"
+    zf = za + (0.03 if cobre == "tras" else 0.05)
+    zt = zb - (0.03 if cobre == "frente" else 0.05)
+    off = V((sem * 1.7, sem * 3.3, 0.0))
+
+    def sobe(u):
+        """(0 na beira que entra, 1 na que cobre; a faixa mais alta cobre as duas vizinhas)"""
+        if cobre == "ambas":
+            return abs(2.0 * u - 1.0), 0.0
+        v = u if tras else 1.0 - u
+        return v, 0.03 * (1.0 - v) ** 2
+
+    def ponto(u, j):
+        a = CO_COLS[j]
+        zig = CO_ZIG[abs(j - 5)]
+        z = zf + (zt - zf) * u + zig
+        v, entra = sobe(u)
+        lev = degrau * v * v - entra
+        if abs(a) > 1.0:
+            lev *= 0.5
+        q = co_dorso(z, a, lev, aba)
+        if 0 < j < len(CO_COLS) - 1 and 0.0 < u < 1.0:
+            q += V((q.x, 0.4, 0.0)).normalized() * 0.018 * noise.noise(q * 2.1 + off)
+        return q
+    grade = [[ponto(u, j) for j in range(len(CO_COLS))] for u in (0.0, 0.5, 1.0)]
+    # (pouca poeira nas faces de cima: o domo é quase todo virado para o céu, e com ela o casco saía areia clara)
+    base = casco_r(sem, topo=0.07, g=0.1 + 0.04 * ((sem * 7) % 3 - 1))
+
+    def fn(co, nr):
+        # (cada faixa lida sozinha: mais escura onde entra debaixo da vizinha, gasta na beira que cobre)
+        c = base(co, nr)
+        v = sobe(IA.limite((zf - co.z) / (zf - zt)))[0]
+        return (c[0] - 0.3 * (1.0 - O.suave(0.0, 0.3, v)), IA.limite(c[1] - 0.12 * (1.0 - O.suave(0.0, 0.35, v))
+                                                                   + 0.2 * O.suave(0.7, 1.0, v)), c[2], c[3])
+    IA.casca(no_, grade, lambda z: CO_BEIRA(z) - 0.3 - HK, 0.045, PELE, fn, borda=0.22, smooth=False, liso_dentro=True)
+    if brasa:
+        zc = zb if tras else za  # (a costura; a brasa fica na vizinha, da beira que cobre para fora)
+        s_ = -1.0 if tras else 1.0
+        js = range(1, len(CO_COLS) - 1)
+        g = [[co_dorso(zc + CO_ZIG[abs(j - 5)] - s_ * 0.03, CO_COLS[j] * 0.97, 0.004) for j in js],
+             [co_dorso(zc + CO_ZIG[abs(j - 5)] + s_ * 0.085, CO_COLS[j] * 0.97, 0.012) for j in js]]
+        folha1(no_, g, BRASA, IA.luz_fn, lambda p: V((p.x, 0.5, s_ * 0.4)))
+    return grade
+
+
+def co_espinho_casco(no_, z, a, comp, larg, sem, tras=0.2, baixo=0.0):
+    """O espinho de osso do casco: sai do ponto (z, a) para fora, deitado `tras` para trás e `baixo` para baixo."""
+    base = co_dorso(z, a, -0.025)
+    d = ((co_dorso(z, a, 0.2) - base).normalized() + V((0.0, -baixo, -tras))).normalized()
+    co_espinho(no_, base, base + d * comp, larg, sem=sem)
+
+
+def co_anel(z, topo, fundo, w):
+    c, rv = 0.5 * (topo + fundo), 0.5 * (topo - fundo)
+    meio = [GK(w * fx, c + rv * fy, z) for fx, fy in CR_FORMA]
+    return meio + [V((-p.x, p.y, p.z)) for p in reversed(meio[1:-1])]
+
+
+def coxa_k(nome, L, sem):
+    """A coxa: o gomo curto e grosso, quase deitado, do quadril ao joelho; o anel de brasa perto do quadril e a
+    placa por cima."""
+    co = O.no(nome)
+    IA.tubo(co, [(0.0, 0.0, 0.0), (0.0, 0.012, L * 0.5), (0.0, 0.0, L)], lambda u: 0.104 + 0.01 * math.sin(math.pi * u),
+            PELE, casco_r(sem, topo=0.1, g=0.05), n=3, lados=8, smooth=False)
+    cr_brasa(co, (0.0, 0.0, 0.085), (0.0, 0.0, 0.125), 0.118)
+    IA.placa(co, 0.15, L - 0.04, 0.124, 0.126, 0.12, 0.122, lambda z: 0.006, PELE, casco_r(sem + 1, topo=0.08, g=0.11),
+             arco=210.0, esp=0.022, n=2, m=5, aba=0.012, sem=sem, borda=0.22, smooth=False)
+    return co
+
+
+def canela_k(nome, L, sem):
+    """A canela: a coluna blindada, do joelho ao chão. Em cima, a bola do joelho; por fora (+Y) e pelos lados, a
+    caneleira em escudo, com o espinho grande de osso no alto e os pequenos na face; embaixo, a segunda chapa, o
+    casco do pé e as garras curtas de osso em leque."""
+    ca = O.no(nome)
+    O.bolha(ca, (0.0, 0.0, 0.0), (0.125, 0.125, 0.125), PELE, casco_r(sem, topo=0.1, g=0.05), sub=1, ruido=0.0)
+    for f in ca.bm.faces:
+        f.smooth = False
+    IA.tubo(ca, [(0.0, 0.0, 0.0), (0.0, 0.0, L * 0.45), (0.0, 0.0, L - 0.16)], lambda u: 0.125 - 0.03 * u, PELE,
+            casco_r(sem, topo=0.1, g=0.06), n=3, lados=6, secao=(1.0, 1.1), smooth=False)
+
+    def chapa(zs, rs, angs, topo, sem_, borda=0.24, ergue=0.0):
+        """Uma chapa em volta do eixo: os ângulos a partir de +Y; `topo`: o quanto a primeira linha sobe em cada
+        ângulo (o bico do escudo, do lado de fora); `ergue`: a beira de baixo abre."""
+        grade = []
+        for i, (z, r) in enumerate(zip(zs, rs)):
+            linha = []
+            for j, ang in enumerate(angs):
+                rr = r * (1.08 if ang == 0 else 1.0) + (ergue if i == len(zs) - 1 else 0.0)
+                zz = z - (topo[j] if i == 0 else 0.0)
+                linha.append(V((rr * 1.08 * math.sin(R(ang)), rr * math.cos(R(ang)), zz)))
+            grade.append(linha)
+        IA.casca(ca, grade, 0.0, 0.03, PELE, casco_r(sem_, topo=0.08, g=0.12), borda=borda, smooth=False,
+                 liso_dentro=True)
+    angs = (-128, -84, -42, 0, 42, 84, 128)
+    q = L - 0.2  # (onde o casco do pé começa)
+    chapa((0.03, 0.03 + 0.22 * q, 0.03 + 0.48 * q, 0.03 + 0.68 * q), (0.165, 0.178, 0.162, 0.138), angs,
+          (-0.06, 0.0, 0.05, 0.1, 0.05, 0.0, -0.06), sem + 1)
+    chapa((0.7 * q, 0.85 * q, q), (0.13, 0.132, 0.122), (-110, -55, 0, 55, 110), (0.0,) * 5, sem + 2, ergue=0.016)
+    # os espinhos de osso: o grande no alto, para cima e para fora; dois na face de cima, um no meio
+    co_espinho(ca, (0.0, 0.15, 0.06), (0.0, 0.215, -0.2), 0.052, sem=sem + 3, cima=(0.0, 1.0, 0.0))
+    for s_ in (-1, 1):
+        a_ = V((s_ * 0.115, 0.125, 0.06 + 0.24 * q))
+        co_espinho(ca, a_, a_ + V((s_ * 0.04, 0.05, -0.065)), 0.028, sem=sem + 4)
+    co_espinho(ca, (0.0, 0.165, 0.07 + 0.45 * q), (0.0, 0.23, 0.01 + 0.45 * q), 0.028, sem=sem + 5)
+    # o pé: o casco largo e as garras
+    zp = L - 0.2
+    IA.tubo(ca, [(0.0, 0.0, zp), (0.0, 0.005, L - 0.09), (0.0, 0.01, L)], lambda u: 0.105 + 0.05 * O.suave(0.0, 0.75, u)
+            - 0.012 * O.suave(0.8, 1.0, u), PELE, carne_r(sem + 6, g=0.18), n=4, lados=8, secao=(1.0, 1.08),
+            smooth=False)
+    for ang in (-50, 0, 50):
+        dx, dy = math.sin(R(ang)) * 1.08, math.cos(R(ang))
+        a_ = V((dx * 0.125, dy * 0.125 + 0.01, L - 0.1))
+        b_ = V((dx * 0.245, dy * 0.245 + 0.01, L + 0.005))
+        co_espinho(ca, a_, b_, 0.058, sem=sem + 7, cima=(0.0, 0.0, -1.0), dobra=0.14, esp=0.05)
+    return ca
+
+
+def presa_k(nome, s, sem, raiz):
+    """A mandíbula de osso: a lâmina larga que sai do canto da boca para fora e para a frente e fecha para dentro
+    (de frente, curva para dentro; de lado, aponta para a frente e um pouco para baixo), com a serra no gume de
+    dentro."""
+    m = O.no(nome)
+    pts = [GK(s * 0.2, 0.74, 0.9), GK(s * 0.34, 0.7, 1.0), GK(s * 0.43, 0.62, 1.13), GK(s * 0.39, 0.53, 1.26),
+           GK(s * 0.2, 0.46, 1.32)]
+    n = 11
+    cs = O.catmull(pts, n)
+    meio = GK(s * 0.1, 0.6, 1.02)
+    aneis = []
+    for i, p in enumerate(cs):
+        u = i / (n - 1.0)
+        d = (cs[min(n - 1, i + 1)] - cs[max(0, i - 1)]).normalized()
+        den = meio - p
+        den = (den - d * den.dot(d)).normalized()
+        lado = d.cross(den).normalized()
+        w = 0.11 * (1.0 - u ** 1.7) + 0.006
+        dente = 1.0 + (0.75 if i in (3, 5, 7) else 0.0) * (1.0 - 0.3 * u)
+        g = 0.045 * (1.0 - u ** 1.4) + 0.005
+        aneis.append([p + den * w * dente, p + lado * g, p - den * w * 0.8, p - lado * g])
+    aneis.append([cs[-1] + (cs[-1] - cs[-2]).normalized() * 0.035] * 4)
+    O.aneis(m, aneis, PELE, osso_r(pts[0], pts[-1], 0.75, sem), smooth=False)
+    d0 = (cs[1] - cs[0]).normalized()
+    IA.tubo(m, [cs[0] - d0 * 0.09, cs[0] + d0 * 0.05], 0.075, PELE, carne_r(sem, g=0.2), n=2, lados=6, smooth=False)
+    bmesh.ops.translate(m.bm, vec=-V(raiz), verts=m.bm.verts)
+    m.bm.transform(Matrix.Rotation(CO_CABECA, 4, "X"))
+    m.bm.transform(Matrix.Rotation(-s * CO_BOCA, 4, "Y"))
+    return m
+
+
+def cabeca_k(pivo_):
+    """A cabeça: o capuz de quinas em bico (de frente, o escudo de baixo do chevron: largo em cima, a ponta
+    embaixo), que sai de baixo do escudo do tórax; por baixo dele, a carne castanha, a boca escura com as presas e
+    o queixo."""
     c = O.no("cabeca")
-    cara(c, 1.3, 1.78, 0.24, 0.17, -0.34, [(0.22, -0.3, 1.5), (0.2, -0.33, 1.62), (0.16, -0.36, 1.72)],
-         [0.045, 0.038, 0.032], [(0.1, -0.52, 1.72), (0.13, -0.68, 1.95), (0.04, -0.74, 2.1)], 0.06, 100)
-    pivo(c, esq["cabeca"])
-    pc["cabeca"] = c
-    boca(pc, esq, 0.5, 0.08, 110)
-    patas(pc, esq, (0.2, 0.17), 0.17, dentes=3, espora=0.8, placa_ate=0.45)
+
+    def pt(t, k, lev=0.0):
+        """O capuz: `t` da nuca (0) ao bico (1); `k` da beira esquerda (−2) à crista (0) e à direita (2)."""
+        zc = 0.7 + 0.43 * t
+        hc = 1.25 - 0.4 * t ** 1.2
+        hb = 0.99 - 0.07 * t - 0.1 * t * t
+        w = 0.4 * (1.0 - t ** 2.2) + 0.02
+        a = abs(k) / 2.0
+        p = GK(math.copysign(w * a ** 0.85, k), hc + (hb - hc) * a ** 1.3, zc - 0.1 * (1.0 - t) * a ** 1.5)
+        return p + V((0.0, 0.8, 0.6)) * lev
+    for i, (ta, tb) in enumerate(((0.0, 0.5), (0.44, 1.0))):
+        grade = []
+        for u in (0.0, 0.5, 1.0):
+            t = ta + (tb - ta) * u
+            grade.append([pt(t, k, 0.03 * u * u if i == 0 else 0.0) for k in (-2, -1, 0, 1, 2)])
+        IA.casca(c, grade, lambda z: 0.9 - HK, 0.04, PELE, casco_r(90 + i, topo=0.08, g=0.14), borda=0.25, smooth=False,
+                 liso_dentro=True)
+    # a carne debaixo do capuz, o queixo e a boca escura
+    IA.tubo(c, [GK(0, 0.98, 0.7), GK(0, 0.93, 0.86), GK(0, 0.86, 1.0)], lambda u: 0.22 - 0.07 * u, PELE, carne_r(70),
+            n=4, lados=8, secao=(0.75, 1.2), smooth=False)
+    IA.tubo(c, [GK(0, 0.72, 0.72), GK(0, 0.62, 0.88), GK(0, 0.56, 1.0)], lambda u: 0.13 - 0.04 * u, PELE,
+            carne_r(71, g=0.1), n=3, lados=6, secao=(0.7, 1.4), smooth=False)
+    boca_c = GK(0.0, 0.67, 1.035)
+    e2 = V((0.0, 0.97, 0.24))
+    anel_boca = [boca_c + V((0.14 * math.cos(a), 0.0, 0.0)) + e2 * 0.105 * math.sin(a) for a in
+                 (k * math.tau / 8.0 for k in range(9))]
+    leque(c, anel_boca, boca_c - V((0.0, 0.0, 0.05)), PELE, IA.pinta(r=0.0, g=0.0), V((0.0, -0.2, 0.9)))
+    for s_ in (-1, 1):
+        for k, (x, comp) in enumerate(((0.035, 0.1), (0.095, 0.07))):  # os dentes de cima e os de baixo
+            q = boca_c + V((s_ * x, 0.1, 0.03))
+            co_espinho(c, q, q + V((0.0, -comp, 0.015)), 0.02, sem=72 + k, fn=osso_r(q, q + V((0.0, -comp, 0.0)), 0.9))
+            q = boca_c + V((s_ * (x + 0.012), -0.1, 0.0))
+            co_espinho(c, q, q + V((0.0, comp * 0.75, 0.025)), 0.018, sem=75 + k,
+                       fn=osso_r(q, q + V((0.0, comp, 0.0)), 0.9))
+        # a presa grande do canto, em gancho
+        pts = [GK(s_ * 0.15, 0.75, 1.02), GK(s_ * 0.165, 0.66, 1.06), GK(s_ * 0.15, 0.56, 1.05)]
+        IA.tubo(c, pts, lambda u: 0.03 * (1.0 - u) ** 0.8 + 0.004, PELE, osso_r(pts[0], pts[-1], 0.9, 80 + s_), n=4,
+                lados=4, ponta=True, smooth=False)
+    pivo(c, pivo_)
+    c.bm.transform(Matrix.Rotation(CO_CABECA, 4, "X"))
+    return c
+
+
+def couracado():
+    cab_p = GK(0.0, 1.15, 0.78)
+    abd_p = GK(0.0, 1.25, -0.3)
+    rc = Matrix.Rotation(CO_CABECA, 3, "X")
+    raizes = [GK(s_ * 0.2, 0.74, 0.9) for s_ in (1, -1)]
+    # (`_longas`: as patas já nascem no tamanho da folha, fora da PERNAS_LONGAS; `_carcaca`: a altura do tórax da
+    # carcaça, de costas, com o alto do casco no chão; os dois saem do esqueleto no `montar`)
+    esq = {"escala": round(1.0 / 1.6, 4), "altura": HK, "raio": 1.15, "voa": False,
+           "cabeca": [round(v, 4) for v in cab_p], "abdomen": [round(v, 4) for v in abd_p],
+           "mandibulas": [[round(v, 4) for v in cab_p + rc @ (r_ - cab_p)] for r_ in raizes],
+           "pernas": [], "_longas": True, "_carcaca": 0.76}
+    for k, (q, pe, l1, l2, dobra) in enumerate(CO_PATAS):
+        q, pe = GK(*q), GK(*pe)
+        j, polo = I.ik(q, pe, l1, l2, V(dobra))
+        print("  pata %d: o joelho a (%.2f, %.2f, %.2f) do chão" % (k, j.x, j.y + HK, j.z))
+        esq["pernas"].append({"par": k, "quadril": [round(v, 4) for v in q], "l1": l1, "l2": l2,
+                              "pe": [round(v, 4) for v in pe], "polo": [round(v, 4) for v in polo.normalized()]})
+    pc = {}
+    # ---- o tórax: a barriga com as bolas dos quadris, o escudo da frente e as três faixas da frente do domo, com
+    # os espinhos
+    t = O.no("torax")
+    O.aneis(t, [co_anel(*m_) for m_ in CO_MIOLO], PELE, carne_r(1, g=0.14), smooth=False)
+    for s_ in (-1, 1):
+        for k, pata in enumerate(CO_PATAS):
+            q = pata[0]
+            pts = [GK(s_ * (q[0] - 0.24), q[1] + 0.05, q[2]), GK(s_ * (q[0] - 0.1), q[1] + 0.02, q[2]),
+                   GK(s_ * (q[0] + 0.02), q[1], q[2])]
+            IA.tubo(t, pts, lambda u: 0.15 + 0.03 * O.suave(0.3, 1.0, u), PELE, casco_r(64 + k, topo=0.1, g=0.05),
+                    n=3, lados=8, smooth=False)
+    for i, (za, zb, cobre, brasa) in enumerate(CO_FAIXAS_T):
+        co_faixa(t, za, zb, 1 + i, cobre, brasa=brasa, aba=(0.03, 0.04, 0.04, 0.03)[i])
+    # (a brasa do segundo chevron: a faixa acesa debaixo da beira do escudo, por cima do capuz da cabeça)
+    js = range(1, len(CO_COLS) - 1)
+    folha1(t, [[co_dorso(0.85 + CO_ZIG[abs(j - 5)], CO_COLS[j] * 0.97, 0.015) for j in js],
+               [co_dorso(0.835 + CO_ZIG[abs(j - 5)], CO_COLS[j] * 0.97, -0.06) for j in js]], BRASA, IA.luz_fn,
+           V((0.0, 0.0, 1.0)))
+    # (a parede escura da frente, atrás da cabeça, debaixo do escudo)
+    arco = [co_dorso(0.77, a, -0.05) for a in CO_COLS]
+    leque(t, arco, GK(0.0, 0.98, 0.7), PELE, IA.pinta(r=0.15, g=0.0), V((0.0, 0.0, 1.0)))
+    for k, (z, tp, larg) in enumerate(((0.52, (0, 1.96, 0.47), 0.06), (0.2, (0, 2.11, 0.1), 0.085),
+                                       (-0.16, (0, 2.0, -0.36), 0.08))):
+        co_espinho(t, co_dorso(z, 0.0, -0.03), GK(*tp), larg, sem=40 + k, cima=(0.0, 0.0, 1.0), dobra=0.04)
+    for s_ in (-1, 1):
+        for k, (z, a, comp, larg, tras, baixo) in enumerate((
+                (0.72, 0.55, 0.14, 0.04, -0.2, 0.0), (0.53, 0.42, 0.2, 0.05, 0.0, 0.0), (0.5, 0.68, 0.17, 0.045, 0.0, 0.0),
+                (0.2, 0.36, 0.22, 0.055, 0.15, 0.0), (0.2, 0.62, 0.2, 0.05, 0.15, 0.0), (-0.14, 0.52, 0.2, 0.05, 0.5, 0.0),
+                (0.26, 0.86, 0.13, 0.04, 0.4, -0.3), (-0.17, 0.9, 0.2, 0.055, 1.2, 0.3))):
+            co_espinho_casco(t, z, s_ * a, comp, larg, 50 + k, tras, baixo)
+    pc["torax"] = t
+    # ---- o abdome: as faixas de trás do domo (de costas, os arcos de brasa), o fecho, o bico de osso de baixo e
+    # os espinhos
+    ab = O.no("abdomen")
+    for i, (za, zb, cobre, brasa) in enumerate(CO_FAIXAS_A):
+        g0 = co_faixa(ab, za, zb, 5 + i, cobre, brasa=brasa, aba=0.04 - 0.01 * (i % 2))
+    leque(ab, g0[-1], GK(0.0, 0.86, -1.06), PELE, casco_r(9, g=0.2), V((0.0, 0.0, -1.0)))
+    a_, b_ = GK(0.0, 0.93, -1.0), GK(0.0, 0.62, -1.09)  # o bico de osso de trás (de costas, o V claro embaixo)
+    co_espinho(ab, a_, b_, 0.13, sem=61, esp=0.05, cima=(0.0, 0.0, -1.0))
+    for k, (z, tp, larg) in enumerate(((-0.47, (0, 1.74, -0.66), 0.06), (-0.71, (0, 1.45, -0.87), 0.045))):
+        co_espinho(ab, co_dorso(z, 0.0, -0.03), GK(*tp), larg, sem=30 + k, cima=(0.0, 0.0, 1.0), dobra=0.04)
+    for s_ in (-1, 1):
+        for k, (z, a, comp, larg, tras, baixo) in enumerate((
+                (-0.47, 0.5, 0.18, 0.045, 0.5, 0.0), (-0.5, 0.9, 0.18, 0.05, 1.2, 0.3),
+                (-0.7, 0.9, 0.15, 0.045, 1.2, 0.3), (-0.97, 0.75, 0.12, 0.04, 1.2, 0.6))):
+            co_espinho_casco(ab, z, s_ * a, comp, larg, 34 + k, tras, baixo)
+    pivo(ab, abd_p)
+    ab.bm.transform(Matrix.Rotation(-CO_ABDOME, 4, "X"))
+    pc["abdomen"] = ab
+    pc["cabeca"] = cabeca_k(cab_p)
+    pc["mandibula_e"] = presa_k("mandibula_e", 1, 85, raizes[0])
+    pc["mandibula_d"] = presa_k("mandibula_d", -1, 86, raizes[1])
+    for p in esq["pernas"]:
+        k = p["par"]
+        pc["coxa_%d" % k] = coxa_k("coxa_%d" % k, p["l1"], 10 * k + 1)
+        pc["canela_%d" % k] = canela_k("canela_%d" % k, p["l2"], 10 * k + 5)
     return pc, esq
+
+
+def passo_patas(esp):
+    """Confere o passo do bicho só de patas (o couraçado), na conta do C++: as patas contra o casco (o tórax e o
+    abdome, que balança de lado), a cabeça e as mandíbulas, parado, olhando para os lados, empinado e no golpe;
+    cada pata contra as vizinhas do mesmo lado, com um grupo no ar e o outro no chão; e a cabeça e as mandíbulas
+    contra o escudo e as patas (fora o encaixe do pescoço). O pé vai de −0,5 a 0,9 m do
+    descanso para a frente, ±0,15 m para o lado e do chão a 0,28 m erguido (a 3,8 m/s o jogo o leva de uns 0,2 a
+    0,35 m à frente e o ergue 0,28 m). Conta os triângulos que se cruzam, fora os do encaixe da coxa no quadril."""
+    from mathutils.bvhtree import BVHTree
+    d, esq = montar(esp)
+    esq1 = dict(esq, escala=1.0)
+    ergue = round(0.2 + CO_VEL * 0.02, 2)
+
+    def posto(nome, mg):
+        t = d[nome].copy()
+        t.transform(mg)
+        t.faces.ensure_lookup_table()
+        return t, BVHTree.FromBMesh(t)
+
+    def toques(a, b, fora=()):
+        """Os centros dos triângulos de `b` que cruzam `a`, fora os que ficam a menos de r de um ponto de `fora`."""
+        out = []
+        for ia, ib in a[1].overlap(b[1]):
+            ca, cb = a[0].faces[ia].calc_center_median(), b[0].faces[ib].calc_center_median()
+            if not any((ca - p).length < r or (cb - p).length < r for p, r in fora):
+                out.append(cb)
+        return out
+
+    def caixa_txt(cs_):
+        return "x %.2f a %.2f, alto %.2f a %.2f, z %.2f a %.2f" % (
+            min(q.x for q in cs_), max(q.x for q in cs_), min(q.y for q in cs_), max(q.y for q in cs_),
+            min(q.z for q in cs_), max(q.z for q in cs_))
+
+    def pes_em(mexe):
+        """Os pés: `mexe(par, lado)` dá (dx, sobe, dz) de cada um, a partir do descanso."""
+        pes = []
+        for perna in esq["pernas"]:
+            for li, lado in enumerate((1, -1)):
+                pl = V(perna["pe"])
+                dx, sobe, dz = mexe(perna["par"], li)
+                pes.append(V(((pl.x + dx) * lado, sobe, pl.z + dz)))
+        return pes
+
+    caixa = [V((1e9, 1e9, 1e9)), V((-1e9, -1e9, -1e9))]
+    for nome, mg, lado in pose_jogo(esq1):
+        for v in d[nome].verts:
+            p = mg @ v.co
+            for c in range(3):
+                caixa[0][c], caixa[1][c] = min(caixa[0][c], p[c]), max(caixa[1][c], p[c])
+    print("TAMANHO %s: largura %.2f, altura %.2f, comprimento %.2f (z de %.2f a %.2f)" % (
+        esp, caixa[1].x - caixa[0].x, caixa[1].y, caixa[1].z - caixa[0].z, caixa[0].z, caixa[1].z))
+
+    # ---- 1. as patas contra o corpo
+    corpos = [("parado", dict(), [x * 0.1 for x in range(-4, 7)], (0.0, 0.1, 0.19, ergue)),
+              ("olhando e balançando", dict(olhar=0.6, balanco=0.11, boca=0.45), [x * 0.2 for x in range(-2, 4)], (0.0, ergue)),
+              ("olhando e balançando", dict(olhar=-0.6, balanco=-0.11, boca=0.45), [x * 0.2 for x in range(-2, 4)], (0.0, ergue)),
+              ("empinado", dict(erg=1.0, boca=1.0), [x * 0.1 for x in range(-4, 6)], (0.0, 0.14)),
+              ("no golpe", dict(erg=0.35, golpe=1.0, boca=0.5, olhar=0.3), [x * 0.1 for x in range(-4, 6)], (0.0, 0.14))]
+    total, ruins, pares, alcance = 0, 0, {}, {}
+    for cena_, kw, dzs, sobes in corpos:
+        fixo = pose_jogo(esq1, **kw)
+        corpo = [(nome, posto(nome, mg)) for nome, mg, lado in fixo if not nome.startswith(("coxa", "canela"))]
+        for dz in dzs:
+            for dx in (-0.15, 0.0, 0.15):
+                for sobe in sobes:
+                    pes = pes_em(lambda par, li: (dx, sobe, dz))
+                    pose = pose_jogo(esq1, pes=pes, **kw)
+                    quadris = {(nome.split("_")[-1], lado): mg.translation.copy() for nome, mg, lado in pose
+                               if nome.startswith("coxa")}
+                    n, k = 0, 0
+                    for nome, mg, lado in pose:
+                        if not nome.startswith(("coxa", "canela")):
+                            continue
+                        if nome.startswith("canela"):  # (o quanto falta para a garra chegar onde o pé pisa)
+                            falta = (mg @ V((0.0, 0.0, esq["pernas"][int(nome[-1])]["l2"])) - pes[k]).length
+                            if falta > 0.02:
+                                alcance.setdefault((cena_, nome), []).append((falta, dz, dx, sobe))
+                            k += 1
+                        fora = [(quadris[(nome.split("_")[-1], lado)], CO_QUADRIL_FOLGA)]
+                        pt = posto(nome, mg)
+                        for nb, pb in corpo:
+                            cs_ = toques(pt, pb, fora)
+                            if cs_:
+                                n += len(cs_)
+                                pares.setdefault((cena_, nome, nb), []).append(
+                                    "dz %.1f dx %.2f sobe %.2f lado %d (%d): %s" % (dz, dx, sobe, lado, len(cs_),
+                                                                                    caixa_txt(cs_)))
+                        pt[0].free()
+                    total += 1
+                    ruins += 1 if n else 0
+        for _, p_ in corpo:
+            p_[0].free()
+    print("PASSO %s: %d poses, %d com a pata cruzando o casco, a cabeça ou as mandíbulas" % (esp, total, ruins))
+    for (cena_, a, b), n in sorted(pares.items()):
+        print("  %s: %s em %s: %d poses" % (cena_, a, b, len(n)))
+        if "detalhe" in ARGS:
+            for q in n[:: max(1, len(n) // 6)]:
+                print("      " + q)
+    for (cena_, nome), fs in sorted(alcance.items()):
+        pior = max(fs)
+        print("  ALCANCE %s, %s: em %d poses a garra não chega ao chão (falta até %.2f m, com dz %.1f dx %.2f sobe %.2f; "
+              "a partir de dz %.1f)" % (cena_, nome, len(fs), pior[0], pior[1], pior[2], pior[3], min(f[1] for f in fs)))
+
+    # ---- 2. cada pata contra as vizinhas: um grupo (em diagonal, como no C++) no ar e adiantado, o outro no chão
+    total, ruins, pares = {}, {}, {}
+    for grupo in (0, 1):
+        for dz_ar in [x * 0.1 for x in range(-3, 7)]:
+            for dz_chao in [x * 0.1 for x in range(-3, 7)]:
+                if abs(dz_ar - dz_chao) > 0.55:
+                    continue  # (os dois grupos não se afastam mais que um passo)
+                # (andando a 3,8 m/s os dois grupos ficam a menos de 0,25 m um do outro, de 0,15 a 0,4 m à frente do
+                # descanso; mais que isso, só arrancando e parando)
+                fase = "andando" if abs(dz_ar - dz_chao) < 0.26 and min(dz_ar, dz_chao) > -0.05 else "arrancando ou parando"
+                for sobe in (0.0, ergue):
+                    pes = pes_em(lambda par, li: (0.0, sobe, dz_ar) if (par + li) % 2 == grupo else (0.0, 0.0, dz_chao))
+                    pose = [q for q in pose_jogo(esq1, pes=pes) if q[0].startswith(("coxa", "canela"))]
+                    postos = [(nome, lado, posto(nome, mg)) for nome, mg, lado in pose]
+                    n = 0
+                    for i, (na, la, pa) in enumerate(postos):
+                        for nb, lb, pb in postos[i + 1:]:
+                            if la != lb or na[-1] == nb[-1]:
+                                continue  # (só as vizinhas do mesmo lado; a coxa e a canela da mesma pata se encaixam)
+                            cs_ = toques(pa, pb)
+                            if cs_:
+                                n += len(cs_)
+                                pares.setdefault((fase, na, nb), []).append(
+                                    "grupo %d no ar a dz %.1f sobe %.2f, o outro a dz %.1f, lado %d (%d): %s" % (
+                                        grupo, dz_ar, sobe, dz_chao, la, len(cs_), caixa_txt(cs_)))
+                    for _, _, p_ in postos:
+                        p_[0].free()
+                    total[fase] = total.get(fase, 0) + 1
+                    ruins[fase] = ruins.get(fase, 0) + (1 if n else 0)
+    for fase in total:
+        print("PATAS %s, %s: %d poses, %d com uma pata cruzando a vizinha" % (esp, fase, total[fase], ruins[fase]))
+    for (fase, a, b), n in sorted(pares.items()):
+        print("  %s: %s em %s: %d poses" % (fase, a, b, len(n)))
+        if "detalhe" in ARGS:
+            for q in n[:: max(1, len(n) // 6)]:
+                print("      " + q)
+
+    # ---- 3. a cabeça e as mandíbulas contra o escudo e as patas: olhando, mastigando, empinado e no golpe
+    cenas = [("olhando", dict(olhar=o, boca=bo, balanco=b)) for o in (-0.6, -0.3, 0.0, 0.3, 0.6) for bo in (0.05, 0.45)
+             for b in (-0.11, 0.11)]
+    cenas += [("empinando", dict(erg=e, olhar=o, boca=1.0)) for e in (0.25, 0.5, 0.75, 1.0) for o in (-0.6, 0.0, 0.6)]
+    cenas += [("golpe", dict(erg=e, golpe=g, boca=bo, olhar=o)) for e, g, bo in linha_do_golpe()[::2] for o in (-0.6, 0.0, 0.6)]
+    conta, pares = {}, {}
+    for cena_, kw in cenas:
+        pose = pose_jogo(esq1, **kw)
+        postos = [(nome, lado, posto(nome, mg)) for nome, mg, lado in pose]
+        pescoco = [(next(mg for nome, mg, _ in pose if nome == "torax") @ GK(0.0, 0.95, 0.75), 0.42)]
+        n = 0
+        for na, la, pa in postos:
+            if na not in ("cabeca", "mandibula_e", "mandibula_d"):
+                continue
+            for nb, lb, pb in postos:
+                if nb == na or nb == "abdomen":
+                    continue
+                if na.startswith("mandibula") and nb in ("cabeca", "mandibula_e", "mandibula_d") and (
+                        nb == "cabeca" or nb < na):
+                    continue  # (a raiz da mandíbula encaixa na cabeça; o par de mandíbulas, uma vez só)
+                if na == "cabeca" and nb.startswith("mandibula"):
+                    continue
+                cs_ = toques(pa, pb, pescoco if nb == "torax" else ())
+                if cs_:
+                    n += len(cs_)
+                    pares.setdefault((cena_, na, nb), []).append(
+                        " ".join("%s %.2f" % (k_, v_) for k_, v_ in kw.items()) + " (%d): %s" % (len(cs_), caixa_txt(cs_)))
+        for _, _, p_ in postos:
+            p_[0].free()
+        tot, ruim = conta.get(cena_, (0, 0))
+        conta[cena_] = (tot + 1, ruim + (1 if n else 0))
+    for cena_, (tot, ruim) in conta.items():
+        print("CABEÇA %s, %s: %d poses, %d com a cabeça ou as mandíbulas cruzando outra peça" % (
+            esp, cena_, tot, ruim))
+    for (cena_, a, b), n in sorted(pares.items()):
+        print("  %s: %s em %s: %d poses" % (cena_, a, b, len(n)))
+        if "detalhe" in ARGS:
+            for q in n[:: max(1, len(n) // 6)]:
+                print("      " + q)
+    if "sofotos" in ARGS or "semfotos" not in ARGS:
+        fotos_das_patas(esp)
+
+
+def fotos_das_patas(esp):
+    """As fotos da folha do passo do bicho só de patas, na conta do jogo: quatro fases do passo (os dois grupos em
+    diagonal) e o golpe (parado, empinado e mordendo), de três quartos e de lado."""
+    os.makedirs(SAIDA, exist_ok=True)
+    K.limpar_cena()
+    sc = cena("deserto")
+    sc.cycles.samples = 32
+    sc.render.resolution_x, sc.render.resolution_y = 780, 620
+    sc.render.film_transparent = True
+    for o in list(sc.collection.objects):
+        if o.type == "MESH":
+            bpy.data.objects.remove(o)
+    obs, esq, _ = construir_foto(esp)
+    esq1 = dict(esq, escala=1.0)
+    ergue = round(0.2 + CO_VEL * 0.02, 2)
+
+    def foto(nome, **kw):
+        vistos = []
+        for peca, mg, _ in pose_jogo(esq1, **kw):
+            ob = bpy.data.objects.new(peca + "_v", obs[peca].data)
+            sc.collection.objects.link(ob)
+            ob.matrix_world = I.G2B @ mg @ I.G2B_INV
+            vistos.append(ob)
+        IA.render(sc, nome)
+        for o in vistos:
+            bpy.data.objects.remove(o)
+    IA.camera(sc, (3.5, 2.5, 3.9), (0.0, 0.92, 0.1), 40.0)
+    for n, (grupo, dz_ar, sobe, dz_chao) in enumerate(((0, 0.3, ergue, 0.25), (0, 0.6, 0.08, 0.2), (1, 0.3, ergue, 0.25),
+                                                       (1, -0.2, ergue, 0.3))):
+        pes = []
+        for perna in esq["pernas"]:
+            for li, lado in enumerate((1, -1)):
+                pl = V(perna["pe"])
+                no_ar = (perna["par"] + li) % 2 == grupo
+                pes.append(V((pl.x * lado, sobe if no_ar else 0.0, pl.z + (dz_ar if no_ar else dz_chao))))
+        foto("passo_%s_%d" % (esp, n + 1), pes=pes)
+    linha = linha_do_golpe()
+    arma = max(linha, key=lambda q: q[0])
+    bate = max(linha, key=lambda q: q[1])
+    for nome, kw in (("parado", {}), ("empinado", dict(erg=arma[0], golpe=arma[1], boca=arma[2])),
+                     ("golpe", dict(erg=bate[0], golpe=bate[1], boca=bate[2]))):
+        IA.camera(sc, (3.5, 2.2, 4.1), (0.0, 0.95, 0.2), 40.0)
+        foto("golpe_%s_%s_34" % (esp, nome), **kw)
+        IA.camera(sc, (7.2, 1.2, 0.2), (0.0, 1.0, 0.2), 40.0)
+        foto("golpe_%s_%s_lado" % (esp, nome), **kw)
 
 
 def matriz():
@@ -2071,6 +2643,8 @@ def montar(esp):
     rola = math.pi * 0.92
     if "rabo" in esq:  # (o de cauda alta morre de lado: de costas, a cauda ficava enterrada)
         rola, alt = 1.62, 0.4 * s
+    if "_carcaca" in esq:  # (o de domo alto: de costas, com o alto do casco no chão)
+        alt = esq.pop("_carcaca") * s
     lista = list(I.pose(esq, I.corpo_em(0, alt, 0.0, alt, rola=rola), boca=0.8, morto=True, levanta=-0.5))
     for nome, mg in list(lista):
         if nome == "abdomen":
@@ -2355,6 +2929,9 @@ CONCEITO = {
     "cuspidor": {"px": 350.0, "alto": 1000, "h": 1.349,
                  "vistas": (("frente", 0.0, 780), ("costas", 0.0, 780), ("lado", 0.129, 880)),
                  "c34": ((3.3, 2.7, 4.3), (0.0, 1.35, 0.1), 38.0), "cara": ((1.0, 1.5, 3.2), (0.0, 1.0, 0.9), 32.0)},
+    "couracado": {"px": 348.0, "alto": 830, "h": 1.063,
+                  "vistas": (("frente", 0.0, 810), ("costas", 0.0, 810), ("lado", 0.138, 860)),
+                  "c34": ((3.2, 2.5, 4.2), (0.0, 0.95, 0.1), 38.0), "cara": ((1.1, 1.25, 3.5), (0.0, 0.8, 0.95), 32.0)},
 }
 
 
@@ -2404,6 +2981,8 @@ def passo(esp):
     """Confere o passo (a 2ª volta dele: "a pata entrar no corpo quando ele anda"): as patas na conta do jogo, com o
     pé de −0,7 a 1,1 m do descanso para a frente, de −0,15 a 0,15 m para o lado e do chão a 0,39 m erguido, contra o tórax
     e o abdome. Conta os triângulos das patas que cruzam o corpo (fora os da junta do próprio quadril)."""
+    if esp == "couracado":
+        return passo_patas(esp)
     if "rabo" in montar(esp)[1]:
         return passo_rabo(esp)
     if "bracos" in montar(esp)[1]:
