@@ -452,7 +452,10 @@ prédios e aí por fim vem os insetos."
 - **A história** (ele, 2026-12-11: "vamos pra historia, o restante pode ser depois"). Folha 2D feita
   (relatório §276, `tools/rascunhos_historia.py`): A a Arca (uma nave com gente dormindo; no fim, o destino), B o que
   guarda o planeta (a horda é um ser só; no fim, transmitir ou calar), C a mesma fagulha (as sondas de antes são a
-  mesma mente; as suas quedas viram destroços; no fim, a Terra responde). Falta ele escolher.
+  mesma mente; as suas quedas viram destroços; no fim, a Terra responde). Ele escolheu o A, com a vigia contando
+  a vida dela, a sonda descobrindo que as caídas eram ela e o fim pesando as vidas e as sondas abandonadas, mais um
+  depois do fim. Roteiro em `docs/HISTORIA.md` (relatório §277); a folha do fim e do depois
+  (`tools/rascunhos_historia_a.py`) espera a escolha dele.
 
 - ~~**Reimaginar a pancada do □**~~ (ele, 2026-12-08): feito, relatório §225. Ele escolheu o C, a descarga (folha
   em `tools/rascunhos_pancada.py`, §224), como defesa de última linha e não como arma: os pés cravam, um raio desce

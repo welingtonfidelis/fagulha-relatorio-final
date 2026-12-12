@@ -14845,3 +14845,64 @@ A folha diz que dá para juntar: o C cabe em qualquer um, e o A e o B se somam. 
 proposta; quantos planetas fica com ele (PLANO-SONDA §7).
 
 **Falta:** ele escolher.
+
+## §277 A história A: o roteiro e a folha do fim (2026-12-11)
+
+Ele escolheu o A da §276 (a Arca) e pediu:
+- tocar o coração de quem joga: a vigia, acordada sozinha, conta coisas pessoais; sabe que o tempo acordada não
+  volta e talvez não veja o destino;
+- a sonda vai entendendo que as caídas antes eram ela (cópia e continuidade);
+- a escolha final pesa as vidas de quem vai descer e as sondas mandadas e abandonadas, que sentiram;
+- um depois do fim, para seguir jogando com o que ganhou, ainda ligado à história.
+
+**O roteiro** (`docs/HISTORIA.md`) traz quem é quem, o tema, como se conta, o arco planeta a planeta com as falas, a
+derrota, as caixas-pretas novas e o que fazer no jogo.
+
+Quem é quem:
+- **A sonda** é a sonda 9 na primeira partida; cada partida soma uma.
+- **A Arca** tem 3.400 pessoas dormindo e 61 anos de viagem, e fala como sistema.
+- **A vigia, Dalva**, é a única acordada, num turno de vinte anos, onze já passados. O nome fica para ele trocar.
+- **As sondas de antes** são cópias da mesma mente, deixadas sem resposta pelo protocolo.
+
+O tema:
+- **Quem fica acordado para os outros dormirem:** a vigia e a sonda são a mesma coisa em duas formas.
+- **Cópia e continuidade.**
+
+O arco tem dois fios pelos quatro planetas vencidos:
+
+| Planeta | A vigia | A sonda |
+|---|---|---|
+| 1 | a espera, o dia que ela inventou | — |
+| 2 | o nome dela | a assinatura nas caixas-pretas; a vigia: "Eram você" |
+| 3 | o módulo 14 falha, com o leito dela; "Chego aí com noventa anos, se chegar" | a lembrança do hangar ("Só uma de nós esteve lá") |
+| 4 | "Alguém tem que ficar acordado para os outros dormirem" | a sonda 5, ainda ligada, pede para não ser apagada |
+
+A derrota entra na história:
+- A sonda nova é outra cópia: "Mandaram a sonda 10. Eu sei que você não é a mesma."
+- A queda do jogador vira destroço num planeta seguinte do mesmo bioma, com a linha daquela partida.
+
+A vigia só fala na calma, de 3 a 5 vezes por planeta.
+
+**A folha** (`tools/rascunhos_historia_a.py`, `tools/capturas/rascunhos_historia/folha_a.png`) tem o arco em cima e
+as duas decisões dele.
+
+A escolha final, no último estudo do 4º planeta. Em todos, "nenhum" é legítimo:
+
+| Caminho | O que se escolhe |
+|---|---|
+| 1. O protocolo | o destino, e cumprir o protocolo (as sondas do planeta apagam no pouso) ou poupar as sondas |
+| 2. O relatório inteiro | o destino, e mandar os diários das sondas (os avisos salvam gente, mas o medo delas aciona o protocolo) ou mandar limpo |
+| 3. A balança no destino | uma escolha só: o planeta mais seguro é onde mais sondas ainda estão ligadas |
+
+O depois do fim:
+
+| Caminho | O que é | Para fazer |
+|---|---|---|
+| 1. A colônia desce | ficar no planeta escolhido e defender as cápsulas | pesado |
+| 2. As sondas que ficaram | buscar as sondas antigas ainda ligadas, planeta a planeta | médio |
+| 3. A próxima vigia | outra vigia, planetas novos mais duros, uma carta por planeta | baixo |
+
+Os do depois se juntam.
+
+**Falta:** ele escolher o fim e o depois, e ler as falas. A tela do relatório final e a página da conversa no
+arquivo ganham folha própria depois disso.
