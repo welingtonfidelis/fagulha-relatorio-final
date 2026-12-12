@@ -15545,3 +15545,63 @@ Ele aprovou ("Aprovado"). O Mac reiniciou depois que ela terminou, e os arquivos
 
 **Falta ver no jogo:** o golpe, o tonto e a carcaça. Ela cai de costas, com as patas para cima. Por ora isso só foi
 conferido no Blender.
+
+## §295 O couraçado da folha dele, por uma segunda sessão Fable (2026-12-12)
+
+O usuário trouxe a folha "O COURAÇADO (CONCEITO DE REVISÃO) • MACHO ALFA / TANQUE"
+(`tools/capturas/conceito/couracado_conceito.jpg`, 348 px por metro) e pediu outra sessão Fable, em paralelo com a do
+zumbidor.
+
+**Como as duas sessões não se atrapalharam:**
+- O `exportar` regrava todas as espécies, por isso a segunda sessão trabalhou num worktree git separado, na branch
+  `couracado-fable`.
+- No worktree, as bibliotecas do enxame e o `.godot` foram copiados, porque não estão no git.
+- O Mac reiniciou no meio do trabalho dela. Ela retomou de onde parou.
+- Ele aprovou: "esta bom, pode trocar pelo modelo no jogo".
+- A branch entrou na `main` por merge. Os conflitos eram só de as duas espécies terem entrado no mesmo ponto: o dict
+  `CONCEITO`, o começo de `passo()`, a carcaça e o `FOLHA_TAM`. Nos três primeiros ficaram as duas; no `FOLHA_TAM`,
+  cada espécie ficou com o seu valor.
+
+**O bicho** (`couracado()` em `tools/aliens_alta.py`, refeito do zero):
+- **Patas:** 3 pares curtas e blindadas, com o anel de brasa nos quadris e o pé com garras curtas de osso. O de
+  antes tinha 2 pares.
+- **Casco:** um domo de oito faixas, com a brasa nas costuras e os espinhos de osso. Na frente, um escudo em
+  chevron.
+- **Cabeça:** baixa, debaixo do escudo, com duas mandíbulas de osso serrilhadas.
+- **Tamanho no jogo:** 2,31 m de largura, 2,11 m de altura e 2,47 m de comprimento, com `escala` 0,625, `altura` 1,1
+  e `raio` 1,15.
+  - O de antes tinha 5,79 × 5,56 × 8,55 m.
+  - O raio de jogo cai de 1,75 m para 1,15 m, e a altura onde o tiro mira, de 2,43 m para 1,1 m. Ele virou um alvo do
+    porte dos outros insetos.
+  - Para um tanque maior, basta subir a `escala` ou o `TAMANHO`.
+- **Triângulos:** 5.428 vivos, contra 9.476 de antes, e a carcaça tem 749. A carcaça cai de costas, com o alto do
+  casco no chão (`_carcaca` no esqueleto).
+- **Custo:** `--custo-insetos` no Mac deu 15,6 ms por quadro, medido com load 5,3 depois do reinício.
+
+**Conferido na conta do jogo** (`-- passo couracado`, que usa o novo `passo_patas`):
+- Em 324 poses, nenhuma pata toca o casco.
+- Em 4 poses, a canela da frente encosta na mandíbula aberta, com a cabeça toda virada.
+- Andando, as patas vizinhas não se cruzam (116 poses).
+- Arrancando e parando, as caneleiras vizinhas se tocam em 78 de 204 poses. Isso fica para depois: o conserto é
+  afinar as caneleiras ou mudar o passo no C++.
+
+**O que ficou diferente do desenho:**
+- Sobra um vão escuro entre a beira do casco e as patas. Os quadris ficaram mais baixos para elas não entrarem no
+  casco.
+- O casco é liso de faixas, e não de placas grossas recortadas.
+- A coxa sai quase deitada de frente.
+- A chapa da cabeça é menor.
+- A pele é mais clara.
+
+**O `exportar`:**
+- As malhas do terceiro par de patas saem do Blender depois de cada espécie, menos as do rastejador.
+- Antes, o conserto da §294 valia só para o zumbidor. Com o couraçado também tendo 3 pares, o `matriz.glb` voltava a
+  mudar de nome interno.
+- Refeito depois do merge, o `exportar` dá arquivos idênticos aos aprovados para todas as espécies.
+
+**As folhas:** `tools/capturas/folhas/folha_couracado_fable.png` e `folha_couracado_fable_passo.png`.
+
+**Falta:**
+- ver no jogo o golpe e a carcaça (no jogo ele só foi visto andando);
+- os biomas: no gelo ele sai branco-azulado;
+- a `.so` do Linux no PC.
