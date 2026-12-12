@@ -33,6 +33,8 @@ var fotografar := false  # (bot) uma foto no meio de cada plano
 var rever := false  # do arquivo: não marca nada, e a sonda da legenda é a primeira
 var _doca_solta := Vector3.ZERO  # onde a doca estava quando o módulo se soltou
 var _fill: DirectionalLight3D  # a luz de enchimento da Arca (no espaço, o lado da sombra ficava preto)
+var _medidas: Array = []  # (bot) por plano: [quadros, soma da GPU, pior GPU, soma do quadro, pior quadro] em ms
+var _pula := 0  # (bot) quadros fora da medida: o da foto trava uns 140 ms gravando o PNG
 
 
 func _ready() -> void:
@@ -78,6 +80,11 @@ func _ready() -> void:
 	inicio._parada = false
 	_nave_pai = inicio.nave.get_parent()
 	print("PROLOGO: começou (%.0f s, a Arca no capítulo %d)" % [_total, Historia.capitulo_agora()])
+	if fotografar:
+		# (bot) o custo de cada plano (relatório §287): o tempo da GPU (o Vulkan mede; o Metal do Mac dá 0) e o quadro
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+		for i in PLANOS.size():
+			_medidas.append([0, 0.0, 0.0, 0.0, 0.0])
 
 
 func _process(delta: float) -> void:
@@ -92,6 +99,8 @@ func _process(delta: float) -> void:
 	if k >= PLANOS.size():
 		_terminar()
 		return
+	if fotografar and k == _plano and _t - ini > CORTE + 0.5:
+		_medir(k, delta)
 	if k != _plano:
 		_plano = k
 		_legenda.text = _legendas[k]
@@ -217,8 +226,28 @@ func _terminar() -> void:
 	tw.tween_property(_legenda, "modulate:a", 0.0, 0.25)
 	tw.parallel().tween_property(_escuro, "modulate:a", 0.0, 0.25)
 	print("PROLOGO: acabou aos %.1f s" % _t)
+	for i in _medidas.size():
+		var m: Array = _medidas[i]
+		if int(m[0]) > 0:
+			print("PROLOGO CUSTO plano %d: GPU média %.2f ms, pior %.2f; quadro médio %.2f ms, pior %.2f (%d quadros)" % [
+				i + 1, float(m[1]) / int(m[0]), m[2], float(m[3]) / int(m[0]), m[4], m[0]])
 	acabou.emit()
 	tw.tween_callback(queue_free)
+
+
+## (bot) soma o quadro de agora nas medidas do plano `k` (sem o escuro do corte, em que a cena troca).
+func _medir(k: int, delta: float) -> void:
+	if _pula > 0:
+		_pula -= 1
+		return
+	var g := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	var q := delta * 1000.0
+	var m: Array = _medidas[k]
+	m[0] = int(m[0]) + 1
+	m[1] = float(m[1]) + g
+	m[2] = maxf(float(m[2]), g)
+	m[3] = float(m[3]) + q
+	m[4] = maxf(float(m[4]), q)
 
 
 ## ✕ ou ○ pulam o prólogo.
@@ -234,4 +263,6 @@ func _input(ev: InputEvent) -> void:
 func _foto_no_meio(k: int) -> void:
 	await get_tree().create_timer(float(PLANOS[k]) * (0.55 if k < 4 else 0.3)).timeout
 	if not _fim:
+		_pula = 1000
 		await inicio.foto("prologo_%d" % (k + 1))
+		_pula = 3
