@@ -15610,8 +15610,8 @@ zumbidor.
 
 O usuário trouxe a folha "A MATRIARCA (CONCEITO DE REVISÃO) • RAINHA DA COLÔNIA"
 (`tools/capturas/conceito/matriz_conceito.jpg`, 348 px por metro). Pediu que uma das sessões Fable fizesse o modelo.
-Ela foi para a mesma sessão do rastejador, do corredor, do cuspidor e do zumbidor, no checkout principal. A sonda
-(§297) foi em paralelo para outra sessão, num worktree.
+Ela foi para a mesma sessão do rastejador, do corredor, do cuspidor e do zumbidor, no checkout principal. A sonda foi
+em paralelo para outra sessão, num worktree.
 
 Ele aprovou: "aprovado".
 
@@ -15668,3 +15668,26 @@ Ele aprovou: "aprovado".
 **Falta:**
 - ver no jogo a carcaça dela, as crias saindo e o tiro no saco por trás numa partida de verdade;
 - a `.so` do Linux no PC.
+
+## §297 A build no PC com os insetos do Fable (2026-12-12)
+
+A pedido ("envia a build pro pc com os insetos novos"), do commit f8e67a0:
+- **A biblioteca do enxame:** recompilada no PC na versão 2026121201 (md5 `1b487c47…`), a dos 4 pares de patas da
+  §290. Era a pendência das §290–§296.
+- **O jogo:** estava aberto no PC havia 5 h. Foi fechado, e o save foi copiado antes para
+  `~/Builds/relatorio-final/save-2026-12-12b`.
+- **A troca:** a build Linux foi para `~/Games/RelatorioFinal`.
+- **O teste rápido lá** (sem janela, 1.500 quadros, `--sonda`):
+  - o jogo foi montado em 16,8 s;
+  - a biblioteca subiu na versão 2026121201;
+  - não houve nenhum erro de script.
+- **Depois do teste:** o jogo foi reaberto pela Steam.
+
+**O que entra nela:**
+- os seis insetos das folhas dele, feitos pelo Fable (§291–§296);
+- o prólogo em todo Novo jogo (§288);
+- a `.so` nova.
+
+A sonda nova não entra: ela ainda está em outra sessão.
+
+Falta ele jogar.
