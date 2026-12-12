@@ -15170,3 +15170,43 @@ A pedido ("envia uma build pro pc"), do commit fe232ec:
 Entram nela a fauna B (§274–§275), a história com a Arca e o prólogo (§279–§281), o relatório final, a rede e a
 conversa (§282), os pensamentos (§283) e a pausa em duas colunas (§284). Falta ele jogar.
 
+
+## §286 O acabamento da Arca do prólogo: o motor em cruzeiro e mais detalhe (2026-12-12)
+
+O pedido: "a arca por exemplo nao precisa do motor ligado jogando fogo, acho que apenas brilhando um pouco
+representando que esta em modo cruzeiro ja fica bom. o resto do modelo também pode ser um pouco mais trabalhado em
+detalhes." A forma continua a C que ele escolheu (§280): o escudo de gelo, o trem de 16 vagões, o motor atrás.
+
+**O motor em cruzeiro.** Saíram as duas plumas somadas (os cones de 70 e 34 unidades) de `scripts/inicio/arca.gd`.
+Agora o nó `chama` é a casca de dentro do bocal e o disco da garganta, com `arca_brilho.gdshader`: um azul que vem
+forte da garganta e some até a boca (`pow(1 - t, 2.4)`), respirando 18% a cada 5 s; mais um halo fraco (um quadro de
+22 virado para a câmera, logo depois da boca: dentro do bocal ele virava uma tampa). De longe, no plano 1, sobra um
+ponto azul pequeno na popa; de trás, o bocal aceso por dentro.
+
+**O modelo** (`tools/arca_blender.py`, de ~5 mil para 30 mil faces, 61 mil triângulos):
+- o escudo: a lente de gelo em 22 facetas com lascas soltas na frente, a placa de trás com o friso, 12 grampos com a
+  ponta laranja, as caixas de serviço, e a armação com o anel de vigas e a treliça até a ponte;
+- a ponte: os aros, a segunda fileira de janelas (os quartos da vigia), a antena grande e o mastro com duas
+  pequenas e o chicote, os sensores de baixo, os foguetinhos nas quatro quinas e a escotilha lateral;
+- os vagões: o casco octogonal com as pontas chanfradas e o friso escuro nas duas pontas, a faixa escura das
+  janelas em cada face com duas fileiras de seis janelas menores (30% delas com a luz baixa, âmbar, no nó
+  `janelas_NN_fraca`, filho do `janelas_NN`: o vagão 14 continua apagando inteiro), os dois canos e as caixas em
+  cada quina, a marca laranja e uma antena pequena em três vagões;
+- entre os vagões, o túnel com o anel de vedação e os canos; nos vãos dos radiadores, a treliça;
+- os radiadores: a junta, a coletora laranja e os painéis em quatro trechos com moldura e nervuras;
+- o motor: o tanque com a folha dourada, as cintas e as nervuras, a parede de trás, a estrutura de empuxo, três
+  bobinas douradas em volta da garganta, o bocal aberto com as nervuras e o lábio, e os foguetinhos;
+- a doca: os braços com os grampos, a plataforma, uma treliça e as duas luzes;
+- as luzes de navegação: vermelha a bombordo e verde a boreste (no escudo e na boca do motor) e os estrobos brancos
+  nas pontas, piscando duas vezes a cada 1,7 s (`arca.gd`).
+
+**As chapas** (`arca_chapa.gdshader`, PADRAO-MODELOS §7): a foto de chapa pintada da sonda (CC0,
+`assets/armaduras/texturas/blue_metal_plate`, a mesma da §248, com a mesma média de brilho e aspereza) pelos três eixos
+no espaço do modelo, sem UV; os frisos das placas desencontradas como tijolos, com o tom de cada placa variando um
+pouco (no casco e mais fraco no grafite; nos canos, vigas e no laranja, sem frisos); nos cilindros (a ponte e o
+tanque) as placas correm em volta do eixo; a folha dourada amassada, com o brilho mudando de dobra em dobra.
+
+Conferido: `--foto-prologo` (PROLOGO FOTO OK), e uma vista de teste de lado e de trás para o brilho do motor (o plano
+1 vê a Arca quase de través, então o brilho ali é só um ponto). A folha `tools/capturas/prologo/arca_antes_depois.png`
+põe os planos 1 a 3 antes e depois. O módulo de pouso (plano 4) continua com a chama dele: ele não foi citado, e ali
+ele está freando para descer.
