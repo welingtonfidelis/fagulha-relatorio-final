@@ -15157,3 +15157,16 @@ Os bots: `--contemplar` **OK** (no gelo e no deserto), `--historia` **OK**, `--h
 pausa nova) e `--foto-sonda` no deserto **OK**, 23 fotos, 0 SCRIPT ERROR. No `--foto-sonda` saiu um pensamento numa
 parada de verdade, com os tempos de jogo.
 
+## §285 A build no PC com §274–§284 (2026-12-12)
+
+A pedido ("envia uma build pro pc"), do commit fe232ec:
+- a build Linux foi para `~/Games/RelatorioFinal`, com a `.so` do enxame compilada no PC (versão 2026121104, md5
+  `17bfce7f…`; a do `bin/` do Mac era outra e foi trocada pela do PC);
+- o jogo não estava aberto; o save e o arquivo da Terra de lá foram copiados antes para
+  `~/Builds/relatorio-final/save-2026-12-12`;
+- o teste rápido lá (sem janela, 1.500 quadros, `--sonda`): o jogo montado em 16 s, a biblioteca na versão
+  2026121104, a história no capítulo 0 e nenhum erro de script (só os avisos de sempre ao fechar).
+
+Entram nela a fauna B (§274–§275), a história com a Arca e o prólogo (§279–§281), o relatório final, a rede e a
+conversa (§282), os pensamentos (§283) e a pausa em duas colunas (§284). Falta ele jogar.
+
