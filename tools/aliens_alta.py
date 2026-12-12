@@ -566,8 +566,7 @@ def barriga(no_, placas, sem):
 # rastejador e o corredor das folhas dele, §290 e §292, já nascem com as deles e saíram daqui): por
 # espécie, (o comprimento da coxa e da canela, a abertura do pé para o lado e para a frente, a descida do pé). O
 # quadril fica; o pé desce mais e o corpo sobe junto (a `altura`). O couraçado, de pernas curtas, ganha mais.
-PERNAS_LONGAS = {"cuspidor": (1.3, 1.1, 1.5),
-                 "zumbidor": (1.25, 1.25, 1.25), "couracado": (1.55, 1.2, 1.9), "matriz": (1.15, 1.05, 1.25)}
+PERNAS_LONGAS = {"zumbidor": (1.25, 1.25, 1.25), "couracado": (1.55, 1.2, 1.9), "matriz": (1.15, 1.05, 1.25)}
 _ESP_ATUAL = ""
 
 
@@ -1467,41 +1466,399 @@ def corredor():
     return pc, esq
 
 
-def cuspidor():
-    esq = {"escala": 1.0, "altura": 0.8, "raio": 0.62, "voa": False, "cabeca": [0.0, -0.12, 0.85],
-           "abdomen": [0.0, 0.2, -0.55], "mandibulas": [[0.16, -0.19, 1.03], [-0.16, -0.19, 1.03]],
-           "pernas": [
-               {"par": 0, "quadril": [0.45, -0.09, 0.42], "l1": 0.95, "l2": 1.4, "pe": [1.5, -0.8, 1.25], "polo": [0.3, 1.0, 0.1]},
-               {"par": 1, "quadril": [0.45, -0.09, -0.45], "l1": 0.95, "l2": 1.45, "pe": [1.5, -0.8, -1.4], "polo": [0.3, 1.0, -0.15]}]}
-    pc = {}
-    t = O.no("torax")
-    miolo(t, [(0, -0.1, 0.84), (0, -0.04, 0.25), (0, -0.06, -0.55)], lambda u: 0.26 + 0.1 * math.sin(math.pi * u),
-          (0.72, 1.3), 1)
-    PT = Perfil([(1.16, 0.14, 0.06, -0.15), (0.92, 0.38, 0.22, -0.09), (0.5, 0.62, 0.42, -0.03),
-                 (0.0, 0.7, 0.48, 0.0), (-0.62, 0.66, 0.44, 0.0)], p=2.7, crista=0.06, tmax=122.0)
-    carapaca(t, PT, [1.16, 0.62, 0.02, -0.62], 1, degrau=0.08, esp=0.065)
-    olhos_beira(t, PT, (1.0, 0.9, 0.79), (0.034, 0.03, 0.026))
-    esporas(t, PT, (0.62, 0.36, 0.08, -0.22, -0.46), 0.28, 0.05, 10)
-    viseira(t, (1.16, 0.62, 0.14, 0.06, 0.5, 0.36, PT.y, 0.0), 0.5, 0.07, 5)
-    quilha(t, [((0, 0.36, 0.78), 0.16, 0.08), ((0, 0.5, 0.3), 0.24, 0.12)], 40)
-    barriga(t, [(0.7, -0.5, 0.28, 0.1, 0.32, 0.12, -0.12)], 45)
-    pc["torax"] = t
-    ab = O.no("abdomen")
-    # a bolsa da carga, acesa, presa embaixo do cano, e o cano por cima do corpo
-    O.bolha(ab, (0, 0.28, -0.88), (0.34, 0.3, 0.34), ACIDO, IA.luz_fn, sub=2, ruido=0.1)
-    placa(ab, -0.55, -1.2, 0.38, 0.34, 0.3, 0.26, 0.3, 50, aba=0.05, arco=200.0, esp=0.05)
-    boca_c = canhao(ab, [(0, 0.15, -0.6), (0, 0.75, -0.98), (0, 1.35, -0.78), (0, 1.66, -0.2), (0, 1.74, 0.45),
-                         (0, 1.74, 0.9)], lambda u: 0.27 - 0.06 * math.sin(math.pi * u), 60, aneis=4)
-    pivo(ab, esq["abdomen"])
-    pc["abdomen"] = ab
-    esq["boca"] = [round(boca_c.x, 3), round(boca_c.y, 3), round(boca_c.z, 3)]
+# ================================================================ o cuspidor da folha dele (relatório §293)
+# A folha `tools/capturas/conceito/cuspidor_conceito.jpg` (350 px por metro): 2,09 m de pata a pata, 2,34 m da ponta
+# das mandíbulas à curva de fora da cauda, o casco a 1,6 m, a barriga a 0,8 m, o bocal a 2,2 m, o espinho mais alto da
+# cauda a 2,65 m. Dois pares de patas em zigue-zague (as do corredor), o casco em telhas com a brasa nas costuras, a
+# cabeça baixa com o elmo em ponta e as duas mandíbulas serrilhadas, e a cauda: o canhão de ácido, em seis gomos
+# blindados com o ácido entre eles, que sobe por trás e vira para a frente por cima do corpo.
+# O jogo (o C++ 2026121201): o abdome é a metade de trás do casco, com a cauda presa nele; a cauda dobra em duas
+# juntas (`rabo`), depois do quinto gomo e no pescoço do bocal, cada uma numa bolha de ácido (a esfera fecha a junta em
+# qualquer ângulo). As juntas ficam no alto porque cada uma curva 0,3 rad no tiro: na base, o bocal descia na cabeça.
+HU = 1.1  # a altura da origem do tórax
+CU_CABECA = 0.13  # a cabeça nasce com o focinho baixo: o jogo a ergue 0,12 rad no descanso (o Blender, 0,15)
+CU_ABDOME = 0.07  # e o abdome, 0,06 (o Blender, 0,08)
+CU_BOCA = 0.18  # as mandíbulas nascem fechadas: o jogo as abre 0,15 rad no descanso (o Blender, 0,18)
+CU_CENTRO_JOGO = 1.05  # o `centro` do cuspidor no C++: a `boca` do esqueleto (a saída do cuspe) conta dali, do chão
+# o miolo (a barriga, com os quadris): (z, o alto, o fundo, a meia largura)
+CU_MIOLO = ((0.74, 1.12, 0.92, 0.14), (0.55, 1.2, 0.84, 0.24), (0.3, 1.25, 0.8, 0.29), (0.0, 1.26, 0.78, 0.3),
+            (-0.3, 1.24, 0.8, 0.29), (-0.55, 1.18, 0.86, 0.24), (-0.7, 1.1, 0.94, 0.14))
+CU_MT = curva([(z, a) for z, a, f, w in CU_MIOLO])
+CU_MF = curva([(z, f) for z, a, f, w in CU_MIOLO])
+CU_MW = curva([(z, w) for z, a, f, w in CU_MIOLO])
+# o casco do corpo (atrás do elmo da cabeça): o alto, a meia largura e a altura da beira, até a bolsa de ácido
+CU_TOPO = curva([(0.8, 1.3), (0.6, 1.45), (0.4, 1.57), (0.24, 1.6), (0.0, 1.57), (-0.3, 1.5), (-0.5, 1.49),
+                 (-0.66, 1.44), (-0.72, 1.4)])
+CU_W = curva([(0.8, 0.33), (0.6, 0.39), (0.3, 0.42), (0.0, 0.42), (-0.3, 0.41), (-0.6, 0.36), (-0.72, 0.3)])
+CU_BEIRA = curva([(0.8, 1.16), (0.5, 1.2), (0.0, 1.22), (-0.5, 1.22), (-0.72, 1.22)])
+# as patas: (o quadril, na junta baixa; o pé; a coxa; a canela com a garra; para onde o joelho dobra)
+CU_PATAS = (((0.43, 0.9, 0.16), (1.0, 0.0, 0.96), 0.72, 1.3, (0.6, 1.0, 0.5)),
+            ((0.46, 0.88, -0.21), (0.97, 0.0, -0.97), 0.72, 1.3, (0.6, 1.0, -0.5)))
+# a cauda: o eixo, (z, alto), da bolsa de ácido na base ao bocal
+CU_RABO = ((-0.74, 1.33), (-0.74, 1.66), (-0.69, 1.96), (-0.49, 2.19), (-0.16, 2.35), (0.26, 2.31), (0.61, 2.22),
+           (0.74, 2.19))
+CU_GOMO0 = 0.17  # onde o primeiro gomo começa, pelo eixo (antes, a bolsa)
+CU_GOMOS = 6
+CU_FOLGA = 0.07  # a faixa de ácido entre dois gomos
+CU_JUNTAS = (4, 5)  # a cauda dobra depois destes gomos (contados da base)
+CU_BALANCO = 0.12
+
+
+def GU(x, h, z):
+    """O ponto a `h` metros do chão, no espaço do tórax do cuspidor."""
+    return V((x, h - HU, z))
+
+
+def cu_anel(z, topo, fundo, w):
+    c, rv = 0.5 * (topo + fundo), 0.5 * (topo - fundo)
+    meio = [GU(w * fx, c + rv * fy, z) for fx, fy in CR_FORMA]
+    return meio + [V((-p.x, p.y, p.z)) for p in reversed(meio[1:-1])]
+
+
+def cu_flanco(z, i, lado, sobe=0.0):
+    """O miolo em z, no ponto `i` do perfil (0 no alto, 5 na quilha), do `lado`, `sobe` metros para fora."""
+    c, rv = 0.5 * (CU_MT(z) + CU_MF(z)), 0.5 * (CU_MT(z) - CU_MF(z))
+    fx, fy = CR_FORMA[i]
+    p = GU(lado * CU_MW(z) * fx, c + rv * fy, z)
+    return p + (p - GU(0.0, c, z)).normalized() * sobe
+
+
+def cu_dorso(z, k, sobe=0.0):
+    """O casco em z: `k` da beira esquerda (−4) à crista (0) e à beira direita (4), em facetas."""
+    w, yc = CU_W(z), CU_BEIRA(z)
+    alto = CU_TOPO(z) - yc
+    a = min(4.0, abs(k))
+    i = min(3, int(a))
+    f = a - i
+    fx = CR_DF[i][0] + (CR_DF[i + 1][0] - CR_DF[i][0]) * f
+    fy = CR_DF[i][1] + (CR_DF[i + 1][1] - CR_DF[i][1]) * f
+    p = GU(math.copysign(w * fx, k), yc + alto * fy, z)
+    if sobe:
+        p += (p - GU(0.0, yc - 0.1, z)).normalized() * sobe
+    return p
+
+
+def cu_chapa(no_, za, zb, sem, degrau, primeira=False, ultima=False, luz=(1, 2, 3, 4)):
+    """Uma telha do casco, de `za` (a frente) a `zb`: a beira de trás levanta `degrau` e passa por cima da seguinte;
+    a brasa vaza debaixo dela (`luz`: em que facetas; com a 0, a faixa cruza a crista: o chevron do escudo)."""
+    zf = za + (0.0 if primeira else 0.03)
+    zt = zb - (0.0 if ultima else 0.05)
+    off = V((sem * 1.7, sem * 3.3, 0.0))
+
+    def ponto(u, k):
+        fy = CR_DF[min(4, abs(k))][1]
+        z = zf + (zt - zf) * u + CR_ZIG[abs(k)] * (0.4 + 0.6 * u)
+        lev = 0.0 if ultima else degrau * (0.45 + 0.55 * max(0.0, fy)) * u * u
+        if k == 0:
+            lev += 0.03 * u * u
+        q = cu_dorso(z, k, lev)
+        if 0 < abs(k) < 4 and u > 0.0:
+            q += V((q.x, 0.4, 0.0)).normalized() * 0.014 * noise.noise(q * 2.3 + off)
+        return q
+    grade = [[ponto(u, k) for k in range(-4, 5)] for u in (0.0, 0.55, 1.0)]
+    base = casco_r(sem, topo=0.2, g=0.15 + 0.05 * ((sem * 7) % 3 - 1))
+
+    def fn(co, nr):
+        c = base(co, nr)
+        u = IA.limite((zf - co.z) / (zf - zt))
+        return (c[0] - 0.3 * (1.0 - O.suave(0.0, 0.3, u)), IA.limite(c[1] - 0.12 * (1.0 - O.suave(0.0, 0.35, u))
+                                                                   + 0.28 * O.suave(0.7, 1.0, u)), c[2], c[3])
+    IA.casca(no_, grade, lambda z: CU_BEIRA(z) - HU, 0.04, PELE, fn, borda=0.22, smooth=False, liso_dentro=True)
+    if luz and not ultima:
+        ks = [k for k in luz if k]
+        lados = ([[-k for k in reversed(ks)] + [0] + ks] if 0 in luz else [[-k for k in ks], ks])
+        for cols in lados:
+            g = [[cu_dorso(zb + CR_ZIG[abs(k)] + 0.03, k, 0.007) for k in cols],
+                 [cu_dorso(zb + CR_ZIG[abs(k)] - 0.085, k, 0.007) for k in cols]]
+            folha1(no_, g, BRASA, IA.luz_fn, lambda p: V((p.x, 0.2, 0.3 if 0 in luz else -0.3)))
+
+
+class Rabo:
+    """O eixo da cauda pelo comprimento: `em(s)` dá o ponto, a direção e o lado de fora da curva (no espaço do
+    tórax). Os gomos, as faixas de ácido e as juntas saem daqui."""
+
+    def __init__(self):
+        self.p = O.catmull([GU(0.0, h, z) for z, h in CU_RABO], 161)
+        self.s = [0.0]
+        for a, b in zip(self.p, self.p[1:]):
+            self.s.append(self.s[-1] + (b - a).length)
+        self.L = self.s[-1]
+        self.gomo = (self.L - CU_GOMO0 - CU_FOLGA * (CU_GOMOS - 1)) / CU_GOMOS
+
+    def ponto(self, s):
+        s = max(0.0, min(self.L, s))
+        for i in range(len(self.s) - 1):
+            if s <= self.s[i + 1]:
+                u = (s - self.s[i]) / max(1e-9, self.s[i + 1] - self.s[i])
+                return self.p[i].lerp(self.p[i + 1], u)
+        return self.p[-1].copy()
+
+    def em(self, s):
+        t = (self.ponto(s + 0.02) - self.ponto(s - 0.02)).normalized()
+        if s > self.L - 0.02:  # (além da ponta, em linha reta)
+            return self.p[-1] + t * (s - self.L), t, t.cross(V((1.0, 0.0, 0.0)))
+        return self.ponto(s), t, t.cross(V((1.0, 0.0, 0.0)))
+
+    def raio(self, s):
+        return 0.19 - 0.035 * s / self.L
+
+    def faixa(self, i):
+        """Onde o gomo `i` (de 0, na base) começa e acaba."""
+        s0 = CU_GOMO0 + i * (self.gomo + CU_FOLGA)
+        return s0, s0 + self.gomo
+
+    def junta(self, k):
+        """O meio da faixa de ácido depois do gomo CU_JUNTAS[k]."""
+        return self.faixa(CU_JUNTAS[k] - 1)[1] + 0.5 * CU_FOLGA
+
+    def anel(self, s, r, lados=8):
+        c, t, n = self.em(s)
+        x = V((1.0, 0.0, 0.0))
+        return [c + x * r * math.cos((k + 0.5) * math.tau / lados) + n * r * math.sin((k + 0.5) * math.tau / lados)
+                for k in range(lados)]
+
+
+def cu_gomo(no_, rb, i, sem, espinho=0.17, lateral=0.08, dentro=0.0, r=None, s1=None):
+    """Um gomo blindado da cauda: a manga de quinas, os losangos de osso (um de cada lado e um nas costas da curva) e
+    os espinhos de osso (o grande nas costas da curva, deitado para a base; os pequenos dos lados)."""
+    s0, s1_ = rb.faixa(i)
+    s1 = s1 or s1_
+    r = r or rb.raio(0.5 * (s0 + s1))
+    sm = s0 + 0.45 * (s1 - s0)
+    O.aneis(no_, [rb.anel(s0 + 0.012, 0.7 * r), rb.anel(s0, 0.95 * r), rb.anel(sm, 1.05 * r), rb.anel(s1, 0.97 * r),
+                  rb.anel(s1 - 0.012, 0.7 * r)], PELE, casco_r(sem, topo=0.15, g=0.12 + 0.04 * (i % 3)),
+            tampa0=False, tampa1=False, smooth=False)
+    c, t, n = rb.em(sm)
+    x = V((1.0, 0.0, 0.0))
+    for d, e in ((n, x), (x, n), (-x, n)):  # os losangos
+        q = c + d * (1.06 * r * math.cos(math.pi / 8.0))
+        pts = [q + t * 0.075, q + e * 0.034, q - t * 0.075, q - e * 0.034, q + t * 0.075]
+        leque(no_, pts, q + d * 0.022, PELE, IA.pinta(r=0.5, a=0.9, sem=sem), d)
+    se = s0 + 0.62 * (s1 - s0)
+    c, t, n = rb.em(se)
+    if espinho:
+        cr_espinho(no_, c + n * r * 0.8 + t * 0.03, c + n * (r + espinho) - t * espinho * 0.35, 0.05, sem=sem + 1)
+    if lateral:
+        for lado in (1, -1):
+            a = c + x * lado * r * 0.8 + n * r * 0.45
+            cr_espinho(no_, a, a + x * lado * lateral + n * lateral * 0.7 - t * lateral * 0.3, 0.03, sem=sem + 2)
+    if dentro:  # (o espinho pequeno de dentro da curva, nos gomos do alto)
+        cr_espinho(no_, c - n * r * 0.8, c - n * (r + dentro) - t * dentro * 0.3, 0.03, sem=sem + 3)
+
+
+def cu_acido(no_, rb, sa, sb):
+    """A faixa de ácido entre dois gomos: o miolo aceso, um pouco para dentro das mangas."""
+    r = rb.raio(0.5 * (sa + sb))
+    O.aneis(no_, [rb.anel(sa - 0.03, 0.84 * r), rb.anel(0.5 * (sa + sb), 0.95 * r), rb.anel(sb + 0.03, 0.84 * r)],
+            ACIDO, IA.luz_fn, tampa0=False, tampa1=False, smooth=False)
+
+
+def cu_bocal(no_, rb, sem):
+    """O bocal: o último gomo abre em anel, com o miolo de ácido aceso no fundo e os ganchos de osso em volta."""
+    s0, s1 = rb.faixa(CU_GOMOS - 1)
+    r = rb.raio(s1)
+    O.aneis(no_, [rb.anel(s0 + 0.012, 0.7 * r), rb.anel(s0, 0.97 * r), rb.anel(s0 + 0.09, 1.12 * r),
+                  rb.anel(s1 - 0.03, 1.4 * r), rb.anel(s1, 1.36 * r), rb.anel(s1 + 0.004, 1.12 * r),
+                  rb.anel(s1 - 0.06, 0.98 * r)], PELE, casco_r(sem, topo=0.15, g=0.16), tampa0=False, tampa1=False,
+            smooth=False)
+    c, t, n = rb.em(s1 - 0.06)
+    leque(no_, rb.anel(s1 - 0.06, 0.98 * r) + rb.anel(s1 - 0.06, 0.98 * r)[:1], c + t * 0.035, ACIDO, IA.luz_fn, t)
+    c, t, n = rb.em(s1 - 0.05)
+    x = V((1.0, 0.0, 0.0))
+    # os ganchos: o de cima, comprido, e os dos lados e o de baixo, mais curtos, todos para a frente
+    for d, comp, g in ((n, 0.3, 0.05), (x, 0.2, 0.04), (-x, 0.2, 0.04), (-n, 0.15, 0.04)):
+        a = c + d * 1.25 * r - t * 0.05
+        pts = [a, a + d * 0.07 + t * comp * 0.4, a + d * 0.075 + t * comp * 0.75, a + d * 0.03 + t * comp]
+        IA.tubo(no_, pts, lambda u, g=g: g * (1.0 - u) ** 0.8 + 0.004, PELE, osso_r(pts[0], pts[-1], 0.85, sem), n=5,
+                lados=4, ponta=True, smooth=False)
+    # e os espinhos do anel, entre os ganchos
+    for ang in (45, 135, 225, 315):
+        d = x * math.cos(R(ang)) + n * math.sin(R(ang))
+        a = c + d * 1.2 * r - t * 0.08
+        cr_espinho(no_, a, a + d * 0.11 - t * 0.02, 0.032, sem=sem + ang)
+    return rb.em(s1)[0]
+
+
+def presa_u(nome, s, sem, raiz):
+    """A mandíbula de osso: sai do canto da boca para fora e para a frente e fecha em gancho para dentro e para
+    baixo, com a serra no gume de dentro."""
+    m = O.no(nome)
+    pts = [GU(s * 0.13, 0.9, 0.9), GU(s * 0.3, 0.88, 1.02), GU(s * 0.43, 0.82, 1.14), GU(s * 0.4, 0.74, 1.25),
+           GU(s * 0.2, 0.68, 1.3)]
+    n = 11
+    cs = O.catmull(pts, n)
+    meio = GU(s * 0.1, 0.74, 1.05)
+    aneis = []
+    for i, p in enumerate(cs):
+        u = i / (n - 1.0)
+        d = (cs[min(n - 1, i + 1)] - cs[max(0, i - 1)]).normalized()
+        den = meio - p
+        den = (den - d * den.dot(d)).normalized()
+        lado = d.cross(den).normalized()
+        w = 0.085 * (1.0 - u ** 1.7) + 0.006
+        dente = 1.0 + (0.9 if i in (3, 5, 7) else 0.0) * (1.0 - 0.3 * u)
+        g = 0.042 * (1.0 - u ** 1.4) + 0.005
+        aneis.append([p + den * w * dente, p + lado * g, p - den * w * 0.8, p - lado * g])
+    aneis.append([cs[-1] + (cs[-1] - cs[-2]).normalized() * 0.03] * 4)
+    O.aneis(m, aneis, PELE, osso_r(pts[0], pts[-1], 0.75, sem), smooth=False)
+    d0 = (cs[1] - cs[0]).normalized()
+    IA.tubo(m, [cs[0] - d0 * 0.07, cs[0] + d0 * 0.05], 0.06, PELE, carne_r(sem, g=0.2), n=2, lados=6, smooth=False)
+    bmesh.ops.translate(m.bm, vec=-V(raiz), verts=m.bm.verts)
+    m.bm.transform(Matrix.Rotation(CU_CABECA, 4, "X"))
+    m.bm.transform(Matrix.Rotation(-s * CU_BOCA, 4, "Y"))
+    return m
+
+
+def cabeca_u(pivo_):
+    """A cabeça: o elmo de quinas em ponta (de frente, a cunha debaixo do chevron de brasa), em duas chapas; por
+    baixo, a carne castanha, a boca escura aberta com os dentes e as barbatanas da bochecha."""
     c = O.no("cabeca")
-    cara(c, 0.7, 1.1, 0.17, 0.12, -0.12, [(0.15, -0.09, 0.9), (0.13, -0.115, 1.0), (0.1, -0.135, 1.08)],
-         [0.034, 0.028, 0.023], [(0.07, -0.22, 1.02), (0.09, -0.34, 1.17), (0.025, -0.4, 1.28)], 0.042, 100)
-    pivo(c, esq["cabeca"])
-    pc["cabeca"] = c
-    boca(pc, esq, 0.4, 0.05, 110)
-    patas(pc, esq, (0.12, 0.09), 0.1, dentes=5, espora=0.7)
+    W = curva([(0.0, 0.04), (0.3, 0.15), (0.65, 0.26), (1.0, 0.31)])
+
+    def pt(t, k, lev=0.0):
+        """O elmo: `t` do focinho (0) à nuca (1); `k` da beira esquerda (−2) à crista (0) e à direita (2)."""
+        zc, hc = 1.09 - 0.29 * t, 1.06 + 0.22 * t ** 0.9
+        hb = 0.96 + 0.14 * t
+        a = abs(k) / 2.0
+        p = GU(math.copysign(W(t) * a ** 0.8, k), hc + (hb - hc) * a ** 1.5, zc - 0.05 * a)
+        return p + V((0.0, 0.8, -0.6)) * lev
+
+    def sobe(u, k):
+        return 0.035 * u * u * (1.0 if k == 0 else 0.5)
+    for i, (ta, tb) in enumerate(((0.0, 0.56), (0.5, 1.0))):
+        grade = []
+        for u in (0.0, 0.5, 1.0):
+            t = ta + (tb - ta) * u
+            grade.append([pt(t + (0.07 * u * u if k == 0 else 0.0), k, sobe(u, k)) for k in (-2, -1, 0, 1, 2)])
+        IA.casca(c, grade, lambda z: 0.98 - HU, 0.035, PELE, casco_r(90 + i, topo=0.2, g=0.2), borda=0.25, smooth=False,
+                 liso_dentro=True)
+    # a carne debaixo do elmo, o queixo e a boca escura
+    IA.tubo(c, [GU(0, 1.04, 0.66), GU(0, 1.0, 0.86), GU(0, 0.95, 1.02)], lambda u: 0.17 - 0.07 * u, PELE, carne_r(70),
+            n=4, lados=8, secao=(1.1, 0.8), smooth=False)
+    IA.tubo(c, [GU(0, 0.9, 0.7), GU(0, 0.85, 0.88), GU(0, 0.82, 1.0)], lambda u: 0.11 - 0.04 * u, PELE,
+            carne_r(71, g=0.1), n=3, lados=6, secao=(1.2, 0.7), smooth=False)
+    boca_c = GU(0.0, 0.885, 1.045)
+    e2 = V((0.0, 0.94, 0.34))
+    anel_boca = [boca_c + V((0.105 * math.cos(a), 0.0, 0.0)) + e2 * 0.07 * math.sin(a) for a in
+                 (k * math.tau / 8.0 for k in range(9))]
+    leque(c, anel_boca, boca_c - V((0.0, 0.0, 0.04)), PELE, IA.pinta(r=0.0, g=0.0), V((0.0, -0.3, 0.9)))
+    for s_ in (-1, 1):
+        for k, (x, comp) in enumerate(((0.03, 0.075), (0.075, 0.05))):  # os dentes de cima e os de baixo
+            q = boca_c + V((s_ * x, 0.066, 0.02))
+            cr_espinho(c, q, q + V((0.0, -comp, 0.015)), 0.016, sem=72 + k, fn=osso_r(q, q + V((0.0, -comp, 0.0)), 0.9))
+            q = boca_c + V((s_ * (x + 0.012), -0.066, 0.0))
+            cr_espinho(c, q, q + V((0.0, comp * 0.8, 0.02)), 0.014, sem=75 + k, fn=osso_r(q, q + V((0.0, comp, 0.0)), 0.9))
+        # a barbatana da bochecha
+        a_ = GU(s_ * 0.15, 0.95, 0.9)
+        cr_espinho(c, a_, a_ + V((s_ * 0.1, 0.02, -0.1)), 0.05, sem=95 + s_, fn=carne_r(96, g=0.2), esp=0.02)
+    pivo(c, pivo_)
+    c.bm.transform(Matrix.Rotation(CU_CABECA, 4, "X"))
+    return c
+
+
+def cuspidor():
+    cab_p = GU(0.0, 1.08, 0.72)
+    abd_p = GU(0.0, 1.22, -0.06)
+    rc = Matrix.Rotation(CU_CABECA, 3, "X")
+    raizes = [GU(s_ * 0.13, 0.9, 0.9) for s_ in (1, -1)]
+    rb = Rabo()
+    m_ab = Matrix.Rotation(-CU_ABDOME, 4, "X") @ Matrix.Translation(-abd_p)  # (do tórax para o abdome parado)
+    esq = {"escala": round(1.0 / 1.38, 4), "altura": HU, "raio": 0.86, "voa": False,
+           "cabeca": [round(v, 4) for v in cab_p], "abdomen": [round(v, 4) for v in abd_p],
+           "mandibulas": [[round(v, 4) for v in cab_p + rc @ (r_ - cab_p)] for r_ in raizes],
+           "pernas": [], "rabo": [], "rabo_base": [], "rabo_balanco": CU_BALANCO}
+    for k, (q, pe, l1, l2, dobra) in enumerate(CU_PATAS):
+        q, pe = GU(*q), GU(*pe)
+        j, polo = I.ik(q, pe, l1, l2, V(dobra))
+        print("  pata %d: o joelho a (%.2f, %.2f, %.2f) do chão" % (k, j.x, j.y + HU, j.z))
+        esq["pernas"].append({"par": k, "quadril": [round(v, 4) for v in q], "l1": l1, "l2": l2,
+                              "pe": [round(v, 4) for v in pe], "polo": [round(v, 4) for v in polo.normalized()]})
+    # as juntas da cauda: a posição e a base (o Z ao longo do eixo, o X de lado, o Y para fora da curva), no abdome
+    quadros = []
+    for k in range(len(CU_JUNTAS)):
+        c, t, n = rb.em(rb.junta(k))
+        f = m_ab @ Matrix.Translation(c) @ Matrix((V((1.0, 0.0, 0.0)), n, t)).transposed().to_4x4()
+        quadros.append(f)
+        esq["rabo"].append([round(v, 4) for v in f.translation])
+        esq["rabo_base"].append([round(f[r][c_], 5) for c_ in range(3) for r in range(3)])  # (as colunas X, Y, Z)
+    pc = {}
+    # ---- o tórax: a barriga (com os quadris), o pescoço, as três telhas da frente (a brasa do chevron vaza debaixo
+    # da nuca do elmo, na primeira) e os espinhos da crista
+    t = O.no("torax")
+    O.aneis(t, [cu_anel(*m_) for m_ in CU_MIOLO], PELE, carne_r(1, g=0.14), smooth=False)
+    IA.tubo(t, [GU(0, 1.04, 0.58), GU(0, 1.03, 0.8)], 0.13, PELE, carne_r(2), n=2, lados=6, secao=(1.2, 0.85),
+            smooth=False)
+    tz = [0.8, 0.53, 0.24, -0.04]
+    for i in range(3):
+        cu_chapa(t, tz[i], tz[i + 1], 1 + i, 0.07, primeira=i == 0)
+    # (o chevron: a faixa de brasa na frente da primeira telha, debaixo da beira de trás do elmo)
+    folha1(t, [[cu_dorso(0.814 + CR_ZIG[abs(k)] * 0.4, k, -0.05) for k in (-3, -2, -1, 0, 1, 2, 3)],
+               [cu_dorso(0.814 + CR_ZIG[abs(k)] * 0.4, k, 0.012) for k in (-3, -2, -1, 0, 1, 2, 3)]], BRASA,
+           IA.luz_fn, V((0.0, 0.2, 1.0)))
+    for k, (z, tp, larg) in enumerate(((0.27, (0, 1.74, 0.0), 0.07),)):
+        cr_espinho(t, cu_dorso(z, 0, -0.03), GU(*tp), larg, sem=40 + k, dobra=0.05)
+    for s_ in (-1, 1):
+        for k, (z, kk, tp, larg) in enumerate(((0.56, 1.7, (0.33, 1.5, 0.44), 0.03), (0.27, 2.4, (0.47, 1.42, 0.16), 0.035))):
+            cr_espinho(t, cu_dorso(z, s_ * kk, -0.03), GU(s_ * tp[0], tp[1], tp[2]), larg, sem=50 + k, dobra=0.04)
+        # os tocos das patas: descem da barriga até a junta baixa, onde a coxa gira; a brasa em cima e na junta
+        for k, pata in enumerate(CU_PATAS):
+            q = pata[0]
+            zq = q[2] * 0.6
+            pts = [GU(s_ * 0.2, q[1] + 0.3, zq), GU(s_ * 0.3, q[1] + 0.16, 0.5 * (zq + q[2])), GU(s_ * q[0], q[1], q[2])]
+            IA.tubo(t, pts, lambda u: 0.115 - 0.04 * u, PELE, casco_r(64 + k, topo=0.1, g=0.06), n=4, lados=6,
+                    smooth=False)
+            a_, b_ = V(pts[0]).lerp(V(pts[1]), 0.55), V(pts[0]).lerp(V(pts[1]), 0.75)
+            cr_brasa(t, a_, b_, 0.108)
+            a_, b_ = V(pts[1]).lerp(V(pts[2]), 0.74), V(pts[1]).lerp(V(pts[2]), 0.9)
+            cr_brasa(t, a_, b_, 0.084)
+    pc["torax"] = t
+    # ---- o abdome: as telhas de trás do casco (com os espinhos da crista), o miolo debaixo delas, a bolsa de ácido
+    # na base da cauda e os quatro primeiros gomos da cauda (até a primeira junta)
+    ab = O.no("abdomen")
+    IA.tubo(ab, [GU(0, 1.2, -0.2), GU(0, 1.24, -0.45), GU(0, 1.28, -0.66)], lambda u: 0.2 - 0.04 * u, PELE,
+            carne_r(3, g=0.1), n=4, lados=8, secao=(1.3, 0.9), smooth=False)
+    az = [-0.04, -0.33, -0.58, -0.72]
+    for i in range(3):
+        cu_chapa(ab, az[i], az[i + 1], 5 + i, 0.07, ultima=i == 2)
+    for k, (z, tp, larg) in enumerate(((-0.24, (0, 1.6, -0.36), 0.045), (-0.5, (0, 1.62, -0.56), 0.035))):
+        cr_espinho(ab, cu_dorso(z, 0, -0.03), GU(*tp), larg, sem=30 + k, dobra=0.05)
+    for s_ in (-1, 1):
+        for k, (z, kk, tp, larg) in enumerate(((-0.1, 2.4, (0.47, 1.42, -0.2), 0.035), (-0.4, 2.2, (0.42, 1.44, -0.5), 0.03))):
+            cr_espinho(ab, cu_dorso(z, s_ * kk, -0.03), GU(s_ * tp[0], tp[1], tp[2]), larg, sem=34 + k, dobra=0.04)
+    O.bolha(ab, rb.em(0.0)[0], (0.21, 0.22, 0.19), ACIDO, IA.luz_fn, sub=2, ruido=0.06)
+    for i in range(CU_JUNTAS[0]):
+        cu_gomo(ab, rb, i, 100 + 3 * i)
+        if i:
+            cu_acido(ab, rb, rb.faixa(i - 1)[1], rb.faixa(i)[0])
+    pivo(ab, abd_p)
+    ab.bm.transform(Matrix.Rotation(-CU_ABDOME, 4, "X"))
+    pc["abdomen"] = ab
+    # ---- a cauda que dobra: cada pedaço começa na bolha de ácido da junta dele
+    limites = list(CU_JUNTAS) + [CU_GOMOS]
+    boca_p = None
+    for k in range(len(CU_JUNTAS)):
+        cd = O.no("cauda_%d" % k)
+        c, _, _ = rb.em(rb.junta(k))
+        rj = 0.93 * rb.raio(rb.junta(k))
+        O.bolha(cd, c, (rj, rj, rj), ACIDO, IA.luz_fn, sub=1, ruido=0.0)
+        for i in range(limites[k], limites[k + 1]):
+            if i == CU_GOMOS - 1:
+                boca_p = cu_bocal(cd, rb, 100 + 3 * i)
+            else:
+                cu_gomo(cd, rb, i, 100 + 3 * i, dentro=0.07)
+            if i > limites[k]:
+                cu_acido(cd, rb, rb.faixa(i - 1)[1], rb.faixa(i)[0])
+        cd.bm.transform(quadros[k].inverted() @ m_ab)
+        pc["cauda_%d" % k] = cd
+    # a saída do cuspe: no bocal parado (o C++ conta a `boca` do `centro` da espécie, a 1,05 m do chão)
+    esq["boca"] = [0.0, round(boca_p.y + HU - CU_CENTRO_JOGO, 4), round(boca_p.z, 4)]
+    pc["cabeca"] = cabeca_u(cab_p)
+    pc["mandibula_e"] = presa_u("mandibula_e", 1, 85, raizes[0])
+    pc["mandibula_d"] = presa_u("mandibula_d", -1, 86, raizes[1])
+    for p in esq["pernas"]:
+        k = p["par"]
+        pc["coxa_%d" % k] = coxa_c("coxa_%d" % k, p["l1"], 10 * k + 1)
+        pc["canela_%d" % k] = canela_c("canela_%d" % k, p["l2"], 10 * k + 5)
     return pc, esq
 
 
@@ -1653,7 +2010,8 @@ ALVO = {
     "rastejador": {"torax": 1700, "abdomen": 1400, "cabeca": 700, "mandibula": 260, "coxa": 220, "canela": 320},
     "corredor": {"torax": 2400, "abdomen": 1500, "cabeca": 1000, "mandibula": 260, "coxa": 260, "canela": 360,
                  "braco": 220, "foice": 360},
-    "cuspidor": {"torax": 1600, "abdomen": 2600, "cabeca": 800, "mandibula": 220, "coxa": 380, "canela": 380},
+    "cuspidor": {"torax": 2200, "abdomen": 2400, "cabeca": 900, "mandibula": 240, "coxa": 260, "canela": 360,
+                 "cauda": 900},
     "zumbidor": {"torax": 900, "abdomen": 1200, "cabeca": 500, "mandibula": 160, "coxa": 180, "canela": 180,
                  "braco": 200, "foice": 320, "asa": 420},
     "couracado": {"torax": 2600, "abdomen": 1800, "cabeca": 900, "mandibula": 240, "coxa": 420, "canela": 420},
@@ -1673,6 +2031,21 @@ def alvo(esp, peca):
 
 
 # ================================================================ do Blender para o jogo
+
+def rabo_quadros(esq, giros=None, curvas=None):
+    """As matrizes dos pedaços da cauda no espaço do abdome, na conta do C++ (`enxame_corpo.cpp`): cada pedaço gira na
+    junta dele, em cima do anterior, `giros` de lado e `curvas` para a frente (radianos, por junta)."""
+    out, tr, ant, b_ant = [], Matrix.Identity(4), V((0.0, 0.0, 0.0)), Matrix.Identity(3)
+    for k, rk in enumerate(esq.get("rabo", [])):
+        b = esq["rabo_base"][k]
+        bk = Matrix([[b[c * 3 + r] for c in range(3)] for r in range(3)])
+        inv = b_ant.transposed()
+        r = inv @ bk @ Matrix.Rotation(giros[k] if giros else 0.0, 3, "Y") @ Matrix.Rotation(curvas[k] if curvas else 0.0, 3, "X")
+        tr = tr @ (Matrix.Translation(inv @ (V(rk) - ant)) @ r.to_4x4())
+        ant, b_ant = V(rk), bk
+        out.append(("cauda_%d" % k, tr.copy()))
+    return out
+
 
 _MONTADOS = {}
 
@@ -1695,8 +2068,14 @@ def montar(esp):
     alt = 0.22 * s if not esq.get("voa") else 0.18
     car = bmesh.new()
     car.verts.layers.float_color.new(O.COL)
-    for nome, mg in I.pose(esq, I.corpo_em(0, alt, 0.0, alt, rola=math.pi * 0.92), boca=0.8, morto=True,
-                           levanta=-0.5):
+    rola = math.pi * 0.92
+    if "rabo" in esq:  # (o de cauda alta morre de lado: de costas, a cauda ficava enterrada)
+        rola, alt = 1.62, 0.4 * s
+    lista = list(I.pose(esq, I.corpo_em(0, alt, 0.0, alt, rola=rola), boca=0.8, morto=True, levanta=-0.5))
+    for nome, mg in list(lista):
+        if nome == "abdomen":
+            lista += [(n_, mg @ f) for n_, f in rabo_quadros(esq)]
+    for nome, mg in lista:
         if nome not in d:
             continue
         me = bpy.data.meshes.new("_tmp")
@@ -1908,7 +2287,14 @@ def por(obs, esq, x, z, rumo, s, **kw):
             vistos.append(ob)
         return vistos
     kw.pop("voo", None)
-    return IA.por(obs, esq, x, z, rumo, s, **kw)
+    vistos = IA.por(obs, esq, x, z, rumo, s, **kw)
+    for ab in [o for o in vistos if o.data == obs["abdomen"].data] if "rabo" in esq else ():
+        for nome, f in rabo_quadros(esq):  # (a cauda em juntas, parada, em cima do abdome)
+            ob = bpy.data.objects.new(nome + "_v", obs[nome].data)
+            bpy.context.scene.collection.objects.link(ob)
+            ob.matrix_world = ab.matrix_world @ (I.G2B @ f @ I.G2B_INV)
+            vistos.append(ob)
+    return vistos
 
 
 AMB_FOTO = {
@@ -1966,6 +2352,9 @@ CONCEITO = {
     "corredor": {"px": 270.0, "alto": 770, "h": 1.348,
                  "vistas": (("frente", 0.0, 620), ("costas", 0.0, 620), ("lado", 0.17, 720)),
                  "c34": ((3.3, 2.7, 4.3), (0.0, 1.45, 0.2), 38.0), "cara": ((1.1, 2.3, 3.4), (0.0, 1.85, 0.95), 32.0)},
+    "cuspidor": {"px": 350.0, "alto": 1000, "h": 1.349,
+                 "vistas": (("frente", 0.0, 780), ("costas", 0.0, 780), ("lado", 0.129, 880)),
+                 "c34": ((3.3, 2.7, 4.3), (0.0, 1.35, 0.1), 38.0), "cara": ((1.0, 1.5, 3.2), (0.0, 1.0, 0.9), 32.0)},
 }
 
 
@@ -2015,6 +2404,8 @@ def passo(esp):
     """Confere o passo (a 2ª volta dele: "a pata entrar no corpo quando ele anda"): as patas na conta do jogo, com o
     pé de −0,7 a 1,1 m do descanso para a frente, de −0,15 a 0,15 m para o lado e do chão a 0,39 m erguido, contra o tórax
     e o abdome. Conta os triângulos das patas que cruzam o corpo (fora os da junta do próprio quadril)."""
+    if "rabo" in montar(esp)[1]:
+        return passo_rabo(esp)
     if "bracos" in montar(esp)[1]:
         return passo_bracos(esp)
     from mathutils.bvhtree import BVHTree
@@ -2103,7 +2494,8 @@ def passo(esp):
             bpy.data.objects.remove(o)
 
 
-def pose_jogo(esq, pes=None, erg=0.0, golpe=0.0, boca=0.25, olhar=0.0, vai=0.0, balanco=0.0, encolhe=False):
+def pose_jogo(esq, pes=None, erg=0.0, golpe=0.0, boca=0.25, olhar=0.0, vai=0.0, balanco=0.0, encolhe=False,
+              arma=0.0, anda=0.0, fase=0.0):
     """As peças na conta do C++ (`enxame_corpo.cpp`), na escala 1 e com o chão em y = 0: (o nome, a matriz, o lado).
     `erg`: o quanto empina (armando o golpe ou ameaçando); `golpe`: a descida da foice; `vai`: o balanço da guarda;
     `encolhe`: as patas encolhidas (tonto no ar, ou cavando)."""
@@ -2121,7 +2513,16 @@ def pose_jogo(esq, pes=None, erg=0.0, golpe=0.0, boca=0.25, olhar=0.0, vai=0.0, 
     for k, nome in enumerate(("mandibula_e", "mandibula_d")):
         out.append((nome, cab @ Matrix.Translation(V(esq["mandibulas"][k]) - V(esq["cabeca"]))
                     @ ry((1 if k == 0 else -1) * boca * 0.6), 0))
-    out.append(("abdomen", cs @ Matrix.Translation(V(esq["abdomen"])) @ ry(balanco) @ rx(0.06 + 0.3 * erg), 0))
+    ta = cs @ Matrix.Translation(V(esq["abdomen"])) @ ry(balanco) @ rx(
+        0.06 + 0.3 * erg + esq.get("cauda", 0.0) * (golpe - 0.35 * arma))
+    out.append(("abdomen", ta, 0))
+    if esq.get("rabo"):  # (a cauda em juntas: `arma` é o recuo antes do tiro; `anda` e `fase`, o balanço em onda)
+        giros, curvas = [], []
+        for k in range(len(esq["rabo"])):
+            onda, lento = fase * math.tau - 0.9 * k, fase * math.tau - 0.7 * k
+            giros.append(esq.get("rabo_balanco", 0.0) * (anda * math.sin(onda) + (1.0 - anda) * 0.45 * math.sin(lento)))
+            curvas.append(0.05 * anda * math.sin(2.0 * onda) + 0.3 * golpe - 0.12 * arma + 0.06 * erg)
+        out += [(nome, ta @ f, 0) for nome, f in rabo_quadros(esq, giros, curvas)]
     k = 0
     for perna in esq["pernas"]:
         for lado in (1, -1):
@@ -2154,7 +2555,7 @@ def pose_jogo(esq, pes=None, erg=0.0, golpe=0.0, boca=0.25, olhar=0.0, vai=0.0, 
     return out
 
 
-def linha_do_golpe(n=80):
+def linha_do_golpe(n=80, com_arma=False):
     """O golpe do C++ quadro a quadro (60 por segundo): (o quanto empina, a descida da foice, a boca)."""
     def suave(t):
         t = max(0.0, min(1.0, t))
@@ -2172,7 +2573,7 @@ def linha_do_golpe(n=80):
         if golpe > 0.3:
             alvo = 0.3
         boca += (alvo - boca) * min(1.0, dt * 12.0)
-        out.append((erg, golpe, boca))
+        out.append((erg, golpe, boca, arma) if com_arma else (erg, golpe, boca))
     return out
 
 
@@ -2312,6 +2713,169 @@ def passo_bracos(esp):
         fotos_do_passo(esp)
 
 
+def passo_rabo(esp):
+    """Confere o passo, a cauda e o tiro do bicho de cauda em juntas (o cuspidor), na conta do C++: as patas no passo
+    contra o corpo, a cabeça e a cauda parada; e a cauda (os pedaços que dobram e o abdome, que leva a base dela)
+    balançando, na ameaça, no tiro quadro a quadro e encolhido, contra o casco, a cabeça, as mandíbulas e as patas.
+    Conta os triângulos que se cruzam (fora os da junta de cada peça) e mede o quanto o bocal se afasta da saída do
+    cuspe (a `boca` do esqueleto, fixa no corpo)."""
+    from mathutils.bvhtree import BVHTree
+    d, esq = montar(esp)
+    esq1 = dict(esq, escala=1.0)
+
+    def posto(nome, mg):
+        t = d[nome].copy()
+        t.transform(mg)
+        t.faces.ensure_lookup_table()
+        return t, BVHTree.FromBMesh(t)
+
+    def cruza(a, b, fora=()):
+        n = 0
+        for ia, ib in a[1].overlap(b[1]):
+            ca, cb = a[0].faces[ia].calc_center_median(), b[0].faces[ib].calc_center_median()
+            if not any((ca - p).length < r or (cb - p).length < r for p, r in fora):
+                n += 1
+        return n
+
+    def onde_(a, b, fora=()):
+        cs_ = [b[0].faces[ib].calc_center_median() for ia, ib in a[1].overlap(b[1])
+               if not any((b[0].faces[ib].calc_center_median() - p).length < r for p, r in fora)]
+        return "x %.2f a %.2f, alto %.2f a %.2f, z %.2f a %.2f" % (
+            min(q.x for q in cs_), max(q.x for q in cs_), min(q.y for q in cs_), max(q.y for q in cs_),
+            min(q.z for q in cs_), max(q.z for q in cs_)) if cs_ else ""
+
+    def livre(postos):
+        for t, _ in postos:
+            t.free()
+
+    caixa = [V((1e9, 1e9, 1e9)), V((-1e9, -1e9, -1e9))]
+    parado = pose_jogo(esq1)
+    for nome, mg, lado in parado:
+        for v in d[nome].verts:
+            p = mg @ v.co
+            for c in range(3):
+                caixa[0][c], caixa[1][c] = min(caixa[0][c], p[c]), max(caixa[1][c], p[c])
+    print("TAMANHO %s: largura %.2f, altura %.2f, comprimento %.2f (z de %.2f a %.2f)" % (
+        esp, caixa[1].x - caixa[0].x, caixa[1].y, caixa[1].z - caixa[0].z, caixa[0].z, caixa[1].z))
+
+    # ---- 1. as patas no passo: o pé de −0,9 a 0,9 m do descanso para a frente, ±0,15 m para o lado, do chão a 0,32 m
+    # (o cuspidor anda a 5 m/s, até 5,75: ergue o pé 0,2 + 0,02 por m/s)
+    total, ruins, pares = 0, [], {}
+    for erg, dzs, sobes in ((0.0, [x * 0.1 for x in range(-9, 10)], (0.0, 0.11, 0.22, 0.32)),
+                            (1.0, [x * 0.1 for x in range(-5, 6)], (0.0, 0.2))):
+        fixo = pose_jogo(esq1, erg=erg)
+        corpo = [(nome, posto(nome, mg)) for nome, mg, lado in fixo if not nome.startswith(("coxa", "canela"))]
+        for dz in dzs:
+            for dx in (-0.15, 0.0, 0.15):
+                for sobe in sobes:
+                    if sobe > 0.15 and not -0.65 < dz < 0.75:
+                        continue  # (o pé sobe e desce perto de onde pisa: lá na ponta do passo ele está baixo)
+                    pes = []
+                    for perna in esq["pernas"]:
+                        for lado in (1, -1):
+                            pl = V(perna["pe"])
+                            pes.append(V(((pl.x + dx) * lado, sobe, pl.z + dz)))
+                    pose = pose_jogo(esq1, pes=pes, erg=erg)
+                    quadris = {(nome.split("_")[-1], lado): mg.translation.copy() for nome, mg, lado in pose
+                               if nome.startswith("coxa")}
+                    n = 0
+                    for nome, mg, lado in pose:
+                        if not nome.startswith(("coxa", "canela")):
+                            continue
+                        fora = [(quadris[(nome.split("_")[-1], lado)], 0.34)]
+                        pt = posto(nome, mg)
+                        for nb, pb in corpo:
+                            c = cruza(pt, pb, fora)
+                            if c:
+                                n += c
+                                pares.setdefault((nome, nb), []).append(
+                                    "empina %.0f dz %.1f dx %.2f sobe %.2f lado %d (%d): %s" % (
+                                        erg, dz, dx, sobe, lado, c, onde_(pt, pb, fora)))
+                        pt[0].free()
+                    total += 1
+                    if n:
+                        ruins.append(n)
+        livre([p for _, p in corpo])
+    print("PASSO %s: %d poses, %d com a pata cruzando o corpo, a cabeça ou a cauda" % (esp, total, len(ruins)))
+    for (a, b), n in sorted(pares.items()):
+        print("  %s em %s: %d poses" % (a, b, len(n)))
+        if "detalhe" in ARGS:
+            for q in n[:: max(1, len(n) // 6)]:
+                print("      " + q)
+
+    # ---- 2. a cauda: balançando (andando e parada), na ameaça (empinado), no tiro quadro a quadro e encolhida
+    cenas = [("andando", dict(anda=1.0, fase=f / 8.0, balanco=0.11 * math.sin(f * math.tau / 8.0), olhar=o))
+             for f in range(8) for o in (-0.35, 0.35)]
+    cenas += [("parada", dict(fase=f / 6.0, balanco=b, olhar=o, boca=bo)) for f in range(6) for b in (-0.04, 0.04)
+              for o, bo in ((-0.6, 0.05), (0.6, 0.45))]
+    cenas += [("ameaça", dict(erg=e, olhar=o, boca=0.45, fase=0.25)) for e in (0.25, 0.5, 0.75, 1.0)
+              for o in (-0.6, 0.0, 0.6)]
+    cenas += [("tiro", dict(erg=e, golpe=g, boca=bo, arma=a, olhar=o, fase=f)) for e, g, bo, a in
+              linha_do_golpe(com_arma=True)[::2] for o, f in ((-0.6, 0.25), (0.0, 0.0), (0.6, 0.75))]
+    cenas += [("encolhida", dict(golpe=g, encolhe=True)) for g in (0.0, 0.5, 1.0)]
+    nr = len(esq["rabo"])
+    ultimo = "cauda_%d" % (nr - 1)
+    m0 = next(mg for nome, mg, _ in parado if nome == ultimo)
+    saida = V((0.0, CU_CENTRO_JOGO + esq["boca"][1], esq["boca"][2]))  # (a saída do cuspe, no corpo parado)
+    bocal = m0.inverted() @ saida
+    longe = {}
+    conta, pares = {}, {}
+    for cena_, kw in cenas:
+        pose = pose_jogo(esq1, **kw)
+        mats = {nome: mg for nome, mg, lado in pose if lado == 0}
+        juntas = [mats["cauda_%d" % k].translation.copy() for k in range(nr)]
+        postos = [(nome, lado, posto(nome, mg)) for nome, mg, lado in pose]
+        if cena_ in ("parada", "andando"):
+            longe[cena_] = max(longe.get(cena_, 0.0), (mats[ultimo] @ bocal - saida).length)
+        if cena_ == "tiro" and kw["olhar"] == 0.0:
+            b_ = mats["torax"].inverted() @ (mats[ultimo] @ bocal)  # (o bocal no corpo)
+            if b_.y < longe.get("tiro", (9.0,))[0]:
+                longe["tiro"] = (b_.y, b_.z, kw["golpe"], kw["erg"],
+                                 (mats["torax"].inverted() @ juntas[-1]).y, (mats["torax"].inverted() @ juntas[-1]).z)
+        n = 0
+        for na, la, pa in postos:
+            if not (na.startswith("cauda") or na == "abdomen"):
+                continue
+            for nb, lb, pb in postos:
+                if nb == na or (na == "abdomen" and nb == "torax"):
+                    continue  # (o abdome encaixa no tórax: as telhas se cobrem)
+                if nb.startswith("cauda") and (na == "abdomen" or nb < na):
+                    continue  # (cada par uma vez só)
+                fora = []
+                if na.startswith("cauda"):
+                    ka = int(na[-1])
+                    if nb == ("abdomen" if ka == 0 else "cauda_%d" % (ka - 1)):
+                        fora = [(juntas[ka], 0.3)]
+                    if nb.startswith("cauda") and int(nb[-1]) == ka + 1:
+                        fora = [(juntas[ka + 1], 0.3)]
+                if na == "abdomen" and nb.startswith(("coxa", "canela")):
+                    continue  # (as patas contra o corpo: no passo, acima)
+                c = cruza(pa, pb, fora)
+                if c:
+                    n += c
+                    pares.setdefault((cena_, na, nb), []).append(
+                        " ".join("%s %.2f" % (k_, v_) for k_, v_ in kw.items() if not isinstance(v_, bool))
+                        + " (%d): %s" % (c, onde_(pa, pb, fora)))
+        livre([p for _, _, p in postos])
+        tot, ruim = conta.get(cena_, (0, 0))
+        conta[cena_] = (tot + 1, ruim + (1 if n else 0))
+    for cena_, (tot, ruim) in conta.items():
+        print("CAUDA %s, %s: %d poses, %d com a cauda cruzando outra peça" % (esp, cena_, tot, ruim))
+    for (cena_, a, b), n in sorted(pares.items()):
+        print("  %s: %s em %s: %d poses" % (cena_, a, b, len(n)))
+        if "detalhe" in ARGS:
+            for q in n[:: max(1, len(n) // 6)]:
+                print("      " + q)
+    print("SAÍDA DO CUSPE %s: a %.2f m do chão, %.2f m à frente do centro; o bocal se afasta dela até %.2f m parado "
+          "(quando cospe) e %.2f m andando" % (esp, saida.y, saida.z, longe.get("parada", 0.0), longe.get("andando", 0.0)))
+    if "tiro" in longe:
+        print("  no tiro o bocal desce até %.2f m do chão, %.2f m à frente (golpe %.2f, empina %.2f); o pescoço, a %.2f "
+              "e %.2f" % (longe["tiro"][0] + esq["altura"], longe["tiro"][1], longe["tiro"][2], longe["tiro"][3],
+                          longe["tiro"][4] + esq["altura"], longe["tiro"][5]))
+    if "sofotos" in ARGS or "semfotos" not in ARGS:
+        fotos_do_passo(esp)
+
+
 def fotos_do_passo(esp):
     """As fotos da folha do passo, na conta do jogo: quatro fases do passo da corrida e as foices em guarda,
     erguidas e no golpe."""
@@ -2340,8 +2904,9 @@ def fotos_do_passo(esp):
     # o passo: os dois grupos de patas em diagonal, como no C++ (o grupo no ar: quanto à frente, quanto erguido; o
     # do chão)
     IA.camera(sc, (3.6, 3.4, 4.2), (0.0, 1.25, 0.1), 40.0)
-    for n, (grupo, dz_ar, sobe, dz_chao) in enumerate(((0, 0.35, 0.36, -0.1), (0, 1.0, 0.1, -0.3),
-                                                       (1, 0.35, 0.36, -0.1), (1, -0.3, 0.36, 0.3))):
+    alto = 0.36 if "bracos" in esq else 0.32
+    for n, (grupo, dz_ar, sobe, dz_chao) in enumerate(((0, 0.35, alto, -0.1), (0, 1.0 if "bracos" in esq else 0.6, 0.1, -0.3),
+                                                       (1, 0.35, alto, -0.1), (1, -0.3, alto, 0.3))):
         pes = []
         for perna in esq["pernas"]:
             for li, lado in enumerate((1, -1)):
@@ -2349,6 +2914,18 @@ def fotos_do_passo(esp):
                 no_ar = (perna["par"] + li) % 2 == grupo
                 pes.append(V((pl.x * lado, sobe if no_ar else 0.0, pl.z + (dz_ar if no_ar else dz_chao))))
         foto("passo_%s_%d" % (esp, n + 1), pes=pes)
+    if "rabo" in esq:  # a cauda: parada, armada (o recuo) e no tiro (a curva para a frente)
+        linha = linha_do_golpe(com_arma=True)
+        arma = max(linha, key=lambda q: q[3])
+        bate = max(linha, key=lambda q: q[1])
+        for nome, kw in (("parada", {}), ("armada", dict(erg=arma[0], golpe=arma[1], boca=arma[2], arma=arma[3])),
+                         ("tiro", dict(erg=bate[0], golpe=bate[1], boca=bate[2], arma=bate[3])),
+                         ("balanco", dict(anda=1.0, fase=0.25, balanco=0.11))):
+            IA.camera(sc, (3.6, 2.6, 4.4), (0.0, 1.4, 0.2), 40.0)
+            foto("cauda_%s_%s_34" % (esp, nome), **kw)
+            IA.camera(sc, (7.5, 1.5, 0.2), (0.0, 1.4, 0.2), 40.0)
+            foto("cauda_%s_%s_lado" % (esp, nome), **kw)
+        return
     linha = linha_do_golpe()
     arma = max(linha, key=lambda q: q[0])
     bate = max(linha, key=lambda q: q[1])

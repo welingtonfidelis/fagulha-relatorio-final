@@ -15456,3 +15456,47 @@ rastejador da §291. Depois de ver as folhas, aprovou: "pode colocar no lugar do
 **Falta:**
 - A foto `06_insetos_corredor` do bot `--insetos` ainda está enquadrada para o tamanho antigo.
 - A `.so` do Linux ainda tem de ser refeita no PC.
+
+## §293 O cuspidor da folha dele, pelo Fable (2026-12-12)
+
+Ele trouxe a folha "O CUSPIDOR (CONCEITO DE REVISÃO) • ARTILHARIA DE ÁCIDO" para o Fable fazer. O conceito está em
+`tools/capturas/conceito/cuspidor_conceito.jpg`, com 350 px por metro. Depois de ver as folhas, ele aprovou:
+"aprovado, pode por no jogo".
+
+**O bicho** (`cuspidor()` em `tools/aliens_alta.py`, refeito do zero):
+- **Patas:** 2 pares em zigue-zague, como as do corredor.
+- **Corpo:** baixo e comprido, com rachaduras de brasa e espinhos no topo.
+- **Cabeça:** baixa, com dentes e duas mandíbulas de osso em gancho.
+- **A cauda é o canhão de ácido.** Ela se curva por cima do corpo e acaba num bocal verde com ganchos de osso.
+  - A bolsa de ácido e os quatro primeiros gomos vão presos ao abdome.
+  - O quinto gomo (`cauda_0`) e o bocal (`cauda_1`) dobram cada um na sua junta. É a primeira espécie que usa a
+    cauda em juntas do C++ (§263) desde o corredor Tripo.
+  - As juntas ficam no alto porque, mais embaixo, o bocal batia na crista do casco no tiro.
+  - Andando, a cauda balança de lado em onda.
+  - No tiro, ela recua e depois curva para a frente. O bocal desce de 2,19 m para 1,80 m.
+- **O cuspe:** a `boca` do esqueleto fica no bocal parado, a 2,19 m do chão. O jogo solta o cuspe no começo do
+  movimento, e o bocal fica a no máximo 9 cm da saída.
+- **A carcaça:** a de bicho com cauda cai de lado. De costas, a cauda ficava enterrada.
+- **Tamanho:** pela régua, 2,08 m de largura, 2,69 m de altura e 2,40 m de comprimento.
+  - O de antes tinha 5,05 × 4,89 × 4,54 m.
+  - O raio de jogo continua 0,86 m.
+- **Triângulos:** 4.910 vivos, contra 8.852 do de antes, e a carcaça com 749.
+- **Custo:** `--custo-insetos` no Mac deu 15,1 ms por quadro.
+
+**Conferido na conta do jogo:**
+- **Passo:** 264 poses, até 0,32 m erguido, que é o andar dele a 5 m/s, e empinado.
+- **Cauda:** 175 poses: balançando, parada, na ameaça, no tiro quadro a quadro e encolhida.
+- **Resultado:** nada cruza.
+
+**O que ficou diferente do desenho:**
+- O ácido é o verde liso do shader, sem bolhas, e o miolo do bocal é um disco.
+- Os joelhos estão mais abertos.
+- A pele está mais clara, e o casco tem menos facetas.
+- A cauda tem 6 gomos.
+
+**As folhas:** `tools/capturas/folhas/folha_cuspidor_fable.png` e `folha_cuspidor_fable_passo.png`. O `FOLHA_TAM`
+do bot ficou `[2.7, 1.33]`.
+
+**Falta ver no jogo:**
+- o tiro com a cauda curvando, que só foi conferido no Blender;
+- a carcaça caída de lado.
