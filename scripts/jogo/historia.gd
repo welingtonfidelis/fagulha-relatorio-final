@@ -655,8 +655,8 @@ func _process(delta: float) -> void:
 	_vez += delta
 	_calma_t = _calma_t + delta if modo.calma() else 0.0
 	var logo := 1.0 if rapido else LOGO
-	if _vez < (1.0 if rapido else VEZ):
-		pass
+	if _vez < (1.0 if rapido else VEZ) or jogo.hud_jogo.pensando():
+		pass  # (o rádio espera o pensamento da sonda acabar)
 	elif not _chamou and not vivas.is_empty() and _calma_t >= logo and _t >= (2.0 if rapido else 20.0) \
 			and jogo.partida.fase != Partida.Fase.FIM:
 		_chamar()

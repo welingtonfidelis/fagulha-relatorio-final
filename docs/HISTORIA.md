@@ -228,5 +228,6 @@ O jogo continua depois do relatório final, com tudo o que foi comprado. Os trê
 - O tom cresce com as paradas no jogo todo: o registro (0), a curiosa (3), a pessoal (7), a sentida (13), a viva (21).
 - Os pensamentos ligados à história: depois do nome da Dalva, de "eram você", do protocolo das sondas antigas, de
   uma queda (a cópia lembra do que não viveu) e do depois do fim.
-- No arquivo: a aba CONVERSA, "os pensamentos". O jeito de mostrar na partida espera a escolha dele (folha §283).
+- No arquivo: a aba CONVERSA, "os pensamentos". Na partida, uma legenda acima da sonda, na cor do tom (ele escolheu o
+  caminho 2, relatório §284); o rádio e o pensamento esperam um pelo outro.
 

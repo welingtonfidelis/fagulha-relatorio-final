@@ -15,9 +15,9 @@ const PARADO := 14.0  # s parada na calma
 const ANDOU := 8.0  # m andados desde o último pensamento
 const ENTRE := 70.0  # s entre dois pensamentos, no mínimo
 const COMECO := 30.0  # s de partida antes do primeiro
-const RADIO := 8.0  # s depois de uma fala do rádio
+const RADIO := 16.0  # s depois de uma fala do rádio (o aviso dela já saiu da tela)
 const OLHOU := 0.45  # rad de câmera girada na parada: olhando
-const MOSTRA := 10.0  # s do pensamento na tela
+const MOSTRA := 11.0  # s do pensamento na tela (com a entrada e a saída)
 const TONS := [0, 3, 7, 13, 21]  # quantas paradas para cada tom: o registro, a curiosa, a pessoal, a sentida, a viva
 const NOMES_TOM := ["registro", "curiosa", "pessoal", "sentida", "viva"]
 
@@ -151,6 +151,8 @@ func _process(delta: float) -> void:
 		giro = absf(wrapf(cam.yaw - _yaw, -PI, PI)) + absf(cam.pitch - _pitch)
 		_yaw = cam.yaw
 		_pitch = cam.pitch
+	if not modo.parada and _parado_t > 0.0 and jogo.hud_jogo.pensando():
+		jogo.hud_jogo.soltar_pensamento()  # (andou: o pensamento sai, nunca fica andando)
 	if not modo.parada or not modo.calma() or modo.menu:
 		_parado_t = 0.0
 		_olhar = 0.0
@@ -219,9 +221,10 @@ func escolher(jeito: String) -> Dictionary:
 	return melhor
 
 
-## Na tela, por enquanto como um aviso (sem o som do rádio); a forma de vez espera a folha (relatório §283).
+## Na tela, a legenda do terço de baixo (relatório §284), na cor do tom: do azul frio ao dourado.
 func mostrar(texto: String, t: int) -> void:
-	var frio := Color(0.62, 0.74, 0.82)
-	var quente := Color(1.0, 0.86, 0.66)
-	var cor := frio.lerp(quente, t / 4.0)
-	jogo.hud_jogo.alerta("sonda", "pensamento", "“%s”" % texto, cor, [], MOSTRA)
+	jogo.hud_jogo.pensamento(texto, cor_do_tom(t), MOSTRA)
+
+
+static func cor_do_tom(t: int) -> Color:
+	return Color(0.62, 0.74, 0.82).lerp(Color(1.0, 0.86, 0.66), t / 4.0)

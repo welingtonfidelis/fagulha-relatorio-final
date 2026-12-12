@@ -467,7 +467,8 @@ prédios e aí por fim vem os insetos."
   entraram (relatório §282): o relatório final com as falas dos três fins, a rede com o resgate das sondas ligadas,
   a aba CONVERSA no arquivo, e ficar no meio da história sem o capítulo andar.
   Os pensamentos da sonda nas paradas, com o tom crescendo de quem contempla (relatório §283); a folha da pausa
-  (a coluna passou da tela) e do jeito de mostrar o pensamento espera a escolha dele.
+  (a coluna passou da tela) e do jeito de mostrar o pensamento: ele escolheu "1,2", a pausa em duas colunas e o
+  pensamento em legenda (relatório §284).
 
 - ~~**Reimaginar a pancada do □**~~ (ele, 2026-12-08): feito, relatório §225. Ele escolheu o C, a descarga (folha
   em `tools/rascunhos_pancada.py`, §224), como defesa de última linha e não como arma: os pés cravam, um raio desce

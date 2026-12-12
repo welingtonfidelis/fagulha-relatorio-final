@@ -62,12 +62,24 @@ const ALERTA_T := 8.0
 var avisos: Array[Dictionary] = []  # {i, cor, titulo, sub, linhas, forte, t, t0, y}
 var _d := 0.0  # o tempo de verdade do último quadro
 var _rastros := {}  # a linha da vida -> [o que ela ainda mostra, s desde o último dano]: o pedaço vermelho do dano
+## O pensamento da sonda (relatório §284, o caminho 2 da folha §283): uma legenda no terço de baixo, sem caixa nem
+## ícone, inclinada, que entra e sai devagar; a cor vem do tom. A sonda andou, ela sai mais depressa.
+const PENSA_Y := 0.575  # da altura da tela: a última linha, logo acima da antena da sonda (as outras sobem)
+const PENSA_TAM := 24
+const PENSA_LARG := 900.0
+const PENSA_ENTRA := 1.4  # s
+const PENSA_SAI := 2.2
+var _pensa := {}  # {texto, cor, t (s que faltam), t0}
+var _fonte_it: FontVariation
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fonte = ThemeDB.fallback_font
+	_fonte_it = FontVariation.new()
+	_fonte_it.base_font = _fonte
+	_fonte_it.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(0.2, 1.0), Vector2.ZERO)  # (inclinada)
 
 
 ## Uma notícia ("o drone voltou", "conserto pedido"): o ícone `icone` (de `Icones`) e o título na cor `cor`.
@@ -98,6 +110,38 @@ func _por_aviso(a: Dictionary) -> void:
 		avisos.remove_at(k if k >= 0 else avisos.size() - 1)
 
 
+## Um pensamento da sonda na legenda, por `segundos` (contando a entrada e a saída).
+func pensamento(texto: String, cor: Color, segundos: float) -> void:
+	_pensa = {"texto": texto, "cor": cor, "t": segundos, "t0": segundos}
+
+
+## A sonda andou: o pensamento sai já, devagar.
+func soltar_pensamento() -> void:
+	if not _pensa.is_empty():
+		_pensa["t"] = minf(float(_pensa["t"]), PENSA_SAI * 0.6)
+
+
+func pensando() -> bool:
+	return not _pensa.is_empty()
+
+
+func _pensamento() -> void:
+	var vivo := float(_pensa["t0"]) - float(_pensa["t"])
+	var a := clampf(vivo / PENSA_ENTRA, 0.0, 1.0) * clampf(float(_pensa["t"]) / PENSA_SAI, 0.0, 1.0)
+	a = a * a * (3.0 - 2.0 * a)
+	var cor: Color = _pensa["cor"]
+	var tam := PENSA_TAM
+	var linhas := _quebrar(String(_pensa["texto"]), tam, PENSA_LARG)
+	var passo := tam * 1.45
+	var y := size.y * PENSA_Y - passo * (linhas.size() - 1) + 6.0 * (1.0 - clampf(vivo / PENSA_ENTRA, 0.0, 1.0))
+	for l in linhas:
+		var w := _fonte_it.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+		var p := Vector2((size.x - w) * 0.5, y)
+		draw_string_outline(_fonte_it, p, l, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 8, Color(0.02, 0.03, 0.05, 0.78 * a))
+		draw_string(_fonte_it, p, l, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(cor, a))
+		y += passo
+
+
 ## A sonda levou `dano`: a borda da tela pisca vermelha.
 func mordida(dano: float) -> void:
 	_flash = minf(1.0, _flash + dano * 0.12)
@@ -117,6 +161,10 @@ func _process(delta: float) -> void:
 		for a: Dictionary in avisos:
 			a["t"] = float(a["t"]) - d
 		avisos = avisos.filter(func(a: Dictionary) -> bool: return float(a["t"]) > 0.0)
+	if not _pensa.is_empty():
+		_pensa["t"] = float(_pensa["t"]) - d
+		if float(_pensa["t"]) <= 0.0:
+			_pensa = {}
 	_hordas_t -= d
 	if _hordas_t <= 0.0:
 		_hordas_t = 0.3
@@ -162,6 +210,8 @@ func _draw() -> void:
 		_sonda(so)  # (com o menu aberto, a sonda está na oficina: a tela é a dele)
 	if not fim and not menu:
 		_avisos()
+	if not fim and not menu and not _pensa.is_empty():
+		_pensamento()
 	if fim:
 		_fim(partida)
 

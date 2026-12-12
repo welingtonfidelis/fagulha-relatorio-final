@@ -259,7 +259,7 @@ static func falas_de(id: Variant) -> Array:
 					var p := Pensamentos.de(String(pid))
 					if not p.is_empty():
 						r.append(["a sonda · %s" % Pensamentos.NOMES_TOM[int(p["tom"])], String(p["t"]),
-							Color(0.62, 0.74, 0.82).lerp(Color(1.0, 0.86, 0.66), int(p["tom"]) / 4.0)])
+							Pensamentos.cor_do_tom(int(p["tom"]))])
 				return r
 			"depois":
 				return Historia.conversa_depois()
@@ -491,7 +491,7 @@ class Desenho extends Control:
 						icone = "sonda"
 						nome = "os pensamentos"
 						sub = str(falas.size())
-						cor = Color(0.62, 0.74, 0.82).lerp(Color(1.0, 0.86, 0.66), Pensamentos.tom() / 4.0)
+						cor = Pensamentos.cor_do_tom(Pensamentos.tom())
 					"depois":
 						icone = "sonda"
 						nome = "a rede"

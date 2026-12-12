@@ -15138,3 +15138,22 @@ O `--historia` segue **OK**.
 
 **Falta:** ele escolher um caminho de cada.
 
+## §284 A pausa em duas colunas e o pensamento em legenda (2026-12-11)
+
+Ele escolheu "1,2": a pausa em duas colunas e o pensamento como legenda.
+
+**A pausa** (`Pausa`): o título e os sete botões começam do alto, à esquerda (y 96), e cabem todos; antes, a
+coluna centrada empurrava o "Sair do jogo" para fora da tela. O planeta vai para um cartão à direita, no jeito do
+card do arquivo da Terra (fundo escuro, filete laranja): o nome, o bioma (e "estudado"), a ficha da colônia, a rede
+(no depois do fim) e o que o save diz. A sonda fica no meio, à vista. A tela dos controles esconde os dois.
+
+**O pensamento** (`HudJogo.pensamento`): uma legenda centrada, sem caixa nem ícone, na letra inclinada, logo acima da
+antena da sonda (a última linha a 57,5% da altura; as outras sobem), com o contorno escuro para ler na neve e na
+areia. Entra em 1,4 s, fica, sai em 2,2 s (11 s ao todo); a cor é a do tom. A sonda andou, ela sai. O rádio espera o
+pensamento acabar, e o pensamento espera 16 s depois de uma fala do rádio (o aviso dela já saiu): os dois nunca
+disputam a tela.
+
+Os bots: `--contemplar` **OK** (no gelo e no deserto), `--historia` **OK**, `--historia-final` **OK** (com a foto da
+pausa nova) e `--foto-sonda` no deserto **OK**, 23 fotos, 0 SCRIPT ERROR. No `--foto-sonda` saiu um pensamento numa
+parada de verdade, com os tempos de jogo.
+

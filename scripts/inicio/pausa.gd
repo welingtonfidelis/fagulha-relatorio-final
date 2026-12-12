@@ -6,7 +6,8 @@ extends CanvasLayer
 ## Os botões da sonda (doc §94, a D2) ficam numa tela própria, aberta pelo botão Controles (relatório §211; antes
 ## ocupavam a direita da pausa). Com a pausa aberta, o HUD some: atrás fica só o mundo escurecido. Embaixo do nome
 ## do planeta, a ficha da colônia (relatório §215): as seis perguntas em ícones, as respondidas acesas. O botão "Arquivo
-## da Terra" abre a mesma tela do arquivo da órbita (relatório §217).
+## da Terra" abre a mesma tela do arquivo da órbita (relatório §217). Em duas colunas (relatório §284): os botões do
+## alto à esquerda, e o planeta (o nome, a ficha, a rede e o save) num cartão à direita; a sonda fica no meio, à vista.
 
 ## Os botões da sonda, no mapa da pausa (GDD §14).
 const BOTOES := [
@@ -29,7 +30,9 @@ var _b_controles: Button
 var ajustes: MenuAjustes  # a tela dos ajustes, aberta por cima
 var arquivo: TelaArquivo  # a tela do arquivo da Terra, aberta por cima
 var _b_arquivo: Button
-var _caixa: VBoxContainer  # a pausa: o título, o save e os botões
+var _caixa: VBoxContainer  # a pausa: o título e os botões, à esquerda
+var _cartao: PanelContainer  # o planeta, à direita
+var _nome: Label
 var _controles: VBoxContainer  # a tela dos controles (relatório §211), no lugar da caixa
 var _linhas: VBoxContainer  # as linhas dos botões da sonda, refeitas a cada abertura
 var _b_voltar: Button  # o "Voltar" da tela dos controles
@@ -51,35 +54,58 @@ func _ready() -> void:
 	fundo.color = Color(0.01, 0.015, 0.03, 0.62)
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_painel.add_child(fundo)
+	# à esquerda, do alto: o título e os botões
 	var caixa := VBoxContainer.new()
 	_caixa = caixa
-	caixa.position = Vector2(110, 0)
-	caixa.anchor_top = 0.5
-	caixa.anchor_bottom = 0.5
-	caixa.offset_top = -230
+	caixa.position = Vector2(110, 96)
 	caixa.add_theme_constant_override("separation", 6)
 	_painel.add_child(caixa)
 	caixa.add_child(Estilo.rotulo("PAUSA", 44, Estilo.LARANJA))
-	_info = Estilo.rotulo("", 18, Estilo.APAGADO)
-	caixa.add_child(_info)
-	_save = Estilo.rotulo("", 16, Estilo.APAGADO)
-	_save.custom_minimum_size = Vector2(560, 0)
-	_save.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	caixa.add_child(_save)
-	var vao_f := Control.new()
-	vao_f.custom_minimum_size = Vector2(0, 8)
-	caixa.add_child(vao_f)
-	_ficha_titulo = Estilo.rotulo("", 16, Estilo.APAGADO)
-	caixa.add_child(_ficha_titulo)
-	_ficha = FichaColonia.new()
-	caixa.add_child(_ficha)
-	_rede_titulo = Estilo.rotulo("", 16, Estilo.APAGADO)
-	caixa.add_child(_rede_titulo)
-	_rede = FileiraRede.new()
-	caixa.add_child(_rede)
 	var vao := Control.new()
-	vao.custom_minimum_size = Vector2(0, 18)
+	vao.custom_minimum_size = Vector2(0, 14)
 	caixa.add_child(vao)
+	# à direita: o cartão do planeta (o mesmo jeito do card do arquivo da Terra)
+	_cartao = PanelContainer.new()
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Color(0.055, 0.063, 0.07, 0.86)
+	estilo.border_width_left = 3
+	estilo.border_color = Estilo.LARANJA
+	estilo.content_margin_left = 28.0
+	estilo.content_margin_right = 28.0
+	estilo.content_margin_top = 20.0
+	estilo.content_margin_bottom = 22.0
+	_cartao.add_theme_stylebox_override("panel", estilo)
+	_cartao.anchor_left = 1.0
+	_cartao.anchor_right = 1.0
+	_cartao.offset_left = -110.0 - 560.0
+	_cartao.offset_right = -110.0
+	_cartao.offset_top = 110.0
+	_painel.add_child(_cartao)
+	var dentro := VBoxContainer.new()
+	dentro.add_theme_constant_override("separation", 6)
+	_cartao.add_child(dentro)
+	_nome = Estilo.rotulo("", 30, Estilo.TEXTO)
+	dentro.add_child(_nome)
+	_info = Estilo.rotulo("", 18, Estilo.APAGADO)
+	dentro.add_child(_info)
+	var vao_f := Control.new()
+	vao_f.custom_minimum_size = Vector2(0, 6)
+	dentro.add_child(vao_f)
+	_ficha_titulo = Estilo.rotulo("", 16, Estilo.APAGADO)
+	dentro.add_child(_ficha_titulo)
+	_ficha = FichaColonia.new()
+	dentro.add_child(_ficha)
+	_rede_titulo = Estilo.rotulo("", 16, Estilo.APAGADO)
+	dentro.add_child(_rede_titulo)
+	_rede = FileiraRede.new()
+	dentro.add_child(_rede)
+	var vao_s := Control.new()
+	vao_s.custom_minimum_size = Vector2(0, 4)
+	dentro.add_child(vao_s)
+	_save = Estilo.rotulo("", 15, Estilo.APAGADO)
+	_save.custom_minimum_size = Vector2(500, 0)
+	_save.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dentro.add_child(_save)
 	for par in [["Voltar ao jogo", fechar], ["Partir para o próximo planeta", _partir_agora], ["Ajustes", _ajustes],
 			["Controles", _abrir_controles], ["Arquivo da Terra", _arquivo], ["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
 		var b := Estilo.botao(par[0])
@@ -129,7 +155,8 @@ func abrir() -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var m := TerrenoTeste.mundo()
-	_info.text = "%s · %s" % [m.nome, m.nome_bioma()]
+	_nome.text = m.nome
+	_info.text = m.nome_bioma()
 	_partir.visible = jogo.partida.estudado and jogo.partida.fase != Partida.Fase.FIM
 	if _partir.visible:
 		_info.text += " · estudado"
@@ -137,6 +164,7 @@ func abrir() -> void:
 	_mostrar_ficha(m)
 	_mostrar_rede()
 	_caixa.visible = true
+	_cartao.visible = true
 	_controles.visible = false
 	_hud(false)
 	Estilo.encadear(_botoes)  # (só os botões à mostra entram na corrente)
@@ -215,6 +243,7 @@ func _abrir_controles() -> void:
 		tb.texto = linha
 		_linhas.add_child(tb)
 	_caixa.visible = false
+	_cartao.visible = false
 	_controles.visible = true
 	Estilo.encadear([_b_voltar])
 
@@ -223,6 +252,7 @@ func _abrir_controles() -> void:
 func _fechar_controles() -> void:
 	_controles.visible = false
 	_caixa.visible = true
+	_cartao.visible = true
 	Estilo.encadear(_botoes)
 	_b_controles.grab_focus.call_deferred()
 
