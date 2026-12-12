@@ -224,6 +224,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--contemplar" in OS.get_cmdline_user_args():
 		await _contemplar()
 		return
+	if "--folha-modelos" in OS.get_cmdline_user_args():
+		await _folha_modelos()
+		return
 	if "--historia-final" in OS.get_cmdline_user_args():
 		await _historia_final()
 		return
@@ -3217,6 +3220,90 @@ func _insetos_fotos() -> void:
 	if alvo != Vector3.INF:
 		await _vista("insetos_corredor_morto", alvo - lado * 5.5 + fr * 3.5 + Vector3(0, 3.0, 0), alvo + Vector3(0, 0.4, 0))
 	j.fechar(0)
+
+
+## As folhas de foto (relatório §289): a sonda e um rastejador no chão, de dia, de frente, de costas e de lado. A sonda
+## como começa (o drone na doca); o rastejador sozinho, solto na frente dela e congelado com os pés no chão, com a
+## sonda e o drone escondidos.
+func _folha_modelos() -> void:
+	so.drone.vida_max = 99999.0
+	so.drone.vida = so.drone.vida_max
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	so.corpo.auto = false
+	so.corpo.auto_metralha = false
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	# o campo mais plano a uns 140 m da base
+	var m := TerrenoTeste.mundo()
+	var a := Vector3.ZERO
+	var melhor := INF
+	for k in 24:
+		var ang := TAU * k / 24.0
+		var p := Vector3(cos(ang), 0, sin(ang)) * 140.0
+		var desnivel := 0.0
+		for d: Vector2 in [Vector2(0, 0), Vector2(15, 0), Vector2(-15, 0), Vector2(0, 30), Vector2(8, 20), Vector2(-8, 20)]:
+			var q: Vector3 = p + Vector3(p.z, 0, -p.x).normalized() * d.x + p.normalized() * d.y
+			desnivel += absf(m.altura(q.x, q.z) - m.altura(p.x, p.z))
+		if m.altura(p.x, p.z) > m.agua_nivel + 1.0 and desnivel < melhor:
+			melhor = desnivel
+			a = p
+	_por_sonda(a, a + a.normalized() * 10.0)
+	await _hora(0.42)
+	await _segundos(2.0)
+	var an := so.corpo.andador
+	var fr := -an.global_basis.z
+	fr = Vector3(fr.x, 0, fr.z).normalized()
+	j.camera.yaw = atan2(-fr.x, -fr.z)  # (a torre olha para a frente da sonda)
+	j.camera.pitch = -0.12
+	await _segundos(1.0)
+	# a sonda: a caixa das malhas dela e do drone, no espaço do mundo
+	var caixa := AABB()
+	var primeira := true
+	for r: Node in [an, so.drone]:
+		for mi in _malhas(r):
+			var bb: AABB = mi.global_transform * mi.get_aabb()
+			caixa = bb if primeira else caixa.merge(bb)
+			primeira = false
+	print("FOLHA: a sonda em (%d, %d), caixa %s" % [roundi(an.global_position.x), roundi(an.global_position.z), caixa.size])
+	await _tres_vistas("folha_sonda", caixa.get_center(), fr, maxf(caixa.size.y, maxf(caixa.size.x, caixa.size.z)))
+	# o rastejador: solto na frente da sonda, anda um pouco para ela e congela
+	var solta := an.global_position + fr * 14.0
+	solta.y = TerrenoTeste.altura(solta.x, solta.z)
+	_sim.soltar(1, solta, 0.3, EnxameNo.RASTEJADOR)
+	var t0 := Time.get_ticks_msec()
+	while int(_sim.vivos()) < 1 and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+	await _segundos(1.2)
+	j.enxame.process_mode = Node.PROCESS_MODE_DISABLED
+	an.visible = false
+	so.drone.visible = false
+	var ids: PackedInt32Array = _sim.perto(solta, 20.0, 4)
+	if ids.is_empty():
+		print("FOLHA ERRADO: o rastejador não apareceu")
+		j.fechar(1)
+		return
+	var i := ids[0]
+	var pos: Vector3 = _sim.posicao(i)
+	var h := float(_sim.rumo(i))
+	var f := Vector3(sin(h), 0.0, cos(h))
+	var tam := 1.9 * float(EnxameNo.TAMANHO["rastejador"])  # (o bicho de 1,0 tem uns 1,9 m da boca à ponta da cauda)
+	print("FOLHA: o rastejador em (%.1f, %.1f), rumo %.2f, tamanho %.2f" % [pos.x, pos.z, h, tam])
+	await _tres_vistas("folha_rastejador", pos + Vector3(0, tam * 0.22, 0), f, tam)
+	an.visible = true
+	so.drone.visible = true
+	print("FOLHA MODELOS OK")
+	j.fechar(0)
+
+
+## Frente, costas e lado de uma coisa de `tam` m em volta de `centro`, de frente para `f` (a câmera do bot, 45°).
+func _tres_vistas(nome: String, centro: Vector3, f: Vector3, tam: float) -> void:
+	var dist := tam * 0.5 / tan(deg_to_rad(cam.fov * 0.5)) * 1.45
+	var dir := f.cross(Vector3.UP).normalized()
+	await _vista(nome + "_frente", centro + f * dist + Vector3(0, dist * 0.2, 0), centro)
+	await _vista(nome + "_costas", centro - f * dist + Vector3(0, dist * 0.2, 0), centro)
+	await _vista(nome + "_lado", centro + dir * dist + Vector3(0, dist * 0.14, 0), centro)
 
 
 func _paisagem_fotos() -> void:

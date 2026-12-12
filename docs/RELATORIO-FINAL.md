@@ -15263,3 +15263,17 @@ FOTO OK, com a foto nova `arquivo_8_conversa_dica`).
 `~/Builds/relatorio-final/save-2026-12-12c`, a build do commit b8345e2 foi para `~/Games/RelatorioFinal` (a `.so` do
 enxame é a do PC, 17bfce7f); o teste rápido lá saiu com 0, sem erro de script, e o jogo foi reaberto pela Steam.
 Falta ele jogar e pular o prólogo com o controle.
+
+## §289 As folhas de foto do rastejador e da sonda (2026-12-12)
+
+O pedido: "me manda uma folha de foto do inseto rastejador. e depois uma folha da sonda. mostrando fotos de frente,
+costas e lado".
+
+O bot novo `--foto-sonda --folha-modelos` (no deserto, de dia, no campo mais plano a 140 m da base):
+- **a sonda** como começa, com o drone na doca e a torre para a frente, enquadrada pela caixa das malhas (5,3 × 4,3
+  × 5,9 m);
+- **um rastejador** solto 14 m na frente dela; ele anda 1,2 s e o enxame congela com os pés no chão. A sonda e o
+  drone somem para não aparecer atrás dele. Tem 2,7 m da boca à ponta (`TAMANHO` 1,44).
+
+São três vistas de cada um, de frente, de costas e de lado, com a câmera do bot (45°) um pouco acima. As folhas
+estão em `tools/capturas/folhas/folha_rastejador.png` e `folha_sonda.png`, e as fotos soltas em `tools/capturas/sonda/`.
