@@ -3226,7 +3226,7 @@ func _insetos_fotos() -> void:
 ## (`tools/folha_insetos.py`, em tools/capturas/aliens_alta/folha_medidas.json): (o lado maior de largura e
 ## comprimento, e o meio da altura acima do pé; o zumbidor já está no ar, e a posição dele é a do corpo), em metros.
 const FOLHA_TAM := {"rastejador": [2.74, 0.6], "corredor": [2.7, 1.33], "cuspidor": [2.7, 1.33],
-	"zumbidor": [4.54, 0.1], "couracado": [8.55, 2.71], "matriz": [13.36, 5.18]}
+	"zumbidor": [2.7, 0.1], "couracado": [8.55, 2.71], "matriz": [13.36, 5.18]}
 
 
 ## As folhas de foto (relatório §289): a sonda e um rastejador no chão, de dia, de frente, de costas e de lado. A sonda

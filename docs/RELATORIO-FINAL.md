@@ -15500,3 +15500,48 @@ do bot ficou `[2.7, 1.33]`.
 **Falta ver no jogo:**
 - o tiro com a cauda curvando, que só foi conferido no Blender;
 - a carcaça caída de lado.
+
+## §294 O zumbidor da folha dele, pelo Fable (2026-12-12)
+
+O usuário trouxe a folha "O ZUMBIDOR (CONCEITO DE REVISÃO) • UNIDADE VOADORA", que está em
+`tools/capturas/conceito/zumbidor_conceito.jpg` (348 px por metro). A mesma sessão Fable das §291–§293 fez o modelo.
+Ele aprovou ("Aprovado"). O Mac reiniciou depois que ela terminou, e os arquivos ficaram intactos.
+
+**O bicho** (`zumbidor()` em `tools/aliens_alta.py`, refeito do zero):
+- **Patas e voo:** um voador com 3 pares de patas penduradas e sem foices; o dict `bracos` saiu.
+- **Asas:** 2 pares, de membrana âmbar com nervuras.
+- **Corpo:**
+  - a cabeça em cunha com 2 espinhos e mandíbulas de osso serrilhadas;
+  - o anel de brasa entre a cabeça e o tórax;
+  - o abdome segmentado, que cai para trás e acaba num ferrão de osso.
+- **O ferrão:** com `cauda` −0,65, o abdome levanta ao armar e, no golpe, desce para a frente por baixo do corpo.
+- **Tamanho** (pela régua):
+  - 2,08 m de envergadura, 2,44 m da garra mais baixa à ponta da asa e 2,38 m das mandíbulas ao ferrão;
+  - o de antes tinha 4,54 × 1,94 × 3,81 m;
+  - o raio de jogo é o mesmo de antes.
+- **Triângulos:** 5.890 vivos, contra 7.136 de antes, e a carcaça tem 750.
+- **Custo:** `--custo-insetos` no Mac deu 14,7 ms por quadro.
+
+**Conferido na conta do jogo, peça contra peça:**
+- **Voo:** 16 poses, com a batida inteira das asas, de −0,65 a 1,05 rad.
+- **Golpe:** 40 poses.
+- **Tonto:** 6 poses.
+- **Resultado:** nada cruza. O `-- passo zumbidor` tem agora um conferidor próprio para quem voa.
+
+**O que ficou diferente do desenho:**
+- **Asas:**
+  - As quatro são a mesma peça, e o `comp` não estica a malha.
+  - A de baixo sai menor só porque 25 cm da raiz ficam dentro do tórax: ~0,95 m contra 0,8 m do desenho.
+  - Os dois pares vão mais para trás, e a de baixo sobe 12°. Assim elas não cruzam entre si nem com a pata de trás.
+- **Patas:** mais grossas e menos abertas.
+- **Abdome:** a treliça de brasa dos lados virou faixas sob a borda de cada placa.
+- **Cor:** a pele é mais clara, como nas outras espécies.
+
+**Mudanças de apoio:**
+- **`exportar`:** o terceiro par de patas trocava o nome interno das malhas do `matriz.glb`. O `exportar` foi
+  ajustado para os outros `.glb` saírem idênticos. O `exportar` refeito dá os mesmos arquivos para todas as espécies.
+- **`FOLHA_TAM['zumbidor']`:** agora `[2.7, 0.1]`.
+- **As folhas:** `tools/capturas/folhas/folha_zumbidor_fable.png` e `folha_zumbidor_fable_passo.png`.
+
+**Falta ver no jogo:** o golpe, o tonto e a carcaça. Ela cai de costas, com as patas para cima. Por ora isso só foi
+conferido no Blender.
