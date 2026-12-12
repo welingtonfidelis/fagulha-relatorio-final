@@ -15413,3 +15413,46 @@ Para fazer as folhas das espécies:
 **Falta:**
 - refazer a `.so` do Linux no PC antes da próxima build (C++ 2026121201);
 - ele ver o rastejador andando no jogo.
+
+## §292 O corredor da folha dele, pelo Fable (2026-12-12)
+
+Ele trouxe a folha "O CORREDOR (CONCEITO DE REVISÃO) • GUERREIRO DA COLÔNIA" e pediu que o Fable a fizesse, como no
+rastejador da §291. Depois de ver as folhas, aprovou: "pode colocar no lugar do corredor nosso". O conceito está em
+`tools/capturas/conceito/corredor_conceito.jpg`, com a régua de 270 px por metro.
+
+**O bicho** (`corredor()` em `tools/aliens_alta.py`, refeito do zero):
+- **Patas:** 2 pares, em zigue-zague como no desenho.
+  - Uma junta fixa desce do tórax.
+  - O fêmur sobe até um joelho alto, com espinho.
+  - A canela desce até a garra de osso.
+- **Foices:** 1 par, com as peças `braco` e `foice` de antes.
+- **Cabeça:** uma cunha com crista de espinhos, a boca de dentes e duas presas curvas.
+- **Abdome:** sobe para trás, com a fileira de espinhos e a treliça de brasa.
+- **Tamanho:** pela régua, 2,03 m de largura, 2,66 m de altura e 2,54 m das presas à cauda. O de antes tinha
+  3,97 × 2,9 × 4,11 m.
+  - O `escala` do esqueleto (0,8197) desfaz o `TAMANHO` de 1,22, para ele ficar no jogo do tamanho da folha.
+  - O raio de jogo continua 0,88 m.
+- **Triângulos:** 5.414 vivos, contra 9.400 do de antes, e a carcaça com 750.
+- **Custo:** `--custo-insetos` no Mac, no deserto, com 303 vivos, deu 14,9 ms por quadro.
+
+**Conferido na conta do jogo** (o `-- passo corredor` agora também confere as foices):
+- No passo, em 294 poses, nenhuma pata cruza o corpo, a cabeça ou as foices. Isso inclui a corrida a 7 m/s e o
+  corpo empinado.
+- Nas foices, em 237 poses, nada cruza: na guarda, na ameaça, no golpe quadro a quadro e encolhidas.
+- Só no golpe com a cabeça virada de todo para um lado (0,6 rad) a ponta da foice roça a presa daquele lado.
+
+**O que ficou diferente do desenho:**
+- Na guarda, as foices ficam por dentro das patas, na frente do peito. Abertas por fora, a canela da frente
+  passaria por elas a cada passo.
+- Os joelhos ficam um pouco mais abertos, a 0,85 m do eixo em vez de uns 0,68 m. Mais fechado que isso, a coxa
+  entrava no tórax com o pé erguido.
+- As patas são de seção quadrada.
+- A pele é mais clara.
+- A cabeça é mais larga, e as frestas em V são menores.
+
+**As folhas:** `tools/capturas/folhas/folha_corredor_fable.png` mostra o conceito, o Blender e o jogo.
+`folha_corredor_fable_passo.png` mostra o passo e as foices. O `FOLHA_TAM` do bot passou a `[2.7, 1.33]`.
+
+**Falta:**
+- A foto `06_insetos_corredor` do bot `--insetos` ainda está enquadrada para o tamanho antigo.
+- A `.so` do Linux ainda tem de ser refeita no PC.
