@@ -15029,3 +15029,33 @@ peça nova. No espaço, o lado da Arca sem sol ficava preto; uma luz de enchimen
 O bot `--foto-prologo` tira uma foto no meio de cada plano e uma da página, e deu **PROLOGO FOTO OK**. As fotos estão
 em `tools/capturas/prologo/`. O bot da órbita (`--foto-orbita`) pula o prólogo, e a página da carga mostra a linha da
 Arca no alto. Rever o prólogo no arquivo entra com a folha da página da conversa.
+
+## §281 A folha das telas da história (2026-12-11)
+
+Faltam três telas novas, e a regra é folha 2D antes (`tools/rascunhos_telas_historia.py` →
+`tools/capturas/rascunhos_historia/folha_telas.png`). São três caminhos para cada uma.
+
+**O relatório final.** Sai no último estudo do 4º planeta e pede o destino da Arca (ou nenhum) e o protocolo de pouso,
+que desliga as sondas do planeta.
+1. **Duas perguntas:** primeiro o destino, depois o protocolo, em cartões grandes como os do fim de hoje. O segundo
+   cartão mostra quantas sondas ainda estão ligadas no planeta escolhido.
+2. **A mesa da vigia:** uma tela só, com o destino, a chave do protocolo (começa ligada, como o manual manda), a fala
+   da Dalva e as duas assinaturas, a da sonda e a dela, antes de transmitir.
+3. **A página do relatório:** a mesma página da carga, agora a final. Mostra os quatro planetas com as fichas, e a
+   escolha fica escrita nas duas últimas linhas. O jogo começa e termina na mesma página.
+
+**A conversa, no arquivo da Terra.** Uma aba nova, para reler e rever o prólogo.
+1. **O fio:** as falas em ordem, com um divisor por planeta.
+2. **Os capítulos:** um item por planeta, mais o prólogo e as quedas, como as abas de hoje.
+3. **As vozes:** um item por quem falou. As sondas de antes e as quedas do jogador ficam lado a lado, iguais, e as
+   que ainda estão ligadas ganham o ponto vermelho.
+
+**A rede, no depois.**
+1. **O mapa:** na escolha do próximo planeta, os planetas vencidos com as luzes das sondas ainda sozinhas.
+2. **A aba da rede:** cada sonda trazida, com a fala e o presente que deu.
+3. **As vozes na partida:** as trazidas falam na calma, como a Dalva, e um aviso aponta para a sonda ligada mais perto.
+
+Em todas, o resgate é um estudo no destroço da sonda ligada, com a horda.
+
+**Falta:** ele escolher um caminho de cada tela, que pode ser juntando caminhos. Depois vêm as falas dos três fins
+(cumprir, poupar, nenhum) e o depois.

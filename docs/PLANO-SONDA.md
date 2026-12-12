@@ -461,7 +461,9 @@ prédios e aí por fim vem os insetos."
   cacho, C o escudo e o trem. Ele escolheu (2026-12-11: "historia 1, pos game 2. animacao vamos na 1 com nave c"):
   o fim 1, o protocolo; o depois 2, as sondas que ficaram; o prólogo com a Arca C. O motor da história já está no
   jogo (relatório §279; `scripts/jogo/historia.gd`, bot `--historia`). Falta: a Arca C no kit Blender, o prólogo,
-  a folha das telas do relatório final e do arquivo, e depois o fim e o depois do fim.
+  a folha das telas do relatório final e do arquivo, e depois o fim e o depois do fim. A Arca C e o prólogo entraram
+  (relatório §280); a folha das telas (o relatório final, a conversa e a rede, `tools/rascunhos_telas_historia.py`,
+  §281) espera a escolha dele.
 
 - ~~**Reimaginar a pancada do □**~~ (ele, 2026-12-08): feito, relatório §225. Ele escolheu o C, a descarga (folha
   em `tools/rascunhos_pancada.py`, §224), como defesa de última linha e não como arma: os pés cravam, um raio desce
