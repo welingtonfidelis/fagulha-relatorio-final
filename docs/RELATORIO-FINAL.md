@@ -16625,3 +16625,56 @@ outro, nenhum dos dois era solto, e o jogo fechava com uns 45 objetos vazados. A
   - a distância do susto, 12–16 m;
   - de quanto em quanto a arraia salta;
   - quanto o tatu rola.
+
+## §311 Por que o enxame é o mesmo em todo planeta: a guarda do povo das pedras marcadas (2026-12-13)
+
+O pedido dele: "precisamos de uma justificativa na historia pra explicar os insetos iguais espalhados entre os
+planetas". Ele também fechou o número de planetas: "4 planetas esta bom, pode fechar esse ponto" (PLANO-SONDA §7).
+
+Dos três caminhos propostos na conversa, ele escolheu o A ("vamos na a"):
+- **A, os guardas;**
+- B, um ser só em muitos mundos;
+- C, a primeira expedição levou os ovos.
+
+**A história** (`docs/HISTORIA.md` §1 e §14):
+- Outro povo passou pelos quatro planetas muito antes da Terra.
+- As pedras marcadas, que existem em todo planeta e cujos sinais acendem quando lidos, são dele, e os monólitos
+  afundados do alagado também.
+- O enxame é a guarda que esse povo fez e deixou nos lugares. Por isso é o mesmo bicho, com a pele de cada planeta,
+  e por isso acorda quando o drone estuda.
+- Os donos foram embora, e ninguém voltou para render a guarda. É o espelho das sondas antigas e da Dalva.
+- Não há mecânica nova, e o fim escolhido (o protocolo) não mudou.
+
+**As falas** (`scripts/jogo/historia.gd`):
+
+| Planeta | Quem e quando | A fala |
+|---|---|---|
+| 2º | a sonda, no primeiro estudo | "O mesmo enxame do primeiro planeta, com outra pele. Bicho não atravessa o espaço sozinho." |
+| 3º | a Dalva, na calma, depois do protocolo | "Comparei os seus relatórios. O enxame só acorda quando alguém mexe nos lugares. Ele não caça. Ele guarda." |
+| 4º | a sonda, num estudo, depois da fala da guarda | "Os sinais das pedras marcadas desenham a matriz. O enxame não nasceu aqui. Alguém o fez e deixou de guarda." |
+| 4º | a Dalva, logo depois | "Então os donos foram embora e os guardas ficaram. Ninguém voltou para render. Isso eu conheço." |
+
+- **As caixas-pretas:**
+  - sonda 8, do 2º planeta: "Eles não comem o que matam. Só arrastam para longe do que eu estudo.";
+  - sonda 1, do 3º: "Os sinais da pedra acenderam quando eu li. O enxame veio logo depois, como se fosse chamado."
+- **A rede**, uma fala nova da sonda 1: "Ninguém foi render os guardas lá embaixo. Ainda estão no posto, como eu
+  estava."
+- **A ordem:** cada fala do enxame pede a anterior (`depois`). Quem já passou de capítulo ouve as que perdeu, na
+  ordem, no próximo estudo ou na próxima calma.
+
+**Os pensamentos** (`scripts/jogo/pensamentos.gd`):
+
+| Tom | Quando | O pensamento |
+|---|---|---|
+| 0 | sempre | "O enxame não se parece com nenhum bicho daqui. Anotado." |
+| 2 | depois do 2º planeta | "O enxame mudou de cor com o planeta. A pele é daqui. O resto veio de outro lugar." |
+| 3 | depois de a Dalva reconhecer os guardas | "Ninguém veio buscá-los. Eles continuam no posto. Conheço essa espera." |
+| 4 | idem | "Quando a colônia descer, eles vão lutar até o último. Ninguém avisou a eles que acabou." |
+
+**Os testes:**
+- `--foto-sonda --historia`: OK. Confere as falas e as caixas-pretas novas em cada capítulo, na ordem.
+- `--foto-sonda --contemplar`: OK.
+
+**Para ele, se quiser depois:**
+- os sinais das pedras marcadas com a forma da matriz no modelo;
+- o povo das pedras aparecendo em algum lugar de estudo.

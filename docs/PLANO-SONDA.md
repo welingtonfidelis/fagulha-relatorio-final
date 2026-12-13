@@ -445,7 +445,8 @@ prédios e aí por fim vem os insetos."
 
 - O desenho do drone escaneador (P6, pela folha).
 - Os prédios de personalização da base, para depois.
-- Quantos planetas e quais.
+- ~~Quantos planetas e quais~~: fechado (ele, 2026-12-13: "4 planetas esta bom, pode fechar esse ponto"). São os
+  quatro biomas de hoje: o deserto, a floresta, o alagado e o gelo.
 
 ### A lista futura (pedidos dele para depois)
 

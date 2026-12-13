@@ -6985,7 +6985,8 @@ func _historia() -> void:
 	h.caixas = 0
 	await _ler_caixa_bot(0)
 	await _ler_caixa_bot(1)
-	certo = await _ate_ver(["c_4", "assinatura", "eram_voce"], 25.0) and certo
+	h.estudo()  # (o enxame, relatório §311: a sonda vê o mesmo enxame do primeiro planeta)
+	certo = await _ate_ver(["c_4", "c_8", "assinatura", "eram_voce", "mesmas"], 30.0) and certo
 	await _tela("historia_eram_voce")
 	certo = await _ate_ver(["v1a", "v1b", "nome"], 40.0) and certo
 	var eram := Historia._formatar(String(_fala("eram_voce")["t"]), Historia.numero())
@@ -6996,13 +6997,17 @@ func _historia() -> void:
 	h.capitulo = 2
 	h.caixas = 0
 	await _ler_caixa_bot(2)
-	certo = await _ate_ver(["c2_mao", "mao_eu", "v2a", "v2b", "v2c"], 50.0) and certo
+	await _ler_caixa_bot(1)
+	await _ler_caixa_bot(0)
+	certo = await _ate_ver(["c2_mao", "mao_eu", "c_1", "v2a", "v2b", "v2c", "guarda"], 60.0) and certo
 	# 3) a sonda 5 ainda ligada, e a vigia antes do último estudo
 	h.capitulo = 3
 	h.caixas = 0
 	await _ler_caixa_bot(3)
+	h.estudo()  # (os sinais dos marcos: o enxame é a guarda de quem os fez, e a vigia reconhece)
+	certo = await _ate_ver(["c3_ainda", "postos", "guardas"], 25.0) and certo
 	h.pediu_final()
-	certo = await _ate_ver(["c3_ainda", "v3f", "v3a", "v3b"], 50.0) and certo
+	certo = await _ate_ver(["v3f", "v3a", "v3b"], 50.0) and certo
 	await _tela("historia_dalva")
 	# 4) a queda: vai para o arquivo, vira destroço numa partida seguinte, e a sonda lê a própria queda
 	h._anotar_queda()

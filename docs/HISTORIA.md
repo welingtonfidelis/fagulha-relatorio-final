@@ -29,6 +29,10 @@ se escrevem depois da escolha dele.
   cópia, gravada antes da partida. Alguns corpos continuaram ligados por anos, sozinhos, transmitindo. O protocolo
   manda não responder a sonda descontinuada, e ninguém respondeu. Elas foram ficando com medo. As 12 linhas de hoje
   das caixas-pretas já são a voz delas.
+- **O enxame** é o mesmo nos quatro planetas, só com a pele de cada um, porque não nasceu em nenhum deles. Outro
+  povo passou por ali muito antes: as pedras marcadas, com os sinais que acendem, são dele. O enxame é a guarda que
+  esse povo deixou nos lugares, e por isso acorda quando o drone estuda. Os donos foram embora, e ninguém voltou para render a guarda
+  (seção 14, a escolha dele de 2026-12-13).
 
 ## 2. O tema
 
@@ -82,6 +86,8 @@ Os gatilhos ficam entre colchetes. "Calma" quer dizer: na calma, na ordem da lis
 - **Calma (vigia):**
   - "Meu turno é de vinte anos. Já foram onze. Quem dorme não envelhece. Eu envelheço por eles."
   - "No módulo 9 tem uma menina que dorme abraçada num coelho de pano. Não sei o nome dela. Dei um nome ao coelho."
+- **[o primeiro estudo] sonda:** "O mesmo enxame do primeiro planeta, com outra pele. Bicho não atravessa o espaço
+  sozinho."
 - **[a segunda caixa-preta lida] sonda:** "Essa caixa-preta usa a minha assinatura. Eu nunca estive aqui."
 - **[depois dessa] vigia:** "Você perguntou das sondas que caíram. Procurei. Eram você: a mesma mente, gravada
   antes da partida. Você é a nona."
@@ -100,12 +106,18 @@ Os gatilhos ficam entre colchetes. "Calma" quer dizer: na calma, na ordem da lis
 - **[logo depois] sonda:** "Eu lembro da mão. Só uma de nós esteve lá."
 - **Calma (vigia):** "Achei o protocolo das sondas antigas: não responder. Ninguém respondeu a elas. Desculpa. Eu
   teria respondido."
+- **Calma (vigia),** depois do protocolo: "Comparei os seus relatórios. O enxame só acorda quando alguém mexe nos
+  lugares. Ele não caça. Ele guarda."
 - **[noite] vigia:** "Me conta o que você vê. Eu não vou ver."
 - **[fim, vitória] vigia:** "Falta um. Depois, quem decide é você. Eu só assino embaixo."
 
 ### Planeta 4: o relatório
 
 - **Descida (Arca):** "Último planeta da lista. O relatório final sai daqui."
+- **[um estudo, depois da fala da guarda] sonda:** "Os sinais das pedras marcadas desenham a matriz. O enxame não
+  nasceu aqui. Alguém o fez e deixou de guarda."
+- **[logo depois] vigia:** "Então os donos foram embora e os guardas ficaram. Ninguém voltou para render. Isso eu
+  conheço."
 - **Calma (vigia):** "Hoje acordei o médico do turno anterior por cinco minutos, só para ouvir outra voz. Ele não
   lembrava de mim."
 - **[a caixa-preta de uma sonda ainda ligada] sonda 5:** "Ainda estou aqui. Faz trinta anos que ninguém responde. Se
@@ -139,7 +151,10 @@ poucos nelas ("Não sei quantas vezes mais ele volta", "Se o drone cair, não so
 Do planeta 2 em diante entram as linhas que dizem quem elas eram, com o número da sonda (no jogo, elas saem antes
 das 12 de hoje, duas por planeta):
 - "Sonda 4. Faz três anos que ninguém responde. Continuo mandando, para o caso de alguém ler." (planeta 2)
+- "Sonda 8. Eles não comem o que matam. Só arrastam para longe do que eu estudo." (planeta 2)
 - "Sonda 6. Desliguei os faróis para economizar. No escuro eles não me acham. Eu também não me acho." (planeta 2)
+- "Sonda 1. Os sinais da pedra acenderam quando eu li. O enxame veio logo depois, como se fosse chamado."
+  (planeta 3)
 - "Sonda 7. Tenho medo de cair. Não por mim: pela que vem depois e não vai saber de mim." (planeta 3)
 - "Sonda 3. Se você está lendo isto, você sou eu. Cuidado com a noite. Eu não tive." (planeta 4)
 - "Sonda 2. Lembro do hangar e de uma mão no meu casco. Se você também lembra, a mão era a mesma." (planeta 3)
@@ -231,3 +246,35 @@ O jogo continua depois do relatório final, com tudo o que foi comprado. Os trê
 - No arquivo: a aba CONVERSA, "os pensamentos". Na partida, uma legenda acima da sonda, na cor do tom (ele escolheu o
   caminho 2, relatório §284); o rádio e o pensamento esperam um pelo outro.
 
+## 14. O enxame: a guarda do povo das pedras marcadas (relatório §311)
+
+O pedido dele (2026-12-13): "precisamos de uma justificativa na historia pra explicar os insetos iguais espalhados
+entre os planetas". Dos três caminhos (A os guardas de quem fez os marcos, B um ser só em muitos mundos, C a primeira
+expedição levou os ovos), ele escolheu o A ("vamos na a").
+
+- **O que é:** outro povo passou pelos quatro planetas muito antes da Terra. São dele:
+  - as pedras marcadas, que existem em todo planeta e cujos sinais acendem quando lidos;
+  - os monólitos afundados, o marco do alagado.
+
+  A colmeia tomada pelo mato, o marco da floresta, era uma casa antiga do enxame. O enxame é a guarda que esse povo
+  fez e soltou nos quatro mundos: o mesmo bicho, com a pele que cada planeta deu.
+- **Por que ataca o estudo:** não é fome, é a ordem de proteger os lugares. O enxame não come o que mata; arrasta
+  para longe.
+- **O espelho:** os donos foram embora, e ninguém voltou para render a guarda. São como as sondas antigas e como a
+  Dalva: quem fica de pé cumprindo, pelos outros, depois de todo mundo ir embora.
+- **Como se conta:** só falas, sem mecânica nova e sem mudar o fim (o caminho 1, o protocolo).
+  - Um pensamento planta a dúvida no 1º planeta.
+  - A sonda nota o mesmo enxame no 2º.
+  - A Dalva junta os relatórios no 3º.
+  - A sonda lê os sinais das pedras marcadas no 4º, e a Dalva reconhece.
+  - Duas caixas-pretas e uma fala da rede ajudam.
+- **Os pensamentos ligados:**
+  - "O enxame não se parece com nenhum bicho daqui. Anotado." (tom 0);
+  - "O enxame mudou de cor com o planeta. A pele é daqui. O resto veio de outro lugar." (tom 2, depois do 2º
+    planeta);
+  - "Ninguém veio buscá-los. Eles continuam no posto. Conheço essa espera." (tom 3, depois da Dalva reconhecer);
+  - "Quando a colônia descer, eles vão lutar até o último. Ninguém avisou a eles que acabou." (tom 4, idem).
+- **Na rede, a sonda 1:** "Ninguém foi render os guardas lá embaixo. Ainda estão no posto, como eu estava."
+- **Fora do roteiro, se ele quiser depois:**
+  - os sinais das pedras marcadas com a forma da matriz no modelo;
+  - o povo das pedras aparecendo em algum lugar de estudo.

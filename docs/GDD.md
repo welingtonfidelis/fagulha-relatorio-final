@@ -45,7 +45,8 @@ sozinha, para estudar o planeta e dizer se um dia ele pode receber gente. Cada p
 - **A sonda** é o jogador: um robô aranha de seis patas.
 - **O drone escaneador** sai do corpo da sonda para estudar. É a mente dela, a "fagulha" do nome: o corpo pode cair
   e ser trocado; o drone, não.
-- **As criaturas** são insetos que se sentem ameaçados pelo estudo e atacam em hordas.
+- **As criaturas** são insetos que se sentem ameaçados pelo estudo e atacam em hordas. São o mesmo enxame nos quatro
+  planetas: a guarda deixada pelo povo das pedras marcadas (HISTORIA §14).
 - **As sondas que vieram antes** **(feito)**: a Terra já mandou sondas ao planeta, e elas caíram. Os destroços delas
   ficam pelo caminho, com a caixa-preta ainda lendo.
 - **O planeta** é sorteado a cada partida, com o bioma (gelo, floresta, alagado e outros) e um mapa de 2 km

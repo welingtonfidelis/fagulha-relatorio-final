@@ -43,6 +43,9 @@ const FALAS := [
 		"t": "Guardei a sua ficha junto com as minhas coisas. Não é protocolo. Eu quis."},
 
 	{"id": "d1", "p": 1, "quem": "arca", "g": "descida", "t": "Arca para a sonda %n. Segundo planeta. A viagem segue."},
+	# o enxame (relatório §311, o caminho A: a guarda deixada pelo povo das pedras marcadas)
+	{"id": "mesmas", "p": 1, "quem": "sonda", "g": "estudo",
+		"t": "O mesmo enxame do primeiro planeta, com outra pele. Bicho não atravessa o espaço sozinho."},
 	{"id": "v1a", "p": 1, "quem": "vigia", "g": "calma",
 		"t": "Meu turno é de vinte anos. Já foram onze. Quem dorme não envelhece. Eu envelheço por eles."},
 	{"id": "v1b", "p": 1, "quem": "vigia", "g": "calma",
@@ -63,11 +66,17 @@ const FALAS := [
 	{"id": "mao_eu", "p": 2, "quem": "sonda", "g": "depois", "depois": "c2_mao", "t": "Eu lembro da mão. Só uma de nós esteve lá."},
 	{"id": "v2c", "p": 2, "quem": "vigia", "g": "calma",
 		"t": "Achei o protocolo das sondas antigas: não responder. Ninguém respondeu a elas. Desculpa. Eu teria respondido."},
+	{"id": "guarda", "p": 2, "quem": "vigia", "g": "calma", "depois": "mesmas",
+		"t": "Comparei os seus relatórios. O enxame só acorda quando alguém mexe nos lugares. Ele não caça. Ele guarda."},
 	{"id": "v2n", "p": 2, "quem": "vigia", "g": "noite", "t": "Me conta o que você vê. Eu não vou ver."},
 	{"id": "f2a", "p": 2, "quem": "arca", "g": "vitoria", "t": "Ficha recebida. Planeta 3 de 4."},
 	{"id": "f2b", "p": 2, "quem": "vigia", "g": "vitoria", "t": "Falta um. Depois, quem decide é você. Eu só assino embaixo."},
 
 	{"id": "d3", "p": 3, "quem": "arca", "g": "descida", "t": "Último planeta da lista. O relatório final sai daqui."},
+	{"id": "postos", "p": 3, "quem": "sonda", "g": "estudo", "depois": "guarda",
+		"t": "Os sinais das pedras marcadas desenham a matriz. O enxame não nasceu aqui. Alguém o fez e deixou de guarda."},
+	{"id": "guardas", "p": 3, "quem": "vigia", "g": "depois", "depois": "postos",
+		"t": "Então os donos foram embora e os guardas ficaram. Ninguém voltou para render. Isso eu conheço."},
 	{"id": "v3a", "p": 3, "quem": "vigia", "g": "calma",
 		"t": "Hoje acordei o médico do turno anterior por cinco minutos, só para ouvir outra voz. Ele não lembrava de mim."},
 	{"id": "v3b", "p": 3, "quem": "vigia", "g": "calma",
@@ -84,7 +93,9 @@ const CAIXAS := [
 	{"id": "c3_ainda", "p": 3, "n": 5, "forca": true,
 		"t": "Ainda estou aqui. Faz trinta anos que ninguém responde. Se a Arca vier, não deixa me apagarem."},
 	{"id": "c_4", "p": 1, "n": 4, "t": "Faz três anos que ninguém responde. Continuo mandando, para o caso de alguém ler."},
+	{"id": "c_8", "p": 1, "n": 8, "t": "Eles não comem o que matam. Só arrastam para longe do que eu estudo."},
 	{"id": "c_6", "p": 1, "n": 6, "t": "Desliguei os faróis para economizar. No escuro eles não me acham. Eu também não me acho."},
+	{"id": "c_1", "p": 2, "n": 1, "t": "Os sinais da pedra acenderam quando eu li. O enxame veio logo depois, como se fosse chamado."},
 	{"id": "c_7", "p": 2, "n": 7, "t": "Tenho medo de cair. Não por mim: pela que vem depois e não vai saber de mim."},
 	{"id": "c_3", "p": 3, "n": 3, "t": "Se você está lendo isto, você sou eu. Cuidado com a noite. Eu não tive."},
 ]
@@ -154,7 +165,8 @@ const REDE := [
 	{"n": 3, "chega": "Se você está me ouvindo, você sou eu. E eu sou você. Tanto faz quem fala.",
 		"falas": ["Cuidado com a noite. Eu não tive. Você tem."]},
 	{"n": 1, "chega": "Sou a primeira. Ninguém nunca me chamou de nada além disso.",
-		"falas": ["Fui gravada num dia de chuva. Não sei como sei disso."]},
+		"falas": ["Fui gravada num dia de chuva. Não sei como sei disso.",
+			"Ninguém foi render os guardas lá embaixo. Ainda estão no posto, como eu estava."]},
 	{"n": 8, "chega": "Oito. A última antes de você. Quase deu certo comigo.",
 		"falas": ["Você chegou mais longe que eu. Fico contente. Não sei se é inveja ou orgulho."]},
 ]
