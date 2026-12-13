@@ -6,7 +6,7 @@ class_name TelaSonda
 ## ícone dele no meio. O menu do conserto e das melhorias é o `MenuOficina`.
 
 const ANEL := 36.0  # o raio do anel do estudo
-const ACAO_ALTO := 4.2  # m acima do pé da sonda: onde vai o "△ escanear"
+const ACAO_ALTO := 3.2  # m acima do pé da sonda: onde vai o "△ escanear"
 const ACAO_TAM := 20
 const ONDAS_Y := 48.0  # os pontos das ondas, embaixo do anel
 const LUGAR_VISTO := Planeta.SOBE  # m: o lugar mais perto ganha o marcador no mundo (com o farol baixo subindo)

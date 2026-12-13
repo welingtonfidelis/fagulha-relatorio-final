@@ -1258,11 +1258,11 @@ func _aplicar_corpo_obra(delta: float) -> float:
 		_corpo_t = 0.0
 		return 1.5
 	_corpo_obra.global_transform = vaga()
-	var h := 1.65
+	var h := 1.4  # (a sonda do refino vai a 2,45 m no teto da torre, relatório §304; a RECON-02, a 3,5)
 	if not corpo_bot:
 		_corpo_t += delta
 		var frac := clampf(_corpo_t / 18.0, 0.05, 1.0)
-		h = lerpf(0.15, 2.75, frac)
+		h = lerpf(0.12, 2.65, frac)
 	for mi: MeshInstance3D in _corpo_malhas:
 		mi.set_instance_shader_parameter("sobe", h)
 	return h

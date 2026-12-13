@@ -9,14 +9,16 @@ extends Node3D
 ## câmera recuava para ver a máquina; o voo, a mira e a vista saíram com o robô.
 
 ## Do foco: o pivô fica `ALTO` m acima e `OMBRO` m à direita, e a câmera `LONGE` m atrás do pivô.
-const ALTO := 4.34
-const OMBRO := 0.509
-const LONGE := 8.071
+## (A sonda da folha dele tinha 45 % do tamanho da RECON-02, relatório §298: a câmera chegou a 64 % da distância. A
+## do refino tem 70 %, §304: a câmera fica a 85 %, com os pés dentro do quadro.)
+const ALTO := 3.7
+const OMBRO := 0.41
+const LONGE := 6.9
 ## No começo da partida a câmera sai de perto e sobe até a vista da sonda (em meio segundo, `SOBE`). Ela nasce a
 ## `LONGE_NASCE` m do pivô e corre para a distância da subida.
-const ALTO_COMECO := 1.867
-const LONGE_COMECO := 3.127
-const LONGE_NASCE := 4.3
+const ALTO_COMECO := 1.5
+const LONGE_COMECO := 2.5
+const LONGE_NASCE := 3.45
 const SOBE := 7.0  # 1/s
 const ACOMPANHA := 3.0  # 1/s: a distância chega na de agora
 ## Andando, a câmera fica para trás a velocidade sobre `ATRASO` (m), alisado no mesmo ritmo (1/s). O foco que pula

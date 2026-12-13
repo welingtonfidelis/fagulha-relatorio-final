@@ -156,7 +156,7 @@ func _montar(k: int, p: Vector3, rng: RandomNumberGenerator, numero: int) -> voi
 	var lado := rng.randf_range(0.5, 0.85) * (1.0 if rng.randf() < 0.5 else -1.0)
 	var nariz := rng.randf_range(-0.3, 0.1)
 	raiz.global_transform = Transform3D(Basis(Vector3.UP, rumo) * Basis(Vector3.FORWARD, lado) * Basis(Vector3.RIGHT, nariz),
-		p + Vector3(0, -rng.randf_range(0.95, 1.25), 0))
+		p + Vector3(0, -rng.randf_range(0.42, 0.56), 0))
 	var an := corpo_morto(raiz, rng, k)
 	var queda := _queda(k, p, rumo)
 	# a luz vermelha em cima do casco, e a marca dela que se vê de longe
@@ -169,7 +169,7 @@ func _montar(k: int, p: Vector3, rng: RandomNumberGenerator, numero: int) -> voi
 	luz.distance_fade_begin = 160.0
 	luz.distance_fade_length = 40.0
 	an.casco.add_child(luz)
-	luz.position = Vector3(0, 1.15, 0.2)
+	luz.position = Vector3(0, 0.85, 0.1)
 	var marca := MeshInstance3D.new()
 	marca.name = "Marca"
 	var q := QuadMesh.new()
@@ -180,7 +180,7 @@ func _montar(k: int, p: Vector3, rng: RandomNumberGenerator, numero: int) -> voi
 	marca.visibility_range_end = MARCA_LONGE
 	marca.top_level = true
 	raiz.add_child(marca)
-	var topo := an.casco.to_global(Vector3(0, 1.0, 0))
+	var topo := an.casco.to_global(Vector3(0, 0.8, 0))
 	marca.global_position = luz.global_position + Vector3(0, 0.25, 0)
 	lista.append({"k": k, "pos": p, "topo": topo, "raiz": raiz, "luz": luz, "marca": marca, "fase": rng.randf() * PISCA,
 		"visto": false, "lido": false, "sonda": numero, "queda": queda})
@@ -235,7 +235,7 @@ static func corpo_morto(raiz: Node3D, rng: RandomNumberGenerator, k := 0) -> And
 		pt.coxa.basis = Basis(pt.lado, rng.randf_range(-0.9, 0.75))
 		pt.canela.basis = Basis(pt.lado, rng.randf_range(-1.3, 0.9))
 	an.ajustar_pistoes()
-	an.mirar(rng.randf_range(-PI, PI), Andador.ARMA_BAIXO, Andador.TORRE_BAIXO)  # a torre caída na bola
+	an.mirar(rng.randf_range(-PI, PI), Andador.ARMA_BAIXO, Andador.TORRE_BAIXO)  # as armas e o canhão caídos
 	an.mostrar("foguetes", rng.randf() < 0.5)
 	an.luz_mente(false)
 	for mi: MeshInstance3D in an.find_children("*", "MeshInstance3D", true, false):
@@ -428,7 +428,8 @@ static func _enferrujar(m: ShaderMaterial) -> ShaderMaterial:
 	var f := m.duplicate() as ShaderMaterial
 	var c: Color = m.get_shader_parameter("cor")
 	var claro := (c.r + c.g + c.b) / 3.0
-	if float(m.get_shader_parameter("cor_vertice")) > 0.5:
+	var cv: Variant = m.get_shader_parameter("cor_vertice")  # (nulo nos materiais que ficam no padrão do shader, 0)
+	if cv != null and float(cv) > 0.5:
 		f.set_shader_parameter("ferrugem", 0.85)  # a cor de cada peça está nos vértices: o shader enferruja
 	else:
 		f.set_shader_parameter("cor", Color(0.4, 0.19, 0.08) * (0.45 + 0.75 * claro))

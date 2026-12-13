@@ -198,11 +198,33 @@ static func pintar(raiz: Node, parte := "", quais := {}) -> void:
 		return
 	var t: Dictionary = quais if not quais.is_empty() else tintas
 	for mi: Node in raiz.find_children("*", "MeshInstance3D", true, false):
-		var e := String(t.get(parte if parte != "" else parte_da_malha(mi, raiz), "fabrica"))
-		var cs := cores(e)
-		for k in 3:
-			var c: Color = cs[k] if e != "fabrica" else Color(0, 0, 0, 0)
-			(mi as GeometryInstance3D).set_instance_shader_parameter(UNIFORMES[k], Vector4(c.r, c.g, c.b, c.a))
+		pintar_malha(mi as GeometryInstance3D, String(t.get(parte if parte != "" else parte_da_malha(mi, raiz), "fabrica")))
+
+
+## Uma malha só no esquema `e` (os drones pintam peça por peça, relatório §307).
+static func pintar_malha(mi: GeometryInstance3D, e: String) -> void:
+	var cs := cores(e)
+	for k in 3:
+		var c: Color = cs[k] if e != "fabrica" else Color(0, 0, 0, 0)
+		mi.set_instance_shader_parameter(UNIFORMES[k], Vector4(c.r, c.g, c.b, c.a))
+
+
+## As malhas da parte `parte` da sonda de `modo`, de cima para baixo (pela altura do meio de cada uma).
+static func malhas_da_parte(modo: ModoSonda, parte: String) -> Array[GeometryInstance3D]:
+	var lista: Array[GeometryInstance3D] = []
+	if parte == "drone":
+		if modo.drone:
+			for mi: Node in modo.drone.find_children("*", "MeshInstance3D", true, false):
+				lista.append(mi as GeometryInstance3D)
+	elif modo.corpo and modo.corpo.andador:
+		var raiz: Node = modo.corpo.andador
+		for mi: Node in raiz.find_children("*", "MeshInstance3D", true, false):
+			if parte_da_malha(mi, raiz) == parte:
+				lista.append(mi as GeometryInstance3D)
+	var alto := func(mi: GeometryInstance3D) -> float:
+		return (mi.global_transform * mi.get_aabb().get_center()).y
+	lista.sort_custom(func(a: GeometryInstance3D, b: GeometryInstance3D) -> bool: return alto.call(a) > alto.call(b))
+	return lista
 
 
 ## A sonda de `modo` inteira: o corpo e o drone.

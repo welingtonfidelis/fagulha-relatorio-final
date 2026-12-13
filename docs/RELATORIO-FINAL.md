@@ -15691,3 +15691,773 @@ A pedido ("envia a build pro pc com os insetos novos"), do commit f8e67a0:
 A sonda nova não entra: ela ainda está em outra sessão.
 
 Falta ele jogar.
+
+## §298 A sonda da folha dele, pelo Fable (2026-12-12)
+
+O pedido dele: a sonda nova da folha de conceito, no lugar da de hoje, o mais perto do desenho; como o corpo é menor,
+repensar onde ficam os encaixáveis ("as minas podem ficar em baixo do corpo, aranha pode ficar na cabeça da torre").
+E a correção dele do desenho: os casulos dos lados da torre não valem; continuam 2 metralhadoras, 1 canhão, 2
+lança-mísseis (um em cada berço da metralhadora), 2 drones de defesa, 1 aranha, minas, morteiro e lança-chamas.
+Feito numa sessão Fable no worktree `fagulha-sonda-fable` (ramo `sonda-fable`).
+
+**O modelo** (`tools/sonda_fable.py`, sai em `assets/armaduras/recon02.glb` pelo `tools/recon02_glb.py`):
+- Casco de tartaruga em quatro anéis (1,06 m de largura, 1,66 m de comprimento), a doca octogonal do drone embaixo
+  da frente, os faróis na chapa da frente, alças, os arcos escuros por cima das patas.
+- Torre baixa de oito lados num anel plano, com a faixa da mente (a barra ciano e a luz redonda da frente), a lâmpada
+  do holofote no teto, a parabólica, as antenas e a grade de trás.
+- Seis patas de chapa (coxa curta, canela comprida de duas placas, pistão no tornozelo, pé de três dedos), duas a
+  45° em cada ponta e uma reta no meio.
+- Tamanho: 2,34 m de largura, 2,28 m de comprimento, 2,12 m no teto da torre (2,62 m na ponta da antena). A de antes
+  tinha 5,13 m de largura e 4,24 m de altura: a nova tem uns 45 %.
+- 55 270 triângulos no arquivo (a de antes, uns 94 mil).
+
+**Por que o gerador ficou em Python puro** (e não no kit do Blender): o PADRAO-MODELOS §1 e §11 já deixam o RECON-02
+no caminho próprio dele. A pele e as quinas, a pintura da oficina pelas cores de fábrica nos vértices, o estrago e os
+destacáveis embutidos dependem do exportador `recon02_glb.py`; o kit do Blender usa um material por cor. O módulo
+novo usa os ajudantes do `tools/recon02.py`, que ficou como estava.
+
+**Onde ficou cada equipamento** (a folha `folha_sonda_fable_encaixes.png`):
+- 2 metralhadoras e 2 lança-mísseis: um berço de cada lado da torre, no lugar dos casulos do desenho. A metralhadora
+  rotativa na frente, a munição embaixo, a caixa de seis foguetes em cima, como hoje. Sobem e descem juntos (−35° a
+  +55°).
+- Canhão: na frente da torre. A torre agora só gira; quem sobe e desce (±20°) é o canhão, no munhão dele.
+- Aranha: dobrada no teto da torre (a ideia dele), a 70 % do tamanho de antes; a que anda no chão tem a mesma escala.
+- 2 drones de apoio: de pé nos cantos de trás da torre, a 70 %.
+- Morteiro: os seis tubos numa mochila nas costas do casco, abaixo do giro da torre.
+- Minas: o tambor embaixo do chassi, atrás (a ideia dele). A mina encolheu para 30 cm.
+- Lança-chamas: o bico no queixo, embaixo da doca do drone.
+- Drone escaneador: o de hoje (52 cm), na doca da frente; fica meio para fora.
+
+**O jogo no tamanho novo:**
+- `andador.gd`: os pés a 1,15 m do centro, o casco a 0,88 m, passadas de 30 cm, a coxa parando em 25° no ar (a canela
+  abre para fora para o pé chegar na altura), a mira nova (`mirar`: a torre gira, o canhão e os berços inclinam), os
+  mapas de depressão medidos pelo bot (`--pecas --extremos`: com eles, nada bate).
+- No morro, a pata pequena não chegava no pé de trás ao passar uma crista a 3,4 m/s (o pé ficava até 1 m no ar). Três
+  consertos: a normal do chão, a garra e a altura do casco respondem duas vezes mais rápido; o grupo de patas mais
+  atrasado passa na frente da vez; e a pata cravada esticada demais arrasta o pé para perto do quadril (`_arrastar`).
+- `pilotagem.gd` (colisão 0,5 m, casco de 1,35 m), `num.gd` (raio 1,3 m), `camera_sonda.gd` (a 64 % da distância: o
+  mesmo enquadramento), `tela_sonda.gd`, `menu_oficina.gd`, `modo_sonda.gd` (a caixa do casco, a volta do drone),
+  `sonda_armas.gd` (a doca da aranha na torre, a mina menor e caindo a 1,9 m), `aranha_guarda.gd` e `drone_apoio.gd`
+  (a escala 0,7), `destrocos.gd` e `base_nave.gd` (as sondas mortas e o corpo em obra).
+- A velocidade ficou a de antes (3,4 m/s, 7 m/s correndo): as passadas saem curtas e rápidas (0,18 s).
+
+**Conferido pelos bots** (deserto, semente 12):
+- `--morro`: OK. No plano, a 20°, 33° e 45° de frente e de lado; o pé cravado fica no máximo a 11 cm da pata.
+- `--armas`: OK. Tudo instalado; a aranha foi, cravou, atirou e voltou; os drones de apoio saíram e voltaram; minas,
+  canhão, morteiro, lança-chamas e pulso funcionando.
+- `--pecas --extremos --so-prova`: nada bate.
+- `--encosta`: as metralhadoras erram 2,5° em média; o canhão, 8,7° (8 de 30 além dos 14°; antes eram 14,5° e 12).
+- `--oficina`, `--pintura`, `--destacaveis`, `--noite` (o holofote acende; 98 fps ao meio-dia, 89 à meia-noite).
+- `--fable` (novo, tira as fotos das folhas): a garra na encosta de 45°, as armas descendo e subindo, o drone saindo
+  e de volta na doca.
+
+**Custo no Mac** (`--custo-sonda`, tudo instalado, três vistas):
+- Antes: 93 778 triângulos e 124 superfícies; +0,41 ms por quadro, +143 chamadas.
+- Depois: 62 026 triângulos e 116 superfícies; +0,48 ms por quadro, +132 chamadas. A diferença de tempo está dentro
+  do ruído da medida.
+
+**O que ficou diferente do desenho:**
+- Os lados da torre levam os berços das metralhadoras, e não os casulos (a correção dele).
+- A cor é a pele do jogo (cinza-claro, que a oficina pinta), e não o bege.
+- As coxas são mais finas e as patas mais abertas, para o passo do jogo caber; o casco fica um pouco mais alto.
+- O drone é o de hoje, maior que o desenhado.
+- Os faróis são caixas acesas na chapa da frente.
+- A torre não inclina mais: o canhão é que sobe e desce.
+
+**As folhas:** `tools/capturas/folhas/folha_sonda_fable.png`, `folha_sonda_fable_encaixes.png` e
+`folha_sonda_fable_passo.png` (`tools/folha_sonda_fable.py`).
+
+**Falta:**
+- ele ver andando: as passadas rápidas podem parecer nervosas (resolve com a velocidade ou o tamanho do passo);
+- a 20° de frente, as patas curtas não acham uma altura boa para todas em parte dos quadros: o casco fica perto do
+  que as patas de baixo pedem;
+- os outros biomas, o prólogo e as cenas da história com a sonda nova (só o deserto foi visto);
+- a bateria completa de testes e a build no PC.
+
+## §299 A sonda da folha com quatro patas, a nuca dos drones e o drone cérebro menor (2026-12-12)
+
+Ele viu as três folhas da §298 e pediu, antes de aprovar: "vamos deixar esse modelo novo com 2 pares de pernas ao
+invés de 3. as pernas e pés estão diferentes do modelo, pede pra analisar novamente e tentar chegar mais próximo do
+modelo. a parte que conecta o corpo às pernas precisa ser maior ou mudar a inclinação pras pernas não baterem no
+corpo." E depois: "pede pra ele adicionar o drone na 'nuca' da torre. o drone cérebro também está muito grande, pode
+reduzir pra não precisar alongar tanto a base onde ele fica." Feito na mesma sessão Fable, no ramo `sonda-fable`.
+
+**Quatro patas** (`tools/sonda_fable.py`):
+- Saíram as do meio. As quatro ficam em X, a 45°, uma em cada canto do casco.
+- Tamanho: 2,46 m de largura e de comprimento pelos pés (2,61 m de comprimento com o canhão), 2,12 m no teto da torre.
+
+**As patas e os pés, de novo pela folha:**
+- A coxa virou um bloco de chapa clara (13 × 18 cm) com a faixa laranja; o disco do quadril tem 22 cm.
+- O joelho é um tambor de 21 cm com o anel laranja dos dois lados.
+- A canela tem dois blocos de chapa clara de cantos chanfrados (o de cima com 21 × 28 cm, pendurado por fora do
+  joelho, com a tampa escura inclinada em cima), cada um com a barra laranja embaixo e as marcas em V.
+- O tornozelo é escuro, com o disco; o pé é um bloco largo (29 cm) com três dedos em leque e o calcanhar.
+- As patas eram finas ("pernas de pau com chapas": a chapa da canela tinha 11 × 26 cm): com quatro, cada uma ficou
+  com o dobro da seção.
+
+**A ligação do corpo com as patas:**
+- Em cada canto, um braço do chassi sai da quilha até uma torre fixa de oito lados (28 cm), debaixo do canto do casco.
+  Nela gira o tambor do quadril (21 cm), que leva um braço escuro até o disco do quadril.
+- O eixo em que a pata gira ficou a 46 cm do meio para o lado e para a frente (eram 27 e 26 cm): a pata nasce fora
+  do casco, e não debaixo dele.
+- Os cantos do casco ganharam chanfros grandes (35 e 40 cm): é por eles que os joelhos passam. Os faróis foram para
+  esses chanfros da frente (na chapa da frente não cabiam mais).
+- A mochila dos morteiros estreitou de 50 para 36 cm, para as canelas de trás passarem ao girar.
+
+**O andar de quatro patas** (`andador.gd`):
+- No plano e nos morros, o trote: os dois pares em diagonal (frente-esquerda com trás-direita, e o outro) se alternam.
+  Com dois pés cravados em diagonal o casco não tomba para nenhum lado, e é o andar de quatro patas que aguenta os
+  3,4 m/s.
+- Na garra e devagar (o pé a menos de 1,3 m/s: girando ou manobrando na encosta), a onda: uma pata por vez, três
+  cravadas. Mais depressa a garra segue no trote: uma por vez a 2 m/s pedia passadas de 0,1 s e os pés ficavam para
+  trás.
+- A velocidade ficou em 3,4 m/s. O pé vai até 40 cm para cada lado do descanso (eram 30 cm) e a passada leva 0,24 s
+  (eram 0,18 s com seis patas): as passadas ficaram mais calmas.
+- Três travas novas contra a pata no corpo:
+  - a coxa de todas as patas só dobra para cima 10° no ar e 14° cravada; daí em diante a canela abre para fora;
+  - o quadril gira no máximo 75° para cada lado do descanso; o pé cravado que ficou para trás até 62° sobe já, fora
+    da vez;
+  - o tempo da passada usa a velocidade pedida (e não só a de agora): o primeiro passo da arrancada não deixa mais
+    o outro par para trás.
+
+**O choque das patas com o corpo** (bot novo `--foto-sonda --ombros`, tudo instalado; nuvens de pontos de 3 cm das
+malhas das patas contra o casco, a quilha, os morteiros, o tambor das minas e o giro da torre; negativo seria a pata
+dentro do corpo):
+
+| A sonda | Folga mínima | Onde |
+|---|---|---|
+| andando para a frente | 15,2 cm | coxa contra o casco |
+| de ré | 14,7 cm | coxa contra o casco |
+| girando no lugar | 4,8 cm | canela da frente contra o casco |
+| em curva | 15,1 cm | coxa contra o casco |
+| subindo 20° | 14,1 cm | coxa contra o casco |
+| subindo 33° | 13,7 cm | coxa contra o casco |
+| subindo 45° (a garra) | 13,1 cm | coxa contra o casco |
+| de lado em 45° (a garra) | 13,9 cm | coxa contra o casco |
+| de lado em 45°, girando | 5,5 cm | canela da frente contra o casco |
+| mirando para baixo em volta | 12,8 cm | canhão contra a canela, a mira a 70° |
+
+Antes das travas, a primeira versão de quatro patas entrava 0,7 cm no casco girando e 12 cm passando a crista de 45°.
+
+**Os drones de apoio na nuca da torre:**
+- Entendi "o drone na nuca" como os dois drones de defesa (a frase seguinte diz que o drone cérebro "também" está
+  grande). Ficaram os dois lado a lado nas costas da torre, de pé (o nariz para cima), a barriga para a parede, cada
+  um em duas sapatas laranja, um de cada lado da grelha (que estreitou de 27 para 19 cm).
+- Por que de pé e lado a lado: dobrado, cada drone tem 37 × 48 × 23 cm (a 70 %). Deitados, um sobre o outro, pedem
+  75 cm de altura e a torre tem 42 cm; deitados numa prateleira, saem 48 cm para trás, por cima dos morteiros.
+- Os tubos dos morteiros deitaram 26° para trás (eram 8°): o obus sobe por trás dos drones.
+- O jogo não mudou: o drone decola e pousa no nó `Apoio_E`/`Apoio_D`, que agora fica na nuca.
+
+**O drone cérebro menor:**
+- O `mente.glb` sai a 56 % (`K_MENTE` no `tools/sonda_fable.py`, aplicado no `tools/recon02_glb.py`): 29 cm de casco
+  (eram 52 cm; a folha mostra uns 28 cm).
+- A doca encolheu de 66 para 41 cm e sai 10 cm do casco (eram 17 cm); com o drone, a frente da sonda recuou 19 cm.
+  O meio do drone desceu de 1,10 para 1,07 m. O bico do lança-chamas subiu 5 cm e recuou 5 cm.
+- O que depende do tamanho dele:
+  - `drone_estudo.gd`: a luz e a saída do escâner (16 cm abaixo do meio, eram 29 cm) e o raio em que os insetos o
+    mordem (34 cm, eram 45 cm: o casco e a mesma sobra);
+  - `menu_oficina.gd`: a câmera do card do drone chega mais perto (1,7 m, eram 2,2 m);
+  - o voo, a órbita, a volta à doca (`modo_sonda.gd`) e o pulso (7,5 m) não dependem do tamanho: ficaram iguais.
+
+**Onde ficou cada equipamento** (só o que mudou de lugar):
+- 2 drones de apoio: dos cantos de trás da torre para a nuca dela.
+- Morteiro: no mesmo lugar, mais estreito (36 cm) e com os tubos deitados 26° para trás.
+- Faróis: da chapa da frente para os chanfros dos cantos da frente.
+- Lança-chamas: no queixo, 5 cm mais alto e 5 cm mais para trás.
+- Metralhadoras, lança-mísseis, canhão, aranha e minas: onde estavam.
+
+**O resto do jogo que contava seis patas:**
+- `modo_sonda.gd`: os drones de conserto pousam nas canelas da frente e de trás de cada lado.
+- `menu_oficina.gd`: as âncoras das pernas e da pintura das patas (`Canela_FD`).
+- `num.gd`: o raio da sonda, 1,45 m (os pés ficam a 1,28 m do meio; eram 1,15 m).
+- `destrocos.gd` já contava as patas pelo andador. A pintura e as fotos da oficina passaram sem mudança.
+
+**Conferido pelos bots** (deserto, semente 12, com a nuca e a doca nova):
+- `--ombros` (o choque): OK, a tabela acima.
+- `--morro`: OK. No plano 3,40 m/s; a 20° 3,37 m/s; a 33° 2,97 m/s; a 45° de frente 2,8 m/s; a 45° de lado 2,1 m/s no
+  trote e 0,9 m/s em onda (duas patas no ar em 4 % dos quadros: o pé que sobe fora da vez). O pé cravado fica no
+  máximo a 2 cm da pata (com seis eram 11 cm).
+- `--pecas --extremos`: nada bate, com a torre girando e as armas subindo e descendo (os drones da nuca giram com a
+  torre). Os mapas de depressão foram medidos de novo: os berços descem 20° por cima dos morteiros, como antes.
+- `--armas`: OK (a aranha, os drones de apoio saindo e voltando, minas, canhão, morteiro, lança-chamas e pulso).
+- `--destacaveis`, `--oficina`, `--pintura`, `--noite`: OK.
+- `--fable`: OK (o drone cérebro saiu e voltou à doca em 0,8 s).
+- `--encosta` (antes da nuca; a mira não mudou depois): metralhadoras 2,5° em média; canhão 8,9° (8 de 30 além dos 14°).
+
+**Triângulos e custo no Mac** (`--custo-sonda`, tudo instalado, três vistas):
+
+| | Triângulos à mostra | Superfícies | Tempo a mais | Chamadas a mais |
+|---|---|---|---|---|
+| A sonda antiga | 93 778 | 124 | +0,41 ms | +143 |
+| A da §298 (seis patas) | 62 026 | 116 | +0,48 ms | +132 |
+| Esta (quatro patas) | 55 958 | 90 | +0,53 ms | +105 |
+
+O arquivo `recon02.glb` tem 49 518 triângulos (eram 55 270) e o `mente.glb` os mesmos 7 420. A diferença de tempo
+está dentro do ruído da medida.
+
+**As folhas** (refeitas): `folha_sonda_fable.png`, `folha_sonda_fable_encaixes.png` (a vaga nova dos drones e o drone
+cérebro menor na doca) e `folha_sonda_fable_passo.png` (ganhou a pata de perto, a ligação com o corpo e a tabela do
+choque).
+
+**Não conferido:**
+- só o deserto, semente 12; os outros biomas, o prólogo e as cenas da história não foram vistos com esta sonda;
+- neste planeta não há encosta firme de 58°: a onda foi medida só de lado, a 45°, devagar;
+- o choque é medido com nuvens de pontos de 3 cm e não inclui a doca nem o bico do lança-chamas (ficam no meio, longe
+  das patas);
+- o drone cérebro menor não foi visto num estudo inteiro, só saindo e voltando; os insetos mordendo com o raio de
+  34 cm não foram medidos;
+- a bateria completa de testes e a build no PC.
+
+**Decisões dele:**
+- a velocidade (ficou 3,4 m/s; a passada de 0,24 s);
+- se os dois drones de apoio de pé na nuca são o que ele quis com "o drone na nuca";
+- o tamanho do drone cérebro (29 cm).
+
+## §300 A sonda do refino: a base da RECON-02 mais curta, com a canela em duas (só o modelo) (2026-12-12)
+
+Ele testou a sonda de quatro patas da §299 e não gostou das patas nem de serem quatro. A tentativa seguinte (seis
+patas feitas pela descrição dele de uma pata de aranha de máquina pesada) ele parou antes de pronta; ficou guardada
+no commit `f97599d`, só para consulta. Então mandou uma folha nova, `tools/capturas/conceito/sonda_refino.jpg` ("A
+SONDA (REFINAMENTO DE MODELO)"), e pediu para tentar de novo **a partir da sonda do jogo**: "uma versão de rascunho
+mais próxima da sonda que já tínhamos". Nas palavras dele, o "casco" dos pés e a conexão das pernas com o corpo não
+precisam mudar; o corpo ficou menos comprido; e a parte maior das pernas é dividida em duas, ligadas pelo mesmo
+cilindro das juntas.
+
+Esta seção é **só o modelo** (`tools/sonda_refino.py`) e a folha `tools/capturas/folhas/folha_sonda_refino.png`,
+para ele ver antes de qualquer coisa ir para o jogo. O `.glb`, o andar, a câmera, a colisão e os bots **não foram
+tocados**: o jogo deste ramo ainda está com a tentativa parada.
+
+**O que a folha mostra, medida pela régua dela (258 px por metro):** 2,2 m de pé a pé, o teto do corpo a 1,43 m, o
+quadril a 0,91 m, o joelho a 1,35 m, a junta do meio a 0,75 m, o tornozelo a 0,20 m, a doca do drone com o olho a
+0,9 m. Essas medidas são as da RECON-02 de hoje a **56 %** (o quadril dela fica a 1,62 m, o joelho a 2,42 m, a tampa
+laranja do tambor a 1,88 m: na folha, 1,04 m). A folha é a RECON-02 encolhida, com o corpo encurtado.
+
+**O modelo** parte das funções do `tools/recon02.py` (não da `sonda_fable.py`), nas medidas da RECON-02, e no fim
+tudo é multiplicado por `K` = 0,56:
+
+- **Igual à RECON-02:** a sapata de pouso (a sola escura chanfrada, a dobradiça, os dois amortecedores); o tambor de
+  pé no flanco com a tampa laranja, o garfo e o tambor do quadril; os ombros blindados do meio; a coxa; o joelho; a
+  frente (a doca octogonal, os dois faróis, a testa) e as costas (as grades, o bloco das fendas, a caixa de serviço).
+- **O corpo mais curto:** a casca e a saia do corpo B com 1,9 m no lugar de 2,9 m (nas medidas da RECON-02). Os
+  quadris da frente e de trás vieram para 0,61 m do meio (eram 1,30 m) e abrem a 45° (eram 35°): os tambores deles
+  encostam nos ombros do meio.
+- **A canela em duas:** a parte de cima (`Canela_XX`, no joelho) é a armadura grossa e acaba numa língua escura com
+  o olho da junta; a de baixo (`Tarso_XX`, uma junta nova no meio da canela) começa nos dois barris da junta, com os
+  discos laranja do joelho, e desce até o tornozelo, que também ganhou o disco laranja. Por trás, o osso em dois e
+  um pistão novo (`Pistao_XX_3`) de uma parte à outra.
+- **As patas do meio recolhidas:** com as mesmas peças, a coxa quase em pé e a canela reta para baixo. Na pose da
+  RECON-02 o pé delas ficava a 1,22 m do meio (2,9 m de pé a pé), por fora das outras; na folha nenhuma pata passa
+  de 1,1 m. Assim a base tem 2,23 m de pé a pé e 2,24 m de comprido.
+
+**A junta do meio dobra de verdade.** No modelo ela é uma junta (`Tarso_XX`), não um enfeite. A proposta para o jogo:
+o andar continua resolvendo duas barras (a coxa e a canela), e a canela passa a ter comprimento variável: quando o
+pé sobe no passo ou a pata encolhe no morro, a junta do meio dobra e encurta a canela; de pé ela fica reta, como na
+folha. É a mudança menor no `andador.gd` (as travas contra a pata no corpo continuam valendo) e o tambor do meio se
+mexe como os outros.
+
+**A torre.** A folha só mostra o anel. Ficou a torre da folha anterior, no tamanho dela, sobre um pescoço de 6,5 cm
+como o anel da folha, com os dois drones de defesa na nuca; o drone cérebro da RECON-02 a 56 % é o de 29 cm da §299,
+na doca de 42 cm. Os morteiros ficaram nas costas, mais baixos e com os tubos a 52° para trás (eram 26°): a torre
+está mais perto das costas e o obus passa a 4,7 cm dos drones da nuca. O lança-chamas ficou no queixo da saia e o
+tambor das minas debaixo da barriga.
+
+**Onde a torre não casa bem:**
+- ela tem 0,87 m de largura e 1,14 m de comprido; a casca do corpo novo tem 0,61 m por 1,08 m (0,91 m com os
+  ombros). A torre fica do comprimento do corpo;
+- os joelhos agora são altos (1,45 m os da frente e de trás, 1,49 m os do meio) e a torre está mais baixa: parada, os
+  berços descem até 1,55 m e o cano do canhão até 1,58 m. Sobram 6 a 13 cm. Com a pata dobrando no passo ou a mira
+  para baixo, vai bater: no jogo, ou a torre sobe uns 15 cm, ou encolhe, ou a mira ganha um limite sobre os joelhos.
+
+**Não feito / não conferido:** nada no jogo (nem exportado, nem andando, nem medido o choque ou o custo); o desenho
+da folha é o das peças, sem as texturas e a luz do jogo; a distância entre as patas vizinhas com o corpo curto (os
+pés da frente e do meio ficam a 0,9 m um do outro) só se mede andando.
+
+**Decisões dele:** se a base está no caminho certo; o tamanho (2,2 m de pé a pé, pela régua; a escala 1,8 dá o da
+RECON-02 de hoje, 5,1 m); a torre (como está, mais alta ou menor); a junta do meio dobrando.
+
+## §301 A sonda do refino, 2º rascunho: 3 m de altura e as patas em arco (só o modelo) (2026-12-12)
+
+Ele viu a folha da §300 e pediu outro rascunho, ainda só o modelo: "a sonda pode ter 3 metros de altura. as pernas
+devem ficar um pouco curvas pra fora agora que tem o eixo entre as duas partes, como um aranha, mas sem exageros,
+talvez uns 10 graus."
+
+**Os 3 m.** A folha da §300 dizia "2,4 m de alto com a torre", e esse número ia até a ponta da antena. Usei a mesma
+medida: **3,0 m até a ponta da antena**. O teto da torre fica a 2,45 m e o teto do corpo a 1,80 m. (Se os 3 m forem
+até o teto da torre, a base passa de 0,70 para uns 0,86 da RECON-02: é uma constante, `K`.)
+
+- A base sai a `K` = **0,70** da RECON-02 de hoje (era 0,56): 2,89 m de pé a pé, 2,77 m de comprido nos pés, o
+  quadril a 1,13 m, o joelho a 1,69 m, a junta do meio a 0,98 m, o tornozelo a 0,28 m.
+- O drone cérebro, que é o da RECON-02 na escala da base, fica com 36 cm (eram 29 cm) e a doca com 53 cm.
+
+**As patas em arco.** De pé, a parte de cima da canela abre 19° da vertical e a de baixo 9°: na junta do meio a pata
+dobra 10° (`CURVA`), com a junta na ponta do arco. Da coxa ao pé a pata vira sempre para o mesmo lado, como a de uma
+aranha. A outra leitura ("a parte de baixo abre 10° para fora da de cima") daria um S, com a junta do meio para
+dentro; é só trocar o sinal de `CURVA`. As patas do meio seguem recolhidas, com a parte de cima a 10° e a de baixo
+reta para baixo. Andando, a proposta da §300 continua: a junta do meio dobra mais e menos em volta desses 10°.
+
+**A torre** (ele não escolheu entre encolher, subir ou limitar a mira; fiz um pouco das duas primeiras):
+- ela cresceu menos que o corpo: `KT` = 1,10 do tamanho da folha anterior, quando 1,25 acompanharia a base. Ficou
+  **12 % menor em relação ao corpo**: 1,25 m de comprido por 0,96 m de largo, sobre uma casca de 1,36 m por 0,77 m
+  (1,15 m com os ombros). Antes ela era do comprimento do corpo;
+- o pescoço subiu para 16 cm (eram 6,5 cm);
+- com isso, parada e com a mira reta: os berços das metralhadoras giram **por dentro** do círculo dos joelhos (não
+  passam mais por cima deles); o cano do canhão passa **27 cm** acima dos joelhos da frente e de trás (eram 13 cm);
+  o canto dos drones de defesa da nuca passa **10 cm** acima da ponta de dentro dos joelhos do meio;
+- com o canhão todo para baixo (20°) por cima de um joelho sobram uns 5 cm, com a sonda parada. Andando, isso
+  ainda pede o limite da mira por direção, que o jogo já tem (`DEPRESSAO_E/D`).
+
+Os morteiros ficaram com os tubos a 40° para trás (eram 52° no 1º rascunho): com a torre mais alta o obus passa a
+9,8 cm dos drones da nuca.
+
+**A folha** `folha_sonda_refino.png` foi refeita: a folha dele vai ampliada 1,25 vez para ficar do tamanho novo, ao
+lado do modelo; a pata de perto mostra o arco; a comparação com a RECON-02 de hoje está na mesma escala.
+
+**Não feito / não conferido:** igual à §300. Nada no jogo, nem exportado, nem medido andando.
+
+**Decisões dele:** se os 3 m são até a antena ou até o teto da torre; se o arco é este (a junta para fora) e se 10°
+bastam; a torre deste tamanho; o drone cérebro de 36 cm.
+
+## §302 A sonda do refino, 3º rascunho: os drones nos lados, a aranha atrás da torre, a camada da barriga (só o modelo) (2026-12-12)
+
+Ele viu o 2º rascunho e pediu: "os drones de suporte ficam mais pro lado em direcao a base das metralhadoras, a
+aranha robo desce da cabeca e fica atras da torre. o tanque de combustível da arma de fogo pode virar uma camada
+extra na barriga da sonda ao inves desse cilindro." Ficam os 3 m até a ponta da antena e as patas em arco de 10°.
+
+**Os drones de defesa** saíram do meio da nuca e foram para os **cantos de trás da torre**, um de cada lado, virados
+a 45°, logo atrás da base da metralhadora (o berço) desse lado (`apoio_lado`). Continuam presos à torre e giram com
+ela. Na parede de lado não cabem: atrás do berço sobram 21 cm e o drone tem 41 cm de largo. Folgas (pelas faces
+das peças: "ao menos"):
+- o berço subindo e descendo de -35° a +55°: 19 cm do berço, 9,7 cm da caixa de foguetes (com ela a +50°);
+- 15,7 cm da aranha; 23,8 cm do corpo;
+- os joelhos: nem os drones nem o corpo da aranha passam por cima deles; o mais baixo por cima dos joelhos é o cano
+  do canhão, a 23 cm (o do meio) e 27 cm.
+
+**A aranha** desceu do teto da torre e ficou **atrás dela, na nuca**, no lugar que os drones deixaram
+(`aranha_nuca`): de pé, a cabeça para cima, a barriga para a parede e os pés em dois trilhos laranja, presa por um
+braço. Gira com a torre e sai e volta para essa vaga. Nas costas do corpo não cabe: atrás do anel sobram 24 cm de
+teto, debaixo da torre, e os morteiros ficam ali. Os tubos dos morteiros foram para 45° (eram 40°): o obus passa a
+ao menos 8 cm dela, com a torre reta. Ela fica a 17,5 cm do corpo e dos morteiros. O estrado do teto da torre ficou
+vazio.
+
+**A camada da barriga** (`camada`). O cilindro debaixo da barriga era o **tambor das minas**, não um tanque. No
+lugar dele há um bloco blindado chato de 14 cm colado debaixo da saia, em dois módulos que se encostam:
+- atrás, o paiol das minas (a junta segue se chamando `Tambor`, o nome que o jogo usa): a mina cai pela escotilha
+  de baixo (`Minas_Saida`), sem cilindro aparente;
+- na frente, o tanque do lança-chamas (junta nova, `Tanque`), com o bocal de encher e o nível de cada lado e duas
+  mangueiras até o bico, que segue no queixo.
+Cada módulo vem com a arma dele (só as minas: só o de trás). O vão livre debaixo da sonda subiu de 0,57 m para
+0,80 m.
+
+**A folha** `folha_sonda_refino.png` foi refeita: a linha "com a torre" mostra as três mudanças e há uma linha "de
+perto" com a torre por trás, a torre de cima e o corpo sem as patas de lado e por baixo.
+
+**Não feito / não conferido:** nada no jogo, nem exportado, nem medido andando. As folgas são com a sonda parada; a
+do obus só com a torre reta (virada, o que vai na torre passa por cima dos tubos, como já era). No jogo, a aranha e
+os drones guardados precisam da base nova (de pé na nuca, a 45° nos cantos) e o `Tanque` entra na lista do
+lança-chamas.
+
+**Decisões dele:** os drones nos cantos de trás (e não na parede de lado); a aranha de pé na nuca; a camada em dois
+módulos, um por arma, ou uma camada só sempre presente.
+
+## §303 A sonda do refino, 3º rascunho: o arco de 15° e os pés 10 cm mais para fora (só o modelo) (2026-12-12)
+
+Mais um pedido dele para o mesmo rascunho: "coloca mais 5 graus na inclinação da junta das pernas e afasta os pes
+10cm pra mais longe da posicao atual". Vale junto com a §302 (os drones nos cantos, a aranha na nuca, a camada da
+barriga).
+
+- **O arco** da junta do meio passou de 10° para **15°** (`CURVA`).
+- **Os pés**: cada um foi **10 cm mais para fora** do que estava no 2º rascunho, na direção da pata dele (as da
+  frente e de trás a 45°, as do meio retas para o lado), nas seis patas (`PE_FORA`).
+- A conta mudou de lado: antes o joelho era fixo e o pé saía do arco; agora o pé é que é dado e o joelho sai da
+  conta (`de_pe`), com a coxa e a canela no comprimento de sempre. O quadril não muda.
+- Com isso, de pé: nas patas da frente e de trás a parte de cima da canela abre 24° da vertical e a de baixo 9°
+  (eram 19° e 9°); nas do meio, 15° e 0° (eram 10° e 0°). O joelho desceu 2 cm (1,67 m; o alto dele a 1,80 m e
+  1,84 m) e foi 4 cm para fora.
+
+**As medidas novas:** **3,09 m de pé a pé** (eram 2,89 m), **2,91 m de comprido** nos pés (eram 2,77 m). A altura
+**não mudou**: 3,0 m até a ponta da antena, 2,45 m até o teto da torre, 1,80 m o teto do corpo. De tornozelo a
+tornozelo, as patas vizinhas ficam a 1,18 m.
+
+As folgas da torre da §302 não mudam (os drones, a aranha, o obus). O cano do canhão passa agora 25 cm acima do
+joelho do meio e 30 cm acima dos outros.
+
+A folha `folha_sonda_refino.png` foi refeita com a pata de perto no ângulo novo.
+
+**Não feito / não conferido:** igual às anteriores. Nada no jogo, nem exportado, nem medido andando.
+
+## §304 A sonda do refino no jogo: seis patas com a junta do meio, as vagas novas (sem commit, para ele testar) (2026-12-13)
+
+Ele aprovou o 3º rascunho (§302 e §303): "ficou bom, pode por no jogo, mas sem commit antes de eu testar". Esta parte
+põe a sonda do refino no jogo, no lugar da que estava, e confere como na §299. **Nada foi para o git**: os arquivos
+ficaram soltos no worktree `fagulha-sonda-fable`.
+
+**O modelo.** `tools/recon02_glb.py` agora exporta a sonda de `tools/sonda_refino.py`: `recon02.glb` com 2 478 peças,
+140 juntas e 87 106 triângulos (6,6 MB), e `mente.glb` com 7 556. Os nomes das juntas e dos marcos são os de sempre,
+mais `Tarso_XX` (a junta do meio da canela), `Pistao_XX_3` e `Tanque`. Uma mudança no modelo em relação ao rascunho
+aprovado: a **escotilha das minas** cresceu de 24 × 20 cm para **30 × 30 cm**, para a mina passar (a mina ficou com
+28 cm; era de 30 cm na §299 e 40 cm na RECON-02).
+
+**O andar** (`scripts/jogo/andador.gd`). Seis patas em tripé, a onda na garra e o casco pela média dos pés, como na
+RECON-02. O que é novo:
+- **A junta do meio.** A IK continua de duas barras (a coxa e a canela), mas a canela tem comprimento variável: a
+  junta do meio (`Tarso_XX`) fica 15° dobrada com a sonda de pé (o arco dele), dobra mais quando a pata encolhe (o pé
+  no alto do passo, a pata de cima no morro) e estica quando ela alonga, de 4° a 75° (`MEIO_GANHO` 1,8). Quando a
+  coxa para na trava, é a junta do meio que encolhe a pata até o pé chegar.
+- **As travas contra a pata no corpo**: a coxa não sobe mais que 30° além do descanso (20° a do meio) no ar e 28°
+  (20°) cravada; a parte de cima da canela não abre mais que 58° (`CANELA_ABRE`), para o joelho não entrar no giro
+  da torre numa crista; o quadril gira até 46° (52° no limite).
+- **O tripé** troca de grupo quando o outro está todo no chão, no mesmo quadro em que ele pisa (antes esperava os
+  seis pés). Cada passada leva **0,19 s** a 3,4 m/s, e o pé vai até 32 cm para cada lado do descanso.
+- **Nos morros e nas cristas**: o tempo da passada conta a encosta e o casco virando; o descanso dos pés vai com a
+  inclinação do casco (o pivô do casco fica 0,85 m acima dos tornozelos, e sem isso o quadril girava à toa); um pé
+  que fica mais de 0,83 m longe do descanso é socorrido fora da vez (nunca com mais de quatro no ar); e os pés vizinhos
+  do mesmo lado ficam em ordem, 46 cm um do outro (`_separar`).
+
+**O tamanho e as vagas.**
+- Colisão e câmera: `Num.ANDADOR_RAIO` 1,85; `pilotagem.gd` (o foco, a colisão de 0,65 m, o casco a 1,45 m);
+  `camera_sonda.gd` (3,7 m acima e 6,9 m atrás, 85 % da RECON-02, com os pés no quadro); `ACAO_ALTO` 3,2 m.
+- O drone cérebro encaixa na doca nova (a 0 cm dela na volta). Os dois **drones de apoio** saem dos cantos de trás
+  da torre e voltam a eles (77 % do tamanho da RECON-02). A **aranha** fica de pé na nuca: salta para trás, deita no
+  pulo, cai a 2,4 m, anda e crava; na volta sobe e fica de pé chegando na vaga (`aranha_guarda.gd`,
+  `sonda_armas.gd`).
+- A camada da barriga: o `Tambor` é o paiol das minas, com a escotilha por onde a mina cai (0,79 m até o chão); o
+  `Tanque` entrou na lista do lança-chamas e aparece e some com ele. Os morteiros a 45°.
+- Os mapas de depressão foram medidos de novo (`--pecas --extremos`): os berços descem 35° em toda a volta (33° com
+  a folga); o canhão desce 18° para a frente e para trás, 16° a 17° por cima dos joelhos da frente e de trás e 15°
+  por cima dos do meio. O cano passa a 9,3 cm do joelho mais perto.
+- A oficina (`menu_oficina.gd`), a pintura, a noite (o `Holofote` e o `Farol`), os destroços e o corpo em obra no
+  berço (`base_nave.gd`) foram acertados para o tamanho novo. O conserto do `destrocos.gd` (o `cor_vertice` nulo)
+  continua.
+
+**O choque das patas** (`--foto-sonda --ombros`, tudo instalado, a toda velocidade, medido a cada dois quadros; a
+folga é a menor distância de uma pata ao corpo, e entre patas vizinhas):
+
+| A sonda | Do corpo | Onde | Entre vizinhas | Quadril | Coxa |
+|---|---|---|---|---|---|
+| andando para a frente | 6,4 cm | Canela_ME contra o giro da torre | 17,5 cm | 31° | 30° |
+| de ré | 6,4 cm | Canela_ME contra o giro da torre | 17,7 cm | 31° | 30° |
+| girando para a esquerda | 6,4 cm | Canela_MD contra o giro da torre | 21,9 cm | 29° | 28° |
+| girando para a direita | 6,4 cm | Canela_MD contra o giro da torre | 21,9 cm | 26° | 28° |
+| em curva para a esquerda | 6,4 cm | Canela_ME contra o giro da torre | 18,3 cm | 31° | 30° |
+| em curva para a direita | 6,4 cm | Canela_MD contra o giro da torre | 18,3 cm | 31° | 30° |
+| subindo 20° | 4,5 cm | Canela_ME contra o giro da torre | 17,2 cm | 32° | 30° |
+| subindo 33° | 3,2 cm | Canela_FE contra o giro da torre | 11,3 cm | 46° | 30° |
+| subindo 45° (a garra) | 3,2 cm | Canela_TE contra o giro da torre | 9,5 cm | 51° | 30° |
+| de lado em 45° (a garra) | 4,0 cm | Canela_FD contra o giro da torre | 16,6 cm | 36° | 30° |
+| de lado em 45°, girando | 1,8 cm | Coxa_FE contra o casco | 8,7 cm | 51° | 30° |
+| mirando para baixo em volta | 9,3 cm | o cano do canhão contra Canela_ME, a mira a 120° | | | |
+
+Nenhuma pata entra no corpo nem na vizinha. O valor mais apertado é 1,8 cm, de lado numa encosta de 45° girando
+no lugar (a coxa da frente contra o casco).
+
+**Os outros bots** (deserto, semente 12, um por vez):
+- `--morro`: OK no plano, a 20°, 33° e 45° de frente, e a 33° e 45° de lado. Os pés ficam a até 4 cm de onde a
+  pata alcança; a exceção é o barranco de 76° no fim do lugar de 45°, onde um pé ficou a 45 cm (no limite do bot,
+  que foi posto na escala da sonda: 0,45 m). A física custa de 0,9 a 1,4 ms.
+- `--pecas --extremos`: com o mapa do jogo, tudo para baixo, nada bate.
+- `--vagas` (novo): a aranha desce, crava de pé e volta ao lugar do modelo; os dois drones de apoio saem e voltam às
+  vagas em 1,0 s; a mina aparece embaixo da escotilha.
+- `--armas`, `--destacaveis`, `--oficina`, `--pintura`, `--noite`, `--destrocos`, `--corpo-novo`, `--vistas`,
+  `--pata`, `--fable`: OK.
+- `--encosta`: as metralhadoras erram 2,8° em média (o maior 9,5°); o canhão 10,3° (8 de 30 além dos 14°), como na
+  §299.
+- `godot --headless --path . --quit-after 1500 -- --sonda`: sem nenhum `SCRIPT ERROR`.
+
+**Triângulos e custo no Mac** (`--custo-sonda`, tudo instalado, três vistas):
+
+| | Triângulos à mostra | Superfícies | Tempo a mais | Chamadas a mais |
+|---|---|---|---|---|
+| A RECON-02 | 93 778 | 124 | +0,41 ms | +143 |
+| A da §298 (seis patas) | 62 026 | 116 | +0,48 ms | +132 |
+| A da §299 (quatro patas) | 55 958 | 90 | +0,53 ms | +105 |
+| Esta (o refino) | 93 642 | 149 | +0,65 ms | +169 |
+
+É o mesmo peso da RECON-02 em triângulos; o tempo a mais (0,65 ms num quadro de 10 ms) fica perto do ruído da
+medida.
+
+**As folhas** (refeitas, `tools/folha_sonda_fable.py`): `folha_sonda_fable.png` (a folha dele, o modelo e o jogo),
+`folha_sonda_fable_encaixes.png` (cada equipamento na vaga nova, mais a aranha, os drones e a mina saindo) e
+`folha_sonda_fable_passo.png` (andando, no morro, na garra, mirando, o drone saindo, a pata e a tabela do choque).
+A folha do conceito foi ampliada para a altura que ele pediu (3 m).
+
+**O que ficou diferente do rascunho aprovado:**
+- a escotilha das minas, de 30 × 30 cm (eram 24 × 20 cm);
+- andando, as patas não ficam no arco de 15° o tempo todo: a junta do meio abre e fecha com o passo;
+- o canhão desce 15° por cima dos joelhos do meio (18° para a frente);
+- a aranha e os drones de apoio que saem têm 77 % do tamanho da RECON-02, e o drone cérebro 70 %.
+
+**Não conferido:**
+- só o deserto, semente 12; os outros biomas, o prólogo e as cenas da história não foram vistos com esta sonda;
+- neste planeta não há encosta firme de 58°; a onda foi medida a 45°;
+- o choque é medido com cápsulas e caixas, não malha contra malha; a doca fica fora da conta;
+- os insetos mordendo a sonda menor (o raio de 1,9 m) e um estudo inteiro com o drone cérebro não foram medidos;
+- a bateria completa de testes, a build no PC e os 60 fps no Bazzite.
+
+**Decisões dele:** testar no Mac antes do commit; a velocidade e a passada (3,4 m/s, 0,19 s); a altura da câmera.
+
+
+## §305 O passo da sonda nova, todos os equipamentos no save do Mac e a matriarca e o couraçado maiores (sem commit) (2026-12-13)
+
+Ele testou a §304 no Mac e gostou do modelo e da junta do meio das patas. Pediu três coisas:
+- as patas corriam rápido demais, "parecendo um vídeo acelerado", diferente da RECON-02;
+- todos os equipamentos instalados no save do Mac, para ele ver;
+- a matriarca com 4,5 m e o couraçado com 3 m.
+
+**O passo.** Era o tamanho. A passada é o tempo que o pé leva para ir de um lado ao outro do descanso
+(`_tempo_passo`): duas vezes o `avanco_max` dividido pela velocidade. A RECON-02 ia 55 cm para cada lado. A sonda do
+refino ia só 32 cm, na mesma velocidade de 3,4 m/s:
+
+| | Passo para cada lado | Passada a 3,4 m/s | Com as pernas rápidas (4,6 m/s) |
+|---|---|---|---|
+| A RECON-02 | 55 cm | 0,32 s | 0,24 s |
+| A sonda do refino na §304 | 32 cm | 0,19 s | 0,14 s |
+| Agora, andando reto no plano | 50 cm | 0,29 s | 0,22 s |
+
+- O passo varia (`_avanco`): `avanco_max` = 0,50 m andando reto no plano, e `avanco_curto` = 0,32 m (o de antes)
+  girando no lugar, numa encosta (de 8° a 20°) e na garra.
+- Ele encurta na hora e cresce devagar, 0,15 m por segundo (`AVANCO_ALONGA`). Sem isso, numa crista de 33° a toda
+  velocidade, um pé de trás ficava a 12 cm de onde a pata alcança; com isso, fica a 4 cm, como antes.
+- Os testes, com 40 cm, 46 cm e 50 cm em tudo: andando reto, as vizinhas não passam de 15 cm uma da outra. Girando no
+  lugar, a 33° e a 45°, chegam a 0,4–2,9 cm. Por isso ali o passo continua de 32 cm.
+
+**O choque das patas** (`--ombros`, tudo instalado):
+
+| A sonda | Do corpo | Entre vizinhas (§304) |
+|---|---|---|
+| andando para a frente | 6,4 cm | 15,4 cm (17,5) |
+| de ré | 6,4 cm | 15,2 cm (17,7) |
+| girando | 6,4 cm | 21,9 cm (21,9) |
+| em curva | 6,4 cm | 7,4 cm (18,3) |
+| subindo 20° | 4,5 cm | 14,7 cm (17,2) |
+| a 33° e a 45° | igual à §304 | igual à §304 |
+
+O bot do morro (`--morro`) também deu o mesmo da §304:
+- a 33°, os pés ficam a até 4 cm de onde a pata alcança;
+- a 45°, até 45 cm, no barranco de 76° do fim do lugar.
+
+**O save do Mac.** O jogo estava fechado. O save foi copiado antes para o scratchpad da sessão. Entraram nas
+compradas (`retrato.compradas`) as oito peças de armas: a segunda metralhadora, as minas, os foguetes, o lança-chamas,
+o morteiro, os drones de apoio, o canhão e a aranha. A munição já estava cheia. As melhorias do corpo e do drone
+ficaram de fora:
+- a blindagem;
+- as pernas rápidas, que mudariam a passada que ele está julgando;
+- a corrida;
+- as três do drone.
+
+**Os insetos.** O `TAMANHO` de `enxame_no.gd` multiplica o `escala` do esqueleto. A colisão, o meio do corpo (onde o
+tiro mira) e a carcaça crescem junto.
+
+| | Antes | Agora | `TAMANHO` |
+|---|---|---|---|
+| A matriarca | 2,68 m | 4,50 m até o espinho mais alto; 1,85 m de raio | 1,71 → 2,87 |
+| O couraçado | 2,11 m | 2,99 m; 1,64 m de raio | 1,6 → 2,27 |
+
+**O bot novo `--tamanhos`.** Põe a sonda e os seis insetos numa fila de lado, num chão plano, com uma régua de 5 m
+(listras de 1 m). A foto é tirada de 95 m, com a lente de 14°. Fica em `tools/capturas/sonda/01_tamanhos_frente.png`.
+
+**Os testes:**
+- `godot --headless --path . --quit-after 1500 -- --sonda`: nenhum `SCRIPT ERROR`.
+- `--ombros` e `--morro`: OK.
+- `--insetos` e `--tamanhos`: as fotos saíram.
+
+**Não conferido:**
+- a matriarca e o couraçado maiores numa luta: mordendo, presos nas brechas e no campo de fluxo;
+- o jogo aberto pelo save editado (só li o arquivo de volta: as oito peças estão lá);
+- a passada no PC.
+
+
+## §306 A passada nos morros no ritmo do plano, o pé do conceito com o Fable e a folha da pintura pelos drones (sem commit) (2026-12-13)
+
+Ele jogou a §305 com as armas todas (o save abriu com as oito peças, e ele já gastou obuses). Fez três pedidos:
+- "porque a velocidade de movimento das pernas aumenta quando está subindo inclinações?". Para ele, devia ser como
+  subir e descer o morro de ré, que parece o mais realista;
+- o pé do conceito, numa sessão do Fable, nas proporções da sonda atual, sem mudar o jogo até ele ver;
+- pintar a sonda como uma ação dos drones, igual à manutenção. Ele pensou em só pintar no berço, mas não sabe se
+  vale a pena.
+
+**A passada nos morros.** No morro o passo encurta para 32 cm (§305), mas a velocidade caía pouco: 85 % a 30°, 60 % a
+45°. Com o passo curto e quase a mesma velocidade, as patas corriam. Na onda era pior: cada pata vai no ar sozinha, e
+a passada é a metade.
+
+O conserto (`_vel_passo` em `andador.gd`):
+- No morro, quem cede agora é o casco. A velocidade fica no máximo onde as patas, com o passo do morro, andam na
+  passada do plano a toda velocidade (0,29 s).
+- Na onda, a passada pode ir a 80 % disso (`ONDA_PASSADA`), que é a da ré na garra, a que ele achou certa.
+- A ré não muda, porque ela já é mais lenta que isso. O giro não conta.
+
+O bot do morro ganhou três casos de ré (de frente para o alto, descendo de costas) e a passada média:
+
+| | Antes (§305) | Agora | Passada |
+|---|---|---|---|
+| plano | 3,40 m/s | 3,40 m/s | 0,30 s |
+| subindo 20° | 3,36 m/s | 2,22 m/s | 0,26 s |
+| subindo 33° | 2,97 m/s | 2,11 m/s | 0,22 s |
+| subindo 45° (a onda) | 2,79 m/s | 1,25 m/s | 0,22 s |
+| 33° de lado (a onda) | 2,60 m/s | 1,21 m/s | 0,23 s |
+| 45° de lado (a onda) | 2,09 m/s | 0,96 m/s | 0,24 s |
+| de ré a 20°, 33° e 45° | | 1,50, 1,36 e 0,86 m/s | 0,41, 0,26 e 0,25 s |
+
+Subir agora é bem mais devagar: o morro de verdade virou um obstáculo. Os pés ficam a até 1 cm de onde a pata alcança.
+O `--ombros` passa: o mais apertado é 1,6 cm, de lado a 45° girando no lugar.
+
+**O pé do conceito.** Foi para a sessão do Fable que fez a sonda (worktree `fagulha-sonda-fable`):
+- o recorte é o pé esquerdo da vista de frente do conceito, em `tools/capturas/conceito/pe_conceito.jpg` do
+  worktree;
+- o jogo no checkout principal não muda;
+- a entrega é a folha `folha_sonda_pe.png`.
+
+**A pintura pelos drones: a folha 2D** (`tools/rascunhos_pintura_drones.py`, em
+`tools/capturas/rascunhos_pintura_drones/`). As fotos de fundo são do bot novo `--pintura-drones`: a sonda pintada pela
+metade, com os dois drones de manutenção, no campo e no berço, e a sonda pronta no berço. Os caminhos:
+- **A.** A tinta entra no pedido aos drones de manutenção, como o conserto, e eles pintam onde a sonda estiver.
+  Valem as regras do conserto: a calma, a sonda parada e o drone guardado.
+- **B.** Só no berço: no campo a tinta fica escolhida, esperando.
+- **C.** Os dois: no berço a tinta vale na hora; no campo os drones vêm, mais devagar.
+
+**Os testes:**
+- `--morro` e `--ombros`: OK.
+- `godot --headless --path . --quit-after 1500 -- --sonda`: nenhum `SCRIPT ERROR`.
+- O app do Mac foi exportado de novo e abre sem erro.
+
+**Decisões dele:**
+- se a subida mais lenta fica;
+- qual caminho da pintura;
+- o pé do Fable, quando a folha chegar.
+
+## §307 A pintura pelos drones de manutenção, o caminho A (sem commit) (2026-12-13)
+
+Ele escolheu o caminho A da folha da §306: a tinta escolhida na oficina não vale na hora. Ela vira um pedido aos
+drones de manutenção, como o conserto, e eles vêm pintar a sonda onde ela estiver.
+
+**A oficina** (`menu_oficina.gd`):
+- A grade das tintas funciona como antes. As setas mostram a tinta na sonda, e o cancelar volta.
+- O botão de baixo agora diz "pedir", não "usar". Confirmar manda as tintas para `ModoSonda.pedir_pintura`, e a sonda
+  volta às tintas de agora: quem pinta são os drones.
+- A fila e a grade mostram as tintas pedidas. As partes que esperam os drones ficam com a ficha de borda ciano e, no
+  nome da parte, o ícone do drone.
+- Pedir de novo a tinta que já está na sonda cancela o pedido daquela parte.
+
+**O pedido** (`modo_sonda.gd`):
+- `pintura_pedida` guarda, para cada parte, a tinta que ainda não está na sonda. Ele vai no save, ao lado do
+  `quer_conserto`.
+- Na calma, com o drone guardado, os drones saem da base na hora. Na luta, vêm quando acalmar, como o conserto.
+- A notícia é "pintura pedida", com o pincel.
+- No trabalho dos drones, a pintura é a última vez: depois das peças, do conserto e da reposição.
+
+**Os drones pintando:**
+- Com a sonda parada, os drones pintam parte por parte, na ordem: corpo, torre, armas, patas, drone.
+- Cada parte leva 4 s com os dois drones (8 s com um só). A sonda inteira leva uns 20 s de trabalho.
+- Dentro da parte, as peças mudam de cor uma a uma, de cima para baixo, por onde a névoa passa
+  (`Pintura.malhas_da_parte` e `Pintura.pintar_malha`).
+- Cada drone pinta as peças do seu lado: o primeiro as da esquerda, o segundo as da direita. A névoa varre suave de
+  uma peça para a outra.
+- A névoa é um cone translúcido do bico até a peça, na cor da tinta nova clareada, sem faíscas
+  (`DroneManutencao.pintando`).
+- O drone pinta a até 1,8 m da vaga. A solda continua a 0,7 m: com 0,7 m, a sonda levava 54 s, porque os drones
+  perdiam metade do tempo correndo atrás da névoa.
+- Se a sonda anda, a pintura para onde estava e continua quando ela parar.
+- No fim de cada parte, a tinta é gravada (`Pintura.gravar`). No fim de todas, toca o "obra_pronta", aparece a notícia
+  "pintada" e os drones voltam.
+- Se a sonda é destruída, a parte que estava no meio recomeça no corpo novo, e o pedido continua.
+
+**O bot `--pintura-drones`:**
+- A sonda tem tudo instalado e está no plano. O bot pede a sonda inteira na tinta da noite.
+- No meio da torre, a sonda anda 1,2 s. O bot confere que a pintura parou.
+- O bot confere a ordem das partes, as cinco na noite e o arquivo das tintas.
+- As fotos estão em `tools/capturas/pintura_drones/`: `jogo_patas`, `perto_patas` e `perto_patas_esquerda` no meio das
+  patas, e `jogo_pronta` no fim.
+- O resultado: os drones estavam a 51 m e chegaram em 3,4 s. A sonda saiu pintada em 28,6 s desde o pedido.
+- O tempo de cada parte, com a parcela em que os dois drones pintavam:
+
+| Parte | Tempo | Os dois pintando |
+|---|---|---|
+| corpo | 4,2 s | 94% |
+| torre | 6,4 s (com a andada) | 50% |
+| armas | 4,8 s | 67% |
+| patas | 3,7 s | 100% |
+| drone | 4,0 s | 100% |
+
+O bot que fez as fotos da folha da §306 virou `--rascunho-pintura-drones`.
+
+**Os testes:**
+- `--menu-pintura`: OK. O bot agora confere que as patas e as armas ficam pedidas aos drones, e que a sonda e o
+  arquivo continuam de fábrica.
+- `--save`: o pedido da pintura foi junto. Voltaram 34 campos, nenhum diferente.
+- `godot --headless --path . --quit-after 1500 -- --sonda`: nenhum `SCRIPT ERROR`.
+- O app do Mac foi exportado de novo e abre sem erro.
+
+**Decisões dele:** jogar a pintura pelos drones no app do Mac. Os ajustes possíveis:
+- o tempo (4 s por parte);
+- a névoa, que ainda é um cone simples e pode ganhar acabamento depois.
+
+## §308 O pé estabilizador do Fable no jogo e os pés deitando no chão (2026-12-13)
+
+Ele testou a sonda no app do Mac e aprovou: "ficou muito bom os pés, a passada, a pintura, tudo". Pediu para trazer o
+pé novo para o jogo e, se não custasse muito, fazer os pés acompanharem a inclinação do chão.
+
+**O pé estabilizador** foi feito pelo Fable no worktree `fagulha-sonda-fable`, a partir da folha "PÉ ESTABILIZADOR"
+que ele mandou na sessão de lá. Foi trazido para o checkout principal:
+- `tools/sonda_refino.py`, com o `PE = "tripe"` e o `pe_tripe`;
+- `tools/folha_sonda_pe.py`, novo, que faz a folha `tools/capturas/folhas/folha_sonda_pe.png`;
+- `assets/armaduras/recon02.glb`, reimportado com `godot --headless --import`. Sem o import, o jogo continuava
+  carregando o modelo antigo.
+
+O pé é um tripé:
+- um dedo grande para fora, com uma cunha clara sobre a sola escura;
+- dois dedos menores para trás, abertos 130°;
+- um cubo redondo no chão, com um braço que sobe até o tambor do tornozelo.
+
+Ele mede 51 cm de comprido por 43 cm de largo. O pé de antes media 54 por 33 cm, e os dois amortecedores dele saíram.
+O tornozelo continua a 28 cm do chão, e a pata e o andar não mudaram.
+
+No `foto_sonda.gd`:
+- o modo `--pe` do Fable faz as fotos do jogo para a folha;
+- as cápsulas do pé em `_folga_vizinhas` agora são as do tripé: o cubo, o dedo grande e os dois dedos de trás.
+
+**Os pés deitando no chão** (`andador.gd`, `_normal_pe` e o fim de `_dobrar`):
+- Cada pé mede a normal do chão embaixo dele, num palmo de 25 cm para cada lado. Ele mede de novo só quando o ponto
+  anda mais de 5 cm.
+- No ar, o pé vai virando para a normal de onde vai pisar, com `PE_VIRA` = 12 por segundo.
+- O pé gira da vertical do casco até essa normal, no máximo `PE_DEITA` = 30°.
+- Na garra (de 26° em diante), a ponta continua cravando no chão por cima disso (`CRAVA`).
+- O custo é pequeno: quatro leituras da grade do relevo por pé, só quando ele anda, e uma conta de base por pata em
+  cada quadro.
+- A chave `pe_segue_chao` liga e desliga a inclinação (o pé reto com o casco, como antes).
+
+**O bot `--pe-chao`** mede a sola nas encostas, com a sonda parada. Ele dá a altura de cinco pontos da sola sobre o chão
+(o cubo, a base e a ponta do dedo grande e as pontas dos dedos de trás) e o ângulo entre o pé e o chão, no gelo,
+semente 12:
+
+| Encosta | Pé reto com o casco | Pé deitando |
+|---|---|---|
+| 0° | 0 cm, 0° | 0 cm, 0° |
+| 15° | de −10 a +5 cm, 9° | de −3 a +1 cm, 1° |
+| 25° de frente | de −10 a +3 cm, 10° | de −4 a −1 cm, 1° |
+| 25° de lado | de −8 a +2 cm, 7° | de −4 a −1 cm, 1° |
+| 33° de frente (garra 0,49) | de −15 a +7 cm, 12° | de −11 a +2 cm, 10° |
+| 33° de lado (garra 0,49) | de −18 a +3 cm, 12° | de −12 a +2 cm, 11° |
+
+- Deitado, o pé afunda até 4 cm nas encostas de 25°. É o tornozelo, que fica na vertical do chão, e não ao longo da
+  normal. Não subi o tornozelo para não mexer no alcance das patas.
+- Nos 33°, os 10° a mais são a garra cravando a ponta, de propósito.
+- As fotos estão em `tools/capturas/sonda_pe/chao_reto.png` e `chao_deitando.png` (o pé da frente na encosta de 25°,
+  de lado) e `chao_*_sonda.png` (a sonda inteira).
+
+**Os testes:**
+- `--ombros`: OK. A folga do corpo não mudou: a menor é 1,6 cm, a coxa contra o casco, de lado a 45° girando.
+  Entre patas vizinhas, os pés chegam mais perto:
+
+| Caso | Pés vizinhos |
+|---|---|
+| plano, para a frente | 8,7 cm |
+| em curva | 7,8 cm |
+| subindo 33° | 2,2 cm |
+| subindo 45° (garra) | 1,6 cm |
+
+- `--morro`: OK, com os mesmos números da §306.
+- `godot --headless --path . --quit-after 1500 -- --sonda`: nenhum `SCRIPT ERROR`. Às vezes aparece na saída
+  "2 resources still in use at exit": são a solda e a pisada tocando na hora em que o teste fecha. Não vem do pé nem
+  da inclinação: com a inclinação desligada, a mensagem também aparece.
+- O app do Mac foi exportado de novo e abre sem erro.
+
+**Para ele:** jogar os pés novos nos morros pelo app do Mac.

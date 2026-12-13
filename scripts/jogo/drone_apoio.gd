@@ -7,6 +7,7 @@ extends Node3D
 
 enum E { GUARDADO, SAINDO, LUTANDO, VOLTANDO, CAIU }
 
+const ESCALA := 0.77  # o tamanho dele (relatório §304): o do guardado de pé no canto de trás da torre (era 0,7, §298)
 const VIDA := 60.0
 const MORDIDA := 0.5  # quanto de cada mordida passa para a vida
 const ENERGIA := 35.0  # s lutando com a carga cheia
@@ -25,7 +26,7 @@ const COR_BALA := Color(1.0, 0.8, 0.45)
 
 # o que o `EnxameNo` procura numa presa
 var presa_ativa := false
-var raio_presa := 0.4
+var raio_presa := 0.33
 var no_ar := true
 
 ## As balas acabaram (relatório §157): ele volta ao encaixe e só sai de novo depois que a base repuser.
@@ -50,7 +51,7 @@ var _cai_vel := 0.0
 
 func _ready() -> void:
 	# o drone padrão com a arma no engate (docs/VISUAL-SONDA.md §11.3): a arma sobe e desce para o alvo
-	_modelo = DronePadrao.montar(self, DronePadrao.ARMA, 1.0)
+	_modelo = DronePadrao.montar(self, DronePadrao.ARMA, ESCALA)
 	_arma = _modelo.arma
 
 

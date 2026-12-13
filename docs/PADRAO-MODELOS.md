@@ -10,7 +10,8 @@ no kit comum `tools/kit_blender.py` (relatório §222); `tools/base_blender.py` 
   A forma continua passando antes pela folha 2D com três caminhos.
 - **Modelo que já existe:** só é refeito nesta régua quando ele liberar o acabamento daquela coisa. A regra dele
   segue: diversão antes de lustrar, a arte por último (P6).
-- **Fora daqui:** a RECON-02 (`tools/recon02_glb.py`, cor e aspereza nos vértices) e os lugares de estudo
+- **Fora daqui:** a RECON-02 (`tools/recon02_glb.py`, cor e aspereza nos vértices; as peças da sonda da folha
+  dele vêm do `tools/sonda_fable.py`, relatório §298 e §299) e os lugares de estudo
   (`tools/lugares_glb.py`) têm o pipeline deles. Passam para o kit só quando forem refeitos: os marcos dos biomas
   já passaram, pelo kit orgânico (§6).
 

@@ -207,7 +207,8 @@ func instalar(id: String) -> void:
 				d.global_position = _doca_apoio(d)
 
 
-## Onde o drone de apoio fica guardado: na baia da frente do flanco dele.
+## Onde o drone de apoio fica guardado: de pé no canto de trás da torre, do lado dele, atrás do berço (relatório
+## §304; era na nuca, §299).
 func _doca_apoio(d: DroneApoio) -> Vector3:
 	return corpo.andador.peca("Apoio_D" if d.lado > 0.0 else "Apoio_E").global_position
 
@@ -447,17 +448,17 @@ func _sim() -> Object:
 	return j.enxame.sim
 
 
-## Onde a aranha fica guardada: dobrada na baia de trás do flanco direito, virada para trás.
+## Onde a aranha fica guardada: de pé na nuca da torre, a cabeça para cima e a barriga para a parede (relatório
+## §304; era dobrada no teto da torre, §298).
 func _doca_aranha() -> Transform3D:
-	var c := corpo.andador.casco
-	var b := c.global_basis.orthonormalized() * Basis(Vector3.UP, PI)
+	var b := corpo.andador.torre.global_basis.orthonormalized() * Basis(Vector3.RIGHT, PI / 2.0)
 	return Transform3D(b, corpo.andador.peca("Aranha").global_position)
 
 
 ## O chão logo atrás da sonda, aonde a aranha volta antes de subir.
 func _atras() -> Vector3:
 	var a := corpo.andador
-	var p := a.global_position + a.global_basis.z.normalized() * 3.6
+	var p := a.global_position + a.global_basis.z.normalized() * 2.4
 	p.y = TerrenoTeste.altura(p.x, p.z)
 	return p
 
@@ -877,8 +878,9 @@ func _soltar_mina() -> void:
 	no.top_level = true
 	add_child(no)
 	no.global_position = p
-	_peca(Acabamento.cilindro(0.3, 0.34, 0.12, 14), Acabamento.chapa(Color(0.22, 0.22, 0.23), 0.6, 0.45, 0.0, 0.0, 0.0), Vector3(0, 0.06, 0), no)
-	var luz := _peca(Acabamento.cilindro(0.06, 0.06, 0.05, 8), Acabamento.luz(Color(1.0, 0.2, 0.1), 3.0, Color(1.0, 0.2, 0.1)), Vector3(0, 0.14, 0), no)
+	# (a mina cai pela escotilha da camada da barriga, de 30 cm, relatório §304: 28 cm; era de 64 na RECON-02)
+	_peca(Acabamento.cilindro(0.12, 0.14, 0.07, 14), Acabamento.chapa(Color(0.22, 0.22, 0.23), 0.6, 0.45, 0.0, 0.0, 0.0), Vector3(0, 0.035, 0), no)
+	var luz := _peca(Acabamento.cilindro(0.035, 0.035, 0.03, 8), Acabamento.luz(Color(1.0, 0.2, 0.1), 3.0, Color(1.0, 0.2, 0.1)), Vector3(0, 0.085, 0), no)
 	_minas.append({"no": no, "luz": luz, "t": 0.0})
 	if _minas.size() > MINAS_NO_CHAO:
 		var velha: Dictionary = _minas.pop_front()

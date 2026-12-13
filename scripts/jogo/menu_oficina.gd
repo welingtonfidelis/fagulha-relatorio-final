@@ -12,14 +12,16 @@ extends Node3D
 ## com a `ModoSonda`. A última parte da coluna é a pintura (relatório §269, o caminho A de tools/rascunhos_pintura.py):
 ## a fila tem a sonda inteira e as partes dela (`PINTA`), cada uma com a ficha da tinta; o card mostra a parte de perto e
 ## a grade das tintas (`Pintura.ESQUEMAS`). O pedido abre a grade (`confirmar`): as setas andam nela e a sonda já
-## aparece na tinta; o pedido de novo fica com ela, o cancelar volta à de antes (`voltar`).
+## aparece na tinta; o pedido de novo fica com ela, o cancelar volta à de antes (`voltar`). Desde a §307 a tinta não
+## vale na hora: o pedido vai aos drones de manutenção (`ModoSonda.pedir_pintura`), que vêm pintar a sonda; a fila e a
+## grade mostram as tintas pedidas, e as que ainda esperam os drones com a borda ciano.
 
 ## A peça do modelo onde cada melhoria entra (`Andador.peca`). A blindagem aponta o casco (entre a torre e o drone).
 const ANCORA := {
 	"metralhadora2": "Arma_E", "foguetes": "Foguetes_D", "canhao": "Canhao", "morteiro": "Morteiros", "minas": "Tambor",
-	"lanca_chamas": "Bico", "aranha": "Aranha", "apoio": "Apoio_D", "blindagem": "", "pernas": "Coxa_MD",
+	"lanca_chamas": "Bico", "aranha": "Aranha", "apoio": "Apoio_D", "blindagem": "", "pernas": "Canela_MD",
 	"corrida": "Coxa_FD", "pulso": "Doca_Mente", "drone_forte": "Doca_Mente", "escaner_rapido": "Doca_Mente",
-	"pintura_corpo": "Casco", "pintura_torre": "Torre", "pintura_armas": "Arma_D", "pintura_patas": "Coxa_MD",
+	"pintura_corpo": "Casco", "pintura_torre": "Torre", "pintura_armas": "Arma_D", "pintura_patas": "Canela_MD",
 	"pintura_drone": "Doca_Mente",
 }
 ## O que cada uma faz, numa linha e sem botões (o `texto` das listas tem os botões; tools/rascunhos_hud2.py `CURTO`).
@@ -52,8 +54,8 @@ const CHAVE := Vector2(62.0, 50.0)  # o conserto, em cima à esquerda
 ## A volta da câmera: a distância no chão e a altura (as da vista do bot `--oficina`), o ângulo de começo (38° da frente
 ## para o lado), quanto a peça pode estar longe da vista antes de a câmera girar, o viés em que ela para (de três
 ## quartos para a peça) e a pressa do giro.
-const VOLTA := 8.4
-const VOLTA_ALTO := 2.6
+const VOLTA := 6.6  # (a sonda do refino tem 70 % da RECON-02, relatório §304: era a 8,4 m e 2,6 m acima)
+const VOLTA_ALTO := 2.05
 const VOLTA_AZ := 0.667
 const VIRA := 80.0  # graus
 const VIRA_ENVIESA := 35.0  # graus
@@ -97,7 +99,8 @@ var _caixa_card: StyleBoxFlat
 var _t := 0.0
 var _grade := false  # a grade das tintas aberta (a pintura)
 var _tinta := 0  # a escolhida na grade (`Pintura.ESQUEMAS`)
-var _antes := {}  # as tintas de antes de abrir a grade (o cancelar volta a elas)
+var _antes := {}  # as tintas pedidas ao abrir a grade (as de agora com o pedido por cima; o cancelar volta a elas)
+var _previa := {}  # as tintas mostradas na sonda com a grade aberta
 
 
 func _ready() -> void:
@@ -173,7 +176,7 @@ func _eixos() -> Array:
 	x.y = 0.0
 	var fr := -an.global_basis.z
 	fr.y = 0.0
-	return [an.global_position + Vector3.UP * 1.5, fr.normalized(), x.normalized()]
+	return [an.global_position + Vector3.UP * 1.4, fr.normalized(), x.normalized()]
 
 
 ## A câmera da oficina no ângulo `az` em volta da sonda, olhando para ela um pouco à esquerda do meio da tela (o card
@@ -313,7 +316,7 @@ func _ancora3d(id: String) -> Vector3:
 			return (t.global_position + dm.global_position) * 0.5 - Vector3.UP * 0.3
 	var nome := String(ANCORA.get(id, ""))
 	var no := (an.casco if nome == "Casco" else an.peca(nome)) if nome != "" else null
-	return no.global_position if no else an.global_position + Vector3.UP * 1.5
+	return no.global_position if no else an.global_position + Vector3.UP * 1.4
 
 
 ## A câmera do card: de fora da peça, do lado da câmera grande, olhando para ela; o conserto e os projetos, a sonda toda.
@@ -363,7 +366,7 @@ func _foco_peca() -> Transform3D:
 		"pintura_armas":
 			dist = 2.8
 		"pulso", "drone_forte", "escaner_rapido", "pintura_drone":
-			dist = 2.2
+			dist = 1.9  # (o drone de 36 cm, relatório §304: eram 2,2 m com o de 52 cm)
 	var de := pp + fora.normalized() * dist + Vector3.UP * alto
 	return Transform3D(Basis.looking_at(pp - de, Vector3.UP), de)
 
@@ -882,33 +885,43 @@ func _partes_pinta() -> Array:
 	return Pintura.PARTES if k <= 0 else [String(PINTA[k][0])]
 
 
-## A tinta da linha `n` de `PINTA`; a sonda inteira com partes em tintas diferentes, vazio (mista).
+## A tinta pedida da linha `n` de `PINTA` (a que está na sonda, ou a que os drones vão pintar); a sonda inteira com
+## partes em tintas diferentes, vazio (mista).
 func _tinta_de(n: int) -> String:
+	var t := modo.tintas_pedidas()
 	if n > 0:
-		return Pintura.de(String(PINTA[n][0]))
-	var e := Pintura.de(Pintura.PARTES[0])
+		return String(t.get(String(PINTA[n][0]), "fabrica"))
+	var e := String(t.get(Pintura.PARTES[0], "fabrica"))
 	for p: String in Pintura.PARTES:
-		if Pintura.de(p) != e:
+		if String(t.get(p, "fabrica")) != e:
 			return ""
 	return e
+
+
+## A linha `n` de `PINTA` espera os drones (a sonda inteira: alguma parte).
+func _esperando(n: int) -> bool:
+	return modo.pintura_pedida.has(String(PINTA[n][0])) if n > 0 else not modo.pintura_pedida.is_empty()
 
 
 ## O pedido na pintura: abre a grade das tintas na da parte; com a grade aberta, fica com a escolhida (a fechada não).
 func confirmar() -> void:
 	if not _grade:
 		_grade = true
-		_antes = Pintura.tintas.duplicate()
+		_antes = modo.tintas_pedidas()
+		_previa = _antes.duplicate()
 		Pintura.visto()
-		_tinta = maxi(0, Pintura.indice(Pintura.de(String(_partes_pinta()[0]))))
+		_tinta = maxi(0, Pintura.indice(String(_antes.get(String(_partes_pinta()[0]), "fabrica"))))
+		Pintura.pintar_sonda(modo, _previa)
 		Som.ui("ui_clique")
 		return
 	if not Pintura.aberta(String(Pintura.ESQUEMAS[_tinta][0])):
 		Som.ui("ui_negado")  # (o card mostra o cadeado e o marco que a abre)
 		return
 	_grade = false
-	Pintura.gravar()
+	modo.repintar()  # (a sonda volta às tintas de agora: quem pinta são os drones)
+	modo.pedir_pintura(_previa)
+	Pintura.gravar()  # (as tintas vistas)
 	Som.ui("ui_clique")
-	print("SONDA: pintou %s" % JSON.stringify(Pintura.tintas))
 
 
 ## O cancelar com a grade aberta: a sonda volta às tintas de antes e a grade fecha. Devolve se usou o cancelar.
@@ -916,8 +929,7 @@ func voltar() -> bool:
 	if not _grade:
 		return false
 	_grade = false
-	Pintura.tintas = _antes
-	Pintura.pintar_sonda(modo)
+	modo.repintar()
 	Som.ui("ui_clique", -14.0)
 	return true
 
@@ -939,8 +951,8 @@ func _mover_tinta(dir: Vector2) -> void:
 	if Pintura.aberta(e):
 		for p: String in _partes_pinta():
 			t[p] = e
-	Pintura.tintas = t
-	Pintura.pintar_sonda(modo)
+	_previa = t
+	Pintura.pintar_sonda(modo, _previa)
 	Som.ui("ui_clique", -14.0)
 
 
@@ -990,14 +1002,20 @@ func _fila_pintura(h: HudJogo, cx0: float, a: float) -> void:
 		if sel:
 			_tracejado(h, p, r + 9.0, Color(HudJogo.LAR, a))
 		else:
-			_ficha_tinta(h, p + Vector2(0.0, r + 13.0), 6.5, _tinta_de(n), Color(HudJogo.BRANCO, 0.5 * al), 1.0, al)
+			var espera := _esperando(n)
+			_ficha_tinta(h, p + Vector2(0.0, r + 13.0), 6.5, _tinta_de(n), Color(HudJogo.CIANO if espera else HudJogo.BRANCO,
+					(0.95 if espera else 0.5) * al), 1.8 if espera else 1.0, al)
 	# embaixo da escolhida: a ficha e o nome da tinta
 	var y := meio.y + FILA_R.x + 30.0
 	var e := _tinta_de(j)
 	var txt := Pintura.nome(e) if e != "" else "mista"
 	var tw := h._fonte.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-	_ficha_tinta(h, Vector2(meio.x - tw * 0.5 - 6.0, y - 6.0), 8.0, e, Color(HudJogo.BRANCO, 0.6 * a), 1.0, a)
+	var espera := _esperando(j)
+	_ficha_tinta(h, Vector2(meio.x - tw * 0.5 - 6.0, y - 6.0), 8.0, e, Color(HudJogo.CIANO, a) if espera else Color(HudJogo.BRANCO, 0.6 * a),
+			1.8 if espera else 1.0, a)
 	h.escrever(Vector2(meio.x - tw * 0.5 + 8.0, y), txt, 17, Color(HudJogo.BRANCO, a))
+	if espera:  # (os drones vêm pintar)
+		Icones.desenhar(h, "drone", Vector2(meio.x + tw * 0.5 + 22.0, y - 6.0), 16.0, Color(HudJogo.CIANO, a), 1.6, false)
 	var w := (PINTA.size() - 1) * 11.0 + 12.0
 	var x0 := meio.x - w * 0.5
 	for n in PINTA.size():
@@ -1058,7 +1076,7 @@ func _card_pintura(h: HudJogo, x: float, y: float) -> void:
 	_ficha_tinta(h, Vector2(x + 32.0, yc - 8.0), 12.0, ef, Color(HudJogo.BRANCO, 0.5), 1.0, 1.0)
 	h.escrever(Vector2(x + 54.0, yc), Pintura.nome(ef), 22, HudJogo.BRANCO)
 	if Pintura.aberta(ef):
-		_pedido(h, r, "pode", {}, "usar")
+		_pedido(h, r, "pode", {}, "pedir")
 	else:
 		var fa := Pintura.falta(ef)
 		_pedido(h, r, "fechado", {"tipo": fa[0], "n": fa[1]})

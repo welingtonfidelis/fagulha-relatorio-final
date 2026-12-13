@@ -21,6 +21,7 @@ saem num .glb, sem passar pelo Blender, para o jogo e a prancha nunca se separar
 
 Saída: assets/armaduras/recon02.glb e assets/armaduras/mente.glb. Rodar: python3 tools/recon02_glb.py
 """
+import copy
 import json
 import math
 import os
@@ -29,6 +30,8 @@ import struct
 import proposta_sonda as ps
 import recon02 as r
 import recon02_mente as rm
+import sonda_fable as sf
+import sonda_refino as sr
 
 RAIZ = os.path.dirname(r.AQUI)
 SAIDA = os.path.join(RAIZ, "assets", "armaduras")
@@ -517,15 +520,36 @@ SO_SEM = {"Vao", "Tampa_E", "Costas_Chapas"}
 def sonda():
     ps.NOS.clear()
     ps.MARCAS.clear()
-    tudo = r.sonda(r.TUDO)
-    sem = [p for p in r.sonda(r.COMECO) if p.no in SO_SEM]
+    # a sonda do refino (tools/sonda_refino.py, relatório §300 a §304): a base da RECON-02 mais curta, a 70 %, com a
+    # canela em duas, e a torre da folha de conceito dele (tools/sonda_fable.py, §298)
+    tudo = sr.sonda(r.TUDO)
+    # (cada montagem refaz as juntas e as escala: ficam as da primeira, com tudo, mais as que só existem sem a peça)
+    nos, marcas = copy.deepcopy(ps.NOS), copy.deepcopy(ps.MARCAS)
+    ps.NOS.clear()
+    ps.MARCAS.clear()
+    sem = [p for p in sr.sonda(r.COMECO) if p.no in SO_SEM]
+    for k, v in ps.NOS.items():
+        if k in SO_SEM:
+            nos[k] = v
+    ps.NOS.clear()
+    ps.NOS.update(nos)
+    ps.MARCAS.clear()
+    ps.MARCAS.update(marcas)
     return tudo + sem
 
 
 def mente():
     ps.NOS.clear()
     ps.MARCAS.clear()
-    return rm.mente_a((0.0, 0.0, 0.0), doca=False, pulso=True)
+    # o drone cérebro da sonda do refino: o da RECON-02 no tamanho da base, 70 % do desenho (36 cm de casco, §301)
+    pecas = sf.encolher(rm.mente_a((0.0, 0.0, 0.0), doca=False, pulso=True), sr.K)
+    for n in ps.NOS.values():
+        n["pivo"] = ps.vez(n["pivo"], sr.K)
+        if n.get("mira") is not None:
+            n["mira"] = ps.vez(n["mira"], sr.K)
+    for m in ps.MARCAS.values():
+        m["em"] = ps.vez(m["em"], sr.K)
+    return pecas
 
 
 def destacavel(fn, *args, **kw):

@@ -118,6 +118,10 @@ const PARADA := 0.6  # m/s: mais devagar que isto, a sonda está parada e os dro
 const INSTALA := 5.0  # s de solda por peça nova, com a sonda parada (relatório §151)
 const RETOMA := 4.0  # s de calma até a base mandar de novo o pedido que a luta interrompeu
 const REPOE := 3.0  # s de trabalho para repor o que se gastou: a munição (§157), as minas, a aranha, os drones de apoio (§155)
+## A pintura pelos drones de manutenção (relatório §307, o caminho A de tools/rascunhos_pintura_drones.py): a tinta
+## escolhida na oficina vira um pedido, como o conserto; com a sonda parada, os drones pintam parte por parte
+## (`Pintura.PARTES`), e cada parte muda de cor peça por peça, de cima para baixo, por onde a névoa passa.
+const PINTA_PARTE := 4.0  # s por parte, os dois drones juntos (a sonda inteira em uns 20 s)
 ## As melhorias (relatório §151) e as armas (§155: todas, e tudo se soma; `SondaArmas`).
 ## `parte`: onde a peça vai (o título da lista; as armas numa coluna, o corpo e o drone na outra).
 ## `ficha`: as perguntas da colônia respondidas neste planeta que abrem a melhoria (relatório §270): a Terra manda o
@@ -235,7 +239,15 @@ var _entregas: Array[Dictionary] = []
 ## lado do casco, o teto, as costas ou a frente, um joelho) por uns segundos e passa a outro.
 var _manut_ponto: Array = []  # por drone: [o nó, o ponto no nó, para fora (no casco)]
 var _manut_t: Array[float] = []
-var _casco_caixa := AABB(Vector3(-0.7, -0.4, -1.4), Vector3(1.4, 1.0, 2.8))  # o casco sem patas nem torre (no casco)
+var pintura_pedida := {}  # a parte -> a tinta pedida que ainda não está na sonda (relatório §307)
+var pinturas := 0  # quantas partes os drones pintaram (as contas dos bots)
+var _pinta_parte := ""  # a parte que os drones pintam agora
+var _pinta_malhas: Array[GeometryInstance3D] = []  # as malhas dela, de cima para baixo
+var _pinta_feitas := 0  # quantas delas já estão na tinta nova
+var _pinta_malhas_e := ""  # a tinta da parte que os drones pintam agora
+var _pinta_t := 0.0  # 0 a 1 da parte
+var _pinta_ponto: Array[Vector3] = [Vector3.INF, Vector3.INF]  # por drone: onde a névoa encosta (suavizado)
+var _casco_caixa := AABB(Vector3(-0.57, -0.33, -0.68), Vector3(1.14, 1.0, 1.36))  # o casco sem patas nem torre (no casco)
 ## O escaneamento mexe (pedido dele, PLANO-SONDA §7): a órbita muda de raio, de altura e de passo ao acaso, e o raio
 ## do escâner corre por pontos do lugar.
 var _scan := Vector3(0.0, ORBITA_ALTO, 1.0)  # (raio a mais, altura, giro relativo)
@@ -363,7 +375,7 @@ func retrato() -> Dictionary:
 		"estudados": estudados, "corpos": corpos, "corpos_perdidos": corpos_perdidos, "mortos": mortos(), "tempo": _t,
 		"especies_vistas": especies_vistas.duplicate(), "especies_lidas": especies_lidas.duplicate(),
 		"projetos_abertos": projetos_abertos.duplicate(), "final_id": final_id, "caixas_lidas": caixas_lidas,
-		"consertos": consertos, "quer_conserto": quer_conserto,
+		"consertos": consertos, "quer_conserto": quer_conserto, "pintura_pedida": pintura_pedida.duplicate(),
 		"lugares": jogo.partida.pesquisa.lugares.duplicate(), "revelados": revelados,
 		# vencida e ainda na tela do fim, a sonda vai para o save já ficando no planeta (relatório §164)
 		"estudado": jogo.partida.estudado or jogo.partida.venceu,
@@ -444,6 +456,12 @@ func _restaurar_sonda(r: Dictionary) -> void:
 	armas.restaurar(r.get("municao", {}))
 	pendentes.assign(r.get("pendentes", []))
 	quer_conserto = bool(r.get("quer_conserto", false))
+	pintura_pedida = {}
+	var pp: Variant = r.get("pintura_pedida", {})
+	if pp is Dictionary:
+		for p: String in Pintura.PARTES:
+			if (pp as Dictionary).has(p) and Pintura.indice(String(pp[p])) >= 0 and String(pp[p]) != Pintura.de(p):
+				pintura_pedida[p] = String(pp[p])
 	if _tem_trabalho():
 		_retomar_t = RETOMA  # a base manda os drones de manutenção quando a calma se firmar
 	var an := corpo.andador
@@ -669,6 +687,7 @@ func _novo_corpo() -> void:
 	pendentes.clear()
 	quer_conserto = false
 	corpo.vida = corpo.vida_max
+	_pinta_parte = ""  # (a parte que estava no meio recomeça no corpo novo; o pedido da pintura fica)
 	Pintura.pintar_sonda(self)  # (as tintas do jogador, relatório §269)
 
 
@@ -784,8 +803,8 @@ func _physics_process(delta: float) -> void:
 		Drone.VOLTANDO:
 			# entra no peito pela frente: primeiro diante do encaixe, depois para dentro, de frente como a sonda
 			var doca := _doca()
-			var diante := doca - corpo.andador.casco.global_basis.z.normalized() * 1.4
-			if drone.global_position.distance_to(diante) < 0.5 or drone.global_position.distance_to(doca) < 1.45:
+			var diante := doca - corpo.andador.casco.global_basis.z.normalized() * 1.0
+			if drone.global_position.distance_to(diante) < 0.5 or drone.global_position.distance_to(doca) < 1.05:
 				_entrando = true
 			var chegou := _voar(doca if _entrando else diante, VOO, delta)
 			if _entrando:
@@ -1726,7 +1745,14 @@ func _mover_carga(delta: float) -> void:
 
 ## O trabalho que falta aos drones de manutenção.
 func _tem_trabalho() -> bool:
-	return not pendentes.is_empty() or (quer_conserto and corpo != null and not corpo.destruido and (corpo.ferida() or armas.falta_repor()))
+	return not pendentes.is_empty() or (quer_conserto and corpo != null and not corpo.destruido and (corpo.ferida() or armas.falta_repor())) \
+			or (not pintura_pedida.is_empty() and corpo != null and not corpo.destruido)
+
+
+## A vez da pintura no trabalho dos drones: a última, depois das peças, do conserto e da reposição.
+func _vez_de_pintar() -> bool:
+	return pendentes.is_empty() and not pintura_pedida.is_empty() and corpo != null and not corpo.destruido \
+			and not (quer_conserto and (corpo.ferida() or armas.falta_repor()))
 
 
 func _manutencao(delta: float) -> void:
@@ -1773,14 +1799,21 @@ func _manutencao(delta: float) -> void:
 		Manut.CONSERTANDO:
 			for k in _manut.size():
 				var d := _manut[k]
-				if (_manut_ponto[k] as Array).is_empty() or not is_instance_valid(_manut_ponto[k][0]) or _manut_t[k] <= 0.0:
-					_novo_ponto_manut(k)
-				var q := _ponto_manut(k)
+				var pinta := _vez_de_pintar()
+				var q: Array
+				if pinta:
+					q = _ponto_pintura(k, delta)
+				else:
+					if (_manut_ponto[k] as Array).is_empty() or not is_instance_valid(_manut_ponto[k][0]) or _manut_t[k] <= 0.0:
+						_novo_ponto_manut(k)
+					q = _ponto_manut(k)
 				var ponto: Vector3 = q[0]
 				var vaga: Vector3 = q[1]
 				d.voar(vaga, MANUT_VEL if d.global_position.distance_to(vaga) > 4.0 else 4.0, delta, false, 0.4)
 				d.rotation.y = lerp_angle(d.rotation.y, atan2(-(ponto.x - d.global_position.x), -(ponto.z - d.global_position.z)), minf(1.0, 6.0 * delta))
-				d.soldando = parada and d.global_position.distance_to(vaga) < 0.7
+				var longe_vaga := d.global_position.distance_to(vaga)
+				d.soldando = parada and not pinta and longe_vaga < 0.7
+				d.pintando = parada and pinta and longe_vaga < 1.8  # (o jato alcança de mais longe que a solda)
 				d.ponto_solda = ponto
 				if d.soldando:
 					_manut_t[k] -= delta
@@ -1826,6 +1859,8 @@ func _manutencao(delta: float) -> void:
 						_carga_volta = true
 						jogo.hud_jogo.noticia("reposto", o_que, "caixa", HudJogo.CIANO)
 						print("SONDA: reposto %s" % o_que)
+				elif _vez_de_pintar():
+					_pintar(delta)
 			if not _tem_trabalho():
 				var sub := "pronto"
 				if quer_conserto:
@@ -1838,6 +1873,7 @@ func _manutencao(delta: float) -> void:
 			var todos := true
 			for d in _manut:
 				d.soldando = false
+				d.pintando = false
 				if not d.voar(_sobre_a_base(), MANUT_VEL, delta, true, 1.5):
 					todos = false
 			if todos:
@@ -1860,6 +1896,7 @@ func _manut_volta(titulo: String, sub: String, parou := false) -> void:
 	_instala_t = 0.0
 	for d in _manut:
 		d.soldando = false
+		d.pintando = false
 	if parou and _tem_trabalho():
 		_retomar_t = RETOMA
 	jogo.hud_jogo.noticia(titulo, sub, "conserto", HudJogo.CIANO)
@@ -1873,6 +1910,8 @@ func _resumo_pedido() -> String:
 		partes.append("%d peça%s" % [pendentes.size(), "" if pendentes.size() == 1 else "s"])
 	if quer_conserto:
 		partes.append("o conserto" if corpo == null or corpo.destruido or corpo.ferida() or not armas.falta_repor() else "o que falta")
+	if not pintura_pedida.is_empty():
+		partes.append("a pintura")
 	return " e ".join(partes)
 
 
@@ -1948,6 +1987,155 @@ func _ponto_manut(k: int) -> Array:
 	var ponto := (m[0] as Node3D).to_global(m[1])
 	var fora := (corpo.andador.casco.global_basis * (m[2] as Vector3)).normalized()
 	return [ponto, ponto + fora * 1.35 + Vector3(0, 0.35, 0)]
+
+
+# ---------------------------------------------------------------- a pintura pelos drones (relatório §307)
+
+## A oficina pede as tintas `quer` (a parte -> o esquema): o que for diferente do que está na sonda vira o pedido da
+## pintura, e os drones de manutenção vêm (na luta ou com o drone fora, vêm quando acalmar). O mesmo que já está na
+## sonda cancela o pedido daquela parte.
+func pedir_pintura(quer: Dictionary) -> void:
+	var tinha := not pintura_pedida.is_empty()
+	pintura_pedida = {}
+	for p: String in Pintura.PARTES:
+		var e := String(quer.get(p, Pintura.de(p)))
+		if e != Pintura.de(p):
+			pintura_pedida[p] = e
+	if _pinta_parte != "" and String(pintura_pedida.get(_pinta_parte, "")) != String(_pinta_malhas_e):
+		_pinta_parar()
+	if pintura_pedida.is_empty():
+		if tinha:
+			jogo.hud_jogo.noticia("pintura cancelada", "a sonda fica como está", "pincel", HudJogo.CIANO)
+		return
+	print("SONDA: pintura pedida %s" % JSON.stringify(pintura_pedida))
+	if corpo == null or corpo.destruido:
+		return
+	if not luta and estado == Drone.GUARDADO:
+		_chamar_manut()
+		var falta := _falta_manut()
+		jogo.hud_jogo.noticia("pintura pedida", ("os drones vêm da base · uns %d s" % ceili(falta / MANUT_VEL)) if falta > 4.0
+				else "com a sonda parada, os drones pintam", "pincel", HudJogo.CIANO)
+	else:
+		_retomar_t = RETOMA
+		jogo.hud_jogo.noticia("pintura pedida", "os drones vêm quando acalmar", "pincel", HudJogo.CIANO)
+
+
+## As tintas que a sonda vai ter: as de agora com o pedido por cima (a oficina abre a grade nelas).
+func tintas_pedidas() -> Dictionary:
+	var t := Pintura.tintas.duplicate()
+	t.merge(pintura_pedida, true)
+	return t
+
+
+## A sonda de novo nas tintas de agora, com a parte que os drones pintam no ponto em que está (a oficina chama depois
+## de mostrar uma tinta na sonda).
+func repintar() -> void:
+	Pintura.pintar_sonda(self)
+	for i in mini(_pinta_feitas, _pinta_malhas.size()):
+		if is_instance_valid(_pinta_malhas[i]):
+			Pintura.pintar_malha(_pinta_malhas[i], _pinta_malhas_e)
+
+
+
+## A próxima parte do pedido, na ordem de `Pintura.PARTES`.
+func _pinta_comecar() -> void:
+	_pinta_parte = ""
+	for p: String in Pintura.PARTES:
+		if pintura_pedida.has(p):
+			_pinta_parte = p
+			break
+	_pinta_malhas.clear()
+	if _pinta_parte != "":
+		_pinta_malhas = Pintura.malhas_da_parte(self, _pinta_parte)
+	_pinta_malhas_e = String(pintura_pedida.get(_pinta_parte, ""))
+	_pinta_feitas = 0
+	_pinta_t = 0.0
+
+
+## A parte no meio volta à tinta de agora (o pedido dela mudou).
+func _pinta_parar() -> void:
+	_pinta_parte = ""
+	_pinta_malhas.clear()
+	_pinta_feitas = 0
+	_pinta_t = 0.0
+	Pintura.pintar_sonda(self)
+
+
+## Um passo da pintura, com a sonda parada: anda com os drones que estão pintando (um só, a metade), passa a tinta nas
+## malhas até onde chegou e, no fim da parte, grava a tinta dela e passa para a próxima.
+func _pintar(delta: float) -> void:
+	if _pinta_parte == "" or not pintura_pedida.has(_pinta_parte) or String(pintura_pedida[_pinta_parte]) != _pinta_malhas_e:
+		_pinta_comecar()
+		if _pinta_parte == "":
+			return
+	var n := 0
+	for d in _manut:
+		if d.pintando:
+			n += 1
+	if n == 0:
+		return
+	_pinta_t = minf(1.0, _pinta_t + delta / PINTA_PARTE * float(n) / float(maxi(1, _manut.size())))
+	var ate := ceili(_pinta_t * _pinta_malhas.size()) if _pinta_t < 1.0 else _pinta_malhas.size()
+	while _pinta_feitas < ate:
+		if is_instance_valid(_pinta_malhas[_pinta_feitas]):
+			Pintura.pintar_malha(_pinta_malhas[_pinta_feitas], _pinta_malhas_e)
+		_pinta_feitas += 1
+	if _pinta_t < 1.0:
+		return
+	var e := _pinta_malhas_e
+	Pintura.tintas[_pinta_parte] = e
+	Pintura.gravar()
+	pintura_pedida.erase(_pinta_parte)
+	pinturas += 1
+	print("SONDA: os drones pintaram %s de %s" % [_pinta_parte, e])
+	_pinta_parte = ""
+	_pinta_malhas.clear()
+	_pinta_feitas = 0
+	repintar()
+	if pintura_pedida.is_empty():
+		Som.toque3d(corpo.andador, "obra_pronta", corpo.andador.global_position, -6.0, 10.0, 80.0)
+		jogo.hud_jogo.noticia("pintada", "a sonda na tinta %s" % Pintura.nome(e), "pincel", HudJogo.VERDE)
+
+
+## Onde o drone `k` pinta agora: [onde a névoa encosta, onde o drone fica]. A próxima malha ainda sem a tinta do lado
+## dele (os pares, o esquerdo; os ímpares, o direito; as do meio, qualquer um), e o drone um pouco para fora e acima
+## dela; o ponto anda suave de uma malha para a outra (a névoa varre a peça).
+func _ponto_pintura(k: int, delta: float) -> Array:
+	var a := corpo.andador
+	if _pinta_parte == "" or not pintura_pedida.has(_pinta_parte) or String(pintura_pedida[_pinta_parte]) != _pinta_malhas_e:
+		_pinta_comecar()
+	var s := -1.0 if k % 2 == 0 else 1.0
+	var inv := a.global_transform.affine_inverse()
+	var alvo := Vector3.INF
+	var outro := Vector3.INF
+	for i in range(_pinta_feitas, _pinta_malhas.size()):
+		var mi := _pinta_malhas[i]
+		if not is_instance_valid(mi) or not mi.is_visible_in_tree():
+			continue
+		var c := mi.global_transform * mi.get_aabb().get_center()
+		var lx := (inv * c).x
+		if signf(lx) == s or absf(lx) < 0.25:
+			alvo = c
+			break
+		if not outro.is_finite():
+			outro = c
+	if not alvo.is_finite():
+		alvo = outro if outro.is_finite() else a.casco.global_position + a.global_basis.x * s * 0.5
+	if k < _pinta_ponto.size():
+		var pp := _pinta_ponto[k]
+		_pinta_ponto[k] = alvo if not pp.is_finite() or pp.distance_to(alvo) > 3.0 else pp.lerp(alvo, 1.0 - exp(-6.0 * delta))
+		alvo = _pinta_ponto[k]
+	# para fora: do meio do casco até o ponto, na horizontal (e do lado do drone, se o ponto está no meio)
+	var fora := alvo - a.casco.global_position
+	fora.y = 0.0
+	if fora.length() < 0.4:
+		fora = a.global_basis.x * s
+	fora = fora.normalized()
+	var vaga := alvo + fora * 1.3 + Vector3(0, 0.55, 0)
+	vaga.y = maxf(vaga.y, TerrenoTeste.altura(vaga.x, vaga.z) + 0.6)
+	for d in _manut:
+		d.cor_tinta = Pintura.cores(_pinta_malhas_e)[0] if _pinta_malhas_e != "" else Color.WHITE
+	return [alvo, vaga]
 
 
 ## Quanto falta para os drones de manutenção chegarem (m).

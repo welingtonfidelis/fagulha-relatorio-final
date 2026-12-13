@@ -14,7 +14,10 @@ const VIDA := 260.0
 const MORDIDA := 0.4  # quanto de cada mordida passa para a vida (o mesmo do corpo da sonda)
 const VEL := 5.0  # m/s andando (a sonda anda a 3,4)
 const CENA := preload("res://assets/armaduras/aranha.glb")
-const ALTO := 0.55  # m do chão ao corpo, andando (o da folha)
+## O tamanho dela (relatório §298): 70 % do modelo, para caber dobrada no teto da torre da sonda da folha dele. As
+## medidas das patas (`ALTO`, `PASSADA`, os pés) seguem as do modelo; no mundo valem vezes isto.
+const ESCALA := 0.77  # (a da sonda do refino, relatório §304: a torre cresceu 10 %; era 0,7)
+const ALTO := 0.55  # m do chão ao corpo, andando (o da folha), no modelo
 const ALTO_CRAVADA := 0.34
 const PULO := 0.7  # s descendo do corpo (ou subindo)
 const CRAVA := 0.8  # s cravando as patas
@@ -31,7 +34,7 @@ const PATAS := [Vector3(-1, 0, -0.5), Vector3(1, 0, -0.5), Vector3(-1, 0, 0.0), 
 
 # o que o `EnxameNo` procura numa presa
 var presa_ativa := false
-var raio_presa := 0.75
+var raio_presa := 0.6
 var no_ar := false
 
 ## As balas acabaram (relatório §157): ela segue cravada, mas não atira até a base repor.
@@ -48,6 +51,7 @@ var _t := 0.0
 var _passo := 0.0  # a fase do andar
 var _de := Vector3.ZERO  # o começo do pulo
 var _de_rumo := 0.0
+var _de_giro := Quaternion.IDENTITY  # como ela estava guardada, saindo
 var _torre: Node3D
 var _boca: Node3D
 var _corpo: Node3D
@@ -66,6 +70,7 @@ var _alto := ALTO
 
 
 func _ready() -> void:
+	scale = Vector3.ONE * ESCALA
 	_corpo = Node3D.new()
 	add_child(_corpo)
 	var modelo: Node3D = CENA.instantiate()
@@ -81,8 +86,8 @@ func _ready() -> void:
 		var pe := canela.find_child("Ar_Pe_%d" % k, true, false) as Node3D
 		_coxas.append(coxa)
 		_canelas.append(canela)
-		_l1.append(coxa.position.distance_to(canela.position))
-		_l2.append(pe.position.length())
+		_l1.append(coxa.position.distance_to(canela.position) * ESCALA)
+		_l2.append(pe.position.length() * ESCALA)
 		_pes.append(Vector3.INF)
 
 
@@ -102,7 +107,10 @@ func ir(onde: Vector3) -> void:
 			estado = E.DESCENDO
 			_t = 0.0
 			_de = global_position
-			_de_rumo = rotation.y
+			# (guardada ela fica de pé na nuca da torre, relatório §304: sai virada para trás da torre e deita no pulo)
+			_de_giro = global_basis.orthonormalized().get_rotation_quaternion()
+			var costas := global_basis.y
+			_de_rumo = atan2(-costas.x, -costas.z)
 		E.CRAVANDO, E.CRAVADA, E.VOLTANDO, E.ANDANDO:
 			estado = E.ANDANDO
 
@@ -121,13 +129,15 @@ func passo(delta: float, doca: Transform3D, atras: Vector3, sim: Object) -> void
 	var quer_alto := ALTO
 	match estado:
 		E.GUARDADA:
-			global_transform = doca
+			global_transform = doca.scaled_local(Vector3.ONE * ESCALA)
 			quer_abre = 0.0
 		E.DESCENDO:
 			var k := clampf(_t / PULO, 0.0, 1.0)
-			var chao := _no_chao(atras, ALTO)
+			var chao := _no_chao(atras, ALTO * ESCALA)
 			global_position = _de.lerp(chao, k) + Vector3(0, sin(k * PI) * 0.8, 0)
-			rotation.y = lerp_angle(_de_rumo, _rumo_para(alvo_chao, _de_rumo), k)
+			var no_chao := Basis(Vector3.UP, lerp_angle(_de_rumo, _rumo_para(alvo_chao, _de_rumo), k))
+			global_basis = Basis(_de_giro.slerp(no_chao.get_rotation_quaternion(), smoothstep(0.0, 0.6, k))).scaled(
+				Vector3.ONE * ESCALA)
 			quer_abre = k
 			if k >= 1.0:
 				estado = E.ANDANDO
@@ -156,7 +166,9 @@ func passo(delta: float, doca: Transform3D, atras: Vector3, sim: Object) -> void
 		E.SUBINDO:
 			var k := clampf(_t / PULO, 0.0, 1.0)
 			global_position = _de.lerp(doca.origin, k) + Vector3(0, sin(k * PI) * 0.8, 0)
-			rotation.y = lerp_angle(_de_rumo, doca.basis.get_euler().y, k)
+			# (sobe deitada e fica de pé chegando na nuca da torre)
+			global_basis = Basis(Basis(Vector3.UP, _de_rumo).get_rotation_quaternion().slerp(
+				doca.basis.orthonormalized().get_rotation_quaternion(), smoothstep(0.4, 1.0, k))).scaled(Vector3.ONE * ESCALA)
 			quer_abre = 1.0 - k
 			if k >= 1.0:
 				estado = E.GUARDADA
@@ -169,7 +181,7 @@ func passo(delta: float, doca: Transform3D, atras: Vector3, sim: Object) -> void
 	_abre = move_toward(_abre, quer_abre, delta * 2.5)
 	_alto = move_toward(_alto, quer_alto, delta * 0.8)
 	if estado == E.CRAVANDO or estado == E.CRAVADA or estado == E.CAIU:
-		global_position.y = TerrenoTeste.altura(global_position.x, global_position.z) + _alto
+		global_position.y = TerrenoTeste.altura(global_position.x, global_position.z) + _alto * ESCALA
 	if estado != E.CRAVADA and estado != E.CAIU:
 		_torre.rotation.y = rotate_toward(_torre.rotation.y, 0.0, GIRO * delta)
 	_mexer_patas(delta)
@@ -204,8 +216,8 @@ func _andar(p: Vector3, delta: float, chega := 0.5) -> bool:
 	rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.y), minf(1.0, 6.0 * delta))
 	var anda := minf(l, VEL * delta)
 	global_position += Vector3(d.x, 0, d.y) / l * anda
-	global_position.y = TerrenoTeste.altura(global_position.x, global_position.z) + _alto
-	_passo += anda * 9.0  # a aranha é pequena: passos curtos e rápidos
+	global_position.y = TerrenoTeste.altura(global_position.x, global_position.z) + _alto * ESCALA
+	_passo += anda * 9.0 / ESCALA  # a aranha é pequena: passos curtos e rápidos
 	return false
 
 
@@ -229,7 +241,7 @@ func _mexer_patas(_delta: float) -> void:
 		var pe := global_transform * local
 		if abre > 0.05:
 			var chao := TerrenoTeste.altura(pe.x, pe.z)
-			var sobe := maxf(0.0, cos(fase)) * 0.12 if anda else 0.0
+			var sobe := maxf(0.0, cos(fase)) * 0.12 * ESCALA if anda else 0.0
 			if estado == E.CRAVANDO or estado == E.CRAVADA:
 				chao -= 0.04 * crava
 			pe.y = lerpf(global_position.y + local.y, chao + sobe, clampf(abre, 0.0, 1.0))
@@ -315,7 +327,7 @@ func cair() -> void:
 	_caiu_t = 0.0
 	if estava == E.GUARDADA:
 		# caiu com o corpo: vai para o chão junto
-		global_position = _no_chao(global_position, 0.3)
+		global_position = _no_chao(global_position, 0.3 * ESCALA)
 	EfeitosTiro.explosao(get_parent(), global_position, 1.6)
 	Som.toque3d(self, Som.variacao("explosao", 2), global_position, -3.0, 12.0, 150.0)
 

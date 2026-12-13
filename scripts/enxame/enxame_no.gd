@@ -33,10 +33,12 @@ const ENXAME_VERSAO := 2026121201
 ## a sonda de 4,2 m eles ficavam abaixo da barriga dela e não pareciam perigo (relatório §253). Desde a §254, pela
 ## sonda (a barriga a 1,2 m do chão, o teto da torre a 3,3 m): o rastejador com ~1 m, o corredor com ~2,8 m (o lombo
 ## na altura da barriga), o cuspidor com ~3 m, o zumbidor com ~1 m de corpo e 4 m de asa, a matriz com ~7,5 m. O
-## couraçado fica com ~3 m até o modelo novo (hoje ele é o aríete comprido).
+## couraçado fica com ~3 m até o modelo novo (hoje ele é o aríete comprido). Com os seis do Fable (§291–§296) o
+## `escala` de cada esqueleto desfaz este tanto e o bicho fica do tamanho da régua da folha; por cima disso, pedido
+## dele (relatório §305): a matriz com 4,5 m (era 2,68 m até o espinho mais alto) e o couraçado com 3 m (era 2,11 m).
 ## (Os modelos Tripo dele, §262–§265, ficaram guardados na branch `insetos-tripo`: destoavam do resto do jogo.)
-const TAMANHO := {"corredor": 1.22, "zumbidor": 1.27, "couracado": 1.6, "cuspidor": 1.38, "rastejador": 1.44,
-	"matriz": 1.71}
+const TAMANHO := {"corredor": 1.22, "zumbidor": 1.27, "couracado": 2.27, "cuspidor": 1.38, "rastejador": 1.44,
+	"matriz": 2.87}
 ## Os nomes pelo número da espécie. Nas vagas vazias (`FORA`) fica o nome de quem saiu, só para guardar o lugar (e a
 ## chave de um arquivo da Terra antigo): elas não têm corpo nem saem na horda.
 const NOMES := ["corredor", "saltador", "zumbidor", "couracado", "cuspidor", "rastejador", "ferrao", "escavador", "bombardeiro", "matriz"]

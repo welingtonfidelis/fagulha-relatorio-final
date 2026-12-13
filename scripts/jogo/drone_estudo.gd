@@ -36,7 +36,7 @@ void fragment() {
 """
 
 var presa_ativa := false
-var raio_presa := 0.45
+var raio_presa := 0.37  # (o casco de 36 cm e a mesma sobra de antes: eram 0,45 m com o de 52 cm, relatório §304)
 var no_ar := false
 var vida := VIDA
 var vida_max := VIDA  # o drone reforçado (relatório §151) tem mais
@@ -102,7 +102,7 @@ func _ready() -> void:
 	_luz.light_color = Color(0.4, 0.85, 1.0)
 	_luz.light_energy = 1.2
 	_luz.omni_range = 5.0
-	_luz.position = Vector3(0, -0.2, 0)
+	_luz.position = Vector3(0, -0.14, 0)
 	_vis.add_child(_luz)
 	# o raio do escâner: os dois leques (um triângulo da lente, em (0, 0, 0), à linha, de (-0,5, 0, 1) a (0,5, 0, 1);
 	# o jogo estica ele a cada quadro)
@@ -212,7 +212,7 @@ func _raio_escaner() -> void:
 		dc.visible = ligado
 	if not ligado:
 		return
-	var de := _vis.global_position + Vector3(0, -0.29, 0)  # o escâner embaixo
+	var de := _vis.global_position + Vector3(0, -0.2, 0)  # o escâner embaixo (o drone de 36 cm, relatório §304)
 	var d := alvo - de
 	var l := d.length()
 	if l < 0.3:

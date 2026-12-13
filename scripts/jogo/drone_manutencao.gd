@@ -2,15 +2,20 @@ class_name DroneManutencao
 extends Node3D
 ## Um drone de manutenção da base (relatório §150): o jogador pede o conserto, ele voa da base até a sonda, solda o
 ## corpo enquanto ela está parada e volta. Quem manda aonde ele vai é a `ModoSonda`; aqui ficam o corpo (o drone
-## padrão com a solda no engate, docs/VISUAL-SONDA.md §11.3), o voo e o feixe da solda com as faíscas.
+## padrão com a solda no engate, docs/VISUAL-SONDA.md §11.3), o voo e o feixe da solda com as faíscas. Pintando
+## (relatório §307), o engate solta a névoa da tinta: um cone na cor dela, do bico até a peça, sem faíscas.
 
 const ESCALA := 1.0
 
 var soldando := false
-var ponto_solda := Vector3.ZERO  # onde o feixe encosta no casco
+var pintando := false
+var ponto_solda := Vector3.ZERO  # onde o feixe (ou a névoa) encosta no casco
+var cor_tinta := Color.WHITE  # a cor da névoa (o casco da tinta nova)
 var _modelo: DronePadrao
 var _feixe: MeshInstance3D
 var _mat_feixe: StandardMaterial3D
+var _nevoa: MeshInstance3D
+var _mat_nevoa: StandardMaterial3D
 var _faisca_t := 0.0
 var _t := 0.0
 
@@ -43,6 +48,26 @@ func _ready() -> void:
 	_feixe.top_level = true
 	_feixe.visible = false
 	add_child(_feixe)
+	# a névoa da tinta: um cone aberto do bico (em cima) até a peça (embaixo), translúcido
+	_nevoa = MeshInstance3D.new()
+	var nm := CylinderMesh.new()
+	nm.top_radius = 0.03
+	nm.bottom_radius = 0.32
+	nm.height = 1.0
+	nm.radial_segments = 12
+	nm.cap_top = false
+	nm.cap_bottom = false
+	_nevoa.mesh = nm
+	_mat_nevoa = StandardMaterial3D.new()
+	_mat_nevoa.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_nevoa.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_nevoa.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_nevoa.no_depth_test = false
+	_nevoa.material_override = _mat_nevoa
+	_nevoa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_nevoa.top_level = true
+	_nevoa.visible = false
+	add_child(_nevoa)
 
 
 ## O tamanho do corpo (o drone de carga é maior).
@@ -78,14 +103,22 @@ func _process(delta: float) -> void:
 	_t += delta
 	_modelo.girar(delta, 40.0)
 	_feixe.visible = soldando
-	if not soldando:
+	_nevoa.visible = pintando and not soldando
+	if not soldando and not pintando:
 		return
 	var de := _modelo.ponta.global_position if _modelo.ponta else global_position + Vector3(0, -0.3, 0)
 	var d := ponto_solda - de
 	var l := maxf(0.05, d.length())
 	var b := Basis.looking_at(d / l, Vector3.UP if absf(d.normalized().y) < 0.98 else Vector3.FORWARD)
-	b = b * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, l, 1.0))
-	_feixe.global_transform = Transform3D(b, de + d * 0.5)
+	b = b * Basis(Vector3.RIGHT, PI * 0.5)
+	if not soldando:
+		# a névoa pulsa um pouco na largura, e a cor é a da tinta clareada (a névoa escura some no chão)
+		var w := 1.0 + 0.12 * sin(_t * 17.0)
+		_nevoa.global_transform = Transform3D(b * Basis.from_scale(Vector3(w, l, w)), de + d * 0.5)
+		var c := cor_tinta.lerp(Color(0.92, 0.93, 0.95), 0.35)
+		_mat_nevoa.albedo_color = Color(c, 0.32 + 0.1 * absf(sin(_t * 11.0)))
+		return
+	_feixe.global_transform = Transform3D(b * Basis.from_scale(Vector3(1.0, l, 1.0)), de + d * 0.5)
 	_mat_feixe.albedo_color.a = 0.35 + 0.3 * absf(sin(_t * 23.0))
 	_faisca_t -= delta
 	if _faisca_t <= 0.0:

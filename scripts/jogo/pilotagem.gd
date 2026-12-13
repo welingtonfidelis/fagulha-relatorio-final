@@ -18,15 +18,17 @@ signal destruida
 ## A munição contada da sonda acabou (relatório §157): "metralhadora" ou "foguetes".
 signal sem_municao(arma: String)
 
-const FOCO := Vector3(0, 0.75, 0.2)  # o ponto que a câmera segue, no espaço do andador
+const FOCO := Vector3(0, 0.6, 0.15)  # o ponto que a câmera segue, no espaço do andador
 const COR_BALA := Color(1.0, 0.72, 0.35)
 const ANALOGICO_CHEIO := 0.93  # daqui para cima o analógico esquerdo conta como "até o fim" (a marcha de corrida)
-const COLISAO := 0.95  # o raio do casco que esbarra nos prédios, muros, ninhos e pedras
+const COLISAO := 0.65  # o raio do casco que esbarra nos prédios, muros, ninhos e pedras
 ## O meio dessas esferas, acima da origem. Era 1,9: elas desciam até 0,95 m, 35 cm abaixo da barriga de verdade (1,3 m,
 ## os tambores do quadril), e a sonda prendia em cima do mastro caído da nave do deserto, de 1,03 m (relatório §226).
 ## Agora descem até 1,25 m: o que for mais baixo que a barriga fica entre as patas.
-const CASCO_ALTO := 2.2
-const CASCO_PONTAS := 1.2  # m à frente e atrás do meio, são duas: o casco de seis patas é comprido (VISUAL-SONDA §9)
+## A sonda do refino (relatório §304): o corpo vai de 0,80 m (a camada da barriga) a 1,80 m, com 1,36 m de comprido e
+## 1,15 m nos ombros; as duas esferas, no meio da altura dele, vão a 0,95 m do meio para a frente e para trás.
+const CASCO_ALTO := 1.45
+const CASCO_PONTAS := 0.3  # m à frente e atrás do meio, são duas: o casco é comprido (VISUAL-SONDA §9)
 const COLISAO_FOLGA := 0.08  # m: o ponto livre fica pelo menos isto longe de um sólido (relatório §219)
 const RENTE_SOLTA := 1.0  # s voltando ao ponto livre pela altura de lá antes de deixar sair andando (relatório §219)
 
@@ -93,7 +95,7 @@ var _espera_foguete := 0.0
 var _voando: Array[Dictionary] = []  # os foguetes no ar
 var _rumo := 0.0  # a torre no casco
 var _pitch := 0.0
-var _inclina := 0.0  # a torre na bola, para cima e para baixo (relatório §202)
+var _inclina := 0.0  # o canhão no munhão, para cima e para baixo (relatório §298)
 var _estrago_visto := 0.0
 var _fumaca: CPUParticles3D
 var _livre := Vector3.INF  # a última posição sem esbarrar
@@ -247,9 +249,9 @@ func _ponto_mirado() -> Vector3:
 	return fim
 
 
-## A torre segue a mira devagar (é pesada): gira e, na bola, inclina para cima e para baixo (com o canhão, relatório
-## §202). As armas sobem e descem nos berços até a mira; a altura delas é medida na torre, que inclina com o casco e na
-## bola (relatório §200: medida no horizonte, numa encosta de 30° o cano errava a mira em até 30°).
+## A torre segue a mira devagar (é pesada): gira, e o canhão sobe e desce no munhão (relatório §298; antes a torre
+## inteira inclinava na bola, §202). As armas sobem e descem nos berços até a mira; a altura delas é medida na torre,
+## que inclina com o casco (relatório §200: medida no horizonte, numa encosta de 30° o cano errava a mira em até 30°).
 func _mirar(delta: float) -> void:
 	if auto:
 		mira_inseto = false
@@ -259,7 +261,8 @@ func _mirar(delta: float) -> void:
 	var l := andador.casco.global_transform.affine_inverse() * mira - andador.torre.position
 	if Vector2(l.x, l.z).length() > 0.5:
 		_rumo = rotate_toward(_rumo, atan2(-l.x, -l.z), Num.ANDADOR_TORRE_GIRO * delta)
-	var alto := clampf(atan2(l.y, Vector2(l.x, l.z).length()), Andador.TORRE_BAIXO, Andador.TORRE_CIMA)
+	var alto := clampf(atan2(l.y - andador.canhao_alto, Vector2(l.x, l.z).length()), Andador.TORRE_BAIXO,
+		Andador.TORRE_CIMA)
 	_inclina = move_toward(_inclina, alto, Num.ANDADOR_TORRE_INCLINA * delta)
 	var g := Vector3.ZERO  # o meio das metralhadoras instaladas (com uma só, a da direita)
 	for arma in andador.metralhas:
