@@ -94,8 +94,10 @@ para eles é `tools/kit_organico.py` (relatório §236), usado por `tools/marcos
 - **O lugar continua dividido:** o chão pintado e o enfeite comum do bioma (as árvores, os fungos, os juncos, a água)
   saem do `tools/lugares_glb.py`; o marco sai do Blender em `<bioma>/marco.glb`, e o jogo junta os dois. No jogo o
   marco deita no relevo e ganha o corpo sólido como o resto do lugar.
-- **A fauna** (`tools/fauna_blender.py`, relatório §274) usa o mesmo kit: um `.glb` por bicho em `assets/fauna/`,
-  com um nó por parte que mexe; o jogo veste os materiais pelo `LugaresVisual._material_bioma`.
+- **A fauna** (relatório §310) usa o mesmo kit, um script por bioma: `tools/fauna_<bioma>.py` faz um `.glb` por
+  bicho em `assets/fauna/<bioma>/<id>.glb`, com um nó por parte que mexe, e `tools/sons_fauna_<bioma>.py` faz os sons.
+  O jeito de cada bicho é um script em `scripts/mundo/fauna/<id>.gd` (herda `EspecieFauna`); o jogo veste os
+  materiais pelo `LugaresVisual._material_bioma`. Bot: `--foto-sonda --fauna-especie --especie=<id>`.
 - **O orçamento** é o dos lugares: 15 mil triângulos no lugar todo (o marco do Blender e o arquivo do lugar juntos),
   conferidos pelo bot `--foto-sonda --lugares --tipo=<tipo>`, que nos marcos tira também a vista de perto do ponto de
   leitura.

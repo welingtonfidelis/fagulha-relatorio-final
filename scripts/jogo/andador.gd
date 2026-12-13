@@ -557,7 +557,7 @@ func _medir_rampa(delta: float) -> void:
 	var n := Vector3(-hx, 1.0, -hz).normalized()
 	# (a sonda do refino tem 70 % do tamanho da RECON-02 e a mesma velocidade: o chão muda debaixo dela mais depressa,
 	# e a normal, a garra e o casco respondem na mesma conta: eram 7, 2 e 8 na RECON-02 e 14, 4 e 14 na da §298)
-	_n_chao = _n_chao.slerp(n, 1.0 - exp(-8.0 * delta)).normalized()
+	_n_chao = _n_chao.lerp(n, 1.0 - exp(-8.0 * delta)).normalized()  # (lerp: o slerp reclama com as duas quase iguais)
 	rampa = rad_to_deg(_n_chao.angle_to(Vector3.UP))
 	garra = 0.0 if morro_antigo else move_toward(garra, smoothstep(GARRA_DE, GARRA_ATE, rampa), 3.0 * delta)
 	if not onda and garra > 0.6:
@@ -1096,7 +1096,8 @@ func _normal_pe(p: Pata, delta: float) -> void:
 		var hx := (_chao(q.x + PE_PALMO, q.z) - _chao(q.x - PE_PALMO, q.z)) / (2.0 * PE_PALMO)
 		var hz := (_chao(q.x, q.z + PE_PALMO) - _chao(q.x, q.z - PE_PALMO)) / (2.0 * PE_PALMO)
 		p.n_quer = Vector3(-hx, 1.0, -hz).normalized()
-	p.n_pe = p.n_quer if delta > 1.0 else p.n_pe.slerp(p.n_quer, 1.0 - exp(-PE_VIRA * delta)).normalized()
+	# (lerp e normaliza: o slerp do Godot, com as duas quase iguais, gira num eixo quase nulo e reclama "must be normalized")
+	p.n_pe = p.n_quer if delta > 1.0 else p.n_pe.lerp(p.n_quer, 1.0 - exp(-PE_VIRA * delta)).normalized()
 
 
 ## A corda da canela (do joelho ao tornozelo) com a junta do meio dobrada `c`.

@@ -16461,3 +16461,167 @@ semente 12:
 - O app do Mac foi exportado de novo e abre sem erro.
 
 **Para ele:** jogar os pés novos nos morros pelo app do Mac.
+
+## §309 A build no PC com a sonda nova (2026-12-13)
+
+A pedido ("ja fez o commit e push, aguarda 5 minutos envia build pro pc"), do commit 3c279ee:
+- **A build Linux** foi exportada no Mac. A `.so` do enxame é a mesma da §297 (2026121201, md5 `1b487c47…`), porque o
+  C++ não mudou.
+- **A espera:** a build foi copiada para `~/Builds/relatorio-final/nova/` enquanto o tempo corria. Passados os 5
+  minutos, ele já tinha fechado o jogo.
+- **O save:** foi copiado antes para `~/Builds/relatorio-final/save-2026-12-13`.
+- **A troca:** a build foi para `~/Games/RelatorioFinal`.
+- **O teste rápido lá** (sem janela, 1.500 quadros, `--sonda`):
+  - o jogo foi montado em 16,7 s, na floresta;
+  - a biblioteca subiu na versão 2026121201;
+  - não houve nenhum erro de script.
+- **Depois do teste:** o jogo foi reaberto pela Steam.
+
+**O que entra nela:**
+- a sonda do refino com o pé estabilizador (§298–§304, §308);
+- a passada nova (§305–§306);
+- a pintura pelos drones (§307);
+- a matriarca e o couraçado maiores (§305).
+
+A fauna nova (§310) ainda não está nela.
+
+## §310 A fauna nova: dezesseis bichos, quatro por bioma (2026-12-13)
+
+A pedido ("remover a fauna que tinha criado e criar essas no lugar... nao precisa criar folha pra aprovaçao, só me
+mostra ao final quando acabar como ficou"), a lista dele trocou os bichos da §273–§275 (aro, lente, novelo e boia).
+Em cada bioma vivem três bichos comuns, em bandos, e um gigante raro, um só no planeta. Os modelos são do Fable, um
+agente por bioma, no kit do Blender; eu fiz a base comum, conferi as fotos e juntei.
+
+**A base comum:**
+- `Fauna` (`scripts/mundo/fauna.gd`) agora tem várias espécies. A lista de cada bioma está em `ESPECIES`.
+- Cada espécie é um script `scripts/mundo/fauna/<id>.gd` que herda `EspecieFauna`. Ele diz:
+  - onde mora o bando (`casa_boa`, `casa_gigante`);
+  - como o bicho anda (`mover`, `pousar`);
+  - como foge (`espantar`);
+  - os números: quantos bandos, o tamanho do bando, a distância do susto e até onde se anima e se desenha.
+- Os bandos dos comuns moram perto dos lugares de estudo, a 22–55 m deles, e depois pelo resto do território.
+  Ficam longe da base e dos ninhos.
+- Os comuns fogem da sonda e da onda, com o susto andando do lado da onda para o outro.
+- Quando um ninho cai, chega um bando perto dele 120 s depois. É a primeira espécie comum que achar chão bom ali,
+  a partir de uma sorteada.
+- Os gigantes não fogem de nada.
+- A `Flora` agora mostra onde ficou cada peça (`pecas`, `caixas`). É por ela que os bichos sobem nas árvores, ficam
+  nas pedras e rodeiam os cristais.
+- Os modelos ficam em `assets/fauna/<bioma>/<id>.glb`; os scripts que os fazem são `tools/fauna_<bioma>.py`, e os sons,
+  `tools/sons_fauna_<bioma>.py` (31 sons novos).
+- Os bichos antigos, os sons deles e `tools/fauna_blender.py`, `tools/sons_fauna.py` e `tools/rascunhos_fauna.py`
+  saíram.
+
+**O deserto:**
+- **Tatu-Pedra** (1,0 m): quatro gomos de areia e ferrugem com fendas âmbar acesas e cabeça cônica sem olhos.
+  - Anda farejando.
+  - Com a sonda a 14 m, fecha numa bola em 0,22 s e rola, ladeira abaixo ou para longe dela, uns 7–9 m.
+  - Abre quando ela se afasta.
+- **Escorpião-Vela** (0,85 m, vela de 0,8 m):
+  - De dia fica no alto das pedras, girando a vela laranja para o sol do `DiaNoite`.
+  - De noite a vela baixa e acende.
+  - No susto pula da pedra, cava com poeira e some; volta depois.
+- **Gafanhoto-Mola** (0,9 m):
+  - Patas traseiras em Z, com fenda acesa na coxa para ler de noite.
+  - Pula de bulbo em pedra com um estalo seco antes; os élitros abrem no ar, mas ele não voa.
+  - No susto, dá dois saltos longos (8–12 m).
+- **Arraia-das-Dunas** (gigante, 14 m de envergadura):
+  - Nada meio enterrada na planície, com rastro de poeira.
+  - A cada 24–42 s salta 5 m no ar e mergulha, com estouro de areia. Também salta logo que a sonda chega a 105 m
+    pela primeira vez.
+
+**A floresta:**
+- **Besouro-Lanterna:** o bando anda em fila pelo tronco de uma árvore-tubo, subindo em caracol e descendo, com o
+  bulbo traseiro aceso (verde-limão num bando, âmbar no outro).
+  - No susto, os bulbos piscam juntos e a fila sobe correndo pelo outro lado do tronco até sumir na boca acesa.
+  - Com o sossego, saem um a um.
+- **Louva-Galho** (2,4 m): uma vara em quatro pernas finas, parada perto das árvores e dos fungos, balançando como
+  um galho.
+  - Só anda quando a câmera não olha: quem joga vira a câmera e os galhos mudaram de lugar.
+  - Com a sonda perto fica imóvel no disfarce e só corre quando a câmera vira ou a sonda encosta.
+- **Planador-Folha:** sobe o tronco até a boca, salta e plana em espiral até a árvore vizinha.
+  - No susto, plana para uma árvore longe e fica chato na casca, como uma folha.
+- **Andarilho-Copa** (gigante): um domo de casca e musgo, com a barriga acesa, sobre quatro pernas altíssimas acima
+  da copa.
+  - Anda devagar, uma perna de cada vez, com o corpo balançando e oito bichinhos voando em volta.
+  - As pernas são postas por código, com o pé cravado onde pisou.
+- O andar nos troncos usa `scripts/mundo/fauna/tronco_floresta.gd`, que repete a conta do tronco do
+  `tools/flora_alta.py`. Se o tronco mudar lá, tem que mudar aqui.
+
+**O alagado:**
+- **Patinador-Água:** um núcleo em gota sobre quatro pernas muito longas, com um disco flutuador na ponta de cada.
+  - Desliza na água aos impulsos e para de repente.
+  - No susto, vai para o outro lado do lago em remadas fortes.
+  - A 20 m fica pequeno, mas dá para ver.
+- **Lesma-Bolha:** um corpo de faixas de quitina com três bolsas translúcidas nas costas.
+  - Rasteja pela margem lodosa.
+  - De tempos em tempos, infla as bolsas uma atrás da outra e solta uma nuvem de esporos que brilham.
+  - No susto, murcha as bolsas e se enfia no lodo.
+- **Sapo-Sino:** fica meio afundado na água rasa.
+  - Infla a garganta, que vai do verde-lodo ao dourado aceso, e solta um som grave de sino, com a água ondulando.
+  - No susto, afunda e volta num canto perto, primeiro os olhos.
+- **Tartaruga-Ilha** (gigante): cochila no lago mais fundo, parecendo uma ilha de cristais, fungos e moitas.
+  - De tempos em tempos ronca, ergue a cabeça, olha para a sonda e solta um jato de vapor.
+  - Faz isso também quando a sonda chega: uma vez de longe (100 m) e outra de perto (38 m).
+  - Não foge de nada.
+
+**O gelo:**
+- **Pulga-de-Gelo** (0,44 m, bandos de 8–12): uma gema facetada com espinhos de gelo que acendem de noite.
+  - Fica enterrada na neve, dando pulinhos.
+  - A 13 m da sonda, o bando estoura em cambalhotas e se enterra longe.
+- **Caranguejo-Cristal** (1,7 m com as patas): casco chato com três cristais acesos. Deita encostado num tufo de
+  cristal.
+  - A 12 m da sonda levanta e corre de lado.
+  - De noite, o holofote o assusta até 45 m.
+- **Mariposa-Geada** (1,6 m de envergadura): quatro asas translúcidas de borda acesa.
+  - Voa devagar em volta dos cristais, deixando pontos de luz.
+  - No susto sobe 8–12 m e roda no alto.
+- **Leviatã-Geleira** (gigante, 30 m, doze patas): a luz das placas corre da cabeça ao rabo.
+  - Anda reto a 3,2 m/s abrindo um sulco na neve, que some uns 150 m atrás, e quebrando blocos de gelo em cacos.
+  - Como o gelo é quase todo de cristas, ele escolhe as retas mais longas e passa por cima delas, até uns 39°.
+- No gelo, os bandos comuns só moram onde a sonda chega fácil, porque as cristas não deixam ela chegar em 9 s no
+  teste do bot. Por isso parte deles fica longe dos lugares de estudo.
+
+**Achado no caminho:** nas encostas do gelo, o andador da sonda imprimia "The axis ... must be normalized" centenas
+de vezes. Vinha de dois pontos:
+- o `slerp` da normal do pé (§308);
+- o `slerp` da normal da rampa (`_medir_rampa`).
+
+Com as duas normais quase iguais, o Godot gira num eixo quase nulo e reclama. As duas passaram a fazer interpolação
+linear normalizada (`lerp().normalized()`), que dá o mesmo resultado nos ângulos pequenos.
+
+**Outro achado, na floresta:** o besouro guardava a fila dele no bicho, e a fila guardava o bicho. Presos um no
+outro, nenhum dos dois era solto, e o jogo fechava com uns 45 objetos vazados. Agora o bicho guarda só o número da
+árvore.
+
+**Os testes:**
+- `--foto-sonda --fauna --bioma=<bioma> --semente=<12|7>`: OK nos quatro biomas e nas duas sementes.
+  - Cada espécie comum fugiu da sonda.
+  - Cada gigante se mexeu, menos a tartaruga, que cochila de propósito.
+  - A onda espantou um bando.
+  - O ninho caído chamou um bando.
+  - Nenhum bicho ficou dentro de algo sólido.
+
+| Bioma | Custo da fauna (ms por quadro) |
+|---|---|
+| deserto | 0,067–0,070 |
+| floresta | 0,062–0,078 |
+| alagado | 0,066–0,075 |
+| gelo | 0,081–0,098 |
+
+- `--foto-sonda --fauna-especie --especie=<id>`: as fotos de cada bicho em `tools/capturas/fauna/`.
+- `godot --headless --path . --quit-after 1500 -- --sonda` na floresta e no gelo: nenhum `SCRIPT ERROR`.
+  - A montagem da fauna leva 38 ms na floresta e 121 ms no gelo.
+  - Ao fechar, ainda aparecem os sons tocando ("2 resources still in use", §308).
+- O app do Mac foi exportado de novo e abre no deserto com a fauna, sem erro.
+- Os sons foram feitos por código e ninguém ouviu ainda.
+
+**Para ele decidir:**
+- No gelo, os bandos ficam onde a sonda chega fácil, longe dos lugares de estudo. A outra saída é o bot aceitar uma
+  chegada mais lenta.
+- O leviatã sobe as cristas e atravessa os cristais. A outra saída é o gelo ganhar campos abertos.
+- A membrana da mariposa some um pouco contra a neve de dia.
+- Os números a gosto dele:
+  - a distância do susto, 12–16 m;
+  - de quanto em quanto a arraia salta;
+  - quanto o tatu rola.

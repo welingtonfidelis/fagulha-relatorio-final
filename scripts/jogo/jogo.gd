@@ -153,7 +153,7 @@ func _ready() -> void:
 	fauna = Fauna.new()
 	fauna.name = "Fauna"
 	add_child(fauna)
-	fauna.montar(TerrenoTeste.mundo(), ninhos, planeta.lugares, camera.cam, onde)
+	fauna.montar(TerrenoTeste.mundo(), ninhos, planeta.lugares, camera.cam, onde, paisagem.flora)
 	_marcar("paisagem")
 	print("JOGO: montado em %d ms (%s)" % [_montagem_soma / 1000, ", ".join(_montagem)])
 	pausa = Pausa.new()

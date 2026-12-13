@@ -38,6 +38,10 @@ var _mats := {}
 ## por chamada de `_espalhar`, na ordem: as cópias, as colunas de colisão e o estado do sorteio no fim dela.
 static var _sorteio_guardado := {}
 var _chave := ""
+## Onde ficou cada peça, pelo nome do `_espalhar` (relatório §310: a fauna sobe nas árvores, pousa nas pedras e se
+## esconde nos cristais): o nome -> as transformadas das cópias, e o nome -> a caixa da malha (no espaço dela).
+var pecas := {}
+var caixas := {}
 var _chamada := 0
 
 
@@ -173,6 +177,10 @@ func _espalhar(malha: Mesh, qtd: int, o: Dictionary) -> void:
 			guardado.append([xs, fechos, _rng.state])
 	for f: Array in fechos:
 		_fechar(f[0], f[1], f[2], f[3], f[4])
+	var nome := String(o.get("nome", ""))
+	if nome != "":
+		pecas[nome] = xs
+		caixas[nome] = malha.get_aabb()
 	await _desenhar(malha, xs, o)
 
 

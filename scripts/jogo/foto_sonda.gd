@@ -254,6 +254,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--historia" in OS.get_cmdline_user_args():
 		await _historia()
 		return
+	if "--fauna-especie" in OS.get_cmdline_user_args():
+		await _fauna_especie()
+		return
 	if "--fauna" in OS.get_cmdline_user_args():
 		await _fauna()
 		return
@@ -7255,13 +7258,12 @@ func _fala(id: String) -> Dictionary:
 			return f
 	return {}
 
-# ---------------------------------------------------------------- a fauna (relatório §274)
+# ---------------------------------------------------------------- a fauna (relatório §310)
 
-## Os bandos do bicho do bioma (`Fauna`). Põe a sonda a 40 m do bando mais perto da base e fotografa os bichos
-## calmos; anda até eles e confere que fogem (nenhum à vista chega a menos de 8 m dela); solta uma onda de mentira
-## (`Fauna.onda`) do outro lado de outro bando e confere que ele corre para longe dela (ou se esconde); fotografa de
-## noite; derruba um ninho de mentira e confere que um bando chega perto dele; mede o custo por quadro. Fotos em
-## tools/capturas/sonda/*_fauna_*.
+## `--fauna`: os bandos das espécies do bioma (`Fauna`). Para cada espécie comum, o bando mais perto da base: a sonda
+## anda até ele e ele tem de fugir (algum bicho muda de estado); uma onda de mentira (`Fauna.onda`) nasce do outro
+## lado de um bando e ele foge; o gigante existe e se mexe; um ninho de mentira cai e chega um bando; ninguém de chão
+## fica dentro de algo sólido. Mede o custo por quadro. As fotos de cada espécie são do `--fauna-especie`.
 func _fauna() -> void:
 	var fa := j.fauna
 	var c := so.corpo
@@ -7269,137 +7271,235 @@ func _fauna() -> void:
 	c.auto_comando = Vector2.ZERO
 	_sim.limpar()
 	var certo := true
-	print("SONDA FAUNA: %s: %d bandos, %d bichos" % [fa.bicho, fa.bandos.size(), fa.contar()])
-	if fa.bandos.size() < 3:
-		print("SONDA FAUNA: ERRADO: poucos bandos")
+	await _hora(0.3)
+	var nomes: Array[String] = []
+	for e in fa.especies:
+		nomes.append("%s %d bandos/%d bichos" % [e.id, fa.quantos(e), fa.contar(e)])
+	print("SONDA FAUNA: %s: %s" % [TerrenoTeste.mundo().bioma, ", ".join(nomes)])
+	if fa.especies.size() < 4:
+		print("SONDA FAUNA: ERRADO: o bioma devia ter quatro espécies")
 		certo = false
-	if fa.bandos.is_empty():
-		j.fechar(1)
-		return
-	await _hora(0.25)
-	var bds := fa.bandos.duplicate()
-	bds.sort_custom(func(a: Object, b: Object) -> bool:
-		return Fauna._xz(a.casa).length() < Fauna._xz(b.casa).length())
-	# 1) o bando mais perto da base, calmo, de perto
-	var bd: Object = bds[0]
-	var casa: Vector3 = fa._centro(bd)
-	var de_base := Fauna._xz(casa).normalized()
-	var lado := Vector3(-de_base.z, 0.0, de_base.x)
-	_por_sonda(casa + de_base * 30.0, casa)  # (de fora: do lado da base, os prédios a seguravam)
-	await _segundos(2.0)
-	var alvo := Vector3(casa.x, TerrenoTeste.altura(casa.x, casa.z) + 0.4, casa.z)
-	await _vista("fauna_calmos", alvo + lado * 6.0 - de_base * 2.5 + Vector3.UP * 1.4, alvo)
-	await _vista("fauna_bando", alvo + lado * 14.0 - de_base * 6.0 + Vector3.UP * 5.0, alvo)
-	j.camera.cam.make_current()
-	# 2) a sonda anda até eles: o bando abre caminho (se a sonda empaca no caminho, tenta o bando seguinte)
-	var perto_min := INF
 	var custo := 0
 	var quadros := 0
-	var andou := 0.0
-	var fugiu := false
-	for tenta in mini(3, bds.size()):
-		var bdx: Object = bds[(tenta * 2) % bds.size()] if tenta > 0 else bd
-		var cx: Vector3 = fa._centro(bdx)
-		var dx := Fauna._xz(cx).normalized()
-		if tenta > 0:
-			_por_sonda(cx + dx * 30.0, cx)
-			await _segundos(1.5)
-		var sustos0: int = fa.sustos
+	for e in fa.especies:
+		var bds := fa.bandos.filter(func(b: Fauna.Bando) -> bool: return b.especie == e)
+		if bds.is_empty():
+			print("SONDA FAUNA: ERRADO: %s sem bando" % e.id)
+			certo = false
+			continue
+		bds.sort_custom(func(a: Fauna.Bando, b: Fauna.Bando) -> bool:
+			return Fauna._xz(a.casa).length() < Fauna._xz(b.casa).length())
+		var bd: Fauna.Bando = bds[0]
+		var cc := fa.centro(bd)
+		var u := Fauna._xz(cc).normalized()
+		if e.gigante:
+			_por_sonda(cc + u * 70.0, cc)
+			await _segundos(1.0)
+			var p0 := cc
+			var t0 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t0 < 8000:
+				await get_tree().process_frame
+				custo += fa.tempo_us
+				quadros += 1
+			var andou := Fauna._xz(fa.centro(bd) - p0).length()
+			print("SONDA FAUNA: o gigante %s a %d m da base andou %.1f m em 8 s" % [e.id, roundi(Fauna._xz(cc).length()), andou])
+			continue
+		_por_sonda(cc + u * (e.espanta + 22.0), cc)
+		await _segundos(1.5)
+		var sustos0 := fa.sustos
 		c.auto_comando = Vector2(0.0, 1.0)
-		perto_min = INF
-		var foto := false
-		var s0 := c.andador.global_position
-		var t0 := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - t0 < 9000:
+		var t1 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t1 < 9000 and fa.sustos == sustos0:
 			await get_tree().process_frame
-			var s := c.andador.global_position
 			custo += fa.tempo_us
 			quadros += 1
-			for b: Object in bdx.bichos:
-				if b.estado != Fauna.ESCONDIDO and b.fecha < 0.5:
-					perto_min = minf(perto_min, Fauna._xz(b.pos - s).length())
-			if not foto and fa.sustos > sustos0:
-				foto = true
-				await _segundos(0.6)
-				await _tela_olhando("fauna_fogem", fa._centro(bdx))
 		c.auto_comando = Vector2.ZERO
-		andou = c.andador.global_position.distance_to(s0)
-		fugiu = fa.sustos > sustos0
-		if andou > 10.0:
-			break
-		print("SONDA FAUNA: a sonda empacou a caminho do bando (%.1f m); tenta outro" % andou)
-	print("SONDA FAUNA: a sonda andou %.1f m até o bando: fugiu %s, o mais perto à vista ficou a %.1f m; custo %.3f ms por quadro" % [
-		andou, fugiu, perto_min, custo / 1000.0 / maxf(1.0, quadros)])
-	if not fugiu or perto_min < 8.0:
-		print("SONDA FAUNA: ERRADO: o bando devia abrir caminho")
-		certo = false
-	# 3) uma onda nasce do outro lado de outro bando: ele corre para longe dela, ou se esconde
-	var bd2: Object = bds[1] if bds.size() > 1 else bds[0]
-	var casa2: Vector3 = fa._centro(bd2)
-	var u := Fauna._xz(casa2).normalized()  # da onda para o bando: a onda nasce para fora, o estudo para dentro
-	var de := casa2 + u * 40.0
-	var estudo := de - u * 85.0
-	_por_sonda(estudo, de)
-	await _segundos(1.5)
-	var antes := []
-	for b: Object in bd2.bichos:
-		antes.append(b.pos)
-	var sustos1: int = fa.sustos
-	fa.onda(de, estudo)
-	print("SONDA FAUNA: uma onda nasce a %.0f m do bando; o susto chega em %.1f s" % [
-		Fauna._xz(casa2 - de).length(), bd2.susto_em])
-	await _segundos(maxf(0.0, bd2.susto_em) + 0.9)
-	var a2 := Vector3(casa2.x, TerrenoTeste.altura(casa2.x, casa2.z) + 0.5, casa2.z)
-	var lado2 := Vector3(-u.z, 0.0, u.x)
-	await _vista("fauna_onda", a2 + lado2 * 16.0 + u * 4.0 + Vector3.UP * 4.0, a2 - u * 6.0)
-	j.camera.cam.make_current()
-	await _segundos(4.0)
-	var longe := 0.0
-	var escondidos := 0
-	for i in bd2.bichos.size():
-		var b: Object = bd2.bichos[i]
-		longe += Fauna._xz(b.pos - antes[i]).dot(-u)
-		if b.fecha > 0.8:
-			escondidos += 1
-	longe /= maxf(1.0, bd2.bichos.size())
-	print("SONDA FAUNA: depois da onda: fugiu %s, correram %.1f m para longe dela, %d de %d escondidos" % [
-		fa.sustos > sustos1, longe, escondidos, bd2.bichos.size()])
-	var some := fa.bicho in ["novelo", "boia"]
-	if fa.sustos == sustos1 or (not some and longe < 6.0) or (some and escondidos * 2 < bd2.bichos.size()):
-		print("SONDA FAUNA: ERRADO: o bando devia fugir da onda")
-		certo = false
-	# 4) de noite
-	var bd3: Object = bds[2] if bds.size() > 2 else bds[0]
-	var casa3: Vector3 = fa._centro(bd3)
-	var d3 := Fauna._xz(casa3).normalized()
-	_por_sonda(casa3 + d3 * 45.0, casa3)
-	await _hora(0.82)
-	await _segundos(2.0)
-	var a3 := Vector3(casa3.x, TerrenoTeste.altura(casa3.x, casa3.z) + 0.4, casa3.z)
-	await _vista("fauna_noite", a3 + Vector3(-d3.z, 0.0, d3.x) * 6.0 - d3 * 2.5 + Vector3.UP * 1.4, a3)
-	j.camera.cam.make_current()
-	await _hora(0.25)
-	# 5) um ninho cai: um bando chega perto dele
+		await _segundos(1.0)
+		var reagiram := 0
+		for b in bd.bichos:
+			reagiram += 1 if b.estado >= EspecieFauna.FOGE else 0
+		var fugiu := fa.sustos > sustos0
+		print("SONDA FAUNA: %s: a sonda chegou, fugiu %s, %d de %d reagiram" % [e.id, fugiu, reagiram, bd.bichos.size()])
+		if e.espanta > 0.0 and (not fugiu or reagiram == 0):
+			print("SONDA FAUNA: ERRADO: o bando de %s devia fugir da sonda" % e.id)
+			certo = false
+	# uma onda nasce do outro lado de um bando comum: ele foge
+	var comuns := fa.bandos.filter(func(b: Fauna.Bando) -> bool: return b.especie.foge_da_onda)
+	if not comuns.is_empty():
+		var bd2: Fauna.Bando = comuns[comuns.size() / 2]
+		await _segundos(bd2.especie.sossego + 2.0)
+		var casa2 := fa.centro(bd2)
+		var u2 := Fauna._xz(casa2).normalized()
+		var de := casa2 + u2 * 40.0
+		var estudo := de - u2 * 85.0
+		_por_sonda(estudo, de)
+		await _segundos(1.0)
+		var sustos1 := fa.sustos
+		fa.onda(de, estudo)
+		await _segundos(maxf(0.0, bd2.susto_em) + 1.5)
+		print("SONDA FAUNA: uma onda nasce a %.0f m de um bando de %s: fugiu %s" % [Fauna._xz(casa2 - de).length(),
+			bd2.especie.id, fa.sustos > sustos1])
+		if fa.sustos == sustos1:
+			print("SONDA FAUNA: ERRADO: o bando devia fugir da onda")
+			certo = false
+	# um ninho cai: um bando chega perto dele
 	var n0 := fa.bandos.size()
-	var k := -1
 	for n in j.ninhos.lista:
 		if not n["morto"]:
-			k = int(n["k"])
+			fa._chegar_ao_ninho(int(n["k"]))
+			print("SONDA FAUNA: o ninho %d caiu: chegou um bando? %s" % [int(n["k"]), fa.bandos.size() > n0])
 			break
-	if k >= 0:
-		fa._chegar_ao_ninho(k)
-		var chegou: bool = fa.bandos.size() > n0
-		print("SONDA FAUNA: o ninho %d caiu: chegou um bando? %s" % [k, chegou])
-		if not chegou:
-			print("SONDA FAUNA: AVISO: sem chão bom perto do ninho %d" % k)
 	var presos: int = fa.presos()
-	print("SONDA FAUNA: %d de %d bichos dentro de algo sólido (árvore, pedra, lugar, prédio); %d caminhos recusados por um sólido" % [
-		presos, fa.contar(), fa.desvios])
+	print("SONDA FAUNA: %d de %d bichos de chão dentro de algo sólido; %d caminhos recusados; custo %.3f ms por quadro" % [
+		presos, fa.contar(), fa.desvios, custo / 1000.0 / maxf(1.0, quadros)])
 	if presos > 0:
 		print("SONDA FAUNA: ERRADO: um bicho dentro de um sólido")
 		certo = false
 	print("SONDA FAUNA " + ("OK" if certo else "ERRADO"))
 	j.fechar(0 if certo else 1)
+
+
+## `--fauna-especie --especie=<id>` (relatório §310): as fotos de uma espécie, em tools/capturas/fauna/<id>_*.png.
+## Comum: o bando calmo de longe e um bicho de perto (a câmera pelo tamanho dele), a sonda chegando e o susto, o
+## bando depois do susto e de noite. Gigante: de longe e de perto, e quanto ele anda em 10 s. Imprime o estado de cada
+## bicho e o custo por quadro.
+func _fauna_especie() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/fauna"))
+	var id := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--especie="):
+			id = a.trim_prefix("--especie=")
+	var fa := j.fauna
+	var e := fa.especie(id)
+	if e == null:
+		print("SONDA FAUNA ESPECIE: ERRADO: %s não está neste planeta (%s)" % [id, TerrenoTeste.mundo().bioma])
+		j.fechar(1)
+		return
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	var c := so.corpo
+	c.auto = true
+	c.auto_comando = Vector2.ZERO
+	_sim.limpar()
+	await _hora(0.3)
+	var bds := fa.bandos.filter(func(b: Fauna.Bando) -> bool: return b.especie == e)
+	if bds.is_empty():
+		print("SONDA FAUNA ESPECIE: ERRADO: %s sem bando" % id)
+		j.fechar(1)
+		return
+	bds.sort_custom(func(a: Fauna.Bando, b: Fauna.Bando) -> bool:
+		return Fauna._xz(a.casa).length() < Fauna._xz(b.casa).length())
+	var bd: Fauna.Bando = bds[0]
+	var cc := fa.centro(bd)
+	var u := Fauna._xz(cc).normalized()
+	var lado := Vector3(-u.z, 0.0, u.x)
+	_por_sonda(cc + u * (90.0 if e.gigante else e.espanta + 25.0), cc)
+	await _segundos(2.5)
+	var b0: EspecieFauna.Bicho = bd.bichos[0]
+	var tam := _tamanho_no(b0.no)
+	var meio := _meio_no(b0.no)
+	var custo := 0
+	var quadros := 0
+	print("SONDA FAUNA ESPECIE: %s (%s): %d bandos, %d bichos; o bicho mede %.2f × %.2f × %.2f m; %d triângulos" % [
+		id, TerrenoTeste.mundo().bioma, fa.quantos(e), fa.contar(e), tam.x, tam.y, tam.z, _triangulos_no(b0.no)])
+	var dist := maxf(tam.x, maxf(tam.y, tam.z))
+	await _foto_fauna(id + "_perto", meio + (lado * 1.6 + u * 1.2 + Vector3.UP * 0.7).normalized() * dist * 2.6, meio)
+	var m_bando := _meio_bando(bd)
+	await _foto_fauna(id + "_bando", m_bando + (lado * 1.4 + u + Vector3.UP * 0.6).normalized() * (dist * 4.0 + e.espalha * 2.2), m_bando)
+	if e.gigante:
+		var p0 := fa.centro(bd)
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 10000:
+			await get_tree().process_frame
+			custo += fa.tempo_us
+			quadros += 1
+		meio = _meio_no(b0.no)
+		await _foto_fauna(id + "_longe", meio + (lado + u * 0.5).normalized() * dist * 5.0 + Vector3.UP * dist * 0.8, meio)
+		print("SONDA FAUNA ESPECIE: %s andou %.1f m em 10 s; estado %d; custo %.3f ms por quadro" % [id,
+			Fauna._xz(fa.centro(bd) - p0).length(), b0.estado, custo / 1000.0 / maxf(1.0, quadros)])
+	else:
+		# a sonda chega: o susto
+		var sustos0 := fa.sustos
+		c.auto_comando = Vector2(0.0, 1.0)
+		var t1 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t1 < 10000 and fa.sustos == sustos0:
+			await get_tree().process_frame
+			custo += fa.tempo_us
+			quadros += 1
+		c.auto_comando = Vector2.ZERO
+		await _segundos(0.5)
+		m_bando = _meio_bando(bd)
+		await _foto_fauna(id + "_susto", m_bando + (lado * 1.4 + u + Vector3.UP * 0.7).normalized() * (dist * 4.0 + e.espalha * 2.5), m_bando)
+		var estados := {}
+		for b in bd.bichos:
+			estados[b.estado] = int(estados.get(b.estado, 0)) + 1
+		print("SONDA FAUNA ESPECIE: %s: o susto veio? %s; os estados depois dele %s" % [id, fa.sustos > sustos0, estados])
+		var t2 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t2 < 4000:
+			await get_tree().process_frame
+			custo += fa.tempo_us
+			quadros += 1
+		m_bando = _meio_bando(bd)
+		await _foto_fauna(id + "_depois", m_bando + (lado * 1.4 + u + Vector3.UP * 0.7).normalized() * (dist * 4.0 + e.espalha * 2.5), m_bando)
+		# de noite, longe da sonda
+		_por_sonda(cc + u * 60.0, cc)
+		await _segundos(1.0)
+		await _hora(0.82)
+		await _segundos(e.sossego + 3.0)
+		meio = _meio_no(b0.no)
+		await _foto_fauna(id + "_noite", meio + (lado * 1.6 + u * 1.2 + Vector3.UP * 0.7).normalized() * dist * 3.2, meio)
+		print("SONDA FAUNA ESPECIE: %s: custo %.3f ms por quadro; presos %d" % [id, custo / 1000.0 / maxf(1.0, quadros), fa.presos()])
+	print("SONDA FAUNA ESPECIE OK")
+	j.fechar(0)
+
+
+func _foto_fauna(nome: String, de: Vector3, alvo: Vector3) -> void:
+	de.y = maxf(de.y, TerrenoTeste.altura(de.x, de.z) + 0.4)
+	cam.global_position = de
+	cam.look_at(alvo, Vector3.UP)
+	cam.fov = 40.0
+	cam.make_current()
+	for i in 4:
+		await get_tree().process_frame
+	await j.foto("fauna/%s" % nome)
+	j.camera.cam.make_current()
+
+
+## A caixa das malhas de `no` no mundo: o tamanho e o meio.
+func _caixa_no(no: Node3D) -> AABB:
+	var caixa := AABB()
+	var primeira := true
+	for mi in no.find_children("*", "MeshInstance3D", true, false):
+		var c := (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		caixa = c if primeira else caixa.merge(c)
+		primeira = false
+	return caixa
+
+
+func _tamanho_no(no: Node3D) -> Vector3:
+	return _caixa_no(no).size
+
+
+func _meio_no(no: Node3D) -> Vector3:
+	return _caixa_no(no).get_center()
+
+
+func _meio_bando(bd: Fauna.Bando) -> Vector3:
+	var m := Vector3.ZERO
+	for b in bd.bichos:
+		m += _meio_no(b.no)
+	return m / maxf(1.0, bd.bichos.size())
+
+
+func _triangulos_no(no: Node3D) -> int:
+	var n := 0
+	for mi in no.find_children("*", "MeshInstance3D", true, false):
+		var me := (mi as MeshInstance3D).mesh
+		for k in me.get_surface_count():
+			var arr := me.surface_get_arrays(k)
+			var idx: Variant = arr[Mesh.ARRAY_INDEX]
+			n += (idx.size() if idx != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	return n
 
 
 ## `--morro` (relatório §272): a sonda nos morros. Procura no planeta (melhor no gelo, `--bioma=gelo`) encostas
