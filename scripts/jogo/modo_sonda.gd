@@ -1199,13 +1199,6 @@ func _ondas(delta: float) -> void:
 	print("SONDA: onda %d, %d insetos" % [ondas, soltos])
 
 
-## Quantas ondas o estudo de agora traz (os pontos embaixo do anel): as que cabem no tempo dele pela espera média,
-## ou as que já vieram, se foram mais.
-func ondas_previstas() -> int:
-	var media := (ONDA_A_CADA.x + ONDA_A_CADA.y) * 0.5 * (PRESO if compradas.has("preso") else 1.0)
-	return maxi(ondas, 1 + floori(maxf(0.0, total - ONDA_PRIMEIRA) / media))
-
-
 ## Quantas espécies que o arquivo da Terra ainda não tem vieram na horda de agora (ao lado da bússola).
 func desconhecidas_na_luta() -> int:
 	if not luta:

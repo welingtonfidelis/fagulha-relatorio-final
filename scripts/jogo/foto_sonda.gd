@@ -245,6 +245,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--marcador" in OS.get_cmdline_user_args():
 		await _marcador()
 		return
+	if "--rascunho-ondas" in OS.get_cmdline_user_args():
+		await _rascunho_ondas()
+		return
 	if "--contemplar" in OS.get_cmdline_user_args():
 		await _contemplar()
 		return
@@ -7455,6 +7458,64 @@ func _pedidos_oficina() -> void:
 
 ## Com `--marcador` (relatório §266): a sonda chegando na chaminé do ar, na boca de magma, num marco e na nave, na
 ## vista do jogo com a tela: a marca do farol em cima do modelo (não no alto do vapor) e o botão do estudo.
+## Com `--rascunho-ondas` (relatório §322): os fundos da folha das bolinhas do estudo (tools/rascunhos_ondas.py). Um
+## lugar de nível 2 perto da base, de perto: antes do estudo e no meio dele (com duas ondas já vindas), cada um com o
+## HUD (como está hoje) e sem ele (o fundo da folha); e onde o marcador fica na tela. Termina em `j.fechar`.
+func _rascunho_ondas() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/rascunhos_ondas"))
+	await _hora(0.42)
+	_sim.limpar()
+	so.bando._espera = 9999.0
+	var base := j.base.modulo.centro()
+	var l := {}
+	var melhor := INF
+	for x: Dictionary in j.planeta.lugares:
+		if int(x["id"]) == so.final_id or not so.aberto(x) or so.nivel_de(x) != 2:
+			continue
+		var d := Vector2(float(x["pos"].x) - base.x, float(x["pos"].z) - base.z).length()
+		if d < melhor:
+			melhor = d
+			l = x
+	if l.is_empty():
+		print("SONDA RASCUNHO ONDAS: sem lugar de nível 2 aberto")
+		j.fechar(1)
+		return
+	var lp: Vector3 = l["pos"]
+	var de_onde := Vector3(lp.x, 0, lp.z).normalized()
+	_por_sonda(lp - de_onde * (ModoSonda.PERTO * 0.5 + float(so._raio_de.get(int(l["id"]), 2.0))), lp)
+	await _segundos(2.0)
+	var media := (ModoSonda.ONDA_A_CADA.x + ModoSonda.ONDA_A_CADA.y) * 0.5
+	var previstas := 1 + floori(maxf(0.0, so.tempo_de(l) - ModoSonda.ONDA_PRIMEIRA) / media)
+	var c := TelaSonda.na_tela(j.hud_jogo, TelaSonda._topo(so, l))
+	print("SONDA RASCUNHO ONDAS: antes: %s, nível %d, %d s de estudo, %d ondas previstas; o marcador em (%d, %d)" % [
+		l["nome"], so.nivel_de(l), roundi(so.tempo_de(l)), previstas, roundi(c.x), roundi(c.y)])
+	await j.foto("rascunhos_ondas/hoje_antes")
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	await j.foto("rascunhos_ondas/fundo_antes")
+	j.hud_jogo.visible = true
+	j.hud.visible = true
+	_atirando = true  # (a sonda se defende sozinha enquanto as ondas vêm)
+	so._comecar_estudo(so.lugar_perto())
+	var t0 := Time.get_ticks_msec()
+	while so.ondas < 2 and Time.get_ticks_msec() - t0 < 70000:
+		await _segundos(0.5)
+	await _segundos(3.0)
+	_atirando = false
+	j.camera.yaw = atan2(-(lp - so.corpo.andador.global_position).x, -(lp - so.corpo.andador.global_position).z)
+	j.camera.pitch = -0.2
+	await _segundos(0.6)
+	c = TelaSonda.na_tela(j.hud_jogo, TelaSonda._topo(so, l))
+	print("SONDA RASCUNHO ONDAS: no meio: %d%% do estudo, %d de %d ondas; o marcador em (%d, %d)" % [
+		roundi(100.0 * so.progresso / so.total), so.ondas, previstas, roundi(c.x), roundi(c.y)])
+	await j.foto("rascunhos_ondas/hoje_durante")
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	await j.foto("rascunhos_ondas/fundo_durante")
+	print("SONDA RASCUNHO ONDAS OK")
+	j.fechar(0)
+
+
 func _marcador() -> void:
 	await _hora(0.3)
 	var m := j.base.modulo.centro()

@@ -17419,3 +17419,23 @@ O jeito livre de andar foi para o PC.
 - **A build:** sha256 820c5d21…, igual no PC.
 - **O teste rápido:** montou em 19,2 s, com a biblioteca 2026121201 e nenhum erro de script.
 - **Depois:** o jogo foi reaberto pela Steam.
+
+## §322 As bolinhas do estudo: só o nível (2026-12-14)
+
+**O que ele notou:** chegando num lugar, havia 2 bolinhas embaixo do marcador e, no estudo, elas mudavam. Ele achava
+que as bolinhas de antes eram a dificuldade, e eram: antes do estudo, os pontos embaixo do anel eram o nível do lugar
+(o tempo do estudo, a força da horda e a experiência); no estudo, os mesmos pontos viravam as ondas previstas (umas 5
+num lugar de nível 2), vermelhas as que vieram.
+
+**A folha** (`tools/rascunhos_ondas.py`, com os fundos do bot `--foto-sonda --rascunho-ondas`): o marcador de hoje e
+três caminhos, nas medidas do jogo sobre fotos de uma boca de magma de nível 2 na floresta. Eram a ideia dele (as
+ondas no arco de cima e o nível no de baixo), um relógio de ondas (um risquinho no anel onde cada onda deve chegar) e
+divisas para o nível com as ondas numa fileira.
+
+**A escolha dele:** simplificar, sem contador de ondas. Enquanto o estudo corre, o jogador fica atento sem saber se
+acabou ou se vem mais.
+
+**No jogo:** durante o estudo, embaixo do anel, ficam os mesmos pontos do nível de antes de soltar o drone, na cor
+do nível (`TelaSonda._nivel`, que os dois usam). A conta das ondas previstas (`ModoSonda.ondas_previstas`) saiu. O
+aviso de cada onda que chega ("eles vieram") continua. O bot `--rascunho-ondas` mostrou as mesmas 2 bolinhas amarelas
+antes e no meio do estudo (31%, 2 ondas vindas), sem erro.

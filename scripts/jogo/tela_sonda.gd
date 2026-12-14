@@ -8,7 +8,6 @@ class_name TelaSonda
 const ANEL := 36.0  # o raio do anel do estudo
 const ACAO_ALTO := 3.2  # m acima do pé da sonda: onde vai o "△ escanear"
 const ACAO_TAM := 20
-const ONDAS_Y := 48.0  # os pontos das ondas, embaixo do anel
 const LUGAR_VISTO := Planeta.SOBE  # m: o lugar mais perto ganha o marcador no mundo (com o farol baixo subindo)
 const NIVEIS := [Color(0.7, 1.0, 0.7), Color(0.95, 0.9, 0.55), Color(1.0, 0.62, 0.25), Color(1.0, 0.3, 0.22), Color(1.0, 0.3, 0.22)]
 
@@ -127,9 +126,9 @@ static func na_tela(h: Control, p: Vector3) -> Vector2:
 
 
 static func _no_mundo(m: ModoSonda, h: HudJogo) -> void:
-	var br := HudJogo.BRANCO
 	var cia := HudJogo.CIANO
-	# o estudo: o anel enchendo em volta do lugar e as ondas embaixo (vermelhas as que vieram)
+	# o estudo: o anel enchendo em volta do lugar e, embaixo, o nível, como antes de soltar o drone (as ondas não se
+	# contam: o jogador fica atento sem saber se ainda vem mais; relatório §322)
 	if m.estado == ModoSonda.Drone.SAINDO or m.estado == ModoSonda.Drone.ESTUDANDO:
 		var c := na_tela(h, _topo(m, m.lugar))
 		if c.is_finite():
@@ -137,11 +136,7 @@ static func _no_mundo(m: ModoSonda, h: HudJogo) -> void:
 			if m.longe:
 				cor = HudJogo.LAR if fmod(m._t, 0.6) < 0.35 else HudJogo.VER
 			_anel(h, c, ANEL, clampf(m.progresso / m.total, 0.0, 1.0), cor)
-			var n := m.ondas_previstas()
-			for i in n:
-				var pd := c + Vector2((i - (n - 1) * 0.5) * 10.0, ONDAS_Y)
-				h.draw_circle(pd + Vector2(0.6, 1.0), 3.0, Color(0, 0, 0, 0.3))
-				h.draw_circle(pd, 3.0, HudJogo.VER if i < m.ondas else Color(br, 0.25))
+			_nivel(h, c, m.nivel_de(m.lugar))
 		return
 	# a leitura de uma carcaça ou de uma caixa-preta (P4, P5): o mesmo anel em cima dela
 	if m.estado == ModoSonda.Drone.LENDO:
@@ -176,9 +171,7 @@ static func _no_mundo(m: ModoSonda, h: HudJogo) -> void:
 			var cor := HudJogo.OURO if int(l["id"]) == m.final_id else cia
 			if perto:
 				_anel(h, c, ANEL, 0.0, Color(cor, 0.5 + 0.35 * sin(m._t * 4.0)))
-			for i in nv:
-				var pd := c + Vector2((i - (nv - 1) * 0.5) * 9.0, 28.0)
-				h.draw_circle(pd, 2.6, NIVEIS[mini(nv, 5) - 1])
+			_nivel(h, c, nv)
 			if String(l.get("quando", "")) == "noite":
 				Icones.desenhar(h, "lua", c + Vector2(26.0, -18.0), 16.0, Color(0.6, 0.72, 1.0), 1.6)
 	# perto de um lugar fechado agora (relatório §161): o losango vazado e o sol ou a lua de quando ele abre
@@ -220,6 +213,12 @@ static func _acao(m: ModoSonda, h: HudJogo, verbo: String) -> void:
 	var t := "{agir} " + verbo
 	var w := Botoes.largura(t, fonte, ACAO_TAM)
 	Botoes.desenhar(h, fonte, Vector2(p.x - w * 0.5, p.y), t, ACAO_TAM, HudJogo.BRANCO, -1, 4)
+
+
+## O nível de um lugar embaixo do anel dele: um ponto por nível, na cor do nível (antes e durante o estudo).
+static func _nivel(h: Control, c: Vector2, nv: int) -> void:
+	for i in nv:
+		h.draw_circle(c + Vector2((i - (nv - 1) * 0.5) * 9.0, 28.0), 2.6, NIVEIS[mini(nv, 5) - 1])
 
 
 ## Em cima do modelo do lugar `l`: a marca do farol (`LugaresVisual.farol`), que o anel cerca.
