@@ -2,7 +2,8 @@ class_name Pilotagem
 extends Node3D
 ## O corpo da sonda (relatório §149): o andador de seis patas (doc §50), pilotado pela `ModoSonda`. Ele nasce na vaga
 ## ao lado do módulo, já pilotado, e a câmera (`CameraSonda`) segue um ponto no meio do casco (`FOCO`). Pilotando:
-##   o analógico esquerdo / WASD anda (`Andador.comando`, como um tanque);
+##   o analógico esquerdo / WASD anda (`Andador.comando`, como um tanque; ou, com `andar_livre`, para onde ele
+##   aponta olhando pela câmera, relatório §321);
 ##   a mira (mouse / analógico direito) gira a torre e as armas, à parte do casco;
 ##   R2 / botão esquerdo é a metralhadora (os canos giram antes da primeira bala; ela esquenta e, fervendo, para);
 ##   R1 / G solta os foguetes, um de cada caixa por vez; vazias, as caixas recarregam, e sem atirar por um instante
@@ -55,6 +56,17 @@ var mira := Vector3.INF  # o ponto mirado agora, no mundo
 var dano_bala := Num.ANDADOR_DANO
 var mordida_parte := 1.0
 var calor_folga := 1.0  # a água de cascata (relatório §215): o tempo de fogo até ferver vezes isto
+
+## O jeito de andar (relatório §321, a opção "Jeito de andar" dos ajustes): falso, o tanque de sempre (o esquerdo
+## anda e vira); verdadeiro, o livre: o esquerdo aponta para onde ir, olhando pela câmera (para cima é para onde ela
+## olha), e a sonda vira para lá e anda. As patas só andam para a frente: de lado ou de costas, ela primeiro gira no
+## lugar e vai saindo conforme se alinha (anda inteira até `LIVRE_INTEIRA`, nada a partir de `LIVRE_PARADA`). O giro
+## freia a tempo de parar no rumo (a raiz de 2 × aceleração × ângulo), sem passar e voltar.
+static var andar_livre := false
+const LIVRE_INTEIRA := deg_to_rad(25.0)
+const LIVRE_PARADA := deg_to_rad(100.0)
+const LIVRE_FREIO := 0.85  # do giro que daria para frear bem no rumo
+var _livre_lado := 0.0  # de costas (quase 180°), o lado em que ela já está girando, para não trocar a cada quadro
 
 ## Os testes pilotam por aqui (`auto`), no lugar do controle.
 var auto := false
@@ -212,6 +224,29 @@ func _physics_process(delta: float) -> void:
 		_repoe_t = 0.0
 
 
+## O jeito livre de andar (`andar_livre`): de `s`, o analógico esquerdo (x: direita, y: frente), o comando de tanque
+## que leva a sonda para onde ele aponta, olhando pela câmera.
+func _comando_livre(s: Vector2) -> Vector2:
+	var m := minf(1.0, s.length())
+	if m < 0.01:
+		_livre_lado = 0.0
+		return Vector2.ZERO
+	var yaw := jogo.camera.yaw
+	var quer := (Vector3(cos(yaw), 0.0, -sin(yaw)) * s.x + Vector3(-sin(yaw), 0.0, -cos(yaw)) * s.y).normalized()
+	var frente := -andador.global_basis.z
+	frente.y = 0.0
+	frente = frente.normalized()
+	var ang := frente.signed_angle_to(quer, Vector3.UP)  # + : o rumo está à esquerda
+	if absf(ang) > deg_to_rad(165.0) and _livre_lado != 0.0:
+		ang = absf(ang) * _livre_lado  # (de costas: segue girando para o mesmo lado)
+	else:
+		_livre_lado = signf(ang)
+	var giro_quer := minf(andador.giro_max, sqrt(2.0 * andador.giro_acelera * absf(ang)) * LIVRE_FREIO)
+	var vira := -signf(ang) * giro_quer / andador.giro_max  # (o comando de tanque: + vira para a direita)
+	var anda := m * clampf((LIVRE_PARADA - absf(ang)) / (LIVRE_PARADA - LIVRE_INTEIRA), 0.0, 1.0)
+	return Vector2(vira, anda)
+
+
 ## Tira `n` foguetes da reserva (os que houver); sem conta (-1), dá todos.
 func _da_reserva(n: int) -> int:
 	if reserva_foguetes < 0:
@@ -222,7 +257,12 @@ func _da_reserva(n: int) -> int:
 
 
 func _pilotando(delta: float) -> void:
-	andador.comando = auto_comando if auto else Input.get_vector("esquerda", "direita", "tras", "frente")
+	if auto:
+		andador.comando = auto_comando
+	elif andar_livre:
+		andador.comando = _comando_livre(Input.get_vector("esquerda", "direita", "tras", "frente"))
+	else:
+		andador.comando = Input.get_vector("esquerda", "direita", "tras", "frente")
 	if _cravada > 0.0:
 		andador.comando = Vector2.ZERO  # cravada pela descarga
 	_mirar(delta)

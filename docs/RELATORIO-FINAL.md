@@ -17375,3 +17375,38 @@ Foram para o PC o zoom com o visor de estudo (§319.1), o olhar mais lento no zo
 - **A build:** sha256 43251fb6…, igual no PC.
 - **O teste rápido:** montou em 19,2 s, com a biblioteca 2026121201 e nenhum erro de script.
 - **Depois:** o jogo foi reaberto pela Steam.
+
+## §321 O jeito livre de andar (2026-12-14)
+
+**O pedido:** o filho dele teve dificuldade com o controle de tanque, e ele pensou numa outra configuração de
+controle, como opção.
+
+**Por que o tanque é difícil:** o analógico esquerdo dá a frente e a ré, e o lado vira a sonda; a câmera é solta, no
+direito. Quem joga dirige a sonda e a câmera em separado, e "para a esquerda" depende de para onde a sonda está virada,
+não do que se vê na tela.
+
+**O jeito livre (`Pilotagem.andar_livre`), o comum nos jogos em terceira pessoa:**
+- **A direção:** o analógico esquerdo (ou WASD) aponta para onde ir, olhando pela câmera: para cima é para onde ela
+  olha, para o lado é o lado da tela. A sonda vira para lá e anda.
+- **Só para a frente:** as patas só andam para a frente, então de lado ou de costas ela primeiro gira no lugar e vai
+  saindo conforme se alinha. Anda inteira até 25° do rumo e nada a partir de 100°. Não há ré.
+- **O giro:** o giro freia a tempo de parar no rumo (a raiz de 2 × aceleração × ângulo), sem passar e voltar. De
+  costas (quase 180°), segue girando para o lado em que já estava, para não ficar trocando.
+- **A corrida:** funciona igual: segurar a corrida com a sonda andando para a frente, o que no livre é já alinhada.
+- **Por baixo:** o jeito livre só traduz o analógico no comando de tanque de sempre (`_comando_livre`); o andar, as
+  patas e os bots (`auto`) não mudaram.
+
+**A opção:** nos ajustes, aba Controle, "Jeito de andar": Tanque (o padrão, como era) ou Livre. Vale na hora, inclusive
+pela pausa, e fica guardada. Com o livre, a tela de controles da pausa diz "andar para onde aponta".
+
+**O bot `--andar-livre`** roda sem janela, pelas ações de verdade do analógico, com a câmera atrás da sonda. Os casos:
+
+| Caso | Erro no rumo | Andou para lá | Trocas de lado no giro |
+|---|---|---|---|
+| Livre, para a direita | 0° | 10,7 m | 0 |
+| Livre, para trás (meia-volta) | 0° | 10,0 m | 0 |
+| Livre, frente com a câmera girada 90° | 0° | 10,6 m | 0 |
+| Livre, na diagonal | 0° | 10,9 m | 0 |
+
+No tanque, "para a direita" girou 97° no lugar e andou 0 m, como antes. `--foto-ajustes` mostra a linha nova, que
+cabe na aba. O teste rápido e o app do Mac rodaram sem erro.

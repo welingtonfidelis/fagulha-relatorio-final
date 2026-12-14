@@ -261,6 +261,8 @@ func _fechar_controles() -> void:
 ## Os botões da sonda (doc §94), em linhas que cabem na tela dos controles.
 func botoes_agora() -> Array[String]:
 	var itens: Array = BOTOES.duplicate()
+	if Pilotagem.andar_livre:  # (o jeito livre de andar, relatório §321)
+		itens[0] = "{mover} andar para onde aponta"
 	var fonte := ThemeDB.fallback_font
 	var linhas: Array[String] = []
 	var atual := ""

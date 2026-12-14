@@ -55,6 +55,8 @@ const ITENS := [
 		"escolhas": [[500, "500"], [1000, "1.000"], [1500, "1.500"]]},
 	{"chave": "sensibilidade", "aba": "Controle", "nome": "Sensibilidade da câmera", "barra": [0.3, 2.0, 0.1],
 		"dica": "No mouse e no analógico direito."},
+	{"chave": "andar", "aba": "Controle", "nome": "Jeito de andar", "escolhas": [["tanque", "Tanque"], ["livre", "Livre"]],
+		"dica": "Tanque: o analógico esquerdo anda e vira a sonda. Livre: ela vai para onde o esquerdo aponta, olhando pela câmera."},
 	{"chave": "inverter_y", "aba": "Controle", "nome": "Inverter o vertical da câmera", "escolhas": [[false, "Não"], [true, "Sim"]]},
 	{"chave": "zona_morta", "aba": "Controle", "nome": "Zona morta dos analógicos",
 		"dica": "Quanto o analógico anda antes de contar. Suba se a sonda ou a câmera andam sozinhas.",
@@ -106,7 +108,7 @@ const PADROES := {
 	"geral": 1.0, "musica": 1.0, "efeitos": 1.0, "alertas": 1.0, "ambiente": 1.0,
 	"tela": "janela", "resolucao": "1600x900", "escala_3d": 1.0, "vsync": true, "fps": 0, "sombras": "altas", "flora": 1.0,
 	"carcacas": 1500,
-	"sensibilidade": 1.0, "inverter_y": false, "zona_morta": 0.12, "vibracao": 1.0,
+	"sensibilidade": 1.0, "andar": "tanque", "inverter_y": false, "zona_morta": 0.12, "vibracao": 1.0,
 	"texto": 1.0, "tremor": 1.0, "botoes": "sempre",
 }
 
@@ -231,6 +233,8 @@ static func aplicar(chave: String) -> void:
 			pass  # o `EnxameNo` lê ao configurar a simulação: vale na próxima descida
 		"sensibilidade":
 			CameraSonda.fator_sens = float(v)
+		"andar":
+			Pilotagem.andar_livre = String(v) == "livre"  # (relatório §321)
 		"inverter_y":
 			CameraSonda.inverter_y = bool(v)
 		"zona_morta":

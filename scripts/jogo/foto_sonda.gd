@@ -290,6 +290,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--pedidos-oficina" in OS.get_cmdline_user_args():
 		await _pedidos_oficina()
 		return
+	if "--andar-livre" in OS.get_cmdline_user_args():
+		await _andar_livre()
+		return
 	if "--quadros-corrida" in OS.get_cmdline_user_args():
 		await _quadros_corrida()
 		return
@@ -7054,6 +7057,88 @@ func _zoom() -> void:
 ## controle), sem o piloto automático: sem a melhoria, segurar ✕ não corre; com ela, andar com a frente toda não corre
 ## (era o analógico até o fim), segurar ✕ corre e gasta a carga, soltar volta à passada e recarrega, a carga vazia
 ## trava a corrida até encher. Fotos em tools/capturas/telas/corrida_N.png. Termina em `j.fechar`.
+## Com `--andar-livre` (relatório §321): os dois jeitos de andar pelas ações de verdade do analógico esquerdo, com a
+## câmera atrás da sonda. No livre:
+## - para a direita, ela vira 90° e anda para a direita da câmera;
+## - para trás, dá meia-volta (180°, sem ficar trocando de lado) e anda para a câmera;
+## - com a frente segurada e a câmera girada 90° para a esquerda, ela segue a câmera.
+## No tanque de sempre, para a direita ela só gira, sem sair do lugar. Roda sem janela. Termina em `j.fechar`.
+func _andar_livre() -> void:
+	await _hora(0.42)
+	_sim.limpar()
+	so.bando._espera = 9999.0
+	var c := so.corpo
+	c.auto = false
+	var erros: Array[String] = []
+	var de := Vector3(-38.0, 0.0, -25.0)  # (a corda da clareira da base, olhando para +x)
+	var para := Vector3(38.0, 0.0, -25.0)
+	var antes := Pilotagem.andar_livre
+	Pilotagem.andar_livre = true
+	await _livre_caso("livre, para a direita", ["direita"], 0.0, Vector3(0.0, 0.0, 1.0), 4.5, 1.0, de, para, erros)
+	await _livre_caso("livre, para trás", ["tras"], 0.0, Vector3(-1.0, 0.0, 0.0), 6.0, 1.0, de, para, erros)
+	await _livre_caso("livre, frente com a câmera girada", ["frente"], PI * 0.5, Vector3(0.0, 0.0, -1.0), 4.5, 1.0, de, para, erros)
+	await _livre_caso("livre, na diagonal", ["frente", "direita"], 0.0, Vector3(1.0, 0.0, 1.0).normalized(), 4.0, 2.0, de, para, erros)
+	Pilotagem.andar_livre = false
+	await _livre_caso("tanque, para a direita", ["direita"], 0.0, Vector3.INF, 2.0, 0.0, de, para, erros)
+	Pilotagem.andar_livre = antes
+	if erros.is_empty():
+		print("SONDA ANDAR LIVRE OK")
+		j.fechar(0)
+	else:
+		for e in erros:
+			print("SONDA ANDAR LIVRE ERRO: ", e)
+		j.fechar(1)
+
+
+## Um caso do `--andar-livre`: a sonda na corda, a câmera atrás dela girada `yaw_extra`, as `acoes` seguradas por
+## `segundos`. Com `quer` (o rumo esperado), ela tem que acabar virada para lá (até 12°), quieta no giro e com pelo
+## menos `anda_min` m andados para lá. Sem `quer` (o tanque), tem que ter girado para a direita sem sair do lugar.
+func _livre_caso(nome: String, acoes: Array, yaw_extra: float, quer: Vector3, segundos: float, anda_min: float,
+		de: Vector3, para: Vector3, erros: Array[String]) -> void:
+	var an := so.corpo.andador
+	_por_sonda(de, para)
+	j.camera.yaw += yaw_extra
+	await _segundos(1.0)
+	var p0 := an.global_position
+	var f0 := -an.global_basis.z
+	var lados := 0
+	var giro_ant := 0.0
+	for a: String in acoes:
+		Input.action_press(a, 1.0)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int(segundos * 1000.0):
+		await get_tree().physics_frame
+		if absf(an.giro) > 0.05:
+			if giro_ant != 0.0 and signf(an.giro) != giro_ant:
+				lados += 1  # (trocou o lado do giro)
+			giro_ant = signf(an.giro)
+	var f := -an.global_basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var andou := an.global_position - p0
+	andou.y = 0.0
+	for a: String in acoes:
+		Input.action_release(a)
+	if quer.is_finite():
+		var erro_ang := rad_to_deg(f.angle_to(quer))
+		var foi := andou.dot(quer)
+		print("SONDA ANDAR LIVRE: %s: virada a %.0f° do rumo, andou %.1f m para lá (%.1f m ao todo), giro %.2f rad/s, trocou de lado %d vez(es)" % [
+			nome, erro_ang, foi, andou.length(), an.giro, lados])
+		if erro_ang > 12.0:
+			erros.append("%s: não virou para o rumo (%.0f°)" % [nome, erro_ang])
+		if foi < anda_min:
+			erros.append("%s: não andou para lá (%.1f m)" % [nome, foi])
+		if lados > 1:
+			erros.append("%s: o giro ficou trocando de lado (%d)" % [nome, lados])
+	else:
+		f0.y = 0.0
+		var girou := rad_to_deg(f0.normalized().signed_angle_to(f, Vector3.UP))  # (- : para a direita)
+		print("SONDA ANDAR LIVRE: %s: girou %.0f° (- é para a direita), andou %.1f m" % [nome, girou, andou.length()])
+		if girou > -30.0 or andou.length() > 0.6:
+			erros.append("%s: não girou no lugar para a direita (%.0f°, %.1f m)" % [nome, girou, andou.length()])
+	await _segundos(1.0)
+
+
 ## Com `--quadros-corrida` (relatório §320): mede os quadros andando e correndo em linha reta, com a janela de verdade.
 ## Por quadro: o tempo, quantos passos de física entraram, quanto a sonda desenhada pula na tela (a segunda diferença
 ## da posição dela na tela, em px) e o quanto ela vai e vem em volta do foco alisado da câmera. Em duas retas: a corda
