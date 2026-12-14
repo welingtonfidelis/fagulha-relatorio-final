@@ -1,7 +1,7 @@
 extends RefCounted
-## As árvores-tubo da floresta para os bichos que vivem nelas (relatório §310: o besouro-lanterna e o planador-folha
-## andam pelo tronco; o louva-galho fica perto delas e dos fungos). O ajudante comum das espécies da floresta: sem
-## `class_name`, cada espécie o carrega com `preload`.
+## As árvores-tubo da floresta para as criaturas que vivem nelas (relatório §310 e §318: a cúpula-faro desliza pelo
+## tronco e o disco-esporo sobe em volta dele; a haste-bifurcada fica perto delas e dos fungos). O ajudante comum das
+## espécies da floresta: sem `class_name`, cada espécie o carrega com `preload`.
 ##
 ## O tronco é o do `tools/flora_alta.py` (`f_arvore`): a curva de Catmull-Rom por quatro pontos, torta para um lado
 ## (`TORTO`, o sorteio de lá), com o raio que afina para cima, e a boca no alto: o funil de casca por fora (`FUNIL`)

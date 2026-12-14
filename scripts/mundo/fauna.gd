@@ -1,8 +1,9 @@
 class_name Fauna
 extends Node3D
-## A fauna do planeta (relatório §310, a lista dele, no lugar dos bichos da §273–§275): em cada bioma, três bichos
-## comuns em bandos, perto dos lugares de estudo, e um gigante raro, um só no planeta inteiro. Cada espécie é um
-## arquivo em scripts/mundo/fauna/<id>.gd (`EspecieFauna`) com o modelo em assets/fauna/<bioma>/<id>.glb.
+## A fauna do planeta (relatório §310, a lista dele, no lugar dos bichos da §273–§275; trocada na §318 pela lista nova
+## dele, sem nada que lembre bicho da Terra): em cada bioma, três bichos comuns em bandos, perto dos lugares de estudo,
+## e um gigante raro, um só no planeta inteiro. Cada espécie é um arquivo em scripts/mundo/fauna/<id>.gd
+## (`EspecieFauna`) com o modelo em assets/fauna/<bioma>/<id>.glb.
 ## O jeito de fugir dos comuns avisa quem joga, sem nada na tela:
 ## - fogem quando a sonda chega perto (`EspecieFauna.espanta`);
 ## - quando uma onda nasce (`onda`, chamada pelo `ModoSonda`), os bandos perto dela ou do estudo fogem para longe de
@@ -14,10 +15,10 @@ extends Node3D
 ## chega até ele sem bater (`passa`).
 
 const ESPECIES := {
-	"deserto": ["tatu_pedra", "escorpiao_vela", "gafanhoto_mola", "arraia_dunas"],
-	"floresta": ["besouro_lanterna", "louva_galho", "planador_folha", "andarilho_copa"],
-	"alagado": ["patinador_agua", "lesma_bolha", "sapo_sino", "tartaruga_ilha"],
-	"gelo": ["pulga_gelo", "caranguejo_cristal", "mariposa_geada", "leviata_geleira"],
+	"deserto": ["monolito_roda", "prisma_solar", "tripode_pistao", "fita_sismica"],
+	"floresta": ["cupula_faro", "haste_bifurcada", "disco_esporo", "torre_pendulo"],
+	"alagado": ["boia_triangular", "cacho_ciano", "sino_flutuante", "atol_vivo"],
+	"gelo": ["octaedro_salto", "drusa_movel", "fita_aurora", "arado_monolito"],
 }
 const DO_LUGAR := Vector2(22.0, 55.0)  # m: a casa de cada bando fica assim de longe de um lugar de estudo
 const LONGE_BASE := 80.0

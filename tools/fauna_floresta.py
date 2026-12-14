@@ -1,31 +1,37 @@
 #!/usr/bin/env python3
-"""A fauna da floresta (relatório §310, a lista dele): três bichos comuns e um gigante raro, pelo kit orgânico
-(tools/kit_organico.py, PADRAO-MODELOS §6). Formas blocadas, placas de quitina de face reta, poucos membros e os
-detalhes de luz: a cor nos vértices no material `pecas`, as luzes de sempre em `luz_<cor>`, as que acendem de noite
-em `noite_<cor do dia>` e o bulbo de ver através em `transl_<cor>`.
+"""A fauna da floresta (relatório §318, a lista nova dele, no lugar da §310): três criaturas comuns e um gigante raro,
+pelo kit orgânico (tools/kit_organico.py, PADRAO-MODELOS §6). Nada que lembre bicho da Terra: simetria de três lados,
+sem cabeça, olhos, boca, antenas, asas, cauda nem patas de inseto. Silhuetas blocadas, placas de quitina de face reta
+e brilho por dentro: a cor nos vértices no material `pecas`, as luzes de sempre em `luz_<cor>`, as que acendem de
+noite em `noite_<cor do dia>` e a geleia de ver através em `transl_<cor>`.
 
-- o besouro-lanterna (`besouro_lanterna`, 0,5 m): o corpo ovalado escuro de três placas (a cabeça, o escudo e os
-  élitros), o bulbo traseiro de ver através com o miolo aceso (`Brilho_verde` e `Brilho_ambar`: o jogo fica com um
-  dos dois por bando e o encolhe para piscar) e seis pernas simples em dois trios (`Pernas_A`, `Pernas_B`: o passo
-  de tripé). O pivô é a barriga no meio do corpo: no tronco, é o ponto da casca em que ele pisa.
-- o louva-galho (`louva_galho`, 2,1 m de pé): a vara de cilindros chanfrados com nós de madeira (`Corpo`, o pivô no
-  quadril), a cabeça de triângulo com dois olhos acesos (`Cabeca`), as duas garras dobradas (`Garra_E`, `Garra_D`, o
-  pivô no ombro) e quatro pernas finas (`Perna_FE`, `Perna_FD`, `Perna_TE`, `Perna_TD`, o pivô no quadril). O pivô
-  do modelo é o chão embaixo do quadril.
-- o planador-folha (`planador_folha`, 1 m): o lagarto chato (`Corpo`), as duas abas duras de folha (`Aba_E`,
-  `Aba_D`, o pivô na raiz delas: giram em volta do eixo do corpo) e a cauda reta com o leme (`Cauda`, o pivô na
-  base). O pivô do modelo é a barriga no meio do corpo (no tronco, a casca).
-- o andarilho-copa (`andarilho_copa`, 36 m de alto): o domo de placas de casca e musgo com a barriga acesa (`Corpo`,
-  o pivô no meio da barriga, a 30 m do chão), quatro pernas de tronco em dois pedaços (`Coxa_<FE|FD|TE|TD>`, o pivô
-  no quadril, e `Canela_<..>`, filha da coxa, o pivô no joelho: as duas correm por -Y, e o joelho dobra em volta do X
-  da coxa), o pé de raízes (`Pe_<..>`, filho da canela, o pivô no tornozelo) e os oito bichinhos que voam em volta
-  (`Voador_1` a `Voador_8`, o pivô no meio de cada um). O pivô do modelo é o chão embaixo do meio do corpo.
+- a cúpula-faro (`cupula_faro`, 0,8 m de largura, 0,6 m de alto): a semiesfera achatada de casca escura, em três
+  placas (`Corpo`), sobre a base de geleia de beira ondulada (`Base`, de ver através, com o pé escuro dentro), e
+  três presas que sobem da casca e seguram no ar, sem tocar, a esfera verde-ácido (`Esfera`, o pivô no meio dela: o
+  jogo a faz pulsar e a esconde para piscar; dentro fica o miolo apagado, do `Corpo`). O pivô é o meio da base: no
+  tronco, é o ponto da casca em que ela desliza.
+- a haste-bifurcada (`haste_bifurcada`, 3,4 m de alto): o "Y" de ponta-cabeça de casca fóssil. Três pernas retas de
+  ponta fina, sem junta, saem do nó do meio (`Corpo`) e a haste de prismas de três lados sobe dele (`Haste`, o pivô
+  no nó: balança como uma planta). As pontas das pernas ficam a 0,744 m do meio, em -90°, 30° e 150° em volta
+  de Y (o x = cos, o z = sin): o jogo anda girando o corpo inteiro em volta de uma delas.
+- o disco-esporo (`disco_esporo`, 1,15 m de largura, 1,5 m com os bocais): o prato fundo de boca para baixo, rígido,
+  em três gomos (`Corpo`, o pivô no meio da beira: o jogo o gira em volta de Y), com três bocais de lado, a 120°, por onde sopra
+  (a luz deles e das frestas entre os gomos é o `Brilho`, filho do corpo: apaga no disfarce), as lamelas de baixo
+  (acendem de noite) e o pêndulo de equilíbrio que pende do meio (`Pendulo`, o pivô no alto da vara). O pivô do
+  modelo é a ponta de baixo do pêndulo; a beira do disco fica `DISCO_BEIRA` m acima.
+- a torre-pêndulo (`torre_pendulo`, 54 m de alto): a cúpula alta e estreita de placas de musgo (`Corpo`, o pivô no
+  meio da barriga, a `T_ALTO` m do chão), com a boca acesa no topo, a barriga acesa e o prumo que pende dela
+  (`Pendulo`, filho do corpo); três pernas de telescópio, retas e sem joelho, cada uma em três canos que correm um
+  dentro do outro por -Y (`Perna_<A|B|C>`, o pivô no quadril; `Meio_<..>`, filho dela; `Ponta_<..>`, filha do meio,
+  que acaba na estaca) e a sapata de três abas (`Pe_<..>`, filha da ponta, o pivô no chão); e os oito discos de
+  esporo que rodam em volta do topo (`Esporo_1` a `Esporo_8`, o pivô no meio de cada um). O pivô do modelo é o chão
+  embaixo do meio do corpo.
 
 Coordenadas do Godot (Y para cima, -Z a frente), em metros.
 
 Uso:
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/fauna_floresta.py \\
-      [-- besouro_lanterna louva_galho planador_folha andarilho_copa] [previa=<pasta>]
+      [-- cupula_faro haste_bifurcada disco_esporo torre_pendulo] [previa=<pasta>]
 Saída: assets/fauna/floresta/<id>.glb (com `previa=<pasta>`, também as fotos de prévia do Blender nessa pasta).
 """
 import math
@@ -48,6 +54,14 @@ SAIDA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PECAS = O.material("pecas")
 CIANO = "#4dffd9"  # as luzes da floresta (flora_alta: a boca das árvores-tubo)
 ROSA = "#f259e6"
+ACIDO = "#7dff2a"  # o verde-ácido (o das frestas da colônia)
+MUSGO = "#3f7a62"
+MUSGO_CLARO = "#5a9a6a"
+# a quitina da colônia na floresta (aliens_alta: a carne, o casco, o osso)
+CARNE = "#1e1022"
+CASCO = "#3e2a4a"
+CASCO_CLARO = "#5d4a70"
+OSSO = "#ddd6bc"
 
 
 def luz(cor):
@@ -78,18 +92,30 @@ def quitina(cor, claro, aspero=0.38, escala=7.0, sem=0, cima=None, cima_forca=0.
 # ---------------------------------------------------------------- as formas blocadas
 
 
-def secao(z, larg, cima, baixo, n=8, y0=0.0, x0=0.0):
-    """O anel de `n` pontos no plano XY em `z`: meia elipse para cima (`cima`) e meia para baixo (`baixo`)."""
-    pts = []
-    for k in range(n):
-        a = TAU * k / n
-        c, s = math.cos(a), math.sin(a)
-        pts.append(V((x0 + larg * c, y0 + (cima if s >= 0.0 else baixo) * s, z)))
-    return pts
+def revolucao(no, c, perfil, lados, mat, fn, smooth=False, fase=0.0, tampa0=True, tampa1=True, onda=None):
+    """O torno de face reta: o `perfil` [(raio, y)] em volta de Y a partir de `c`, com `lados` lados. `onda(a, i)`
+    multiplica o raio do anel `i` no ângulo `a` (a beira ondulada)."""
+    c = V(c)
+    rings = []
+    for i, (r, y) in enumerate(perfil):
+        anel = []
+        for k in range(lados):
+            a = TAU * k / lados + fase
+            rr = r * (onda(a, i) if onda else 1.0)
+            anel.append(c + V((math.cos(a) * rr, y, math.sin(a) * rr)))
+        rings.append(anel)
+    O.aneis(no, rings, mat, fn, tampa0=tampa0, tampa1=tampa1, smooth=smooth)
 
 
-def casco(no, rings, mat, fn, smooth=False, tampa0=True, tampa1=True):
-    """O loft de face reta entre os anéis (a placa de quitina)."""
+def torno(no, p, eixo, perfil, lados, mat, fn, smooth=False, tampa0=True, tampa1=True):
+    """O torno em volta de um eixo qualquer: o `perfil` [(raio, metros pelo eixo)] a partir de `p`. (O `O.tubo` não
+    serve para um perfil que volta para trás, como o beiço de um bocal: o anel vira ao contrário.)"""
+    p, e = V(p), V(eixo).normalized()
+    u = V((0.0, 1.0, 0.0)) if abs(e.y) < 0.9 else V((1.0, 0.0, 0.0))
+    nr = (u - e * u.dot(e)).normalized()
+    bn = e.cross(nr)
+    rings = [[p + e * s_ + (nr * math.cos(TAU * k / lados) + bn * math.sin(TAU * k / lados)) * r for k in range(lados)]
+             for r, s_ in perfil]
     O.aneis(no, rings, mat, fn, tampa0=tampa0, tampa1=tampa1, smooth=smooth)
 
 
@@ -123,68 +149,22 @@ def placa(no, contorno, esp, mat, fn, encolhe=0.9, smooth=False):
     O.anexar(no, t, mat, fn, smooth)
 
 
-def chanfrado(no, a, b, r0, r1, mat, fn, lados=6, ch=0.22, cima=None, secao_=(1.0, 1.0), no0=0.0, no1=0.0,
-              torcao=0.0):
-    """O cilindro chanfrado de `a` a `b` (o gomo de madeira): as duas pontas mais finas (`ch`) e, com `no0`/`no1`,
-    o nó mais grosso antes de cada ponta."""
+def prisma(no, a, b, r0, r1, mat, fn, lados=3, giro=0.0, cima=(1, 0, 0)):
+    """O prisma de `a` a `b` com `lados` lados (a primeira quina para o lado de `cima`), torcido `giro` radianos até
+    o alto, com as duas pontas chanfradas."""
     a, b = V(a), V(b)
     d = b - a
     comp = d.length
     u = d / comp
-    c = min(0.3 * comp, max(r0, r1) * 0.7)
-    pts, rs = [a, a + u * c], [r0 * (1.0 - ch), r0 * (1.0 + no0)]
-    if no0 > 0.0:
-        pts.append(a + u * c * 2.0)
-        rs.append(r0)
-    if no1 > 0.0:
-        pts.append(b - u * c * 2.0)
-        rs.append(r1)
-    pts += [b - u * c, b]
-    rs += [r1 * (1.0 + no1), r1 * (1.0 - ch)]
-    O.tubo(no, pts, rs, mat, fn, lados=lados, cima=cima, secao=secao_, smooth=False, torcao=torcao)
+    ch = min(0.12 * comp, max(r0, r1) * 0.5)
+    pts = [a, a + u * ch, b - u * ch, b]
+    rs = [r0 * 0.72, r0, r1, r1 * 0.72]
+    O.tubo(no, pts, rs, mat, fn, lados=lados, cima=cima, smooth=False, torcao=giro)
 
 
-def vara(no, pts, raios, mat, fn, lados=4, ponta=True, cima=None):
-    """O tubo fino de face reta (a perna simples, a antena, o fio)."""
-    O.tubo(no, pts, raios, mat, fn, lados=lados, ponta=ponta, cima=cima, smooth=False)
-
-
-def folha(no, raiz, eixo, perp, corda, n, mat, fn, esp=0.008, quilha=0.012, queda=0.0, serra=0.0):
-    """A aba de folha, dura: a tira de `n` gomos de `raiz` ao longo de `eixo` (até a ponta), com a meia largura
-    `corda(u)` para os dois lados de `perp`, a nervura do meio mais alta (`quilha`), a ponta caindo `queda` e a beira
-    de serra (`serra`). Duas faces (a de cima e a de baixo), de face reta."""
-    raiz, eixo, perp = V(raiz), V(eixo), V(perp).normalized()
-    alto = eixo.cross(perp).normalized()
-    if alto.y < 0.0:
-        alto = -alto
-    t = bmesh.new()
-    linhas = []
-    for i in range(n + 1):
-        u = i / n
-        c = raiz + eixo * u - alto * queda * u * u
-        w = corda(u)
-        dente = serra * (1.0 if i % 2 else -0.4) if 0 < i < n else 0.0
-        linha = []
-        for lado, alt in ((-1.0, 0.0), (0.0, quilha * (1.0 - 0.7 * u)), (1.0, 0.0)):
-            p = c + perp * lado * (w + (dente if lado != 0.0 else 0.0)) + alto * alt
-            linha.append((t.verts.new(p), t.verts.new(p - alto * (esp if lado == 0.0 else esp * 0.35))))
-        linhas.append(linha)
-    for i in range(n):
-        for k in range(2):
-            a, b, c, d = linhas[i][k], linhas[i][k + 1], linhas[i + 1][k + 1], linhas[i + 1][k]
-            t.faces.new((a[0], b[0], c[0], d[0]))
-            t.faces.new((d[1], c[1], b[1], a[1]))
-        for k in (0, 2):  # as beiras
-            a, d = linhas[i][k], linhas[i + 1][k]
-            t.faces.new((a[0], d[0], d[1], a[1]))
-    for linha in (linhas[0], linhas[-1]):
-        for k in range(2):
-            a, b = linha[k], linha[k + 1]
-            t.faces.new((a[0], b[0], b[1], a[1]))
-    bmesh.ops.remove_doubles(t, verts=t.verts, dist=1e-5)
-    bmesh.ops.dissolve_degenerate(t, edges=t.edges, dist=1e-5)
-    bmesh.ops.recalc_face_normals(t, faces=t.faces)
-    O.anexar(no, t, mat, fn, smooth=False)
+def vara(no, pts, raios, mat, fn, lados=4, ponta=True, cima=None, secao=(1.0, 1.0)):
+    """O tubo fino de face reta (a presa, o fio, a perna de ponta)."""
+    O.tubo(no, pts, raios, mat, fn, lados=lados, ponta=ponta, cima=cima, smooth=False, secao=secao)
 
 
 def escalar(nos, f):
@@ -205,514 +185,499 @@ def vidro(nome):
     return m
 
 
-# ================================================================ o besouro-lanterna
+# ================================================================ a cúpula-faro
 
-VERDE_LIMAO = "#b4ff3c"
-AMBAR = "#ffa726"
+GELEIA = "#8fe8b4"
 
 
-def besouro_lanterna():
+def cupula_faro():
     corpo = O.no("Corpo", (0.0, 0.0, 0.0))
-    casca = quitina("#1b2233", "#33405c", aspero=0.3, escala=9.0, sem=1)
-    borda = quitina("#3d4a66", "#56658a", aspero=0.3, escala=9.0, sem=2)
-    baixo = liso("#141822", 0.6)
-    y0 = 0.088
-    # os élitros: duas placas com a costura no meio (a quilha) e três degraus
-    el = [(-0.075, 0.118, 0.07), (-0.03, 0.15, 0.1), (0.045, 0.156, 0.105), (0.11, 0.132, 0.085), (0.15, 0.085, 0.05)]
-    casco(corpo, [secao(z, w, c, 0.05, 8, y0) for z, w, c in el], PECAS, casca)
-    # a costura dos élitros e as duas frisas de lado: acendem de noite
-    frisa = noite("#56658a", "#e6e04a")
-    costura = [V((0.0, y0 + c + 0.004, z)) for z, w, c in el]
-    vara(corpo, costura, [0.006] * len(costura), frisa, liso("#56658a", 0.3), lados=3, ponta=False)
-    for lado in (-1.0, 1.0):
-        pts = [V((lado * w * 0.72, y0 + c * 0.7 + 0.006, z)) for z, w, c in el[:-1]]
-        vara(corpo, pts, [0.004] * len(pts), frisa, liso("#56658a", 0.3), lados=3, ponta=False)
-    # o escudo (o pronoto): a placa mais larga que a base dos élitros, com a beira clara
-    casco(corpo, [secao(-0.165, 0.085, 0.045, 0.04, 8, y0 - 0.01), secao(-0.12, 0.128, 0.078, 0.048, 8, y0),
-                  secao(-0.065, 0.142, 0.092, 0.05, 8, y0)], PECAS, borda)
-    # a cabeça: a cunha com as duas mandíbulas e as antenas
-    casco(corpo, [secao(-0.225, 0.035, 0.018, 0.016, 6, y0 - 0.035), secao(-0.19, 0.06, 0.036, 0.028, 6, y0 - 0.025),
-                  secao(-0.16, 0.07, 0.04, 0.034, 6, y0 - 0.015)], PECAS, casca)
-    for lado in (-1.0, 1.0):
-        vara(corpo, [V((lado * 0.02, y0 - 0.045, -0.215)), V((lado * 0.034, y0 - 0.05, -0.245)),
-                     V((lado * 0.012, y0 - 0.052, -0.262))], [0.009, 0.007, 0.002], PECAS, liso("#56658a", 0.3))
-        vara(corpo, [V((lado * 0.035, y0 - 0.0, -0.2)), V((lado * 0.075, y0 + 0.04, -0.25)),
-                     V((lado * 0.12, y0 + 0.03, -0.3))], [0.006, 0.005, 0.003], PECAS, liso("#33405c", 0.4), lados=3)
-        gema(corpo, (lado * 0.05, y0 - 0.008, -0.192), (0.014, 0.014, 0.014), PECAS, liso("#0c0e14", 0.15), sub=1)
-    # a barriga chata
-    casco(corpo, [secao(-0.15, 0.06, 0.02, 0.018, 6, 0.046), secao(0.0, 0.1, 0.02, 0.024, 6, 0.046),
-                  secao(0.13, 0.07, 0.02, 0.018, 6, 0.05)], PECAS, baixo)
-    # o bulbo traseiro: a casca de ver através (o jogo lê o alfa) e, dentro, o miolo aceso (um nó por cor)
-    cb = V((0.0, 0.106, 0.195))
-    bulbo = O.no("Bulbo", cb, corpo)
-    gema(bulbo, cb, (0.098, 0.085, 0.118), transl("#e9ffb0", 0.42), liso("#e9ffb0", 0.1), sub=1)
-    # o colar de quitina onde o bulbo encaixa
-    casco(corpo, [secao(0.1, 0.1, 0.075, 0.055, 8, 0.102), secao(0.135, 0.09, 0.07, 0.055, 8, 0.104)], PECAS, borda)
-    nos = [corpo, bulbo]
-    for nome, cor, clara in (("verde", VERDE_LIMAO, "#e2ff9a"), ("ambar", AMBAR, "#ffd58a")):
-        b = O.no("Brilho_" + nome, cb, corpo)
-        gema(b, cb, (0.066, 0.056, 0.084), luz(cor), liso(clara, 0.3), sub=1)
-        nos.append(b)
-    # as seis pernas simples, em dois trios (o passo de tripé): [o lado, o z do quadril, o z do joelho, o z do pé]
-    perna = quitina("#232b40", "#3d4a66", aspero=0.35, escala=12.0, sem=3)
-    trios = {"A": [(-1.0, -0.1, -0.15, -0.2), (1.0, -0.01, 0.0, 0.01), (-1.0, 0.08, 0.13, 0.2)],
-             "B": [(1.0, -0.1, -0.15, -0.2), (-1.0, -0.01, 0.0, 0.01), (1.0, 0.08, 0.13, 0.2)]}
-    for nome, pernas in trios.items():
-        p = O.no("Pernas_" + nome, (0.0, 0.06, 0.0), corpo)
-        for lado, zq, zj, zp in pernas:
-            quadril = V((lado * 0.085, 0.056, zq))
-            joelho = V((lado * 0.178, 0.1, zj))
-            pe = V((lado * 0.225, 0.0, zp))
-            vara(p, [quadril, joelho], [0.016, 0.012], PECAS, perna, ponta=False)
-            vara(p, [joelho, joelho.lerp(pe, 0.85), pe], [0.011, 0.007, 0.004], PECAS, perna)
-        nos.append(p)
-    O.sombrear([corpo], raios=16, dist=0.3, forca=0.55)
-    return nos
+    y0 = 0.1  # a beira da casca
+    r0 = 0.33
+    c_esc, c_cla, c_borda, c_musgo = O.rgb("#17111f"), O.rgb(CASCO), O.rgb(CASCO_CLARO), O.rgb(MUSGO)
 
+    def casca(co, nrm):
+        """A casca escura: a beira mais clara, o gasto pelo ruído e um pouco de musgo em cima."""
+        n = noise.fractal(co * 9.0 + V((3.1, 0.0, 1.7)), 0.8, 2.0, 3)
+        c = O.mistura(c_esc, c_cla, O.suave(0.0, 0.6, n))
+        c = O.mistura(c, c_borda, 0.85 * (1.0 - O.suave(y0 + 0.01, y0 + 0.06, co.y)))
+        if nrm.y > 0.55:
+            c = O.mistura(c, c_musgo, 0.3 * O.suave(-0.1, 0.4, noise.noise(co * 14.0)))
+        return (*c, 0.3)
 
-def _besouro():
-    nos = besouro_lanterna()
-    vidro("transl_e9ffb0")
-    return nos
+    def domo(a, f, fora=0.0):
+        """O ponto da semiesfera achatada: `a` em volta de Y, `f` da beira (0) ao topo (1)."""
+        fi = f * math.pi * 0.5
+        r, y = r0 * math.cos(fi), 0.185 * math.sin(fi)
+        return V((math.cos(a) * (r + fora), y0 + y + fora * 0.6 * math.sin(fi), math.sin(a) * (r + fora)))
 
+    # a casca de baixo (o fundo das frestas): doze lados, de face reta
+    perfil = [(r0 * 0.9, y0 - 0.03), (r0 * 1.0, y0)] + [(r0 * math.cos(f * math.pi * 0.5) - 0.012,
+                                                        y0 + 0.185 * math.sin(f * math.pi * 0.5) - 0.006)
+                                                       for f in (0.2, 0.42, 0.62, 0.8, 0.93)]
+    revolucao(corpo, (0, 0, 0), perfil, 12, PECAS, liso("#0f0b15", 0.6))
+    # as três placas, com as frestas nos três meridianos das presas
+    for k in range(3):
+        a0 = TAU * k / 3 + R(30.0)
+        meia = R(60.0 - 7.0)
+        baixo = [domo(a0 + meia * t, 0.0, 0.012) - V((0, 0.02, 0)) for t in (-1.0, -0.5, 0.0, 0.5, 1.0)]
+        meio = [domo(a0 + meia * t, 0.42, 0.014) for t in (1.0, 0.5, 0.0, -0.5, -1.0)]
+        t = bmesh.new()
+        alto = [domo(a0 + meia * 0.86 * t_, 0.8, 0.012) for t_ in (1.0, 0.5, 0.0, -0.5, -1.0)]
+        vb = [t.verts.new(p) for p in baixo]
+        vm = [t.verts.new(p) for p in reversed(meio)]
+        va = [t.verts.new(p) for p in reversed(alto)]
+        for i in range(4):
+            t.faces.new((vb[i], vb[i + 1], vm[i + 1], vm[i]))
+            t.faces.new((vm[i], vm[i + 1], va[i + 1], va[i]))
+        # (as beiras descem até a casca de baixo)
+        cen = V((0.0, y0 + 0.05, 0.0))
+        for linha in (vb, va):
+            dentro = [t.verts.new(v.co.lerp(cen, 0.07)) for v in linha]
+            for i in range(4):
+                t.faces.new((linha[i], linha[i + 1], dentro[i + 1], dentro[i]))
+        for i0 in (0, 4):
+            col = [vb[i0], vm[i0], va[i0]]
+            dentro = [t.verts.new(v.co.lerp(cen, 0.07)) for v in col]
+            for i in range(2):
+                t.faces.new((col[i], col[i + 1], dentro[i + 1], dentro[i]))
+        bmesh.ops.recalc_face_normals(t, faces=t.faces)
+        t.normal_update()
+        if sum(f.normal.dot(f.calc_center_median() - cen) for f in t.faces) < 0.0:
+            bmesh.ops.reverse_faces(t, faces=t.faces)
+        O.anexar(corpo, t, PECAS, casca, smooth=False)
+    # a fresta acesa debaixo da beira (acende de noite) e o bocal do topo
+    revolucao(corpo, (0, 0, 0), [(r0 * 0.93, y0 - 0.034), (r0 * 0.97, y0 - 0.012)], 12, noite("#2c4a2a", ACIDO),
+              liso("#2c4a2a", 0.4), tampa0=False, tampa1=False)
+    revolucao(corpo, (0, 0, 0), [(0.09, y0 + 0.165), (0.078, y0 + 0.2), (0.045, y0 + 0.208)], 6, PECAS,
+              liso(CASCO_CLARO, 0.35), tampa0=False)
+    # as três presas: sobem da casca pelas frestas e se fecham em volta da esfera, sem tocar
+    ye = y0 + 0.31
+    c_osso, c_presa = O.rgb(OSSO), O.rgb(CASCO_CLARO)
 
-# ================================================================ o louva-galho
+    def presa(co, nrm):
+        return (*O.mistura(c_presa, c_osso, O.suave(ye - 0.03, ye + 0.14, co.y)), 0.35)
 
-MADEIRA = "#5e4654"
-MADEIRA_CLARA = "#8d6f6c"
-MADEIRA_ESCURA = "#33252f"
-MUSGO = "#3f7a62"
-OLHO = "#ffb347"
-
-
-def louva_galho():
-    quadril = V((0.0, 0.84, 0.16))
-    eixo = V((0.0, 0.945, -0.326)).normalized()  # a vara, 19 graus deitada para a frente
-    lado_x = V((1.0, 0.0, 0.0))
-    frente = eixo.cross(lado_x).normalized()  # (perpendicular à vara, para a frente e para baixo)
-    if frente.z > 0.0:
-        frente = -frente
-    corpo = O.no("Corpo", quadril)
-    rnd = random.Random(31)
-    mad = quitina(MADEIRA, MADEIRA_CLARA, aspero=0.8, escala=5.0, sem=4, cima=MUSGO, cima_forca=0.35)
-    no_cor = quitina(MADEIRA_ESCURA, MADEIRA, aspero=0.85, escala=8.0, sem=5)
-
-    def ao_longo(s, dx=0.0, df=0.0):
-        return quadril + eixo * s + lado_x * dx + frente * df
-
-    # a vara: o abdômen (do quadril para o chão) e o tórax comprido (do quadril para cima), em gomos com nós
-    gomos = [(-0.74, -0.52, 0.03, 0.042), (-0.52, -0.28, 0.042, 0.052), (-0.28, -0.06, 0.052, 0.066),
-             (-0.06, 0.2, 0.082, 0.078), (0.2, 0.52, 0.056, 0.05), (0.52, 0.86, 0.05, 0.046), (0.86, 1.2, 0.046, 0.05)]
-    torto = [(rnd.uniform(-0.012, 0.012), rnd.uniform(-0.012, 0.012)) for _ in range(len(gomos) + 1)]
-    for i, (s0, s1, r0, r1) in enumerate(gomos):
-        a = ao_longo(s0, *torto[i])
-        b = ao_longo(s1, *torto[i + 1])
-        chanfrado(corpo, a, b, r0, r1, PECAS, mad, lados=6, no1=0.22 if i != 3 else 0.0, no0=0.12 if i == 3 else 0.0,
-                  cima=(1, 0, 0), torcao=rnd.uniform(-0.4, 0.4))
-    # a placa do tórax (o escudo de casca onde as pernas prendem) e os tocos de galho
-    placa(corpo, [ao_longo(-0.08, -0.075, -0.08), ao_longo(-0.08, 0.075, -0.08), ao_longo(0.1, 0.1, -0.095),
-                  ao_longo(0.24, 0.06, -0.075), ao_longo(0.24, -0.06, -0.075), ao_longo(0.1, -0.1, -0.095)],
-          frente * 0.03, PECAS, no_cor, encolhe=0.8)
-    for s, ang, comp in ((0.52, 2.2, 0.16), (0.86, -1.9, 0.12), (-0.28, 2.9, 0.1), (-0.52, -0.6, 0.08)):
-        d = (lado_x * math.cos(ang) + frente * -math.sin(ang) + eixo * 0.9).normalized()
-        p0 = ao_longo(s)
-        vara(corpo, [p0, p0 + d * comp * 0.6, p0 + d * comp + lado_x * 0.02], [0.022, 0.016, 0.007], PECAS, no_cor,
-             lados=5)
-    # o líquen: os pontos que acendem de noite, pelos nós
-    liquen = noite("#7fae9a", CIANO)
-    for s, ang in ((0.2, 0.6), (0.52, -1.0), (0.52, 2.6), (0.86, 1.4), (-0.28, -0.5), (-0.52, 1.9), (1.2, 2.5),
-                   (1.2, -0.3)):
-        d = lado_x * math.cos(ang) + frente * math.sin(ang)
-        gema(corpo, ao_longo(s) + d * 0.06, (0.02, 0.02, 0.02), liquen, liso("#7fae9a", 0.5), sub=1)
-    # duas folhas falsas num toco (o disfarce)
-    verde = quitina("#2f6b5a", "#3f8a70", aspero=0.6, escala=6.0, sem=6)
-    for k, (s, dx) in enumerate(((0.55, 0.13), (0.9, -0.1))):
-        r0 = ao_longo(s, dx * 0.6) + eixo * 0.08
-        folha(corpo, r0, (lado_x * (1.0 if dx > 0 else -1.0) * 0.14 + eixo * 0.1), eixo, lambda u: 0.035 *
-              math.sin(math.pi * (0.15 + 0.85 * u)) ** 0.8 * (1.0 - u * u), 4, PECAS, verde, esp=0.004, quilha=0.008)
-    # a cabeça: o triângulo de ponta para baixo, os olhos acesos nos cantos e as antenas de graveto
-    topo = ao_longo(1.2)
-    cab = O.no("Cabeca", topo, corpo)
-    cf = (frente * 0.9 + eixo * 0.3).normalized()  # a cara olha para a frente
-    cu = cf.cross(lado_x).normalized()
-    if cu.y < 0.0:
-        cu = -cu
-    cc = topo + eixo * 0.07
-
-    def cara(x, y, z=0.0):
-        return cc + lado_x * x + cu * y + cf * z
-
-    placa(cab, [cara(-0.125, 0.085), cara(-0.07, 0.115), cara(0.07, 0.115), cara(0.125, 0.085), cara(0.03, -0.1),
-                cara(-0.03, -0.1)], cf * 0.085, PECAS, quitina(MADEIRA_CLARA, MADEIRA, aspero=0.6, sem=7), encolhe=0.72)
-    for lado in (-1.0, 1.0):
-        gema(cab, cara(lado * 0.105, 0.078, 0.045), (0.034, 0.038, 0.034), luz(OLHO), liso("#ffd9a0", 0.2), sub=1)
-        vara(cab, [cara(lado * 0.04, 0.1, 0.02), cara(lado * 0.07, 0.24, -0.04), cara(lado * 0.13, 0.36, -0.1)],
-             [0.011, 0.008, 0.004], PECAS, no_cor, lados=4)
-        vara(cab, [cara(lado * 0.018, -0.09, 0.07), cara(lado * 0.03, -0.14, 0.09), cara(lado * 0.006, -0.17, 0.085)],
-             [0.011, 0.008, 0.003], PECAS, no_cor, lados=4)
-    nos = [corpo, cab]
-    # as garras dobradas: a coxa desce para a frente, o fêmur grosso sobe com a serra e a tíbia dobra por cima dele
-    garra = quitina(MADEIRA, MADEIRA_CLARA, aspero=0.7, escala=6.0, sem=8)
-    serra = quitina("#c9b59a", "#e3d3b8", aspero=0.5, sem=9)
-    for nome, lado in (("E", -1.0), ("D", 1.0)):
-        ombro = ao_longo(1.02, lado * 0.065, 0.045)
-        g = O.no("Garra_" + nome, ombro, corpo)
-        cot = ombro + frente * 0.2 - eixo * 0.24 + lado_x * lado * 0.03
-        pulso = cot + frente * 0.13 + eixo * 0.43 + lado_x * lado * 0.015
-        ponta = pulso + frente * 0.075 - eixo * 0.36
-        chanfrado(g, ombro, cot, 0.03, 0.026, PECAS, garra, lados=5)
-        chanfrado(g, cot, pulso, 0.038, 0.03, PECAS, garra, lados=5, no0=0.3, secao_=(1.0, 0.7))
-        chanfrado(g, pulso, ponta, 0.022, 0.014, PECAS, garra, lados=4)
-        vara(g, [ponta, ponta + frente * 0.01 - eixo * 0.07 - lado_x * lado * 0.02], [0.012, 0.004], PECAS, serra)
-        for k in range(5):  # a serra do fêmur
-            p0 = cot.lerp(pulso, 0.2 + 0.16 * k) + frente * 0.03
-            vara(g, [p0, p0 + frente * 0.05 - eixo * 0.015], [0.011, 0.003], PECAS, serra, lados=3)
-        nos.append(g)
-    # as quatro pernas finas: o fêmur sobe até o joelho, a tíbia desce até o chão
-    perna = quitina(MADEIRA_ESCURA, MADEIRA, aspero=0.8, escala=8.0, sem=10)
-    for nome, lado, dz_q, joelho, pe in (("FE", -1.0, -0.06, (-0.36, 1.0, -0.2), (-0.5, 0.0, -0.42)),
-                                         ("FD", 1.0, -0.06, (0.36, 1.0, -0.2), (0.5, 0.0, -0.42)),
-                                         ("TE", -1.0, 0.04, (-0.4, 0.98, 0.42), (-0.56, 0.0, 0.66)),
-                                         ("TD", 1.0, 0.04, (0.4, 0.98, 0.42), (0.56, 0.0, 0.66))):
-        q = quadril + V((lado * 0.055, 0.0, dz_q))
-        p = O.no("Perna_" + nome, q)
-        j, pe = V(joelho), V(pe)
-        chanfrado(p, q, j, 0.026, 0.02, PECAS, perna, lados=5, no1=0.45)
-        vara(p, [j, j.lerp(pe, 0.5) + V((lado * 0.02, 0.0, 0.0)), pe + V((0.0, 0.03, 0.0)),
-                 pe + V((lado * 0.03, 0.0, -0.05))], [0.018, 0.014, 0.011, 0.005], PECAS, perna, lados=5)
-        nos.append(p)
-    O.sombrear([corpo, cab], raios=16, dist=0.5, forca=0.5)
-    return nos
-
-
-# ================================================================ o planador-folha
-
-FOLHA = "#2c7262"
-FOLHA_CLARA = "#4c9a7c"
-FOLHA_PONTA = "#7a4a8c"
-BARRIGA = "#d9cfa0"
-
-
-def planador_folha():
-    corpo = O.no("Corpo", (0.0, 0.0, 0.0))
-    c_folha, c_clara, c_ponta, c_barriga = O.rgb(FOLHA), O.rgb(FOLHA_CLARA), O.rgb(FOLHA_PONTA), O.rgb(BARRIGA)
-
-    def pele(co, nrm):
-        """As costas de folha, a barriga clara."""
-        n = noise.fractal(co * 9.0, 0.8, 2.0, 3)
-        c = O.mistura(c_folha, c_clara, O.suave(-0.1, 0.4, n))
-        if nrm.y < -0.15:
-            c = O.mistura(c, c_barriga, O.suave(-0.15, -0.6, nrm.y))
-        return (*c, 0.5)
-
-    y0 = 0.062
-    # o corpo chato: a cabeça de cunha, o pescoço, os ombros, o quadril
-    ss = [(-0.5, 0.022, 0.012, 0.012), (-0.44, 0.058, 0.03, 0.022), (-0.36, 0.082, 0.046, 0.03),
-          (-0.28, 0.06, 0.04, 0.03), (-0.16, 0.1, 0.055, 0.036), (0.06, 0.105, 0.06, 0.038), (0.24, 0.078, 0.05, 0.034),
-          (0.34, 0.045, 0.036, 0.028)]
-    casco(corpo, [secao(z, w, c, b, 8, y0) for z, w, c, b in ss], PECAS, pele)
-    # as placas das costas (a quitina em degraus) e a crista do meio
-    placas = quitina("#1f5548", FOLHA, aspero=0.4, escala=10.0, sem=11)
-    for z0, z1, w0, w1 in ((-0.2, -0.06, 0.07, 0.085), (-0.04, 0.1, 0.088, 0.086), (0.12, 0.26, 0.082, 0.058)):
-        placa(corpo, [(-w0, y0 + 0.044, z0), (w0, y0 + 0.044, z0), (w1, y0 + 0.05, z1), (-w1, y0 + 0.05, z1)],
-              (0.0, -0.02, 0.0), PECAS, placas, encolhe=1.0)
-        placa(corpo, [(-0.012, y0 + 0.07, z0 + 0.01), (0.012, y0 + 0.07, z0 + 0.01), (0.012, y0 + 0.085, z1 - 0.01),
-                      (-0.012, y0 + 0.085, z1 - 0.01)], (0.0, -0.035, 0.0), PECAS, placas, encolhe=1.6)
-    # os olhos (duas pedras escuras de lado) e as narinas acesas
-    for lado in (-1.0, 1.0):
-        gema(corpo, (lado * 0.07, y0 + 0.03, -0.37), (0.022, 0.022, 0.03), PECAS, liso("#0d1512", 0.12), sub=1)
-        gema(corpo, (lado * 0.022, y0 + 0.022, -0.47), (0.008, 0.008, 0.01), luz(ROSA), liso("#ffc0f0", 0.3), sub=1)
-    # as quatro patas curtas, abertas de lado (agarram a casca)
-    pata = quitina("#1f5548", FOLHA, aspero=0.5, escala=10.0, sem=12)
-    for lado in (-1.0, 1.0):
-        for zq, zp in ((-0.17, -0.27), (0.22, 0.31)):
-            q = V((lado * 0.08, y0 - 0.01, zq))
-            j = V((lado * 0.17, y0 + 0.02, (zq + zp) * 0.5))
-            pe = V((lado * 0.23, 0.0, zp))
-            vara(corpo, [q, j], [0.02, 0.016], PECAS, pata, ponta=False)
-            vara(corpo, [j, pe], [0.015, 0.011], PECAS, pata, ponta=False)
-            for k in (-1.0, 0.0, 1.0):  # três dedos
-                vara(corpo, [pe + V((0.0, 0.008, 0.0)), pe + V((lado * 0.045, 0.0, -0.03 + 0.035 * k))],
-                     [0.008, 0.003], PECAS, liso("#c9b59a", 0.5), lados=3)
-    nos = [corpo]
-    # as duas abas de folha: duras, com a nervura do meio, as veias que acendem de noite e a ponta acesa
-    veia = noite("#6fc0a0", CIANO)
-
-    def cor_aba(co, nrm):
-        fora = O.suave(0.3, 0.62, abs(co.x))
-        n = noise.fractal(co * 7.0, 0.8, 2.0, 3)
-        c = O.mistura(O.mistura(c_folha, c_clara, O.suave(-0.2, 0.5, n)), c_ponta, fora * 0.85)
-        if nrm.y < 0.0:
-            c = O.mistura(c_barriga, c_ponta, fora * 0.5)
-        return (*c, 0.55)
-
-    for nome, lado in (("E", -1.0), ("D", 1.0)):
-        raiz = V((lado * 0.085, y0 + 0.02, 0.03))
-        aba = O.no("Aba_" + nome, raiz, corpo)
-        eixo = V((lado * 0.56, 0.0, 0.17))
-        perp = V((-eixo.z, 0.0, eixo.x)).normalized() * lado  # (para trás)
-        folha(aba, raiz, eixo, perp, lambda u: 0.235 * (0.72 + 0.28 * math.sin(math.pi * min(1.0, u * 1.6))) *
-              (1.0 - u ** 2.2) + 0.004, 7, PECAS, cor_aba, esp=0.012, quilha=0.022, queda=0.03, serra=0.016)
-        # a nervura e as veias
-        e1 = eixo.normalized()
-        for u in (0.18, 0.42, 0.66):
-            p0 = raiz + eixo * u + V((0.0, 0.02 * (1.0 - 0.7 * u), 0.0))
-            w = 0.2 * (1.0 - u ** 2.2)
-            for sent in (-1.0, 1.0):
-                vara(aba, [p0, p0 + perp * sent * w * 0.8 + e1 * 0.07 - V((0.0, 0.016 + 0.03 * u * u, 0.0))],
-                     [0.006, 0.003], veia, liso("#6fc0a0", 0.4), lados=3, ponta=False)
-        vara(aba, [raiz + V((0.0, 0.024, 0.0)), raiz + eixo * 0.5 + V((0.0, 0.006, 0.0)),
-                   raiz + eixo * 0.97 - V((0.0, 0.03, 0.0))], [0.009, 0.007, 0.004], veia, liso("#6fc0a0", 0.4),
-             lados=3, ponta=False)
-        gema(aba, raiz + eixo * 1.0 - V((0.0, 0.028, 0.0)), (0.022, 0.014, 0.022), luz(ROSA), liso("#ffc0f0", 0.3),
-             sub=1)
-        nos.append(aba)
-    # a cauda reta com o leme em pé na ponta
-    base = V((0.0, y0 + 0.004, 0.33))
-    cauda = O.no("Cauda", base, corpo)
-    chanfrado(cauda, base, base + V((0.0, 0.0, 0.3)), 0.036, 0.024, PECAS, pele, lados=6, ch=0.1)
-    chanfrado(cauda, base + V((0.0, 0.0, 0.3)), base + V((0.0, 0.0, 0.62)), 0.024, 0.012, PECAS, pele, lados=6, ch=0.1)
-
-    def cor_leme(co, nrm):
-        return (*O.mistura(c_folha, c_ponta, O.suave(0.08, 0.2, co.y)), 0.5)
-
-    zb = base.z
-    placa(cauda, [(0.006, y0 - 0.03, zb + 0.34), (0.006, y0 + 0.07, zb + 0.4), (0.006, y0 + 0.18, zb + 0.56),
-                  (0.006, y0 + 0.13, zb + 0.72), (0.006, y0 + 0.0, zb + 0.66), (0.006, y0 - 0.045, zb + 0.5)],
-          (-0.012, 0.0, 0.0), PECAS, cor_leme, encolhe=1.0)
-    gema(cauda, (0.0, y0 + 0.185, zb + 0.565), (0.014, 0.02, 0.02), luz(ROSA), liso("#ffc0f0", 0.3), sub=1)
-    nos.append(cauda)
+    for k in range(3):
+        a = TAU * k / 3 - R(30.0)
+        d = V((math.cos(a), 0.0, math.sin(a)))
+        pts = O.catmull([domo(a, 0.12, 0.004), domo(a, 0.5, 0.012), d * 0.205 + V((0, y0 + 0.215, 0)),
+                         d * 0.21 + V((0, ye - 0.01, 0)), d * 0.185 + V((0, ye + 0.075, 0)),
+                         d * 0.14 + V((0, ye + 0.125, 0))], 9)
+        vara(corpo, pts, lambda u: 0.042 * (1.0 - 0.6 * u) + 0.004, PECAS, presa, lados=4, cima=d, secao=(0.75, 1.0))
+    # o miolo apagado da esfera (fica à vista quando ela pisca)
+    gema(corpo, (0.0, ye, 0.0), (0.04, 0.04, 0.04), PECAS, liso("#22401a", 0.25), sub=1)
+    # o pé escuro, dentro da geleia
+    revolucao(corpo, (0, 0, 0), [(0.2, -0.05), (0.28, 0.0), (0.3, y0 - 0.03)], 12, PECAS, liso(CARNE, 0.7),
+              tampa1=False)
+    # a esfera suspensa
+    esfera = O.no("Esfera", (0.0, ye, 0.0), corpo)
+    gema(esfera, (0.0, ye, 0.0), (0.09, 0.09, 0.09), luz(ACIDO), liso("#e2ffb0", 0.3), sub=2, smooth=True)
+    # a base de geleia: a saia de beira ondulada, que desce abaixo do pivô para moldar no tronco
+    base = O.no("Base", (0.0, 0.0, 0.0), corpo)
+    revolucao(base, (0, 0, 0), [(0.315, y0 - 0.005), (0.38, 0.07), (0.415, 0.02), (0.4, -0.045), (0.22, -0.075)], 24,
+              transl(GELEIA, 0.5), liso(GELEIA, 0.1), smooth=True,
+              onda=lambda a, i: 1.0 + (0.075 if i in (1, 2, 3) else 0.0) * math.cos(6.0 * a))
     O.sombrear([corpo], raios=16, dist=0.3, forca=0.5)
-    escalar(nos, 0.82)
+    return [corpo, esfera, base]
+
+
+def _cupula():
+    nos = cupula_faro()
+    vidro("transl_" + GELEIA.lstrip("#"))
     return nos
 
 
-# ================================================================ o andarilho-copa
+# ================================================================ a haste-bifurcada
 
-ALTO = 30.0  # m: a barriga do domo acima do chão
-COXA = 15.0
-CANELA = 18.0
-QUADRIL_R = 2.7
-QUADRIL_Y = 0.3
-PE_R = 9.5
+HASTE_PE = 0.62  # m do meio: as três pontas no chão
+HASTE_NO = 1.15  # m: a altura do nó em que o "Y" se abre
+HASTE_ESCALA = 1.2  # (o modelo é montado menor e passado para este tamanho: as pontas ficam a 0,744 m do meio)
+FOSSIL = "#4f4248"
+FOSSIL_CLARO = "#857570"
+FOSSIL_ESCURO = "#272029"
+
+
+def _fossil(sem=0, pe=False, tom=0.0):
+    """A casca fóssil: os veios ao comprido (o ruído esticado em Y), a mancha clara, o musgo em cima e, com `pe`, o
+    osso da ponta. `tom`: de -1 (mais escura) a 1 (mais clara), a lasca inteira."""
+    c0, c1, c2, cm, co_ = O.rgb(FOSSIL), O.rgb(FOSSIL_CLARO), O.rgb(FOSSIL_ESCURO), O.rgb(MUSGO), O.rgb(OSSO)
+    off = V((sem * 3.7, sem * 1.3, sem * 5.1))
+
+    def fn(co, nrm):
+        veio = noise.fractal(V((co.x * 16.0, co.y * 1.6, co.z * 16.0)) + off, 0.9, 2.0, 3)
+        mancha = noise.fractal(co * 2.2 + off, 0.8, 2.0, 2)
+        c = O.mistura(c0, c2, O.suave(0.05, 0.5, veio))
+        c = O.mistura(c, c1, 0.8 * O.suave(0.0, 0.5, mancha))
+        c = O.mistura(c, c1 if tom > 0.0 else c2, 0.6 * abs(tom))
+        if nrm.y > 0.25:
+            c = O.mistura(c, cm, 0.45 * O.suave(0.25, 0.8, nrm.y))
+        if pe:
+            c = O.mistura(c, co_, 0.7 * (1.0 - O.suave(0.02, 0.3, co.y)))
+        return (*c, 0.85)
+    return fn
+
+
+def _lasca(no, rnd, eixo, a, b, fora, lado, larg0, larg1, esp=0.03, sobe=0.0):
+    """A lasca de casca fóssil: a placa de seis cantos tortos deitada na face de `a` a `b` (`fora`: a normal da
+    face; `lado`: o vetor de lado), com a meia largura de `larg0` a `larg1`. `sobe`: o pé da lasca levanta."""
+    a, b, fora, lado = V(a), V(b), V(fora), V(lado)
+    m = a.lerp(b, 0.5 + rnd.uniform(-0.1, 0.1))
+    lm = (larg0 + larg1) * 0.5
+    j = rnd.uniform
+    cont = [a - lado * larg0 * j(0.7, 0.95) + fora * sobe, a + lado * larg0 * j(0.65, 0.9) + eixo * j(0.0, 0.05) + fora * sobe,
+            m + lado * lm * j(0.95, 1.08), b + lado * larg1 * j(0.5, 0.8), b - lado * larg1 * j(0.6, 0.9) - eixo * j(0.0, 0.06),
+            m - lado * lm * j(0.95, 1.08) - eixo * j(-0.05, 0.05)]
+    placa(no, cont, fora * -esp, PECAS, _fossil(rnd.randint(0, 90), tom=j(-0.7, 0.9)), encolhe=0.84)
+
+
+def haste_bifurcada():
+    rnd = random.Random(41)
+    corpo = O.no("Corpo", (0.0, 0.0, 0.0))
+    no_c = V((0.0, HASTE_NO, 0.0))
+    miolo = liso("#1d1720", 0.9)
+    # as três pernas: retas, de quatro faces, da grossura do nó até a ponta fina no chão, com as lascas nas costas
+    for k in range(3):
+        g = R(-90.0 + 120.0 * k)
+        d = V((math.cos(g), 0.0, math.sin(g)))
+        l = V((-d.z, 0.0, d.x))
+        alto = no_c + d * 0.08 + V((0, 0.08, 0))
+        pe = d * HASTE_PE
+        eixo = (pe - alto).normalized()
+        fora = (d - eixo * d.dot(eixo)).normalized()  # (a normal das costas da perna)
+        pts = [alto, alto.lerp(pe, 0.2), alto.lerp(pe, 0.42) + fora * 0.03, alto.lerp(pe, 0.65) + fora * 0.015,
+               alto.lerp(pe, 0.86), pe + V((0, 0.012, 0))]
+        vara(corpo, pts, [0.135, 0.132, 0.118, 0.09, 0.055, 0.01], PECAS, _fossil(k + 1, pe=True), lados=4, ponta=False,
+             cima=d, secao=(1.0, 0.7))
+        for f0, f1, w0, w1 in ((0.06, 0.4, 0.095, 0.078), (0.36, 0.7, 0.074, 0.045)):
+            ra = 0.135 - 0.075 * f0
+            rb = 0.135 - 0.09 * f1
+            _lasca(corpo, rnd, eixo, alto.lerp(pe, f0) + fora * (ra + 0.02), alto.lerp(pe, f1) + fora * (rb + 0.022), fora, l,
+                   w0, w1, sobe=0.012)
+    # o nó: o poliedro em que as pernas e a haste se juntam, com três frestas acesas entre as pernas
+    gema(corpo, no_c + V((0, 0.03, 0)), (0.22, 0.25, 0.22), PECAS, _fossil(5), sub=1, rot=Matrix.Rotation(R(20.0), 4, "Y"))
+    for k in range(3):
+        g = R(-30.0 + 120.0 * k)
+        d = V((math.cos(g), 0.0, math.sin(g)))
+        gema(corpo, no_c + d * 0.185 + V((0, 0.03, 0)), (0.022, 0.095, 0.022), luz(CIANO), liso("#c8fff2", 0.3), sub=1)
+    # a haste: três prismas de três lados (o miolo escuro), cada um mais fino e virado 60° sobre o de baixo, vestidos
+    # de lascas de casca fóssil, e o bico cortado
+    haste = O.no("Haste", (0.0, HASTE_NO + 0.14, 0.0), corpo)
+    gomos = [(HASTE_NO + 0.12, 1.74, 0.235, 0.205), (1.72, 2.2, 0.19, 0.16), (2.18, 2.54, 0.145, 0.115)]
+    torto = [V((rnd.uniform(-0.035, 0.035), 0.0, rnd.uniform(-0.035, 0.035))) for _ in range(len(gomos) + 1)]
+    torto[0] = V((0, 0, 0))
+    liquen = noite("#7fae9a", CIANO)
+    for i, (ya, yb, ra, rb) in enumerate(gomos):
+        a = V((0, ya, 0)) + torto[i]
+        b = V((0, yb, 0)) + torto[i + 1]
+        eixo = (b - a).normalized()
+        g = R(60.0 * i + 10.0)
+        prisma(haste, a, b, ra, rb, PECAS, miolo, lados=3, cima=(math.cos(g), 0.0, math.sin(g)))
+        if i > 0:  # o anel do nó entre um prisma e o outro
+            revolucao(haste, a, [(ra * 0.9, -0.04), (ra * 1.08, 0.0), (ra * 0.86, 0.045)], 6, PECAS, _fossil(20 + i),
+                      fase=g)
+        for k in range(3):  # as três faces: duas lascas em cada, uma por cima da outra
+            fi = g + R(60.0 + 120.0 * k)
+            fora = V((math.cos(fi), 0.0, math.sin(fi)))
+            l = V((-fora.z, 0.0, fora.x))
+            cortes = [0.04, rnd.uniform(0.42, 0.58), 0.97]
+            for n in range(2):
+                if rnd.random() < 0.12:
+                    continue  # (a casca caiu: aparece o miolo)
+                f0, f1 = cortes[n] - (0.05 if n else 0.0), cortes[n + 1]
+                r0_, r1_ = ra + (rb - ra) * f0, ra + (rb - ra) * f1
+                _lasca(haste, rnd, eixo, a.lerp(b, f0) + fora * (r0_ * 0.5 + 0.022 + 0.012 * n),
+                       a.lerp(b, f1) + fora * (r1_ * 0.5 + 0.02), fora, l, r0_ * 0.86, r1_ * 0.8, sobe=0.014 * n)
+            # o líquen que acende de noite, na quina
+            q = g - R(120.0 * k)
+            dq = V((math.cos(q), 0.0, math.sin(q)))
+            f = rnd.uniform(0.25, 0.8)
+            gema(haste, a.lerp(b, f) + dq * (ra + (rb - ra) * f) * 0.93, (0.024, 0.05, 0.024), liquen, liso("#7fae9a", 0.5),
+                 sub=1)
+    topo = V((0, 2.52, 0)) + torto[3]
+    O.lamina(haste, topo, topo + V((0.06, 0.3, -0.035)), 0.105, 0.085, PECAS, _fossil(14, tom=0.5), lados=3, sem=3,
+             torto=0.1)
+    O.sombrear([corpo, haste], raios=16, dist=0.5, forca=0.5)
+    escalar([corpo, haste], HASTE_ESCALA)
+    return [corpo, haste]
+
+
+# ================================================================ o disco-esporo
+
+DISCO_BEIRA = 0.5  # m: a beira do disco acima da ponta do pêndulo (o pivô do modelo)
+DISCO_R = 0.575
+PRATO = "#3b4a6b"
+PRATO_CLARO = "#6878a0"
+PRATO_ESCURO = "#161c2c"
+
+
+def disco_esporo():
+    yb = DISCO_BEIRA
+    centro = V((0.0, yb, 0.0))
+    corpo = O.no("Corpo", centro)
+    c0, c1, c2, cm, cb = O.rgb(PRATO), O.rgb(PRATO_CLARO), O.rgb(PRATO_ESCURO), O.rgb(MUSGO), O.rgb("#2a1836")
+
+    def prato(co, nrm):
+        """O prato: três gomos com o sulco escuro entre eles, a beira clara e, por baixo, a concha escura."""
+        r = math.hypot(co.x, co.z)
+        if nrm.y < -0.1 and r < DISCO_R - 0.03:
+            return (*cb, 0.6)
+        a = math.atan2(co.z, co.x)
+        sulco = abs(math.sin(1.5 * (a - R(30.0))))
+        n = noise.fractal(co * 6.0 + V((1.3, 0.0, 4.1)), 0.8, 2.0, 3)
+        c = O.mistura(c0, c1, O.suave(0.0, 0.55, n))
+        c = O.mistura(c, c1, 0.7 * O.suave(DISCO_R - 0.1, DISCO_R, r))
+        if nrm.y > 0.6:
+            c = O.mistura(c, cm, 0.3 * O.suave(0.0, 0.5, noise.noise(co * 9.0)))
+        c = O.mistura(c2, c, O.suave(0.02, 0.1, sulco) if r > 0.1 else 1.0)
+        return (*c, 0.35)
+
+    # a casca fechada: por fora, da beira ao topo; por dentro, de volta até a beira (o prato fundo de boca para baixo)
+    fora = [(0.555, -0.022), (DISCO_R, 0.008), (0.555, 0.05), (0.47, 0.125), (0.345, 0.195), (0.19, 0.245),
+            (0.06, 0.262)]
+    dentro = [(0.06, 0.215), (0.19, 0.2), (0.34, 0.152), (0.455, 0.085), (0.515, 0.012)]
+    revolucao(corpo, centro, fora + dentro + [fora[0]], 18, PECAS, prato, tampa0=False, tampa1=False, fase=R(10.0))
+    # o topo: o botão de três lados
+    revolucao(corpo, centro, [(0.1, 0.25), (0.085, 0.3), (0.03, 0.325)], 3, PECAS, liso(PRATO_CLARO, 0.35),
+              tampa0=False, fase=R(90.0))
+    # os três bocais de lado, a 120°: o cano curto de seis lados no flanco, com a boca acesa (o `Brilho`)
+    brilho = O.no("Brilho", centro, corpo)
+    bocal = quitina(PRATO_ESCURO, PRATO, aspero=0.4, escala=9.0, sem=3)
+    for k in range(3):
+        a = TAU * k / 3 + R(90.0)
+        d = V((math.cos(a), 0.0, math.sin(a)))
+        p0 = centro + d * 0.36 + V((0, 0.14, 0))
+        eixo = (d * 0.96 - V((0, 0.28, 0))).normalized()
+        # (a boca fura a beira do prato e passa dela: vê-se de lado, de cima e de baixo)
+        torno(corpo, p0, eixo, [(0.07, 0.0), (0.1, 0.17), (0.135, 0.35), (0.108, 0.32)], 6, PECAS, bocal)
+        torno(brilho, p0, eixo, [(0.106, 0.316), (0.106, 0.326)], 6, luz(ROSA), liso("#ffd0f6", 0.3))
+        # a fresta acesa entre um gomo e o outro, do botão até a beira
+        g = TAU * k / 3 + R(30.0)
+        dg = V((math.cos(g), 0.0, math.sin(g)))
+        vara(brilho, [centro + dg * r_ + V((0, y_ + 0.004, 0)) for r_, y_ in ((0.12, 0.254), (0.19, 0.245), (0.345, 0.195),
+                                                                              (0.47, 0.125), (0.552, 0.052))],
+             [0.011] * 5, luz(ROSA), liso("#ffd0f6", 0.3), lados=3, ponta=False, cima=(0, 1, 0))
+    # as lamelas de baixo, em roda (acendem de noite)
+    lam = noite("#a88ab0", ROSA)
+    for k in range(9):
+        a = TAU * (k + 0.5) / 9
+        d = V((math.cos(a), 0.0, math.sin(a)))
+        l = V((-d.z, 0.0, d.x))
+        cont = [centro + d * 0.1 + V((0, 0.2, 0)), centro + d * 0.3 + V((0, 0.16, 0)), centro + d * 0.46 + V((0, 0.07, 0)),
+                centro + d * 0.44 + V((0, 0.01, 0)), centro + d * 0.28 + V((0, 0.1, 0)), centro + d * 0.11 + V((0, 0.15, 0))]
+        placa(corpo, [q + l * 0.008 for q in cont], l * -0.016, lam, liso("#a88ab0", 0.5), encolhe=1.0)
+    # o pêndulo de equilíbrio: a vara fina e o peso de duas pirâmides, com o anel que acende de noite
+    yp = yb + 0.2
+    pend = O.no("Pendulo", (0.0, yp, 0.0), None)
+    vara(pend, [V((0, yp, 0)), V((0, 0.2, 0))], [0.02, 0.014], PECAS, liso(PRATO_ESCURO, 0.4), lados=4, ponta=False)
+    revolucao(pend, (0, 0, 0), [(0.012, 0.245), (0.085, 0.14), (0.085, 0.115), (0.012, 0.0)], 6, PECAS,
+              quitina(PRATO, PRATO_CLARO, aspero=0.35, escala=12.0, sem=5))
+    revolucao(pend, (0, 0, 0), [(0.089, 0.138), (0.089, 0.117)], 6, noite("#a88ab0", ROSA), liso("#a88ab0", 0.4),
+              tampa0=False, tampa1=False)
+    O.sombrear([corpo], raios=16, dist=0.4, forca=0.5, chao_y=-10.0)
+    return [corpo, brilho, pend]
+
+
+# ================================================================ a torre-pêndulo
+
+T_ALTO = 36.0  # m: a barriga da cúpula acima do chão
+T_CANO = 15.0  # m: cada um dos três canos da perna
+T_QUADRIL_R = 3.5
+T_QUADRIL_Y = -0.3
+T_PE_R = 11.0
+T_DOMO_R = 4.0
+T_DOMO_H = 16.0
+T_PERNAS = {"A": -90.0, "B": 30.0, "C": 150.0}  # graus em volta de Y (o x = cos, o z = sin)
 CASCA = "#4a3344"
 CASCA_CLARA = "#6e5560"
 CASCA_ESCURA = "#2a1d28"
-PERNAS = {"FE": -135.0, "FD": -45.0, "TE": 135.0, "TD": 45.0}  # graus em volta de Y (o x = cos, o z = sin)
-
-
-def _base_perna(h, f, pole):
-    """A base (as colunas X, Y, Z) e o joelho de uma perna do quadril `h` ao pé `f`: o -Y da coxa aponta para o
-    joelho, que dobra para o lado de `pole`, em volta do X."""
-    d = f - h
-    dist = min(d.length, COXA + CANELA - 0.01)
-    n = d.normalized()
-    a = math.acos(max(-1.0, min(1.0, (COXA * COXA + dist * dist - CANELA * CANELA) / (2.0 * COXA * dist))))
-    x = n.cross(pole).normalized()
-    m = x.cross(n).normalized()
-    t = n * math.cos(a) + m * math.sin(a)
-    joelho = h + t * COXA
-    s = (f - joelho).normalized()
-
-    def base(y_neg):
-        y = -y_neg
-        z = x.cross(y).normalized()
-        return Matrix((x, y, z)).transposed()
-    return base(t), base(s), joelho
 
 
 def _casca_fn(sem, musgo=0.3):
     return quitina(CASCA, CASCA_CLARA, aspero=0.85, escala=0.5, sem=sem, cima=MUSGO, cima_forca=musgo)
 
 
-def _tronco(no, comp, r0, r1, r_meio, fn, lados=8, aneis_n=11, sem=0, joelho=0.0):
-    """Um pedaço de perna no espaço do nó: o tronco de gomos de 0 a -`comp` em Y."""
-    pts, rs = [], []
-    for i in range(aneis_n + 1):
-        u = i / aneis_n
-        pts.append(V((0.12 * math.sin(u * 5.0 + sem), -comp * u, 0.12 * math.cos(u * 4.0 + sem * 2.0)) if 0 < i < aneis_n
-                     else (0.0, -comp * u, 0.0)))
-        r = (r0 * (1 - u) + r1 * u) * (1.0 - 0.42 * math.sin(math.pi * u) * (1.0 - r_meio))
-        rs.append(r * (1.0 + (0.1 if i % 2 else 0.0)))
-    O.tubo(no, pts, rs, PECAS, fn, lados=lados, cima=(1, 0, 0), smooth=False, torcao=0.6)
+def _placa_musgo(sem):
+    """A placa de musgo: quase toda verde, com a casca aparecendo nas manchas e na beira de baixo."""
+    c_casca, c_clara, c_m, c_mc = O.rgb(CASCA), O.rgb(CASCA_CLARA), O.rgb(MUSGO), O.rgb(MUSGO_CLARO)
+    off = V((sem * 2.3, sem * 0.7, sem * 4.9))
+
+    def fn(co, nrm):
+        n = noise.fractal(co * 0.55 + off, 0.8, 2.0, 3)
+        m = noise.fractal(co * 1.7 + off, 0.8, 2.0, 2)
+        c = O.mistura(c_casca, c_clara, O.suave(0.0, 0.5, m))
+        verde = O.mistura(c_m, c_mc, O.suave(-0.1, 0.5, m))
+        c = O.mistura(c, verde, 0.9 * O.suave(-0.32, 0.05, n))
+        return (*c, 0.9)
+    return fn
 
 
-def andarilho_copa():
-    rnd = random.Random(77)
-    centro = V((0.0, ALTO, 0.0))
+def _base_perna(h, f, pole):
+    """A base (as colunas X, Y, Z) da perna reta do quadril `h` ao pé `f`: o -Y aponta para o pé."""
+    n = (f - h).normalized()
+    x = n.cross(pole).normalized()
+    y = -n
+    z = x.cross(y).normalized()
+    return Matrix((x, y, z)).transposed()
+
+
+def _cano(no, comp, r, fn, sem=0, colar0=1.0, colar1=1.22, lados=8, estaca=0.0):
+    """Um cano da perna no espaço do nó, de 0 a -`comp` em Y: reto, de face reta, com o colar grosso na boca de baixo
+    (de onde sai o cano seguinte). `estaca`: os metros finais que afinam numa ponta (o último cano)."""
+    pts = [V((0, 0, 0)), V((0, -0.5, 0)), V((0, -0.9, 0))]
+    rs = [r * colar0 * 0.9, r * colar0, r]
+    if estaca > 0.0:
+        pts += [V((0, -(comp - estaca), 0)), V((0, -(comp - estaca * 0.45), 0)), V((0, -comp - 0.9, 0))]
+        rs += [r, r * 0.62, 0.05]
+    else:
+        pts += [V((0, -(comp - 1.3), 0)), V((0, -(comp - 1.1), 0)), V((0, -(comp - 0.15), 0)), V((0, -comp, 0))]
+        rs += [r, r * colar1, r * colar1, r * colar1 * 0.82]
+    O.tubo(no, pts, rs, PECAS, fn, lados=lados, cima=(1, 0, 0), smooth=False, torcao=0.0)
+
+
+def torre_pendulo():
+    rnd = random.Random(91)
+    centro = V((0.0, T_ALTO, 0.0))
     corpo = O.no("Corpo", centro)
-    rb, hd = 4.5, 3.5
 
-    def domo(th, fi, fora=0.0):
-        """O ponto do domo: `th` em volta de Y, `fi` do rim (0) ao topo (pi/2); abaixo do rim, a saia desce reta."""
-        if fi >= 0.0:
-            r, y = rb * math.cos(fi), hd * math.sin(fi)
-            nrm = V((math.cos(th) * math.cos(fi) / rb, math.sin(fi) / hd, math.sin(th) * math.cos(fi) / rb)).normalized()
-        else:
-            r, y = rb * (1.0 + 0.25 * fi), rb * fi * 0.9
-            nrm = V((math.cos(th), -0.2, math.sin(th))).normalized()
-        return centro + V((math.cos(th) * r, y, math.sin(th) * r)) + nrm * fora
+    def raio(u):
+        if u < 0.0:
+            return T_DOMO_R * (1.0 + 1.1 * u)
+        return T_DOMO_R * (1.0 - min(1.0, u) ** 2.4) ** 0.6
 
-    # o domo de baixo das placas: escuro (o fundo das frestas), com o musgo em cima
-    fundo = O.cor_fn(CASCA_ESCURA, aspero=0.9, gasto="#3a2a3a", gasto_escala=0.6, poeira=MUSGO, poeira_forca=0.75, sem=20)
-    rings = []
-    for j in range(6):
-        fi = R(-4.0 + 86.0 * j / 5.0)
-        rings.append([domo(TAU * k / 14 + 0.1 * j, fi, -0.12 + 0.1 * rnd.random()) for k in range(14)])
-    casco(corpo, rings, PECAS, fundo, tampa0=False)
-    # as placas de casca, em três fiadas de telha: a saia que passa do rim, a do meio e a de cima
-    casca = _casca_fn(21, 0.45)
-    fiadas = [(11, R(-17.0), R(24.0), 0.34), (9, R(19.0), R(50.0), 0.3), (6, R(45.0), R(71.0), 0.26)]
-    for linha, (n, f0, f1, fora) in enumerate(fiadas):
+    def sup(th, u, fora=0.0):
+        """O ponto da cúpula alta: `th` em volta de Y, `u` da barriga (0) ao topo (1); abaixo de 0, a saia."""
+        r = raio(u)
+        du = 0.01
+        inc = (raio(u + du) - raio(u - du)) / (2.0 * du * T_DOMO_H)
+        nrm = V((math.cos(th), -inc, math.sin(th))).normalized()
+        return centro + V((math.cos(th) * r, T_DOMO_H * u, math.sin(th) * r)) + nrm * fora
+
+    # a cúpula de baixo das placas: as frestas, que acendem de noite
+    fresta = noite(CASCA_ESCURA, CIANO)
+    us = (-0.07, 0.0, 0.12, 0.3, 0.48, 0.64, 0.78, 0.88, 0.95)
+    rings = [[sup(TAU * k / 15, u, -0.14) for k in range(15)] for u in us]
+    O.aneis(corpo, rings, fresta, liso(CASCA_ESCURA, 0.9), tampa0=False, tampa1=True, smooth=False)
+    # as placas de musgo, em seis fiadas de telha (9, 9, 9, 6, 6 e 3: de três em três)
+    fiadas = [(9, -0.075, 0.17, 0.34), (9, 0.125, 0.36, 0.32), (9, 0.315, 0.54, 0.3), (6, 0.5, 0.71, 0.28),
+              (6, 0.67, 0.85, 0.26), (3, 0.81, 0.955, 0.25)]
+    for linha, (n, u0, u1, fora) in enumerate(fiadas):
         for k in range(n):
-            t0 = TAU * (k + 0.5 * linha) / n + rnd.uniform(-0.05, 0.05)
-            dt = TAU / n * rnd.uniform(0.5, 0.6)
-            fa, fb = f0 + rnd.uniform(-0.04, 0.04), f1 + rnd.uniform(-0.05, 0.05)
-            fm = (fa + fb) * 0.5
-            fo = fora + rnd.uniform(-0.06, 0.08)
-            cont = [domo(t0 - dt * 0.8, fa, fo * 0.6), domo(t0 + dt * 0.75, fa + 0.03, fo * 0.6),
-                    domo(t0 + dt * 1.08, fm, fo), domo(t0 + dt * 0.7, fb, fo * 0.55), domo(t0 - dt * 0.65, fb - 0.03, fo * 0.55),
-                    domo(t0 - dt * 1.1, fm + 0.04, fo)]
-            cen = sum(cont, V()) / 6.0
-            dentro = (centro + V((0.0, 0.6, 0.0)) - cen).normalized()
-            placa(corpo, cont, dentro * 0.42, PECAS, casca, encolhe=0.86)
-    # o tufo de musgo do topo e os montes pelas costas
-    musgo = O.cor_fn("#3f7a62", aspero=0.9, gasto="#5a9a6a", gasto_escala=0.9, sem=22)
-    gema(corpo, domo(0.0, R(90.0), -0.25), (2.3, 0.75, 2.3), PECAS, musgo, sub=2)
-    for _ in range(7):
-        th, fi = rnd.uniform(0, TAU), R(rnd.uniform(38.0, 74.0))
-        r = rnd.uniform(0.5, 0.95)
-        gema(corpo, domo(th, fi, 0.25), (r, r * 0.5, r), PECAS, musgo, sub=1,
-             rot=Matrix.Rotation(rnd.uniform(0, TAU), 4, "Y"))
-    # as três chaminés: as bocas de árvore-tubo nas costas, acesas por dentro
-    for th, fi, alt, r in ((R(200.0), R(62.0), 2.3, 0.5), (R(330.0), R(56.0), 1.7, 0.42), (R(95.0), R(66.0), 1.3, 0.36)):
-        p0 = domo(th, fi, -0.2)
-        topo = p0 + V((0.25 * math.cos(th), alt, 0.25 * math.sin(th)))
-        O.tubo(corpo, [p0, p0.lerp(topo, 0.5) + V((0.08, 0.0, 0.05)), topo], [r * 1.25, r, r * 0.9], PECAS,
-               _casca_fn(23, 0.2), lados=7, smooth=False)
-        perfil = [(r * 0.9, 0.0), (r * 1.25, 0.3), (r * 1.9, 0.62), (r * 1.7, 0.6), (r * 1.0, 0.25), (r * 0.5, -0.1)]
-        t = bmesh.new()
-        vs = [[t.verts.new(topo + V((math.cos(a) * pr, py, math.sin(a) * pr))) for a in (i * TAU / 8 for i in range(8))]
-              for pr, py in perfil]
-        for i in range(len(vs) - 1):
-            for k in range(8):
-                f = t.faces.new((vs[i][k], vs[i][(k + 1) % 8], vs[i + 1][(k + 1) % 8], vs[i + 1][k]))
-                f.material_index = K.M_IDX[PECAS] if i < 2 else K.M_IDX[luz(CIANO)]
-        t.faces.new(list(reversed(vs[-1]))).material_index = K.M_IDX[luz(CIANO)]
-        bmesh.ops.recalc_face_normals(t, faces=t.faces)
-        lay = t.verts.layers.float_color.new(O.COL)
-        for v in t.verts:
-            v[lay] = (*O.rgb(CASCA_CLARA), 0.7)
-        corpo.anexar(t)
-    # as prateleiras de fungo no flanco, com as lamelas rosa por baixo
-    fungo = O.cor_fn("#8a5a96", aspero=0.7, gasto="#b07ab8", gasto_escala=1.2, sem=24)
-    for th, fi, r in ((R(20.0), R(8.0), 1.0), (R(58.0), R(18.0), 0.7), (R(160.0), R(12.0), 0.9), (R(255.0), R(6.0), 1.1),
-                      (R(290.0), R(20.0), 0.65)):
-        p = domo(th, fi, 0.5)
-        fora = V((math.cos(th), 0.0, math.sin(th)))
-        lado = V((-fora.z, 0.0, fora.x))
-        cont = [p - lado * r - fora * 0.5, p - lado * r * 0.7 + fora * r * 0.6, p + fora * r, p + lado * r * 0.7 + fora * r * 0.6,
-                p + lado * r - fora * 0.5]
-        placa(corpo, [q + V((0.0, 0.16, 0.0)) for q in cont], (0.0, -0.2, 0.0), PECAS, fungo, encolhe=0.92)
-        placa(corpo, [q + V((0.0, -0.05, 0.0)) for q in cont], (0.0, -0.08, 0.0), luz(ROSA), liso("#ffc0f0", 0.4),
-              encolhe=0.8)
-    # a barriga: o teto fundo, as lamelas acesas em roda, o bico do meio e os fios que pendem do rim
-    teto = [[centro + V((math.cos(TAU * k / 14) * r, y, math.sin(TAU * k / 14) * r)) for k in range(14)]
-            for r, y in ((rb * 0.97, -0.25), (rb * 0.7, 0.35), (rb * 0.3, 0.75), (0.5, 0.55))]
-    casco(corpo, teto, PECAS, liso("#1c1420", 0.9), tampa0=False)
-    for k in range(14):
-        a = TAU * (k + 0.5) / 14
+            t0 = TAU * (k + 0.5 * linha) / n + rnd.uniform(-0.04, 0.04)
+            dt = TAU / n * rnd.uniform(0.4, 0.45)
+            ua, ub = u0 + rnd.uniform(-0.015, 0.015), u1 + rnd.uniform(-0.02, 0.02)
+            um = (ua + ub) * 0.5
+            fo = fora + rnd.uniform(-0.05, 0.07)
+            cont = [sup(t0 - dt * 0.85, ua, fo * 0.6), sup(t0, ua - 0.012, fo * 0.7), sup(t0 + dt * 0.85, ua, fo * 0.6),
+                    sup(t0 + dt * 1.06, um, fo), sup(t0 + dt * 0.72, ub, fo * 0.5), sup(t0 - dt * 0.72, ub, fo * 0.5),
+                    sup(t0 - dt * 1.06, um, fo)]
+            cen = sum(cont, V()) / len(cont)
+            eixo = V((0.0, cen.y, 0.0))
+            placa(corpo, cont, (eixo - cen).normalized() * 0.4, PECAS, _placa_musgo(40 + linha * 10 + k), encolhe=0.86)
+    # os tufos de musgo e as barbas que pendem das placas
+    musgo = O.cor_fn(MUSGO, aspero=0.9, gasto=MUSGO_CLARO, gasto_escala=0.9, sem=22)
+    for _ in range(9):
+        th, u = rnd.uniform(0, TAU), rnd.uniform(0.25, 0.9)
+        r = rnd.uniform(0.6, 1.05)
+        gema(corpo, sup(th, u, 0.3), (r, r * 0.45, r), PECAS, musgo, sub=1, rot=Matrix.Rotation(rnd.uniform(0, TAU), 4, "Y"))
+    for k in range(12):
+        th = TAU * k / 12 + rnd.uniform(-0.2, 0.2)
+        p0 = sup(th, rnd.choice((-0.06, 0.16, 0.38)), 0.34)
+        comp = rnd.uniform(1.6, 4.2)
+        vara(corpo, [p0, p0 + V((0.06, -comp * 0.5, 0.04)), p0 + V((-0.04, -comp, 0.07))], [0.09, 0.065, 0.025], PECAS, musgo,
+             lados=3)
+    # a boca do topo: o funil de casca, aceso por dentro (de onde saem os esporos)
+    topo = centro + V((0.0, T_DOMO_H * 0.94, 0.0))
+    perfil = [(1.0, 0.0), (0.95, 0.9), (1.3, 1.55), (1.95, 2.2), (1.75, 2.2), (1.05, 1.5), (0.5, 0.9)]
+    t = bmesh.new()
+    vs = [[t.verts.new(topo + V((math.cos(a) * pr, py, math.sin(a) * pr))) for a in (i * TAU / 9 for i in range(9))]
+          for pr, py in perfil]
+    for i in range(len(vs) - 1):
+        for k in range(9):
+            f = t.faces.new((vs[i][k], vs[i][(k + 1) % 9], vs[i + 1][(k + 1) % 9], vs[i + 1][k]))
+            f.material_index = K.M_IDX[PECAS] if i < 3 else K.M_IDX[luz(CIANO)]
+    t.faces.new(list(reversed(vs[-1]))).material_index = K.M_IDX[luz(CIANO)]
+    bmesh.ops.recalc_face_normals(t, faces=t.faces)
+    lay = t.verts.layers.float_color.new(O.COL)
+    for v in t.verts:
+        v[lay] = (*O.rgb(CASCA_CLARA), 0.7)
+    corpo.anexar(t)
+    # a barriga: a saia, o teto fundo e as nove lamelas acesas em roda
+    saia_r, saia_y = raio(-0.07) - 0.14, T_DOMO_H * -0.07
+    teto = [[centro + V((math.cos(TAU * k / 15) * r, y, math.sin(TAU * k / 15) * r)) for k in range(15)]
+            for r, y in ((saia_r, saia_y), (2.8, -0.5), (1.5, 0.25), (0.55, 0.4))]
+    O.aneis(corpo, teto, PECAS, liso("#1c1420", 0.9), tampa0=False, tampa1=True, smooth=False)
+    for k in range(9):
+        a = TAU * (k + 0.5) / 9
         d = V((math.cos(a), 0.0, math.sin(a)))
-        lado = V((-d.z, 0.0, d.x))
-        cont = [centro + d * 1.25 + V((0, 0.6, 0)), centro + d * 3.9 + V((0, 0.02, 0)), centro + d * 4.0 + V((0, -0.5, 0)),
-                centro + d * 2.6 + V((0, -0.42, 0)), centro + d * 1.3 + V((0, -0.05, 0))]
-        placa(corpo, [q + lado * 0.07 for q in cont], lado * -0.14, luz(CIANO), liso("#b9fff0", 0.4), encolhe=1.0)
-    O.tubo(corpo, [centro + V((0, 0.5, 0)), centro + V((0, -0.6, 0)), centro + V((0, -1.7, 0))], [1.15, 0.8, 0.32],
-           PECAS, _casca_fn(25, 0.0), lados=8, smooth=False)
-    gema(corpo, centro + V((0, -1.85, 0)), (0.45, 0.55, 0.45), luz(CIANO), liso("#b9fff0", 0.3), sub=1)
-    for k in range(11):
-        a = TAU * k / 11 + rnd.uniform(-0.15, 0.15)
-        p0 = domo(a, R(-12.0), 0.1)
-        comp = rnd.uniform(2.2, 5.5)
-        vara(corpo, [p0, p0 + V((0.1, -comp * 0.5, 0.05)), p0 + V((-0.05, -comp, 0.1))], [0.06, 0.045, 0.02], luz(CIANO),
-             liso("#b9fff0", 0.4), lados=3)
-    # a cara, na frente (-Z): a placa da testa, quatro olhos claros debaixo dela e os dois palpos
-    tf = R(-90.0)
-    testa = [domo(tf - 0.42, R(-8.0), 0.75), domo(tf + 0.42, R(-8.0), 0.75), domo(tf + 0.34, R(22.0), 0.7),
-             domo(tf, R(30.0), 0.8), domo(tf - 0.34, R(22.0), 0.7)]
-    placa(corpo, testa, V((0, -0.1, 0.5)), PECAS, quitina(CASCA_CLARA, "#8d6f7c", aspero=0.6, escala=0.8, sem=26),
-          encolhe=0.85)
-    for x in (-1.05, -0.38, 0.38, 1.05):
-        gema(corpo, centro + V((x, -0.62 + 0.12 * abs(x), -(rb * 0.99) + 0.16 * abs(x))), (0.2, 0.17, 0.14),
-             luz("#d8fff4"), liso("#f0fffa", 0.2), sub=1)
-    for lado in (-1.0, 1.0):
-        O.tubo(corpo, [centro + V((lado * 0.6, -0.4, -rb * 0.9)), centro + V((lado * 0.75, -1.4, -rb * 0.98)),
-                       centro + V((lado * 0.5, -2.3, -rb * 0.84))], [0.22, 0.16, 0.06], PECAS, _casca_fn(27, 0.0),
-               lados=5, ponta=True, smooth=False)
-    nos = [corpo]
-    # as quatro pernas: o colar no corpo, a coxa, o joelho de nó, a canela e o pé de raízes
-    pinta = noite("#6e5560", CIANO)
-    for nome, graus in PERNAS.items():
+        l = V((-d.z, 0.0, d.x))
+        cont = [centro + d * 0.9 + V((0, 0.3, 0)), centro + d * 3.05 + V((0, -0.5, 0)), centro + d * 3.4 + V((0, -1.5, 0)),
+                centro + d * 2.1 + V((0, -1.25, 0)), centro + d * 0.95 + V((0, -0.5, 0))]
+        placa(corpo, [q + l * 0.11 for q in cont], l * -0.22, luz(CIANO), liso("#b9fff0", 0.4), encolhe=1.0)
+    # o prumo: a vara que pende da barriga e o peso de duas pirâmides, com o anel aceso
+    yp = T_ALTO + 0.1
+    pend = O.no("Pendulo", (0.0, yp, 0.0), corpo)
+    O.tubo(pend, [V((0, yp, 0)), V((0, yp - 3.0, 0)), V((0, yp - 3.2, 0)), V((0, yp - 3.4, 0)), V((0, yp - 6.4, 0))],
+           [0.26, 0.19, 0.34, 0.19, 0.16], PECAS, _casca_fn(26, 0.0), lados=6, smooth=False)
+    revolucao(pend, (0, yp, 0), [(0.12, -6.2), (1.3, -7.5), (1.3, -7.85), (0.1, -9.3)], 6, PECAS,
+              quitina(CASCA_ESCURA, CASCA, aspero=0.6, escala=0.9, sem=27))
+    revolucao(pend, (0, yp, 0), [(1.37, -7.47), (1.37, -7.88)], 6, luz(CIANO), liso("#b9fff0", 0.4), tampa0=False,
+              tampa1=False)
+    nos = [corpo, pend]
+    # as três pernas de telescópio
+    pinta = noite(CASCA_CLARA, CIANO)
+    for nome, graus in T_PERNAS.items():
         d = V((math.cos(R(graus)), 0.0, math.sin(R(graus))))
-        h = centro + d * QUADRIL_R + V((0.0, QUADRIL_Y, 0.0))
-        f = d * PE_R
-        b_coxa, b_canela, joelho = _base_perna(h, f, (d + V((0.0, 0.35, 0.0))).normalized())
-        # o colar do quadril (no corpo)
-        gema(corpo, h + V((0.0, 0.15, 0.0)), (1.25, 0.85, 1.25), PECAS, _casca_fn(28, 0.0), sub=1)
-        coxa = O.no("Coxa_" + nome, h, None)
-        coxa.rot_godot = b_coxa
+        l = V((-d.z, 0.0, d.x))
+        h = centro + d * T_QUADRIL_R + V((0.0, T_QUADRIL_Y, 0.0))
+        f = d * T_PE_R
+        base = _base_perna(h, f, (d + V((0.0, 0.35, 0.0))).normalized())
+        comp = (f - h).length
+        passo = (comp - T_CANO) * 0.5
+        dirp = (f - h).normalized()
+        # o quadril (no corpo): o nó facetado e a placa de casca por cima
+        gema(corpo, h + V((0.0, 0.1, 0.0)), (1.55, 1.15, 1.55), PECAS, _casca_fn(28, 0.3), sub=1)
+        placa(corpo, [h + l * 1.2 + V((0, 1.2, 0)) + d * 0.6, h - l * 1.2 + V((0, 1.2, 0)) + d * 0.6,
+                      h - l * 0.95 + V((0, -0.4, 0)) + d * 1.5, h + l * 0.95 + V((0, -0.4, 0)) + d * 1.5], d * -0.45, PECAS,
+              _placa_musgo(60), encolhe=0.85)
         sem = 30 + len(nos)
-        _tronco(coxa, COXA, 0.7, 0.52, 0.55, _casca_fn(sem), sem=sem)
-        # as placas da coxa, perto do quadril, e as pintas de luz
+        perna = O.no("Perna_" + nome, h, None)
+        perna.rot_godot = base
+        _cano(perna, T_CANO, 0.85, _casca_fn(sem, 0.35), sem=sem, colar0=1.25)
+        meio = O.no("Meio_" + nome, h + dirp * passo, perna)
+        meio.rot_godot = base
+        _cano(meio, T_CANO, 0.63, quitina(CASCA_CLARA, "#8d6f7c", aspero=0.6, escala=0.7, sem=sem + 1), sem=sem + 1)
+        ponta = O.no("Ponta_" + nome, h + dirp * passo * 2.0, meio)
+        ponta.rot_godot = base
+        _cano(ponta, T_CANO, 0.44, quitina(OSSO, "#b8ab94", aspero=0.5, escala=0.6, sem=sem + 2), sem=sem + 2,
+              estaca=2.6)
+        # as pintas que acendem de noite, em fila pelos canos
+        for no_, r_, n_ in ((perna, 0.85, 5), (meio, 0.63, 4), (ponta, 0.44, 3)):
+            for k in range(n_):
+                y = -2.0 - (T_CANO - 5.0) * k / max(1, n_ - 1)
+                gema(no_, V((0.0, y, r_ * 0.93)), (0.16, 0.45, 0.13), pinta, liso(CASCA_CLARA, 0.5), sub=1)
+        # a sapata: o colar e as três abas, deitada no chão (o jogo a mantém reta)
+        pe = O.no("Pe_" + nome, f, ponta)
+        pe.rot_godot = Matrix.Identity(3)
+        sap = _casca_fn(sem + 3, 0.2)
+        revolucao(pe, (0, 0, 0), [(0.66, 1.6), (0.95, 0.6), (1.3, -0.4)], 9, PECAS, sap, tampa0=False, tampa1=False)
         for k in range(3):
-            a = TAU * k / 3 + 0.4
+            a = TAU * k / 3 + 0.5
             dd = V((math.cos(a), 0.0, math.sin(a)))
             ll = V((-dd.z, 0.0, dd.x))
-            y = -1.2 - 1.3 * k
-            placa(coxa, [dd * 0.82 + ll * 0.55 + V((0, y, 0)), dd * 0.82 - ll * 0.55 + V((0, y, 0)),
-                         dd * 0.74 - ll * 0.4 + V((0, y - 2.2, 0)), dd * 0.74 + ll * 0.4 + V((0, y - 2.2, 0))], dd * -0.3,
-                  PECAS, quitina(CASCA_CLARA, "#8d6f7c", aspero=0.7, escala=0.8, sem=sem + 1), encolhe=0.85)
-        for k in range(5):
-            a = k * 2.4 + sem
-            y = -3.0 - 2.5 * k
-            gema(coxa, V((math.cos(a) * 0.6, y, math.sin(a) * 0.6)), (0.14, 0.2, 0.14), pinta, liso("#6e5560", 0.5), sub=1)
-        canela = O.no("Canela_" + nome, joelho, coxa)
-        canela.rot_godot = b_canela
-        # o joelho: o nó facetado com a tampa de casca
-        gema(canela, (0.0, 0.0, 0.0), (0.98, 0.9, 0.98), PECAS, quitina(CASCA_ESCURA, CASCA, aspero=0.85, escala=0.9,
-                                                                       sem=sem + 2, cima=MUSGO, cima_forca=0.5), sub=1)
-        placa(canela, [(-0.75, 0.25, 0.85), (0.75, 0.25, 0.85), (0.6, -1.3, 0.95), (-0.6, -1.3, 0.95)], (0.0, 0.0, -0.3),
-              PECAS, quitina(CASCA_CLARA, "#8d6f7c", aspero=0.7, escala=0.8, sem=sem + 3), encolhe=0.85)
-        _tronco(canela, CANELA - 0.5, 0.56, 0.5, 0.6, _casca_fn(sem + 4), sem=sem + 4)
-        for k in range(6):
-            a = k * 2.4 + sem * 2.0
-            y = -2.5 - 2.6 * k
-            gema(canela, V((math.cos(a) * 0.5, y, math.sin(a) * 0.5)), (0.13, 0.19, 0.13), pinta, liso("#6e5560", 0.5),
-                 sub=1)
-        # o pé: o tornozelo e as cinco raízes em leque (em pé no chão: o jogo o mantém reto)
-        pe = O.no("Pe_" + nome, f, canela)
-        pe.rot_godot = Matrix.Identity(3)
-        raiz = _casca_fn(sem + 5, 0.15)
-        O.tubo(pe, [V((0, 1.5, 0)), V((0, 0.7, 0)), V((0, -0.4, 0))], [0.55, 0.75, 0.95], PECAS, raiz, lados=8,
-               smooth=False)
-        for k in range(5):
-            a = TAU * k / 5 + 0.3
-            dd = V((math.cos(a), 0.0, math.sin(a)))
-            O.tubo(pe, O.catmull([V((0, 1.0, 0)) + dd * 0.45, V((0, 0.75, 0)) + dd * 1.25, dd * 2.3 - V((0, 0.5, 0))], 6),
-                   lambda u: 0.36 * (1.0 - 0.8 * u) + 0.05, PECAS, raiz, lados=6, smooth=False)
-        nos += [coxa, canela, pe]
-    # os bichinhos que voam em volta: duas asas de folha, o corpo e a luz
+            placa(pe, [dd * 0.8 + ll * 0.65 + V((0, 0.6, 0)), dd * 2.6 + ll * 0.47 + V((0, 0.28, 0)), dd * 3.25 + V((0, 0.15, 0)),
+                       dd * 2.6 - ll * 0.47 + V((0, 0.28, 0)), dd * 0.8 - ll * 0.65 + V((0, 0.6, 0))], (0.0, -0.8, 0.0), PECAS,
+                  sap, encolhe=1.05)
+        nos += [perna, meio, ponta, pe]
+    # os oito discos de esporo que rodam em volta do topo: o chapéu escuro com a beira e o fundo acesos
     for i in range(8):
-        c = centro + V((7.0 * math.cos(i * 0.8), 2.0 + 0.4 * i, 7.0 * math.sin(i * 0.8)))
-        v = O.no("Voador_%d" % (i + 1), c, None)
-        asa = liso("#4c9a7c" if i % 2 else "#7a4a8c", 0.5)
-        for lado in (-1.0, 1.0):
-            placa(v, [c + V((0.0, 0.0, -0.22)), c + V((lado * 0.6, 0.14, -0.05)), c + V((lado * 0.48, 0.1, 0.3)),
-                      c + V((0.0, 0.0, 0.2))], (0.0, -0.03, 0.0), PECAS, asa, encolhe=0.9)
-        gema(v, c, (0.08, 0.07, 0.3), PECAS, liso("#1f5548", 0.5), sub=1)
-        gema(v, c + V((0.0, -0.04, 0.2)), (0.07, 0.06, 0.09), luz(VERDE_LIMAO if i % 2 else AMBAR), liso("#ffffff", 0.3),
-             sub=1)
-        nos.append(v)
+        c = centro + V((8.0 * math.cos(i * 0.8), T_DOMO_H + 0.4 * i, 8.0 * math.sin(i * 0.8)))
+        e = O.no("Esporo_%d" % (i + 1), c, None)
+        cor = ACIDO if i % 2 else ROSA
+        revolucao(e, c, [(1.05, 0.03), (0.8, 0.24), (0.32, 0.42), (0.08, 0.45)], 9, PECAS, liso(CASCO, 0.4), tampa0=False)
+        revolucao(e, c, [(0.32, -0.19), (0.96, -0.11), (1.15, -0.03), (1.05, 0.03)], 9, luz(cor),
+                  liso("#f4ffe0" if i % 2 else "#ffe0fa", 0.3), tampa1=False)
+        nos.append(e)
     O.sombrear([corpo], raios=12, dist=3.0, forca=0.6, chao_y=-100.0)
     return nos
 
@@ -720,10 +685,10 @@ def andarilho_copa():
 # ================================================================ a prévia no Blender
 
 def previa(nome, pasta):
-    """Duas fotos do modelo que ficou na cena (a exportação o deixa lá): de três quartos e de trás e de baixo."""
+    """Fotos do modelo que ficou na cena (a exportação o deixa lá): de três quartos, de trás, de baixo e de lado."""
     for m in bpy.data.materials:
         p = m.node_tree.nodes.get("Principled BSDF")
-        if m.name == "pecas":
+        if m.name == "pecas" or m.name.startswith("noite_"):
             at = m.node_tree.nodes.new("ShaderNodeAttribute")
             at.attribute_name = O.COL
             g = m.node_tree.nodes.new("ShaderNodeGamma")
@@ -731,10 +696,10 @@ def previa(nome, pasta):
             m.node_tree.links.new(at.outputs["Color"], g.inputs["Color"])
             m.node_tree.links.new(g.outputs["Color"], p.inputs["Base Color"])
             p.inputs["Roughness"].default_value = 0.6
+            if m.name.startswith("noite_"):
+                p.inputs["Emission Strength"].default_value = 0.0
         elif m.name.startswith("luz_"):
             p.inputs["Emission Strength"].default_value = 3.0
-        elif m.name.startswith("noite_"):
-            p.inputs["Emission Strength"].default_value = 0.6
     sc = bpy.context.scene
     obs = [o for o in sc.objects if o.type == "MESH"]
     lo, hi = V((1e9, 1e9, 1e9)), V((-1e9, -1e9, -1e9))
@@ -744,6 +709,8 @@ def previa(nome, pasta):
             lo = V((min(lo.x, w.x), min(lo.y, w.y), min(lo.z, w.z)))
             hi = V((max(hi.x, w.x), max(hi.y, w.y), max(hi.z, w.z)))
     meio, tam = (lo + hi) * 0.5, max((hi - lo).x, (hi - lo).y, (hi - lo).z)
+    if nome in FOCO:  # (Blender: Z para cima)
+        meio, tam = V(FOCO[nome][0]), FOCO[nome][1]
     for eng in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
         try:
             sc.render.engine = eng
@@ -779,10 +746,8 @@ def previa(nome, pasta):
     sc.camera = cam
     # (Blender: Z para cima; a frente do bicho, -Z do Godot, é +Y aqui)
     for sufixo, d in (("a", V((0.75, 0.9, 0.42))), ("b", V((-0.85, -0.6, 0.12))), ("c", V((0.25, 0.5, -0.5))),
-                      ("d", V((1.0, 0.0, 0.06)))):
-        if sufixo == "c" and nome != "andarilho_copa":
-            continue
-        ob_chao.hide_render = sufixo == "c"
+                      ("d", V((1.0, 0.0, 0.06))), ("e", V((0.1, 0.25, 1.0))), ("f", V((0.9, 0.5, -0.3)))):
+        ob_chao.hide_render = sufixo in "cf"
         cam.location = meio + d.normalized() * tam * 2.1
         cam.rotation_euler = (meio - cam.location).to_track_quat("-Z", "Y").to_euler()
         sc.render.filepath = os.path.join(pasta, "%s_%s.png" % (nome, sufixo))
@@ -790,13 +755,17 @@ def previa(nome, pasta):
         print("PREVIA", sc.render.filepath)
 
 
-BICHOS = {"besouro_lanterna": _besouro, "louva_galho": louva_galho, "planador_folha": planador_folha,
-          "andarilho_copa": andarilho_copa}
+FOCO = {}  # nome -> (o meio, o tamanho): a prévia olha só para esse pedaço
+
+BICHOS = {"cupula_faro": _cupula, "haste_bifurcada": haste_bifurcada, "disco_esporo": disco_esporo,
+          "torre_pendulo": torre_pendulo}
 
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     pasta = next((a.split("=", 1)[1] for a in args if a.startswith("previa=")), "")
+    if "foco=torre" in args:
+        FOCO["torre_pendulo"] = ((0.0, 0.0, T_ALTO + 5.0), 28.0)
     nomes = [a for a in args if "=" not in a]
     for nome in (nomes or list(BICHOS)):
         K.exportar_modelo(nome, BICHOS[nome], SAIDA, cores=True)

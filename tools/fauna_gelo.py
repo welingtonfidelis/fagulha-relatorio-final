@@ -1,28 +1,35 @@
 #!/usr/bin/env python3
-"""A fauna do gelo (relatório §310, a lista dele): três bichos comuns e um gigante raro, pelo kit orgânico
-(tools/kit_organico.py, PADRAO-MODELOS §6), no jeito que ele pediu: formas blocadas, placas de quitina simples,
-poucos membros e detalhes que brilham. Tudo facetado (sem alisar): a cor nos vértices no material `pecas`, o que
-brilha sempre em `luz_<cor>`, o que acende de noite em `noite_<cor do dia>` e o que se vê através em `transl_<cor>`.
+"""A fauna do gelo (relatório §318, a lista nova dele, no lugar da §310): três criaturas comuns e um gigante raro,
+pelo kit orgânico (tools/kit_organico.py, PADRAO-MODELOS §6). Nada aqui lembra bicho da Terra: não há cabeça, olho,
+boca, antena, asa, cauda nem pata de inseto. São cristais, anéis e monólitos: simetria de cristal, peças que flutuam
+e giram, o miolo aceso à mostra e a casca geométrica de quitina, como a colônia do jogo (placas duras e brilho por
+dentro). Tudo facetado (sem alisar): a cor nos vértices no material `pecas`, o que brilha sempre em `luz_<cor>` e o
+que se vê através em `transl_<cor>`.
 
-- a pulga-de-gelo (`pulga_gelo`, 0,4 m): o corpo facetado branco-azulado, os espinhos de gelo nas costas (como
-  estalactites) e as duas pernas de pular (`Perna_E`, `Perna_D`, o pivô no quadril).
-- o caranguejo-cristal (`caranguejo_cristal`, 1,1 m de casco): a carapaça hexagonal chata, três cristais azuis
-  espetados nas costas e seis patas pontudas (`Pata_E1`–`Pata_E3`, `Pata_D1`–`Pata_D3`, o pivô no quadril; 1 é a
-  da frente).
-- a mariposa-geada (`mariposa_geada`, 1,5 m de asa a asa): o corpo peludo em blocos e quatro asas geométricas que
-  se vê através, com a borda acesa em azul-gelo (`Asa_FE`, `Asa_FD`, `Asa_TE`, `Asa_TD`, o pivô na raiz; batem
-  girando em volta do Z de cada uma).
-- o leviatã-geleira (`leviata_geleira`, 29 m): oito segmentos blindados em cunha (`Seg_0` a cabeça … `Seg_7` o rabo,
-  cada um com o pivô no chão embaixo do meio dele), as placas das costas acesas em azul-ciano, um par de patas por
-  segmento do meio (`Pata_<i>_E`, `Pata_<i>_D`, o pivô no quadril) e, soltos, os blocos de gelo que ele quebra
-  (`Bloco_0`–`Bloco_2`) e os cacos que saltam (`Caco_0`–`Caco_2`): o jogo os tira do bicho e espalha no caminho.
+- o octaedro-salto (`octaedro_salto`, 0,74 m de alto): o cristal de oito faces de gelo de ver através, numa armação
+  de quitina branco-azulada (as doze arestas e as seis pontas), com o núcleo aceso solto no meio (`Nucleo`, o pivô no
+  meio do cristal: gira e incha a cada pulso) e o anel do pulso no chão (`Pulso`: o jogo o mostra só no salto).
+- a drusa-móvel (`drusa_movel`, 1,2 m de base, 1,45 m de alto): três cristais azuis tortos, de tamanhos desiguais,
+  numa base de pedra escura com neve em cima. Por baixo, o ventre aceso e as quatro garras curtas (`Garra_0`–
+  `Garra_3`, o pivô onde nascem, espalhadas sem par nem lado): parada, o jogo a abaixa na neve e recolhe as garras,
+  e só sobra a pedra com cristais.
+- a fita-aurora (`fita_aurora`, 1,5 m de diâmetro): o núcleo fino de seis lados, escuro, com as faixas acesas, e
+  dois anéis de membrana azul-gelo de ver através, um dentro do outro (`Anel_1` o de fora, `Anel_2` o de dentro, o
+  pivô no meio do núcleo): cada um tem a borda acesa, as nervuras escuras e umas contas de quitina. Deitados no
+  modelo; o jogo os gira em eixos opostos.
+- o arado-monolito (`arado_monolito`, 27 m): a proa em cunha de três lados, maciça, de quitina negra (`Proa`, o
+  pivô no chão embaixo do meio dela; entra meio metro na neve), e cinco blocos que flutuam em fila atrás dela
+  (`Bloco_1`–`Bloco_5`, o pivô no chão embaixo de cada um): duas cascas negras presas pela viga da cumeeira e pela
+  quilha, com o núcleo azul-ciano à mostra no meio (`Nucleo_1`–`Nucleo_5`, o pivô no meio do bloco). Soltos, os
+  blocos de gelo que ele quebra (`Gelo_0`–`Gelo_2`) e os cacos que saltam (`Caco_0`–`Caco_2`): o jogo os tira da
+  criatura e espalha no caminho.
 
-Coordenadas do Godot (Y para cima, -Z a frente, +X a direita: E é -X, D é +X), o pivô de cada bicho no chão, embaixo
-do meio do corpo, metros de verdade.
+Coordenadas do Godot (Y para cima, -Z a frente, +X a direita), o pivô de cada criatura no chão, embaixo do meio do
+corpo, metros de verdade.
 
 Uso:
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/fauna_gelo.py \\
-      [-- pulga_gelo caranguejo_cristal mariposa_geada leviata_geleira]
+      [-- octaedro_salto drusa_movel fita_aurora arado_monolito]
 Saída: assets/fauna/gelo/<id>.glb
 """
 import math
@@ -32,7 +39,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bmesh  # noqa: E402
-from mathutils import Matrix, Vector, noise  # noqa: E402
+from mathutils import Vector, noise  # noqa: E402
 
 import kit_blender as K  # noqa: E402
 import kit_organico as O  # noqa: E402
@@ -65,10 +72,6 @@ def luz(cor):
     return O.material("luz_" + cor.lstrip("#"))
 
 
-def noite(cor_dia, cor_noite):
-    return O.material("noite_" + cor_dia.lstrip("#"), noite=cor_noite)
-
-
 def transl(cor, alfa):
     return O.material("transl_" + cor.lstrip("#"), alfa)
 
@@ -95,12 +98,6 @@ def pele(cor, aspero=0.5, gasto=None, escala=3.0, topo=None, y0=0.0, y1=1.0, sem
     return fn
 
 
-def anel_z(c, rx, ry, n=6, fase=math.pi / 2):
-    """A seção de `n` pontas em pé (no plano XY), no z de `c`."""
-    return [V((c[0] + rx * math.cos(fase + k * TAU / n), c[1] + ry * math.sin(fase + k * TAU / n), c[2]))
-            for k in range(n)]
-
-
 def anel_y(c, rx, rz, n=6, fase=0.0):
     """A seção de `n` pontas deitada (no plano XZ), no y de `c`."""
     return [V((c[0] + rx * math.cos(fase + k * TAU / n), c[1], c[2] + rz * math.sin(fase + k * TAU / n)))
@@ -113,12 +110,42 @@ def bloco(no_, rings, mat, fn, tampa0=True, tampa1=True):
 
 
 def espeto(no_, pts, raios, mat, fn, lados=4, secao=(1.0, 1.0), cima=None, ponta=True):
-    """A pata, o chifre: o tubo facetado de poucos lados que acaba em ponta."""
+    """A barra, a garra: o tubo facetado de poucos lados (que acaba em ponta ou numa tampa)."""
     O.tubo(no_, pts, raios, mat, fn, lados=lados, secao=secao, cima=cima, ponta=ponta, smooth=False)
 
 
+def face(no_, pts, mat, fn, fora):
+    """Uma face só, com a normal para o lado de `fora`."""
+    t = bmesh.new()
+    f = t.faces.new([t.verts.new(V(p)) for p in pts])
+    f.normal_update()
+    if f.normal.dot(V(fora)) < 0.0:
+        f.normal_flip()
+    O.anexar(no_, t, mat, fn, smooth=False)
+
+
+def casca(no_, pts, mat, fn):
+    """O sólido facetado que embrulha os pontos (as faces no mesmo plano viram uma só)."""
+    t = bmesh.new()
+    for p in pts:
+        t.verts.new(V(p))
+    r = bmesh.ops.convex_hull(t, input=list(t.verts))
+    lixo = list({g for g in r["geom_interior"] + r["geom_unused"] if isinstance(g, bmesh.types.BMVert)})
+    if lixo:
+        bmesh.ops.delete(t, geom=lixo, context="VERTS")
+    bmesh.ops.dissolve_limit(t, angle_limit=0.02, verts=list(t.verts), edges=list(t.edges))
+    bmesh.ops.recalc_face_normals(t, faces=list(t.faces))
+    O.anexar(no_, t, mat, fn, smooth=False)
+
+
+def caixa(no_, c, eixo_x, eixo_y, eixo_z, mat, fn):
+    """A caixa de meio `c` com os três meios-lados dados (vetores)."""
+    c, ex, ey, ez = V(c), V(eixo_x), V(eixo_y), V(eixo_z)
+    casca(no_, [c + ex * a + ey * b + ez * d for a in (-1, 1) for b in (-1, 1) for d in (-1, 1)], mat, fn)
+
+
 def pedra(no_, c, raios, mat, fn, sem=0, ruido=0.28, sub=1, base=None):
-    """O bloco de gelo: a esfera de poucas faces amassada pelo ruído, facetada."""
+    """O bloco de gelo, a pedra: a esfera de poucas faces amassada pelo ruído, facetada."""
     t = bmesh.new()
     bmesh.ops.create_icosphere(t, subdivisions=sub, radius=1.0)
     rnd = random.Random(sem)
@@ -144,324 +171,319 @@ def placa(no_, cantos, esp, fora, mat, fn, aperta=0.14):
     bloco(no_, [base, topo], mat, fn, tampa0=False)
 
 
-# ================================================================ a pulga-de-gelo
-
-def pulga_gelo():
-    corpo = O.no("Corpo")
-    cor = pele("#dfeaf6", 0.35, gasto="#b4cde6", escala=9.0, topo="#f6fbff", y0=0.12, y1=0.3, sem=1)
-    # o corpo: uma gema de seis lados, mais alta atrás (a quilha em cima, onde nascem os espinhos)
-    secoes = [(-0.21, 0.135, 0.022, 0.022), (-0.14, 0.15, 0.075, 0.062), (-0.02, 0.17, 0.118, 0.10),
-              (0.09, 0.18, 0.108, 0.108), (0.18, 0.165, 0.062, 0.062), (0.225, 0.15, 0.02, 0.02)]
-    bloco(corpo, [anel_z((0.0, cy, z), rx, ry) for z, cy, rx, ry in secoes], PECAS, cor)
-
-    def quilha(z):
-        for (z0, c0, _, r0), (z1, c1, _, r1) in zip(secoes, secoes[1:]):
-            if z0 <= z <= z1:
-                f = (z - z0) / (z1 - z0)
-                return c0 + r0 + (c1 + r1 - c0 - r0) * f
-        return 0.2
-    # os espinhos das costas: gelo de ver através, como estalactites de cabeça para cima, caídos para trás
-    gelo = transl("#9fd6ff", 0.8)
-    cor_gelo = liso("#9fd6ff", 0.1)
-    miolo = noite("#e4f5ff", "#7fe9ff")
-    for k, (z, h, w) in enumerate(((-0.10, 0.11, 0.026), (-0.03, 0.19, 0.034), (0.05, 0.26, 0.04),
-                                   (0.125, 0.19, 0.034), (0.185, 0.1, 0.024))):
-        y = quilha(z) - 0.02
-        O.lamina(corpo, (0.0, y, z), (0.0, y + h, z + 0.38 * h), w, w * 0.8, gelo, cor_gelo, lados=4, sem=k,
-                 torto=0.2)
-        if h > 0.15:  # o miolo dos espinhos grandes acende de noite
-            O.lamina(corpo, (0.0, y, z), (0.0, y + h * 0.62, z + 0.38 * h * 0.62), w * 0.42, w * 0.34, miolo,
-                     liso("#e4f5ff", 0.2), lados=4, sem=k, torto=0.1)
-    for s in (-1.0, 1.0):
-        for k, (z, h) in enumerate(((0.0, 0.1), (0.1, 0.085))):
-            p = V((s * 0.075, quilha(z) - 0.055, z))
-            O.lamina(corpo, p, p + V((s * 0.05, h, 0.03)), 0.022, 0.018, gelo, cor_gelo, lados=4, sem=10 + k,
-                     torto=0.2)
-    # a linha acesa no pé dos espinhos e os olhos
-    ciano = luz("#7fe9ff")
-    espeto(corpo, [(0.0, quilha(z) + 0.002, z) for z in (-0.12, -0.02, 0.09, 0.18)], [0.007] * 4, ciano,
-           liso("#c8f6ff", 0.3), lados=3, ponta=False)
-    for s in (-1.0, 1.0):
-        O.bolha(corpo, (s * 0.05, 0.168, -0.155), (0.014, 0.016, 0.014), ciano, liso("#c8f6ff", 0.3), sub=1,
-                ruido=0.0)
-    # as patinhas da frente (paradas) e as duas pernas de pular (nós)
-    escuro = pele("#8fa9c6", 0.4, topo="#e8f1fa", y0=0.0, y1=0.06)
-    nos = [corpo]
-    for s in (-1.0, 1.0):
-        espeto(corpo, [(s * 0.06, 0.115, -0.10), (s * 0.115, 0.075, -0.145), (s * 0.125, 0.0, -0.14)],
-               [0.016, 0.013, 0.004], PECAS, escuro)
-        h = V((s * 0.085, 0.165, 0.05))
-        perna = O.no("Perna_E" if s < 0 else "Perna_D", h, corpo)
-        j = V((s * 0.175, 0.31, 0.175))
-        pe = V((s * 0.185, 0.0, 0.085))
-        espeto(perna, [h, h.lerp(j, 0.45) + V((s * 0.01, 0.01, 0.0)), j], [0.036, 0.046, 0.026], PECAS, cor,
-               secao=(1.0, 0.7), ponta=False)
-        espeto(perna, [j, j.lerp(pe, 0.6), pe], [0.024, 0.016, 0.005], PECAS, escuro)
-        nos.append(perna)
-    O.sombrear(nos, raios=16, dist=0.4, forca=0.45)
-    return nos
-
-
-# ================================================================ o caranguejo-cristal
-
-def caranguejo_cristal():
-    corpo = O.no("Corpo")
-    RX, RZ = 0.56, 0.46
-
-    def hexa(y, s, sz=None):
-        return anel_y((0.0, y, 0.0), RX * s, RZ * (sz if sz is not None else s))
-
-    def cor_casco(co, nrm):
-        # a pedra escura do gelo, com a beira do casco mais clara (a placa lê de longe) e a barriga escura
-        c = O.mistura(O.rgb("#5b6885"), O.rgb("#3f4a66"),
-                      O.suave(-0.15, 0.45, noise.fractal(co * 4.0 + V((3.1, 0.7, 5.2)), 0.8, 2.0, 3)))
-        c = O.mistura(c, O.rgb("#aab9d2"), O.suave(0.25, 0.265, co.y) * (1.0 - O.suave(0.305, 0.32, co.y)))
-        c = O.mistura(O.rgb("#2c3447"), c, O.suave(0.19, 0.25, co.y))
-        return (*c, 0.55)
-    bloco(corpo, [hexa(0.19, 0.66), hexa(0.26, 1.0), hexa(0.31, 1.0), hexa(0.40, 0.74), hexa(0.44, 0.54)], PECAS,
-          cor_casco)
-    # a placa do meio, um degrau acima, e os dentes nas seis pontas do casco
-    bloco(corpo, [hexa(0.435, 0.46), hexa(0.475, 0.42), hexa(0.485, 0.3)], PECAS,
-          pele("#6d7b99", 0.5, gasto="#4d5a78", escala=5.0, sem=2), tampa0=False)
-    dente = pele("#c3d0e4", 0.4)
-    for k, p in enumerate(hexa(0.285, 1.0)):
-        d = V((p.x, 0.0, p.z)).normalized()
-        O.lamina(corpo, p - d * 0.06, p + d * 0.13 + V((0, 0.02, 0)), 0.055, 0.03, PECAS, dente, lados=4, sem=k,
-                 torto=0.1)
-    # os cristais azuis espetados nas costas (acendem de noite) e a fresta acesa no pé de cada um
-    cristal = noite("#86c4ff", "#59d0ff")
-    cor_cristal = liso("#86c4ff", 0.12)
-    ciano = luz("#59e0ff")
-    for k, (b, tp, w) in enumerate((((-0.09, 0.44, 0.05), (-0.2, 0.98, 0.13), 0.095),
-                                    ((0.15, 0.43, -0.03), (0.3, 0.8, -0.1), 0.075),
-                                    ((0.03, 0.43, 0.17), (0.07, 0.7, 0.33), 0.06))):
-        O.lamina(corpo, b, tp, w, w * 0.85, cristal, cor_cristal, lados=6, sem=20 + k, torto=0.18)
-        bloco(corpo, [anel_y((b[0], b[1] + 0.012, b[2]), w * 1.55, w * 1.55, fase=0.3 * k),
-                      anel_y((b[0], b[1] + 0.03, b[2]), w * 1.15, w * 1.15, fase=0.3 * k)], ciano,
-              liso("#bdf3ff", 0.3), tampa0=False)
-    # os olhos de talo e as duas placas da boca, na frente
-    for s in (-1.0, 1.0):
-        pe = V((s * 0.13, 0.3, -0.4))
-        tp = V((s * 0.16, 0.43, -0.48))
-        espeto(corpo, [pe, tp], [0.026, 0.018], PECAS, dente, ponta=False)
-        O.bolha(corpo, tp + V((0, 0.02, -0.01)), (0.036, 0.036, 0.036), ciano, liso("#bdf3ff", 0.3), sub=1,
-                ruido=0.0)
-        O.lamina(corpo, (s * 0.055, 0.235, -0.36), (s * 0.03, 0.08, -0.47), 0.045, 0.028, PECAS, dente, lados=4,
-                 sem=30, torto=0.1)
-    # as seis patas pontudas: a coxa sobe até o joelho, a canela desce em ponta
-    nos = [corpo]
-    cor_pata = pele("#4a5672", 0.5, gasto="#343e57", escala=6.0, topo="#5d6b89", y0=0.1, y1=0.4, sem=3)
-
-    def cor_canela(co, nrm):
-        return (*O.mistura(O.rgb("#d5e2f2"), O.rgb("#4a5672"), O.suave(0.04, 0.3, co.y)), 0.4)
-    for s in (-1.0, 1.0):
-        for i, z in enumerate((-0.23, 0.0, 0.23)):
-            h = V((s * 0.33, 0.235, z))
-            pata = O.no("Pata_%s%d" % ("E" if s < 0 else "D", i + 1), h, corpo)
-            j = V((s * 0.7, 0.45, z * 1.6))
-            pe = V((s * 0.85, 0.0, z * 1.85))
-            espeto(pata, [h, j], [0.06, 0.045], PECAS, cor_pata, secao=(1.0, 0.7), cima=(0, 1, 0), ponta=False)
-            espeto(pata, [j + V((0, 0.02, 0)), j.lerp(pe, 0.5) + V((s * 0.02, 0.0, 0.0)), pe], [0.048, 0.034, 0.008],
-                   PECAS, cor_canela, secao=(1.0, 0.7), cima=(s, 0, 0))
-            O.lamina(pata, j - V((0, 0.03, 0)), j + V((s * 0.05, 0.1, 0.0)), 0.04, 0.03, PECAS, dente, lados=4,
-                     sem=40 + i, torto=0.1)
-            nos.append(pata)
-    O.sombrear(nos, raios=16, dist=0.7, forca=0.5)
-    return nos
-
-
-# ================================================================ a mariposa-geada
-
-def _asa(no_, raiz, pontas, veias):
-    """A asa geométrica deitada (no y da raiz): a membrana de ver através, dos dois lados, a borda acesa e as
-    nervuras. `pontas`: o contorno (x, z) a partir da raiz, em volta."""
-    y = raiz[1]
-    borda = luz("#8fe6ff")
-    memb = transl("#a9d8ff", 0.5)
-    nerv = noite("#eaf4ff", "#8fe6ff")
-    cont = [V((x, y, z)) for x, z in pontas]
-    meio = sum(cont, V((0, 0, 0))) / len(cont)
-    for lado in (1.0, -1.0):
-        d = V((0.0, 0.003 * lado, 0.0))
-        face = [p + d for p in cont]
-        bloco_face(no_, face, memb, liso("#bfe4ff", 0.1), lado)
-        # a borda: a fita por dentro do contorno (menos no lado do corpo)
-        e = V((0.0, 0.006 * lado, 0.0))
-        for k in range(1, len(cont)):
-            a, b = cont[k], cont[(k + 1) % len(cont)]
-            ai, bi = a.lerp(meio, 0.11), b.lerp(meio, 0.11)
-            q = [a + e, b + e, bi + e, ai + e]
-            bloco_face(no_, q, borda, liso("#d9f7ff", 0.3), lado)
-        # as nervuras: da raiz a algumas pontas
-        r0 = V(raiz)
-        for k in veias:
-            alvo = cont[k].lerp(meio, 0.11)
-            lat = (alvo - r0).cross(V((0, 1, 0))).normalized() * 0.011
-            q = [r0 + lat + e * 0.8, alvo + lat * 0.4 + e * 0.8, alvo - lat * 0.4 + e * 0.8, r0 - lat + e * 0.8]
-            bloco_face(no_, q, nerv, liso("#eaf4ff", 0.3), lado)
-
-
-def bloco_face(no_, pts, mat, fn, cima):
-    """Uma face só, de um lado: a normal para cima (`cima` > 0) ou para baixo."""
+def aro(no_, c, raio, larg, alto, n, mat, fn, fase=0.0):
+    """O aro deitado em volta de `c` (o eixo em Y): a seção em losango de `larg` (no raio) por `alto`, fechado."""
+    c = V(c)
     t = bmesh.new()
-    f = t.faces.new([t.verts.new(p) for p in pts])
-    f.normal_update()
-    if f.normal.y * cima < 0.0:
-        f.normal_flip()
+    secs = []
+    for k in range(n):
+        a = fase + k * TAU / n
+        d = V((math.cos(a), 0.0, math.sin(a)))
+        secs.append([t.verts.new(c + d * (raio + dx) + V((0.0, dy, 0.0)))
+                     for dx, dy in ((larg, 0.0), (0.0, alto), (-larg, 0.0), (0.0, -alto))])
+    for k in range(n):
+        a, b = secs[k], secs[(k + 1) % n]
+        for i in range(4):
+            t.faces.new((a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]))
+    bmesh.ops.recalc_face_normals(t, faces=list(t.faces))
     O.anexar(no_, t, mat, fn, smooth=False)
 
 
-def mariposa_geada():
+# ================================================================ o octaedro-salto
+
+def octaedro_salto():
     corpo = O.no("Corpo")
-    Y = 0.24  # o meio do corpo (pousada: a barriga a 0,13 m do chão)
-    pelo = pele("#f2f7fd", 0.75, gasto="#cfdcee", escala=7.0, sem=5)
-    azul = pele("#b7cfea", 0.7, gasto="#9dbbe0", escala=7.0, sem=6)
-    # a cabeça, o tórax gordo e o abdome em três blocos que afinam (um branco, um azulado)
-    bloco(corpo, [anel_z((0, Y - 0.01, -0.3), 0.03, 0.03), anel_z((0, Y, -0.26), 0.065, 0.06),
-                  anel_z((0, Y, -0.19), 0.07, 0.065)], PECAS, azul)
-    bloco(corpo, [anel_z((0, Y, -0.19), 0.085, 0.08), anel_z((0, Y + 0.01, -0.1), 0.13, 0.12),
-                  anel_z((0, Y + 0.01, 0.03), 0.125, 0.115), anel_z((0, Y, 0.1), 0.095, 0.09)], PECAS, pelo)
-    for k, (z0, z1, r0, r1) in enumerate(((0.1, 0.2, 0.1, 0.088), (0.2, 0.3, 0.085, 0.068), (0.3, 0.385, 0.064, 0.04))):
-        bloco(corpo, [anel_z((0, Y - 0.005 * k, z0), r0, r0 * 0.92), anel_z((0, Y - 0.005 * k, z0 + 0.03), r0 * 1.06, r0),
-                      anel_z((0, Y - 0.01 * k, z1), r1, r1 * 0.92)], PECAS, azul if k % 2 == 0 else pelo)
-    # a lanterna do rabo e os olhos
-    gelo = luz("#8fe6ff")
-    O.bolha(corpo, (0.0, Y - 0.03, 0.41), (0.035, 0.035, 0.045), gelo, liso("#d9f7ff", 0.3), sub=1, ruido=0.0)
-    for s in (-1.0, 1.0):
-        O.bolha(corpo, (s * 0.055, Y + 0.015, -0.265), (0.024, 0.028, 0.03), gelo, liso("#d9f7ff", 0.3), sub=1,
-                ruido=0.0)
-    # o pelo: tufos em pirâmide, a gola em volta do tórax e as fileiras nas costas
-    rnd = random.Random(11)
-    for z, r, n, comp in ((-0.15, 0.1, 8, 0.1), (-0.05, 0.12, 8, 0.09), (0.05, 0.11, 7, 0.08)):
-        for k in range(n):
-            a = k * TAU / n + rnd.uniform(-0.15, 0.15) + z * 9.0
-            if math.sin(a) < -0.75:
-                continue  # (a barriga fica lisa)
-            d = V((math.cos(a), math.sin(a), 0.0))
-            p = V((0.0, Y + 0.01, z)) + d * r * 0.8
-            O.lamina(corpo, p, p + d * comp + V((0, 0.0, comp * 0.8)), 0.035, 0.03, PECAS, pelo, lados=3,
-                     sem=rnd.randrange(999), torto=0.2)
-    # as antenas de pena: duas lâminas chatas abertas para a frente, com a ponta acesa
-    for s in (-1.0, 1.0):
-        p0 = V((s * 0.035, Y + 0.05, -0.25))
-        p1 = V((s * 0.2, Y + 0.2, -0.46))
-        O.lamina(corpo, p0, p1, 0.022, 0.007, PECAS, pelo, lados=4, sem=50, torto=0.1)
-        O.bolha(corpo, p1, (0.018, 0.018, 0.018), gelo, liso("#d9f7ff", 0.3), sub=1, ruido=0.0)
-    # (o corpo mais gordo: lê melhor de longe, debaixo das asas)
-    bmesh.ops.scale(corpo.bm, vec=V((1.35, 1.35, 1.12)), space=Matrix.Translation(V((0.0, -Y, 0.0))), verts=corpo.bm.verts)
-    # as quatro asas (nós): as da frente grandes e pontudas, as de trás menores
+    C = V((0.0, 0.36, 0.0))  # o meio do cristal (a ponta de baixo toca o chão)
+    R, HU, HD = 0.27, 0.38, 0.36
+    topo, fundo = C + V((0.0, HU, 0.0)), C - V((0.0, HD, 0.0))
+    eq = [C + V((R * math.cos(a), 0.0, R * math.sin(a))) for a in (math.pi / 4 + k * TAU / 4 for k in range(4))]
+    # as oito faces: gelo azulado de ver através (o núcleo aparece por dentro)
+    gelo = transl("#7fbdf2", 0.62)
+    cor_gelo = liso("#7fbdf2", 0.1)
+    for k in range(4):
+        a, b = eq[k], eq[(k + 1) % 4]
+        for tri in ((topo, a, b), (fundo, b, a)):
+            m = (tri[0] + tri[1] + tri[2]) / 3.0
+            face(corpo, [p.lerp(m, 0.03) for p in tri], gelo, cor_gelo, m - C)
+    # a armação de quitina branco-azulada: as doze arestas (mais grossas na cintura) e as seis pontas
+    quit_ = pele("#eaf2fb", 0.32, gasto="#b9cfe8", escala=9.0, sem=1)
+    for k in range(4):
+        a, b = eq[k], eq[(k + 1) % 4]
+        espeto(corpo, [topo, a], [0.02, 0.027], PECAS, quit_, ponta=False)
+        espeto(corpo, [fundo, a], [0.02, 0.027], PECAS, quit_, ponta=False)
+        espeto(corpo, [a, b], [0.027, 0.027], PECAS, quit_, ponta=False)
+    ponta = pele("#9fb9da", 0.3, gasto="#7f9cc4", escala=9.0, sem=2)
+    for v, viz in ((topo, eq), (fundo, eq), (eq[0], (topo, fundo, eq[1], eq[3])), (eq[1], (topo, fundo, eq[0], eq[2])),
+                   (eq[2], (topo, fundo, eq[1], eq[3])), (eq[3], (topo, fundo, eq[0], eq[2]))):
+        fora = (v - C).normalized()
+        casca(corpo, [v + fora * 0.035] + [v + (o - v).normalized() * 0.105 + fora * 0.012 for o in viz]
+              + [v - fora * 0.03], PECAS, ponta)
+    O.sombrear([corpo], raios=16, dist=0.5, forca=0.4)
+    # o núcleo: um octaedro menor, aceso, virado de quina para as faces da casca
+    nucleo = O.no("Nucleo", C, corpo)
+    ciano = luz("#35d6ff")
+    casca(nucleo, [C + V((0.0, 0.17, 0.0)), C - V((0.0, 0.17, 0.0))]
+          + [C + V((0.115 * math.cos(a), 0.0, 0.115 * math.sin(a))) for a in (k * TAU / 4 for k in range(4))], ciano,
+          liso("#c9f6ff", 0.3))
+    # o anel do pulso, deitado no chão (o jogo só o mostra no salto)
+    pulso = O.no("Pulso", (0.0, 0.0, 0.0), corpo)
+    aro(pulso, (0.0, 0.03, 0.0), 0.2, 0.035, 0.012, 10, ciano, liso("#c9f6ff", 0.3))
+    return [corpo, nucleo, pulso]
+
+
+# ================================================================ a drusa-móvel
+
+DRUSA_Y = 0.22  # m: a altura do ventre com as garras estendidas (o jogo a abaixa na neve quando ela para)
+
+
+def _cristal(no_, p0, p1, r, sem):
+    """Um cristal de seis lados, azul (escuro no pé, claro em cima), com a ponta acesa (como os tufos de cristal do
+    planeta)."""
+    p0, p1 = V(p0), V(p1)
+    d = (p1 - p0).normalized()
+    rnd = random.Random(sem)
+    c0, c1 = O.rgb("#2a62c4"), O.rgb("#86c8ff")
+    comp = (p1 - p0).length
+
+    def cor(co, nrm):
+        f = O.suave(0.0, 1.0, (co - p0).dot(d) / comp)
+        return (*O.mistura(c0, c1, f * (0.75 + 0.25 * rnd.random())), 0.14)
+    espeto(no_, [p0, p0.lerp(p1, 0.74), p0.lerp(p1, 0.87)], [r, r * 0.9, r * 0.45], PECAS, cor, lados=6, ponta=False)
+    ciano = luz("#35d6ff")
+    espeto(no_, [p0.lerp(p1, 0.868), p1], [r * 0.45, 0.0], ciano, liso("#c9f6ff", 0.3), lados=6, ponta=False)
+
+
+def drusa_movel():
+    corpo = O.no("Corpo")
+    Y = DRUSA_Y
+
+    def cor_base(co, nrm):
+        # a pedra escura do gelo, com a neve pousada em cima (como as pedras do planeta)
+        c = O.mistura(O.rgb("#3b445b"), O.rgb("#262d3f"),
+                      O.suave(-0.15, 0.45, noise.fractal(co * 5.0 + V((3.1, 0.7, 5.2)), 0.8, 2.0, 3)))
+        neve = O.suave(0.35, 0.75, nrm.y) * O.suave(Y + 0.1, Y + 0.24, co.y)
+        c = O.mistura(c, O.rgb("#e8f0fa"), 0.92 * neve)
+        return (*c, 0.62)
+    pedra(corpo, (0.03, Y + 0.12, 0.0), (0.56, 0.26, 0.46), PECAS, cor_base, sem=4, ruido=0.2, sub=2, base=Y)
+    pedra(corpo, (-0.36, Y + 0.07, 0.22), (0.3, 0.19, 0.27), PECAS, cor_base, sem=7, ruido=0.25, sub=1, base=Y)
+    pedra(corpo, (0.3, Y + 0.06, -0.26), (0.25, 0.16, 0.22), PECAS, cor_base, sem=9, ruido=0.25, sub=1, base=Y)
+    # os três cristais, desiguais e tortos (nenhum de par com outro)
+    _cristal(corpo, (0.05, Y + 0.16, 0.04), (-0.14, Y + 1.24, -0.1), 0.175, 1)
+    _cristal(corpo, (0.27, Y + 0.14, -0.1), (0.62, Y + 0.84, -0.3), 0.125, 2)
+    _cristal(corpo, (-0.24, Y + 0.12, 0.2), (-0.5, Y + 0.56, 0.47), 0.095, 3)
+    # o ventre: a placa escura de quitina e o miolo aceso por baixo (dentro da neve quando ela está parada)
+    ciano = luz("#35d6ff")
+    bloco(corpo, [anel_y((0.0, Y + 0.01, 0.0), 0.43, 0.35, n=8, fase=0.2),
+                  anel_y((0.0, Y - 0.07, 0.0), 0.36, 0.29, n=8, fase=0.2)], ciano, liso("#c9f6ff", 0.3), tampa0=False)
+    bloco(corpo, [anel_y((0.0, Y - 0.065, 0.0), 0.3, 0.24, n=8, fase=0.2),
+                  anel_y((0.0, Y - 0.105, 0.0), 0.22, 0.17, n=8, fase=0.2)], PECAS, liso("#141a28", 0.5), tampa0=False)
+    O.sombrear([corpo], raios=16, dist=0.7, forca=0.45)
+    # as quatro garras curtas, espalhadas sem par: a coxa sai de baixo da pedra e a unha desce em gancho
     nos = [corpo]
-    for s in (-1.0, 1.0):
-        lado = "E" if s < 0 else "D"
-        raiz = V((s * 0.1, Y + 0.06, -0.08))
-        asa = O.no("Asa_F" + lado, raiz, corpo)
-        _asa(asa, raiz, [(s * 0.1, -0.02), (s * 0.1, -0.15), (s * 0.52, -0.5), (s * 0.82, -0.38),
-                         (s * 0.76, -0.05), (s * 0.42, 0.07)], (2, 3, 4, 5))
-        nos.append(asa)
-        raiz = V((s * 0.095, Y + 0.045, 0.06))
-        asa = O.no("Asa_T" + lado, raiz, corpo)
-        _asa(asa, raiz, [(s * 0.095, 0.13), (s * 0.095, 0.0), (s * 0.44, 0.1), (s * 0.62, 0.3), (s * 0.45, 0.52),
-                         (s * 0.17, 0.38)], (2, 3, 4, 5))
-        nos.append(asa)
-    O.sombrear([corpo], raios=16, dist=0.4, forca=0.4)
+    coxa = pele("#1c2436", 0.45, gasto="#2c3852", escala=6.0, sem=3)
+
+    def cor_unha(co, nrm):
+        return (*O.mistura(O.rgb("#dfeaf8"), O.rgb("#1c2436"), O.suave(0.02, 0.2, co.y)), 0.3)
+    for k, graus in enumerate((38.0, 152.0, 221.0, 308.0)):
+        a = math.radians(graus)
+        d = V((math.cos(a), 0.0, math.sin(a)))
+        lado = V((-d.z, 0.0, d.x))
+        h = V((d.x * 0.3, Y - 0.03, d.z * 0.25))
+        garra = O.no("Garra_%d" % k, h, corpo)
+        j = V((d.x * 0.5, Y - 0.005, d.z * 0.43))
+        pe = V((d.x * 0.56, 0.0, d.z * 0.48))
+        espeto(garra, [h, j], [0.085, 0.075], PECAS, coxa, secao=(0.6, 1.0), cima=(0, 1, 0), ponta=False)
+        espeto(garra, [j + V((0, 0.03, 0)), j.lerp(pe, 0.45) + d * 0.045, pe], [0.075, 0.055, 0.012], PECAS, cor_unha,
+               secao=(0.6, 1.0), cima=tuple(d))
+        casca(garra, [j + lado * s * 0.05 + V((0.0, dy, 0.0)) + d * dx for s in (-1, 1)
+                      for dy, dx in ((0.075, 0.0), (0.03, 0.05), (0.02, -0.03))], ciano, liso("#c9f6ff", 0.3))
+        nos.append(garra)
+    O.sombrear(nos[1:], raios=12, dist=0.4, forca=0.35)
     return nos
 
 
-# ================================================================ o leviatã-geleira
+# ================================================================ a fita-aurora
 
-LEV_L = 2.9  # m entre os meios de dois segmentos
-LEV_W = [2.1, 2.5, 2.6, 2.55, 2.4, 2.1, 1.7, 1.2]  # a meia largura de cada segmento
-LEV_H = [2.4, 3.0, 3.2, 3.1, 2.9, 2.5, 2.0, 1.5]  # a altura
+FITA_Y = 0.76  # m: o meio do núcleo acima do pivô (pousada, o anel de fora quase toca o chão)
 
 
-def _perfil(z, w, h, cx=0.0):
-    """A seção de uma placa do leviatã (de frente): a barriga chata, a saia que abre, o ombro e a quilha."""
-    return [V((cx + x * w, y * h, z)) for x, y in (
-        (-0.5, 0.1), (-1.0, 0.27), (-0.8, 0.64), (-0.42, 0.93), (0.0, 1.0), (0.42, 0.93), (0.8, 0.64), (1.0, 0.27),
-        (0.5, 0.1))]
+def _anel_fita(nome, pai, c, r0, r1, n, nervuras, contas, sem):
+    """Um anel de membrana, deitado: a fita de ver através de `r0` a `r1`, a borda de fora acesa, a de dentro e as
+    nervuras escuras, e as contas de quitina presas na borda (em ângulos sem simetria)."""
+    c = V(c)
+    no_ = O.no(nome, c, pai)
+    memb = transl("#4fa6f5", 0.5)
+    cor_memb = liso("#4fa6f5", 0.1)
+    escuro = pele("#16223d", 0.4, gasto="#22335a", escala=7.0, sem=sem)
+    for k in range(n):
+        a0, a1 = k * TAU / n, (k + 1) * TAU / n
+        q = [c + V((math.cos(a) * r, 0.0, math.sin(a) * r)) for a, r in ((a0, r0), (a0, r1), (a1, r1), (a1, r0))]
+        face(no_, q, memb, cor_memb, (0, 1, 0))
+        face(no_, q, memb, cor_memb, (0, -1, 0))
+    aro(no_, c, r1, 0.02, 0.02, n, luz("#22b8ff"), liso("#bdeeff", 0.3))
+    aro(no_, c, r0, 0.014, 0.016, n, PECAS, escuro)
+    for k in range(nervuras):
+        a = (k + 0.5) * TAU / nervuras
+        d = V((math.cos(a), 0.0, math.sin(a)))
+        lado = V((-d.z, 0.0, d.x))
+        caixa(no_, c + d * (r0 + r1) * 0.5, lado * 0.011, V((0, 0.009, 0)), d * (r1 - r0) * 0.5, PECAS, escuro)
+    for graus in contas:
+        a = math.radians(graus)
+        d = V((math.cos(a), 0.0, math.sin(a)))
+        lado = V((-d.z, 0.0, d.x))
+        m = c + d * (r0 + r1) * 0.5
+        casca(no_, [m + lado * s * w + V((0.0, y, 0.0)) + d * e for s in (-1, 1)
+                    for w, y, e in ((0.055, 0.0, (r1 - r0) * 0.5 + 0.035), (0.055, 0.0, -(r1 - r0) * 0.5 - 0.02),
+                                    (0.035, 0.034, 0.03), (0.035, -0.034, 0.03))], PECAS, escuro)
+        caixa(no_, m + d * ((r1 - r0) * 0.5 + 0.04), lado * 0.03, V((0, 0.014, 0)), d * 0.012, luz("#22b8ff"),
+              liso("#bdeeff", 0.3))
+    return no_
 
 
-def _casco_seg(no_, z, w, h, sem):
-    """A placa em cunha de um segmento: nasce baixa e estreita debaixo da placa da frente e sobe até a aba de trás,
-    que cobre a seguinte. Devolve os anéis (para pousar as placas acesas)."""
-    def cor(co, nrm):
-        c = O.mistura(O.rgb("#2f3f60"), O.rgb("#1d2740"),
-                      O.suave(-0.15, 0.45, noise.fractal(co * 0.9 + V((sem * 3.3, 1.7, sem * 5.9)), 0.8, 2.0, 3)))
-        # a aba de trás mais clara (o gume da placa) e a barriga escura
-        c = O.mistura(c, O.rgb("#7b93bb"), O.suave(z + 0.5 * LEV_L - 0.15, z + 0.5 * LEV_L + 0.25, co.z) * 0.8)
-        c = O.mistura(O.rgb("#141b2c"), c, O.suave(0.2, 0.9, co.y))
-        return (*c, 0.42)
-    rings = [_perfil(z - 0.5 * LEV_L - 0.35, w * 0.74, h * 0.7), _perfil(z - 0.22 * LEV_L, w * 0.92, h * 0.9),
-             _perfil(z + 0.3 * LEV_L, w, h), _perfil(z + 0.5 * LEV_L + 0.3, w * 0.98, h * 0.97),
-             _perfil(z + 0.5 * LEV_L + 0.05, w * 0.86, h * 0.84)]
-    bloco(no_, rings, PECAS, cor)
-    return rings
+def fita_aurora():
+    corpo = O.no("Corpo")
+    C = V((0.0, FITA_Y, 0.0))
+    escuro = pele("#16223d", 0.4, gasto="#263a66", escala=9.0, sem=1)
+    ciano = luz("#22b8ff")
+    cl = liso("#bdeeff", 0.3)
 
-
-def _miolo_seg(no_, z, w, h):
-    """O corpo escuro por baixo das placas (aparece nas frestas quando ele dobra)."""
-    r0 = [V((math.cos(a) * w * 0.62, h * 0.42 + math.sin(a) * h * 0.36, z - 0.62 * LEV_L))
-          for a in (k * TAU / 8 for k in range(8))]
-    r1 = [p + V((0.0, 0.0, 1.24 * LEV_L)) for p in r0]
-    bloco(no_, [r0, r1], PECAS, liso("#10151f", 0.7))
-
-
-def _placas_acesas(no_, rings, w):
-    """As placas das costas, acesas em azul-ciano: duas cunhas grandes dos lados da quilha (estreitas na frente,
-    largas atrás), uma menor no ombro e a guelra comprida no flanco (o que se vê do chão)."""
-    ciano = luz("#35e8ff")
-    cor = liso("#a8f6ff", 0.25)
-    a, b = rings[1], rings[2]
-
-    def pt(i0, i1, u, v):
-        return (a[i0].lerp(a[i1], u)).lerp(b[i0].lerp(b[i1], u), v)
+    def gomo(y0, y1, r0, r1, mat=PECAS, fn=escuro):
+        bloco(corpo, [anel_y((0.0, C.y + y0, 0.0), r0, r0), anel_y((0.0, C.y + y1, 0.0), r1, r1)], mat, fn)
+    # o núcleo: gomos escuros de seis lados com as faixas acesas entre eles, o cubo do meio e as duas pontas
     for s in (-1.0, 1.0):
-        i = 4 + int(s)  # (o alto deste lado: 3 à esquerda, 5 à direita)
-        j = 4 + 2 * int(s)  # (o ombro)
-        k = 4 + 3 * int(s)  # (a saia)
-        placa(no_, [pt(4, i, 0.22, 0.1), pt(4, i, 0.55, 0.1), pt(4, i, 1.0, 0.92), pt(4, i, 0.22, 0.92)], 0.1,
-              (s, 2.0, 0.0), ciano, cor)
-        placa(no_, [pt(i, j, 0.3, 0.52), pt(i, j, 0.55, 0.45), pt(i, j, 0.8, 0.9), pt(i, j, 0.12, 0.9)], 0.09,
-              (2.0 * s, 1.0, 0.0), ciano, cor)
-        placa(no_, [pt(j, k, 0.34, 0.12), pt(j, k, 0.46, 0.12), pt(j, k, 0.62, 0.9), pt(j, k, 0.3, 0.9)], 0.07,
-              (s, 0.2, 0.0), ciano, cor, aperta=0.1)
+        gomo(s * 0.34, s * 0.285, 0.012, 0.05)
+        gomo(s * 0.285, s * 0.175, 0.05, 0.058)
+        gomo(s * 0.175, s * 0.15, 0.04, 0.04, ciano, cl)
+        gomo(s * 0.15, s * 0.06, 0.062, 0.066)
+        gomo(s * 0.06, s * 0.03, 0.045, 0.045, ciano, cl)
+    gomo(-0.03, 0.03, 0.092, 0.092)
+    O.sombrear([corpo], raios=12, dist=0.3, forca=0.3)
+    a1 = _anel_fita("Anel_1", corpo, C, 0.6, 0.74, 24, 8, (15.0, 148.0, 251.0), 2)
+    a2 = _anel_fita("Anel_2", corpo, C, 0.38, 0.5, 20, 6, (80.0, 262.0), 3)
+    return [corpo, a1, a2]
 
 
-def _gelo_nas_costas(no_, z, w, h, sem):
-    """A crista da quilha (uma barbatana de quitina que sobe para trás), os espinhos da saia e os cacos de geleira
-    presos nas costas."""
-    rnd = random.Random(sem)
-    quit_ = pele("#3a4c70", 0.4, topo="#93a9cc", y0=h, y1=h + 0.9)
-    O.lamina(no_, (0.0, h * 0.9, z + 0.05 * LEV_L), (0.0, h + 0.85, z + 0.62 * LEV_L), 0.6, 0.12, PECAS, quit_,
-             lados=4, sem=sem, torto=0.1)
-    osso = pele("#dfeaf6", 0.3, gasto="#b4cde6", escala=1.5, sem=sem)
+# ================================================================ o arado-monolito
+
+PROA_EST = [(-4.7, 0.07, 0.4), (-3.6, 0.78, 1.6), (-2.0, 1.8, 3.0), (0.2, 2.75, 4.3), (2.4, 3.1, 4.9)]  # z, a meia
+# largura e a altura de cada seção da proa
+PROA_FUNDO = -0.5  # m: o quanto a proa entra na neve
+BLOCO_Z = [5.7, 10.0, 14.1, 17.9, 21.4]  # m atrás do pivô da proa: o meio de cada bloco
+BLOCO_S = [1.0, 0.94, 0.86, 0.76, 0.64]  # o tamanho de cada um
+BLOCO_Y = 0.9  # m: a altura em que flutuam
+
+
+def _perfil_proa(z, w, h):
+    return [V((-w, PROA_FUNDO, z)), V((-0.6 * w, 0.5 * h, z)), V((0.0, h, z)), V((0.6 * w, 0.5 * h, z)),
+            V((w, PROA_FUNDO, z))]
+
+
+def _negro(sem, gume=None):
+    """A quitina negra do arado: quase preta, azulada nas manchas, e clara onde o gelo a gastou (`gume(co)` de 0 a
+    1)."""
+    def fn(co, nrm):
+        c = O.mistura(O.rgb("#10141d"), O.rgb("#222b3e"),
+                      O.suave(-0.1, 0.5, noise.fractal(co * 0.8 + V((sem * 3.3, 1.7, sem * 5.9)), 0.8, 2.0, 3)))
+        if gume:
+            c = O.mistura(c, O.rgb("#8fa3c4"), gume(co))
+        return (*c, 0.36)
+    return fn
+
+
+def _proa(raiz):
+    proa = O.no("Proa", (0.0, 0.0, 0.0), raiz)
+    rings = [_perfil_proa(*e) for e in PROA_EST]
+    z1, w1, h1 = PROA_EST[-1]
+    rings.append(_perfil_proa(z1 + 0.6, w1 * 0.84, h1 * 0.86))
+
+    def gume(co):
+        # o fio da cunha (a aresta de cima, na frente) e a beira de baixo, gastos pelo gelo
+        f = (co.z - PROA_EST[0][0]) / (z1 - PROA_EST[0][0])
+        h = 0.4 + (h1 - 0.4) * f
+        fio = O.suave(0.86, 0.99, co.y / max(h, 0.1)) * (1.0 - O.suave(0.55, 0.95, f))
+        return max(fio, 0.55 * (1.0 - O.suave(0.0, 0.7, co.y)) * (1.0 - O.suave(0.5, 1.0, f)))
+    bloco(proa, rings, PECAS, _negro(1, gume))
+    ciano = luz("#19c8f5")
+    cl = liso("#a8f0ff", 0.25)
+
+    def pt(s, u, v):
+        """O ponto do flanco `s` (-1 o esquerdo, +1 o direito): `u` do bico (0) à popa (1), `v` da neve (0) ao fio."""
+        x = u * (len(PROA_EST) - 1)
+        i = min(int(x), len(PROA_EST) - 2)
+        f = x - i
+        idx = (0, 1, 2) if s < 0 else (4, 3, 2)
+
+        def no_anel(r):
+            a, b, c = r[idx[0]], r[idx[1]], r[idx[2]]
+            return a.lerp(b, v * 2.0) if v < 0.5 else b.lerp(c, v * 2.0 - 1.0)
+        return no_anel(rings[i]).lerp(no_anel(rings[i + 1]), f)
+    # as placas dos flancos, em degraus cada vez mais grossos para trás, com a fresta acesa na frente de cada uma
+    cor_placa = _negro(2)
     for s in (-1.0, 1.0):
-        p = V((s * w * 0.97, h * 0.3, z + 0.3 * LEV_L))
-        O.lamina(no_, p - V((s * 0.3, 0, 0.5)), p + V((s * 0.75, -0.1, 1.15)), 0.3, 0.2, PECAS, osso, lados=4,
-                 sem=sem + 1, torto=0.15)
-    gelo = pele("#bcdcf5", 0.15, topo="#f1f8ff", y0=h * 0.7, y1=h + 0.5)
-    for k in range(3):
-        s = -1.0 if k % 2 == 0 else 1.0
-        x = s * w * rnd.uniform(0.5, 0.72)
-        zz = z + rnd.uniform(-0.3, 0.2) * LEV_L
-        y = h * (0.7 - 0.25 * (abs(x) / w - 0.5))
-        O.lamina(no_, (x, y, zz), (x + s * rnd.uniform(0.1, 0.4), y + rnd.uniform(0.6, 1.1) * (0.6 + 0.15 * w),
-                               zz + rnd.uniform(0.2, 0.6)), rnd.uniform(0.22, 0.34), rnd.uniform(0.18, 0.26), PECAS,
-                 gelo, lados=5, sem=sem * 7 + k, torto=0.3)
+        fora = (s, 0.6, -0.3)
+        for u0, u1, v0, v1, esp in ((0.3, 0.53, 0.07, 0.47, 0.09), (0.52, 0.77, 0.07, 0.47, 0.13),
+                                    (0.76, 0.985, 0.07, 0.47, 0.17), (0.45, 0.72, 0.55, 0.92, 0.1),
+                                    (0.71, 0.985, 0.55, 0.92, 0.15)):
+            d = 0.07 if v0 < 0.5 else 0.1
+            placa(proa, [pt(s, u0 + d, v0), pt(s, u1, v0), pt(s, u1, v1), pt(s, u0, v1)], esp, fora, PECAS,
+                  cor_placa, aperta=0.06)
+            placa(proa, [pt(s, u0 + d - 0.03, v0 + 0.03), pt(s, u0 + d - 0.006, v0 + 0.03),
+                         pt(s, u0 - 0.006, v1 - 0.03), pt(s, u0 - 0.03, v1 - 0.03)], 0.035, fora, ciano, cl,
+                  aperta=0.02)
+    # a popa: o miolo aceso à mostra, num rasgo de três lados (ilumina o primeiro bloco)
+    zp = z1 + 0.6
+    placa(proa, [(-1.35, 0.55, zp), (1.35, 0.55, zp), (0.0, 3.1, zp)], 0.07, (0, 0, 1), ciano, cl, aperta=0.05)
+    for s in (-1.0, 1.0):
+        placa(proa, [(s * 1.75, 0.3, zp), (s * 2.3, 0.3, zp), (s * 0.95, 3.0, zp), (s * 0.62, 3.0, zp)], 0.16,
+              (0, 0, 1), PECAS, cor_placa, aperta=0.05)
+    return proa
 
 
-def _pata_lev(i, s, z, w, pai):
-    h = V((s * w * 0.55, 0.55, z))
-    pata = O.no("Pata_%d_%s" % (i, "E" if s < 0 else "D"), h, pai)
-    j = V((s * (w + 0.55), 0.85, z))
-    pe = V((s * (w + 0.8), 0.0, z + 0.3))
-    espeto(pata, [h, j], [0.3, 0.24], PECAS, pele("#27344f", 0.5), secao=(1.0, 0.7), cima=(0, 1, 0), ponta=False)
+def _perfil_bloco(z, b, h, f=1.0):
+    """A seção de um bloco (de frente): a quilha estreita, os dois ombros e a cumeeira, como a popa da proa. `f`
+    encolhe em volta do meio."""
+    cy = BLOCO_Y + 0.45 * h
+    return [V((x * b * f, cy + (y * h - 0.45 * h) * f, z)) for x, y in (
+        (-0.55, 0.0), (-1.0, 0.42), (0.0, 1.0), (1.0, 0.42), (0.55, 0.0))]
 
-    def cor(co, nrm):
-        return (*O.mistura(O.rgb("#dfeaf6"), O.rgb("#27344f"), O.suave(0.15, 0.95, co.y)), 0.35)
-    espeto(pata, [j + V((0, 0.08, 0)), j.lerp(pe, 0.5) + V((s * 0.08, 0, 0)), pe], [0.25, 0.17, 0.03], PECAS, cor,
-           secao=(1.0, 0.65), cima=(s, 0, 0))
-    return pata
+
+def _bloco(k, raiz):
+    s = BLOCO_S[k]
+    z = BLOCO_Z[k]
+    a, b, h = 1.7 * s, 1.9 * s, 3.1 * s
+    cy = BLOCO_Y + 0.45 * h
+    no_ = O.no("Bloco_%d" % (k + 1), (0.0, 0.0, z), raiz)
+    cor = _negro(3 + k)
+    cor_placa = _negro(9 + k)
+    ciano = luz("#19c8f5")
+    cl = liso("#a8f0ff", 0.25)
+    # as duas cascas (a da frente e a de trás), chanfradas nas pontas
+    for lado in (-1.0, 1.0):
+        rings = [_perfil_bloco(z + lado * a, b, h, 0.78), _perfil_bloco(z + lado * 0.8 * a, b, h),
+                 _perfil_bloco(z + lado * 0.4 * a, b, h), _perfil_bloco(z + lado * 0.34 * a, b, h, 0.88)]
+        bloco(no_, rings, PECAS, cor)
+        # as placas dos flancos (em cima e embaixo do ombro), um degrau acima
+        r0, r1 = rings[1], rings[2]
+        for sx, (i0, i1, i2) in ((-1.0, (0, 1, 2)), (1.0, (4, 3, 2))):
+            for ia, ib in ((i0, i1), (i1, i2)):
+                q = [r0[ia].lerp(r0[ib], 0.1), r0[ia].lerp(r0[ib], 0.9), r1[ia].lerp(r1[ib], 0.9),
+                     r1[ia].lerp(r1[ib], 0.1)]
+                q = [p.lerp(sum(q, V((0, 0, 0))) / 4.0, 0.05) for p in q]
+                placa(no_, q, 0.1 * s + 0.03, (sx, 0.5 if ia != i0 else -0.2, 0.0), PECAS, cor_placa, aperta=0.07)
+    # a viga da cumeeira e a quilha, que prendem as duas cascas por cima e por baixo do núcleo
+    caixa(no_, (0.0, BLOCO_Y + h - 0.22 * s, z), (0.17 * s, 0, 0), (0, 0.15 * s, 0), (0, 0, 0.5 * a), PECAS, cor_placa)
+    caixa(no_, (0.0, BLOCO_Y + 0.1 * s, z), (0.36 * s, 0, 0), (0, 0.12 * s, 0), (0, 0, 0.5 * a), PECAS, cor_placa)
+    # o núcleo azul-ciano à mostra entre as cascas: um cristal de seis lados atravessado, com as duas pontas para
+    # fora dos flancos
+    nucleo = O.no("Nucleo_%d" % (k + 1), (0.0, cy, z), no_)
+    anel = [V((0.0, cy + 0.36 * h * math.cos(t), z + 0.3 * a * math.sin(t))) for t in (i * TAU / 6 for i in range(6))]
+    casca(nucleo, [V((-1.08 * b, cy, z)), V((1.08 * b, cy, z))] + [p + V((sx * 0.5 * b, 0, 0)) for p in anel
+                                                                for sx in (-1, 1)], ciano, cl)
+    # tudo um pouco deitado para trás, como o fio da proa
+    for n in (no_, nucleo):
+        for v in n.bm.verts:
+            v.co.z += 0.2 * (v.co.y - cy)
+    return no_, nucleo
 
 
 def _bloco_gelo(nome, raios, sem, pai, onde):
@@ -474,8 +496,8 @@ def _bloco_gelo(nome, raios, sem, pai, onde):
     rnd = random.Random(sem)
     for k in range(3):
         a = rnd.uniform(0, TAU)
-        b = c + V((math.cos(a) * raios[0] * 0.5, -raios[1] * 0.2, math.sin(a) * raios[2] * 0.5))
-        O.lamina(n, b, b + V((math.cos(a) * 0.5, raios[1] * rnd.uniform(1.0, 1.5), math.sin(a) * 0.5)),
+        p = c + V((math.cos(a) * raios[0] * 0.5, -raios[1] * 0.2, math.sin(a) * raios[2] * 0.5))
+        O.lamina(n, p, p + V((math.cos(a) * 0.5, raios[1] * rnd.uniform(1.0, 1.5), math.sin(a) * 0.5)),
                  raios[0] * 0.32, raios[0] * 0.26, PECAS, cor, lados=5, sem=sem * 3 + k, torto=0.3)
     return n
 
@@ -488,111 +510,28 @@ def _caco_gelo(nome, tam, sem, pai, onde):
     return n
 
 
-def leviata_geleira():
-    n = len(LEV_W)
-    meio = (n - 1) * LEV_L * 0.5
-    raiz = K.NoBuilder("Leviata", (0.0, 0.0, meio), vazio=True)
-    nos = [raiz]
-    segs = []
-    for i in range(n):
-        z, w, h = i * LEV_L, LEV_W[i], LEV_H[i]
-        seg = O.no("Seg_%d" % i, (0.0, 0.0, z), raiz)
-        segs.append(seg)
-        nos.append(seg)
-        if i == 0:
-            _cabeca(seg, z, w, h)
-        elif i == n - 1:
-            _rabo(seg, z, w, h)
-        else:
-            _miolo_seg(seg, z, w, h)
-            rings = _casco_seg(seg, z, w, h, i)
-            _placas_acesas(seg, rings, w)
-            _gelo_nas_costas(seg, z, w, h, i)
-            for s in (-1.0, 1.0):
-                nos.append(_pata_lev(i, s, z, w, seg))
-    O.sombrear(nos[1:], raios=14, dist=2.5, forca=0.55)
+def arado_monolito():
+    meio = 0.5 * (PROA_EST[0][0] + BLOCO_Z[-1] + 1.7 * BLOCO_S[-1])
+    raiz = K.NoBuilder("Arado", (0.0, 0.0, meio), vazio=True)
+    proa = _proa(raiz)
+    nos = [raiz, proa]
+    acesos = []
+    for k in range(len(BLOCO_Z)):
+        b, n = _bloco(k, raiz)
+        nos.append(b)
+        acesos.append(n)
+    O.sombrear(nos[1:], raios=14, dist=2.5, forca=0.55, extra=acesos)
+    nos += acesos
     # os blocos de gelo do caminho e os cacos (soltos: o jogo os tira daqui)
     for k, r in enumerate(((1.0, 0.75, 0.85), (0.75, 0.95, 0.7), (1.25, 0.6, 1.0))):
-        nos.append(_bloco_gelo("Bloco_%d" % k, r, 60 + k, raiz, (0.0, 0.0, (k + 2) * LEV_L)))
+        nos.append(_bloco_gelo("Gelo_%d" % k, r, 60 + k, raiz, (0.0, 0.0, BLOCO_Z[k])))
     for k, t in enumerate((0.42, 0.3, 0.52)):
-        nos.append(_caco_gelo("Caco_%d" % k, t, 70 + k, raiz, (0.0, 1.2, (k + 2) * LEV_L)))
+        nos.append(_caco_gelo("Caco_%d" % k, t, 70 + k, raiz, (0.0, 1.2, BLOCO_Z[k])))
     return nos
 
 
-def _cabeca(seg, z, w, h):
-    """A cabeça: o escudo em cunha que abre a neve como um arado, a fileira de olhos debaixo da aba e as duas presas
-    de gelo que vão na frente."""
-    def cor(co, nrm):
-        c = O.mistura(O.rgb("#2f3f60"), O.rgb("#1d2740"),
-                      O.suave(-0.15, 0.45, noise.fractal(co * 0.9 + V((9.3, 1.7, 2.9)), 0.8, 2.0, 3)))
-        c = O.mistura(c, O.rgb("#7b93bb"), O.suave(z + 1.4, z + 1.8, co.z) * 0.8)
-        c = O.mistura(c, O.rgb("#93a9cc"), 1.0 - O.suave(z - 3.3, z - 2.2, co.z))  # (o gume do arado, gasto)
-        c = O.mistura(O.rgb("#141b2c"), c, O.suave(0.15, 0.8, co.y))
-        return (*c, 0.42)
-    _miolo_seg(seg, z + 0.2, w * 0.9, h * 0.9)
-    rings = [_perfil(z - 3.3, w * 0.34, h * 0.2), _perfil(z - 2.3, w * 0.74, h * 0.52),
-             _perfil(z - 1.0, w * 0.95, h * 0.86), _perfil(z + 0.9, w, h), _perfil(z + 1.8, w * 0.98, h * 0.97),
-             _perfil(z + 1.55, w * 0.86, h * 0.84)]
-    bloco(seg, rings, PECAS, cor)
-    ciano = luz("#35e8ff")
-    cl = liso("#a8f6ff", 0.25)
-    a, b = rings[2], rings[3]
-    for i0, i1 in ((4, 3), (4, 5)):
-        def pt(u, v):
-            return (a[i0].lerp(a[i1], u)).lerp(b[i0].lerp(b[i1], u), v)
-        fora = V((-1.0 if i1 == 3 else 1.0, 2.0, 0.0))
-        placa(seg, [pt(0.25, 0.1), pt(0.95, 0.25), pt(0.95, 0.92), pt(0.25, 0.92)], 0.09, fora, ciano, cl)
-    # os olhos: três de cada lado, na face do ombro da frente
-    a, b = rings[1], rings[2]
-    for s, i0, i1 in ((-1.0, 3, 2), (1.0, 5, 6)):
-        for k in range(3):
-            p = (a[i0].lerp(a[i1], 0.55)).lerp(b[i0].lerp(b[i1], 0.6), 0.2 + 0.27 * k)
-            O.bolha(seg, p + V((s * 0.05, 0.04, 0.0)), (0.13, 0.13, 0.17), luz("#d9fbff"), liso("#ffffff", 0.2),
-                    sub=1, ruido=0.0)
-    # a crista da cabeça e as presas
-    quit_ = pele("#3a4c70", 0.4, topo="#93a9cc", y0=h, y1=h + 0.8)
-    O.lamina(seg, (0.0, h * 0.85, z + 0.2), (0.0, h + 0.8, z + 2.0), 0.6, 0.12, PECAS, quit_, lados=4, sem=5,
-             torto=0.1)
-    osso = pele("#dfeaf6", 0.3, gasto="#b4cde6", escala=1.5, sem=8)
-    for s in (-1.0, 1.0):
-        espeto(seg, O.catmull([(s * w * 0.72, 0.75, z - 1.5), (s * w * 0.95, 0.6, z - 2.7),
-                               (s * w * 0.7, 0.4, z - 3.5), (s * w * 0.34, 0.3, z - 3.95)], 7),
-               lambda u: 0.34 * (1.0 - 0.8 * u), PECAS, osso, lados=5, secao=(1.0, 0.75))
-        p = V((s * w * 0.97, h * 0.3, z + 0.9))
-        O.lamina(seg, p - V((s * 0.3, 0, 0.5)), p + V((s * 0.75, -0.1, 1.15)), 0.3, 0.2, PECAS, osso, lados=4,
-                 sem=9, torto=0.15)
-
-
-def _rabo(seg, z, w, h):
-    """O rabo: a última placa, que afina, e os dois espinhos compridos com a ponta acesa."""
-    def cor(co, nrm):
-        c = O.mistura(O.rgb("#2f3f60"), O.rgb("#1d2740"),
-                      O.suave(-0.15, 0.45, noise.fractal(co * 0.9 + V((4.3, 1.7, 7.9)), 0.8, 2.0, 3)))
-        c = O.mistura(O.rgb("#141b2c"), c, O.suave(0.15, 0.7, co.y))
-        return (*c, 0.42)
-    _miolo_seg(seg, z - 0.4, w * 0.85, h * 0.85)
-    rings = [_perfil(z - 0.5 * LEV_L - 0.35, w * 0.74, h * 0.7), _perfil(z - 0.2 * LEV_L, w * 0.95, h * 0.95),
-             _perfil(z + 0.3 * LEV_L, w * 0.8, h * 0.85), _perfil(z + 0.75 * LEV_L, w * 0.42, h * 0.5),
-             _perfil(z + 1.0 * LEV_L, w * 0.12, h * 0.22)]
-    bloco(seg, rings, PECAS, cor)
-    ciano = luz("#35e8ff")
-    cl = liso("#a8f6ff", 0.25)
-    a, b = rings[1], rings[2]
-    for i0, i1 in ((4, 3), (4, 5)):
-        def pt(u, v):
-            return (a[i0].lerp(a[i1], u)).lerp(b[i0].lerp(b[i1], u), v)
-        fora = V((-1.0 if i1 == 3 else 1.0, 2.0, 0.0))
-        placa(seg, [pt(0.2, 0.1), pt(0.95, 0.1), pt(0.95, 0.9), pt(0.2, 0.9)], 0.08, fora, ciano, cl)
-    osso = pele("#dfeaf6", 0.3, gasto="#b4cde6", escala=1.5, sem=12)
-    for s in (-1.0, 1.0):
-        pts = O.catmull([(s * w * 0.3, h * 0.35, z + 0.6 * LEV_L), (s * w * 0.75, h * 0.5, z + 1.2 * LEV_L),
-                         (s * w * 1.0, h * 0.95, z + 1.2 * LEV_L + 1.8)], 7)
-        espeto(seg, pts, lambda u: 0.2 * (1.0 - 0.85 * u), PECAS, osso, lados=5)
-        O.bolha(seg, pts[-1], (0.11, 0.11, 0.11), ciano, cl, sub=1, ruido=0.0)
-
-
-BICHOS = {"pulga_gelo": pulga_gelo, "caranguejo_cristal": caranguejo_cristal, "mariposa_geada": mariposa_geada,
-          "leviata_geleira": leviata_geleira}
+BICHOS = {"octaedro_salto": octaedro_salto, "drusa_movel": drusa_movel, "fita_aurora": fita_aurora,
+          "arado_monolito": arado_monolito}
 
 
 def main():
@@ -601,4 +540,5 @@ def main():
         K.exportar_modelo(nome, BICHOS[nome], SAIDA, cores=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

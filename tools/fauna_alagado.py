@@ -1,31 +1,37 @@
 #!/usr/bin/env python3
-"""A fauna do alagado (relatório §310, a lista dele): três bichos comuns e um gigante raro, pelo kit orgânico
-(tools/kit_organico.py, PADRAO-MODELOS §6). Formas blocadas, placas de quitina simples (facetadas, sem alisar), poucos
-membros e detalhes que brilham: a cor nos vértices no material `pecas`, as luzes de sempre em `luz_<cor>`, as que
-acendem de noite em `noite_<cor do dia>` e as bolsas de ver através em `transl_<cor>`.
+"""A fauna do alagado (relatório §318, a lista nova dele, no lugar da §310): três criaturas comuns e um gigante raro,
+pelo kit orgânico (tools/kit_organico.py, PADRAO-MODELOS §6). Nada de bicho da Terra: simetria radial (3, 5 e 6
+lados), sem cabeça, olhos, boca, cauda nem patas. Placas de quitina facetadas, poucas peças que mexem e o brilho por
+dentro: a cor nos vértices no material `pecas`, as luzes de sempre em `luz_<cor>`, as que acendem de noite em
+`noite_<cor do dia>` e as peles de ver através em `transl_<cor>`.
 
-- o patinador-água (`patinador_agua`, 2,6 m de ponta a ponta das pernas): o núcleo em gota com três placas, quatro
-  pernas muito longas e abertas, cada uma com o disco flutuador na ponta. Nós: `Corpo` e `Perna_FE`, `Perna_FD`,
-  `Perna_TE`, `Perna_TD` (o pivô no quadril; a perna gira em volta de Y e o disco não sai da água). O pivô do modelo
-  fica NA LINHA D'ÁGUA, embaixo do meio do corpo.
-- a lesma-bolha (`lesma_bolha`, 2 m): o corpo comprido de seis faixas de quitina, sem pernas, e três bolsas nas
-  costas. Nós: `Corpo`, `Cabeca` (o pivô no pescoço), `Bolsa_1` a `Bolsa_3` (o pivô no pé da bolsa: a escala a infla) e,
-  dentro de cada uma, `Miolo_1` a `Miolo_3` (a luz). O pivô do modelo fica no CHÃO.
-- o sapo-sino (`sapo_sino`, 1,3 m de corpo; 2,1 m com a bolsa cheia): o corpo em cunha (largo na boca reta, fino
-  atrás), os olhos no alto e a bolsa da garganta. Nós: `Corpo` e `Saco` (o pivô na garganta: a escala o infla; o jogo
-  troca a cor dele, e por isso ela vai cinza no arquivo). O pivô do modelo fica NA LINHA D'ÁGUA (o sapo fica com a
-  boca rente à água).
-- a tartaruga-ilha (`tartaruga_ilha`, 13 m): a carapaça baixa de placas, com cristais, fungos e moitas nas costas,
-  quatro nadadeiras em remo e a cabeça pesada. Nós: `Corpo`, `Cabeca` (o pivô no pé do pescoço; girar em X a ergue),
-  `Narina` (vazio, na ponta do focinho: de onde sai o vapor) e `Nadadeira_FE`, `Nadadeira_FD`, `Nadadeira_TE`,
-  `Nadadeira_TD` (o pivô no ombro). O pivô do modelo fica NA LINHA D'ÁGUA de quando ela cochila: o alto do casco a
-  1,6 m dela (os cristais a 3,5 m), a beira do casco e todo o resto embaixo (a barriga a 1,9 m).
+- a bóia-triangular (`boia_triangular`, 3,5 m de anel a anel, 1,2 m de altura): o núcleo em pirâmide de três lados
+  de ponta para baixo, com o órgão aceso à mostra no alto, e três hastes curvas e rígidas, cada uma acabando num
+  anel oco deitado na água. Nós: `Nucleo` (sobe e desce), `Haste_1` a `Haste_3` (o pivô no meio do anel, na água:
+  girando em volta da tangente, a ponta de dentro acompanha o núcleo) e `Anel_1` a `Anel_3` (o pivô no meio do anel).
+  O pivô do modelo fica NA LINHA D'ÁGUA, embaixo do meio do núcleo.
+- o cacho-ciano (`cacho_ciano`, 2,35 m): quatro esferas de ver através numa fila deitada, ligadas por três anéis de
+  quitina escura de oito lados; as duas pontas são iguais. Nós: `Esfera_1` a `Esfera_4` (o pivô no chão, embaixo de
+  cada uma: a escala a infla), dentro de cada uma `Miolo_1` a `Miolo_4` (o órgão aceso; o pivô no meio da esfera) e
+  `Anel_1` a `Anel_3` (o pivô no meio do anel). O pivô do modelo fica no CHÃO, embaixo do meio da fila (a fila em Z).
+- o sino-flutuante (`sino_flutuante`, 1,8 m de beira a beira, 1,15 m acima da água): o sino blindado de cinco lados
+  (a boca larga com o lábio, a cintura, o ombro), com a coroa por cima do órgão aceso; embaixo, dentro d'água, a
+  bexiga de cinco
+  gomos. Nós: `Corpo` (o sino), `Coroa` (a tampa de cima, que sobe e desce sobre o órgão) e `Bexiga` (o pivô no alto
+  dela, embaixo do sino: a escala a infla; o jogo troca a cor, e por isso ela vai cinza no arquivo; o tamanho do
+  arquivo é o dela cheia). O pivô do modelo fica NA LINHA D'ÁGUA.
+- o atol-vivo (`atol_vivo`, 13,2 m de canto a canto; 15,3 m com os estabilizadores): a plataforma baixa de seis lados, coberta de placas de seis
+  lados, cristais e fungos; três chaminés nas costas e quatro estabilizadores curtos dos lados. Nós: `Corpo`,
+  `Placas_A`, `Placas_B` e `Placas_C` (os três grupos de placas, que respiram cada um no seu tempo), `Chamine_1` a
+  `Chamine_3` (o pivô no pé), `Boca_1` a `Boca_3` (vazios, na boca de cada chaminé: de onde sai o vapor) e `Estab_1`
+  a `Estab_4` (o pivô na raiz, no casco). O pivô do modelo fica NA LINHA D'ÁGUA de quando ele descansa: a beira a
+  0,1 m dela, o meio das costas a 0,9 m, as chaminés até 4,1 m; o fundo do casco a 1,2 m para baixo.
 
 Coordenadas do Godot (Y para cima, -Z a frente), metros de verdade.
 
 Uso:
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/fauna_alagado.py \\
-      [-- patinador_agua lesma_bolha sapo_sino tartaruga_ilha]
+      [-- boia_triangular cacho_ciano sino_flutuante atol_vivo]
 Saída: assets/fauna/alagado/<id>.glb
 """
 import math
@@ -45,6 +51,7 @@ TAU = math.tau
 R = math.radians
 SAIDA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "fauna", "alagado")
 PECAS = O.material("pecas")
+CIMA = V((0.0, 1.0, 0.0))
 
 
 # ================================================================ os materiais e as pinturas
@@ -83,7 +90,7 @@ def liso(cor, aspero=0.5):
 
 
 def pele(cima, baixo, y0, y1, aspero=0.4, gasto=None, escala=3.0, sem=0):
-    """A cor de `cima` e a de `baixo` (a barriga) pela altura, entre `y0` e `y1`, com as manchas de `gasto` em cima."""
+    """A cor de `cima` e a de `baixo` pela altura, entre `y0` e `y1`, com as manchas de `gasto` em cima."""
     a, b = O.rgb(cima), O.rgb(baixo)
     g = O.rgb(gasto) if gasto else None
     off = V((sem * 13.1, sem * 7.3, sem * 3.7))
@@ -99,37 +106,151 @@ def pele(cima, baixo, y0, y1, aspero=0.4, gasto=None, escala=3.0, sem=0):
 
 # ================================================================ as formas
 
-def telha(no_, secs, fn, n=5, esp=0.03, arco=200.0, mat=PECAS):
-    """A placa de quitina curva, por cima do corpo: `secs` são as seções ao longo de Z, [(centro, rx, ry)]; cada uma é
-    um arco de `arco` graus em volta do alto, com a espessura `esp`."""
+def poli(c, r, n, fase=0.0):
+    """O polígono regular de `n` pontas deitado (em volta de Y), com a primeira ponta no ângulo `fase`."""
+    c = V(c)
+    return [c + V((math.cos(fase + k * TAU / n) * r, 0.0, math.sin(fase + k * TAU / n) * r)) for k in range(n)]
+
+
+def quadro(eixo):
+    """(eixo, ex, ez): a base em volta do `eixo`; com o eixo em +Y, ex = +X e ez = +Z (como o `poli`)."""
+    e = V(eixo).normalized()
+    ref = V((1.0, 0.0, 0.0)) if abs(e.x) < 0.9 else V((0.0, 0.0, 1.0))
+    ex = (ref - e * ref.dot(e)).normalized()
+    return e, ex, ex.cross(e).normalized()
+
+
+def anel(c, eixo, r, n, fase=0.0):
+    """O polígono regular de `n` pontas em volta do `eixo`."""
+    _, ex, ez = quadro(eixo)
+    return [V(c) + ex * (math.cos(fase + k * TAU / n) * r) + ez * (math.sin(fase + k * TAU / n) * r) for k in range(n)]
+
+
+def loft(no_, rings, fn, mat=PECAS, smooth=False, tampa0=True, tampa1=True):
+    O.aneis(no_, rings, mat, fn, tampa0=tampa0, tampa1=tampa1, smooth=smooth)
+
+
+def funil(no_, rings, fn, mat):
+    """O lado de dentro de um cano (a garganta): o loft entre os anéis, fechado no último, com as faces viradas para
+    o eixo."""
+    t = bmesh.new()
+    vs = [[t.verts.new(V(p)) for p in r] for r in rings]
+    m = len(vs[0])
+    for i in range(len(vs) - 1):
+        for k in range(m):
+            k2 = (k + 1) % m
+            t.faces.new((vs[i][k], vs[i][k2], vs[i + 1][k2], vs[i + 1][k]))
+    t.faces.new(vs[-1])
+    bmesh.ops.recalc_face_normals(t, faces=t.faces)
+    t.normal_update()
+    meio = sum((V(p) for p in rings[0]), V()) / m
+    f0 = t.faces[0]
+    if f0.normal.dot(meio - f0.calc_center_median()) < 0.0:
+        bmesh.ops.reverse_faces(t, faces=t.faces)
+    O.anexar(no_, t, mat, fn, False)
+
+
+def esfera_z(no_, c, r, fn, mat, seg=18, aneis_n=9):
+    """A esfera lisa com os polos no eixo de Z (escondidos nos anéis e nas pontas)."""
+    t = bmesh.new()
+    c = V(c)
+    p0 = t.verts.new(c + V((0, 0, -r)))
+    p1 = t.verts.new(c + V((0, 0, r)))
     rings = []
-    for c, rx, ry in secs:
-        c = V(c)
-        fora, dentro = [], []
-        for k in range(n + 1):
-            a = R(-arco / 2.0 + arco * k / n)
-            fora.append(c + V((math.sin(a) * rx, math.cos(a) * ry, 0.0)))
-            dentro.append(c + V((math.sin(a) * (rx - esp), math.cos(a) * (ry - esp), 0.0)))
-        rings.append(fora + dentro[::-1])
-    O.aneis(no_, rings, mat, fn, smooth=False)
+    for i in range(1, aneis_n):
+        phi = math.pi * i / aneis_n
+        rings.append([t.verts.new(c + V((math.cos(k * TAU / seg) * r * math.sin(phi), math.sin(k * TAU / seg) * r * math.sin(phi),
+                                         -r * math.cos(phi)))) for k in range(seg)])
+    for k in range(seg):
+        k2 = (k + 1) % seg
+        t.faces.new((p0, rings[0][k], rings[0][k2]))
+        t.faces.new((rings[-1][k], p1, rings[-1][k2]))
+        for i in range(len(rings) - 1):
+            t.faces.new((rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k2]))
+    bmesh.ops.recalc_face_normals(t, faces=t.faces)
+    O.anexar(no_, t, mat, fn, True)
 
 
-def escudo(no_, c, nrm, r, esp, fn, lados=6, sem=0, torto=0.15, giro=0.0, alonga=1.0, mat=PECAS):
-    """A placa chata (a escama, o escudo): o polígono de `lados` pontas com a beira chanfrada, deitado na normal."""
+def toro(no_, c, raio, grosso, fn, mat=PECAS, seg=14, lados=6, achata=1.0, eixo=CIMA, fase=0.0, smooth=False):
+    """O anel oco em volta do `eixo`: o raio do meio do tubo e a grossura dele (`achata`: a altura do tubo)."""
+    e, ex, ez = quadro(eixo)
+    t = bmesh.new()
+    rings = []
+    for i in range(seg):
+        a = i * TAU / seg
+        d = ex * math.cos(a) + ez * math.sin(a)
+        rings.append([t.verts.new(V(c) + d * (raio + math.cos(fase + k * TAU / lados) * grosso)
+                                  + e * (math.sin(fase + k * TAU / lados) * grosso * achata)) for k in range(lados)])
+    for i in range(seg):
+        i2 = (i + 1) % seg
+        for k in range(lados):
+            k2 = (k + 1) % lados
+            t.faces.new((rings[i][k], rings[i][k2], rings[i2][k2], rings[i2][k]))
+    bmesh.ops.recalc_face_normals(t, faces=t.faces)
+    O.anexar(no_, t, mat, fn, smooth)
+
+
+def colar(no_, c, eixo, perfil, n, fn, mat=PECAS, fase=0.0, smooth=False):
+    """O colar de quitina em volta do `eixo`: o `perfil` fechado [(ao longo do eixo, raio)] girado em `n` lados."""
+    e = V(eixo).normalized()
+    t = bmesh.new()
+    rings = [[t.verts.new(p) for p in anel(V(c) + e * d, e, r, n, fase)] for d, r in perfil]
+    m = len(rings)
+    for i in range(m):
+        i2 = (i + 1) % m
+        for k in range(n):
+            k2 = (k + 1) % n
+            t.faces.new((rings[i][k], rings[i][k2], rings[i2][k2], rings[i2][k]))
+    bmesh.ops.recalc_face_normals(t, faces=t.faces)
+    O.anexar(no_, t, mat, fn, smooth)
+
+
+def painel(no_, cantos, centro, sobe, encolhe, fn, mat=PECAS, borda=0.94):
+    """A placa em relevo sobre a face de `cantos` (em ordem): sobe `sobe` para fora (para longe do `centro`), com o
+    alto encolhido."""
+    cs = [V(p) for p in cantos]
+    m = sum(cs, V()) / len(cs)
+    nrm = (cs[1] - cs[0]).cross(cs[2] - cs[0]).normalized()
+    if nrm.dot(m - V(centro)) < 0.0:
+        nrm = -nrm
+    base = [m + (p - m) * borda - nrm * 0.02 for p in cs]
+    meio = [m + (p - m) * borda + nrm * sobe * 0.55 for p in cs]
+    topo = [m + (p - m) * encolhe + nrm * sobe for p in cs]
+    loft(no_, [base, meio, topo], fn, mat)
+
+
+def placa(no_, c, nrm, r, esp, fn, n=6, fase=0.0, mat=PECAS, sem=0, torto=0.0, alto=0.7):
+    """A placa de quitina de `n` lados deitada na normal `nrm`, com a beira chanfrada: a base enterrada, a beira e o
+    alto menor (`alto`)."""
     rnd = random.Random(sem)
-    q = V(nrm).normalized().to_track_quat("Y", "Z").to_matrix()
+    e, ex, ez = quadro(nrm)
     base, meio, topo = [], [], []
-    for k in range(lados):
-        a = giro + k * TAU / lados + rnd.uniform(-0.5, 0.5) * torto
+    for k in range(n):
+        a = fase + k * TAU / n
         rr = r * (1.0 - torto * rnd.random())
-        x, z = math.cos(a) * rr, math.sin(a) * rr * alonga
-        base.append(V(c) + q @ V((x * 0.95, -esp * 0.7, z * 0.95)))
-        meio.append(V(c) + q @ V((x, esp * 0.3, z)))
-        topo.append(V(c) + q @ V((x * 0.66, esp, z * 0.66)))
-    O.aneis(no_, [base, meio, topo], mat, fn, smooth=False)
+        d = ex * math.cos(a) + ez * math.sin(a)
+        base.append(V(c) + d * rr * 0.96 - e * esp * 0.8)
+        meio.append(V(c) + d * rr + e * esp * 0.35)
+        topo.append(V(c) + d * rr * alto + e * esp)
+    loft(no_, [base, meio, topo], fn, mat)
 
 
-def domo(no_, c, rx, ry, rz, fn, lados=8, aneis_n=3, jit=0.0, sem=0, mat=PECAS, smooth=False, exp=1.0):
+def bipiramide(no_, c, r, sobe, desce, n, fn, mat, fase=0.0, eixo=CIMA):
+    """O cristal-órgão: o anel de `n` pontas com um bico para cada lado do `eixo`."""
+    e = V(eixo).normalized()
+    t = bmesh.new()
+    ring = [t.verts.new(p) for p in anel(c, e, r, n, fase)]
+    a = t.verts.new(V(c) + e * sobe)
+    b = t.verts.new(V(c) - e * desce)
+    for k in range(n):
+        k2 = (k + 1) % n
+        t.faces.new((ring[k], ring[k2], a))
+        t.faces.new((ring[k2], ring[k], b))
+    bmesh.ops.recalc_face_normals(t, faces=t.faces)
+    O.anexar(no_, t, mat, fn, smooth=False)
+
+
+def domo(no_, c, rx, ry, rz, fn, lados=8, aneis_n=3, jit=0.0, sem=0, mat=PECAS, smooth=False, exp=1.0, fase=0.0):
     """O meio ovo facetado: a base em `c`, o alto em +Y."""
     rnd = random.Random(sem)
     t = bmesh.new()
@@ -139,7 +260,7 @@ def domo(no_, c, rx, ry, rz, fn, lados=8, aneis_n=3, jit=0.0, sem=0, mat=PECAS, 
         f, h = math.cos(phi) ** exp, math.sin(phi)
         ring = []
         for k in range(lados):
-            a = (k + 0.5 * (i % 2)) * TAU / lados
+            a = fase + k * TAU / lados
             j = 1.0 + jit * rnd.uniform(-1.0, 1.0)
             ring.append(t.verts.new(V(c) + V((math.cos(a) * rx * f * j, ry * h, math.sin(a) * rz * f * j))))
         rings.append(ring)
@@ -155,416 +276,404 @@ def domo(no_, c, rx, ry, rz, fn, lados=8, aneis_n=3, jit=0.0, sem=0, mat=PECAS, 
     O.anexar(no_, t, mat, fn, smooth)
 
 
-def caixa(no_, c, s, fn, mat=PECAS, afina=1.0):
-    """A caixa de centro `c` e tamanho `s` (x, y, z); `afina`: o lado de +Z encolhe."""
-    c = V(c)
-    hx, hy, hz = s[0] * 0.5, s[1] * 0.5, s[2] * 0.5
-    r0 = [c + V((-hx, -hy, -hz)), c + V((hx, -hy, -hz)), c + V((hx, hy, -hz)), c + V((-hx, hy, -hz))]
-    r1 = [c + V((-hx * afina, -hy * afina, hz)), c + V((hx * afina, -hy * afina, hz)),
-          c + V((hx * afina, hy * afina, hz)), c + V((-hx * afina, hy * afina, hz))]
-    O.aneis(no_, [r0, r1], mat, fn, smooth=False)
+# ================================================================ a bóia-triangular
 
+def boia_triangular():
+    angs = [R(90.0 + 120.0 * k) for k in range(3)]
+    yt, yb, rt = 0.86, 0.1, 0.54  # o alto e a ponta do núcleo, e o raio dos cantos de cima
+    rc, ra = 1.5, 0.36  # onde fica o meio de cada anel, e o raio dele
+    rosa_dia, rosa = "#c9a3c0", "#ff62cc"
 
-def oito(z, w, yt, yb, y0=0.0):
-    """A seção de oito pontas de um corpo blocado, em Z: a meia largura `w`, o alto `yt` e o fundo `yb` (de `y0`)."""
-    ym = yb + 0.58 * (yt - yb)
-    yo = ym + 0.62 * (yt - ym)
-    return [V((-w, y0 + ym, z)), V((-w * 0.82, y0 + yo, z)), V((-w * 0.4, y0 + yt, z)), V((w * 0.4, y0 + yt, z)),
-            V((w * 0.82, y0 + yo, z)), V((w, y0 + ym, z)), V((w * 0.62, y0 + yb, z)), V((-w * 0.62, y0 + yb, z))]
+    # o núcleo: a pirâmide de três lados de ponta para baixo, com a taça aberta em cima
+    nucleo = O.no("Nucleo", (0.0, 0.5, 0.0))
+    casco = pele("#2a4a60", "#a9c9c6", yb, 0.6, 0.3, gasto="#3f6f84", escala=5.0, sem=1)
+    f0 = angs[0]
+    loft(nucleo, [poli((0, yb, 0), 0.035, 3, f0), poli((0, yt, 0), rt, 3, f0), poli((0, yt + 0.06, 0), rt * 0.9, 3, f0),
+                  poli((0, yt + 0.05, 0), rt * 0.66, 3, f0), poli((0, yt - 0.1, 0), rt * 0.5, 3, f0)], casco)
+    cantos = poli((0, yt, 0), rt, 3, f0)
+    ponta = V((0.0, yb, 0.0))
+    escudo = O.cor_fn("#1c3346", aspero=0.22, gasto="#33586e", gasto_escala=6.0, sem=2)
+    veio = noite(rosa_dia, rosa)
+    for k in range(3):
+        a, b = cantos[k], cantos[(k + 1) % 3]
+        # a placa de cada face e, no meio dela, o triângulo que acende de noite
+        painel(nucleo, [a, b, ponta], (0, 0.6, 0), 0.045, 0.6, escudo, borda=0.8)
+        m = (a + b + ponta) / 3.0
+        nrm = (b - a).cross(ponta - a).normalized()
+        nrm = nrm if nrm.dot(m) > 0.0 else -nrm
+        painel(nucleo, [m + (p - m) * 0.3 + nrm * 0.04 for p in (a, b, ponta)], (0, 0.6, 0), 0.03, 0.55,
+               liso(rosa_dia, 0.3), mat=veio, borda=1.0)
+    # a quilha: o bico claro que quase toca a água
+    loft(nucleo, [poli((0, yb + 0.05, 0), 0.06, 3, f0 + R(60.0)), poli((0, yb - 0.02, 0), 0.045, 3, f0 + R(60.0)),
+                  poli((0, -0.05, 0), 0.008, 3, f0 + R(60.0))], liso("#d5e4d6", 0.3))
+    # o órgão à mostra na taça: o cristal de três lados, sempre aceso
+    bipiramide(nucleo, (0, yt + 0.03, 0), 0.26, 0.3, 0.12, 3, liso("#ffd0ee", 0.2), luz("#ff7ad8"), fase=f0 + R(60.0))
+    nos = [nucleo]
 
-
-def interp(xs, ys, x):
-    if x <= xs[0]:
-        return ys[0]
-    for i in range(len(xs) - 1):
-        if x <= xs[i + 1]:
-            t = (x - xs[i]) / (xs[i + 1] - xs[i])
-            return ys[i] + (ys[i + 1] - ys[i]) * t
-    return ys[-1]
-
-
-def circulo(c, r, n, y=0.0):
-    return [V((c[0] + r * math.cos(k * TAU / n), c[1] + y, c[2] + r * math.sin(k * TAU / n))) for k in range(n + 1)]
-
-
-# ================================================================ o patinador-água
-
-def patinador_agua():
-    y0 = 0.36  # o meio do corpo acima da água
-    corpo = O.no("Corpo", (0.0, y0, 0.0))
-    zs = [-0.42, -0.35, -0.22, -0.05, 0.12, 0.27, 0.4, 0.52, 0.62]
-    rs = [0.07, 0.15, 0.205, 0.22, 0.185, 0.13, 0.085, 0.055, 0.035]
-    ys = [0.0, 0.0, 0.0, 0.0, 0.01, 0.03, 0.06, 0.1, 0.15]
-    barriga = pele("#7fb4ae", "#e4efd8", y0 - 0.13, y0 - 0.02, 0.3, gasto="#5f9a98", escala=6.0, sem=1)
-    # a gota: gorda na frente, o rabo fino e erguido atrás
-    O.tubo(corpo, [V((0.0, y0 + y, z)) for y, z in zip(ys, zs)], rs, PECAS, barriga, lados=8, secao=(0.8, 1.0),
-           cima=(0, 1, 0), ponta=True, smooth=False)
-    # as três placas, a de trás por baixo da da frente, com a beira de trás erguida
-    placa = O.cor_fn("#2f6f78", aspero=0.25, gasto="#4a949a", gasto_escala=5.0, sem=2)
-    fresta = noite("#4f9c98", "#3dffe0")
-    for z0, z1 in ((0.1, 0.4), (-0.15, 0.16), (-0.4, -0.1)):
-        secs = []
-        for u in (0.0, 0.5, 1.0):
-            z = z0 + (z1 - z0) * u
-            r = interp(zs, rs, z)
-            sobe = 0.022 + 0.04 * u
-            secs.append(((0.0, y0 + interp(zs, ys, z), z), r + sobe, r * 0.8 + sobe))
-        telha(corpo, secs, placa, n=4, esp=0.035, arco=165.0)
-    for z in (-0.13, 0.13):  # as frestas entre as placas acendem de noite
-        r = interp(zs, rs, z) + 0.012
-        telha(corpo, [((0.0, y0 + interp(zs, ys, z), z - 0.035), r, r * 0.8), ((0.0, y0 + interp(zs, ys, z), z + 0.05), r, r * 0.8)],
-              liso("#4f9c98", 0.3), n=4, esp=0.02, arco=150.0, mat=fresta)
-    # os dois olhos e a lanterna do rabo
-    for sx in (-1.0, 1.0):
-        O.bolha(corpo, (sx * 0.1, y0 + 0.035, -0.37), (0.05, 0.05, 0.05), luz("#7dfff0"), liso("#c8fff8", 0.25), sub=2,
-                ruido=0.0)
-    O.bolha(corpo, (0.0, y0 + 0.175, 0.66), (0.045, 0.045, 0.045), luz("#7dfff0"), liso("#c8fff8", 0.25), sub=2, ruido=0.0)
-    nos = [corpo]
-    perna = O.cor_fn("#8fb8b4", aspero=0.3, gasto="#6a9a9a", gasto_escala=6.0, sem=3)
-    boia = pele("#d7e6cf", "#8fb0a0", -0.03, 0.04, 0.35, gasto="#b9d2bc", escala=9.0, sem=4)
-    aro = noite("#8fd6cc", "#3dffe0")
-    for nome, sx, sz in (("FE", -1.0, -1.0), ("FD", 1.0, -1.0), ("TE", -1.0, 1.0), ("TD", 1.0, 1.0)):
-        quadril = V((sx * 0.15, y0 + 0.02, sz * 0.12 - 0.02))
-        ang = R(38.0) if sz < 0 else R(42.0)
-        fora = V((sx * math.cos(ang), 0.0, sz * math.sin(ang)))
-        comp = 1.2 if sz < 0 else 1.3
-        joelho = quadril + fora * comp * 0.4 + V((0.0, 0.38, 0.0))
-        pe = V((quadril.x + fora.x * comp, 0.0, quadril.z + fora.z * comp))
-        p = O.no("Perna_" + nome, quadril)
-        O.tubo(p, [quadril, joelho], [0.068, 0.05], PECAS, perna, lados=5, smooth=False)
-        O.tubo(p, [joelho, pe + V((0.0, 0.05, 0.0))], [0.05, 0.03], PECAS, perna, lados=5, smooth=False)
-        domo(p, joelho - V((0.0, 0.035, 0.0)), 0.085, 0.11, 0.085, placa, lados=5, aneis_n=2)
-        # o disco flutuador, com o aro que acende de noite
-        rings = []
-        for f, y in ((0.7, -0.035), (1.0, 0.0), (0.92, 0.045), (0.4, 0.06)):
-            rings.append([pe + V((math.cos(k * TAU / 10) * 0.18 * f, y, math.sin(k * TAU / 10) * 0.18 * f)) for k in range(10)])
-        O.aneis(p, rings, PECAS, boia, smooth=False)
-        O.tubo(p, circulo(pe, 0.125, 10, 0.055), [0.014] * 11, aro, liso("#8fd6cc", 0.3), lados=4, tampa0=False)
-        nos.append(p)
-    O.sombrear(nos, raios=14, dist=0.5, forca=0.55, chao_y=-50.0)
+    haste_cor = pele("#a9c6be", "#dfeadb", 0.0, 0.5, 0.3, gasto="#7fa3a3", escala=6.0, sem=3)
+    boia_cor = pele("#dbe8d2", "#86a79c", -0.05, 0.05, 0.35, gasto="#bcd3c2", escala=9.0, sem=4)
+    for k, a in enumerate(angs):
+        d = V((math.cos(a), 0.0, math.sin(a)))
+        meio = d * rc
+        # a haste: um arco só, rígido, em fita (larga de lado, fina de cima), do canto do núcleo até a beira de dentro
+        # do anel; desce de viés, como o braço de um flutuador
+        h = O.no("Haste_%d" % (k + 1), meio)
+        perfil = [(rt * 0.9, yt + 0.0), (0.76, 0.84), (0.97, 0.66), (1.09, 0.36), (rc - ra + 0.01, 0.07)]
+        pts = O.catmull([d * r + V((0.0, y, 0.0)) for r, y in perfil], 11)
+        O.tubo(h, pts, lambda u: 0.12 - 0.05 * u, PECAS, haste_cor, lados=4, secao=(0.42, 1.0), cima=(0, 1, 0),
+               torcao=0.0, smooth=False)
+        # o nó onde ela sai do núcleo
+        placa(h, d * (rt * 0.93) + V((0, yt + 0.03, 0)), d * 0.4 + CIMA, 0.14, 0.05, escudo, n=3, fase=a)
+        # o anel oco, deitado na água, com o aro que acende de noite
+        an = O.no("Anel_%d" % (k + 1), meio)
+        toro(an, meio + V((0, 0.014, 0)), ra, 0.078, boia_cor, seg=14, lados=6, achata=0.66)
+        toro(an, meio + V((0, 0.064, 0)), ra, 0.02, liso(rosa_dia, 0.3), mat=veio, seg=14, lados=3, fase=R(90.0))
+        nos += [h, an]
+    O.sombrear(nos, raios=14, dist=0.6, forca=0.55, chao_y=-50.0)
     return nos
 
 
-# ================================================================ a lesma-bolha
+# ================================================================ o cacho-ciano
 
-def lesma_bolha():
-    corpo = O.no("Corpo", (0.0, 0.0, 0.0))
-    zs = [-0.62, -0.5, -0.3, -0.05, 0.2, 0.45, 0.65, 0.8, 0.92]
-    rs = [0.17, 0.23, 0.27, 0.28, 0.27, 0.235, 0.175, 0.105, 0.05]
-    alt = 0.68  # o corpo é mais baixo do que largo
+CACHO_R, CACHO_PASSO = 0.33, 0.56
 
-    def cy(z):
-        return interp(zs, rs, z) * alt * 0.9
 
-    mole = O.cor_fn("#a69a58", aspero=0.35, gasto="#807a3e", gasto_escala=5.0, terra="#4a4130", terra_alto=0.08, sem=5)
-    O.tubo(corpo, [V((0.0, cy(z), z)) for z in zs], rs, PECAS, mole, lados=10, secao=(alt, 1.0), cima=(0, 1, 0),
-           ponta=True)
-    # a saia do pé, rente ao lodo
-    saia = O.cor_fn("#cdbf8c", aspero=0.4, terra="#5a4e38", terra_alto=0.05, sem=6)
-    O.tubo(corpo, [V((0.0, 0.035, z * 1.03)) for z in zs], [r * 1.16 for r in rs], PECAS, saia, lados=10,
-           secao=(0.16, 1.0), cima=(0, 1, 0), ponta=True)
-    # as seis faixas de quitina, cada uma com a beira de trás erguida
-    faixa = O.cor_fn("#3d3a22", aspero=0.3, gasto="#625a30", gasto_escala=5.0, sem=7)
-    for k in range(6):
-        z0 = -0.5 + k * 0.205
-        secs = []
-        for u in (0.0, 0.5, 1.0):
-            z = z0 + 0.25 * u
-            r = interp(zs, rs, z)
-            sobe = 0.03 + 0.035 * u
-            secs.append(((0.0, cy(z), z), r + sobe, r * alt + sobe))
-        telha(corpo, secs, faixa, n=5, esp=0.04, arco=172.0)
-    # as pintas dos lados acendem de noite
-    pinta = noite("#c8c487", "#4dffc0")
-    for sx in (-1.0, 1.0):
-        for z in (-0.36, -0.06, 0.24, 0.54):
-            O.bolha(corpo, (sx * interp(zs, rs, z) * 1.0, 0.1, z), (0.03, 0.03, 0.03), pinta, liso("#c8c487", 0.3),
-                    sub=1, ruido=0.0)
-    nos = [corpo]
-    # a cabeça: a cunha mole, a placa da testa e os dois talos de olho
-    pesc = V((0.0, 0.12, -0.56))
-    cabeca = O.no("Cabeca", pesc, corpo)
-    O.aneis(cabeca, [oito(-0.5, 0.2, 0.31, 0.0), oito(-0.7, 0.225, 0.29, 0.0), oito(-0.88, 0.16, 0.19, 0.01),
-                     oito(-0.98, 0.07, 0.1, 0.03)], PECAS, mole, smooth=False)
-    telha(cabeca, [((0.0, 0.14, -0.62), 0.2, 0.2), ((0.0, 0.13, -0.76), 0.19, 0.185), ((0.0, 0.09, -0.9), 0.13, 0.13)],
-          faixa, n=4, esp=0.035, arco=150.0)
-    for sx in (-1.0, 1.0):
-        pe = V((sx * 0.1, 0.27, -0.78))
-        topo = V((sx * 0.21, 0.56, -0.9))
-        O.tubo(cabeca, [pe, pe.lerp(topo, 0.55) + V((sx * 0.02, 0.0, -0.02)), topo], [0.034, 0.026, 0.022], PECAS, mole,
-               lados=5, smooth=False)
-        O.bolha(cabeca, topo + V((0.0, 0.03, 0.0)), (0.05, 0.05, 0.05), luz("#7dffb8"), liso("#c8ffe0", 0.25), sub=1,
-                ruido=0.0)
-    nos.append(cabeca)
-    # as três bolsas das costas: a pele de ver através e o miolo aceso
-    membrana = transl("#58e8c0", 0.5)
-    for i, (z, r) in enumerate(((-0.3, 0.19), (0.06, 0.225), (0.42, 0.2))):
-        pe_y = cy(z) + interp(zs, rs, z) * alt + 0.035
-        b = O.no("Bolsa_%d" % (i + 1), (0.0, pe_y, z), corpo)
-        O.bolha(b, (0.0, pe_y + r * 0.78, z), (r, r, r), membrana, liso("#58e8c0", 0.15), sub=3, ruido=0.0)
-        O.tubo(b, circulo((0.0, pe_y, z), r * 0.62, 8, 0.02), [0.028] * 9, PECAS, faixa, lados=3, tampa0=False,
-               smooth=False)
-        m = O.no("Miolo_%d" % (i + 1), (0.0, pe_y + r * 0.7, z), b)
-        O.bolha(m, (0.0, pe_y + r * 0.7, z), (r * 0.42, r * 0.42, r * 0.42), luz("#58ffb0"), liso("#b8ffd8", 0.3),
-                sub=2, ruido=0.12, sem=i)
-        nos += [b, m]
-    O.sombrear([corpo, cabeca], raios=14, dist=0.5, forca=0.55)
+def cacho_ciano():
+    cy = CACHO_R - 0.02
+    membrana = transl("#58d8e8", 0.5)
+    nos = []
+    duros = []
+    for i in range(4):
+        z = (i - 1.5) * CACHO_PASSO
+        e = O.no("Esfera_%d" % (i + 1), (0.0, 0.0, z))
+        esfera_z(e, (0.0, cy, z), CACHO_R, liso("#58d8e8", 0.15), membrana)
+        # o órgão aceso lá dentro: um caroço torto
+        m = O.no("Miolo_%d" % (i + 1), (0.0, cy, z), e)
+        O.bolha(m, (0.0, cy, z), (0.12, 0.12, 0.12), luz("#7df4ff"), liso("#d2fbff", 0.3), sub=1, ruido=0.3,
+                ruido_escala=1.3, sem=i + 1)
+        nos += [e, m]
+    quitina = O.cor_fn("#17141f", aspero=0.25, gasto="#34304a", gasto_escala=7.0, sem=5)
+    veio = noite("#3c8a96", "#3df0ff")
+    for j in range(3):
+        z = (j - 1.0) * CACHO_PASSO
+        a = O.no("Anel_%d" % (j + 1), (0.0, cy, z))
+        # o colar de oito lados entre duas esferas, com o veio que acende de noite no meio
+        colar(a, (0.0, cy, z), (0, 0, 1), [(-0.09, 0.21), (-0.065, 0.285), (0.065, 0.285), (0.09, 0.21), (0.05, 0.15),
+                                           (-0.05, 0.15)], 8, quitina, fase=R(22.5))
+        colar(a, (0.0, cy, z), (0, 0, 1), [(-0.018, 0.282), (-0.013, 0.298), (0.013, 0.298), (0.018, 0.282)], 8,
+              liso("#3c8a96", 0.3), mat=veio, fase=R(22.5))
+        nos.append(a)
+        duros.append(a)
+    O.sombrear(duros, raios=12, dist=0.4, forca=0.5)
     acertar_transl()
     return nos
 
 
-# ================================================================ o sapo-sino
+# ================================================================ o sino-flutuante
 
-SAPO = 1.25  # a escala do sapo
+SINO = [(-0.27, 0.9), (-0.2, 0.86), (0.0, 0.66), (0.36, 0.53), (0.7, 0.43), (0.86, 0.22)]  # o perfil: (altura, raio)
 
 
-def sapo_sino():
+def sino_flutuante():
+    ouro_dia, ouro = "#a89a5a", "#ffc83a"
+    casco = pele("#5a6846", "#2a3326", -0.3, 0.1, 0.35, gasto="#74824f", escala=4.0, sem=6)
+    escudo = O.cor_fn("#3d4d2c", aspero=0.25, gasto="#66783f", gasto_escala=6.0, poeira="#8c9a58", poeira_forca=0.35,
+                      sem=7)
+    escuro = O.cor_fn("#171d16", aspero=0.3, gasto="#2e3826", gasto_escala=6.0, sem=8)
+    veio = noite(ouro_dia, ouro)
+    # o sino de cinco lados: a boca larga com o lábio, a cintura, o ombro e o alto cortado reto
     corpo = O.no("Corpo", (0.0, 0.0, 0.0))
-    # a cunha: a boca larga e reta na frente, o alto nos olhos, a ponta atrás
-    secs = [(-0.5, 0.44, 0.25, -0.2), (-0.4, 0.53, 0.37, -0.3), (-0.12, 0.47, 0.44, -0.34), (0.18, 0.33, 0.36, -0.3),
-            (0.42, 0.17, 0.22, -0.2), (0.56, 0.05, 0.1, -0.1)]
-    couro = pele("#3f6b36", "#d2cd9a", -0.2, 0.08, 0.3, gasto="#7d8c3a", escala=5.0, sem=8)
-    O.aneis(corpo, [oito(*s) for s in secs], PECAS, couro, smooth=False)
-    zs = [s[0] for s in secs]
-    # a boca: o risco escuro de lado a lado, com o beiço claro em cima
-    caixa(corpo, (0.0, 0.065, -0.505), (0.84, 0.04, 0.03), liso("#0e150e", 0.6))
-    caixa(corpo, (0.0, 0.11, -0.51), (0.9, 0.05, 0.045), liso("#b4bc68", 0.3))
-    for sx in (-1.0, 1.0):
-        caixa(corpo, (sx * 0.485, 0.09, -0.42), (0.03, 0.04, 0.17), liso("#0e150e", 0.6))
-    # os olhos no alto, com a conta acesa
-    palpebra = O.cor_fn("#7d8f42", aspero=0.3, gasto="#557538", gasto_escala=8.0, sem=9)
-    for sx in (-1.0, 1.0):
-        domo(corpo, (sx * 0.3, 0.33, -0.28), 0.135, 0.19, 0.14, palpebra, lados=6, aneis_n=2)
-        O.bolha(corpo, (sx * 0.335, 0.44, -0.375), (0.055, 0.06, 0.055), luz("#ffd866"), liso("#fff0b0", 0.25), sub=2,
-                ruido=0.0)
-    # as placas: a da testa, as do lombo e as dos ombros
-    placa = O.cor_fn("#27482f", aspero=0.25, gasto="#4c7044", gasto_escala=6.0, sem=10)
-    escudo(corpo, (0.0, 0.405, -0.3), (0.0, 1.0, -0.25), 0.15, 0.05, placa, lados=5, sem=1, giro=R(90.0))
-    for k, (z, r) in enumerate(((-0.08, 0.17), (0.14, 0.145), (0.32, 0.115), (0.46, 0.08))):
-        y = interp(zs, [s[2] for s in secs], z)
-        escudo(corpo, (0.0, y + 0.01, z), (0.0, 1.0, 0.28), r, 0.055, placa, lados=6, sem=2 + k, alonga=1.15)
-    for sx in (-1.0, 1.0):
-        escudo(corpo, (sx * 0.31, 0.33, -0.02), (sx * 0.7, 0.75, 0.1), 0.14, 0.045, placa, lados=5, sem=7)
-        escudo(corpo, (sx * 0.24, 0.28, 0.24), (sx * 0.7, 0.75, 0.2), 0.105, 0.04, placa, lados=5, sem=8)
-    # as pintas dos lados acendem de noite (o dourado do sino)
-    pinta = noite("#93a85a", "#ffd24a")
-    for sx in (-1.0, 1.0):
-        for z in (-0.28, -0.06, 0.16, 0.34):
-            w = interp(zs, [s[1] for s in secs], z)
-            O.bolha(corpo, (sx * w * 0.97, 0.13, z), (0.035, 0.04, 0.04), pinta, liso("#93a85a", 0.3), sub=1, ruido=0.0)
-    # as quatro patas curtas, debaixo d'água
-    pata = pele("#3a5530", "#a7a77a", -0.4, -0.15, 0.35, sem=11)
-    for sx in (-1.0, 1.0):
-        O.tubo(corpo, [V((sx * 0.36, -0.12, -0.3)), V((sx * 0.5, -0.28, -0.38)), V((sx * 0.5, -0.36, -0.5))],
-               [0.085, 0.07, 0.05], PECAS, pata, lados=5, smooth=False)
-        escudo(corpo, (sx * 0.5, -0.38, -0.57), (0.0, 1.0, 0.0), 0.12, 0.03, pata, lados=5, sem=3, torto=0.05)
-        O.tubo(corpo, [V((sx * 0.3, -0.12, 0.12)), V((sx * 0.52, -0.2, 0.34)), V((sx * 0.46, -0.32, 0.06))],
-               [0.12, 0.1, 0.07], PECAS, pata, lados=5, smooth=False)
-        escudo(corpo, (sx * 0.5, -0.38, -0.02), (0.0, 1.0, 0.0), 0.15, 0.03, pata, lados=5, sem=4, torto=0.05, alonga=1.3)
-    # a bolsa da garganta (o jogo a infla pela escala e troca a cor)
-    garganta = V((0.0, -0.06, -0.44))
-    saco = O.no("Saco", garganta, corpo)
-    t = bmesh.new()
-    bmesh.ops.create_icosphere(t, subdivisions=3, radius=1.0)
-    for v in t.verts:
-        d = v.co.normalized()
-        gomo = 1.0 + 0.035 * math.cos(8.0 * math.atan2(d.x, d.y))  # os gomos, em volta do eixo de Z
-        v.co = V((d.x * 0.37 * gomo, d.y * 0.36 * gomo, d.z * 0.36)) + V((0.0, -0.02, -0.76))
-    O.anexar(saco, t, PECAS, liso("#d8d8d8", 0.3))
-    O.sombrear([corpo], raios=14, dist=0.5, forca=0.55, chao_y=-50.0)
-    for n in (corpo, saco):  # (feito em 1 m; fica em 1,25 m para se ler de longe)
-        bmesh.ops.scale(n.bm, vec=(SAPO, SAPO, SAPO), verts=n.bm.verts)
-        n.pivo = n.pivo * SAPO
-    return [corpo, saco]
+    rings = [poli((0, y, 0), r, 5) for y, r in SINO]
+    loft(corpo, [poli((0, -0.24, 0), 0.5, 5)] + rings, casco)
+    # o lábio grosso da boca e as placas em relevo de cada face, em duas fileiras
+    colar(corpo, (0, -0.25, 0), CIMA, [(-0.05, 0.84), (-0.03, 0.95), (0.05, 0.93), (0.1, 0.84)], 5, escuro)
+    for k in range(5):
+        k2 = (k + 1) % 5
+        for i in (2, 3):
+            painel(corpo, [rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k]], (0, 0.3, 0), 0.05, 0.7, escudo,
+                   borda=0.88)
+        painel(corpo, [rings[1][k], rings[1][k2], rings[2][k2], rings[2][k]], (0, -0.1, 0), 0.035, 0.8, escudo,
+               borda=0.9)
+        # o veio de cada quina acende de noite
+        pts = [rings[i][k] + V((rings[i][k].x, 0.0, rings[i][k].z)).normalized() * 0.015 for i in (1, 2, 3, 4)]
+        O.tubo(corpo, pts, [0.034, 0.03, 0.026, 0.02], veio, liso(ouro_dia, 0.3), lados=3, smooth=False)
+    # o órgão do alto: a coluna acesa entre o sino e a coroa
+    loft(corpo, [poli((0, 0.84, 0), 0.15, 5, R(36.0)), poli((0, 1.02, 0), 0.12, 5, R(36.0))], liso("#fff0b0", 0.2),
+         mat=luz("#ffd866"))
+    # a coroa: a tampa de cinco lados que sobe e desce em cima do órgão
+    coroa = O.no("Coroa", (0.0, 0.94, 0.0), corpo)
+    loft(coroa, [poli((0, 0.93, 0), 0.2, 5, R(36.0)), poli((0, 0.95, 0), 0.34, 5, R(36.0)),
+                 poli((0, 1.0, 0), 0.33, 5, R(36.0)), poli((0, 1.14, 0), 0.1, 5, R(36.0))], escuro)
+    topo = poli((0, 1.14, 0), 0.1, 5, R(36.0))
+    beira = poli((0, 1.0, 0), 0.33, 5, R(36.0))
+    for k in range(5):
+        k2 = (k + 1) % 5
+        painel(coroa, [topo[k], topo[k2], beira[k2], beira[k]], (0, 0.9, 0), 0.03, 0.7, escudo, borda=0.9)
+    # a bexiga de cinco gomos, do tamanho de cheia: o jogo a encolhe e troca a cor (vai cinza no arquivo). Cheia, passa
+    # da beira do sino para os lados, logo abaixo da linha d'água. É opaca: a água do jogo grava a profundidade, e
+    # uma pele de ver através debaixo dela não se desenha; quem dá o ar de ver através é a água por cima.
+    bexiga = O.no("Bexiga", (0.0, -0.2, 0.0), corpo)
+    n = 20
+    brings = []
+    for j in range(8):
+        phi = R(18.0 + 152.0 * j / 7.0)
+        anel_j = []
+        for k in range(n):
+            a = k * TAU / n
+            gomo = 1.0 + 0.07 * math.cos(5.0 * a + math.pi)
+            anel_j.append(V((math.cos(a) * 1.15 * math.sin(phi) * gomo, -0.48 + 0.3 * math.cos(phi),
+                             math.sin(a) * 1.15 * math.sin(phi) * gomo)))
+        brings.append(anel_j)
+    loft(bexiga, brings, liso("#d8d8d8", 0.2), smooth=True)
+    O.sombrear([corpo, coroa], raios=14, dist=0.6, forca=0.55, chao_y=-50.0)
+    return [corpo, coroa, bexiga]
 
 
-# ================================================================ a tartaruga-ilha
+# ================================================================ o atol-vivo
 
-CA, CB, CH = 4.0, 4.8, 2.15  # a carapaça: a meia largura, o meio comprimento e a altura da beira ao alto
-CY = -0.55  # a beira do casco, embaixo da linha d'água
-
-
-def casco_p(th, phi):
-    """O ponto do casco: `th` em volta (0 em +X, 90° em +Z), `phi` da beira (0) ao alto (90°)."""
-    f = math.cos(phi) ** 0.72
-    return V((math.cos(th) * CA * f, CY + CH * math.sin(phi) ** 0.92, math.sin(th) * CB * f))
+AR = 6.6  # o raio dos cantos da plataforma
+AS = 1.45  # o raio de cada placa das costas
+Y_BEIRA, Y_ALTO = 0.1, 0.9
 
 
-def casco_n(th, phi):
-    e = 0.02
-    phi = min(max(phi, 0.03), math.pi / 2.0 - 0.06)
-    n = (casco_p(th + e, phi) - casco_p(th - e, phi)).cross(casco_p(th, phi + e) - casco_p(th, phi - e)).normalized()
-    return n if n.y > 0.0 else -n
+def hexn(x, z):
+    """0 no meio e 1 na beira da plataforma de seis lados (os cantos em 0°, 60°...)."""
+    m = 0.0
+    for a in (R(30.0), R(90.0), R(150.0)):
+        m = max(m, abs(x * math.cos(a) + z * math.sin(a)))
+    return m / (AR * math.cos(R(30.0)))
 
 
-def casco_em(x, z):
-    """(th, phi) do ponto do casco em cima de (x, z)."""
-    th = math.atan2(z / CB, x / CA)
-    f = min(1.0, math.hypot(x / CA, z / CB))
-    return th, math.acos(f ** (1.0 / 0.72))
+def costas(x, z):
+    """A altura das costas em (x, z): quase chata no meio, caindo perto da beira."""
+    return Y_BEIRA + (Y_ALTO - Y_BEIRA) * (1.0 - min(1.0, hexn(x, z)) ** 2.2)
 
 
-def tartaruga_ilha():
-    rnd = random.Random(31)
+def costas_p(x, z, sobe=0.0):
+    return V((x, costas(x, z) + sobe, z))
+
+
+def costas_n(x, z):
+    e = 0.15
+    n = V((costas(x - e, z) - costas(x + e, z), 2.0 * e, costas(x, z - e) - costas(x, z + e)))
+    return n.normalized()
+
+
+def atol_vivo():
+    rnd = random.Random(47)
     corpo = O.no("Corpo", (0.0, 0.0, 0.0))
-    # a barriga, debaixo d'água
-    lados = 18
-    O.aneis(corpo, [[V((math.cos(k * TAU / lados) * CA * f, y, math.sin(k * TAU / lados) * CB * f)) for k in range(lados)]
-                    for f, y in ((0.45, CY - 1.35), (0.8, CY - 0.95), (0.97, CY - 0.4), (1.0, CY + 0.02))], PECAS,
-            pele("#20281f", "#6f6b4c", CY - 1.2, CY - 0.5, 0.45, sem=12), smooth=False)
-    # o casco de baixo das placas: o domo facetado; as frestas entre as placas acendem de leve de noite
-    fresta = noite("#20281f", "#04130f")
-    t = bmesh.new()
-    rings = []
-    for i, g in enumerate((0.0, 15.0, 32.0, 50.0, 68.0)):
-        rings.append([t.verts.new(casco_p((k + 0.5 * (i % 2)) * TAU / lados, R(g)) * (1.0 + 0.02 * rnd.uniform(-1, 1)))
-                      for k in range(lados)])
-    alto = t.verts.new(V((0.0, CY + CH * 0.985, 0.0)))
-    for i in range(len(rings) - 1):
-        for k in range(lados):
-            k2 = (k + 1) % lados
-            t.faces.new((rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k]))
-    for k in range(lados):
-        t.faces.new((rings[-1][k], rings[-1][(k + 1) % lados], alto))
-    t.faces.new(list(reversed(rings[0])))
-    bmesh.ops.recalc_face_normals(t, faces=t.faces)
-    O.anexar(corpo, t, fresta, liso("#20281f", 0.45), smooth=False)
 
-    # as placas: cinco no lombo, quatro de cada lado e as da beira; musgo em cima, lodo na linha d'água
-    placa = O.cor_fn("#4a523a", aspero=0.4, gasto="#6d7252", gasto_escala=0.9, terra="#232b24", terra_alto=0.3,
-                     poeira="#5a7d38", poeira_forca=0.6, sem=13)
+    def anel_hex(f, y=None):
+        """O anel de doze pontos (os cantos e os meios dos lados) a `f` do meio; `y`: a altura (ou a das costas)."""
+        pts = []
+        for k in range(12):
+            a = k * TAU / 12
+            r = AR * f * (1.0 if k % 2 == 0 else math.cos(R(30.0)))
+            x, z = math.cos(a) * r, math.sin(a) * r
+            pts.append(V((x, costas(x, z) if y is None else y, z)))
+        return pts
+
+    # o casco: o fundo, debaixo d'água, e as costas por baixo das placas (as frestas acendem de leve de noite)
+    fresta = noite("#18211d", "#0b4a42")
+    loft(corpo, [anel_hex(0.28, -1.2), anel_hex(0.62, -1.0), anel_hex(0.96, -0.5), anel_hex(1.0, Y_BEIRA - 0.05),
+                 anel_hex(0.985), anel_hex(0.8), anel_hex(0.55), anel_hex(0.28), anel_hex(0.02)],
+         pele("#18211d", "#4c5342", -1.15, -0.4, 0.5, sem=12), mat=fresta)
+
+    # as placas de seis lados das costas, em colmeia: três grupos (as três cores da colmeia), que respiram cada um
+    # no seu tempo; as três de onde saem as chaminés ficam no corpo
+    pedra = O.cor_fn("#474f45", aspero=0.45, gasto="#6a705c", gasto_escala=0.9, terra="#1c2521", terra_alto=0.32,
+                     poeira="#4f6b38", poeira_forca=0.55, sem=13)
+    grupos = [O.no("Placas_%s" % g, (0.0, 0.0, 0.0), corpo) for g in "ABC"]
+    chamines_em = []
     k = 0
-    for z, r in ((-3.35, 0.98), (-1.75, 1.12), (0.0, 1.2), (1.75, 1.12), (3.35, 0.98)):
-        th, phi = casco_em(0.0, z)
-        escudo(corpo, casco_p(th, phi) + V((0.0, 0.05, 0.0)), casco_n(th, phi), r, 0.26, placa, lados=6, sem=20 + k,
-               giro=R(30.0), alonga=0.9)
-        k += 1
-    for sx in (-1.0, 1.0):
-        for z, r in ((-3.05, 1.0), (-1.05, 1.18), (1.05, 1.18), (3.05, 1.0)):
-            x = sx * (2.25 if abs(z) < 2.0 else 1.85)
-            th, phi = casco_em(x, z)
-            escudo(corpo, casco_p(th, phi), casco_n(th, phi), r, 0.24, placa, lados=6, sem=20 + k, alonga=1.05)
+    for q in range(-2, 3):
+        for r in range(max(-2, -q - 2), min(2, -q + 2) + 1):
+            x, z = AS * math.sqrt(3.0) * (q + r / 2.0), AS * 1.5 * r
+            anel_k = max(abs(q), abs(r), abs(q + r))
+            cor_k = (q - r) % 3
+            dono = grupos[cor_k]
+            if anel_k == 1 and cor_k == 1:
+                chamines_em.append((x, z))
+                dono = corpo
+            esp = 0.3 if anel_k < 2 else 0.24
+            placa(dono, costas_p(x, z, 0.03), costas_n(x, z), AS * 0.93, esp, pedra, n=6, fase=R(30.0), sem=40 + k,
+                  torto=0.04, alto=0.74)
+            # o umbigo de cada placa: um seis-lados menor, em relevo
+            placa(dono, costas_p(x, z, 0.03) + costas_n(x, z) * esp, costas_n(x, z), AS * 0.36, 0.08, pedra, n=6,
+                  fase=0.0, sem=80 + k, alto=0.6)
             k += 1
-    for i in range(20):
-        th = (i + 0.5) * TAU / 20
-        escudo(corpo, casco_p(th, R(9.0)), casco_n(th, R(9.0)) + V((0.0, 0.25, 0.0)), 0.74, 0.2, placa, lados=5,
-               sem=20 + k, giro=th)
-        k += 1
 
-    # os cristais: os grandes acendem de noite, os pequenos brilham sempre
+    # os seis cantos: os contrafortes de quitina, com o veio que acende de noite
+    quitina = O.cor_fn("#262d2b", aspero=0.3, gasto="#444b40", gasto_escala=1.6, terra="#141b19", terra_alto=0.2,
+                       poeira="#46602f", poeira_forca=0.4, sem=14)
+    veio = noite("#6fa79c", "#40ffe0")
+    for i in range(6):
+        a = i * TAU / 6
+        d = V((math.cos(a), 0.0, math.sin(a)))
+        p = d * (AR * 0.93)
+        loft(corpo, [anel(p + V((0, -0.5, 0)), CIMA, 0.95, 4, a), anel(p + V((0, 0.2, 0)), CIMA, 0.8, 4, a),
+                     anel(p + d * 0.1 + V((0, 0.62, 0)), CIMA, 0.34, 4, a)], quitina)
+        O.tubo(corpo, [p + d * 0.84 + V((0, 0.16, 0)), p + d * 0.47 + V((0, 0.62, 0))], [0.05, 0.035], veio,
+               liso("#6fa79c", 0.3), lados=3, smooth=False)
+    # a beira entre os cantos: as escamas da borda
+    for i in range(6):
+        a0, a1 = i * TAU / 6, (i + 1) * TAU / 6
+        p0 = V((math.cos(a0), 0.0, math.sin(a0))) * AR
+        p1 = V((math.cos(a1), 0.0, math.sin(a1))) * AR
+        for u in (0.3, 0.5, 0.7):
+            p = p0.lerp(p1, u) * 0.97
+            fora = V((p.x, 0.0, p.z)).normalized()
+            placa(corpo, V((p.x, Y_BEIRA + 0.02, p.z)), fora * 0.5 + CIMA, 0.72, 0.16, quitina, n=5,
+                  fase=math.atan2(fora.z, fora.x), sem=120 + i * 3 + int(u * 10), torto=0.06)
+
+    # as três chaminés: três anéis de quitina que afinam, a boca com o lábio e a garganta acesa
+    brasa = luz("#ffb24a")
+    nos_ch = []
+    for i, ((x, z), alto) in enumerate(zip(chamines_em, (2.9, 2.3, 1.8))):
+        pe = costas_p(x, z, 0.2)
+        fora = V((x, 0.0, z)).normalized()
+        eixo = (CIMA + fora * 0.1).normalized()
+        ch = O.no("Chamine_%d" % (i + 1), pe, corpo)
+        fase = math.atan2(z, x) + R(30.0)
+        r0 = 1.02
+        y = 0.0
+        for s, (dh, ra_, rb) in enumerate(((0.36, 1.0, 0.8), (0.34, 0.76, 0.62), (0.3, 0.6, 0.5))):
+            h = alto * dh
+            a_ = pe + eixo * y
+            b_ = pe + eixo * (y + h)
+            loft(ch, [anel(a_ - eixo * 0.12, eixo, r0 * ra_ * 0.9, 6, fase), anel(a_, eixo, r0 * ra_ * 1.08, 6, fase),
+                      anel(a_ + eixo * 0.1, eixo, r0 * ra_, 6, fase), anel(b_ + eixo * 0.06, eixo, r0 * rb, 6, fase)],
+                 pedra if s == 0 else quitina)
+            # as placas em relevo de cada lado do anel
+            lo = anel(a_ + eixo * 0.14, eixo, r0 * ra_ * 0.99, 6, fase)
+            hi = anel(b_, eixo, r0 * rb * 1.0, 6, fase)
+            for j in range(6):
+                j2 = (j + 1) % 6
+                painel(ch, [lo[j], lo[j2], hi[j2], hi[j]], a_ + eixo * h * 0.5, 0.06, 0.66, quitina, borda=0.86)
+            y += h
+        topo = pe + eixo * y
+        rt = r0 * 0.5
+        # o lábio e a garganta
+        colar(ch, topo, eixo, [(-0.05, rt * 1.0), (0.0, rt * 1.28), (0.14, rt * 1.22), (0.2, rt * 0.98), (0.1, rt * 0.8),
+                               (-0.05, rt * 0.8)], 6, quitina, fase=fase)
+        funil(ch, [anel(topo + eixo * 0.12, eixo, rt * 0.82, 6, fase), anel(topo - eixo * 0.25, eixo, rt * 0.7, 6, fase),
+                   anel(topo - eixo * 0.55, eixo, rt * 0.3, 6, fase)], liso("#ffd9a0", 0.4), brasa)
+        # os veios que acendem de noite, subindo pelas quinas
+        for j in range(0, 6, 2):
+            c0 = anel(pe + eixo * (alto * 0.36 + 0.12), eixo, r0 * 0.78, 6, fase)[j]
+            c1 = anel(topo - eixo * 0.05, eixo, rt * 1.04, 6, fase)[j]
+            O.tubo(ch, [c0, c1], [0.045, 0.03], veio, liso("#6fa79c", 0.3), lados=3, smooth=False)
+        boca = K.NoBuilder("Boca_%d" % (i + 1), topo + eixo * 0.2, ch, vazio=True)
+        nos_ch += [ch, boca]
+
+    # os cristais nas frestas entre as placas: os grandes acendem de noite, os pequenos brilham sempre
     cristal_n = noite("#9fe6e0", "#40ffe8")
     cristal_l = luz("#58ffe0")
-    for cx, cz, quantos, alto_max in ((-1.2, -1.0, 6, 2.0), (1.5, 1.4, 5, 1.5), (0.6, -2.9, 4, 1.1), (-1.9, 2.4, 4, 1.2),
-                                      (2.3, -1.3, 3, 0.9)):
+    juntas = []  # os cantos das placas (onde três se encontram)
+    for q in range(-2, 3):
+        for r in range(max(-2, -q - 2), min(2, -q + 2) + 1):
+            x, z = AS * math.sqrt(3.0) * (q + r / 2.0), AS * 1.5 * r
+            for kk in range(6):
+                a = R(30.0) + kk * TAU / 6
+                jx, jz = x + math.cos(a) * AS, z + math.sin(a) * AS
+                if hexn(jx, jz) < 0.86 and all((jx - u) ** 2 + (jz - w) ** 2 > 0.1 for u, w in juntas):
+                    juntas.append((jx, jz))
+    juntas = [j for j in juntas if all((j[0] - cx) ** 2 + (j[1] - cz) ** 2 > 1.2 ** 2 for cx, cz in chamines_em)]
+    rnd.shuffle(juntas)
+    print("ATOL: %d juntas para os cristais e os fungos" % len(juntas))
+    for (cx, cz), (quantos, alto_max) in zip(juntas[:9], ((7, 2.1), (6, 1.7), (5, 1.4), (5, 1.2), (4, 1.0), (4, 1.0),
+                                                           (3, 0.8), (3, 0.8), (3, 0.7))):
         for q in range(quantos):
             a = rnd.uniform(0.0, TAU)
-            d = rnd.uniform(0.0, 0.55) * (0.4 + 0.25 * quantos)
+            d = rnd.uniform(0.0, 0.5) * (0.35 + 0.2 * quantos)
             x, z = cx + math.cos(a) * d, cz + math.sin(a) * d
-            th, phi = casco_em(x, z)
-            pe = casco_p(th, phi) + V((0.0, 0.05, 0.0))
-            h = alto_max * (1.0 - 0.75 * d / (0.55 * (0.4 + 0.25 * quantos))) * rnd.uniform(0.75, 1.0)
+            pe = costas_p(x, z, 0.1)
+            h = alto_max * (1.0 - 0.75 * d / (0.5 * (0.35 + 0.2 * quantos))) * rnd.uniform(0.75, 1.0)
             tomba = V((math.cos(a), 0.0, math.sin(a))) * (0.12 + 0.5 * d / 2.0)
-            topo = pe + (V((0.0, 1.0, 0.0)) + tomba).normalized() * h
-            pequeno = h < 0.75
-            O.lamina(corpo, pe - V((0.0, 0.2, 0.0)), topo, 0.1 + 0.11 * h, 0.08 + 0.09 * h,
-                     cristal_l if pequeno else cristal_n, liso("#c4f4ee" if pequeno else "#9fe6e0", 0.15), lados=5,
+            topo = pe + (CIMA + tomba).normalized() * h
+            pequeno = h < 0.7
+            O.lamina(corpo, pe - V((0.0, 0.25, 0.0)), topo, 0.1 + 0.11 * h, 0.08 + 0.09 * h,
+                     cristal_l if pequeno else cristal_n, liso("#c4f4ee" if pequeno else "#9fe6e0", 0.15), lados=6,
                      sem=rnd.randrange(999), torto=0.2)
 
-    # os fungos: o talo e o chapéu, com as lamelas que acendem de noite
-    chapeu = O.cor_fn("#c4a57a", aspero=0.5, gasto="#9a7556", gasto_escala=2.5, sem=14)
-    talo = O.cor_fn("#d8cfb0", aspero=0.5, gasto="#b3a27c", gasto_escala=3.0, sem=15)
+    # os fungos: prateleiras de seis lados empilhadas num talo, com a beira de baixo que acende de noite
+    chapeu = O.cor_fn("#8c8760", aspero=0.5, gasto="#66694a", gasto_escala=2.5, poeira="#a39c70", poeira_forca=0.4,
+                      sem=15)
+    talo = O.cor_fn("#a7a184", aspero=0.5, gasto="#7f7c60", gasto_escala=3.0, sem=16)
     lamela = noite("#d8c9a0", "#7dff9a")
-    for cx, cz, quantos in ((1.9, -2.4, 4), (-2.3, -0.2, 4), (0.2, 2.5, 4), (2.6, 0.5, 3), (-0.9, 3.6, 3)):
+    for (cx, cz), quantos in zip(juntas[9:17], (3, 3, 3, 2, 2, 2, 2, 2)):
         for q in range(quantos):
             a = rnd.uniform(0.0, TAU)
-            d = rnd.uniform(0.15, 0.95)
+            d = rnd.uniform(0.1, 0.85)
             x, z = cx + math.cos(a) * d, cz + math.sin(a) * d
-            th, phi = casco_em(x, z)
-            pe = casco_p(th, phi)
-            h = rnd.uniform(0.35, 1.05) * (1.15 - 0.4 * d)
-            rc = h * rnd.uniform(0.55, 0.8)
-            topo = pe + V((math.cos(a) * 0.1, h, math.sin(a) * 0.1))
-            O.tubo(corpo, [pe - V((0.0, 0.15, 0.0)), pe.lerp(topo, 0.5) + V((0.03, 0.0, 0.02)), topo],
-                   [0.1 * h + 0.03, 0.075 * h + 0.025, 0.07 * h + 0.02], PECAS, talo, lados=5, smooth=False)
-            domo(corpo, topo - V((0.0, 0.02, 0.0)), rc, rc * 0.5, rc, chapeu, lados=7, aneis_n=2, jit=0.06,
-                 sem=rnd.randrange(999), exp=0.7)
-            O.aneis(corpo, [[topo + V((math.cos(j * TAU / 7) * rc * f, y, math.sin(j * TAU / 7) * rc * f)) for j in range(7)]
-                            for f, y in ((0.2, -0.1), (0.93, -0.035))], lamela, liso("#d8c9a0", 0.5), smooth=False)
+            pe = costas_p(x, z, 0.05)
+            h = rnd.uniform(0.6, 1.35) * (1.15 - 0.4 * d)
+            topo = pe + V((math.cos(a) * 0.08, h, math.sin(a) * 0.08))
+            O.tubo(corpo, [pe - V((0.0, 0.2, 0.0)), topo], [0.09 * h + 0.04, 0.06 * h + 0.03], PECAS, talo, lados=6,
+                   smooth=False)
+            giro = rnd.uniform(0.0, 1.0)
+            for andar, (fy, fr) in enumerate(((1.0, 0.4), (0.62, 0.52), (0.3, 0.36))[:2 if h < 0.7 else 3]):
+                c = pe.lerp(topo, fy)
+                rc_ = h * fr * rnd.uniform(0.85, 1.0)
+                placa(corpo, c, CIMA, rc_, 0.07 + 0.03 * h, chapeu, n=6, fase=giro + andar * R(30.0), sem=q, alto=0.55)
+                loft(corpo, [poli(c - V((0, 0.085 + 0.03 * h, 0)), rc_ * 0.3, 6, giro + andar * R(30.0)),
+                             poli(c - V((0, 0.05 + 0.02 * h, 0)), rc_ * 0.93, 6, giro + andar * R(30.0))],
+                     liso("#d8c9a0", 0.5), mat=lamela)
 
-    # as moitas de junco e os montes de musgo: de longe, uma ilha
-    junco = O.cor_fn("#5d7a38", aspero=0.6, gasto="#7d8a45", gasto_escala=2.0, sem=16)
-    for cx, cz in ((-0.4, 1.0), (1.2, -0.6), (-2.6, -1.9), (0.9, 3.5), (-1.5, -3.2)):
-        for q in range(6):
-            a = rnd.uniform(0.0, TAU)
-            d = rnd.uniform(0.0, 0.4)
-            th, phi = casco_em(cx + math.cos(a) * d, cz + math.sin(a) * d)
-            pe = casco_p(th, phi)
-            h = rnd.uniform(0.7, 1.5)
-            O.lamina(corpo, pe - V((0.0, 0.15, 0.0)), pe + V((math.cos(a) * 0.35 * h * d * 2.0, h, math.sin(a) * 0.35 * h * d * 2.0)),
-                     0.06, 0.035, PECAS, junco, lados=3, sem=rnd.randrange(999), torto=0.1)
-    musgo = O.cor_fn("#46682f", aspero=0.8, gasto="#5f7a35", gasto_escala=1.5, sem=17)
-    for i in range(9):
+    # os tufos de musgo e as pedras soltas: de longe, uma formação de rocha
+    musgo = O.cor_fn("#44632e", aspero=0.8, gasto="#5c7634", gasto_escala=1.5, sem=17)
+    for i in range(10):
         a = rnd.uniform(0.0, TAU)
-        d = rnd.uniform(0.2, 0.8)
-        th, phi = casco_em(math.cos(a) * d * CA * 0.9, math.sin(a) * d * CB * 0.9)
-        r = rnd.uniform(0.35, 0.75)
-        domo(corpo, casco_p(th, phi) + V((0.0, 0.08, 0.0)), r, r * 0.4, r * 1.2, musgo, lados=6, aneis_n=2, jit=0.12,
-             sem=i)
+        d = rnd.uniform(0.25, 0.85)
+        x, z = math.cos(a) * d * AR * 0.85, math.sin(a) * d * AR * 0.85
+        if any((x - cx) ** 2 + (z - cz) ** 2 < 1.3 ** 2 for cx, cz in chamines_em):
+            continue
+        r = rnd.uniform(0.4, 0.8)
+        domo(corpo, costas_p(x, z, 0.2), r, r * 0.4, r * 1.15, musgo, lados=6, aneis_n=2, jit=0.12, sem=i)
+    rocha = O.cor_fn("#3a413c", aspero=0.6, gasto="#565c50", gasto_escala=1.2, poeira="#4f6b38", poeira_forca=0.5,
+                     sem=18)
+    for i in range(5):
+        a = rnd.uniform(0.0, TAU)
+        d = rnd.uniform(0.55, 0.85)
+        x, z = math.cos(a) * d * AR * 0.85, math.sin(a) * d * AR * 0.85
+        if any((x - cx) ** 2 + (z - cz) ** 2 < 1.5 ** 2 for cx, cz in chamines_em):
+            continue
+        r = rnd.uniform(0.45, 0.8)
+        O.bolha(corpo, costas_p(x, z, 0.3 + r * 0.2), (r, r * 0.7, r * 0.9), PECAS, rocha, sub=1, ruido=0.3, sem=i)
+    nos = [corpo] + grupos + nos_ch
 
-    # o rabo curto
-    couro = pele("#5f6a50", "#a3a37a", CY - 1.0, CY - 0.2, 0.4, gasto="#454e3c", escala=1.2, sem=18)
-    O.tubo(corpo, [V((0.0, -0.95, 4.2)), V((0.0, -0.95, 5.0)), V((0.0, -1.0, 5.6))], [0.6, 0.42, 0.16], PECAS, couro,
-           lados=6, secao=(0.7, 1.0), cima=(0, 1, 0), ponta=True, smooth=False)
-    nos = [corpo]
-
-    # a cabeça pesada: o pescoço grosso, o crânio em cunha com o bico e as placas da testa
-    pesc = V((0.0, -0.8, -4.1))
-    cabeca = O.no("Cabeca", pesc, corpo)
-    hy = -0.78
-    O.tubo(cabeca, [pesc, V((0.0, hy, -4.8)), V((0.0, hy, -5.5))], [0.74, 0.7, 0.64], PECAS, couro, lados=8,
-           secao=(0.82, 1.0), cima=(0, 1, 0), smooth=False)
-    cara = pele("#5c6849", "#b6b384", hy - 0.3, hy - 0.02, 0.4, gasto="#434c38", escala=1.5, sem=19)
-    cranio = [(-5.25, 0.68, 0.5, -0.5), (-5.8, 0.88, 0.68, -0.58), (-6.5, 0.82, 0.62, -0.55), (-7.0, 0.6, 0.42, -0.5),
-              (-7.35, 0.4, 0.22, -0.44), (-7.52, 0.22, 0.02, -0.42)]
-    O.aneis(cabeca, [oito(z, w, yt, yb, hy) for z, w, yt, yb in cranio], PECAS, cara, smooth=False)
-    for sx in (-1.0, 1.0):  # o risco da boca, dos lados até o bico
-        boca = [V((sx * w * 0.84, hy + yb + 0.3 * (yt - yb), z)) for z, w, yt, yb in cranio[1:]]
-        O.tubo(cabeca, boca, [0.05, 0.05, 0.045, 0.04, 0.03], PECAS, liso("#141a12", 0.6), lados=4, smooth=False)
-    testa = O.cor_fn("#333b2b", aspero=0.35, gasto="#565c42", gasto_escala=1.6, poeira="#4d6b33", poeira_forca=0.35,
-                     sem=20)
-    escudo(cabeca, (0.0, hy + 0.7, -5.95), (0.0, 1.0, -0.05), 0.66, 0.16, testa, lados=6, sem=51, alonga=1.2)
-    escudo(cabeca, (0.0, hy + 0.5, -6.85), (0.0, 1.0, -0.35), 0.45, 0.13, testa, lados=5, sem=52, giro=R(90.0))
-    for sx in (-1.0, 1.0):
-        escudo(cabeca, (sx * 0.68, hy + 0.5, -6.1), (sx * 0.75, 0.7, -0.1), 0.42, 0.14, testa, lados=5, sem=53)
-        O.bolha(cabeca, (sx * 0.84, hy + 0.2, -6.5), (0.09, 0.13, 0.16), luz("#ffd866"), liso("#fff0b0", 0.25), sub=2,
-                ruido=0.0)
-        caixa(cabeca, (sx * 0.14, hy + 0.235, -7.3), (0.09, 0.05, 0.14), liso("#10140f", 0.7))
-    K_narina = K.NoBuilder("Narina", (0.0, hy + 0.3, -7.3), cabeca, vazio=True)
-    nos += [cabeca, K_narina]
-
-    # as quatro nadadeiras em remo: finas no ombro, largas perto da ponta, com três placas em cima
-    for nome, raiz, rumo, comp, larg in (("FE", (-3.1, -0.9, -2.9), (-0.86, 0.0, -0.5), 3.9, 1.9),
-                                         ("FD", (3.1, -0.9, -2.9), (0.86, 0.0, -0.5), 3.9, 1.9),
-                                         ("TE", (-2.8, -0.9, 3.1), (-0.74, 0.0, 0.67), 3.0, 1.6),
-                                         ("TD", (2.8, -0.9, 3.1), (0.74, 0.0, 0.67), 3.0, 1.6)):
-        raiz = V(raiz)
-        d = V(rumo).normalized()
-        n = O.no("Nadadeira_" + nome, raiz, corpo)
-        us = [0.0, 0.18, 0.42, 0.68, 0.88, 1.0]
-        ls = [0.5, 0.55, 0.8, 1.0, 0.85, 0.42]
-        pts = [raiz + d * comp * u for u in us]
-        O.tubo(n, pts, [w * larg * 0.5 for w in ls], PECAS, couro, lados=8, secao=(0.34, 1.0), cima=(0, 1, 0),
-               smooth=False)
-        for u, f in ((0.36, 0.3), (0.62, 0.36), (0.84, 0.3)):
-            escudo(n, raiz + d * comp * u + V((0.0, interp(us, ls, u) * larg * 0.5 * 0.34, 0.0)), (0.0, 1.0, 0.0),
-                   larg * f, 0.1, testa, lados=5, sem=60 + int(u * 10), giro=math.atan2(d.z, d.x))
-        nos.append(n)
+    # os quatro estabilizadores: os flutuadores curtos de quina, cada um preso ao casco por dois braços (ficam nos
+    # quatro lados de ±X; os dois lados de ±Z ficam livres)
+    apo = AR * math.cos(R(30.0))
+    flut = pele("#3b4640", "#1d2622", -0.55, -0.05, 0.4, gasto="#586150", escala=1.4, sem=19)
+    for i, g in enumerate((30.0, 150.0, 210.0, 330.0)):
+        a = R(g)
+        d = V((math.cos(a), 0.0, math.sin(a)))
+        t = V((-math.sin(a), 0.0, math.cos(a)))
+        raiz = d * (apo - 0.25) + V((0.0, -0.05, 0.0))
+        e = O.no("Estab_%d" % (i + 1), raiz, corpo)
+        meio = d * (apo + 1.55) + V((0.0, -0.14, 0.0))
+        # o flutuador: o prisma de seis lados deitado ao longo do lado do casco, de bico nas duas pontas
+        secoes = [anel(meio + t * u, t, r, 6, R(30.0)) for u, r in ((-2.3, 0.08), (-1.75, 0.46), (-0.6, 0.56),
+                                                                     (0.6, 0.56), (1.75, 0.46), (2.3, 0.08))]
+        loft(e, secoes, flut)
+        for u in (-1.2, 0.0, 1.2):
+            placa(e, meio + t * u + V((0, 0.47, 0)), CIMA, 0.5, 0.1, quitina, n=6, fase=a, sem=150 + i)
+        O.tubo(e, [meio + t * -1.9 + d * 0.42 + V((0, 0.26, 0)), meio + t * 1.9 + d * 0.42 + V((0, 0.26, 0))],
+               [0.05, 0.05], veio, liso("#6fa79c", 0.3), lados=3, smooth=False)
+        # os dois braços
+        for u in (-1.1, 1.1):
+            p0 = d * (apo - 0.5) + t * u + V((0, 0.06, 0))
+            p1 = meio + t * u * 0.92 - d * 0.3 + V((0, 0.2, 0))
+            O.tubo(e, [p0, p0.lerp(p1, 0.5) + V((0, 0.14, 0)), p1], [0.3, 0.24, 0.22], PECAS, quitina, lados=4,
+                   secao=(0.55, 1.0), cima=(0, 1, 0), smooth=False)
+        nos.append(e)
     O.sombrear([x for x in nos if not x.vazio], raios=12, dist=2.5, forca=0.6, chao_y=-50.0)
     return nos
 
 
-BICHOS = {"patinador_agua": patinador_agua, "lesma_bolha": lesma_bolha, "sapo_sino": sapo_sino,
-          "tartaruga_ilha": tartaruga_ilha}
+BICHOS = {"boia_triangular": boia_triangular, "cacho_ciano": cacho_ciano, "sino_flutuante": sino_flutuante,
+          "atol_vivo": atol_vivo}
 
 
 def main():

@@ -7545,16 +7545,24 @@ func _fauna() -> void:
 			var andou := Fauna._xz(fa.centro(bd) - p0).length()
 			print("SONDA FAUNA: o gigante %s a %d m da base andou %.1f m em 8 s" % [e.id, roundi(Fauna._xz(cc).length()), andou])
 			continue
-		_por_sonda(cc + u * (e.espanta + 22.0), cc)
-		await _segundos(1.5)
+		# chega de um lado; se a mata travar a sonda no caminho, tenta de outro (§318)
 		var sustos0 := fa.sustos
-		c.auto_comando = Vector2(0.0, 1.0)
-		var t1 := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - t1 < 9000 and fa.sustos == sustos0:
-			await get_tree().process_frame
-			custo += fa.tempo_us
-			quadros += 1
-		c.auto_comando = Vector2.ZERO
+		for lado in 4:
+			var ul := u.rotated(Vector3.UP, lado * PI * 0.5)
+			_por_sonda(cc + ul * (e.espanta + 22.0), cc)
+			await _segundos(1.5)
+			sustos0 = fa.sustos
+			c.auto_comando = Vector2(0.0, 1.0)
+			var t1 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t1 < 9000 and fa.sustos == sustos0:
+				await get_tree().process_frame
+				custo += fa.tempo_us
+				quadros += 1
+			c.auto_comando = Vector2.ZERO
+			if fa.sustos > sustos0 or e.espanta <= 0.0:
+				break
+			print("SONDA FAUNA: %s: a sonda travou no caminho; tenta de outro lado" % e.id)
+			await _segundos(bd.especie.sossego + 1.0)
 		await _segundos(1.0)
 		var reagiram := 0
 		for b in bd.bichos:
@@ -7659,15 +7667,23 @@ func _fauna_especie() -> void:
 		print("SONDA FAUNA ESPECIE: %s andou %.1f m em 10 s; estado %d; custo %.3f ms por quadro" % [id,
 			Fauna._xz(fa.centro(bd) - p0).length(), b0.estado, custo / 1000.0 / maxf(1.0, quadros)])
 	else:
-		# a sonda chega: o susto
+		# a sonda chega: o susto (se a mata travar a sonda no caminho, chega de outro lado; §318)
 		var sustos0 := fa.sustos
-		c.auto_comando = Vector2(0.0, 1.0)
-		var t1 := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - t1 < 10000 and fa.sustos == sustos0:
-			await get_tree().process_frame
-			custo += fa.tempo_us
-			quadros += 1
-		c.auto_comando = Vector2.ZERO
+		for k in 4:
+			if k > 0:
+				print("SONDA FAUNA ESPECIE: %s: a sonda travou no caminho; tenta de outro lado" % id)
+				_por_sonda(cc + u.rotated(Vector3.UP, k * PI * 0.5) * (e.espanta + 25.0), cc)
+				await _segundos(e.sossego + 1.5)
+			sustos0 = fa.sustos
+			c.auto_comando = Vector2(0.0, 1.0)
+			var t1 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t1 < 10000 and fa.sustos == sustos0:
+				await get_tree().process_frame
+				custo += fa.tempo_us
+				quadros += 1
+			c.auto_comando = Vector2.ZERO
+			if fa.sustos > sustos0 or e.espanta <= 0.0:
+				break
 		await _segundos(0.5)
 		m_bando = _meio_bando(bd)
 		await _foto_fauna(id + "_susto", m_bando + (lado * 1.4 + u + Vector3.UP * 0.7).normalized() * (dist * 4.0 + e.espalha * 2.5), m_bando)

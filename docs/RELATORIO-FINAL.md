@@ -17099,7 +17099,132 @@ A pedido ("pode enviar pro git e pro pc se ele tiver ligado ainda"):
 - **No PC:** o save foi copiado para `~/Builds/relatorio-final/save-2026-12-14b`. O jogo aberto foi fechado (saiu em
   2 s), e a build foi para `~/Games/RelatorioFinal` (o mesmo sha lá).
 - **O teste rápido** (sem janela, 1.500 quadros, `--sonda`): montado em 16,0 s no gelo, biblioteca 2026121201, nenhum
-  `SCRIPT ERROR`. No fim, o Godot avisou de 10 objetos e 2 recursos ainda vivos na saída; isso só acontece ao fechar e
-  não afeta o jogo (o log do teste anterior foi cortado antes da saída, então não dá para comparar).
+  `SCRIPT ERROR`. No fim, o Godot avisou de 10 objetos e 2 recursos ainda vivos na saída: é o aviso conhecido dos sons
+  ainda tocando ao fechar (§308, §310), que não afeta o jogo.
 - **Depois:** o jogo foi reaberto pela Steam.
 - **A corrida no PC:** o save do PC não ganhou a corrida (só o do Mac); lá ela se compra na oficina.
+
+## §318 A fauna nova: dezesseis criaturas que não lembram bicho da Terra (2026-12-14)
+
+O pedido dele: "agora vamos voltar a fauna dos planetas, achei que ficou ruim por ser parecido demais com animais aqui
+da terra, entao pedi uma nova descriçao de criaturas pra trocarmos". Ele colou uma tabela com as 16 criaturas novas
+(os mesmos papéis e comportamentos da §310, as formas novas) e disse: "nao precisa me mostrar folha de rascunho
+antes, como está bem detalhado pode apenas fazer e colocar no jogo pra eu testar" e "mas me manda uma foto da fauna
+ao final".
+
+**A troca:** quatro sessões Fable, uma por bioma, cada uma refez o modelo no kit (`tools/fauna_<bioma>.py`), os sons
+(`tools/sons_fauna_<bioma>.py`) e o script de cada espécie, e apagou as quatro antigas do bioma (script, `.glb` e
+sons). A `Fauna.ESPECIES` lista os ids novos. A regra que todas seguiram: nada de cabeça, olho, boca, perna de
+inseto, asa ou cauda; simetria radial, rolar ou flutuar, órgãos expostos, casca geométrica, poucas partes que mexem.
+
+| Bioma | Antes (§310) | Agora |
+|---|---|---|
+| deserto | tatu-pedra, escorpião-vela, gafanhoto-mola, arraia-das-dunas | `monolito_roda`, `prisma_solar`, `tripode_pistao`, `fita_sismica` |
+| floresta | besouro-lanterna, louva-galho, planador-folha, andarilho-da-copa | `cupula_faro`, `haste_bifurcada`, `disco_esporo`, `torre_pendulo` |
+| alagado | patinador, lesma-bolha, sapo-sino, tartaruga-ilha | `boia_triangular`, `cacho_ciano`, `sino_flutuante`, `atol_vivo` |
+| gelo | pulga, caranguejo-cristal, mariposa-geada, leviatã | `octaedro_salto`, `drusa_movel`, `fita_aurora`, `arado_monolito` |
+
+### §318.1 O deserto
+
+- **Monólito-Roda** (1,2 m, 1.992 triângulos): anel de pé de 6 placas de pedra com beira de osso, furo vazio no
+  meio, 3 roletes. Anda devagar; de tempos em tempos desce, bate no chão e escuta (as placas pulsam, som e poeira).
+  No susto as placas fecham, o miolo acende âmbar, os roletes recolhem e ele rola encosta abaixo (no plano, para
+  longe da sonda). Acréscimo: uma fenda âmbar pequena em cada placa, para ler de noite.
+- **Prisma-Solar** (1,5–2 m, 464 triângulos): tripé baixo de quitina com vela triangular de vidro laranja e veios
+  acesos. Gira a vela atrás do sol; de noite fecha um pouco. No susto fecha a vela como um livro e afunda reto; volta
+  no mesmo lugar. As pedras perto dos lugares de estudo são baixas (0,5–1 m), então metade do bando fica na areia.
+- **Trípode-Pistão** (1,2–1,8 m, 762 triângulos): cápsula de 6 lados de pé em 3 hastes a 120° com vareta âmbar
+  acesa e um bulbo aceso embaixo. Comprime, estala e salta em parábola girando 120°; na fuga dá dois saltos de
+  10–15 m. Os pés não cabem nas pedras pequenas, então pousa na areia ao pé delas.
+- **Fita-Sísmica** (gigante, 15,2 × 3 m, 3.314 triângulos): 10 lajes escuras ligadas por membrana laranja, fenda
+  acesa na frente. Nada meio enterrada com rastro de poeira; sai num arco de 5,4 m quando a sonda chega a 105 m e
+  depois a cada 26–44 s, com estouro de areia. Fica a 704 m da base na semente 12 e a 414 m na 7.
+
+### §318.2 A floresta
+
+- **Cúpula-Faro** (0,83 m, 940 triângulos): casca escura de 12 lados sobre uma geleia verde de ver através, com a
+  esfera verde-ácido no alto presa por três presas curtas. O bando desliza em fila pelo tronco de uma árvore-tubo, em
+  caracol. No susto a fila para e todas piscam juntas 1 s; depois sobem pelo outro lado e somem na boca acesa da
+  árvore.
+- **Haste-Bifurcada** (3,5 m, 972 triângulos): "Y" de ponta-cabeça de casca fóssil, três pontas retas sem junta,
+  frestas ciano no nó e líquen que acende de noite. Fica balançando como planta; anda por giro (crava uma ponta e
+  roda em volta dela) só quando a câmera não olha ou a sonda está a mais de 45 m. Da sonda, fica dura no disfarce;
+  da onda, foge girando.
+- **Disco-Esporo** (1,15 m, 1,5 m com os bocais, 963 triângulos): prato fundo de 18 lados com frestas rosa, três
+  bocais acesos e um pêndulo embaixo. Sobe o tronco em caracol, solta uma baforada de esporos e plana em espiral até
+  a árvore vizinha. No susto plana para uma árvore longe (até 62 m) e gruda nela como orelha-de-pau, apagado. As
+  árvores de um bando ficam a até 18 m umas das outras.
+- **Torre-Pêndulo** (gigante, 56 m no total, barriga a 36 m, 5.075 triângulos): cúpula-ogiva de placas de musgo
+  sobre três pernas de três canos cada, sem joelho. A perna encolhe pelo eixo, vai à frente e estica; o corpo balança
+  para o lado de apoio (um passo a cada 3,2 s, 1,1 m/s). Oito discos de esporo acesos rodam em volta do topo, por
+  código. Acréscimo: um prumo pendurado da barriga.
+
+### §318.3 O alagado
+
+- **Bóia-Triangular** (3,5 m de anel a anel, 1.180 triângulos): pirâmide de 3 lados de ponta para baixo em quitina
+  azul-escura, cristal rosa aceso no alto, três hastes em fita curva até três anéis ocos na água. Desliza em impulsos,
+  para de repente e gira; foge a 9,5 m/s. As hastes são fitas largas porque as varas finas pareciam pernas.
+- **Cacho-Ciano** (2,34 m, 1.712 triângulos): 4 esferas ciano de ver através com um órgão facetado aceso dentro,
+  ligadas por colares octogonais de quitina. Rasteja na margem por onda de contração; a cada 12–26 s infla e solta 18
+  esporos. No susto murcha e afunda no lodo. Sem frente: anda de ré em vez de virar.
+- **Sino-Flutuante** (1,8 m, 974 triângulos): sino pentagonal blindado verde-musgo, coroa sobre coluna dourada
+  acesa, bexiga de cinco gomos embaixo d'água. A cada 4–9 s a bexiga infla de roxo a dourado, a coroa sobe, toca o
+  som grave e solta 3 anéis na água. No susto murcha e afunda inclinado. A bexiga é opaca porque a água esconde
+  material transparente debaixo dela.
+- **Atol-Vivo** (gigante, 13 m de canto a canto, 9.638 triângulos): plataforma hexagonal de 19 placas em favo com
+  cristais, fungos e musgo, 3 chaminés com garganta âmbar e 4 estabilizadores em dois braços. Não anda: respira,
+  e a cada 20–40 s (e quando a sonda chega a 100 m e a 38 m) ronca, solta três jatos de vapor e afunda 22 cm.
+
+### §318.4 O gelo
+
+- **Octaedro-Salto** (0,87 m, 276 triângulos): cristal de 8 faces branco-azulado com armação clara e núcleo aceso
+  que gira. Bandos de 6 a 9 meio enterrados (a pirâmide de cima à mostra); com a sonda a 13 m o núcleo solta um pulso
+  (anel de luz no chão) e eles estouram para fora girando e se enterram mais longe.
+- **Drusa-Móvel** (1,7 m, 488 triângulos): 3 cristais azuis tortos sobre uma base de pedra com neve, 4 garras curtas
+  guardadas. Parada junto das formações de cristal, lê como pedra; com a sonda a 12 m ou o holofote nela de noite (até
+  45 m) ergue-se, mostra o ventre aceso e desliza de lado até se esconder.
+- **Fita-Aurora** (1,5 m, 1.388 triângulos): núcleo fino escuro com faixas acesas e 2 anéis de membrana azul-gelo
+  girando em eixos opostos, borda acesa forte para contrastar com a neve. Flutua deixando um rastro de pontos de luz;
+  no susto os anéis disparam e o bando sobe. Só um dos quatro bandos fica numa fonte de calor (a chaminé do lugar de
+  "ar"); os outros ficam nos tufos de cristal acesos, porque a fissura quente fica longe demais da base.
+- **Arado-Monolito** (gigante, 7,5 × 30,4 m, 1.655 triângulos): proa triangular de quitina negra com frestas ciano,
+  enterrada na neve, e 5 blocos negros flutuando atrás com um cristal ciano em cada. Anda sempre reto (32,7 m em
+  10 s), abrindo o sulco fundo e quebrando blocos de gelo (o sulco do leviatã reaproveitado). A `casa_gigante` tenta
+  200 vezes e fica com a reta mais comprida achada.
+
+### §318.5 O bot e as provas
+
+**O bot chega por outro lado:** no `--fauna` e no `--fauna-especie`, a sonda vai reto até o bando; se a mata ou uma
+pedra a trava no caminho e o susto não vem em 9–10 s, ela volta e chega pelo lado seguinte (até quatro lados,
+esperando o sossego do bando entre um e outro). Sem isso, o sino (alagado, semente 7) e o disco (floresta) davam
+ERRADO por causa do caminho, não da criatura.
+
+**`--foto-sonda --fauna`, os quatro biomas nas duas sementes: todos "SONDA FAUNA OK".**
+
+| Bioma | Semente 12 | Semente 7 | Quem precisou de outro lado |
+|---|---|---|---|
+| deserto | 0,078 ms, 56 bichos | 0,120 ms, 61 bichos | — |
+| floresta | 0,083 ms, 63 bichos | 0,071 ms, 64 bichos | disco (nas duas) |
+| alagado | 0,066 ms, 53 bichos | 0,081 ms, 56 bichos | sino (semente 7) |
+| gelo | 0,096 ms, 82 bichos | 0,096 ms, 77 bichos | octaedro (semente 7) |
+
+O custo é o da fauna inteira do bioma por quadro (o limite é 0,3 ms). Nenhum bicho dentro de algo sólido. Nenhuma
+física nova: raios só na escolha de destino.
+
+**As outras provas:**
+- O teste sem janela (`--quit-after 1500 -- --sonda`) montou em 13,7 s, sem `SCRIPT ERROR`.
+- O app do Mac foi exportado de novo (`build/mac/RelatorioFinal.app`). Aberto sem janela, montou em 10,0 s, sem erro,
+  e o save do Mac dele ficou igual.
+- Não sobrou referência aos ids antigos em `scripts`, `tools` nem `assets`.
+- As fotos antigas foram para `tools/capturas/fauna/antigas_310/`. As novas estão em `tools/capturas/fauna/<id>_*.png`
+  (e `_extra_*` da floresta). As quatro folhas que ele recebeu estão em `tools/capturas/fauna/folhas_318/`.
+- Os 32 sons foram feitos por código e ninguém ouviu ainda. Três são os da §310 com nome novo: o rastro e o gelo quebrando do leviatã (agora do arado) e o assentar do caranguejo (agora da drusa).
+
+**Para ele decidir (depois de jogar):**
+- Os acréscimos das sessões: as presas da cúpula, o prumo da torre, as frestas de luz da haste e do monólito, o bulbo
+  do trípode, a bexiga opaca do sino e o tamanho da torre (56 m).
+- O trípode lê mais como cápsula de pouso, uma máquina, do que como bicho. Cabe na descrição ("hastes hidráulicas").
+- O prisma em "rochas altas" pediria pedras maiores na flora do deserto; hoje elas são baixas.
+- O cacho é a silhueta mais simples das quatro do alagado (uma fileira de contas ciano).
+- No gelo, só um bando da fita-aurora fica no calor, porque a fissura quente fica longe da base.
+- Os sons.

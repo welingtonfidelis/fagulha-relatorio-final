@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Os sons da fauna do deserto (relatório §310), feitos por código com as ferramentas da `sons_etapa4.py`. O susto
-de cada bando (`fauna_<id>`, tocado pela `Fauna` no meio dele) e os do comportamento (tocados pela espécie):
+"""Os sons da fauna do deserto (relatório §318, a lista nova dele), feitos por código com as ferramentas da
+`sons_etapa4.py`. O susto de cada bando (`fauna_<id>`, tocado pela `Fauna` no meio dele) e os do comportamento
+(tocados pela espécie):
 
-- `fauna_tatu_pedra`: o grunhido curto, os quatro gomos batendo um no outro ao fechar e a bola rolando na areia;
-  `fauna_tatu_pedra_abre`: os gomos soltando, devagar; `fauna_tatu_pedra_fareja`: três fungadas no chão.
-- `fauna_escorpiao_vela`: o chocalho das varetas da vela e a areia sendo cavada;
-  `fauna_escorpiao_vela_sai`: a areia escorrendo de quem sai da toca.
-- `fauna_gafanhoto_mola`: os estalos de um bando inteiro e o zumbido dos élitros;
-  `fauna_gafanhoto_mola_estalo`: o estalo seco antes de cada salto.
-- `fauna_arraia_dunas`: o chamado grave e lento do gigante ao sair da areia;
-  `fauna_arraia_dunas_mergulho`: o baque e a chuva de areia da volta.
+- `fauna_monolito_roda`: as seis placas de pedra batendo uma na outra ao fechar, o miolo acendendo (o zumbido que
+  sobe) e a roda rolando na areia; `fauna_monolito_roda_abre`: as placas soltando, devagar, e os roletes descendo;
+  `fauna_monolito_roda_bate`: a batida surda no chão e o pulso grave de quem escuta a vibração.
+- `fauna_prisma_solar`: o vidro da vela fechando (dois estalos de vidro, um de cada metade, e o tinido que fica) e
+  a areia engolindo o tripé; `fauna_prisma_solar_sai`: a areia escorrendo e o vidro abrindo.
+- `fauna_tripode_pistao`: os estalos de um bando inteiro e o sopro dos pistões;
+  `fauna_tripode_pistao_estalo`: o estalo seco de metal da trava, antes de cada salto.
+- `fauna_fita_sismica`: o ronco do chão que cresce e o zumbido da membrana de energia, quando a fita sai da areia;
+  `fauna_fita_sismica_mergulho`: o baque das lajes e a chuva de areia da volta.
 
 Grava em assets/sons/ (WAV mono, 16 bits, 44,1 kHz).
 
@@ -71,160 +73,187 @@ def fim_suave(s, dur=0.03):
     return s
 
 
-# ---------------------------------------------------------------- o tatu-pedra
+# ---------------------------------------------------------------- o monólito-roda
 
-def fauna_tatu_pedra():
-    rnd = random.Random(3091)
-    s = vazio(1.5)
-    # o grunhido de alarme: dois tons graves e ásperos
-    por(s, saturar(tom(230.0, 150.0, 0.1, lambda t: math.sin(math.pi * t) ** 0.6, 31.0, 0.1, ((2.0, 0.4), (3.0, 0.2))), 2.0), 0.0, 0.5)
-    por(s, saturar(tom(280.0, 170.0, 0.09, lambda t: math.sin(math.pi * t) ** 0.6, 37.0, 0.12, ((2.0, 0.4),)), 2.0), 0.11, 0.45)
-    # os quatro gomos batendo ao fechar: cada vez mais agudos e juntos
-    t = 0.24
-    for k in range(4):
-        por(s, clique(rnd, 620.0 + 170.0 * k, 0.012, 0.07, 0.6), t, 0.9)
-        por(s, ping(210.0 + 30.0 * k, 0.08, 0.02), t, 0.6)
-        t += 0.062 - 0.008 * k
-    # a bola rolando: o ronco grave com os trancos de cada volta
-    rolar = sopro(1.05, rnd, lambda u: math.sin(math.pi * u) ** 0.7 * (0.75 + 0.25 * math.sin(TAU * 7.0 * u * (1.0 + 0.6 * u))))
-    por(s, passa_baixa(rolar, 240.0), 0.42, 1.6)
-    por(s, ressoa(sopro(1.0, rnd, lambda u: (1.0 - u) ** 1.5), 1900.0, 1.2), 0.45, 0.12)
-    return fim_suave(s)
-
-
-def fauna_tatu_pedra_abre():
-    rnd = random.Random(3092)
-    s = vazio(0.75)
-    t = 0.02
-    for k in range(4):
-        por(s, clique(rnd, 1050.0 - 150.0 * k, 0.01, 0.06, 0.4), t, 0.7 - 0.08 * k)
-        por(s, ping(300.0 - 28.0 * k, 0.07, 0.02), t, 0.4)
-        t += 0.11 + 0.03 * k
-    por(s, passa_baixa(sopro(0.5, rnd, lambda u: math.sin(math.pi * u) ** 2), 500.0), 0.1, 0.25)
-    return fim_suave(s)
-
-
-def fauna_tatu_pedra_fareja():
-    rnd = random.Random(3093)
-    s = vazio(0.8)
-    for k, t in enumerate((0.0, 0.17, 0.33)):
-        f = ressoa(sopro(0.11, rnd, lambda u: math.sin(math.pi * u) ** 1.5), 950.0 + 140.0 * k, 2.2)
-        por(s, f, t, 0.8)
-    # o resfolego no fim
-    por(s, passa_baixa(sopro(0.22, rnd, lambda u: math.sin(math.pi * u) ** 0.8 * (0.6 + 0.4 * math.sin(TAU * 9.0 * u))), 700.0), 0.5, 0.8)
-    return fim_suave(s)
-
-
-# ---------------------------------------------------------------- o escorpião-vela
-
-def fauna_escorpiao_vela():
-    rnd = random.Random(3094)
-    s = vazio(1.3)
-    # o chocalho das varetas: estalinhos secos que aceleram e sobem
-    t = 0.0
-    passo = 0.034
-    k = 0
-    while t < 0.5:
-        por(s, clique(rnd, 2400.0 + 2600.0 * t + rnd.uniform(-200.0, 200.0), 0.0025, 0.014, 0.7), t,
-            (0.45 + 0.5 * math.sin(math.pi * t / 0.5)) * rnd.uniform(0.7, 1.0))
-        t += passo * rnd.uniform(0.85, 1.15)
-        passo = max(0.014, passo * 0.95)
-        k += 1
-    # o silvo curto por cima
-    por(s, ressoa(sopro(0.4, rnd, lambda u: math.sin(math.pi * u) ** 1.2), 5200.0, 3.0), 0.05, 0.5)
-    # cavando: três raspadas de areia, cada vez mais abafadas
-    for i, t0 in enumerate((0.5, 0.72, 0.93)):
-        r = sopro(0.2, rnd, lambda u: math.sin(math.pi * u) ** 0.7 * (1.0 - 0.5 * u))
-        por(s, passa_baixa(passa_alta(r, 500.0), 3200.0 - 800.0 * i), t0, 0.75 - 0.18 * i)
-    return fim_suave(s)
-
-
-def fauna_escorpiao_vela_sai():
-    rnd = random.Random(3095)
-    s = vazio(0.9)
-    # a areia escorrendo: grãos finos que rareiam
-    por(s, passa_baixa(passa_alta(sopro(0.8, rnd, lambda u: math.sin(math.pi * min(1.0, u * 2.5)) * (1.0 - u) ** 1.3), 900.0), 4200.0), 0.0, 0.8)
-    for t in (0.12, 0.2, 0.31, 0.47):
-        por(s, clique(rnd, rnd.uniform(2600.0, 3800.0), 0.003, 0.014, 0.5), t, 0.35)
-    return fim_suave(s)
-
-
-# ---------------------------------------------------------------- o gafanhoto-mola
-
-def _estalo(rnd, f=1.0):
-    """O estalo seco da mola: a batida dura, o corpo oco curto e nada de cauda."""
-    n = int(0.09 * TAXA)
+def _pedra(rnd, f=1.0, peso=1.0):
+    """Uma placa de pedra batendo na outra: o estalo curto, o corpo grave e o grão."""
+    n = int(0.16 * TAXA)
     s = [0.0] * n
-    por(s, clique(rnd, 3100.0 * f, 0.0016, 0.012, 1.0), 0.0, 1.0)
-    por(s, ping(1750.0 * f, 0.03, 0.004), 0.0005, 0.7)
-    por(s, ping(820.0 * f, 0.05, 0.008), 0.001, 0.55)
-    # o repique da mola: um segundo estalinho, mais fraco
-    por(s, clique(rnd, 2500.0 * f, 0.0012, 0.01, 0.6), 0.021, 0.3)
+    por(s, clique(rnd, 760.0 * f, 0.009, 0.06, 0.8), 0.0, 0.9)
+    por(s, ping(214.0 * f, 0.14, 0.03), 0.0, 0.8 * peso)
+    por(s, ping(331.0 * f, 0.1, 0.018), 0.0, 0.4)
+    por(s, passa_baixa(sopro(0.07, rnd, lambda u: (1.0 - u) ** 2), 900.0), 0.0, 0.5 * peso)
     return s
 
 
-def fauna_gafanhoto_mola_estalo():
-    rnd = random.Random(3096)
+def fauna_monolito_roda():
+    rnd = random.Random(4101)
+    s = vazio(1.7)
+    # as seis placas fechando em volta do anel: cada vez mais juntas
+    t = 0.0
+    for k in range(6):
+        por(s, _pedra(rnd, 0.9 + 0.045 * k), t, 0.95)
+        t += 0.058 - 0.006 * k
+    # o miolo acende: o zumbido que sobe
+    por(s, tom(140.0, 290.0, 0.5, lambda u: math.sin(math.pi * u) ** 0.7 * (0.4 + 0.6 * u), 23.0, 0.02,
+               ((2.0, 0.35), (3.0, 0.18))), 0.2, 0.3)
+    # a roda rolando: o ronco grave com o tranco de cada placa que passa
+    rolar = sopro(1.2, rnd, lambda u: math.sin(math.pi * u) ** 0.6 * (0.7 + 0.3 * math.sin(TAU * 9.0 * u * (1.0 + 0.7 * u))))
+    por(s, passa_baixa(rolar, 210.0), 0.42, 1.7)
+    por(s, ressoa(sopro(1.1, rnd, lambda u: (1.0 - u) ** 1.5), 1500.0, 1.2), 0.45, 0.1)
+    return fim_suave(s)
+
+
+def fauna_monolito_roda_abre():
+    rnd = random.Random(4102)
+    s = vazio(1.0)
+    t = 0.02
+    for k in range(6):
+        por(s, _pedra(rnd, 1.25 - 0.06 * k, 0.6), t, 0.55 - 0.04 * k)
+        t += 0.085 + 0.02 * k
+    # os três roletes descendo: três tiques
+    for k, t0 in enumerate((0.72, 0.79, 0.86)):
+        por(s, clique(rnd, 1900.0 + 150.0 * k, 0.004, 0.02, 0.5), t0, 0.4)
+    por(s, passa_baixa(sopro(0.6, rnd, lambda u: math.sin(math.pi * u) ** 2), 500.0), 0.1, 0.2)
+    return fim_suave(s)
+
+
+def fauna_monolito_roda_bate():
+    rnd = random.Random(4103)
+    s = vazio(1.3)
+    # a batida surda da roda no chão
+    n = int(0.35 * TAXA)
+    fase = 0.0
+    baque = []
+    for i in range(n):
+        fase += TAU * (92.0 - 40.0 * i / n) / TAXA
+        baque.append(math.sin(fase) * math.exp(-i / (0.08 * TAXA)))
+    por(s, baque, 0.0, 1.0)
+    por(s, passa_baixa(sopro(0.12, rnd, lambda u: (1.0 - u) ** 2), 600.0), 0.0, 0.5)
+    # o pulso de quem escuta: seis batidas graves que correm em volta do anel
+    for k in range(6):
+        por(s, ping(118.0 + 9.0 * k, 0.16, 0.05), 0.2 + 0.13 * k, 0.32 - 0.03 * k)
+    return fim_suave(s, 0.1)
+
+
+# ---------------------------------------------------------------- o prisma-solar
+
+def _vidro(rnd, f=1.0):
+    """O estalo do vidro vulcânico: três parciais que não se afinam e o grão."""
+    n = int(0.5 * TAXA)
+    s = [0.0] * n
+    por(s, clique(rnd, 3900.0 * f, 0.002, 0.012, 0.8), 0.0, 0.9)
+    for m, g, dec in ((1.0, 1.0, 0.11), (2.71, 0.55, 0.07), (4.37, 0.3, 0.04), (6.1, 0.15, 0.025)):
+        por(s, ping(1480.0 * f * m, 0.45, dec), 0.0, g * 0.5)
+    return s
+
+
+def fauna_prisma_solar():
+    rnd = random.Random(4104)
+    s = vazio(1.5)
+    # as duas metades da vela fechando, uma logo depois da outra, e as do resto do bando
+    for t, f, g in ((0.0, 1.0, 1.0), (0.05, 1.12, 0.85), (0.16, 0.9, 0.5), (0.24, 1.22, 0.45), (0.33, 1.05, 0.35)):
+        por(s, _vidro(rnd, f), t, g)
+    # a areia engolindo: o chiado que desce
+    chia = sopro(0.9, rnd, lambda u: math.sin(math.pi * min(1.0, u * 3.0)) * (1.0 - u) ** 1.2)
+    por(s, passa_baixa(passa_alta(chia, 600.0), 3000.0), 0.3, 0.8)
+    por(s, ressoa(sopro(0.8, rnd, lambda u: (1.0 - u) ** 2), 1100.0, 1.5), 0.35, 0.3)
+    return fim_suave(s)
+
+
+def fauna_prisma_solar_sai():
+    rnd = random.Random(4105)
+    s = vazio(1.2)
+    # a areia escorrendo: grãos finos que rareiam
+    por(s, passa_baixa(passa_alta(sopro(0.8, rnd, lambda u: math.sin(math.pi * min(1.0, u * 2.5)) * (1.0 - u) ** 1.3), 900.0), 4200.0), 0.0, 0.8)
+    # o vidro abrindo: dois tinidos baixos
+    por(s, _vidro(rnd, 0.8), 0.6, 0.3)
+    por(s, _vidro(rnd, 0.92), 0.68, 0.25)
+    return fim_suave(s)
+
+
+# ---------------------------------------------------------------- o trípode-pistão
+
+def _estalo(rnd, f=1.0):
+    """O estalo seco de metal da trava: a batida dura, dois parciais de chapa curtos e o repique."""
+    n = int(0.12 * TAXA)
+    s = [0.0] * n
+    por(s, clique(rnd, 3400.0 * f, 0.0015, 0.012, 1.0), 0.0, 1.0)
+    por(s, ping(2230.0 * f, 0.05, 0.007), 0.0005, 0.75)
+    por(s, ping(1310.0 * f, 0.06, 0.011), 0.001, 0.6)
+    por(s, ping(5270.0 * f, 0.03, 0.004), 0.0, 0.35)
+    por(s, ping(640.0 * f, 0.05, 0.008), 0.001, 0.4)
+    # o repique da trava: um segundo estalinho, mais fraco
+    por(s, clique(rnd, 2700.0 * f, 0.0012, 0.01, 0.6), 0.024, 0.3)
+    return s
+
+
+def fauna_tripode_pistao_estalo():
+    rnd = random.Random(4106)
     return fim_suave(_estalo(rnd), 0.01)
 
 
-def fauna_gafanhoto_mola():
-    rnd = random.Random(3097)
+def fauna_tripode_pistao():
+    rnd = random.Random(4107)
     s = vazio(1.3)
     # os estalos do bando, um atrás do outro
     for t in (0.0, 0.07, 0.16, 0.2, 0.31, 0.4, 0.52):
         por(s, _estalo(rnd, rnd.uniform(0.88, 1.15)), t + rnd.uniform(0.0, 0.015), rnd.uniform(0.6, 1.0))
-    # os élitros vibrando: o zumbido áspero que sobe e some
-    n = int(1.0 * TAXA)
-    z = []
-    fase = 0.0
-    for i, a in enumerate(ruido(n, rnd)):
-        u = i / n
-        fase += TAU * (52.0 + 30.0 * u) / TAXA
-        bate = max(0.0, math.sin(fase)) ** 3
-        z.append(a * bate * math.sin(math.pi * u) ** 0.8)
-    por(s, ressoa(passa_alta(z, 700.0), 2300.0, 1.4), 0.22, 0.9)
+    # os pistões disparando: sopros curtos de ar, cada um mais agudo no fim
+    for t in (0.1, 0.24, 0.36, 0.58):
+        sp = sopro(0.22, rnd, lambda u: math.sin(math.pi * u ** 0.5) ** 1.5)
+        por(s, ressoa(passa_alta(sp, 500.0), rnd.uniform(1500.0, 2300.0), 1.6), t, 0.55)
     return fim_suave(s)
 
 
-# ---------------------------------------------------------------- a arraia-das-dunas
+# ---------------------------------------------------------------- a fita-sísmica
 
-def fauna_arraia_dunas():
-    rnd = random.Random(3098)
-    s = vazio(3.6)
-    # o chamado: dois tons graves que sobem e descem devagar, com o vibrato lento
-    harm = ((2.0, 0.5), (3.0, 0.28), (5.0, 0.1))
-    por(s, tom(62.0, 96.0, 1.5, lambda t: math.sin(math.pi * t) ** 0.8, 5.0, 0.03, harm), 0.1, 0.8)
-    por(s, tom(98.0, 58.0, 2.1, lambda t: math.sin(math.pi * t ** 0.7) ** 0.9, 4.0, 0.04, harm), 1.3, 0.9)
-    # a voz de cima: o canto fino que acompanha
-    por(s, tom(390.0, 610.0, 1.2, lambda t: math.sin(math.pi * t) ** 1.5, 6.0, 0.02, ((2.0, 0.2),)), 0.5, 0.16)
-    por(s, tom(600.0, 350.0, 1.6, lambda t: math.sin(math.pi * t) ** 1.5, 5.0, 0.03, ((2.0, 0.2),)), 1.6, 0.14)
-    # a areia escorrendo das costas
-    por(s, passa_baixa(passa_alta(sopro(3.2, rnd, lambda u: math.sin(math.pi * u) ** 0.6), 300.0), 2400.0), 0.0, 0.22)
+def fauna_fita_sismica():
+    rnd = random.Random(4108)
+    s = vazio(3.8)
+    # o ronco do chão: o grave que cresce, com o tremor das lajes passando
+    n = int(3.4 * TAXA)
+    fase = 0.0
+    ronco = []
+    for i in range(n):
+        u = i / n
+        fase += TAU * (38.0 + 22.0 * u) / TAXA
+        treme = 0.7 + 0.3 * math.sin(TAU * (3.0 + 5.0 * u) * i / TAXA)
+        ronco.append((math.sin(fase) + 0.5 * math.sin(fase * 2.0) + 0.25 * math.sin(fase * 3.01)) * treme *
+                     math.sin(math.pi * u) ** 0.7)
+    por(s, ronco, 0.0, 0.9)
+    por(s, passa_baixa(sopro(3.2, rnd, lambda u: math.sin(math.pi * u) ** 0.6), 170.0), 0.0, 1.4)
+    # a membrana de energia: o zumbido elétrico que sobe e fica
+    harm = ((2.0, 0.6), (3.0, 0.45), (4.0, 0.3), (5.0, 0.2), (7.0, 0.1))
+    por(s, saturar(tom(92.0, 138.0, 2.6, lambda t: math.sin(math.pi * t) ** 0.9, 31.0, 0.012, harm), 1.6), 0.6, 0.22)
+    por(s, tom(552.0, 828.0, 2.2, lambda t: math.sin(math.pi * t) ** 1.6, 7.0, 0.01, ((2.0, 0.2),)), 0.9, 0.07)
+    # a areia escorrendo das lajes
+    por(s, passa_baixa(passa_alta(sopro(3.3, rnd, lambda u: math.sin(math.pi * u) ** 0.6), 300.0), 2400.0), 0.2, 0.2)
     return fim_suave(passa_baixa(s, 5000.0), 0.3)
 
 
-def fauna_arraia_dunas_mergulho():
-    rnd = random.Random(3099)
-    s = vazio(2.6)
-    # o baque do corpo na areia
-    n = int(0.6 * TAXA)
-    fase = 0.0
-    baque = []
-    for i in range(n):
-        fase += TAU * (74.0 - 34.0 * i / n) / TAXA
-        baque.append(math.sin(fase) * math.exp(-i / (0.16 * TAXA)))
-    por(s, baque, 0.0, 1.0)
-    por(s, passa_baixa(sopro(0.5, rnd, lambda u: (1.0 - u) ** 2), 420.0), 0.0, 1.2)
+def fauna_fita_sismica_mergulho():
+    rnd = random.Random(4109)
+    s = vazio(2.8)
+    # o baque da primeira laje na areia e os das que vêm atrás
+    for k in range(5):
+        n = int(0.5 * TAXA)
+        fase = 0.0
+        baque = []
+        for i in range(n):
+            fase += TAU * (70.0 - 30.0 * i / n + 4.0 * k) / TAXA
+            baque.append(math.sin(fase) * math.exp(-i / (0.13 * TAXA)))
+        por(s, baque, 0.24 * k, 1.0 - 0.16 * k)
+        por(s, passa_baixa(sopro(0.4, rnd, lambda u: (1.0 - u) ** 2), 420.0), 0.24 * k, 1.0 - 0.17 * k)
     # a onda de areia e a chuva dela caindo depois
-    por(s, passa_baixa(passa_alta(sopro(1.6, rnd, lambda u: math.sin(math.pi * min(1.0, u * 4.0)) * (1.0 - u) ** 1.6), 250.0), 2800.0), 0.05, 0.8)
-    por(s, passa_alta(sopro(1.9, rnd, lambda u: math.sin(math.pi * u) ** 1.2 * (0.6 + 0.4 * rnd.random())), 2600.0), 0.6, 0.1)
+    por(s, passa_baixa(passa_alta(sopro(1.8, rnd, lambda u: math.sin(math.pi * min(1.0, u * 4.0)) * (1.0 - u) ** 1.6), 250.0), 2800.0), 0.05, 0.8)
+    por(s, passa_alta(sopro(2.0, rnd, lambda u: math.sin(math.pi * u) ** 1.2 * (0.6 + 0.4 * rnd.random())), 2600.0), 0.7, 0.1)
     return fim_suave(s, 0.3)
 
 
-SONS = [fauna_tatu_pedra, fauna_tatu_pedra_abre, fauna_tatu_pedra_fareja, fauna_escorpiao_vela,
-        fauna_escorpiao_vela_sai, fauna_gafanhoto_mola, fauna_gafanhoto_mola_estalo, fauna_arraia_dunas,
-        fauna_arraia_dunas_mergulho]
+SONS = [fauna_monolito_roda, fauna_monolito_roda_abre, fauna_monolito_roda_bate, fauna_prisma_solar,
+        fauna_prisma_solar_sai, fauna_tripode_pistao, fauna_tripode_pistao_estalo, fauna_fita_sismica,
+        fauna_fita_sismica_mergulho]
 
 
 def main():
