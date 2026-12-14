@@ -17228,3 +17228,12 @@ física nova: raios só na escolha de destino.
 - O cacho é a silhueta mais simples das quatro do alagado (uma fileira de contas ciano).
 - No gelo, só um bando da fita-aurora fica no calor, porque a fissura quente fica longe da base.
 - Os sons.
+
+### §318.6 No PC (2026-12-14)
+
+A pedido ("Manda pro PC"):
+- **A build Linux:** exportada no Mac (sha256 `5a38a3fe…`), com o enxame na mesma 2026121201.
+- **No PC:** o save foi copiado para `~/Builds/relatorio-final/save-2026-12-14c`. O jogo aberto foi fechado (saiu em
+  1 s), e a build foi para `~/Games/RelatorioFinal` (o mesmo sha lá).
+- **O teste rápido** (sem janela, 1.500 quadros, `--sonda`): montou em 18,3 s, sem `SCRIPT ERROR`.
+- **Depois:** o jogo foi reaberto pela Steam.
