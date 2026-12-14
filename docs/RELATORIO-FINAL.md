@@ -17410,3 +17410,12 @@ pela pausa, e fica guardada. Com o livre, a tela de controles da pausa diz "anda
 
 No tanque, "para a direita" girou 97° no lugar e andou 0 m, como antes. `--foto-ajustes` mostra a linha nova, que
 cabe na aba. O teste rápido e o app do Mac rodaram sem erro.
+
+### §321.1 No PC (2026-12-14)
+
+O jeito livre de andar foi para o PC.
+- **Antes de trocar:** o jogo estava aberto e foi fechado; o save foi guardado em
+  `~/Builds/relatorio-final/save-2026-12-14e`.
+- **A build:** sha256 820c5d21…, igual no PC.
+- **O teste rápido:** montou em 19,2 s, com a biblioteca 2026121201 e nenhum erro de script.
+- **Depois:** o jogo foi reaberto pela Steam.
