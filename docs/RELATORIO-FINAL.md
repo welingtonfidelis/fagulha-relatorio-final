@@ -17354,3 +17354,15 @@ O tempo dos quadros não mudou: 75 fps, 13,3 ms no meio.
 - passaram: `--corrida`, `--zoom`, `--oficina`, `--telas`, `--save`, `--corpo-novo` (a sonda nova na vaga) e `--berco`;
 - `--pe-chao` diz "ERRADO", mas com e sem a mudança: na versão de antes ele nem achou as encostas de 25° e 33°. É um
   problema antigo do bot, fora desta correção.
+
+### §319.2 O olhar mais lento no zoom (2026-12-14)
+
+**O que ele notou:** com o zoom, a sensibilidade do controle da câmera parecia muito maior.
+
+**Por quê:** a câmera gira os mesmos graus por segundo, mas no 4× a tela mostra só um quarto do ângulo (de 70° para
+20°), então a imagem corre 4 vezes mais rápido. A primeira versão do zoom (§319) compensava isso; a compensação saiu
+junto com a mira na §319.1.
+
+**O que voltou:** só o olhar, com o zoom ligado, fica mais lento pelo aumento elevado a 0,85 (`ZOOM_SENS`), no mouse e
+no analógico: no 4×, 31 % da velocidade. A imagem corre um pouco mais que sem o zoom, para dar para varrer a paisagem.
+As armas não mudam. O bot `--zoom` confere os 31 % (passou na floresta).

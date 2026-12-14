@@ -35,10 +35,12 @@ const PITCH_MIN := deg_to_rad(-85.0)
 const PITCH_MAX := deg_to_rad(75.0)
 const TREMOR_CAI := 1.5  # por segundo
 ## O zoom (relatório §319): R3, V ou o botão do meio ligam e desligam (`alternar_zoom`, pela `ModoSonda`). O campo de
-## visão fecha `ZOOM` vezes; a câmera vai para `LONGE_ZOOM` m do pivô, acima da sonda, que sai de baixo do quadro. A
-## mira e o olhar não mudam (ele, §319.1). Entra e sai em ~0,3 s.
+## visão fecha `ZOOM` vezes; a câmera vai para `LONGE_ZOOM` m do pivô, acima da sonda, que sai de baixo do quadro. As
+## armas não mudam (ele, §319.1); o olhar fica mais lento pelo aumento elevado a `ZOOM_SENS` (no 4×, 31 % da
+## velocidade: a imagem corre um pouco mais que sem o zoom, para varrer a paisagem; ele, §319.2). Entra e sai em ~0,3 s.
 const ZOOM := 4.0
 const LONGE_ZOOM := 1.0
+const ZOOM_SENS := 0.85
 const ZOOM_VEL := 10.0  # 1/s
 
 ## Os ajustes do jogador (`Preferencias`, doc §91): o multiplicador da sensibilidade, o vertical invertido e a força
@@ -125,7 +127,7 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mm := event as InputEventMouseMotion
-		var sens := SENS_MOUSE * fator_sens
+		var sens := SENS_MOUSE * fator_sens * pow(aumento(), -ZOOM_SENS)
 		yaw -= mm.relative.x * sens
 		pitch -= mm.relative.y * sens * (-1.0 if inverter_y else 1.0)
 		pitch = clampf(pitch, PITCH_MIN, PITCH_MAX)
@@ -138,7 +140,7 @@ func _process(delta: float) -> void:
 	zoom_k = lerpf(zoom_k, 1.0 if zoom else 0.0, 1.0 - exp(-ZOOM_VEL * delta))
 	if absf(zoom_k - (1.0 if zoom else 0.0)) < 0.002:
 		zoom_k = 1.0 if zoom else 0.0
-	var sens := SENS_ANALOGICO * fator_sens
+	var sens := SENS_ANALOGICO * fator_sens * pow(aumento(), -ZOOM_SENS)
 	yaw -= olhar.x * sens * delta
 	pitch -= olhar.y * sens * 0.75 * delta * (-1.0 if inverter_y else 1.0)
 	pitch = clampf(pitch, PITCH_MIN, PITCH_MAX)

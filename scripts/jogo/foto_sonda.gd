@@ -6966,6 +6966,10 @@ func _zoom() -> void:
 		alvo_v.get("nome", "nada")])
 	if not HudTeste.mira_some:
 		erros.append("a mira de sempre ficou no zoom")
+	var olhar := pow(cs.aumento(), -CameraSonda.ZOOM_SENS)  # (o olhar no zoom, §319.2)
+	print("SONDA ZOOM: o olhar a %d%% da velocidade" % roundi(olhar * 100.0))
+	if olhar < 0.28 or olhar > 0.34:
+		erros.append("o olhar no zoom não ficou mais lento")
 	if not cs.zoom or cs.zoom_k < 0.99 or absf(cs.cam.fov - 19.9) > 1.0:
 		erros.append("o zoom não entrou")
 	if j.fauna.alcance < 2.5:
