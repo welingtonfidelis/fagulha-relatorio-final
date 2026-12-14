@@ -17439,3 +17439,12 @@ acabou ou se vem mais.
 do nível (`TelaSonda._nivel`, que os dois usam). A conta das ondas previstas (`ModoSonda.ondas_previstas`) saiu. O
 aviso de cada onda que chega ("eles vieram") continua. O bot `--rascunho-ondas` mostrou as mesmas 2 bolinhas amarelas
 antes e no meio do estudo (31%, 2 ondas vindas), sem erro.
+
+### §322.1 No PC (2026-12-14)
+
+O marcador do estudo só com o nível foi para o PC.
+- **Antes de trocar:** o jogo estava aberto e foi fechado; o save foi guardado em
+  `~/Builds/relatorio-final/save-2026-12-14f`.
+- **A build:** sha256 7cf90725…, igual no PC.
+- **O teste rápido:** montou em 17,2 s, com a biblioteca 2026121201 e nenhum erro de script.
+- **Depois:** o jogo foi reaberto pela Steam.
