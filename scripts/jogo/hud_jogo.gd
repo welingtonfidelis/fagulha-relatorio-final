@@ -234,7 +234,8 @@ func _sonda(so: ModoSonda) -> void:
 
 
 ## Embaixo à esquerda (relatório §209; era em cima à direita): a vida da sonda (branca) e, embaixo dela, a do drone
-## (ciano), cada uma com o ícone na frente. O dano recente fica vermelho na linha meio segundo e desce devagar.
+## (ciano), cada uma com o ícone na frente. O dano recente fica vermelho na linha meio segundo e desce devagar. Com a
+## marcha de corrida, a carga dela vai em cima das duas (relatório §317).
 func _vidas(so: ModoSonda) -> void:
 	var c := so.corpo
 	var sem_corpo := c == null or c.destruido
@@ -242,6 +243,8 @@ func _vidas(so: ModoSonda) -> void:
 	_linha_vida(size.y - MARGEM - 38.0, "corpo_perdido" if sem_corpo else "sonda", q, _rastro("sonda", q), BRANCO)
 	if not sem_corpo:
 		_carga(Vector2(MARGEM + 10.0, size.y - MARGEM - 38.0), c.pancada_espera)
+		if c.andador.vel_potencia > 0.0:
+			_linha_corrida(size.y - MARGEM - 66.0, c)
 	var dr := so.drone
 	var qd := 0.0 if dr == null else clampf(dr.vida / dr.vida_max, 0.0, 1.0)
 	_linha_vida(size.y - MARGEM - 10.0, "drone", qd, _rastro("drone", qd), CIANO)
@@ -271,6 +274,20 @@ func _carga(icone: Vector2, espera: float) -> void:
 		sombra.append(w + Vector2(1.0, 1.5))
 	draw_colored_polygon(sombra, Color(0, 0, 0, 0.5 * a))
 	draw_colored_polygon(pts, Color(AZUL, a))
+
+
+## A carga da marcha de corrida (relatório §317): laranja, mais acesa correndo; vazia, a linha fica cinza até encher
+## de novo (a corrida travada).
+func _linha_corrida(y: float, c: Pilotagem) -> void:
+	var x0 := MARGEM + 30.0
+	var q := clampf(c.corrida_carga, 0.0, 1.0)
+	var correndo := c.andador.potencia > 0.05 and not c.corrida_travada
+	var cor := Color(APAGADO, 0.8) if c.corrida_travada else (LAR.lightened(0.25 + 0.15 * sin(_t * 9.0)) if correndo else LAR)
+	Icones.desenhar(self, "corrida", Vector2(x0 - 20.0, y), 18.0, cor, 1.5)
+	var r := Rect2(x0, y - 2.0, VIDA_LARG, 4.0)
+	draw_rect(r.grow(1.0), Color(0, 0, 0, 0.3))
+	draw_rect(r, Color(BRANCO, 0.22))
+	draw_rect(Rect2(r.position, Vector2(VIDA_LARG * q, 4.0)), cor)
 
 
 func _linha_vida(y: float, icone: String, q: float, vista: float, cor: Color) -> void:

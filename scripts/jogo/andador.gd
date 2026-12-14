@@ -15,10 +15,11 @@ extends Node3D
 ## o caminho de meio passo. Cada pata se dobra até o pé (IK de duas juntas no plano dela, mais o giro do quadril),
 ## e o casco acompanha o chão (a altura e a inclinação pela média dos pés) e afunda um pouco a cada passada.
 ##
-## Nos morros (relatório §272, a folha da §271: o caminho C até 30° e a garra do A acima), o casco fica quase de nível
-## e as patas de baixo esticam; de `GARRA_DE` a `GARRA_ATE` ele passa para a garra: cola no morro, os pés descem pela
-## normal do chão, o tripé vira a onda (uma pata no ar de cada lado, de trás para a frente) e os pés giram para
-## cravar. A velocidade cai com a rampa (`RAMPA_VEL`) e, na garra, não há marcha de corrida.
+## Nos morros (relatório §316.2; antes, a garra da §272), o andar é sempre o do plano: o mesmo tripé, no mesmo ritmo
+## pela encosta. Só a postura segue o chão: até `DEITA_DE` o casco fica quase de nível e as patas de baixo esticam; de
+## `DEITA_DE` a `DEITA_ATE` ele deita com o morro e os pés descem pela normal do chão (a geometria, para as patas
+## alcançarem). De `RAMPA_DE` a `RAMPA_ATE` graus as patas vão mais devagar e a passada encurta (`fator_rampa`,
+## `passada_rampa`); acima, fica no mínimo e nunca para.
 ##
 ## (A §299 experimentou quatro patas, em trote; ele não gostou e a §300 voltou às seis. Ficaram dela as travas contra
 ## a pata no corpo: `DOBRA_AR`, `DOBRA_CHAO`, `QUADRIL_SOBE`, `QUADRIL_MAX` e a passada pela velocidade pedida.)
@@ -83,25 +84,24 @@ const DOBRA_FOLGA := deg_to_rad(2.0)  # cravada, a coxa ainda passa isto antes d
 const QUADRIL_SOBE := deg_to_rad(46.0)
 const QUADRIL_MAX := deg_to_rad(52.0)
 const RAIO_MIN := 0.6  # no ar, o pé não chega mais perto que isto do quadril (a pata não dobra tanto)
-## Os morros (relatório §272).
-const GARRA_DE := 26.0  # graus: daqui a `GARRA_ATE`, o casco quase de nível passa para a garra
-const GARRA_ATE := 40.0
-const NIVEL_FRENTE := 0.6  # o quanto do morro o casco copia, para a frente e de lado, antes da garra (o resto as
+## Os morros (relatório §272 e §316.2).
+const DEITA_DE := 26.0  # graus: daqui a `DEITA_ATE`, o casco quase de nível passa a deitar com o morro
+const DEITA_ATE := 40.0
+const NIVEL_FRENTE := 0.6  # o quanto do morro o casco copia, para a frente e de lado, antes de deitar (o resto as
 const NIVEL_LADO := 0.7  # patas esticam; de lado o vão das patas é menor e ele precisa copiar mais)
-const RENTE := 0.14  # m que o casco desce na garra, colado no morro
-const CRAVA := deg_to_rad(22.0)  # o quanto o pé gira na garra, com a ponta para dentro do chão
 ## Os pés acompanham a inclinação do chão (relatório §308): cada pé deita na normal do chão embaixo dele, medida num
 ## palmo de `PE_PALMO` m para cada lado, até `PE_DEITA` do casco; no ar, ele vai virando para a do chão onde vai pisar.
 const PE_PALMO := 0.25
 const PE_DEITA := deg_to_rad(30.0)
 const PE_VIRA := 12.0  # por segundo: o quanto o pé vira para a normal nova
 const RAMPA_D := 1.5  # m para cada lado do meio onde a rampa é medida
-## A velocidade (a fração da de hoje) pelos graus da rampa, entre os pontos.
-const RAMPA_VEL: Array[Vector2] = [Vector2(15.0, 1.0), Vector2(30.0, 0.85), Vector2(45.0, 0.6), Vector2(60.0, 0.3),
-	Vector2(70.0, 0.2)]
-## A onda: de cada lado, uma pata no ar por vez, de trás para a frente; o lado direito começa um terço depois.
-const ONDA_E: Array[String] = ["TE", "ME", "FE"]
-const ONDA_D: Array[String] = ["MD", "FD", "TD"]
+## A encosta forte (pedido dele, relatório §316.2): de `RAMPA_DE` a `RAMPA_ATE` graus a velocidade pela encosta cai
+## de toda até `RAMPA_VEL_MIN` e a passada encurta até `RAMPA_PASSADA_MIN` dela (as patas vão mais devagar: o ritmo é
+## o que sobra, 0,3 / 0,6 = metade). Acima de `RAMPA_ATE`, os mínimos: a sonda nunca para num morro.
+const RAMPA_DE := 50.0
+const RAMPA_ATE := 80.0
+const RAMPA_VEL_MIN := 0.3
+const RAMPA_PASSADA_MIN := 0.6
 const ALCANCE_FOLGA := Vector2(0.085, 0.07)  # m: a pata cravada fica entre a dobrada ao máximo + x e a esticada - y
 var vel_frente := VEL_FRENTE
 var vel_re := VEL_RE
@@ -113,14 +113,13 @@ var passo_lento := 0.62  # s de uma passada, parado e na velocidade de frente
 var passo_rapido := 0.42
 ## O pé não vai mais longe que isto do descanso, nem para a frente nem para trás: mais depressa (ou virando), as
 ## passadas ficam mais curtas e mais rápidas, e as patas vizinhas não se cruzam (pedido dele, VISUAL-SONDA §9.1).
-## É o passo andando reto no plano; girando, numa encosta ou na garra, ele encurta até `avanco_curto`, onde as patas
-## vizinhas se chegam (`_avanco`, relatório §305: com 32 cm em tudo, as patas da sonda do refino corriam como um
-## vídeo acelerado).
+## É o passo andando reto no plano; girando, ele encurta até `avanco_curto`, onde as patas vizinhas se chegam
+## (`_avanco`, relatório §305: com 32 cm em tudo, as patas da sonda do refino corriam como um vídeo acelerado); na
+## encosta forte, mais curto ainda (`passada_rampa`).
 var pe_segue_chao := true  # os pés acompanham a inclinação do chão (relatório §308)
 var avanco_max := 0.50
 var avanco_curto := 0.32
 const AVANCO_ALONGA := 0.15  # m por segundo que o passo cresce (`_avanco`)
-const ONDA_PASSADA := 0.8  # na onda, a passada pode ser isto da do plano a toda velocidade (`_vel_passo`)
 var raio_min := RAIO_MIN
 ## A marcha de corrida (relatório §151): quem pilota põe `potencia` de 0 a 1 e a frente vai de `vel_frente` até
 ## `vel_potencia`, acelerando com `acelera_potencia`. As passadas encurtam e o casco deita o nariz. Não empurra
@@ -166,18 +165,17 @@ var giro := 0.0  # rad/s, + para a esquerda (o giro da Godot em y)
 var patas: Array[Pata] = []
 var _vez := 0  # o tripé que pode dar o próximo passo
 var rampa := 0.0  # graus do chão em volta da sonda (suavizado)
-var garra := 0.0  # 0: o andar do plano (o casco quase de nível); 1: a garra (relatório §272)
-var onda := false  # as patas andam em onda (na garra) em vez do tripé
+var deita := 0.0  # 0: o casco quase de nível; 1: deitado com o morro, os pés pela normal do chão (relatório §316.2)
 var _n_chao := Vector3.UP  # a normal do chão em volta, no mundo (suavizada)
-var _onda_i: Array[int] = [0, 0]  # a próxima pata da onda, de cada lado
 var _vel_quer := 0.0  # m/s e rad/s que o comando pede agora (`_tempo_passo`)
 var _giro_quer := 0.0
 var _avanco_agora := 0.0  # o passo de agora (`_avanco`); 0: ainda não medido
 var _por_nome := {}  # "FE" -> a pata
 var _casco_xz := Vector3.ZERO  # o casco no modelo, fora a altura
 var _casco_vira := 0.0  # rad/s que o casco está virando (de nariz ou de lado), suavizado
-static var morro_antigo := false  # testes: o andar de antes da §272 (o casco copia o chão, sem garra), para comparar
+static var morro_antigo := false  # testes: o andar de antes da §272 (o casco copia o chão e os pés caem na vertical)
 var socorros := 0  # testes: as vezes em que um pé cravado subiu fora da vez, com o quadril girado demais
+var socorros_giro := 0  # testes: dessas, as do quadril girado (as outras: o pé longe demais do descanso)
 var arrastos := 0  # testes: os quadros em que um pé cravado arrastou para a pata alcançar (`_arrastar`)
 var alcance_falhou := 0  # testes: os quadros em que nenhuma altura do casco deixava todas as patas alcançarem
 var _iniciado := false
@@ -456,6 +454,31 @@ func _berco_e() -> void:
 	b.visible = (a != null and a.visible) or (f != null and f.visible)
 
 
+## As juntas acesas com a marcha de corrida (relatório §317, o pedido dele): o laranja das patas brilha `k` (0 a 1),
+## pelo parâmetro de instância `corrida` da chapa (os materiais são repartidos; só as malhas das patas mudam).
+func acender_juntas(k: float) -> void:
+	k = clampf(k, 0.0, 1.0)
+	if absf(k - _juntas_k) < 0.01 and (k > 0.0 or _juntas_k == 0.0):
+		return
+	_juntas_k = k
+	if _juntas.is_empty():
+		for nome: String in PATAS:
+			_malhas_de(quadris[nome] as Node, _juntas)
+	for mi: MeshInstance3D in _juntas:
+		mi.set_instance_shader_parameter("corrida", k)
+
+
+static func _malhas_de(no: Node, lista: Array[MeshInstance3D]) -> void:
+	if no == null:
+		return
+	if no is MeshInstance3D:
+		lista.append(no as MeshInstance3D)
+	for f in no.get_children():
+		_malhas_de(f, lista)
+
+
+var _juntas: Array[MeshInstance3D] = []
+var _juntas_k := 0.0
 var _em_casa := -1  # o último `luz_mente` (-1: nenhum)
 var _pecas := {}  # o nome -> a junta (`peca`)
 
@@ -501,11 +524,11 @@ func _physics_process(delta: float) -> void:
 	frente.y = 0.0
 	frente = frente.normalized()
 	_medir_rampa(delta)
-	var pot := clampf(potencia, 0.0, 1.0) * (1.0 - garra) if vel_potencia > 0.0 else 0.0
+	var pot := clampf(potencia, 0.0, 1.0) if vel_potencia > 0.0 else 0.0
 	var v_plano := lerpf(vel_frente, vel_potencia, pot) if c.y > 0.0 else vel_re
-	var v := c.y * v_plano * fator_rampa()
-	var vp := _vel_passo(v_plano)  # (as patas não andam mais depressa que no plano: no morro, o casco vai mais devagar)
-	v = clampf(v, -vp, vp)
+	# (pela encosta a sonda anda como no plano, as patas no mesmo ritmo; no mapa, a subida come uma parte: a 45° de
+	# frente o casco vai 71 % do plano na horizontal e o mesmo tanto pelo chão. Na encosta forte, mais devagar)
+	var v := c.y * v_plano * fator_rampa() * _cos_subida()
 	var a := lerpf(acelera, acelera_potencia, pot) if pot > 0.0 else acelera
 	var quer := frente * v
 	_vel_quer = absf(v)
@@ -549,55 +572,76 @@ func _no_chao(q: Vector3, acima := -1.0) -> Vector3:
 	return Vector3(q.x, _chao(q.x, q.z) + acima, q.z)
 
 
-## A rampa em volta (a normal do chão pelas diferenças a `RAMPA_D` m, suavizada), a garra e a onda.
+## A rampa em volta (a normal do chão pelas diferenças a `RAMPA_D` m, suavizada) e o quanto o casco deita.
 func _medir_rampa(delta: float) -> void:
 	var o := global_position
 	var hx := (_chao(o.x + RAMPA_D, o.z) - _chao(o.x - RAMPA_D, o.z)) / (2.0 * RAMPA_D)
 	var hz := (_chao(o.x, o.z + RAMPA_D) - _chao(o.x, o.z - RAMPA_D)) / (2.0 * RAMPA_D)
 	var n := Vector3(-hx, 1.0, -hz).normalized()
 	# (a sonda do refino tem 70 % do tamanho da RECON-02 e a mesma velocidade: o chão muda debaixo dela mais depressa,
-	# e a normal, a garra e o casco respondem na mesma conta: eram 7, 2 e 8 na RECON-02 e 14, 4 e 14 na da §298)
+	# e a normal, o deitar e o casco respondem na mesma conta: eram 7, 2 e 8 na RECON-02 e 14, 4 e 14 na da §298)
 	_n_chao = _n_chao.lerp(n, 1.0 - exp(-8.0 * delta)).normalized()  # (lerp: o slerp reclama com as duas quase iguais)
 	rampa = rad_to_deg(_n_chao.angle_to(Vector3.UP))
-	garra = 0.0 if morro_antigo else move_toward(garra, smoothstep(GARRA_DE, GARRA_ATE, rampa), 3.0 * delta)
-	if not onda and garra > 0.6:
-		onda = true
-		_onda_i = [0, 0]
-	elif onda and garra < 0.4:
-		onda = false
+	deita = 0.0 if morro_antigo else move_toward(deita, smoothstep(DEITA_DE, DEITA_ATE, rampa), 3.0 * delta)
 
 
-## A fração da velocidade pela rampa (`RAMPA_VEL`).
+## O quanto a encosta forte pesa: 0 até `RAMPA_DE`, 1 de `RAMPA_ATE` para cima.
+func _forte() -> float:
+	return 0.0 if morro_antigo else clampf((rampa - RAMPA_DE) / (RAMPA_ATE - RAMPA_DE), 0.0, 1.0)
+
+
+## A fração da velocidade pela encosta (a velocidade pelo chão, a do plano até `RAMPA_DE`).
 func fator_rampa() -> float:
-	if rampa <= RAMPA_VEL[0].x or morro_antigo:
-		return RAMPA_VEL[0].y
-	for i in range(1, RAMPA_VEL.size()):
-		if rampa <= RAMPA_VEL[i].x:
-			var a := RAMPA_VEL[i - 1]
-			var b := RAMPA_VEL[i]
-			return lerpf(a.y, b.y, (rampa - a.x) / (b.x - a.x))
-	return RAMPA_VEL[RAMPA_VEL.size() - 1].y
+	return lerpf(1.0, RAMPA_VEL_MIN, _forte())
 
 
-## A normal por onde os pés descem e o casco sobe: a vertical no plano, a do chão na garra.
+## A fração da passada pela encosta.
+func passada_rampa() -> float:
+	return lerpf(1.0, RAMPA_PASSADA_MIN, _forte())
+
+
+## O quanto o chão sobe (ou desce) para a frente: metros por metro, na direção em que o casco aponta.
+func _subida() -> float:
+	var fr := -global_basis.z
+	var g := Vector2(-_n_chao.x, -_n_chao.z) / maxf(0.05, _n_chao.y)
+	return g.dot(Vector2(fr.x, fr.z).normalized())
+
+
+## Metros no mapa por metro pelo chão, andando para a frente (1 no plano e de lado na encosta; 0,71 subindo 45°).
+func _cos_subida() -> float:
+	var s := _subida()
+	return 1.0 / sqrt(1.0 + s * s)
+
+
+## A normal por onde os pés descem e o casco sobe: a vertical no plano, a do chão com o casco deitado.
 func _normal_pes() -> Vector3:
-	return Vector3.UP.slerp(_n_chao, garra).normalized() if garra > 0.001 else Vector3.UP
+	return Vector3.UP.slerp(_n_chao, deita).normalized() if deita > 0.001 else Vector3.UP
 
 
 ## Onde o pé de `p` pisa: o descanso levado `anda` m (no mundo) e girado `gira` rad em volta do meio. No plano, o pé
-## cai na vertical; na garra, o desenho dos pés deita no morro (gira com a normal do chão) e o pé desce por ela.
+## cai na vertical; com o casco deitado, o desenho dos pés deita no morro (gira com a normal do chão) e o pé desce
+## por ela.
 func _apoio(p: Pata, anda := Vector3.ZERO, gira := 0.0) -> Vector3:
 	var o := global_position
-	var off := Basis(Vector3.UP, gira) * (global_basis * p.casa) + anda
+	var off := Basis(Vector3.UP, gira) * (global_basis * p.casa)
 	var n := _normal_pes()
 	# o casco inclinado leva o descanso dos pés com ele (relatório §304): o quadril fica a 85 cm do tornozelo, e com o
 	# casco 18° de nariz para cima num morro de 30° o pé na vertical do descanso ficava 26 cm para trás no casco, e o
 	# quadril das patas do meio girava 20° só por isso (e 40° passando uma crista)
 	var pende := (global_basis * (casco.basis * Vector3.DOWN) + n) * (casco_y - p.casa.y)
-	if garra < 0.001:
-		return _no_chao(o + off + Vector3(pende.x, 0.0, pende.z), p.casa.y)
+	if deita < 0.001:
+		return _no_chao(o + off + anda + Vector3(pende.x, 0.0, pende.z), p.casa.y)
 	off.y = 0.0
-	return _no_chao_n(o + Quaternion(Vector3.UP, n) * off + pende - n * pende.dot(n), n) + n * p.casa.y
+	# o passo vai no plano do chão o mesmo que o casco anda no mapa (relatório §316.2): deitado junto com o desenho dos
+	# pés, o passo de L m no mapa ficava L m pela encosta, só L·cos no mapa; a 45° o pé caía 29 % curto, ficava para
+	# trás e subia fora da vez
+	var a := Vector3(anda.x, 0.0, anda.z)
+	a.y = -(n.x * a.x + n.z * a.z) / maxf(0.2, n.y)
+	# (o desenho dos pés deita em volta do chão embaixo do meio, não da altura do andador: ela é a média dos pés
+	# cravados e fica para trás subindo; descendo pela normal de lá, o pé caía mais embaixo no morro, e num barranco de
+	# 62° (o do PC, relatório §312) o andador afundava até 2,7 m no chão com o casco dentro do morro)
+	o.y = _chao(o.x, o.z)
+	return _no_chao_n(o + Quaternion(Vector3.UP, n) * off + a + pende - n * pende.dot(n), n) + n * p.casa.y
 
 
 ## O chão pela reta que passa em `q` na direção `n` (por bisseção, 3 m para cada lado); fora disso, na vertical.
@@ -615,19 +659,37 @@ func _no_chao_n(q: Vector3, n: Vector3) -> Vector3:
 	return q - n * ((a + b) * 0.5)
 
 
+## O tornozelo `q` levado `d` pelo chão e posto de volta nele: na vertical com o casco de nível; deitado, pelo plano
+## do chão (a normal dos pés): numa parede de 79°, 6 cm na horizontal eram 31 cm na altura (relatório §316.2).
+func _no_chao_por(q: Vector3, d: Vector3, acima: float) -> Vector3:
+	if deita < 0.001:
+		return _no_chao(q + d, acima)
+	var n := _normal_pes()
+	return _no_chao_n(q - n * acima + d - n * d.dot(n), n) + n * acima
+
+
+## A direção de `de` para `para` no plano do chão (a horizontal com o casco de nível), sem tamanho.
+func _pelo_chao(de: Vector3, para: Vector3) -> Vector3:
+	var v := para - de
+	var n := _normal_pes() if deita > 0.001 else Vector3.UP
+	v -= n * v.dot(n)
+	return v
+
+
 func _acima(q: Vector3) -> float:
 	return q.y - _chao(q.x, q.z)
 
 
 func _altura_media() -> float:
 	var y := 0.0
+	var ny := _normal_pes().y
 	for p in patas:
-		y += p.pe_mundo.y - p.casa.y
+		y += p.pe_mundo.y - p.casa.y * ny
 	return y / maxf(1.0, patas.size())
 
 
 ## O quanto o pé vai do descanso agora: `avanco_max` andando reto no plano; girando no lugar (os pés andam de lado e
-## o da frente encosta no do meio), numa encosta (de 8° a 20°) e na garra, até `avanco_curto` (relatório §305).
+## o da frente encosta no do meio), até `avanco_curto` (relatório §305); na encosta forte, vezes `passada_rampa`.
 ## Encurta na hora e alonga devagar, `AVANCO_ALONGA` m por segundo: passando uma crista de 33° a toda velocidade,
 ## o passo que crescia de uma vez deixava as patas cravadas no chão mais tempo e um pé de trás a 12 cm de onde a pata
 ## alcança (o bot `--morro`).
@@ -639,8 +701,7 @@ func _avanco_quer() -> float:
 	var reto := maxf(vel.length(), _vel_quer)
 	var gira := maxf(absf(giro), _giro_quer) * raio_pes
 	var m := gira / maxf(0.01, reto + gira)
-	m = maxf(m, maxf(smoothstep(8.0, 20.0, rampa), garra))
-	return lerpf(avanco_max, avanco_curto, m)
+	return lerpf(avanco_max, avanco_curto, m) * passada_rampa()
 
 
 func _medir_avanco(delta: float) -> void:
@@ -648,48 +709,29 @@ func _medir_avanco(delta: float) -> void:
 	_avanco_agora = quer if quer < _avanco_agora or _avanco_agora <= 0.0 else minf(quer, _avanco_agora + AVANCO_ALONGA * delta)
 
 
-## A passada no plano, andando reto a `v` m/s com o passo inteiro (a de `_tempo_passo` sem morro nem giro).
-func _passada_plano(v: float) -> float:
-	var t := lerpf(passo_lento, passo_rapido, clampf(v / vel_frente, 0.0, 1.0))
-	if v > vel_frente:
-		t *= sqrt(vel_frente / v)
-	return minf(t, 2.0 * avanco_max / maxf(0.01, v))
-
-
-## A velocidade mais alta em que as patas, com o passo do morro, não passam da passada do plano a toda velocidade
-## (pedido dele, relatório §306: subindo, o passo encurtava e a velocidade não, e as patas corriam; a ré, mais lenta,
-## parecia a certa). No morro quem cede é o casco: sobe mais devagar, e as patas no ritmo do plano. Na onda (uma pata
-## no ar de cada lado), a passada pode ir a `ONDA_PASSADA` dessa: é a da ré na garra, que ele achou a certa. A ré não
-## muda (é mais lenta que isto), e o giro não conta (girando no plano a velocidade é a mesma de antes).
-func _vel_passo(v_plano: float) -> float:
-	var a := lerpf(avanco_max, avanco_curto, maxf(smoothstep(8.0, 20.0, rampa), garra))
-	var t := _passada_plano(maxf(v_plano, vel_frente)) * (ONDA_PASSADA if onda else 1.0)
-	return (1.0 if onda else 2.0) * a * maxf(0.5, _normal_pes().y) / t
-
-
-## O tempo de uma passada: mais curta quando ele anda depressa (no máximo, mais curta ainda).
+## O tempo de uma passada: mais curta quando ele anda depressa (no máximo, mais curta ainda). Conta a velocidade
+## pelo chão, não no mapa: na encosta as patas vão no ritmo do plano (relatório §316.2).
 func _tempo_passo() -> float:
-	var v := vel.length()
+	var cs := maxf(0.15, _cos_subida())
+	var v := vel.length() / cs
 	var t := lerpf(passo_lento, passo_rapido, clampf(v / vel_frente, 0.0, 1.0))
 	if v > vel_frente:
 		t *= sqrt(vel_frente / v)
 	# o pé mais longe anda isto por segundo em volta do descanso; arrancando, já conta a velocidade pedida (a primeira
-	# passada lenta deixava o outro grupo para trás, com o quadril todo girado, relatório §299)
-	var pe := maxf(v, _vel_quer) + maxf(absf(giro), _giro_quer) * raio_pes
-	# (na garra o desenho dos pés deita no morro e o pé anda pela encosta, mais que o casco anda no plano: num morro
-	# de 40° a pata ficava 30 % mais para trás do que a conta dizia, relatório §304)
-	pe /= maxf(0.5, _normal_pes().y)
+	# passada lenta deixava o outro grupo para trás, com o quadril todo girado, relatório §299). Subindo, o pé anda pela
+	# encosta, mais que o casco anda no mapa (num morro de 40° a pata ficava 30 % mais para trás, relatório §304)
+	var pe := maxf(vel.length(), _vel_quer) / cs + maxf(absf(giro), _giro_quer) * raio_pes
 	# (e o casco que vira numa crista leva os pés com ele: o quadril fica a mais de 1 m do chão, e 40° de nariz para
 	# baixo em meio segundo são mais 1,5 m/s de pé para trás)
 	pe += _casco_vira * casco_y
 	if pe > 0.01:
-		t = minf(t, (1.0 if onda else 2.0) * _avanco() / pe)  # na onda, o pé fica no chão o dobro do tempo
+		t = minf(t, 2.0 * _avanco() / pe)
 	return t
 
 
 ## Onde o pé de `p` deve cair agora: o descanso, levado adiante meio passo pelo andar e pelo giro.
 func _alvo(p: Pata) -> Vector3:
-	var meio := _tempo_passo() * (1.0 if onda else 0.5)  # (na onda, o pé fica no chão dois tempos de passada)
+	var meio := _tempo_passo() * 0.5
 	var casa := p.casa
 	# o giro em volta do meio do andador, não da origem do mundo
 	var q := _ao_alcance(p, _apoio(p, vel * meio, giro * meio))
@@ -723,7 +765,7 @@ func _alvo(p: Pata) -> Vector3:
 ## colado no quadril) anda pelo chão para perto do quadril, ou para longe dele, até a pata chegar sem ficar esticada
 ## nem dobrada além do que dá (relatório §272).
 func _ao_alcance(p: Pata, q: Vector3) -> Vector3:
-	if (rampa < 8.0 and garra < 0.001) or morro_antigo:
+	if (rampa < 8.0 and deita < 0.001) or morro_antigo:
 		return q
 	var junta := casco.global_transform * (p.h + p.j)
 	var dmin := absf(p.l1 - p.curta) + ALCANCE_FOLGA.x
@@ -731,13 +773,13 @@ func _ao_alcance(p: Pata, q: Vector3) -> Vector3:
 	var d := junta.distance_to(q)
 	if d >= dmin and d <= dmax and not _dobrada_demais(p, q, p.dobra_chao):
 		return q
-	var fora := Vector2(q.x - junta.x, q.z - junta.z)
+	var fora := _pelo_chao(junta, q)
 	if fora.length() < 0.05:
 		return q
 	fora = fora.normalized() * (-0.06 if d > dmax else 0.06)  # longe demais: para perto; perto demais: para longe
 	var melhor := q
 	for i in range(1, 7):
-		var q2 := _no_chao(Vector3(q.x + fora.x * i, 0.0, q.z + fora.y * i), p.casa.y)
+		var q2 := _no_chao_por(q, fora * i, p.casa.y)
 		var d2 := junta.distance_to(q2)
 		melhor = q2
 		if d2 >= dmin and d2 <= dmax and not _dobrada_demais(p, q2, p.dobra_chao):
@@ -793,7 +835,6 @@ func _livre(q: Vector3) -> bool:
 
 func _passadas(delta: float) -> void:
 	var tp := _tempo_passo()
-	var ar_lado: Array[bool] = [false, false]
 	var ar_grupo: Array[bool] = [false, false]
 	for p in patas:
 		if p.t < 0.0:
@@ -801,7 +842,6 @@ func _passadas(delta: float) -> void:
 		# (a pata que pisa neste quadro já não conta: o outro grupo sobe no mesmo quadro, e não um depois. A toda
 		# velocidade um quadro são 7 cm de pé para trás, relatório §304)
 		if p.t + delta / tp < 1.0:
-			ar_lado[0 if p.nome[1] == "E" else 1] = true
 			ar_grupo[p.grupo] = true
 		p.t = minf(1.0, p.t + delta / tp)
 		p.para = _alvo(p)
@@ -818,15 +858,12 @@ func _passadas(delta: float) -> void:
 			p.t = -1.0
 			p.pe_mundo = p.para
 			pisou.emit(p.nome, p.para)
-	if onda:
-		_onda_passos(ar_lado)
-		return
 	# o grupo da vez sobe se algum pé cravado dele ficou para trás; se não, tenta o outro. Um grupo só sobe com o outro
-	# todo no chão (antes eram todos os pés no chão: saindo da onda da garra para o tripé, ou com um pé subindo fora
-	# da vez, as patas subiam uma a uma e as de trás ficavam esperando, até 1,2 m para trás, relatório §304)
+	# todo no chão (antes eram todos os pés no chão: com um pé subindo fora da vez, as patas subiam uma a uma e as de
+	# trás ficavam esperando, até 1,2 m para trás, relatório §304)
 	var parado := vel.length() < 0.05 and absf(giro) < 0.02
 	var limiar := ACERTO if parado else LIMIAR
-	# (o grupo com o pé que ficou mais para trás passa na frente da vez: saindo da onda da garra para o tripé, a toda
+	# (o grupo com o pé que ficou mais para trás passa na frente da vez: com um pé que subiu fora da vez, a toda
 	# velocidade, um pé de trás esperava duas passadas e a pata pequena da sonda da folha não chegava mais nele,
 	# relatório §298; no andar de sempre dá na mesma, o grupo que acabou de pisar está no lugar)
 	var longe: Array[float] = [0.0, 0.0]
@@ -850,35 +887,6 @@ func _passadas(delta: float) -> void:
 			return
 
 
-## A onda (a garra): de cada lado sem pata no ar, sobe a próxima da fila se ela ficou para trás; se não, a que ficou
-## mais para trás daquele lado (e a fila segue depois dela).
-func _onda_passos(ar_lado: Array[bool]) -> void:
-	var parado := vel.length() < 0.05 and absf(giro) < 0.02
-	var limiar := ACERTO if parado else LIMIAR
-	for lado in 2:
-		if ar_lado[lado]:
-			continue
-		var fila: Array[String] = ONDA_E if lado == 0 else ONDA_D
-		var vez: Pata = _por_nome[fila[_onda_i[lado]]]
-		var sobe: Pata = null
-		if vez.pe_mundo.distance_to(_alvo(vez)) > limiar:
-			sobe = vez
-		else:
-			var longe := limiar
-			for nome in fila:
-				var p: Pata = _por_nome[nome]
-				var d := p.pe_mundo.distance_to(_alvo(p))
-				if d > longe:
-					longe = d
-					sobe = p
-		if sobe == null:
-			continue
-		_onda_i[lado] = (fila.find(sobe.nome) + 1) % fila.size()
-		sobe.t = 0.0
-		sobe.de = sobe.pe_mundo
-		sobe.para = _alvo(sobe)
-
-
 ## O casco: a altura e a inclinação pela média dos pés, e um afundar leve a cada passada.
 func _corpo(delta: float) -> void:
 	var y := 0.0
@@ -888,8 +896,14 @@ func _corpo(delta: float) -> void:
 	var dir := 0.0
 	var afunda := 0.0
 	var n := float(patas.size())
+	# (subindo a toda, relatório §316.2, o casco ficava 45 cm baixo e 40 cm para trás dos pés: as patas do meio dobravam
+	# demais e subiam fora da vez. Eram três atrasos: o pé no ar contava de onde saiu, morro abaixo; o tornozelo fica
+	# `casa.y` acima do chão pela normal, não na vertical; e a altura seguia o chão que sobe com o amortecido atrás)
+	var ny := _normal_pes().y
 	for p in patas:
-		var chao := (p.de.y if p.t >= 0.0 else p.pe_mundo.y) - p.casa.y  # o pé no ar conta de onde saiu
+		# o pé no ar conta do caminho dele, sem o arco (com o arco o casco balançaria a cada passo)
+		var pe_y := lerpf(p.de.y, p.para.y, smoothstep(0.0, 1.0, p.t)) if p.t >= 0.0 else p.pe_mundo.y
+		var chao := pe_y - p.casa.y * ny
 		y += chao / n
 		if p.nome[0] == "F":
 			frente += chao * 0.5
@@ -903,15 +917,17 @@ func _corpo(delta: float) -> void:
 			afunda = maxf(afunda, sin(PI * p.t))
 	var k := 1.0 - exp(-9.0 * delta)
 	_agacha = move_toward(_agacha, clampf(agacha, 0.0, 1.0), delta * 1.6)
+	# (o chão que sobe debaixo dela vai antes do amortecido: a 3,4 m/s num morro de 45° são 2,4 m/s para cima)
+	global_position.y += Vector2(vel.x, vel.z).dot(Vector2(-_n_chao.x, -_n_chao.z) / maxf(0.2, _n_chao.y)) * delta
 	global_position.y = lerpf(global_position.y, y, k)
 	var vao_z := absf(patas[0].casa.z) * 2.0
 	var vao_x := absf(patas[0].casa.x) * 2.0
-	# a frente mais alta: o nariz sobe. Antes da garra o casco copia só uma parte do morro (quase de nível, o
-	# caminho C da §271); na garra, a normal do chão inteira
+	# a frente mais alta: o nariz sobe. Até `DEITA_DE` o casco copia só uma parte do morro (quase de nível, o
+	# caminho C da §271); deitado, a normal do chão inteira
 	var nl := global_basis.inverse() * _n_chao
 	var nivel := Vector2(1.0, 1.0) if morro_antigo else Vector2(NIVEL_FRENTE, NIVEL_LADO)
-	var pitch := lerpf(atan2(frente - tras, vao_z) * nivel.x, atan2(nl.z, nl.y), garra)
-	var roll := lerpf(atan2(dir - esq, vao_x) * nivel.y, atan2(-nl.x, nl.y), garra)
+	var pitch := lerpf(atan2(frente - tras, vao_z) * nivel.x, atan2(nl.z, nl.y), deita)
+	var roll := lerpf(atan2(dir - esq, vao_x) * nivel.y, atan2(-nl.x, nl.y), deita)
 	var acel := clampf(vel.length() / vel_frente, 0.0, 1.0) * 0.03 * signf(comando.y)
 	acel += clampf(potencia, 0.0, 1.0) * 0.05  # no máximo, ele corre de nariz baixo
 	var alvo := Basis.from_euler(Vector3(pitch - acel, 0.0, roll))
@@ -920,14 +936,15 @@ func _corpo(delta: float) -> void:
 	_casco_vira = lerpf(_casco_vira, antes.get_rotation_quaternion().angle_to(casco.basis.get_rotation_quaternion()) / delta,
 		1.0 - exp(-12.0 * delta))
 	var desce := AGACHA * smoothstep(0.0, 1.0, _agacha)
-	# o casco sobe pela normal (a vertical, no plano), mais baixo na garra; e sobe ou desce o que as patas cravadas
-	# precisam para alcançar os pés (as de baixo esticadas, as de cima dobradas)
+	# o casco sobe pela normal (a vertical, no plano); e sobe ou desce o que as patas cravadas precisam para alcançar
+	# os pés (as de baixo esticadas, as de cima dobradas)
 	var nor := global_basis.inverse() * _normal_pes()
-	var alto := casco_y - 0.035 * afunda - desce - RENTE * garra
+	var alto := casco_y - 0.035 * afunda - desce
 	alto += _alcance(alvo, nor, _casco_xz + Vector3(0.0, y - global_position.y, 0.0) + nor * alto)
+	var quer := _casco_xz + nor * alto
 	# a pancada vai por cima, sem o amortecido (que comeria a batida)
 	var py := _altura_pancada(delta)
-	casco.position = (casco.position - Vector3(0.0, _pancada_y, 0.0)).lerp(_casco_xz + nor * alto, k) + Vector3(0.0, py, 0.0)
+	casco.position = (casco.position - Vector3(0.0, _pancada_y, 0.0)).lerp(quer, k) + Vector3(0.0, py, 0.0)
 	_pancada_y = py
 
 
@@ -955,11 +972,10 @@ func _arrastar() -> void:
 			# (a coxa dobrada além da folga: o pé vai para longe do quadril, e a canela abre)
 			if not longe and not _dobrada_demais(p, q, p.dobra_chao + DOBRA_FOLGA):
 				break
-			var para := Vector2(quadril.x - q.x, quadril.z - q.z)
+			var para := _pelo_chao(q, quadril)
 			if para.length() < 0.06:
 				break
-			para = para.normalized() * (0.05 if longe else -0.05)
-			q = _no_chao(Vector3(q.x + para.x, 0.0, q.z + para.y), p.casa.y)
+			q = _no_chao_por(q, para.normalized() * (0.05 if longe else -0.05), p.casa.y)
 		if q != p.pe_mundo:
 			p.pe_mundo = q
 			arrastos += 1
@@ -972,8 +988,9 @@ func _arrastar() -> void:
 			if outra.t >= 0.0:
 				no_ar += 1
 		# (com quatro no ar, espera: a sonda não fica em cima de uma pata só)
-		if no_ar < 4 and (absf(wrapf(atan2(rq.x, rq.z) - atan2(p.d0.x, p.d0.z), -PI, PI)) > QUADRIL_SOBE \
-				or Vector2(do_descanso.x, do_descanso.z).length() > 2.6 * _avanco()):
+		var girou := absf(wrapf(atan2(rq.x, rq.z) - atan2(p.d0.x, p.d0.z), -PI, PI)) > QUADRIL_SOBE
+		if no_ar < 4 and (girou or Vector2(do_descanso.x, do_descanso.z).length() > 2.6 * _avanco()):
+			socorros_giro += 1 if girou else 0
 			p.t = 0.0
 			p.de = p.pe_mundo
 			p.para = _alvo(p)
@@ -1004,15 +1021,17 @@ func _separar() -> void:
 			elif b.t >= 0.0 and a.t < 0.0:
 				ka = 0.0
 			if ka > 0.0:
-				a.pe_mundo += frente * falta * ka
 				if a.t < 0.0:
-					a.pe_mundo = _no_chao(a.pe_mundo, a.casa.y)
+					a.pe_mundo = _no_chao_por(a.pe_mundo, frente * falta * ka, a.casa.y)
 					arrastos += 1
+				else:
+					a.pe_mundo += frente * falta * ka
 			if ka < 1.0:
-				b.pe_mundo -= frente * falta * (1.0 - ka)
 				if b.t < 0.0:
-					b.pe_mundo = _no_chao(b.pe_mundo, b.casa.y)
+					b.pe_mundo = _no_chao_por(b.pe_mundo, -frente * falta * (1.0 - ka), b.casa.y)
 					arrastos += 1
+				else:
+					b.pe_mundo -= frente * falta * (1.0 - ka)
 
 
 ## O quanto o casco sobe (+) ou desce pela normal `n` (no andador) para as patas alcançarem os pés, com ele em
@@ -1022,7 +1041,7 @@ func _separar() -> void:
 ## agora: o casco não pula a cada passo. Sem um jeito de todas alcançarem, fica perto do que as de baixo pedem. No
 ## plano, nada.
 func _alcance(alvo: Basis, n: Vector3, origem: Vector3) -> float:
-	if (rampa < 8.0 and garra < 0.001) or morro_antigo:
+	if (rampa < 8.0 and deita < 0.001) or morro_antigo:
 		return 0.0
 	var inv := alvo.inverse()
 	var ny := (inv * n).y
@@ -1031,7 +1050,9 @@ func _alcance(alvo: Basis, n: Vector3, origem: Vector3) -> float:
 	var de := -INF
 	var ate := INF
 	var xf := global_transform.affine_inverse()
-	var fr := -global_basis.z * _avanco()
+	# (as pontas da passada pelo chão: no mapa, o passo vezes o cosseno da subida; o `_apoio` leva o passo do mapa para
+	# o plano do chão, e num barranco de 79° o passo inteiro no mapa eram 1,6 m pela encosta, fora do alcance das patas)
+	var fr := -global_basis.z * _avanco() * _cos_subida()
 	for p in patas:
 		var dmin := absf(p.l1 - p.curta) + ALCANCE_FOLGA.x
 		var dmax := p.l1 + p.longa - ALCANCE_FOLGA.y
@@ -1116,8 +1137,32 @@ func _dobrar(p: Pata) -> void:
 	var psi := clampf(wrapf(atan2(r.x, r.z) - atan2(p.d0.x, p.d0.z), -PI, PI), -QUADRIL_MAX, QUADRIL_MAX)
 	p.quadril.basis = Basis(Vector3.UP, psi)
 	var jh := Vector2(p.j.x, p.j.z).length()
-	var du := rh.length() - jh
-	var dy := r.y - p.j.y
+	var k := _plano(p, rh.length() - jh, r.y - p.j.y, p.t < 0.0)
+	var t1 := k[0]
+	var c := k[1]
+	var gira_a := k[2]
+	var gira_b := gira_a - (c - p.c0)
+	p.coxa.basis = Basis(p.lado, -(t1 - p.a1))
+	p.canela.basis = Basis(p.lado, -(gira_a - (t1 - p.a1)))
+	p.tarso.basis = Basis(p.lado, c - p.c0)
+	var reto := Basis(p.lado, gira_b)  # o pé reto com o casco
+	if not pe_segue_chao:
+		p.pe.basis = reto
+	else:
+		# a normal no casco, até `PE_DEITA` da vertical dele; o pé gira da vertical do casco até ela
+		var nc := (casco.global_basis.inverse() * p.n_pe).normalized()
+		var ang := nc.angle_to(Vector3.UP)
+		if ang > PE_DEITA:
+			nc = Vector3.UP.slerp(nc, PE_DEITA / ang)
+		var pai := _no_casco(p.pe.get_parent() as Node3D).basis
+		p.pe.basis = pai.inverse() * Basis(Quaternion(Vector3.UP, nc)) * pai * reto
+	_pistoes(p)
+
+
+## A pata `p` no plano dela, da junta até o alvo (`du` para fora, `dy` para cima), cravada ou no ar: os ângulos da
+## `_dobrar` [a coxa, a junta do meio, o quanto a parte de cima da canela abre] e onde o tornozelo fica de fato
+## [para fora, para cima]: com a coxa e a canela nas travas, ele fica aquém do alvo (relatório §316.2).
+func _plano(p: Pata, du: float, dy: float, cravada: bool) -> PackedFloat32Array:
 	var longe := Vector2(du, dy).length()
 	var c := clampf(p.c0 + MEIO_GANHO * (p.r0 - longe), MEIO_MIN, MEIO_MAX)
 	# (e o que a pata precisa para chegar: mais dobrada com o pé perto demais, mais esticada com ele longe demais)
@@ -1127,7 +1172,7 @@ func _dobrar(p: Pata) -> void:
 	var base := atan2(dy, du)
 	var abre := acos(clampf((p.l1 * p.l1 + dist * dist - l2 * l2) / (2.0 * p.l1 * dist), -1.0, 1.0))
 	var t1 := base + abre  # o joelho para cima
-	var limite := p.dobra_max if p.t >= 0.0 else p.dobra_chao + DOBRA_FOLGA
+	var limite := p.dobra_chao + DOBRA_FOLGA if cravada else p.dobra_max
 	var para := t1 > p.a1 + limite
 	if para:
 		t1 = p.a1 + limite
@@ -1150,23 +1195,19 @@ func _dobrar(p: Pata) -> void:
 	# deitava e a ponta do joelho subia até o giro da torre, relatório §304; daí em diante o pé fica mais baixo que o
 	# alvo dele)
 	var gira_a := minf((t2 + vira) - (p.a2 + p.vira0), CANELA_ABRE)
-	var gira_b := gira_a - (c - p.c0)
-	p.coxa.basis = Basis(p.lado, -(t1 - p.a1))
-	p.canela.basis = Basis(p.lado, -(gira_a - (t1 - p.a1)))
-	p.tarso.basis = Basis(p.lado, c - p.c0)
-	var reto := Basis(p.lado, gira_b)  # o pé reto com o casco
-	var crava := Basis(p.lado, CRAVA * garra)  # na garra, a ponta para dentro do chão
-	if not pe_segue_chao:
-		p.pe.basis = reto * crava
-	else:
-		# a normal no casco, até `PE_DEITA` da vertical dele; o pé gira da vertical do casco até ela
-		var nc := (casco.global_basis.inverse() * p.n_pe).normalized()
-		var ang := nc.angle_to(Vector3.UP)
-		if ang > PE_DEITA:
-			nc = Vector3.UP.slerp(nc, PE_DEITA / ang)
-		var pai := _no_casco(p.pe.get_parent() as Node3D).basis
-		p.pe.basis = pai.inverse() * Basis(Quaternion(Vector3.UP, nc)) * pai * reto * crava
-	_pistoes(p)
+	# (a corda sai do joelho no ângulo que a parte de cima deixou: sem a trava, o próprio `t2`)
+	var corda := p.a2 + p.vira0 + gira_a - vira
+	var pe := joelho + Vector2(cos(corda), sin(corda)) * l2
+	return PackedFloat32Array([t1, c, gira_a, pe.x, pe.y])
+
+
+## O quanto o tornozelo de `p` fica longe de `q` (no mundo) com a pata cravada lá (m, no plano da pata; para os bots).
+func _erro_pe(p: Pata, q: Vector3) -> float:
+	var r := casco.global_transform.affine_inverse() * q - p.h
+	var du := Vector2(r.x, r.z).length() - Vector2(p.j.x, p.j.z).length()
+	var dy := r.y - p.j.y
+	var k := _plano(p, du, dy, true)
+	return Vector2(k[3], k[4]).distance_to(Vector2(du, dy))
 
 
 ## Os pistões da pata: o corpo e a haste de cada um viram um para o outro e a luva fica no meio deles (no espaço do

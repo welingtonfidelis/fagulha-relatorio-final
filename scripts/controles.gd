@@ -33,7 +33,7 @@ static func configurar() -> void:
 	# Espaço / X: andando, também corre (a sonda não pula); no menu do drone, pede; no fim, recomeça.
 	_tecla("pular", [KEY_SPACE])
 	_botao("pular", JOY_BUTTON_A)
-	# Correr: Shift segurado (no controle, o analógico até o fim, que a `Pilotagem` lê).
+	# Correr: Shift segurado (no controle, o ✕ do `pular`; relatório §317).
 	_tecla("correr", [KEY_SHIFT])
 	# A pancada: quadrado / X.
 	_tecla("espada", [KEY_X])

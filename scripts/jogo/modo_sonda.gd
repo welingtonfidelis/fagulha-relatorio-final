@@ -113,6 +113,10 @@ const SARA_DRONE := 2.0  # vida por s, guardado no corpo fora da luta
 ## O conserto do corpo (relatório §150): pedido, por drones de manutenção que vêm da base.
 const MANUT_N := 2  # drones de manutenção por conserto
 const MANUT_VEL := 16.0  # m/s (o do drone construtor da base)
+## A ida mais curta (pedido dele, relatório §313): da base até a sonda, os drones de manutenção (o conserto e a
+## pintura), o de carga (a reposição) e os das peças levam pelo menos isto, mesmo com a sonda ao lado da base (antes,
+## a 16 m/s, chegavam num piscar).
+const IDA_MIN := 2.0  # s
 const MANUT_CONSERTA := 45.0  # vida por s, os dois juntos, com a sonda parada (800 em uns 18 s)
 const PARADA := 0.6  # m/s: mais devagar que isto, a sonda está parada e os drones soldam
 const INSTALA := 5.0  # s de solda por peça nova, com a sonda parada (relatório §151)
@@ -138,15 +142,14 @@ const MELHORIAS := [
 	{"id": "canhao", "parte": "armas", "nome": "Canhão", "ficha": 4, "custo": 280, "texto": "{mirar} um tiro pesado onde está a mira"},
 	{"id": "aranha", "parte": "armas", "nome": "Torre de guarda aranha", "ficha": 4, "custo": 300, "texto": "{sonda_aranha} desce, anda até a mira e crava"},
 	{"id": "blindagem", "parte": "corpo", "nome": "Blindagem", "ficha": 0, "custo": 150, "texto": "metade a mais de vida no corpo"},
-	{"id": "pernas", "parte": "corpo", "nome": "Pernas rápidas", "ficha": 2, "custo": 150, "texto": "anda a 4,6 m/s em vez de 3,4 e vira mais rápido"},
-	{"id": "corrida", "parte": "corpo", "nome": "Marcha de corrida", "ficha": 4, "custo": 180, "texto": "{correr} andando para a frente: corre a 7 m/s"},
+	{"id": "corrida", "parte": "corpo", "nome": "Marcha de corrida", "ficha": 4, "custo": 180, "texto": "segure {correr} andando para a frente: corre a 5,4 m/s por 5 s"},
 	{"id": "drone_forte", "parte": "drone", "nome": "Drone reforçado", "ficha": 1, "custo": 120, "texto": "metade a mais de vida no drone escaneador"},
 	{"id": "escaner_rapido", "parte": "drone", "nome": "Escâner rápido", "ficha": 3, "custo": 180, "texto": "o estudo leva um quarto a menos de tempo"},
 	{"id": "pulso", "parte": "drone", "nome": "Pulso do drone", "ficha": 5, "custo": 220, "texto": "{sonda_pulso} anel de choque em volta do drone"},
 ]
 const SO_DRONE := ["drone_forte", "escaner_rapido", "pulso", "bateria", "carapaca"]  # ficam no drone: um corpo novo não as perde nem repete
-const PERNAS := 1.35  # a velocidade e a aceleração com as pernas rápidas
-const CORRIDA := 7.0  # m/s com a marcha de corrida
+## (as pernas rápidas saíram, relatório §317: a passada é sempre a mesma; só a marcha de corrida, segurada, muda)
+const CORRIDA := 5.4  # m/s com a marcha de corrida (era 7; ele, relatório §317.1: "7m/s é muito")
 const ESCANER_RAPIDO := 0.75  # o tempo do estudo com o escâner rápido
 ## Os projetos da Terra (P4, `ArquivoTerra.PROJETOS`).
 const CASCO := 0.25  # a vida a mais no corpo
@@ -239,6 +242,8 @@ var _entregas: Array[Dictionary] = []
 ## lado do casco, o teto, as costas ou a frente, um joelho) por uns segundos e passa a outro.
 var _manut_ponto: Array = []  # por drone: [o nó, o ponto no nó, para fora (no casco)]
 var _manut_t: Array[float] = []
+var _manut_ida_t := 0.0  # s desde que os drones de manutenção saíram para a sonda (ou deram meia-volta)
+var _carga_ida_t := 0.0  # idem, o drone de carga
 var pintura_pedida := {}  # a parte -> a tinta pedida que ainda não está na sonda (relatório §307)
 var pinturas := 0  # quantas partes os drones pintaram (as contas dos bots)
 var _pinta_parte := ""  # a parte que os drones pintam agora
@@ -419,6 +424,7 @@ func _restaurar_partida(r: Dictionary) -> void:
 	xp = int(r.get("xp", 0))
 	xp_total = int(r.get("xp_total", 0))
 	compradas.assign(r.get("compradas", []))
+	compradas.erase("pernas")  # (as pernas rápidas saíram do jogo, relatório §317)
 	estudados = int(r.get("estudados", 0))
 	corpos = int(r.get("corpos", 1))
 	corpos_perdidos = int(r.get("corpos_perdidos", 0))
@@ -455,6 +461,7 @@ func _restaurar_sonda(r: Dictionary) -> void:
 	drone.vida = clampf(float(r.get("drone", drone.vida_max)), 1.0, drone.vida_max)
 	armas.restaurar(r.get("municao", {}))
 	pendentes.assign(r.get("pendentes", []))
+	pendentes.erase("pernas")
 	quer_conserto = bool(r.get("quer_conserto", false))
 	pintura_pedida = {}
 	var pp: Variant = r.get("pintura_pedida", {})
@@ -709,11 +716,6 @@ func _aplicar(id: String) -> void:
 			var mais := Num.ANDADOR_VIDA * 0.5
 			corpo.vida_max += mais
 			corpo.vida += mais
-		"pernas":
-			an.vel_frente = Andador.VEL_FRENTE * PERNAS
-			an.vel_re = Andador.VEL_RE * PERNAS
-			an.giro_max = Andador.GIRO * PERNAS
-			an.acelera = Andador.ACELERA * PERNAS
 		"corrida":
 			an.vel_potencia = CORRIDA
 			an.acelera_potencia = Andador.ACELERA * 2.0
@@ -1602,7 +1604,7 @@ func pedir_conserto() -> String:
 		return "o conserto já foi pedido"
 	quer_conserto = true
 	_chamar_manut()
-	jogo.hud_jogo.noticia("conserto pedido", "os drones vêm da base · uns %d s" % ceili(_falta_manut() / MANUT_VEL), "conserto", HudJogo.CIANO)
+	jogo.hud_jogo.noticia("conserto pedido", "os drones vêm da base · uns %d s" % ceili(maxf(IDA_MIN, _falta_manut() / MANUT_VEL)), "conserto", HudJogo.CIANO)
 	print("SONDA: conserto pedido (corpo %d de %d; repor: %s), os drones a %d m" % [int(corpo.vida), int(corpo.vida_max), armas.resumo_repor(), roundi(_falta_manut())])
 	return ""
 
@@ -1626,6 +1628,7 @@ func _chamar_manut() -> void:
 		_manut_t.resize(MANUT_N)
 		_manut_t.fill(0.0)
 	manut = Manut.INDO  # (os que voltavam dão meia-volta)
+	_manut_ida_t = 0.0
 	manut_longe = maxf(1.0, _falta_manut())
 	_instala_t = 0.0
 	if quer_conserto and armas.falta_repor():
@@ -1639,6 +1642,8 @@ func _chamar_entregas() -> void:
 		var tem := false
 		for e: Dictionary in _entregas:
 			if e["id"] == id and (e["drone"] as DroneCarga).cheia:
+				if bool(e["volta"]):
+					e["t"] = 0.0  # (dá meia-volta: a ida conta de novo)
 				e["volta"] = false
 				tem = true
 		if tem:
@@ -1647,7 +1652,7 @@ func _chamar_entregas() -> void:
 		d.name = "DroneEntrega_%s" % id
 		add_child(d)
 		d.global_position = _sobre_a_base() + Vector3(randf_range(-2.0, 2.0), 0.8 + 1.3 * _entregas.size(), randf_range(-2.0, 2.0))
-		_entregas.append({"id": id, "drone": d, "volta": false})
+		_entregas.append({"id": id, "drone": d, "volta": false, "t": 0.0})
 
 
 ## A entrega da peça `id` ({} sem nenhuma a caminho).
@@ -1661,7 +1666,7 @@ func _entrega_de(id: String) -> Dictionary:
 ## A caixa da peça já desceu na traseira: a instalação pode começar.
 func _entrega_pronta(e: Dictionary) -> bool:
 	var d: DroneCarga = e["drone"]
-	return d.cheia and d.global_position.distance_to(_vaga_carga(true)) < 0.35
+	return d.cheia and float(e.get("t", IDA_MIN)) >= IDA_MIN and d.global_position.distance_to(_vaga_carga(true)) < 0.35
 
 
 ## Onde espera, em volta e acima da sonda, a `i`-ésima entrega que não está na vez.
@@ -1690,7 +1695,8 @@ func _mover_entregas(delta: float) -> void:
 		if not vez:
 			i += 1
 		var perto := d.global_position.distance_to(alvo) < 4.0
-		d.voar(alvo, 2.5 if vez and perto else MANUT_VEL, delta, not perto, 0.3)
+		e["t"] = float(e.get("t", 0.0)) + delta
+		d.voar(alvo, minf(2.5 if vez and perto else MANUT_VEL, _vel_ida(d.global_position, alvo, float(e["t"]))), delta, not perto, 0.3)
 		if perto:
 			d.rotation.y = lerp_angle(d.rotation.y, corpo.andador.global_rotation.y, minf(1.0, 4.0 * delta))
 
@@ -1698,14 +1704,16 @@ func _mover_entregas(delta: float) -> void:
 ## O drone de carga sai da base com a caixa (ou dá meia-volta, se voltava cheio).
 func _chamar_carga() -> void:
 	if _carga != null:
-		if _carga.cheia:
+		if _carga.cheia and _carga_volta:
 			_carga_volta = false
+			_carga_ida_t = 0.0
 		return
 	_carga = DroneCarga.new()
 	_carga.name = "DroneCarga"
 	add_child(_carga)
 	_carga.global_position = _sobre_a_base() + Vector3(0, 0.8, 2.2)
 	_carga_volta = false
+	_carga_ida_t = 0.0
 
 
 ## Onde o drone de carga para: em cima da traseira da sonda (os morteiros), longe do giro da torre. Chegando, alto; na
@@ -1717,7 +1725,8 @@ func _vaga_carga(baixa: bool) -> Vector3:
 
 ## A caixa já desceu: a reposição pode começar.
 func _carga_pronta() -> bool:
-	return _carga != null and _carga.cheia and not _carga_volta and _carga.global_position.distance_to(_vaga_carga(true)) < 0.35
+	return _carga != null and _carga.cheia and not _carga_volta and _carga_ida_t >= IDA_MIN \
+			and _carga.global_position.distance_to(_vaga_carga(true)) < 0.35
 
 
 ## A vez da reposição no trabalho dos drones: as peças e o conserto vêm antes.
@@ -1738,7 +1747,8 @@ func _mover_carga(delta: float) -> void:
 	var baixa := manut == Manut.CONSERTANDO and parada and _vez_de_repor()
 	var alvo := _vaga_carga(baixa)
 	var perto := _carga.global_position.distance_to(alvo) < 4.0
-	_carga.voar(alvo, 2.5 if baixa and perto else MANUT_VEL, delta, not perto, 0.3)
+	_carga_ida_t += delta
+	_carga.voar(alvo, minf(2.5 if baixa and perto else MANUT_VEL, _vel_ida(_carga.global_position, alvo, _carga_ida_t)), delta, not perto, 0.3)
 	if perto:
 		_carga.rotation.y = lerp_angle(_carga.rotation.y, corpo.andador.global_rotation.y, minf(1.0, 4.0 * delta))
 
@@ -1786,9 +1796,11 @@ func _manutencao(delta: float) -> void:
 			_retomar_t = RETOMA
 	match manut:
 		Manut.INDO:
-			var todos := true
+			_manut_ida_t += delta
+			var todos := _manut_ida_t >= IDA_MIN
 			for k in _manut.size():
-				if not _manut[k].voar(_vaga_manut(k), MANUT_VEL, delta, true, 0.6):
+				var vaga := _vaga_manut(k)
+				if not _manut[k].voar(vaga, _vel_ida(_manut[k].global_position, vaga, _manut_ida_t), delta, true, 0.6):
 					todos = false
 			if todos:
 				manut = Manut.CONSERTANDO
@@ -1883,6 +1895,17 @@ func _manutencao(delta: float) -> void:
 				manut = Manut.NADA
 	_mover_carga(delta)
 	_mover_entregas(delta)
+
+
+## A velocidade da ida de um drone em `de` até `alvo`, `t` s depois de sair: a de sempre (`MANUT_VEL`), mais devagar
+## se assim ele chegasse antes de `IDA_MIN`. (Divide pela freada do `DroneManutencao.voar`, que nos últimos 4 m anda
+## `l / 4` da velocidade: sem isso, a ida curta levava bem mais que os 2 s.)
+func _vel_ida(de: Vector3, alvo: Vector3, t: float) -> float:
+	if t >= IDA_MIN:
+		return MANUT_VEL
+	var l := de.distance_to(alvo)
+	# (a 30 cm do alvo em `IDA_MIN`: dali o `voar` encosta sozinho)
+	return minf(MANUT_VEL, maxf(0.0, l - 0.3) / (IDA_MIN - t) / clampf(l / 4.0, 0.25, 1.0))
 
 
 ## O conserto e a reposição andam `SOLDA` vezes mais rápido com a solda de resina (P4).
@@ -2013,7 +2036,7 @@ func pedir_pintura(quer: Dictionary) -> void:
 	if not luta and estado == Drone.GUARDADO:
 		_chamar_manut()
 		var falta := _falta_manut()
-		jogo.hud_jogo.noticia("pintura pedida", ("os drones vêm da base · uns %d s" % ceili(falta / MANUT_VEL)) if falta > 4.0
+		jogo.hud_jogo.noticia("pintura pedida", ("os drones vêm da base · uns %d s" % ceili(maxf(IDA_MIN, falta / MANUT_VEL))) if falta > 4.0
 				else "com a sonda parada, os drones pintam", "pincel", HudJogo.CIANO)
 	else:
 		_retomar_t = RETOMA
@@ -2190,9 +2213,7 @@ func comprar() -> void:
 		if por != "":
 			Som.ui("ui_negado")
 			jogo.hud_jogo.noticia("conserto", por, "conserto")
-		else:
-			fechar_menu()
-		return
+		return  # (pedido, a tela fica aberta: o card mostra o pedido apagado e os drones vindo, relatório §316)
 	var m: Dictionary = _itens()[sel - 1]
 	var id := String(m["id"])
 	if compradas.has(id) or pendentes.has(id):

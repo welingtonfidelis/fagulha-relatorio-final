@@ -7,7 +7,7 @@ extends Node3D
 ##   R2 / botão esquerdo é a metralhadora (os canos giram antes da primeira bala; ela esquenta e, fervendo, para);
 ##   R1 / G solta os foguetes, um de cada caixa por vez; vazias, as caixas recarregam, e sem atirar por um instante
 ##   elas voltam a encher um foguete por vez (doc §52);
-##   □ / X é a pancada (doc §67); com a marcha de corrida (`Andador.vel_potencia`), ele corre;
+##   □ / X é a pancada (doc §67); com a marcha de corrida (`Andador.vel_potencia`), ✕ / Shift segurado corre;
 ##   os pés esmagam os insetos embaixo deles (o sinal `pisou`).
 ## O enxame morde o andador (ele entra nas presas, com o raio dele) e a vida é dele. Sem vida, ele vira sucata onde
 ## caiu (agachado, queimado, soltando fumaça e faísca) e avisa a `ModoSonda` (`destruida`), que passa a câmera ao
@@ -20,7 +20,10 @@ signal sem_municao(arma: String)
 
 const FOCO := Vector3(0, 0.6, 0.15)  # o ponto que a câmera segue, no espaço do andador
 const COR_BALA := Color(1.0, 0.72, 0.35)
-const ANALOGICO_CHEIO := 0.93  # daqui para cima o analógico esquerdo conta como "até o fim" (a marcha de corrida)
+## A marcha de corrida (relatório §317): a carga cheia dá `CORRIDA_DURA` s correndo; solta, ela enche em
+## `CORRIDA_RECARGA` s (do vazio). Esvaziou, a corrida trava até encher de novo.
+const CORRIDA_DURA := 5.0
+const CORRIDA_RECARGA := 8.0
 const COLISAO := 0.65  # o raio do casco que esbarra nos prédios, muros, ninhos e pedras
 ## O meio dessas esferas, acima da origem. Era 1,9: elas desciam até 0,95 m, 35 cm abaixo da barriga de verdade (1,3 m,
 ## os tambores do quadril), e a sonda prendia em cima do mastro caído da nave do deserto, de 1,03 m (relatório §226).
@@ -113,6 +116,9 @@ var _sons_feitos := false
 var potencias := 0  # testes: as vezes que foi ao máximo
 var auto_potencia := false  # testes: segura o Shift
 var _no_maximo := false
+var corrida_carga := 1.0  # de 0 a 1 (o corpo novo nasce cheio)
+var corrida_travada := false  # esvaziou: só volta cheia
+var corrida_esgotou := 0  # testes: as vezes que esvaziou
 var pancada_espera := 0.0  # s até a próxima descarga (□ / X, relatório §225; era a pancada do doc §67)
 var pancadas := 0  # testes
 var mortos_pancada := 0  # testes
@@ -512,12 +518,11 @@ func _pisou(_pata: String, onde: Vector3) -> void:
 			mortos_pisao += n
 			gosma += n * Num.GOSMA_PISAO
 			SonsJogo.mortes(self, chao, n)
-	# na garra (relatório §272), o pé crava a ponta: o baque é mais seco e o chão espirra mais
-	var g := andador.garra
-	var s := Som.toque3d(self, "pouso_pesado", chao, -8.0 + 2.0 * g, 9.0, 80.0)
+	# (o mesmo pisão em todo chão: a garra da §272, com o baque mais seco e mais poeira, saiu na §316.2)
+	var s := Som.toque3d(self, "pouso_pesado", chao, -8.0, 9.0, 80.0)
 	if s:
-		s.pitch_scale = randf_range(0.55, 0.68) + 0.3 * g
-	EfeitosTiro.fumaca_boca(self, chao + Vector3.UP * 0.05, Vector3.UP, 1.5 + 1.3 * g)
+		s.pitch_scale = randf_range(0.55, 0.68)
+	EfeitosTiro.fumaca_boca(self, chao + Vector3.UP * 0.05, Vector3.UP, 1.5)
 	if not destruido:
 		jogo.camera.tremer(0.06)
 
@@ -545,18 +550,33 @@ func _sujar(delta: float) -> void:
 		andador.sujar(barro, gosma)
 
 
-## A marcha de corrida (relatório §151, a melhoria): com o analógico todo para a frente (`ANALOGICO_CHEIO`), ou
-## com o Shift / espaço segurado andando para a frente, a `potencia` sobe e ele corre até `vel_potencia`, com o motor
-## mais agudo. Não gasta nada: é só a marcha alta. Soltou, ela desce.
+## A marcha de corrida (relatório §151, a melhoria): com o ✕ / Shift / espaço segurado andando para a frente, a
+## `potencia` sobe e ele corre até `vel_potencia`, com o motor mais agudo. Soltou, ela desce. Correr gasta a carga
+## (relatório §317, o pedido dele: "limitado por um tempo de uso e recarga"); vazia, a corrida trava até encher. O
+## analógico até o fim não corre mais: andando com ele todo para a frente, a sonda corria sempre e o ✕ não mudava nada.
 func _potencia(delta: float) -> void:
 	if andador.vel_potencia <= 0.0:  # sem a melhoria
 		return
-	var quer := false
+	var segura := false
 	if not destruido and andador.comando.y > 0.5:
 		if auto:
-			quer = auto_potencia
+			segura = auto_potencia
 		else:
-			quer = Input.is_action_pressed("correr") or Input.is_action_pressed("pular") or _analogico().length() > ANALOGICO_CHEIO
+			segura = Input.is_action_pressed("correr") or Input.is_action_pressed("pular")
+	var quer := segura and not corrida_travada
+	if quer:
+		corrida_carga = maxf(0.0, corrida_carga - delta / CORRIDA_DURA)
+		if corrida_carga <= 0.0:
+			corrida_travada = true
+			corrida_esgotou += 1
+			quer = false
+			var s := Som.toque3d(self, "religar", andador.global_position, -8.0, 6.0, 50.0)
+			if s:
+				s.pitch_scale = 0.7  # (o motor cai)
+	else:
+		corrida_carga = minf(1.0, corrida_carga + delta / CORRIDA_RECARGA)
+		if corrida_carga >= 1.0:
+			corrida_travada = false
 	if quer and not _no_maximo:
 		potencias += 1
 		var s := Som.toque3d(self, "religar", andador.global_position, -10.0, 6.0, 50.0)
@@ -564,18 +584,9 @@ func _potencia(delta: float) -> void:
 			s.pitch_scale = 1.4
 	_no_maximo = quer
 	andador.potencia = move_toward(andador.potencia, 1.0 if quer else 0.0, delta * (2.5 if quer else 1.6))
+	andador.acender_juntas(andador.potencia)
 	if quer:
 		jogo.camera.tremer(0.03 * andador.potencia)
-
-
-## O analógico esquerdo do controle, sem o teclado (x: direita, y: para trás): o mais inclinado dos ligados.
-func _analogico() -> Vector2:
-	var melhor := Vector2.ZERO
-	for id: int in Input.get_connected_joypads():
-		var v := Vector2(Input.get_joy_axis(id, JOY_AXIS_LEFT_X), Input.get_joy_axis(id, JOY_AXIS_LEFT_Y))
-		if v.length() > melhor.length():
-			melhor = v
-	return melhor
 
 
 ## A descarga (□ / X, relatório §225; no lugar da pancada do doc §67): a defesa de última linha, para quando o

@@ -46,6 +46,16 @@ uniform vec4 gosma_cor : source_color = vec4(0.5, 0.56, 0.14, 1.0);
 instance uniform vec4 tinta_casco = vec4(0.0); // (em sRGB, sem a conversão do source_color)
 instance uniform vec4 tinta_laranja = vec4(0.0); // (em sRGB, sem a conversão do source_color)
 instance uniform vec4 tinta_grafite = vec4(0.0); // (em sRGB, sem a conversão do source_color)
+// a marcha de corrida (relatório §317): o laranja das patas (os discos das juntas) acende, na tinta da parte
+instance uniform float corrida = 0.0;
+const float CORRIDA_BRILHO = 1.8;
+
+// se a cor do vértice `v` (sRGB) é o laranja da prancha
+bool laranja(vec3 v) {
+	float mx = max(v.r, max(v.g, v.b));
+	float mn = min(v.r, min(v.g, v.b));
+	return (mx - mn) / max(mx, 0.001) > 0.4 && v.r > v.b;
+}
 
 // a cor do vértice `v` (sRGB) na tinta da parte, ainda em sRGB
 vec3 pintar(vec3 v) {
@@ -53,7 +63,7 @@ vec3 pintar(vec3 v) {
 	float mn = min(v.r, min(v.g, v.b));
 	float sat = (mx - mn) / max(mx, 0.001);
 	float l = (v.r + v.g + v.b) / 3.0;
-	if (sat > 0.4 && v.r > v.b) { // o laranja (#dd7631)
+	if (laranja(v)) { // o laranja (#dd7631)
 		return tinta_laranja.a > 0.0 ? tinta_laranja.rgb * (l / 0.507) : v;
 	}
 	if (v.r >= v.b && sat < 0.35 && l > 0.25) { // o casco quente (#ddd7c8) e o que sai dele, mais escuro
@@ -134,12 +144,17 @@ void fragment() {
 	vec3 c = cor.rgb;
 	float r = aspero;
 	float m = metal;
+	vec3 brilho_corrida = vec3(0.0); // o brilho da marcha de corrida
 	if (cor_vertice > 0.5) {
 		// presa entre 0 e 1: com MSAA a cor de um triângulo fino é lida fora dele e pode sair negativa, e pow de
 		// negativo dá NaN, que o glow espalha numa bola branca (doc §40.1)
 		vec4 cv = clamp(COLOR, 0.0, 1.0);
 #ifdef MAQUINA
+		bool lar = corrida > 0.0 && laranja(cv.rgb);
 		cv.rgb = clamp(pintar(cv.rgb), 0.0, 1.0);
+		if (lar) {
+			brilho_corrida = pow(cv.rgb, vec3(2.2)) * corrida * CORRIDA_BRILHO;
+		}
 #endif
 		c = pow(cv.rgb, vec3(2.2));
 		r = cv.a;
@@ -254,6 +269,7 @@ void fragment() {
 #ifdef MAQUINA
 	// a solda na beira da obra, laranja e quente
 	e += vec3(1.0, 0.45, 0.12) * 4.0 * (1.0 - smoothstep(0.0, 0.07, sobe - pm.y)) * step(sobe, 99.0);
+	e += brilho_corrida;
 #endif
 	EMISSION = e * (1.0 - queimado);
 #ifdef PELE

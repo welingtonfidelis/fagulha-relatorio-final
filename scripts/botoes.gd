@@ -11,7 +11,7 @@ const ACOES := {
 	"mover": [["al"], ["k_w", "k_a", "k_s", "k_d"]],
 	"olhar": [["ar"], ["m"]],
 	"pular": [["x"], ["k_espaco"]],
-	"correr": [["al"], ["k_shift"]],  # no controle, o analógico até o fim (o L3 ficou sem ação)
+	"correr": [["x"], ["k_shift"]],  # o ✕ segurado andando (relatório §317; era o analógico até o fim)
 	"espada": [["quad"], ["k_x"]],
 	"soltar": [["o"], ["k_c"]],
 	"mirar": [["l2"], ["m_dir"]],

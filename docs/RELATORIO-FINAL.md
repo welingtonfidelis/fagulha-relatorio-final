@@ -16678,3 +16678,415 @@ Dos três caminhos propostos na conversa, ele escolheu o A ("vamos na a"):
 **Para ele, se quiser depois:**
 - os sinais das pedras marcadas com a forma da matriz no modelo;
 - o povo das pedras aparecendo em algum lugar de estudo.
+
+## §312 A sonda entrava no barranco (2026-12-13)
+
+**O que ele viu no PC:** "eu entrei no morro". No log do PC, o medidor (F3) dizia:
+- o planeta: Brilyshaen V, deserto, semente 914154241;
+- a sonda em (-120.9, **4.9**, -99.4), de frente para o norte (rumo 3°);
+- o chão ali a **10.0 m**.
+
+O andador estava 5 m abaixo do chão, com o casco dentro do morro. O lugar é um barranco do deserto: o chão sobe de
+1,5 m para 15 m em uns 8 m, com 62° no meio.
+
+**O bot novo, `--foto-sonda --barranco`:**
+- põe a sonda antes do barranco, de frente (`--em=x,z`, `--rumo=`, `--recuo=`), e anda `--por=` segundos;
+- mede, a cada quarto de segundo, o meio do casco contra o chão embaixo dele e cada pé contra o chão embaixo do pé;
+- dá errado se o casco entra mais de 30 cm no chão;
+- tira uma foto no primeiro momento em que entra.
+
+No barranco do PC, ele repetiu o defeito: o casco entrou **2,84 m** no chão. Os pés estavam todos no chão (de +0,3 a
++0,7 m, a altura do tornozelo), mas todos atrás do meio do andador, morro abaixo: os da frente 0,5 m atrás e os de
+trás até 3,4 m.
+
+**A causa** (`Andador._apoio`, na garra):
+- O desenho dos pés deita no morro em volta do andador, e cada pé desce pela normal do chão até achar o chão.
+- O ponto de partida era a altura do andador. Essa altura é a média dos pés cravados, e fica para trás subindo.
+- Descendo pela normal (que no barranco aponta quase na horizontal, morro abaixo) a partir de um ponto já embaixo
+  do chão, o pé caía ainda mais para baixo e para trás.
+- A cada passada, a altura só recupera `cos / (cos + tan·sen)` da diferença: 70 % a 33°, 50 % a 45° e **22 % a 62°**.
+- Subindo a 0,68 m/s, o chão sobe 1,28 m/s. O equilíbrio dá uns 2,7 m de diferença, que foi o que o bot mediu.
+
+**A correção:** o desenho dos pés agora deita em volta do chão embaixo do andador (`o.y = _chao(o.x, o.z)`), não da
+altura dele. No plano, sem garra, nada muda: lá o pé já caía na vertical.
+
+**Os testes:**
+
+| Teste | Antes | Depois |
+|---|---|---|
+| `--barranco`, o do PC, subindo 8 s | casco 2,84 m dentro do chão | OK, casco 0,74 m acima no pior momento |
+| `--barranco`, o do PC, subindo 16 s (até o alto, 15 m) | — | OK, sobe tudo e anda no alto |
+| `--barranco`, o do PC, descendo (`--rumo=183`) | — | OK, 0,78 m acima |
+| `--morro`, gelo, 58° | pé 0,73 m longe da pata, casco a 2 cm do chão | OK, pé 0,01 m, casco 1,39 m acima |
+| `--morro`, gelo, os outros casos | OK | OK |
+| `--morro`, o deserto do PC | — | OK (sem encosta de 58° nele) |
+| `--pe-chao`, gelo, semente 12 | OK | OK, os mesmos números da §308 |
+
+- O `--morro` agora também mede o casco contra o chão e dá errado se ele entra mais de 30 cm.
+- O `--pe-chao` num deserto sorteado (Thishoun V) dá errado na encosta de 25°: a sola afunda 56 cm. A garra ali é 0,
+  e a correção não mexe nesse caso. É a encosta torta que o `_encosta_firme` achou naquele planeta, e já era assim
+  antes. No planeta do bot (gelo, semente 12) passa.
+
+**A boca de magma:** ele pediu um cuidado visual nela. Nas fotos (`--lugares --tipo=energia` e `--marcador`, no
+deserto):
+- as colunas de basalto são caixas pretas lisas, sem textura;
+- o magma fica num disco a 2,2 m de altura, dentro do colar de colunas, e a sonda (1 m) não o vê do chão;
+- a fissura é uma faixa laranja chapada no chão.
+
+Antes de mexer, pergunto a ele se faz agora ou espera (a regra da diversão antes do acabamento), e, fazendo, a
+folha 2D com três caminhos.
+
+## §313 A ida dos drones leva pelo menos 2 s (2026-12-13)
+
+**O pedido dele:** "adiciona um tempo mínimo pros drones irem até a sonda (consertar, carregar e pintar) de 2s".
+Os drones voam a 16 m/s (`MANUT_VEL`). Com a sonda perto da base, chegavam em menos de 1 s.
+
+**Como ficou** (`scripts/jogo/modo_sonda.gd`):
+- `IDA_MIN = 2.0` s.
+- Cada ida tem o seu relógio, que zera quando o drone sai da base ou dá meia-volta:
+  - `_manut_ida_t`: os dois drones de manutenção, que vão para o conserto, a pintura e a instalação das peças;
+  - `_carga_ida_t`: o drone de carga, da reposição;
+  - `e["t"]`: o drone de cada peça.
+- `_vel_ida` dá a velocidade da ida: a de sempre, ou mais devagar se assim o drone chegasse antes dos 2 s.
+  - A conta mira chegar a 30 cm do alvo nos 2 s.
+  - Ela divide pela freada do `voar`, que nos últimos 4 m anda só `l / 4` da velocidade. Sem isso, a ida curta levava
+    bem mais que 2 s.
+- **As travas:**
+  - os drones de manutenção só passam a trabalhar com 2 s de ida;
+  - a caixa da reposição e a da peça só descem depois de 2 s.
+- **O aviso na tela** ("os drones vêm da base · uns N s") conta pelo menos os 2 s.
+
+**O bot novo, `--foto-sonda --ida-drones`:** põe a sonda a três distâncias da saída dos drones (embaixo dela, a 15 m e
+a 60 m) e pede, em cada uma, o conserto, a reposição, uma peça e a pintura. Mede a ida no tempo do jogo, até o drone
+parar no lugar dele.
+
+Deserto, semente 12:
+
+| Distância até a vaga | A 16 m/s, antes | Conserto | Reposição | Peça | Pintura |
+|---|---|---|---|---|---|
+| 11,5 m (sonda embaixo da saída) | 0,72 s | 2,02 s | 2,02 s | 2,02 s | 2,02 s |
+| 17,3 m | 1,08 s | 2,12 s | 2,12 s | 2,15 s | 2,12 s |
+| 59,1 m | 3,70 s | 4,15 s | 3,92 s | 3,85 s | 4,15 s |
+
+- De longe nada mudou: a ida já passava de 2 s.
+- `--pintura-drones` (§307): OK, os drones a 51 m chegaram em 3,4 s e a sonda inteira foi pintada em 28,8 s.
+
+## §314 A arte da Steam: folha com três caminhos (2026-12-13)
+
+**O que ele pediu** (2026-12-13): "ja temos o icone, acho que falta os wallpapers q vao pro steam certo?", e, com a
+folha proposta, "pode fazer".
+
+**O que falta na Steam:** o atalho do jogo no PC entrou sem arte (2026-12-03, `steamos-add-to-steam`), e a biblioteca
+mostra o quadro cinza com o nome. Um jogo de fora da loja leva, em `config/grid/` pelo appid do atalho (4051708947):
+
+- a capa em pé (600 × 900), da grade da biblioteca;
+- a capa deitada (920 × 430), dos jogos recentes;
+- o fundo (3840 × 1240), a faixa larga da página do jogo;
+- o logo (PNG transparente), por cima do fundo;
+- o ícone. O do projeto é o emblema da §228. O atalho usa um `icone.png` à parte em `~/Games/RelatorioFinal`, de
+  antes da §228: deve ser ainda a cabeça do robô. Falta conferir com o PC ligado.
+
+### §314.1 As fotos do jogo: `--foto-sonda --arte-steam`
+
+Um bot novo tira as fotos do caminho A:
+
+- **A cena:** a sonda de guarda e o drone estudando um lugar à tarde (hora 0,56), sem a tela (a camada `Tela`
+  inteira) e sem o losango do farol dos lugares (`Farol/Marca`), que no quadro parecia coisa do HUD.
+- **O lugar:** o mais aberto a 45–300 m da base, com o menor morro em volta até 70 m, para o céu ficar atrás.
+- **A sonda:** fica do lado da maior lua (girada 30°), e as câmeras olham para a lua.
+- **As sete vistas** (em `tools/capturas/arte_steam/<bioma>_*`):
+  - três de trás do drone (a chave);
+  - a sonda de frente;
+  - a capa em pé, com a sonda e a lua na mesma vertical;
+  - de lado, do lado do sol;
+  - longe.
+
+Opções: `--hora-foto=`, `--tipo=`, `--giro=` e `--espera=`. Termina em `j.fechar(0)`.
+
+Rodado na semente 12 nos quatro biomas:
+
+- **A floresta** deu as melhores: o planeta de anéis atrás da sonda, os cogumelos e o drone escaneando ao lado
+  (`floresta_7_retrato`, `floresta_4_frente`).
+- **O deserto** tem o pôr do sol e duas luas, mas o lugar mais aberto é uma boca de magma, cujas colunas pretas
+  enchem a frente do quadro.
+- **O gelo e o alagado** saíram escuros ou fechados por morros.
+
+### §314.2 A folha
+
+`python3 tools/rascunhos_steam.py` → `tools/capturas/rascunhos_steam/folha.png`. Cada caminho mostra as quatro
+imagens nas proporções da Steam, reduzidas, com o ícone ao lado. No topo, um esquema mostra onde cada uma aparece.
+
+- **A. A foto do jogo:** as fotos do bot, com o letreiro do menu (FAGULHA espaçado em laranja, RELATÓRIO FINAL grosso).
+  É a mais viva e mostra o jogo como ele é. Fica velha quando os modelos mudarem, mas o bot refaz as fotos.
+- **B. O emblema:** o desenho do ícone ampliado: o céu azul-noite, o arco do planeta laranja, a sonda em traço e a
+  mente na órbita tracejada. Casa com o ícone e não depende dos modelos, mas não mostra o jogo.
+- **C. A página do relatório:** o molde da tela de carga: a página escura, "Relatório Final" com a linha laranja,
+  as seis perguntas da colônia e o olho da mente. Não depende dos modelos, mas é a mais fria na grade.
+
+**Para as finais:** as fotos do bot saem do tamanho da janela (1600 × 900). O fundo de 3840 × 1240 pede uma foto
+maior (uma `SubViewport` do tamanho certo no bot). Depois, as imagens vão para o `config/grid/` do PC: pelo
+`steam_js.py` (`SetCustomArtworkForApp`), sem fechar a Steam, como no Fagulha antigo.
+
+**Falta:**
+
+- ele escolher o caminho;
+- conferir o ícone do atalho no PC.
+
+## §315 A arte da Steam: o caminho A, nas medidas finais (2026-12-14)
+
+Ele escolheu o caminho A da §314 ("opcao a"). As quatro peças estão em `docs/steam/`:
+
+| Peça | Tamanho | O que mostra |
+|---|---|---|
+| `capa.png` | 600 × 900 | o letreiro no céu, o planeta de anéis grande e a sonda de frente embaixo; o leque do escâner à esquerda |
+| `larga.png` | 920 × 430 | o letreiro em cima à esquerda; o drone voando no meio, a sonda à direita e o planeta atrás |
+| `fundo.png` | 3840 × 1240 | sem letras: a sonda de frente à direita do meio e o drone escaneando um cogumelo à esquerda |
+| `logo.png` | 1369 × 292, transparente | o letreiro sozinho, justo, com uma sombra macia para se ler em cima do fundo |
+
+### §315.1 As fotos grandes: `--arte-steam --final`
+
+`godot --path . -- --foto-sonda --arte-steam --final --bioma=floresta --semente=12` monta a mesma cena da §314.1, com
+três mudanças:
+
+- **A sonda e o lugar:** a sonda fica entre o lugar e a câmera. O lugar fica do lado da lua, e a sonda olha para a
+  câmera (`--angulo=` gira o lugar em volta dela; o padrão é 0).
+- **A foto maior que a janela:** `_foto_grande` põe uma `SubViewport` do tamanho da peça (MSAA 4×) olhando o mesmo
+  mundo, com uma câmera própria. A câmera do bot vai para o mesmo lugar, para o que segue a câmera da janela ficar
+  igual. A capa e a deitada saem no dobro do tamanho; a montagem reduz.
+- **O enquadramento:** cada peça diz onde a sonda fica na largura e onde o pé dela fica na altura, e `_olhar_arte`
+  acha o olhar. A capa procura a câmera em volta da sonda (distância de 8 a 18 m, a volta inteira), com o lugar do
+  estudo embaixo do letreiro e o planeta em cima.
+- **O drone no quadro:** o drone passeia pelo lugar enquanto estuda. Antes de cada foto, o bot espera até 30 s ele
+  passar pela parte do quadro dele, com o raio aceso.
+- **As plantas da frente:** `_limpa_vista` some só para a foto com as plantas (MultiMesh da Flora) entre a câmera, a
+  sonda e o drone, e com as coladas na câmera. `_volta_plantas` devolve. Sem isso, os troncos e cogumelos do campo de
+  fungos tapavam a cena.
+- **Só algumas:** `--so=capa,fundo` tira só essas.
+
+Na capa, o drone não ficou acima do horizonte em 30 s de espera. Ficou a foto em que ele está atrás do morro, com o
+leque do escâner aparecendo.
+
+### §315.2 A montagem: `tools/arte_steam.gd`
+
+`godot --path . -s tools/arte_steam.gd` (com janela: o modo headless não desenha) lê as três fotos e grava as quatro
+peças, como o `tools/arte_steam.gd` do Fagulha antigo.
+
+- **O letreiro é o do menu:** a fonte do jogo, FAGULHA em `Estilo.LARANJA` a 40% do tamanho e espaçado, e RELATÓRIO
+  FINAL com `variation_embolden` 0,6.
+- **A legibilidade:** uma sombra macia em três camadas de contorno; na capa e na deitada, um escurecido no alto.
+
+A prévia, com o fundo e o logo no canto como a Steam mostra, fica em `tools/capturas/arte_steam/previa.png`.
+
+### §315.3 No atalho do PC (2026-12-14)
+
+Ele aprovou a arte ("esta bom, pode enviar pro pc"). As quatro peças e o ícone foram para
+`~/Games/RelatorioFinal-arte/` no PC, fora da pasta do jogo, para o rsync da build não as apagar. O
+`arte_js.py` de lá monta um JavaScript por peça e o roda pelo `steam_js.py`, com a Steam aberta:
+
+- **a arte:** `SetCustomArtworkForApp` no appid 4051708947 (0 capa, 1 fundo, 2 logo, 3 larga). As quatro voltaram
+  "ok", e a pasta `grid` ficou com `4051708947p.png`, `4051708947.png`, `4051708947_hero.png` e
+  `4051708947_logo.png`, com o mesmo md5 das de `docs/steam/`;
+- **o ícone:** o atalho apontava para `~/Games/RelatorioFinal/icone.png`, que não existe mais (a build não o leva).
+  Não era a cabeça do robô: era nenhum. Agora aponta para `~/Games/RelatorioFinal-arte/icone.png`, o ícone C do
+  jogo (`assets/ui/icone.png`), e o `shortcuts.vdf` já o guardou.
+
+O logo ficou na posição padrão da Steam, embaixo à esquerda, onde o fundo tem o chão escuro. O jogo estava aberto e
+não precisou fechar.
+
+## §316 A oficina não fecha no pedido (2026-12-14)
+
+O pedido dele: "quando pedir aos drones conserto, peças novas ou pintura, não fechar a tela de pedidos (acontece no
+pedido de conserto), colocar o botão de pedir desativado e um aviso que os drones estao a caminho."
+
+- **A tela fica aberta:** só o conserto fechava a oficina (`ModoSonda.comprar` chamava `fechar_menu`). Agora nenhum
+  pedido a fecha. Com a sonda parada na oficina, os drones chegam e trabalham com a tela aberta.
+- **O pedido apagado:** enquanto os drones não acabam o pedido daquela linha, o botão do card fica no mesmo apagado
+  do "falta", com o texto dele ("pedir", ou "pintar" na pintura). Antes era a borda ciano com a seta. Apertar de novo
+  só dá o som de negado.
+- **O aviso:** no lugar do custo (a peça já foi paga), o drone e "drones a caminho" em ciano, pulsando devagar; com
+  os drones já na sonda, "drones trabalhando" (`MenuOficina._aviso_drones`). As notícias do HUD esperam a tela fechar,
+  por isso o aviso fica no card.
+- **A pintura:** a linha cuja tinta espera os drones não abre mais a grade; a sonda inteira trava com qualquer parte
+  esperando. As outras partes seguem livres.
+
+**O bot novo, `--foto-sonda --pedidos-oficina`:** pede o conserto, a segunda metralhadora e a torre na noite, com a tela
+aberta; confere que nada fecha, que pedir de novo não faz nada e que a grade não reabre; espera os drones chegarem
+("trabalhando") e acabarem tudo com a tela aberta (18 s de jogo: peça instalada, corpo 800 de 800, torre na noite, o
+"pintar" de volta). Fotos em `tools/capturas/telas/pedido_1_conserto.png` a `pedido_5_pronto.png`. O `--menu-pintura`
+ganhou a conferência da trava da sonda inteira (e tira o pedido de lado para seguir vendo a grade dela). Os três bots
+da oficina (`--menu`, `--menu-pintura`, `--pedidos-oficina`) passaram. A bateria completa fica para o fecho.
+
+### §316.1 A build no PC (2026-12-14)
+
+A pedido ("manda pro pc"), sem commit, com a §312 a §316:
+- **A build Linux** foi exportada no Mac (sha256 `01acb2bd…`). A `.so` do enxame é a mesma (2026121201): o C++ não mudou.
+- **O save** foi copiado para `~/Builds/relatorio-final/save-2026-12-14`; o jogo, que estava aberto, foi fechado e a
+  build foi para `~/Games/RelatorioFinal` (o rsync conferiu o mesmo sha lá).
+- **O teste rápido lá** (sem janela, 1.500 quadros, `--sonda`): o jogo montado em 16,5 s no deserto, a biblioteca na
+  versão 2026121201, nenhum `SCRIPT ERROR`. O `--pedidos-oficina` não roda sem janela (as fotos esperam um quadro
+  desenhado que o modo sem janela não desenha); ele passou no Mac.
+- **Depois:** o jogo foi reaberto pela Steam.
+
+## §316.2 A escalada simples: o mesmo andar, só mais devagar (2026-12-14)
+
+O pedido dele, depois de jogar a build da §316.1: "uma coisa que nao gostei foi a forma de escalar da sonda, vamos
+mudar e simplificar: a sonda só vai mudar a velocidade de movimento das patas e quanto se desloca dependendo da
+inclinação (pode comecar em 50 graus e ir ate 80 se isso nao travar ela em algum planeta como gelo ou deserto pela
+geografia montanhosa), o movimento e estilo de andar vai ser sempre o mesmo igual andar."
+
+**O que saiu:** o modo de garra inteiro (§272 a §308): a onda de uma pata por vez (`ONDA_*`, `_onda_passos`), a
+passada própria do morro (`_passada_plano`, a tabela `RAMPA_VEL` e a trava `_vel_passo`), o casco rente (`RENTE`), o
+pé cravado de ponta (`CRAVA`) e o som e a poeira da garra no `Pilotagem._pisou`. Em qualquer inclinação a sonda anda
+no tripé do plano.
+
+**O que ficou:** a postura segue o chão como antes. Até 26° o casco fica quase de nível; de 26° a 40° ele deita com o
+morro e os pés descem pela normal do chão. A variável `garra` virou `deita` (`DEITA_DE`/`DEITA_ATE`); é só geometria,
+para as patas alcançarem o chão.
+
+**A regra nova (`RAMPA_DE` 50°, `RAMPA_ATE` 80°):**
+- **Até 50°:** a sonda anda pela encosta na velocidade do plano, com as patas no mesmo ritmo. No mapa ela anda menos
+  (o cosseno da subida, `_cos_subida`): a 45° de frente, 71 % do plano na horizontal.
+- **De 50° a 80°:** a velocidade pela encosta cai até 30 % (`fator_rampa`) e a passada encurta até 60 %
+  (`passada_rampa`). As patas vão mais devagar, cerca de metade do ritmo.
+- **Acima de 80°:** ficam os mínimos. Ela nunca para num morro.
+
+**Os consertos que a marcha única pediu** (o tripé do plano, levado a 45° e acima, mostrou o que a garra escondia):
+- **O passo no plano do chão:** o passo de L m no mapa caía L m pela encosta, ou seja, só L·cos no mapa. A 45° o pé
+  ficava 29 % curto e subia fora da vez. Agora o `_apoio` leva o passo do mapa para o plano do chão.
+- **O casco atrasado:**
+  - **O sintoma:** subindo a toda, o casco ficava 45 cm baixo e 40 cm para trás do desenho dos pés. As patas do meio
+    giravam 47° no quadril e subiam fora da vez; na crista de 58° o casco entrava 35 cm no chão.
+  - **Três atrasos somados:**
+    - o pé no ar contava de onde saiu, morro abaixo; agora conta do caminho dele;
+    - o tornozelo fica `casa.y` acima do chão pela normal, não na vertical;
+    - a altura seguia o chão que sobe com o amortecido atrás. Agora a subida debaixo dela vai antes, pela velocidade.
+- **As correções do pé pelo chão:** o `_ao_alcance`, o `_arrastar` e o `_separar` mexiam o pé na horizontal e o
+  baixavam na vertical. Numa parede de 79°, 6 cm na horizontal são 31 cm de altura. Agora o pé anda pelo plano do chão
+  (`_no_chao_por`, `_pelo_chao`).
+  - **O alcance do casco:** o `_alcance` calcula a altura do casco para as patas chegarem. Ele usa as pontas da
+    passada pelo chão (o passo vezes o cosseno da subida). Antes, num barranco de 79°, o passo inteiro no mapa eram
+    1,6 m pela encosta, fora do alcance das patas.
+  - **O resultado:** na parede de 81° os passos fora da vez caíram de 53–61 para 2.
+- **A pata no plano (`_plano`):** a conta do IK no plano da pata saiu do `_dobrar` para uma função só. Ela também diz
+  onde o tornozelo fica de fato com a coxa e a canela nas travas, e o `_erro_pe` mede isso para os bots.
+
+**O bot novo, `--foto-sonda --subida`:**
+- **A busca:** procura, numa grade de 3 m, as encostas mais íngremes do planeta (dentro do mapa) e escolhe `--quantas=`
+  (4), a 80 m uma da outra. `--encosta=x,z` olha uma só.
+- **A subida:** a sonda sai 10 m morro abaixo e sobe a toda, com até 45 s para passar 5 m da encosta.
+- **Fora da conta:** a sonda parada por um sólido no caminho (esbarrões, sem subir) fica de fora; é a pedra, não o
+  morro.
+- **As medidas:** os passos fora da vez (e quantos pelo giro do quadril) e o pé cravado longe da ponta da pata (e por
+  quantos quadros).
+- **Fotos e detalhe:** fotos em `tools/capturas/sonda/subida_<bioma>_<n>_<graus>.png`; `--subida-detalhe` imprime
+  quadro a quadro.
+- **O casco "no chão":** é medido pela malha de 1 m (a `altura_rapida`), que é o que se vê e o que colide. Numa beira
+  de 80° o relevo exato tem quinas que a malha não tem: o casco 1 m acima da malha aparecia 13 cm "dentro" do relevo.
+  O `--morro` passou a medir igual.
+
+**Os números (Mac, com janela):**
+
+| Planeta | Encostas na grade de 3 m | Resultado | Passos fora da vez | Pé cravado longe da pata |
+|---|---|---|---|---|
+| Deserto (914154241) | 3.710 acima de 70°, 10 acima de 80°; a mais íngreme 81° | 7 paredes de 79° a 81° passaram (14–19 m de subida em 12–14 s); 1 ficou de fora (pedra no caminho) | 1–3 em seis paredes; 13 a 34 numa, quase todos na arrancada do bot e nas duas pontas da parede, nenhum no meio da subida | até 0,5–0,96 m, só no pé da parede |
+| Gelo (4242) | nada acima de 70°; a mais íngreme 68° | 3 encostas de 67–68° passaram (17–19 m em 10–11 s); 1 ficou de fora (pedra) | 1–3 | até 0,41 m |
+
+- **A velocidade nas paredes:** a 78–80°, 1,1–1,2 m/s pela encosta e 0,25 m/s no mapa, numa passada de 0,5 s.
+- **O casco:** fica pelo menos 0,43 m acima da malha.
+- **Os outros bots:**
+  - `--morro` no gelo e no deserto: OK. No plano ela anda a 3,40 m/s com 0 passos fora da vez; a física fica em
+    1–4 ms.
+  - `--barranco`: OK, com o casco 0,89 m acima do chão no pior momento.
+  - `--ombros` (o choque das patas): OK.
+  - `--fable` no gelo: OK.
+
+**O que ficou para depois (o lustro, §diversão antes de lustrar):**
+- **O pé da parede:** batendo a toda numa parede de 80°, por uns 0,2 s os pés da frente cravam na parede mais alto do
+  que a pata alcança. O casco ainda não deitou, e a ponta da pata fica até 0,9 m do pé.
+- **As tentativas:**
+  - corrigir o alvo pelo erro do IK;
+  - arrastar o pé alto pela parede abaixo;
+  - as duas só antes de o casco deitar.
+- **Por que nenhuma ficou:** a primeira prendia o pé na pata (até 0,2 m), mas todas desfaziam o ritmo do tripé. Os
+  passos fora da vez iam a 10–25 por parede. Ficou a versão de 1–3.
+- **O caminho, se ele quiser:** o casco medir a encosta um pouco à frente para deitar antes de chegar na parede.
+
+## §317 A marcha de corrida segurada, com carga; sem as pernas rápidas (2026-12-14)
+
+O pedido dele: "vamos remover essa opçao do pernas rapidas, a passada atual nao deve mudar exceto quando o jogador tem
+marcha de corrida e usa o botao x pra acelerar (que deve ser limitado por um tempo de uso e recarga). Depois confere
+essa funçao de ativar a marcha de corrida enquanto segura o x, no meu teste no mac a passada está sempre ativada e
+segurar x nao ativou/desativou." E, no meio: "daria muito trabalho acender um pouco com brilho as juntas da sonda
+enquanto a marcha de corrida é usada?"
+
+**Por que o ✕ não fazia nada:**
+- **A causa:** a `Pilotagem._potencia` corria também com o analógico esquerdo acima de 93 % (`ANALOGICO_CHEIO`, da
+  §151, quando o L3 ficou sem ação).
+- **O efeito no controle:** andar com o analógico todo para a frente é o normal, então a sonda corria sempre e o ✕ não
+  mudava nada.
+- **A correção:** o analógico não corre mais (saíram o `ANALOGICO_CHEIO` e o `_analogico`). Correr é só segurar o ✕
+  (`pular`), o Shift ou o espaço, andando para a frente. Na pausa e na oficina, o `{correr}` mostra o ✕ no controle.
+
+**As pernas rápidas saíram:**
+- **O que saiu:** o item do catálogo, o `PERNAS`, o `_aplicar`, a âncora, o texto e a ficha da oficina.
+- **A passada:** é sempre a mesma (3,4 m/s; ré 1,6; giro 0,95 rad/s).
+- **Saves antigos:** uma partida que já tinha comprado as pernas perde a compra ao carregar
+  (`_restaurar_partida`/`_restaurar_sonda`).
+- **A aba das patas:** fica com a corrida e a tinta das patas.
+
+**A carga da corrida (`Pilotagem.corrida_carga`):**
+- **Duração:** cheia, dá `CORRIDA_DURA` = 5 s correndo.
+- **Recarga:** sem correr, ela enche em `CORRIDA_RECARGA` = 8 s, contando do vazio.
+- **Vazia:** a corrida trava até encher (`corrida_travada`), com o motor caindo (o "religar" grave). A recarga começa na
+  hora em que esvazia, mesmo com o ✕ ainda segurado.
+- **Uso parcial:** soltando antes, ela recarrega dali e já dá para correr de novo.
+- **O corpo novo:** nasce cheio.
+- **Na oficina:** a ficha da corrida mostra os 7 m/s, os 5 s e os 8 s; o texto diz "segure ✕ andando para a frente:
+  corre a 7 m/s por 5 s".
+
+**O medidor:** em cima das duas linhas de vida, no mesmo desenho delas (`HudJogo._linha_corrida`), com o ícone da
+corrida. Só aparece com a melhoria comprada.
+- **Laranja:** a carga disponível.
+- **Mais acesa e pulsando:** enquanto corre.
+- **Cinza:** vazia, recarregando com a corrida travada.
+
+Não houve folha antes: é a mesma linha das vidas, sem forma nova.
+
+**As juntas acesas (o pedido dele):**
+- **O que acende:** o laranja das malhas das patas (os discos das juntas do quadril e do joelho, e os detalhes
+  laranja das canelas). Ele brilha na mesma cor da tinta laranja que o jogador escolheu, na força da `potencia`:
+  acende ao segurar e apaga ao soltar.
+- **Como:** pelo parâmetro de instância `corrida` da chapa da máquina (`chapa.gdshaderinc`, `CORRIDA_BRILHO` 1,8; a
+  primeira prova, com 2,6, ficou forte demais para "um pouco").
+- **Onde:** só nas malhas das seis patas (`Andador.acender_juntas`), porque os materiais são repartidos.
+- **O custo:** nenhuma luz nova; só um parâmetro por malha, posto quando muda.
+
+**O bot novo, `--foto-sonda --corrida`:**
+- **Como:** pelas ações de entrada de verdade (`Input.action_press`), sem o piloto automático, na corda da clareira
+  da base.
+- **O que conferiu:**
+
+  | Caso | Resultado |
+  |---|---|
+  | Sem a melhoria, segurando ✕ | 3,40 m/s |
+  | Com a melhoria, a frente toda sem ✕ | 3,40 m/s, potência 0 |
+  | Segurando ✕ 1,5 s | 7,00 m/s, carga 0,70, juntas acesas |
+  | Soltou | 3,40 m/s em 1,5 s, carga subindo, juntas apagadas |
+  | Segurando até esvaziar | esvaziou em cerca de 4,5 s (estava quase cheia); travada, 3,40 m/s mesmo segurando |
+  | A recarga | destravou 8,2 s depois de esvaziar |
+  | Depois da recarga | correu de novo a 7 m/s |
+
+  0 esbarrões no caminho.
+- **Fotos:** `tools/capturas/telas/corrida_1_correndo.png` e `corrida_2_vazia.png` (o medidor);
+  `tools/capturas/sonda/corrida_juntas_acesas.png` e `corrida_juntas_apagadas.png`.
+- **Os outros bots:** `--menu` (as setas agora passam pela corrida no lugar das pernas), `--pedidos-oficina` e
+  `--save` (a partida mexida compra a corrida no lugar das pernas) passaram.
+
+**O save do Mac dele:** já tem a corrida desde a conversa anterior (Orodrara III; a cópia de antes ficou ao lado,
+`relatorio.save.antes-corrida`).
+
+### §317.1 A corrida a 5,4 m/s (2026-12-14)
+
+Ele: "7m/s é muito, baixa pra 5,4". O `ModoSonda.CORRIDA` foi de 7 para 5,4 m/s, 59 % acima da passada de 3,4. O
+texto da oficina mudou junto ("corre a 5,4 m/s por 5 s"); a ficha lê a constante. A carga continua igual: 5 s de uso
+e 8 s de recarga. O `--corrida` passou: 5,40 m/s segurando o ✕, 3,40 m/s solto, a trava e a recarga como antes.

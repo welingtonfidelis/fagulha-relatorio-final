@@ -14,12 +14,14 @@ extends Node3D
 ## a grade das tintas (`Pintura.ESQUEMAS`). O pedido abre a grade (`confirmar`): as setas andam nela e a sonda já
 ## aparece na tinta; o pedido de novo fica com ela, o cancelar volta à de antes (`voltar`). Desde a §307 a tinta não
 ## vale na hora: o pedido vai aos drones de manutenção (`ModoSonda.pedir_pintura`), que vêm pintar a sonda; a fila e a
-## grade mostram as tintas pedidas, e as que ainda esperam os drones com a borda ciano.
+## grade mostram as tintas pedidas, e as que ainda esperam os drones com a borda ciano. Desde a §316 nenhum pedido
+## (conserto, peça, tinta) fecha a tela: enquanto os drones não acabam, o pedido do card fica apagado e, no lugar do
+## custo, o aviso deles (`_aviso_drones`).
 
 ## A peça do modelo onde cada melhoria entra (`Andador.peca`). A blindagem aponta o casco (entre a torre e o drone).
 const ANCORA := {
 	"metralhadora2": "Arma_E", "foguetes": "Foguetes_D", "canhao": "Canhao", "morteiro": "Morteiros", "minas": "Tambor",
-	"lanca_chamas": "Bico", "aranha": "Aranha", "apoio": "Apoio_D", "blindagem": "", "pernas": "Canela_MD",
+	"lanca_chamas": "Bico", "aranha": "Aranha", "apoio": "Apoio_D", "blindagem": "",
 	"corrida": "Coxa_FD", "pulso": "Doca_Mente", "drone_forte": "Doca_Mente", "escaner_rapido": "Doca_Mente",
 	"pintura_corpo": "Casco", "pintura_torre": "Torre", "pintura_armas": "Arma_D", "pintura_patas": "Canela_MD",
 	"pintura_drone": "Doca_Mente",
@@ -31,7 +33,7 @@ const CURTO := {
 	"canhao": "tiro pesado onde está a mira", "morteiro": "seis tubos que caem onde você marca",
 	"minas": "seis minas soltas embaixo da sonda", "lanca_chamas": "jato curto que queima quem chega",
 	"aranha": "desce, anda até a mira e crava", "apoio": "dois drones que lutam no alto",
-	"blindagem": "metade a mais de vida no corpo", "pernas": "anda e vira mais rápido",
+	"blindagem": "metade a mais de vida no corpo",
 	"corrida": "corre para a frente", "pulso": "anel de choque em volta do drone",
 	"drone_forte": "metade a mais de vida no drone", "escaner_rapido": "o estudo leva um quarto a menos",
 	"casco": "o casco das sondas que vieram antes", "pontos_fracos": "as balas acham onde dói",
@@ -354,7 +356,7 @@ func _foco_peca() -> Transform3D:
 			alto = 1.3
 		"blindagem":
 			dist = 4.4
-		"pernas", "corrida", "pintura_patas":
+		"corrida", "pintura_patas":
 			dist = 3.6
 			pp -= Vector3.UP * 0.6
 		"pintura_corpo":
@@ -692,7 +694,9 @@ func _card(h: HudJogo, x: float, y: float) -> void:
 	yy += 24.0
 	h.draw_line(Vector2(x + 18.0, yy), Vector2(x + CARD_W - 18.0, yy), Color(HudJogo.BRANCO, 0.15), 1.0)
 	var yc := yy + 38.0
-	if e != "conserto":
+	if e == "a caminho" or (e == "conserto" and modo.quer_conserto):
+		_aviso_drones(h, Vector2(x + 18.0, yc))  # (a peça já foi paga: o aviso no lugar do custo)
+	elif e != "conserto":
 		var custo := int(it["custo"])
 		var pode := e == "pode"
 		Icones.desenhar(h, "faisca", Vector2(x + 30.0, yc - 8.0), 20.0, HudJogo.LAR if pode else Color(HudJogo.BRANCO, 0.6), 1.8)
@@ -741,12 +745,10 @@ func _pedido(h: HudJogo, r: Rect2, e: String, it: Dictionary, texto := "pedir") 
 			caixa.bg_color = Color(HudJogo.BRANCO, 0.1)
 			h.draw_style_box(caixa, r)
 			h.escrever(c + Vector2(0.0, 6.0), "pedir", 18, Color(HudJogo.APAGADO, 0.8), true)
-		"a caminho":
-			caixa.bg_color = Color(0, 0, 0, 0)
-			caixa.border_color = HudJogo.CIANO
-			caixa.set_border_width_all(2)
+		"a caminho":  # (pedido: o mesmo apagado do "falta"; o aviso dos drones fica à esquerda, `_aviso_drones`)
+			caixa.bg_color = Color(HudJogo.BRANCO, 0.1)
 			h.draw_style_box(caixa, r)
-			Icones.desenhar(h, "seta", c, 20.0, HudJogo.CIANO, 2.0, false)
+			h.escrever(c + Vector2(0.0, 6.0), texto, 18, Color(HudJogo.APAGADO, 0.8), true)
 		"instalada":
 			caixa.bg_color = Color(0, 0, 0, 0)
 			caixa.border_color = Color(HudJogo.BRANCO, 0.5)
@@ -767,6 +769,15 @@ func _pedido(h: HudJogo, r: Rect2, e: String, it: Dictionary, texto := "pedir") 
 			Icones.desenhar(h, tipo, c + Vector2(16.0 - dx, 0.0), 22.0, HudJogo.OURO, 1.5, false)
 			if n != "":
 				h.escrever(c + Vector2(36.0, 6.0), n, 17, HudJogo.OURO, true)
+
+
+## O aviso de um pedido que os drones de manutenção ainda não acabaram, na linha do pedido a partir de `p` (o pé do
+## texto): o drone e "drones a caminho" em ciano, ou "drones trabalhando" com eles já na sonda. Pulsa devagar.
+func _aviso_drones(h: HudJogo, p: Vector2) -> void:
+	var txt := "drones trabalhando" if modo.manut == ModoSonda.Manut.CONSERTANDO else "drones a caminho"
+	var cor := Color(HudJogo.CIANO, 0.8 + 0.2 * sin(_t * 4.0))
+	Icones.desenhar(h, "drone", p + Vector2(13.0, -7.0), 22.0, cor, 1.6, false)
+	h.escrever(p + Vector2(34.0, -1.0), txt, 17, cor)
 
 
 ## O retângulo `r` com os dois cantos de cima redondos (raio `k`), em pontos para o polígono.
@@ -823,11 +834,10 @@ func _ficha(id: String) -> Array:
 				["balas", "%d cada" % SondaArmas.APOIO_BALAS, SondaArmas.APOIO_BALAS / 500.0]]
 		"blindagem":
 			return [["vida do corpo", "+%s" % _n(Num.ANDADOR_VIDA * 0.5), 0.5]]
-		"pernas":
-			return [["andar", "%s → %s m/s" % [_n(Andador.VEL_FRENTE), _n(Andador.VEL_FRENTE * ModoSonda.PERNAS)], Andador.VEL_FRENTE * ModoSonda.PERNAS / ModoSonda.CORRIDA],
-				["giro", "+%d%%" % roundi((ModoSonda.PERNAS - 1.0) * 100.0), ModoSonda.PERNAS - 1.0]]
 		"corrida":
-			return [["corrida", "%s m/s" % _n(ModoSonda.CORRIDA), 1.0]]
+			return [["corrida", "%s m/s" % _n(ModoSonda.CORRIDA), 1.0],
+				["dura", "%s s" % _n(Pilotagem.CORRIDA_DURA), Pilotagem.CORRIDA_DURA / 10.0],
+				["recarga", "%s s" % _n(Pilotagem.CORRIDA_RECARGA), Pilotagem.CORRIDA_RECARGA / 20.0]]
 		"pulso":
 			return [["raio", "%s m" % _n(SondaArmas.PULSO_RAIO), SondaArmas.PULSO_RAIO / 10.0], ["dano", _n(SondaArmas.PULSO_DANO), SondaArmas.PULSO_DANO / 60.0],
 				["espera", "%s s" % _n(SondaArmas.PULSO_ESPERA), SondaArmas.PULSO_ESPERA / 30.0]]
@@ -906,6 +916,9 @@ func _esperando(n: int) -> bool:
 ## O pedido na pintura: abre a grade das tintas na da parte; com a grade aberta, fica com a escolhida (a fechada não).
 func confirmar() -> void:
 	if not _grade:
+		if _esperando(_pinta(modo.sel)):
+			Som.ui("ui_negado")  # (os drones já vêm pintar esta parte: o card mostra o aviso)
+			return
 		_grade = true
 		_antes = modo.tintas_pedidas()
 		_previa = _antes.duplicate()
@@ -1070,7 +1083,11 @@ func _card_pintura(h: HudJogo, x: float, y: float) -> void:
 	var yc := yy + 38.0
 	var r := Rect2(x + CARD_W - 18.0 - 120.0, yc - 27.0, 120.0, 38.0)
 	if not _grade:
-		_pedido(h, r, "pode", {}, "pintar")
+		if _esperando(k):  # (a tinta desta parte espera os drones: o pedido apagado e o aviso)
+			_aviso_drones(h, Vector2(x + 18.0, yc))
+			_pedido(h, r, "a caminho", {}, "pintar")
+		else:
+			_pedido(h, r, "pode", {}, "pintar")
 		return
 	var ef := String(Pintura.ESQUEMAS[_tinta][0])
 	_ficha_tinta(h, Vector2(x + 32.0, yc - 8.0), 12.0, ef, Color(HudJogo.BRANCO, 0.5), 1.0, 1.0)
