@@ -17366,3 +17366,12 @@ junto com a mira na §319.1.
 **O que voltou:** só o olhar, com o zoom ligado, fica mais lento pelo aumento elevado a 0,85 (`ZOOM_SENS`), no mouse e
 no analógico: no 4×, 31 % da velocidade. A imagem corre um pouco mais que sem o zoom, para dar para varrer a paisagem.
 As armas não mudam. O bot `--zoom` confere os 31 % (passou na floresta).
+
+### §320.1 No PC (2026-12-14)
+
+Foram para o PC o zoom com o visor de estudo (§319.1), o olhar mais lento no zoom (§319.2) e a sonda alisada (§320).
+- **Antes de trocar:** o PC estava em suspensão até ele ligar. O jogo estava aberto e foi fechado; o save foi guardado
+  em `~/Builds/relatorio-final/save-2026-12-14d`.
+- **A build:** sha256 43251fb6…, igual no PC.
+- **O teste rápido:** montou em 19,2 s, com a biblioteca 2026121201 e nenhum erro de script.
+- **Depois:** o jogo foi reaberto pela Steam.
