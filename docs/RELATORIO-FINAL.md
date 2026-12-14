@@ -17090,3 +17090,16 @@ Não houve folha antes: é a mesma linha das vidas, sem forma nova.
 Ele: "7m/s é muito, baixa pra 5,4". O `ModoSonda.CORRIDA` foi de 7 para 5,4 m/s, 59 % acima da passada de 3,4. O
 texto da oficina mudou junto ("corre a 5,4 m/s por 5 s"); a ficha lê a constante. A carga continua igual: 5 s de uso
 e 8 s de recarga. O `--corrida` passou: 5,40 m/s segurando o ✕, 3,40 m/s solto, a trava e a recarga como antes.
+
+### §317.2 No git e no PC (2026-12-14)
+
+A pedido ("pode enviar pro git e pro pc se ele tiver ligado ainda"):
+- **No git:** o commit `45f95c1` (§312 a §317) foi para o `main`.
+- **A build Linux:** exportada no Mac (sha256 `2c99f62e…`). A `.so` do enxame continua a 2026121201.
+- **No PC:** o save foi copiado para `~/Builds/relatorio-final/save-2026-12-14b`. O jogo aberto foi fechado (saiu em
+  2 s), e a build foi para `~/Games/RelatorioFinal` (o mesmo sha lá).
+- **O teste rápido** (sem janela, 1.500 quadros, `--sonda`): montado em 16,0 s no gelo, biblioteca 2026121201, nenhum
+  `SCRIPT ERROR`. No fim, o Godot avisou de 10 objetos e 2 recursos ainda vivos na saída; isso só acontece ao fechar e
+  não afeta o jogo (o log do teste anterior foi cortado antes da saída, então não dá para comparar).
+- **Depois:** o jogo foi reaberto pela Steam.
+- **A corrida no PC:** o save do PC não ganhou a corrida (só o do Mac); lá ela se compra na oficina.
