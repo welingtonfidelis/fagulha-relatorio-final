@@ -17237,3 +17237,45 @@ A pedido ("Manda pro PC"):
   1 s), e a build foi para `~/Games/RelatorioFinal` (o mesmo sha lá).
 - **O teste rápido** (sem janela, 1.500 quadros, `--sonda`): montou em 18,3 s, sem `SCRIPT ERROR`.
 - **Depois:** o jogo foi reaberto pela Steam.
+
+## §319 O zoom no R3 (2026-12-14)
+
+O pedido dele: "coloca no botao r3 uma açao de ampliar a tela, tipo uma mira ou funçao pra enchegar em zoom e ver
+mais longe."
+
+**O botão:** a ação nova `zoom` (`Controles`): o R3, o V e o botão do meio do mouse ligam e desligam. Só a
+`ModoSonda.entrada` lê (fora da oficina). Na tela de controles da pausa: "{zoom} zoom: ver longe" (`Botoes`: o R3 e
+o V).
+
+**A câmera (`CameraSonda`):**
+- **O aumento:** o campo de visão fecha `ZOOM` = 4 vezes (de 70° para 19,9°), pela tangente (a abertura da corrida
+  continua por baixo). Entra e sai em ~0,3 s (`ZOOM_VEL` 10/s).
+- **Onde fica:** a câmera vai para `LONGE_ZOOM` = 1 m do pivô, acima da sonda, que sai de baixo do quadro (de 8,2 m
+  da sonda para 4,5 m).
+- **O olhar:** o analógico e o mouse ficam mais lentos pelo aumento elevado a 0,85 (no 4×, 31 % da velocidade).
+- **Desliga sozinho:** ao abrir a oficina (que tem a câmera dela) e no corpo novo (o salto do foco).
+- **O som:** o clique da interface, baixo.
+
+**A mira das armas:** com o zoom, o raio do ponto mirado vai a 600 m (era 160), para a torre seguir o que está longe.
+
+**A fauna vista de longe (`Fauna`):** os bichos comuns são desenhados até 140 m e só se mexem até 120 m, então o zoom
+não os mostrava mais longe que isso. Com o campo de visão fechado, as distâncias de desenho e de animação da fauna
+crescem pelo aumento elevado a 0,75 (no 4×, 2,8×: ~400 m). É a mesma conta do que cabe no quadro, então o custo fica
+parecido. As malhas guardam a distância de sempre (`longe0`) e voltam a ela ao desligar.
+
+**O bot novo, `--foto-sonda --zoom`:** pelo evento de verdade (a ação `zoom`).
+- **O que confere:** o campo de visão de 19,9°, a câmera perto do pivô, a mira mais longe, a fauna desenhada mais longe
+  e de volta ao desligar, o salto e a oficina desligando o zoom.
+- **Onde passou:** deserto, floresta, alagado e gelo (semente 12).
+- **As fotos:** em `tools/capturas/telas/`: `zoom_1_sem`, `zoom_2_com` (e `_limpa`, sem o HUD), `zoom_3_bando_sem` e
+  `zoom_4_bando_com`. A sonda olha para o gigante a 200 m e depois para um bando a 120–160 m.
+
+**A folha da tela do zoom** (`tools/rascunhos_zoom.py`, saída em `tools/capturas/rascunhos_zoom/folha_zoom.png`).
+Por enquanto o jogo só tem a mira de sempre com o zoom; a folha tem três caminhos para o que se desenha por cima:
+1. **Quadro fino:** quatro cantos finos, o 4× e a distância do ponto mirado; o HUD continua.
+2. **Luneta:** o círculo, com fora escurecido, a régua no aro e a cruz fina; o HUD some.
+3. **Visor de estudo:** um tom de sensor e uma régua de cada lado. O quadro prende no bicho ou no lugar mirado, com o
+   nome, a distância e a velocidade. Dá para somar: 2 s de mira num bicho novo registram no diário.
+
+**Para ele decidir:** um dos três caminhos (ou o 1 com o nome do 3); se o aumento fica em 4× ou ganha dois degraus
+(3× e 8×).

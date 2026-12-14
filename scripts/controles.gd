@@ -71,6 +71,10 @@ static func configurar() -> void:
 	_botao("sonda_mina", JOY_BUTTON_DPAD_DOWN)
 	_tecla("sonda_aranha", [KEY_T])
 	_botao("sonda_aranha", JOY_BUTTON_DPAD_RIGHT)
+	# O zoom (relatório §319): R3, V ou o botão do meio do mouse ligam e desligam. Só a `ModoSonda` lê.
+	_tecla("zoom", [KEY_V])
+	_mouse("zoom", MOUSE_BUTTON_MIDDLE)
+	_botao("zoom", JOY_BUTTON_RIGHT_STICK)
 	# Pausa e medidor (F3, ou L1 e R1 juntos por 2 s: o `Medidor`, relatório §199).
 	_tecla("menu", [KEY_ESCAPE, KEY_TAB])
 	_botao("menu", JOY_BUTTON_START)

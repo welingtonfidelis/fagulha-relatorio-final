@@ -54,6 +54,10 @@ var rng := RandomNumberGenerator.new()
 var sustos := 0  # quantas vezes um bando fugiu (bot)
 var desvios := 0  # destinos recusados porque havia algo sólido no caminho (bot)
 var tempo_us := 0  # o custo do último quadro (bot)
+## O zoom da câmera (relatório §319): com o campo de visão fechado, a fauna é desenhada e se mexe mais longe, pelo
+## aumento elevado a `ALCANCE_ZOOM` (4× vira 2,8×: o bando de 140 m chega a ~400 m). `alcance` é o de agora.
+const ALCANCE_ZOOM := 0.75
+var alcance := 1.0
 var _voltas: Array = []  # [s que faltam, k do ninho]
 var _pecas_cache := {}
 var _dia_noite: DiaNoite
@@ -173,9 +177,12 @@ func _process(delta: float) -> void:
 	_voltas = _voltas.filter(func(v: Array) -> bool: return v[0] > 0.0)
 	var s: Vector3 = onde.call()
 	var c := camera_pos()
+	var alc := _alcance_agora()
+	if absf(alc - alcance) > 0.25 or (alc == 1.0) != (alcance == 1.0):
+		_por_alcance(alc)
 	for bd in bandos:
 		var e := bd.especie
-		var perto := _xz(centro(bd) - c).length() < e.anima
+		var perto := _xz(centro(bd) - c).length() < e.anima * alcance
 		if bd.susto_em >= 0.0:
 			bd.susto_em -= delta
 			if bd.susto_em < 0.0 and perto:  # (longe de quem olha, o susto se perde)
@@ -438,6 +445,26 @@ func perto(lista: Array, p: Vector3, r: float) -> Array:
 
 
 ## Onde está a câmera.
+## O alcance que o zoom pede agora: 1 sem ele (a abertura da corrida não conta).
+func _alcance_agora() -> float:
+	if not is_instance_valid(cam):
+		return 1.0
+	var k := tan(deg_to_rad(CameraSonda.FOV * 0.5)) / tan(deg_to_rad(cam.fov * 0.5))
+	return 1.0 if k < 1.5 else pow(k, ALCANCE_ZOOM)
+
+
+## Desenha a fauna até `alc` vezes a distância de sempre (guardada na primeira vez em cada malha).
+func _por_alcance(alc: float) -> void:
+	alcance = alc
+	for g in find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		if not gi.has_meta("longe0"):
+			if gi.visibility_range_end <= 0.0:
+				continue
+			gi.set_meta("longe0", gi.visibility_range_end)
+		gi.visibility_range_end = float(gi.get_meta("longe0")) * alc
+
+
 func camera_pos() -> Vector3:
 	return cam.global_position if is_instance_valid(cam) else onde.call()
 

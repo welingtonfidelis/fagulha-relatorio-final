@@ -13,6 +13,7 @@ extends CanvasLayer
 const BOTOES := [
 	"{mover} andar e virar", "{olhar} câmera e mira", "{atirar} metralhadoras", "{mirar} canhão", "{granada} foguetes",
 	"{roda} morteiro (segure: onde cai)", "{espada} descarga", "{soltar} lança-chamas", "{correr} corrida",
+	"{zoom} zoom: ver longe",
 	"{agir} solta e chama o drone escaneador", "{sonda_pulso} pulso", "{sonda_apoio} drones de apoio",
 	"{sonda_aranha} aranha", "{sonda_mina} minas", "{drone} conserto e melhorias", "{menu} pausa",
 ]

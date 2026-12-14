@@ -26,6 +26,7 @@ const ACOES := {
 	"menu": [["options"], ["k_esc"]],
 	"drone": [["create"], ["k_m"]],
 	"medidor": [["l1", "r1"], ["k_f3"]],
+	"zoom": [["r3"], ["k_v"]],  # (também o botão do meio do mouse; relatório §319)
 }
 
 # o nome de cada imagem, para as linhas que não desenham imagens (`texto`); as teclas de uma letra são a própria letra

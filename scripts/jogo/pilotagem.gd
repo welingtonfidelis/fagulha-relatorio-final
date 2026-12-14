@@ -241,7 +241,7 @@ func _ponto_mirado() -> Vector3:
 	var cam := jogo.camera
 	var de := cam.global_position
 	var dir := cam.mira()
-	var ate := de + dir * 160.0
+	var ate := de + dir * (160.0 if not cam.zoom else 600.0)  # com o zoom, a mira vai mais longe (relatório §319)
 	var q := PhysicsRayQueryParameters3D.create(de, ate, 1 | 2)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var fim: Vector3 = ate if hit.is_empty() else hit["position"]

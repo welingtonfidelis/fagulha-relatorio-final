@@ -4,7 +4,8 @@ extends Node3D
 ## física (`seguir`): o meio do casco do corpo (`Pilotagem.FOCO`) ou, sem corpo, o drone (`ModoSonda`); e o desenha
 ## entre os dois últimos passos, para não dar trancos. O mouse e o analógico direito giram e inclinam; andando, a
 ## câmera fica um pouco para trás; não atravessa o chão nem o que for sólido; abre um pouco o campo de visão correndo
-## e treme (`tremer`) nos tiros, nos estouros e na pancada.
+## e treme (`tremer`) nos tiros, nos estouros e na pancada. Com o zoom (`zoom`, relatório §319) fecha o campo de visão
+## para ver longe.
 ## Veio da câmera do robô do Fagulha (`CameraVoo`), com as medidas de quando o robô ia escondido dentro da sonda e a
 ## câmera recuava para ver a máquina; o voo, a mira e a vista saíram com o robô.
 
@@ -33,6 +34,13 @@ const SENS_ANALOGICO := 2.8  # rad/s com o analógico no fim
 const PITCH_MIN := deg_to_rad(-85.0)
 const PITCH_MAX := deg_to_rad(75.0)
 const TREMOR_CAI := 1.5  # por segundo
+## O zoom (relatório §319): R3, V ou o botão do meio ligam e desligam (`alternar_zoom`, pela `ModoSonda`). O campo de
+## visão fecha `ZOOM` vezes; a câmera vai para `LONGE_ZOOM` m do pivô, acima da sonda, que sai de baixo do quadro; o
+## olhar fica mais lento (o aumento elevado a `ZOOM_SENS`, para não ficar lento demais). Entra e sai em ~0,3 s.
+const ZOOM := 4.0
+const LONGE_ZOOM := 1.0
+const ZOOM_SENS := 0.85
+const ZOOM_VEL := 10.0  # 1/s
 
 ## Os ajustes do jogador (`Preferencias`, doc §91): o multiplicador da sensibilidade, o vertical invertido e a força
 ## do tremor.
@@ -47,6 +55,8 @@ var pitch := -0.12
 var foco := Vector3.ZERO
 var foco_vel := Vector3.ZERO
 var tremor := 0.0  # some sozinho; `tremer` sobe
+var zoom := false
+var zoom_k := 0.0  # 0 a 1: o quanto o zoom entrou, alisado
 
 var _foco_ant := Vector3.ZERO
 var _foco_fis := Vector3.ZERO
@@ -57,6 +67,7 @@ var _atraso := Vector3.ZERO  # quanto a câmera fica para trás, pela velocidade
 var _dist := LONGE_NASCE
 var _subida := 0.0  # 0 a 1: a subida do começo
 var _t := 0.0
+var _fov_base := FOV  # o campo de visão sem o zoom (com a abertura da corrida), alisado
 
 
 func _ready() -> void:
@@ -82,6 +93,17 @@ func tremer(q: float) -> void:
 	tremor = maxf(tremor, q)
 
 
+## Liga ou desliga o zoom (relatório §319).
+func alternar_zoom() -> void:
+	zoom = not zoom
+	Som.ui("ui_clique", -14.0)
+
+
+## Quantas vezes o zoom aumenta agora (1 sem zoom; `ZOOM` com ele todo).
+func aumento() -> float:
+	return lerpf(1.0, ZOOM, zoom_k)
+
+
 ## Para onde o meio da tela aponta.
 func mira() -> Vector3:
 	return -Basis.from_euler(Vector3(pitch, yaw, 0.0)).z
@@ -104,7 +126,7 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mm := event as InputEventMouseMotion
-		var sens := SENS_MOUSE * fator_sens
+		var sens := SENS_MOUSE * fator_sens * pow(aumento(), -ZOOM_SENS)
 		yaw -= mm.relative.x * sens
 		pitch -= mm.relative.y * sens * (-1.0 if inverter_y else 1.0)
 		pitch = clampf(pitch, PITCH_MIN, PITCH_MAX)
@@ -114,7 +136,10 @@ func _process(delta: float) -> void:
 	_t += delta
 	var olhar := Input.get_vector("olhar_esquerda", "olhar_direita", "olhar_cima", "olhar_baixo")
 	olhar *= olhar.length()  # curva: precisão no meio, rapidez no fim
-	var sens := SENS_ANALOGICO * fator_sens
+	zoom_k = lerpf(zoom_k, 1.0 if zoom else 0.0, 1.0 - exp(-ZOOM_VEL * delta))
+	if absf(zoom_k - (1.0 if zoom else 0.0)) < 0.002:
+		zoom_k = 1.0 if zoom else 0.0
+	var sens := SENS_ANALOGICO * fator_sens * pow(aumento(), -ZOOM_SENS)
 	yaw -= olhar.x * sens * delta
 	pitch -= olhar.y * sens * 0.75 * delta * (-1.0 if inverter_y else 1.0)
 	pitch = clampf(pitch, PITCH_MIN, PITCH_MAX)
@@ -125,12 +150,13 @@ func _process(delta: float) -> void:
 	_atraso = _atraso.lerp(foco_vel / ATRASO, 1.0 - exp(-ATRASO * delta))
 	if alvo_pivo.distance_to(_pivo_ant) > CORTE:
 		_atraso = Vector3.ZERO
+		zoom = false  # o corpo novo nasce sem o zoom
 	_pivo_ant = alvo_pivo
 	_pivo = alvo_pivo - _atraso
 	_dist = lerpf(_dist, lerpf(LONGE_COMECO, LONGE, _subida), 1.0 - exp(-ACOMPANHA * delta))
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var origem := _pivo + b * Vector3(OMBRO, 0.0, 0.0)
-	var desejado := origem + b * Vector3(0.0, 0.0, _dist)
+	var desejado := origem + b * Vector3(0.0, 0.0, lerpf(_dist, LONGE_ZOOM, zoom_k))
 	# o chão e o que for sólido (prédios, ninhos, pedras) seguram a câmera
 	var q := PhysicsRayQueryParameters3D.create(origem, desejado, 1 | 2)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -142,6 +168,7 @@ func _process(delta: float) -> void:
 	global_position = desejado
 	global_basis = b
 	var fov_alvo := FOV + (FOV_CORRENDO if foco_vel.length() > CORRENDO else 0.0)
-	cam.fov = lerpf(cam.fov, fov_alvo, 1.0 - exp(-3.0 * delta))
+	_fov_base = lerpf(_fov_base, fov_alvo, 1.0 - exp(-3.0 * delta))
+	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(_fov_base * 0.5)) / aumento()))
 	var tr := Vector3(sin(_t * 37.0) + sin(_t * 23.0) * 0.5, cos(_t * 31.0) + sin(_t * 17.0) * 0.5, 0.0)
 	cam.position = tr * tremor * tremor_fator * 0.12

@@ -293,6 +293,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--corrida" in OS.get_cmdline_user_args():
 		await _corrida()
 		return
+	if "--zoom" in OS.get_cmdline_user_args():
+		await _zoom()
+		return
 	if "--presa" in OS.get_cmdline_user_args():
 		await _presa()
 		return
@@ -6918,6 +6921,121 @@ func _menu_pintura() -> void:
 	await _segundos(0.6)
 	print("SONDA MENU PINTURA %s %s" % ["OK" if erros.is_empty() else "ERRADO:", "; ".join(erros)])
 	j.fechar(0)
+
+
+## Com `--zoom` (relatório §319): o zoom pelo evento de verdade (a ação `zoom`, como o R3): a sonda olha para o
+## gigante do planeta, de 200 m; sem e com o zoom, fotos em tools/capturas/telas/zoom_N.png. Confere o campo de visão,
+## a câmera perto do pivô, a mira indo mais longe, o desligar, e que a oficina desliga o zoom. Termina em `j.fechar`.
+func _zoom() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/telas"))
+	await _hora(0.42)
+	_sim.limpar()
+	so.bando._espera = 9999.0
+	var c := so.corpo
+	var cs := j.camera
+	var erros: Array[String] = []
+	var alvo := Vector3(0.0, 0.0, 200.0)
+	for bd: Fauna.Bando in j.fauna.bandos:
+		if bd.especie.gigante:
+			alvo = j.fauna.centro(bd)
+	var u := Fauna._xz(alvo).normalized()
+	if u.length() < 0.5:
+		u = Vector3(0.0, 0.0, 1.0)
+	var de := alvo - u * 200.0
+	_por_sonda(de, alvo)
+	var d := alvo + Vector3.UP * 8.0 - (de + Vector3.UP * 5.0)
+	cs.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	await _segundos(1.5)
+	print("SONDA ZOOM: a sonda a %.0f m do alvo (%s); campo de visão %.1f°" % [Fauna._xz(alvo - c.andador.global_position).length(),
+		TerrenoTeste.mundo().bioma, cs.cam.fov])
+	await j.foto("telas/zoom_1_sem")
+	var sem_dist := cs.global_position.distance_to(c.andador.global_position)
+	var ev := InputEventAction.new()
+	ev.action = "zoom"
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _segundos(0.8)
+	var com_dist := cs.global_position.distance_to(c.andador.global_position)
+	var mira_longe := c.mira.distance_to(cs.global_position) if c.mira.is_finite() else -1.0
+	print("SONDA ZOOM: ligado %s, entrou %.2f, campo de visão %.1f° (aumento %.1f×); a câmera a %.1f m da sonda (era %.1f); a mira a %.0f m; a fauna desenhada %.1f× mais longe" % [
+		cs.zoom, cs.zoom_k, cs.cam.fov, cs.aumento(), com_dist, sem_dist, mira_longe, j.fauna.alcance])
+	if not cs.zoom or cs.zoom_k < 0.99 or absf(cs.cam.fov - 19.9) > 1.0:
+		erros.append("o zoom não entrou")
+	if j.fauna.alcance < 2.5:
+		erros.append("a fauna não foi desenhada mais longe")
+	await j.foto("telas/zoom_2_com")
+	j.hud_jogo.visible = false  # (o fundo das folhas 2D do zoom, sem o HUD)
+	j.hud.visible = false
+	await j.foto("telas/zoom_2_com_limpa")
+	j.hud_jogo.visible = true
+	j.hud.visible = true
+	# um bando comum de longe, com o zoom: desenhado e se mexendo
+	# (um bando comum que dá para ver de 120–160 m, com a sonda entre a base e ele: sem e com o zoom)
+	var bd: Fauna.Bando = null
+	var cb := Vector3.ZERO
+	var de2 := Vector3.ZERO
+	var espaco := j.get_world_3d().direct_space_state
+	for b: Fauna.Bando in j.fauna.bandos:
+		if b.especie.gigante or bd != null:
+			continue
+		var cc := j.fauna.centro(b)
+		for dist: float in [130.0, 160.0, 120.0]:
+			if Fauna._xz(cc).length() < dist + 40.0:
+				continue
+			var p := cc - Fauna._xz(cc).normalized() * dist
+			p.y = TerrenoTeste.altura(p.x, p.z) + 4.5
+			var q := PhysicsRayQueryParameters3D.create(p, cc + Vector3.UP * 1.0, 1 | 2)
+			var hit := espaco.intersect_ray(q)
+			if hit.is_empty() or (hit["position"] as Vector3).distance_to(cc) < 12.0:
+				bd = b
+				cb = cc
+				de2 = p
+				break
+	if bd != null:
+		_por_sonda(de2, cb)
+		var d2 := cb + Vector3.UP * 1.0 - de2
+		cs.pitch = atan2(d2.y, Vector2(d2.x, d2.z).length())
+		await _segundos(1.5)
+		if cs.zoom:  # (o salto desliga o zoom, como o corpo novo)
+			erros.append("o salto da sonda não desligou o zoom")
+		await j.foto("telas/zoom_3_bando_sem")
+		Input.parse_input_event(ev)
+		await _segundos(1.0)
+		var p0 := (bd.bichos[0] as EspecieFauna.Bicho).pos
+		var vis := (bd.bichos[0] as EspecieFauna.Bicho).no.find_children("*", "MeshInstance3D", true, false)
+		var longe0 := 0.0
+		for m: MeshInstance3D in vis:
+			longe0 = maxf(longe0, m.visibility_range_end)
+		await _segundos(2.0)
+		var andou := (bd.bichos[0] as EspecieFauna.Bicho).pos.distance_to(p0)
+		print("SONDA ZOOM: o bando de %s a %.0f m: desenhado até %.0f m; o primeiro bicho andou %.1f m em 2 s" % [
+			bd.especie.id, Fauna._xz(cb - c.andador.global_position).length(), longe0, andou])
+		if longe0 < Fauna._xz(cb - c.andador.global_position).length() + 20.0:
+			erros.append("o bando de longe não aparece no zoom")
+		await j.foto("telas/zoom_4_bando_com")
+	# desliga pelo mesmo botão
+	Input.parse_input_event(ev)
+	await _segundos(0.8)
+	print("SONDA ZOOM: desligado %s, campo de visão %.1f°; a fauna de volta a %.1f×" % [not cs.zoom, cs.cam.fov, j.fauna.alcance])
+	if cs.zoom or absf(cs.cam.fov - CameraSonda.FOV) > 1.0:
+		erros.append("o zoom não saiu")
+	if j.fauna.alcance != 1.0:
+		erros.append("a fauna ficou desenhada longe sem o zoom")
+	# a oficina desliga o zoom
+	Input.parse_input_event(ev)
+	await _segundos(0.4)
+	so.abrir_menu()
+	await _segundos(0.4)
+	var na_oficina := cs.zoom
+	so.fechar_menu()
+	await _segundos(0.8)
+	print("SONDA ZOOM: com a oficina aberta o zoom ficou %s; depois dela, campo de visão %.1f°" % [na_oficina, cs.cam.fov])
+	if na_oficina:
+		erros.append("a oficina não desligou o zoom")
+	for e in erros:
+		print("SONDA ZOOM: ERRADO: " + e)
+	print("SONDA ZOOM " + ("OK" if erros.is_empty() else "ERRADO"))
+	j.fechar(0 if erros.is_empty() else 1)
 
 
 ## Com `--pedidos-oficina` (relatório §316): os três pedidos da oficina (o conserto, uma peça, uma tinta) não fecham a

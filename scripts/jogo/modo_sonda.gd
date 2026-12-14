@@ -2184,6 +2184,7 @@ func _pode_menu() -> String:
 func abrir_menu() -> void:
 	menu = true
 	sel = 0
+	jogo.camera.zoom = false  # a oficina tem a câmera dela; ao fechar, volta sem o zoom
 	corpo.auto = true  # a sonda para enquanto escolhe (o controle vai para a lista)
 	corpo.auto_comando = Vector2.ZERO
 	corpo.auto_mira = Vector3.INF
@@ -2251,6 +2252,9 @@ func entrada(event: InputEvent) -> bool:
 				fechar_menu()
 			return true
 		return false
+	if event.is_action_pressed("zoom"):  # (relatório §319)
+		jogo.camera.alternar_zoom()
+		return true
 	if event.is_action_pressed("agir"):
 		if estado == Drone.SAINDO or estado == Drone.ESTUDANDO:
 			_chamar_de_volta()
