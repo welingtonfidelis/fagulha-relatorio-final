@@ -152,6 +152,7 @@ func montar(j: Jogo) -> void:
 	_pontos_colisao = [Vector3(0, CASCO_ALTO, -CASCO_PONTAS), Vector3(0, CASCO_ALTO, CASCO_PONTAS)]
 	vida = vida_max
 	foguetes = foguetes_max()
+	andador.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON  # (alisada entre os passos, §320)
 	add_child(andador)
 	andador.mordido.connect(_mordido)
 	andador.pisou.connect(_pisou)
@@ -163,6 +164,7 @@ func montar(j: Jogo) -> void:
 ## Na vaga, inteiro e parado.
 func estacionar() -> void:
 	andador.global_transform = vaga()
+	andador.reset_physics_interpolation()  # (um salto: sem deslizar até a vaga, §320)
 	andador.potencia = 0.0
 	andador.comando = Vector2.ZERO
 	andador.vel = Vector3.ZERO

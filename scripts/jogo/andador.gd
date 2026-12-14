@@ -559,6 +559,7 @@ func cravar() -> void:
 	global_position.y = _altura_media()
 	for p in patas:
 		_dobrar(p)
+	reset_physics_interpolation()  # (cravada num lugar novo: sem deslizar de onde estava, relatório §320)
 
 
 ## A altura do chão no mundo (o relevo do planeta; 0 fora dele).

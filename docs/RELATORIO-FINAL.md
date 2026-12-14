@@ -17312,3 +17312,45 @@ nos quatro biomas (semente 12) e no gelo e na floresta (semente 7). O quadro pre
 
 No deserto e no alagado (semente 12), o gigante estava tapado pela duna ou pelo morro, e o quadro não prendeu, como
 deve. `--telas` e o teste rápido do `--sonda` passaram sem erro.
+
+## §320 Os trancos da sonda correndo (2026-12-14)
+
+**O que ele notou:** "alguns quadros fora do tempo" ao acelerar com a marcha de corrida.
+
+**O que era:** não eram quadros lentos. O bot novo `--quadros-corrida` mediu no Mac e não achou nenhum quadro acima de
+33 ms; o pior teve 25 ms. Era um descompasso:
+- a sonda (o `Andador`) anda nos passos da física, 60 por segundo, e era desenhada onde o último passo a deixou;
+- a câmera segue o foco alisado entre os passos (`CameraSonda.foco_suave`);
+- a tela do Mac é de 75 Hz, então 1 quadro em cada 5 não tem passo de física.
+
+Nesses quadros a sonda ficava parada e a câmera andava: um tranco 15 vezes por segundo. Andando, a sonda pulava 3 px na
+tela; correndo, 4,5 px (9 cm por passo em vez de 4). Por isso a corrida deixou o tranco visível. Numa tela de 120 ou
+144 Hz seria parecido, e numa de 60 Hz aparece quando um quadro atrasa.
+
+**A correção:** a suavização da física do Godot (`physics_interpolation`), ligada só na sonda:
+- o `Jogo` liga a suavização e a desliga na raiz, então todo o resto fica como antes;
+- a `Pilotagem` liga a suavização no `Andador`, que é desenhado entre os dois últimos passos, como a câmera;
+- os pés pousados ficam parados, porque cada peça é alisada no mundo;
+- `Andador.cravar()` e `Pilotagem.estacionar()` zeram a suavização, para a sonda não deslizar de onde estava quando
+  salta de lugar (o corpo novo, o save, a vaga);
+- o drone guardado no encaixe agora também é alisado (`drone.suave` sempre ligado); antes só era alisado solto.
+
+A aranha e os drones de apoio guardados não precisaram de nada: guardados, eles somem e a peça deles no modelo da
+sonda aparece.
+
+**As medidas** (o bot `--quadros-corrida`, deserto e floresta, semente 12, a tela do Mac a 75 Hz; `--sem-suave`
+mede como era):
+
+| | Sem a suavização | Com ela |
+|---|---|---|
+| A sonda pula na tela, andando (95 %) | 2,8 px | 0,5 px |
+| A sonda pula na tela, correndo (95 %) | 4,2 px | 0,4 px |
+| O vai e vem da sonda em volta do foco da câmera, correndo | 2,6 cm | 0,0 cm |
+| O drone no encaixe saindo do lugar entre quadros, correndo (o pior) | 0,0 cm (antes) | 0,3–0,7 cm |
+
+O tempo dos quadros não mudou: 75 fps, 13,3 ms no meio.
+
+**Os outros bots:**
+- passaram: `--corrida`, `--zoom`, `--oficina`, `--telas`, `--save`, `--corpo-novo` (a sonda nova na vaga) e `--berco`;
+- `--pe-chao` diz "ERRADO", mas com e sem a mudança: na versão de antes ele nem achou as encostas de 25° e 33°. É um
+  problema antigo do bot, fora desta correção.

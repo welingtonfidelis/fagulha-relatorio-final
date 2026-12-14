@@ -75,6 +75,12 @@ func _etapa(nome: String, parte: float) -> void:
 
 func _ready() -> void:
 	Som.limitador()
+	# A suavização da física do Godot (relatório §320), só para a sonda: ela anda nos passos da física (60/s) e a
+	# câmera segue o foco alisado entre eles; numa tela de 75, 120 ou 144 Hz, os quadros sem passo deixavam a sonda
+	# parada com a câmera andando, um tranco que a corrida tornava visível. Tudo o mais fica de fora (desligado na
+	# raiz), como antes; a `Pilotagem` liga no `Andador`.
+	get_tree().physics_interpolation = true
+	get_tree().root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var args := OS.get_cmdline_user_args()
 	var fotografar := "--foto-sonda" in args
 	var pede_teste := "--tudo-liberado" in args or FileAccess.file_exists(TUDO_LIBERADO)

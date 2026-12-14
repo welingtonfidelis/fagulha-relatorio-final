@@ -290,6 +290,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--pedidos-oficina" in OS.get_cmdline_user_args():
 		await _pedidos_oficina()
 		return
+	if "--quadros-corrida" in OS.get_cmdline_user_args():
+		await _quadros_corrida()
+		return
 	if "--corrida" in OS.get_cmdline_user_args():
 		await _corrida()
 		return
@@ -7047,6 +7050,116 @@ func _zoom() -> void:
 ## controle), sem o piloto automático: sem a melhoria, segurar ✕ não corre; com ela, andar com a frente toda não corre
 ## (era o analógico até o fim), segurar ✕ corre e gasta a carga, soltar volta à passada e recarrega, a carga vazia
 ## trava a corrida até encher. Fotos em tools/capturas/telas/corrida_N.png. Termina em `j.fechar`.
+## Com `--quadros-corrida` (relatório §320): mede os quadros andando e correndo em linha reta, com a janela de verdade.
+## Por quadro: o tempo, quantos passos de física entraram, quanto a sonda desenhada pula na tela (a segunda diferença
+## da posição dela na tela, em px) e o quanto ela vai e vem em volta do foco alisado da câmera. Em duas retas: a corda
+## da clareira da base e uma no campo. Com `--sem-suave`, sem a suavização da sonda (como antes). Termina em
+## `j.fechar`.
+func _quadros_corrida() -> void:
+	await _hora(0.42)
+	_sim.limpar()
+	so.bando._espera = 9999.0
+	var c := so.corpo
+	var an := c.andador
+	c.auto = false
+	so.compradas.append("corrida")
+	so._aplicar("corrida")
+	if "--sem-suave" in OS.get_cmdline_user_args():  # (para comparar: a sonda sem a suavização, como antes da §320)
+		get_tree().physics_interpolation = false
+	print("QUADROS: tela a %.0f Hz, vsync %d, física a %d/s, max_fps %d, interpolação da física %s" % [
+		DisplayServer.screen_get_refresh_rate(), DisplayServer.window_get_vsync_mode(), Engine.physics_ticks_per_second,
+		Engine.max_fps, get_tree().physics_interpolation])
+	for reta: Array in [["a clareira", Vector3(-38.0, 0.0, -25.0), Vector3(38.0, 0.0, -25.0)],
+			["o campo", Vector3(90.0, 0.0, -25.0), Vector3(260.0, 0.0, -25.0)]]:
+		_por_sonda(reta[1], reta[2])
+		await _segundos(1.5)
+		Input.action_press("frente")
+		await _segundos(1.2)
+		var anda := await _medir_quadros(3.0, an)
+		Input.action_press("pular")
+		await _segundos(0.8)
+		var corre := await _medir_quadros(3.5, an)
+		Input.action_release("pular")
+		Input.action_release("frente")
+		for m: Array in [["andando", anda], ["correndo", corre]]:
+			var r: Dictionary = m[1]
+			print("QUADROS: %s, %s a %.1f m/s: %d quadros (%.0f fps); quadro %.1f ms no meio, %.1f no 99%%, %.1f no pior; %d acima de 20 ms, %d acima de 33; passos de física: %d quadros sem, %d com dois ou mais; a sonda pula na tela %.2f px no meio, %.1f no 95%%, %.1f no pior; longe do foco da câmera %.1f cm (o vai e vem); o drone no encaixe sai do lugar %.1f cm de um quadro ao outro (o pior)" % [
+				reta[0], m[0], r["vel"], r["n"], r["fps"], r["dt50"], r["dt99"], r["dtmax"], r["acima20"], r["acima33"], r["sem"], r["dois"],
+				r["pula50"], r["pula95"], r["pulamax"], r["vaivem"], r["drone"]])
+	j.fechar(0)
+
+
+## Mede `seg` s de quadros (depois de tudo andar, antes de desenhar).
+func _medir_quadros(seg: float, an: Andador) -> Dictionary:
+	var cs := j.camera
+	var dts: Array[float] = []
+	var pulos: Array[float] = []
+	var difs: Array[float] = []
+	var sem := 0
+	var dois := 0
+	var t0 := Time.get_ticks_usec()
+	var antes := t0
+	var fis := Engine.get_physics_frames()
+	var tela: Array[Vector2] = []
+	var vel := 0.0
+	var drone_loc: Array[Vector3] = []
+	await RenderingServer.frame_pre_draw
+	antes = Time.get_ticks_usec()
+	fis = Engine.get_physics_frames()
+	while Time.get_ticks_usec() - t0 < int(seg * 1e6):
+		await RenderingServer.frame_pre_draw
+		var agora := Time.get_ticks_usec()
+		dts.append((agora - antes) / 1000.0)
+		antes = agora
+		var f := Engine.get_physics_frames()
+		if f - fis == 0:
+			sem += 1
+		elif f - fis >= 2:
+			dois += 1
+		fis = f
+		var onde := an.get_global_transform_interpolated().origin  # (onde ela é desenhada neste quadro)
+		tela.append(cs.cam.unproject_position(onde + Vector3.UP * 0.8))
+		var v := Vector3(an.vel.x, 0.0, an.vel.z)
+		vel += v.length()
+		if v.length() > 0.5:
+			difs.append((onde - cs.foco_suave()).dot(v.normalized()))
+		if so.estado == ModoSonda.Drone.GUARDADO:  # o drone no encaixe, no corpo da sonda desenhada
+			drone_loc.append(an.get_global_transform_interpolated().affine_inverse() * so.drone._vis.global_position)
+		var k := tela.size()
+		if k >= 3:
+			pulos.append((tela[k - 1] - 2.0 * tela[k - 2] + tela[k - 3]).length())
+	dts.sort()
+	pulos.sort()
+	var n := dts.size()
+	var media := 0.0
+	for d in dts:
+		media += d
+	media /= maxf(1.0, n)
+	var acima20 := 0
+	var acima33 := 0
+	for d in dts:
+		if d > 20.0:
+			acima20 += 1
+		if d > 33.0:
+			acima33 += 1
+	var dm := 0.0
+	for d in difs:
+		dm += d
+	dm /= maxf(1.0, difs.size())
+	var dv := 0.0
+	for d in difs:
+		dv += (d - dm) * (d - dm)
+	dv = sqrt(dv / maxf(1.0, difs.size()))
+	var dl := 0.0  # o quanto o drone sai do lugar no corpo, de um quadro ao outro (o pior)
+	for i in range(1, drone_loc.size()):
+		dl = maxf(dl, drone_loc[i].distance_to(drone_loc[i - 1]))
+	var pq := func(a: Array[float], q: float) -> float: return a[clampi(int(q * (a.size() - 1)), 0, a.size() - 1)] if not a.is_empty() else 0.0
+	return {"n": n, "fps": 1000.0 / maxf(0.001, media), "dt50": pq.call(dts, 0.5), "dt99": pq.call(dts, 0.99),
+		"dtmax": dts[-1] if n > 0 else 0.0, "acima20": acima20, "acima33": acima33, "sem": sem, "dois": dois,
+		"pula50": pq.call(pulos, 0.5), "pula95": pq.call(pulos, 0.95), "pulamax": pulos[-1] if not pulos.is_empty() else 0.0,
+		"vaivem": dv * 100.0, "vel": vel / maxf(1.0, n), "drone": dl * 100.0}
+
+
 func _corrida() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/telas"))
 	await _hora(0.42)

@@ -829,7 +829,7 @@ func _physics_process(delta: float) -> void:
 				estado = Drone.VOLTANDO
 				drone.presa_ativa = false
 				print("SONDA: corpo novo (%d)" % corpos)
-	drone.suave = estado != Drone.GUARDADO  # solto, desenhado entre os passos (PLANO-SONDA §8)
+	drone.suave = true  # desenhado entre os passos (PLANO-SONDA §8); guardado também, com a sonda alisada (§320)
 	if jogo.base.nave:
 		jogo.base.nave.fazendo_corpo = estado == Drone.NA_BASE  # os drones da base soldam no berço
 	drone.voando = estado != Drone.GUARDADO
