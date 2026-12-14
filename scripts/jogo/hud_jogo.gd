@@ -71,6 +71,9 @@ const PENSA_ENTRA := 1.4  # s
 const PENSA_SAI := 2.2
 var _pensa := {}  # {texto, cor, t (s que faltam), t0}
 var _fonte_it: FontVariation
+## O zoom (relatório §319.1): com ele ligado, só a bússola fica, e o `VisorZoom` desenha o visor de estudo. Os avisos e o
+## pensamento esperam, como com o menu.
+var _visor := VisorZoom.new()
 
 
 func _ready() -> void:
@@ -157,11 +160,12 @@ func _process(delta: float) -> void:
 			raiz.size.y / float(raiz.content_scale_size.y)), 0.25))
 	_flash = maxf(0.0, _flash - d * 1.6)
 	var menu := jogo != null and (jogo as Jogo).sonda_no != null and (jogo as Jogo).sonda_no.menu
-	if not menu:  # (com o menu aberto, os avisos esperam)
+	var zoom := _zoom_k() > 0.5
+	if not menu and not zoom:  # (com o menu aberto ou o zoom, os avisos esperam)
 		for a: Dictionary in avisos:
 			a["t"] = float(a["t"]) - d
 		avisos = avisos.filter(func(a: Dictionary) -> bool: return float(a["t"]) > 0.0)
-	if not _pensa.is_empty():
+	if not _pensa.is_empty() and not zoom:
 		_pensa["t"] = float(_pensa["t"]) - d
 		if float(_pensa["t"]) <= 0.0:
 			_pensa = {}
@@ -192,8 +196,9 @@ func _draw() -> void:
 	HudTeste.aviso_y = 90.0 + DESCE + 48.0
 	var so: ModoSonda = (jogo as Jogo).sonda_no
 	var menu := so != null and so.menu
+	var zk := _zoom_k()
 	HudTeste.mira_ponto = true
-	HudTeste.mira_some = menu or fim or not (jogo as Jogo).pilotando()
+	HudTeste.mira_some = menu or fim or not (jogo as Jogo).pilotando() or zk > 0.5
 	var pil: Pilotagem = (jogo as Jogo).pilotada()
 	match HudTeste.mira_teste:
 		"alvo", "acerto":  # (o bot das fotos, §195)
@@ -202,8 +207,12 @@ func _draw() -> void:
 		_:
 			HudTeste.mira_alvo = pil != null and pil.mira_inseto
 			HudTeste.mira_acerto = pil.acerto_ms if pil != null else -100000
+	if not fim and not menu and zk > 0.0:
+		_visor.desenhar(self, jogo as Jogo, zk, _d)
 	if not fim and not menu:
 		_bussola(partida)
+	if zk > 0.5 and not fim and not menu:
+		return  # (com o zoom, só a bússola e o visor)
 	if so and not fim:
 		so.desenhar_tela(self)
 	if so and not fim and not menu:
@@ -214,6 +223,17 @@ func _draw() -> void:
 		_pensamento()
 	if fim:
 		_fim(partida)
+
+
+## O quanto o zoom da câmera entrou (0 a 1).
+func _zoom_k() -> float:
+	var j := jogo as Jogo
+	return j.camera.zoom_k if j != null and j.camera != null else 0.0
+
+
+## A largura de `t` na letra da tela, no tamanho `tam`.
+static func texto_largura(h: HudJogo, t: String, tam: int) -> float:
+	return h._fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(tam, HudTeste.TEXTO_MIN)).x
 
 
 ## Para a `ModoSonda` e a `DiaNoite` escreverem na tela com a mesma letra.

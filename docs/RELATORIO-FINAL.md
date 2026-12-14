@@ -17279,3 +17279,36 @@ Por enquanto o jogo só tem a mira de sempre com o zoom; a folha tem três camin
 
 **Para ele decidir:** um dos três caminhos (ou o 1 com o nome do 3); se o aumento fica em 4× ou ganha dois degraus
 (3× e 8×).
+
+### §319.1 O visor de estudo (2026-12-14)
+
+**O que ele escolheu:** o caminho 3 da folha, só como uma opção de ampliar a visão para pesquisar. O zoom não muda a
+mira nem o alcance das armas, e no zoom o HUD de sempre some; fica só a bússola no alto.
+
+**O que voltou atrás do §319:**
+- o olhar mais lento com o zoom (a sensibilidade é a de sempre);
+- o raio da mira a 600 m com o zoom (volta aos 160 m de sempre).
+
+**O HUD no zoom (`HudJogo`):** a partir da metade da entrada do zoom, somem as vidas, as armas, os destacáveis, os
+arcos e o ponto da mira, o canto de cima à direita, as marcas no mundo, os avisos e o pensamento. Os avisos e o
+pensamento esperam o zoom acabar, como com o menu. A bússola fica.
+
+**O visor (`VisorZoom`, scripts/jogo/visor_zoom.gd):**
+- **Por cima de tudo:** um tom leve de sensor, linhas finas a cada 3 px, uma régua de cada lado, o "4×" embaixo à
+  direita e quatro tracinhos finos no meio da tela.
+- **O quadro:** olhando para um bicho, um lugar de estudo, um ninho ou um destroço, quatro cantos prendem nele, no
+  tamanho que ele tem na tela (de 14 a 160 px). Um fio leva ao nome e, embaixo, à distância até a sonda (mais a
+  velocidade, nos bichos). O nome não sobe para cima da bússola e vai para a esquerda quando falta espaço à direita.
+- **A escolha do alvo:** de 0,1 em 0,1 s, o mais perto do meio da tela pelo ângulo, contando o tamanho dele (entra a
+  1,6° da beira e só sai a 3,5°, para não pular). Um bicho ganha de um lugar no mesmo ponto: a fauna é o que o zoom
+  mais procura. Dois raios, um até o meio e outro até perto do alto da malha, dizem se algo tapa, porque um gigante
+  atrás de um morro aparece pelo alto. Os bichos só contam até onde estão desenhados.
+- **Os nomes da fauna:** `Fauna.NOMES`, com acento (torre-pêndulo, arado-monólito...).
+
+**O bot `--zoom`:** agora confere também que a mira de sempre some e que, no bando, o quadro prende num bicho. Passou
+nos quatro biomas (semente 12) e no gelo e na floresta (semente 7). O quadro prendeu:
+- no gigante da floresta (as duas sementes) e no do gelo, que estava atrás de um morro, com o alto à vista;
+- nos bandos de haste bifurcada, boia triangular e cúpula-faro.
+
+No deserto e no alagado (semente 12), o gigante estava tapado pela duna ou pelo morro, e o quadro não prendeu, como
+deve. `--telas` e o teste rápido do `--sonda` passaram sem erro.

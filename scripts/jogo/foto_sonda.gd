@@ -6925,7 +6925,8 @@ func _menu_pintura() -> void:
 
 ## Com `--zoom` (relatório §319): o zoom pelo evento de verdade (a ação `zoom`, como o R3): a sonda olha para o
 ## gigante do planeta, de 200 m; sem e com o zoom, fotos em tools/capturas/telas/zoom_N.png. Confere o campo de visão,
-## a câmera perto do pivô, a mira indo mais longe, o desligar, e que a oficina desliga o zoom. Termina em `j.fechar`.
+## a câmera perto do pivô, a fauna desenhada mais longe, o visor de estudo (a mira some, o quadro prende no gigante e
+## num bando, §319.1), o desligar, e que a oficina desliga o zoom. Termina em `j.fechar`.
 func _zoom() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/telas"))
 	await _hora(0.42)
@@ -6956,19 +6957,17 @@ func _zoom() -> void:
 	Input.parse_input_event(ev)
 	await _segundos(0.8)
 	var com_dist := cs.global_position.distance_to(c.andador.global_position)
-	var mira_longe := c.mira.distance_to(cs.global_position) if c.mira.is_finite() else -1.0
-	print("SONDA ZOOM: ligado %s, entrou %.2f, campo de visão %.1f° (aumento %.1f×); a câmera a %.1f m da sonda (era %.1f); a mira a %.0f m; a fauna desenhada %.1f× mais longe" % [
-		cs.zoom, cs.zoom_k, cs.cam.fov, cs.aumento(), com_dist, sem_dist, mira_longe, j.fauna.alcance])
+	var alvo_v: Dictionary = j.hud_jogo._visor._alvo
+	print("SONDA ZOOM: ligado %s, entrou %.2f, campo de visão %.1f° (aumento %.1f×); a câmera a %.1f m da sonda (era %.1f); a fauna desenhada %.1f× mais longe; a mira some %s; o visor preso em %s" % [
+		cs.zoom, cs.zoom_k, cs.cam.fov, cs.aumento(), com_dist, sem_dist, j.fauna.alcance, HudTeste.mira_some,
+		alvo_v.get("nome", "nada")])
+	if not HudTeste.mira_some:
+		erros.append("a mira de sempre ficou no zoom")
 	if not cs.zoom or cs.zoom_k < 0.99 or absf(cs.cam.fov - 19.9) > 1.0:
 		erros.append("o zoom não entrou")
 	if j.fauna.alcance < 2.5:
 		erros.append("a fauna não foi desenhada mais longe")
 	await j.foto("telas/zoom_2_com")
-	j.hud_jogo.visible = false  # (o fundo das folhas 2D do zoom, sem o HUD)
-	j.hud.visible = false
-	await j.foto("telas/zoom_2_com_limpa")
-	j.hud_jogo.visible = true
-	j.hud.visible = true
 	# um bando comum de longe, com o zoom: desenhado e se mexendo
 	# (um bando comum que dá para ver de 120–160 m, com a sonda entre a base e ele: sem e com o zoom)
 	var bd: Fauna.Bando = null
@@ -7008,8 +7007,11 @@ func _zoom() -> void:
 			longe0 = maxf(longe0, m.visibility_range_end)
 		await _segundos(2.0)
 		var andou := (bd.bichos[0] as EspecieFauna.Bicho).pos.distance_to(p0)
-		print("SONDA ZOOM: o bando de %s a %.0f m: desenhado até %.0f m; o primeiro bicho andou %.1f m em 2 s" % [
-			bd.especie.id, Fauna._xz(cb - c.andador.global_position).length(), longe0, andou])
+		var alvo_b: Dictionary = j.hud_jogo._visor._alvo
+		print("SONDA ZOOM: o bando de %s a %.0f m: desenhado até %.0f m; o primeiro bicho andou %.1f m em 2 s; o visor preso em %s" % [
+			bd.especie.id, Fauna._xz(cb - c.andador.global_position).length(), longe0, andou, alvo_b.get("nome", "nada")])
+		if alvo_b.get("tipo", "") != "bicho":
+			erros.append("o visor não prendeu num bicho do bando")
 		if longe0 < Fauna._xz(cb - c.andador.global_position).length() + 20.0:
 			erros.append("o bando de longe não aparece no zoom")
 		await j.foto("telas/zoom_4_bando_com")

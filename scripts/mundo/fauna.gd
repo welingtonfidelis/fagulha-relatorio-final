@@ -20,6 +20,15 @@ const ESPECIES := {
 	"alagado": ["boia_triangular", "cacho_ciano", "sino_flutuante", "atol_vivo"],
 	"gelo": ["octaedro_salto", "drusa_movel", "fita_aurora", "arado_monolito"],
 }
+## Os nomes de cada espécie na tela (o visor do zoom, relatório §319.1).
+const NOMES := {
+	"monolito_roda": "monólito-roda", "prisma_solar": "prisma solar", "tripode_pistao": "trípode-pistão",
+	"fita_sismica": "fita sísmica", "cupula_faro": "cúpula-faro", "haste_bifurcada": "haste bifurcada",
+	"disco_esporo": "disco-esporo", "torre_pendulo": "torre-pêndulo", "boia_triangular": "boia triangular",
+	"cacho_ciano": "cacho ciano", "sino_flutuante": "sino flutuante", "atol_vivo": "atol vivo",
+	"octaedro_salto": "octaedro saltador", "drusa_movel": "drusa móvel", "fita_aurora": "fita-aurora",
+	"arado_monolito": "arado-monólito",
+}
 const DO_LUGAR := Vector2(22.0, 55.0)  # m: a casa de cada bando fica assim de longe de um lugar de estudo
 const LONGE_BASE := 80.0
 const LONGE_NINHO := 80.0
