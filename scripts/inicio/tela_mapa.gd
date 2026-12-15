@@ -22,6 +22,7 @@ const FOLGA_M := 30.0  # m além do território, em cima e embaixo da tela (os n
 const DESVIO_OFICINA := 30.0  # px: na oficina, a carta um pouco à direita do meio (a coluna das partes)
 const CARD_LONGE := 44.0  # px do ponto escolhido até o card
 const CARD_PASSO := 24.0  # px entre as linhas do card
+const QUINA := 42.0  # px das quinas da tela até o título e as contas (na oficina, alinhados com a coluna)
 const PEGA := 34.0  # px: o ponto mais perto da mira, até isto, fica escolhido
 const MIRA_VEL := 460.0  # px/s da mira no analógico e nas setas
 const CHAO_N := 384  # px do chão de cima (3,75 m cada)
@@ -43,7 +44,8 @@ var modo: ModoSonda
 var embutida := false  # dentro da oficina (`na_oficina`)
 var area := Rect2()  # o quadrado do mundo na tela (passa da tela em cima e embaixo)
 var vista := Rect2()  # a parte dele que aparece
-var livre := Rect2()  # onde o card do escolhido pode ir (a tela, menos a coluna da oficina)
+var livre := Rect2()  # onde o card do escolhido e os nomes podem ir (a tela, menos a coluna da oficina)
+var tela := Rect2()  # a tela toda
 var sel := -1  # o id do lugar escolhido
 var mira := Vector2.ZERO  # na tela
 var _mira_viva := false  # a mira se mexeu pelo analógico ou pelas setas (aparece a cruz)
@@ -121,6 +123,7 @@ func _ready() -> void:
 	_tela.dono = self
 	_tela.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_tela.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_tela.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR  # (o chão espelhado nos lados da tela, §333)
 	painel.add_child(_tela)
 	textura_chao()
 	_medir()
@@ -160,7 +163,8 @@ func _medir() -> void:
 	var lado := 2.0 * Exploracao.LADO * tam.y / (2.0 * (ModoSonda.LONGE_MAX + FOLGA_M))
 	var meio := Vector2(tam.x * 0.5 + (DESVIO_OFICINA if embutida else 0.0), tam.y * 0.5)
 	area = Rect2(meio - Vector2.ONE * lado * 0.5, Vector2.ONE * lado)
-	vista = area.intersection(Rect2(Vector2.ZERO, tam))
+	tela = Rect2(Vector2.ZERO, tam)
+	vista = area.intersection(tela)
 	var esq := 130.0 if embutida else 0.0
 	livre = Rect2(esq, 0.0, tam.x - esq, tam.y).grow(-8.0)
 
@@ -213,7 +217,7 @@ func _escolher(som := true) -> void:
 ## Marca o escolhido na bússola, ou tira a marca. Devolve se havia o que marcar.
 func marcar() -> bool:
 	var l := _lugar(sel)
-	if l.is_empty() or estudado(l):
+	if l.is_empty():  # (os estudados também: a volta a um lugar, §333)
 		return false
 	modo.exploracao.marcar(sel)
 	Som.ui("ui_clique", -8.0)
@@ -382,17 +386,22 @@ class Desenho extends Control:
 		var d := dono
 		var m := d.modo
 		var ex := m.exploracao
-		var r := d.vista
-		draw_rect(r.grow(1.0), Color(0.16, 0.18, 0.22))
-		draw_texture_rect(TelaMapa.textura_chao(), d.area, false)
+		var r := d.tela
+		# o chão vai até os lados da tela, espelhado fora do mundo, e a névoa fechada por cima (§333)
+		var chao := TelaMapa.textura_chao()
+		var px := chao.get_width() / d.area.size.x
+		draw_texture_rect_region(chao, r, Rect2((r.position - d.area.position) * px, r.size * px))
 		draw_texture_rect(d.nevoa(), d.area, false)
+		var fora := Color(TelaMapa.NEVOA, TelaMapa.NEVOA_ALFA)
+		draw_rect(Rect2(r.position.x, r.position.y, d.area.position.x - r.position.x, r.size.y), fora)
+		draw_rect(Rect2(d.area.end.x, r.position.y, r.end.x - d.area.end.x, r.size.y), fora)
 		# o território (os lugares só vão até ali) e o norte
 		var c0 := d.na_tela(Vector3.ZERO)
 		var raio := ModoSonda.LONGE_MAX * d.area.size.x / (2.0 * Exploracao.LADO)
 		for k in 72:
 			if k % 2 == 0:
 				draw_arc(c0, raio, k * TAU / 72.0, (k + 1) * TAU / 72.0, 4, Color(1, 1, 1, 0.2), 1.2, true)
-		_texto(Vector2(r.end.x - 34.0, r.position.y + 44.0), "N", 18, Estilo.LARANJA)
+		_texto(Vector2(r.end.x - TelaMapa.QUINA - 12.0, r.position.y + 52.0), "N", 20, Estilo.LARANJA)
 		# a base, os ninhos e os destroços vistos
 		Icones.desenhar(self, "base", c0, 20.0, TelaMapa.BASE, 2.0)
 		if m.jogo.ninhos:
@@ -469,8 +478,8 @@ class Desenho extends Control:
 			_pips(c + Vector2(0.0, 17.0), m.nivel_de(l))
 			if m.exploracao.vistos.has(id):
 				Icones.desenhar(self, String(m.exploracao.vistos[id]), c + Vector2(-16.0, -13.0), 14.0, Estilo.APAGADO, 1.8)
-			if id == m.exploracao.marcado:
-				Icones.desenhar(self, "marca", c + Vector2(15.0, -15.0), 15.0, HudJogo.LAR, 2.0)
+		if id == m.exploracao.marcado:
+			Icones.desenhar(self, "marca", c + Vector2(15.0, -15.0), 15.0, HudJogo.LAR, 2.0)
 
 	## O nome do lugar: à direita do ponto, ou à esquerda, em cima ou embaixo, onde não cobre outro nome nem ponto.
 	func _nome(l: Dictionary) -> void:
@@ -479,7 +488,7 @@ class Desenho extends Control:
 		var t := String(l["nome"])
 		var w := _largura(t, 13)
 		var folga := 23.0 if String(l.get("familia", "")) == "cofre" else 19.0
-		var r := d.vista
+		var r := d.livre
 		var achou := Vector2.INF
 		for p: Vector2 in [c + Vector2(folga, 5.0), c + Vector2(-folga - w, 5.0), c + Vector2(-w * 0.5, -folga - 2.0),
 				c + Vector2(-w * 0.5, folga + 18.0), c + Vector2(folga, -12.0), c + Vector2(folga, 22.0)]:
@@ -499,22 +508,23 @@ class Desenho extends Control:
 			achou = c + Vector2(folga, 5.0)  # (sem lugar livre: à direita, por cima)
 		_texto(achou, t, 13, Color(HudJogo.BRANCO, 0.55 if d.estudado(l) else 0.95), true)
 
-	## As quinas da carta (fora do território): em cima à esquerda, o título e o planeta; embaixo à esquerda, as contas
-	## (os estudados e os que faltam, dos conhecidos).
+	## As quinas da tela: em cima à esquerda, o título e o planeta; embaixo à esquerda, as contas (os estudados e os que
+	## faltam, dos conhecidos).
 	func _quinas() -> void:
 		var d := dono
 		var m := d.modo
-		var r := d.vista
+		var r := d.tela
+		var q := TelaMapa.QUINA
 		var mu := TerrenoTeste.mundo()
-		_texto(r.position + Vector2(24.0, 54.0), "MAPA", 30, Estilo.LARANJA)
-		_texto(r.position + Vector2(25.0, 80.0), "%s · %s" % [mu.nome, mu.nome_bioma()], 15, Estilo.APAGADO)
+		_texto(r.position + Vector2(q, 64.0), "MAPA", 30, Estilo.LARANJA)
+		_texto(r.position + Vector2(q + 1.0, 90.0), "%s · %s" % [mu.nome, mu.nome_bioma()], 15, Estilo.APAGADO)
 		var conh := d.conhecidos()
 		var est := 0
 		for c in conh:
 			if d.estudado(c):
 				est += 1
-		var x := r.position.x + 24.0
-		var y := r.end.y - 28.0
+		var x := r.position.x + q
+		var y := r.end.y - 36.0
 		Icones.desenhar(self, "check", Vector2(x + 8.0, y - 6.0), 18.0, TelaMapa.ESTUDADO, 2.4)
 		_texto(Vector2(x + 24.0, y), str(est), 16, Estilo.TEXTO)
 		var x2 := x + 24.0 + _largura(str(est), 16) + 24.0
@@ -525,11 +535,12 @@ class Desenho extends Control:
 
 	## Onde o título e as contas ficam (os nomes desviam deles).
 	func _quinas_ocupadas() -> Array[Rect2]:
-		var r := dono.vista
+		var r := dono.tela
+		var q := TelaMapa.QUINA
 		var mu := TerrenoTeste.mundo()
 		var w := maxf(_largura("%s · %s" % [mu.nome, mu.nome_bioma()], 15), 110.0)
-		return [Rect2(r.position + Vector2(18.0, 20.0), Vector2(w + 16.0, 68.0)),
-			Rect2(r.position.x + 16.0, r.end.y - 50.0, 290.0, 34.0)]
+		return [Rect2(r.position + Vector2(q - 6.0, 30.0), Vector2(w + 16.0, 68.0)),
+			Rect2(r.position.x + q - 8.0, r.end.y - 58.0, 290.0, 34.0)]
 
 	## As linhas do card do lugar `l`: [ícone, cor, texto, níveis (os pontos depois do texto), é a linha da marca].
 	func _linhas_card(l: Dictionary) -> Array:
@@ -558,10 +569,9 @@ class Desenho extends Control:
 		var s := m.onde()
 		linhas.append(["caminho", Estilo.TEXTO, "%d m · %s" % [roundi(Vector2(p.x - s.x, p.z - s.z).length() / 10.0) * 10,
 			m.jogo.partida.nome_lado(atan2(p.z - s.z, p.x - s.x))], 0, false])
-		if not est:
-			var tem := id == m.exploracao.marcado
-			linhas.append(["marca", HudJogo.LAR if tem else Estilo.APAGADO,
-				"na bússola" if tem else "marcar na bússola", 0, true])
+		var tem := id == m.exploracao.marcado
+		linhas.append(["marca", HudJogo.LAR if tem else Estilo.APAGADO,
+			"na bússola" if tem else "marcar na bússola", 0, true])
 		return linhas
 
 	## O card do escolhido: à direita do ponto ou à esquerda, na altura dele, acima ou abaixo (pode passar da beira da

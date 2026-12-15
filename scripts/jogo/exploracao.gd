@@ -5,7 +5,8 @@ extends Node
 ##     morro (até `RAIO_MORRO`, pela altura dela acima do chão em volta);
 ##   - os lugares vistos de longe: o que o visor do zoom prende (`ver`, "olho") e o que uma caixa-preta aponta
 ##     ("caixa"). Os que entraram na bússola (`revelado`, a `Planeta.ACHA` m) e os da área vista também contam;
-##   - o lugar marcado, que a bússola mostra a qualquer distância até ser estudado (`marcado`, -1 sem nenhum).
+##   - o lugar marcado, que a bússola mostra a qualquer distância até ser estudado, ou, se já foi estudado, até a sonda
+##     chegar nele (relatório §333; `marcado`, -1 sem nenhum).
 ## Vai no save (`retrato`, `restaurar`).
 
 const LADO := 720.0  # m do meio do mapa até a beira (o mapa vai de -LADO a LADO nos dois eixos)
@@ -16,6 +17,7 @@ const RAIO_MORRO := 210.0
 const MORRO_VOLTA := 150.0  # m: o chão em volta, para saber o quanto a sonda está acima dele
 const MORRO_GANHO := 5.0  # m de raio a mais por metro acima do chão em volta
 const A_CADA := 0.5  # s entre uma revelada e a próxima
+const CHEGOU := 25.0  # m: a sonda chegou no lugar marcado já estudado (a marca sai)
 
 var modo: ModoSonda
 var grade := PackedByteArray()  # 1 vista, 0 não, `N` × `N`, a linha é o z
@@ -42,6 +44,20 @@ func _process(delta: float) -> void:
 	_t = A_CADA
 	var p := modo.onde()
 	revelar(p, raio_em(p))
+	_chegou(p)
+
+
+## A marca num lugar já estudado sai quando a sonda chega nele (a de um não estudado sai no estudo, `estudou`).
+func _chegou(p: Vector3) -> void:
+	if marcado < 0 or not modo.jogo.partida.pesquisa.lugares.has(marcado):
+		return
+	for l in modo.jogo.planeta.lugares:
+		if int(l["id"]) == marcado:
+			var q: Vector3 = l["pos"]
+			if Vector2(q.x - p.x, q.z - p.z).length() < CHEGOU:
+				marcado = -1
+				print("SONDA: mapa: chegou no lugar marcado, a marca saiu")
+			return
 
 
 ## O raio que a sonda vê de `p`: `RAIO`, e mais do alto de um morro.

@@ -17848,3 +17848,27 @@ Ele escolheu: "Jeito B".
 
 **O bot `--mapa`** passou. Com janela, ele ganhou a foto `mapa_beira`: o ponto mais à direita, com o card passando da
 beira da carta sem cobrir a sonda.
+
+## §333 Marcar lugares já estudados; o mapa na tela toda (2026-12-15)
+
+Ele pediu: "deixa o jogador marcar no mapa local que ele já visitou/venceu igual da pra fazer com os outros pontos".
+E sobre as faixas pretas dos lados: "dá impressão de recorte mal feito ou resolução errada, dá pra pelo menos esticar
+essa área cinza fora do círculo?"
+
+**A marca nos estudados:**
+- O card de um lugar estudado (e de um cofre vencido) ganhou a linha "marcar na bússola", e o pedido marca e desmarca
+  como nos outros.
+- Um lugar estudado e marcado aparece na bússola de qualquer distância, com a bandeira, como os outros marcados.
+- A marca de um lugar ainda não estudado sai no estudo, como antes. A de um lugar já estudado sai quando a sonda chega
+  a 25 m dele (`Exploracao._chegou`, a cada meio segundo).
+
+**O mapa na tela toda:**
+- O chão de cima vai até os lados da tela. Fora do mundo (±720 m) ele é espelhado (`TEXTURE_REPEAT_MIRROR`), sem
+  emenda, e a névoa fechada fica por cima. A tela não mostra mais a faixa do jogo escurecido nem a borda do quadrado.
+- O título e o planeta foram para a quina de cima à esquerda da tela, alinhados com a coluna da oficina. As contas
+  foram para a quina de baixo, e o norte para a quina de cima à direita.
+- Os nomes e o card podem ir para os lados da tela, só não para baixo da coluna.
+- No espelho dá para achar a simetria perto da emenda, mas por baixo da névoa ela quase não aparece.
+
+**O bot `--mapa`:** ele agora estuda o lugar marcado, marca de novo pelo mapa e confere três coisas: a marca fica com
+a sonda a 200 m e sai com a sonda a 10 m. Com janela, tira a foto `mapa_estudado`. Passou.

@@ -7288,6 +7288,29 @@ func _mapa() -> void:
 		ex.estudou(int(longe["id"]))
 		if ex.marcado != -1:
 			erros.append("o lugar estudado continua marcado")
+		# um lugar estudado também se marca, e a marca sai quando a sonda chega nele (relatório §333)
+		var lid := int(longe["id"])
+		j.partida.pesquisa.lugares.append(lid)
+		if so._pode_menu() == "":
+			so.abrir_menu()
+			await _segundos(0.3)
+			var tm2 := so.oficina.mapa
+			if tm2 != null:
+				tm2.mira = tm2.na_tela(Vector3(longe["pos"]))
+				tm2._escolher()
+				so.comprar()
+				if DisplayServer.get_name() != "headless":
+					await _foto_tela("mapa_estudado", 0.4)
+			so.fechar_menu()
+			await _segundos(0.2)
+		var marcou := ex.marcado == lid
+		ex._chegou(Vector3(longe["pos"]) + Vector3(200.0, 0.0, 0.0))
+		var longe_fica := ex.marcado == lid
+		ex._chegou(Vector3(longe["pos"]) + Vector3(10.0, 0.0, 0.0))
+		print("SONDA MAPA: o estudado marca? %s; longe fica? %s; chegando sai? %s" % [marcou, longe_fica,
+			ex.marcado == -1])
+		if not marcou or not longe_fica or ex.marcado != -1:
+			erros.append("a marca num lugar estudado não vai e vem como devia")
 	if erros.is_empty():
 		print("SONDA MAPA OK")
 		j.fechar(0)

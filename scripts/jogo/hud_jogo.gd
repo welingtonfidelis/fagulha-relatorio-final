@@ -594,7 +594,7 @@ func _bussola(partida: Partida) -> void:
 	var fid := j.sonda_no.final_id if j.sonda_no else -1
 	var marc := j.sonda_no.exploracao.marcado if j.sonda_no and j.sonda_no.exploracao else -1
 	for l in lugares:
-		if lidos.has(int(l["id"])):
+		if lidos.has(int(l["id"])) and int(l["id"]) != marc:  # (um estudado só se estiver marcado, §333)
 			continue
 		var p: Vector3 = l["pos"]
 		var dist := Vector2(p.x - eu.x, p.z - eu.z).length()
