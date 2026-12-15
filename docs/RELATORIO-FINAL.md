@@ -17549,3 +17549,74 @@ letra do tema padrão.
 - **O teste rápido (`--sonda`):**
   - Logo depois das telas, saiu uma vez "2 resources still in use at exit" ao fechar.
   - Ele não voltou em mais duas rodadas, uma com o Exo 2 e outra com a letra da Godot.
+
+## §325 O cofre do povo antigo: a folha das três formas (2026-12-15)
+
+**O pedido dele:** gostou da raça antiga e avançada que usa os insetos para proteger o que importa para ela, mas achou
+rústicas as pedras marcadas e os murais. Dos três caminhos da conversa (1 as pedras são máquinas gastas, 2 o cofre que
+o enxame guarda, 3 a tecnologia deles é viva), escolheu o 2: "vamos fazer o 2, mas a luta nao precisa ser tao dificil,
+pode ser nivel 4".
+
+**O cofre no jogo (o plano):**
+- Um lugar de estudo novo, um por planeta, longe da base (do nível 3 para fora).
+- Estudo de 150 s (o tempo do nível 4), sempre com a horda do nível 4, qualquer que seja a distância. A matriz continua
+  só no último estudo (nível 5), como hoje.
+- Rende 800 de experiência, o dobro de um lugar de nível 4, e o pedaço da história daquele planeta: dentro está o
+  arquivo da vida do planeta, guardado pelo povo que fez o enxame.
+- No 4º planeta, a leitura mostra os quatro cofres ligados, e a Dalva entende quem fez o enxame. Essa fala substitui a
+  dos sinais das pedras marcadas ("postos", em `historia.gd`), e a caixa-preta `c_1` passa a falar do cofre.
+- As pedras marcadas ficam como achado, mas a história do povo sai delas.
+- Nada talhado: o corpo é liso e sem emenda, e os sinais são luz correndo por dentro, no ciano dos glifos dos lugares.
+  A idade aparece na crosta de pedra e no chão que cobriu parte dele.
+
+**A folha** (`tools/rascunhos_cofre.py`, em `tools/capturas/rascunhos_cofre/folha_cofre.png`): três formas, cada uma
+calada, lida e de cima, com a sonda e a régua de 5 m.
+- **A. A cápsula:** uma lente de 12 m deitada e meio enterrada, com um fio na cintura. Lida, a cintura acende, as
+  linhas de luz correm pelo corpo e o arquivo sobe em discos de luz. É a mais simples.
+- **B. A flor fechada:** cinco pétalas torcidas num botão de 8,6 m, num piso redondo e polido de 14 m. Lida, as
+  pétalas abrem um palmo, a luz sai pelas emendas e o piso acende. É a mais alta.
+- **C. O anel e o núcleo:** um anel de 10 m de pé, um terço enterrado, e uma esfera de 3,2 m flutuando no meio. Lido,
+  a esfera se abre em cascas que giram e o anel acende. É a mais trabalhosa e a mais estranha de longe.
+
+**O que falta:** a escolha dele. Depois, o modelo no kit Blender e o lugar no jogo.
+
+## §326 O mapa do planeta: a folha das três telas (2026-12-15)
+
+**O pedido dele:** "acho que vamos precisar de um mapa que preenche com a exploração do jogar, marca pontos com seu
+nivel e nome, estudados ou nao. tem muitos pontos que vemos e nao podemos enfrentar naquele momento e vai ser preciso
+voltar depois, como esse novo ponto que vai fazer" (o cofre, §325). A forma do cofre ainda espera a escolha dele.
+
+**O que o jogo já tinha:** a bússola mostra os lugares a até 200 m (`Planeta.ACHA`) e os que uma caixa-preta revelou.
+O save já guarda os lugares por onde a sonda passou (`Destrocos.conhecidos`). Não havia mapa, e todos os botões do
+controle estão em uso: o mapa entra pela pausa ou pelo botão do drone.
+
+**Como o mapa se preenche (o plano, igual nos três caminhos):**
+- Começa escuro. A sonda revela 120 m em volta por onde anda, e até 210 m do alto de um morro.
+- O que o visor do zoom (§319.1) prender fica marcado mesmo longe, com nome e nível. As caixas-pretas que apontam um
+  lugar também marcam.
+- Cada ponto tem o nível embaixo, nas cores do marcador do estudo (`TelaSonda.NIVEIS`). O estudado fica apagado com o
+  ✓, o fechado agora ganha o sol ou a lua, e o último estudo fica em ouro.
+- Os ninhos vistos, a base e a sonda também aparecem.
+- Marcar um ponto o põe na bússola a qualquer distância, até ser estudado: é o "voltar depois".
+
+**O bot novo `--foto-sonda --mapa-dados`** (`--saida=<pasta>`, sem janela, termina em `j.fechar`): grava o planeta
+visto de cima.
+- `mapa.png`: a cor do relevo (`Mundo.cor`) com a sombra de um sol de noroeste e a água por cima, 512 px para 1.440 m.
+- `curvas.png`: as curvas de nível a cada 3 m.
+- `mapa.json`: a base, os lugares (o nome, o tipo, a família, o nível, a horda e a hora), os ninhos e os destroços.
+- Leva cerca de 1 s no Mac. É o mesmo jeito que o jogo pode usar para montar o mapa de cada planeta.
+- Rodado em quatro planetas. O deserto da semente 914154241 é o mais legível, por causa das dunas e dos platôs.
+
+**A folha** (`tools/rascunhos_mapa.py`, em `tools/capturas/rascunhos_mapa/folha_mapa.png`): o deserto de verdade com
+uma partida inventada. Nela, a sonda estudou cinco lugares perto da base e viu o ninho ativo e o colosso sem poder
+enfrentar. Do alto de um morro, prendeu o cofre e o poço com o zoom. É noite.
+- **A. A carta, na pausa:** o chão com as cores do planeta, os nomes no mapa e o cartão do ponto escolhido, no jeito
+  do cartão da pausa. Abre pelo botão Mapa da pausa.
+- **B. O holograma do drone:** o relevo em ciano, inclinado sobre o mundo escurecido, só com o que o drone já mapeou.
+  Cada lugar é um pino, mais alto quanto maior o nível, e só o escolhido mostra o nome. Abre no menu do drone, como a
+  primeira página antes da oficina.
+- **C. O levantamento:** as curvas de nível do que já foi visto, o rastro da sonda e a lista dos pontos ao lado: os
+  que faltam primeiro, pela distância, e os estudados no fim. Abre segurando o botão do drone; tocar continua abrindo
+  a oficina.
+
+**O que falta:** a escolha dele.

@@ -299,6 +299,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--lingua-lava" in OS.get_cmdline_user_args():
 		await _lingua_lava()
 		return
+	if "--mapa-dados" in OS.get_cmdline_user_args():
+		await _mapa_dados()
+		return
 	if "--quadros-corrida" in OS.get_cmdline_user_args():
 		await _quadros_corrida()
 		return
@@ -7094,6 +7097,78 @@ func _andar_livre() -> void:
 		for e in erros:
 			print("SONDA ANDAR LIVRE ERRO: ", e)
 		j.fechar(1)
+
+
+## `--mapa-dados` (relatório §326): o planeta visto de cima, para a folha do mapa. Grava em `--saida=<pasta>` (sem ela,
+## `user://mapa`) o chão de cima, `mapa.png` (a cor do relevo com a sombra de um sol de noroeste e a água por cima), e
+## os pontos, `mapa.json`: a base, os lugares (o nome, o tipo, a família, o nível e a hora), os ninhos e os destroços.
+## O norte fica em cima (-z). Roda sem janela. Termina em `j.fechar`.
+func _mapa_dados() -> void:
+	var m := TerrenoTeste.mundo()
+	var pasta := "user://mapa"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--saida="):
+			pasta = a.trim_prefix("--saida=")
+	DirAccess.make_dir_recursive_absolute(pasta)
+	var lado := 720.0  # m do meio até a beira
+	var n := 512
+	var passo := 2.0 * lado / n
+	var t0 := Time.get_ticks_msec()
+	var hs := PackedFloat32Array()
+	hs.resize((n + 1) * (n + 1))
+	for iz in n + 1:
+		for ix in n + 1:
+			hs[iz * (n + 1) + ix] = TerrenoTeste.altura(-lado + ix * passo, -lado + iz * passo)
+	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+	var sol := Vector3(-0.55, 0.75, -0.45).normalized()
+	for iz in n:
+		for ix in n:
+			var h := hs[iz * (n + 1) + ix]
+			var nrm := Vector3(h - hs[iz * (n + 1) + ix + 1], passo, h - hs[(iz + 1) * (n + 1) + ix]).normalized()
+			var x := -lado + (ix + 0.5) * passo
+			var z := -lado + (iz + 0.5) * passo
+			var c := m.cor(x, z, h, nrm.y)
+			c = c * (0.5 + 0.7 * clampf(nrm.dot(sol), 0.0, 1.0))
+			if m.agua(x, z) > -INF:
+				c = c.lerp(Color(0.1, 0.27, 0.34), 0.72)
+			c.a = 1.0
+			img.set_pixel(ix, iz, c)
+	img.save_png(pasta.path_join("mapa.png"))
+	# as curvas de nível, a cada `degrau` m (cada quinta mais forte), num PNG transparente
+	var degrau := 3.0
+	var curvas := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for iz in n:
+		for ix in n:
+			var a := floori(hs[iz * (n + 1) + ix] / degrau)
+			var b := mini(floori(hs[iz * (n + 1) + ix + 1] / degrau), floori(hs[(iz + 1) * (n + 1) + ix] / degrau))
+			var c2 := maxi(floori(hs[iz * (n + 1) + ix + 1] / degrau), floori(hs[(iz + 1) * (n + 1) + ix] / degrau))
+			if b < a or c2 > a:
+				var forte := posmod(a if c2 > a else b + 1, 5) == 0 if c2 <= a else posmod(c2, 5) == 0
+				curvas.set_pixel(ix, iz, Color(1, 1, 1, 1.0 if forte else 0.45))
+	curvas.save_png(pasta.path_join("curvas.png"))
+	var lugares := []
+	for l in j.planeta.lugares:
+		var p: Vector3 = l["pos"]
+		lugares.append({"id": int(l["id"]), "x": p.x, "z": p.z, "tipo": String(l["tipo"]), "familia": String(l.get("familia", "")),
+			"nome": String(l["nome"]), "nivel": so.nivel_de(l), "horda": so.nivel_horda(l), "quando": String(l.get("quando", "sempre"))})
+	var ninhos := []
+	if j.ninhos:
+		for k in j.ninhos.vivos():
+			var pn := j.ninhos.pos(k)
+			ninhos.append([pn.x, pn.z])
+	var destrocos := []
+	for d: Dictionary in so.destrocos.lista:
+		var pd: Vector3 = d["pos"]
+		destrocos.append([pd.x, pd.z])
+	var pb := j.base.modulo.global_position
+	var dados := {"bioma": m.bioma_lugares(), "semente": m.semente, "lado": lado, "n": n, "longe_max": ModoSonda.LONGE_MAX,
+		"base": [pb.x, pb.z], "lugares": lugares, "ninhos": ninhos, "destrocos": destrocos}
+	var f := FileAccess.open(pasta.path_join("mapa.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(dados, "\t"))
+	f.close()
+	print("SONDA MAPA DADOS OK: %s, semente %d, %d lugares, %d ninhos, %d destroços, %.1f s" % [m.bioma_lugares(), m.semente,
+		lugares.size(), ninhos.size(), destrocos.size(), (Time.get_ticks_msec() - t0) / 1000.0])
+	j.fechar(0)
 
 
 ## Um caso do `--andar-livre`: a sonda na corda, a câmera atrás dela girada `yaw_extra`, as `acoes` seguradas por
