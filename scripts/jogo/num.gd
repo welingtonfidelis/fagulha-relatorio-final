@@ -117,7 +117,7 @@ const ESCANER_ALCANCE := 25.0  # m em volta da sonda
 # ---- o andador, o corpo da sonda (doc §50; relatório §149).
 const ANDADOR_VIDA := 800.0  # o corredor morde 6
 const ANDADOR_RAIO := 1.85  # o raio dele como presa do enxame (os pés da sonda do refino vão a 1,7 m do meio, §304)
-const ANDADOR_ALCANCE := 70.0  # m: a metralhadora dupla
+const ANDADOR_ALCANCE := 200.0  # m: a metralhadora (era 70; pedido dele, relatório §338)
 const ANDADOR_DANO := 2.0  # por bala (o corredor tem 8: quatro balas)
 const ANDADOR_CADENCIA := 14.0  # balas por segundo, somando os dois canos
 const SONDA_MORDIDA := 0.4  # a sonda (relatório §149): o quanto de cada mordida passa para o corpo (o andador era para lutar com torres e tropa)

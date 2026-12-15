@@ -317,6 +317,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--roda" in OS.get_cmdline_user_args():
 		await _roda()
 		return
+	if "--alcance" in OS.get_cmdline_user_args():
+		await _alcance()
+		return
 	if "--lajes" in OS.get_cmdline_user_args():
 		await _lajes()
 		return
@@ -2064,6 +2067,57 @@ func _roda() -> void:
 	_sim.limpar()
 	print("SONDA RODA OK")
 	j.fechar(0)
+
+
+## `--alcance` (relatório §338): a metralhadora chega a `Num.ANDADOR_ALCANCE`. A sonda parada mira no inseto mais
+## perto e atira; 5 corredores soltos a 190 m e depois a 240 m. Mede a que distância vem o primeiro acerto: a 190 m
+## tem que acertar antes de eles chegarem a 150 m, e a 240 m nada antes de entrarem nos 200 m.
+func _alcance() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_foguete = false
+	c.auto_comando = Vector2.ZERO
+	so.bando._espera = 9999.0
+	var certo := true
+	for longe: float in [190.0, 240.0]:
+		_sim.limpar()
+		c.auto_metralha = false
+		await _segundos(0.5)
+		var fr := -an.global_basis.z.normalized()
+		var de := an.global_position + fr * longe
+		de.y = TerrenoTeste.altura(de.x, de.z)
+		_sim.soltar(5, de, 3.0, 0)
+		var a0: int = c.acertos
+		var m0: int = c.mortos_bala
+		var primeiro := -1.0
+		var mais_longe := 0.0
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 20000:
+			await get_tree().physics_frame
+			c.vida = c.vida_max
+			c.balas_estoque = 999
+			var cp := an.global_position
+			var alvo := _mais_perto(cp, 300.0)
+			c.auto_mira = alvo + Vector3(0, 0.3, 0) if alvo.is_finite() else Vector3.INF
+			c.auto_metralha = alvo.is_finite()
+			if alvo.is_finite():
+				mais_longe = maxf(mais_longe, Vector2(alvo.x - cp.x, alvo.z - cp.z).length())
+			if primeiro < 0.0 and c.acertos > a0 and alvo.is_finite():
+				primeiro = Vector2(alvo.x - cp.x, alvo.z - cp.z).length()
+				if DisplayServer.get_name() != "headless":
+					await _tela("alcance_%d" % int(longe))
+			if primeiro >= 0.0 and Time.get_ticks_msec() - t0 > 12000:
+				break
+		c.auto_metralha = false
+		var ok := primeiro > 150.0 if longe < 200.0 else (primeiro < 0.0 or primeiro <= Num.ANDADOR_ALCANCE + 2.0)
+		certo = certo and ok
+		print("SONDA ALCANCE: soltos a %.0f m (o mais longe visto a %.0f m): primeiro acerto %s; %d acertos, %d mortos %s" % [
+			longe, mais_longe, ("a %.0f m" % primeiro) if primeiro >= 0.0 else "nenhum", c.acertos - a0,
+			c.mortos_bala - m0, "OK" if ok else "ERRO"])
+	_sim.limpar()
+	print("SONDA ALCANCE %s (a bala vai a %.0f m)" % ["OK" if certo else "ERRO", Num.ANDADOR_ALCANCE])
+	j.fechar(0 if certo else 1)
 
 
 ## `--lajes` (relatório §334): as colunas de colisão das pedras não ficam no ar. Em cada coluna da flora, o chão em 24

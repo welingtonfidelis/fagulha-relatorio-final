@@ -278,18 +278,20 @@ func _foco() -> Vector3:
 # ---------------------------------------------------------------- a mira e as armas
 
 ## O ponto no meio da tela: o chão, um prédio ou o primeiro inseto na linha (os que estão entre a câmera e o
-## andador não contam).
+## andador não contam). A linha vai até onde a bala chega (`Num.ANDADOR_ALCANCE` além do andador; eram 160 m da
+## câmera, relatório §338).
 func _ponto_mirado() -> Vector3:
 	var cam := jogo.camera
 	var de := cam.global_position
 	var dir := cam.mira()
-	var ate := de + dir * 160.0
+	var atras := maxf(0.0, (andador.global_position - de).dot(dir))  # da câmera até o andador, na linha
+	var ate := de + dir * (atras + Num.ANDADOR_ALCANCE)
 	var q := PhysicsRayQueryParameters3D.create(de, ate, 1 | 2)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var fim: Vector3 = ate if hit.is_empty() else hit["position"]
 	var sim := _sim()
 	if sim != null:
-		var de_andador := de + dir * maxf(0.0, (andador.global_position - de).dot(dir))
+		var de_andador := de + dir * atras
 		var inseto: Vector3 = sim.primeiro(de_andador, fim, 0.2)
 		mira_inseto = inseto.is_finite()
 		if mira_inseto:

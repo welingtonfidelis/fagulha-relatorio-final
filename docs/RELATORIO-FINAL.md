@@ -18026,3 +18026,32 @@ O jogo voltou ao som da §336. O bot `--roda` passou de novo depois da volta, co
 
 Se as vozes voltarem um dia, o código está no c82697d. Os sons sintetizados aqui não serviram: o caminho seria partir
 de gravações CC0 tratadas, como os da §9 de docs/SONS.md, com ele ouvindo antes de entrar no jogo.
+
+## §338 A metralhadora vai a 200 m (2026-12-15)
+
+**O pedido:** "o alcance do tiro da metralhadora é de 160m certo? vamos subir pra 200m".
+
+**Como estava:** a bala ia só a 70 m (`Num.ANDADOR_ALCANCE`). Os 160 m eram o raio da mira, medido da câmera: a
+mira marcava um inseto a 150 m, mas a bala parava no meio do caminho.
+
+**O que mudou:**
+- **A bala vai a 200 m** (`Num.ANDADOR_ALCANCE`), as duas metralhadoras.
+- **A mira vai até onde a bala chega:** a linha sai da câmera e vai 200 m além da sonda (`Pilotagem._ponto_mirado`).
+  Antes eram 160 m da câmera.
+- **O risco de luz do tiro** ia até 60 m e agora vai até 210 m (`EfeitosTiro.risco`). Com o limite antigo, o tiro
+  longe pareceria parar no meio. Só a metralhadora da sonda passa de 60 m; as torres, a aranha e o drone de apoio
+  atiram a menos de 40 m.
+- O foguete também segue a mira. Com a mira no céu, ele voa até uns 200 m em vez de 150.
+
+**Custo:** a busca do inseto na linha da bala anda o segmento em passos de meia célula. Com 200 m são uns 3 vezes
+mais passos por bala, ainda pouco perto do resto do quadro.
+
+**O bot `--alcance`:** a sonda parada mira no corredor mais perto e atira. Ele solta 5 corredores a 190 m e depois a
+240 m, e mede a que distância vem o primeiro acerto.
+
+| bala | soltos a 190 m | soltos a 240 m |
+|---|---|---|
+| 70 m (antes) | 1º acerto a 71 m; 1 acerto, 0 mortos | nenhum acerto |
+| 200 m (agora) | 1º acerto a 185 m; 20 acertos, 5 mortos | 1º acerto a 197 m; 9 acertos, 1 morto |
+
+Bioma deserto, semente 914154241, sem janela.

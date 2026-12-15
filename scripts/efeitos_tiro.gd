@@ -124,7 +124,7 @@ static func fumaca_boca(pai: Node, onde: Vector3, dir: Vector3, tam := 1.0) -> v
 
 ## O risco de luz que o tiro deixa no ar, da boca da arma até onde vai bater: aparece e some num instante.
 static func risco(pai: Node, de: Vector3, ate: Vector3, cor: Color, grosso := 1.0) -> void:
-	var comp := minf(de.distance_to(ate), 60.0)
+	var comp := minf(de.distance_to(ate), 210.0)  # até a bala mais longe (a da sonda vai a 200 m, relatório §338)
 	if pai == null or not pai.is_inside_tree() or comp < 1.0:
 		return
 	var no := cruzado("trace_02", Color(cor.r, cor.g, cor.b, 0.55), 0.22 * grosso, comp, -comp * 0.5, true)
