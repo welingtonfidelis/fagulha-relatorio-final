@@ -7236,7 +7236,7 @@ func _mapa() -> void:
 			if not tirou or ex.marcado != int(longe["id"]):
 				erros.append("o pedido no mapa não tira e põe a marca")
 			# o lado do direcional pula para o ponto vizinho; o analógico não troca a parte
-			tm.mira = Vector2(tm.area.position.x + 2.0, tm.area.get_center().y)  # (da beira: os pontos à direita)
+			tm.mira = Vector2(tm.vista.position.x + 2.0, tm.vista.get_center().y)  # (da beira: os pontos à direita)
 			var x0 := tm.mira.x
 			so.entrada(_dpad(JOY_BUTTON_DPAD_RIGHT))
 			var pulou := tm.mira.x > x0 + 6.0 and tm.sel >= 0
@@ -7256,6 +7256,14 @@ func _mapa() -> void:
 				tm.mira = tm.na_tela(Vector3(cofres[0]["pos"]))
 				tm._escolher()
 				await _foto_tela("mapa_cofre", 0.4)
+			if janela:  # (o mais à direita: o card vira para a esquerda, §332)
+				var dir := {}
+				for lc: Dictionary in tm.conhecidos():
+					if dir.is_empty() or Vector3(lc["pos"]).x > Vector3(dir["pos"]).x:
+						dir = lc
+				tm.mira = tm.na_tela(Vector3(dir["pos"]))
+				tm._escolher()
+				await _foto_tela("mapa_beira", 0.4)
 			# para baixo, o conserto (a carta some); para cima, o mapa de novo
 			so.entrada(_dpad(JOY_BUTTON_DPAD_DOWN))
 			await _segundos(0.3)

@@ -17824,3 +17824,27 @@ planeta e a partida da folha da §326, com a coluna da oficina à esquerda:
 - **C. Mapa de ponta a ponta:** a carta toma a tela inteira com 1,1 px por metro, quase o dobro de hoje. A vista anda
   com a mira, um mapinha no canto mostra onde ela está, e o card fica no canto de cima. É o mais trabalhoso, e o chão
   de cima precisa do dobro de lado para não borrar.
+
+## §332 O mapa no jeito B: a altura toda e o card junto do ponto (2026-12-15)
+
+Ele escolheu: "Jeito B".
+
+**Como ficou:**
+- A carta é cortada no território: os lugares (até 660 m) mais 30 m de folga, em cima e embaixo, ocupam a altura da
+  tela. Ficou 13% maior que antes (0,65 px por metro, era 0,58) e no meio da tela, um pouco à direita por causa da
+  coluna da oficina. As quinas do quadrado ficam de fora, onde não há lugar nenhum.
+- Nas quinas da carta: o título e o planeta em cima à esquerda, o norte em cima à direita, e as contas embaixo à
+  esquerda. Os nomes dos lugares desviam deles.
+- O card do escolhido ficou pequeno (letras de 14 e 16 px, linhas a 24 px, largura pelo texto mais longo) e abre ao
+  lado do ponto, com uma linha laranja até ele. O nome do ponto aparece só no card.
+- Para escolher onde o card abre, ele tenta a direita e a esquerda do ponto, na altura do ponto, acima e abaixo. Fica
+  no lugar que cobre menos coisas: a base e a sonda pesam três vezes mais que um ponto. O card pode passar da beira da
+  carta para o lado escuro da tela, mas não da tela nem da coluna da oficina.
+- O clique na linha da marca do card ainda marca e desmarca.
+
+**Por dentro:** `TelaMapa._medir` calcula a `area` (o quadrado do mundo), a `vista` (a parte que aparece) e o `livre`
+(onde o card pode ir). `Desenho._medir_card` escolhe o lugar do card antes dos nomes. `_quinas` e `_cartao` trocaram o
+`_lado_direito` e o cartão grande.
+
+**O bot `--mapa`** passou. Com janela, ele ganhou a foto `mapa_beira`: o ponto mais à direita, com o card passando da
+beira da carta sem cobrir a sonda.

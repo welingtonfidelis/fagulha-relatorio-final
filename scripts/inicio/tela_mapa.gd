@@ -6,7 +6,9 @@ extends CanvasLayer
 ## planeta e a sombra do relevo; o que a sonda ainda não viu fica escuro (`Exploracao`). Os lugares conhecidos com o
 ## nome e o nível embaixo; o estudado apagado com o ✓, o fechado agora com o sol ou a lua, o último estudo em ouro, o
 ## visto de longe com o olho (o zoom) ou a caixa (a caixa-preta), o marcado com a bandeira. A base, os ninhos vistos,
-## os destroços com a caixa por ler e a sonda com o rumo dela. À direita, o cartão do ponto escolhido.
+## os destroços com a caixa por ler e a sonda com o rumo dela. Desde a §332 (o jeito B de
+## tools/rascunhos_mapa_card.py) a carta é cortada no território e ocupa a altura toda (`_medir`): o título, o norte e
+## as contas ficam nas quinas, e o card do ponto escolhido, pequeno, abre ao lado dele, com uma linha até o ponto.
 ##
 ## O analógico (ou W A S D) anda com a mira pelo mapa e o ponto mais perto dela fica escolhido; esquerda e direita das
 ## setas pulam para o ponto vizinho (`pular`); o mouse solto escolhe passando por cima. ✕ (Enter, o clique no escolhido
@@ -16,11 +18,10 @@ extends CanvasLayer
 
 signal fechou
 
-const MAPA := Rect2(70.0, 30.0, 840.0, 840.0)  # na tela de 1600 × 900
-const CARD_X := 980.0
-const MAPA_OFICINA := Rect2(150.0, 30.0, 840.0, 840.0)  # na oficina, à direita da coluna das partes
-const CARD_X_OFICINA := 1050.0
-const CARD_W := 520.0
+const FOLGA_M := 30.0  # m além do território, em cima e embaixo da tela (os nomes da beira)
+const DESVIO_OFICINA := 30.0  # px: na oficina, a carta um pouco à direita do meio (a coluna das partes)
+const CARD_LONGE := 44.0  # px do ponto escolhido até o card
+const CARD_PASSO := 24.0  # px entre as linhas do card
 const PEGA := 34.0  # px: o ponto mais perto da mira, até isto, fica escolhido
 const MIRA_VEL := 460.0  # px/s da mira no analógico e nas setas
 const CHAO_N := 384  # px do chão de cima (3,75 m cada)
@@ -40,8 +41,9 @@ static var _nevoa_versao := -1
 
 var modo: ModoSonda
 var embutida := false  # dentro da oficina (`na_oficina`)
-var area := MAPA  # onde a carta fica na tela
-var card_x := CARD_X
+var area := Rect2()  # o quadrado do mundo na tela (passa da tela em cima e embaixo)
+var vista := Rect2()  # a parte dele que aparece
+var livre := Rect2()  # onde o card do escolhido pode ir (a tela, menos a coluna da oficina)
 var sel := -1  # o id do lugar escolhido
 var mira := Vector2.ZERO  # na tela
 var _mira_viva := false  # a mira se mexeu pelo analógico ou pelas setas (aparece a cruz)
@@ -65,8 +67,6 @@ static func na_oficina(pai: Node, m: ModoSonda) -> TelaMapa:
 	t.name = "TelaMapa"
 	t.modo = m
 	t.embutida = true
-	t.area = MAPA_OFICINA
-	t.card_x = CARD_X_OFICINA
 	pai.add_child(t)
 	return t
 
@@ -123,6 +123,7 @@ func _ready() -> void:
 	_tela.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	painel.add_child(_tela)
 	textura_chao()
+	_medir()
 	# a mira começa no marcado ou na sonda
 	var ex := modo.exploracao
 	var l := _lugar(ex.marcado) if ex else {}
@@ -151,6 +152,18 @@ func fechar() -> void:
 
 
 # ---------------------------------------------------------------- as contas
+
+## O território (os lugares até `ModoSonda.LONGE_MAX`, mais a folga) na altura da tela; o quadrado do mundo passa um
+## pouco em cima e embaixo, onde não há lugar nenhum.
+func _medir() -> void:
+	var tam := get_viewport().get_visible_rect().size
+	var lado := 2.0 * Exploracao.LADO * tam.y / (2.0 * (ModoSonda.LONGE_MAX + FOLGA_M))
+	var meio := Vector2(tam.x * 0.5 + (DESVIO_OFICINA if embutida else 0.0), tam.y * 0.5)
+	area = Rect2(meio - Vector2.ONE * lado * 0.5, Vector2.ONE * lado)
+	vista = area.intersection(Rect2(Vector2.ZERO, tam))
+	var esq := 130.0 if embutida else 0.0
+	livre = Rect2(esq, 0.0, tam.x - esq, tam.y).grow(-8.0)
+
 
 ## Do mundo (x, z) para a tela.
 func na_tela(p: Vector3) -> Vector2:
@@ -267,7 +280,7 @@ func _process(delta: float) -> void:
 	if v.length() < 0.2 and not embutida:
 		v = Input.get_vector("esquerda", "direita", "frente", "tras")
 	if v.length() >= 0.2:
-		mira = (mira + v * MIRA_VEL * delta / maxf(Engine.time_scale, 0.01)).clamp(area.position, area.end)
+		mira = (mira + v * MIRA_VEL * delta / maxf(Engine.time_scale, 0.01)).clamp(vista.position, vista.end)
 		_mira_viva = true
 		_escolher()
 
@@ -306,7 +319,7 @@ func _mouse(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		usou = false
 		var p := _tela.get_local_mouse_position()
-		if area.has_point(p):
+		if vista.has_point(p):
 			mira = p
 			_mira_viva = false
 			_escolher()
@@ -314,7 +327,7 @@ func _mouse(ev: InputEvent) -> void:
 		var p := _tela.get_local_mouse_position()
 		if _linha_marca.has_point(p):
 			marcar()
-		elif area.has_point(p):
+		elif vista.has_point(p):
 			var antes := sel
 			mira = p
 			_escolher()
@@ -334,6 +347,8 @@ class Desenho extends Control:
 	var dono: TelaMapa
 	var _f: Font
 	var _ocupado: Array[Rect2] = []  # os nomes e os pontos já postos (o nome seguinte desvia deles)
+	var _card := Rect2()  # o card do escolhido (os nomes desviam dele)
+	var _card_linhas: Array = []  # [ícone, cor, texto, níveis (os pontos depois do texto), é a linha da marca]
 
 	func _ready() -> void:
 		_f = ThemeDB.fallback_font
@@ -367,17 +382,17 @@ class Desenho extends Control:
 		var d := dono
 		var m := d.modo
 		var ex := m.exploracao
-		var r := d.area
+		var r := d.vista
 		draw_rect(r.grow(1.0), Color(0.16, 0.18, 0.22))
-		draw_texture_rect(TelaMapa.textura_chao(), r, false)
-		draw_texture_rect(d.nevoa(), r, false)
+		draw_texture_rect(TelaMapa.textura_chao(), d.area, false)
+		draw_texture_rect(d.nevoa(), d.area, false)
 		# o território (os lugares só vão até ali) e o norte
 		var c0 := d.na_tela(Vector3.ZERO)
-		var raio := ModoSonda.LONGE_MAX * r.size.x / (2.0 * Exploracao.LADO)
+		var raio := ModoSonda.LONGE_MAX * d.area.size.x / (2.0 * Exploracao.LADO)
 		for k in 72:
 			if k % 2 == 0:
 				draw_arc(c0, raio, k * TAU / 72.0, (k + 1) * TAU / 72.0, 4, Color(1, 1, 1, 0.2), 1.2, true)
-		_texto(Vector2(r.end.x - 26.0, r.position.y + 30.0), "N", 18, Estilo.LARANJA)
+		_texto(Vector2(r.end.x - 34.0, r.position.y + 44.0), "N", 18, Estilo.LARANJA)
 		# a base, os ninhos e os destroços vistos
 		Icones.desenhar(self, "base", c0, 20.0, TelaMapa.BASE, 2.0)
 		if m.jogo.ninhos:
@@ -397,12 +412,16 @@ class Desenho extends Control:
 		_ocupado.append(Rect2(d.na_tela(m.onde()) - Vector2(14, 14), Vector2(28, 28)))
 		for l in lista:
 			_ocupado.append(Rect2(d.na_tela(Vector3(l["pos"])) - Vector2(9, 11), Vector2(18, 30)))
+		_medir_card()  # (desvia dos pontos, da base e da sonda; os nomes desviam dele e das quinas)
+		if _card.size.x > 0.0:
+			_ocupado.append(_card)
+		_ocupado.append_array(_quinas_ocupadas())
 		for l in lista:
 			_ponto(l)
 		lista.reverse()
-		lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["id"]) == d.sel and int(b["id"]) != d.sel)
 		for l in lista:
-			_nome(l)
+			if int(l["id"]) != d.sel:  # (o nome do escolhido está no card)
+				_nome(l)
 		# a sonda (ou o drone, sem corpo) com o rumo
 		var ps := d.na_tela(m.onde())
 		var pil := m.jogo.pilotada()
@@ -419,7 +438,8 @@ class Desenho extends Control:
 			var q := d.mira
 			for v: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 				draw_line(q + v * 6.0, q + v * 14.0, Color(1, 1, 1, 0.7), 1.6, true)
-		_lado_direito()
+		_quinas()
+		_cartao()
 
 	## Um lugar no mapa.
 	func _ponto(l: Dictionary) -> void:
@@ -459,7 +479,7 @@ class Desenho extends Control:
 		var t := String(l["nome"])
 		var w := _largura(t, 13)
 		var folga := 23.0 if String(l.get("familia", "")) == "cofre" else 19.0
-		var r := d.area
+		var r := d.vista
 		var achou := Vector2.INF
 		for p: Vector2 in [c + Vector2(folga, 5.0), c + Vector2(-folga - w, 5.0), c + Vector2(-w * 0.5, -folga - 2.0),
 				c + Vector2(-w * 0.5, folga + 18.0), c + Vector2(folga, -12.0), c + Vector2(folga, 22.0)]:
@@ -479,78 +499,132 @@ class Desenho extends Control:
 			achou = c + Vector2(folga, 5.0)  # (sem lugar livre: à direita, por cima)
 		_texto(achou, t, 13, Color(HudJogo.BRANCO, 0.55 if d.estudado(l) else 0.95), true)
 
-	## À direita: o título, o planeta, o cartão do escolhido e as contas.
-	func _lado_direito() -> void:
+	## As quinas da carta (fora do território): em cima à esquerda, o título e o planeta; embaixo à esquerda, as contas
+	## (os estudados e os que faltam, dos conhecidos).
+	func _quinas() -> void:
 		var d := dono
 		var m := d.modo
-		var x := d.card_x
+		var r := d.vista
 		var mu := TerrenoTeste.mundo()
-		_texto(Vector2(x, 92.0), "MAPA", 44, Estilo.LARANJA)
-		_texto(Vector2(x + 2.0, 128.0), "%s · %s" % [mu.nome, mu.nome_bioma()], 18, Estilo.APAGADO)
-		var y := 170.0
-		d._linha_marca = Rect2()
-		var l := d._lugar(d.sel)
-		if not l.is_empty():
-			y = _cartao(l, x, y) + 40.0
-		# as contas: os estudados e os que faltam, dos conhecidos
+		_texto(r.position + Vector2(24.0, 54.0), "MAPA", 30, Estilo.LARANJA)
+		_texto(r.position + Vector2(25.0, 80.0), "%s · %s" % [mu.nome, mu.nome_bioma()], 15, Estilo.APAGADO)
 		var conh := d.conhecidos()
 		var est := 0
 		for c in conh:
 			if d.estudado(c):
 				est += 1
-		Icones.desenhar(self, "check", Vector2(x + 20.0, y - 6.0), 20.0, TelaMapa.ESTUDADO, 2.4)
-		_texto(Vector2(x + 40.0, y), str(est), 18, Estilo.TEXTO)
-		var x2 := x + 40.0 + _largura(str(est), 18) + 30.0
-		_losango(Vector2(x2, y - 6.0), 6.0, HudJogo.CIANO)
-		_texto(Vector2(x2 + 14.0, y), str(conh.size() - est), 18, Estilo.TEXTO)
-		var x3 := x2 + 14.0 + _largura(str(conh.size() - est), 18) + 22.0
-		_texto(Vector2(x3, y), "de %d no planeta" % m.jogo.planeta.lugares.size(), 16, Estilo.APAGADO)
+		var x := r.position.x + 24.0
+		var y := r.end.y - 28.0
+		Icones.desenhar(self, "check", Vector2(x + 8.0, y - 6.0), 18.0, TelaMapa.ESTUDADO, 2.4)
+		_texto(Vector2(x + 24.0, y), str(est), 16, Estilo.TEXTO)
+		var x2 := x + 24.0 + _largura(str(est), 16) + 24.0
+		_losango(Vector2(x2, y - 6.0), 5.5, HudJogo.CIANO)
+		_texto(Vector2(x2 + 12.0, y), str(conh.size() - est), 16, Estilo.TEXTO)
+		var x3 := x2 + 12.0 + _largura(str(conh.size() - est), 16) + 18.0
+		_texto(Vector2(x3, y), "de %d no planeta" % m.jogo.planeta.lugares.size(), 14, Estilo.APAGADO)
 
-	## O cartão do ponto escolhido, como o da pausa (a borda laranja à esquerda). Devolve onde ele acaba.
-	func _cartao(l: Dictionary, x: float, y: float) -> float:
+	## Onde o título e as contas ficam (os nomes desviam deles).
+	func _quinas_ocupadas() -> Array[Rect2]:
+		var r := dono.vista
+		var mu := TerrenoTeste.mundo()
+		var w := maxf(_largura("%s · %s" % [mu.nome, mu.nome_bioma()], 15), 110.0)
+		return [Rect2(r.position + Vector2(18.0, 20.0), Vector2(w + 16.0, 68.0)),
+			Rect2(r.position.x + 16.0, r.end.y - 50.0, 290.0, 34.0)]
+
+	## As linhas do card do lugar `l`: [ícone, cor, texto, níveis (os pontos depois do texto), é a linha da marca].
+	func _linhas_card(l: Dictionary) -> Array:
 		var d := dono
 		var m := d.modo
 		var id := int(l["id"])
 		var est := d.estudado(l)
-		var linhas: Array = []  # [ícone, cor, texto, níveis (os pontos depois do texto)]
+		var linhas: Array = []
 		var nv := m.nivel_de(l)
-		linhas.append(["lugar", TelaSonda.NIVEIS[mini(nv, 5) - 1], "nível %d" % nv, nv])
+		linhas.append(["lugar", TelaSonda.NIVEIS[mini(nv, 5) - 1], "nível %d" % nv, nv, false])
 		if not est:
-			linhas.append(["inseto", TelaMapa.NINHO, "horda do nível %d" % m.nivel_horda(l), 0])
+			linhas.append(["inseto", TelaMapa.NINHO, "horda do nível %d" % m.nivel_horda(l), 0, false])
 		if est:
-			linhas.append(["check", TelaMapa.ESTUDADO, "estudado", 0])
+			linhas.append(["check", TelaMapa.ESTUDADO, "estudado", 0, false])
 		elif id == m.final_id:
-			linhas.append(["terra", HudJogo.OURO, "o último estudo", 0])
+			linhas.append(["terra", HudJogo.OURO, "o último estudo", 0, false])
 		elif String(l.get("quando", "sempre")) != "sempre":
 			var noite := String(l["quando"]) == "noite"
 			linhas.append(["lua" if noite else "sol", TelaMapa.FECHADO_NOITE if noite else TelaMapa.FECHADO_DIA,
-				"só de noite" if noite else "só de dia", 0])
+				"só de noite" if noite else "só de dia", 0, false])
 		if m.exploracao.vistos.has(id) and not est:
 			var olho := String(m.exploracao.vistos[id]) == "olho"
-			linhas.append(["olho" if olho else "caixa", Estilo.APAGADO, "visto de longe" if olho else "a caixa-preta apontou", 0])
+			linhas.append(["olho" if olho else "caixa", Estilo.APAGADO,
+				"visto de longe" if olho else "a caixa-preta apontou", 0, false])
 		var p: Vector3 = l["pos"]
 		var s := m.onde()
 		linhas.append(["caminho", Estilo.TEXTO, "%d m · %s" % [roundi(Vector2(p.x - s.x, p.z - s.z).length() / 10.0) * 10,
-			m.jogo.partida.nome_lado(atan2(p.z - s.z, p.x - s.x))], 0])
-		var marca := -1
+			m.jogo.partida.nome_lado(atan2(p.z - s.z, p.x - s.x))], 0, false])
 		if not est:
-			marca = linhas.size()
 			var tem := id == m.exploracao.marcado
-			linhas.append(["marca", HudJogo.LAR if tem else Estilo.APAGADO, "na bússola" if tem else "marcar na bússola", 0])
-		var alto := 58.0 + 34.0 * linhas.size()
-		draw_rect(Rect2(x, y, TelaMapa.CARD_W, alto), Color(0.055, 0.063, 0.07, 0.88))
-		draw_rect(Rect2(x, y, 3.0, alto), Estilo.LARANJA)
+			linhas.append(["marca", HudJogo.LAR if tem else Estilo.APAGADO,
+				"na bússola" if tem else "marcar na bússola", 0, true])
+		return linhas
+
+	## O card do escolhido: à direita do ponto ou à esquerda, na altura dele, acima ou abaixo (pode passar da beira da
+	## carta, não da tela); fica o lugar que cobre menos (a base e a sonda pesam três pontos), à direita e na altura do
+	## ponto no empate.
+	func _medir_card() -> void:
+		var d := dono
+		_card = Rect2()
+		_card_linhas.clear()
+		var l := d._lugar(d.sel)
+		if l.is_empty():
+			return
+		_card_linhas = _linhas_card(l)
+		var w := _largura(_nome_card(l), 16) + 40.0
+		for li: Array in _card_linhas:
+			w = maxf(w, 46.0 + _largura(String(li[2]), 14) + (12.0 + int(li[3]) * 9.0 if int(li[3]) > 0 else 0.0) + 16.0)
+		var alto := 42.0 + TelaMapa.CARD_PASSO * _card_linhas.size()
+		var p := d.na_tela(Vector3(l["pos"]))
+		var r := d.livre
+		var melhor := INF
+		for x: float in [p.x + TelaMapa.CARD_LONGE, p.x - TelaMapa.CARD_LONGE - w]:
+			for y: float in [p.y - 26.0, p.y - alto + 26.0, p.y - 10.0]:
+				var c := Rect2(clampf(x, r.position.x, r.end.x - w), clampf(y, r.position.y, r.end.y - alto), w, alto)
+				var custo := 0.0
+				for k in _ocupado.size():  # (os dois primeiros são a base e a sonda)
+					if _ocupado[k].intersects(c) and not _ocupado[k].has_point(p):
+						custo += 3.0 if k < 2 else 1.0
+				custo += absf(c.position.x - x) * 0.05  # (empurrado pela beira: pode cobrir o próprio ponto)
+				if c.grow(-2.0).has_point(p):
+					custo += 10.0
+				if custo < melhor - 0.01:
+					melhor = custo
+					_card = c
+
+	func _nome_card(l: Dictionary) -> String:
 		var nome := String(l["nome"])
-		_texto(Vector2(x + 26.0, y + 38.0), nome.substr(0, 1).to_upper() + nome.substr(1), 21, Estilo.TEXTO)
-		var yy := y + 76.0
-		for k in linhas.size():
-			var li: Array = linhas[k]
-			Icones.desenhar(self, String(li[0]), Vector2(x + 38.0, yy - 6.0), 20.0, li[1], 1.7, false)
-			var cor := HudJogo.LAR if k == marca and String(li[2]) == "na bússola" else Estilo.TEXTO
-			_texto(Vector2(x + 60.0, yy), String(li[2]), 16, cor)
+		return nome.substr(0, 1).to_upper() + nome.substr(1)
+
+	## O card pequeno do escolhido (a borda laranja à esquerda), com a linha até o ponto.
+	func _cartao() -> void:
+		var d := dono
+		d._linha_marca = Rect2()
+		var l := d._lugar(d.sel)
+		if l.is_empty() or _card.size.x <= 0.0:
+			return
+		var p := d.na_tela(Vector3(l["pos"]))
+		var c := _card
+		var direita := c.position.x > p.x
+		var de := p + Vector2(22.0 if direita else -22.0, 0.0)
+		var ate := Vector2(c.position.x if direita else c.end.x, clampf(p.y, c.position.y + 12.0, c.end.y - 12.0))
+		draw_line(de, ate, Estilo.LARANJA, 1.4, true)
+		draw_rect(c, Color(0.055, 0.063, 0.07, 0.93))
+		draw_rect(Rect2(c.position, Vector2(3.0, c.size.y)), Estilo.LARANJA)
+		_texto(c.position + Vector2(18.0, 26.0), _nome_card(l), 16, Estilo.TEXTO)
+		var yy := c.position.y + 52.0
+		for li: Array in _card_linhas:
+			Icones.desenhar(self, String(li[0]), Vector2(c.position.x + 28.0, yy - 5.0), 17.0, li[1], 1.7, false)
+			var cor := HudJogo.LAR if bool(li[4]) and String(li[2]) == "na bússola" else Estilo.TEXTO
+			_texto(Vector2(c.position.x + 46.0, yy), String(li[2]), 14, cor)
 			if int(li[3]) > 0:
-				_pips(Vector2(x + 60.0 + _largura(String(li[2]), 16) + 14.0 + (int(li[3]) - 1) * 5.0, yy - 6.0), int(li[3]), 3.4, 10.0)
-			if k == marca:
-				d._linha_marca = Rect2(x, yy - 24.0, TelaMapa.CARD_W, 34.0)
-			yy += 34.0
-		return y + alto
+				var x0 := c.position.x + 46.0 + _largura(String(li[2]), 14) + 12.0
+				for i in int(li[3]):
+					draw_circle(Vector2(x0 + i * 9.0, yy - 5.0), 3.0, TelaSonda.NIVEIS[mini(int(li[3]), 5) - 1])
+			if bool(li[4]):
+				d._linha_marca = Rect2(c.position.x, yy - 17.0, c.size.x, TelaMapa.CARD_PASSO)
+			yy += TelaMapa.CARD_PASSO
