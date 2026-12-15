@@ -17490,3 +17490,40 @@ três caminhos, cada um em quatro vistas (de cima, da câmera do jogo, de perto 
   - Na floresta e no deserto ela passou para o outro lado nos três pontos, sem inclinar.
   - O casco sobe de 0,25 a 0,33 m em cima da língua e desce de novo.
   - Nenhum erro de script.
+
+## §324 A lista em aberto: o que ele fechou (2026-12-14)
+
+Ele pediu a lista do que ficou em aberto (levantada do diário da §250 à §323, do git, dos planos e da memória) e
+respondeu às decisões que esperavam por ele:
+
+| Item | A resposta dele |
+|---|---|
+| A fauna da §318.5 (os acréscimos, o trípode, o prisma, o cacho, a fita-aurora) | ainda jogando e testando |
+| Os 32 sons da fauna nova | ainda jogando e testando |
+| O zoom: 4× ou os degraus 3× e 8× (§319) | **concluído**: o 4× está bom |
+| O pé da parede na escalada a 80° (§316.2) | **concluído**: ele não viu bug |
+| As ideias da história do enxame (§311) | pediu para saber mais |
+| As letras livres (OFL) do HUD | **pode baixar** (abaixo) |
+| O retorno dele jogando (o ritmo, a história, a fenda, a descarga) | ainda jogando e testando |
+| A oficina de trocar o corpo, a fauna A e C, os insetos de cada bioma, os prédios de personalização | **abandonados** (marcados no PLANO-SONDA §7) |
+
+**As letras:**
+- **De onde vieram:** três letras livres (OFL), do repositório do Google Fonts e do repositório oficial do Exo 2. Cada
+  uma fica em `assets/ui/letras/<nome>/`, com o `OFL.txt` dela:
+  - o Exo 2, a que a 1ª rodada do HUD propunha para o caminho C;
+  - o Barlow Semi Condensed, da família proposta para o caminho A;
+  - o Rajdhani, uma sugestão nova.
+
+  Todas estão no seminegrito, o peso da letra da Godot. O Exo 2 variável perdia o peso quando o `Estilo` o embrulhava
+  e saía fino, por isso ficou o arquivo do seminegrito.
+- **No jogo:** todas as telas tiram a letra do `ThemeDB.fallback_font`. O `Letras.aplicar()` (`scripts/letras.gd`,
+  chamado no começo do `inicio.gd`) troca essa letra pela escolhida, e o que ela não tiver (setas, símbolos) cai na da
+  Godot. Até ele escolher, `Letras.ESCOLHIDA` é "padrao": o jogo continua como está. `--letra=<nome>` troca para as
+  fotos.
+- **A folha** (`tools/rascunhos_letras.py`): o jogo fotografado com cada letra (`--foto-ajustes` e
+  `--foto-sonda --telas`, na floresta, semente 12), recortado em quatro telas: o menu da órbita, os avisos da partida,
+  o fim do planeta e o card da oficina. Uma letra por linha, com a de hoje em cima.
+  - O Rajdhani sai menor no mesmo tamanho e é o mais difícil de ler de longe.
+  - O Barlow é mais estreito e quebra menos linhas nos avisos.
+  - O Exo 2 tem mais cara e mantém os tamanhos de hoje.
+- **O que falta:** a escolha dele.

@@ -56,6 +56,7 @@ var _rodape_trocas := -1
 
 
 func _ready() -> void:
+	Letras.aplicar()  # (antes de qualquer tela pegar a letra)
 	Som.limitador()
 	var anterior := Mundo.atual if proximo else null
 	var saltar := proximo

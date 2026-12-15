@@ -444,7 +444,7 @@ prédios e aí por fim vem os insetos."
 ## 7. Em aberto (decisões dele)
 
 - O desenho do drone escaneador (P6, pela folha).
-- Os prédios de personalização da base, para depois.
+- ~~Os prédios de personalização da base~~: abandonado (ele, 2026-12-14, relatório §324).
 - ~~Quantos planetas e quais~~: fechado (ele, 2026-12-13: "4 planetas esta bom, pode fechar esse ponto"). São os
   quatro biomas de hoje: o deserto, a floresta, o alagado e o gelo.
 
@@ -476,7 +476,7 @@ prédios e aí por fim vem os insetos."
   pelas patas e corre 5 m pelo chão, solta os grudados e deixa o bando tonto um instante; só o rastejador morre.
   O pisão dos pés caiu de 40 para 4 de dano (andar por cima do bando matava mais que atirar). Retorno dele
   (§226): recarga de 8 s e um raio azul no ícone da sonda quando está pronta. Falta jogar.
-- **Uma oficina na base para trocar o corpo da sonda** (ele, 2026-12-08). Um lugar aonde o jogador leva a sonda para
+- ~~**Uma oficina na base para trocar o corpo da sonda**~~: abandonada (ele, 2026-12-14, relatório §324). (ele, 2026-12-08) Um lugar aonde o jogador leva a sonda para
   trocar de corpo. Os corpos são as outras propostas da folha do corpo (`docs/VISUAL-SONDA.md` §10: B casco de nave,
   C chassi aparente, e o liso de antes); o A é o de fábrica. O modelo já troca o corpo por uma função só (`CORPO` em
   `tools/recon02.py`).
@@ -485,7 +485,7 @@ prédios e aí por fim vem os insetos."
   material. Feito (relatório §268–§269): as tintas por peça no shader e a pintura na oficina (o caminho A da
   folha), oito tintas que abrem aos poucos (§270: a noite com 5 estudos, a de cada bioma no marco dele, o alerta
   com o primeiro planeta vencido, a marinha com 30 estudos). As melhorias abrem com a ficha da colônia (§270).
-- **Insetos de cada bioma** (ele, 2026-12-09): espécies que só existem num bioma, além das de todo planeta.
+- ~~**Insetos de cada bioma**~~: abandonado (ele, 2026-12-14, relatório §324). (ele, 2026-12-09) espécies que só existem num bioma, além das de todo planeta.
   A proposta (2026-12-11), deixada para outro momento ("os insetos atuais ja mudam de cor por bioma e por agora
   basta"): um nativo por bioma nos estágios altos, na couraça: o enterrado do deserto (sobe da areia), o patinador
   do gelo, o pendurado da floresta (cai das copas) e o nadador do alagado (anda na água funda).
@@ -496,7 +496,7 @@ prédios e aí por fim vem os insetos."
   avisam (bandos que fogem e mostram de onde vem a onda), C a cadeia (a horda caça presas; o carniceiro come as
   carcaças). Ele escolheu começar pelo B (feito, relatório §274, `scripts/mundo/fauna.gd`, bot `--fauna`; falta
   jogar) e gostou dos outros: o A (um gigante por bioma, ao longe, e os piões no céu) e o C (as presas que a horda
-  caça e o carniceiro das carcaças) ficam para depois. A oficina de trocar o corpo ficou para outro momento (ele,
+  caça e o carniceiro das carcaças) ficavam para depois; abandonados (ele, 2026-12-14, relatório §324). A oficina de trocar o corpo ficou para outro momento (ele,
   2026-12-11).
 - **A fábrica é a casa da sonda** (ele, 2026-12-08). A sonda sempre aparece no berço da mesma fábrica da base, no
   jogo novo e em cada corpo novo; é lá que vão ficar as trocas de corpo e as mudanças visuais (a oficina de cima).
