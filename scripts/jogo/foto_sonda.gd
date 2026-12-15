@@ -2069,9 +2069,9 @@ func _roda() -> void:
 	j.fechar(0)
 
 
-## `--alcance` (relatório §338): a metralhadora chega a `Num.ANDADOR_ALCANCE`. A sonda parada mira no inseto mais
-## perto e atira; 5 corredores soltos a 190 m e depois a 240 m. Mede a que distância vem o primeiro acerto: a 190 m
-## tem que acertar antes de eles chegarem a 150 m, e a 240 m nada antes de entrarem nos 200 m.
+## `--alcance` (relatório §338): a metralhadora chega a `Num.ANDADOR_ALCANCE` (R). A sonda parada mira no inseto
+## mais perto e atira; 5 corredores soltos a R - 10 m e depois a R + 40 m. Mede a que distância vem o primeiro
+## acerto: soltos dentro, tem que acertar antes de eles chegarem a 3/4 de R; soltos fora, nada antes de entrarem em R.
 func _alcance() -> void:
 	var c := so.corpo
 	var an := c.andador
@@ -2080,7 +2080,8 @@ func _alcance() -> void:
 	c.auto_comando = Vector2.ZERO
 	so.bando._espera = 9999.0
 	var certo := true
-	for longe: float in [190.0, 240.0]:
+	var r := Num.ANDADOR_ALCANCE
+	for longe: float in [r - 10.0, r + 40.0]:
 		_sim.limpar()
 		c.auto_metralha = false
 		await _segundos(0.5)
@@ -2110,7 +2111,7 @@ func _alcance() -> void:
 			if primeiro >= 0.0 and Time.get_ticks_msec() - t0 > 12000:
 				break
 		c.auto_metralha = false
-		var ok := primeiro > 150.0 if longe < 200.0 else (primeiro < 0.0 or primeiro <= Num.ANDADOR_ALCANCE + 2.0)
+		var ok := primeiro > r * 0.75 if longe < r else (primeiro < 0.0 or primeiro <= r + 2.0)
 		certo = certo and ok
 		print("SONDA ALCANCE: soltos a %.0f m (o mais longe visto a %.0f m): primeiro acerto %s; %d acertos, %d mortos %s" % [
 			longe, mais_longe, ("a %.0f m" % primeiro) if primeiro >= 0.0 else "nenhum", c.acertos - a0,

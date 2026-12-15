@@ -18055,3 +18055,21 @@ mais passos por bala, ainda pouco perto do resto do quadro.
 | 200 m (agora) | 1º acerto a 185 m; 20 acertos, 5 mortos | 1º acerto a 197 m; 9 acertos, 1 morto |
 
 Bioma deserto, semente 914154241, sem janela.
+
+### §338.1 Ficou em 100 m (2026-12-15)
+
+**O pedido:** "espera, entao 200m é exagero, vamos por em 100m". Ainda não tinha ido para o PC.
+
+**O que mudou de novo:**
+- **A bala vai a 100 m** (`Num.ANDADOR_ALCANCE`).
+- **A mira acha o chão até 160 m da câmera** (`Pilotagem.MIRA_LONGE`), como antes da §338, então os foguetes voltam a
+  ir até lá. A mira só fecha num inseto (a cruz laranja) até onde a bala chega, 100 m além da sonda. Antes ela
+  fechava a 150 m, num inseto que a bala de 70 m não alcançava.
+- **O risco do tiro** vai até 110 m (`EfeitosTiro.risco`).
+- O bot `--alcance` agora segue o alcance que estiver no `Num`: solta a R - 10 m e a R + 40 m.
+
+**O bot `--alcance` com 100 m** (deserto, semente 914154241, sem janela):
+- soltos a 90 m: 1º acerto a 87 m; 20 acertos e 5 mortos;
+- soltos a 140 m: 1º acerto a 100 m, quando eles chegaram; 14 acertos e 3 mortos.
+
+A mira laranja só até a bala não passou pelo bot, que mira sozinho. Falta ver no controle.
