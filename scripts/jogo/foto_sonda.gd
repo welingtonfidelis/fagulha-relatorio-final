@@ -314,6 +314,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--zoom" in OS.get_cmdline_user_args():
 		await _zoom()
 		return
+	if "--vozes" in OS.get_cmdline_user_args():
+		await _vozes()
+		return
 	if "--roda" in OS.get_cmdline_user_args():
 		await _roda()
 		return
@@ -2064,6 +2067,114 @@ func _roda() -> void:
 	_sim.limpar()
 	print("SONDA RODA OK")
 	j.fechar(0)
+
+
+## `--vozes` (relatório §337): as vozes dos insetos numa luta de verdade. Um bando de 22 sai a 80 m atrás da sonda
+## e vem pelo campo, como o da noite; a sonda fica parada e não morre. Conta:
+## 1. os gritos de longe enquanto o bando vem (até 30 s, ou até quatro quintos dele chegar a 14 m);
+## 2. as ameaças de perto, com o bando em volta, por 15 s, sem atirar;
+## 3. com a metralhadora ligada no mais perto, por 10 s: as balas que entraram, os ganidos, as mortes e os gritos.
+## Passa se cada parte fez som. Com janela, fotografa o bando chegando e o cerco.
+func _vozes() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_metralha = false
+	c.auto_foguete = false
+	c.auto_comando = Vector2.ZERO
+	so.bando._espera = 9999.0
+	var sj: SonsJogo = j.sons_jogo
+	var en := j.enxame
+	_sim.limpar()
+	await _segundos(0.5)
+	var ch0 := sj.chamados
+	# o bando como o da noite (bando_noite.gd), mas daqui: 14 corredores, 6 rastejadores e 2 couraçados a 80 m, atrás
+	var cp := an.global_position
+	var atras := an.global_basis.z
+	atras.y = 0.0
+	atras = atras.normalized()
+	var de := cp + atras * 80.0
+	de.y = TerrenoTeste.altura(de.x, de.z)
+	var campo: int = _sim.novo_campo(PackedVector3Array([cp]), cp, 6.0)
+	var onda: int = _sim.nova_onda(de, campo)
+	for par: Array in [[14, EnxameNo.CORREDOR], [6, EnxameNo.RASTEJADOR], [2, EnxameNo.COURACADO]]:
+		_sim.soltar_frente(int(par[0]), de, Vector3(-atras.z, 0, atras.x), 14.0, 8.0, int(par[1]))
+	_sim.investir(onda)
+	await _segundos(1.5)
+	var vivos0 := int(_sim.vivos())
+	var t0 := Time.get_ticks_msec()
+	var vindo_max := 0
+	var primeiro := -1.0
+	var foto := false
+	while Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().physics_frame
+		c.vida = c.vida_max
+		vindo_max = maxi(vindo_max, sj.vindo)
+		if primeiro < 0.0 and sj.chamados > ch0:
+			primeiro = (Time.get_ticks_msec() - t0) / 1000.0
+		if not foto and sj.vindo > 3 and DisplayServer.get_name() != "headless":
+			foto = true
+			var m := _mais_perto(an.global_position, 140.0)
+			if m.is_finite():
+				await _tela_olhando("vozes_vindo", m)
+		if vivos0 > 0 and (_sim.perto(an.global_position, 14.0, 400) as PackedInt32Array).size() >= int(vivos0 * 0.8):
+			break
+	var chamados := sj.chamados - ch0
+	print("SONDA VOZES: um bando de %d vindo de 80 m: %d gritos de longe em %.1f s (o primeiro com %.1f s; até %d vindo de uma vez)" % [
+		vivos0, chamados, (Time.get_ticks_msec() - t0) / 1000.0, primeiro, vindo_max])
+	var am0 := en.ameacas
+	var ams0 := _contagem("inseto_ameaca")
+	t0 = Time.get_ticks_msec()
+	foto = false
+	while Time.get_ticks_msec() - t0 < 15000:
+		await get_tree().physics_frame
+		c.vida = c.vida_max
+		if not foto and Time.get_ticks_msec() - t0 > 4000 and DisplayServer.get_name() != "headless":
+			foto = true
+			await _tela("vozes_cerco")
+	var ameacas := en.ameacas - am0
+	var ameacas_som := _contagem("inseto_ameaca") - ams0
+	print("SONDA VOZES: em volta por 15 s: %d ameaças avisadas, %d soaram (no máximo uma a cada %d ms)" % [
+		ameacas, ameacas_som, SonsJogo.AMEACA_MS])
+	var ca0 := _contagem("carne")
+	var dor0 := _contagem("inseto_dor")
+	var mo0 := _contagem("inseto_morre")
+	var gr0 := _contagem("inseto_grito")
+	var ac0: int = c.acertos
+	c.auto_metralha = true
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 10000:
+		await get_tree().physics_frame
+		c.vida = c.vida_max
+		var alvo := _mais_perto(an.global_position, 20.0)
+		if alvo.is_finite():
+			c.auto_mira = alvo + Vector3(0, 0.3, 0)
+	c.auto_metralha = false
+	var dores := _contagem("inseto_dor") - dor0
+	print("SONDA VOZES: atirando 10 s: %d balas entraram, %d sons de carne, %d ganidos, %d mortes, %d gritos" % [
+		c.acertos - ac0, _contagem("carne") - ca0, dores, _contagem("inseto_morre") - mo0, _contagem("inseto_grito") - gr0])
+	_sim.limpar()
+	# os arquivos importados (sem o .import o toque é contado mas não soa)
+	var faltam: Array[String] = []
+	for par: Array in [["inseto_chamado", 3], ["inseto_ameaca", 4], ["inseto_dor", 4]]:
+		for k in int(par[1]):
+			var nome := "%s_%d" % [par[0], k + 1]
+			if not ResourceLoader.exists(Som.PASTA % nome):
+				faltam.append(nome)
+	if not faltam.is_empty():
+		print("SONDA VOZES: sem importar: %s" % ", ".join(faltam))
+	var ok := vivos0 > 0 and chamados > 0 and ameacas_som > 0 and dores > 0 and faltam.is_empty()
+	print("SONDA VOZES %s" % ("OK" if ok else "ERRADO"))
+	j.fechar(0 if ok else 1)
+
+
+## Quantas vezes os sons que começam com `prefixo` foram pedidos (`Som.contagem`).
+func _contagem(prefixo: String) -> int:
+	var n := 0
+	for k: String in Som.contagem:
+		if k.begins_with(prefixo):
+			n += int(Som.contagem[k])
+	return n
 
 
 ## `--lajes` (relatório §334): as colunas de colisão das pedras não ficam no ar. Em cada coluna da flora, o chão em 24

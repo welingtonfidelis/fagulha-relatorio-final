@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026121501;
+	static constexpr int VERSAO = 2026121502;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor. Os números 1, 6, 7 e 8 eram o
 	// saltador, o ferrão, o escavador e a vespa-bomba, que saíram (relatório §254): ficam vazios, para as outras não
@@ -119,6 +119,9 @@ public:
 	int cone(const Vector3 &origem, const Vector3 &direcao, float angulo, float alcance, float dano, bool fogo = false);
 	PackedVector3Array cadeia(const Vector3 &a, const Vector3 &b, float salto, int saltos, float dano);
 	PackedInt32Array perto(const Vector3 &ponto, float raio, int maximo) const;
+	// Os que vêm correndo para `ponto` (relatório §337, o grito de longe): no chão, entre `de` e `ate` m, andando a
+	// mais da metade da velocidade deles e com o rumo para lá. Os voadores ficam de fora (têm o zumbido).
+	PackedInt32Array vindo(const Vector3 &ponto, float de, float ate, int maximo) const;
 	Vector3 mais_perto(const Vector3 &ponto, float raio) const;
 	Vector3 mais_perto_voa(const Vector3 &ponto, float raio) const; // só quem voa (a torre antiaérea, doc §76)
 	int contar(const Vector3 &ponto, float raio) const;

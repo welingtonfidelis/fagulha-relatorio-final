@@ -26,6 +26,21 @@ const OLHA_A_CADA := 0.12  # segundos entre as olhadas no enxame (perto e posica
 const SILENCIO := -60.0
 const MATRIZ_PASSO := 0.75  # segundos entre dois passos da matriz (doc §116)
 const MATRIZ_OUVE := 90.0
+## As vozes dos insetos (relatório §337; tools/sons_insetos.py): o grito de longe de quem vem correndo para quem ouve,
+## a ameaça de perto (o bote de mentira e a partida para a mordida, eventos do C++) e o ganido da bala que não mata.
+const CHAMADO_DE := 18.0  # m: mais perto que isto, quem fala é a ameaça
+const CHAMADO_ATE := 130.0
+const CHAMADO_DB := 3.0
+const CHAMADO_ESPERA := 3.0  # s entre dois gritos com um só vindo; com `n` vindo, isto sobre a raiz de n (até 0,5 s)
+const AMEACA_DB := 0.0
+const AMEACA_MS := 280  # no máximo uma ameaça a cada isto
+const DOR_CHANCE := 0.35  # a chance de um ganido a cada bala que entra sem matar
+const DOR_MS := 250
+const DOR_DB := -2.0
+const GRITO_CHANCE := 0.2  # a chance do grito na morte (era 0,12, relatório §337)
+## O tom das vozes por espécie: o couraçado e a matriz mais graves, o rastejador mais agudo.
+const TOM := {EnxameNo.CORREDOR: 1.0, EnxameNo.COURACADO: 0.78, EnxameNo.CUSPIDOR: 0.9, EnxameNo.RASTEJADOR: 1.28,
+		EnxameNo.MATRIZ: 0.62}
 
 var partida: Partida
 var enxame: EnxameNo
@@ -55,6 +70,9 @@ var passos_matriz := 0  # testes: os passos da matriz que soaram (doc §116)
 var _matriz_t := 0.0
 var mais_no_chao := 0  # o máximo que o chiado já ouviu de uma vez
 var mais_no_ar := 0
+var vindo := 0  # testes: quantos vinham correndo na última olhada dos gritos
+var chamados := 0  # e quantos gritos de longe saíram
+var _chamado_t := 0.0
 
 static var _ultimo := {}  # grupo -> Time.get_ticks_msec() do último toque
 
@@ -127,6 +145,44 @@ func _process(delta: float) -> void:
 	_ligar(_zumbido)
 	_mordidas(delta)
 	_passos_matriz(delta)
+	_chamados(delta)
+
+
+## O grito de longe (relatório §337): um dos que vêm correndo para quem ouve, entre `CHAMADO_DE` e `CHAMADO_ATE` m,
+## grita; quanto mais vêm, mais perto um grito do outro.
+func _chamados(delta: float) -> void:
+	_chamado_t -= delta
+	if _chamado_t > 0.0:
+		return
+	_chamado_t = 0.5
+	var cam := get_viewport().get_camera_3d()
+	var sim: Object = enxame.sim
+	if cam == null or not sim.has_method("vindo"):
+		return
+	var ouvido := cam.global_position
+	ouvido.y = float(sim.altura(ouvido.x, ouvido.z))
+	var ids: PackedInt32Array = sim.vindo(ouvido, CHAMADO_DE, CHAMADO_ATE, 200)
+	vindo = ids.size()
+	if ids.is_empty():
+		return
+	var i := ids[randi() % ids.size()]
+	var p: Vector3 = sim.posicao(i)
+	_voz(self, Som.variacao("inseto_chamado", 3), p + Vector3(0, 0.8, 0), int(sim.especie(i)), CHAMADO_DB, 22.0, 220.0)
+	chamados += 1
+	_chamado_t = randf_range(0.8, 1.6) * clampf(CHAMADO_ESPERA / sqrt(float(ids.size())), 0.5, CHAMADO_ESPERA)
+
+
+## Uma voz de inseto no tom da espécie.
+static func _voz(pai: Node, nome: String, onde: Vector3, especie: int, db: float, cheio: float, alcance: float) -> void:
+	var s := Som.toque3d(pai, nome, onde, db, cheio, alcance)
+	if s:
+		s.pitch_scale *= float(TOM.get(especie, 1.0))
+
+
+## A ameaça de perto (relatório §337): o C++ avisa o bote de mentira e a partida para a mordida.
+static func ameaca(pai: Node, onde: Vector3, especie: int) -> void:
+	if _pode("ameaca", AMEACA_MS):
+		_voz(pai, Som.variacao("inseto_ameaca", 4), onde, especie, AMEACA_DB, 9.0, 70.0)
 
 
 ## O passo pesado da matriz (doc §116, a I2): a cada 0,75 s, um baque em cada uma das duas mais perto de quem ouve,
@@ -236,7 +292,8 @@ func _olhar_enxame() -> void:
 		var meio := soma / float(no_chao)
 		# o meio da massa, puxado um pouco para quem ouve (cercado, o som vem de todo lado)
 		_chiado.global_position = meio.lerp(chao, clampf(float(no_chao) / 60.0, 0.0, 0.6))
-		_chiado_db = -14.0 + 11.0 * clampf(log(float(no_chao)) / log(60.0), 0.0, 1.0)
+		# (relatório §337: era de -14 a -3 dB e sumia embaixo da metralhadora)
+		_chiado_db = -6.0 + 9.0 * clampf(log(float(no_chao)) / log(60.0), 0.0, 1.0)
 	else:
 		_chiado_db = SILENCIO
 	if no_ar > 0:
@@ -284,8 +341,12 @@ static func acerto(pai: Node, r: Dictionary, de := Vector3.INF, forca := 1.0) ->
 		# na couraça, o ricochete (doc §110, a H2): o tique do metal e o assobio da bala indo embora
 		if _pode("ricochete", 70):
 			Som.toque3d(pai, Som.variacao("ricochete", 3), onde, -5.0, 8.0, 80.0)
-	elif _pode("carne", 45):
-		Som.toque3d(pai, Som.variacao("carne", 4), onde, -7.0, 7.0, 70.0)
+	else:
+		if _pode("carne", 45):
+			Som.toque3d(pai, Som.variacao("carne", 4), onde, -7.0, 7.0, 70.0)
+		# às vezes ele gane (relatório §337)
+		if randf() < DOR_CHANCE and _pode("dor", DOR_MS):
+			_voz(pai, Som.variacao("inseto_dor", 4), onde, int(r.get("especie", 0)), DOR_DB, 8.0, 80.0)
 
 
 ## Os que morreram de uma vez num tiro de área (granada, canhão, chama, espada): uma morte, mais alta se foram
@@ -293,13 +354,13 @@ static func acerto(pai: Node, r: Dictionary, de := Vector3.INF, forca := 1.0) ->
 static func mortes(pai: Node, onde: Vector3, quantos: int) -> void:
 	if quantos <= 0:
 		return
-	morte(pai, onde, minf(6.0, 2.0 * log(float(quantos))), 0.12 + 0.04 * minf(float(quantos), 8.0))
+	morte(pai, onde, minf(6.0, 2.0 * log(float(quantos))), GRITO_CHANCE + 0.04 * minf(float(quantos), 8.0))
 
 
-static func morte(pai: Node, onde: Vector3, mais_db := 0.0, chance_grito := 0.12) -> void:
+static func morte(pai: Node, onde: Vector3, mais_db := 0.0, chance_grito := GRITO_CHANCE) -> void:
 	if _pode("morte", 55):
 		Som.toque3d(pai, Som.variacao("inseto_morre", 4), onde, -6.0 + mais_db, 7.0, 80.0)
-	if randf() < chance_grito and _pode("grito", 900):
+	if randf() < chance_grito and _pode("grito", 600):
 		Som.toque3d(pai, Som.variacao("inseto_grito", 2), onde, -8.0, 8.0, 110.0)
 
 
