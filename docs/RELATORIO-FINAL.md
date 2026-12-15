@@ -17872,3 +17872,39 @@ essa área cinza fora do círculo?"
 
 **O bot `--mapa`:** ele agora estuda o lugar marcado, marca de novo pelo mapa e confere três coisas: a marca fica com
 a sonda a 200 m e sai com a sonda a 10 m. Com janela, tira a foto `mapa_estudado`. Passou.
+
+## §334 A sonda travada descendo o morro: a laje invisível das pedras (2026-12-15)
+
+Ele, jogando no Mac: "a sonda travou descendo um morro". O medidor ficou no log: Orodrara III (deserto), semente
+796042759, em (-332,6; 207,6), rumo 4°, 207 esbarrões, o ponto livre ali mesmo.
+
+**O que era:** o bot `--presa` naquele ponto mostrou o casco tocando a coluna de colisão de um afloramento de rocha
+(raio 3,3 m) numa encosta de uns 57°. A pedra assenta pelo chão mais baixo embaixo do pé dela (doc §121), uns 5 m
+abaixo do chão do meio. A coluna continuava no chão do meio, de 1 m abaixo até 30 cm acima dele. Do lado de cima do
+morro ela ficava enterrada; do lado de baixo, virava uma laje invisível de 1,3 m, uns 4 m acima da pedra de verdade.
+A sonda descendo passava por cima da pedra enterrada, o casco batia na laje, e ela voltava ao ponto livre a cada
+quadro.
+
+**A correção (`Flora._fechar`):**
+- A coluna das pedras desce junto com a pedra: o topo fica a 80% da altura do desenho, medido da pedra assentada.
+- O pé da coluna fica 1 m abaixo do chão mais baixo embaixo dela, em toda a largura. Isso vale para todas as colunas:
+  pedras, pés de arco e de costelas.
+- Onde a pedra aparece, ela continua barrando a sonda como antes. Onde está enterrada, a sonda passa por cima.
+- O sorteio da flora não mudou. As pedras estão nos mesmos lugares, só a colisão mudou.
+
+**O bot `--lajes`** (novo) procura colunas soltas no ar: o pé da coluna mais de 30 cm acima do chão, na altura do
+casco. Ele conta as do jeito de antes e as de agora. No planeta dele (semente 796042759):
+
+| bioma | colunas | antes | agora |
+|---|---|---|---|
+| deserto | 2679 | 141 | 0 |
+| floresta | 3708 | 0 | 0 |
+| alagado | 1931 | 4 | 0 |
+| gelo | 4318 | 696 | 0 |
+
+**O bot `--presa`** no ponto dele: antes, a sonda começava encostada na coluna; agora, nada encosta e ela anda para
+todos os lados. O bot passou a dizer que coluna tocou: a peça da flora, o tamanho e o chão em volta. O `--subida`
+passou nos quatro morros mais íngremes do planeta, de 80° a 81°. A montagem da paisagem segue em uns 350 ms.
+
+**De passagem:** `Jogo.foto` e o `_tela` dos bots não esperam o quadro sem janela. Sem janela, o quadro nunca chega,
+e o bot ficava parado, como o `--subida` e o `--presa`.

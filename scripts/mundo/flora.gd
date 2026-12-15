@@ -162,7 +162,7 @@ func _pe_da_serra(cor: Color, neve: bool) -> void:
 func _espalhar(malha: Mesh, qtd: int, o: Dictionary) -> void:
 	malha = _alta(String(o.get("nome", "")), malha)
 	var xs: Array[Transform3D] = []
-	var fechos: Array = []  # [x, z, r, topo, largo] de cada coluna
+	var fechos: Array = []  # [x, z, r, topo, largo, desce] de cada coluna
 	var guardado: Array = _sorteio_guardado.get(_chave, [])
 	var k_chamada := _chamada
 	_chamada += 1
@@ -176,7 +176,7 @@ func _espalhar(malha: Mesh, qtd: int, o: Dictionary) -> void:
 		if so_desenho:
 			guardado.append([xs, fechos, _rng.state])
 	for f: Array in fechos:
-		_fechar(f[0], f[1], f[2], f[3], f[4])
+		_fechar(f[0], f[1], f[2], f[3], f[4], f[5] if f.size() > 5 else 0.0)
 	var nome := String(o.get("nome", ""))
 	if nome != "":
 		pecas[nome] = xs
@@ -283,7 +283,10 @@ func _sortear(malha: Mesh, qtd: int, o: Dictionary, fechos: Array) -> Array[Tran
 		var topo := maxf(0.3, 0.8 * (malha.get_aabb().end.y - afunda) * s - desce)
 		var largo := _largura_no_chao(malha, afunda) * s
 		if o.has("colide"):
-			fechos.append([x, z, float(o["colide"]) * s, topo, largo])
+			# a coluna desce com a pedra (relatório §334): numa encosta forte a pedra assenta `desce` metros abaixo do
+			# chão do meio, e a coluna ficava no chão do meio; a parte dela fora da pedra era uma laje sem desenho,
+			# no ar do lado de baixo, e a sonda descendo o morro batia nela e não passava
+			fechos.append([x, z, float(o["colide"]) * s, 0.8 * (malha.get_aabb().end.y - afunda) * s - desce, largo, desce])
 		elif o.get("costelas", false):
 			# os pés das costelas (as de `_costelas`, em pé dos dois lados da espinha): o robô passa por baixo delas
 			for i in 5:
@@ -378,17 +381,22 @@ func _largura_no_chao(malha: Mesh, afunda: float) -> float:
 
 
 ## Colisão para a sonda e chão fechado para o enxame e para a grade da base. A coluna vai de 1 m embaixo do
-## chão até `topo` acima dele, com o raio `r` (no máximo `largo`, a meia largura do desenho).
-func _fechar(x: float, z: float, r: float, topo := 11.0, largo := INF) -> void:
+## chão até `topo` acima dele, com o raio `r` (no máximo `largo`, a meia largura do desenho). Com `desce` (a pedra
+## assentada mais abaixo, numa encosta), as duas pontas descem junto (o pé até 1 m embaixo do chão mais baixo da
+## coluna), e o topo fica pelo menos 30 cm acima do pé da pedra.
+func _fechar(x: float, z: float, r: float, topo := 11.0, largo := INF, desce := 0.0) -> void:
 	if so_desenho:
 		return
 	var c := CollisionShape3D.new()
 	var cil := CylinderShape3D.new()
 	cil.radius = maxf(0.2, minf(r, largo))
-	cil.height = topo + 1.0
+	var h := mundo.altura(x, z)
+	var pe := h - desce - 1.0
+	pe = minf(pe, _chao_mais_baixo(x, z, cil.radius, h) - 1.0)  # (e até embaixo do chão mais baixo da coluna toda)
+	cil.height = maxf(h + topo, h - desce + 0.3) - pe
 	c.shape = cil
 	_colisao.add_child(c)
-	c.position = Vector3(x, mundo.altura(x, z) - 1.0 + cil.height * 0.5, z)
+	c.position = Vector3(x, pe + cil.height * 0.5, z)
 	if x * x + z * z > (Num.TERRITORIO + 8.0) * (Num.TERRITORIO + 8.0):
 		return  # fora do território o chão do enxame e o da base já estão fechados (doc §37)
 	if _sim:

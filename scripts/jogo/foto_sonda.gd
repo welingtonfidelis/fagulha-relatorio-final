@@ -314,6 +314,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--zoom" in OS.get_cmdline_user_args():
 		await _zoom()
 		return
+	if "--lajes" in OS.get_cmdline_user_args():
+		await _lajes()
+		return
 	if "--presa" in OS.get_cmdline_user_args():
 		await _presa()
 		return
@@ -1921,6 +1924,9 @@ func _presa() -> void:
 			var n := o as Node
 			print("SONDA PRESA: o casco em %s toca %s (%s, forma %d, camada %d)" % [xf * ponto, n.get_path() if n else str(o),
 				o.get_class() if o else "?", int(h.get("shape")), int(o.get("collision_layer")) if o else -1])
+			var sb := o as StaticBody3D
+			if sb and String(sb.name) == "Colisao" and sb.get_parent() is Flora:
+				_coluna_flora(sb, int(h.get("shape")), xf * ponto)
 	await _tela("presa")
 	# o estado do jogo dele: o último ponto livre é ali mesmo, e não começou preso (andou até lá)
 	c._livre = an.global_position
@@ -1982,6 +1988,75 @@ func _presa() -> void:
 		sal0, so.armas.salvas])
 	await _tela("presa_medidor")
 	j.fechar(0)
+
+
+## `--lajes` (relatório §334): as colunas de colisão das pedras não ficam no ar. Em cada coluna da flora, o chão em 24
+## pontos (16 na beira, 8 no meio do raio): é laje quando, num deles, o pé da coluna fica mais de 30 cm acima do chão
+## e o casco da sonda ali (de 0,8 a 2 m do chão) bate nela. Conta as de agora e as do jeito de antes (o pé no chão do
+## meio menos 1 m, o topo pelo menos 30 cm acima dele). Certo se não sobra nenhuma.
+func _lajes() -> void:
+	var fl := j.get_node_or_null("Paisagem/Flora") as Flora
+	var cols := fl.get_node("Colisao").get_children() if fl else []
+	var agora := 0
+	var antes := 0
+	var pior := ""
+	var pior_v := 0.0
+	for cs: CollisionShape3D in cols:
+		var cil := cs.shape as CylinderShape3D
+		if cil == null:
+			continue
+		var c := cs.global_position
+		var b := c.y - cil.height * 0.5
+		var t := c.y + cil.height * 0.5
+		var h := TerrenoTeste.altura(c.x, c.z)
+		var b0 := h - 1.0
+		var t0 := h + maxf(0.3, t - h)
+		var laje := 0.0
+		var laje0 := 0.0
+		for k in 24:
+			var a := k * TAU / 16.0 if k < 16 else (k - 16) * TAU / 8.0 + 0.39
+			var rr := cil.radius * (1.0 if k < 16 else 0.5)
+			var g := TerrenoTeste.altura(c.x + cos(a) * rr, c.z + sin(a) * rr)
+			if g < b - 0.3 and g + 0.8 < t and g + 2.0 > b:
+				laje = maxf(laje, b - g)
+			if g < b0 - 0.3 and g + 0.8 < t0 and g + 2.0 > b0:
+				laje0 = maxf(laje0, b0 - g)
+		if laje > 0.0:
+			agora += 1
+			if laje > pior_v:
+				pior_v = laje
+				pior = "(%.0f, %.0f), raio %.1f, %.1f m no ar" % [c.x, c.z, cil.radius, laje]
+		if laje0 > 0.0:
+			antes += 1
+	print("SONDA LAJES: %d colunas da flora; no ar do jeito de antes: %d; agora: %d%s" % [cols.size(), antes, agora,
+		(" (a pior em %s)" % pior) if agora > 0 else ""])
+	print("SONDA LAJES %s" % ("OK" if agora == 0 else "ERRO"))
+	j.fechar(0 if agora == 0 else 1)
+
+
+## A coluna de colisão da flora que a sonda tocou (o bot `--presa`): onde está, o tamanho, o chão em volta e a peça
+## da flora mais perto dela.
+func _coluna_flora(sb: StaticBody3D, forma: int, ponto: Vector3) -> void:
+	var cs := sb.shape_owner_get_owner(sb.shape_find_owner(forma)) as CollisionShape3D
+	var cil := cs.shape as CylinderShape3D
+	var c := cs.global_position
+	var fl := sb.get_parent() as Flora
+	var perto := ""
+	var dm := INF
+	for nome: String in fl.pecas:
+		for x: Transform3D in fl.pecas[nome]:
+			var d := Vector2(x.origin.x - c.x, x.origin.z - c.z).length()
+			if d < dm:
+				dm = d
+				perto = "%s (escala %.2f, a %.2f m do meio)" % [nome, x.basis.get_scale().y, d]
+	var chao := []
+	for k in 8:
+		var a := k * TAU / 8.0
+		var q := Vector2(c.x, c.z) + Vector2(cos(a), sin(a)) * cil.radius
+		chao.append("%.1f" % (TerrenoTeste.altura(q.x, q.y) - (c.y - cil.height * 0.5)))
+	print("SONDA PRESA: a coluna da flora em (%.1f, %.1f), raio %.2f, de %.2f a %.2f de altura (o chão no meio %.2f); o casco a %.2f m do eixo, na altura %.2f; a peça: %s; o chão na beira acima do pé da coluna: %s" % [
+		c.x, c.z, cil.radius, c.y - cil.height * 0.5, c.y + cil.height * 0.5, TerrenoTeste.altura(c.x, c.z),
+		Vector2(ponto.x - c.x, ponto.z - c.z).length(), ponto.y, perto, ", ".join(chao)])
 
 
 ## O choque das patas com o corpo (relatório §299; era o teste dos ombros do corpo B, §205). Com tudo instalado, a
@@ -2471,6 +2546,8 @@ func _medir(s: float) -> float:
 
 
 func _tela(nome: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return  # (sem janela a foto não sai: o bot seguiria parado)
 	if not so.menu:  # (o menu tem a câmera dele, a da oficina)
 		j.camera.cam.make_current()
 	await _segundos(0.6)

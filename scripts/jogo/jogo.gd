@@ -525,6 +525,8 @@ func fechar(codigo: int) -> void:
 
 ## Salva a tela em tools/capturas/<nome>.png (no editor) ou em user://capturas (numa build). Devolve o caminho.
 func foto(nome: String) -> String:
+	if DisplayServer.get_name() == "headless":
+		return ""  # (sem janela não há quadro desenhado: o frame_post_draw nunca chega e o bot ficava parado)
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	var pasta := "user://capturas"
