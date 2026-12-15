@@ -17805,3 +17805,22 @@ primeira parte da coluna da oficina, e escolhido ele já mostra a carta inteira.
 coluna; o pedido tirando e pondo a marca; o direcional pulando de ponto; o analógico sem trocar a parte; o direcional
 indo ao conserto (a carta some) e voltando; e a carta sumindo com a oficina fechada. Com janela, as fotos da oficina
 no mapa, no cofre e no conserto. Os bots que fotografam a oficina começam no conserto (`so.sel = 0`).
+
+## §331 O espaço do mapa na tela: a folha dos três jeitos (2026-12-15)
+
+Ele viu o mapa na oficina (§330) e disse: "o espaço do mapa na tela parece mal aproveitado, esse card lateral que
+mostra as informaçoes do local selecionado no mapa pode ser menor ou ser flutuante em cima do mapa".
+
+A tela é larga e o território é redondo (os lugares vão até 660 m da base, num mundo de 1440 m). Por isso o mapa
+quadrado fica preso pela altura: hoje tem 840 px, ou 0,58 px por metro, e o card de 520 px sobra à direita.
+
+A folha é `tools/rascunhos_mapa_card.py` (saída em `tools/capturas/rascunhos_mapa/folha_card.png`). Ela usa o
+planeta e a partida da folha da §326, com a coluna da oficina à esquerda:
+- **A. Card menor ao lado:** o card com 360 px e letras menores, e o título pequeno. O mapa vai para o meio e cresce
+  pouco, para 880 px. É só arrumação.
+- **B. Card flutuante junto do ponto:** o mapa cortado no território (as quinas do quadrado não têm lugar) ocupa a
+  altura toda e fica 13% maior. O título, o norte e as contas vão para as quinas do mapa. O card pequeno abre ao lado
+  do ponto escolhido, com uma linha até ele, e o nome do ponto fica só no card.
+- **C. Mapa de ponta a ponta:** a carta toma a tela inteira com 1,1 px por metro, quase o dobro de hoje. A vista anda
+  com a mira, um mapinha no canto mostra onde ela está, e o card fica no canto de cima. É o mais trabalhoso, e o chão
+  de cima precisa do dobro de lado para não borrar.
