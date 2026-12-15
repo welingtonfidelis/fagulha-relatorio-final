@@ -17527,3 +17527,25 @@ respondeu às decisões que esperavam por ele:
   - O Barlow é mais estreito e quebra menos linhas nos avisos.
   - O Exo 2 tem mais cara e mantém os tamanhos de hoje.
 - **O que falta:** a escolha dele.
+
+### §324.1 A letra do jogo: o Exo 2 (2026-12-14)
+
+**A escolha dele:** "familia de letras A", o Exo 2. `Letras.ESCOLHIDA` passou a "exo2", e o jogo inteiro usa a letra
+nova.
+
+**O que precisou de conserto:** a legenda do prólogo continuava na letra da Godot. Ela é um rótulo sem o `Estilo`, e
+esses rótulos tiram a letra do tema padrão, que é montado antes do `Letras.aplicar`. Agora o `aplicar` troca também a
+letra do tema padrão.
+
+**A licença:** a exportação leva o `OFL.txt` de cada letra (`include_filter` dos três modelos do
+`export_presets.cfg`), como a licença pede.
+
+**As provas, com o Exo 2:**
+- `--foto-prologo`: OK, com a legenda já em Exo 2.
+- `--foto-sonda --contemplar`, três vezes (duas na floresta e uma no deserto): OK.
+  - Na primeira rodada saiu uma vez "Internal script error! Opcode: 19", um erro interno da Godot.
+  - Ele não voltou nas outras duas nem com a letra da Godot. Fica anotado.
+- `--foto-ajustes` sem erro e `--foto-sonda --telas` OK (19 telas).
+- **O teste rápido (`--sonda`):**
+  - Logo depois das telas, saiu uma vez "2 resources still in use at exit" ao fechar.
+  - Ele não voltou em mais duas rodadas, uma com o Exo 2 e outra com a letra da Godot.

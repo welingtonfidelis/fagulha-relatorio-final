@@ -186,7 +186,9 @@ O pedido dele (2026-12-08): "Faça os 3". `python3 tools/rascunhos_hud.py` desen
 | **B. Relatório** | Papel escuro, fitas de etiqueta, etiqueta de papel, carimbos, máquina de escrever | O mais discreto: sem painel, texto com halo, barras de █, a bússola só uma linha | Uma pasta com abas (L1/R1), a lista datilografada à esquerda, a ficha da peça com o desenho técnico à direita, o carimbo "aprovar o pedido", a ordem de conserto grampeada | A folha do relatório com a foto do planeta presa no clipe e o carimbo "PLANETA ESTUDADO" (ou "SINAL PERDIDO") |
 | **C. A mente** | Holograma ciano, traço fino, cantos redondos, brilho, linhas de varredura | A bússola em arco; o estudo num anel em volta do lugar, no mundo; a vida da sonda num arco com as armas em nós; a horda em arcos vermelhos em volta da mira | O mundo aparece; os itens em pílulas dos dois lados, com linhas até a parte da sonda; o conserto num anel em cima dela | O planeta em arame com os lugares estudados e a base, e a linha da transmissão até a Terra |
 
-**As letras:** o rascunho usa as do Mac. No jogo seriam letras livres (OFL), que esperam o OK dele para baixar:
+**As letras:** o rascunho usa as do Mac. No jogo seriam letras livres (OFL), que esperam o OK dele para baixar. (Feito:
+ele deu o OK e escolheu o Exo 2 depois da folha com o jogo fotografado em cada letra; relatório §324 e §324.1,
+`scripts/letras.gd`.)
 
 | Caminho | No rascunho | No jogo |
 |---|---|---|

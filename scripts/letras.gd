@@ -10,7 +10,7 @@ const LETRAS := {
 	"barlow": ["res://assets/ui/letras/barlow/BarlowSemiCondensed-SemiBold.ttf"],
 	"rajdhani": ["res://assets/ui/letras/rajdhani/Rajdhani-SemiBold.ttf"],
 }
-const ESCOLHIDA := "padrao"  # (ainda sem a escolha dele)
+const ESCOLHIDA := "exo2"  # (a escolha dele, 2026-12-14: "familia de letras A"; relatório §324.1)
 
 
 static func aplicar() -> void:
@@ -24,3 +24,5 @@ static func aplicar() -> void:
 	var arq := (load(String(LETRAS[nome][0])) as FontFile).duplicate() as FontFile
 	arq.fallbacks = [ThemeDB.fallback_font]
 	ThemeDB.fallback_font = arq
+	# (os rótulos sem o `Estilo`, como a legenda do prólogo, tiram a letra do tema padrão, montado antes daqui)
+	ThemeDB.get_default_theme().default_font = arq
