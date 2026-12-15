@@ -44,6 +44,7 @@ const D := {
 	"lanca_chamas": "<rect x='2' y='11' width='9' height='4.5' rx='1'/><path d='M11 13.2h2.5'/><path d='M13.5 13.2c3-3.6 5-2.6 7-6-.8 3 1.4 4.3.3 7.2-1 3-4.3 4-7.3 1.9'/>",
 	"lua": "<path d='M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z'/>",
 	"lugar": "<path d='M12 2.5l7 9.5-7 9.5-7-9.5z'/><circle cx='12' cy='12' r='2'/>",
+	"mapa": "<path d='M3 6.2l6-2.6 6 2.6 6-2.6v14.6l-6 2.6-6-2.6-6 2.6z'/><path d='M9 3.6v14.6M15 6.2v14.6'/>",
 	"marca": "<path d='M6.5 21.5v-19'/><path d='M6.5 3.5h11l-3 4 3 4h-11'/>",
 	"metralhadora": "<rect x='2.5' y='8.5' width='8' height='7' rx='1'/><path d='M10.5 10h10M10.5 12h10M10.5 14h10M5 15.5v3'/>",
 	"metralhadora2": "<rect x='2' y='4' width='7' height='6' rx='1'/><path d='M9 6h12M9 8h12'/><rect x='2' y='14' width='7' height='6' rx='1'/><path d='M9 16h12M9 18h12'/>",

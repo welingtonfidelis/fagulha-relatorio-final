@@ -15,7 +15,7 @@ const BOTOES := [
 	"{roda} morteiro (segure: onde cai)", "{espada} descarga", "{soltar} lança-chamas", "{correr} corrida",
 	"{zoom} zoom: ver longe",
 	"{agir} solta e chama o drone escaneador", "{sonda_pulso} pulso", "{sonda_apoio} drones de apoio",
-	"{sonda_aranha} aranha", "{sonda_mina} minas", "{drone} conserto e melhorias", "{menu} pausa",
+	"{sonda_aranha} aranha", "{sonda_mina} minas", "{drone} mapa e oficina", "{menu} pausa",
 ]
 const CONTROLES_LARGURA := 760.0  # a largura das linhas na tela dos controles
 const CONTROLES_TAM := 18
@@ -31,8 +31,6 @@ var _b_controles: Button
 var ajustes: MenuAjustes  # a tela dos ajustes, aberta por cima
 var arquivo: TelaArquivo  # a tela do arquivo da Terra, aberta por cima
 var _b_arquivo: Button
-var mapa: TelaMapa  # o mapa do planeta, aberto por cima (relatório §326)
-var _b_mapa: Button
 var _caixa: VBoxContainer  # a pausa: o título e os botões, à esquerda
 var _cartao: PanelContainer  # o planeta, à direita
 var _nome: Label
@@ -109,7 +107,7 @@ func _ready() -> void:
 	_save.custom_minimum_size = Vector2(500, 0)
 	_save.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dentro.add_child(_save)
-	for par in [["Voltar ao jogo", fechar], ["Partir para o próximo planeta", _partir_agora], ["Mapa", _mapa], ["Ajustes", _ajustes],
+	for par in [["Voltar ao jogo", fechar], ["Partir para o próximo planeta", _partir_agora], ["Ajustes", _ajustes],
 			["Controles", _abrir_controles], ["Arquivo da Terra", _arquivo], ["Voltar à órbita", _orbita], ["Sair do jogo", _sair]]:
 		var b := Estilo.botao(par[0])
 		b.pressed.connect(func() -> void: Som.ui("ui_clique", -8.0))  # doc §117
@@ -117,10 +115,9 @@ func _ready() -> void:
 		caixa.add_child(b)
 		_botoes.append(b)
 	_partir = _botoes[1]
-	_b_mapa = _botoes[2]
-	_b_ajustes = _botoes[3]
-	_b_controles = _botoes[4]
-	_b_arquivo = _botoes[5]
+	_b_ajustes = _botoes[2]
+	_b_controles = _botoes[3]
+	_b_arquivo = _botoes[4]
 	# a tela dos controles: no meio, com o título, as linhas, a nota do aparelho e o Voltar
 	_controles = VBoxContainer.new()
 	_controles.anchor_left = 0.5
@@ -293,19 +290,6 @@ func _ajustes() -> void:
 		_b_ajustes.grab_focus.call_deferred())
 
 
-## O mapa do planeta (relatório §326) por cima da pausa; fechando, volta ao botão dele.
-func _mapa() -> void:
-	if jogo.sonda_no == null or jogo.sonda_no.exploracao == null:
-		return
-	_painel.visible = false
-	mapa = TelaMapa.abrir(self, jogo.sonda_no)
-	mapa.fechou.connect(func() -> void:
-		mapa = null
-		_painel.visible = true
-		Estilo.encadear(_botoes)
-		_b_mapa.grab_focus.call_deferred())
-
-
 ## O arquivo da Terra (relatório §217) por cima da pausa, com o da partida na memória; fechando, volta ao botão dele.
 func _arquivo() -> void:
 	_painel.visible = false
@@ -318,7 +302,7 @@ func _arquivo() -> void:
 
 
 func fechar() -> void:
-	if not visible or ajustes or arquivo or mapa:
+	if not visible or ajustes or arquivo:
 		return
 	visible = false
 	get_tree().paused = false
@@ -353,7 +337,7 @@ func _input(ev: InputEvent) -> void:
 
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if not visible or ajustes or arquivo or mapa:
+	if not visible or ajustes or arquivo:
 		return
 	if ev.is_action_pressed("menu") or ev.is_action_pressed("ui_cancel"):
 		if _controles.visible:

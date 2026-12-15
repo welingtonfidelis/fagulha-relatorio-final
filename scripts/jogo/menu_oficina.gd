@@ -17,6 +17,11 @@ extends Node3D
 ## grade mostram as tintas pedidas, e as que ainda esperam os drones com a borda ciano. Desde a §316 nenhum pedido
 ## (conserto, peça, tinta) fecha a tela: enquanto os drones não acabam, o pedido do card fica apagado e, no lugar do
 ## custo, o aviso deles (`_aviso_drones`).
+##
+## Desde a §330 (o caminho B de tools/rascunhos_mapa_atalho.py, "o mapa já abre cheio") a primeira parte da coluna é o
+## mapa, a linha `SEL_MAPA`, e a oficina abre nela: a carta do planeta (`TelaMapa.na_oficina`) toma a tela, por baixo da
+## coluna, e some quando a escolhida sai dela. Lá o analógico anda com a mira da carta; o direcional e as setas, cima e
+## baixo, trocam a parte, e esquerda e direita pulam de ponto em ponto; o pedido marca o ponto na bússola.
 
 ## A peça do modelo onde cada melhoria entra (`Andador.peca`). A blindagem aponta o casco (entre a torre e o drone).
 const ANCORA := {
@@ -65,10 +70,10 @@ const GIRO := 3.5  # 1/s
 const ATRAS := 95.0  # graus da vista: o ponto da peça está atrás do corpo, apagado
 const ESCURO := Color(0.055, 0.047, 0.039)
 ## As partes (relatório §198): o id da parte nas listas e o ícone, de cima para baixo na coluna.
-const PARTES := [["conserto", "conserto"], ["armas", "metralhadora"], ["corpo", "sonda"], ["drone", "drone"], ["projetos", "terra"],
-	["pintura", "pincel"]]
-const NOME_PARTE := {"conserto": "CONSERTO", "armas": "ARMAS", "corpo": "CORPO", "drone": "DRONE", "projetos": "PROJETOS DA TERRA",
-	"pintura": "PINTURA"}
+const PARTES := [["mapa", "mapa"], ["conserto", "conserto"], ["armas", "metralhadora"], ["corpo", "sonda"],
+	["drone", "drone"], ["projetos", "terra"], ["pintura", "pincel"]]
+const NOME_PARTE := {"mapa": "MAPA", "conserto": "CONSERTO", "armas": "ARMAS", "corpo": "CORPO", "drone": "DRONE",
+	"projetos": "PROJETOS DA TERRA", "pintura": "PINTURA"}
 ## As linhas da pintura (relatório §269), depois das da lista (`_pinta`): [a parte (`Pintura.PARTES`; "tudo", a sonda
 ## inteira), o ícone, o nome no card].
 const PINTA := [["tudo", "sonda", "SONDA INTEIRA"], ["corpo", "casco", "CORPO"], ["torre", "torre", "TORRE"],
@@ -84,7 +89,11 @@ const FILA_R := Vector2(27.0, 16.0)  # o raio da escolhida e o das de longe
 const FILA_ANDA := 12.0  # a fila corre até a escolhida (1/s)
 const APAGADO := 0.18  # os pontos na sonda das outras partes
 
+## A linha do mapa (`modo.sel`; a 0 é o conserto, relatório §330).
+const SEL_MAPA := -1
+
 var modo: ModoSonda
+var mapa: TelaMapa  # a carta, com o mapa escolhido
 var _cam: Camera3D
 var _de := Transform3D()
 var _fov_de := 70.0
@@ -166,6 +175,7 @@ func abrir() -> void:
 func fechar() -> void:
 	voltar()
 	_desprovar()
+	_ver_mapa(false)
 	_vista.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if modo.jogo and modo.jogo.camera:
 		modo.jogo.camera.cam.make_current()
@@ -247,6 +257,7 @@ func _process(delta: float) -> void:
 	if modo.corpo == null or modo.corpo.destruido:
 		modo.fechar_menu()
 		return
+	_ver_mapa(no_mapa())
 	var d := delta / maxf(Engine.time_scale, 0.01)
 	_t += d
 	_az = wrapf(lerp_angle(_az, _az_alvo, 1.0 - exp(-GIRO * d)), -PI, PI)
@@ -264,9 +275,11 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------- as linhas
 
-## O id da linha `i` (a 0 é o conserto).
+## O id da linha `i` (a 0 é o conserto, a `SEL_MAPA` o mapa).
 func _id(i: int) -> String:
-	if i <= 0:
+	if i < 0:
+		return "mapa"
+	if i == 0:
 		return "conserto"
 	var k := _pinta(i)
 	if k >= 0:
@@ -275,7 +288,9 @@ func _id(i: int) -> String:
 
 
 func _item(i: int) -> Dictionary:
-	if i <= 0:
+	if i < 0:
+		return {"id": "mapa", "parte": "mapa", "nome": "Mapa", "custo": 0}
+	if i == 0:
 		return {"id": "conserto", "parte": "conserto", "nome": "Conserto", "custo": 0}
 	var k := _pinta(i)
 	if k >= 0:
@@ -292,6 +307,34 @@ func _pinta(i: int) -> int:
 ## A escolhida é da pintura (o pedido e o cancelar da `ModoSonda` passam por aqui: `confirmar`, `voltar`).
 func na_pintura() -> bool:
 	return _pinta(modo.sel) >= 0
+
+
+## O mapa é o escolhido (a carta na tela; o pedido marca, `marcar_mapa`).
+func no_mapa() -> bool:
+	return modo != null and modo.menu and modo.sel == SEL_MAPA
+
+
+## Abre ou fecha a carta pelo escolhido (a mira volta ao marcado ou à sonda a cada vez).
+func _ver_mapa(quer: bool) -> void:
+	if quer and mapa == null and modo.exploracao:
+		mapa = TelaMapa.na_oficina(self, modo)
+		_vista.render_target_update_mode = SubViewport.UPDATE_DISABLED  # (a foto do card não aparece)
+	elif not quer and mapa != null:
+		mapa.queue_free()
+		mapa = null
+		_vista.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
+
+## O pedido com o mapa escolhido: marca na bússola o ponto da mira (ou tira a marca).
+func marcar_mapa() -> void:
+	if mapa == null or not mapa.marcar():
+		Som.ui("ui_negado", -14.0)
+
+
+## Esquerda e direita das setas com o mapa escolhido: a mira pula para o ponto vizinho.
+func pular_mapa(dir: Vector2) -> void:
+	if mapa == null or not mapa.pular(dir):
+		Som.ui("ui_negado", -18.0)
 
 
 ## "instalada", "a caminho", "fechado", "pode" (dá para pedir) ou "falta" (falta experiência).
@@ -402,6 +445,9 @@ func _desprovar() -> void:
 func _linhas(k: int) -> Array[int]:
 	var out: Array[int] = []
 	var pid: String = PARTES[k][0]
+	if pid == "mapa":
+		out.append(SEL_MAPA)
+		return out
 	if pid == "conserto":
 		out.append(0)
 		return out
@@ -418,15 +464,13 @@ func _linhas(k: int) -> Array[int]:
 
 ## A parte da linha `sel`.
 func _parte_de(sel: int) -> int:
-	if sel <= 0:
-		return 0
 	if _pinta(sel) >= 0:
 		return PARTES.size() - 1
-	var pid := String(modo._itens()[sel - 1]["parte"])
+	var pid := String(_item(sel)["parte"])
 	for k in PARTES.size():
 		if PARTES[k][0] == pid:
 			return k
-	return 0
+	return 1  # (o conserto)
 
 
 ## As setas (relatório §198): cima e baixo trocam a parte, voltando à escolhida da última vez nela (ou à primeira);
@@ -458,6 +502,9 @@ func mover(dir: Vector2) -> void:
 
 func desenhar(h: HudJogo) -> void:
 	if modo.corpo == null or modo.corpo.destruido:
+		return
+	if no_mapa():
+		_coluna(h, 1.0)  # (a carta, por baixo, é a `TelaMapa`)
 		return
 	var a := smoothstep(0.0, 1.0, _ida)
 	h.draw_texture_rect(_vinheta, Rect2(Vector2.ZERO, h.size), false, Color(1, 1, 1, a))
@@ -575,7 +622,7 @@ func _coluna(h: HudJogo, a: float) -> void:
 		h.draw_rect(r, Color(0.055, 0.047, 0.039, 0.8 * a))
 		h.draw_rect(r, Color(HudJogo.LAR, a) if sel else Color(HudJogo.BRANCO, 0.18 * a), false, 1.8 if sel else 1.0, true)
 		Icones.desenhar(h, PARTES[k][1], c, 26.0, Color(HudJogo.LAR if sel else HudJogo.BRANCO, (1.0 if sel else 0.55) * a), 1.6)
-		if sel:
+		if sel and PARTES[k][0] != "mapa":  # (a carta tem o título dela)
 			h.escrever(Vector2(r.end.x + 14.0, c.y + 5.0), NOME_PARTE[PARTES[k][0]], 15, Color(HudJogo.LAR, a))
 		for i in _linhas(k):
 			if i > 0 and _estado(_item(i)) == "pode":

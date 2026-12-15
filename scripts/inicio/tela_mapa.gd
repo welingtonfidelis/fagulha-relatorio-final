@@ -1,20 +1,25 @@
 class_name TelaMapa
 extends CanvasLayer
-## O mapa do planeta (relatório §326), pelo caminho A da folha 2D (tools/rascunhos_mapa.py): a carta, aberta pelo
-## botão Mapa da pausa. O chão com as cores do planeta e a sombra do relevo; o que a sonda ainda não viu fica escuro
-## (`Exploracao`). Os lugares conhecidos com o nome e o nível embaixo; o estudado apagado com o ✓, o fechado agora com
-## o sol ou a lua, o último estudo em ouro, o visto de longe com o olho (o zoom) ou a caixa (a caixa-preta), o marcado
-## com a bandeira. A base, os ninhos vistos, os destroços com a caixa por ler e a sonda com o rumo dela. À direita, o
-## cartão do ponto escolhido.
+## O mapa do planeta (relatório §326), pelo caminho A da folha 2D (tools/rascunhos_mapa.py): a carta. Desde a §330
+## (o caminho B de tools/rascunhos_mapa_atalho.py) ela é a primeira parte da oficina do drone (`MenuOficina`): a
+## oficina abre nela, já cheia, com a coluna das partes por cima à esquerda (`na_oficina`). O chão com as cores do
+## planeta e a sombra do relevo; o que a sonda ainda não viu fica escuro (`Exploracao`). Os lugares conhecidos com o
+## nome e o nível embaixo; o estudado apagado com o ✓, o fechado agora com o sol ou a lua, o último estudo em ouro, o
+## visto de longe com o olho (o zoom) ou a caixa (a caixa-preta), o marcado com a bandeira. A base, os ninhos vistos,
+## os destroços com a caixa por ler e a sonda com o rumo dela. À direita, o cartão do ponto escolhido.
 ##
-## As setas (ou o analógico) andam com a mira pelo mapa e o ponto mais perto dela fica escolhido; o mouse escolhe
-## passando por cima. ✕ (Enter, o clique no escolhido ou na linha da bússola do cartão) marca o ponto na bússola, ou
-## tira a marca. ○ (Esc) ou Voltar fecha.
+## O analógico (ou W A S D) anda com a mira pelo mapa e o ponto mais perto dela fica escolhido; esquerda e direita das
+## setas pulam para o ponto vizinho (`pular`); o mouse solto escolhe passando por cima. ✕ (Enter, o clique no escolhido
+## ou na linha da bússola do cartão) marca o ponto na bússola, ou tira a marca (`marcar`). Na oficina, cima e baixo das
+## setas trocam a parte e o ○ fecha a oficina (a `ModoSonda` lê as teclas); aberta sozinha (`abrir`, o bot), as setas
+## também andam com a mira e o ○ (Esc) ou Voltar fecha.
 
 signal fechou
 
 const MAPA := Rect2(70.0, 30.0, 840.0, 840.0)  # na tela de 1600 × 900
 const CARD_X := 980.0
+const MAPA_OFICINA := Rect2(150.0, 30.0, 840.0, 840.0)  # na oficina, à direita da coluna das partes
+const CARD_X_OFICINA := 1050.0
 const CARD_W := 520.0
 const PEGA := 34.0  # px: o ponto mais perto da mira, até isto, fica escolhido
 const MIRA_VEL := 460.0  # px/s da mira no analógico e nas setas
@@ -29,22 +34,39 @@ const BASE := Color(0.62, 0.88, 0.63)
 
 static var _chao: ImageTexture
 static var _chao_mundo: Mundo
+static var _nevoa: ImageTexture  # (guardada entre as aberturas: a oficina abre e fecha a carta, §330)
+static var _nevoa_de := 0  # (o id da `Exploracao`)
+static var _nevoa_versao := -1
 
 var modo: ModoSonda
+var embutida := false  # dentro da oficina (`na_oficina`)
+var area := MAPA  # onde a carta fica na tela
+var card_x := CARD_X
 var sel := -1  # o id do lugar escolhido
 var mira := Vector2.ZERO  # na tela
 var _mira_viva := false  # a mira se mexeu pelo analógico ou pelas setas (aparece a cruz)
 var _tela: Desenho
-var _nevoa: ImageTexture
-var _nevoa_versao := -1
 var _linha_marca := Rect2()  # a linha da bússola no cartão (o clique marca)
 
 
-## Abre por cima de `pai` (a pausa), que esconde o seu menu e volta a ele no `fechou`.
+## Abre sozinha por cima de tudo (o bot), com o Voltar; fecha no ○ e avisa no `fechou`.
 static func abrir(pai: Node, m: ModoSonda) -> TelaMapa:
 	var t := TelaMapa.new()
 	t.name = "TelaMapa"
 	t.modo = m
+	pai.add_child(t)
+	return t
+
+
+## A carta da oficina (relatório §330): na camada logo abaixo da tela do jogo (`Jogo.tela`, onde a oficina desenha a
+## coluna das partes), pausando com o jogo, sem o Voltar; quem a fecha é a oficina.
+static func na_oficina(pai: Node, m: ModoSonda) -> TelaMapa:
+	var t := TelaMapa.new()
+	t.name = "TelaMapa"
+	t.modo = m
+	t.embutida = true
+	t.area = MAPA_OFICINA
+	t.card_x = CARD_X_OFICINA
 	pai.add_child(t)
 	return t
 
@@ -85,8 +107,8 @@ static func textura_chao() -> ImageTexture:
 
 
 func _ready() -> void:
-	layer = 70
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = Jogo.TELA_CAMADA - 1 if embutida else 70
+	process_mode = Node.PROCESS_MODE_INHERIT if embutida else Node.PROCESS_MODE_ALWAYS
 	var painel := Control.new()
 	painel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	painel.theme = Estilo.tema()
@@ -100,6 +122,14 @@ func _ready() -> void:
 	_tela.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_tela.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	painel.add_child(_tela)
+	textura_chao()
+	# a mira começa no marcado ou na sonda
+	var ex := modo.exploracao
+	var l := _lugar(ex.marcado) if ex else {}
+	mira = na_tela(Vector3(l["pos"])) if not l.is_empty() else na_tela(modo.onde())
+	_escolher(false)
+	if embutida:
+		return
 	var voltar := Estilo.botao("Voltar")
 	voltar.anchor_left = 1.0
 	voltar.anchor_right = 1.0
@@ -112,12 +142,6 @@ func _ready() -> void:
 	voltar.focus_mode = Control.FOCUS_NONE  # (as setas andam com a mira; o ○ e o Esc fecham)
 	voltar.pressed.connect(fechar)
 	painel.add_child(voltar)
-	textura_chao()
-	# a mira começa no marcado ou na sonda
-	var ex := modo.exploracao
-	var l := _lugar(ex.marcado) if ex else {}
-	mira = na_tela(Vector3(l["pos"])) if not l.is_empty() else na_tela(modo.onde())
-	_escolher()
 
 
 func fechar() -> void:
@@ -130,8 +154,8 @@ func fechar() -> void:
 
 ## Do mundo (x, z) para a tela.
 func na_tela(p: Vector3) -> Vector2:
-	var s := MAPA.size.x / (2.0 * Exploracao.LADO)
-	return MAPA.position + Vector2(p.x + Exploracao.LADO, p.z + Exploracao.LADO) * s
+	var s := area.size.x / (2.0 * Exploracao.LADO)
+	return area.position + Vector2(p.x + Exploracao.LADO, p.z + Exploracao.LADO) * s
 
 
 func _lugar(id: int) -> Dictionary:
@@ -159,7 +183,7 @@ func estudado(l: Dictionary) -> bool:
 
 
 ## O ponto conhecido mais perto da mira, a até `PEGA` px.
-func _escolher() -> void:
+func _escolher(som := true) -> void:
 	var antes := sel
 	sel = -1
 	var dm := PEGA
@@ -168,24 +192,49 @@ func _escolher() -> void:
 		if d < dm:
 			dm = d
 			sel = int(l["id"])
-	if sel != antes and sel >= 0:
+	if sel != antes and sel >= 0 and som:
 		Som.ui("ui_clique", -18.0)
 	_tela.queue_redraw()
 
 
-func _marcar() -> void:
+## Marca o escolhido na bússola, ou tira a marca. Devolve se havia o que marcar.
+func marcar() -> bool:
 	var l := _lugar(sel)
 	if l.is_empty() or estudado(l):
-		return
+		return false
 	modo.exploracao.marcar(sel)
 	Som.ui("ui_clique", -8.0)
 	_tela.queue_redraw()
+	return true
+
+
+## Esquerda e direita das setas: a mira pula para o ponto conhecido mais perto naquele lado (o de frente pesa menos
+## que o desvio). Devolve se achou.
+func pular(dir: Vector2) -> bool:
+	var achou := Vector2.INF
+	var custo := INF
+	for l in conhecidos():
+		var p := na_tela(Vector3(l["pos"]))
+		var d := p - mira
+		var frente := d.dot(dir)
+		if frente < 6.0:
+			continue
+		var c := frente + 2.0 * absf(d.dot(dir.orthogonal()))
+		if c < custo:
+			custo = c
+			achou = p
+	if achou == Vector2.INF:
+		return false
+	mira = achou
+	_mira_viva = true
+	_escolher()
+	return true
 
 
 ## A névoa do que não foi visto: a grade da `Exploracao`, com a beira borrada, refeita quando ela muda.
 func nevoa() -> ImageTexture:
 	var ex := modo.exploracao
-	if _nevoa != null and _nevoa_versao == ex.versao:
+	if _nevoa != null and _nevoa_de == ex.get_instance_id() and _nevoa_versao == ex.versao:
 		return _nevoa
 	var t0 := Time.get_ticks_msec()
 	var n := Exploracao.N
@@ -205,6 +254,7 @@ func nevoa() -> ImageTexture:
 		for i in n:
 			img.set_pixel(i, j, Color(NEVOA, a[j * n + i] * NEVOA_ALFA))
 	_nevoa = ImageTexture.create_from_image(img)
+	_nevoa_de = ex.get_instance_id()
 	_nevoa_versao = ex.versao
 	print("MAPA: a névoa em %d ms" % (Time.get_ticks_msec() - t0))
 	return _nevoa
@@ -213,39 +263,63 @@ func nevoa() -> ImageTexture:
 # ---------------------------------------------------------------- a entrada
 
 func _process(delta: float) -> void:
-	var v := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	if v.length() < 0.2:
+	var v := _anda() if embutida else Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if v.length() < 0.2 and not embutida:
 		v = Input.get_vector("esquerda", "direita", "frente", "tras")
 	if v.length() >= 0.2:
-		mira = (mira + v * MIRA_VEL * delta).clamp(MAPA.position, MAPA.end)
+		mira = (mira + v * MIRA_VEL * delta / maxf(Engine.time_scale, 0.01)).clamp(area.position, area.end)
 		_mira_viva = true
 		_escolher()
 
 
+## Na oficina, só o analógico esquerdo e W A S D andam com a mira: as setas (e o direcional) trocam a parte.
+static func _anda() -> Vector2:
+	var v := Vector2.ZERO
+	for d in Input.get_connected_joypads():
+		var j := Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
+		if j.length() > v.length():
+			v = j
+	var k := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
+		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+	return k.normalized() if k != Vector2.ZERO else v.limit_length(1.0)
+
+
 func _input(ev: InputEvent) -> void:
+	if embutida:
+		# na oficina, o resto é da `ModoSonda`; o mouse só vale solto (preso, ele gira a câmera)
+		if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and (ev is InputEventMouseMotion or ev is InputEventMouseButton):
+			_mouse(ev)
+		return
 	Botoes.observar(ev)
-	var usou := true
 	if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("menu"):
 		fechar()
+		get_viewport().set_input_as_handled()
 	elif ev.is_action_pressed("ui_accept") or ev.is_action_pressed("pular"):
-		_marcar()
-	elif ev is InputEventMouseMotion:
+		marcar()
+		get_viewport().set_input_as_handled()
+	else:
+		_mouse(ev)
+
+
+func _mouse(ev: InputEvent) -> void:
+	var usou := true
+	if ev is InputEventMouseMotion:
 		usou = false
 		var p := _tela.get_local_mouse_position()
-		if MAPA.has_point(p):
+		if area.has_point(p):
 			mira = p
 			_mira_viva = false
 			_escolher()
 	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		var p := _tela.get_local_mouse_position()
 		if _linha_marca.has_point(p):
-			_marcar()
-		elif MAPA.has_point(p):
+			marcar()
+		elif area.has_point(p):
 			var antes := sel
 			mira = p
 			_escolher()
 			if sel >= 0 and sel == antes:
-				_marcar()
+				marcar()
 		else:
 			usou = false
 	else:
@@ -293,7 +367,7 @@ class Desenho extends Control:
 		var d := dono
 		var m := d.modo
 		var ex := m.exploracao
-		var r := TelaMapa.MAPA
+		var r := d.area
 		draw_rect(r.grow(1.0), Color(0.16, 0.18, 0.22))
 		draw_texture_rect(TelaMapa.textura_chao(), r, false)
 		draw_texture_rect(d.nevoa(), r, false)
@@ -385,7 +459,7 @@ class Desenho extends Control:
 		var t := String(l["nome"])
 		var w := _largura(t, 13)
 		var folga := 23.0 if String(l.get("familia", "")) == "cofre" else 19.0
-		var r := TelaMapa.MAPA
+		var r := d.area
 		var achou := Vector2.INF
 		for p: Vector2 in [c + Vector2(folga, 5.0), c + Vector2(-folga - w, 5.0), c + Vector2(-w * 0.5, -folga - 2.0),
 				c + Vector2(-w * 0.5, folga + 18.0), c + Vector2(folga, -12.0), c + Vector2(folga, 22.0)]:
@@ -409,7 +483,7 @@ class Desenho extends Control:
 	func _lado_direito() -> void:
 		var d := dono
 		var m := d.modo
-		var x := TelaMapa.CARD_X
+		var x := d.card_x
 		var mu := TerrenoTeste.mundo()
 		_texto(Vector2(x, 92.0), "MAPA", 44, Estilo.LARANJA)
 		_texto(Vector2(x + 2.0, 128.0), "%s · %s" % [mu.nome, mu.nome_bioma()], 18, Estilo.APAGADO)

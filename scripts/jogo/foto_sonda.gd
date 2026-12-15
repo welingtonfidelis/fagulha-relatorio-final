@@ -373,6 +373,7 @@ func fotografar(jogo: Jogo) -> void:
 	so.xp += 3400  # tudo (relatório §155: as armas novas também)
 	ModoSonda.travas = false  # (sem a ficha: as travas da §270)
 	so.abrir_menu()
+	so.sel = 0  # (a oficina abre no mapa desde a §330; aqui, no conserto)
 	await _segundos(0.4)
 	await _tela("melhorias")
 	for i in ModoSonda.MELHORIAS.size():
@@ -2580,6 +2581,7 @@ func _armas() -> void:
 	await _vista("armas_de_tras", a - fr * 8.0 + an.global_basis.x * 3.5 + Vector3(0, 4.5, 0), a + Vector3(0, 1.0, 0))
 	so.xp = 500
 	so.abrir_menu()
+	so.sel = 0  # (a oficina abre no mapa desde a §330; aqui, no conserto)
 	await _segundos(0.4)
 	await _tela("armas_menu")
 	so.fechar_menu()
@@ -3502,6 +3504,7 @@ func _arquivo() -> void:
 	so.drone.vida_max = 99999.0  # (o bot quer ver o arquivo, não perder o drone)
 	so.drone.vida = so.drone.vida_max
 	so.abrir_menu()
+	so.sel = 0  # (a oficina abre no mapa desde a §330; aqui, no conserto)
 	await _segundos(0.4)
 	await _tela("arquivo_menu_fechado")
 	so.fechar_menu()
@@ -5892,6 +5895,7 @@ func _telas() -> void:
 	# o menu do conserto e das melhorias
 	so.xp = 800
 	so.abrir_menu()
+	so.sel = 0  # (a oficina abre no mapa desde a §330; aqui, no conserto)
 	await _segundos(0.5)
 	await _foto_tela("menu_conserto_melhorias")
 	so.fechar_menu()
@@ -6179,7 +6183,7 @@ func _menu_oficina() -> void:
 	for k in [1, 2, 3, 4]:
 		so.oficina.mover(Vector2.DOWN)
 		await _segundos(0.8)
-		await j.foto("telas/oficina_parte_%d_%s" % [k, MenuOficina.PARTES[k][0]])
+		await j.foto("telas/oficina_parte_%d_%s" % [k, MenuOficina.PARTES[k + 1][0]])  # (a 0 é o mapa, §330)
 	so.fechar_menu()
 	await _segundos(0.8)
 	print("SONDA MENU OK (câmera do jogo de volta: %s)" % (get_viewport().get_camera_3d() == j.camera.cam))
@@ -6861,6 +6865,7 @@ func _menu_pintura() -> void:
 	await _segundos(1.5)
 	so.xp = 280
 	so.abrir_menu()
+	so.sel = 0  # (a oficina abre no mapa desde a §330; aqui, no conserto)
 	await _segundos(0.6)
 	var of := so.oficina
 	var erros: Array[String] = []
@@ -6875,7 +6880,7 @@ func _menu_pintura() -> void:
 		erros.append("com cinco estudos abriu %s" % [abriu])
 	if not Pintura.conferir(j.hud_jogo).is_empty():
 		erros.append("a notícia da noite veio duas vezes")
-	# a coluna: do conserto, cima não sai; baixo cinco vezes chega à pintura, na sonda inteira
+	# a coluna: do conserto, baixo cinco vezes chega à pintura, na sonda inteira (em cima do conserto, o mapa: §330)
 	for i in 5:
 		of.mover(Vector2.DOWN)
 	if of._id(so.sel) != "pintura_tudo":
@@ -7118,7 +7123,11 @@ func _andar_livre() -> void:
 ## - um lugar longe, ainda não conhecido, visto pelo zoom, entra no mapa; marcado, fica na bússola; estudado, sai dela;
 ## - o save da exploração volta igual (pelo `var_to_bytes`, como o `Salvo`);
 ## - o cofre do planeta: um só, no nível 4, com a horda do nível 4 e 800 de experiência;
-## - com janela, as fotos: a pausa com o mapa e o escolhido (telas/jogo_NN_mapa.png) e a bússola com a marca.
+## - o mapa na oficina (relatório §330): a pausa sem ele; a oficina abre no mapa, com a carta por baixo da coluna; o
+##   pedido tira e põe a marca; o lado do direcional pula de ponto; o analógico não troca a parte; o direcional para
+##   baixo vai ao conserto e a carta some; para cima, volta; fechada a oficina, a carta some;
+## - com janela, as fotos: a oficina no mapa com o escolhido (telas/jogo_NN_mapa.png), o cofre, o conserto embaixo
+##   e a bússola com a marca.
 ## Termina em `j.fechar`.
 func _mapa() -> void:
 	await _hora(0.42)
@@ -7201,24 +7210,69 @@ func _mapa() -> void:
 		if faltava and String(fala.get("g", "")) != "cofre":
 			erros.append("o estudo do cofre não pôs a fala dele na fila")
 		hs._fila.resize(antes)
-	# as fotos
-	if DisplayServer.get_name() != "headless" and not longe.is_empty():
-		j.pausa.abrir()
-		j.pausa._b_mapa.grab_focus()
-		await _foto_tela("pausa_mapa", 0.5)
-		j.pausa._mapa()
-		await _segundos(0.4)
-		var tm := j.pausa.mapa
-		tm.mira = tm.na_tela(Vector3(longe["pos"]))
-		tm._escolher()
-		await _foto_tela("mapa", 0.6)
-		if not cofres.is_empty():
-			tm.mira = tm.na_tela(Vector3(cofres[0]["pos"]))
+	# o mapa na oficina (relatório §330)
+	for b: Button in j.pausa._botoes:
+		if b.text == "Mapa":
+			erros.append("a pausa ainda tem o botão do mapa")
+	var por := so._pode_menu()
+	if por != "":
+		erros.append("a oficina não abre: %s" % por)
+	elif not longe.is_empty():
+		so.abrir_menu()
+		await _segundos(0.3)
+		var of := so.oficina
+		var tm := of.mapa
+		print("SONDA MAPA: a oficina abriu no mapa? %s; a carta por baixo da coluna? %s" % [of.no_mapa(),
+			tm != null and tm.layer < j.tela.layer])
+		if not of.no_mapa() or tm == null or tm.layer >= j.tela.layer:
+			erros.append("a oficina não abriu no mapa com a carta por baixo da coluna")
+		else:
+			tm.mira = tm.na_tela(Vector3(longe["pos"]))
 			tm._escolher()
-			await _foto_tela("mapa_cofre", 0.4)
-		tm.fechar()
+			so.comprar()
+			var tirou := ex.marcado == -1
+			so.comprar()
+			print("SONDA MAPA: o pedido no mapa tira a marca? %s; põe de novo? %s" % [tirou, ex.marcado == int(longe["id"])])
+			if not tirou or ex.marcado != int(longe["id"]):
+				erros.append("o pedido no mapa não tira e põe a marca")
+			# o lado do direcional pula para o ponto vizinho; o analógico não troca a parte
+			tm.mira = Vector2(tm.area.position.x + 2.0, tm.area.get_center().y)  # (da beira: os pontos à direita)
+			var x0 := tm.mira.x
+			so.entrada(_dpad(JOY_BUTTON_DPAD_RIGHT))
+			var pulou := tm.mira.x > x0 + 6.0 and tm.sel >= 0
+			var ev := InputEventJoypadMotion.new()
+			ev.axis = JOY_AXIS_LEFT_Y
+			ev.axis_value = 1.0
+			so.entrada(ev)
+			print("SONDA MAPA: o direcional pulou de ponto? %s; o analógico ficou no mapa? %s" % [pulou, of.no_mapa()])
+			if not pulou or not of.no_mapa():
+				erros.append("o direcional não pulou de ponto ou o analógico trocou a parte")
+			var janela := DisplayServer.get_name() != "headless"
+			tm.mira = tm.na_tela(Vector3(longe["pos"]))
+			tm._escolher()
+			if janela:
+				await _foto_tela("mapa", 0.6)
+			if janela and not cofres.is_empty():
+				tm.mira = tm.na_tela(Vector3(cofres[0]["pos"]))
+				tm._escolher()
+				await _foto_tela("mapa_cofre", 0.4)
+			# para baixo, o conserto (a carta some); para cima, o mapa de novo
+			so.entrada(_dpad(JOY_BUTTON_DPAD_DOWN))
+			await _segundos(0.3)
+			var no_conserto := of._id(so.sel) == "conserto" and of.mapa == null
+			if janela:
+				await _foto_tela("mapa_conserto", 0.6)
+			so.entrada(_dpad(JOY_BUTTON_DPAD_UP))
+			await _segundos(0.2)
+			print("SONDA MAPA: para baixo, o conserto sem a carta? %s; para cima, o mapa? %s" % [no_conserto,
+				of.no_mapa() and of.mapa != null])
+			if not no_conserto or not of.no_mapa() or of.mapa == null:
+				erros.append("o direcional não troca entre o mapa e o conserto")
+		so.fechar_menu()
 		await _segundos(0.2)
-		j.pausa.fechar()
+		if so.oficina.mapa != null:
+			erros.append("a carta ficou com a oficina fechada")
+	if DisplayServer.get_name() != "headless" and not longe.is_empty():
 		var d := Vector3(longe["pos"]) - so.onde()
 		j.camera.yaw = atan2(-d.x, -d.z)
 		await _foto_tela("mapa_bussola", 1.0)
@@ -7233,6 +7287,14 @@ func _mapa() -> void:
 		for e in erros:
 			print("SONDA MAPA ERRO: ", e)
 		j.fechar(1)
+
+
+## Um toque no direcional (o bot do mapa na oficina).
+static func _dpad(botao: JoyButton) -> InputEventJoypadButton:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = botao
+	ev.pressed = true
+	return ev
 
 
 ## `--mapa-dados` (relatório §326): o planeta visto de cima, para a folha do mapa. Grava em `--saida=<pasta>` (sem ela,

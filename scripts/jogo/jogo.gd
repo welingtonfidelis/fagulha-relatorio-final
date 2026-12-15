@@ -39,6 +39,8 @@ var _sem_janela := false
 ## pela Steam) ou `--tudo-liberado` liga `ModoSonda.teste`, e a experiência nunca fica abaixo de
 ## `ModoSonda.TESTE_XP`. Nunca no bot das fotos.
 const TUDO_LIBERADO := "user://tudo_liberado"
+## A camada da tela do jogo (o HUD e a oficina); a carta da oficina fica na de baixo (`TelaMapa.na_oficina`).
+const TELA_CAMADA := 2
 var sonda_no: ModoSonda
 var medidor: Medidor  # o F3 e o L1+R1 (relatório §199)
 ## A montagem em etapas (doc §87): vindo da descida, o `_ready` solta um quadro antes de cada parte pesada, com o
@@ -304,6 +306,7 @@ func _montar_camera() -> void:
 	EfeitosTiro.camera = camera  # os estouros tremem a câmera pela distância (doc §96)
 	tela = CanvasLayer.new()
 	tela.name = "Tela"
+	tela.layer = TELA_CAMADA
 	add_child(tela)
 	hud = HudTeste.new()
 	tela.add_child(hud)

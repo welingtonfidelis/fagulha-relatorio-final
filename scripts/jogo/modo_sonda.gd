@@ -205,7 +205,7 @@ var total := 60.0
 var longe := false  # a sonda longe do lugar: o estudo parou
 var luta := false  # a horda do último estudo ainda está no lugar
 var menu := false
-var sel := 0
+var sel := 0  # a linha da oficina: 0 o conserto, depois as melhorias e a pintura; o mapa é `MenuOficina.SEL_MAPA`
 var ondas := 0  # as ondas do estudo de agora
 var insetos := 0  # quantos insetos o estudo de agora soltou
 var _sim: Object
@@ -351,6 +351,7 @@ func comecar(j: Jogo, r := {}) -> void:
 	exploracao.name = "Exploracao"
 	add_child(exploracao)
 	exploracao.comecar(self, r.get("mapa", {}))
+	TelaMapa.textura_chao()  # (na carga: a oficina abre no mapa, relatório §330, e o chão de cima leva uns 0,4 s)
 	rastros = Rastros.new()
 	rastros.name = "Rastros"
 	add_child(rastros)
@@ -2196,7 +2197,7 @@ func _pode_menu() -> String:
 
 func abrir_menu() -> void:
 	menu = true
-	sel = 0
+	sel = MenuOficina.SEL_MAPA  # (a oficina abre no mapa, cheio: relatório §330)
 	jogo.camera.zoom = false  # a oficina tem a câmera dela; ao fechar, volta sem o zoom
 	corpo.auto = true  # a sonda para enquanto escolhe (o controle vai para a lista)
 	corpo.auto_comando = Vector2.ZERO
@@ -2219,6 +2220,9 @@ func fechar_menu() -> void:
 ## A linha `sel` da lista: a 0 é o conserto; as outras, as melhorias e os projetos da Terra (os fechados não se
 ## compram). Comprada, a peça entra nos pedidos e os drones de manutenção a trazem da base (relatório §151).
 func comprar() -> void:
+	if oficina.no_mapa():
+		oficina.marcar_mapa()
+		return
 	if oficina.na_pintura():
 		oficina.confirmar()
 		return
@@ -2246,11 +2250,44 @@ func comprar() -> void:
 	print("SONDA: pediu %s; sobram %d de experiência" % [id, xp])
 
 
+## O direcional do controle ou as setas do teclado, apertados agora (sem a repetição da tecla segurada); senão, zero.
+static func _seta(event: InputEvent) -> Vector2:
+	if event is InputEventJoypadButton and event.pressed:
+		match (event as InputEventJoypadButton).button_index:
+			JOY_BUTTON_DPAD_UP: return Vector2.UP
+			JOY_BUTTON_DPAD_DOWN: return Vector2.DOWN
+			JOY_BUTTON_DPAD_LEFT: return Vector2.LEFT
+			JOY_BUTTON_DPAD_RIGHT: return Vector2.RIGHT
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match (event as InputEventKey).physical_keycode:
+			KEY_UP: return Vector2.UP
+			KEY_DOWN: return Vector2.DOWN
+			KEY_LEFT: return Vector2.LEFT
+			KEY_RIGHT: return Vector2.RIGHT
+	return Vector2.ZERO
+
+
 ## △ / E e o botão da vista do drone, antes do resto do jogo. Devolve se usou o evento.
 func entrada(event: InputEvent) -> bool:
 	if estado == Drone.CAIU:
 		return false
 	if menu:
+		# o direcional e as setas: com o mapa, cima e baixo trocam a parte e os lados pulam de ponto; o analógico e
+		# W A S D andam com a mira da carta (`TelaMapa._anda`)
+		var seta := _seta(event)
+		if oficina.no_mapa():
+			if seta.y != 0.0:
+				oficina.mover(seta)
+				return true
+			if seta.x != 0.0:
+				oficina.pular_mapa(seta)
+				return true
+			for acao: String in ["frente", "tras", "esquerda", "direita", "ui_up", "ui_down", "ui_left", "ui_right"]:
+				if event.is_action(acao):
+					return true
+		elif seta != Vector2.ZERO:
+			oficina.mover(seta)
+			return true
 		for par: Array in [[["ui_up", "frente"], Vector2.UP], [["ui_down", "tras"], Vector2.DOWN],
 				[["ui_left", "esquerda"], Vector2.LEFT], [["ui_right", "direita"], Vector2.RIGHT]]:
 			for acao: String in par[0]:

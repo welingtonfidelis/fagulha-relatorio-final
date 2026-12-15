@@ -17770,3 +17770,38 @@ fotos do jogo e desenha por cima só o que muda:
 - **C. Espiar segurando:** segurar o L3 põe a carta redonda e meio transparente por cima do jogo, que segue; soltar
   tira. Um toque abre a carta inteira, igual ao A. Custo: um pouco mais que o A, e o polegar fica preso no analógico
   de andar enquanto espia.
+
+## §330 O mapa na oficina do drone, já cheio (2026-12-15)
+
+Ele escolheu: "vamos na opcao b, mas o mapa ja abre cheio". É o caminho B da §329, mas sem o card pequeno: o mapa é a
+primeira parte da coluna da oficina, e escolhido ele já mostra a carta inteira.
+
+**Como ficou:**
+- O botão do drone (Create, M) abre a oficina **no mapa**: a carta da §328 toma a tela e a coluna das partes fica por
+  cima, à esquerda, com o ícone do mapa (a dobra) em cima do conserto. O título e o cartão do escolhido estão à direita
+  da carta, como antes.
+- Para baixo, o conserto, as armas e o resto, como sempre; a carta some e a oficina aparece com a câmera já ao lado da
+  sonda. Para cima, o mapa de novo.
+- Com o mapa escolhido:
+  - o analógico esquerdo (ou W A S D) anda com a mira da carta;
+  - o direcional (ou as setas), para cima e para baixo, troca a parte; para os lados, a mira pula para o ponto
+    vizinho;
+  - ✕ marca o ponto na bússola, ou tira a marca;
+  - ○ (ou o Create) fecha a oficina, como antes.
+- A pausa perdeu o botão Mapa; na lista dos controles, o botão do drone agora é "mapa e oficina".
+- A oficina abre nas mesmas horas de antes: com o corpo, o drone guardado e fora da luta. Então o mapa também.
+
+**Por dentro:**
+- `MenuOficina`: a parte "mapa" na coluna (`PARTES`), a linha `SEL_MAPA` (-1), `no_mapa`, `marcar_mapa`, `pular_mapa`.
+  A carta abre e fecha pelo escolhido, a cada quadro (`_ver_mapa`), então os bots que mudam `sel` direto também valem.
+  Com a carta na tela, a câmera do card para.
+- `TelaMapa.na_oficina`: a carta na camada logo abaixo da tela do jogo (`Jogo.TELA_CAMADA`, agora 2), pausando com o
+  jogo, sem o Voltar, à direita da coluna (`MAPA_OFICINA`); as teclas são da `ModoSonda.entrada`, e o mouse só vale
+  solto. A névoa fica guardada entre as aberturas, e o chão de cima é feito na carga do planeta (uns 0,4 s no Mac), para
+  o primeiro Create não travar.
+- `ModoSonda`: `abrir_menu` começa no mapa; `comprar` no mapa marca; `_seta` lê o direcional e as setas.
+
+**O bot `--mapa`** agora confere a oficina: a pausa sem o Mapa; a oficina abrindo no mapa com a carta por baixo da
+coluna; o pedido tirando e pondo a marca; o direcional pulando de ponto; o analógico sem trocar a parte; o direcional
+indo ao conserto (a carta some) e voltando; e a carta sumindo com a oficina fechada. Com janela, as fotos da oficina
+no mapa, no cofre e no conserto. Os bots que fotografam a oficina começam no conserto (`so.sel = 0`).

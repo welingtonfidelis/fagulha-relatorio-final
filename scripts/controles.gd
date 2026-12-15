@@ -57,8 +57,9 @@ static func configurar() -> void:
 	# Soltar e chamar o drone escaneador: triângulo / E.
 	_tecla("agir", [KEY_E])
 	_botao("agir", JOY_BUTTON_Y)
-	# O menu do drone (conserto e melhorias): Create / M, e também o clique no touchpad. No PC, com o Steam Input
-	# ligado, a Steam troca o DualSense por um controle de Xbox sem touchpad; por isso o Create, que lá vira Select.
+	# O menu do drone (o mapa, onde ele abre, e a oficina: relatório §330): Create / M, e também o clique no touchpad.
+	# No PC, com o Steam Input ligado, a Steam troca o DualSense por um controle de Xbox sem touchpad; por isso o
+	# Create, que lá vira Select.
 	_tecla("drone", [KEY_M])
 	_botao("drone", JOY_BUTTON_BACK)
 	_botao("drone", JOY_BUTTON_TOUCHPAD)
