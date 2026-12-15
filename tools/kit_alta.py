@@ -269,6 +269,13 @@ PELES = {
                    "cor_a": "#b3aaa0", "cor_b": "#7c746c", "cor_c": "#e2c65a", "cor_pe": "#6a6662",
                    "contraste_a": 1.35, "contraste_b": 1.3, "contraste_c": 1.1, "contraste_pe": 1.0,
                    "aspero_escala": 0.85, "aspero_pe": 0.6},
+    # a crosta de lava (a costura da fissura, relatório §251; a língua de lava da boca de magma, §323): o basalto, a
+    # queimada, a enferrujada perto da lava; o pé no chão queimado
+    "alto_crosta": {"a": "dark_rock", "b": "burned_ground_01", "c": "rock_boulder_cracked", "pe": "burned_ground_01",
+                    "escala_a": 0.3, "escala_b": 0.35, "escala_c": 0.35, "escala_pe": 0.5,
+                    "cor_a": "#5c5856", "cor_b": "#463c36", "cor_c": "#9a5e40", "cor_pe": "#2e2926",
+                    "contraste_a": 1.4, "contraste_b": 1.2, "contraste_c": 1.2, "contraste_pe": 1.0,
+                    "aspero_escala": 0.9, "aspero_pe": 0.6},
     "alto_degelo": {"a": "gravelly_sand", "b": "brown_mud", "c": "river_small_rocks", "pe": "snow_02",
                     "escala_a": 0.5, "escala_b": 0.4, "escala_c": 0.5, "escala_pe": 0.25,
                     "cor_a": "#524e4a", "cor_b": "#3e3834", "cor_c": "#6a6660", "cor_pe": "chao",

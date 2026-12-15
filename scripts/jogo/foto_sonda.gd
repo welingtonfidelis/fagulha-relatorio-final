@@ -296,6 +296,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--andar-livre" in OS.get_cmdline_user_args():
 		await _andar_livre()
 		return
+	if "--lingua-lava" in OS.get_cmdline_user_args():
+		await _lingua_lava()
+		return
 	if "--quadros-corrida" in OS.get_cmdline_user_args():
 		await _quadros_corrida()
 		return
@@ -7096,6 +7099,73 @@ func _andar_livre() -> void:
 ## Um caso do `--andar-livre`: a sonda na corda, a câmera atrás dela girada `yaw_extra`, as `acoes` seguradas por
 ## `segundos`. Com `quer` (o rumo esperado), ela tem que acabar virada para lá (até 12°), quieta no giro e com pelo
 ## menos `anda_min` m andados para lá. Sem `quer` (o tanque), tem que ter girado para a direita sem sair do lugar.
+## Com `--lingua-lava` (relatório §323): a sonda atravessa a língua de lava da boca de magma (sólida, de 0,3 a 0,55 m
+## de alto) em três pontos (perto das colunas, no meio e na frente), de lado, andando para a frente 7 s. Dá errado se ela
+## não passa para o outro lado ou se tomba. Roda sem janela. Termina em `j.fechar`.
+func _lingua_lava() -> void:
+	await _hora(0.42)
+	_sim.limpar()
+	so.bando._espera = 9999.0
+	var base := j.base.modulo.centro()
+	var l := {}
+	var melhor := INF
+	for x: Dictionary in j.planeta.lugares:
+		if String(x["tipo"]) != "energia" or x.get("visual") == null:
+			continue
+		var d := Vector2(float(x["pos"].x) - base.x, float(x["pos"].z) - base.z).length()
+		if d < melhor:
+			melhor = d
+			l = x
+	if l.is_empty():
+		print("SONDA LINGUA: sem boca de magma no planeta")
+		j.fechar(1)
+		return
+	var vis := l["visual"] as Node3D
+	var an := so.corpo.andador
+	var erros: Array[String] = []
+	# (os pontos da língua viva, nas coordenadas do modelo: tools/lingua_lava.VIVA)
+	for caso: Array in [["perto das colunas", Vector3(4.4, 0, -2.0), Vector3(6.6, 0, -2.6)],
+			["no meio", Vector3(6.6, 0, -2.6), Vector3(8.8, 0, -3.9)], ["na frente", Vector3(8.8, 0, -3.9), Vector3(10.6, 0, -5.6)]]:
+		var a: Vector3 = vis.global_transform * (caso[1] as Vector3)
+		var b: Vector3 = vis.global_transform * (caso[2] as Vector3)
+		var meio := (a + b) * 0.5
+		var tg := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+		var nr := Vector3(-tg.z, 0, tg.x)
+		_por_sonda(meio + nr * 4.5, meio - nr * 4.5)
+		await _segundos(1.0)
+		var lado0 := (an.global_position - meio).dot(nr)
+		var y0 := an.global_position.y
+		var pior := 1.0
+		var sobe := -INF  # (o casco acima do chão do planeta, em cima da língua)
+		var sobe_fora := INF
+		Input.action_press("frente", 1.0)
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 7000:
+			await get_tree().physics_frame
+			pior = minf(pior, an.global_basis.y.dot(Vector3.UP))
+			var q := an.global_position
+			var h := q.y - TerrenoTeste.altura(q.x, q.z)
+			if absf((q - meio).dot(nr)) < 0.6:
+				sobe = maxf(sobe, h)
+			elif absf((q - meio).dot(nr)) > 4.0:
+				sobe_fora = minf(sobe_fora, h)
+		Input.action_release("frente")
+		await _segundos(0.5)
+		var lado1 := (an.global_position - meio).dot(nr)
+		print("SONDA LINGUA: %s: de %.1f m a %.1f m do meio da língua (passou? %s), inclinou até %.0f°; o casco %.2f m acima do chão fora da língua e %.2f m no meio dela" % [
+			caso[0], lado0, lado1, lado1 < -1.0, rad_to_deg(acos(clampf(pior, -1.0, 1.0))), sobe_fora, sobe])
+		if lado1 > -1.0:
+			erros.append("%s: não atravessou (parou a %.1f m do meio)" % [caso[0], lado1])
+		if pior < 0.5:
+			erros.append("%s: tombou (%.0f°)" % [caso[0], rad_to_deg(acos(pior))])
+	if erros.is_empty():
+		print("SONDA LINGUA OK")
+		j.fechar(0)
+	else:
+		print("SONDA LINGUA ERRADO: " + "; ".join(erros))
+		j.fechar(1)
+
+
 func _livre_caso(nome: String, acoes: Array, yaw_extra: float, quer: Vector3, segundos: float, anda_min: float,
 		de: Vector3, para: Vector3, erros: Array[String]) -> void:
 	var an := so.corpo.andador

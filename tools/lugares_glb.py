@@ -33,6 +33,7 @@ import rascunhos_biomas as rbio
 rbio.JOGO = True  # (as esferas pequenas com menos gomos no jogo, relatório §213)
 rbio.MARCO_3D = {"deserto", "gelo", "floresta", "alagado"}  # (os marcos refeitos em Blender, relatório §236)
 import rascunhos_lugares as rl
+rl.JOGO_SEM_REGO[0] = True  # (a boca de magma sem a faixa do chão: a língua de lava, relatório §323)
 import recon02_glb as g
 import json
 
@@ -180,10 +181,11 @@ def chao(pecas, ref):
     return out
 
 
-def malha(no):
-    """A `recon02_glb.malha`, com a cor de cada canto quando a peça tem `cores` (o chão)."""
+def malha(no, quinas=False):
+    """A `recon02_glb.malha`, com a cor de cada canto quando a peça tem `cores` (o chão). (`quinas`: o da
+    `recon02_glb`, que passou a pedir; sem ele, este exportador parava desde o §298)"""
     if not any(hasattr(p, "cores") for p in no.pecas):
-        return _malha(no)
+        return _malha(no, quinas)
     prims = {}
     for p in no.pecas:
         pr = prims.setdefault(g.material_de(p), {"pos": [], "nor": [], "cor": [], "idx": [], "chave": {}})

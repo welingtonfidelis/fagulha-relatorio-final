@@ -686,11 +686,16 @@ def b_solo(estado):
     return out, {"rn": 4.5, "ra": 15.0, "c": (0.0, 0.0, 0.0), "alto": 6.2, "cor": B_COR["solo"]}
 
 
+JOGO_SEM_REGO = [False]  # (tools/lugares_glb.py liga: no jogo a boca de magma não tem mais a faixa do chão)
+
+
 def b_energia(estado):
     out = [mancha((0, 0, 0), 15.0, L["queimado"], sem=27, vies=-9700.0)]
     fis = [(-17.0, 0, -7.0), (-8.0, 0, -2.6), (0.0, 0, 0.0), (8.0, 0, 3.6), (16.0, 0, 5.2)]
-    out += rego(fis, 2.2, L["basalto"], vies=-9300.0)
-    out += rego(fis, 0.6, L["magma"], vies=-9200.0, y=0.05, emite=True)
+    # (o rego de basalto e a faixa de magma do chão saíram do jogo: a língua de lava do modelo em alta, relatório §323)
+    if not JOGO_SEM_REGO[0]:
+        out += rego(fis, 2.2, L["basalto"], vies=-9300.0)
+        out += rego(fis, 0.6, L["magma"], vies=-9200.0, y=0.05, emite=True)
     rng = random.Random(3)
     for i in range(len(fis) - 1):
         a, b = fis[i], fis[i + 1]

@@ -17448,3 +17448,45 @@ O marcador do estudo só com o nível foi para o PC.
 - **A build:** sha256 7cf90725…, igual no PC.
 - **O teste rápido:** montou em 17,2 s, com a biblioteca 2026121201 e nenhum erro de script.
 - **Depois:** o jogo foi reaberto pela Steam.
+
+## §323 A boca de magma: a língua de lava (2026-12-14)
+
+**O que ele pediu:** trabalhar a boca de magma. As colunas de basalto estavam boas, mas a fileira de pedras que saía
+delas e o magma entre as pedras estavam ruins (§312 já anotava: a faixa laranja chata do chão e as lajes em fila).
+
+**A folha** (`tools/boca_magma_alta.py`, no Blender, com as colunas de hoje): uma fileira com fotos do jogo de hoje e
+três caminhos, cada um em quatro vistas (de cima, da câmera do jogo, de perto e de noite).
+- **A, a costura:** a fenda costurada de crosta da fissura do gelo, no lugar das lajes.
+- **B, os poços:** um tubo de lava sob uma crosta, aberto em quatro poços acesos fora das colunas.
+- **C, a língua:** a lava transborda da boca de cima, desce entre as colunas e escorre numa língua.
+
+**A escolha dele:** C, a língua.
+
+**No jogo** (`tools/lingua_lava.py`, que `achados_comuns.energia` chama e a folha também):
+- **A língua viva:** uns 10 m, de 0,9 a 2,1 m de largura e até 0,55 m de alto. Tem o canal aceso no meio, com 40
+  cascas boiando; as beiras e a frente são de crosta, e a frente racha acesa, com os dedos de lava embaixo.
+- **A cascata:** um fio aceso que sai da boca de cima, a 2,2 m, e desce entre as colunas até a língua.
+- **Duas línguas velhas e frias** do outro lado, de cordas de lava.
+- **A pele `alto_crosta`:** saiu da folha da fissura para o `kit_alta.PELES`. O pé ganhou o chão queimado escuro,
+  porque as línguas velhas são baixas e saíam todas na cor do cascalho.
+- **O que saiu:**
+  - do modelo de alta, as lajes em fila pela fissura e as três bocas pequenas;
+  - do modelo simples (`rascunhos_lugares.b_energia`, com `JOGO_SEM_REGO` ligado pelo `tools/lugares_glb.py`), o
+    rego de basalto e a faixa de magma do chão.
+- **O peso:** o modelo de alta foi de 12.772 para 23.842 triângulos, nos três biomas da boca (deserto, floresta e
+  alagado). O lugar maior do modelo simples continua com 11.630 triângulos. A boca do gelo, que é a fissura quente
+  própria dele, não mudou.
+
+**Um conserto de passagem:** o `tools/lugares_glb.py` parava desde a §298, porque a `recon02_glb.malha` passou a pedir
+`quinas` e a versão dele não aceitava. Agora aceita.
+
+**As provas:**
+- **As fotos** (`--lugares --tipo=energia`, nos três biomas, de dia e de noite): a língua deita no relevo e o canal
+  brilha laranja, sem estourar no branco.
+- **Da câmera do jogo** (`--rascunho-ondas` na floresta): a língua sai das colunas para a direita, com as duas velhas
+  à esquerda.
+- **Um bot novo, `--lingua-lava`, sem janela:** a sonda atravessa a língua de lado em três pontos (perto das colunas,
+  no meio e na frente), andando para a frente 7 s.
+  - Na floresta e no deserto ela passou para o outro lado nos três pontos, sem inclinar.
+  - O casco sobe de 0,25 a 0,33 m em cima da língua e desce de novo.
+  - Nenhum erro de script.

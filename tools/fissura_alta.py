@@ -43,14 +43,9 @@ TAU = math.tau
 
 # ================================================================ as peles e os materiais
 
-# (a fenda e o degelo, os do caminho escolhido, moram no kit_alta.PELES; as do B e do C só na folha: `main`)
+# (a fenda e o degelo, os do caminho escolhido, moram no kit_alta.PELES, e a crosta também, a da língua de lava da
+# boca de magma, relatório §323; a do C só na folha: `main`)
 PELES_FOLHA = {
-    # a costura: a crosta de basalto, a queimada, a enferrujada perto da lava; o pé no chão molhado
-    "alto_crosta": {"a": "dark_rock", "b": "burned_ground_01", "c": "rock_boulder_cracked", "pe": "gravelly_sand",
-                    "escala_a": 0.3, "escala_b": 0.35, "escala_c": 0.35, "escala_pe": 0.5,
-                    "cor_a": "#5c5856", "cor_b": "#463c36", "cor_c": "#9a5e40", "cor_pe": "#5a5754",
-                    "contraste_a": 1.4, "contraste_b": 1.2, "contraste_c": 1.2, "contraste_pe": 1.0,
-                    "aspero_escala": 0.9, "aspero_pe": 0.6},
     # os respiros: o sal branco, o ocre das faixas, o enxofre da boca; o pé volta para o chão
     "alto_mineral": {"a": "marble_rock_01", "b": "rock_face", "c": "aerial_sand", "pe": "gravelly_sand",
                      "escala_a": 0.4, "escala_b": 0.35, "escala_c": 0.45, "escala_pe": 0.5,

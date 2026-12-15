@@ -369,9 +369,11 @@ def coluna(no, c, h, r, sem, inclina=0.0, rumo=0.0):
     prisma(no, V(c) - V((0, 0.5, 0)), topo, r, BASALTO, NADA, ponta=0.0, sem=sem, corte=corte)
 
 
-def energia(bioma):
+def energia(bioma, lingua=True):
     """A boca de magma no meio de um feixe de colunas de basalto (as mais altas em volta da boca, descendo para
-    fora), as lajes levantadas dos dois lados da fissura e as bocas pequenas; o magma da fissura é o do chão."""
+    fora), as pedras soltas e a língua de lava que transborda da boca (`lingua_lava`, relatório §323: no lugar da
+    fileira de lajes, das bocas pequenas e da faixa de magma do chão). `lingua=False`: sem a língua (a folha,
+    tools/boca_magma_alta.py)."""
     m = novo(bioma, BASALTO, rocha_de(bioma))
     col = m.parte("Colunas", subdiv=0, ruido=0.0, desbaste=1.0)
     lajes = m.parte("Lajes", subdiv=1, ruido=0.05, desbaste=0.45)
@@ -396,30 +398,10 @@ def energia(bioma):
         r = 0.55
         coluna(col, (math.cos(a) * r, 0.0, math.sin(a) * r), rng.uniform(1.6, 2.3), 0.28, 880 + k,
                inclina=0.08, rumo=math.degrees(a))
-    # as lajes pela fissura (a mesma da folha antiga), levantadas e inclinadas para fora
-    fis = [(-17.0, 0, -7.0), (-8.0, 0, -2.6), (0.0, 0, 0.0), (8.0, 0, 3.6), (16.0, 0, 5.2)]
-    for i in range(len(fis) - 1):
-        a, b = V(fis[i]), V(fis[i + 1])
-        d = b - a
-        nrm = V((-d.z, 0.0, d.x)).normalized()
-        rumo = math.degrees(math.atan2(d.x, d.z))
-        for t in (0.15, 0.4, 0.65, 0.9):
-            p = a.lerp(b, t)
-            dist = p.length
-            if dist < 3.8:
-                continue
-            for s in (-1, 1):
-                w = rng.uniform(1.2, 1.9) * (1.25 if dist < 8 else 1.0)
-                c = p + nrm * s * rng.uniform(1.4, 2.1) + V((0, w * 0.26, 0))
-                O.laje(lajes, c, w, 0.45, BASALTO, NADA, lados=5, sem=900 + i * 9 + int(t * 10) + s,
-                       rot=gira(ry=-rumo + rng.uniform(-20, 20)) @ gira(rz=s * rng.uniform(18, 34)), torto=0.45)
-    for k, (x, z) in enumerate(((-11.0, -4.5), (5.0, 2.0), (12.0, 4.6))):
-        for j in range(5):
-            a = j * math.tau / 5
-            coluna(col, (x + math.cos(a) * 0.5, 0.0, z + math.sin(a) * 0.5), rng.uniform(0.4, 0.8), 0.3,
-                   950 + k * 7 + j)
-        disco(luz, (x, 0.42, z), 0.32, MAGMA, MAGMA_FN, y=0.0, sem=k)
     AA.pedras(lajes, (0.0, 0.0, 0.0), 4.0, 13.0, 16, 0.5, 990, pele=BASALTO)
+    if lingua:
+        import lingua_lava
+        lingua_lava.montar(m)
     m.leitura = V((0.0, 0.0, 4.5))
     m.sonda = (V((4.0, 0.0, 9.0)), 205.0)
     m.tam, m.alto, m.ra = 12.0, 4.0, 16.0
