@@ -28,6 +28,15 @@ constexpr float PI_F = 3.14159265358979f;
 constexpr float SEM_CAMINHO = std::numeric_limits<float>::infinity();
 constexpr float ALVO_PERTO = 3.0f; // a essa distância de um alvo sem estrutura, o inseto para e morde
 constexpr float INTERVALO_GOLPE = 1.3f; // entre um golpe e o próximo
+// a roda sem girar (relatório §336)
+constexpr float RODA_ESPALHA = 1.2f; // m que a roda de cada um passa do cerco (pelo tom: uns mais perto, outros mais longe)
+constexpr float RODA_BALANCO = 0.7f; // m dos passinhos de lado de quem espera
+constexpr float RODA_CEDE = 0.4f; // por segundo: o rumo de cada um cede aos empurrões dos vizinhos
+constexpr float BOTE_TEMPO = 0.7f; // s do bote de mentira (avança e volta)
+constexpr float BOTE_AVANCA = 1.4f; // m que ele avança
+constexpr float BOTE_CHANCE = 0.65f; // a vez da finta é um bote; senão, ele troca de lugar na roda
+constexpr float FINTA_DE = 3.0f, FINTA_ATE = 8.0f; // s entre uma finta e a próxima
+constexpr float MORDIDA_RODA = 0.94f; // com a roda mais perto a vez troca mais rápido: o dano por segundo ficava 6% maior
 constexpr float GOLPE_ARMA = 0.3f; // do começo do golpe (a foice sobe) até acertar: dá para esquivar
 constexpr int VIZINHOS_MAX = 16;
 constexpr float ONDA_JUNTA = 0.75f; // a onda investe com esse tanto esperando
@@ -122,8 +131,9 @@ Enxame::Enxame() {
 	// { vida, vel, raio, escala, mordida, voa }
 	especies_[CORREDOR] = { 8.0f, 7.0f, 0.72f, 1.0f, 6.0f, false }; // o guerreiro: foices, a massa
 	especies_[CORREDOR].centro = 1.0f;
-	especies_[CORREDOR].vagas = 3;
-	especies_[CORREDOR].cerco = 4.5f;
+	especies_[CORREDOR].vagas = 6; // (relatório §336: eram 3, com a roda a 4,5 m; o dano somado continua o dos 3)
+	especies_[CORREDOR].vagas_dano = 3;
+	especies_[CORREDOR].cerco = 1.5f;
 	especies_[ZUMBIDOR] = { 2.5f, 11.0f, 0.5f, 1.1f, 4.0f, true }; // voa: roda, mergulha, sobe
 	especies_[ZUMBIDOR].centro = 0.0f;
 	// Estágio 2. O couraçado: blindado na frente, fraco atrás, abre brecha no muro. O cuspidor: fica longe e
@@ -134,9 +144,10 @@ Enxame::Enxame() {
 	especies_[COURACADO].costas = 1.5f;
 	especies_[COURACADO].estr = 3.0f;
 	especies_[COURACADO].biomassa = 3.0f;
-	especies_[COURACADO].vagas = 2;
+	especies_[COURACADO].vagas = 3;
+	especies_[COURACADO].vagas_dano = 2;
 	especies_[COURACADO].alcance = 0.8f;
-	especies_[COURACADO].cerco = 4.5f;
+	especies_[COURACADO].cerco = 2.0f;
 	especies_[COURACADO].flanco = 0.6f;
 	especies_[CUSPIDOR] = { 10.0f, 5.0f, 0.62f, 1.0f, 3.0f, false };
 	especies_[CUSPIDOR].centro = 1.05f;
@@ -146,9 +157,10 @@ Enxame::Enxame() {
 	// O comum da §29. O rastejador: fraco e rápido, vem em matilha e cerca de perto (quatro mordem de cada vez).
 	especies_[RASTEJADOR] = { 3.0f, 9.5f, 0.41f, 0.9f, 3.0f, false };
 	especies_[RASTEJADOR].centro = 0.32f;
-	especies_[RASTEJADOR].vagas = 4;
+	especies_[RASTEJADOR].vagas = 6;
+	especies_[RASTEJADOR].vagas_dano = 4;
 	especies_[RASTEJADOR].alcance = 0.35f;
-	especies_[RASTEJADOR].cerco = 2.5f;
+	especies_[RASTEJADOR].cerco = 1.0f;
 	especies_[RASTEJADOR].flanco = 1.3f;
 	especies_[RASTEJADOR].biomassa = 0.5f;
 	// O estágio 3 (doc §76). A matriz (a elite): 25 vezes a vida do corredor e 0,4 da velocidade; a frente dura, o
@@ -156,8 +168,9 @@ Enxame::Enxame() {
 	especies_[MATRIZ] = { 200.0f, 2.8f, 1.6f, 1.9f, 18.0f, false };
 	especies_[MATRIZ].centro = 1.9f;
 	especies_[MATRIZ].vagas = 1;
+	especies_[MATRIZ].vagas_dano = 1;
 	especies_[MATRIZ].alcance = 1.6f;
-	especies_[MATRIZ].cerco = 6.0f;
+	especies_[MATRIZ].cerco = 3.0f;
 	especies_[MATRIZ].flanco = 0.3f;
 	especies_[MATRIZ].estr = 3.0f;
 	especies_[MATRIZ].biomassa = 12.0f;
@@ -180,10 +193,10 @@ Enxame::~Enxame() {
 void Enxame::configurar(int max_insetos, int max_carcacas) {
 	max_ = std::max(1, max_insetos);
 	cap_carc_ = std::max(0, max_carcacas);
-	for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offz_, &lado_, &pend_, &recuo_, &bate_, &vig_x_, &vig_z_, &vig_t_, &segue_ }) {
+	for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offz_, &lado_, &pend_, &recuo_, &bate_, &vig_x_, &vig_z_, &vig_t_, &segue_, &ancora_, &finta_, &bote_ }) {
 		v->assign(max_, 0.0f);
 	}
-	for (auto *v : { &esp_, &vivo_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &fuga_, &aviso_, &armado_ }) {
+	for (auto *v : { &esp_, &vivo_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &fuga_, &aviso_, &armado_, &roda_ }) {
 		v->assign(max_, 0);
 	}
 	onda_.assign(max_, -1);
@@ -1184,10 +1197,10 @@ void Enxame::compactar() {
 			continue;
 		}
 		if (w != r) {
-			for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offz_, &lado_, &pend_, &recuo_, &bate_, &an_y_, &an_pit_, &an_rol_, &an_erg_, &an_olhar_, &an_bate_, &an_boca_, &vig_x_, &vig_z_, &vig_t_, &segue_ }) {
+			for (auto *v : { &px_, &py_, &pz_, &ox_, &oy_, &oz_, &vx_, &vy_, &vz_, &head_, &ohead_, &fase_, &ofase_, &vida_, &golpe_, &mord_, &tom_, &esc_, &t_est_, &espera_, &offx_, &offz_, &lado_, &pend_, &recuo_, &bate_, &an_y_, &an_pit_, &an_rol_, &an_erg_, &an_olhar_, &an_bate_, &an_boca_, &vig_x_, &vig_z_, &vig_t_, &segue_, &ancora_, &finta_, &bote_ }) {
 				(*v)[w] = (*v)[r];
 			}
-			for (auto *v : { &esp_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &pok_, &fuga_, &aviso_, &armado_ }) {
+			for (auto *v : { &esp_, &est_, &presa_, &modo_, &atac_, &golpes_, &voo_, &pok_, &fuga_, &aviso_, &armado_, &roda_ }) {
 				(*v)[w] = (*v)[r];
 			}
 			onda_[w] = onda_[r];
@@ -1375,8 +1388,9 @@ void Enxame::passo(float dt) {
 			onda_[i] = int16_t(o.onda);
 			casa_[i] = int16_t(o.casa);
 			modo_[i] = o.onda >= 0 ? CHEGA : INVESTE;
-			atac_[i] = golpes_[i] = voo_[i] = 0;
-			pend_[i] = recuo_[i] = bate_[i] = 0.0f;
+			atac_[i] = golpes_[i] = voo_[i] = roda_[i] = 0;
+			pend_[i] = recuo_[i] = bate_[i] = bote_[i] = 0.0f;
+			finta_[i] = FINTA_DE + (FINTA_ATE - FINTA_DE) * tom_[i];
 			pok_[i] = 0;
 			an_erg_[i] = an_bate_[i] = an_olhar_[i] = an_boca_[i] = 0.0f;
 			crias_[i] = int16_t(e.matriz ? MATRIZ_CRIAS : 0);
@@ -1651,6 +1665,8 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, st
 	float fx = 0.0f, fz = 0.0f; // para onde olhar (0: o rumo do passo)
 	int alvo_p = -1;
 	segue_[i] = std::max(0.0f, segue_[i] - dt);
+	const bool na_roda = roda_[i] != 0;
+	roda_[i] = 0;
 
 	// ---- o golpe armado: cai agora, se a presa ainda estiver ao alcance (dá para esquivar) ----
 	if (pend_[i] > 0.0f) {
@@ -1661,7 +1677,9 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, st
 				const float rx = presas_[p].pos.x - x, rz = presas_[p].pos.z - z;
 				const float lim = raio + presas_[p].raio + e.alcance + 0.45f;
 				if (rx * rx + rz * rz <= lim * lim) {
-					dano_presa[p] += e.mordida * forca(i);
+					// muitos em cima da mesma presa: cada um morde menos (relatório §336)
+					const float divide = MORDIDA_RODA * std::min(1.0f, float(e.vagas_dano) / float(std::max(1, atac_n_[p])));
+					dano_presa[p] += e.mordida * forca(i) * divide;
 				}
 			}
 			golpes_[i]++;
@@ -1753,17 +1771,46 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, st
 						dz = rz / d;
 					}
 				} else {
+					// A roda (relatório §336; antes girava em volta, 23 a 46°/s): cada um fica no rumo em que chegou
+					// (`ancora_`, que cede aos empurrões), perto, de frente para a presa, com passinhos de lado; de
+					// vez em quando um bote de mentira (avança, arma a foice e volta) ou troca de lugar.
 					atac_[i] = 0;
-					const float r_roda = pr.raio + raio + e.cerco + 2.5f * tom_[i] + (recuo_[i] > 0.0f ? 1.5f : 0.0f);
-					const float giro = (tom_[i] < 0.5f ? 1.0f : -1.0f) * 0.45f;
-					const float ang = std::atan2(x - pr.pos.x, z - pr.pos.z) + giro;
-					const float tx = pr.pos.x + std::sin(ang) * r_roda, tz = pr.pos.z + std::cos(ang) * r_roda;
+					roda_[i] = 1;
+					const float ang0 = std::atan2(x - pr.pos.x, z - pr.pos.z);
+					if (!na_roda) {
+						ancora_[i] = ang0;
+					} else {
+						ancora_[i] += ang_dif(ancora_[i], ang0) * std::min(1.0f, dt * RODA_CEDE);
+					}
+					const float r_roda = pr.raio + raio + e.cerco + RODA_ESPALHA * tom_[i] + (recuo_[i] > 0.0f ? 1.5f : 0.0f);
+					float r_quer = r_roda;
+					if (bote_[i] > 0.0f) {
+						bote_[i] = std::max(0.0f, bote_[i] - dt);
+						r_quer = r_roda - BOTE_AVANCA * std::sin(3.14159265f * (1.0f - bote_[i] / BOTE_TEMPO));
+					} else if (recuo_[i] <= 0.0f) {
+						finta_[i] -= dt;
+						if (finta_[i] <= 0.0f) {
+							finta_[i] = FINTA_DE + (FINTA_ATE - FINTA_DE) * ruido(i, 11);
+							if (ruido(i, 12) < BOTE_CHANCE) {
+								bote_[i] = BOTE_TEMPO;
+								bate_[i] = 1.0f; // (a foice sobe e desce, sem dano)
+							} else {
+								ancora_[i] += (ruido(i, 13) < 0.5f ? -1.0f : 1.0f) * (0.4f + 0.5f * ruido(i, 14));
+							}
+						}
+					}
+					const float ang = ancora_[i] + RODA_BALANCO * std::sin(t_est_[i] * 0.8f + tom_[i] * 6.28f) / std::max(1.0f, r_roda);
+					const float tx = pr.pos.x + std::sin(ang) * r_quer, tz = pr.pos.z + std::cos(ang) * r_quer;
 					const float ex = tx - x, ez = tz - z;
 					const float el = std::sqrt(ex * ex + ez * ez);
-					if (el > 0.4f) {
+					if (bote_[i] > 0.0f) {
+						dx = ex / std::max(el, 1e-3f);
+						dz = ez / std::max(el, 1e-3f);
+						quer = std::min(vel, el * 8.0f + 0.5f);
+					} else if (el > 0.3f) {
 						dx = ex / el;
 						dz = ez / el;
-						quer = std::min(vel * (recuo_[i] > 0.0f ? 0.9f : 0.55f), el * 2.0f + 0.5f);
+						quer = std::min(vel * (recuo_[i] > 0.0f || el > 3.0f ? 0.85f : 0.5f), el * 2.0f + 0.3f);
 					} else {
 						parado = true;
 					}

@@ -31,7 +31,7 @@ public:
 	static constexpr int PRESAS_MAX = 64; // o robô e quem mais o enxame persegue (coletores, tropa, máquinas; doc §83)
 	// Sobe a cada mudança no C++ (ano, mês, dia e a vez no dia). O jogo confere ao abrir e avisa na tela se a
 	// biblioteca for outra (doc §83): sem isso, uma .so velha rodava a regra velha calada.
-	static constexpr int VERSAO = 2026121201;
+	static constexpr int VERSAO = 2026121501;
 
 	// Espécies da Etapa 1 (doc §12.1). Os números de partida ficam no construtor. Os números 1, 6, 7 e 8 eram o
 	// saltador, o ferrão, o escavador e a vespa-bomba, que saíram (relatório §254): ficam vazios, para as outras não
@@ -204,10 +204,12 @@ private:
 		bool cospe = false; // o cuspidor
 		float centro = 0.45f; // a altura do meio do corpo (onde o tiro mira), sobre o chão
 		float alcance = 0.5f; // a folga do golpe, além do raio
-		int vagas = 3; // quantos atacam a mesma presa ao mesmo tempo; os outros cercam e esperam a vez
+		int vagas = 6; // quantos atacam a mesma presa ao mesmo tempo; os outros cercam e esperam a vez
+		int vagas_dano = 3; // relatório §336: com mais que isto atacando a mesma presa, a mordida de cada um se divide
+		// (o dano somado fica o de antes, quando eram só estes de cada vez)
 		float caca = 1.0f; // o raio de perseguição, vezes o do enxame
 		float flanco = 1.0f; // o quanto o ponto de espera abre para os lados (o rastejador abre mais; a matriz, menos)
-		float cerco = 3.0f; // a distância da roda em volta da presa, além dos raios
+		float cerco = 1.5f; // a distância da roda em volta da presa, além dos raios
 		bool matriz = false; // solta crias; o tiro nas costas (o saco) mata as crias de dentro
 		bool existe = false; // as vagas vazias (1, 6, 7 e 8) ficam em false: soltar uma delas não solta nada
 	};
@@ -340,6 +342,10 @@ private:
 	std::vector<uint8_t> golpes_; // golpes dados nesta vez
 	std::vector<float> pend_; // o golpe armado: quando zera, acerta (se a presa ainda estiver ao alcance)
 	std::vector<float> recuo_; // depois da vez, recua um pouco antes de voltar à roda
+	// a roda sem girar (relatório §336): o rumo em volta da presa onde cada um espera, o tempo até o próximo bote de
+	// mentira (ou a troca de lugar) e o que falta do bote; `roda_` diz ao desenho que ele está esperando ali (empina)
+	std::vector<float> ancora_, finta_, bote_;
+	std::vector<uint8_t> roda_;
 	std::vector<float> bate_; // 1 quando começa um golpe (o desenho consome)
 	std::vector<uint8_t> voo_; // o zumbidor: 0 rodeia, 1 mergulha, 2 sobe
 	std::vector<int16_t> casa_; // o guarda de um ninho (doc §37): o índice em `casas_`; -1, não é guarda

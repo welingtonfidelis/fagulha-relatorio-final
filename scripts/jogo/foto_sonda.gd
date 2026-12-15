@@ -314,6 +314,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--zoom" in OS.get_cmdline_user_args():
 		await _zoom()
 		return
+	if "--roda" in OS.get_cmdline_user_args():
+		await _roda()
+		return
 	if "--lajes" in OS.get_cmdline_user_args():
 		await _lajes()
 		return
@@ -1987,6 +1990,79 @@ func _presa() -> void:
 	print("SONDA PRESA: medidor ligado pelo L1+R1? %s; foguetes %d -> %d, salvas de morteiro %d -> %d" % [HudTeste.canto, fog0, c.foguetes,
 		sal0, so.armas.salvas])
 	await _tela("presa_medidor")
+	j.fechar(0)
+
+
+## `--roda` (relatório §336): o cerco dos insetos em volta da sonda parada, que não atira e não morre (a vida volta
+## a cada quadro). Em cada prova, solta os insetos a 14 m, espera 5 s e mede por 30 s: o dano por segundo que chega
+## ao corpo, quantos atacam ao mesmo tempo (a média e o máximo), e, dos que esperam (a mais de 3,5 m), a distância
+## média e o giro em volta dela (graus por segundo, a média do módulo). Fotografa o cerco com janela.
+func _roda() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_metralha = false
+	c.auto_foguete = false
+	c.auto_comando = Vector2.ZERO
+	so.bando._espera = 9999.0
+	var en := j.enxame
+	for prova: Array in [["6 corredores", 6, 0], ["20 corredores", 20, 0],
+			["20 rastejadores", 20, 5]]:
+		_sim.limpar()
+		await _segundos(0.5)
+		var fr := -an.global_basis.z.normalized()
+		var de := an.global_position + fr * 14.0
+		de.y = TerrenoTeste.altura(de.x, de.z)
+		_sim.soltar(int(prova[1]), de, 3.0, int(prova[2]))
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 5000:
+			await get_tree().physics_frame
+			c.vida = c.vida_max
+		var m0: float = c.mordido
+		var atac_soma := 0.0
+		var atac_max := 0
+		var n_amostras := 0
+		var dist_soma := 0.0
+		var giro_soma := 0.0
+		var n_giro := 0
+		var ang_antes := {}
+		var foto := false
+		t0 = Time.get_ticks_msec()
+		var prox := 0
+		while Time.get_ticks_msec() - t0 < 30000:
+			await get_tree().physics_frame
+			c.vida = c.vida_max
+			if Time.get_ticks_msec() - t0 < prox:
+				continue
+			prox += 250
+			var k := en._vistas.find(an)
+			var at := int(_sim.atacantes(k)) if k >= 0 else 0
+			atac_soma += at
+			atac_max = maxi(atac_max, at)
+			n_amostras += 1
+			var cp := an.global_position
+			var ang_agora := {}
+			for i: int in _sim.perto(cp, 16.0, 64):
+				var q: Vector3 = _sim.posicao(i)
+				var d := Vector2(q.x - cp.x, q.z - cp.z)
+				if d.length() < 3.5:
+					continue
+				dist_soma += d.length()
+				var a := atan2(d.x, d.y)
+				ang_agora[i] = a
+				if ang_antes.has(i):
+					giro_soma += absf(rad_to_deg(wrapf(a - float(ang_antes[i]), -PI, PI))) / 0.25
+					n_giro += 1
+			ang_antes = ang_agora
+			if not foto and Time.get_ticks_msec() - t0 > 8000 and DisplayServer.get_name() != "headless":
+				foto = true
+				await _tela("roda_%d_%d" % [int(prova[1]), int(prova[2])])
+		var dps := (c.mordido - m0) / 30.0
+		print("SONDA RODA: %s: %.1f de dano por segundo no corpo; atacando juntos %.1f em média, até %d; os que esperam a %.1f m, girando %.0f°/s" % [
+			prova[0], dps, atac_soma / maxf(n_amostras, 1), atac_max, dist_soma / maxf(n_giro + ang_antes.size(), 1),
+			giro_soma / maxf(n_giro, 1)])
+	_sim.limpar()
+	print("SONDA RODA OK")
 	j.fechar(0)
 
 

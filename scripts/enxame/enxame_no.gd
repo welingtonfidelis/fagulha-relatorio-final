@@ -28,7 +28,7 @@ const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (vir
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026121201
+const ENXAME_VERSAO := 2026121501
 ## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto. Era o do robô de 1,70 m (relatório §147); com
 ## a sonda de 4,2 m eles ficavam abaixo da barriga dela e não pareciam perigo (relatório §253). Desde a §254, pela
 ## sonda (a barriga a 1,2 m do chão, o teto da torre a 3,3 m): o rastejador com ~1 m, o corredor com ~2,8 m (o lombo

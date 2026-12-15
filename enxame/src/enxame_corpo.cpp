@@ -442,9 +442,10 @@ void Enxame::desenhar_corpo(int i, float alfa, float dt) {
 		f_golpe = 0.5f + 0.5f * std::sin(tempo_ * 11.0f + tom * 9.0f);
 		f_arma = 0.0f;
 	}
-	// empinar: esperando a onda, de vez em quando, para ameaçar; e armando o golpe
+	// empinar: esperando a onda ou na roda em volta da presa (relatório §336), de vez em quando, para ameaçar; e
+	// armando o golpe
 	float erg_alvo = f_arma;
-	if (modo_[i] == ESPERA && est == ANDA && std::sin(tempo_ * 0.55f + tom * 40.0f) > 0.82f) {
+	if ((modo_[i] == ESPERA || roda_[i]) && est == ANDA && std::sin(tempo_ * 0.55f + tom * 40.0f) > 0.82f) {
 		erg_alvo = std::max(erg_alvo, 1.0f);
 	}
 	an_erg_[i] += (erg_alvo - an_erg_[i]) * std::min(1.0f, dt * (erg_alvo > an_erg_[i] ? 7.0f : 3.0f));

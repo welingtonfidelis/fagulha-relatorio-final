@@ -17948,3 +17948,65 @@ por ele à regra de não mostrar botões na tela.
 - marcar um lugar tira a marca livre.
 
 Com janela, tira a foto `mapa_chao`. Passou.
+
+## §336 O cerco dos insetos sem girar, mais perto e mais deles mordendo (2026-12-15)
+
+Ele notou que os insetos andavam em círculos em volta da sonda e atacavam poucos de cada vez. Também disse que não
+quer o jogo mais difícil: com duas metralhadoras ainda não venceu um estudo de nível 2. Perguntou como outros jogos de
+hordas fazem. Respondi:
+- as fichas de ataque (só alguns atacam de cada vez, os outros ameaçam parados);
+- as vagas em volta do alvo (cada um espera num lugar);
+- a horda fraca que vem toda de uma vez.
+
+Propus três mudanças, e ele pediu as três ("faz os 3").
+
+**1. A roda parada.** Antes, cada um que esperava a vez mirava 0,45 rad à frente do próprio rumo em volta da presa, e
+assim andava sempre em círculo. Agora cada um fica no rumo em que chegou (`ancora_`), de frente para a presa. Esse rumo
+cede devagar aos empurrões dos vizinhos (0,4 por segundo). Para não ficar estátua:
+- dá passinhos de lado, de até 0,7 m;
+- a cada 3 a 8 s faz uma finta. Em 65% das vezes é um bote de mentira: avança 1,4 m em 0,7 s, arma a foice e volta,
+  sem dano. Nas outras, troca de lugar na roda, de 23 a 52 graus para um lado;
+- empina de vez em quando, como já fazia na espera da onda (o desenho olha `roda_`).
+
+**2. Até 6 mordendo juntos, com a mordida dividida.** As vagas por presa passaram para 6 no corredor e no rastejador
+(eram 3 e 4) e para 3 no couraçado (eram 2). A matriz continua com 1. Cada espécie guarda o número antigo em
+`vagas_dano`. Quando há mais atacantes que isso na mesma presa, a mordida de cada um vale `vagas_dano / atacantes`. Com
+poucos insetos nada muda; com muitos, o dano somado fica o de antes.
+
+Com a roda mais perto, a vez trocava mais rápido e o dano subia 6%. Por isso a mordida no corpo a corpo leva mais
+`MORDIDA_RODA = 0,94`.
+
+**3. A roda mais perto.** O cerco além dos raios ficou assim:
+
+| espécie | antes | agora |
+|---|---|---|
+| corredor | 4,5 m | 1,5 m |
+| couraçado | 4,5 m | 2,0 m |
+| rastejador | 2,5 m | 1,0 m |
+| matriz | 6,0 m | 3,0 m |
+
+A sobra de cada um pelo tom caiu de 2,5 m para 1,2 m. Depois da vez, cada um ainda recua 1,5 m antes de voltar.
+
+**A biblioteca** passou a ser a 2026121501 (`ENXAME_VERSAO` em `enxame_no.gd`). Para o PC, o `.so` do Linux precisa ser
+compilado lá de novo.
+
+**O bot `--roda`** deixa a sonda parada, sem atirar e com a vida cheia a cada quadro. Em cada prova, solta os insetos a
+14 m, espera 5 s e mede por 30 s:
+- o dano por segundo que chega ao corpo;
+- quantos atacam juntos;
+- a distância dos que esperam (a mais de 3,5 m);
+- o giro deles em volta da sonda.
+
+Com janela, fotografa o cerco. Rodei sem janela no deserto, semente 914154241:
+
+| prova | dano/s antes | dano/s agora | atacando juntos antes | agora | os que esperam, antes | agora |
+|---|---|---|---|---|---|---|
+| 6 corredores | 5,2 | 5,2 | 3,0 (até 3) | 3,5 (até 6) | 7,4 m, girando 29°/s | 6,4 m, 3°/s |
+| 20 corredores | 5,3 | 5,2 | 3,0 (até 3) | 6,0 (até 6) | 8,0 m, girando 23°/s | 5,4 m, 6°/s |
+| 20 rastejadores | 4,1 | 4,1 | 4,0 (até 4) | 6,0 (até 6) | 5,9 m, girando 46°/s | 4,8 m, 6°/s |
+
+Os poucos graus por segundo que sobram são os passinhos, as trocas de lugar e os empurrões. A distância "dos que
+esperam" inclui quem está voltando da vez e quem chega de longe.
+
+Falta jogar no controle para ver se a roda parada ameaça bem e se os botes de mentira não confundem com mordida de
+verdade. Isso não mexe na dificuldade do estudo de nível 2; se ele quiser, isso fica como outra conversa.
