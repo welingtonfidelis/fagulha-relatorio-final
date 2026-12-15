@@ -6,7 +6,9 @@ extends Node
 ##   - os lugares vistos de longe: o que o visor do zoom prende (`ver`, "olho") e o que uma caixa-preta aponta
 ##     ("caixa"). Os que entraram na bússola (`revelado`, a `Planeta.ACHA` m) e os da área vista também contam;
 ##   - o lugar marcado, que a bússola mostra a qualquer distância até ser estudado, ou, se já foi estudado, até a sonda
-##     chegar nele (relatório §333; `marcado`, -1 sem nenhum).
+##     chegar nele (relatório §333; `marcado`, -1 sem nenhum);
+##   - ou, no lugar dele, um ponto qualquer do mapa (§335): o chão, uma sonda caída, um ninho, a base (`marca_livre`,
+##     com o desenho do que há lá em `marca_icone`), que sai quando a sonda chega. Só uma marca por vez.
 ## Vai no save (`retrato`, `restaurar`).
 
 const LADO := 720.0  # m do meio do mapa até a beira (o mapa vai de -LADO a LADO nos dois eixos)
@@ -23,6 +25,8 @@ var modo: ModoSonda
 var grade := PackedByteArray()  # 1 vista, 0 não, `N` × `N`, a linha é o z
 var vistos := {}  # id do lugar -> "olho" (o zoom) ou "caixa" (a caixa-preta)
 var marcado := -1
+var marca_livre := Vector3.INF
+var marca_icone := ""  # "" (o chão), "sonda", "ninho" ou "base"
 var versao := 0  # sobe a cada célula nova (a névoa do mapa se refaz)
 var _t := 0.0
 
@@ -47,8 +51,15 @@ func _process(delta: float) -> void:
 	_chegou(p)
 
 
-## A marca num lugar já estudado sai quando a sonda chega nele (a de um não estudado sai no estudo, `estudou`).
+## A marca num lugar já estudado, ou num ponto qualquer, sai quando a sonda chega nele (a de um lugar não estudado sai
+## no estudo, `estudou`).
 func _chegou(p: Vector3) -> void:
+	if marca_livre.is_finite():
+		if Vector2(marca_livre.x - p.x, marca_livre.z - p.z).length() < CHEGOU:
+			marca_livre = Vector3.INF
+			marca_icone = ""
+			print("SONDA: mapa: chegou no ponto marcado, a marca saiu")
+		return
 	if marcado < 0 or not modo.jogo.partida.pesquisa.lugares.has(marcado):
 		return
 	for l in modo.jogo.planeta.lugares:
@@ -118,7 +129,38 @@ func conhece(l: Dictionary) -> bool:
 ## Marca (ou desmarca, se já é ele) o lugar `id` na bússola.
 func marcar(id: int) -> void:
 	marcado = -1 if marcado == id else id
+	marca_livre = Vector3.INF
+	marca_icone = ""
 	print("SONDA: mapa: %s" % ("lugar %d marcado na bússola" % id if marcado == id else "marca tirada"))
+
+
+## Marca (ou desmarca, se já é ele) um ponto qualquer na bússola (relatório §335).
+func marcar_ponto(p: Vector3, icone := "") -> void:
+	marcado = -1
+	if marcado_em(p):
+		marca_livre = Vector3.INF
+		marca_icone = ""
+		print("SONDA: mapa: marca tirada")
+	else:
+		marca_livre = p
+		marca_icone = icone
+		print("SONDA: mapa: %s em (%d, %d) marcado na bússola" % [icone if icone != "" else "o chão", roundi(p.x), roundi(p.z)])
+
+
+## O ponto marcado é `p` (a menos de 1 m)?
+func marcado_em(p: Vector3) -> bool:
+	return marca_livre.is_finite() and Vector2(p.x - marca_livre.x, p.z - marca_livre.z).length() < 1.0
+
+
+## Onde está a marca (a do lugar ou a livre); `Vector3.INF` sem nenhuma.
+func pos_marca() -> Vector3:
+	if marca_livre.is_finite():
+		return marca_livre
+	if marcado >= 0 and modo and modo.jogo and modo.jogo.planeta:
+		for l in modo.jogo.planeta.lugares:
+			if int(l["id"]) == marcado:
+				return l["pos"]
+	return Vector3.INF
 
 
 ## O lugar foi estudado: sai da bússola.
@@ -146,7 +188,11 @@ func retrato() -> Dictionary:
 	var v := {}
 	for id: int in vistos:
 		v[str(id)] = vistos[id]
-	return {"grade": Marshalls.raw_to_base64(grade.compress(FileAccess.COMPRESSION_DEFLATE)), "vistos": v, "marcado": marcado}
+	var r := {"grade": Marshalls.raw_to_base64(grade.compress(FileAccess.COMPRESSION_DEFLATE)), "vistos": v, "marcado": marcado}
+	if marca_livre.is_finite():
+		r["livre"] = [marca_livre.x, marca_livre.y, marca_livre.z]
+		r["icone"] = marca_icone
+	return r
 
 
 func restaurar(r: Dictionary) -> void:
@@ -160,4 +206,7 @@ func restaurar(r: Dictionary) -> void:
 	for k: String in v:
 		vistos[int(k)] = String(v[k])
 	marcado = int(r.get("marcado", -1))
+	var li: Array = r.get("livre", [])
+	marca_livre = Vector3(float(li[0]), float(li[1]), float(li[2])) if li.size() == 3 else Vector3.INF
+	marca_icone = String(r.get("icone", ""))
 	versao += 1

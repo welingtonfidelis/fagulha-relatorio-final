@@ -627,6 +627,17 @@ func _bussola(partida: Partida) -> void:
 			draw_polyline(PackedVector2Array([pl + Vector2(0, -8), pl + Vector2(5, 0), pl + Vector2(0, 8), pl + Vector2(-5, 0), pl + Vector2(0, -8)]), cor_d, 1.5, true)
 			continue
 		_losango(pl, 6.0, 9.0, Color(CIANO, 0.55 if longe else 1.0))
+	# um ponto qualquer marcado no mapa (relatório §335): de qualquer distância, a bandeira sobre um ponto
+	var livre := j.sonda_no.exploracao.marca_livre if j.sonda_no and j.sonda_no.exploracao else Vector3.INF
+	if livre.is_finite() and Vector2(livre.x - eu.x, livre.z - eu.z).length() >= 6.0:
+		var off_l := _rumo_de(livre, eu, rumo)
+		if absf(off_l) > BUSSOLA_MEIA:
+			_seta_da_ponta(cx, y0, signf(off_l), LAR)
+		else:
+			var pl := Vector2(cx + off_l * escala, y0)
+			draw_circle(pl + Vector2(1.0, 1.5), 4.5, Color(0, 0, 0, 0.5))
+			draw_circle(pl, 4.5, LAR)
+			Icones.desenhar(self, "marca", pl + Vector2(8.0, -14.0), 15.0, LAR, 2.0)
 	# as espécies desconhecidas da horda de agora
 	var desc := j.sonda_no.desconhecidas_na_luta() if j.sonda_no else 0
 	if desc > 0:

@@ -7325,6 +7325,60 @@ func _mapa() -> void:
 			if not pulou or not of.no_mapa():
 				erros.append("o direcional não pulou de ponto ou o analógico trocou a parte")
 			var janela := DisplayServer.get_name() != "headless"
+			# qualquer ponto se marca (relatório §335): o chão longe de tudo, e a base
+			var chao := Vector2.INF
+			var alvos: Array[Vector2] = []
+			for lc: Dictionary in tm.conhecidos():
+				alvos.append(tm.na_tela(Vector3(lc["pos"])))
+			for pt: Dictionary in tm.pontos():
+				alvos.append(tm.na_tela(Vector3(pt["pos"])))
+			for gy in range(1, 12):
+				for gx in range(1, 12):
+					var q := tm.vista.position + tm.vista.size * Vector2(gx, gy) / 12.0
+					var w := tm.no_mundo(q)
+					if Vector2(w.x, w.z).length() > ModoSonda.LONGE_MAX or so._dist(w) < 80.0:
+						continue
+					var longe_de_tudo := true
+					for al: Vector2 in alvos:
+						if al.distance_to(q) < TelaMapa.PEGA * 2.0:
+							longe_de_tudo = false
+					if longe_de_tudo and chao == Vector2.INF:
+						chao = q
+			if chao == Vector2.INF:
+				erros.append("não achou chão livre para marcar")
+			else:
+				tm.mira = chao
+				tm._mira_viva = true
+				tm._escolher()
+				var nada := tm.sel < 0 and tm.ponto.is_empty() and not tm.marcado_aqui()
+				so.comprar()
+				var w := tm.no_mundo(chao)
+				var no_chao := ex.marca_livre.is_finite() and ex.marcado == -1 and ex.marcado_em(w) and ex.marca_icone == "" \
+					and String(tm.ponto.get("tipo", "")) == "marca" and tm.marcado_aqui()
+				var pm := ex.pos_marca()
+				var guardado := ex.retrato()
+				ex.marca_livre = Vector3.INF
+				ex.restaurar(guardado)
+				var volta := ex.marcado_em(w)
+				if janela:
+					await _foto_tela("mapa_chao", 0.4)
+				so.comprar()
+				var tirou_chao := not ex.marca_livre.is_finite() and not tm.marcado_aqui()
+				tm.mira = tm.na_tela(Vector3.ZERO)
+				tm._escolher()
+				var na_base := String(tm.ponto.get("tipo", "")) == "base"
+				so.comprar()
+				var base_marcada := ex.marca_icone == "base" and ex.pos_marca().is_finite()
+				print("SONDA MAPA: o chão sem nada escolhido? %s; marcou o chão (%d, %d)? %s; o save guarda? %s; tirou? %s; a base escolhida e marcada? %s" % [
+					nada, roundi(pm.x), roundi(pm.z), no_chao, volta, tirou_chao, na_base and base_marcada])
+				if not (nada and no_chao and volta and tirou_chao and na_base and base_marcada):
+					erros.append("a marca em qualquer ponto não vai e vem como devia")
+				# de volta ao lugar marcado (as contas de depois contam com ele)
+				tm.mira = tm.na_tela(Vector3(longe["pos"]))
+				tm._escolher()
+				so.comprar()
+				if ex.marcado != int(longe["id"]) or ex.marca_livre.is_finite():
+					erros.append("marcar um lugar não tirou a marca livre")
 			tm.mira = tm.na_tela(Vector3(longe["pos"]))
 			tm._escolher()
 			if janela:

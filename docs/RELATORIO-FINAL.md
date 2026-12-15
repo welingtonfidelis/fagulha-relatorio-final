@@ -17908,3 +17908,43 @@ passou nos quatro morros mais íngremes do planeta, de 80° a 81°. A montagem d
 
 **De passagem:** `Jogo.foto` e o `_tela` dos bots não esperam o quadro sem janela. Sem janela, o quadro nunca chega,
 e o bot ficava parado, como o `--subida` e o `--presa`.
+
+## §335 Marcar qualquer ponto do mapa, e o aviso do ✕ (2026-12-15)
+
+Ele pediu: "coloca pra poder marcar qualquer ponto no mapa, solo, sonda caída, ponto de estudo, etc. deixa uma
+informação na tela de mapa que o jogador pode apertar X pra marcar ou remover".
+
+**O que se marca:** os lugares de estudo (como antes) e mais:
+- as sondas caídas ainda por ler;
+- os ninhos vistos;
+- a base;
+- o chão em qualquer ponto da carta, até na névoa.
+
+Continua uma marca por vez: marcar uma coisa tira a outra. A mira escolhe o ponto mais perto (até 34 px). Quando ela
+não pega nada, a cruz aparece e o ✕ marca o chão embaixo dela.
+
+**O card dos pontos novos** traz o nome ("Uma sonda caída", "Um ninho", "A base", "Um ponto no chão"), a distância com
+o rumo e a linha da marca. A sonda caída tem também "a caixa-preta por ler". Com o mouse, clicar no chão sem nada marca
+ali, e clicar de novo no escolhido marca ou desmarca, como no lugar.
+
+**Na carta e na bússola:** a marca no chão é um ponto laranja com a bandeira. Na base, num ninho ou numa sonda caída,
+aparece só a bandeira ao lado do desenho deles. A bússola mostra a marca de qualquer distância, com a seta na ponta
+quando está fora da vista, como a dos lugares. A marca livre sai quando a sonda chega a 25 m. O save guarda o ponto e o
+desenho.
+
+**O aviso:** embaixo à direita, o botão do aparelho em uso e "marcar na bússola" ou "tirar a marca", conforme o que a
+mira pega. No controle aparece o ✕, no teclado o Espaço, e a imagem troca quando o aparelho muda. É uma exceção pedida
+por ele à regra de não mostrar botões na tela.
+
+**Por dentro:**
+- `Exploracao`: `marca_livre`, `marca_icone`, `marcar_ponto`, `marcado_em` e `pos_marca`.
+- `TelaMapa`: `pontos()`, `ponto` (o escolhido que não é lugar), `no_mundo`, `marcado_aqui`, e os desenhos
+  `_marca_livre` e `_aviso`. O card saiu de `_alvo()`.
+
+**O bot `--mapa`** agora também testa:
+- o chão longe de tudo começa sem nada escolhido; o ✕ marca ali e tira a marca do lugar;
+- o save guarda essa marca, e o ✕ de novo tira;
+- a base é escolhida e marcada;
+- marcar um lugar tira a marca livre.
+
+Com janela, tira a foto `mapa_chao`. Passou.
