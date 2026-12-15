@@ -18011,49 +18011,18 @@ esperam" inclui quem está voltando da vez e quem chega de longe.
 Falta jogar no controle para ver se a roda parada ameaça bem e se os botes de mentira não confundem com mordida de
 verdade. Isso não mexe na dificuldade do estudo de nível 2; se ele quiser, isso fica como outra conversa.
 
-## §337 As vozes dos insetos: o grito de longe, a ameaça de perto e o ganido (2026-12-15)
+## §337 As vozes dos insetos: feitas e tiradas (2026-12-15)
 
 Ele achou o som dos insetos chegando e de perto baixo ou inexistente. Pediu que gritassem de longe, fizessem barulho
-perto para intimidar e às vezes soltassem um som ao levar tiro. Antes:
-- o chiado da massa perto soava de -14 a -3 dB, sobre um arquivo de -22 dB RMS. O laço da metralhadora fica em -7 dB
-  RMS a 0 dB, e o chiado sumia embaixo dele;
-- ao levar tiro, só o som da bala entrando (a carne);
-- o grito só na morte, em 12% das vezes.
+perto para intimidar e às vezes soltassem um som ao levar tiro. Fiz:
+- três vozes sintetizadas em Python: o grito de longe, a ameaça de perto e o ganido;
+- o C++ apontando quem vem correndo e avisando os botes de mentira;
+- o chiado da massa 8 dB mais alto;
+- o grito na morte mais vezes.
 
-**As três vozes novas** (`tools/sons_insetos.py`, sintetizadas como as da etapa 4):
-- **o grito de longe** (`inseto_chamado_1` a `_3`, 1,8 s): uma garganta que sobe e cai, em duas notas que não
-  combinam, passando por duas bocas que abrem e fecham, com o chocalho das placas, um ronco grave e um guincho em cima.
-  Tem eco, para soar de longe;
-- **a ameaça de perto** (`inseto_ameaca_1` a `_4`, 1 s): as mandíbulas batendo cada vez mais depressa, um chiado que
-  incha e treme, o ronco e um guincho curto que sobe no fim;
-- **o ganido** (`inseto_dor_1` a `_4`, 0,25 s): um ganido curto que cai, picado, com o tique da casca.
+Ele ouviu e achou o som muito ruim ("deixa como estava, pode remover por enquanto"). O commit c82697d foi revertido por
+inteiro: os sons, o C++ (a biblioteca voltou à 2026121501), o volume do chiado, a chance do grito e o bot `--vozes`.
+O jogo voltou ao som da §336. O bot `--roda` passou de novo depois da volta, com os mesmos números.
 
-O tom muda pela espécie: couraçado 0,78, cuspidor 0,9, rastejador 1,28, matriz 0,62.
-
-**Quando tocam:**
-- **De longe:** o C++ ganhou `vindo(ponto, de, ate, max)`, que devolve os insetos do chão que vêm correndo para o
-  ponto: a mais da metade da velocidade deles e com o rumo até 60 graus de lado. A cada grito, o `SonsJogo` olha os que
-  vêm entre 18 e 130 m de quem ouve e faz um deles gritar. O próximo vem em 0,8 a 1,6 s vezes 3/√n, entre 0,5 e 3:
-  com um só vindo, um grito a cada 2,4 a 4,8 s; com 20, a cada 0,5 a 1 s. Quem está parado, vigiando o ninho, não grita.
-- **De perto:** o C++ avisa (evento 10 + a espécie) o começo de cada bote de mentira da roda (§336) e metade das
-  partidas para a mordida. Sai no máximo uma ameaça a cada 280 ms, três de uma vez.
-- **O tiro:** a bala que entra sem matar faz a carne, como antes, e em 35% das vezes o ganido, no máximo um a cada
-  250 ms. Na morte, o grito sai em 20% das vezes (era 12%), no máximo um a cada 0,6 s (era 0,9).
-- **O chiado da massa** subiu para -6 a +3 dB.
-
-A biblioteca passou a ser a 2026121502. Para o PC, o `.so` do Linux precisa ser compilado lá.
-
-**O bot `--vozes`** solta 14 corredores, 6 rastejadores e 2 couraçados a 80 m atrás da sonda, pelo campo, como o
-bando da noite. A sonda fica parada e não morre. Conta os sons em três partes:
-
-| parte | o que saiu |
-|---|---|
-| o bando vindo (11 s) | 13 a 15 gritos de longe, até 22 vindo de uma vez |
-| em volta, sem atirar (15 s) | 27 a 30 ameaças avisadas, 19 a 20 soaram |
-| atirando com a metralhadora (10 s) | 34 a 40 balas entraram: 25 a 32 carnes, 5 a 8 ganidos, 8 a 11 mortes, 0 a 3 gritos |
-
-Passou sem janela e com janela (as fotos `vozes_vindo` e `vozes_cerco`). Na primeira rodada os WAV novos ainda não
-tinham o `.import`: o toque era contado mas não soava ("No loader found" no log). Importados, o bot agora também
-confere que os onze arquivos existem para o Godot. Eu não ouço: o volume no meio da luta e se o
-grito assusta só ele pode dizer. Conferi só o espectro: o grito tem a voz subindo e caindo, a ameaça tem os cliques e o
-guincho no fim, e o ganido cai.
+Se as vozes voltarem um dia, o código está no c82697d. Os sons sintetizados aqui não serviram: o caminho seria partir
+de gravações CC0 tratadas, como os da §9 de docs/SONS.md, com ele ouvindo antes de entrar no jogo.

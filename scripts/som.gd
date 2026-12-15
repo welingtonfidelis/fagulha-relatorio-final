@@ -23,8 +23,7 @@ static var contagem := {}
 ## mortes por segundo; acima disso o toque novo não sai (a mistura não fica um chiado só).
 const LIMITE := {"metralha": 7, "capsula": 6, "carne": 6, "inseto_morre": 7, "inseto_grito": 2, "mordida": 6,
 		"chama": 4, "missil_sai": 4,
-		"ricochete": 3, "cuspidor_gorgolejo": 4, "vespa_mergulho": 3, "matriz_passo": 4,
-		"inseto_chamado": 4, "inseto_ameaca": 3, "inseto_dor": 3}
+		"ricochete": 3, "cuspidor_gorgolejo": 4, "vespa_mergulho": 3, "matriz_passo": 4}
 static var _soando := {}
 
 

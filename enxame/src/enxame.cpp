@@ -72,8 +72,6 @@ constexpr float CUSPE_MURO = 9.0f; // vê o muro no caminho a até isso e cospe 
 constexpr float CUSPE_INTERVALO = 2.4f;
 constexpr float CUSPE_AVISO = 0.6f; // o gorgolejo vem esse tanto antes do cuspe (doc §116)
 constexpr int AVISO_CUSPE = 4; // o evento de som (doc §116): o cuspidor vai cuspir
-constexpr int AVISO_AMEACA = 5; // relatório §337: um bote de mentira ou a vez de atacar; vira o evento 10 + espécie
-constexpr int EVENTO_AMEACA = 10;
 constexpr float CUSPE_DANO = 8.0f; // na presa (no robô, come a blindagem primeiro)
 constexpr float CUSPE_DANO_ESTR = 30.0f; // em cada estrutura no respingo
 constexpr float CUSPE_G = 14.0f;
@@ -1469,7 +1467,7 @@ void Enxame::passo(float dt) {
 	for (int i = 0; i < n_; i++) {
 		if (aviso_[i]) {
 			if (vivo_[i]) {
-				evento(px_[i], py_[i] + 0.8f, pz_[i], aviso_[i] == AVISO_AMEACA ? EVENTO_AMEACA + esp_[i] : aviso_[i]);
+				evento(px_[i], py_[i] + 0.8f, pz_[i], aviso_[i]);
 			}
 			aviso_[i] = 0;
 		}
@@ -1758,9 +1756,6 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, st
 					atac_[i] = 1;
 					presa_[i] = uint8_t(alvo_p);
 					golpes_[i] = 0;
-					if (ruido(i, 15) < 0.5f) {
-						aviso_[i] = AVISO_AMEACA; // metade das vezes, o grito de quem parte para a mordida
-					}
 				}
 				if (vez) {
 					const float lim = raio + pr.raio + e.alcance;
@@ -1799,7 +1794,6 @@ void Enxame::mover_chao(int i, float dt, float *dano_presa, float &dano_alvo, st
 							if (ruido(i, 12) < BOTE_CHANCE) {
 								bote_[i] = BOTE_TEMPO;
 								bate_[i] = 1.0f; // (a foice sobe e desce, sem dano)
-								aviso_[i] = AVISO_AMEACA;
 							} else {
 								ancora_[i] += (ruido(i, 13) < 0.5f ? -1.0f : 1.0f) * (0.4f + 0.5f * ruido(i, 14));
 							}
@@ -2689,32 +2683,6 @@ PackedInt32Array Enxame::perto(const Vector3 &ponto, float raio, int maximo) con
 	return r;
 }
 
-PackedInt32Array Enxame::vindo(const Vector3 &ponto, float de, float ate, int maximo) const {
-	PackedInt32Array r;
-	const float a2 = ate * ate, d2 = de * de;
-	na_caixa(ponto.x - ate, ponto.z - ate, ponto.x + ate, ponto.z + ate, [&](int i) {
-		if (r.size() >= maximo || est_[i] != ANDA || esp_[i] == ZUMBIDOR) {
-			return;
-		}
-		const float dx = ponto.x - px_[i], dz = ponto.z - pz_[i];
-		const float dd = dx * dx + dz * dz;
-		if (dd < d2 || dd > a2) {
-			return;
-		}
-		const float v2 = vx_[i] * vx_[i] + vz_[i] * vz_[i];
-		const float vel = especies_[esp_[i]].vel;
-		if (v2 < 0.25f * vel * vel) {
-			return;
-		}
-		// o rumo para lá: o cosseno entre a velocidade e a direção do ponto acima de 0,5 (até 60 graus de lado)
-		const float pv = vx_[i] * dx + vz_[i] * dz;
-		if (pv > 0.0f && pv * pv > 0.25f * v2 * dd) {
-			r.push_back(i);
-		}
-	});
-	return r;
-}
-
 // O inseto mais perto de `ponto` até `raio` (para as torres): o meio do corpo dele, ou INF se não há nenhum.
 Vector3 Enxame::mais_perto(const Vector3 &ponto, float raio) const {
 	const float inf = std::numeric_limits<float>::infinity();
@@ -3115,7 +3083,6 @@ void Enxame::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("primeiro", "a", "b", "grossura"), &Enxame::primeiro);
 	ClassDB::bind_method(D_METHOD("cone", "origem", "direcao", "angulo", "alcance", "dano", "fogo"), &Enxame::cone, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("perto", "ponto", "raio", "maximo"), &Enxame::perto);
-	ClassDB::bind_method(D_METHOD("vindo", "ponto", "de", "ate", "maximo"), &Enxame::vindo);
 	ClassDB::bind_method(D_METHOD("mais_perto", "ponto", "raio"), &Enxame::mais_perto);
 	ClassDB::bind_method(D_METHOD("mais_perto_voa", "ponto", "raio"), &Enxame::mais_perto_voa);
 	ClassDB::bind_method(D_METHOD("tirar_eventos"), &Enxame::tirar_eventos);

@@ -63,8 +63,7 @@ Feito em 2026-12-08, depois do relatório §166.
 | A bala entra no inseto (no máximo uma a cada 45 ms) | `carne_1` a `_4` | `sons_jogo.gd:281` | -7 · 7/70 |
 | A bala bate na couraça (uma a cada 70 ms) | `ricochete_1` a `_3` | `sons_jogo.gd:279` | -5 · 8/80 |
 | O inseto morre (uma a cada 55 ms; até 6 dB a mais quando morrem muitos de uma vez) | `inseto_morre_1` a `_4` | `sons_jogo.gd:294` | -6 · 7/80 |
-| Às vezes ele grita (20%, um a cada 0,6 s; era 12% e 0,9 s) | `inseto_grito_1` ou `_2` | `sons_jogo.gd` `morte` | -8 · 8/110 |
-| A bala que entra sem matar: às vezes ele gane (35%, um a cada 250 ms) | `inseto_dor_1` a `_4` | `sons_jogo.gd` `acerto` | -2 · 8/80 |
+| Às vezes ele grita (12%, um a cada 0,9 s) | `inseto_grito_1` ou `_2` | `sons_jogo.gd:296` | -8 · 8/110 |
 | Foguetes: cada um que sai | `missil_sai` | `pilotagem.gd:382` | -2 · 12/150 |
 | Foguetes, canhão e morteiro: o estouro | `explosao_1` ou `_2` | `pilotagem.gd:455` | +3 (foguete) ou +5 · 20/240 |
 | Canhão: o tiro | `cerco_canhao` | `sonda_armas.gd:492` | +2 · 22/280 |
@@ -109,9 +108,7 @@ Feito em 2026-12-08, depois do relatório §166.
 
 | Momento | Arquivo | Onde | Volume (dB) · cheio/alcance (m) |
 |---|---|---|---|
-| O chiado da massa no chão, em laço, a até 32 m | `enxame_loop` | `sons_jogo.gd` `_olhar_enxame` | -6 a +3, pelo número (era -14 a -3; relatório §337) · 10/57 |
-| O grito de longe: um dos que vêm correndo para quem ouve, entre 18 e 130 m; um a cada 0,4 a 4,8 s, mais junto quanto mais vêm | `inseto_chamado_1` a `_3` | `sons_jogo.gd` `_chamados` | +3 · 22/220 |
-| A ameaça de perto: o bote de mentira e metade das partidas para a mordida (eventos do C++); uma a cada 280 ms no máximo | `inseto_ameaca_1` a `_4` | `sons_jogo.gd` `ameaca` | 0 · 9/70 |
+| O chiado da massa no chão, em laço, a até 32 m | `enxame_loop` | `sons_jogo.gd:66` e `_olhar_enxame` | -14 a -3, pelo número · 10/57 |
 | As asas dos que voam, em laço, no mais perto | `zumbido_loop` | `sons_jogo.gd:67` | -10 a -2 · 10/57 |
 | As mordidas (na sonda, no drone, nos coletores), umas 8 por segundo no máximo | `mordida_1` a `_3` | `sons_jogo.gd:261` | -9 a -3 · 6/60 |
 | O cuspidor vai cuspir (0,6 s antes) | `cuspidor_gorgolejo` | `enxame_no.gd:253` | -1 · 9/75 |
@@ -377,11 +374,3 @@ nunca tiveram música.
   §8), a velha pode ser apagada.
 - **A vinheta da vitória ficou:** `vinheta_relatorio`, 2,6 s, quando o último estudo chega à Terra. É o único som da
   vitória (na derrota toca o `sinal_perdido`). Ela toca na barra Música, que continua no menu de ajustes.
-
-## 12. As vozes dos insetos (2026-12-15, relatório §337)
-
-Ele achou os insetos mudos ou baixos demais, chegando e de perto, e pediu que gritassem de longe, fizessem barulho
-perto para intimidar e às vezes soltassem um som ao levar tiro. Três vozes novas, sintetizadas em
-`tools/sons_insetos.py`: o grito de longe (`inseto_chamado`), a ameaça de perto (`inseto_ameaca`) e o ganido
-(`inseto_dor`). O tom muda pela espécie (`SonsJogo.TOM`): couraçado 0,78, cuspidor 0,9, rastejador 1,28, matriz 0,62.
-O chiado da massa subiu 8 dB e o grito na morte saiu mais vezes. As linhas estão na tabela da §2.5.

@@ -28,7 +28,7 @@ const CARCACA_VIDA := 600.0  # as carcaças ficam até o rescaldo e a calma (vir
 const COR_ACIDO := Color(0.45, 1.0, 0.2)
 ## A versão do C++ que este jogo pede (`Enxame::VERSAO` em `enxame/src/enxame.h`). Sobe junto com a de lá a cada
 ## mudança no C++; se a biblioteca carregada for outra, o jogo avisa na tela (doc §83).
-const ENXAME_VERSAO := 2026121502
+const ENXAME_VERSAO := 2026121501
 ## O tamanho de cada espécie no jogo, por cima do `escala` do esqueleto. Era o do robô de 1,70 m (relatório §147); com
 ## a sonda de 4,2 m eles ficavam abaixo da barriga dela e não pareciam perigo (relatório §253). Desde a §254, pela
 ## sonda (a barriga a 1,2 m do chão, o teto da torre a 3,3 m): o rastejador com ~1 m, o corredor com ~2,8 m (o lombo
@@ -72,7 +72,6 @@ var dano_alvo := 0.0
 var cavadas := 0  # testes: os presos que entraram na terra para sair adiante (doc §90)
 var saidas := 0  # e os que saíram
 var avisos_cuspe := 0  # testes: os gorgolejos do cuspidor (doc §116)
-var ameacas := 0  # testes: os botes de mentira e as partidas para a mordida que o C++ avisou (relatório §337)
 
 ## O aviso de biblioteca errada (vazio se a versão bate). Fica para os testes e o HUD lerem.
 static var versao_errada := ""
@@ -272,17 +271,11 @@ func _process(delta: float) -> void:
 
 
 ## Os eventos do C++: a terra que voa onde um preso entra e sai do chão (doc §90), as crias caindo do saco da matriz
-## (doc §76), o gorgolejo do cuspidor (doc §116) e a ameaça de perto (relatório §337).
+## (doc §76) e o gorgolejo do cuspidor (doc §116).
 func _eventos(ev: PackedFloat32Array) -> void:
 	for k in range(0, ev.size(), 4):
 		var p := Vector3(ev[k], ev[k + 1], ev[k + 2])
-		var tipo := int(ev[k + 3])
-		if tipo >= 10:
-			# a ameaça de perto (relatório §337): 10 + a espécie
-			ameacas += 1
-			SonsJogo.ameaca(self, p, tipo - 10)
-			continue
-		match tipo:
+		match int(ev[k + 3]):
 			1:
 				cavadas += 1
 				EfeitosTiro.onda_poeira(self, p, 1.4)
