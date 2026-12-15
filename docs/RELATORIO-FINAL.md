@@ -17749,3 +17749,24 @@ pausa.
 
 Com janela, ele tira as fotos da pausa, do mapa (o cofre escolhido) e da bússola com a bandeira. O bot
 `--mapa-dados` (§326) mostra o cofre como tipo "cofre".
+
+## §329 Onde abrir o mapa: a folha dos três caminhos (2026-12-15)
+
+Ele viu a carta na pausa (§328) e disse: "quais as outras opcoes pra colocarmos o botao/atalho pro mapa? nao gostei
+dele no menu de pausa". A carta fica como está; muda só por onde se chega a ela, e a pausa perde o "Mapa" nos três
+caminhos.
+
+No controle, o único botão sem uso é o clique do analógico esquerdo (L3). O R3 é o zoom, o Create (Select na Steam) a
+oficina, e as setas são as ordens da sonda (`Controles`). No teclado, o N está livre.
+
+A folha é `tools/rascunhos_mapa_atalho.py` (saída em `tools/capturas/rascunhos_mapa/folha_atalho.png`). Ela usa as
+fotos do jogo e desenha por cima só o que muda:
+- **A. Um botão só dele:** um toque no L3 (ou N) abre a carta e o jogo para; outro toque, ou ○, fecha. Faz par com o
+  R3: um analógico olha longe, o outro olha o mapa. Risco: abrir sem querer ao afundar o analógico correndo (dá para
+  ignorar o L3 com a sonda correndo).
+- **B. Na oficina do drone:** sem botão novo. O mapa é a primeira parte da coluna, acima do conserto; o card mostra a
+  carta pequena e o pedido abre a carta inteira. Casa com a história (o drone escaneia e guarda). Custo: dois passos e
+  a câmera da oficina antes.
+- **C. Espiar segurando:** segurar o L3 põe a carta redonda e meio transparente por cima do jogo, que segue; soltar
+  tira. Um toque abre a carta inteira, igual ao A. Custo: um pouco mais que o A, e o polegar fica preso no analógico
+  de andar enquanto espia.
