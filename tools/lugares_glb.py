@@ -36,6 +36,7 @@ import rascunhos_lugares as rl
 rl.JOGO_SEM_REGO[0] = True  # (a boca de magma sem a faixa do chão: a língua de lava, relatório §323)
 import recon02_glb as g
 import json
+import cofre_pecas
 
 SAIDA = os.path.join(g.RAIZ, "assets", "lugares")
 MEDIDAS = os.path.join(g.RAIZ, "scripts", "jogo", "lugares_medidas.gd")
@@ -63,13 +64,17 @@ def _naves(fn):
 
 BIOMAS = {
     "deserto": {"agua": rbio.d_poco, "abrigo": rbio.d_abrigo, "ossada": rbio.d_ossada, "vidro": rbio.d_vidro,
-                "carapaca": rbio.d_carapaca, "colosso": rbio.d_marco, **_naves(rbio.d_nave)},
+                "carapaca": rbio.d_carapaca, "colosso": rbio.d_marco, **_naves(rbio.d_nave),
+                "cofre": cofre_pecas.cofre("deserto")},
     "gelo": {"energia": rbio.g_energia, "agua": rbio.g_agua, "ossada": rbio.g_ossada, "preso": rbio.g_preso,
-             "cascata": rbio.g_cascata, "sob_gelo": rbio.g_marco, **_naves(rbio.g_nave)},
+             "cascata": rbio.g_cascata, "sob_gelo": rbio.g_marco, **_naves(rbio.g_nave),
+             "cofre": cofre_pecas.cofre("gelo")},
     "floresta": {"perigo": rbio.f_perigo, "agua": rbio.f_agua, "ossada": rbio.f_ossada, "resina": rbio.f_resina,
-                 "flor": rbio.f_flor, "colmeia": rbio.f_marco, **_naves(rbio.f_nave)},
+                 "flor": rbio.f_flor, "colmeia": rbio.f_marco, **_naves(rbio.f_nave),
+                 "cofre": cofre_pecas.cofre("floresta")},
     "alagado": {"solo": rbio.a_solo, "agua": rbio.a_agua, "ossada": rbio.a_ossada, "ambar": rbio.a_ambar,
-                "ovo": rbio.a_ovo, "monolitos": rbio.a_marco, **_naves(rbio.a_nave)},
+                "ovo": rbio.a_ovo, "monolitos": rbio.a_marco, **_naves(rbio.a_nave),
+                "cofre": cofre_pecas.cofre("alagado")},
 }
 
 # a aspereza pelo que a cor é: o claro do osso e do gelo mais liso, a terra e a rocha ásperas

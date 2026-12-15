@@ -302,6 +302,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--mapa-dados" in OS.get_cmdline_user_args():
 		await _mapa_dados()
 		return
+	if "--mapa" in OS.get_cmdline_user_args():
+		await _mapa()
+		return
 	if "--quadros-corrida" in OS.get_cmdline_user_args():
 		await _quadros_corrida()
 		return
@@ -6498,6 +6501,8 @@ func _lugares() -> void:
 		v.rotation.y = 0.6
 		var modelo := LugaresVisual.montar(tipo, v, bioma)
 		LugaresVisual.deitar(modelo, TerrenoTeste.altura)
+		if tipo == "cofre":
+			LugaresVisual.abrir_cofre(v, false, false)  # (calado, como se acha; aberto depois da foto do dia)
 		await get_tree().process_frame
 		var med := LugaresVisual.medidas(bioma, tipo)
 		var tam := maxf(float(med["marco"]), float(med["rn"]) * 1.6)
@@ -6521,6 +6526,14 @@ func _lugares() -> void:
 		_por_sonda(v0 + v.global_basis * Vector3(-(tam + 6.0), 0.0, -1.5), v0)
 		await _hora(0.3)
 		await _vista_lugar("%s_%s_dia" % [bioma, nome_foto], de, meio)
+		if tipo == "cofre":  # lido: as pétalas abrem e a luz de dentro acende (relatório §328)
+			LugaresVisual.abrir_cofre(v, true, true)
+			await _segundos(LugaresVisual.COFRE_ABRE_T * 0.5)
+			await _vista_lugar("%s_%s_abrindo" % [bioma, nome_foto], de, meio)
+			await _segundos(LugaresVisual.COFRE_ABRE_T * 0.5 + 0.3)
+			await _vista_lugar("%s_%s_aberto" % [bioma, nome_foto], de, meio)
+			var pc := v0 + Vector3(0, 4.0, 0)
+			await _vista_lugar("%s_%s_aberto_perto" % [bioma, nome_foto], pc + olha.rotated(Vector3.UP, 0.4) * 11.0 + Vector3(0, 1.0, 0), pc)
 		if tipo == "nave":  # de cima, para ver o rastro, a cratera e as peças no chão (relatório §235)
 			await _vista_lugar("%s_%s_cima" % [bioma, nome_foto], v0 + Vector3(0.5, 80.0, 0.0), v0)
 		var leitura := modelo.find_child("Leitura", true, false) as Node3D
@@ -7096,6 +7109,129 @@ func _andar_livre() -> void:
 	else:
 		for e in erros:
 			print("SONDA ANDAR LIVRE ERRO: ", e)
+		j.fechar(1)
+
+
+## `--mapa` (relatório §325–§326): o mapa do planeta e o cofre.
+## - a sonda posta em três pontos revela o mapa em volta (a parte vista do território cresce), e o alto de um morro
+##   revela mais que o plano;
+## - um lugar longe, ainda não conhecido, visto pelo zoom, entra no mapa; marcado, fica na bússola; estudado, sai dela;
+## - o save da exploração volta igual (pelo `var_to_bytes`, como o `Salvo`);
+## - o cofre do planeta: um só, no nível 4, com a horda do nível 4 e 800 de experiência;
+## - com janela, as fotos: a pausa com o mapa e o escolhido (telas/jogo_NN_mapa.png) e a bússola com a marca.
+## Termina em `j.fechar`.
+func _mapa() -> void:
+	await _hora(0.42)
+	_sim.limpar()
+	so.bando._espera = 9999.0
+	var ex := so.exploracao
+	var erros: Array[String] = []
+	await _segundos(1.0)
+	var f0 := ex.fracao()
+	for p: Vector3 in [Vector3(120.0, 0.0, -40.0), Vector3(240.0, 0.0, 10.0), Vector3(300.0, 0.0, 140.0)]:
+		_por_sonda(p, p + Vector3(50.0, 0.0, 0.0))
+		await _segundos(0.8)
+	var f1 := ex.fracao()
+	print("SONDA MAPA: o território visto: %.1f%% na chegada, %.1f%% depois do passeio" % [f0 * 100.0, f1 * 100.0])
+	if f1 <= f0 + 0.02:
+		erros.append("o passeio não revelou o mapa (%.3f -> %.3f)" % [f0, f1])
+	# o alto: o ponto mais alto acima do chão em volta, numa grade de 40 m
+	var alto := Vector3.ZERO
+	var r_alto := 0.0
+	for gz in range(-12, 13):
+		for gx in range(-12, 13):
+			var q := Vector3(gx * 40.0, 0.0, gz * 40.0)
+			var rq := ex.raio_em(q)
+			if rq > r_alto:
+				r_alto = rq
+				alto = q
+	print("SONDA MAPA: o raio visto: %d m no plano da base, %d m do alto em (%d, %d)" % [roundi(ex.raio_em(Vector3.ZERO)),
+		roundi(r_alto), roundi(alto.x), roundi(alto.z)])
+	if r_alto <= Exploracao.RAIO + 1.0:
+		erros.append("nenhum alto vê mais longe que o plano")
+	# um lugar longe, não conhecido: o zoom o põe no mapa, a marca na bússola
+	var longe := {}
+	var dl := 0.0
+	for l in j.planeta.lugares:
+		var dd := Vector2(Vector3(l["pos"]).x - so.onde().x, Vector3(l["pos"]).z - so.onde().z).length()
+		if not ex.conhece(l) and dd > dl:
+			dl = dd
+			longe = l
+	if longe.is_empty():
+		erros.append("nenhum lugar fora do mapa para o zoom")
+	else:
+		var id := int(longe["id"])
+		ex.ver(id)
+		ex.marcar(id)
+		print("SONDA MAPA: %s (a %d m) visto pelo zoom e marcado: no mapa? %s, marcado? %s" % [longe["nome"], roundi(dl),
+			ex.conhece(longe), ex.marcado == id])
+		if not ex.conhece(longe) or ex.marcado != id:
+			erros.append("o lugar visto de longe não entrou no mapa ou não ficou marcado")
+	# o save
+	var r: Dictionary = bytes_to_var(var_to_bytes(ex.retrato()))
+	var ex2 := Exploracao.new()
+	ex2.comecar(so, r)
+	var igual := ex2.grade == ex.grade and ex2.vistos == ex.vistos and ex2.marcado == ex.marcado
+	print("SONDA MAPA: o save volta igual? %s (%d bytes de grade no save)" % [igual, String(r["grade"]).length()])
+	if not igual:
+		erros.append("o save da exploração não voltou igual")
+	ex2.free()
+	# o cofre
+	var cofres := j.planeta.lugares.filter(func(l: Dictionary) -> bool: return String(l.get("familia", "")) == "cofre")
+	if cofres.size() != 1:
+		erros.append("%d cofres no planeta (era para ser 1)" % cofres.size())
+	else:
+		var cf: Dictionary = cofres[0]
+		var pc: Vector3 = cf["pos"]
+		print("SONDA MAPA: o cofre: %s a %d m da base, nível %d, horda %d, %d de experiência, %d s, %s" % [cf["nome"],
+			roundi(Vector2(pc.x, pc.z).length()), so.nivel_de(cf), so.nivel_horda(cf), so._xp_familia(cf),
+			int(so.tempo_de(cf)), cf.get("quando", "sempre")])
+		if so.nivel_de(cf) != 4 or so.nivel_horda(cf) != 4 or so._xp_familia(cf) != 800 or String(cf.get("quando", "sempre")) != "sempre":
+			erros.append("o cofre não está no nível 4 com 800 de experiência a qualquer hora")
+		# a fala do cofre: a do capítulo (ou a próxima não vista); com todas vistas, nenhuma
+		var hs := j.historia
+		var antes := hs._fila.size()
+		hs.cofre()
+		var fala: Dictionary = hs._fila.back() if hs._fila.size() > antes else {}
+		var faltava := false
+		for f: Dictionary in Historia.FALAS:
+			if String(f["g"]) == "cofre" and int(f["p"]) <= hs.capitulo and not Historia.vista(String(f["id"])):
+				faltava = true
+		print("SONDA MAPA: a fala do cofre no capítulo %d: %s" % [hs.capitulo, fala.get("id", "nenhuma (todas vistas)")])
+		if faltava and String(fala.get("g", "")) != "cofre":
+			erros.append("o estudo do cofre não pôs a fala dele na fila")
+		hs._fila.resize(antes)
+	# as fotos
+	if DisplayServer.get_name() != "headless" and not longe.is_empty():
+		j.pausa.abrir()
+		j.pausa._b_mapa.grab_focus()
+		await _foto_tela("pausa_mapa", 0.5)
+		j.pausa._mapa()
+		await _segundos(0.4)
+		var tm := j.pausa.mapa
+		tm.mira = tm.na_tela(Vector3(longe["pos"]))
+		tm._escolher()
+		await _foto_tela("mapa", 0.6)
+		if not cofres.is_empty():
+			tm.mira = tm.na_tela(Vector3(cofres[0]["pos"]))
+			tm._escolher()
+			await _foto_tela("mapa_cofre", 0.4)
+		tm.fechar()
+		await _segundos(0.2)
+		j.pausa.fechar()
+		var d := Vector3(longe["pos"]) - so.onde()
+		j.camera.yaw = atan2(-d.x, -d.z)
+		await _foto_tela("mapa_bussola", 1.0)
+	if not longe.is_empty():
+		ex.estudou(int(longe["id"]))
+		if ex.marcado != -1:
+			erros.append("o lugar estudado continua marcado")
+	if erros.is_empty():
+		print("SONDA MAPA OK")
+		j.fechar(0)
+	else:
+		for e in erros:
+			print("SONDA MAPA ERRO: ", e)
 		j.fechar(1)
 
 

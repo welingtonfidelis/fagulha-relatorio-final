@@ -592,6 +592,7 @@ func _bussola(partida: Partida) -> void:
 	var lidos := partida.pesquisa.lugares
 	var lugares: Array[Dictionary] = j.planeta.lugares if j.planeta else ([] as Array[Dictionary])
 	var fid := j.sonda_no.final_id if j.sonda_no else -1
+	var marc := j.sonda_no.exploracao.marcado if j.sonda_no and j.sonda_no.exploracao else -1
 	for l in lugares:
 		if lidos.has(int(l["id"])):
 			continue
@@ -605,6 +606,15 @@ func _bussola(partida: Partida) -> void:
 				_seta_da_ponta(cx, y0, signf(off), OURO)
 			else:
 				_losango(Vector2(cx + off * escala, y0), 7.5, 11.0, OURO)
+			continue
+		if int(l["id"]) == marc:
+			# o lugar marcado no mapa (relatório §326): de qualquer distância, com a bandeira
+			if absf(off) > BUSSOLA_MEIA:
+				_seta_da_ponta(cx, y0, signf(off), LAR)
+			else:
+				var pm := Vector2(cx + off * escala, y0)
+				_losango(pm, 6.5, 10.0, LAR)
+				Icones.desenhar(self, "marca", pm + Vector2(9.0, -15.0), 14.0, LAR, 2.0)
 			continue
 		var revelado := bool(l.get("revelado", false))
 		if (dist > LUGARES_PERTO and not revelado) or absf(off) > BUSSOLA_MEIA:

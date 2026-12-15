@@ -162,6 +162,64 @@ static func _alto_3d(raiz: Node3D, caminho: String) -> void:
 		col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## O cofre do povo antigo (relatório §325, a flor fechada): lido, as cinco pétalas (`Petala0`…`Petala4`, a origem
+## na dobradiça, na beira do piso) se afastam `COFRE_ABRE` graus para fora, a luz de dentro acende (os nós `Luz*`,
+## apagados no calado) e uma luz ciano sai pelas frestas. Com `animar`, devagar (`COFRE_ABRE_T` s); sem, de uma vez
+## (o save, a chegada ao planeta).
+const COFRE_ABRE := 3.5
+const COFRE_ABRE_T := 3.0
+const COFRE_LUZ := Color(0.37, 0.94, 0.85)
+
+
+## As pétalas do cofre: os nós `Petala<k>` (as dobradiças), sem as malhas de dentro delas.
+static func petalas(raiz: Node) -> Array[Node3D]:
+	var r: Array[Node3D] = []
+	for n in raiz.find_children("Petala*", "Node3D", true, false):
+		if not String(n.name).contains("_"):
+			r.append(n as Node3D)
+	return r
+
+
+static func abrir_cofre(v: Node3D, aberto: bool, animar: bool) -> void:
+	if v == null or not is_instance_valid(v) or (v.has_meta("cofre_aberto") and bool(v.get_meta("cofre_aberto")) == aberto):
+		return
+	v.set_meta("cofre_aberto", aberto)
+	var tw: Tween = v.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT) if animar else null
+	var t := COFRE_ABRE_T if animar else 0.0
+	for p in petalas(v):
+		if not p.has_meta("xf0"):
+			p.set_meta("xf0", p.transform)
+		var x0: Transform3D = p.get_meta("xf0")
+		var fora := Vector3(x0.origin.x, 0.0, x0.origin.z)
+		if fora.length() < 0.01:
+			continue
+		var eixo := Vector3.UP.cross(fora.normalized()).normalized()
+		var alvo := Transform3D(Basis(eixo, deg_to_rad(COFRE_ABRE if aberto else 0.0)) * x0.basis, x0.origin)
+		if tw:
+			tw.tween_property(p, "transform", alvo, t)
+		else:
+			p.transform = alvo
+	for n in v.find_children("Luz*", "Node3D", true, false):
+		(n as Node3D).visible = aberto
+	var luz := v.get_node_or_null("LuzCofre") as OmniLight3D
+	if luz == null:
+		luz = OmniLight3D.new()
+		luz.name = "LuzCofre"
+		luz.light_color = COFRE_LUZ
+		luz.omni_range = 14.0
+		luz.position.y = 3.5
+		luz.shadow_enabled = false
+		luz.distance_fade_enabled = true
+		luz.distance_fade_begin = 140.0
+		luz.distance_fade_length = 40.0
+		luz.light_energy = 0.0
+		v.add_child(luz)
+	if tw:
+		tw.tween_property(luz, "light_energy", 2.2 if aberto else 0.0, t)
+	else:
+		luz.light_energy = 2.2 if aberto else 0.0
+
+
 ## A nave da base caída (relatório §235), na queda do planeta: o modelo do Blender, já no chão do lugar, com os
 ## materiais das máquinas gastos (ferrugem, queimado, a sujeira do bioma) e o casco afundado mais no bioma (`afunda`:
 ## a areia, a água). As peças soltas ficam no chão.
@@ -571,10 +629,21 @@ static func deitar(raiz: Node3D, altura: Callable, forcar := false) -> void:
 			if f is Node3D:
 				var w := (f as Node3D).global_position
 				(f as Node3D).global_position.y += float(altura.call(w.x, w.z)) - y0
+	# as pétalas do cofre (relatório §328): a dobradiça sobe com o chão dela, e a pétala, que entorta pelo relevo
+	# como o resto, gira em volta do pé dela quando abre
+	var sobe := {}
+	for p in petalas(raiz):
+		var w := p.global_position
+		sobe[p] = float(altura.call(w.x, w.z)) - y0
+		p.global_position.y += float(sobe[p])
 	var lista: Array = raiz.find_children("*", "MeshInstance3D", true, false)
 	for mi: MeshInstance3D in lista:
 		if (morta and morta.is_ancestor_of(mi)) or (nave and nave.is_ancestor_of(mi)):
 			continue
+		var ja := 0.0  # (o que a pétala dela já subiu)
+		for p: Node3D in sobe:
+			if p.is_ancestor_of(mi):
+				ja = float(sobe[p])
 		var xf := mi.global_transform
 		var inv := xf.affine_inverse()
 		var nova := ArrayMesh.new()
@@ -583,7 +652,7 @@ static func deitar(raiz: Node3D, altura: Callable, forcar := false) -> void:
 			var vs: PackedVector3Array = xf * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)  # (no mundo, de uma vez)
 			for i in vs.size():
 				var w := vs[i]
-				vs[i] = Vector3(w.x, w.y + float(altura.call(w.x, w.z)) - y0, w.z)
+				vs[i] = Vector3(w.x, w.y + float(altura.call(w.x, w.z)) - y0 - ja, w.z)
 			a[Mesh.ARRAY_VERTEX] = inv * vs
 			nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], _lods(mi.mesh, s))
 			nova.surface_set_material(s, mi.get_surface_override_material(s))

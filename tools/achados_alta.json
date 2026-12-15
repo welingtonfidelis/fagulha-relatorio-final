@@ -42,6 +42,17 @@
    "nuvem"
   ]
  },
+ "alagado/cofre": {
+  "c": [
+   0.0,
+   0.0
+  ],
+  "ra": 14.0,
+  "rn": 6.5,
+  "alto": 8.6,
+  "caminho": "cofre B",
+  "manter": []
+ },
  "alagado/cristal": {
   "c": [
    0.0,
@@ -200,6 +211,17 @@
    "nuvem"
   ]
  },
+ "deserto/cofre": {
+  "c": [
+   0.0,
+   0.0
+  ],
+  "ra": 14.0,
+  "rn": 6.5,
+  "alto": 8.6,
+  "caminho": "cofre B",
+  "manter": []
+ },
  "deserto/cristal": {
   "c": [
    0.0,
@@ -344,6 +366,17 @@
    "noite",
    "nuvem"
   ]
+ },
+ "floresta/cofre": {
+  "c": [
+   0.0,
+   0.0
+  ],
+  "ra": 14.0,
+  "rn": 6.5,
+  "alto": 8.6,
+  "caminho": "cofre B",
+  "manter": []
  },
  "floresta/cristal": {
   "c": [
@@ -502,6 +535,17 @@
   "ra": 14.0,
   "alto": 8.0,
   "caminho": "próprio",
+  "manter": []
+ },
+ "gelo/cofre": {
+  "c": [
+   0.0,
+   0.0
+  ],
+  "ra": 14.0,
+  "rn": 6.5,
+  "alto": 8.6,
+  "caminho": "cofre B",
   "manter": []
  },
  "gelo/cristal": {

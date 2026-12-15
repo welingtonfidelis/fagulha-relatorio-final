@@ -159,6 +159,8 @@ func _escolher(j: Jogo) -> void:
 			var hit := espaco.intersect_ray(PhysicsRayQueryParameters3D.create(de, ponto, 1))
 			if hit.is_empty() or (hit["position"] as Vector3).distance_to(ponto) < float(alvo["raio"]) + 2.0:
 				_alvo = alvo
+				if alvo["tipo"] == "lugar" and so and so.exploracao:
+					so.exploracao.ver(int(alvo["id"]))  # (o que o zoom prende fica no mapa, relatório §326)
 				return
 	_alvo = {}
 

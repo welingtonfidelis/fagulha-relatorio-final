@@ -26,7 +26,7 @@ const VIGIA_COR := Color("#ffb04a")
 
 ## As falas, na ordem em que saem. `p`: o capítulo a partir do qual valem; `g`: o gatilho (descida, estudo, calma,
 ## noite, caixa2 (a segunda caixa-preta lida na partida), depois (logo depois de `depois`), final (a Terra pede o
-## último estudo), vitoria); `depois`: a fala que tem de ter saído antes. `%n`: o número da sonda; `%o`: o número
+## último estudo), vitoria, cofre (o cofre do povo antigo lido, relatório §325: a do planeta de agora primeiro)); `depois`: a fala que tem de ter saído antes. `%n`: o número da sonda; `%o`: o número
 ## por extenso ("nona").
 const FALAS := [
 	{"id": "d0", "p": 0, "quem": "arca", "g": "descida",
@@ -43,7 +43,7 @@ const FALAS := [
 		"t": "Guardei a sua ficha junto com as minhas coisas. Não é protocolo. Eu quis."},
 
 	{"id": "d1", "p": 1, "quem": "arca", "g": "descida", "t": "Arca para a sonda %n. Segundo planeta. A viagem segue."},
-	# o enxame (relatório §311, o caminho A: a guarda deixada pelo povo das pedras marcadas)
+	# o enxame (relatório §311, o caminho A: a guarda deixada pelo povo antigo; desde a §325, o povo dos cofres)
 	{"id": "mesmas", "p": 1, "quem": "sonda", "g": "estudo",
 		"t": "O mesmo enxame do primeiro planeta, com outra pele. Bicho não atravessa o espaço sozinho."},
 	{"id": "v1a", "p": 1, "quem": "vigia", "g": "calma",
@@ -73,8 +73,15 @@ const FALAS := [
 	{"id": "f2b", "p": 2, "quem": "vigia", "g": "vitoria", "t": "Falta um. Depois, quem decide é você. Eu só assino embaixo."},
 
 	{"id": "d3", "p": 3, "quem": "arca", "g": "descida", "t": "Último planeta da lista. O relatório final sai daqui."},
-	{"id": "postos", "p": 3, "quem": "sonda", "g": "estudo", "depois": "guarda",
-		"t": "Os sinais das pedras marcadas desenham a matriz. O enxame não nasceu aqui. Alguém o fez e deixou de guarda."},
+	# o cofre do povo antigo (relatório §325): um pedaço por planeta, quando o cofre é lido
+	{"id": "cofre0", "p": 0, "quem": "sonda", "g": "cofre",
+		"t": "Lá dentro há amostras de tudo o que vive aqui, guardadas em ordem. Alguém catalogou este mundo antes de nós."},
+	{"id": "cofre1", "p": 1, "quem": "sonda", "g": "cofre",
+		"t": "Outro cofre, o mesmo desenho, a mesma ordem. Quem guardou este guardou o do primeiro planeta."},
+	{"id": "cofre2", "p": 2, "quem": "vigia", "g": "cofre",
+		"t": "Os cofres guardam a vida de cada planeta, como a Arca guarda a nossa. Alguém fez o que a gente faz, muito antes."},
+	{"id": "postos", "p": 3, "quem": "sonda", "g": "cofre",
+		"t": "O cofre mostrou os outros três, um em cada planeta da lista. O enxame não nasceu aqui. Alguém o fez e deixou de guarda."},
 	{"id": "guardas", "p": 3, "quem": "vigia", "g": "depois", "depois": "postos",
 		"t": "Então os donos foram embora e os guardas ficaram. Ninguém voltou para render. Isso eu conheço."},
 	{"id": "v3a", "p": 3, "quem": "vigia", "g": "calma",
@@ -95,7 +102,7 @@ const CAIXAS := [
 	{"id": "c_4", "p": 1, "n": 4, "t": "Faz três anos que ninguém responde. Continuo mandando, para o caso de alguém ler."},
 	{"id": "c_8", "p": 1, "n": 8, "t": "Eles não comem o que matam. Só arrastam para longe do que eu estudo."},
 	{"id": "c_6", "p": 1, "n": 6, "t": "Desliguei os faróis para economizar. No escuro eles não me acham. Eu também não me acho."},
-	{"id": "c_1", "p": 2, "n": 1, "t": "Os sinais da pedra acenderam quando eu li. O enxame veio logo depois, como se fosse chamado."},
+	{"id": "c_1", "p": 2, "n": 1, "t": "O cofre acendeu quando eu li. O enxame veio logo depois, como se fosse chamado."},
 	{"id": "c_7", "p": 2, "n": 7, "t": "Tenho medo de cair. Não por mim: pela que vem depois e não vai saber de mim."},
 	{"id": "c_3", "p": 3, "n": 3, "t": "Se você está lendo isto, você sou eu. Cuidado com a noite. Eu não tive."},
 ]
@@ -769,6 +776,16 @@ func _mostrar(f: Dictionary) -> void:
 ## Um estudo transmitido (o primeiro do jogo: "Recebido.").
 func estudo() -> void:
 	_enfileirar(_proxima("estudo"))
+
+
+## O cofre do povo antigo lido (relatório §325): a fala dele deste planeta; sem ela (já saiu), a mais antiga que
+## faltou.
+func cofre() -> void:
+	for f: Dictionary in FALAS:
+		if String(f["g"]) == "cofre" and int(f["p"]) == capitulo and not vista(String(f["id"])) and not _na_fila(String(f["id"])):
+			_enfileirar(f)
+			return
+	_enfileirar(_proxima("cofre"))
 
 
 func _virou(noite: bool) -> void:

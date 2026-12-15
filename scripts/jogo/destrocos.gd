@@ -608,6 +608,8 @@ func revelar(k: int) -> Dictionary:
 		return {}
 	melhor["revelado"] = true
 	modo.jogo.planeta.realcar_lugar(melhor)
+	if modo.exploracao:
+		modo.exploracao.ver(int(melhor["id"]), "caixa")  # (o mapa diz de onde ele veio, relatório §326)
 	return melhor
 
 

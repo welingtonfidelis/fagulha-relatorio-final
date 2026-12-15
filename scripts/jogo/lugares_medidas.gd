@@ -19,6 +19,7 @@ const D := {
 		"carapaca": {"rn": 4.00, "ra": 12.00, "alto": 3.60, "marco": 0.00, "c": Vector2(0.50, -6.50), "alta": true},
 		"colosso": {"rn": 4.50, "ra": 30.00, "alto": 4.00, "marco": 24.00, "c": Vector2(6.00, -23.00)},
 		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 0.60, "alta": true},
+		"cofre": {"rn": 6.50, "ra": 14.00, "alto": 8.60, "marco": 0.00, "c": Vector2(0.00, -0.00), "alta": true},
 	},
 	"gelo": {
 		"agua": {"rn": 3.00, "ra": 13.00, "alto": 1.20, "marco": 0.00, "c": Vector2(0.00, -0.00), "alta": true},
@@ -34,6 +35,7 @@ const D := {
 		"cascata": {"rn": 4.00, "ra": 14.00, "alto": 8.00, "marco": 0.00, "c": Vector2(0.00, -2.80), "alta": true},
 		"sob_gelo": {"rn": 3.00, "ra": 24.00, "alto": 4.00, "marco": 16.00, "c": Vector2(0.00, -22.00)},
 		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 0.30, "alta": true},
+		"cofre": {"rn": 6.50, "ra": 14.00, "alto": 8.60, "marco": 0.00, "c": Vector2(0.00, -0.00), "alta": true},
 	},
 	"floresta": {
 		"agua": {"rn": 3.50, "ra": 12.00, "alto": 6.00, "marco": 0.00, "c": Vector2(1.60, -3.40), "alta": true},
@@ -49,6 +51,7 @@ const D := {
 		"flor": {"rn": 3.50, "ra": 11.00, "alto": 3.60, "marco": 0.00, "c": Vector2(0.00, -5.00), "alta": true},
 		"colmeia": {"rn": 3.50, "ra": 24.00, "alto": 2.80, "marco": 28.00, "c": Vector2(0.00, -15.00)},
 		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 0.00, "alta": true},
+		"cofre": {"rn": 6.50, "ra": 14.00, "alto": 8.60, "marco": 0.00, "c": Vector2(0.00, -0.00), "alta": true},
 	},
 	"alagado": {
 		"agua": {"rn": 3.50, "ra": 13.00, "alto": 1.00, "marco": 0.00, "c": Vector2(0.00, -3.80), "alta": true},
@@ -64,5 +67,6 @@ const D := {
 		"ovo": {"rn": 3.50, "ra": 12.00, "alto": 4.60, "marco": 0.00, "c": Vector2(0.00, -4.60), "alta": true},
 		"monolitos": {"rn": 3.00, "ra": 21.00, "alto": 1.30, "marco": 17.00, "c": Vector2(0.00, -4.50)},
 		"nave": {"rn": 3.00, "ra": 26.00, "alto": 3.00, "marco": 15.00, "c": Vector2(8.00, -9.50), "morta": Vector3(8.00, -9.50, 150.0), "afunda": 1.60, "alta": true},
+		"cofre": {"rn": 6.50, "ra": 14.00, "alto": 8.60, "marco": 0.00, "c": Vector2(0.00, -0.00), "alta": true},
 	},
 }

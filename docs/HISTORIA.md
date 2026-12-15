@@ -30,7 +30,7 @@ se escrevem depois da escolha dele.
   manda não responder a sonda descontinuada, e ninguém respondeu. Elas foram ficando com medo. As 12 linhas de hoje
   das caixas-pretas já são a voz delas.
 - **O enxame** é o mesmo nos quatro planetas, só com a pele de cada um, porque não nasceu em nenhum deles. Outro
-  povo passou por ali muito antes: as pedras marcadas, com os sinais que acendem, são dele. O enxame é a guarda que
+  povo passou por ali muito antes: os cofres, um em cada planeta, e as pedras marcadas são dele. O enxame é a guarda que
   esse povo deixou nos lugares, e por isso acorda quando o drone estuda. Os donos foram embora, e ninguém voltou para render a guarda
   (seção 14, a escolha dele de 2026-12-13).
 
@@ -114,8 +114,8 @@ Os gatilhos ficam entre colchetes. "Calma" quer dizer: na calma, na ordem da lis
 ### Planeta 4: o relatório
 
 - **Descida (Arca):** "Último planeta da lista. O relatório final sai daqui."
-- **[um estudo, depois da fala da guarda] sonda:** "Os sinais das pedras marcadas desenham a matriz. O enxame não
-  nasceu aqui. Alguém o fez e deixou de guarda."
+- **[o estudo do cofre] sonda:** "O cofre mostrou os outros três, um em cada planeta da lista. O enxame não nasceu
+  aqui. Alguém o fez e deixou de guarda." (Antes do cofre, §15, eram os sinais das pedras marcadas.)
 - **[logo depois] vigia:** "Então os donos foram embora e os guardas ficaram. Ninguém voltou para render. Isso eu
   conheço."
 - **Calma (vigia):** "Hoje acordei o médico do turno anterior por cinco minutos, só para ouvir outra voz. Ele não
@@ -278,3 +278,26 @@ expedição levou os ovos), ele escolheu o A ("vamos na a").
 - **Fora do roteiro, se ele quiser depois:**
   - os sinais das pedras marcadas com a forma da matriz no modelo;
   - o povo das pedras aparecendo em algum lugar de estudo.
+
+## 15. Os cofres do povo antigo (relatório §325, §328)
+
+O pedido dele (2026-12-15): um lugar maior que os outros, que conte a história do povo que fez o enxame. Ele escolheu o
+caminho 2 da conversa, o cofre, com a luta no nível 4 ("a luta nao precisa ser tao dificil, pode ser nivel 4"), e a
+forma B da folha, a flor fechada ("cofre b").
+
+- **O que é:** em cada planeta, um cofre lacrado guarda amostras de tudo o que vive ali, em ordem. Quem fez o enxame
+  catalogou cada mundo, como a Arca guarda a vida da Terra. É o espelho da missão: alguém fez antes o que a gente faz.
+- **No jogo:** um por planeta, longe da base (de 380 m para fora) e longe dos marcos. Lê-se a qualquer hora, com a
+  horda do nível 4, e rende 800 de experiência. Lido, as pétalas abrem um palmo e a luz de dentro acende.
+- **As falas do cofre**, uma por planeta, na hora do estudo:
+  - 1º, sonda: "Lá dentro há amostras de tudo o que vive aqui, guardadas em ordem. Alguém catalogou este mundo antes
+    de nós."
+  - 2º, sonda: "Outro cofre, o mesmo desenho, a mesma ordem. Quem guardou este guardou o do primeiro planeta."
+  - 3º, vigia: "Os cofres guardam a vida de cada planeta, como a Arca guarda a nossa. Alguém fez o que a gente faz,
+    muito antes."
+  - 4º, sonda: "O cofre mostrou os outros três, um em cada planeta da lista. O enxame não nasceu aqui. Alguém o fez e
+    deixou de guarda." Depois vem a da Dalva, que reconhece os guardas (seção 4, planeta 4).
+- **A caixa-preta `c_1`** passa a falar do cofre: "O cofre acendeu quando eu li. O enxame veio logo depois, como se
+  fosse chamado."
+- As pedras marcadas continuam como achado, mas a história do povo sai delas.
+

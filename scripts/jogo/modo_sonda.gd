@@ -104,7 +104,12 @@ const XP_NOITE := 1.5  # os lugares que só se leem de noite rendem mais (relat�
 const ACHADO_TEMPO := 0.7
 const ACHADO_XP := 80  # o nível vezes isto
 const MARCO_XP := 1.5  # vezes o de uma pergunta
-const HORDA_FAMILIA := {"achado": -1, "pergunta": 0, "marco": 1}
+const HORDA_FAMILIA := {"achado": -1, "pergunta": 0, "marco": 1, "cofre": 0}
+## O cofre do povo antigo (relatório §325): um por planeta, longe da base, sempre no nível 4 (o tempo e a horda dele,
+## qualquer que seja a distância; o pedido dele: "a luta nao precisa ser tao dificil, pode ser nivel 4") e o dobro da
+## experiência de uma pergunta desse nível. Lê-se a qualquer hora. Lido, a história do planeta anda (`Historia.cofre`).
+const COFRE_NIVEL := 4
+const COFRE_XP := 2.0
 ## Quantos lugares de nível 2 para cima só se leem de noite e só de dia (o resto, sempre); os de nível 1, perto da
 ## base, sempre se leem.
 const SO_NOITE := 0.3
@@ -286,6 +291,7 @@ var _feixe_mat: StandardMaterial3D
 var _feixe_em := Vector3.ZERO  # o lugar de onde ele sobe
 ## A calma (P5).
 var destrocos: Destrocos
+var exploracao: Exploracao  # o que a sonda já viu, para o mapa (relatório §326)
 var rastros: Rastros
 var sons_longe: SonsLonge
 var vigia: Vigia
@@ -341,6 +347,10 @@ func comecar(j: Jogo, r := {}) -> void:
 	destrocos.name = "Destrocos"
 	add_child(destrocos)
 	destrocos.comecar(self)
+	exploracao = Exploracao.new()
+	exploracao.name = "Exploracao"
+	add_child(exploracao)
+	exploracao.comecar(self, r.get("mapa", {}))
 	rastros = Rastros.new()
 	rastros.name = "Rastros"
 	add_child(rastros)
@@ -390,6 +400,7 @@ func retrato() -> Dictionary:
 		"barro": corpo.barro, "gosma": corpo.gosma,  # a sujeira (relatório §227)
 		"hora": dia_noite.hora, "noites": dia_noite.noites,
 		"ninhos": jogo.ninhos.retrato() if jogo.ninhos else [], "destrocos": destrocos.retrato(),
+		"mapa": exploracao.retrato(),
 		"base_obras": jogo.base.nave.retrato() if jogo.base.nave else {},
 	}
 
@@ -507,6 +518,8 @@ func _lugares() -> void:
 		fica.append(l)
 		var id := int(l["id"])
 		_nivel_de[id] = clampi(1 + int((d - NIVEL_DE) / NIVEL_PASSO), 1, 4)
+		if String(l.get("familia", "")) == "cofre":
+			_nivel_de[id] = COFRE_NIVEL
 		var med := _medidas(l["visual"])
 		var mb: Dictionary = l.get("medidas", {})
 		if not mb.is_empty():  # os modelos dos biomas: as medidas da folha, em volta do ponto de leitura
@@ -535,7 +548,7 @@ func _horas_dos_lugares() -> void:
 				l["quando"] = "noite"
 				noite += 1
 			continue
-		if nivel_de(l) < 2:
+		if nivel_de(l) < 2 or String(l.get("familia", "")) == "cofre":
 			continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = semente * 613 + int(l["id"]) * 37 + 5
@@ -992,6 +1005,8 @@ func _xp_familia(l: Dictionary) -> int:
 			return n * ACHADO_XP
 		"marco":
 			return roundi(n * XP_NIVEL * MARCO_XP)
+		"cofre":
+			return roundi(n * XP_NIVEL * COFRE_XP)
 	return n * XP_NIVEL
 
 
@@ -1059,6 +1074,7 @@ func _concluir() -> void:
 	estudados += 1
 	jogo.partida.pesquisa.lugares.append(int(lugar["id"]))
 	jogo.planeta.atualizar(jogo.partida.pesquisa.lugares, true)  # (o drone crava a baliza)
+	exploracao.estudou(int(lugar["id"]))
 	estado = Drone.VOLTANDO
 	drone.raio_ligado = false
 	_parar_laco()
@@ -1081,6 +1097,8 @@ func _concluir() -> void:
 	transmitir()
 	if jogo.historia:
 		jogo.historia.estudo()
+		if String(lugar.get("familia", "")) == "cofre":
+			jogo.historia.cofre()
 	if final():
 		_vencer()
 		return
@@ -1473,6 +1491,8 @@ func _pedir_final() -> void:
 		var c := float(_nivel_de.get(int(l["id"]), 1)) * 10000.0 + Vector2(p.x, p.z).length()
 		if String(l.get("familia", "")) == "marco":
 			c += 1e5 if String(l["tipo"]) != "nave" else 5e4
+		elif String(l.get("familia", "")) == "cofre":
+			c -= 5e4  # (o cofre não é o último estudo, a não ser que só sobre ele)
 		if lidos.has(int(l["id"])):
 			c -= 1e6
 		if c > chave:

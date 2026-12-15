@@ -17620,3 +17620,132 @@ enfrentar. Do alto de um morro, prendeu o cofre e o poço com o zoom. É noite.
   a oficina.
 
 **O que falta:** a escolha dele.
+
+## §327 O modelo do cofre (2026-12-15)
+
+O cofre do povo antigo virou modelo: a flor fechada, o caminho B da folha (§325), nos quatro biomas, pelo kit dos
+marcos em alta. Quem modelou foi uma sessão do Fable; eu conferi. A ferramenta é `tools/cofre_alta.py`. O chão de cada
+bioma e as medidas vêm de `tools/cofre_pecas.py`, que o `tools/lugares_glb.py` chama.
+
+**A forma.** As medidas são as da folha:
+- cinco pétalas curvas e torcidas (as emendas giram 0,55 rad do pé à ponta);
+- um botão de 8,6 m, com 3,45 m de raio no pé e 3,64 m no mais gordo;
+- de pé num piso redondo e polido de 14 m, com a linha clara na beira e uma saia de 1,5 m para o relevo não descobrir
+  a borda.
+
+O corpo é liso e escuro: o mármore do kit quase sem desenho e sem relevo, com um perolado leve em faixas que
+acompanham a torção.
+
+**A abertura.** Cada pétala é um nó (`Petala0`…`Petala4`) com a origem na dobradiça, no meio do pé dela, em cima do
+piso. O jogo gira cada uma 3,5° para fora.
+- **A junta:** para a fresta dar o palmo sem uma pétala atravessar a outra, cada uma é uma casca de 28 cm em duas
+  camadas. A de fora de uma cobre, numa aba de 13 cm, a de dentro da vizinha (a língua).
+- **Fechada,** a emenda é só um sulco escuro.
+- **Aberta,** a aba sai de cima da língua, que é de luz, e a fresta mostra o miolo.
+- **A fresta cresce com a altura,** porque a pétala gira inteira: só a língua acesa embaixo, 0,18 m vazados no meio e
+  uns 0,45 m perto da ponta.
+- **Sem atravessar:** a aba fica na pétala do lado para onde as emendas giram ao subir, a que mais se afasta do meio.
+  O teste do `-- confere` abre de 0° a 5° e não acha face cruzando de 0,25° em diante.
+
+**A luz.** O que acende no cofre lido está em nós `Luz*`, que o jogo só mostra depois da leitura:
+- `LuzEmenda<k>`: a língua e o lado de dentro de cada pétala, em `luz_5ff0d8`;
+- `LuzPiso`: a linha da beira do piso, em `luz_5ff0d9`, cortada onde o chão a cobriu.
+
+O `Nucleo`, a coluna de discos claros do arquivo, fica sempre aceso lá dentro, mas fechado não se vê.
+
+**A idade.** A crosta é a rocha de cada bioma, em placas de quinas vivas na parte de baixo, até quase a metade da
+altura. Cada placa fica numa pétala só (quebrou pelas emendas) e abre junto com ela. O chão do bioma cobriu parte do
+piso e subiu no pé da flor, mais do lado do vento:
+- deserto: a areia e as dunas encostadas;
+- gelo: a neve, a geada no corpo e lajes de gelo caídas;
+- floresta: o musgo subindo em línguas, cipós em três pétalas e raízes por cima do piso;
+- alagado: a lama, o limo no pé, juncos na beira e a água rasa em volta, no chão pintado.
+
+**Os números.**
+- **Triângulos à vista:** deserto 15.038, gelo 16.030, floresta 17.314 e alagado 15.965. O corpo sólido fica à parte
+  (`Colisao`, de 1,6 a 2,4 mil).
+- **As medidas do lugar:** `rn` 6,5 m (o drone circula por cima da linha da beira e a baliza cai fora do piso), `ra`
+  14 m e `alto` 8,6 m.
+- **As peles:** quatro novas no kit, `alto_cofre_<bioma>`, com a chave nova `relevo` (a força do relevo das texturas,
+  que o shader já tinha). Nenhuma textura nova.
+
+**Diferente da folha.**
+- A fresta não é um fio de largura igual: abre mais em cima.
+- A luz das emendas é uma faixa, não um fio.
+- A folha torce a vista de lado e a de cima para lados contrários; o modelo segue a de cima.
+
+A folha do modelo está em `tools/capturas/cofre_alta/folha_cofre_alta.png`. Ela põe o desenho ao lado das vistas no
+Cycles: calado e lido, de frente, de lado, de costas e de cima, e os quatro biomas.
+
+## §328 O cofre e o mapa no jogo (2026-12-15)
+
+**A escolha dele:** "cofre b, mapa a." O cofre é a flor fechada (o modelo no §327) e o mapa é a carta, aberta na
+pausa.
+
+**O cofre no jogo:**
+- **Onde fica:** `Mundo._cofre` põe um por planeta. Um dos achados vira "cofre", com o mesmo tipo e a mesma família.
+  Fica de 380 m da base para fora (`MARCO_DE`) e a 150 m ou mais dos marcos (`COFRE_LONGE`). Se não houver um assim,
+  vale qualquer achado de 380 m para fora; sem nenhum, o mais longe.
+  - Ele sorteia com um gerador próprio (`semente*613+211`). Por isso não muda os outros sorteios do planeta.
+  - Conferido em cinco planetas: um cofre em cada, entre 403 e 554 m da base, de 202 a 888 m do marco mais perto.
+- **O estudo:** sempre no nível 4, com a horda do nível 4 e 150 s (`ModoSonda.COFRE_NIVEL`). Não tem hora: lê-se de
+  dia e de noite. Rende 800 de experiência, o dobro de um lugar de nível 4 (`COFRE_XP`). Fica fora do último estudo.
+- **O nome:** "um cofre lacrado".
+- **Lido:** as cinco pétalas abrem 3,5° em 3 s (`LugaresVisual.abrir_cofre`), as emendas `Luz*` acendem e uma luz
+  ciano sai de dentro. Calado, a luz fica apagada. No Continuar, ele volta aberto, sem a animação.
+- **No relevo:** o `deitar` sobe a dobradiça de cada pétala com o chão dela, e a pétala, que entorta pelo relevo como
+  o resto, gira em volta do pé quando abre. Antes, num chão inclinado, o pé escorregava uns 6 cm por metro de
+  desnível (o aviso do §327).
+- **O corpo escuro:** no jogo o corpo saía prata clara, e não o grafite da folha do Cycles. A pele do cofre ganhou o
+  `clareia` 0,5 do shader (`tools/kit_alta.py` grava a chave nova em `peles_alto.gd`). Agora ele fica grafite de dia,
+  com o reflexo do céu por cima.
+- **As fotos** (`--foto-sonda --lugares --tipo=cofre`): calado, abrindo, aberto, aberto de perto e de noite. Rodadas
+  nos quatro biomas, com 15,9 a 18,2 mil triângulos.
+- **A história:** a fala do cofre do capítulo entra na fila no fim do estudo (`Historia.cofre`). A do 4º planeta
+  ("postos") troca os sinais das pedras marcadas pelo cofre. A caixa-preta `c_1` fala do cofre (HISTORIA §15).
+- **Os ícones novos:** o cofre (o botão na base), a marca (a bandeira) e o olho (`Icones`).
+
+**O mapa:**
+- **O que a sonda viu** (`Exploracao`, no `ModoSonda`, vai no save como "mapa"):
+  - Uma grade de 180 × 180 células de 8 m cobre os 1.440 m do planeta.
+  - A cada meio segundo, a sonda revela 120 m em volta. Do alto ela vê mais: são 5 m de raio a mais por metro acima
+    do chão em volta (a média a 150 m), até 210 m.
+  - O lugar que o visor do zoom prende entra no mapa ("visto de longe"), e o que uma caixa-preta aponta também ("a
+    caixa-preta apontou").
+  - O lugar marcado fica na bússola a qualquer distância, com a bandeira, e sai dela quando é estudado.
+  - No save, a grade comprimida ocupa cerca de 340 caracteres.
+- **A tela** (`TelaMapa`, o botão Mapa da pausa, logo abaixo de Voltar ao jogo):
+  - **O chão:** as cores do planeta com a sombra do relevo, feito uma vez por planeta (370 ms no Mac, com o jogo
+    pausado). Por cima vem a névoa, escura onde a sonda não viu e com a beira macia (26 ms).
+  - **No mapa:**
+    - o círculo do território, com os lugares até 660 m;
+    - o norte, a base e os ninhos vistos;
+    - os destroços com a caixa ainda por ler;
+    - a sonda com o rumo dela (o drone, se ela estiver sem corpo).
+  - **Os lugares:** cada um tem o nome e o nível embaixo, em pontinhos nas cores do marcador do estudo.
+    - O estudado fica cinza com o ✓.
+    - O fechado agora mostra o sol ou a lua. O último estudo fica em ouro, e o cofre tem o ícone dele.
+    - O olho ou a caixa mostram como o lugar foi visto, e a bandeira mostra a marca.
+    - Os nomes desviam uns dos outros, da base e da sonda.
+  - **À direita:** o cartão do escolhido, com a borda laranja do cartão da pausa. Ele mostra:
+    - o nível e a horda;
+    - se é só de dia ou de noite, ou o último estudo;
+    - como foi visto;
+    - a distância e o rumo;
+    - a linha da bússola.
+
+    Embaixo ficam as contas: estudados, que faltam e quantos o planeta tem.
+  - **Os comandos:** o analógico ou as setas andam com uma mira, e o ponto mais perto dela fica escolhido. O mouse
+    escolhe passando por cima. ✕, Enter, o clique no escolhido ou na linha da bússola marcam e desmarcam. ○ ou Esc
+    voltam à pausa.
+
+**O bot novo `--foto-sonda --mapa`** (termina em `j.fechar`). Ele confere:
+- o passeio revela o mapa: de 3,3% para 11,8% do território no deserto 914154241;
+- do alto se vê mais: 206 m do morro em (0, −200), contra 120 m no plano;
+- o lugar visto pelo zoom entra no mapa e fica marcado, e o estudado sai da marca;
+- o save volta igual;
+- o cofre é um só, no nível 4, com a horda 4, 800 de experiência e a qualquer hora;
+- a fala do cofre entra na fila.
+
+Com janela, ele tira as fotos da pausa, do mapa (o cofre escolhido) e da bússola com a bandeira. O bot
+`--mapa-dados` (§326) mostra o cofre como tipo "cofre".

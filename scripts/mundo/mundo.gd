@@ -73,6 +73,9 @@ const ACHADOS := {"deserto": ["cristal", "pedra", "ossada", "vidro", "carapaca"]
 const MARCOS := {"deserto": ["nave", "colosso"], "gelo": ["nave", "sob_gelo"], "floresta": ["nave", "colmeia"],
 	"alagado": ["nave", "monolitos"]}
 const MARCO_DE := 380.0  # m: os marcos ficam nos níveis 3 e 4
+## O cofre do povo antigo (relatório §325): um por planeta, no lugar de um dos achados a mais de `MARCO_DE` m e a
+## `COFRE_LONGE` m dos marcos, de um sorteio só dele (os outros lugares ficam como eram).
+const COFRE_LONGE := 150.0
 const MARCOS_LONGE := 220.0  # m entre os dois marcos
 ## As três faixas dos lugares: [quantos, de, até, dados de, dados até, a distância mínima entre dois lugares].
 const FAIXAS := [[4, 70.0, 230.0, 12, 20, 75.0], [5, 230.0, 460.0, 22, 40, 120.0], [4, 460.0, LUGARES_ATE, 45, 70, 150.0]]
@@ -829,6 +832,25 @@ func _familias(r: RandomNumberGenerator) -> void:
 	for k: int in por:
 		lugares[k][2] = por[k][1]
 		lugares[k][4] = por[k][0]
+	_cofre(por)
+
+
+## Troca um dos achados longe da base pelo cofre (relatório §325); sem achado longe, o mais longe deles.
+func _cofre(por: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = semente * 613 + 211
+	var achados: Array = por.keys().filter(func(k: int) -> bool: return por[k][0] == "achado")
+	if achados.is_empty():
+		return
+	var cand := achados.filter(func(k: int) -> bool: return _dist_lugar(k) >= MARCO_DE and _longe_dos_marcos_de(k, por, COFRE_LONGE))
+	if cand.is_empty():
+		cand = achados.filter(func(k: int) -> bool: return _dist_lugar(k) >= MARCO_DE)
+	if cand.is_empty():
+		achados.sort_custom(func(a: int, c: int) -> bool: return _dist_lugar(a) > _dist_lugar(c))
+		cand = [achados[0]]
+	var k: int = cand[r.randi() % cand.size()]
+	lugares[k][2] = "cofre"
+	lugares[k][4] = "cofre"
 
 
 func _dist_lugar(k: int) -> float:
@@ -836,9 +858,13 @@ func _dist_lugar(k: int) -> float:
 
 
 func _longe_dos_marcos(k: int, por: Dictionary) -> bool:
+	return _longe_dos_marcos_de(k, por, MARCOS_LONGE)
+
+
+func _longe_dos_marcos_de(k: int, por: Dictionary, d: float) -> bool:
 	var p := Vector2(lugares[k][0], lugares[k][1])
 	for j: int in por:
-		if por[j][0] == "marco" and p.distance_to(Vector2(lugares[j][0], lugares[j][1])) < MARCOS_LONGE:
+		if por[j][0] == "marco" and p.distance_to(Vector2(lugares[j][0], lugares[j][1])) < d:
 			return false
 	return true
 

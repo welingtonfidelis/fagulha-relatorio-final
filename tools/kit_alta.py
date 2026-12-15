@@ -281,6 +281,30 @@ PELES = {
                     "cor_a": "#524e4a", "cor_b": "#3e3834", "cor_c": "#6a6660", "cor_pe": "chao",
                     "contraste_a": 1.2, "contraste_b": 1.1, "contraste_c": 1.2, "contraste_pe": 1.0,
                     "aspero_escala": 0.55, "aspero_pe": 0.8},
+    # o cofre do povo antigo (relatório §327, tools/cofre_alta.py): o corpo liso, escuro e perolado (o mármore quase sem
+    # o desenho e sem o relevo, bem liso); `b` é o claro da linha da beira do piso (o R sobe até ele: 0 o corpo, uns
+    # 0,2 o brilho perolado, 1 a linha); `c` é o que o bioma deixou por cima (a geada, o limo) e `pe` o chão que subiu
+    # (a areia, a neve, o musgo, a lama)
+    "alto_cofre_deserto": {"a": "marble_rock_01", "b": "marble_rock_01", "c": "aerial_sand", "pe": "gravelly_sand",
+        "escala_a": 0.12, "escala_b": 0.3, "escala_c": 0.3, "escala_pe": 0.5,
+        "cor_a": "#2c323e", "cor_b": "#b4c0d2", "cor_c": "chao", "cor_pe": "chao",
+        "contraste_a": 0.15, "contraste_b": 0.2, "contraste_c": 1.0, "contraste_pe": 1.0,
+        "aspero_escala": 0.3, "aspero_pe": 0.95, "relevo": 0.06, "clareia": 0.5, "chao_luz": 1.4},
+    "alto_cofre_gelo": {"a": "marble_rock_01", "b": "marble_rock_01", "c": "snow_02", "pe": "snow_field_aerial",
+        "escala_a": 0.12, "escala_b": 0.3, "escala_c": 0.4, "escala_pe": 0.25,
+        "cor_a": "#2c323e", "cor_b": "#b4c0d2", "cor_c": "#dfe8f4", "cor_pe": "chao",
+        "contraste_a": 0.15, "contraste_b": 0.2, "contraste_c": 1.0, "contraste_pe": 1.0,
+        "aspero_escala": 0.3, "aspero_pe": 0.8, "relevo": 0.06, "clareia": 0.5},
+    "alto_cofre_floresta": {"a": "marble_rock_01", "b": "marble_rock_01", "c": "mud_forest", "pe": "mossy_rock",
+        "escala_a": 0.12, "escala_b": 0.3, "escala_c": 0.4, "escala_pe": 0.3,
+        "cor_a": "#2c323e", "cor_b": "#b4c0d2", "cor_c": "chao", "cor_pe": "#2f6a5a",
+        "contraste_a": 0.15, "contraste_b": 0.2, "contraste_c": 1.0, "contraste_pe": 1.25,
+        "aspero_escala": 0.3, "aspero_pe": 0.9, "relevo": 0.06, "clareia": 0.5, "chao_luz": 1.4},
+    "alto_cofre_alagado": {"a": "marble_rock_01", "b": "marble_rock_01", "c": "mossy_rock", "pe": "brown_mud",
+        "escala_a": 0.12, "escala_b": 0.3, "escala_c": 0.3, "escala_pe": 0.4,
+        "cor_a": "#2c323e", "cor_b": "#b4c0d2", "cor_c": "#5e7a3a", "cor_pe": "chao",
+        "contraste_a": 0.15, "contraste_b": 0.2, "contraste_c": 1.2, "contraste_pe": 1.0,
+        "aspero_escala": 0.3, "aspero_pe": 0.6, "relevo": 0.06, "clareia": 0.5, "chao_luz": 1.4},
 }
 
 # o relevo do modelo no chão da folha (a cratera dos ninhos, relatório §243): (x, z) do jogo -> y, até `RELEVO_RAIO`
@@ -334,6 +358,10 @@ def gravar_peles():
         campos.append('"aspero_escala": %.2f, "aspero_pe": %.2f' % (s["aspero_escala"], s["aspero_pe"]))
         if "chao_luz" in s:  # (a cor do chão mais clara: a queda, relatório §243, casa com o terreno)
             campos.append('"chao_luz": %.2f' % s["chao_luz"])
+        if "relevo" in s:  # (a força do relevo das texturas, o `relevo` do shader: o cofre, liso, relatório §327)
+            campos.append('"relevo": %.2f' % s["relevo"])
+        if "clareia" in s:  # (o brilho do corpo no jogo, o `clareia` do shader: o cofre escuro como no Cycles, §328)
+            campos.append('"clareia": %.2f' % s["clareia"])
         ln.append('\t"%s": {%s},' % (nome, ", ".join(campos)))
     ln.append("}")
     with open(PELES_GD, "w") as f:
@@ -480,7 +508,7 @@ def material_pele(nome, cor_chao):
     alt = _textura(nt, co, s["a"], "disp", s["escala_a"], False)
     altp = _textura(nt, co, s["pe"], "disp", s["escala_pe"], False)
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.8
+    bump.inputs["Strength"].default_value = 0.8 * s.get("relevo", 1.0)
     bump.inputs["Distance"].default_value = 0.05
     nt.links.new(_mix(nt, vc.outputs["Alpha"], alt.outputs["Color"], altp.outputs["Color"], "FLOAT"),
                  bump.inputs["Height"])

@@ -18,6 +18,7 @@ const NOMES := {
 	"ambar": "uma poça de âmbar", "ovo": "um ovo gigante",
 	"nave": "a nave de quem veio antes", "colosso": "uma ossada colossal", "sob_gelo": "um bicho sob o lago",
 	"colmeia": "uma colmeia tomada pelo mato", "monolitos": "os monólitos afundados",
+	"cofre": "um cofre lacrado",
 }
 const NOMES_BIOMA := {
 	"deserto": {"agua": "um poço num sumidouro", "abrigo": "um arco de rocha", "ossada": "a ossada de um verme"},
@@ -79,6 +80,8 @@ func montar(altura_: Callable, m: Mundo) -> void:
 		LugaresVisual.solido(modelo)
 		_solido_us += Time.get_ticks_usec() - t_sol
 		var familia: String = l[4] if l.size() > 4 else "achado"
+		if familia == "cofre":
+			LugaresVisual.abrir_cofre(v, false, false)  # (calado: a luz de dentro apagada)
 		# os modelos dos biomas: o drone lê em volta da marca `Leitura` (no pé de um marco, não no meio dele), com
 		# as medidas da folha; o resto do jogo mede o lugar dali
 		var med := LugaresVisual.medidas(b, String(l[2]))
@@ -124,6 +127,8 @@ func atualizar(lidos: Array[int], cravar := false) -> void:
 	for l in lugares:
 		l["lido"] = lidos.has(int(l["id"]))
 		_baliza(l, cravar)
+		if String(l.get("familia", "")) == "cofre":
+			LugaresVisual.abrir_cofre(l["visual"], bool(l["lido"]), cravar)
 	_acender()
 
 
