@@ -37,6 +37,20 @@ const COLISAO_FOLGA := 0.08  # m: o ponto livre fica pelo menos isto longe de um
 const PEDRA_AFUNDA := 0.1  # m: o meio da esfera do casco pode ficar isto abaixo do topo de uma pedra (relatório §340)
 const PEDRA_SOBRA := 0.15  # m: e o ponto livre em cima dela, pelo menos isto acima (relatório §340)
 const RENTE_SOLTA := 1.0  # s voltando ao ponto livre pela altura de lá antes de deixar sair andando (relatório §219)
+## A soltura (relatório §341): presa, a sonda pula de volta pelo rastro dela. Só depois de `SOLTA_ESPERA` s esbarrando
+## sem sair `SOLTA_SAIU` m do lugar, e com `SOLTA_CONTRA` esbarrões para um lado a mais de 120° de um de antes
+## (`SOLTA_LADOS`, o cosseno; a frente e a ré): empurrando uma pedra de frente, ela nunca pula. Sem esbarrar por
+## `SOLTA_ESQUECE` s, as tentativas somem.
+const SOLTA_ESPERA := 1.0
+const SOLTA_SAIU := 0.6
+const SOLTA_LADOS := -0.5
+const SOLTA_ESQUECE := 2.5
+const SOLTA_CONTRA := 5  # esbarrões para o lado oposto a um de antes (um só, dando ré de cima de uma pedra, ela já sai)
+const SOLTA_PERTO := 0.8  # m: o lugar do rastro para onde ela pula fica pelo menos isto longe de onde prendeu
+const SOLTA_LONGE := 2.0  # e, havendo, pelo menos isto (o mais novo do rastro assim)
+const SALTO_DURA := 0.5  # s do pulo
+const RASTRO_PASSO := 0.35  # m entre dois lugares do rastro
+const RASTRO_MAX := 30
 
 var jogo: Jogo
 var andador: Andador  # a máquina
@@ -125,6 +139,14 @@ var _comecou_preso := false
 var _esfera: SphereShape3D
 var _esfera_folga: SphereShape3D
 var _rente_t := 0.0  # s seguidos voltando ao ponto livre pela altura de lá
+var soltas := 0  # os pulos de soltura (relatório §341)
+var _rastro: Array[Transform3D] = []  # os últimos pontos livres por onde ela passou (do mais velho ao mais novo)
+var _presa_desde := -1.0  # s (o relógio) do primeiro esbarrão das tentativas de agora; < 0: nenhuma
+var _presa_ultimo := 0.0
+var _presa_ancora := Vector3.ZERO
+var _presa_rumos: Array[Vector2] = []  # para onde ela tentou ir, em cada esbarrão
+var _presa_contra := 0  # esbarrões para um lado oposto a um de antes
+var _no_salto := false
 var _faisca_t := 0.0
 var _motor: AudioStreamPlayer3D  # o ronco da máquina pilotada (doc §66)
 var _servo: AudioStreamPlayer3D  # a torre girando
@@ -885,6 +907,12 @@ func _fumegar(liga: bool) -> void:
 ## com a altura de lá. Só depois de `RENTE_SOLTA` s assim, sem um quadro livre, ele sai andando (o casco subiu com os
 ## pés embaixo de algo). Antes, forçando contra um lugar de estudo, a sonda soltava e o atravessava.
 func _esbarrar() -> void:
+	if andador.saltando():
+		_no_salto = true
+		return
+	if _no_salto:
+		_no_salto = false
+		Som.toque3d(self, "pouso_pesado", andador.global_position, -4.0, 9.0, 80.0)
 	var p := andador.global_position
 	var r := Vector2(p.x, p.z).length()
 	if r > Mundo.SERRA_MIN - 20.0:
@@ -901,6 +929,7 @@ func _esbarrar() -> void:
 		_livre_base = andador.global_basis
 		_comecou_preso = _bate(p)  # já encostado em algo: deixa sair dali antes de voltar a esbarrar
 		return
+	_presa_vigia(p)
 	if _bate(p, false, _livre):
 		if not _comecou_preso:
 			var volta := Vector3(_livre.x, p.y, _livre.z)
@@ -908,18 +937,26 @@ func _esbarrar() -> void:
 			andador.global_basis = _livre_base
 			if not _bate(volta):
 				esbarroes += 1
+				_presa_tentou()
 				andador.global_position = volta
 				andador.vel = Vector3.ZERO
 				andador.giro = 0.0
+				if _presa_pronta():
+					_soltar()
 				return
 			_rente_t += get_physics_process_delta_time()
 			if _rente_t < RENTE_SOLTA and not _bate(_livre):
 				esbarroes += 1
+				_presa_tentou()
 				andador.global_position = _livre
 				andador.vel = Vector3.ZERO
 				andador.giro = 0.0
+				if _presa_pronta():
+					_soltar()
 				return
 			andador.global_basis = base
+			if _soltar():
+				return  # (relatório §341: com rastro, pula de volta em vez de atravessar o que a prende)
 			_comecou_preso = true  # nem lá está livre: deixa sair
 	else:
 		_comecou_preso = false
@@ -928,6 +965,103 @@ func _esbarrar() -> void:
 			return  # (perto demais do sólido para ser o ponto livre: ele fica onde estava)
 	_livre = p
 	_livre_base = andador.global_basis
+	_guardar_rastro()
+
+
+# ---------------------------------------------------------------- a soltura (relatório §341)
+
+## O ponto livre entra no rastro a cada `RASTRO_PASSO` m. Um salto de mais de 6 m (a vaga, o Continuar, os bots) começa
+## um rastro novo.
+func _guardar_rastro() -> void:
+	if not _rastro.is_empty():
+		var d := _rastro[-1].origin.distance_to(_livre)
+		if d < RASTRO_PASSO:
+			return
+		if d > 6.0:
+			_rastro.clear()
+		elif _rastro.size() >= RASTRO_MAX:
+			_rastro.pop_front()
+	_rastro.append(Transform3D(_livre_base, _livre))
+
+
+func _relogio() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## Esquece as tentativas se ela saiu do lugar ou ficou um tempo sem esbarrar.
+func _presa_vigia(p: Vector3) -> void:
+	if _presa_desde < 0.0:
+		return
+	if Vector2(p.x - _presa_ancora.x, p.z - _presa_ancora.z).length() > SOLTA_SAIU or _relogio() - _presa_ultimo > SOLTA_ESQUECE:
+		_presa_desde = -1.0
+
+
+## Um esbarrão: para onde ela tentou ir, pelo comando (frente ou ré, no rumo de onde estava livre). Não pelo quanto
+## andou: presa em cima de uma pedra, ela encosta com menos de 4 mm de passo. Girando no lugar não conta: encostada
+## de frente numa pedra, girar para um lado e para o outro não a solta.
+func _presa_tentou() -> void:
+	var agora := _relogio()
+	if _presa_desde < 0.0:
+		_presa_desde = agora
+		_presa_ancora = _livre
+		_presa_rumos.clear()
+		_presa_contra = 0
+	_presa_ultimo = agora
+	var anda := andador.comando.y
+	if absf(anda) < 0.2:
+		return
+	var f := -_livre_base.z
+	var d := Vector2(f.x, f.z)
+	if d.length() < 0.01:
+		return
+	d = d.normalized() * signf(anda)
+	for r in _presa_rumos:
+		if r.dot(d) < SOLTA_LADOS:
+			_presa_contra += 1
+			break
+	_presa_rumos.append(d)
+	if _presa_rumos.size() > 40:
+		_presa_rumos.pop_front()
+
+
+func _presa_pronta() -> bool:
+	return _presa_desde >= 0.0 and _presa_contra >= SOLTA_CONTRA and _relogio() - _presa_desde >= SOLTA_ESPERA
+
+
+## Pula de volta para o lugar mais novo do rastro a pelo menos `SOLTA_LONGE` m (senão, o mais velho a pelo menos
+## `SOLTA_PERTO` m) em que o casco não encosta em nada. O rastro dali para a frente sai: presa de novo, ela pula mais
+## para trás. Também no lugar do "deixa sair" da §219 (nem o ponto livre na altura de lá está livre por
+## `RENTE_SOLTA` s): antes ela atravessava o que a prendia; com rastro, agora pula de volta. Devolve se pulou.
+func _soltar() -> bool:
+	_presa_desde = -1.0
+	var aqui := andador.global_position
+	var base := andador.global_basis
+	var alvo := -1
+	for i in range(_rastro.size() - 1, -1, -1):
+		var xf := _rastro[i]
+		var longe := xf.origin.distance_to(aqui)
+		if longe < SOLTA_PERTO:
+			continue
+		andador.global_basis = xf.basis
+		var livre := not _bate(xf.origin, true)
+		andador.global_basis = base
+		if livre:
+			alvo = i
+			if longe >= SOLTA_LONGE:
+				break
+	if alvo < 0:
+		print("SONDA: presa em %s, sem rastro livre para pular de volta" % aqui)
+		return false
+	var para := _rastro[alvo]
+	_rastro.resize(alvo)
+	soltas += 1
+	print("SONDA: presa em (%.1f, %.1f, %.1f); pulou de volta %.1f m pelo rastro" % [aqui.x, aqui.y, aqui.z, para.origin.distance_to(aqui)])
+	andador.saltar(para, SALTO_DURA)
+	_livre = para.origin
+	_livre_base = para.basis
+	_comecou_preso = false
+	_rente_t = 0.0
+	return true
 
 
 ## Se o casco em `p` encosta em algo sólido (o chão não conta). Com `folga`, as esferas um pouco maiores

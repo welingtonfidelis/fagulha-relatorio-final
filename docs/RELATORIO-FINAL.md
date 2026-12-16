@@ -18184,3 +18184,59 @@ a sonda chegar a menos de 1 m do meio (o arco de rocha, por baixo, e dois destro
 
 **Para ele agora:** com a build nova, a sonda sai andando de onde ficou no save. Na build de antes, sair para o menu e
 Continuar também a solta, porque ela carrega encostada e a regra de "começou presa" deixa sair.
+
+## §341 A soltura: presa, a sonda pula de volta pelo rastro (2026-12-16)
+
+Ele: "aconteceu com certa frequência ficar preso em cima de pedras ou protuberâncias. Será que deveríamos ter um tipo
+de salto pequeno e controlado pro jogador sair de casos assim?". Era a quinta vez que a sonda prendia (§199, §219,
+§226, §334, §340), sempre pelo mesmo motivo: esbarrando, ela volta ao último ponto livre, e às vezes dali todo passo
+esbarra de novo. Propus uma soltura automática, sem botão, em vez de um salto no controle. Ele perguntou duas coisas:
+- se encostar de propósito numa pedra por 1 s a faria pular. Não faz: empurrar para um lado só nunca solta;
+- e presa descendo um morro de 80°? Ela pula de volta morro acima, pelo caminho por onde desceu, e pousa agarrada
+  como estava ali.
+
+Ele escolheu a soltura automática.
+
+**Quando pula (`Pilotagem._presa_tentou`, `_presa_pronta`):** cada esbarrão guarda para onde o comando a mandava
+(frente ou ré, no rumo do ponto livre). Girar no lugar não conta. Ela pula quando três coisas valem juntas:
+- está esbarrando há pelo menos 1 s (`SOLTA_ESPERA`);
+- não saiu 60 cm do lugar;
+- teve 5 esbarrões (`SOLTA_CONTRA`) para um lado a mais de 120° de um de antes, ou seja, tentou a frente e a ré.
+
+As tentativas somem quando ela sai 60 cm do lugar ou passa 2,5 s sem esbarrar. Contar pelo comando, e não pelo quanto
+andou, foi preciso: presa em cima de uma pedra, ela encosta com menos de 4 mm de passo. Os 5 esbarrões também foram
+precisos: de cima de uma pedra de penhasco, um esbarrão de ré e ela já sai sozinha.
+
+**Para onde (`_soltar`):** o rastro (`_rastro`) guarda os pontos livres por onde ela passou, um a cada 35 cm, até 30
+deles; um salto de mais de 6 m começa um rastro novo. Ela pula para o mais novo a pelo menos 2 m de onde prendeu em
+que o casco não encosta em nada; se não houver, para o mais velho a pelo menos 80 cm. Daquele ponto para a frente, o
+rastro é apagado: presa de novo, ela pula mais para trás. Nunca vai para a frente, nem para um lugar onde não esteve.
+O "deixa sair" da §219 (nem o ponto livre na altura de lá está livre por 1 s) agora também pula de volta, quando há
+rastro. Antes, ali, ela atravessava o que a prendia.
+
+**O pulo (`Andador.saltar`):**
+- dura 0,5 s, num arco de 0,6 a 1,4 m que sai para cima do casco (no morro, para fora da parede);
+- as patas encolhem no meio do pulo;
+- no fim, o andador crava os pés, assenta o casco de uma vez e crava de novo, e toca o `pouso_pesado`;
+- o comando não a move durante o pulo.
+
+O log diz onde ela prendeu e quanto pulou ("SONDA: presa em ...; pulou de volta ... pelo rastro").
+
+**O bot `--soltura`** (novo), sem insetos, no planeta dele (deserto, semente 1098506873):
+
+| Caso | Esbarrões | Pulou | Em | Pousou | Depois |
+|---|---|---|---|---|---|
+| no plano, numa jaula invisível, frente e ré | 11 | 1 vez | 3,1 s | 2,5 m atrás, livre | assentou em 0,7 s |
+| no morro de 80° (-632, 322), descendo, na jaula | 73 | 1 vez | 1,5 s | 2,6 m atrás e 2,4 m acima, livre | assentou em 0,7 s; andou 3,6 m |
+| de frente para um muro: 14 s empurrando, em diagonal e girando | 40 | nunca | — | — | a ré andou 2,5 m |
+
+A jaula sai quando ela pousa. Perto dela, os pés que desviam de sólidos ficavam se acertando por 3 s, e isso não era
+do pulo: cravada ali sem pulo, ela não mexe nenhum pé.
+
+**Nas pedras (`--pedras`):**
+- com a colisão de agora (§340), nenhum pulo nas 34 descidas: as que param saem de ré sozinhas, e 0 presas, como
+  antes;
+- com a colisão de antes da §340 (`--pedras-antigas`), a que prendia: 5 pulos e 0 presas, contra 2 presas sem a
+  soltura.
+
+O `--solidos` deu o mesmo de antes, sem pulo nenhum.

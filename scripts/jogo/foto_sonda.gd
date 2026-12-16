@@ -332,6 +332,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--pedras" in OS.get_cmdline_user_args():
 		await _pedras()
 		return
+	if "--soltura" in OS.get_cmdline_user_args():
+		await _soltura()
+		return
 	if "--perto" in OS.get_cmdline_user_args():
 		await _perto()
 		return
@@ -2351,6 +2354,217 @@ func _lajes() -> void:
 		(" (a pior em %s)" % pior) if agora > 0 else ""])
 	print("SONDA LAJES %s" % ("OK" if agora == 0 else "ERRO"))
 	j.fechar(0 if agora == 0 else 1)
+
+
+## `--soltura` (relatório §341): o pulo que solta a sonda presa. Três casos, sem insetos:
+## - no plano: anda 5 s (o rastro), uma jaula invisível fecha em volta dela, e ela tenta a frente e a ré. Tem de pular
+##   de volta uma vez, para fora da jaula, cravada e sem encostar em nada;
+## - no morro mais íngreme do planeta (de 75° para cima): desce 3 s, a jaula fecha, frente e ré. Tem de pular de
+##   volta morro acima, cravada; sem a jaula, tem de andar de novo;
+## - de frente para um muro: empurra 5 s, depois em diagonal para os dois lados e gira para os dois lados. Não pode
+##   pular; e a ré tem de andar.
+## Com janela, fotografa o pouso no morro.
+func _soltura() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_comando = Vector2.ZERO
+	_sim.limpar()
+	so.bando._espera = 9999.0
+	var certo := true
+	# o plano: o primeiro lugar quase reto numa volta a 40 m da base
+	var plano := Vector3.INF
+	for k in 48:
+		var a := k * TAU / 48.0
+		var q := Vector3(cos(a), 0.0, sin(a)) * (Mundo.BASE_RAIO + 40.0)
+		var h := TerrenoTeste.altura(q.x, q.z)
+		var reto := true
+		for dx in [-8.0, 0.0, 8.0]:
+			for dz in [-8.0, 0.0, 8.0]:
+				if absf(TerrenoTeste.altura(q.x + dx, q.z + dz) - h) > 0.4:
+					reto = false
+		if reto:
+			plano = q
+			break
+	if not plano.is_finite():
+		print("SONDA SOLTURA: nenhum lugar reto a 40 m da base")
+		j.fechar(1)
+		return
+	# 1) no plano
+	var fora := Vector3(plano.x, 0.0, plano.z).normalized()
+	var de := plano - fora * 7.0
+	_por_sonda(de, plano)
+	await _segundos(0.6)
+	c.auto_comando = Vector2(0, 1)
+	await _segundos(2.2)
+	c.auto_comando = Vector2.ZERO
+	await _segundos(0.8)
+	var r := await _soltura_jaula("plano")
+	certo = certo and bool(r["ok"])
+	# 2) no morro mais íngreme
+	var ingreme: Array = []
+	var x := -1100.0
+	while x <= 1100.0:
+		var z := -1100.0
+		while z <= 1100.0:
+			var rr := Vector2(x, z).length()
+			if rr > Mundo.BASE_RAIO + 10.0 and rr < TerrenoTeste.mundo().limite(x, z) - 40.0:
+				var hx := (TerrenoTeste.altura(x + 1.5, z) - TerrenoTeste.altura(x - 1.5, z)) / 3.0
+				var hz := (TerrenoTeste.altura(x, z + 1.5) - TerrenoTeste.altura(x, z - 1.5)) / 3.0
+				var g := Vector2(hx, hz).length()
+				if ingreme.is_empty() or g > float(ingreme[0]):
+					ingreme = [g, x, z, Vector3(hx, 0.0, hz) / maxf(g, 0.001)]
+			z += 3.0
+		x += 3.0
+	var graus := rad_to_deg(atan(float(ingreme[0])))
+	var meio := Vector3(float(ingreme[1]), 0.0, float(ingreme[2]))
+	var sobe: Vector3 = ingreme[3]
+	print("SONDA SOLTURA: o morro mais íngreme: %.0f° em (%.0f, %.0f)" % [graus, meio.x, meio.z])
+	_por_sonda(meio + sobe * 1.5, meio - sobe * 10.0)
+	_sim.limpar()
+	await _segundos(1.0)
+	var y0 := an.global_position.y
+	c.auto_comando = Vector2(0, 1)
+	await _segundos(3.0)
+	c.auto_comando = Vector2.ZERO
+	await _segundos(0.8)
+	print("SONDA SOLTURA: no morro, desceu %.1f m em 3 s" % (y0 - an.global_position.y))
+	r = await _soltura_jaula("morro", true)
+	# a comparação: cravada ali de novo, sem pulo, os quadros com um pé no ar em 2 s
+	an.cravar()
+	var quadros := 0
+	var com_pe := 0
+	var t_cr := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t_cr < 2000:
+		await get_tree().physics_frame
+		quadros += 1
+		for pt in an.patas:
+			if pt.t >= 0.0:
+				com_pe += 1
+				break
+	print("SONDA SOLTURA: no morro, cravada ali sem pulo: um pé no ar em %d de %d quadros" % [com_pe, quadros])
+	var subiu: float = r.get("subiu", 0.0)
+	if bool(r["ok"]) and subiu < 0.3:
+		print("SONDA SOLTURA ERRO: no morro, o pulo não foi de volta para cima (%.2f m)" % subiu)
+		r["ok"] = false
+	if bool(r["ok"]):
+		# sem a jaula, ela anda de novo: gira um pouco e desce de lado
+		var p0 := an.global_position
+		c.auto_comando = Vector2(-1, 0)
+		await _segundos(1.0)
+		c.auto_comando = Vector2(0, 1)
+		await _segundos(3.0)
+		c.auto_comando = Vector2.ZERO
+		var andou := p0.distance_to(an.global_position)
+		print("SONDA SOLTURA: no morro, depois do pulo, andou %.1f m" % andou)
+		if andou < 1.0:
+			print("SONDA SOLTURA ERRO: depois do pulo no morro ela não anda")
+			r["ok"] = false
+	certo = certo and bool(r["ok"])
+	# 3) de frente para um muro: nunca pula
+	_por_sonda(de, plano)
+	await _segundos(0.6)
+	var muro := StaticBody3D.new()
+	var forma := CollisionShape3D.new()
+	var caixa := BoxShape3D.new()
+	caixa.size = Vector3(6.0, 4.0, 0.3)
+	forma.shape = caixa
+	muro.add_child(forma)
+	j.add_child(muro)
+	var frente := -an.global_basis.z
+	muro.global_transform = Transform3D(an.global_basis, an.global_position + frente * 2.4 + Vector3(0, 1.5, 0))
+	await get_tree().physics_frame
+	var s0: int = c.soltas
+	var e0: int = c.esbarroes
+	for t in [[Vector2(0, 1), 5.0], [Vector2(-0.5, 1), 2.0], [Vector2(0.5, 1), 2.0], [Vector2(-1, 0), 1.5], [Vector2(1, 0), 1.5], [Vector2(0, 1), 2.0]]:
+		c.auto_comando = t[0]
+		await _segundos(t[1])
+	c.auto_comando = Vector2.ZERO
+	var p1 := an.global_position
+	c.auto_comando = Vector2(0, -1)
+	await _segundos(2.0)
+	c.auto_comando = Vector2.ZERO
+	var re := p1.distance_to(an.global_position)
+	muro.queue_free()
+	print("SONDA SOLTURA: muro: %d esbarrões empurrando 14 s, %d pulos; a ré andou %.1f m" % [c.esbarroes - e0, c.soltas - s0, re])
+	if c.soltas != s0 or re < 1.0 or c.esbarroes == e0:
+		print("SONDA SOLTURA ERRO: de frente para o muro, ela pulou ou não esbarrou ou a ré não andou")
+		certo = false
+	c.auto = false
+	print("SONDA SOLTURA %s" % ("OK" if certo else "ERRO"))
+	j.fechar(0 if certo else 1)
+
+
+## Fecha uma jaula invisível em volta da sonda (quatro paredes no giro dela, o chão e a tampa), tenta a frente e
+## a ré (1,5 s cada, até 6 s) e vê se ela pulou: uma vez, para fora da jaula, sem encostar em nada e com os seis pés
+## cravados perto do chão. Tira a jaula no fim. Devolve {ok, subiu, t}.
+func _soltura_jaula(nome: String, foto := false) -> Dictionary:
+	var c := so.corpo
+	var an := c.andador
+	var xf := an.global_transform
+	var jaula := StaticBody3D.new()
+	for parede in [[Vector3(0, 1.2, -1.15), Vector3(2.0, 3.4, 0.2)], [Vector3(0, 1.2, 1.15), Vector3(2.0, 3.4, 0.2)],
+			[Vector3(-0.85, 1.2, 0), Vector3(0.2, 3.4, 2.5)], [Vector3(0.85, 1.2, 0), Vector3(0.2, 3.4, 2.5)],
+			[Vector3(0, 0.6, 0), Vector3(1.5, 0.2, 2.1)], [Vector3(0, 2.3, 0), Vector3(1.5, 0.2, 2.1)]]:  # (o chão e a tampa: no morro ela anda quase na vertical)
+		var forma := CollisionShape3D.new()
+		var caixa := BoxShape3D.new()
+		caixa.size = parede[1]
+		forma.shape = caixa
+		forma.position = parede[0]
+		jaula.add_child(forma)
+	j.add_child(jaula)
+	jaula.global_transform = xf
+	await get_tree().physics_frame
+	var s0: int = c.soltas
+	var e0: int = c.esbarroes
+	var rastro: int = c._rastro.size()
+	var t0 := Time.get_ticks_msec()
+	var t_pulo := -1.0
+	var k := 0
+	while Time.get_ticks_msec() - t0 < 6000 and c.soltas == s0:
+		c.auto_comando = Vector2(0, 1) if k % 2 == 0 else Vector2(0, -1)
+		var t1 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t1 < 1500 and c.soltas == s0:
+			await get_tree().physics_frame
+		k += 1
+	if c.soltas > s0:
+		t_pulo = (Time.get_ticks_msec() - t0) / 1000.0
+	c.auto_comando = Vector2.ZERO
+	while an.saltando():
+		await get_tree().physics_frame
+	var bate: bool = c._bate(an.global_position)
+	# (a jaula sai: perto dela, os pés que desviam de sólidos ficavam se acertando, o que não é do pulo)
+	jaula.queue_free()
+	var pe_longe := 0.0  # (no pouso: os pés cravados, pela normal do chão)
+	for pt in an.patas:
+		var g := TerrenoTeste.altura(pt.pe_mundo.x, pt.pe_mundo.z)
+		var hx := (TerrenoTeste.altura(pt.pe_mundo.x + 0.3, pt.pe_mundo.z) - TerrenoTeste.altura(pt.pe_mundo.x - 0.3, pt.pe_mundo.z)) / 0.6
+		var hz := (TerrenoTeste.altura(pt.pe_mundo.x, pt.pe_mundo.z + 0.3) - TerrenoTeste.altura(pt.pe_mundo.x, pt.pe_mundo.z - 0.3)) / 0.6
+		var n := Vector3(-hx, 1.0, -hz).normalized()
+		pe_longe = maxf(pe_longe, absf((pt.pe_mundo.y - g) * n.y))
+	# (cravada, ela ainda acerta os pés uma ou duas vezes, como depois de qualquer `cravar`: espera assentar)
+	var t_pouso := Time.get_ticks_msec()
+	var no_ar := 6
+	while Time.get_ticks_msec() - t_pouso < 3000:
+		await _segundos(0.1)
+		no_ar = 0
+		for pt in an.patas:
+			if pt.t >= 0.0:
+				no_ar += 1
+		if no_ar == 0:
+			break
+	var assentou := (Time.get_ticks_msec() - t_pouso) / 1000.0
+	var p := an.global_position
+	var longe := p.distance_to(xf.origin)
+	if foto:
+		await _tela("soltura_" + nome)
+	var ok := c.soltas == s0 + 1 and longe > 1.3 and not bate and pe_longe < 0.35 and no_ar == 0
+	print("SONDA SOLTURA: %s: %d esbarrões, %d pulo(s) em %.1f s (rastro de %d lugares); pousou a %.1f m de onde prendeu, %.2f m %s; bate %s; no pouso, o pé mais longe do chão %.2f m; assentou em %.1f s (%d no ar)" % [
+		nome, c.esbarroes - e0, c.soltas - s0, t_pulo, rastro, longe, absf(p.y - xf.origin.y), "acima" if p.y >= xf.origin.y else "abaixo",
+		bate, pe_longe, assentou, no_ar])
+	if not ok:
+		print("SONDA SOLTURA ERRO: %s: não pulou uma vez para fora da jaula, cravada e livre" % nome)
+	return {"ok": ok, "subiu": p.y - xf.origin.y, "t": t_pulo}
 
 
 ## `--pedras` (relatório §340): a sonda presa em cima de uma pedra de encosta (ele, 2026-12-16, no PC). Das colunas

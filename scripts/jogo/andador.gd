@@ -179,6 +179,11 @@ var socorros_giro := 0  # testes: dessas, as do quadril girado (as outras: o pé
 var arrastos := 0  # testes: os quadros em que um pé cravado arrastou para a pata alcançar (`_arrastar`)
 var separados := 0  # testes: as vezes em que `_separar` mexeu num pé cravado (contam também em `arrastos`)
 var alcance_falhou := 0  # testes: os quadros em que nenhuma altura do casco deixava todas as patas alcançarem
+## O pulo de soltura (relatório §341, `saltar`): de onde, para onde, quanto dura e o tempo (< 0: nenhum).
+var _salto_de := Transform3D()
+var _salto_para := Transform3D()
+var _salto_dura := 0.0
+var _salto_t := -1.0
 var _iniciado := false
 var _agacha := 0.0
 var _pancada_t := -1.0  # s desde o começo da pancada (< 0: nenhuma)
@@ -519,6 +524,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _iniciado:
 		cravar()
+	if _salto_t >= 0.0:
+		_saltando(delta)
+		return
 	# o corpo: acelera devagar até o que o comando pede, e anda como um tanque (só para a frente e para trás)
 	var c := comando.limit_length(1.0)
 	var frente := -global_basis.z
@@ -546,6 +554,47 @@ func _physics_process(delta: float) -> void:
 	for p in patas:
 		_normal_pe(p, delta)
 		_dobrar(p)
+
+
+## O pulo de soltura (relatório §341): a sonda presa pula para `para` (um lugar do rastro dela) em `dura` segundos,
+## num arco que sai para cima do casco (no morro, para fora da parede), com as patas encolhidas, e crava os pés lá.
+## Enquanto isso, o comando não anda com ela.
+func saltar(para: Transform3D, dura := 0.5) -> void:
+	_salto_de = global_transform
+	_salto_para = para
+	_salto_dura = maxf(0.1, dura)
+	_salto_t = 0.0
+	vel = Vector3.ZERO
+	giro = 0.0
+
+
+func saltando() -> bool:
+	return _salto_t >= 0.0
+
+
+func _saltando(delta: float) -> void:
+	_salto_t = minf(_salto_t + delta / _salto_dura, 1.0)
+	var t := _salto_t
+	var s := smoothstep(0.0, 1.0, t)
+	var cima := (_salto_de.basis.y + _salto_para.basis.y).normalized()
+	var alto := clampf(0.5 + 0.2 * _salto_de.origin.distance_to(_salto_para.origin), 0.6, 1.4)
+	var q := _salto_de.basis.get_rotation_quaternion().slerp(_salto_para.basis.get_rotation_quaternion(), s)
+	global_transform = Transform3D(Basis(q), _salto_de.origin.lerp(_salto_para.origin, s) + cima * alto * sin(PI * t))
+	var encolhe := sin(PI * minf(1.0, t * 1.6))
+	for p in patas:
+		var casa := p.casa.lerp(Vector3(p.casa.x * 0.75, p.casa.y + 0.45, p.casa.z * 0.75), encolhe)
+		p.pe_mundo = global_transform * casa
+		p.t = -1.0
+		_dobrar(p)
+	if t >= 1.0:
+		_salto_t = -1.0
+		global_transform = _salto_para
+		# (o casco assenta de uma vez no lugar novo, e os pés de novo embaixo dele: só com o `cravar`, o casco vinha
+		# devagar do jeito de onde ela saiu, os quadris andavam com ele e as patas ficavam se acertando por uns
+		# segundos; no morro de 80°, mais de 3 s)
+		cravar()
+		_corpo(1.0)
+		cravar()
 
 
 ## Crava os seis pés no chão onde estão agora (no descanso). Chame depois de pôr o andador no lugar.
