@@ -269,6 +269,7 @@ var _mira_t := 0.0
 var cargas := 0  # quantas caixas foram entregues (as contas do bot)
 var _pos_antes := Vector3.INF
 var armas: SondaArmas  # as armas novas (relatório §155)
+var cenarios: Cenarios  # os testes dele no direcional, com o medidor aberto (relatório §342); só com `Cenarios.ligado()`
 var oficina: MenuOficina  # o menu do conserto e das melhorias (docs/VISUAL-HUD.md §7)
 var manut_longe := 1.0  # m que os drones de manutenção tinham a voar quando saíram (a barra na tela)
 var especies_luta: Array[int] = []  # as espécies que vieram nas ondas do estudo de agora
@@ -328,6 +329,12 @@ func comecar(j: Jogo, r := {}) -> void:
 	armas.name = "SondaArmas"
 	add_child(armas)
 	armas.comecar(self)
+	if Cenarios.ligado():
+		cenarios = Cenarios.new()
+		cenarios.name = "Cenarios"
+		cenarios.modo = self
+		add_child(cenarios)
+		print("CENARIOS: ligados (o direcional com o medidor aberto)")
 	oficina = MenuOficina.new()
 	oficina.name = "MenuOficina"
 	oficina.modo = self
@@ -2329,6 +2336,8 @@ func entrada(event: InputEvent) -> bool:
 				_comecar_leitura(c)
 				return true
 		return false
+	if cenarios and cenarios.entrada(event):
+		return true
 	for acao: String in SondaArmas.ORDENS:
 		if event.is_action_pressed(acao):
 			armas.ordem(acao)

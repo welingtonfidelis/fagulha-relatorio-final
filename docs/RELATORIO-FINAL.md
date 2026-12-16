@@ -18240,3 +18240,34 @@ do pulo: cravada ali sem pulo, ela não mexe nenhum pé.
   soltura.
 
 O `--solidos` deu o mesmo de antes, sem pulo nenhum.
+
+## §342 Os cenários de teste dele (2026-12-16)
+
+Ele: "depois que terminar vou pedir pra você criar cenários de testes pra eu mesmo testar também" e, com a soltura
+feita, "faz os cenários".
+
+**`Cenarios` (`scripts/jogo/cenarios.gd`):** ligados pelo arquivo `user://cenarios` ou por `--cenarios`. Nos bots,
+só com `--cenarios`, para o arquivo no Mac não mexer no direcional dos outros bots. Com o medidor aberto, o direcional
+deixa de dar as ordens (`ModoSonda.entrada`) e monta os testes:
+- **cima:** a jaula laranja, meio transparente, em volta da sonda: quatro paredes, o chão e a tampa, com 10 cm de
+  folga. Apertar de novo tira;
+- **baixo:** um muro laranja de 6 × 4 m, 2,4 m à frente. Apertar de novo tira;
+- **esquerda:** leva a sonda para o morro mais íngreme do território. A busca é numa grade de 6 m e depois de 1 m;
+  no deserto dele leva 0,5 s, uma vez só. Ela fica 1,5 m acima, de frente para a descida;
+- **direita:** leva a sonda para o alto da próxima das 8 pedras de encosta que prendiam antes da §340 (a mesma conta
+  do `--pedras`), a 5 m da beira e de frente para a pedra.
+
+O medidor ganhou a linha "soltura: N pulos · rastro de N lugares", sempre, e a ajuda dos testes, quando ligados. Fora
+isso, nada muda no jogo.
+
+**O bot `--teste-cenarios`** (precisa de `--cenarios`) aperta o direcional como ele:
+
+| Teste | Resultado |
+|---|---|
+| esquerda: o morro | 81° em (-628, 327), a 1,5 m do ponto mais íngreme |
+| depois de descer 3 s, cima e frente e ré | 1 pulo em 3,0 s; cima de novo tira a jaula |
+| direita: a pedra 1 de 8, o penhasco de 12 m em (-265, -532) | desceu 4,4 m e parou na beira, como esperado |
+| baixo: o muro | 4 s empurrando, nenhum pulo; a ré andou 1,1 m |
+| com o medidor fechado, cima | nenhuma jaula: o direcional volta às ordens |
+
+Com janela, fotografa a jaula e o muro. O roteiro para ele está em `docs/ROTEIRO-TESTES.md`.

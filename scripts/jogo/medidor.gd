@@ -87,7 +87,10 @@ func _preencher() -> void:
 		var livre := "—" if not c._livre.is_finite() else "%.1f m" % Vector2(c._livre.x - p.x, c._livre.z - p.z).length()
 		l["esbarra"] = "esbarrões %d · encostado %s · saindo de dentro %s · ponto livre a %s" % [c.esbarroes,
 			"sim" if c._bate(p) else "não", "sim" if c._comecou_preso else "não", livre]
+		l["solta"] = "soltura: %d pulos · rastro de %d lugares" % [c.soltas, c._rastro.size()]
 		l["vida"] = "corpo %d de %d · drone %s" % [roundi(c.vida), roundi(c.vida_max), _drone(so)]
+		if so.cenarios:
+			l["testes"] = Cenarios.ajuda()
 	else:
 		l["vida"] = "sem corpo · drone %s" % _drone(so)
 	var vivos := -1

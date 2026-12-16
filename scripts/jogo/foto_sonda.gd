@@ -335,6 +335,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--soltura" in OS.get_cmdline_user_args():
 		await _soltura()
 		return
+	if "--teste-cenarios" in OS.get_cmdline_user_args():
+		await _teste_cenarios()
+		return
 	if "--perto" in OS.get_cmdline_user_args():
 		await _perto()
 		return
@@ -2354,6 +2357,106 @@ func _lajes() -> void:
 		(" (a pior em %s)" % pior) if agora > 0 else ""])
 	print("SONDA LAJES %s" % ("OK" if agora == 0 else "ERRO"))
 	j.fechar(0 if agora == 0 else 1)
+
+
+## `--teste-cenarios` (relatório §342): os cenários de teste dele pelo direcional, como ele aperta (precisa do
+## `--cenarios`). Com o medidor aberto: a esquerda leva ao morro mais íngreme; ela desce 3 s, a jaula fecha em cima, e
+## frente e ré a fazem pular; a jaula sai. A direita leva ao alto de uma pedra de encosta: ela desce por cima sem
+## prender. Embaixo, o muro: 4 s empurrando, sem pulo, e a ré anda; o muro sai. Com o medidor fechado, o direcional
+## volta a dar as ordens (a jaula não aparece). Com janela, fotografa a jaula e o muro.
+func _teste_cenarios() -> void:
+	var c := so.corpo
+	var an := c.andador
+	if so.cenarios == null:
+		print("SONDA CENARIOS ERRO: os cenários não ligaram (falta o --cenarios)")
+		j.fechar(1)
+		return
+	_sim.limpar()
+	so.bando._espera = 9999.0
+	HudTeste.canto = true
+	var certo := true
+	await _aperta("sonda_pulso")
+	var morro: Vector3 = so.cenarios._morro[0]
+	var perto := Vector2(an.global_position.x - morro.x, an.global_position.z - morro.z).length()
+	print("SONDA CENARIOS: esquerda: no morro de %.0f°, a %.1f m do ponto mais íngreme" % [float(so.cenarios._morro[2]), perto])
+	certo = certo and perto < 3.0
+	c.auto = true
+	c.auto_comando = Vector2(0, 1)
+	await _segundos(3.0)
+	c.auto_comando = Vector2.ZERO
+	await _segundos(0.6)
+	await _aperta("sonda_apoio")
+	var tem_jaula: bool = so.cenarios.jaula != null
+	await _segundos(0.3)
+	var s0: int = c.soltas
+	var t0 := Time.get_ticks_msec()
+	var k := 0
+	while Time.get_ticks_msec() - t0 < 8000 and c.soltas == s0:
+		c.auto_comando = Vector2(0, 1) if k % 2 == 0 else Vector2(0, -1)
+		var t1 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t1 < 1500 and c.soltas == s0:
+			await get_tree().physics_frame
+		k += 1
+	c.auto_comando = Vector2.ZERO
+	while an.saltando():
+		await get_tree().physics_frame
+	await _segundos(0.8)
+	print("SONDA CENARIOS: cima: jaula %s; frente e ré: %d pulo(s) em %.1f s" % [tem_jaula, c.soltas - s0, (Time.get_ticks_msec() - t0) / 1000.0])
+	certo = certo and tem_jaula and c.soltas == s0 + 1
+	await _tela("cenarios_jaula")
+	await _aperta("sonda_apoio")
+	await get_tree().process_frame
+	print("SONDA CENARIOS: cima de novo: a jaula saiu %s" % (so.cenarios.jaula == null))
+	certo = certo and so.cenarios.jaula == null
+	await _aperta("sonda_aranha")
+	await _segundos(0.6)
+	var p0 := an.global_position
+	var e0: int = c.esbarroes
+	c.auto_comando = Vector2(0, 1)
+	await _segundos(7.0)
+	c.auto_comando = Vector2.ZERO
+	var andou := Vector2(an.global_position.x - p0.x, an.global_position.z - p0.z).length()
+	print("SONDA CENARIOS: direita: desceu por cima da pedra %.1f m em 7 s, %d esbarrões" % [andou, c.esbarroes - e0])
+	certo = certo and andou > 3.0
+	await _aperta("sonda_mina")
+	var tem_muro: bool = so.cenarios.muro != null
+	s0 = c.soltas
+	c.auto_comando = Vector2(0, 1)
+	await _segundos(4.0)
+	c.auto_comando = Vector2.ZERO
+	await _tela("cenarios_muro")
+	var p1 := an.global_position
+	c.auto_comando = Vector2(0, -1)
+	await _segundos(1.5)
+	c.auto_comando = Vector2.ZERO
+	var re := p1.distance_to(an.global_position)
+	print("SONDA CENARIOS: baixo: muro %s; empurrando 4 s, %d pulos; a ré andou %.1f m" % [tem_muro, c.soltas - s0, re])
+	certo = certo and tem_muro and c.soltas == s0 and re > 0.8
+	await _aperta("sonda_mina")
+	await get_tree().process_frame
+	certo = certo and so.cenarios.muro == null
+	HudTeste.canto = false
+	await _aperta("sonda_apoio")
+	print("SONDA CENARIOS: medidor fechado, cima: sem jaula %s" % (so.cenarios.jaula == null))
+	certo = certo and so.cenarios.jaula == null
+	c.auto = false
+	print("SONDA CENARIOS %s" % ("OK" if certo else "ERRO"))
+	j.fechar(0 if certo else 1)
+
+
+## Aperta e solta a ação `acao`, como o controle.
+func _aperta(acao: String) -> void:
+	var ev := InputEventAction.new()
+	ev.action = acao
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await get_tree().physics_frame
+	var solta := InputEventAction.new()
+	solta.action = acao
+	solta.pressed = false
+	Input.parse_input_event(solta)
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 ## `--soltura` (relatório §341): o pulo que solta a sonda presa. Três casos, sem insetos:
