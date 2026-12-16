@@ -42,7 +42,7 @@ Feito em 2026-12-08, depois do relatório §166.
 | Momento | Arquivo | Onde | Volume (dB) · cheio/alcance (m) | Origem |
 |---|---|---|---|---|
 | O motor, em laço: sobe andando e na corrida | `maquina_motor_loop` | `pilotagem.gd:650` (`_sons`) | -15 parada a -5 andando, +3 na corrida; tom 0,85 a 1,45 · 10/120 | síntese (etapa4) |
-| A torre girando, em laço | `torre_giro_loop` | `pilotagem.gd:651` | -22 a -9 pela velocidade do giro · 10/120 | síntese (etapa4) |
+| A torre girando, em laço (era de -22 a -9 dB, relatório §344) | `torre_giro_loop` | `pilotagem.gd`, `SERVO_DB` | -27 a -14 pela velocidade do giro · 10/120 | síntese (etapa4) |
 | Cada pé que pisa (o pisão) | `pouso_pesado`, tom 0,55 a 0,68 | `pilotagem.gd:471` | -8 · 9/80 | Fagulha (gravações) |
 | Liga a marcha de corrida | `religar`, tom 1,4 | `pilotagem.gd:493` | -10 · 6/50 | Fagulha (síntese) |
 | A pancada □: o começo | `trava`, tom 0,6 | `pilotagem.gd:533` | -4 · 10/80 | Fagulha (síntese) |

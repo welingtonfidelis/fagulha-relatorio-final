@@ -18319,3 +18319,9 @@ sonda parada, no planeta dele:
 | quem falou | corredor, couraçado, rastejador e zumbidor; no máximo 2 vozes juntas |
 
 Falta ele ouvir no jogo.
+
+## §344 A torre girando mais baixa (2026-12-16)
+
+Ele ouviu as vozes da §343 no jogo: "ficou bom". Pediu: "abaixa um pouco o som da torre quando está girando pros
+lados". O laço `torre_giro_loop` ia de -22 a -9 dB pela velocidade do giro e agora vai de -27 a -14 dB
+(`Pilotagem.SERVO_DB`, 5 dB a menos).

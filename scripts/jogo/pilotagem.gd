@@ -36,6 +36,8 @@ const CASCO_PONTAS := 0.3  # m à frente e atrás do meio, são duas: o casco é
 const COLISAO_FOLGA := 0.08  # m: o ponto livre fica pelo menos isto longe de um sólido (relatório §219)
 ## O som da metralhadora dela (relatório §343: na cena das vozes, mais baixa ficou mais confortável; era 0 dB).
 const METRALHA_DB := -4.0
+## O som da torre girando, do giro mais lento ao mais rápido (relatório §344: "abaixa um pouco"; era de -22 a -9 dB).
+const SERVO_DB := Vector2(-27.0, -14.0)
 const PEDRA_AFUNDA := 0.1  # m: o meio da esfera do casco pode ficar isto abaixo do topo de uma pedra (relatório §340)
 const PEDRA_SOBRA := 0.15  # m: e o ponto livre em cima dela, pelo menos isto acima (relatório §340)
 const RENTE_SOLTA := 1.0  # s voltando ao ponto livre pela altura de lá antes de deixar sair andando (relatório §219)
@@ -822,7 +824,7 @@ func _sons(delta: float) -> void:
 	_ajustar(_motor, ligado, lerpf(-15.0, -5.0, corre) + 3.0 * pot, lerpf(0.85, 1.15, corre) + 0.3 * pot, delta)
 	var gira := absf(wrapf(_rumo - _rumo_antes, -PI, PI)) / maxf(delta, 0.001) / Num.ANDADOR_TORRE_GIRO
 	_rumo_antes = _rumo
-	_ajustar(_servo, ligado and gira > 0.08, lerpf(-22.0, -9.0, clampf(gira, 0.0, 1.0)), lerpf(0.8, 1.1, clampf(gira, 0.0, 1.0)), delta)
+	_ajustar(_servo, ligado and gira > 0.08, lerpf(SERVO_DB.x, SERVO_DB.y, clampf(gira, 0.0, 1.0)), lerpf(0.8, 1.1, clampf(gira, 0.0, 1.0)), delta)
 
 
 func _laco(nome_som: String) -> AudioStreamPlayer3D:
