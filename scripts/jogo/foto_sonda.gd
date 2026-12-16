@@ -341,6 +341,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--vozes" in OS.get_cmdline_user_args():
 		await _vozes()
 		return
+	if "--travessia" in OS.get_cmdline_user_args():
+		await _travessia()
+		return
 	if "--perto" in OS.get_cmdline_user_args():
 		await _perto()
 		return
@@ -2457,6 +2460,148 @@ func _vozes() -> void:
 		and SonsJogo.vozes_max_juntas <= SonsJogo.VOZES_MAX and falaram.size() >= 3
 	print("SONDA VOZES %s" % ("OK" if ok else "ERRADO"))
 	j.fechar(0 if ok else 1)
+
+
+## `--travessia` (relatório §345): a música de travessia. Mede no mapa quanto chão tem vista; anda 6 s no plano (o
+## tempo andando corre); com o tempo cheio no plano, nada entra; no alto do morro, entra ("morro"), devagar, e a
+## próxima fica para 12 a 15 min; a horda a corta em `SAI` s e ela volta para o saco; com um lugar novo no zoom, entra
+## ("lugar"); andando demais sem momento, entra ("andou"); perto do fim, acaba sozinha. As seis carregam.
+func _travessia() -> void:
+	var c := so.corpo
+	var an := c.andador
+	var mt := so.travessia
+	c.auto = true
+	c.auto_metralha = false
+	c.auto_foguete = false
+	c.auto_comando = Vector2.ZERO
+	so.bando._espera = 9999.0
+	_sim.limpar()
+	var erros: Array[String] = []
+	# o mapa: quanto do chão tem vista, o morro mais alto e um plano
+	var acima := func(x: float, z: float) -> float:
+		var soma := 0.0
+		for k in 8:
+			var a := k * TAU / 8.0
+			soma += TerrenoTeste.altura_rapida(x + cos(a) * MusicaTravessia.VOLTA, z + sin(a) * MusicaTravessia.VOLTA)
+		return TerrenoTeste.altura_rapida(x, z) - soma / 8.0
+	var n := 0
+	var vista := 0
+	var meia := 0
+	var morro := Vector3.ZERO
+	var morro_h := -INF
+	var plano := Vector3.INF
+	var r := float(ModoSonda.LONGE_MAX)
+	var x := -r
+	while x <= r:
+		var z := -r
+		while z <= r:
+			if Vector2(x, z).length() <= r:
+				var h: float = acima.call(x, z)
+				n += 1
+				if h >= MusicaTravessia.VISTA:
+					vista += 1
+				if h >= MusicaTravessia.VISTA * 0.5:
+					meia += 1
+				if h > morro_h and Vector2(x, z).length() > 60.0:
+					morro_h = h
+					morro = Vector3(x, 0, z)
+				if not plano.is_finite() and absf(h) < 1.0 and Vector2(x, z).length() > 150.0:
+					plano = Vector3(x, 0, z)
+			z += 20.0
+		x += 20.0
+	print("SONDA TRAVESSIA: no mapa, %d%% do chão tem vista (%d m acima do chão em volta), %d%% tem metade; o morro mais alto, %.0f m, em %.0f, %.0f" % [
+		roundi(100.0 * vista / maxf(n, 1)), roundi(MusicaTravessia.VISTA), roundi(100.0 * meia / maxf(n, 1)), morro_h, morro.x, morro.z])
+	var por := func(p: Vector3) -> void:
+		p.y = TerrenoTeste.altura(p.x, p.z)
+		an.global_transform = Transform3D(Basis.IDENTITY, p)
+		an.vel = Vector3.ZERO
+		an.cravar()
+		c._livre = Vector3.INF
+	# as seis
+	var faltam: Array[String] = []
+	for nome: String in MusicaTravessia.MUSICAS:
+		var st := load(MusicaTravessia.PASTA % nome) as AudioStream
+		if st == null or st.get_length() < 100.0:
+			faltam.append(nome)
+	if not faltam.is_empty():
+		erros.append("sem carregar: %s" % ", ".join(faltam))
+	# andando no plano, o tempo corre
+	por.call(plano)
+	await _segundos(1.0)
+	mt.andando = 0.0
+	c.auto_comando = Vector2(0, 1)
+	await _segundos(6.0)
+	c.auto_comando = Vector2.ZERO
+	print("SONDA TRAVESSIA: 6 s andando no plano: %.1f s contados (%.1f m/s)" % [mt.andando, an.vel.length()])
+	if mt.andando < 3.0:
+		erros.append("o tempo andando não correu (%.1f s)" % mt.andando)
+	# o tempo cheio no plano, sem momento: nada entra
+	por.call(plano)
+	await _segundos(1.0)
+	mt.espera = 0.0
+	mt.andando = MusicaTravessia.ANDAR + 1.0
+	mt._novo_t = INF
+	await _segundos(2.0)
+	if mt.tocando != "":
+		erros.append("entrou no plano sem momento (%s, %s, %.0f m acima)" % [mt.tocando, mt.motivo, mt.acima])
+	# o alto do morro: entra
+	por.call(morro)
+	mt.andando = MusicaTravessia.ANDAR + 1.0
+	await _segundos(1.5)
+	print("SONDA TRAVESSIA: no morro (%.0f m acima): %s (%s); espera %d s" % [mt.acima, mt.tocando, mt.motivo, roundi(mt.espera)])
+	if mt.tocando == "" or mt.motivo != "morro" or not mt._p.playing:
+		erros.append("não entrou no morro")
+	elif mt.espera < MusicaTravessia.INTERVALO.x - 5.0 or mt.espera > MusicaTravessia.INTERVALO.y:
+		erros.append("espera fora de 12 a 15 min (%d s)" % roundi(mt.espera))
+	var db1 := mt._p.volume_db
+	await _segundos(MusicaTravessia.ENTRA)
+	var alvo := MusicaTravessia.DB + float(MusicaTravessia.MUSICAS.get(mt.tocando, 0.0))
+	print("SONDA TRAVESSIA: entrando: %.1f dB com 1,5 s, %.1f dB com %d s (alvo %.1f); barra da música %s" % [db1,
+		mt._p.volume_db, roundi(MusicaTravessia.ENTRA + 1.5), alvo, mt._p.bus])
+	if db1 > alvo - 6.0 or absf(mt._p.volume_db - alvo) > 0.5:
+		erros.append("não entrou devagar até o alvo")
+	# a horda corta
+	var primeira := mt.tocando
+	j.partida.fase = Partida.Fase.HORDA
+	await _segundos(MusicaTravessia.SAI + 0.6)
+	print("SONDA TRAVESSIA: a horda: tocando '%s', cortadas %d, espera %d s" % [mt.tocando, mt.cortadas, roundi(mt.espera)])
+	if mt.tocando != "" or mt.cortadas != 1 or absf(mt.espera - MusicaTravessia.ESPERA_CORTADA) > 2.0:
+		erros.append("a horda não cortou")
+	j.partida.fase = Partida.Fase.CALMA
+	# um lugar novo pelo zoom: entra (a cortada volta primeiro)
+	por.call(plano)
+	await _segundos(1.0)
+	mt.espera = 0.0
+	mt.andando = MusicaTravessia.ANDAR + 1.0
+	var novo := -1
+	for l in j.planeta.lugares:
+		if not so.exploracao.vistos.has(int(l["id"])) and not bool(l.get("revelado", false)):
+			novo = int(l["id"])
+			break
+	so.exploracao.ver(novo, "olho")
+	await _segundos(1.5)
+	print("SONDA TRAVESSIA: lugar %d no zoom: %s (%s)" % [novo, mt.tocando, mt.motivo])
+	if mt.motivo != "lugar" or mt.tocando != primeira:
+		erros.append("o lugar novo não fez entrar a cortada (%s, %s)" % [mt.tocando, mt.motivo])
+	# perto do fim, acaba sozinha
+	mt._p.seek(mt._p.stream.get_length() - 1.5)
+	await _segundos(3.0)
+	if mt.tocando != "" or mt.cortadas != 1:
+		erros.append("não acabou sozinha")
+	# muito tempo andando sem momento: entra
+	mt.espera = 0.0
+	mt.andando = MusicaTravessia.SEM_MOMENTO + 1.0
+	mt._novo_t = INF
+	await _segundos(1.5)
+	print("SONDA TRAVESSIA: andando %d s sem momento: %s (%s); tocadas: %s" % [roundi(MusicaTravessia.SEM_MOMENTO), mt.tocando,
+		mt.motivo, ", ".join(mt.tocadas)])
+	if mt.motivo != "andou" or mt.tocando == "" or mt.tocando == primeira:
+		erros.append("andando demais não fez entrar outra")
+	c.auto = false
+	for e in erros:
+		print("SONDA TRAVESSIA: ERRO: %s" % e)
+	print("SONDA TRAVESSIA %s" % ("OK" if erros.is_empty() else "ERRADO"))
+	j.fechar(0 if erros.is_empty() else 1)
 
 
 ## Quantas vezes os sons que começam com `ini` e têm `meio` no nome foram pedidos (`Som.contagem`).

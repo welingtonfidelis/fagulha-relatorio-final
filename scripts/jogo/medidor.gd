@@ -106,6 +106,8 @@ func _preencher() -> void:
 		var h := so.dia_noite.hora if so.dia_noite else 0.0
 		l["planeta"] = "%s (%s) · semente %d · hora %.2f %s · %d min no planeta" % [mundo.nome, mundo.bioma, mundo.semente, h,
 			"noite" if so.dia_noite and so.dia_noite.noite() else "dia", roundi(so._t / 60.0)]
+	if so.travessia:
+		l["musica"] = so.travessia.estado()
 	l["xp"] = "experiência %d · instaladas: %s" % [so.xp, ", ".join(so.compradas) if not so.compradas.is_empty() else "nenhuma"]
 
 

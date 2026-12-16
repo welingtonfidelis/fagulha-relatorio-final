@@ -377,3 +377,21 @@ nunca tiveram música.
   §8), a velha pode ser apagada.
 - **A vinheta da vitória ficou:** `vinheta_relatorio`, 2,6 s, quando o último estudo chega à Terra. É o único som da
   vitória (na derrota toca o `sinal_perdido`). Ela toca na barra Música, que continua no menu de ajustes.
+
+## 12. A música de travessia (2026-12-16)
+
+A calma continua sem música. As seis do Scott Buckley (CC-BY 4.0) que ele escolheu entram depois de 90 s andando sem
+luta, no alto de um morro com vista ou num lugar novo, no máximo uma a cada 12 a 15 min. A horda as tira em 3 s. O
+como e o porquê estão no relatório §345; os números, no começo de `scripts/jogo/musica_travessia.gd`.
+
+| Arquivo | Duração | Ganho (dB) |
+|---|---|---|
+| `assets/musica/memories_of_stone.mp3` | 5:30 | -0,7 |
+| `assets/musica/hymn_to_the_dawn.mp3` | 6:58 | -0,3 |
+| `assets/musica/the_distant_sun.mp3` | 3:44 | +18,6 |
+| `assets/musica/hiraeth.mp3` | 5:46 | 0 |
+| `assets/musica/shadows_and_dust.mp3` | 6:48 | +1,2 |
+| `assets/musica/permafrost.mp3` | 7:28 | +0,9 |
+
+Todas tocam a -4 dB mais o ganho, na barra Música.
+

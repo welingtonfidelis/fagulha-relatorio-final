@@ -92,6 +92,22 @@ espécie, em outro tom; relatório §343). Os arquivos são `assets/sons/voz_<in
 | [Creature Monster Alien Vocal FX](https://freesound.org/people/CVLTIV8R/sounds/803044/) | CVLTIV8R | as vozes do cuspidor |
 | [Spider Call](https://freesound.org/people/taure/sounds/362780/) | taure | as vozes do rastejador |
 
+## As músicas de travessia
+
+Seis músicas de [Scott Buckley](https://www.scottbuckley.com.au), todas sob a
+[Creative Commons Atribuição 4.0](https://creativecommons.org/licenses/by/4.0/). Ele escolheu as seis em 2026-12-16,
+e elas foram baixadas das páginas da biblioteca do autor. Entram como estão (MP3), em `assets/musica/`, e tocam
+quando a sonda anda um tempo sem luta (relatório §345).
+
+| Obra | Autor | Licença |
+|---|---|---|
+| ['Memories Of Stone'](https://www.scottbuckley.com.au/library/memories-of-stone/) | Scott Buckley | CC BY 4.0 |
+| ['Hymn to the Dawn'](https://www.scottbuckley.com.au/library/hymn-to-the-dawn/) | Scott Buckley | CC BY 4.0 |
+| ['Monomyth – The Distant Sun'](https://www.scottbuckley.com.au/library/the-distant-sun/) | Scott Buckley | CC BY 4.0 |
+| ['Hiraeth'](https://www.scottbuckley.com.au/library/hiraeth/) | Scott Buckley | CC BY 4.0 |
+| ['Shadows and Dust'](https://www.scottbuckley.com.au/library/shadows-and-dust/) | Scott Buckley | CC BY 4.0 |
+| ['Permafrost'](https://www.scottbuckley.com.au/library/permafrost/) | Scott Buckley | CC BY 4.0 |
+
 ## Deste projeto
 
 Os insetos (a malha em `scripts/enxame/inseto_malha.gd` e o shader `inseto.gdshader`) e o enxame em C++

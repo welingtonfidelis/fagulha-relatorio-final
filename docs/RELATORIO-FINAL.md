@@ -18325,3 +18325,43 @@ Falta ele ouvir no jogo.
 Ele ouviu as vozes da §343 no jogo: "ficou bom". Pediu: "abaixa um pouco o som da torre quando está girando pros
 lados". O laço `torre_giro_loop` ia de -22 a -9 dB pela velocidade do giro e agora vai de -27 a -14 dB
 (`Pilotagem.SERVO_DB`, 5 dB a menos).
+
+## §345 A música de travessia (2026-12-16)
+
+Ele contou da experiência sonora do Death Stranding: a música vinha nas caminhadas longas, de contemplação, e "o
+estilo musical + longas caminhadas é o que dava o tempero". Aprovou a ideia de uma música de travessia, pediu "1
+minuto e meio andando pra começar a tocar" e escolheu seis do Scott Buckley de uma lista de 17 com a licença
+conferida: Memories Of Stone, Hymn to the Dawn, Monomyth – The Distant Sun, Hiraeth, Shadows and Dust e Permafrost
+(CC-BY 4.0; créditos em `CREDITOS.md`).
+
+**Como toca** (`MusicaTravessia`, `scripts/jogo/musica_travessia.gd`, um nó do `ModoSonda`):
+- na calma não há música, só o planeta. A música velha continua desligada (`SonsJogo.COM_MUSICA`);
+- o relógio conta o tempo andando, acima de 1 m/s, na calma (`ModoSonda.calma`). Parada, a sonda não perde o que já
+  contou. A luta, a horda, o bando da noite ou o corpo caído zeram a conta;
+- com 90 s contados, a música entra no primeiro momento que vier:
+  - o alto de um morro com vista, 8 m acima do chão em volta, num raio de 150 m. No planeta dele, 14% do chão;
+  - ou um lugar novo: um que entrou na bússola ou que o zoom prendeu, nos últimos 20 s;
+  - sem nenhum momento até 4 min andando, ela entra assim mesmo;
+- ela entra devagar, em 8 s, e toca inteira. A horda, o bando ou o corpo caído a tiram em 3 s;
+- entra no máximo uma a cada 12 a 15 min, contando do começo de uma ao começo da outra;
+- nenhuma repete antes de as seis tocarem. Uma cortada antes de um terço volta para o saco, e a espera fica em 4 min;
+- não aparece título na tela. No medidor, a linha "música" mostra o tempo andando, a altura e a espera.
+
+**O volume:** `tools/musica_travessia.py` copia os MP3 e mede a força de cada um. A The Distant Sun veio gravada 19
+dB mais baixa que as outras, com o pico a -17 dB, e ganha +18,6 dB. As seis tocam a -4 dB, 1 dB abaixo de como a
+calma velha soava. Os MP3 entram como estão (320 kbps, estéreo, 87 MB juntos): no Mac não há como regravá-los em menos.
+
+O bot `--travessia` passou:
+
+| Parte | Resultado |
+|---|---|
+| 6 s andando no plano | 5,6 s contados |
+| 90 s contados no plano, sem momento | nada entra |
+| no morro mais alto (19 m acima) | entra, -18,8 dB com 1,5 s e -4,0 dB com 10 s; a próxima daqui a 14 min |
+| a horda | cortada em 3 s, com 3% tocada; volta para o saco, espera de 4 min |
+| um lugar novo no zoom | a cortada entra de novo ("lugar") |
+| perto do fim | acaba sozinha |
+| 4 min andando sem momento | entra outra ("andou") |
+
+Falta ele ouvir no jogo.
+
