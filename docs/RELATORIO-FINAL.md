@@ -18073,3 +18073,63 @@ Bioma deserto, semente 914154241, sem janela.
 - soltos a 140 m: 1º acerto a 100 m, quando eles chegaram; 14 acertos e 3 mortos.
 
 A mira laranja só até a bala não passou pelo bot, que mira sozinho. Falta ver no controle.
+
+## §339 As patas: o pé que pulava e a pata de trás que ficava para trás (2026-12-15)
+
+**O que ele viu:**
+- As patas de trás ficam muito para trás e parecem estar sendo deixadas para trás.
+- As da frente têm uma passada estranha: às vezes o pé troca rápido o lugar onde apoiou, "como se tivesse bugado o
+  terreno ou a posição de andar".
+
+**A causa:** era a trava que separa as patas vizinhas (`Andador._separar`, da §304). Ela mantinha os pés vizinhos do
+mesmo lado a 46 cm um do outro, para a frente. A passada de 50 cm da §305 veio depois dela, e os pés grandes da §308
+depois da passada.
+- Andando reto a toda (3,4 m/s), o tripé que pisa põe cada pé a 19 cm do pé do vizinho da frente, que sobe no mesmo
+  quadro.
+- **No ar, o pé de trás e o do meio** chegavam perto do vizinho da frente, ainda no chão. A trava os segurava para
+  trás até 27 cm, e eles pareciam atrasados. Ao pisar, iam de uma vez para onde deviam.
+- **O pé da frente e o do meio, ao subir,** eram jogados 27 a 34 cm adiante num quadro só.
+- Em 10 s andando reto, cada pata dava 14 a 29 trancos de mais de 15 cm num quadro. Virando, 22–25 cm do lado de
+  fora da curva. Devagar, só 4–12 cm.
+
+**O conserto** (`Andador`):
+- **A passada no plano é de 40 cm** (`avanco_max`; era 50). Andando reto a toda, ela leva 0,23 s (era 0,29; os
+  0,19 s da §305 pareciam "vídeo acelerado"). Correndo, 0,15 s (era 0,18). Devagar e girando, igual.
+- **No plano a trava é de 38 cm** (`VAO_PES_PLANO`). Com a passada de 40 cm, os pés quase nunca chegam a ela. Nos
+  morros, de 8° para cima, fica a de sempre (46 cm), e o pé no ar continua cedendo como antes.
+- **No plano, o pé que acabou de subir recebe o empurrão aos poucos,** até 30 % da passada (`SEPARA_ENTRA`), e não
+  pula mais.
+- Testes feitos antes de chegar nisso, todos andando reto a toda:
+
+| Ajuste | Passada | Trancos | Pé segurado | Pés um dentro do outro |
+|---|---|---|---|---|
+| a trava a 20 cm | 0,29 s | 0 | 0 | até 8 cm |
+| a trava a 30 cm, passada de 43 cm | 0,25 s | 0 | 0 | até 3,9 cm, em 19 % dos quadros |
+| a trava a 46 cm, passada de 35–36 cm | 0,20–0,21 s | 0 | 0 | nunca |
+| **a trava a 38 cm, passada de 40 cm** | **0,23 s** | **0** | **até 2 cm** | **até 4 cm, um quadro por troca de tripé** |
+
+**O bot `--passada`** (novo) mede cada pata a cada quadro de física, em cinco casos: reto, virando, devagar, girando
+parado e correndo. Mede onde o pé cravado fica em relação ao descanso, onde sobe e onde pisa; o pé cravado que andou
+(e quem o mexeu); o pulo do alvo no ar; o salto ao subir; os trancos de mais de 15 cm num quadro; o quanto a trava
+segurou o pé no ar; a folga entre as patas vizinhas (a do `--ombros`); e os que subiram fora da vez. Com janela, tira
+fotos de lado e de cima. O `Andador` ganhou o `separados` (os pés cravados mexidos pela trava), só para os testes.
+
+| Andando reto a toda (deserto, semente 914154241) | Antes | Agora |
+|---|---|---|
+| salto do pé da frente e do meio ao subir | 27–34 cm | 0 |
+| pé do meio e de trás segurado no ar | até 27 cm | até 2 cm |
+| trancos de mais de 15 cm num quadro, por pata, em 10 s | 14 a 29 | 0 |
+| onde o pé de trás sobe (do descanso) | 50 cm atrás | 40–46 cm atrás |
+
+**O que não piorou:**
+- **`--ombros`:** as patas vizinhas ficaram tão longe ou mais longe que antes em quase tudo. De ré, foram de 8,9 para
+  0,1 cm. De lado a 45°, que já dava -4,0 cm antes, agora dá -1,8 cm. O "uma pata entra no corpo" mirando para
+  baixo já acontecia antes.
+- **`--morro`:** OK, igual à §305. A 45°, o pé longe da pata chega a 46 cm, no barranco do fim do lugar.
+
+**O que fica para ele ver:**
+- **O desenho parado das patas de trás não mudou:** o pé descansa a 1,16 m atrás do meio, a 45°, como o da frente.
+  O que mudou foi o andar: o pé de trás sobe mais cedo, e no ar não fica mais segurado. Se elas ainda parecerem
+  para trás, o próximo passo é a pose (trazer o pé de trás mais para o lado), o que pede uma folha com três
+  caminhos.
+- O ritmo novo das patas no controle: 0,23 s em vez de 0,29 s.

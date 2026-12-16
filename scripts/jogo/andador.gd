@@ -117,7 +117,7 @@ var passo_rapido := 0.42
 ## (`_avanco`, relatório §305: com 32 cm em tudo, as patas da sonda do refino corriam como um vídeo acelerado); na
 ## encosta forte, mais curto ainda (`passada_rampa`).
 var pe_segue_chao := true  # os pés acompanham a inclinação do chão (relatório §308)
-var avanco_max := 0.50
+var avanco_max := 0.40  # (eram 50 cm, §305; 40 desde a §339: com 50 os pés grandes da §308 se empurravam a cada passo)
 var avanco_curto := 0.32
 const AVANCO_ALONGA := 0.15  # m por segundo que o passo cresce (`_avanco`)
 var raio_min := RAIO_MIN
@@ -177,6 +177,7 @@ static var morro_antigo := false  # testes: o andar de antes da §272 (o casco c
 var socorros := 0  # testes: as vezes em que um pé cravado subiu fora da vez, com o quadril girado demais
 var socorros_giro := 0  # testes: dessas, as do quadril girado (as outras: o pé longe demais do descanso)
 var arrastos := 0  # testes: os quadros em que um pé cravado arrastou para a pata alcançar (`_arrastar`)
+var separados := 0  # testes: as vezes em que `_separar` mexeu num pé cravado (contam também em `arrastos`)
 var alcance_falhou := 0  # testes: os quadros em que nenhuma altura do casco deixava todas as patas alcançarem
 var _iniciado := false
 var _agacha := 0.0
@@ -1003,17 +1004,28 @@ func _arrastar() -> void:
 ## nariz e os pés ficam até 1 m para trás, cada um a seu tempo: a pata da frente atravessava a do meio. Quem cede é
 ## o pé no ar (ele pisa onde cabe); com os dois cravados, cada um arrasta metade.
 const VAO_PES := 0.46
+## No plano, `VAO_PES_PLANO` (relatório §339). Com a passada de 50 cm da §305 e os 46 cm de sempre, andando reto a
+## toda, o pé que pisava ficava a 19 cm do vizinho da frente, que subia no mesmo quadro: o empurrão segurava o pé de
+## trás no ar até 27 cm e jogava o da frente 27 cm adiante num quadro só, a cada passo. Com 40 cm de passada e 38 cm
+## aqui, no plano quase não empurra. Nos morros a passada já é curta (`avanco_curto`), e quem empurra é a crista:
+## fica a de sempre, que deixa os pés grandes da §308 mais longe um do outro.
+const VAO_PES_PLANO := 0.38
+## No plano, o pé que acabou de subir recebe o empurrão aos poucos, até `SEPARA_ENTRA` da passada: inteiro de uma
+## vez, ele pulava para a frente no quadro em que saía do chão (relatório §339).
+const SEPARA_ENTRA := 0.3
 
 
 func _separar() -> void:
 	var xf := casco.global_transform
 	var inv := xf.affine_inverse()
 	var frente := -xf.basis.z.normalized()
+	var plano := (1.0 - smoothstep(4.0, 8.0, rampa)) * (1.0 - smoothstep(0.0, 0.05, deita))  # 1 no plano, 0 de 8° para cima
+	var vao := lerpf(VAO_PES, VAO_PES_PLANO, plano)
 	for lado in ["E", "D"]:
 		for par in [["F", "M"], ["M", "T"]]:
 			var a: Pata = _por_nome[par[0] + lado]  # o da frente
 			var b: Pata = _por_nome[par[1] + lado]
-			var falta := VAO_PES - ((inv * b.pe_mundo).z - (inv * a.pe_mundo).z)
+			var falta := vao - ((inv * b.pe_mundo).z - (inv * a.pe_mundo).z)
 			if falta <= 0.0:
 				continue
 			var ka := 0.5
@@ -1025,14 +1037,16 @@ func _separar() -> void:
 				if a.t < 0.0:
 					a.pe_mundo = _no_chao_por(a.pe_mundo, frente * falta * ka, a.casa.y)
 					arrastos += 1
+					separados += 1
 				else:
-					a.pe_mundo += frente * falta * ka
+					a.pe_mundo += frente * falta * ka * lerpf(1.0, smoothstep(0.0, SEPARA_ENTRA, a.t), plano)
 			if ka < 1.0:
 				if b.t < 0.0:
 					b.pe_mundo = _no_chao_por(b.pe_mundo, -frente * falta * (1.0 - ka), b.casa.y)
 					arrastos += 1
+					separados += 1
 				else:
-					b.pe_mundo -= frente * falta * (1.0 - ka)
+					b.pe_mundo -= frente * falta * (1.0 - ka) * lerpf(1.0, smoothstep(0.0, SEPARA_ENTRA, b.t), plano)
 
 
 ## O quanto o casco sobe (+) ou desce pela normal `n` (no andador) para as patas alcançarem os pés, com ele em

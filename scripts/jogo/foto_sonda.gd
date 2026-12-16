@@ -320,6 +320,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--alcance" in OS.get_cmdline_user_args():
 		await _alcance()
 		return
+	if "--passada" in OS.get_cmdline_user_args():
+		await _passada()
+		return
 	if "--lajes" in OS.get_cmdline_user_args():
 		await _lajes()
 		return
@@ -2066,6 +2069,187 @@ func _roda() -> void:
 			giro_soma / maxf(n_giro, 1)])
 	_sim.limpar()
 	print("SONDA RODA OK")
+	j.fechar(0)
+
+
+## `--passada` (relatório §339): as patas andando, medidas (ele achou as de trás muito para trás e o pé da frente
+## trocando de apoio rápido, "como se tivesse bugado"). Primeiro o desenho parado: o quadril e o descanso de cada pé.
+## Depois, em cada caso (reto, virando, devagar, girando parado), 10 s saindo do mesmo lugar, a cada quadro de física
+## e por pata: onde o pé cravado fica em relação ao descanso (para a frente +), onde ele sobe e onde pisa; os pés
+## cravados que andaram (e quem mexeu: `_separar` ou `_arrastar`); o alvo do pé no ar que pulou mais de 10 cm de um
+## quadro para o outro (e se foi desvio de sólido); os que subiram fora da vez; e o tempo cravado. Com janela, fotos
+## de lado e de cima andando reto.
+func _passada() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_metralha = false
+	c.auto_foguete = false
+	c.auto_comando = Vector2.ZERO
+	so.bando._espera = 9999.0
+	_sim.limpar()
+	await _segundos(1.0)
+	var txt := ""
+	for p in an.patas:
+		var hq: Vector3 = an.casco.transform * p.h
+		txt += "%s quadril (%.2f, %+.2f) pé (%.2f, %+.2f)  " % [p.nome, hq.x, -hq.z, p.casa.x, -p.casa.z]
+	print("SONDA PASSADA: parada, no andador (x para a direita, z para a frente): " + txt)
+	print("SONDA PASSADA: vel_frente %.2f, passada %.2f a %.2f s, avanço %.2f (girando %.2f), limiar %.2f" % [
+		an.vel_frente, an.passo_lento, an.passo_rapido, an.avanco_max, an.avanco_curto, Andador.LIMIAR])
+	var de := an.global_position
+	var olha := de - an.global_basis.z * 10.0
+	var rumo_pe := {}  # (como no `--ombros`: para onde aponta o dedo do meio de cada pé, no espaço do pé)
+	for nome in Andador.PATAS:
+		var pe: Node3D = an.pes[nome]
+		var fora := pe.global_position - (an.quadris[nome] as Node3D).global_position
+		fora -= an.global_basis.y.normalized() * fora.dot(an.global_basis.y.normalized())
+		rumo_pe[nome] = pe.global_basis.orthonormalized().inverse() * fora.normalized()
+	var nomes: Array[String] = []
+	for p in an.patas:
+		nomes.append(p.nome)
+	if not so.compradas.has("corrida"):  # (para o caso correndo; nos outros a corrida fica solta)
+		so.compradas.append("corrida")
+		so._aplicar("corrida")
+	for caso: Array in [["reto", Vector2(0.0, 1.0)], ["virando", Vector2(0.5, 1.0)], ["devagar", Vector2(0.0, 0.4)],
+			["girando parado", Vector2(1.0, 0.0)], ["correndo", Vector2(0.0, 1.0)]]:
+		_sim.limpar()
+		_por_sonda(de, olha)
+		await _segundos(1.0)
+		c.auto_potencia = caso[0] == "correndo"
+		var m := {}
+		for nome in nomes:
+			m[nome] = {"cr_min": INF, "cr_max": -INF, "cr_soma": 0.0, "cr_n": 0, "sobe_soma": 0.0, "sobe_n": 0, "sobe_min": INF,
+				"pisa_soma": 0.0, "pisa_n": 0, "pisa_max": -INF, "escorrega": 0, "esc_max": 0.0, "esc_sep": 0, "esc_arr": 0,
+				"alvo_pula": 0, "alvo_max": 0.0, "alvo_desvio": 0, "fora_vez": 0, "cravado_t": 0.0, "cravado_min": INF,
+				"cravado_curto": 0, "cravado_n": 0, "salto_soma": 0.0, "salto_max": 0.0, "salto_n": 0, "tranco": 0, "tranco_max": 0.0, "segura_max": 0.0, "segura_soma": 0.0, "segura_n": 0, "no_andador": Vector3.INF, "pe_ant": Vector3.INF, "para_ant": Vector3.INF, "t_ant": -1.0}
+		c.auto_comando = caso[1]
+		var t0 := Time.get_ticks_msec()
+		var fotos := 0
+		var encostam := 0  # quadros com patas vizinhas uma dentro da outra (`_folga_vizinhas` < 0)
+		var folga_min := INF
+		var folga_onde := ""
+		var quadros := 0
+		var dura := 4500 if caso[0] == "correndo" else 10000  # (a corrida dura 5 s)
+		var vmax := 0.0
+		var tp_min := INF
+		while Time.get_ticks_msec() - t0 < dura:
+			var sep0: int = an.separados
+			var arr0: int = an.arrastos
+			var des0: int = an.desvios
+			var soc0: int = an.socorros
+			await get_tree().physics_frame
+			var dt := 1.0 / Engine.physics_ticks_per_second
+			var inv := an.global_transform.affine_inverse()
+			if Time.get_ticks_msec() - t0 > 1500:
+				quadros += 1
+				var fv := _folga_vizinhas(an, rumo_pe)
+				if float(fv[0]) < 0.0:
+					encostam += 1
+				if float(fv[0]) < folga_min:
+					folga_min = float(fv[0])
+					folga_onde = String(fv[1])
+			var tp: float = an._tempo_passo()
+			vmax = maxf(vmax, Vector2(an.vel.x, an.vel.z).length())
+			tp_min = minf(tp_min, tp)
+			for p in an.patas:
+				var e: Dictionary = m[p.nome]
+				var fr := -(inv * p.pe_mundo - p.casa).z  # para a frente do descanso (+)
+				var no_ar := p.t >= 0.0
+				var estava_no_ar: bool = float(e["t_ant"]) >= 0.0
+				if not no_ar:
+					e["cr_min"] = minf(e["cr_min"], fr)
+					e["cr_max"] = maxf(e["cr_max"], fr)
+					e["cr_soma"] += fr
+					e["cr_n"] += 1
+					e["cravado_t"] += dt
+					if not estava_no_ar and Vector3(e["pe_ant"]).is_finite():
+						var anda := p.pe_mundo.distance_to(e["pe_ant"])
+						if anda > 0.02:
+							e["escorrega"] += 1
+							e["esc_max"] = maxf(e["esc_max"], anda)
+							if an.separados > sep0:
+								e["esc_sep"] += 1
+							elif an.arrastos > arr0:
+								e["esc_arr"] += 1
+					if estava_no_ar:
+						e["pisa_soma"] += fr
+						e["pisa_n"] += 1
+						e["pisa_max"] = maxf(e["pisa_max"], fr)
+				else:
+					if not estava_no_ar:
+						e["sobe_soma"] += fr
+						e["sobe_n"] += 1
+						e["sobe_min"] = minf(e["sobe_min"], fr)
+						if Time.get_ticks_msec() - t0 > 1500:
+							e["cravado_n"] += 1
+							e["cravado_min"] = minf(e["cravado_min"], e["cravado_t"])
+							if e["cravado_t"] < 0.5 * tp:
+								e["cravado_curto"] += 1
+						e["cravado_t"] = 0.0
+						if an.socorros > soc0:
+							e["fora_vez"] += 1
+						if Vector3(e["pe_ant"]).is_finite():  # o quanto o pé andou no quadro em que subiu (o arco quase não sobe)
+							var salto := Vector2(p.pe_mundo.x - e["pe_ant"].x, p.pe_mundo.z - e["pe_ant"].z).length()
+							e["salto_soma"] += salto
+							e["salto_max"] = maxf(e["salto_max"], salto)
+							e["salto_n"] += 1
+					elif Vector3(e["para_ant"]).is_finite():
+						var pula := p.para.distance_to(e["para_ant"])
+						if pula > 0.10:
+							e["alvo_pula"] += 1
+							e["alvo_max"] = maxf(e["alvo_max"], pula)
+							if an.desvios > des0:
+								e["alvo_desvio"] += 1
+				# no andador (sem o andar do corpo): o quanto o pé andou neste quadro; e no ar, o quanto o `_separar` o tirou do
+				# caminho dele (de `de` a `para`), para trás (+) ou para a frente (-)
+				var q_and := inv * p.pe_mundo
+				if Vector3(e["no_andador"]).is_finite():
+					var mexe := Vector2(q_and.x - e["no_andador"].x, q_and.z - e["no_andador"].z).length()
+					e["tranco_max"] = maxf(e["tranco_max"], mexe)
+					if mexe > 0.15:
+						e["tranco"] += 1
+				e["no_andador"] = q_and
+				if no_ar:
+					var caminho := p.de.lerp(p.para, smoothstep(0.0, 1.0, p.t))
+					var segura := (caminho - p.pe_mundo).dot(-an.global_basis.z.normalized())
+					e["segura_max"] = maxf(e["segura_max"], segura)
+					e["segura_soma"] += maxf(0.0, segura)
+					e["segura_n"] += 1
+				e["pe_ant"] = p.pe_mundo
+				e["para_ant"] = p.para if no_ar else Vector3.INF
+				e["t_ant"] = p.t
+			if caso[0] == "reto" and DisplayServer.get_name() != "headless" and fotos < 4 and Time.get_ticks_msec() - t0 > 3000 + fotos * 110:
+				var frente := -an.global_basis.z.normalized()
+				var lado := an.global_basis.x.normalized()
+				var meio := an.casco.global_position
+				if fotos < 3:
+					cam.global_position = _acima_do_chao(meio + lado * 6.0 + frente * 0.5 + Vector3.UP * 0.6, 0.6)
+				else:
+					cam.global_position = meio + Vector3.UP * 7.0 + frente * 0.01
+				cam.look_at(meio, Vector3.UP)
+				cam.make_current()
+				_n += 1
+				await j.foto("sonda/%02d_passada_%s" % [_n, "lado_%d" % fotos if fotos < 3 else "cima"])
+				j.camera.cam.make_current()
+				fotos += 1
+				for p in an.patas:  # (a foto parou o relógio: não conta o pulo de agora)
+					m[p.nome]["pe_ant"] = Vector3.INF
+					m[p.nome]["para_ant"] = Vector3.INF
+					m[p.nome]["no_andador"] = Vector3.INF
+		c.auto_comando = Vector2.ZERO
+		c.auto_potencia = false
+		print("SONDA PASSADA %s: %.2f m/s (até %.2f), girando %.0f°/s, passada %.2f s (a mais curta %.2f); patas vizinhas a %.1f cm no mínimo (%s), uma dentro da outra em %d de %d quadros" % [
+			caso[0], Vector2(an.vel.x, an.vel.z).length(), vmax, rad_to_deg(an.giro), an._tempo_passo(), tp_min, folga_min * 100.0, folga_onde,
+			encostam, quadros])
+		for nome in nomes:
+			var e: Dictionary = m[nome]
+			print("  %s: cravado de %+.2f a %+.2f m do descanso (média %+.2f); sobe a %+.2f (até %+.2f), pisa a %+.2f (até %+.2f); cravado %.2f s no mínimo, %d curtos de %d; escorregou %d (até %.2f m; separar %d, arrastar %d); alvo no ar pulou %d (até %.2f m; desvio %d); fora da vez %d; ao subir saltou %.2f m (até %.2f); trancos de mais de 15 cm num quadro %d (o maior %.2f m); no ar, segurado para trás até %.2f m (média %.2f)" % [
+				nome, e["cr_min"], e["cr_max"], e["cr_soma"] / maxf(1, e["cr_n"]), e["sobe_soma"] / maxf(1, e["sobe_n"]), e["sobe_min"],
+				e["pisa_soma"] / maxf(1, e["pisa_n"]), e["pisa_max"], e["cravado_min"] if e["cravado_n"] > 0 else 0.0, e["cravado_curto"],
+				e["cravado_n"], e["escorrega"], e["esc_max"], e["esc_sep"], e["esc_arr"], e["alvo_pula"], e["alvo_max"], e["alvo_desvio"],
+				e["fora_vez"], e["salto_soma"] / maxf(1, e["salto_n"]), e["salto_max"], e["tranco"], e["tranco_max"], e["segura_max"],
+				e["segura_soma"] / maxf(1, e["segura_n"])])
+	print("SONDA PASSADA OK")
 	j.fechar(0)
 
 

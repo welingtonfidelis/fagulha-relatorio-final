@@ -562,3 +562,11 @@ prédios e aí por fim vem os insetos."
   acende o △) vem de uma altura fixa ou do modelo antigo, não do topo do modelo em alta (§241–§242). Consertado
   no relatório §266: a altura contava as bolas do vapor, que não se desenham; o △ agora aparece com o lugar fora da
   tela; nos marcos, o farol fica no pé deles, onde o drone lê.
+- **As pernas da sonda andando** (ele, 2026-12-15, para revisar depois):
+  - **As de trás ficam muito para trás.** Dá a impressão de que estão sendo deixadas para trás.
+  - **As da frente têm uma passada estranha.** Às vezes o pé troca rápido o lugar onde apoiou, como se o terreno ou
+    a posição de andar tivesse dado defeito.
+
+  Consertado no relatório §339: era a trava das patas vizinhas (`_separar`), que segurava o pé de trás no ar até
+  27 cm e jogava o da frente 27–34 cm adiante ao subir, a cada passo, andando a toda. A passada no plano ficou em
+  40 cm e a trava em 38 cm. Falta ele ver no controle, e a pose parada das patas de trás não mudou.
