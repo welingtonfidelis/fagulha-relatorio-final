@@ -34,6 +34,8 @@ const COLISAO := 0.65  # o raio do casco que esbarra nos prédios, muros, ninhos
 const CASCO_ALTO := 1.45
 const CASCO_PONTAS := 0.3  # m à frente e atrás do meio, são duas: o casco é comprido (VISUAL-SONDA §9)
 const COLISAO_FOLGA := 0.08  # m: o ponto livre fica pelo menos isto longe de um sólido (relatório §219)
+const PEDRA_AFUNDA := 0.1  # m: o meio da esfera do casco pode ficar isto abaixo do topo de uma pedra (relatório §340)
+const PEDRA_SOBRA := 0.15  # m: e o ponto livre em cima dela, pelo menos isto acima (relatório §340)
 const RENTE_SOLTA := 1.0  # s voltando ao ponto livre pela altura de lá antes de deixar sair andando (relatório §219)
 
 var jogo: Jogo
@@ -96,6 +98,8 @@ var mortos_pisao := 0
 var pisao := Vector2(Num.ANDADOR_PISAO_RAIO, Num.ANDADOR_PISAO_DANO)  # raio e dano do pé (o bot compara com o de antes)
 var mordido := 0.0
 var esbarroes := 0
+var pedras_antigas := false  # testes: as pedras barram como antes da §340 (o bot `--pedras`)
+var toque: Array = []  # o último sólido que o casco tocou: [o corpo, a forma, o meio da esfera] (o bot `--pedras`)
 
 var _gira := 0.0  # 0 a 1: a metralhadora pegando velocidade
 ## O calor da metralhadora (doc §95): 0 a 1. Cheia, ferve e para até esfriar (`Num.METRALHA_*`).
@@ -897,7 +901,7 @@ func _esbarrar() -> void:
 		_livre_base = andador.global_basis
 		_comecou_preso = _bate(p)  # já encostado em algo: deixa sair dali antes de voltar a esbarrar
 		return
-	if _bate(p):
+	if _bate(p, false, _livre):
 		if not _comecou_preso:
 			var volta := Vector3(_livre.x, p.y, _livre.z)
 			var base := andador.global_basis
@@ -930,19 +934,52 @@ func _esbarrar() -> void:
 ## (`COLISAO_FOLGA`): o ponto livre só é guardado com essa folga (relatório §219). Sem ela, forçando contra um sólido, a
 ## sonda chegava a milímetros dele; dali, uns milímetros a mais na altura do casco encostavam o ponto livre, e ela
 ## passava a atravessar o sólido como se tivesse começado presa.
-func _bate(p: Vector3, folga := false) -> bool:
+##
+## Com `de` (o ponto livre, com o giro de lá), uma pedra que o casco já deixa para trás não conta (`_pedra_solta`).
+func _bate(p: Vector3, folga := false, de := Vector3.INF) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _esfera_folga if folga else _esfera
 	q.collision_mask = 1 | 2
 	var xf := Transform3D(andador.global_basis, p)
+	var xf_de := Transform3D(_livre_base, de) if de.is_finite() else Transform3D()
 	for ponto in _pontos_colisao:
-		q.transform = Transform3D(Basis(), xf * ponto)
+		var meio := xf * ponto
+		q.transform = Transform3D(Basis(), meio)
 		for h in get_world_3d().direct_space_state.intersect_shape(q, 8):
 			var c: Object = h.get("collider")
 			if c == null or c.is_class("Terrain3D"):
 				continue  # o chão
+			if _pedra_solta(c, int(h.get("shape")), meio, xf_de * ponto if de.is_finite() else Vector3.INF, folga):
+				continue
+			toque = [c, int(h.get("shape")), meio]
 			return true
 	return false
+
+
+## Relatório §340: as colunas das pedras (`Flora._fechar`) têm o topo reto da largura toda, e a pedra é redonda; numa
+## encosta, a sonda que vinha de cima passava com a barriga logo acima do topo, e no pé de baixo dela o topo ficava
+## quase um metro acima do chão, sem pedra à vista. Dali, qualquer passo abaixava o casco uns centímetros (a altura
+## segue a média dos pés), o casco encostava no topo, voltava ao ponto livre e ela não saía mais para lado nenhum.
+## Agora, numa coluna da flora, não é esbarrão:
+## - com `antes` (a mesma esfera no ponto livre), a esfera que se afasta do eixo, em qualquer altura: numa encosta
+##   forte, o casco que sai de cima dela cai e inclina mais rápido do que se afasta;
+## - a esfera por cima do topo: o meio dela dentro da coluna e até `PEDRA_AFUNDA` abaixo do topo. O ponto livre
+##   (`folga`) só fica com o meio pelo menos `PEDRA_SOBRA` acima dele, para os passos não a prenderem.
+## Chegar perto do eixo continua barrado: entrar de lado numa pedra, e afundar nela andando por cima.
+func _pedra_solta(c: Object, forma: int, meio: Vector3, antes: Vector3, folga: bool) -> bool:
+	var sb := c as StaticBody3D
+	if pedras_antigas or sb == null or not sb.get_parent() is Flora:
+		return false
+	var cs := sb.shape_owner_get_owner(sb.shape_find_owner(forma)) as CollisionShape3D
+	if cs == null or not cs.shape is CylinderShape3D:
+		return false
+	var cil := cs.shape as CylinderShape3D
+	var eixo := cs.global_position
+	var acima := meio.y - (eixo.y + cil.height * 0.5)
+	var d := Vector2(meio.x - eixo.x, meio.z - eixo.z).length()
+	if antes.is_finite() and d > Vector2(antes.x - eixo.x, antes.z - eixo.z).length() + 0.001:
+		return true  # saindo de perto dela
+	return d < cil.radius and acima > (PEDRA_SOBRA if folga else -PEDRA_AFUNDA)  # por cima dela
 
 
 func _sim() -> Object:

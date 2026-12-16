@@ -329,6 +329,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--presa" in OS.get_cmdline_user_args():
 		await _presa()
 		return
+	if "--pedras" in OS.get_cmdline_user_args():
+		await _pedras()
+		return
 	if "--perto" in OS.get_cmdline_user_args():
 		await _perto()
 		return
@@ -1637,6 +1640,7 @@ func _conta_malhas(raiz: Node3D) -> Array:
 func _solidos() -> void:
 	var c := so.corpo
 	var an := c.andador
+	c.pedras_antigas = "--pedras-antigas" in OS.get_cmdline_user_args()  # (a colisão das pedras de antes da §340)
 	var alvos: Array = []
 	for l in j.planeta.lugares:
 		var v := l["visual"] as Node3D
@@ -2347,6 +2351,199 @@ func _lajes() -> void:
 		(" (a pior em %s)" % pior) if agora > 0 else ""])
 	print("SONDA LAJES %s" % ("OK" if agora == 0 else "ERRO"))
 	j.fechar(0 if agora == 0 else 1)
+
+
+## `--pedras` (relatório §340): a sonda presa em cima de uma pedra de encosta (ele, 2026-12-16, no PC). Das colunas
+## da flora no território, pega as de encosta em que o topo fica entre a barriga de quem vem de cima e a de quem está
+## embaixo (as que prendiam; as 12 de laje mais alta), e 8 altas no plano. Nas de encosta, a sonda desce o morro por
+## cima delas (pelo meio e a 80 cm de cada lado), 7 s com o comando todo para a frente; se parou, tenta a ré e depois
+## girar e ir em frente: sem sair 50 cm de lugar nenhum, ficou presa. Nas altas, ela vai de frente contra a pedra por
+## 5 s e mede o quanto uma esfera do casco entrou na coluna (abaixo do topo): não pode entrar. Com `--pedras-antigas`,
+## a colisão de antes da §340.
+func _pedras() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.pedras_antigas = "--pedras-antigas" in OS.get_cmdline_user_args()
+	var barriga := Pilotagem.CASCO_ALTO - Pilotagem.COLISAO
+	var fl := j.get_node_or_null("Paisagem/Flora") as Flora
+	var encosta: Array = []
+	var altas: Array = []
+	for cs: CollisionShape3D in fl.get_node("Colisao").get_children():
+		var cil := cs.shape as CylinderShape3D
+		if cil == null or cil.radius < 0.5:
+			continue
+		var e := cs.global_position
+		var longe := Vector2(e.x, e.z).length()
+		if longe < 60.0 or longe > Num.TERRITORIO - 30.0:
+			continue
+		var topo := e.y + cil.height * 0.5
+		var alto := -INF
+		var baixo := INF
+		var a_alto := 0.0
+		for k in 16:
+			var a := k * TAU / 16.0
+			var g := TerrenoTeste.altura(e.x + cos(a) * (cil.radius + 1.0), e.z + sin(a) * (cil.radius + 1.0))
+			if g > alto:
+				alto = g
+				a_alto = a
+			baixo = minf(baixo, g)
+		if alto + barriga > topo + 0.1 and baixo + barriga < topo - 0.1:
+			encosta.append([e, cil.radius, topo, a_alto, topo - baixo - barriga])
+		elif alto - baixo < 0.5 and topo > alto + barriga + 0.5:
+			altas.append([e, cil.radius, topo])
+	encosta.sort_custom(func(x: Array, y: Array) -> bool: return x[4] > y[4])
+	print("SONDA PEDRAS: %s; %d colunas de encosta que prendiam, %d altas no plano" % [
+		"a colisão de antes" if c.pedras_antigas else "a colisão de agora", encosta.size(), altas.size()])
+	c.auto = true
+	var presas := 0
+	var casos := 0
+	var esb := 0
+	for i in mini(12, encosta.size()):
+		var col: Array = encosta[i]
+		var e: Vector3 = col[0]
+		var fora := Vector3(cos(col[3]), 0.0, sin(col[3]))
+		var lado := Vector3(-fora.z, 0.0, fora.x)
+		for desvio in [0.0, -0.8, 0.8]:
+			var de: Vector3 = e + fora * (float(col[1]) + 5.0) + lado * desvio
+			de.y = TerrenoTeste.altura(de.x, de.z)
+			if not await _pedra_comeca(de, atan2(fora.x, fora.z)):
+				continue
+			casos += 1
+			var e0: int = c.esbarroes
+			c.auto_comando = Vector2(0, 1)
+			await _segundos(7.0)
+			var parou := an.global_position
+			var saiu := 0.0
+			var tentou := ""
+			if await _pedra_andou(Vector2(0, 1), 1.0) < 0.3:
+				for t in [[Vector2(0, -1), 2.0, "ré"], [Vector2(-1, 0), 1.2, "giro"], [Vector2(0, 1), 2.0, "frente"], [Vector2(1, 0), 2.4, "giro"], [Vector2(0, 1), 2.0, "frente"]]:
+					tentou += " %s" % t[2]
+					var e1: int = c.esbarroes
+					var ditos := 0
+					c.auto_comando = t[0]
+					var t1 := Time.get_ticks_msec()
+					while Time.get_ticks_msec() - t1 < int(float(t[1]) * 1000.0):
+						await get_tree().physics_frame
+						if c.esbarroes > e1 and ditos < 3 and c.toque.size() == 3:
+							e1 = c.esbarroes
+							ditos += 1
+							print("SONDA PEDRAS:   %s: esbarrou: %s" % [t[2], _toque_diz(c.toque)])
+					saiu = Vector2(an.global_position.x - parou.x, an.global_position.z - parou.z).length()
+					if saiu > 0.5:
+						break
+				if saiu <= 0.5:
+					presas += 1
+					_pedra_diz()
+			esb += c.esbarroes - e0
+			print("SONDA PEDRAS: encosta (%.0f, %.0f), raio %.1f, laje %.2f m, de lado %.1f: andou %.1f m, esbarrões %d%s" % [
+				e.x, e.z, col[1], col[4], desvio, Vector2(an.global_position.x - de.x, an.global_position.z - de.z).length(),
+				c.esbarroes - e0, (" · parou; tentou%s: %s" % [tentou, "saiu" if saiu > 0.5 else "PRESA"]) if tentou != "" else ""])
+			c.auto_comando = Vector2.ZERO
+	var entrou := 0.0
+	var n_altas := 0
+	for i in mini(8, altas.size()):
+		var col: Array = altas[i * altas.size() / mini(8, altas.size())]
+		var e: Vector3 = col[0]
+		var r := float(col[1])
+		var fora := Vector3(-e.x, 0.0, -e.z).normalized()
+		var de: Vector3 = e + fora * (r + 4.0)
+		de.y = TerrenoTeste.altura(de.x, de.z)
+		if not await _pedra_comeca(de, atan2(fora.x, fora.z)):
+			continue
+		n_altas += 1
+		var pior := -INF
+		c.auto_comando = Vector2(0, 1)
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 5000:
+			await get_tree().physics_frame
+			var xf := an.global_transform
+			for ponto in c._pontos_colisao:
+				var m: Vector3 = xf * ponto
+				if m.y - Pilotagem.COLISAO < float(col[2]):
+					pior = maxf(pior, r + Pilotagem.COLISAO - Vector2(m.x - e.x, m.z - e.z).length())
+		c.auto_comando = Vector2.ZERO
+		entrou = maxf(entrou, pior)
+		print("SONDA PEDRAS: alta (%.0f, %.0f), raio %.1f, %.1f m acima do chão: o casco entrou %.2f m" % [e.x, e.z, r,
+			float(col[2]) - TerrenoTeste.altura(e.x, e.z), pior])
+	c.auto = false
+	print("SONDA PEDRAS: %d descidas por cima das pedras de encosta: %d presas, %d esbarrões; %d de frente contra as altas: o casco entrou até %.2f m" % [
+		casos, presas, esb, n_altas, entrou])
+	var ok := casos > 0 and n_altas > 0 and (c.pedras_antigas or presas == 0) and entrou < 0.1
+	print("SONDA PEDRAS %s" % ("OK" if ok else "ERRO"))
+	j.fechar(0 if ok else 1)
+
+
+## O que o casco tocou (`Pilotagem.toque`): numa coluna, onde está o meio da esfera.
+func _toque_diz(t: Array) -> String:
+	var sb := t[0] as StaticBody3D
+	var m: Vector3 = t[2]
+	var cs := sb.shape_owner_get_owner(sb.shape_find_owner(int(t[1]))) as CollisionShape3D if sb else null
+	var cil := cs.shape as CylinderShape3D if cs else null
+	if cil == null:
+		return str((t[0] as Node).get_path()) if t[0] is Node else str(t[0])
+	var e := cs.global_position
+	return "coluna em (%.1f, %.1f) raio %.2f, topo %.2f; o meio a %.2f m do eixo, %.2f acima do topo (o andador %.2f, o chão %.2f)" % [
+		e.x, e.z, cil.radius, e.y + cil.height * 0.5, Vector2(m.x - e.x, m.z - e.z).length(), m.y - e.y - cil.height * 0.5,
+		so.corpo.andador.global_position.y, TerrenoTeste.altura(m.x, m.z)]
+
+
+## Onde a sonda presa encosta: cada esfera do casco, aqui e no ponto livre, e o que ela toca.
+func _pedra_diz() -> void:
+	var c := so.corpo
+	var an := c.andador
+	var p := an.global_position
+	print("SONDA PEDRAS:   presa em %s (chão %.2f), o ponto livre a %.2f m (y %.2f), começou preso %s, bate %s, bate com folga %s" % [p,
+		TerrenoTeste.altura(p.x, p.z), Vector2(c._livre.x - p.x, c._livre.z - p.z).length(), c._livre.y, c._comecou_preso,
+		c._bate(p, false, c._livre), c._bate(p, true)])
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = c._esfera
+	q.collision_mask = 1 | 2
+	for onde in [["aqui", Transform3D(an.global_basis, p)], ["no livre", Transform3D(c._livre_base, c._livre)]]:
+		for ponto in c._pontos_colisao:
+			var m: Vector3 = onde[1] * ponto
+			q.transform = Transform3D(Basis(), m)
+			for h in c.get_world_3d().direct_space_state.intersect_shape(q, 8):
+				var o: Object = h.get("collider")
+				if o == null or o.is_class("Terrain3D"):
+					continue
+				var sb := o as StaticBody3D
+				var cs := sb.shape_owner_get_owner(sb.shape_find_owner(int(h.get("shape")))) as CollisionShape3D if sb else null
+				var cil := cs.shape as CylinderShape3D if cs else null
+				if cil:
+					var e := cs.global_position
+					print("SONDA PEDRAS:   %s, esfera %s: coluna em (%.1f, %.1f) raio %.2f, topo %.2f; o meio a %.2f m do eixo, %.2f acima do topo" % [
+						onde[0], ponto, e.x, e.z, cil.radius, e.y + cil.height * 0.5, Vector2(m.x - e.x, m.z - e.z).length(),
+						m.y - e.y - cil.height * 0.5])
+				else:
+					print("SONDA PEDRAS:   %s, esfera %s: toca %s" % [onde[0], ponto, (o as Node).get_path() if o is Node else str(o)])
+
+
+## Põe a sonda parada em `de`, com o giro `rumo`, no estado de quem chegou andando. Devolve false se ali ela já encosta em algo (o caso não vale).
+func _pedra_comeca(de: Vector3, rumo: float) -> bool:
+	var c := so.corpo
+	var an := c.andador
+	c.auto_comando = Vector2.ZERO
+	an.global_transform = Transform3D(Basis(Vector3.UP, rumo), de)
+	an.vel = Vector3.ZERO
+	an.cravar()
+	c._livre = Vector3.INF
+	await get_tree().physics_frame
+	if c._bate(an.global_position, true):
+		return false
+	c._livre = an.global_position
+	c._livre_base = an.global_basis
+	c._comecou_preso = false
+	await _segundos(0.4)
+	return true
+
+
+## O comando `cmd` por `s` segundos; devolve o quanto a sonda andou (no chão).
+func _pedra_andou(cmd: Vector2, s: float) -> float:
+	var an := so.corpo.andador
+	var de := an.global_position
+	so.corpo.auto_comando = cmd
+	await _segundos(s)
+	return Vector2(an.global_position.x - de.x, an.global_position.z - de.z).length()
 
 
 ## A coluna de colisão da flora que a sonda tocou (o bot `--presa`): onde está, o tamanho, o chão em volta e a peça

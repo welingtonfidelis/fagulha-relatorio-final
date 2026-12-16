@@ -18133,3 +18133,54 @@ fotos de lado e de cima. O `Andador` ganhou o `separados` (os pés cravados mexi
   para trás, o próximo passo é a pose (trazer o pé de trás mais para o lado), o que pede uma folha com três
   caminhos.
 - O ritmo novo das patas no controle: 0,23 s em vez de 0,29 s.
+
+## §340 A sonda presa em cima de uma pedra pequena numa encosta (2026-12-16)
+
+Ele, jogando no PC com as patas da §339: "a sonda travou entre umas pedras no solo e não consigo sair, olha o log". O
+medidor ficou no log: Brurour III (deserto), semente 1098506873, em (13,5; 266,4), rumo 139°, parada, 201 esbarrões,
+sem encostar em nada, o ponto livre ali mesmo.
+
+**O que era:** o `--presa` naquele ponto achou uma `pedra2` (escala 1,56) numa encosta, quase toda enterrada do lado
+de cima, debaixo da barriga da sonda. A coluna de colisão das pedras (`Flora._fechar`) é um cilindro de topo reto, da
+largura toda da pedra, e a pedra é redonda. No pé de baixo da encosta, o topo da coluna ficava 93 cm acima do chão,
+onde não se vê pedra nenhuma. A sonda veio de cima com a barriga logo acima desse topo e parou ali. Dali, qualquer
+passo abaixava o casco uns centímetros, porque a altura segue a média dos pés. Aí o casco encostava no topo, voltava ao
+ponto livre, e assim para qualquer lado: frente, ré e giro. Com janela, o bot repetiu: forçando, 101 esbarrões, 0,5 m
+de onde parou, e a ré não andava.
+
+**A correção (`Pilotagem._pedra_solta`, só nas colunas da flora: pedras, pés de arco e de costelas):** não é mais
+esbarrão quando
+- uma esfera do casco se afasta do eixo da coluna em relação ao ponto livre, em qualquer altura. Numa encosta forte,
+  o casco que sai de cima da pedra cai e inclina mais rápido do que se afasta;
+- uma esfera está por cima do topo: o meio dela dentro da coluna e até 10 cm abaixo do topo (`PEDRA_AFUNDA`). O ponto
+  livre em cima de uma pedra só é guardado com o meio pelo menos 15 cm acima do topo (`PEDRA_SOBRA`), para os passos
+  não a prenderem de novo.
+
+Chegar perto do eixo continua barrado: entrar de lado numa pedra, ou afundar nela andando por cima. Prédios, muros,
+ninhos, lugares de estudo e destroços continuam como antes.
+
+**O bot `--pedras`** (novo) pega as colunas da flora de encosta em que o topo fica entre a barriga de quem vem de cima
+e a de quem está embaixo, ou seja, as que prendiam. Nas 12 de laje mais alta, a sonda desce o morro por cima delas
+(pelo meio e a 80 cm de cada lado), 7 s com o comando todo para a frente. Se parou, tenta a ré e depois girar e ir em
+frente; se não sai 50 cm de lugar nenhum, ficou presa. Depois, vai de frente contra 8 pedras altas no plano e mede o
+quanto o casco entra na coluna. Com `--pedras-antigas`, usa a colisão de antes. Quando fica presa, o bot diz o que o
+casco tocou em cada esbarrão (`Pilotagem.toque`).
+
+| Semente 1098506873 | Descidas | Presas | Esbarrões | O casco nas pedras altas |
+|---|---|---|---|---|
+| deserto, antes | 34 | 2 | 1499 | até 2 cm |
+| deserto, agora | 34 | 0 | 318 | até 2 cm |
+| gelo, agora | 36 | 0 | 2002 | 0 |
+| alagado, agora | 36 | 0 | 12 | 0 |
+
+No gelo, os cristais de encosta são mais altos que a barriga. A sonda que desce até eles para na quina de cima, como
+antes, e a ré sempre a tira dali: são esses os esbarrões.
+
+**No ponto dele** (`--presa` com janela), forçando: antes, 101 esbarrões, 0,5 m e a ré parada; agora, 0 esbarrões,
+14,2 m, e a ré anda 2,5 m.
+
+**O que não mudou:** o `--solidos` no planeta dele dá o mesmo com a colisão de antes e com a de agora: 3 de 17 deixam
+a sonda chegar a menos de 1 m do meio (o arco de rocha, por baixo, e dois destroços pequenos).
+
+**Para ele agora:** com a build nova, a sonda sai andando de onde ficou no save. Na build de antes, sair para o menu e
+Continuar também a solta, porque ela carrega encostada e a regra de "começou presa" deixa sair.
