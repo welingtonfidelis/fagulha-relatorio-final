@@ -1,11 +1,11 @@
 class_name MusicaTravessia
 extends Node
 ## A música de travessia (relatório §345, pedido dele de 2026-12-16, inspirada no Death Stranding): na calma não toca
-## música, só o planeta. A sonda precisa andar `ANDAR` s sem luta. Depois disso, a música entra quando chega um
-## momento:
+## música, só o planeta. A sonda precisa passar `SOSSEGO` s na calma, andando ou parada (§345.1). Depois disso, a
+## música entra quando chega um momento:
 ##   - o alto de um morro com vista: `VISTA` m acima do chão em volta, a `VOLTA` m;
 ##   - ou um lugar novo, nos últimos `NOVO` s: um que entrou na bússola (`Planeta.ACHA`) ou que o zoom prendeu.
-## Sem momento nenhum até `SEM_MOMENTO` s andando, ela entra assim mesmo.
+## Sem momento nenhum até `SEM_MOMENTO` s de calma, ela entra assim mesmo.
 ##
 ## Ela toca inteira e entra devagar (`ENTRA` s). Se a horda vier, ou o bando da noite, ou se o corpo cair, sai em
 ## `SAI` s. No máximo uma a cada `INTERVALO` s, do começo de uma ao começo da próxima. A cortada antes de `CORTADA`
@@ -26,12 +26,11 @@ const MUSICAS := {
 	"permafrost": 0.9,
 }
 const DB := -4.0  # 1 dB abaixo de como a calma velha soava (ela, a -5 dB, era 3 dB mais forte que estas)
-const ANDAR := 90.0  # s andando sem luta (pedido dele: 1 minuto e meio)
-const ANDA_VEL := 1.0  # m/s: abaixo disto a sonda está parada (o tempo não corre, mas também não zera)
+const SOSSEGO := 60.0  # s na calma, andando ou parada (pedido dele: era 1 min e meio andando, ficou 1 min)
 const VISTA := 8.0  # m acima do chão em volta
 const VOLTA := 150.0  # m: o raio do chão em volta (o mesmo do mapa, `Exploracao.MORRO_VOLTA`)
 const NOVO := 20.0  # s em que um lugar novo ainda conta como momento
-const SEM_MOMENTO := 240.0  # s andando sem morro nem lugar novo: entra assim mesmo
+const SEM_MOMENTO := 240.0  # s de calma sem morro nem lugar novo: entra assim mesmo
 const INTERVALO := Vector2(720.0, 900.0)  # s entre o começo de uma e o da outra (12 a 15 min)
 const CORTADA := 0.33
 const ESPERA_CORTADA := 240.0
@@ -41,10 +40,10 @@ const OLHA_A_CADA := 0.5
 const MUDA := -60.0
 
 var modo: ModoSonda
-var andando := 0.0  # s andando sem luta desde a última música ou a última luta
+var calma_t := 0.0  # s na calma desde a última música ou a última luta
 var espera := 0.0  # s até a próxima poder entrar
 var tocando := ""  # a que toca agora ("" nenhuma)
-var motivo := ""  # por que a última entrou: "morro", "lugar" ou "andou"
+var motivo := ""  # por que a última entrou: "morro", "lugar" ou "tempo"
 var tocadas: Array[String] = []  # as que já entraram, na ordem (testes)
 var cortadas := 0
 var acima := 0.0  # m acima do chão em volta, na última olhada
@@ -80,30 +79,26 @@ func _process(delta: float) -> void:
 		_tocar(delta, perigo)
 		return
 	if perigo:
-		andando = 0.0
+		calma_t = 0.0
 		return
-	if modo.calma() and _anda():
-		andando += delta
-	if espera > 0.0 or andando < ANDAR or not modo.calma():
+	if not modo.calma():
+		return  # (um inseto perto ou o drone fora: o tempo para, mas não zera)
+	calma_t += delta
+	if espera > 0.0 or calma_t < SOSSEGO:
 		return
 	if acima >= VISTA:
 		_entrar("morro")
 	elif _novo_t <= NOVO:
 		_entrar("lugar")
-	elif andando >= SEM_MOMENTO:
-		_entrar("andou")
+	elif calma_t >= SEM_MOMENTO:
+		_entrar("tempo")
 
 
-## A luta, o bando da noite em volta, o corpo caído ou o fim: a música sai e o tempo andando zera.
+## A luta, o bando da noite em volta, o corpo caído ou o fim: a música sai e o tempo de calma zera.
 func _perigo() -> bool:
 	var c := modo.corpo
 	return modo.luta or modo.jogo.partida.fase != Partida.Fase.CALMA or c == null or c.destruido \
 		or (modo.bando != null and modo.bando.ativo)
-
-
-func _anda() -> bool:
-	var v: Vector3 = modo.corpo.andador.vel
-	return Vector2(v.x, v.z).length() >= ANDA_VEL
 
 
 func _olhar() -> void:
@@ -142,7 +137,7 @@ func _entrar(por: String) -> void:
 	motivo = por
 	tocadas.append(nome)
 	espera = randf_range(INTERVALO.x, INTERVALO.y)
-	andando = 0.0
+	calma_t = 0.0
 	print("SONDA: travessia: entrou %s (%s, %.0f m acima do chão em volta; a próxima daqui a %d min)" % [nome, por,
 		acima, roundi(espera / 60.0)])
 
@@ -162,11 +157,11 @@ func _tocar(delta: float, perigo: bool) -> void:
 		print("SONDA: travessia: %s saiu com %d%% tocada (a próxima daqui a %d min)" % [tocando, roundi(feito * 100.0),
 			roundi(espera / 60.0)])
 		tocando = ""
-		andando = 0.0
+		calma_t = 0.0
 	elif not _p.playing:
 		print("SONDA: travessia: %s acabou" % tocando)
 		tocando = ""
-		andando = 0.0
+		calma_t = 0.0
 
 
 ## Para o medidor.
@@ -174,5 +169,5 @@ func estado() -> String:
 	if tocando != "":
 		return "música: %s (%s), %d%%%s" % [tocando, motivo, roundi(_p.get_playback_position() / maxf(_p.stream.get_length(), 1.0) * 100.0),
 			" saindo" if _saindo else ""]
-	return "música: andando %d de %d s · %.0f m acima do chão (vista a %d) · próxima %s" % [roundi(andando), roundi(ANDAR),
+	return "música: calma %d de %d s · %.0f m acima do chão (vista a %d) · próxima %s" % [roundi(calma_t), roundi(SOSSEGO),
 		acima, roundi(VISTA), "pode" if espera <= 0.0 else "em %d:%02d" % [floori(espera / 60.0), int(espera) % 60]]

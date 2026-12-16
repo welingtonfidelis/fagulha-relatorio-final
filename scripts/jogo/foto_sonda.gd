@@ -2463,9 +2463,9 @@ func _vozes() -> void:
 
 
 ## `--travessia` (relatório §345): a música de travessia. Mede no mapa quanto chão tem vista; anda 6 s no plano (o
-## tempo andando corre); com o tempo cheio no plano, nada entra; no alto do morro, entra ("morro"), devagar, e a
+## tempo de calma corre, e parada também); com o tempo cheio no plano, nada entra; no alto do morro, entra ("morro"), devagar, e a
 ## próxima fica para 12 a 15 min; a horda a corta em `SAI` s e ela volta para o saco; com um lugar novo no zoom, entra
-## ("lugar"); andando demais sem momento, entra ("andou"); perto do fim, acaba sozinha. As seis carregam.
+## ("lugar"); calma demais sem momento, entra ("tempo"); perto do fim, acaba sozinha. As seis carregam.
 func _travessia() -> void:
 	var c := so.corpo
 	var an := c.andador
@@ -2525,28 +2525,31 @@ func _travessia() -> void:
 			faltam.append(nome)
 	if not faltam.is_empty():
 		erros.append("sem carregar: %s" % ", ".join(faltam))
-	# andando no plano, o tempo corre
+	# andando no plano, o tempo corre; parada também
 	por.call(plano)
 	await _segundos(1.0)
-	mt.andando = 0.0
+	mt.calma_t = 0.0
 	c.auto_comando = Vector2(0, 1)
 	await _segundos(6.0)
 	c.auto_comando = Vector2.ZERO
-	print("SONDA TRAVESSIA: 6 s andando no plano: %.1f s contados (%.1f m/s)" % [mt.andando, an.vel.length()])
-	if mt.andando < 3.0:
-		erros.append("o tempo andando não correu (%.1f s)" % mt.andando)
+	var andou := mt.calma_t
+	await _segundos(4.0)
+	print("SONDA TRAVESSIA: 6 s andando no plano: %.1f s contados (%.1f m/s); mais 4 s parada: %.1f s" % [andou,
+		an.vel.length(), mt.calma_t])
+	if andou < 5.0 or mt.calma_t - andou < 3.5:
+		erros.append("o tempo de calma não correu (%.1f s andando, %.1f s ao todo)" % [andou, mt.calma_t])
 	# o tempo cheio no plano, sem momento: nada entra
 	por.call(plano)
 	await _segundos(1.0)
 	mt.espera = 0.0
-	mt.andando = MusicaTravessia.ANDAR + 1.0
+	mt.calma_t = MusicaTravessia.SOSSEGO + 1.0
 	mt._novo_t = INF
 	await _segundos(2.0)
 	if mt.tocando != "":
 		erros.append("entrou no plano sem momento (%s, %s, %.0f m acima)" % [mt.tocando, mt.motivo, mt.acima])
 	# o alto do morro: entra
 	por.call(morro)
-	mt.andando = MusicaTravessia.ANDAR + 1.0
+	mt.calma_t = MusicaTravessia.SOSSEGO + 1.0
 	await _segundos(1.5)
 	print("SONDA TRAVESSIA: no morro (%.0f m acima): %s (%s); espera %d s" % [mt.acima, mt.tocando, mt.motivo, roundi(mt.espera)])
 	if mt.tocando == "" or mt.motivo != "morro" or not mt._p.playing:
@@ -2572,7 +2575,7 @@ func _travessia() -> void:
 	por.call(plano)
 	await _segundos(1.0)
 	mt.espera = 0.0
-	mt.andando = MusicaTravessia.ANDAR + 1.0
+	mt.calma_t = MusicaTravessia.SOSSEGO + 1.0
 	var novo := -1
 	for l in j.planeta.lugares:
 		if not so.exploracao.vistos.has(int(l["id"])) and not bool(l.get("revelado", false)):
@@ -2588,15 +2591,15 @@ func _travessia() -> void:
 	await _segundos(3.0)
 	if mt.tocando != "" or mt.cortadas != 1:
 		erros.append("não acabou sozinha")
-	# muito tempo andando sem momento: entra
+	# muito tempo de calma sem momento: entra
 	mt.espera = 0.0
-	mt.andando = MusicaTravessia.SEM_MOMENTO + 1.0
+	mt.calma_t = MusicaTravessia.SEM_MOMENTO + 1.0
 	mt._novo_t = INF
 	await _segundos(1.5)
-	print("SONDA TRAVESSIA: andando %d s sem momento: %s (%s); tocadas: %s" % [roundi(MusicaTravessia.SEM_MOMENTO), mt.tocando,
+	print("SONDA TRAVESSIA: %d s de calma sem momento: %s (%s); tocadas: %s" % [roundi(MusicaTravessia.SEM_MOMENTO), mt.tocando,
 		mt.motivo, ", ".join(mt.tocadas)])
-	if mt.motivo != "andou" or mt.tocando == "" or mt.tocando == primeira:
-		erros.append("andando demais não fez entrar outra")
+	if mt.motivo != "tempo" or mt.tocando == "" or mt.tocando == primeira:
+		erros.append("calma demais não fez entrar outra")
 	c.auto = false
 	for e in erros:
 		print("SONDA TRAVESSIA: ERRO: %s" % e)

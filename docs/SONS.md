@@ -380,8 +380,8 @@ nunca tiveram música.
 
 ## 12. A música de travessia (2026-12-16)
 
-A calma continua sem música. As seis do Scott Buckley (CC-BY 4.0) que ele escolheu entram depois de 90 s andando sem
-luta, no alto de um morro com vista ou num lugar novo, no máximo uma a cada 12 a 15 min. A horda as tira em 3 s. O
+A calma continua sem música. As seis do Scott Buckley (CC-BY 4.0) que ele escolheu entram depois de 1 min de calma,
+andando ou parada (§345.1), no alto de um morro com vista ou num lugar novo, no máximo uma a cada 12 a 15 min. A horda as tira em 3 s. O
 como e o porquê estão no relatório §345; os números, no começo de `scripts/jogo/musica_travessia.gd`.
 
 | Arquivo | Duração | Ganho (dB) |

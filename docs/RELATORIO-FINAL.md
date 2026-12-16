@@ -18365,3 +18365,13 @@ O bot `--travessia` passou:
 
 Falta ele ouvir no jogo.
 
+### §345.1 Um minuto de calma, andando ou parada
+
+Ele pediu: "baixa pra 1 minuto, pode ser andando ou parado, sem luta. Com luta o som sai como planejou". O relógio agora
+conta o tempo na calma (`MusicaTravessia.SOSSEGO`, 60 s), com a sonda andando ou parada. Um inseto a menos de 60 m ou o
+drone fora param o relógio sem zerar. A luta, o bando e o corpo caído zeram o relógio e tiram a música em 3 s, como
+antes. Os momentos não mudaram: o alto de um morro, um lugar novo ou, sem nenhum, 4 min de calma (o motivo "tempo").
+
+O bot `--travessia` passou de novo. Com 6 s andando, contou 6,0 s; com mais 4 s parada, chegou a 10,0 s. O resto deu
+igual: entra no morro, sai com a horda, entra com o lugar novo e entra pelo tempo.
+
