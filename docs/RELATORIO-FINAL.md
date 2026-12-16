@@ -18271,3 +18271,51 @@ isso, nada muda no jogo.
 | com o medidor fechado, cima | nenhuma jaula: o direcional volta às ordens |
 
 Com janela, fotografa a jaula e o muro. O roteiro para ele está em `docs/ROTEIRO-TESTES.md`.
+
+## §343 As vozes dos insetos, com gravações do Freesound (2026-12-16)
+
+A síntese da §337 tinha ficado ruim. Desta vez as vozes saíram de gravações CC0 do Freesound, que ele ouviu antes:
+- **a busca:** primeiro mostrei 18; ele gostou do "Calls Beyond Earth" (Resaural: "assustador e parece encaixar com a
+  ideia") e do "Monster screech" (Khrinx). Depois mostrei mais 15 no estilo desses dois, e ele escolheu 6 delas e mais uma
+  que achou sozinho (créditos em `CREDITOS.md`);
+- **o download:** as prévias mp3 de 128 kbps, porque o original pede login. Ficam fora do git, em
+  `~/Builds/relatorio-final/vozes-freesound`;
+- **a montagem:** `tools/vozes_insetos.py` corta os trechos (achados pelo volume e pelo brilho de 100 em 100 ms),
+  limpa o grave, muda o tom por espécie e nivela;
+- **a amostra:** uma amostra por inseto e a cena `0_horda` (32 s: o deserto, gritos de longe chegando, a música da
+  horda, a metralhadora e as vozes de perto). Sobre a cena ele disse que a metralhadora ficou "mais baixo, um pouco mais
+  abafado pelo som dos inimigos, ficou mais confortável de ouvir do que o som atual", e mandou pôr no jogo.
+
+**Cinco famílias pelo porte**, para o ouvido saber o que vem. No jogo há seis espécies (a §254 tirou o saltador, o
+ferrão, o escavador e a vespa-bomba; as vozes deles ficam no script, caso voltem):
+
+| Inseto | Grito de longe | Ameaça de perto | Ganido |
+|---|---|---|---|
+| corredor | Calls Beyond Earth (3 chamados) | Snarling Alien | o começo de um chamado, mais agudo |
+| couraçado | Monster screech, mais grave | CyclopsMonster | o começo do screech |
+| matriz | grazer_call, bem grave | CyclopsMonster, mais grave | o começo da trombeta |
+| zumbidor | Alien Monster Digital Scream, mais agudo | pedaços dele | pedaços curtos |
+| cuspidor | Creature Monster Alien Vocal FX | o fim da mesma voz | pedaços curtos |
+| rastejador | o ronronado da Spider Call | a rajada de estalos da aranha | um pulso do ronronado, agudo |
+
+**No jogo (`SonsJogo`), sem mexer no C++:**
+- **grito de longe:** a cada 0,5 s ele olha quem está de 18 a 130 m de quem ouve. Grita o mais perto dos que chegaram
+  1,2 m mais perto desde a última olhada, isto é, vindo correndo, o primeiro do bando. Os que andam à toa no ninho não
+  gritam. No mapa todo sai um grito a cada 3,5 a 5,5 s;
+- **ameaça de perto:** um dos dois mais perto, a até 12 m, a cada 2 a 3 s;
+- **ganido:** 20% das balas que entram sem matar, no máximo um a cada 0,9 s. Na bala que mata, o grito de 12% virou o
+  ganido da espécie. Num tiro de área, que não diz a espécie, continua o grito de antes;
+- **limite:** nunca soam mais de 3 vozes juntas (`VOZES_MAX`);
+- **a metralhadora dela:** baixou 4 dB (`Pilotagem.METRALHA_DB`), e a cauda junto.
+
+O bot `--vozes` solta um bando de 28 (corredores, rastejadores, couraçados, cuspidores e zumbidores) a 90 m atrás da
+sonda parada, no planeta dele:
+
+| Parte | Resultado |
+|---|---|
+| o bando vindo de 90 m | 3 gritos de longe em 12,6 s |
+| em volta, 15 s sem atirar | 6 ameaças de perto |
+| atirando 10 s | 42 balas entraram, 4 ganidos e 10 mortes |
+| quem falou | corredor, couraçado, rastejador e zumbidor; no máximo 2 vozes juntas |
+
+Falta ele ouvir no jogo.

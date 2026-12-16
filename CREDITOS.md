@@ -75,6 +75,23 @@ Gravações do [OpenGameArt](https://opengameart.org), baixadas em 2026-12-08 e 
 | [Alarm](https://opengameart.org/content/alarm-1) | EZduzziteh | `sonda_alarme.wav`: a sonda quase caindo |
 | [Insect or alien scream](https://opengameart.org/content/insect-or-alien-scream) | qubodup | o guincho de `onda_chega_1.wav` e `onda_chega_2.wav` |
 
+## As vozes dos insetos
+
+Gravações do [Freesound](https://freesound.org), todas de domínio público (CC0), escolhidas e ouvidas antes em
+2026-12-16, baixadas como prévia de 128 kbps e montadas por `tools/vozes_insetos.py` (cortadas, niveladas e, por
+espécie, em outro tom; relatório §343). Os arquivos são `assets/sons/voz_<inseto>_<fala>_<n>.wav`.
+
+| Obra | Autor | Onde entra |
+|---|---|---|
+| [Calls Beyond Earth](https://freesound.org/people/Resaural/sounds/466871/) | Resaural | o grito de longe e o ganido do corredor |
+| [Snarling Alien](https://freesound.org/people/el_boss/sounds/631985/) | el_boss | a ameaça de perto do corredor |
+| [Monster screech](https://freesound.org/people/Khrinx/sounds/565024/) | Khrinx | o grito de longe e o ganido do couraçado |
+| [CyclopsMonster](https://freesound.org/people/jonccox/sounds/191809/) | jonccox | a ameaça de perto do couraçado e da matriz |
+| [grazer_call](https://freesound.org/people/slugzilla/sounds/157818/) | slugzilla | o grito de longe e o ganido da matriz |
+| [Alien Monster Digital Scream](https://freesound.org/people/CVLTIV8R/sounds/847651/) | CVLTIV8R | as vozes do zumbidor |
+| [Creature Monster Alien Vocal FX](https://freesound.org/people/CVLTIV8R/sounds/803044/) | CVLTIV8R | as vozes do cuspidor |
+| [Spider Call](https://freesound.org/people/taure/sounds/362780/) | taure | as vozes do rastejador |
+
 ## Deste projeto
 
 Os insetos (a malha em `scripts/enxame/inseto_malha.gd` e o shader `inseto.gdshader`) e o enxame em C++

@@ -338,6 +338,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--teste-cenarios" in OS.get_cmdline_user_args():
 		await _teste_cenarios()
 		return
+	if "--vozes" in OS.get_cmdline_user_args():
+		await _vozes()
+		return
 	if "--perto" in OS.get_cmdline_user_args():
 		await _perto()
 		return
@@ -2357,6 +2360,112 @@ func _lajes() -> void:
 		(" (a pior em %s)" % pior) if agora > 0 else ""])
 	print("SONDA LAJES %s" % ("OK" if agora == 0 else "ERRO"))
 	j.fechar(0 if agora == 0 else 1)
+
+
+## `--vozes` (relatório §343): as vozes dos insetos numa luta de verdade. Um bando de 28 (corredores, rastejadores,
+## couraçados, cuspidores e zumbidores) sai a 90 m atrás da sonda e vem pelo campo; a sonda fica parada e não morre.
+## Conta os gritos de longe enquanto ele vem, as ameaças de perto com ele em volta (15 s sem atirar) e os ganidos com a
+## metralhadora no mais perto (10 s). Passa se cada um soou, se as espécies falaram e se nunca soaram mais de
+## `SonsJogo.VOZES_MAX` juntas. Com janela, fotografa o bando chegando.
+func _vozes() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_metralha = false
+	c.auto_foguete = false
+	c.auto_comando = Vector2.ZERO
+	so.bando._espera = 9999.0
+	var sj: SonsJogo = j.sons_jogo
+	_sim.limpar()
+	await _segundos(0.5)
+	SonsJogo.vozes_max_juntas = 0
+	var l0 := sj.vozes_longe
+	var cp := an.global_position
+	var atras := an.global_basis.z
+	atras.y = 0.0
+	atras = atras.normalized()
+	var de := cp + atras * 90.0
+	de.y = TerrenoTeste.altura(de.x, de.z)
+	var campo: int = _sim.novo_campo(PackedVector3Array([cp]), cp, 6.0)
+	var onda: int = _sim.nova_onda(de, campo)
+	for par: Array in [[14, EnxameNo.CORREDOR], [6, EnxameNo.RASTEJADOR], [2, EnxameNo.COURACADO], [2, EnxameNo.CUSPIDOR],
+			[4, EnxameNo.ZUMBIDOR]]:
+		_sim.soltar_frente(int(par[0]), de, Vector3(-atras.z, 0, atras.x), 14.0, 8.0, int(par[1]))
+	_sim.investir(onda)
+	await _segundos(1.0)
+	var vivos0 := int(_sim.vivos())
+	var t0 := Time.get_ticks_msec()
+	var primeiro := -1.0
+	var foto := false
+	while Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().physics_frame
+		c.vida = c.vida_max
+		if primeiro < 0.0 and sj.vozes_longe > l0:
+			primeiro = (Time.get_ticks_msec() - t0) / 1000.0
+		if not foto and sj.vozes_longe > l0 and DisplayServer.get_name() != "headless":
+			foto = true
+			var m := _mais_perto(an.global_position, 140.0)
+			if m.is_finite():
+				await _tela_olhando("vozes_vindo", m)
+		if vivos0 > 0 and (_sim.perto(an.global_position, 14.0, 400) as PackedInt32Array).size() >= int(vivos0 * 0.7):
+			break
+	var longe := sj.vozes_longe - l0
+	var longe_s := (Time.get_ticks_msec() - t0) / 1000.0
+	print("SONDA VOZES: um bando de %d vindo de 90 m: %d gritos de longe em %.1f s (o primeiro com %.1f s)" % [
+		vivos0, longe, longe_s, primeiro])
+	var p0 := sj.vozes_perto
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 15000:
+		await get_tree().physics_frame
+		c.vida = c.vida_max
+	var perto := sj.vozes_perto - p0
+	print("SONDA VOZES: em volta por 15 s: %d ameaças de perto" % perto)
+	var ga0 := _contagem_fim("voz_", "_ganido")
+	var mo0 := _contagem_fim("inseto_morre", "")
+	var ac0: int = c.acertos
+	c.auto_metralha = true
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 10000:
+		await get_tree().physics_frame
+		c.vida = c.vida_max
+		var alvo := _mais_perto(an.global_position, 20.0)
+		if alvo.is_finite():
+			c.auto_mira = alvo + Vector3(0, 0.3, 0)
+	c.auto_metralha = false
+	var ganidos := _contagem_fim("voz_", "_ganido") - ga0
+	print("SONDA VOZES: atirando 10 s: %d balas entraram, %d ganidos, %d mortes" % [c.acertos - ac0, ganidos,
+		_contagem_fim("inseto_morre", "") - mo0])
+	var falaram: Array[String] = []
+	for k: String in Som.contagem:
+		if k.begins_with("voz_"):
+			var e := k.trim_prefix("voz_").split("_")[0]
+			if not e in falaram:
+				falaram.append(e)
+	falaram.sort()
+	var faltam: Array[String] = []
+	for e: String in SonsJogo.VOZ.values():
+		for papel in ["longe", "perto", "ganido"]:
+			for n in 3 if e == "corredor" and papel == "longe" else 2:
+				var nome := "voz_%s_%s_%d" % [e, papel, n + 1]
+				if not ResourceLoader.exists(Som.PASTA % nome):
+					faltam.append(nome)
+	print("SONDA VOZES: falaram %s; no máximo %d vozes juntas (limite %d); sem importar: %s" % [", ".join(falaram),
+		SonsJogo.vozes_max_juntas, SonsJogo.VOZES_MAX, ", ".join(faltam) if faltam else "nenhum"])
+	_sim.limpar()
+	c.auto = false
+	var ok := vivos0 > 0 and longe > 0 and perto > 0 and ganidos > 0 and faltam.is_empty() \
+		and SonsJogo.vozes_max_juntas <= SonsJogo.VOZES_MAX and falaram.size() >= 3
+	print("SONDA VOZES %s" % ("OK" if ok else "ERRADO"))
+	j.fechar(0 if ok else 1)
+
+
+## Quantas vezes os sons que começam com `ini` e têm `meio` no nome foram pedidos (`Som.contagem`).
+func _contagem_fim(ini: String, meio: String) -> int:
+	var n := 0
+	for k: String in Som.contagem:
+		if k.begins_with(ini) and (meio == "" or meio in k):
+			n += int(Som.contagem[k])
+	return n
 
 
 ## `--teste-cenarios` (relatório §342): os cenários de teste dele pelo direcional, como ele aperta (precisa do

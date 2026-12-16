@@ -34,6 +34,8 @@ const COLISAO := 0.65  # o raio do casco que esbarra nos prédios, muros, ninhos
 const CASCO_ALTO := 1.45
 const CASCO_PONTAS := 0.3  # m à frente e atrás do meio, são duas: o casco é comprido (VISUAL-SONDA §9)
 const COLISAO_FOLGA := 0.08  # m: o ponto livre fica pelo menos isto longe de um sólido (relatório §219)
+## O som da metralhadora dela (relatório §343: na cena das vozes, mais baixa ficou mais confortável; era 0 dB).
+const METRALHA_DB := -4.0
 const PEDRA_AFUNDA := 0.1  # m: o meio da esfera do casco pode ficar isto abaixo do topo de uma pedra (relatório §340)
 const PEDRA_SOBRA := 0.15  # m: e o ponto livre em cima dela, pelo menos isto acima (relatório §340)
 const RENTE_SOLTA := 1.0  # s voltando ao ponto livre pela altura de lá antes de deixar sair andando (relatório §219)
@@ -403,13 +405,14 @@ func _esfriar_metralha(delta: float) -> void:
 			_som_fogo = AudioStreamPlayer3D.new()
 			_som_fogo.stream = Som.laco_stream("metralha_loop")
 			_som_fogo.bus = Preferencias.bus_de("metralha_loop")
+			_som_fogo.volume_db = METRALHA_DB
 			_som_fogo.unit_size = 16.0
 			_som_fogo.max_distance = 180.0
 			andador.casco.add_child(_som_fogo)
 		_som_fogo.play()
 	elif not toca and _som_fogo != null and _som_fogo.playing:
 		_som_fogo.stop()
-		Som.toque3d(self, "metralha_cauda", andador.casco.global_position, -3.0, 14.0, 160.0)
+		Som.toque3d(self, "metralha_cauda", andador.casco.global_position, METRALHA_DB - 3.0, 14.0, 160.0)
 
 
 ## Uma bala de um dos canos (eles se revezam): vai da boca para a mira (ou reto pelo cano, se a mira está fora do

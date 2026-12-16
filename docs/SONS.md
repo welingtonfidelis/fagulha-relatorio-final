@@ -56,14 +56,17 @@ Feito em 2026-12-08, depois do relatório §166.
 | Arma: momento | Arquivo | Onde | Volume (dB) · cheio/alcance (m) |
 |---|---|---|---|
 | Metralhadora: os canos pegando velocidade | `metralha_gira` | `pilotagem.gd:249` | -4 · 12/120 |
-| Metralhadora: o fogo contínuo (um laço de 1 s com **14 tiros por segundo**) | `metralha_loop` | `pilotagem.gd:288` | 0 · 16/180 |
-| Metralhadora: a cauda, ao soltar | `metralha_cauda` | `pilotagem.gd:296` | -3 · 14/160 |
+| Metralhadora: o fogo contínuo (um laço de 1 s com **14 tiros por segundo**; era 0 dB, relatório §343) | `metralha_loop` | `pilotagem.gd`, `METRALHA_DB` | -4 · 16/180 |
+| Metralhadora: a cauda, ao soltar | `metralha_cauda` | `pilotagem.gd` | -7 · 14/160 |
 | Metralhadora: fervendo | `metralha_ferve` | `pilotagem.gd:262` | -2 · 10/90 |
 | Metralhadora: as cápsulas quicando | `capsula_1` a `_4` | `capsulas.gd:151` | -15 e 5 dB a menos a cada quique · 3/40 |
 | A bala entra no inseto (no máximo uma a cada 45 ms) | `carne_1` a `_4` | `sons_jogo.gd:281` | -7 · 7/70 |
 | A bala bate na couraça (uma a cada 70 ms) | `ricochete_1` a `_3` | `sons_jogo.gd:279` | -5 · 8/80 |
 | O inseto morre (uma a cada 55 ms; até 6 dB a mais quando morrem muitos de uma vez) | `inseto_morre_1` a `_4` | `sons_jogo.gd:294` | -6 · 7/80 |
-| Às vezes ele grita (12%, um a cada 0,9 s) | `inseto_grito_1` ou `_2` | `sons_jogo.gd:296` | -8 · 8/110 |
+| Às vezes ele grita ao morrer (12%, um a cada 0,9 s): o ganido da espécie dele; num tiro de área, o grito de antes | `voz_<inseto>_ganido_1` ou `_2`; `inseto_grito_1` ou `_2` | `SonsJogo.morte` | 0 · 8/110; -8 · 8/110 |
+| A bala entra e não mata: às vezes ele gane (20%, um a cada 0,9 s; relatório §343) | `voz_<inseto>_ganido_1` ou `_2` | `SonsJogo.acerto` | 0 · 8/80 |
+| O grito de longe: o mais perto dos que vêm correndo para quem ouve, de 18 a 130 m; um a cada 3,5 a 5,5 s no mapa todo | `voz_<inseto>_longe_1` a `_2` (o corredor até `_3`) | `SonsJogo._vozes_de_longe` | +6 · 22/230 |
+| A ameaça de perto: um dos dois mais perto de quem ouve, a até 12 m, um a cada 2 a 3 s | `voz_<inseto>_perto_1` ou `_2` | `SonsJogo._vozes_de_perto` | +4 · 9/70 |
 | Foguetes: cada um que sai | `missil_sai` | `pilotagem.gd:382` | -2 · 12/150 |
 | Foguetes, canhão e morteiro: o estouro | `explosao_1` ou `_2` | `pilotagem.gd:455` | +3 (foguete) ou +5 · 20/240 |
 | Canhão: o tiro | `cerco_canhao` | `sonda_armas.gd:492` | +2 · 22/280 |

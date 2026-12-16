@@ -24,6 +24,28 @@ const CAMADA_MUDA := 2.5  # segundos para a camada ir de muda a inteira
 const OUVE := 32.0  # raio (m) em que o enxame é ouvido
 const OLHA_A_CADA := 0.12  # segundos entre as olhadas no enxame (perto e posicao custam)
 const SILENCIO := -60.0
+## As vozes dos insetos (relatório §343; tools/vozes_insetos.py, gravações CC0 do Freesound escolhidas por ele): cada
+## espécie tem o grito de longe, a ameaça de perto e o ganido, e soam no máximo VOZES_MAX juntas.
+const VOZ := {EnxameNo.CORREDOR: "corredor", EnxameNo.ZUMBIDOR: "zumbidor", EnxameNo.COURACADO: "couracado",
+		EnxameNo.CUSPIDOR: "cuspidor", EnxameNo.RASTEJADOR: "rastejador", EnxameNo.MATRIZ: "matriz"}
+const VOZ_VARIACOES := {"voz_corredor_longe": 3}  # as outras têm 2
+const VOZES_MAX := 3
+## O grito de longe: um dos que vêm correndo para quem ouve (chegou LONGE_CHEGA m mais perto em LONGE_OLHA s), entre
+## LONGE_DE e LONGE_ATE m, o mais perto deles (o primeiro do bando); no mapa todo, um a cada LONGE_ESPERA s.
+const LONGE_DE := 18.0
+const LONGE_ATE := 130.0
+const LONGE_OLHA := 0.5
+const LONGE_CHEGA := 1.2
+const LONGE_ESPERA := Vector2(3.5, 5.5)
+const LONGE_DB := 6.0
+## A ameaça de perto: um dos dois mais perto de quem ouve, a até PERTO_ATE m, um a cada PERTO_ESPERA s.
+const PERTO_ATE := 12.0
+const PERTO_ESPERA := Vector2(2.0, 3.0)
+const PERTO_DB := 4.0
+## O ganido: às vezes, na bala que entra (a que mata também, no lugar do grito de antes).
+const GANIDO_CHANCE := 0.2
+const GANIDO_MS := 900
+const GANIDO_DB := 0.0
 const MATRIZ_PASSO := 0.75  # segundos entre dois passos da matriz (doc §116)
 const MATRIZ_OUVE := 90.0
 
@@ -57,6 +79,14 @@ var mais_no_chao := 0  # o máximo que o chiado já ouviu de uma vez
 var mais_no_ar := 0
 
 static var _ultimo := {}  # grupo -> Time.get_ticks_msec() do último toque
+static var _vozes: Array = []  # as vozes de inseto soando (AudioStreamPlayer3D)
+static var vozes_max_juntas := 0  # testes: o máximo de vozes que já soaram juntas
+var vozes_longe := 0  # testes: os gritos de longe e as ameaças que saíram
+var vozes_perto := 0
+var _longe_t := 0.0
+var _longe_olha_t := 0.0
+var _longe_antes := {}  # id -> a distância dele a quem ouve, na última olhada
+var _perto_t := 0.0
 
 
 func montar(p: Partida, e: EnxameNo) -> void:
@@ -127,6 +157,94 @@ func _process(delta: float) -> void:
 	_ligar(_zumbido)
 	_mordidas(delta)
 	_passos_matriz(delta)
+	_vozes_de_longe(delta)
+	_vozes_de_perto(delta)
+
+
+## Uma voz de inseto (`papel`: "longe", "perto" ou "ganido") onde ele está. Não sai se a espécie não tem voz ou se já
+## soam VOZES_MAX.
+static func voz(pai: Node, especie: int, papel: String, onde: Vector3, db: float, cheio: float, alcance: float) -> bool:
+	if not VOZ.has(especie):
+		return false
+	_vozes = _vozes.filter(func(p: Variant) -> bool: return is_instance_valid(p) and (p as AudioStreamPlayer3D).playing)
+	if _vozes.size() >= VOZES_MAX:
+		return false
+	var base := "voz_%s_%s" % [VOZ[especie], papel]
+	var s := Som.toque3d(pai, Som.variacao(base, int(VOZ_VARIACOES.get(base, 2))), onde, db, cheio, alcance)
+	if s == null:
+		return false
+	_vozes.append(s)
+	vozes_max_juntas = maxi(vozes_max_juntas, _vozes.size())
+	return true
+
+
+## O ouvido no chão (debaixo da câmera), ou INF.
+func _ouvido_chao() -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return Vector3.INF
+	var o := cam.global_position
+	o.y = float(enxame.sim.altura(o.x, o.z))
+	return o
+
+
+func _vozes_de_longe(delta: float) -> void:
+	_longe_t -= delta
+	_longe_olha_t -= delta
+	if _longe_olha_t > 0.0:
+		return
+	_longe_olha_t = LONGE_OLHA
+	var ouvido := _ouvido_chao()
+	if not ouvido.is_finite():
+		return
+	var sim: Object = enxame.sim
+	var ids: PackedInt32Array = sim.perto(ouvido, LONGE_ATE, 240)
+	var antes := _longe_antes
+	_longe_antes = {}
+	var melhor := -1
+	var melhor_d := INF
+	for i in ids:
+		var p: Vector3 = sim.posicao(i)
+		var d := Vector2(p.x - ouvido.x, p.z - ouvido.z).length()
+		_longe_antes[i] = d
+		if d >= LONGE_DE and d < melhor_d and antes.has(i) and float(antes[i]) - d >= LONGE_CHEGA:
+			melhor = i
+			melhor_d = d
+	if melhor < 0 or _longe_t > 0.0:
+		return
+	var onde: Vector3 = sim.posicao(melhor)
+	if voz(self, int(sim.especie(melhor)), "longe", onde + Vector3(0, 0.8, 0), LONGE_DB, 22.0, 230.0):
+		vozes_longe += 1
+		_longe_t = randf_range(LONGE_ESPERA.x, LONGE_ESPERA.y)
+
+
+func _vozes_de_perto(delta: float) -> void:
+	_perto_t -= delta
+	if _perto_t > 0.0:
+		return
+	_perto_t = 0.25
+	var ouvido := _ouvido_chao()
+	if not ouvido.is_finite():
+		return
+	var sim: Object = enxame.sim
+	var ids: PackedInt32Array = sim.perto(ouvido, PERTO_ATE, 24)
+	if ids.is_empty():
+		return
+	var dois := [-1, -1]
+	var dd := [INF, INF]
+	for i in ids:
+		var d := (sim.posicao(i) as Vector3).distance_squared_to(ouvido)
+		if d < dd[0]:
+			dois = [i, dois[0]]
+			dd = [d, dd[0]]
+		elif d < dd[1]:
+			dois[1] = i
+			dd[1] = d
+	var k: int = dois[1] if dois[1] >= 0 and randf() < 0.4 else dois[0]
+	var onde: Vector3 = sim.posicao(k)
+	if voz(self, int(sim.especie(k)), "perto", onde + Vector3(0, 0.5, 0), PERTO_DB, 9.0, 70.0):
+		vozes_perto += 1
+		_perto_t = randf_range(PERTO_ESPERA.x, PERTO_ESPERA.y)
 
 
 ## O passo pesado da matriz (doc §116, a I2): a cada 0,75 s, um baque em cada uma das duas mais perto de quem ouve,
@@ -279,13 +397,17 @@ static func acerto(pai: Node, r: Dictionary, de := Vector3.INF, forca := 1.0) ->
 	Visceral.acerto(pai, r, de, forca)  # (`forca`: o tamanho do esguicho pelo calibre, P6)
 	var onde: Vector3 = r["ponto"]
 	if bool(r.get("morreu", false)):
-		morte(pai, onde)
+		morte(pai, onde, 0.0, 0.12, int(r.get("especie", -1)))
 	elif bool(r.get("blindado", false)):
 		# na couraça, o ricochete (doc §110, a H2): o tique do metal e o assobio da bala indo embora
 		if _pode("ricochete", 70):
 			Som.toque3d(pai, Som.variacao("ricochete", 3), onde, -5.0, 8.0, 80.0)
-	elif _pode("carne", 45):
-		Som.toque3d(pai, Som.variacao("carne", 4), onde, -7.0, 7.0, 70.0)
+	else:
+		if _pode("carne", 45):
+			Som.toque3d(pai, Som.variacao("carne", 4), onde, -7.0, 7.0, 70.0)
+		# às vezes ele gane (relatório §343)
+		if randf() < GANIDO_CHANCE and _pode("ganido", GANIDO_MS):
+			voz(pai, int(r.get("especie", -1)), "ganido", onde, GANIDO_DB, 8.0, 80.0)
 
 
 ## Os que morreram de uma vez num tiro de área (granada, canhão, chama, espada): uma morte, mais alta se foram
@@ -296,10 +418,16 @@ static func mortes(pai: Node, onde: Vector3, quantos: int) -> void:
 	morte(pai, onde, minf(6.0, 2.0 * log(float(quantos))), 0.12 + 0.04 * minf(float(quantos), 8.0))
 
 
-static func morte(pai: Node, onde: Vector3, mais_db := 0.0, chance_grito := 0.12) -> void:
+## `especie`: a de quem morreu, se é um só (o grito é o ganido dela, relatório §343); -1, o grito de antes.
+static func morte(pai: Node, onde: Vector3, mais_db := 0.0, chance_grito := 0.12, especie := -1) -> void:
 	if _pode("morte", 55):
 		Som.toque3d(pai, Som.variacao("inseto_morre", 4), onde, -6.0 + mais_db, 7.0, 80.0)
-	if randf() < chance_grito and _pode("grito", 900):
+	if randf() >= chance_grito:
+		return
+	if VOZ.has(especie):
+		if _pode("ganido", GANIDO_MS):
+			voz(pai, especie, "ganido", onde, GANIDO_DB, 8.0, 110.0)
+	elif _pode("grito", 900):
 		Som.toque3d(pai, Som.variacao("inseto_grito", 2), onde, -8.0, 8.0, 110.0)
 
 
