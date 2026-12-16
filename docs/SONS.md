@@ -380,9 +380,11 @@ nunca tiveram música.
 
 ## 12. A música de travessia (2026-12-16)
 
-A calma continua sem música. As seis do Scott Buckley (CC-BY 4.0) que ele escolheu entram depois de 1 min de calma,
-andando ou parada (§345.1), no alto de um morro com vista ou num lugar novo, no máximo uma a cada 12 a 15 min. A horda as tira em 3 s. O
-como e o porquê estão no relatório §345; os números, no começo de `scripts/jogo/musica_travessia.gd`.
+A calma começa sem música. Depois de 1 min de calma, andando ou parada, entra uma das seis do Scott Buckley
+(CC-BY 4.0) que ele escolheu, devagar, e toca inteira. A luta a tira em 3 s. Quando ela acaba, mais 1 min de calma traz
+a próxima. Enquanto ela toca, o motor e a torre da sonda (o barramento `Sonda`, dentro dos efeitos) baixam até 4 dB, na
+proporção da barra da música. O como e o porquê estão no relatório §345 a §345.2; os números, no começo de
+`scripts/jogo/musica_travessia.gd`.
 
 | Arquivo | Duração | Ganho (dB) |
 |---|---|---|

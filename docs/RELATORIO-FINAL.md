@@ -18375,3 +18375,34 @@ antes. Os momentos não mudaram: o alto de um morro, um lugar novo ou, sem nenhu
 O bot `--travessia` passou de novo. Com 6 s andando, contou 6,0 s; com mais 4 s parada, chegou a 10,0 s. O resto deu
 igual: entra no morro, sai com a horda, entra com o lugar novo e entra pelo tempo.
 
+### §345.2 Só a regra do minuto, e a sonda mais baixa com a música
+
+Ele perguntou se o som da sonda baixava com a música. Não baixava: a música só somava por cima. Ele pediu:
+- "pode baixar os 4db. Supondo que o jogador baixe o volume da musica pra 0 nos ajustes, esse efeito do som da sonda
+  baixar nao deve acontecer";
+- "deixa apenas essa regra de 1 minuto andando/parado sem luta, toca a musica. Ela entra baixa e para se houver luta".
+
+**A regra agora:** 1 min de calma, andando ou parada, e a música entra, devagar, em 8 s. A luta, o bando da noite ou o
+corpo caído a tiram em 3 s e zeram a conta. Quando uma acaba, mais 1 min de calma traz a próxima. Saíram o alto do
+morro, o lugar novo, os 4 min sem momento e a espera de 12 a 15 min entre uma e outra. Continuam o saco, em que
+nenhuma repete antes de as seis tocarem, e a cortada antes de um terço voltando primeiro.
+
+**A sonda mais baixa:** o motor (que é o som dela andando) e a torre girando passaram para um barramento novo, `Sonda`,
+que manda para o dos efeitos (`Preferencias.bus_sonda`). A barra dos efeitos continua valendo para eles. Com a música
+tocando, esse barramento baixa até 4 dB, junto com ela: devagar na entrada, rápido na saída. O quanto baixa segue a
+barra da música: inteiro com ela no máximo, metade com ela na metade e nada com ela a zero. Os tiros, os alarmes e o
+som do planeta não mudam.
+
+O bot `--travessia` foi refeito e passou:
+
+| Parte | Resultado |
+|---|---|
+| o motor e a torre | no barramento `Sonda`, que manda para `Efeitos` |
+| 6 s andando e mais 4 s parada | 6,0 s e 10,0 s contados |
+| 1 min de calma | a música entra; com 1 s, a -21,2 dB e o corpo a -0,5 dB |
+| a música inteira | -3,1 dB (o alvo da Permafrost) e o corpo a -4,0 dB |
+| a barra da música a 0 e a 0,5 | o corpo a 0 dB e a -2,0 dB |
+| a horda | a música sai em 3 s, a conta zera e o corpo volta a 0 dB; na horda, não volta |
+| a calma de novo | a cortada entra primeiro |
+| o fim da música | acaba sozinha, o corpo volta a 0 dB e a conta recomeça |
+

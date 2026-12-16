@@ -816,6 +816,8 @@ func _sons(delta: float) -> void:
 		_sons_feitos = true
 		_motor = _laco("maquina_motor_loop")
 		_servo = _laco("torre_giro_loop")
+		_motor.bus = Preferencias.bus_sonda()  # (baixam com a música de travessia, relatório §345.2)
+		_servo.bus = Preferencias.bus_sonda()
 	if not is_instance_valid(_motor) or not is_instance_valid(_servo):
 		return  # (o `fechar` dos testes solta todos os sons antes de sair)
 	var ligado := not destruido

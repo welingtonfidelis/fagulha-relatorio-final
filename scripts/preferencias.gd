@@ -13,6 +13,8 @@ const SECAO := "ajustes"
 const BARRAMENTOS := {"musica": &"Musica", "efeitos": &"Efeitos", "alertas": &"Alertas", "ambiente": &"Ambiente"}
 ## Os sons que são aviso e os que são ambiente, pelo grupo (o nome sem o "_N"); o resto é efeito. A música vai
 ## direto no dela (`SonsJogo`).
+## O corpo da sonda (o motor e a torre), dentro dos efeitos: baixa com a música de travessia (relatório §345.2).
+const SONDA := &"Sonda"
 const ALERTAS := ["sinal_perdido", "estudo_perdido", "sem_municao", "obra_pronta", "escaneado", "religar", "transmissao",
 		"drone_ferido", "drone_alarme", "sonda_alarme", "onda_chega"]
 const AMBIENTE := ["vento_loop"]
@@ -284,6 +286,14 @@ static func bus_de(nome: String) -> StringName:
 static func bus(chave: String) -> StringName:
 	_barramento(BARRAMENTOS[chave])
 	return BARRAMENTOS[chave]
+
+
+## O barramento do corpo da sonda, criado na primeira vez mandando para o dos efeitos (a barra deles vale para ele).
+static func bus_sonda() -> StringName:
+	if AudioServer.get_bus_index(SONDA) < 0:
+		bus("efeitos")
+		AudioServer.set_bus_send(_barramento(SONDA), BARRAMENTOS["efeitos"])
+	return SONDA
 
 
 ## Janela ou tela cheia, e o tamanho da janela (cabendo na tela, no meio dela).
