@@ -118,6 +118,14 @@ static func _calcular(m: Mundo) -> Array:
 		feito = 0.5 * j / n
 	for j in n:
 		_preencher(hs, n, j, f0, f1)
+	# a gruta do cofre (relatório §348) de metro em metro: as paredes do túnel sobem em 3 m, e de 2 em 2 m saíam em
+	# degraus
+	var cx := m.gruta_caixa()
+	if not m.gruta.is_empty():
+		for j in range(maxi(0, int((cx.position.y - ORIGEM) / PASSO)), mini(n, int((cx.end.y - ORIGEM) / PASSO) + 2)):
+			var z := ORIGEM + j * PASSO
+			for i in range(maxi(0, int((cx.position.x - ORIGEM) / PASSO)), mini(n, int((cx.end.x - ORIGEM) / PASSO) + 2)):
+				hs[j * n + i] = m.altura(ORIGEM + i * PASSO, z)
 	var bc := PackedByteArray()
 	bc.resize(n * n * 4)
 	# o controle (relatório §244): as camadas do chão em alta, onde o bioma tem; sem elas, o autoshader

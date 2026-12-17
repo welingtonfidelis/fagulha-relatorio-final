@@ -82,7 +82,11 @@ void fragment() {
 	vec4 fundo = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	fundo.xyz /= fundo.w;
 	float junto = smoothstep(0.0, encosta, VERTEX.z - fundo.z);
+	// nos paredões (o da serra, o da gruta do cofre) o véu some: deitado num triângulo em pé, ele virava listas
+	// riscadas na parede e, no túnel, panos no ar entre o chão e o alto do paredão (relatório §348)
+	vec3 face = normalize(cross(dFdx(mundo), dFdy(mundo)));
+	float plano = smoothstep(0.6, 0.8, abs(face.y));
 	ALBEDO = cor.rgb;
 	ROUGHNESS = 1.0;
-	ALPHA = clamp(alfa * fio * rajada * borda * junto, 0.0, 1.0);
+	ALPHA = clamp(alfa * fio * rajada * borda * junto * plano, 0.0, 1.0);
 }

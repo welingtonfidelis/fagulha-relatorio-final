@@ -18406,3 +18406,299 @@ O bot `--travessia` foi refeito e passou:
 | a calma de novo | a cortada entra primeiro |
 | o fim da música | acaba sozinha, o corpo volta a 0 dB e a conta recomeça |
 
+## §346 O círculo que fecha o menu não acende mais o lança-chamas (2026-12-16)
+
+Ele notou no PC: "ao sair de qualquer menu apertando bolinha notei que ativa o lança chama".
+
+**A causa:** o círculo é o botão do lança-chamas (`soltar`) e também o de voltar dos menus (`ui_cancel`). A arma lê
+o botão segurado a cada quadro. O menu fechava no aperto, o dedo ainda estava no círculo, e o fogo saía até ele soltar.
+O mesmo valia saindo da pausa com o R2, o L2, o L1, o R1 ou o ✕ (a corrida) ainda apertados.
+
+**A correção:** `Controles.segurando(acao)` lê o botão segurado. Se a arma ficou mais de 2 quadros da física sem
+perguntar dele (um menu aberto, a pausa) e ele já vinha apertado, só vale depois de solto. Usam isso o lança-chamas, o
+canhão, o morteiro, a metralhadora, os foguetes e a corrida. A corrida pergunta a cada quadro, então segurar o ✕ e
+depois empurrar o analógico continua correndo.
+
+O bot `--botao-menu` usa o círculo, o ✕, o R2 e o analógico como eventos do controle de verdade:
+
+| Parte | Sem a correção | Com a correção |
+|---|---|---|
+| o círculo fora de menu | queima | queima |
+| a oficina fechada com o círculo, segurado | queima | não queima; solto e apertado de novo, queima |
+| a pausa com o círculo, o R2 e o ✕ segurados, e o analógico depois | queima, atira e corre | nada |
+| o ✕ segurado antes de andar, fora de menu; o R2 | corre; atira | corre; atira |
+
+Sem commit: ele pediu para testar antes de enviar.
+
+
+## §347 A sucata não pisa mais no lugar (2026-12-16)
+
+Ele viu no PC uma sonda que quebrou lutando e continuava se mexendo destruída.
+
+**A causa:** a sucata fica agachada, e com isso as patas ficam no limite. Quando um grupo do tripé sobe, o casco
+afunda um pouco (o afundar de cada passada). Isso tira os pés do outro grupo uns 15 a 20 cm do lugar. Parado, um pé
+a mais de 4 cm do lugar (`ACERTO`) já dá o passo. Então os dois grupos se revezavam sem parar.
+
+O bot `--sucata` derruba a sonda com o analógico, o R2 e o círculo apertados, e olha a sucata até o corpo novo e 6 s
+depois dele:
+- no plano, a sucata pisava no lugar cerca de 5 vezes por segundo: 103 passos até o corpo novo e 27 nos 6 s depois.
+  Ela continua no mundo depois do corpo novo;
+- numa encosta de 30°, deu 6 passos e parou.
+
+**A correção:** `Andador.pes_quietos`. Os pés no ar terminam o passo e nenhum pé sobe mais. `_virar_sucata` liga a
+trava e `_reerguer` a desliga. Com ela, deu 0 passos no plano e na encosta. A sucata não anda nem gira, e a arma não
+atira nem queima. As fotos estão em `tools/capturas/sonda/01_sucata_plano.png` e `02_sucata_encosta.png`.
+
+Sem commit: ele pediu para testar antes de enviar.
+
+
+## §348 A gruta do cofre (2026-12-17)
+
+Ele perguntou se dava para abrir uma caverna nos paredões da borda e pôr a nave alienígena no fundo. Escolheu o
+caminho B: uma vala com teto de pedra. A "nave" é o cofre do povo antigo (a flor fechada, §325), que estava solto no
+terreno.
+
+**Como ficou:**
+- O relevo continua sendo um mapa de alturas. A gruta é uma vala cavada no paredão da serra, com 14 m de chão e
+  paredes de 3 m. Começa 22 m antes do pé da serra, entra reta, vira para um lado e acaba numa câmara redonda de 19 m
+  de raio, uns 30 m para dentro do pé. O chão desce 12 m do começo até a câmara.
+- Onde o paredão cobre a vala de um lado ao outro, ela vira túnel. Uma laje de pedra (`Gruta`,
+  `scripts/jogo/gruta.gd`) fecha a vala por cima: 9,5 m de altura no meio, em arco nos lados. Se o túnel tem 26 m ou
+  mais, a laje ganha um buraco de luz no meio. A laje é sólida para os tiros, a câmera e o esbarrão.
+- A câmara fica a céu aberto, funda no paredão, com o cofre no meio.
+- `Mundo._preparar_gruta` escolhe o lugar. Começa no ângulo do cofre e procura para os dois lados, de 0,5° em 0,5°,
+  com a virada para um lado ou para o outro. Exige quatro coisas: estar dentro da grade do enxame; a vala a 38 m dos
+  outros pontos e acima da água; 18 m de paredão sobre a câmara; e 24 m de túnel coberto. Se não acha, o cofre fica
+  onde estava e sai "MUNDO: sem lugar para a gruta do cofre".
+- Fora o lugar, a gruta muda isto no resto do jogo:
+  - a sonda só passa do limite da serra dentro da gruta (`Mundo.prender`);
+  - os insetos entram pela vala: o `_fechar_serra` deixa a gruta aberta e abre um corredor do território até ela;
+  - a flora não nasce na gruta;
+  - o cofre não é tirado por estar além de 660 m.
+- As paredes da gruta ficam numa rocha só. Antes, o mapa de cor fazia listas do chão ao alto numa parede em pé.
+- O véu de areia do vento some nas faces em pé (`vento_chao.gdshader`), no jogo todo. Antes ele virava listras nos
+  paredões e panos no ar dentro do túnel.
+- A laje não brilha: de noite ela refletia o céu e ficava azulada.
+
+**No planeta dele** (Orodrara III, deserto, semente 796042759), a gruta ficou a 310°:
+
+| Medida | Valor |
+|---|---|
+| pé da serra | 848 m da base |
+| câmara | 872 m da base |
+| vala | 90 m |
+| túnel coberto | 26 m (de 39 a 65 m da vala), com buraco de luz |
+
+**O bot `--gruta`** (com `--gruta-sem-luta`, para na câmara):
+- **A caminhada:** a sonda anda sozinha do começo da vala até a câmara em 25 s. Sai no máximo 1 m do meio, e a menor
+  folga até o teto foi de 6,4 m. A câmera fica embaixo da laje, e andando o jogo não perdeu o ritmo.
+- **O estudo do cofre lá no fundo** (nível 4, com o tiro automático do bot):
+  - os insetos chegam pelo túnel, e foram até 99 ao mesmo tempo na câmara;
+  - foram 4 ondas, 323 insetos e 115 mortos, com 64 a 74 fps no Mac;
+  - o drone caiu por volta dos 63 s de 150.
+- **As fotos:** `tools/capturas/sonda/*gruta*`.
+
+**O save do Mac:**
+- A cópia está em `~/Builds/relatorio-final/save-mac-2026-12-17`.
+- A sonda dele foi posta 8 m antes da vala, olhando para dentro.
+- O bot `--gruta-save --save` copia o save dele para o de teste e monta o jogo por ele, como o Continuar. O resultado:
+  o planeta certo, a gruta no lugar, o cofre a 74 m, e a sonda anda 25 m vala adentro em 8 s.
+- O save dele não mudou: o sha é o mesmo antes e depois.
+
+A build do Mac foi exportada com a gruta. Não houve commit: ele testa antes de enviar.
+
+## §349 A gruta da colônia, pelo estudo dele (2026-12-17)
+
+Ele trouxe um estudo com três imagens de direção de arte:
+- uma fenda alta e estreita no paredão;
+- um corredor curto em S, com veios laranja que levam o olho ao fundo;
+- um salão redondo, de teto alto, com uma fresta de luz caindo no meio, onde está a relíquia num monte;
+- casulos pulsando em silêncio, que brilham mais quando o estudo começa, com insetos saindo de túneis nas paredes.
+
+Os limites dele:
+- nada de cavar abaixo do relevo nem de física nova de passos: "apenas o visual de uma caverna bem trabalhada onde
+  uma colônia de insetos vive";
+- a nave das imagens não é a nossa: fica o cofre de pétalas;
+- pode alargar ou subir a fenda, o corredor e o salão se a luta precisar;
+- nada de inseto voador lá dentro.
+
+Esta é a fase 1: a forma, a luz e a luta, com o que o jogo já tem. A fase 2 seria um kit de modelos novo (resina,
+carapaças, raízes no monte), pela folha 2D e pelo Fable.
+
+**A forma** (`Mundo.gruta`, no relevo; tudo no nível do chão de fora):
+
+| Parte | Medida |
+|---|---|
+| fenda | 10 m de chão, com paredes de 2 m de rampa |
+| corredor | em S, 12 m de chão, teto em arco a 9,5 m no meio e uns 8,3 m junto das paredes |
+| salão | 22 m de raio (44 m de chão), cúpula a 17 m no meio e 10,5 m na beira |
+| fresta | 2,6 m de raio no alto da cúpula, em cima do cofre |
+| monte do cofre | 1,2 m de altura, 7 m de raio |
+| tocas | 3, na parede do salão longe da entrada (a 110°, 180° e 250° dela), 3,4 m de largura e 5 m de fundo |
+
+- O chão do salão ficou largo para a luta: no §348 a câmara tinha 14 m de raio.
+- O lugar exige a cobertura em arco: a serra precisa cobrir o teto do corredor de ponta a ponta, e menos nas pontas,
+  onde o arco desce. Com o salão maior, o planeta dele não tinha mais lugar sem isso.
+- `Mundo.dentro_da_gruta(x, z)`: o salão e o corredor coberto.
+
+**O que fica por cima do relevo** (`Gruta`, refeito):
+- **A pedra:** o teto do corredor e a cúpula do salão, numa malha só com corpo sólido. A câmera, os tiros e o
+  esbarrar batem nela.
+- **O escuro:** sondas de reflexo com a luz ambiente escura, uma no salão e uma a cada 8 m do corredor coberto.
+- **A luz da fresta:**
+  - o feixe é um cilindro somado à tela (`gruta_feixe.gdshader`), mais forte no meio e de borda macia;
+  - há uma luz em cone no cofre e 140 grãos de poeira no ar;
+  - tudo segue o dia: de noite fica fraco e azulado, como luar.
+- **Os veios acesos** (`gruta_veio.gdshader`):
+  - no chão, um do meio que vai da frente da fenda até o monte, com galhos;
+  - um ao pé de cada parede do corredor coberto;
+  - no salão, do monte até cada toca e até a parede;
+  - no teto, a crista do corredor e rachaduras curtas em volta da fresta. Raios longos pela cúpula pareciam
+    relâmpago e saíram.
+- **Os casulos:** 101 esferas num só MultiMesh (`gruta_ovo.gdshader`), em cachos ao pé da parede do salão, dos dois
+  lados de cada toca e ao pé das paredes do corredor. Têm brasa por dentro e veios na casca.
+- **As tocas:** um fundo escuro (`gruta_toca.gdshader`) e uma brasa lá dentro.
+- **As luzes de brasa:** 4 no salão e 3 no corredor, sem sombra, que somem de longe.
+- **A colônia acorda** com o estudo do cofre (`Gruta.agitada`, posto pelo `ModoSonda`):
+  - os veios correm mais depressa;
+  - os casulos pulsam;
+  - as brasas sobem 2,2 vezes e as tocas acendem.
+  - Leva uns 2 s para acordar e uns 8 s para voltar a dormir.
+
+**A luta** (`ModoSonda._ondas`, só no estudo do cofre da gruta):
+- As ondas saem das tocas, uma toca por vez, 6 insetos por segundo, como de um ninho. Uma onda em cada quatro vem de
+  fora, 15 m antes da vala, e entra pela fenda.
+- Nenhum voador: a parte do zumbidor na mistura vira corredor.
+- A horda que desiste recua para dentro de uma toca.
+
+**A música de travessia** sai dentro da gruta, como na luta, e a calma não conta lá dentro (`_na_gruta`).
+
+**No planeta dele** (Orodrara III), a gruta foi a 317°:
+
+| Medida | Valor |
+|---|---|
+| pé da serra | 836 m da base |
+| salão | 881 m da base |
+| vala | 65 m |
+| corredor coberto | 22 m (de 23 a 45 m da vala) |
+
+Em outros planetas de teste:
+- **Com gruta:** deserto 12345, gelo 4242, deserto 31337, floresta 2026 e gelo 5150, com corredor coberto de 14 a
+  25 m.
+- **Sem gruta:** floresta 777 e alagado 99. Nesses o cofre fica onde estava, a céu aberto.
+
+**O bot `--gruta`** (com `--gruta-sem-luta`, para no salão; com `--gruta-noite`, as vistas também de noite):
+- **A caminhada:**
+  - a sonda vai do começo da vala até o salão em 18 s e sai no máximo 4 m do meio;
+  - a folga até o teto é de 5,9 m, já contando a pedra irregular;
+  - o pior fps foi 59 no Mac.
+- **O estudo do cofre** (nível 4, com o tiro automático do bot):
+  - foram 3 ondas e 224 insetos, até 106 ao mesmo tempo no salão;
+  - nenhum voou;
+  - o fps ficou entre 52 e 70 no Mac;
+  - o drone caiu, como no §348: o bot só atira para a frente.
+- **As vistas de dentro** são tiradas com a sonda no salão: o relevo longe dela é o de baixa resolução, e nele as
+  paredes do salão sumiam.
+- **As fotos:** `tools/capturas/sonda/*gruta*`.
+
+**O save do Mac:**
+- A cópia nova está em `~/Builds/relatorio-final/save-mac-2026-12-17b`.
+- A sonda dele estava na gruta velha, que ele já tinha testado, e foi posta 8 m antes da vala nova, olhando para
+  dentro.
+- O bot `--gruta-save --save` achou o planeta certo, o cofre a 68 m, e a sonda andou 25 m vala adentro em 8 s.
+
+A build do Mac foi exportada. Não houve commit: ele testa antes de enviar.
+
+**Fora do jogo:** a pedido dele, o `godot_fila.sh` não devolve mais o foco ao app da frente. A janela dos bots abre
+normal.
+
+## §350 A gruta no escuro, com o corredor longo e os cortes (2026-12-17)
+
+Ele testou a gruta do §349 no Mac e pediu:
+- tirar a entrada de luz em cima do cofre: "a caverna escura, com luz da sonda apenas";
+- uma caverna maior, com o corredor 3 vezes mais longo;
+- os insetos vindo só pela entrada, ou de 2 cortes no corredor. Cada corte com um túnel de 5 a 10 m, para os insetos
+  nascerem lá dentro e virem andando "ao invés de caírem como está hoje";
+- tirar as pedras grudadas no casco do cofre.
+
+**O escuro:**
+- A cúpula do salão fechou: saíram a fresta, o feixe, a poeira e a luz em cima do cofre.
+- Saíram também as 7 luzes de brasa e as luzes das tocas. A gruta não tem nenhuma luz própria.
+- Com a câmera dentro da gruta (`DiaNoite.gruta`, que entra e sai em 1,2 s):
+  - o sol cai a 3% e o ambiente a 4%. Sem sombras nos ajustes, o sol acenderia a gruta por dentro;
+  - a névoa vira preta, sem a perspectiva aérea do céu, e fecha a 0,03: a 25 m, metade some no escuro;
+  - os faróis, o holofote e a aura da sonda acendem, de dia também.
+- As sondas de reflexo de dentro ficaram quase pretas.
+- Ficaram, brilhando sem iluminar nada em volta:
+  - os veios do chão: o do meio, da fenda ao cofre, os do pé das paredes, os do salão e um para dentro de cada corte;
+  - os casulos.
+- Os veios do teto saíram.
+
+**O corredor:**
+- O caminho (`Mundo.GRUTA_CAMINHO`) entra pela fenda, dobra e corre por dentro da serra num S largo até o salão.
+- Exige pelo menos 55 m cobertos (`GRUTA_COBERTO_MIN`), no máximo 45 m de vala aberta antes e no máximo 175 m no
+  todo. Sem o último limite, onde a serra recua, a vala aberta chegava a 258 m.
+- O paredão agora tem de cobrir o teto do corredor inteiro, não só a boca: a laje não sai da serra no meio do caminho.
+
+**Os cortes** (`Mundo.gruta_cortes`):
+- Há 2, na parede do corredor coberto, a 36% e a 70% dele, do lado de dentro da serra quando o túnel cabe ali.
+- O túnel tem 6 m de chão (a grade de 2 m do enxame o vê), 8 m de fundo além da beira do corredor e teto em arco de
+  5,5 m. Na parede do corredor fica a verga.
+- No fundo, o escuro de um túnel que segue (`gruta_toca.gdshader`).
+- Casulos dos dois lados da abertura e lá dentro.
+
+**As ondas do estudo do cofre na gruta:**
+- Saem andando do túnel de um corte, 6 por segundo, de um ponto 3,5 m antes do fundo (`Mundo.gruta_corte_ninho`).
+  Revezam: corte 1, corte 2, a entrada, 15 m antes da vala.
+- Nenhum voador.
+- A horda que desiste recua para dentro do corte 1.
+
+**Por que caíam:** o enxame anda numa grade de 2 m e liga as alturas de célula em célula. Os insetos encostados no
+pé de uma parede (das tocas do §349, do salão, do corredor) ficavam no meio do caminho entre o chão e o alto da
+parede, até 11 m acima do chão, e escorregavam de volta. Foram três consertos:
+- o chão que o enxame vê nas paredes da gruta é o chão dela (`Mundo.gruta_chao_enxame`, em `Jogo._montar_enxame`).
+  As paredes já eram fechadas para ele;
+- o chão dos túneis segue plano 1 m além do fundo que se vê;
+- o enxame só anda no túnel até 0,5 m antes do fundo e longe das paredes (`_gruta_no_corte`).
+
+**O cofre:** as placas de pedra grudadas no casco (os nós `Crosta*` do `cofre_alto.glb`) saem ao carregar o modelo
+(`LugaresVisual._alto_3d`), nos quatro biomas. O arquivo do modelo não mudou.
+
+**No planeta dele** (Orodrara III), a gruta foi a 310°:
+
+| Medida | Valor |
+|---|---|
+| pé da serra | 847 m da base |
+| salão | 905 m da base |
+| vala | 128 m |
+| corredor coberto | 62 m, de 45 a 107 m da vala (no §349 eram 22 m) |
+| cortes | a 68 e a 89 m |
+
+**Em outros planetas de teste:**
+- **Com gruta:** deserto 12345, floresta 777, gelo 4242, deserto 31337, floresta 2026 e gelo 5150, com 62 a 88 m
+  cobertos.
+- **Sem gruta:** alagado 99.
+
+**O bot `--gruta`:**
+- **A caminhada:**
+  - da vala ao salão em 40 s, saindo no máximo 4 m do meio;
+  - a folga até o teto é de 5,9 m;
+  - dentro, o escuro fica em 1 e o holofote acende;
+  - o pior fps foi 59 no Mac.
+- **Antes do estudo:** o chão do enxame nos túneis fica 0 m acima do chão da gruta até 1 m além do fundo que se vê.
+- **O estudo do cofre** (nível 4, com o tiro automático do bot):
+  - foram 3 ondas e 224 insetos, até 107 no salão e até 31 nos túneis dos cortes;
+  - nenhum voou;
+  - nos túneis, nenhum acima do chão (antes, até 11 m);
+  - o fps ficou entre 57 e 67 no Mac;
+  - o drone caiu, como antes: o bot só atira para a frente.
+- **No gelo 4242:** 73 m cobertos, cortes a 69 e 94 m, e o chão do enxame plano nos túneis.
+- **As fotos** são telas do jogo, porque lá dentro só a sonda ilumina: `tools/capturas/sonda/*gruta*`.
+
+**O save do Mac:**
+- A cópia está em `~/Builds/relatorio-final/save-mac-2026-12-17c`.
+- A sonda dele estava dentro da gruta do §349, que ele testou. Foi posta 8 m antes da vala nova.
+- O bot `--gruta-save --save` achou o cofre a 105 m, e a sonda andou 25 m vala adentro em 8 s.
+- Uma vez, na volta da cena desse bot, saiu um `Parameter "scenario" is null`. Não voltou na segunda vez nem nas lutas.
+
+A build do Mac foi exportada. Não houve commit: ele testa antes de enviar.

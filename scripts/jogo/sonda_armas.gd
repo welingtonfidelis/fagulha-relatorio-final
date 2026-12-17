@@ -416,10 +416,10 @@ func _physics_process(delta: float) -> void:
 	var sim := _sim()
 	canhao_espera = maxf(0.0, canhao_espera - delta)
 	pulso_espera = maxf(0.0, pulso_espera - delta)
-	if tem.has("canhao") and livre and (auto_canhao if auto else Input.is_action_pressed("mirar")):
+	if tem.has("canhao") and livre and (auto_canhao if auto else Controles.segurando(&"mirar")):
 		_atirar_canhao()
 	_morteiro(delta, livre)
-	_chamas(delta, livre and tem.has("lanca_chamas") and (auto_chama if auto else Input.is_action_pressed("soltar")))
+	_chamas(delta, livre and tem.has("lanca_chamas") and (auto_chama if auto else Controles.segurando(&"soltar")))
 	_vigiar_minas(delta, sim)
 	if aranha:
 		var doca := _doca_aranha() if vivo else aranha.global_transform
@@ -523,7 +523,7 @@ func _morteiro(delta: float, livre: bool) -> void:
 			mirando_morteiro = false
 			_esconder_anel()
 		return
-	var quer := livre and tem.has("morteiro") and (auto_morteiro if auto else Input.is_action_pressed("roda"))
+	var quer := livre and tem.has("morteiro") and (auto_morteiro if auto else Controles.segurando(&"roda"))
 	if quer:
 		mirando_morteiro = true
 		alvo_morteiro = _ponto_morteiro()

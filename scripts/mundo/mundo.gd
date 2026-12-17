@@ -171,6 +171,14 @@ func nome_bioma() -> String:
 ## A altura do chão em (x, z). A clareira da base é plana em 0; fora dela o chão é o do bioma; em volta, a serra, e
 ## atrás dela a paisagem ao longe (doc §31).
 func altura(x: float, z: float) -> float:
+	var h := altura_sem_gruta(x, z)
+	if not gruta.is_empty() and _gr_caixa.has_point(Vector2(x, z)):
+		h = _gruta_altura(x, z, h)
+	return h
+
+
+## O relevo sem a vala da gruta do cofre (o teto dela vai por cima dele).
+func altura_sem_gruta(x: float, z: float) -> float:
 	var d := sqrt(x * x + z * z)
 	var sobe := _suave(BASE_RAIO, BASE_RAIO + 60.0, d)
 	var h := relevo(x, z) * sobe + serra(x, z, d)
@@ -243,6 +251,35 @@ static func teto_serra(a: float) -> float:
 ## Até onde a sonda vai: o sinal do módulo não passa da serra.
 func limite(x: float, z: float) -> float:
 	return raio_serra(x, z) + 6.0
+
+
+## A sonda em `p`, presa ao chão dela (relatório §348): até o pé da serra (`limite`) ou no chão da gruta do cofre (o
+## corpo a `GRUTA_CORPO` m da beira do chão da fenda, do corredor ou do salão). Fora dele, o ponto mais perto dentro.
+func prender(p: Vector2) -> Vector2:
+	var r := p.length()
+	var lim := limite(p.x, p.y)
+	if r <= lim:
+		return p
+	var radial := p / r * lim
+	if gruta.is_empty() or not _gr_caixa.grow(12.0).has_point(p):
+		return radial
+	var perto := _gruta_perto(p)
+	var c: Vector2 = gruta["c"]
+	var livre := maxf(gruta_largo(perto.y) - GRUTA_CORPO, 2.5)
+	var livre_c := GRUTA_CAMARA - GRUTA_CORPO
+	if perto.x <= livre or p.distance_to(c) <= livre_c:
+		return p
+	var melhor := radial
+	var eixo := _gruta_ponto(perto.y)
+	if p.distance_to(eixo) > 0.01:
+		var q := eixo + (p - eixo).normalized() * (livre - 0.05)
+		if q.distance_to(p) < melhor.distance_to(p):
+			melhor = q
+	if p.distance_to(c) > 0.01:
+		var q := c + (p - c).normalized() * (livre_c - 0.05)
+		if q.distance_to(p) < melhor.distance_to(p):
+			melhor = q
+	return melhor
 
 
 ## A serra e, atrás dela, as outras serras e os vales ao longe. `d` é a distância ao centro.
@@ -396,6 +433,12 @@ func cor(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) -> C
 	var fd := fenda_degelo(x, z)
 	if fd > 0.0:  # o chão molhado em volta da fenda (relatório §251)
 		c = c.lerp(c * FENDA_ESCURO, fd)
+	if not gruta.is_empty() and _gr_caixa.has_point(Vector2(x, z)):
+		# as paredes da gruta numa rocha só: o mapa de cor vem de cima, e numa parede em pé cada coluna dele (pela
+		# altura e pelo ruído) virava uma lista do chão ao alto (relatório §348)
+		var k := _gruta_k(x, z)
+		if k > 0.0:
+			c = c.lerp(cor_serra.lerp(cor_encosta, 0.45), _suave(0.97, 0.75, k) * _suave(0.0, 0.08, k))
 	return c
 
 
@@ -706,6 +749,7 @@ func _montar() -> void:
 			luas.append({"dir": _dir_ceu(rng, 15.0, 40.0), "raio": 0.12, "cor": Color(0.8, 0.85, 0.95), "faixas": 0.0})
 			luas.append({"dir": _dir_ceu(rng, 25.0, 55.0), "raio": 0.07, "cor": Color(0.95, 0.75, 0.65), "faixas": 0.0})
 	_preparar_serra()
+	_preparar_gruta()
 	orbita = _orbita(rng)
 
 
@@ -1090,6 +1134,465 @@ func _livre(p: Vector2, ocupado: Array[Vector2], dist: float) -> bool:
 		if o.distance_to(p) < dist:
 			return false
 	return true
+
+
+# ---------------------------------------------------------------- a gruta do cofre (relatório §348, §349)
+
+## A gruta do cofre (relatório §348, refeita no §349 pelo estudo dele e no §350 pelo teste dele): uma fenda estreita
+## e alta no pé do paredão da serra, um corredor longo em S coberto de pedra, que corre por dentro da serra, e um
+## salão redondo com cúpula fechada, onde a colônia vive e o cofre do povo antigo fica num monte, no escuro. Tudo num
+## nível só, o da planície: o chão é o relevo, e a sonda, os insetos e o drone andam nele como em qualquer lugar. O
+## teto do corredor e a cúpula são modelos (`Gruta`), com colisão para a câmera. Dois cortes na parede do corredor
+## coberto levam a túneis curtos de onde as ondas do estudo saem andando. A gruta fica onde cabe na grade do enxame
+## (`Base.LADO`), o mais perto da direção em que o cofre foi sorteado, e o corredor do território até a fenda fica
+## aberto aos insetos (`Jogo._fechar_serra`). No relevo de sempre (o das baterias) não há.
+const GRUTA_FENDA := 5.0  # meia largura do chão da fenda, até o teto começar
+const GRUTA_LARGO := 6.0  # meia largura do chão do corredor coberto
+const GRUTA_PAREDE_FENDA := 2.0  # da beira do chão ao alto da parede, na fenda (quase em pé)
+const GRUTA_PAREDE := 3.0  # no corredor e no salão
+const GRUTA_CAMARA := 22.0  # o raio do chão do salão
+const GRUTA_ANTES := 10.0  # a vala começa tanto antes do pé da serra
+const GRUTA_TETO := 9.5  # o teto do corredor acima do chão, no meio (nas paredes, mais baixo: `Gruta`)
+const GRUTA_GROSSO := 2.5  # a pedra em cima do teto, no mínimo
+const GRUTA_ARCO := 3.8  # o teto do corredor desce tanto do meio até a ponta da laje
+const GRUTA_CUPULA := 17.0  # o alto da cúpula do salão, no meio
+const GRUTA_CUPULA_BEIRA := 10.5  # a cúpula em cima da beira do chão do salão
+const GRUTA_MONTE := 1.2  # o monte do cofre: a altura no meio
+const GRUTA_MONTE_R := 7.0  # e o raio
+const GRUTA_CORTES: Array[float] = [0.36, 0.7]  # onde ficam os cortes, na fração do corredor coberto
+const GRUTA_CORTE_LARGO := 3.0  # meia largura do chão do túnel do corte (6 m: a grade de 2 m do enxame o vê)
+const GRUTA_CORTE_PAREDE := 2.0
+const GRUTA_CORTE_FUNDO := 8.0  # m do túnel, da beira do chão do corredor até o fundo
+const GRUTA_CORTE_TETO := 5.5  # o teto do túnel, no meio
+const GRUTA_CORPO := 1.9  # a sonda anda até tanto antes da beira do chão
+const GRUTA_COBERTO_MIN := 55.0  # m de corredor coberto, no mínimo
+const GRUTA_VALA_MAX := 45.0  # m de vala aberta, no máximo, até o corredor coberto
+const GRUTA_TOTAL_MAX := 175.0  # m do começo da vala ao meio do salão, no máximo (onde a serra recua, o caminho estica)
+const GRUTA_N := 120  # pontos da linha do meio
+const GRUTA_FOLGA_GRADE := 6.0  # m da borda da grade do enxame
+## O caminho da linha do meio em (metros pelo pé da serra para o lado da curva, metros para dentro do pé): entra
+## reto pela fenda, dobra para um lado e corre por dentro da serra num S largo, uns 70 m, e acaba no meio do salão
+## (no §349 o corredor coberto tinha 22 m; ele pediu o triplo).
+const GRUTA_CAMINHO: Array[Vector2] = [Vector2(0.0, -GRUTA_ANTES), Vector2(0.0, 0.0), Vector2(0.0, 9.0),
+	Vector2(3.0, 17.0), Vector2(11.0, 22.0), Vector2(23.0, 25.0), Vector2(36.0, 23.0), Vector2(49.0, 26.0),
+	Vector2(61.0, 30.0), Vector2(70.0, 36.0), Vector2(75.0, 44.0), Vector2(77.0, 66.0)]
+## {c: o meio do salão (Vector2), fundo (a altura do chão), s_boca e s_fim (o corredor coberto, em metros pelo
+## caminho), s_total, cofre: o índice do lugar, a e lado}. Vazio sem gruta.
+var gruta := {}
+var _gr_linha := PackedVector2Array()
+var _gr_s := PackedFloat32Array()
+var _gr_caixa := Rect2()
+var _gr_corredor := PackedVector2Array()  # do território até o começo da vala: só aberto aos insetos
+var _gr_cortes: Array[Dictionary] = []  # {s, base (na linha do meio), dir (para dentro do túnel), fim (o fundo)}
+
+
+func _preparar_gruta() -> void:
+	gruta = {}
+	_gr_linha.clear()
+	_gr_s.clear()
+	_gr_corredor.clear()
+	_gr_cortes.clear()
+	if bioma == "padrao":
+		return
+	var kc := -1
+	for k in lugares.size():
+		if String(lugares[k][4]) == "cofre":
+			kc = k
+	if kc < 0:
+		return
+	var ac := atan2(float(lugares[kc][1]), float(lugares[kc][0]))
+	for passo in 721:
+		var a := ac + deg_to_rad(0.5 * ceilf(passo * 0.5)) * (1.0 if passo % 2 == 0 else -1.0)
+		for lado: float in [1.0, -1.0]:
+			if _gruta_tentar(a, lado, kc):
+				var c: Vector2 = gruta["c"]
+				lugares[kc][0] = c.x
+				lugares[kc][1] = c.y
+				_preparar_pontos()
+				return
+	print("MUNDO: sem lugar para a gruta do cofre")
+
+
+## A altura da cúpula acima do chão, a `r` m do meio do salão.
+static func gruta_cupula(r: float) -> float:
+	var t := r / GRUTA_CAMARA
+	return GRUTA_CUPULA - (GRUTA_CUPULA - GRUTA_CUPULA_BEIRA) * t * t
+
+
+## Monta a gruta na direção `a`, virando para o lado `lado` (1: o ângulo cresce), se ela couber ali.
+func _gruta_tentar(a: float, lado: float, kc: int) -> bool:
+	var pts: Array[Vector2] = []
+	for cp in GRUTA_CAMINHO:
+		var r0 := raio_serra(cos(a), sin(a)) + cp.y
+		var ang := a + lado * cp.x / maxf(r0, 100.0)
+		var r := raio_serra(cos(ang), sin(ang)) + cp.y
+		pts.append(Vector2(cos(ang), sin(ang)) * r)
+	# a linha do meio: a Catmull-Rom pelos pontos do caminho
+	var p: Array[Vector2] = [pts[0] * 2.0 - pts[1]]
+	p.append_array(pts)
+	p.append(pts[-1] * 2.0 - pts[-2])
+	var seg := p.size() - 3
+	var linha := PackedVector2Array()
+	var ss := PackedFloat32Array()
+	var soma := 0.0
+	for i in GRUTA_N:
+		var uu := float(i) / (GRUTA_N - 1) * seg
+		var k := mini(int(uu), seg - 1)
+		var t := uu - k
+		var q := 0.5 * ((2.0 * p[k + 1]) + (-p[k] + p[k + 2]) * t + (2.0 * p[k] - 5.0 * p[k + 1] + 4.0 * p[k + 2] - p[k + 3]) * t * t
+			+ (-p[k] + 3.0 * p[k + 1] - 3.0 * p[k + 2] + p[k + 3]) * t * t * t)
+		if i > 0:
+			soma += q.distance_to(linha[i - 1])
+		linha.append(q)
+		ss.append(soma)
+	var c := linha[GRUTA_N - 1]
+	# cabe na grade do enxame (e no Terrain3D, que é maior)
+	var borda := Base.LADO * 0.5 - GRUTA_FOLGA_GRADE
+	if maxf(absf(c.x), absf(c.y)) + GRUTA_CAMARA + GRUTA_PAREDE + 1.0 > borda:
+
+		return false
+	for q in linha:
+		if maxf(absf(q.x), absf(q.y)) + GRUTA_LARGO + GRUTA_PAREDE > borda:
+
+			return false
+	# a vala no plano longe dos outros pontos do jogo, e o começo dela em chão seco
+	var cofre := Vector2(float(lugares[kc][0]), float(lugares[kc][1]))
+	for pt in pontos():
+		if pt.distance_to(cofre) < 0.5:
+			continue
+		for i in range(0, GRUTA_N, 4):
+			if ss[i] > GRUTA_ANTES + 12.0:
+				break
+			if pt.distance_to(linha[i]) < 38.0:
+
+				return false
+	var fundo := altura_sem_gruta(linha[0].x, linha[0].y)
+	if agua_nivel > -INF and fundo < agua_nivel + 1.2:
+
+		return false
+	# a cúpula coberta: o paredão em cima dela, no meio e numa roda
+	if altura_sem_gruta(c.x, c.y) < fundo + GRUTA_CUPULA + GRUTA_GROSSO:
+
+		return false
+	for k in 12:
+		var q := c + Vector2.from_angle(k * TAU / 12.0) * GRUTA_CAMARA * 0.85
+		if altura_sem_gruta(q.x, q.y) < fundo + gruta_cupula(GRUTA_CAMARA * 0.85) + 1.0:
+
+			return false
+	# o corredor coberto: da boca (onde o paredão já cobre a laje de uma ponta à outra) até a beira do salão (o teto
+	# dele entra 1 m no salão)
+	var s_total := soma
+	var s_fim := s_total
+	for i in GRUTA_N:
+		if linha[i].distance_to(c) <= GRUTA_CAMARA - 1.0:
+			s_fim = ss[i]
+			break
+	var s_boca := -1.0
+	var largura := GRUTA_LARGO + GRUTA_PAREDE + 1.5  # (a meia largura da laje do teto)
+	for i in range(1, GRUTA_N - 1):
+		if ss[i] < GRUTA_ANTES or ss[i] > s_fim:
+			continue
+		var rumo := (linha[i + 1] - linha[i - 1]).normalized()
+		var lado_v := Vector2(-rumo.y, rumo.x)
+		var cobre := true
+		for u: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:  # (o teto em arco: nas pontas da laje ele já desce, `Gruta.ARCO`)
+			var q := linha[i] + lado_v * largura * u
+			if altura_sem_gruta(q.x, q.y) < fundo + GRUTA_TETO - GRUTA_ARCO * u * u + GRUTA_GROSSO:
+				cobre = false
+				break
+		if cobre:
+			s_boca = ss[i]
+			break
+	if s_boca < 0.0 or s_fim - s_boca < GRUTA_COBERTO_MIN or s_boca > GRUTA_VALA_MAX or s_total > GRUTA_TOTAL_MAX:
+		return false
+	# o paredão por cima do corredor coberto todo (a laje não sai da serra no meio do caminho)
+	for i in range(1, GRUTA_N - 1):
+		if ss[i] < s_boca or ss[i] > s_fim:
+			continue
+		var rumo := (linha[i + 1] - linha[i - 1]).normalized()
+		var lado_v := Vector2(-rumo.y, rumo.x)
+		for u: float in [-1.0, 0.0, 1.0]:
+			var q := linha[i] + lado_v * largura * u
+			if altura_sem_gruta(q.x, q.y) < fundo + GRUTA_TETO - GRUTA_ARCO * u * u + 0.8:
+				return false
+	# os cortes na parede do corredor coberto, para o lado de dentro da serra se ele couber ali
+	var cortes: Array[Dictionary] = []
+	for f in GRUTA_CORTES:
+		var sc := lerpf(s_boca, s_fim, f)
+		var i := 1
+		while i < GRUTA_N - 2 and ss[i] < sc:
+			i += 1
+		var base := linha[i]
+		var rumo := (linha[i + 1] - linha[i - 1]).normalized()
+		var lado_v := Vector2(-rumo.y, rumo.x)
+		if lado_v.dot(base.normalized()) < 0.0:
+			lado_v = -lado_v
+		var achou := false
+		for d: Vector2 in [lado_v, -lado_v]:
+			if _gruta_corte_cabe(linha, c, base, d, fundo, borda):
+				cortes.append({"s": ss[i], "base": base, "dir": d, "fim": base + d * (GRUTA_LARGO + GRUTA_CORTE_FUNDO)})
+				achou = true
+				break
+		if not achou:
+			return false
+	_gr_linha = linha
+	_gr_s = ss
+	_gr_cortes = cortes
+	var x0 := INF
+	var z0 := INF
+	var x1 := -INF
+	var z1 := -INF
+	for q in linha:
+		x0 = minf(x0, q.x)
+		z0 = minf(z0, q.y)
+		x1 = maxf(x1, q.x)
+		z1 = maxf(z1, q.y)
+	var m := GRUTA_CAMARA + GRUTA_PAREDE + 4.0  # (cobre o salão e os túneis dos cortes, que vão a uns 18 m da linha)
+	_gr_caixa = Rect2(x0 - m, z0 - m, x1 - x0 + 2.0 * m, z1 - z0 + 2.0 * m)
+	# o corredor dos insetos: do território até o começo da vala, na direção da fenda
+	var r_ini := linha[0].length()
+	if r_ini > Num.TERRITORIO - 12.0:
+		_gr_corredor.append(linha[0].normalized() * (Num.TERRITORIO - 14.0))
+		_gr_corredor.append(linha[0])
+	gruta = {"c": c, "fundo": fundo, "s_boca": s_boca, "s_fim": s_fim, "s_total": s_total, "cofre": kc, "a": a, "lado": lado}
+	print("MUNDO: a gruta do cofre a %d° (pé a %d m), salão a %d m da base, corredor coberto de %d m (de %d a %d m de %d)" % [
+		roundi(rad_to_deg(fposmod(a, TAU))), roundi(raio_serra(cos(a), sin(a))), roundi(c.length()), roundi(s_fim - s_boca),
+		roundi(s_boca), roundi(s_fim), roundi(s_total)])
+	return true
+
+
+## O chão da gruta (num nível só, o do começo da vala; `_s` ficou de quando ele descia).
+func gruta_chao(_s := 0.0) -> float:
+	return gruta["fundo"]
+
+
+## A meia largura do chão a `s` m do começo: estreita na fenda, mais larga no corredor coberto.
+func gruta_largo(s: float) -> float:
+	var b: float = gruta["s_boca"]
+	return lerpf(GRUTA_FENDA, GRUTA_LARGO, _suave(b - 3.0, b + 5.0, s))
+
+
+## Da beira do chão ao alto da parede, a `s` m do começo: quase em pé na fenda.
+func gruta_parede(s: float) -> float:
+	var b: float = gruta["s_boca"]
+	return lerpf(GRUTA_PAREDE_FENDA, GRUTA_PAREDE, _suave(b - 3.0, b + 5.0, s))
+
+
+## O túnel de um corte cabe em `base` (na linha do meio), indo para `d`? Na grade, coberto pelo paredão e longe do
+## salão e das outras voltas do corredor.
+func _gruta_corte_cabe(linha: PackedVector2Array, c: Vector2, base: Vector2, d: Vector2, fundo: float, borda: float) -> bool:
+	var lat := Vector2(-d.y, d.x)
+	var fim := GRUTA_LARGO + GRUTA_CORTE_FUNDO
+	var ponta := base + d * (fim + 3.0)
+	for v: float in [-1.0, 1.0]:
+		var q := ponta + lat * v * (GRUTA_CORTE_LARGO + GRUTA_CORTE_PAREDE)
+		if maxf(absf(q.x), absf(q.y)) > borda:
+			return false
+	var t := GRUTA_LARGO + GRUTA_PAREDE
+	while t <= fim + 3.0:
+		var meio := base + d * t
+		if meio.distance_to(c) < GRUTA_CAMARA + GRUTA_PAREDE + 4.0:
+			return false
+		for q in linha:  # (longe das outras voltas: só a base é perto)
+			if q.distance_to(meio) < t - 1.0 and q.distance_to(base) > 4.0:
+				return false
+		for v: float in [-1.0, 0.0, 1.0]:
+			var q := meio + lat * v * (GRUTA_CORTE_LARGO + 1.0)
+			if altura_sem_gruta(q.x, q.y) < fundo + GRUTA_CORTE_TETO - 1.5 * v * v + GRUTA_GROSSO:
+				return false
+		t += 2.0
+	return true
+
+
+## Os cortes na parede do corredor coberto: {s, base (na linha do meio), dir (para dentro do túnel), fim (o fundo
+## do chão dele, no meio)}.
+func gruta_cortes() -> Array[Dictionary]:
+	return _gr_cortes
+
+
+## Onde as ondas do corte `k` nascem: no chão do túnel, 3,5 m antes do fundo.
+func gruta_corte_ninho(k: int) -> Vector2:
+	var ct: Dictionary = _gr_cortes[k]
+	return (ct["fim"] as Vector2) - (ct["dir"] as Vector2) * 3.5
+
+
+## O ponto da linha do meio a `s` m do começo.
+func _gruta_ponto(s: float) -> Vector2:
+	var n := _gr_s.size()
+	if s <= 0.0:
+		return _gr_linha[0]
+	for i in range(1, n):
+		if _gr_s[i] >= s:
+			var t := (s - _gr_s[i - 1]) / maxf(_gr_s[i] - _gr_s[i - 1], 0.0001)
+			return _gr_linha[i - 1].lerp(_gr_linha[i], t)
+	return _gr_linha[n - 1]
+
+
+func gruta_ponto(s: float) -> Vector2:
+	return _gruta_ponto(s)
+
+
+## A direção da linha do meio a `s` m do começo (para a frente, normalizada).
+func gruta_rumo(s: float) -> Vector2:
+	var a := _gruta_ponto(maxf(0.0, s - 0.5))
+	var b := _gruta_ponto(s + 0.5)
+	return (b - a).normalized()
+
+
+## (a distância de `q` à linha do meio, os metros pelo caminho no ponto mais perto)
+func _gruta_perto(q: Vector2) -> Vector2:
+	var melhor := INF
+	var s_melhor := 0.0
+	for i in range(1, _gr_linha.size()):
+		var a := _gr_linha[i - 1]
+		var ab := _gr_linha[i] - a
+		var l2 := ab.length_squared()
+		var t := clampf((q - a).dot(ab) / maxf(l2, 0.0001), 0.0, 1.0)
+		var d2 := q.distance_squared_to(a + ab * t)
+		if d2 < melhor:
+			melhor = d2
+			s_melhor = lerpf(_gr_s[i - 1], _gr_s[i], t)
+	return Vector2(sqrt(melhor), s_melhor)
+
+
+func gruta_perto(q: Vector2) -> Vector2:
+	return _gruta_perto(q)
+
+
+## O quanto `q` é o chão dos túneis dos cortes (1 no chão de um, 0 fora).
+func _gruta_corte_k(q: Vector2) -> float:
+	var k := 0.0
+	var fim := GRUTA_LARGO + GRUTA_CORTE_FUNDO
+	for ct in _gr_cortes:
+		var d: Vector2 = ct["dir"]
+		var rel := q - (ct["base"] as Vector2)
+		var ao_longo := rel.dot(d)
+		if ao_longo < GRUTA_LARGO - 1.0 or ao_longo > fim + 3.0:
+			continue
+		var de_lado := absf(rel.cross(d))
+		# (o chão segue plano 1 m além do fundo que se vê, o escuro de `Gruta`: a grade de 2 m do enxame não pega a
+		# rampa do fim, que fazia os insetos nascerem no alto e escorregarem, relatório §350)
+		k = maxf(k, (1.0 - _suave(GRUTA_CORTE_LARGO, GRUTA_CORTE_LARGO + GRUTA_CORTE_PAREDE, de_lado))
+			* (1.0 - _suave(fim + 1.0, fim + 2.5, ao_longo)))
+	return k
+
+
+## (x, z) é o chão de um túnel de corte por onde os insetos andam (longe da rampa do fundo e das paredes)?
+func _gruta_no_corte(q: Vector2) -> bool:
+	var fim := GRUTA_LARGO + GRUTA_CORTE_FUNDO
+	for ct in _gr_cortes:
+		var d: Vector2 = ct["dir"]
+		var rel := q - (ct["base"] as Vector2)
+		var ao_longo := rel.dot(d)
+		if ao_longo >= GRUTA_LARGO - 1.0 and ao_longo <= fim - 0.5 and absf(rel.cross(d)) <= GRUTA_CORTE_LARGO - 0.5:
+			return true
+	return false
+
+
+## O quanto (x, z) é chão da gruta: 1 no chão, 0 fora do corte (nas paredes, no meio).
+func _gruta_k(x: float, z: float) -> float:
+	var q := Vector2(x, z)
+	var perto := _gruta_perto(q)
+	var lg := gruta_largo(perto.y)
+	var kt := 1.0 - _suave(lg, lg + gruta_parede(perto.y), perto.x)
+	var kc := 1.0 - _suave(GRUTA_CAMARA, GRUTA_CAMARA + GRUTA_PAREDE + 1.0, q.distance_to(gruta["c"]))
+	return maxf(maxf(kt, kc), _gruta_corte_k(q))
+
+
+func _gruta_altura(x: float, z: float, h: float) -> float:
+	var k := _gruta_k(x, z)
+	if k <= 0.0:
+		return h
+	var chao: float = gruta["fundo"]
+	var dc := Vector2(x, z).distance_to(gruta["c"])
+	if dc < GRUTA_MONTE_R:  # o monte do cofre
+		chao += GRUTA_MONTE * (1.0 - _suave(0.0, GRUTA_MONTE_R, dc))
+	return lerpf(h, minf(h, chao), k)
+
+
+## (x, z) é chão da gruta (ou do corredor até ela) por onde os insetos andam? (`Jogo._fechar_serra` deixa aberto)
+func gruta_aberta(x: float, z: float) -> bool:
+	if gruta.is_empty():
+		return false
+	var q := Vector2(x, z)
+	if _gr_corredor.size() == 2:
+		var a := _gr_corredor[0]
+		var ab := _gr_corredor[1] - a
+		var t := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if q.distance_to(a + ab * t) <= GRUTA_FENDA:
+			return true
+	if not _gr_caixa.has_point(q):
+		return false
+	var perto := _gruta_perto(q)
+	return perto.x <= gruta_largo(perto.y) + 0.5 or q.distance_to(gruta["c"]) <= GRUTA_CAMARA + 0.5 or _gruta_no_corte(q)
+
+
+## Perto da gruta ou do corredor (a flora não nasce ali)?
+func na_gruta(x: float, z: float, folga := 0.0) -> bool:
+	if gruta.is_empty():
+		return false
+	var q := Vector2(x, z)
+	if _gr_corredor.size() == 2:
+		var a := _gr_corredor[0]
+		var ab := _gr_corredor[1] - a
+		var t := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if q.distance_to(a + ab * t) <= GRUTA_FENDA + folga:
+			return true
+	if not _gr_caixa.grow(folga).has_point(q):
+		return false
+	var perto := _gruta_perto(q)
+	return perto.x <= gruta_largo(perto.y) + gruta_parede(perto.y) + folga \
+		or q.distance_to(gruta["c"]) <= GRUTA_CAMARA + GRUTA_PAREDE + 1.0 + folga or _gruta_corte_k(q) > 0.0
+
+
+## Dentro da gruta de verdade: no corredor coberto (e um pouco antes da boca) ou no salão. A música de travessia não
+## toca aqui (relatório §349: o silêncio do ninho).
+func dentro_da_gruta(x: float, z: float) -> bool:
+	if gruta.is_empty():
+		return false
+	var q := Vector2(x, z)
+	if not _gr_caixa.has_point(q):
+		return false
+	if q.distance_to(gruta["c"]) <= GRUTA_CAMARA + GRUTA_PAREDE or _gruta_corte_k(q) > 0.0:
+		return true
+	var perto := _gruta_perto(q)
+	return perto.y >= float(gruta["s_boca"]) - 4.0 and perto.x <= gruta_largo(perto.y) + gruta_parede(perto.y)
+
+
+## O chão que o enxame vê em (x, z) (`Jogo._montar_enxame`; `h`: o do relevo). Nas paredes da gruta (que são fechadas
+## para ele), o do chão dela: a grade dele é de 2 m e liga as alturas de célula em célula, e um inseto encostado no pé
+## da parede subia por ela e caía de volta (relatório §350).
+func gruta_chao_enxame(x: float, z: float, h: float) -> float:
+	if gruta.is_empty():
+		return h
+	var q := Vector2(x, z)
+	if not _gr_caixa.has_point(q):
+		return h
+	var c: Vector2 = gruta["c"]
+	var chao: float = gruta["fundo"]
+	var dc := q.distance_to(c)
+	if dc < GRUTA_MONTE_R:
+		chao += GRUTA_MONTE * (1.0 - _suave(0.0, GRUTA_MONTE_R, dc))
+	if h <= chao:
+		return h
+	if dc <= GRUTA_CAMARA + GRUTA_PAREDE + 3.0:
+		return chao
+	var fim := GRUTA_LARGO + GRUTA_CORTE_FUNDO
+	for ct in _gr_cortes:
+		var d: Vector2 = ct["dir"]
+		var rel := q - (ct["base"] as Vector2)
+		var ao_longo := rel.dot(d)
+		if ao_longo >= GRUTA_LARGO - 1.0 and ao_longo <= fim + 3.0 and absf(rel.cross(d)) <= GRUTA_CORTE_LARGO + GRUTA_CORTE_PAREDE + 2.0:
+			return chao
+	var perto := _gruta_perto(q)
+	if perto.y >= GRUTA_ANTES and perto.x <= gruta_largo(perto.y) + gruta_parede(perto.y) + 2.0:
+		return chao  # (do pé da serra para dentro: antes dele, a beira da vala é chão aberto)
+	return h
+
+
+## A caixa da gruta no mapa (x, z), para quem recalcula o relevo dela de metro em metro.
+func gruta_caixa() -> Rect2:
+	return _gr_caixa
 
 
 func _preparar_serra() -> void:

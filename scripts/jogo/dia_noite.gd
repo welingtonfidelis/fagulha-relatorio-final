@@ -44,6 +44,11 @@ const FAROL_ALCANCE := 28.0
 const FAROL_EM := Vector3(0.55, 0.05, -1.72)  # x pelo lado, na frente do casco
 const AURA := 0.7
 const LUZ_LUGAR := Color(0.45, 1.0, 0.8)  # a bioluminescência dos lugares da noite
+## A gruta do cofre (relatório §350: "a caverna escura, com luz da sonda apenas"): o sol e o céu quase somem, a névoa
+## vira escuro e os faróis acendem. Entra e sai em `GRUTA_T` s.
+const GRUTA_T := 1.2
+const GRUTA_AMBIENTE := 0.04  # a fração do ambiente que sobra lá dentro
+const GRUTA_NEVOA := 0.03  # a névoa (o escuro) lá dentro: a 25 m, metade some
 
 static var hora_inicio := -1.0  # testes
 
@@ -68,6 +73,8 @@ var _farois: Array[SpotLight3D] = []
 var _aura: OmniLight3D
 var _luz_drone: OmniLight3D
 var _luzes_lugar := {}  # id do lugar -> OmniLight3D
+var gruta := 0.0  # 1 com a câmera dentro da gruta do cofre (relatório §350): o escuro, só os faróis da sonda
+var _aerea := 0.5  # a perspectiva aérea da névoa de fora (`Jogo`)
 
 
 func comecar(m: ModoSonda) -> void:
@@ -78,6 +85,8 @@ func comecar(m: ModoSonda) -> void:
 	for c in j.get_children():
 		if c is WorldEnvironment:
 			_env = (c as WorldEnvironment).environment
+	if _env:
+		_aerea = _env.fog_aerial_perspective
 	if _env and _env.sky:
 		_ceu = _env.sky.sky_material
 		_env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL  # o reflexo do céu se refaz aos poucos, em vários quadros
@@ -146,6 +155,10 @@ func _process(delta: float) -> void:
 		return
 	hora = fposmod(hora + delta * velocidade / CICLO, 1.0)
 	_passo_t -= delta
+	var g := move_toward(gruta, 1.0 if _na_gruta() else 0.0, delta / GRUTA_T)
+	if g != gruta:  # (entrando e saindo, a luz muda a cada quadro)
+		gruta = g
+		_passo_t = 0.0
 	if _passo_t <= 0.0:
 		_passo_t = PASSO
 		aplicar()
@@ -187,7 +200,7 @@ func aplicar() -> void:
 		cor = _m.sol_cor.lerp(CREPUSCULO, tarde * 0.8)
 	if _sol and is_instance_valid(_sol):
 		_sol.global_basis = Basis.looking_at(-fonte, Vector3.UP if absf(fonte.y) < 0.99 else Vector3.FORWARD)
-		_sol.light_energy = energia
+		_sol.light_energy = energia * lerpf(1.0, 0.03, gruta)  # (sem sombras nos ajustes, o sol acenderia a gruta)
 		_sol.light_color = cor
 	# o céu
 	var topo := NOITE_TOPO.lerp(_m.ceu_topo, dia)
@@ -210,9 +223,11 @@ func aplicar() -> void:
 		pm.ground_horizon_color = chao_h
 		pm.ground_bottom_color = chao_f
 	if _env:
-		_env.ambient_light_energy = _m.ambiente * lerpf(NOITE_AMBIENTE, 1.0, dia)
-		_env.fog_light_color = NOITE_NEVOA.lerp(_m.nevoa, dia).lerp(CREPUSCULO * 0.5, tarde * dia * 0.3)
-		_env.fog_density = _m.nevoa_densidade * lerpf(NOITE_NEVOA_MAIS, 1.0, dia)
+		_env.ambient_light_energy = _m.ambiente * lerpf(NOITE_AMBIENTE, 1.0, dia) * lerpf(1.0, GRUTA_AMBIENTE, gruta)
+		_env.fog_light_color = NOITE_NEVOA.lerp(_m.nevoa, dia).lerp(CREPUSCULO * 0.5, tarde * dia * 0.3).lerp(Color.BLACK, gruta)
+		var d := _m.nevoa_densidade * lerpf(NOITE_NEVOA_MAIS, 1.0, dia)
+		_env.fog_density = lerpf(d, maxf(d, GRUTA_NEVOA), gruta)  # (lá dentro, o escuro engole o que o farol não alcança)
+		_env.fog_aerial_perspective = lerpf(_aerea, 0.0, gruta)
 	_luzes()
 	_lugares_abertos()
 	LugaresVisual.acender_noite(_forca())
@@ -225,13 +240,24 @@ func _forca() -> float:
 	return smoothstep(0.6, 0.1, luz)
 
 
+## A câmera está dentro da gruta do cofre (no corredor coberto, num corte ou no salão)?
+func _na_gruta() -> bool:
+	if _m == null or _m.gruta.is_empty():
+		return false
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var p := cam.global_position
+	return _m.dentro_da_gruta(p.x, p.z)
+
+
 func _luzes() -> void:
 	var c := modo.corpo
 	if c != _corpo_luzes:
 		_corpo_luzes = c
 		if c != null and not c.destruido:
 			_montar_luzes(c)
-	var f := _forca()
+	var f := maxf(_forca(), gruta)  # (na gruta, os faróis acendem de dia também)
 	var vivo := c != null and not c.destruido
 	if is_instance_valid(_holofote):
 		_holofote.light_energy = HOLOFOTE * f

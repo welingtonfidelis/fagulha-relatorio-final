@@ -77,6 +77,7 @@ const CORPO_TEMPO := 20.0
 const ONDA_PRIMEIRA := 8.0
 const ONDA_A_CADA := Vector2(15.0, 22.0)
 const SAIDA := 85.0  # m do lugar: onde cada onda nasce
+const TOCA_RITMO := 6.0  # por segundo: os insetos saindo do túnel de um corte da gruta do cofre (relatório §350)
 const TEMPO := [60.0, 90.0, 120.0, 150.0, 180.0]  # s de estudo por nível
 ## Insetos na primeira onda de cada nível; cada onda seguinte, 15% a mais. Um quarto a menos desde a §254: os bichos
 ## cresceram (o corpo ocupa mais do dobro do chão) e a onda lotava.
@@ -525,7 +526,7 @@ func _lugares() -> void:
 	for l in p.lugares:
 		var pos: Vector3 = l["pos"]
 		var d := Vector2(pos.x, pos.z).length()
-		if d > LONGE_MAX:
+		if d > LONGE_MAX and String(l.get("familia", "")) != "cofre":  # (o cofre pode estar na gruta, relatório §348)
 			(l["visual"] as Node).queue_free()
 			continue
 		fica.append(l)
@@ -807,6 +808,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_t += delta
 	_vigiar_save(delta)
+	var gr: Gruta = jogo.planeta.gruta_no if jogo.planeta else null
+	if gr:  # a gruta do cofre (relatório §349): a colônia acorda com o estudo lá dentro
+		gr.agitada = (estado == Drone.SAINDO or estado == Drone.ESTUDANDO) and _gruta_do_estudo() != null
 	if teste:
 		xp = maxi(xp, TESTE_XP)  # sempre sobra para comprar
 		if not _teste_avisado and jogo.hud_jogo:
@@ -1201,16 +1205,40 @@ func _ondas(delta: float) -> void:
 	var c: Vector3 = lugar["pos"]
 	var de := c + dir * SAIDA
 	de.y = TerrenoTeste.altura(de.x, de.z)
+	# na gruta do cofre (relatório §350): as ondas saem andando dos túneis dos dois cortes do corredor, uma de cada
+	# vez, e uma em cada três vem de fora, pela fenda
+	var gm := _gruta_do_estudo()
+	var toca := false
+	var frente := Vector3(-dir.z, 0, dir.x)
+	if gm:
+		var cortes := gm.gruta_cortes()
+		var k_corte := ondas % (cortes.size() + 1)
+		if k_corte >= cortes.size():
+			var r := gm.gruta_rumo(0.0)
+			var q := gm.gruta_ponto(0.0) - r * 15.0
+			de = Vector3(q.x, 0.0, q.y)
+			frente = Vector3(-r.y, 0.0, r.x)
+		else:
+			var q := gm.gruta_corte_ninho(k_corte)
+			de = Vector3(q.x, 0.0, q.y)
+			toca = true
+		de.y = TerrenoTeste.altura(de.x, de.z)
 	if jogo.fauna:  # (os bandos perto fogem dela e mostram de que lado ela vem, relatório §274)
 		jogo.fauna.onda(de, c)
 	var id: int = _sim.nova_onda(de, _campo)
 	var mist: Array = mistura(MISTURA[nivel_onda - 1])
+	if gm:  # (lá dentro, nenhum que voa: o zumbidor vira guerreiro)
+		mist[EnxameNo.CORREDOR] = float(mist[EnxameNo.CORREDOR]) + float(mist[EnxameNo.ZUMBIDOR])
+		mist[EnxameNo.ZUMBIDOR] = 0.0
 	var soltos := 0
 	var vindas: Array[int] = []
 	for esp in mist.size():
 		var k := roundi(n * float(mist[esp]))
 		if k > 0:
-			_sim.soltar_frente(k, de, Vector3(-dir.z, 0, dir.x), 22.0, 10.0, esp)
+			if toca:
+				_sim.soltar_ninho(k, de, 1.2, esp, TOCA_RITMO)
+			else:
+				_sim.soltar_frente(k, de, frente, 4.0 if gm else 22.0, 8.0 if gm else 10.0, esp)
 			soltos += k
 			vindas.append(esp)
 	_sim.investir(id)
@@ -1228,6 +1256,26 @@ func _ondas(delta: float) -> void:
 	if ondas == 1:
 		jogo.hud_jogo.alerta("onda", "eles vieram", "segure o drone", HudJogo.VER)
 	print("SONDA: onda %d, %d insetos" % [ondas, soltos])
+
+
+## O mundo com a gruta do cofre, se o estudo de agora é o do cofre lá dentro (relatório §349); senão, null.
+func _gruta_do_estudo() -> Mundo:
+	if lugar.is_empty() or String(lugar.get("familia", "")) != "cofre":
+		return null
+	var m := TerrenoTeste.mundo()
+	if m == null or m.gruta.is_empty():
+		return null
+	var p: Vector3 = lugar.get("centro", lugar["pos"])
+	return m if Vector2(p.x, p.z).distance_to(m.gruta["c"]) < 6.0 else null
+
+
+## Para onde a horda que sobrou recua: para o fundo de um corte, na gruta do cofre; senão, para longe do lugar.
+func _recuo() -> Vector3:
+	var m := _gruta_do_estudo()
+	if m and not m.gruta_cortes().is_empty():
+		var q := m.gruta_corte_ninho(0)
+		return Vector3(q.x, m.gruta_chao(), q.y)
+	return (lugar["pos"] as Vector3) + _lados[0] * (SAIDA + 40.0)
 
 
 ## Quantas espécies que o arquivo da Terra ainda não tem vieram na horda de agora (ao lado da bússola).
@@ -1268,7 +1316,7 @@ func _horda(delta: float) -> void:
 	if restam == 0 or fugiu or sem_corpo or _luta_t > DESISTE_T:
 		luta = false
 		if restam > 0 and _sim:
-			_sim.recuar((lugar["pos"] as Vector3) + _lados[0] * (SAIDA + 40.0))
+			_sim.recuar(_recuo())
 		_campo_fora()
 		jogo.hud_jogo.noticia("a horda desistiu" if restam > 0 else "o lugar ficou quieto", "%d insetos mortos até aqui" % mortos(), "inseto")
 		print("SONDA: a horda acabou (%s, %d s depois do estudo)" % ["fugiu" if fugiu else ("todos mortos" if restam == 0 else ("o corpo caiu" if sem_corpo else "tempo")), roundi(_luta_t)])
@@ -1541,7 +1589,7 @@ func _vencer() -> void:
 	progresso = total
 	_feixe_subir()
 	if _sim and luta:
-		_sim.recuar((lugar["pos"] as Vector3) + _lados[0] * (SAIDA + 40.0))
+		_sim.recuar(_recuo())
 	luta = false
 	_campo_fora()
 	Som.ui("vinheta_relatorio", -6.0)

@@ -318,7 +318,10 @@ func _montar_enxame() -> void:
 	add_child(enxame)
 	var passo := 2.0
 	var n := int(Base.LADO / passo)
-	if not enxame.montar(Vector2(Base.ORIGEM, Base.ORIGEM), passo, n, n, TerrenoTeste.altura_rapida):
+	var m := TerrenoTeste.mundo()
+	var chao := func(x: float, z: float) -> float:  # (nas paredes da gruta do cofre, o chão dela: relatório §350)
+		return m.gruta_chao_enxame(x, z, TerrenoTeste.altura_rapida(x, z))
+	if not enxame.montar(Vector2(Base.ORIGEM, Base.ORIGEM), passo, n, n, chao if m and not m.gruta.is_empty() else TerrenoTeste.altura_rapida):
 		return
 	EnxameNo.atual = enxame
 
@@ -340,7 +343,7 @@ func _fechar_serra() -> void:
 			var fora := false
 			if i < n:
 				var x := o + (i + 0.5) * passo
-				fora = sqrt(x * x + z * z) > minf(m.raio_serra(x, z) + 2.0, Num.TERRITORIO)
+				fora = sqrt(x * x + z * z) > minf(m.raio_serra(x, z) + 2.0, Num.TERRITORIO) and not m.gruta_aberta(x, z)
 			if fora and de < 0:
 				de = i
 			elif not fora and de >= 0:

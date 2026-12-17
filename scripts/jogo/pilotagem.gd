@@ -358,7 +358,7 @@ func _mirar(delta: float) -> void:
 ## A metralhadora, no R2 / clique: uma ou as duas (a segunda é melhoria). Ela esquenta e, fervendo, para até esfriar
 ## (doc §95). O som é contínuo: o começo com os canos girando, o miolo em laço e a cauda ao soltar.
 func _metralha(delta: float) -> void:
-	var quer := auto_metralha if auto else Input.is_action_pressed("atirar")
+	var quer := auto_metralha if auto else Controles.segurando(&"atirar")
 	if fervendo:
 		quer = false
 	if quer and balas_estoque == 0:
@@ -467,7 +467,7 @@ func _capsula(k: int) -> void:
 
 func _foguetes(delta: float) -> void:
 	_espera_foguete -= delta
-	var quer := auto_foguete if auto else (Input.is_action_pressed("granada") and not Medidor.acorde())  # R1 / G (doc §67)
+	var quer := auto_foguete if auto else (Controles.segurando(&"granada") and not Medidor.acorde())  # R1 / G (doc §67)
 	if quer and not auto and not sem_foguetes and foguetes <= 0 and reserva_foguetes == 0 and recarga <= 0.0 and Input.is_action_just_pressed("granada"):
 		sem_municao.emit("foguetes")
 	if not quer or sem_foguetes or foguetes <= 0 or recarga > 0.0 or _espera_foguete > 0.0:
@@ -636,11 +636,13 @@ func _potencia(delta: float) -> void:
 	if andador.vel_potencia <= 0.0:  # sem a melhoria
 		return
 	var segura := false
+	var correr := Controles.segurando(&"correr")  # (as duas a cada quadro: segurar o ✕ e depois empurrar o analógico vale)
+	var pular := Controles.segurando(&"pular")
 	if not destruido and andador.comando.y > 0.5:
 		if auto:
 			segura = auto_potencia
 		else:
-			segura = Input.is_action_pressed("correr") or Input.is_action_pressed("pular")
+			segura = correr or pular
 	var quer := segura and not corrida_travada
 	if quer:
 		corrida_carga = maxf(0.0, corrida_carga - delta / CORRIDA_DURA)
@@ -764,6 +766,7 @@ func _virar_sucata() -> void:
 	andador.comando = Vector2.ZERO
 	andador.vel = Vector3.ZERO
 	andador.agacha = 1.0
+	andador.pes_quietos = true  # (relatório §347: a sucata não pisa mais no lugar)
 	andador.abrir(1.0)
 	andador.estragar(0.95, 0.6)
 	andador.presa_ativa = false
@@ -805,6 +808,7 @@ func _reerguer() -> void:
 	_estrago_visto = 0.0
 	andador.estragar(0.0, 0.0)
 	andador.agacha = 0.0
+	andador.pes_quietos = false
 	andador.abrir(0.0)
 	_fumegar(false)
 	Som.toque3d(self, "religar", andador.casco.global_position, -2.0, 10.0, 90.0)
@@ -923,9 +927,10 @@ func _esbarrar() -> void:
 	var p := andador.global_position
 	var r := Vector2(p.x, p.z).length()
 	if r > Mundo.SERRA_MIN - 20.0:
-		var lim := TerrenoTeste.mundo().limite(p.x, p.z)
-		if r > lim:
-			andador.global_position = Vector3(p.x / r * lim, p.y, p.z / r * lim)
+		# até o pé da serra, ou no chão da gruta do cofre (relatório §348)
+		var q := TerrenoTeste.mundo().prender(Vector2(p.x, p.z))
+		if q.distance_squared_to(Vector2(p.x, p.z)) > 0.000001:
+			andador.global_position = Vector3(q.x, p.y, q.y)
 			andador.vel = Vector3.ZERO
 			p = andador.global_position
 	if destruido:

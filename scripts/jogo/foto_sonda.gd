@@ -75,6 +75,8 @@ static var _save_antes := {}
 static var _save_extra := {}
 ## O bot do próximo planeta (`--proximo`): 1 depois do ✕ na tela do fim.
 static var _proximo_fase := 0
+## O bot da gruta pelo save do jogador (`--gruta-save`, relatório §348): true na volta, montada do save copiado.
+static var _gruta_volta := false
 
 var j: Jogo
 var so: ModoSonda
@@ -93,6 +95,9 @@ func fotografar(jogo: Jogo) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tools/capturas/sonda"))
 	if volta_do_save:
 		await _save_volta()  # (antes de qualquer passo: o retrato logo depois de montado)
+		return
+	if _gruta_volta:
+		await _gruta_save_volta()
 		return
 	if _proximo_fase == 1:
 		print("SONDA PROXIMO: chegou ao planeta seguinte: %s" % TerrenoTeste.mundo().nome)
@@ -179,6 +184,9 @@ func fotografar(jogo: Jogo) -> void:
 	if "--tamanhos" in OS.get_cmdline_user_args():
 		await _tamanhos()
 		return
+	if "--gruta-save" in OS.get_cmdline_user_args():
+		await _gruta_save()
+		return
 	if "--save" in OS.get_cmdline_user_args():
 		await _save()
 		return
@@ -212,6 +220,9 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--impacto" in OS.get_cmdline_user_args():
 		await _impacto()
+		return
+	if "--vistas-drone" in OS.get_cmdline_user_args():
+		await _vistas_drone()
 		return
 	if "--vistas" in OS.get_cmdline_user_args():
 		await _vistas()
@@ -343,6 +354,18 @@ func fotografar(jogo: Jogo) -> void:
 		return
 	if "--travessia" in OS.get_cmdline_user_args():
 		await _travessia()
+		return
+	if "--gruta" in OS.get_cmdline_user_args():
+		await _gruta()
+		return
+	if "--botao-menu" in OS.get_cmdline_user_args():
+		await _botao_menu()
+		return
+	if "--descida" in OS.get_cmdline_user_args():
+		await _descida()
+		return
+	if "--sucata" in OS.get_cmdline_user_args():
+		await _sucata_mexe()
 		return
 	if "--perto" in OS.get_cmdline_user_args():
 		await _perto()
@@ -2460,6 +2483,570 @@ func _vozes() -> void:
 		and SonsJogo.vozes_max_juntas <= SonsJogo.VOZES_MAX and falaram.size() >= 3
 	print("SONDA VOZES %s" % ("OK" if ok else "ERRADO"))
 	j.fechar(0 if ok else 1)
+
+
+## `--sucata` (ele, 2026-12-16: "uma sonda que quebrou enquanto lutava continua se mexendo mesmo destruída"): a
+## sonda cai com o analógico empurrado (frente e girando), o R2 e o círculo apertados, no plano e numa encosta de uns
+## 30°. Mede o quanto a sucata anda, gira, a torre vira e os pés dão passos até o corpo novo e 6 s depois dele.
+func _sucata_mexe() -> void:
+	so.bando._espera = 9999.0
+	_sim.limpar()
+	so.armas.instalar("lanca_chamas")
+	var eixo := func(a: JoyAxis, v: float) -> void:
+		var ev := InputEventJoypadMotion.new()
+		ev.device = 0
+		ev.axis = a
+		ev.axis_value = v
+		Input.parse_input_event(ev)
+	var botao := func(b: JoyButton, aperta: bool) -> void:
+		var ev := InputEventJoypadButton.new()
+		ev.device = 0
+		ev.button_index = b
+		ev.pressed = aperta
+		Input.parse_input_event(ev)
+	var lugares: Array = [["no plano", so.corpo.andador.global_position + Vector3(0, 0, -25)]]
+	# uma encosta de uns 30°
+	var r := 40.0
+	var achou := Vector3.INF
+	while r < 500.0 and not achou.is_finite():
+		for k in 48:
+			var a := TAU * k / 48.0
+			var q := Vector3(cos(a) * r, 0.0, sin(a) * r)
+			var gx := (TerrenoTeste.altura_rapida(q.x + 1.5, q.z) - TerrenoTeste.altura_rapida(q.x - 1.5, q.z)) / 3.0
+			var gz := (TerrenoTeste.altura_rapida(q.x, q.z + 1.5) - TerrenoTeste.altura_rapida(q.x, q.z - 1.5)) / 3.0
+			if absf(rad_to_deg(atan(Vector2(gx, gz).length())) - 30.0) < 3.0:
+				achou = q
+				break
+		r += 6.0
+	if achou.is_finite():
+		lugares.append(["na encosta de 30°", achou])
+	for l in lugares:
+		var c := so.corpo
+		var an := c.andador
+		var p: Vector3 = l[1]
+		p.y = TerrenoTeste.altura(p.x, p.z)
+		an.global_transform = Transform3D(Basis.IDENTITY, p)
+		an.vel = Vector3.ZERO
+		an.cravar()
+		c._livre = Vector3.INF
+		await _segundos(1.0)
+		# lutando: o analógico para a frente e girando, o R2 e o círculo
+		eixo.call(JOY_AXIS_LEFT_Y, -1.0)
+		eixo.call(JOY_AXIS_LEFT_X, 0.6)
+		eixo.call(JOY_AXIS_RIGHT_X, 0.8)
+		eixo.call(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+		botao.call(JOY_BUTTON_B, true)
+		await _segundos(1.5)
+		c.vida = 1.0
+		an.presa_ativa = true
+		c._mordido(1000.0)
+		var caiu := c.destruido
+		var ini := an.global_position
+		var casco0 := an.casco.global_basis.get_rotation_quaternion()
+		var torre0 := an.torre.global_basis.get_rotation_quaternion()
+		var pes0: Array[Vector3] = []
+		for pt in an.patas:
+			pes0.append(pt.pe_mundo)
+		var passos := 0
+		var no_ar: Array[bool] = []
+		for pt in an.patas:
+			no_ar.append(pt.t >= 0.0)
+		var anda_max := 0.0
+		var gira_max := 0.0
+		var torre_max := 0.0
+		var queimou := false
+		var atirou := false
+		var t0 := Time.get_ticks_msec()
+		var novo_em := -1.0
+		var depois_do_novo := 0.0
+		var ini_novo := Vector3.INF
+		while Time.get_ticks_msec() - t0 < 40000:
+			await get_tree().physics_frame
+			var t := (Time.get_ticks_msec() - t0) / 1000.0
+			if t > 4.0:
+				# as mãos soltas depois de 4 s (ele larga o controle quando vê que caiu)
+				eixo.call(JOY_AXIS_LEFT_Y, 0.0)
+				eixo.call(JOY_AXIS_LEFT_X, 0.0)
+				eixo.call(JOY_AXIS_RIGHT_X, 0.0)
+				eixo.call(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+				botao.call(JOY_BUTTON_B, false)
+			anda_max = maxf(anda_max, Vector2(an.global_position.x - ini.x, an.global_position.z - ini.z).length())
+			gira_max = maxf(gira_max, rad_to_deg(casco0.angle_to(an.casco.global_basis.get_rotation_quaternion())))
+			torre_max = maxf(torre_max, rad_to_deg(torre0.angle_to(an.torre.global_basis.get_rotation_quaternion())))
+			queimou = queimou or (so.armas.queimando and so.corpo == c and t > 0.3)
+			atirou = atirou or (c._gira > 0.05)
+			for i in an.patas.size():
+				var ar := an.patas[i].t >= 0.0
+				if ar and not no_ar[i]:
+					passos += 1
+				no_ar[i] = ar
+			if "--sucata-detalhe" in OS.get_cmdline_user_args() and Engine.get_physics_frames() % 15 == 0 and t < 6.0:
+				var ds := []
+				for pt in an.patas:
+					ds.append("%s %.2f%s" % [pt.nome, pt.pe_mundo.distance_to(an._alvo(pt)), "^" if pt.t >= 0.0 else ""])
+				print("SONDA SUCATA DETALHE: t %.2f · vel %.3f giro %.3f · y %.3f casco %.3f · %s" % [t, an.vel.length(), an.giro,
+					an.global_position.y, an.casco.position.y, ", ".join(ds)])
+			if "--sucata-foto" in OS.get_cmdline_user_args() and t > 5.0 and not l.has("foto"):
+				l.append("foto")
+				var fr := -an.global_basis.z
+				var ld := an.global_basis.x
+				var m := an.casco.global_position
+				_vista("sucata_" + ("plano" if l[0] == "no plano" else "encosta"), m + fr * 3.2 + ld * 2.4 + Vector3(0, 1.4, 0), m)
+			if so.corpo != c and novo_em < 0.0:
+				novo_em = t
+				print("SONDA SUCATA: %s: até o corpo novo (%.0f s): a sucata andou %.2f m, o casco girou %.0f°, a torre virou %.0f°, %d passos; queimou %s, metralhou %s" % [
+					l[0], t, anda_max, gira_max, torre_max, passos, queimou, atirou])
+				ini_novo = an.global_position
+				passos = 0
+				anda_max = 0.0
+			if novo_em >= 0.0 and t - novo_em > 6.0:
+				print("SONDA SUCATA: %s: 6 s depois do corpo novo, a sucata (ainda no mundo? %s) andou %.2f m e deu %d passos" % [
+					l[0], is_instance_valid(c) and c.is_inside_tree(), anda_max, passos])
+				break
+		print("SONDA SUCATA: %s: caiu? %s" % [l[0], caiu])
+		# o drone já deve estar guardado no corpo novo: espera
+		var t1 := Time.get_ticks_msec()
+		while so.estado != ModoSonda.Drone.GUARDADO and Time.get_ticks_msec() - t1 < 30000:
+			await get_tree().physics_frame
+	print("SONDA SUCATA OK")
+	j.fechar(0)
+
+
+## `--gruta` (relatório §348, refeito no §349 e no §350): a gruta do cofre. Fotos de fora (a fenda no paredão), a
+## sonda andando sozinha do começo da vala até o salão pela linha do meio (o tempo, o quanto ela sai do meio, a folga
+## do teto, o escuro e o fps), as telas do jogo na fenda, no corredor, olhando cada corte e no salão, e o estudo do
+## cofre lá embaixo: os insetos saem andando dos cortes (no chão, sem cair), nenhum voa? Com `--gruta-sem-luta`, para
+## depois do salão.
+func _gruta() -> void:
+	var m := TerrenoTeste.mundo()
+	if m.gruta.is_empty():
+		print("SONDA GRUTA: este planeta não tem gruta")
+		j.fechar(1)
+		return
+	_hora(12)
+	so.bando._espera = 9999.0
+	_sim.limpar()
+	var g: Dictionary = m.gruta
+	var c2: Vector2 = g["c"]
+	var fundo: float = g["fundo"]
+	var c := Vector3(c2.x, m.altura(c2.x, c2.y), c2.y)
+	var p0 := m.gruta_ponto(0.0)
+	var r0 := m.gruta_rumo(0.0)
+	var s_boca: float = g["s_boca"]
+	var s_fim: float = g["s_fim"]
+	var R := Mundo.GRUTA_CAMARA
+	var cortes := m.gruta_cortes()
+	print("SONDA GRUTA: salão em %s, a %d m da base; corredor coberto de %.0f a %.0f m de %.0f; fundo %.1f; cortes em %s" % [c,
+		roundi(c2.length()), s_boca, s_fim, float(g["s_total"]), fundo, cortes.map(func(ct: Dictionary) -> int: return roundi(float(ct["s"])))])
+	# (o relevo perto da sonda é o de alta resolução: ela vai antes para a frente da fenda)
+	var c_ := so.corpo
+	var an := c_.andador
+	_por_sonda(Vector3(p0.x, 0, p0.y) - Vector3(r0.x, 0, r0.y) * 4.0, Vector3(p0.x, 0, p0.y) + Vector3(r0.x, 0, r0.y) * 10.0)
+	await _segundos(2.0)
+	j.hud_jogo.visible = false
+	var de_longe := p0 - r0 * 40.0
+	var fenda := m.gruta_ponto(Mundo.GRUTA_ANTES)
+	await _vista("gruta_fenda_longe", Vector3(de_longe.x, m.altura(de_longe.x, de_longe.y) + 7.0, de_longe.y), Vector3(fenda.x, fundo + 6.0, fenda.y))
+	var de_perto := p0 + r0 * 1.0
+	var dentro := m.gruta_ponto(s_boca + 2.0)
+	await _vista("gruta_fenda_perto", Vector3(de_perto.x, m.altura(de_perto.x, de_perto.y) + 2.2, de_perto.y),
+		Vector3(dentro.x, fundo + 2.5, dentro.y))
+	j.hud_jogo.visible = true
+	# a sonda anda pela linha do meio
+	c_.auto = true
+	c_.auto_metralha = false
+	c_.auto_foguete = false
+	var t0 := Time.get_ticks_msec()
+	var fora_max := 0.0
+	var folga_min := INF
+	var fotos := {"fenda": false, "corredor": false}
+	var corte_foto := 0
+	var quadros := 0
+	var t_fps := Time.get_ticks_usec()
+	var pior := 999.0
+	var s_agora := 0.0
+	var escuro_min := 1.0
+	var gn: Gruta = j.planeta.gruta_no
+	while Time.get_ticks_msec() - t0 < 180000:
+		await get_tree().physics_frame
+		var p := an.global_position
+		var q := Vector2(p.x, p.z)
+		var perto := m.gruta_perto(q)
+		s_agora = perto.y
+		fora_max = maxf(fora_max, perto.x if q.distance_to(c2) > R else 0.0)
+		if s_agora > s_boca and s_agora < s_fim:
+			var u := perto.x / (m.gruta_largo(s_agora) + m.gruta_parede(s_agora) + 1.5)
+			var teto := fundo + Mundo.GRUTA_TETO - Mundo.GRUTA_ARCO * u * u - Gruta.RUIDO
+			folga_min = minf(folga_min, teto - (an.casco.global_position.y + 1.9))
+			if s_agora > s_boca + 8.0:
+				escuro_min = minf(escuro_min, so.dia_noite.gruta)
+		var alvo := m.gruta_ponto(s_agora + 7.0) if q.distance_to(c2) > 14.0 else c2
+		var fr := -an.global_basis.z
+		var quer := Vector3(alvo.x - p.x, 0, alvo.y - p.z).normalized()
+		var ang := Vector3(fr.x, 0, fr.z).normalized().signed_angle_to(quer, Vector3.UP)
+		c_.auto_comando = Vector2(clampf(-ang * 2.5, -1.0, 1.0), 1.0 if absf(ang) < 0.9 else 0.3)
+		j.camera.yaw = lerp_angle(j.camera.yaw, atan2(-quer.x, -quer.z), 0.08)
+		j.camera.pitch = -0.12
+		quadros += 1
+		if quadros >= 30:
+			var dt := (Time.get_ticks_usec() - t_fps) / 1e6
+			pior = minf(pior, quadros / dt)
+			t_fps = Time.get_ticks_usec()
+			quadros = 0
+		var foto := ""
+		if not fotos["fenda"] and s_agora > Mundo.GRUTA_ANTES - 4.0:
+			fotos["fenda"] = true
+			foto = "gruta_entrando_fenda"
+		elif not fotos["corredor"] and s_agora > s_boca + 12.0:
+			fotos["corredor"] = true
+			foto = "gruta_no_corredor"
+		elif corte_foto < cortes.size() and s_agora > float(cortes[corte_foto]["s"]) - 1.0:
+			# parada, olhando para dentro do corte
+			c_.auto_comando = Vector2.ZERO
+			var ct: Dictionary = cortes[corte_foto]
+			var ninho := m.gruta_corte_ninho(corte_foto)
+			corte_foto += 1
+			await _segundos(1.0)
+			await _tela_olhando("gruta_corte_%d" % corte_foto, Vector3(ninho.x, fundo + 1.0, ninho.y))
+			t_fps = Time.get_ticks_usec()
+			quadros = 0
+		if foto != "":
+			await _tela(foto)
+			t_fps = Time.get_ticks_usec()
+			quadros = 0
+		if q.distance_to(c2) < 9.0:
+			break
+	c_.auto_comando = Vector2.ZERO
+	var chegou := Vector2(an.global_position.x, an.global_position.z).distance_to(c2) < 9.5
+	print("SONDA GRUTA: andando: chegou ao salão? %s em %.0f s (s %.0f de %.0f); saiu do meio até %.1f m; folga do teto %.1f m; o escuro no corredor %.2f; pior fps %.0f" % [
+		chegou, (Time.get_ticks_msec() - t0) / 1000.0, s_agora, float(g["s_total"]), fora_max, folga_min, escuro_min, pior])
+	await _segundos(1.0)
+	print("SONDA GRUTA: no salão: escuro %.2f, sol %.2f, ambiente %.3f, holofote aceso? %s" % [so.dia_noite.gruta, j.sol.light_energy,
+		so.dia_noite._env.ambient_light_energy, is_instance_valid(so.dia_noite._holofote) and so.dia_noite._holofote.visible])
+	await _tela_olhando("gruta_salao_cofre", c)
+	var saida := m.gruta_ponto(s_fim)
+	await _tela_olhando("gruta_salao_olhando_o_corredor", Vector3(saida.x, fundo + 2.0, saida.y))
+	# o chão que o enxame vê nos túneis dos cortes (grade de 2 m) contra o do relevo
+	for k in cortes.size():
+		var ct: Dictionary = cortes[k]
+		var d: Vector2 = ct["dir"]
+		var lat := Vector2(-d.y, d.x)
+		var linha := ""
+		for t in [6.0, 8.0, 10.0, 11.5, 13.0, 14.0, 15.0]:
+			var pior_d := 0.0
+			for v in [-4.0, -2.0, 0.0, 2.0, 4.0]:
+				var q: Vector2 = (ct["base"] as Vector2) + d * t + lat * v
+				var dif := float(_sim.altura(q.x, q.y)) - fundo
+				if absf(dif) > absf(pior_d):
+					pior_d = dif
+			linha += "%.1f:%+.1f " % [t, pior_d]
+		var ni := m.gruta_corte_ninho(k)
+		print("SONDA GRUTA: corte %d, o chão do enxame acima do chão da gruta (m do eixo: o pior de lado a lado): %s; ninho em %s" % [k + 1, linha, ni])
+	if "--gruta-sem-luta" in OS.get_cmdline_user_args():
+		c_.auto = false
+		print("SONDA GRUTA OK")
+		j.fechar(0)
+		return
+	# o estudo do cofre lá no fundo: os insetos saem andando dos cortes e acham o caminho? algum voa ou cai?
+	var l := so.lugar_perto()
+	print("SONDA GRUTA: perto do cofre? %s" % (not l.is_empty() and String(l.get("familia", "")) == "cofre"))
+	if l.is_empty():
+		c_.auto = false
+		j.fechar(1)
+		return
+	so._comecar_estudo(l)
+	_atirando = true
+	c_.auto_metralha = true
+	c_.auto_foguete = true
+	Engine.time_scale = 2.0
+	var t1 := Time.get_ticks_msec()
+	var mais_perto := 0
+	var voando_max := 0
+	var no_ar_max := 0.0
+	var nos_cortes := 0
+	var foto_luta := false
+	while so.estado == ModoSonda.Drone.SAINDO or so.estado == ModoSonda.Drone.ESTUDANDO:
+		await get_tree().process_frame
+		var perto_c := _perto_do_lugar(c, 25.0)
+		mais_perto = maxi(mais_perto, perto_c)
+		voando_max = maxi(voando_max, int(_sim.vivos_especie(EnxameNo.ZUMBIDOR)))
+		for k in cortes.size():  # quem está no túnel do corte: no chão de verdade?
+			var ninho := m.gruta_corte_ninho(k)
+			var ids: PackedInt32Array = _sim.perto(Vector3(ninho.x, fundo, ninho.y), 7.0, 60)
+			nos_cortes = maxi(nos_cortes, ids.size())
+			for i in ids:  # (o chão do túnel é o da gruta: acima dele, subiu na parede ou flutua)
+				var pi: Vector3 = _sim.posicao(i)
+				no_ar_max = maxf(no_ar_max, pi.y - fundo)
+		if not foto_luta and perto_c > 8:
+			foto_luta = true
+			Engine.time_scale = 1.0
+			await _tela_olhando("gruta_luta", Vector3(saida.x, fundo + 1.5, saida.y))
+			Engine.time_scale = 2.0
+		if Engine.get_physics_frames() % 600 == 0:
+			print("SONDA GRUTA: estudo %d de %d s, vivos %d, no salão %d, nos cortes até %d, voando %d, drone %d%%, corpo %d, acorda %.2f, fps %d" % [
+				int(so.progresso), int(so.total), int(_sim.vivos()), perto_c, nos_cortes, voando_max, roundi(so.drone.vida), int(c_.vida),
+				gn._acorda if gn else -1.0, int(Engine.get_frames_per_second())])
+		if Time.get_ticks_msec() - t1 > 150000:
+			break
+	Engine.time_scale = 1.0
+	_atirando = false
+	c_.auto = false
+	print("SONDA GRUTA: fim do estudo do cofre: estado %d, %d ondas, %d insetos, %d mortos, até %d no salão ao mesmo tempo, até %d nos túneis dos cortes, até %d voando, no túnel até %.2f m fora do chão, corpo %d" % [
+		so.estado, so.ondas, so.insetos, so.mortos(), mais_perto, nos_cortes, voando_max, no_ar_max, int(c_.vida)])
+	print("SONDA GRUTA OK")
+	j.fechar(0)
+
+
+## `--gruta-save --save` (relatório §348): o save do jogador copiado para o de teste (o dele só é lido) e o jogo montado
+## de novo por ele, como o Continuar do menu; na volta, onde a sonda ficou e uns passos para a gruta.
+func _gruta_save() -> void:
+	var de := ProjectSettings.globalize_path("user://relatorio.save")
+	if not FileAccess.file_exists(de):
+		print("SONDA GRUTA SAVE: não há save do jogador")
+		j.fechar(1)
+		return
+	DirAccess.copy_absolute(de, ProjectSettings.globalize_path(SAVE_TESTE))
+	_gruta_volta = true
+	Salvo.continuar = true
+	Engine.time_scale = 1.0
+	for tipo in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for pl in get_tree().root.find_children("*", tipo, true, false):
+			pl.call("stop")
+	get_tree().reload_current_scene()
+
+
+func _gruta_save_volta() -> void:
+	_gruta_volta = false
+	await _segundos(2.0)
+	var m := TerrenoTeste.mundo()
+	var an := so.corpo.andador
+	var q := Vector2(an.global_position.x, an.global_position.z)
+	var l := so.lugar_mais_perto()
+	print("SONDA GRUTA SAVE: planeta %s (%s, semente %d), de volta %s; sonda em %s, a %.1f m do começo da vala; gruta %s; lugar mais perto %s (%s) a %d m" % [
+		m.nome, m.bioma, m.semente, so.de_volta, an.global_position, q.distance_to(m.gruta_ponto(0.0)) if not m.gruta.is_empty() else -1.0,
+		"sim" if not m.gruta.is_empty() else "NÃO", l.get("nome", "?"), l.get("familia", "?"), roundi(so._dist(l["pos"])) if not l.is_empty() else -1])
+	await _tela("gruta_save_chegada")
+	var c_ := so.corpo
+	c_.auto = true
+	c_.auto_metralha = false
+	c_.auto_foguete = false
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 8000:
+		await get_tree().physics_frame
+		var p := an.global_position
+		var s_ := m.gruta_perto(Vector2(p.x, p.z)).y
+		var alvo := m.gruta_ponto(s_ + 7.0)
+		var fr := -an.global_basis.z
+		var ang := Vector3(fr.x, 0, fr.z).normalized().signed_angle_to(Vector3(alvo.x - p.x, 0, alvo.y - p.z).normalized(), Vector3.UP)
+		c_.auto_comando = Vector2(clampf(-ang * 2.5, -1.0, 1.0), 1.0)
+	c_.auto_comando = Vector2.ZERO
+	c_.auto = false
+	var p2 := an.global_position
+	print("SONDA GRUTA SAVE: em 8 s andou %.1f m; agora a %.1f m do meio da vala, s %.0f" % [Vector2(p2.x, p2.z).distance_to(q),
+		m.gruta_perto(Vector2(p2.x, p2.z)).x, m.gruta_perto(Vector2(p2.x, p2.z)).y])
+	await _tela("gruta_save_andou")
+	print("SONDA GRUTA SAVE OK")
+	j.fechar(0)
+
+
+## `--descida` (ele, 2026-12-16: "às vezes a sonda desce um morro inclinando o corpo pro lado"): em encostas de uns
+## 20°, 33° e 45°, a sonda desce 5 s reto, na diagonal (45°) e de lado (90°) da linha de queda. Mede o quanto o casco
+## tomba para o lado (o rolar) e para a frente, o deitar e a rampa.
+func _descida() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_metralha = false
+	c.auto_foguete = false
+	so.bando._espera = 9999.0
+	_sim.limpar()
+	var grad := func(x: float, z: float) -> Vector2:
+		var d := 1.5
+		return Vector2((TerrenoTeste.altura_rapida(x + d, z) - TerrenoTeste.altura_rapida(x - d, z)) / (2.0 * d),
+			(TerrenoTeste.altura_rapida(x, z + d) - TerrenoTeste.altura_rapida(x, z - d)) / (2.0 * d))
+	for alvo_graus: float in [20.0, 33.0, 45.0]:
+		# um ponto com a encosta perto de `alvo_graus` e que segue assim 6 m morro abaixo
+		var achou := Vector3.INF
+		var r := 30.0
+		while r < 600.0 and not achou.is_finite():
+			for k in 48:
+				var a := TAU * k / 48.0
+				var q := Vector3(cos(a) * r, 0.0, sin(a) * r)
+				var g: Vector2 = grad.call(q.x, q.z)
+				var ang := rad_to_deg(atan(g.length()))
+				if absf(ang - alvo_graus) > 3.0:
+					continue
+				var baixo := -g.normalized()
+				var ok := true
+				for m in [2.0, 4.0, 6.0]:
+					var g2: Vector2 = grad.call(q.x + baixo.x * m, q.z + baixo.y * m)
+					if absf(rad_to_deg(atan(g2.length())) - alvo_graus) > 8.0:
+						ok = false
+				if ok:
+					achou = q
+					break
+			r += 6.0
+		if not achou.is_finite():
+			print("SONDA DESCIDA: sem encosta de %d°" % roundi(alvo_graus))
+			continue
+		var g0: Vector2 = grad.call(achou.x, achou.z)
+		var queda := -g0.normalized()
+		for desvio: float in [0.0, 45.0, 90.0]:
+			var d := queda.rotated(deg_to_rad(desvio))
+			var rumo := atan2(-d.x, -d.y)
+			var p := achou
+			p.y = TerrenoTeste.altura(p.x, p.z)
+			an.global_transform = Transform3D(Basis(Vector3.UP, rumo), p)
+			an.vel = Vector3.ZERO
+			an.cravar()
+			c._livre = Vector3.INF
+			c.auto_comando = Vector2.ZERO
+			await _segundos(1.0)
+			c.auto_comando = Vector2(0, 1)
+			var rolar_max := 0.0
+			var rolar_soma := 0.0
+			var frente_max := 0.0
+			var deita_max := 0.0
+			var rampa_max := 0.0
+			var muda_max := 0.0
+			var antes := 0.0
+			var nq := 0
+			var t0 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t0 < 5000:
+				await get_tree().physics_frame
+				var e := an.casco.basis.get_euler()
+				var rolar := rad_to_deg(e.z)
+				if nq > 0:
+					muda_max = maxf(muda_max, absf(rolar - antes) * Engine.physics_ticks_per_second)
+				antes = rolar
+				rolar_max = maxf(rolar_max, absf(rolar))
+				rolar_soma += absf(rolar)
+				frente_max = maxf(frente_max, absf(rad_to_deg(e.x)))
+				deita_max = maxf(deita_max, an.deita)
+				rampa_max = maxf(rampa_max, an.rampa)
+				nq += 1
+			c.auto_comando = Vector2.ZERO
+			print("SONDA DESCIDA: encosta %d°, %s: tomba de lado até %.0f° (média %.0f°, gira até %.0f°/s), de frente até %.0f°; deita até %.2f, rampa até %.0f°" % [
+				roundi(alvo_graus), "reto" if desvio == 0.0 else ("na diagonal" if desvio == 45.0 else "de lado"), rolar_max,
+				rolar_soma / maxf(nq, 1), muda_max, frente_max, deita_max, rampa_max])
+	c.auto = false
+	print("SONDA DESCIDA OK")
+	j.fechar(0)
+
+
+## `--botao-menu` (relatório §346): o círculo que fecha um menu não acende o lança-chamas. Com o círculo do controle de
+## verdade (eventos do joystick): fora do menu, ele queima; fechando a oficina com ele e seguindo segurado, não queima
+## até soltar e apertar de novo; o mesmo saindo da pausa. Na pausa, o R2 segurado também não atira ao voltar, e o ✕
+## segurado não corre ao empurrar o analógico depois da pausa; segurado antes de empurrar, fora de menu, corre.
+func _botao_menu() -> void:
+	var c := so.corpo
+	var ar := so.armas
+	ar.instalar("lanca_chamas")
+	_sim.limpar()
+	so.bando._espera = 9999.0
+	await _segundos(1.0)
+	var erros: Array[String] = []
+	var botao := func(b: JoyButton, aperta: bool) -> void:
+		var ev := InputEventJoypadButton.new()
+		ev.device = 0
+		ev.button_index = b
+		ev.pressed = aperta
+		Input.parse_input_event(ev)
+	var quadros := func(n: int) -> void:
+		for k in n:
+			await get_tree().physics_frame
+	var queima := func() -> bool:  # 10 quadros com o botão como está: queimou em algum?
+		var q := false
+		for k in 10:
+			await get_tree().physics_frame
+			q = q or ar.queimando
+		return q
+	# fora do menu, o círculo queima
+	botao.call(JOY_BUTTON_B, true)
+	var fora: bool = await queima.call()
+	botao.call(JOY_BUTTON_B, false)
+	await quadros.call(5)
+	# a oficina fechada com o círculo, que segue segurado
+	so.abrir_menu()
+	await _segundos(0.5)
+	botao.call(JOY_BUTTON_B, true)
+	await quadros.call(2)
+	var fechou := not so.menu
+	var oficina: bool = await queima.call()
+	botao.call(JOY_BUTTON_B, false)
+	await quadros.call(3)
+	botao.call(JOY_BUTTON_B, true)
+	var de_novo: bool = await queima.call()
+	botao.call(JOY_BUTTON_B, false)
+	await quadros.call(5)
+	print("SONDA BOTAO: o círculo fora do menu queima? %s; fechou a oficina? %s; queimou ao fechar? %s; solto e apertado de novo queima? %s" % [
+		fora, fechou, oficina, de_novo])
+	if not fora or not fechou or oficina or not de_novo:
+		erros.append("o círculo da oficina")
+	# a pausa: o círculo, o R2 e o ✕ apertados lá dentro
+	if not so.compradas.has("corrida"):
+		so.compradas.append("corrida")
+		so._aplicar("corrida")
+	var analogico := func(y: float) -> void:
+		var ev := InputEventJoypadMotion.new()
+		ev.device = 0
+		ev.axis = JOY_AXIS_LEFT_Y
+		ev.axis_value = y
+		Input.parse_input_event(ev)
+	var gatilho := func(v: float) -> void:
+		var ev := InputEventJoypadMotion.new()
+		ev.device = 0
+		ev.axis = JOY_AXIS_TRIGGER_RIGHT
+		ev.axis_value = v
+		Input.parse_input_event(ev)
+	get_tree().paused = true
+	await _segundos(0.4)
+	botao.call(JOY_BUTTON_B, true)
+	botao.call(JOY_BUTTON_A, true)
+	gatilho.call(1.0)
+	await _segundos(0.4)
+	get_tree().paused = false
+	var pausa := false
+	var gira := 0.0
+	for k in 15:
+		await get_tree().physics_frame
+		pausa = pausa or ar.queimando
+		gira = maxf(gira, c._gira)
+	analogico.call(-1.0)
+	var pot_pausa := 0.0
+	for k in 60:
+		await get_tree().physics_frame
+		pot_pausa = maxf(pot_pausa, c.andador.potencia)
+	analogico.call(0.0)
+	botao.call(JOY_BUTTON_B, false)
+	botao.call(JOY_BUTTON_A, false)
+	gatilho.call(0.0)
+	await _segundos(1.5)
+	print("SONDA BOTAO: depois da pausa, segurados: queimou? %s; os canos giraram até %.2f; correu até %.2f" % [pausa, gira, pot_pausa])
+	if pausa or gira > 0.0 or pot_pausa > 0.05:
+		erros.append("a pausa")
+	# fora de menu: o ✕ segurado antes de empurrar o analógico corre; o R2 atira
+	botao.call(JOY_BUTTON_A, true)
+	await quadros.call(5)
+	analogico.call(-1.0)
+	var mx := 0.0
+	for k in 60:
+		await get_tree().physics_frame
+		mx = maxf(mx, c.andador.potencia)
+	analogico.call(0.0)
+	botao.call(JOY_BUTTON_A, false)
+	gatilho.call(1.0)
+	await quadros.call(10)
+	var gira_fora := c._gira
+	gatilho.call(0.0)
+	await quadros.call(5)
+	print("SONDA BOTAO: fora de menu: o ✕ segurado antes de andar correu até %.2f; o R2 girou os canos até %.2f" % [mx, gira_fora])
+	if mx < 0.05 or gira_fora <= 0.0:
+		erros.append("fora de menu, o ✕ ou o R2 não valeram")
+	for e in erros:
+		print("SONDA BOTAO: ERRO: %s" % e)
+	print("SONDA BOTAO %s" % ("OK" if erros.is_empty() else "ERRADO"))
+	j.fechar(0 if erros.is_empty() else 1)
 
 
 ## `--travessia` (relatório §345 e §345.2): a música de travessia. As seis carregam. O motor e a torre tocam no
@@ -6445,6 +7032,82 @@ func _vistas() -> void:
 	arq.store_string(JSON.stringify(medidas, "  "))
 	arq.close()
 	print("SONDA VISTAS OK")
+	j.fechar(0)
+
+
+## Com `--vistas-drone` (ele, 2026-12-16: "fotos do drone que fica na sonda e as medidas"): o drone encaixado na sonda,
+## no mundo (de frente, onde fica a escotilha: de perto, de lado e de longe); depois, no estúdio, o drone sozinho nas cinco vistas retas e de três
+## quartos, e a sonda crua com ele na doca. Em tools/capturas/vistas_drone/ (as do mundo em tools/capturas/sonda/), com
+## as medidas em medidas.json: a caixa do drone, a de cada peça, onde ele fica na sonda e a caixa da sonda.
+func _vistas_drone() -> void:
+	await _hora(12.0)
+	var pasta := ProjectSettings.globalize_path("res://tools/capturas/vistas_drone")
+	DirAccess.make_dir_recursive_absolute(pasta)
+	var an := so.corpo.andador
+	j.camera.yaw = an.global_rotation.y
+	j.camera.pitch = -0.12
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	so.bando._espera = 9999.0
+	await _segundos(2.5)
+	var b := an.global_basis.orthonormalized()
+	var atras := b.z
+	var lado := b.x
+	var dp := so.drone.global_position
+	# no mundo, encaixado (a doca é a escotilha da frente do casco)
+	await _vista("drone_doca_perto", dp - atras * 1.5 + lado * 0.6 + Vector3(0, 0.2, 0), dp)
+	await _vista("drone_doca_lado", dp - atras * 1.3 - lado * 1.4 + Vector3(0, 0.7, 0), dp)
+	await _vista("drone_doca_longe", an.global_position - atras * 7.0 + lado * 3.5 + Vector3(0, 2.4, 0), an.global_position + Vector3(0, 1.3, 0))
+	# as medidas na doca: onde o drone fica na sonda
+	var inv_an := an.global_transform.affine_inverse()
+	var caixa_d := AABB()
+	var primeira := true
+	for mi in _malhas(so.drone):
+		var a: AABB = (inv_an * mi.global_transform) * mi.get_aabb()
+		caixa_d = a if primeira else caixa_d.merge(a)
+		primeira = false
+	var chao := TerrenoTeste.altura(an.global_position.x, an.global_position.z) - an.global_position.y  # (no quadro da sonda)
+	var caixa_s := AABB()
+	primeira = true
+	for mi in _malhas(an):
+		var a: AABB = (inv_an * mi.global_transform) * mi.get_aabb()
+		caixa_s = a if primeira else caixa_s.merge(a)
+		primeira = false
+	var med := {}
+	med["doca"] = {
+		"meio_do_drone_na_sonda": [caixa_d.get_center().x, caixa_d.get_center().y, caixa_d.get_center().z],
+		"baixo_do_drone_acima_do_chao": caixa_d.position.y - chao,
+		"alto_do_drone_acima_do_chao": caixa_d.end.y - chao,
+		"alto_da_sonda_acima_do_chao": caixa_s.end.y - chao,
+		"trás_da_sonda": caixa_s.end.z,
+		"trás_do_drone": caixa_d.end.z,
+	}
+	# no estúdio
+	var est := _estudio()
+	var sv: SubViewport = est[0]
+	var cv: Camera3D = est[1]
+	med["sonda_com_drone"] = await _vistas_de([an, so.drone], an, cv, sv, pasta, "sonda", sv)
+	var dr := DroneEstudo.new()
+	dr.name = "DroneVista"
+	j.add_child(dr)
+	dr.global_transform = Transform3D(an.global_basis, an.global_position + Vector3(0, 300, 0))
+	await _segundos(0.3)
+	med["drone"] = await _vistas_de([dr], dr, cv, sv, pasta, "drone", sv)
+	await _tres_quartos([dr], dr, cv, sv, pasta, "drone")
+	var inv := dr.global_transform.affine_inverse()
+	var pecas := []
+	for mi in _malhas(dr):
+		var a: AABB = (inv * mi.global_transform) * mi.get_aabb()
+		pecas.append({"nome": String(mi.name), "caixa": [a.size.x, a.size.y, a.size.z], "meio": [a.get_center().x, a.get_center().y, a.get_center().z]})
+	pecas.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		return float(x["caixa"][0]) * float(x["caixa"][1]) * float(x["caixa"][2]) > float(y["caixa"][0]) * float(y["caixa"][1]) * float(y["caixa"][2]))
+	med["pecas_do_drone"] = pecas
+	med["raio_de_mordida"] = dr.raio_presa
+	var arq := FileAccess.open(pasta.path_join("medidas.json"), FileAccess.WRITE)
+	arq.store_string(JSON.stringify(med, "  "))
+	arq.close()
+	print("SONDA VISTAS DRONE: drone %s; doca %s" % [med["drone"], med["doca"]])
+	print("SONDA VISTAS DRONE OK")
 	j.fechar(0)
 
 

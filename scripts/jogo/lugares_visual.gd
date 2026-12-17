@@ -154,6 +154,10 @@ static func _alto_3d(raiz: Node3D, caminho: String) -> void:
 	if not _cenas_bioma.has(caminho):
 		_cenas_bioma[caminho] = load(caminho)
 	var cena := (_cenas_bioma[caminho] as PackedScene).instantiate() as Node3D
+	if caminho.ends_with("/cofre_alto.glb"):  # sem as placas de pedra grudadas no casco (relatório §350, ele pediu)
+		for n in cena.find_children("Crosta*", "", true, false):
+			n.get_parent().remove_child(n)
+			n.free()
 	raiz.add_child(cena)
 	_vestir_bioma(cena)
 	var col := cena.find_child("Colisao", true, false) as MeshInstance3D

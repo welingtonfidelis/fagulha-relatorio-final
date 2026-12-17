@@ -195,6 +195,9 @@ var _mats_meus := {}  # o material de todos -> a cópia deste andador (o estrago
 ## mordida sai pelo sinal `mordido`.
 var raio_presa := 1.9
 var presa_ativa := false
+## A sucata (relatório §347): os pés no ar terminam o passo e nenhum sobe mais. Agachada, com as patas no limite, o
+## afundar de cada passo tirava os pés do outro grupo do lugar, e a sucata pisava no lugar para sempre.
+var pes_quietos := false
 
 ## Os pés não pisam dentro do que é sólido (doc §66): o lugar de cair que cai num muro, prédio, ninho ou pedra
 ## encolhe para perto do quadril ou gira em volta dele (até 60°) até achar chão livre. Desligado nas fotos e
@@ -912,6 +915,8 @@ func _passadas(delta: float) -> void:
 	# o grupo da vez sobe se algum pé cravado dele ficou para trás; se não, tenta o outro. Um grupo só sobe com o outro
 	# todo no chão (antes eram todos os pés no chão: com um pé subindo fora da vez, as patas subiam uma a uma e as de
 	# trás ficavam esperando, até 1,2 m para trás, relatório §304)
+	if pes_quietos:
+		return
 	var parado := vel.length() < 0.05 and absf(giro) < 0.02
 	var limiar := ACERTO if parado else LIMIAR
 	# (o grupo com o pé que ficou mais para trás passa na frente da vez: com um pé que subiu fora da vez, a toda

@@ -241,6 +241,8 @@ func _sortear(malha: Mesh, qtd: int, o: Dictionary, fechos: Array) -> Array[Tran
 		var z := _rng.randf_range(-meia, meia)
 		var r := Vector2(x, z).length()
 		var pe := mundo.raio_serra(x, z)
+		if mundo.na_gruta(x, z, 4.0):  # (a gruta do cofre e o corredor até ela, relatório §348)
+			continue
 		if na_serra:
 			if r < pe - 6.0 or r > pe + 45.0:  # do pé até o meio da encosta
 				continue

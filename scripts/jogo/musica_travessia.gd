@@ -59,7 +59,7 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if modo == null or modo.jogo == null or not is_instance_valid(_p):
 		return
-	var perigo := _perigo()
+	var perigo := _perigo() or _na_gruta()
 	if tocando != "":
 		_tocar(delta, perigo)
 	elif perigo:
@@ -77,6 +77,15 @@ func _perigo() -> bool:
 	var c := modo.corpo
 	return modo.luta or modo.jogo.partida.fase != Partida.Fase.CALMA or c == null or c.destruido \
 		or (modo.bando != null and modo.bando.ativo)
+
+
+## Dentro da gruta do cofre, o silêncio do ninho (relatório §349): a música sai como na luta, e a calma não conta.
+func _na_gruta() -> bool:
+	var c := modo.corpo
+	if c == null:
+		return false
+	var p := c.andador.global_position
+	return TerrenoTeste.mundo().dentro_da_gruta(p.x, p.z)
 
 
 func _abafar(db: float) -> void:

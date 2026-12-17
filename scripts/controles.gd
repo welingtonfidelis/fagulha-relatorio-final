@@ -6,6 +6,8 @@ extends RefCounted
 ## `roda` o morteiro, `mirar` o canhão): as imagens dos botões (`Botoes`) e os textos usam os mesmos nomes.
 
 static var _feito := false
+static var _visto := {}  # ação -> o quadro da física em que `segurando` perguntou dela pela última vez
+static var _travadas := {}  # as ações que vinham seguradas de um menu ou da pausa: só valem depois de soltas
 
 
 static func configurar() -> void:
@@ -83,6 +85,24 @@ static func configurar() -> void:
 	# Na Godot 4.7, confirmar e voltar dos menus não vêm ligados ao controle.
 	_botao("ui_accept", JOY_BUTTON_A)
 	_botao("ui_cancel", JOY_BUTTON_B)
+
+
+## O botão de `acao` segurado, para as armas e a corrida (relatório §346). Se ele já vinha segurado quando quem pergunta
+## voltou a perguntar (mais de 2 quadros da física sem perguntar: um menu aberto, a pausa), ele só vale depois de solto.
+## O círculo que fecha os menus é o mesmo do lança-chamas: o fogo saía até soltar. Pergunte a cada quadro da física em
+## que a arma pode atirar.
+static func segurando(acao: StringName) -> bool:
+	var q := Engine.get_physics_frames()
+	var antes: int = _visto.get(acao, -100)
+	_visto[acao] = q
+	var aperta := Input.is_action_pressed(acao)
+	if aperta and q - antes > 2:
+		_travadas[acao] = true
+	if _travadas.has(acao):
+		if aperta:
+			return false
+		_travadas.erase(acao)
+	return aperta
 
 
 static func _garantir(acao: String) -> void:

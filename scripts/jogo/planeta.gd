@@ -34,6 +34,7 @@ static func nome(tipo: String, bioma: String) -> String:
 	return String((NOMES_BIOMA.get(bioma, {}) as Dictionary).get(tipo, NOMES.get(tipo, tipo)))
 
 
+var gruta_no: Gruta  # a gruta do cofre (relatório §348), se o planeta tem
 var lugares: Array[Dictionary] = []  # {id, pos (onde o drone lê), centro, tipo, familia, dados, nome, visual, farol, lido, medidas}
 var funcao_altura := Callable()
 var onde: Callable  # () -> Vector3: de onde se mede a distância dos faróis (a sonda, `Jogo.onde`)
@@ -101,6 +102,10 @@ func montar(altura_: Callable, m: Mundo) -> void:
 			"nome": nome(String(l[2]), b), "visual": v, "farol": farol, "lido": false, "medidas": med})
 	print("PLANETA: %d lugares deitados no relevo em %.1f ms, corpos sólidos em %.1f ms" % [lugares.size(), _deitar_us / 1000.0,
 		_solido_us / 1000.0])
+	if not m.gruta.is_empty():  # o teto de pedra da gruta do cofre (relatório §348)
+		gruta_no = Gruta.new()
+		add_child(gruta_no)
+		gruta_no.montar(m)
 
 
 ## Os lugares não lidos a até `raio` de `p`, do mais perto ao mais longe.
