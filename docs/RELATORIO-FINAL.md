@@ -19161,3 +19161,92 @@ nove raios, dois de perto com o aviso.
 - o quadro, com os raios caindo, ficou de 11,9 a 12,9 ms.
 
 A build do Mac foi exportada. Não houve commit.
+
+## §358 A migração: a horda que atravessa (2026-12-18)
+
+Depois dos trovões, ele pediu o último evento da lista: "vamos fazer a horda". Não há forma nova nem tela nova, por
+isso não fiz folha 2D. As decisões de jogo foram minhas, e ele confere jogando.
+
+**A ideia:**
+- Um bando grande atravessa a região e passa perto da sonda, sem vir nela.
+- Ela pode desviar e deixar passar, ou mexer com a horda e enfrentar tudo.
+- A sonda parada vê a horda passar sem ser mordida.
+
+**Como vem** (`Eventos`):
+- Entra no sorteio dos 15 a 25 min junto das duas tempestades; o eclipse raro fica à parte. Só vem quando cabe o
+  caminho: as duas pontas dentro do território e fora da gruta, e o caminho inteiro a mais de 130 m da base.
+- **O aviso, 40 s antes:** "migração em 40 s", e embaixo "28 insetos atravessam, vindo pela esquerda · longe, eles
+  passam", com o ícone do inseto, em laranja-avermelhado.
+- **No fim:** "a migração passou", ou "a migração se dispersou" se ela virou.
+- Nos cenários de teste, a roda do medidor agora tem quatro: eclipse, tempestade, elétrica e migração.
+
+**O caminho** (`scripts/jogo/migracao.gd`, a classe `Migracao`):
+- É reto, de 130 m de um lado da sonda a 130 m do outro, e passa a 55 m dela. Os insetos só caçam a menos de 22 m.
+- No enxame, é uma onda que já investe. O alvo do campo é um ponto da reta 50 m à frente do meio da horda, que anda
+  com ela a cada 2,5 s. Assim o campo contorna o morro ou a água do momento, e ela volta à reta.
+- Tentei antes outros dois jeitos:
+  1. **A onda de estudo, indo ao arco de espera:** os insetos abriam até 23 m para os lados. Um preso numa pedra fazia
+     a onda "chegar" no meio do caminho.
+  2. **O campo direto no fim do caminho:** no deserto, o caminho mais curto contornava um morro colado na sonda, e ela
+     foi mordida. No alagado, contornava a água a mais de 130 m, e a horda passou fora da vista.
+- Ela passou quando o meio dela se afasta a mais de 120 m da sonda, depois de ter passado perto, ou quando chega ao fim
+  do caminho. Aí recua para 40 m além do fim e some, a uns 180 m da sonda.
+
+**O tamanho:** pelo nível da área, como os bandos da noite, só que maior. A mistura de espécies é a mesma dos bandos.
+
+| Nível | Insetos | Como vem (deserto e gelo) |
+|---|---|---|
+| 1 | 20 | 15 rastejadores, 5 corredores |
+| 2 | 28 | 17 rastejadores, 10 corredores, 1 voador |
+| 3 | 36 | 18 corredores, 14 rastejadores, 2 voadores, 2 cuspidores |
+| 4 | 47 | 22 corredores, 15 rastejadores, 4 cuspidores, 3 voadores, 3 couraçados |
+
+- Na floresta e no alagado vêm de 5 a 10 voadores a mais, como em toda horda desses dois biomas.
+- O aviso conta os voadores. A primeira versão contava 28 no alagado, que soltou 33.
+- Com o cheiro de ninho, vem a metade.
+- Para comparar: o bando da noite tem de 7 a 16, e a primeira onda de um estudo nível 2 tem 22.
+- Virada, a horda pesa mais que uma onda de estudo, de propósito: o certo é desviar. Perguntei se ele queria menor, e
+  ele vai testar assim.
+
+**Perto ou no tiro, ela vira:**
+- **O que faz virar:**
+  - um inseto morto com o meio da horda a menos de 130 m da sonda;
+  - ou uma mordida na sonda, com um inseto colado nela.
+
+  Quem chega a menos de 22 m caça a sonda e morde. A mordida faz a horda inteira virar.
+- **Virada:**
+  - a notícia diz "a migração virou · vem atrás de você", com um grito;
+  - o campo segue a sonda a cada 3 s, como num bando da noite.
+- **Acaba** quando não sobra inseto a menos de 150 m por 8 s, ou depois de 120 s, e os que sobraram recuam.
+- Se um estudo começa no meio, ela fica com a luta, e o recuo do fim da luta cuida dela.
+- Com ela passando, não sai bando da noite.
+
+**O som:**
+- O chiado da massa andando, preso ao meio dela, ouvido até 240 m.
+- Um grito de longe a cada 4 a 8 s, com as vozes gravadas dos insetos.
+
+**A bússola:** já mostrava qualquer bando a até 320 m como o traço vermelho, então a horda aparece sem mudar nada.
+
+**O bot `--eventos`** ganhou a migração em duas voltas:
+1. A sonda parada vê a horda passar. O bot confere:
+   - que nenhum inseto chega a menos de 20 m;
+   - que a vida não cai;
+   - que ela passou à vista;
+   - que, 45 s depois, não sobra ninguém a 220 m.
+2. Uns insetos mortos no meio dela: a horda vira e, em segundos, chega a menos de 25 m da sonda.
+
+Na última versão, a horda passou nos 4 biomas. A sonda parada nunca foi mordida.
+
+| bioma | o mais perto | sobrou depois de 45 s | virada: a menos de 25 m em |
+|---|---|---|---|
+| deserto | 52,8 m | 0 insetos | 5 s |
+| gelo | 45,4 m | 0 insetos | 6 s |
+| alagado | 47,4 m | 0 insetos | 4 s |
+| floresta | 51,6 m | 0 insetos | 5 s |
+
+- Gelo e alagado rodaram antes de dois ajustes:
+  - o raio de 150 m na virada (era 90; na floresta a horda virada desistia antes de chegar);
+  - a espera de 45 s no bot (com 30 s, no deserto, ainda sobravam 3 atrasados).
+- O quadro com os raios seguiu de 11,8 a 13,0 ms.
+
+A build do Mac foi exportada. Não houve commit.

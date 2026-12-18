@@ -15,6 +15,7 @@ extends Node
 ## - O grito do vigia na crista (P5, `Vigia`) chama um bando do lado dele (`chamar`).
 ## - No eclipse (que é noite) e no meio de uma tempestade (relatório §356, `Eventos.esconde`), os bandos saem também;
 ##   quando ela passa, os que sobraram recuam como no amanhecer.
+## - Com uma migração passando (relatório §358, `Migracao`), não sai bando.
 
 const PRIMEIRO := Vector2(35.0, 60.0)  # s depois de escurecer até o primeiro
 const A_CADA := Vector2(70.0, 110.0)  # s entre um bando e o próximo
@@ -95,6 +96,8 @@ func pode() -> bool:
 		return false
 	if modo.manut == ModoSonda.Manut.INDO or modo.manut == ModoSonda.Manut.CONSERTANDO:
 		return false
+	if modo.eventos and modo.eventos.migracao and modo.eventos.migracao.ativa():
+		return false  # (uma migração passando, relatório §358)
 	var p := modo.onde()
 	return Vector2(p.x, p.z).length() > BASE_LIVRE
 

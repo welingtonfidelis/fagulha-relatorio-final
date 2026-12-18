@@ -1060,7 +1060,81 @@ func _eventos() -> void:
 		erros.append("os trovões não tocaram")
 	if int(tv.juntos) > Raios.TROVOES:
 		erros.append("trovões demais juntos")
-	if ev.feitos != ["eclipse", "tempestade", "eletrica"]:
+	# ---- a migração (§358): de longe ela passa sem morder; ferida, vira e vem atrás da sonda
+	await _segundos(3.0)
+	var mg := ev.migracao
+	var sim_m: Object = j.enxame.sim
+	var cs := so.onde()
+	var vida_m := so.corpo.vida
+	ev.forcar("migracao", 0.25)
+	if ev.qual != "migracao":
+		erros.append("a migração não coube aqui")
+	else:
+		print("SONDA EVENTOS: migração avisada: %d insetos (nível %d), o caminho a %d m da sonda, de lá a %d m da base" % [
+			mg.n, mg.nivel, roundi(Migracao._dist_reta(Vector2(cs.x, cs.z), Vector2(mg.de.x, mg.de.z), Vector2(mg.para.x, mg.para.z))),
+			roundi(Migracao._dist_reta(Vector2.ZERO, Vector2(mg.de.x, mg.de.z), Vector2(mg.para.x, mg.para.z)))])
+		if not await _evento_fase(Eventos.Fase.CHEIO, 20.0):
+			erros.append("a migração não começou")
+		var mais_perto := INF
+		var foto_m := false
+		var t0 := Time.get_ticks_msec()
+		while mg.estado == Migracao.Estado.PASSANDO and Time.get_ticks_msec() - t0 < 170000:
+			await _segundos(0.5)
+			for i in sim_m.perto(cs, 200.0, 300):
+				var q: Vector3 = sim_m.posicao(i)
+				mais_perto = minf(mais_perto, Vector2(q.x - cs.x, q.z - cs.z).length())
+			if not foto_m and Vector2(mg.meio.x - cs.x, mg.meio.z - cs.z).length() < 62.0:
+				foto_m = true
+				_olhar_para(mg.meio)
+				await _segundos(0.6)
+				await _foto_ja("migracao_passa")
+		print("SONDA EVENTOS: a migração %s em %d s; o inseto mais perto da sonda a %.1f m; vida %.0f -> %.0f" % [
+			mg.como_acabou, roundi((Time.get_ticks_msec() - t0) / 1000.0), mais_perto, vida_m, so.corpo.vida])
+		if mg.como_acabou != "passou":
+			erros.append("a migração não passou quieta (%s)" % mg.como_acabou)
+		if mais_perto < 20.0:
+			erros.append("a migração chegou perto demais da sonda")
+		if so.corpo.vida < vida_m - 1.0:
+			erros.append("a migração mordeu a sonda parada")
+		if not foto_m:
+			erros.append("a migração não passou à vista")
+		await _segundos(45.0)
+		var ficaram := int(sim_m.contar(cs, 220.0))
+		print("SONDA EVENTOS: 45 s depois da migração: %d insetos a menos de 220 m da sonda" % ficaram)
+		if ficaram > 2:
+			erros.append("a migração não foi embora")
+		# a virada: uns mortos no meio dela
+		await _evento_fase(Eventos.Fase.ESPERA, 10.0)
+		await _segundos(2.0)
+		cs = so.onde()
+		ev.forcar("migracao", 0.25)
+		await _evento_fase(Eventos.Fase.CHEIO, 20.0)
+		await _segundos(8.0)
+		sim_m.area(mg.meio, 4.0, 9999.0)  # (uns morrem, como num tiro de longe)
+		await _segundos(1.0)
+		var virou := mg.estado == Migracao.Estado.VIROU
+		var vieram := 0
+		t0 = Time.get_ticks_msec()
+		while virou and Time.get_ticks_msec() - t0 < 45000:
+			await _segundos(0.5)
+			vieram = int(sim_m.contar(cs, 25.0))
+			if vieram >= 3:
+				break
+		print("SONDA EVENTOS: a migração no tiro: %s; %d insetos a menos de 25 m da sonda em %d s" % [
+			"virou" if virou else "não virou", vieram, roundi((Time.get_ticks_msec() - t0) / 1000.0)])
+		if not virou:
+			erros.append("a migração no tiro não virou")
+		elif vieram < 3:
+			erros.append("a migração virada não veio atrás da sonda")
+		else:
+			_olhar_para(mg.meio)
+			await _segundos(0.4)
+			await _foto_ja("migracao_virou")
+		mg.terminar("bot")
+		await _evento_fase(Eventos.Fase.ESPERA, 10.0)
+		await _segundos(10.0)
+		print("SONDA EVENTOS: depois da virada: %s, %d insetos a menos de 120 m" % [mg.como_acabou, int(sim_m.contar(cs, 120.0))])
+	if ev.feitos != ["eclipse", "tempestade", "eletrica", "migracao", "migracao"]:
 		erros.append("os eventos feitos não batem")
 	for e in erros:
 		print("SONDA EVENTOS: ERRO: %s" % e)

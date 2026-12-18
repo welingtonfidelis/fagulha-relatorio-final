@@ -12,14 +12,16 @@ extends Node
 ## - **tempestade elétrica** (relatório §357; de dia ou de noite, em todo bioma): o céu fecha escuro, mas a vista fica;
 ##   os raios caem em volta da sonda (`Raios`: o aviso no chão, o raio, o clarão, o trovão e o estrago na sonda e nos
 ##   insetos), e a bússola falha (`interferencia`: chuvisco e os marcadores somem aos trancos). Sem bandos.
+## - **migração** (relatório §358; de dia ou de noite, em todo bioma, quando cabe um caminho longe da base): um bando
+##   grande atravessa a região a uns 55 m da sonda (`Migracao`). Longe, passa; ferido ou de perto, vira e vem atrás dela.
 ## - O primeiro vem de 15 a 25 min depois de a sonda descer (`PRIMEIRO`); depois, um a cada 15 a 25 min (`A_CADA`),
 ##   contados do fim do outro (§356.1, pedido dele: "as tempestades também nao podem ser frequentes"). O relógio só
 ##   anda com a sonda viva, fora da gruta; um evento não é avisado com ela lá dentro.
 ## - O eclipse é raro (§356.1: "se acontecer com frequencia vai ser algo comum"): só depois de `ECLIPSE_PAUSA` s de
 ##   relógio desde a descida ou o último eclipse, e aí, quando cabe, 1 chance em 3 (`ECLIPSE_CHANCE`). Nos outros, vem
-##   uma das duas tempestades, ao acaso, de preferência a que não veio da última vez.
+##   uma das duas tempestades ou a migração, ao acaso, de preferência um que não veio da última vez.
 ## - Nos cenários de teste dele (`Cenarios`), abrir o medidor traz o próximo em uns 20 s mais o aviso, sem a raridade:
-##   o eclipse (se cabe), a tempestade e a elétrica vêm em roda. O medidor mostra o relógio. `--evento=eclipse` ou `--evento=tempestade` traz esse logo, para ver. Nos bots (`--foto-sonda`), só
+##   o eclipse (se cabe), a tempestade, a elétrica e a migração vêm em roda. O medidor mostra o relógio. `--evento=eclipse` ou `--evento=tempestade` traz esse logo, para ver. Nos bots (`--foto-sonda`), só
 ##   vem o que o bot pede (`forcar`).
 
 const PRIMEIRO := Vector2(900.0, 1500.0)  # s: o primeiro da descida (15 a 25 min)
@@ -32,7 +34,7 @@ const SOL_ALTO := 0.3  # a elevação mínima do sol (`DiaNoite.elevacao`) para 
 const FOLGA := 120.0  # s de dia que sobram depois do eclipse (o aviso da noite, a 60 s, não cola no "o sol voltou")
 ## As fases de cada um: entra, cheio, sai (s).
 const TEMPOS := {"eclipse": Vector3(15.0, 90.0, 15.0), "tempestade": Vector3(20.0, 120.0, 25.0),
-	"eletrica": Vector3(15.0, 100.0, 20.0)}
+	"eletrica": Vector3(15.0, 100.0, 20.0), "migracao": Vector3(1.0, 200.0, 1.0)}
 ## A tempestade elétrica, igual em todo bioma: o céu escuro, a vista quase toda, metade do vento.
 const ELETRICA := {"nome": "tempestade elétrica", "passou": "a tempestade elétrica passou", "nevoa": 0.007,
 	"cor": Color(0.3, 0.31, 0.38), "sol": 0.3, "db": 3.0, "vento": 0.5}
@@ -51,6 +53,7 @@ const TEMPESTADES := {
 const COR_ECLIPSE := Color(0.95, 0.7, 0.45)
 const COR_TEMPESTADE := Color(0.85, 0.8, 0.7)
 const COR_ELETRICA := Color(0.72, 0.82, 1.0)
+const COR_MIGRACAO := Color(0.95, 0.52, 0.42)
 
 enum Fase { ESPERA, AVISO, ENTRA, CHEIO, SAI }
 
@@ -67,6 +70,7 @@ var _medidor_antes := false
 var _sem_eclipse := 0.0  # s de relógio desde a descida ou o último eclipse
 var _teste_vez := false  # o próximo veio pelo medidor dos cenários: sem a raridade
 var raios: Raios
+var migracao: Migracao
 var _escuro_antes := false
 
 
@@ -80,6 +84,10 @@ func comecar(m: ModoSonda) -> void:
 	raios.name = "Raios"
 	raios.modo = m
 	add_child(raios)
+	migracao = Migracao.new()
+	migracao.name = "Migracao"
+	add_child(migracao)
+	migracao.comecar(m)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--evento="):
 			forcar(a.trim_prefix("--evento="))
@@ -120,13 +128,20 @@ func _process(delta: float) -> void:
 				fase = Fase.ENTRA
 				t = tempos.x
 				print("EVENTOS: começou: %s" % qual)
+				if qual == "migracao" and not migracao.soltar():
+					print("EVENTOS: a migração não nasceu (luta ou sonda caída)")
 		Fase.ENTRA:
 			forca = clampf(1.0 - t / tempos.x, 0.0, 1.0)
 			if t <= 0.0:
 				fase = Fase.CHEIO
-				t = tempos.y
+				t = tempos.y if qual != "migracao" else float(TEMPOS[qual].y)  # (a migração acaba quando ela passa)
 				forca = 1.0
 		Fase.CHEIO:
+			if qual == "migracao":
+				if not migracao.ativa():
+					t = 0.0  # (ela passou, se dispersou ou ficou com uma luta)
+				elif t <= 0.0:
+					migracao.terminar("tempo")
 			if t <= 0.0:
 				fase = Fase.SAI
 				t = tempos.z
@@ -169,23 +184,28 @@ func cabe_eclipse() -> bool:
 
 func _escolher() -> String:
 	var cabe := cabe_eclipse()
+	var outros: Array[String] = ["tempestade", "eletrica"]
+	if migracao.planejar():
+		outros.append("migracao")
 	if _teste_vez:
 		_teste_vez = false
-		var roda: Array[String] = ["tempestade", "eletrica"]
+		var roda := outros.duplicate()
 		if cabe:
 			roda.push_front("eclipse")
 		return roda[(roda.find(ultimo) + 1) % roda.size()]
 	if cabe and _sem_eclipse >= ECLIPSE_PAUSA and randf() < ECLIPSE_CHANCE:
 		return "eclipse"
-	var t1: String = ["tempestade", "eletrica"].pick_random()
+	var t1: String = outros.pick_random()
 	if t1 == ultimo:
-		t1 = ["tempestade", "eletrica"].pick_random()
+		t1 = outros.pick_random()
 	return t1
 
 
 func _avisar(tipo: String) -> void:
 	if not TEMPOS.has(tipo) or not valem():
 		return
+	if tipo == "migracao" and not migracao.planejar():
+		tipo = "tempestade"  # (sem caminho longe da base)
 	if qual != "":
 		_aplicar(0.0)
 	qual = tipo
@@ -208,6 +228,9 @@ func _avisar(tipo: String) -> void:
 	elif tipo == "eletrica":
 		modo.jogo.hud_jogo.noticia("tempestade elétrica em %d s" % segundos, "raios caem · a bússola falha", "faisca",
 			COR_ELETRICA)
+	elif tipo == "migracao":
+		modo.jogo.hud_jogo.noticia("migração em %d s" % segundos, "%d insetos atravessam, vindo %s · longe, eles passam" % [
+			migracao.n, migracao.lado()], "inseto", COR_MIGRACAO)
 	else:
 		modo.jogo.hud_jogo.noticia("%s em %d s" % [TEMPESTADES[_bioma]["nome"], segundos],
 			"a vista fecha · no meio dela, os bandos saem", "ar", COR_TEMPESTADE)
@@ -220,6 +243,10 @@ func _fim() -> void:
 		modo.jogo.hud_jogo.noticia("o sol voltou", "", "sol", Color(1.0, 0.85, 0.55))
 	elif qual == "eletrica":
 		modo.jogo.hud_jogo.noticia(ELETRICA["passou"], "", "faisca", COR_ELETRICA)
+	elif qual == "migracao":
+		var fim := {"passou": "a migração passou", "dispersou": "a migração se dispersou", "": "a migração mudou de rumo"}
+		if fim.has(migracao.como_acabou):
+			modo.jogo.hud_jogo.noticia(String(fim[migracao.como_acabou]), "", "inseto", COR_MIGRACAO)
 	else:
 		modo.jogo.hud_jogo.noticia(TEMPESTADES[_bioma]["passou"], "", "ar", COR_TEMPESTADE)
 	print("EVENTOS: acabando: %s" % qual)
@@ -299,6 +326,8 @@ func estado() -> String:
 		Fase.AVISO:
 			return "eventos: %s em %d s" % [qual, ceili(t)]
 	var mais := " · raios %d (na sonda %d, insetos %d)" % [raios.caidos, raios.na_sonda, raios.insetos] if qual == "eletrica" else ""
+	if qual == "migracao":
+		mais = migracao.texto()
 	return "eventos: %s %s · força %.2f · %d s%s" % [qual, ["", "", "entrando", "cheio", "saindo"][fase], forca, ceili(t), mais]
 
 
