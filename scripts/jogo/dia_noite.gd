@@ -8,9 +8,13 @@ extends Node
 ## - À noite, a mesma luz vira o luar: fraco, azulado, vindo da primeira lua do céu (ou do lado oposto ao sol do
 ##   meio-dia). O céu vai para o da noite da missão (relatório §147): quase preto, com as estrelas e a névoa escura.
 ##   A luz troca de lugar com o sol abaixo do horizonte, quando ela está apagada: não se vê o pulo.
-## - O céu só muda a cada `PASSO` s: cada mudança faz a Godot refazer o reflexo do céu, e o sol anda devagar.
+## - O céu só muda a cada `PASSO` s: cada mudança faz a Godot refazer o reflexo do céu. O sol (a luz e as sombras) anda
+##   a cada quadro desde a §354: de meio em meio segundo, as sombras pulavam. O céu não lê a luz (`Mundo.ceu_sol`).
 ## - As luzes da sonda (o holofote da torre, que segue a mira, os faróis e uma luz fraca em volta do casco) e a do
 ##   drone escaneador acendem sozinhas com o escuro. Os lugares da noite brilham quando estão abertos.
+## - Os eventos do planeta (relatório §356, `Eventos`) mexem aqui por cima da hora: `eclipse` (0 a 1) escurece o sol e
+##   o céu como a noite e, de metade para cima, é noite para o jogo (`noite`), sem a notícia, a fala e a conta das
+##   noites; `tempestade` (0 a 1) fecha a névoa na cor dela, baixa o sol e tira o céu.
 ## - `--hora=0.75` começa nessa hora (0 o sol nascendo, `DIA` o sol se pondo); `--dia-rapido` passa o dia 20 vezes
 ##   mais rápido (para ver).
 
@@ -75,6 +79,20 @@ var _luz_drone: OmniLight3D
 var _luzes_lugar := {}  # id do lugar -> OmniLight3D
 var gruta := 0.0  # 1 com a câmera dentro da gruta do cofre (relatório §350): o escuro, só os faróis da sonda
 var _aerea := 0.5  # a perspectiva aérea da névoa de fora (`Jogo`)
+var _ceu_nevoa := 0.25  # quanto a névoa cobre o céu (`Jogo`)
+## Os eventos do planeta (relatório §356): quanto de cada um vale agora, de 0 a 1, e como é a tempestade deste bioma.
+var eclipse := 0.0
+var tempestade := 0.0
+var tempestade_cor := Color(0.5, 0.5, 0.5)
+var tempestade_nevoa := 0.025  # a densidade da névoa no meio dela
+var tempestade_sol := 0.5  # quanto do sol passa por ela
+var _sol_cheio := 0.0  # a força do sol sem o eclipse: o disco no céu (a lua tapa o disco, não o apaga)
+## O clarão de um raio (relatório §357, `Raios`), de 0 a 1: a névoa (e o céu, coberto por ela) e o ambiente acendem.
+## Muda a cada quadro, sem refazer o céu.
+var clarao := 0.0
+var _clareou := false
+var _nevoa_cor := Color.BLACK
+var _ambiente := 1.0
 
 
 func comecar(m: ModoSonda) -> void:
@@ -87,6 +105,7 @@ func comecar(m: ModoSonda) -> void:
 			_env = (c as WorldEnvironment).environment
 	if _env:
 		_aerea = _env.fog_aerial_perspective
+		_ceu_nevoa = _env.fog_sky_affect
 	if _env and _env.sky:
 		_ceu = _env.sky.sky_material
 		_env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL  # o reflexo do céu se refaz aos poucos, em vários quadros
@@ -135,16 +154,20 @@ static func elevacao(h: float) -> float:
 
 
 func noite() -> bool:
-	return elevacao(hora) < 0.0
+	return elevacao(hora) < 0.0 or eclipse >= 0.5
 
 
-## Os segundos até o sol se pôr (de dia) ou nascer (de noite).
+## Os segundos até o sol se pôr (de dia) ou nascer (de noite); no eclipse, até o sol voltar.
 func falta_virar() -> float:
+	if eclipse >= 0.5 and elevacao(hora) >= 0.0 and modo and modo.eventos:
+		return modo.eventos.falta_sol()
 	return ((DIA - hora) if hora < DIA else (1.0 - hora)) * CICLO / velocidade
 
 
-## "dia · a noite em 6 min" ou "noite · amanhece em 3 min".
+## "dia · a noite em 6 min" ou "noite · amanhece em 3 min" (no eclipse, "eclipse · o sol volta em 50 s").
 func texto() -> String:
+	if eclipse >= 0.5 and elevacao(hora) >= 0.0 and modo and modo.eventos:
+		return modo.eventos.texto()
 	var f := falta_virar()
 	var quando := "%d min" % ceili(f / 60.0) if f >= 60.0 else "%d s" % ceili(f)
 	return ("noite · amanhece em " if noite() else "dia · a noite em ") + quando
@@ -162,9 +185,17 @@ func _process(delta: float) -> void:
 	if _passo_t <= 0.0:
 		_passo_t = PASSO
 		aplicar()
+	elif _ceu is ShaderMaterial:  # (o céu de sempre não lê a luz: o sol anda a cada quadro sem refazer o céu)
+		_sol_agora()
+	if clarao > 0.0 or _clareou:
+		_clareou = clarao > 0.0
+		_clarear()
 	var n := noite()
 	if n != _noite_antes:
 		_noite_antes = n
+		if eclipse > 0.0 and elevacao(hora) >= 0.0:  # (a noite do eclipse: quem avisa é o `Eventos`)
+			print("SONDA: o eclipse %s (hora %.2f)" % ["escureceu" if n else "passou", hora])
+			return
 		_avisou = false
 		if n:
 			noites += 1
@@ -183,11 +214,66 @@ func _process(delta: float) -> void:
 ## O céu, o sol ou a lua, a névoa, o ambiente e as luzes, pela hora agora.
 func aplicar() -> void:
 	var e := elevacao(hora)
-	var dia := smoothstep(-0.12, 0.1, e)  # 1 de dia, 0 de noite
+	var ec := smoothstep(0.0, 1.0, eclipse)
+	var ts := smoothstep(0.0, 1.0, tempestade)
+	var dia := smoothstep(-0.12, 0.1, e) * (1.0 - 0.97 * ec)  # 1 de dia, 0 de noite (e no eclipse)
 	var tarde := 1.0 - smoothstep(0.0, 0.3, absf(e))  # 1 com o sol no horizonte: o crepúsculo
+	var nuvem := tempestade_cor * lerpf(0.12, 1.0, dia)  # a cor da tempestade (escura de noite)
 	luz = dia
 	Visceral.claro = lerpf(0.3, 1.0, dia)  # a poeira e o respingo não acendem no escuro (P6)
-	# o sol ou a lua
+	_sol_agora()
+	Mundo.ceu_sol(_ceu, _sol)
+	# o céu (no eclipse, o horizonte em volta fica de crepúsculo; na tempestade, tudo some na cor dela)
+	var topo := NOITE_TOPO.lerp(_m.ceu_topo, dia).lerp(nuvem * 0.7, ts * 0.85)
+	var horizonte := NOITE_HORIZONTE.lerp(_m.ceu_horizonte, dia).lerp(HORIZONTE_TARDE, tarde * 0.55)
+	horizonte = horizonte.lerp(HORIZONTE_TARDE * 0.45, ec * 0.6).lerp(nuvem, ts * 0.9)
+	var chao_h := NOITE_CHAO_H.lerp(_m.chao_horizonte, dia).lerp(nuvem, ts * 0.9)
+	var chao_f := NOITE_CHAO_F.lerp(_m.chao_fundo, dia)
+	var estrelas := maxf(maxf(_m.estrelas, 1.0 - smoothstep(-0.1, 0.06, e)), ec * 0.85) * (1.0 - ts)
+	if _ceu is ShaderMaterial:
+		var sm := _ceu as ShaderMaterial
+		sm.set_shader_parameter("topo", topo)
+		sm.set_shader_parameter("horizonte", horizonte)
+		sm.set_shader_parameter("chao_horizonte", chao_h)
+		sm.set_shader_parameter("chao_fundo", chao_f)
+		sm.set_shader_parameter("estrelas", estrelas)
+		sm.set_shader_parameter("disco", smoothstep(-0.02, 0.05, e) * (1.0 - ts * 0.85))  # o disco do sol (o luar não tem)
+		sm.set_shader_parameter("eclipse", ec)
+		if _sol and is_instance_valid(_sol) and _sol.is_visible_in_tree():
+			sm.set_shader_parameter("sol_energia", _sol_cheio)
+	elif _ceu is ProceduralSkyMaterial:
+		var pm := _ceu as ProceduralSkyMaterial
+		pm.sky_top_color = topo
+		pm.sky_horizon_color = horizonte
+		pm.ground_horizon_color = chao_h
+		pm.ground_bottom_color = chao_f
+	if _env:
+		_ambiente = _m.ambiente * lerpf(NOITE_AMBIENTE, 1.0, dia) * lerpf(1.0, GRUTA_AMBIENTE, gruta) * lerpf(1.0, 0.8, ts)
+		_nevoa_cor = NOITE_NEVOA.lerp(_m.nevoa, dia).lerp(CREPUSCULO * 0.5, tarde * dia * 0.3).lerp(nuvem, ts * 0.9).lerp(Color.BLACK, gruta)
+		_clarear()
+		var d := _m.nevoa_densidade * lerpf(NOITE_NEVOA_MAIS, 1.0, dia)
+		d = lerpf(d, maxf(d, tempestade_nevoa), ts)
+		_env.fog_density = lerpf(d, maxf(d, GRUTA_NEVOA), gruta)  # (lá dentro, o escuro engole o que o farol não alcança)
+		_env.fog_aerial_perspective = lerpf(_aerea, 0.0, maxf(gruta, ts))
+		_env.fog_sky_affect = lerpf(_ceu_nevoa, 1.0, ts * (1.0 - gruta))
+	_luzes()
+	_lugares_abertos()
+	LugaresVisual.acender_noite(_forca())
+
+
+## A névoa e o ambiente, com o clarão de um raio por cima.
+func _clarear() -> void:
+	if _env == null:
+		return
+	var k := clarao * (1.0 - gruta)
+	_env.fog_light_color = _nevoa_cor.lerp(Color(0.85, 0.9, 1.0), k * 0.7)
+	_env.ambient_light_energy = _ambiente * (1.0 + 2.5 * k)
+
+
+## O sol ou a lua, pela hora agora: a direção, a força e a cor da luz. A cada quadro; o céu, só no `aplicar`.
+func _sol_agora() -> void:
+	var e := elevacao(hora)
+	var tarde := 1.0 - smoothstep(0.0, 0.3, absf(e))  # 1 com o sol no horizonte: o crepúsculo
 	var fonte := _lua_dir
 	var energia := LUA_ENERGIA * smoothstep(0.0, 0.12, -e)
 	var cor := LUA_COR
@@ -198,39 +284,15 @@ func aplicar() -> void:
 		fonte = Vector3(cos(alt) * sin(az), sin(alt), cos(alt) * cos(az))
 		energia = _m.sol_energia * smoothstep(0.0, 0.12, e)
 		cor = _m.sol_cor.lerp(CREPUSCULO, tarde * 0.8)
+	# os eventos (relatório §356): o eclipse tapa o sol (a luz fica de crepúsculo); a tempestade o abafa
+	var ec := smoothstep(0.0, 1.0, eclipse)
+	energia *= lerpf(1.0, tempestade_sol, smoothstep(0.0, 1.0, tempestade)) * lerpf(1.0, 0.03, gruta)  # (sem sombras nos ajustes, o sol acenderia a gruta)
+	_sol_cheio = energia
+	cor = cor.lerp(CREPUSCULO, ec * 0.5)
 	if _sol and is_instance_valid(_sol):
 		_sol.global_basis = Basis.looking_at(-fonte, Vector3.UP if absf(fonte.y) < 0.99 else Vector3.FORWARD)
-		_sol.light_energy = energia * lerpf(1.0, 0.03, gruta)  # (sem sombras nos ajustes, o sol acenderia a gruta)
+		_sol.light_energy = energia * lerpf(1.0, 0.03, ec)
 		_sol.light_color = cor
-	# o céu
-	var topo := NOITE_TOPO.lerp(_m.ceu_topo, dia)
-	var horizonte := NOITE_HORIZONTE.lerp(_m.ceu_horizonte, dia).lerp(HORIZONTE_TARDE, tarde * 0.55)
-	var chao_h := NOITE_CHAO_H.lerp(_m.chao_horizonte, dia)
-	var chao_f := NOITE_CHAO_F.lerp(_m.chao_fundo, dia)
-	var estrelas := maxf(_m.estrelas, 1.0 - smoothstep(-0.1, 0.06, e))
-	if _ceu is ShaderMaterial:
-		var sm := _ceu as ShaderMaterial
-		sm.set_shader_parameter("topo", topo)
-		sm.set_shader_parameter("horizonte", horizonte)
-		sm.set_shader_parameter("chao_horizonte", chao_h)
-		sm.set_shader_parameter("chao_fundo", chao_f)
-		sm.set_shader_parameter("estrelas", estrelas)
-		sm.set_shader_parameter("disco", smoothstep(-0.02, 0.05, e))  # o disco do sol (o luar não tem)
-	elif _ceu is ProceduralSkyMaterial:
-		var pm := _ceu as ProceduralSkyMaterial
-		pm.sky_top_color = topo
-		pm.sky_horizon_color = horizonte
-		pm.ground_horizon_color = chao_h
-		pm.ground_bottom_color = chao_f
-	if _env:
-		_env.ambient_light_energy = _m.ambiente * lerpf(NOITE_AMBIENTE, 1.0, dia) * lerpf(1.0, GRUTA_AMBIENTE, gruta)
-		_env.fog_light_color = NOITE_NEVOA.lerp(_m.nevoa, dia).lerp(CREPUSCULO * 0.5, tarde * dia * 0.3).lerp(Color.BLACK, gruta)
-		var d := _m.nevoa_densidade * lerpf(NOITE_NEVOA_MAIS, 1.0, dia)
-		_env.fog_density = lerpf(d, maxf(d, GRUTA_NEVOA), gruta)  # (lá dentro, o escuro engole o que o farol não alcança)
-		_env.fog_aerial_perspective = lerpf(_aerea, 0.0, gruta)
-	_luzes()
-	_lugares_abertos()
-	LugaresVisual.acender_noite(_forca())
 
 
 # ---------------------------------------------------------------- as luzes

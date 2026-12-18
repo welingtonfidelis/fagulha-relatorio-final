@@ -11,7 +11,9 @@ extends Node
 ## junto com ela e na proporção da barra da música: com a música a zero nos ajustes, não baixa nada.
 ##
 ## As seis são do Scott Buckley (CC-BY 4.0), escolhidas por ele. Os MP3 vêm de tools/musica_travessia.py, que mede o
-## volume delas e dá o ganho de cada uma; os créditos estão em CREDITOS.md.
+## volume delas e dá o ganho de cada uma; os créditos estão em CREDITOS.md. Desde a §354 (pedido dele: "pode trazer de
+## volta as de antes e toca aleatoriamente a escolhida") a música da calma de antes (`musica_calma`, o laço de 64 s
+## de assets/sons/, desligada desde 2026-12-08) entra no mesmo saco: toca `LACOS` voltas e sai devagar no fim.
 
 const PASTA := "res://assets/musica/%s.mp3"
 ## Nome do arquivo -> dB para as seis soarem com a mesma força (tools/musica_travessia.py).
@@ -22,8 +24,14 @@ const MUSICAS := {
 	"hiraeth": 0.0,
 	"shadows_and_dust": 1.2,
 	"permafrost": 0.9,
+	# a calma de antes: tocava a -5 dB e soava 1 dB mais forte que as seis a -4 (tools/musica_travessia.py)
+	"musica_calma": -2.0,
 }
-const DB := -4.0  # 1 dB abaixo de como a calma velha soava (ela, a -5 dB, era 3 dB mais forte que estas)
+## As que são um laço curto (assets/sons/, WAV): quantas voltas tocam antes de sair devagar, em `FIM` s.
+const LACOS := {"musica_calma": 3}
+const FIM := 8.0
+const DB := 0.0  # pedido dele (relatório §353): era -4 dB, 1 dB abaixo de como a calma velha soava; subiu 4 dB.
+# (Com o ganho de cada uma, um pico pode passar de 0 dB: o limitador do Master, `Som.limitador`, segura em -0,5 dB.)
 const SOSSEGO := 60.0  # s na calma, andando ou parada (pedido dele: era 1 min e meio andando, ficou 1 min)
 const CORTADA := 0.33
 const ENTRA := 8.0
@@ -41,6 +49,9 @@ var _saco: Array[String] = []
 var _p: AudioStreamPlayer
 var _nivel := 0.0  # 0 muda, 1 inteira
 var _saindo := false
+var _voltas := 0  # as voltas que o laço já deu
+var _antes_pos := 0.0
+var _acabando := false  # o laço deu as voltas dele: sai devagar, sem contar como cortada
 
 
 func comecar(m: ModoSonda) -> void:
@@ -103,13 +114,16 @@ func _entrar() -> void:
 			_saco.reverse()  # (a última do saco de antes não abre o saco novo)
 	var nome: String = _saco.pop_front()
 	calma_t = 0.0
-	var s := load(PASTA % nome) as AudioStream
+	var s: AudioStream = Som.laco_stream(nome) if LACOS.has(nome) else load(PASTA % nome) as AudioStream
 	if s == null:
 		push_warning("travessia: sem %s" % nome)
 		return
 	_p.stream = s
 	_nivel = 0.0
 	_saindo = false
+	_acabando = false
+	_voltas = 0
+	_antes_pos = 0.0
 	_p.volume_db = MUDA
 	_p.play()
 	tocando = nome
@@ -120,12 +134,26 @@ func _entrar() -> void:
 func _tocar(delta: float, perigo: bool) -> void:
 	if perigo:
 		_saindo = true
-	_nivel = move_toward(_nivel, 0.0 if _saindo else 1.0, delta / (SAI if _saindo else ENTRA))
+	if LACOS.has(tocando) and _p.playing:
+		var pos := _p.get_playback_position()
+		if pos + 1.0 < _antes_pos:
+			_voltas += 1
+		_antes_pos = pos
+		if not _acabando and (_voltas + 1) >= int(LACOS[tocando]) and pos >= _p.stream.get_length() - FIM:
+			_acabando = true
+	if _acabando and not _saindo:
+		_nivel = move_toward(_nivel, 0.0, delta / FIM)
+		if _nivel <= 0.0:
+			_p.stop()
+	else:
+		_nivel = move_toward(_nivel, 0.0 if _saindo else 1.0, delta / (SAI if _saindo else ENTRA))
 	_p.volume_db = DB + float(MUSICAS.get(tocando, 0.0)) + linear_to_db(maxf(_nivel, 0.001))
 	if _saindo and _nivel <= 0.0:
 		var feito := _p.get_playback_position() / maxf(_p.stream.get_length(), 1.0)
 		_p.stop()
 		cortadas += 1
+		if LACOS.has(tocando):
+			feito = (_voltas + feito) / float(LACOS[tocando])
 		if feito < CORTADA:
 			_saco.push_front(tocando)
 		print("SONDA: travessia: %s saiu com %d%% tocada" % [tocando, roundi(feito * 100.0)])

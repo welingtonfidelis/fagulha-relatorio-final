@@ -23,6 +23,7 @@ const DESVIO_OFICINA := 30.0  # px: na oficina, a carta um pouco à direita do m
 const CARD_LONGE := 44.0  # px do ponto escolhido até o card
 const CARD_PASSO := 24.0  # px entre as linhas do card
 const QUINA := 42.0  # px das quinas da tela até o título e as contas (na oficina, alinhados com a coluna)
+const SONDA_R := 16.0  # px do selo da sonda (a seta dentro)
 const PEGA := 34.0  # px: o ponto mais perto da mira, até isto, fica escolhido
 const MIRA_VEL := 460.0  # px/s da mira no analógico e nas setas
 const CHAO_N := 384  # px do chão de cima (3,75 m cada)
@@ -482,7 +483,7 @@ class Desenho extends Control:
 		lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return d.estudado(a) and not d.estudado(b))
 		_ocupado.clear()
 		_ocupado.append(Rect2(c0 - Vector2(12, 12), Vector2(24, 24)))  # (a base e a sonda também)
-		_ocupado.append(Rect2(d.na_tela(m.onde()) - Vector2(14, 14), Vector2(28, 28)))
+		_ocupado.append(Rect2(d.na_tela(m.onde()) - Vector2(SONDA_R + 2.0, SONDA_R + 2.0), Vector2.ONE * (SONDA_R * 2.0 + 4.0)))
 		for l in lista:
 			_ocupado.append(Rect2(d.na_tela(Vector3(l["pos"])) - Vector2(9, 11), Vector2(18, 30)))
 		_medir_card()  # (desvia dos pontos, da base e da sonda; os nomes desviam dele e das quinas)
@@ -498,22 +499,31 @@ class Desenho extends Control:
 		for l in lista:
 			if int(l["id"]) != d.sel:  # (o nome do escolhido está no card)
 				_nome(l)
-		# a sonda (ou o drone, sem corpo) com o rumo
+		# a sonda (ou o drone, sem corpo) com o rumo: a seta branca num selo escuro de borda ciano (relatório §354: a
+		# seta branca sozinha sumia no mapa branco do gelo e nas areias claras)
 		var ps := d.na_tela(m.onde())
 		var pil := m.jogo.pilotada()
+		draw_circle(ps + Vector2(1.0, 1.5), SONDA_R + 1.5, Color(0, 0, 0, 0.35))
+		draw_circle(ps, SONDA_R, Color(0.04, 0.05, 0.06, 0.9))
+		draw_arc(ps, SONDA_R, 0.0, TAU, 48, HudJogo.CIANO, 2.5, true)
 		if pil:
 			var f := -pil.andador.global_basis.z
 			var fr := Vector2(f.x, f.z).normalized() if Vector2(f.x, f.z).length() > 0.01 else Vector2.UP
 			var lado := Vector2(-fr.y, fr.x)
-			draw_circle(ps, 20.0, Color(1, 1, 1, 0.12))
-			var seta := PackedVector2Array([ps + fr * 13.0, ps - fr * 9.0 + lado * 9.5, ps - fr * 4.5, ps - fr * 9.0 - lado * 9.5])
+			var seta := PackedVector2Array([ps + fr * 10.5, ps - fr * 7.5 + lado * 8.0, ps - fr * 3.5, ps - fr * 7.5 - lado * 8.0])
 			Desenho2D.poligono(self, seta, HudJogo.BRANCO)
 		else:
-			Icones.desenhar(self, "drone", ps, 20.0, HudJogo.CIANO, 1.8)
+			Icones.desenhar(self, "drone", ps, 17.0, HudJogo.BRANCO, 1.8)
 		if d._mira_viva or (d.sel < 0 and d.ponto.is_empty()):  # (sem nada escolhido, a cruz mostra onde o ✕ marca)
+			# laranja (a cor da marca que o ✕ põe) com o contorno escuro: a cruz branca sumia no gelo (relatório §355)
 			var q := d.mira
+			var escuro := Color(0.04, 0.05, 0.06, 0.85)
 			for v: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-				draw_line(q + v * 6.0, q + v * 14.0, Color(1, 1, 1, 0.7), 1.6, true)
+				draw_line(q + v * 5.0, q + v * 16.0, escuro, 5.0, true)
+			draw_circle(q, 3.2, escuro)
+			for v: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+				draw_line(q + v * 6.0, q + v * 15.0, HudJogo.LAR, 2.2, true)
+			draw_circle(q, 1.6, HudJogo.LAR)
 		_quinas()
 		_aviso()
 		_cartao()

@@ -295,6 +295,7 @@ func _ambiente() -> void:
 	sol.light_energy = m.sol_energia
 	Preferencias.sombra_do_sol(sol, false)  # 4 faixas até 250 m, ou o ajuste do jogador (doc §91)
 	add_child(sol)
+	Mundo.ceu_sol(env.sky.sky_material, sol)  # (o disco do sol no céu, antes de a `DiaNoite` começar)
 
 
 ## A câmera (olhando para +Z, para fora da porta do módulo, que fica ao sul) e a tela: a mira e os avisos.

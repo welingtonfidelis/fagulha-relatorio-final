@@ -143,6 +143,7 @@ func _montar_espaco() -> void:
 	sol.shadow_enabled = Preferencias.valor("sombras") != "desligadas"
 	add_child(sol)
 	sol.look_at_from_position(Vector3.ZERO, -SOL.normalized(), Vector3.UP)
+	Mundo.ceu_sol(ceu, sol)
 	cam = Camera3D.new()
 	cam.fov = 55.0
 	cam.near = 0.05

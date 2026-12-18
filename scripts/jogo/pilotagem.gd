@@ -749,6 +749,22 @@ func _mordido(dano: float) -> void:
 		_destruir()
 
 
+## Um golpe de fora que não é mordida (o raio da tempestade elétrica, relatório §357): tira `dano` da vida, sem a regra
+## da mordida nem a gosma.
+func atingir(dano: float) -> void:
+	if destruido:
+		return
+	vida -= dano
+	jogo.hud_jogo.mordida(dano * 0.5)
+	var e := 0.85 * (1.0 - clampf(vida / vida_max, 0.0, 1.0))
+	if e - _estrago_visto > 0.04:
+		_estrago_visto = e
+		andador.estragar(e)
+	_fumegar(vida < vida_max * 0.3)
+	if vida <= 0.0:
+		_destruir()
+
+
 ## Sem vida: um estouro no casco e a sucata onde está, agachada, queimada e soltando fumaça. A `ModoSonda` cuida do
 ## resto (a câmera vai com o drone).
 func _destruir() -> void:

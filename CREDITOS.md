@@ -92,6 +92,19 @@ espécie, em outro tom; relatório §343). Os arquivos são `assets/sons/voz_<in
 | [Creature Monster Alien Vocal FX](https://freesound.org/people/CVLTIV8R/sounds/803044/) | CVLTIV8R | as vozes do cuspidor |
 | [Spider Call](https://freesound.org/people/taure/sounds/362780/) | taure | as vozes do rastejador |
 
+## Os trovões
+
+Gravações do [Freesound](https://freesound.org), todas de domínio público (CC0), escolhidas e ouvidas antes em
+2026-12-18, baixadas como prévia de 128 kbps e montadas por `tools/trovoes.py` (relatório §357.1). Cada uma dá três
+trovões: de perto (inteira), de meia distância (abafada e com eco) e de longe (só o ronco grave). Os arquivos são
+`assets/sons/trovao_<distância>_<n>.wav`.
+
+| Obra | Autor | Onde entra |
+|---|---|---|
+| [th_loud](https://freesound.org/people/Pingel/sounds/2689/) | Pingel | `trovao_*_1.wav` |
+| [Closeup Thunder Strike 01](https://freesound.org/people/loganzsound/sounds/840628/) | loganzsound | `trovao_*_2.wav` |
+| [Thunder, crack, pretty close](https://freesound.org/people/TRP/sounds/616992/) | TRP | `trovao_*_3.wav` |
+
 ## As músicas de travessia
 
 Seis músicas de [Scott Buckley](https://www.scottbuckley.com.au), todas sob a

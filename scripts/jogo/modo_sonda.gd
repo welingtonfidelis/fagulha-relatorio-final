@@ -299,6 +299,7 @@ var sons_longe: SonsLonge
 var vigia: Vigia
 var avisos: AvisosSom
 var travessia: MusicaTravessia  # a música que entra depois de andar sem luta (relatório §345)
+var eventos: Eventos  # o eclipse e a tempestade (relatório §356)
 var caixas_lidas := 0
 var _caixa := {}  # o destroço de caixa-preta não lida perto da sonda (a dica e o △), revisto com a carcaça
 var _grava_t := GRAVA_A_CADA  # (cheio: a partida nova grava já na primeira calma)
@@ -381,6 +382,10 @@ func comecar(j: Jogo, r := {}) -> void:
 	travessia.name = "MusicaTravessia"
 	add_child(travessia)
 	travessia.comecar(self)
+	eventos = Eventos.new()
+	eventos.name = "Eventos"
+	add_child(eventos)
+	eventos.comecar(self)
 	if de_volta:
 		_restaurar_sonda(r)
 	var m := TerrenoTeste.mundo()

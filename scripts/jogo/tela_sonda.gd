@@ -34,6 +34,8 @@ static func _canto(m: ModoSonda, h: HudJogo) -> void:
 		y += 30.0
 		var noite := m.dia_noite.noite()
 		var cor := Color(0.6, 0.72, 1.0) if noite else Color(1.0, 0.85, 0.55)
+		if noite and m.dia_noite.eclipse >= 0.5:  # (o eclipse: a lua de crepúsculo e o tempo até o sol voltar, §356)
+			cor = Eventos.COR_ECLIPSE
 		Icones.desenhar(h, "lua" if noite else "sol", Vector2(x, y - 6.0), 18.0, cor, 1.6)
 		var f := m.dia_noite.falta_virar()
 		h.escrever(Vector2(x - 18.0, y), "%d min" % ceili(f / 60.0) if f >= 60.0 else "%d s" % ceili(f), 16, Color(cor, 0.85), false, true)

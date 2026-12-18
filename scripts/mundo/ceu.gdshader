@@ -11,7 +11,13 @@ uniform vec3 chao_fundo : source_color = vec3(0.25, 0.22, 0.2);
 uniform float curva = 0.14;
 uniform float energia = 1.0;
 uniform float sol_tamanho = 0.03;
+// O sol vem por estes três, não pela LIGHT0 (relatório §354): um céu que lê a luz é refeito a cada quadro em que ela
+// gira, e o sol agora anda a cada quadro (as sombras não pulam). Quem tem o sol os preenche (`Mundo.ceu_sol`).
+uniform vec3 sol_dir = vec3(0.0, 1.0, 0.0); // para onde está o sol, visto daqui
+uniform vec3 sol_cor : source_color = vec3(1.0);
+uniform float sol_energia = 0.0;
 uniform float disco : hint_range(0.0, 1.0) = 1.0; // o disco e o halo do sol: 0 à noite, quando a luz é o luar (relatório §161)
+uniform float eclipse : hint_range(0.0, 1.0) = 0.0; // a lua escura na frente do sol (relatório §356): 1 cobre tudo
 uniform float espaco : hint_range(0.0, 1.0) = 0.0;
 uniform float estrelas : hint_range(0.0, 1.0) = 0.0;
 uniform int luas = 0;
@@ -81,7 +87,6 @@ void sky() {
 	cor *= (1.0 - espaco);
 	// o quanto o ar apaga o que está atrás dele: no horizonte, tudo; no alto, pouco
 	float ar = (1.0 - espaco) * mix(0.25, 1.0, pow(1.0 - clamp(d.y, 0.0, 1.0), 4.0));
-	vec3 sol_dir = LIGHT0_ENABLED ? LIGHT0_DIRECTION : vec3(0.0, 1.0, 0.0);
 	// as estrelas entram depois das luas, tapadas pelo disco e pelo anel (antes entravam primeiro, e o disco deixava
 	// passar o que estava atrás dele: brilhavam através da lua, relatório §246)
 	vec3 est = vec3(0.0);
@@ -142,10 +147,26 @@ void sky() {
 		}
 	}
 	cor += est * (1.0 - tapa);
-	if (LIGHT0_ENABLED) {
-		float s = dot(d, sol_dir);
+	if (sol_energia > 0.0) {
+		float s = dot(d, normalize(sol_dir));
 		float sol_disco = smoothstep(cos(sol_tamanho), cos(sol_tamanho * 0.85), s);
-		cor += LIGHT0_COLOR * LIGHT0_ENERGY * disco * (sol_disco * 14.0 + pow(max(s, 0.0), 220.0) * 1.2 + pow(max(s, 0.0), 10.0) * 0.18 * (1.0 - espaco));
+		float halo = pow(max(s, 0.0), 220.0) * 1.2 + pow(max(s, 0.0), 10.0) * 0.18 * (1.0 - espaco);
+		if (eclipse > 0.0) {
+			// o eclipse (relatório §356): o disco escuro de uma lua vem de lado e cobre o sol; o brilho em volta some
+			// com ele e, perto do fim, sobra a coroa (um anel fino de luz) em volta do disco preto
+			vec3 sd = normalize(sol_dir);
+			vec3 lado = cross(sd, vec3(0.0, 1.0, 0.0));
+			lado = length(lado) > 0.01 ? normalize(lado) : vec3(1.0, 0.0, 0.0);
+			vec3 lua_c = normalize(sd + lado * tan(sol_tamanho) * 2.3 * (1.0 - eclipse));
+			float lua = smoothstep(cos(sol_tamanho * 1.03), cos(sol_tamanho * 0.97), dot(d, lua_c));
+			float a = acos(clamp(s, -1.0, 1.0)) / sol_tamanho;  // 1 na borda do sol
+			float coroa = smoothstep(0.8, 1.0, eclipse) * exp(-max(a - 1.0, 0.0) * 2.2) * smoothstep(0.96, 1.03, a);
+			sol_disco *= 1.0 - lua;
+			halo *= 1.0 - eclipse * 0.97;
+			cor = mix(cor, cor * 0.08, lua * disco);
+			cor += sol_cor * sol_energia * disco * coroa * 1.6;
+		}
+		cor += sol_cor * sol_energia * disco * (sol_disco * 14.0 + halo);
 	}
 	COLOR = cor * energia;
 }

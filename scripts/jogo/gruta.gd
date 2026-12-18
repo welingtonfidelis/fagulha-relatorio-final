@@ -436,6 +436,10 @@ func _material_pedra(m: Mundo, usar_vertice: bool) -> ShaderMaterial:
 	mat.set_shader_parameter("escala", escala)
 	var cor_boca := m.cor_serra.lerp(m.cor_encosta, 0.45)
 	mat.set_shader_parameter("cor_padrao", cor_boca)
+	if m.bioma != "deserto":  # (o brilho fraco no escuro no tom da rocha do bioma, com a força do do deserto)
+		var lin := Vector3(pow(cor_boca.r, 2.2), pow(cor_boca.g, 2.2), pow(cor_boca.b, 2.2))
+		var lum := 0.2126 * lin.x + 0.7152 * lin.y + 0.0722 * lin.z
+		mat.set_shader_parameter("brilho", lin * (0.017 / maxf(lum, 0.0001)))
 	mat.set_shader_parameter("usar_cor_vertice", 1.0 if usar_vertice else 0.0)
 	return mat
 
@@ -786,8 +790,9 @@ func _enfeites_entrada() -> void:
 		mmi.visibility_range_end = LONGE + 80.0
 		add_child(mmi)
 
-	# Arbustos secos nos degraus de arenito ao longo da fenda
-	var malha_arb := _malha_glb(ARBUSTO_SECO)
+	# Arbustos secos nos degraus de arenito ao longo da fenda (só no deserto: nos outros, a flora de cada um fica em
+	# volta, e um arbusto seco ali destoava; relatório §352)
+	var malha_arb := _malha_glb(ARBUSTO_SECO) if m.bioma == "deserto" else null
 	if malha_arb:
 		var mat_arb := StandardMaterial3D.new()
 		mat_arb.albedo_color = Color(0.26, 0.19, 0.13)

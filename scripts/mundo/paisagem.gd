@@ -14,6 +14,10 @@ var _chuva_t := 0.0
 ## chuva fica mais densa e mais torta, a areia e a neve correm mais e mais grossas.
 var rajada := 1.0
 var _graos_p: GPUParticles3D  # a areia (ou a neve) que pula rente ao chão
+## A tempestade do planeta agora, de 0 a 1 (relatório §356, `Eventos`): a rajada fica no máximo e tudo corre mais.
+var tempestade := 0.0
+var _esporos_p: GPUParticles3D
+var _poeira_alfa := 0.0
 var _neve_p: GPUParticles3D
 var _poeira_p: GPUParticles3D
 var _veus: Array[MeshInstance3D] = []  # o que o vento arrasta rente ao chão (`vento_chao.gdshader`)
@@ -49,7 +53,11 @@ func _process(delta: float) -> void:
 		return
 	var p := cam.global_position
 	var chao := TerrenoTeste.altura_rapida(p.x, p.z)
+	# sob o teto da gruta do cofre não chove nem neva (relatório §352: no gelo, nevava no salão)
+	var aberto := mundo == null or not mundo.dentro_da_gruta(p.x, p.z)
 	for c in _clima:
+		if c.visible != aberto:
+			c.visible = aberto
 		if c.has_meta("rente"):  # colada no chão embaixo de quem olha
 			c.global_position = Vector3(p.x, chao + float(c.get_meta("rente")), p.z)
 		else:
@@ -71,19 +79,28 @@ func _rajadas(delta: float) -> void:
 	var t := _chuva_t
 	var v := 0.5 * sin(t * TAU / 23.0) + 0.3 * sin(t * TAU / 9.7 + 1.3) + 0.2 * sin(t * TAU / 5.3 + 4.1)
 	rajada = clampf(0.62 + 0.55 * v, 0.3, 1.0)
+	var ts := tempestade  # (relatório §356: na tempestade, a rajada no máximo e tudo mais rápido)
+	rajada = lerpf(rajada, 1.0, ts)
 	if _chuva_p:
 		_chuva_p.amount_ratio = rajada
 		var pm := _chuva_p.process_material as ParticleProcessMaterial
-		pm.direction = Vector3(0.05 + 0.35 * rajada, -1.0, 0.03 + 0.15 * rajada)
+		pm.direction = Vector3(0.05 + 0.35 * rajada + 0.45 * ts, -1.0, 0.03 + 0.15 * rajada + 0.2 * ts)
 	if _graos_p:
 		_graos_p.amount_ratio = lerpf(0.25, 1.0, rajada)
-		_graos_p.speed_scale = lerpf(0.75, 1.15, rajada)
+		_graos_p.speed_scale = lerpf(0.75, 1.15, rajada) * (1.0 + 0.6 * ts)
 	if _poeira_p:
-		_poeira_p.speed_scale = lerpf(0.6, 1.3, rajada)
+		_poeira_p.speed_scale = lerpf(0.6, 1.3, rajada) * (1.0 + 1.2 * ts)
+		var mp := (_poeira_p.draw_pass_1 as QuadMesh).material as StandardMaterial3D
+		var a := lerpf(_poeira_alfa, 0.45, ts)
+		if absf(mp.albedo_color.a - a) > 0.004:
+			mp.albedo_color.a = a
 	if _neve_p:
 		var pn := _neve_p.process_material as ParticleProcessMaterial
 		var vento := Vector3(cos(mundo._vento), 0, sin(mundo._vento))
-		pn.gravity = vento * lerpf(0.4, 2.6, rajada) + Vector3(0, -0.6, 0)
+		pn.gravity = vento * lerpf(0.4, 2.6, rajada) * (1.0 + 2.5 * ts) + Vector3(0, -0.6, 0)
+		_neve_p.speed_scale = 1.0 + 0.8 * ts
+	if _esporos_p:
+		_esporos_p.speed_scale = 1.0 + 3.0 * ts
 
 
 # ---------------------------------------------------------------- os lagos
@@ -308,6 +325,7 @@ func _poeira(forca: float) -> void:
 	q.size = Vector2(14, 7)
 	var cor := mundo.nevoa
 	q.material = _mat_particula(Color(cor.r, cor.g, cor.b, 0.13), 0.0, load("res://assets/fx/kenney/smoke_04.png"), 4.0)
+	_poeira_alfa = 0.13
 	p.draw_pass_1 = q
 
 
@@ -484,6 +502,7 @@ func _graos(qtd: int, cor: Color, vel: Vector2, largura: float) -> void:
 func _esporos(forca: float) -> void:
 	var caixa := Vector3(35, 6, 35)
 	var p := _particulas(int(700 * forca), 9.0, caixa, 3.0)
+	_esporos_p = p
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = caixa

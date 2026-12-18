@@ -28,6 +28,10 @@ var partida: Partida
 var ouvinte: Callable
 ## () -> float: a rajada do vento agora, de 0,3 a 1 (`Paisagem.rajada`, relatório §245): o laço sobe e desce com ela.
 var rajada: Callable
+## A tempestade do planeta agora, de 0 a 1 (relatório §356, `Eventos`): o laço sobe `tempestade_db` e não se cala de
+## todo na horda.
+var tempestade := 0.0
+var tempestade_db := 6.0
 var centro := Vector3.ZERO  # o meio da base
 var bioma := "deserto"
 var lugares: Array[Vector3] = []
@@ -87,8 +91,8 @@ func _process(delta: float) -> void:
 	var vel := (LONGE_DB - CALADO_DB) / (CALAR if alvo < db else VOLTAR)
 	db = move_toward(db, alvo, vel * delta)
 	var r := float(rajada.call()) if rajada.is_valid() else 1.0
-	_laco.volume_db = db + lerpf(-4.0, 1.5, inverse_lerp(0.3, 1.0, r))
-	_laco.pitch_scale = lerpf(0.96, 1.04, inverse_lerp(0.3, 1.0, r))
+	_laco.volume_db = maxf(db, lerpf(CALADO_DB, PERTO_DB, tempestade)) + lerpf(-4.0, 1.5, inverse_lerp(0.3, 1.0, r)) + tempestade_db * tempestade
+	_laco.pitch_scale = lerpf(0.96, 1.04, inverse_lerp(0.3, 1.0, r)) + 0.04 * tempestade
 	if calado or db < PERTO_DB - 6.0:
 		return
 	_solto_t -= delta

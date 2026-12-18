@@ -9,6 +9,8 @@ uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform float escala = 0.167;
 uniform vec3 cor_padrao : source_color = vec3(0.42, 0.22, 0.14);
 uniform float usar_cor_vertice = 1.0;
+// o brilho fraco da pedra no escuro: o tom de cada bioma, na mesma força (o do deserto é este; relatório §352)
+uniform vec3 brilho = vec3(0.030, 0.014, 0.008);
 
 varying vec3 pos_mundo;
 varying vec3 norm_mundo;
@@ -60,7 +62,7 @@ void fragment() {
 
 	// Leve leitura atmosférica das paredes/teto internos no breu (rebate tênue dos casulos/veios sem iluminar a cena)
 	float interno = usar_cor_vertice * (1.0 - smoothstep(0.55, 0.98, COLOR.a));
-	EMISSION = tex_c * vec3(0.030, 0.014, 0.008) * mix(0.75, 1.25, estrato) * interno;
+	EMISSION = tex_c * brilho * mix(0.75, 1.25, estrato) * interno;
 
 	ROUGHNESS = 0.95;
 	METALLIC = 0.0;

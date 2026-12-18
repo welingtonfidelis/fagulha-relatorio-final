@@ -151,6 +151,12 @@ func fotografar(jogo: Jogo) -> void:
 	if "--custo-base" in OS.get_cmdline_user_args():
 		await _custo_base()
 		return
+	if "--sol-suave" in OS.get_cmdline_user_args():
+		await _sol_suave()
+		return
+	if "--eventos" in OS.get_cmdline_user_args():
+		await _eventos()
+		return
 	if "--ceu" in OS.get_cmdline_user_args():
 		await _ceu_fotos()
 		return
@@ -826,6 +832,263 @@ func _ceu_fotos() -> void:
 			await _vista("%s_lua%d" % ["noite" if h > 0.5 else "dia", k], de, de + (l["dir"] as Vector3).normalized() * 100.0)
 	print("SONDA CÉU OK (%d luas)" % m.luas.size())
 	j.fechar(0)
+
+
+## `--sol-suave` (relatório §354): o sol anda a cada quadro (de meio em meio segundo, as sombras pulavam), o disco dele
+## no céu fica onde a luz está (o céu não lê mais a luz: `Mundo.ceu_sol`) e o quadro, sem vsync, olhando o chão com
+## sombras. Uma foto olhando o sol da manhã.
+func _sol_suave() -> void:
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud_jogo.visible = false
+	j.hud.visible = false
+	var erros: Array[String] = []
+	var dn := so.dia_noite
+	await _hora(0.12)
+	var antes := j.sol.global_basis.z
+	var mudou := 0
+	for i in 30:
+		await get_tree().process_frame
+		var z := j.sol.global_basis.z
+		if z.distance_to(antes) > 1e-7:
+			mudou += 1
+		antes = z
+	var ceu_dir: Variant = (dn._ceu as ShaderMaterial).get_shader_parameter("sol_dir") if dn._ceu is ShaderMaterial else null
+	var desvio := rad_to_deg((ceu_dir as Vector3).angle_to(j.sol.global_basis.z)) if ceu_dir is Vector3 else -1.0
+	print("SONDA SOL: em 30 quadros, o sol mudou em %d; o disco do céu a %.2f° da luz" % [mudou, desvio])
+	if mudou < 28:
+		erros.append("o sol não anda a cada quadro")
+	if desvio < 0.0 or desvio > 0.5:
+		erros.append("o disco do céu longe da luz")
+	# a foto olhando o sol (o disco no meio do quadro)
+	var de := _ponto_calmo(2, 120.0)
+	de.y = TerrenoTeste.altura(de.x, de.z) + 6.0
+	cam.fov = 40.0
+	await _vista("sol_manha", de, de + j.sol.global_basis.z * 100.0)
+	# o quadro sem vsync, com a câmera da sonda olhando o chão com sombras, por 4 s
+	cam.fov = j.camera.cam.fov
+	j.camera.cam.make_current()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	await _segundos(1.0)
+	var t0 := Time.get_ticks_usec()
+	var n := 0
+	while Time.get_ticks_usec() - t0 < 4000000:
+		await get_tree().process_frame
+		n += 1
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / maxf(n, 1.0)
+	print("SONDA SOL: o quadro sem vsync: %.2f ms (%d fps) em %d quadros" % [ms, roundi(1000.0 / ms), n])
+	for e in erros:
+		print("SONDA SOL: ERRO: %s" % e)
+	print("SONDA SOL %s" % ("OK" if erros.is_empty() else "ERRADO"))
+	j.fechar(0 if erros.is_empty() else 1)
+
+
+## Os eventos do planeta (relatório §356), 4 vezes mais rápidos (o aviso em 10 s, o eclipse cheio por 22 s):
+## - o eclipse, de dia: escurece (o sol a menos de 10%), é noite para o jogo (os lugares da noite abrem, um bando sai)
+##   sem contar uma noite, e no fim tudo volta (o bando recua);
+## - a tempestade do bioma: a névoa fecha na densidade dela e cobre o céu, o sol baixa, o clima e o vento sobem, um
+##   bando sai no meio dela, e no fim tudo volta;
+## - a tempestade elétrica (§357): os raios caem, a bússola falha, a névoa quase não fecha, um raio na sonda a fere,
+##   e no fim tudo volta;
+## - o quadro sem vsync antes e no meio das tempestades; as fotos do eclipse no céu, da sonda nele, da tempestade, do
+##   aviso de um raio no chão e de um raio caindo.
+func _eventos() -> void:
+	so.sons_longe._espera = INF
+	so.vigia._espera = INF
+	so.bando._espera = 9999.0
+	j.hud.visible = false
+	var erros: Array[String] = []
+	var ev := so.eventos
+	var dn := so.dia_noite
+	var de := _ponto_calmo(2, 175.0)
+	_por_sonda(de, Vector3.ZERO)
+	await _hora(0.2)
+	print("SONDA EVENTOS: %s (%s), a sonda a %d m da base, o próximo evento em %d s, o eclipse cabe: %s" % [
+		TerrenoTeste.mundo().nome, TerrenoTeste.mundo().bioma, roundi(Vector2(de.x, de.z).length()), roundi(ev.t), ev.cabe_eclipse()])
+	if not ev.valem():
+		print("SONDA EVENTOS: ERRO: sem eventos neste planeta")
+		j.fechar(1)
+		return
+	# ---- a raridade (§356.1): antes da pausa, nenhum eclipse; depois dela, uns 1 em 3 (com o sol alto)
+	var sorteio := func() -> int:
+		var n := 0
+		for i in 600:
+			if ev._escolher() == "eclipse":
+				n += 1
+		return n
+	ev._sem_eclipse = 0.0
+	var sem_pausa: int = sorteio.call()
+	ev._sem_eclipse = Eventos.ECLIPSE_PAUSA
+	var com_pausa: int = sorteio.call()
+	ev._teste_vez = true
+	var teste := ev._escolher()
+	print("SONDA EVENTOS: eclipses em 600 sorteios: %d antes da pausa, %d depois; pelo medidor: %s" % [sem_pausa, com_pausa, teste])
+	if sem_pausa > 0 or com_pausa < 150 or com_pausa > 250 or teste != "eclipse":
+		erros.append("a raridade do eclipse não bate")
+	# ---- o eclipse
+	var sol0 := j.sol.light_energy
+	var noites0 := dn.noites
+	var da_noite: Array = j.planeta.lugares.filter(func(l: Dictionary) -> bool: return String(l.get("quando", "")) == "noite")
+	ev.forcar("eclipse", 0.25)
+	if not await _evento_fase(Eventos.Fase.CHEIO, 30.0):
+		erros.append("o eclipse não chegou ao cheio")
+	await _segundos(1.0)
+	var abertos := da_noite.filter(func(l: Dictionary) -> bool: return so.aberto(l)).size()
+	print("SONDA EVENTOS: eclipse cheio: noite %s, sol %.2f de %.2f, noites %d (antes %d), lugares da noite abertos %d de %d, \"%s\"" % [
+		dn.noite(), j.sol.light_energy, sol0, dn.noites, noites0, abertos, da_noite.size(), dn.texto()])
+	if not dn.noite():
+		erros.append("no eclipse não é noite")
+	if j.sol.light_energy > sol0 * 0.1:
+		erros.append("o sol não escureceu no eclipse")
+	if dn.noites != noites0:
+		erros.append("o eclipse contou uma noite")
+	if abertos != da_noite.size():
+		erros.append("os lugares da noite não abriram no eclipse")
+	if not dn.texto().begins_with("eclipse"):
+		erros.append("o texto da hora não fala do eclipse")
+	so.bando._espera = 1.0
+	await _segundos(3.0)
+	print("SONDA EVENTOS: no eclipse, o bando %s (pode: %s)" % ["saiu" if so.bando.ativo else "não saiu", so.bando.pode()])
+	if not so.bando.ativo and so.bando.pode():
+		erros.append("o bando não saiu no eclipse")
+	var sol_dir := j.sol.global_basis.z
+	var olho := so.corpo.andador.global_position + Vector3(0, 3.0, 0)
+	cam.fov = 14.0
+	await _vista("eclipse_ceu", olho, olho + sol_dir * 100.0)
+	cam.fov = j.camera.cam.fov
+	await _tela_olhando("eclipse_sonda", so.corpo.andador.global_position - Vector3(sol_dir.x, 0, sol_dir.z) * 20.0)
+	if not await _evento_fase(Eventos.Fase.ESPERA, 30.0):
+		erros.append("o eclipse não acabou")
+	await _segundos(2.0)
+	print("SONDA EVENTOS: depois do eclipse: noite %s, sol %.2f, bando %s, feitos %s" % [dn.noite(), j.sol.light_energy,
+		"ativo" if so.bando.ativo else "parado", ev.feitos])
+	if dn.noite() or dn.eclipse > 0.0 or j.sol.light_energy < sol0 * 0.85:
+		erros.append("o dia não voltou depois do eclipse")
+	if so.bando.ativo:
+		erros.append("o bando do eclipse não recuou")
+	# ---- a tempestade
+	so.bando._espera = 9999.0
+	await _segundos(4.0)  # (o bando que recuou se afasta)
+	var nevoa0 := dn._env.fog_density
+	var sol1 := j.sol.light_energy
+	j.camera.cam.make_current()
+	var ms0 := await _quadro_sem_vsync(3.0)
+	ev.forcar("tempestade", 0.25)
+	if not await _evento_fase(Eventos.Fase.CHEIO, 30.0):
+		erros.append("a tempestade não chegou ao cheio")
+	await _segundos(1.0)
+	print("SONDA EVENTOS: tempestade cheia: névoa %.4f (antes %.4f, a dela %.4f), céu coberto %.2f, sol %.2f de %.2f, clima %.2f, vento %.2f (+%.0f dB), rajada %.2f" % [
+		dn._env.fog_density, nevoa0, dn.tempestade_nevoa, dn._env.fog_sky_affect, j.sol.light_energy, sol1,
+		j.paisagem.tempestade, j.ambiente.tempestade, j.ambiente.tempestade_db, j.paisagem.rajada])
+	if dn._env.fog_density < dn.tempestade_nevoa * 0.9:
+		erros.append("a névoa não fechou na tempestade")
+	if j.sol.light_energy > sol1 * (dn.tempestade_sol + 0.1):
+		erros.append("o sol não baixou na tempestade")
+	if j.paisagem.tempestade < 0.99 or j.ambiente.tempestade < 0.99:
+		erros.append("o clima ou o vento não subiram na tempestade")
+	so.bando._espera = 1.0
+	await _segundos(3.0)
+	print("SONDA EVENTOS: na tempestade, o bando %s (pode: %s)" % ["saiu" if so.bando.ativo else "não saiu", so.bando.pode()])
+	if not so.bando.ativo and so.bando.pode():
+		erros.append("o bando não saiu na tempestade")
+	await _tela_olhando("tempestade_sonda", so.corpo.andador.global_position + Vector3(20, 0, 0))
+	var ms1 := await _quadro_sem_vsync(3.0)
+	print("SONDA EVENTOS: o quadro sem vsync: %.2f ms antes, %.2f ms na tempestade" % [ms0, ms1])
+	if not await _evento_fase(Eventos.Fase.ESPERA, 40.0):
+		erros.append("a tempestade não acabou")
+	await _segundos(2.0)
+	print("SONDA EVENTOS: depois da tempestade: névoa %.4f, céu coberto %.2f, clima %.2f, bando %s, feitos %s" % [
+		dn._env.fog_density, dn._env.fog_sky_affect, j.paisagem.tempestade, "ativo" if so.bando.ativo else "parado", ev.feitos])
+	if dn._env.fog_density > nevoa0 * 1.3 or j.paisagem.tempestade > 0.0:
+		erros.append("a névoa não abriu depois da tempestade")
+	if so.bando.ativo:
+		erros.append("o bando da tempestade não recuou")
+	# ---- a tempestade elétrica (§357)
+	await _segundos(4.0)
+	ev.forcar("eletrica", 0.25)
+	if not await _evento_fase(Eventos.Fase.CHEIO, 30.0):
+		erros.append("a tempestade elétrica não chegou ao cheio")
+	var caidos0 := ev.raios.caidos
+	await _segundos(7.0)
+	print("SONDA EVENTOS: elétrica cheia: %d raios em 7 s, bússola falhando %.2f, névoa %.4f, sol %.2f de %.2f, céu coberto %.2f" % [
+		ev.raios.caidos - caidos0, ev.interferencia(), dn._env.fog_density, j.sol.light_energy, sol1, dn._env.fog_sky_affect])
+	if ev.raios.caidos - caidos0 < 1:
+		erros.append("os raios não caem")
+	if ev.interferencia() < 0.99:
+		erros.append("a bússola não falha na elétrica")
+	if dn._env.fog_density > 0.012:
+		erros.append("a névoa fechou demais na elétrica")
+	var vida1 := so.corpo.vida
+	ev.raios.cair(so.corpo.andador.global_position + Vector3(1.0, 0.0, 0.0))
+	j.camera.cam.make_current()
+	await _segundos(Raios.AVISO * 0.8)
+	_n += 1
+	await j.foto("sonda/%02d_raio_na_sonda_aviso" % _n)  # (o aviso no chão em volta dela, sem pintar a sonda)
+	await _segundos(Raios.AVISO * 0.2 + 0.5)
+	print("SONDA EVENTOS: o raio na sonda: vida %.0f -> %.0f de %.0f (na sonda %d)" % [vida1, so.corpo.vida, so.corpo.vida_max, ev.raios.na_sonda])
+	if so.corpo.vida > vida1 - so.corpo.vida_max * Raios.DANO_SONDA * 0.9:
+		erros.append("o raio não feriu a sonda")
+	# as fotos: o aviso no chão a 12 m e um raio a 28 m, na frente da câmera
+	j.camera.cam.make_current()
+	var cf := -j.camera.cam.global_basis.z
+	cf.y = 0.0
+	cf = cf.normalized()
+	ev.raios.cair(so.corpo.andador.global_position + cf * 12.0)
+	await _segundos(Raios.AVISO * 0.85)
+	_n += 1
+	await j.foto("sonda/%02d_raio_aviso" % _n)
+	await _segundos(2.0)
+	ev.raios.cair(so.corpo.andador.global_position + cf * 28.0)
+	await _segundos(Raios.AVISO + 0.05)
+	_n += 1
+	await j.foto("sonda/%02d_raio" % _n)
+	await _segundos(1.0)
+	var ms2 := await _quadro_sem_vsync(3.0)
+	print("SONDA EVENTOS: o quadro sem vsync na elétrica: %.2f ms (raios caindo)" % ms2)
+	if not await _evento_fase(Eventos.Fase.ESPERA, 40.0):
+		erros.append("a tempestade elétrica não acabou")
+	await _segundos(2.0)
+	print("SONDA EVENTOS: depois da elétrica: névoa %.4f, bússola %.2f, raios %.2f, %d raios ao todo, %d insetos" % [
+		dn._env.fog_density, ev.interferencia(), ev.raios.forca, ev.raios.caidos, ev.raios.insetos])
+	if ev.interferencia() > 0.0 or ev.raios.forca > 0.0 or dn._env.fog_density > nevoa0 * 1.3:
+		erros.append("o tempo não voltou depois da elétrica")
+	var tv := ev.raios.trovoes
+	print("SONDA EVENTOS: os trovões: %d perto, %d meio, %d longe, %d calados, no máximo %d juntos" % [
+		tv.perto, tv.meio, tv.longe, tv.calados, tv.juntos])
+	if int(tv.perto) < 1 or int(tv.perto) + int(tv.meio) + int(tv.longe) < 6:  # (o raio na sonda é de perto)
+		erros.append("os trovões não tocaram")
+	if int(tv.juntos) > Raios.TROVOES:
+		erros.append("trovões demais juntos")
+	if ev.feitos != ["eclipse", "tempestade", "eletrica"]:
+		erros.append("os eventos feitos não batem")
+	for e in erros:
+		print("SONDA EVENTOS: ERRO: %s" % e)
+	print("SONDA EVENTOS %s" % ("OK" if erros.is_empty() else "ERRADO"))
+	j.fechar(0 if erros.is_empty() else 1)
+
+
+## Espera o evento chegar à fase `f`, por até `limite` s. Devolve se chegou.
+func _evento_fase(f: int, limite: float) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while so.eventos.fase != f:
+		if Time.get_ticks_msec() - t0 > limite * 1000.0:
+			return false
+		await get_tree().process_frame
+	return true
+
+
+## O quadro médio sem vsync por `s` s, em ms.
+func _quadro_sem_vsync(s: float) -> float:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	await _segundos(0.5)
+	var t0 := Time.get_ticks_usec()
+	var n := 0
+	while Time.get_ticks_usec() - t0 < int(s * 1e6):
+		await get_tree().process_frame
+		n += 1
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+	return (Time.get_ticks_usec() - t0) / 1000.0 / maxf(n, 1.0)
 
 
 ## O valor de `--chave=valor` da linha de comando, ou `padrao`.
@@ -3085,8 +3348,9 @@ func _travessia() -> void:
 	# as seis
 	var faltam: Array[String] = []
 	for nome: String in MusicaTravessia.MUSICAS:
-		var st := load(MusicaTravessia.PASTA % nome) as AudioStream
-		if st == null or st.get_length() < 100.0:
+		var laco := MusicaTravessia.LACOS.has(nome)
+		var st: AudioStream = Som.laco_stream(nome) if laco else load(MusicaTravessia.PASTA % nome) as AudioStream
+		if st == null or st.get_length() * (int(MusicaTravessia.LACOS[nome]) if laco else 1) < 100.0:
 			faltam.append(nome)
 	if not faltam.is_empty():
 		erros.append("sem carregar: %s" % ", ".join(faltam))
@@ -3106,7 +3370,9 @@ func _travessia() -> void:
 	print("SONDA TRAVESSIA: 6 s andando: %.1f s contados; mais 4 s parada: %.1f s" % [andou, mt.calma_t])
 	if andou < 5.0 or mt.calma_t - andou < 3.5 or mt.tocando != "":
 		erros.append("a conta da calma não correu (%.1f s andando, %.1f s ao todo)" % [andou, mt.calma_t])
-	# com 1 min, entra devagar e o corpo baixa
+	# com 1 min, entra devagar e o corpo baixa (uma das seis: a calma de antes, um laço, tem a prova dela no fim)
+	mt._saco.assign(MusicaTravessia.MUSICAS.keys().filter(func(n: String) -> bool: return not MusicaTravessia.LACOS.has(n)))
+	mt._saco.shuffle()
 	mt.calma_t = MusicaTravessia.SOSSEGO - 0.5
 	await _segundos(1.5)
 	var db1 := mt._p.volume_db
@@ -3162,6 +3428,27 @@ func _travessia() -> void:
 		bus_sonda.call(), ", ".join(mt.tocadas)])
 	if mt.tocando != "" or mt.cortadas != 1 or mt.calma_t > 3.0 or absf(bus_sonda.call()) > 0.01:
 		erros.append("não acabou sozinha ou a próxima não esperou")
+	# a calma de antes (§354): o laço dá as voltas dele e sai devagar, sem contar como cortada
+	mt._saco.assign(["musica_calma"])
+	mt.calma_t = MusicaTravessia.SOSSEGO - 0.5
+	await _segundos(1.5 + MusicaTravessia.ENTRA)
+	var laco_db := mt._p.volume_db
+	var voltas := int(MusicaTravessia.LACOS["musica_calma"])
+	for v in voltas - 1:
+		mt._p.seek(mt._p.stream.get_length() - 1.0)
+		await _segundos(2.0)
+	var deu := mt._voltas
+	var ainda := mt.tocando
+	mt._p.seek(mt._p.stream.get_length() - MusicaTravessia.FIM - 1.0)
+	await _segundos(2.5)
+	var acabando := mt._acabando
+	var no_meio := mt._nivel
+	await _segundos(MusicaTravessia.FIM)
+	print("SONDA TRAVESSIA: a calma de antes: %.1f dB inteira, %d voltas (%s); no fim, saindo? %s, a %.2f; depois: '%s', cortadas %d"
+		% [laco_db, deu, ainda, acabando, no_meio, mt.tocando, mt.cortadas])
+	if ainda != "musica_calma" or deu != voltas - 1 or not acabando or no_meio >= 1.0 or no_meio <= 0.0 \
+			or mt.tocando != "" or mt.cortadas != 1:
+		erros.append("a calma de antes não deu as voltas e saiu devagar")
 	Preferencias.mudar("musica", barra0)
 	c.auto = false
 	for e in erros:
@@ -9167,6 +9454,23 @@ func _mapa() -> void:
 			ex.marcado == -1])
 		if not marcou or not longe_fica or ex.marcado != -1:
 			erros.append("a marca num lugar estudado não vai e vem como devia")
+	# a cruz da mira no chão já visto, perto da sonda (relatório §355: a cruz branca sumia no gelo)
+	if DisplayServer.get_name() != "headless":
+		so.abrir_menu()
+		await _segundos(0.3)
+		var tm3 := so.oficina.mapa
+		if tm3 != null:
+			var perto := tm3.na_tela(so.onde())
+			for desvio: Vector2 in [Vector2(-60, 40), Vector2(60, 40), Vector2(-60, -40), Vector2(60, -40), Vector2(0, 60)]:
+				tm3.mira = perto + desvio
+				tm3._mira_viva = true
+				tm3._escolher()
+				if tm3.sel < 0 and tm3.ponto.is_empty():
+					break
+			tm3._tela.queue_redraw()
+			await _foto_tela("mapa_cruz", 0.4)
+		so.fechar_menu()
+		await _segundos(0.2)
 	if erros.is_empty():
 		print("SONDA MAPA OK")
 		j.fechar(0)

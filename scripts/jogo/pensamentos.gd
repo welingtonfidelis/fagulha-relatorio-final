@@ -4,7 +4,8 @@ extends Node
 ## pensamentos ficam mais vivos quanto mais vezes isso acontece. Quem só corre de estudo em estudo quase não os vê.
 ##
 ## A parada que conta: a sonda andou (`ANDOU` m desde o último pensamento: a ação), parou e ficou parada `PARADO` s
-## na calma, fora de menu, sem fala do rádio perto. Sai um pensamento só por parada; o próximo pede andar de novo.
+## na calma, fora de menu, sem fala do rádio perto e fora de um eclipse ou tempestade (relatório §356: "vento
+## constante" no meio do temporal). Sai um pensamento só por parada; o próximo pede andar de novo.
 ## Assim quem largou o jogo ligado vê no máximo um. Com a câmera girando na parada (`OLHOU`), o pensamento é de quem
 ## olha; com tudo quieto, de quem ouve.
 ##
@@ -159,7 +160,7 @@ func _process(delta: float) -> void:
 		_pitch = cam.pitch
 	if not modo.parada and _parado_t > 0.0 and jogo.hud_jogo.pensando():
 		jogo.hud_jogo.soltar_pensamento()  # (andou: o pensamento sai, nunca fica andando)
-	if not modo.parada or not modo.calma() or modo.menu:
+	if not modo.parada or not modo.calma() or modo.menu or (modo.eventos and modo.eventos.fase != Eventos.Fase.ESPERA):
 		_parado_t = 0.0
 		_olhar = 0.0
 		return

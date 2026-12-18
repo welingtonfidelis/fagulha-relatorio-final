@@ -13,6 +13,8 @@ extends Node
 ##   ela foge para longe: os que sobraram recuam para o escuro. Se um estudo começa no meio, o bando entra na luta.
 ## - Com o projeto do cheiro de ninho (P4), o bando vem com metade dos insetos.
 ## - O grito do vigia na crista (P5, `Vigia`) chama um bando do lado dele (`chamar`).
+## - No eclipse (que é noite) e no meio de uma tempestade (relatório §356, `Eventos.esconde`), os bandos saem também;
+##   quando ela passa, os que sobraram recuam como no amanhecer.
 
 const PRIMEIRO := Vector2(35.0, 60.0)  # s depois de escurecer até o primeiro
 const A_CADA := Vector2(70.0, 110.0)  # s entre um bando e o próximo
@@ -61,7 +63,7 @@ func _physics_process(delta: float) -> void:
 	var sim := _sim()
 	if sim == null:
 		return
-	if not modo.dia_noite.noite():
+	if not hora_de_bando():
 		if ativo:
 			terminar("amanheceu")
 		_espera = -1.0
@@ -77,6 +79,13 @@ func _physics_process(delta: float) -> void:
 	if _espera <= 0.0:
 		_espera = randf_range(A_CADA.x, A_CADA.y)
 		soltar()
+
+
+## O escuro em que os bandos saem: a noite (e o eclipse) ou o meio de uma tempestade (relatório §356, `Eventos`).
+func hora_de_bando() -> bool:
+	if modo.dia_noite.noite():
+		return true
+	return modo.eventos != null and modo.eventos.esconde()
 
 
 ## A sonda está andando pelo mapa, sem nada acontecendo?
@@ -99,7 +108,7 @@ func nivel_aqui() -> int:
 ## Um bando chamado (o grito do vigia na crista, P5): vem do lado de `de`, se a noite e a calma deixam. O próximo
 ## bando de sempre espera de novo.
 func chamar(de: Vector3) -> bool:
-	if ativo or modo.dia_noite == null or not modo.dia_noite.noite() or not pode():
+	if ativo or modo.dia_noite == null or not hora_de_bando() or not pode():
 		return false
 	var c := modo.onde()
 	var rumo := Vector3(de.x - c.x, 0, de.z - c.z)
@@ -162,7 +171,9 @@ func soltar(rumo := Vector3.ZERO) -> void:
 	_segue_t = SEGUE
 	_de = de
 	Som.toque3d(modo, Som.variacao("inseto_grito", 2), de, 4.0, 30.0, 260.0)
-	modo.jogo.hud_jogo.noticia("um bando no escuro", "vem %s · %d insetos" % [_lado(dir, frente), soltos], "lua", HudJogo.VER)
+	var na_tempestade := not modo.dia_noite.noite()  # (no meio de uma tempestade de dia, relatório §356)
+	modo.jogo.hud_jogo.noticia(modo.eventos.titulo_bando() if na_tempestade and modo.eventos else "um bando no escuro",
+		"vem %s · %d insetos" % [_lado(dir, frente), soltos], "ar" if na_tempestade else "lua", HudJogo.VER)
 	print("SONDA: bando à noite: %d insetos (nível %d) a %d m, %s" % [soltos, nv, roundi(LONGE), _lado(dir, frente)])
 
 

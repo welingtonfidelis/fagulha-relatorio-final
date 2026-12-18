@@ -18784,3 +18784,380 @@ Nas emendas o teto sobe sem degrau:
 O bot ganhou `--gruta-quinas`: três fotos da boca do corte 1 (de lado, de lado sem a casca e de dentro do túnel).
 
 A build do Mac foi exportada. A sonda do save dele continua na fenda, que não mudou.
+
+## §352 A gruta nos outros planetas (2026-12-17)
+
+O pedido dele: "envia a gruta pros outros planetas".
+
+A gruta não tinha trava de bioma. Ela nasce em todo planeta que tem o cofre, onde couber (`Mundo._preparar_gruta`).
+Faltavam três coisas.
+
+**O alagado não tinha gruta.** O bot contou por que cada tentativa falhava (no alagado 99):
+- quase todas: o salão saía da grade do enxame. Lá, o pé da serra fica a uns 850 m da base, e a grade vai até 714 m
+  de cada lado. Só perto das diagonais do mapa há folga;
+- perto das diagonais:
+  - a vala começava na água: o pé da serra fica quase no nível dela;
+  - a serra sobe devagar, e o teto só ficava coberto de pedra a 80 ou 100 m vala adentro. O máximo é 45 m.
+
+O conserto é um segundo caminho, `GRUTA_CAMINHO_FUNDO`, tentado só quando o normal não cabe em lugar nenhum:
+- a vala começa 4 m serra acima, onde o chão já está seco;
+- entra reta até 31 m dentro do pé e corre uns 14 m mais funda que o normal;
+- o salão fica a 80 m do pé (no normal, a 66 m).
+
+Nos planetas em que a gruta já cabia, nada muda: o caminho normal vem primeiro. A gruta do planeta dele (deserto
+796042759) continua a mesma: a 310°, com 62 m cobertos.
+
+**O tom da pedra:**
+- O brilho fraco da pedra no escuro (`gruta_pedra.gdshader`, do outro modelo) era laranja em todo bioma. No gelo e
+  na floresta, as paredes ficavam marrons, cor de deserto, com o chão de neve.
+- Agora o brilho (`brilho`) vem da cor da serra de cada bioma, na mesma força do deserto:
+  - azul acinzentado no gelo;
+  - cinza arroxeado na floresta;
+  - cinza esverdeado no alagado.
+- No deserto ficou o tom de antes.
+
+**O que é de cada bioma:**
+- Os arbustos secos da fenda só nascem no deserto. Nos outros, a flora de cada um fica em volta.
+- As carapaças e os blocos da fenda ficam em todos. Os blocos já usavam a rocha do bioma.
+
+**O tempo:** sob o teto da gruta (`Mundo.dentro_da_gruta`), a chuva, a neve, a poeira e os esporos que andam com a
+câmera somem (`Paisagem._process`). No gelo, nevava no salão.
+
+**O bot `--gruta`:**
+
+| Planeta | Gruta | Coberto | Cortes | Até o salão | Folga do teto |
+|---|---|---|---|---|---|
+| alagado 99 | a 38°, caminho fundo | 92 m | 54 e 85 m | 42 s | 5,2 m |
+| alagado 1234 | a 321°, caminho fundo | 92 m | 53 e 84 m | 39 s | 5,2 m |
+| alagado 2026 | a 48°, caminho normal | 68 m | — | — | — |
+| floresta 777 | a 229° | 71 m | — | 40 s | 5,3 m |
+| gelo 4242 | a 138° | 73 m | 69 e 94 m | 43 s | 5,3 m |
+
+- **A luta do cofre no alagado 99:**
+  - 3 ondas e 262 insetos, até 107 no salão e até 40 nos túneis;
+  - nenhum voando e nenhum acima do chão dos túneis;
+  - fps entre 59 e 75 no Mac.
+- **A montagem do caminho fundo:** 67 mil triângulos de teto e 17,7 mil de casca, em 1,2 s.
+- **As fotos** estão em `tools/capturas/sonda/*gruta*`. As de cada bioma foram copiadas para fora do projeto.
+
+A build do Mac foi exportada. Não houve commit: ele testa antes de enviar.
+
+**No PC (2026-12-18):**
+- O pedido dele: "envia pro pc".
+- Foram juntos §348–§352, a gruta inteira. A ligação C++ do enxame não mudou desde a última build de lá.
+- Antes de trocar a build:
+  - o save do PC foi guardado em `~/Builds/relatorio-final/save-2026-12-18`, no Mac;
+  - o jogo estava fechado.
+- A build do Linux foi copiada para `~/Games/RelatorioFinal`, com os sha256 iguais aos do Mac.
+- O bot `--gruta --gruta-sem-luta`, rodado no próprio PC sem janela (alagado 99):
+  - montou a gruta igual à do Mac, em 1,6 s;
+  - a sonda chegou ao salão em 39 s, com o pior fps em 60.
+
+## §353 A música de travessia 4 dB mais alta (2026-12-18)
+
+O pedido dele: "sobe 4db na musica que toca". A única música que toca no jogo é a de travessia: a calma, a horda e o
+alívio estão desligadas desde 2026-12-08.
+
+- `MusicaTravessia.DB` passou de -4 dB para 0 dB. O ganho de cada uma, para as seis soarem iguais, ficou como estava.
+- Com esse ganho, um pico pode passar de 0 dB, a mais alta com +1,2 dB. O limitador do Master (`Som.limitador`, teto
+  em -0,5 dB) segura esses picos.
+- O corpo da sonda (motor e torre) continua baixando 4 dB com a música, na proporção da barra dela.
+- O bot `--travessia`:
+  - a Hymn to the Dawn toca inteira a -0,3 dB, como devia (antes, a -4,3 dB);
+  - o resto não mudou: o corpo a -4 dB com a música inteira, nada baixando com a barra a 0, e a horda corta a música.
+
+A build do Mac foi exportada. Não houve commit.
+
+## §354 A calma de antes no sorteio, o sol a cada quadro e a sonda no mapa (2026-12-18)
+
+Os três pedidos dele:
+- "toca músicas diferentes na calma, pode trazer de volta as de antes e toca aleatoriamente a escolhida";
+- "notei que as sombras se movem rapido e em poucos frames, é por causa do tempo pequeno de dia e noite?";
+- "coloca icone da sonda no mapa como uma seta ou icone, marcador branco no mapa branco quase nao da pra ver".
+
+**A música:**
+- A música da calma de antes (`musica_calma`, o laço de 64 s, desligada desde 2026-12-08) entrou no saco da
+  travessia, junto das seis do Scott Buckley. São sete, sorteadas, e nenhuma repete antes de todas tocarem.
+- A regra é a mesma: com 1 min de calma entra uma, devagar, e a luta a tira em 3 s.
+- O laço toca três voltas, uns 3 min, e sai devagar nos últimos 8 s (`LACOS`, `FIM`). Isso não conta como cortada.
+- O volume da calma de antes é -2 dB abaixo das seis, porque ela soava mais forte que elas.
+- A música da horda e a do alívio não voltaram: são da luta e do fim dela, e a regra da música diz que a luta a tira.
+- O bot `--travessia` ganhou a prova do laço:
+  - a calma de antes inteira a -2,0 dB;
+  - deu as voltas, saiu devagar e não contou como cortada.
+
+**As sombras:**
+- A causa não era o dia curto, de 20 min (12 de sol). Era o passo do sol: a `DiaNoite` só mexia na luz a cada 0,5 s.
+  Ao nascer e ao se pôr, quando as sombras são compridas, cada passo fazia todas pularem de uma vez.
+- O céu lia a luz (`LIGHT0` no `ceu.gdshader`). Por isso, um sol que mudasse a cada quadro obrigaria a Godot a refazer
+  o reflexo do céu a cada quadro, caro no Mac. O passo de 0,5 s existia por isso.
+- O conserto:
+  - o céu não lê mais a luz: o disco do sol vem de `sol_dir`, `sol_cor` e `sol_energia`, que `Mundo.ceu_sol`
+    preenche (o jogo e a tela de início ao montar, a `DiaNoite` a cada 0,5 s);
+  - o sol (a direção, a força e a cor da luz) anda a cada quadro (`DiaNoite._sol_agora`);
+  - o céu continua mudando a cada 0,5 s. O disco anda 0,13° nesse tempo, o que não se vê.
+- O bot novo `--sol-suave`:
+  - em 30 quadros, o sol mudou em 29;
+  - o disco do céu ficou a 0,08° da luz, e a foto olhando o sol tem o disco no meio do quadro;
+  - o quadro sem vsync no Mac ficou em 10,1 ms, contra 10,3 ms com o código de antes: não ficou mais caro.
+- A gruta continua escura (1,00 no corredor e no salão), e a tela de início abre com o céu de sempre.
+
+**A sonda no mapa:**
+- Antes era uma seta branca com um halo branco fraco, que sumia no gelo e nas areias claras.
+- Agora é um selo escuro com borda ciano e a seta branca dentro, apontando o rumo (`SONDA_R`).
+- Sem corpo, o ícone do drone fica no mesmo selo, em branco.
+- O bot `--mapa` passou no gelo 4242, e a foto mostra o selo claro sobre a neve.
+
+A build do Mac foi exportada. Não houve commit.
+
+**No PC (2026-12-18, de manhã):**
+- O pedido dele: "manda pro pc". Foram juntos o §353 e o §354.
+- O jogo estava aberto no PC, com o save gravado às 9h29.
+- Antes de trocar a build:
+  - o save foi guardado em `~/Builds/relatorio-final/save-2026-12-18b`, no Mac;
+  - o jogo foi fechado pelo `kill -TERM`. Ele gravou o save ao sair, às 9h30.
+- A build do Linux foi copiada, com os sha256 iguais aos do Mac. A ligação C++ do enxame não mudou.
+- O bot `--travessia`, rodado no PC sem janela:
+  - passou, com a prova da calma de antes;
+  - o save dele ficou como estava.
+- O jogo ficou fechado no PC.
+
+## §355 A cruz do mapa à vista no gelo (2026-12-18)
+
+O pedido dele: "o marcador em cruz no mapa que move com o analogico ainda esta muito escondido no mapa branco".
+
+- **Antes:** a cruz da mira eram quatro traços brancos finos, a 70%, que sumiam na neve.
+- **Agora:**
+  - os traços são laranja, a cor da marca que o ✕ põe, com um contorno escuro;
+  - a cruz ficou um pouco maior e ganhou um ponto no meio.
+- O bot `--mapa` ganhou a foto `mapa_cruz`: a cruz no chão já visto, perto da sonda. Passou no gelo 4242, e a cruz se
+  vê sobre a neve.
+
+**As marcas dos pés no chão**, o outro pedido dele, ficaram para ele decidir. São acabamento, e a regra dele é a
+diversão antes de lustrar.
+- O caminho existe:
+  - o pé já avisa quando toca o chão (`Andador.pisou`);
+  - o chão sabe qual das quatro texturas tem em cada ponto: plano, mancha, cascalho ou rocha;
+  - o jogo roda no Forward+, que tem decalques.
+- Daria uma marca funda na areia, na neve e na lama, rasa no cascalho e nenhuma na rocha, sumindo depois de um tempo.
+
+A build do Mac foi exportada. Não houve commit.
+
+## §356 Os eventos do planeta: o eclipse e a tempestade (2026-12-18)
+
+Na conversa das ideias, ele tinha gostado da 6, os eventos do planeta. Hoje pediu: "comeca pelo eclipse e
+tempestade". O jogo não tinha nenhum evento.
+
+**Como vêm** (`scripts/jogo/eventos.gd`, a classe `Eventos`, criada pelo `ModoSonda`):
+- O primeiro vem de 7 a 10 min depois de a sonda descer. Depois, um a cada 10 a 15 min, contados do fim do outro.
+- O aviso vem 40 s antes, com uma notícia e o chiado do rádio:
+  - "eclipse em 40 s";
+  - "tempestade de areia em 40 s", "nevasca", "temporal" ou "névoa de esporos", conforme o bioma.
+- O relógio só anda com a sonda viva e fora da gruta, e nada é avisado lá dentro.
+- Os dois se alternam ao acaso, sem repetir quando o outro cabe.
+- No fim, uma notícia: "o sol voltou", ou "a nevasca passou" e assim por diante.
+- O medidor mostra o relógio. Nos cenários de teste dele, abrir o medidor traz o próximo evento em 20 s mais o aviso.
+- `--evento=eclipse` e `--evento=tempestade` trazem um evento logo. Os bots não sorteiam eventos.
+
+**O eclipse** (só de dia, com o sol alto e ao menos 2 min de dia sobrando depois dele):
+- Entra em 15 s, fica cheio 90 s e sai em 15 s.
+- No céu (`ceu.gdshader`, `eclipse`), o disco escuro de uma lua vem de lado e cobre o sol. O brilho em volta some e,
+  perto do fim, sobra a coroa: um anel de luz em volta do disco preto. As estrelas aparecem, e o horizonte fica
+  com cor de crepúsculo.
+- A luz cai a 3% e as luzes da sonda acendem.
+- Da metade para cima, é noite para o jogo (`DiaNoite.noite`):
+  - os lugares da noite abrem;
+  - os bandos saem;
+  - o vigia grita.
+- Não conta como noite: sem a notícia "a noite chegou", sem a fala da noite da história e sem somar uma noite.
+- O relógio do canto mostra a lua laranja e o tempo até o sol voltar.
+
+**A tempestade** (de dia ou de noite), uma por bioma:
+- Entra em 20 s, fica cheia 120 s e sai em 25 s.
+- **A névoa fecha.** Quase não há perspectiva aérea, e a névoa cobre o céu e o disco do sol. A 40 m, uns 2/3 somem.
+  A névoa de cada bioma:
+
+  | bioma | névoa | cor | sol que passa |
+  |---|---|---|---|
+  | deserto, areia | 0,026 | areia | 40% |
+  | gelo, nevasca | 0,03 | branca | 50% |
+  | alagado, temporal | 0,02 | cinza | 30% |
+  | floresta, névoa de esporos | 0,022 | verde | 45% |
+
+- **O clima sobe** (`Paisagem.tempestade`):
+  - a rajada fica no máximo;
+  - a areia e a poeira correm mais, e a poeira fica mais grossa;
+  - a neve vem de lado;
+  - a chuva entorta;
+  - os esporos voam.
+- **O som do planeta sobe** de 2 a 6 dB (`Ambiente.tempestade`) e não se cala de todo na horda.
+- **Os bandos saem** no meio dela, como de noite (`BandoNoite.hora_de_bando`), com a notícia "um bando na areia" (ou
+  na nevasca, no temporal, na névoa). Quando ela passa, os que sobraram recuam.
+- **Sem pensamentos:** a sonda não pensa durante um evento. No temporal, ela pensava "Vento constante. Nada para
+  anotar.".
+
+**O bot `--eventos`**, com as fases 4 vezes mais rápidas, passou nos 4 biomas (deserto 796042759, gelo 4242,
+alagado 99, floresta 777). Em cada um:
+- **No eclipse:**
+  - é noite, com o sol a 2% a 4%;
+  - nenhuma noite foi somada;
+  - os lugares da noite abriram (2 de 2, 2 de 2, 3 de 3, 5 de 5);
+  - um bando saiu e recuou quando o sol voltou.
+- **Na tempestade:**
+  - a névoa chegou na densidade dela e cobriu o céu;
+  - o sol baixou;
+  - o clima e o vento subiram;
+  - um bando saiu e recuou no fim;
+  - tudo voltou ao normal depois.
+- **O quadro sem vsync no Mac:** não pesou. Na tempestade ficou até um pouco mais leve, porque a névoa esconde o
+  longe.
+
+  | bioma | antes | na tempestade |
+  |---|---|---|
+  | deserto | 12,0 ms | 11,8 ms |
+  | gelo | 12,4 ms | 12,1 ms |
+  | alagado | 12,1 ms | 11,8 ms |
+  | floresta | 13,1 ms | 12,7 ms |
+
+- As fotos: o eclipse no céu, a sonda no escuro dele e a tempestade em volta da sonda.
+
+A build do Mac foi exportada. Não houve commit.
+
+### §356.1 Eventos mais raros (2026-12-18)
+
+O pedido dele: "o eclipse pode ser mais raro, se acontecer com frequencia vai ser algo comum. as tempestades também
+nao podem ser frequentes, talvez a cada 15 ou 25 minutos".
+
+- **As tempestades:** a primeira vem de 15 a 25 min depois de a sonda descer, e as outras de 15 a 25 min depois do
+  fim da anterior. Antes, eram de 7 a 10 min e de 10 a 15 min.
+- **O eclipse ficou raro:**
+  - só pode vir depois de 45 min de relógio, contados desde a descida ou desde o último eclipse;
+  - mesmo assim, quando há uma vaga de evento e ele cabe (de dia, com o sol alto), tem só 1 chance em 3;
+  - nas outras vagas, vem a tempestade;
+  - o relógio desses 45 min só anda com a sonda viva, fora da gruta, e recomeça quando o jogo abre (não vai para o
+    save).
+  - Numa hora de jogo, o mais comum são duas ou três tempestades e nenhum eclipse.
+- **Nos cenários de teste dele,** o evento que vem pelo medidor não tem a raridade: o eclipse (se cabe) e a
+  tempestade se alternam.
+- **O medidor** mostra também quando o eclipse pode vir ("eclipse só em 31 min" ou "pode vir").
+- **O bot `--eventos`** sorteou 600 vezes: nenhum eclipse antes dos 45 min, e 194 depois deles (32%). O medidor
+  trouxe o eclipse. O resto passou como antes, no deserto.
+
+A build do Mac foi exportada. Não houve commit.
+
+## §357 A tempestade elétrica (2026-12-18)
+
+Depois do eclipse e da tempestade, ele pediu: "vamos ao proximo". Na lista dos eventos, o próximo era a tempestade
+elétrica.
+
+**Como vem** (`Eventos`):
+- É a terceira dos eventos e vale para todo bioma, de dia ou de noite.
+- Divide as vagas com a tempestade do bioma: a cada 15 a 25 min vem uma das duas, ao acaso. Uma repete a outra só
+  em 1 de cada 4 vezes.
+- O eclipse continua raro, como na §356.1.
+- Entra em 15 s, fica cheia 100 s e sai em 20 s.
+- O aviso diz "tempestade elétrica em 40 s · raios caem · a bússola falha", com o ícone da faísca. No fim, "a
+  tempestade elétrica passou".
+- Nos cenários de teste dele, o medidor traz os eventos em roda: eclipse (se cabe), tempestade, elétrica.
+
+**O céu:**
+- Fecha escuro, cinza-arroxeado, com o sol a 30%.
+- A vista fica quase toda: a névoa vai só a 0,007, contra 0,02 a 0,03 da tempestade do bioma.
+- O vento sobe pela metade.
+- Não há bandos: a ameaça são os raios.
+
+**Os raios** (`scripts/jogo/raios.gd`, a classe `Raios`):
+- **Frequência:** na tempestade cheia, cai um a cada 1,2 a 3,5 s.
+- **Onde caem:**
+  - quase todos caem longe, de 25 a 120 m;
+  - 12% caem perto, de 2,5 a 7 m da sonda;
+  - na luta, um terço dos outros cai no meio do enxame;
+  - nada cai a menos de 45 m da base, perto do drone fora da sonda nem dentro da gruta, e nenhum cai com a sonda
+    lá dentro.
+- **O aviso:** 1,6 s antes, um círculo branco-azulado acende no chão, do tamanho do estrago, com o chiado da
+  corrente.
+  - É um decalque fino (1,6 m), deitado na inclinação do chão.
+  - No começo, o decalque alto pintava a sonda inteira de branco quando ela estava dentro.
+  - Tentei a camada de desenho só do chão, mas o Terrain3D não a passa ao decalque.
+  - Agora só os pés de quem está no círculo acendem, mais em brilho que em tinta.
+- **O golpe:**
+  - o raio desce torto de 150 m, com dois galhos;
+  - o clarão acende o chão em volta (70 m) e acende a névoa e o céu coberto (`DiaNoite.clarao`, a cada quadro, sem
+    refazer o céu);
+  - faíscas e poeira no chão;
+  - uma marca queimada, que some em 20 s;
+  - o trovão chega depois do clarão, pela distância (343 m/s): de perto, o estalo e o estouro; de longe, só o ronco
+    grave;
+  - a câmera treme se ele cai a menos de 30 m.
+- **O estrago, em 4,5 m:**
+  - a sonda perde 8% da vida inteira (`Pilotagem.atingir`: um golpe sem a regra da mordida), e o controle vibra;
+  - os insetos morrem.
+  - Parada o tempo todo, a sonda leva uns 3 ou 4 raios numa tempestade, perto de 30% da vida. Antes do ajuste
+    (20% perto e 10% de dano) eram mais de 50%, e ele não quer o jogo mais difícil.
+- **O trovão é provisório:** é o som de explosão do jogo, mais grave. Não há gravação de trovão no projeto.
+
+**A bússola falha** (`HudJogo._bussola`, `Eventos.interferencia`):
+- a agulha treme;
+- um chuvisco de riscos corre na linha;
+- os marcadores (lugares, hordas, base, ninhos) somem aos trancos. Na tempestade cheia ficam quase sempre fora.
+
+**O bot `--eventos`** acrescentou a elétrica, e passou nos 4 biomas. Em cada um:
+- de 2 a 4 raios em 7 s;
+- a bússola falhando em 1,0 e a névoa a 0,007;
+- um raio forçado na sonda tirou o dano certo;
+- tudo voltou ao normal depois.
+
+As fotos são do aviso a 12 m, do aviso em volta da sonda e de um raio caindo a 28 m.
+
+O quadro sem vsync, com os raios caindo, não pesou:
+
+| bioma | com raios |
+|---|---|
+| deserto | 12,35 ms |
+| gelo | 12,12 ms |
+| alagado | 11,90 ms |
+| floresta | 12,83 ms |
+
+O sorteio também passou, com cerca de 1 eclipse em 3 depois da pausa.
+
+A build do Mac foi exportada. Não houve commit.
+
+### §357.1 Os trovões de verdade (2026-12-18)
+
+O trovão provisório (o som de explosão mais grave) saiu. Separei 23 gravações CC0 do Freesound em quatro grupos: estalo
+perto, trovão rolando, ronco de longe e chiado do aviso. Ele ouviu e escolheu três estalos de perto:
+- 2, th_loud (Pingel);
+- 5, Closeup Thunder Strike 01 (loganzsound);
+- 6, Thunder, crack, pretty close (TRP).
+
+O chiado do aviso continua o de agora, a solda dos drones.
+
+**A montagem** (`tools/trovoes.py`): os brutos ficam fora do git, em `~/Builds/relatorio-final/trovoes-freesound`. Cada
+gravação dá três trovões (`assets/sons/trovao_<distância>_<n>.wav`):
+- **perto:** do estalo em diante, inteira, com 6 a 11 s;
+- **meio:** abafada (passa-baixa de 1,6 kHz), com o ataque mais mole e um pouco de eco, com 8 a 13 s;
+- **longe:** só o corpo depois do estalo, 12% mais lento, só o grave (420 Hz) e com mais eco, com 10 a 16 s. É o ronco
+  do fundo da tempestade.
+
+Antes de entrar no jogo, ele ouviu uma cena de 36 s e a mesma cena com o provisório. A cena tinha o deserto, o vento e
+nove raios, dois de perto com o aviso.
+
+**No jogo** (`Raios._trovao`):
+- **Qual toca:** pela distância da câmera. Até 20 m toca o de perto; os raios de perto caem a até 7 m da sonda. Até
+  70 m toca o do meio, e acima disso o de longe.
+- **Volume:**
+  - 0 dB de perto;
+  - de -2 a -6 dB no meio;
+  - de -6 a -14 dB longe.
+- **Atraso:** chega depois do clarão, pela distância.
+- **Limite:** no máximo 3 roncos (meio e longe) soam juntos, e os outros ficam calados. Com um raio a cada 1 a 3 s,
+  sem o limite, a tempestade virava um ronco só. O de perto sempre toca.
+- **Na pausa:** o trovão para junto.
+
+**O bot `--eventos`** agora conta os trovões e passou nos 4 biomas. Em cada um:
+- de 9 a 12 tocaram;
+- de 4 a 7 ficaram calados pelo limite;
+- nunca houve mais de 3 roncos juntos;
+- o quadro, com os raios caindo, ficou de 11,9 a 12,9 ms.
+
+A build do Mac foi exportada. Não houve commit.

@@ -108,6 +108,8 @@ func _preencher() -> void:
 			"noite" if so.dia_noite and so.dia_noite.noite() else "dia", roundi(so._t / 60.0)]
 	if so.travessia:
 		l["musica"] = so.travessia.estado()
+	if so.eventos:
+		l["eventos"] = so.eventos.estado()
 	l["xp"] = "experiência %d · instaladas: %s" % [so.xp, ", ".join(so.compradas) if not so.compradas.is_empty() else "nenhuma"]
 
 

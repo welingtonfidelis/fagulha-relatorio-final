@@ -517,7 +517,8 @@ static func _municao(tem: int, cabe: int, recarga: float, total: float) -> int:
 ## - a base (a casinha), os ninhos vivos a até 450 m (doc §37), os destroços com a caixa-preta por ler (P5), os
 ##   coletores sendo mordidos e o corpo da sonda que virou sucata: pontos, cada um na sua cor.
 ## O que importa e está atrás (as hordas, o último estudo, o corpo caído) vira uma setinha na ponta do lado dele. Ao
-## lado direito da linha, na luta, quantas espécies desconhecidas vieram na horda.
+## lado direito da linha, na luta, quantas espécies desconhecidas vieram na horda. Na tempestade elétrica (§357), ela
+## falha.
 func _bussola(partida: Partida) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var j := jogo as Jogo
@@ -531,6 +532,9 @@ func _bussola(partida: Partida) -> void:
 		if frente.length() < 0.001:
 			return
 	var rumo := atan2(frente.x, -frente.z)
+	# a tempestade elétrica (relatório §357): a agulha treme, o chuvisco corre na linha e os marcadores somem aos trancos
+	var ruido: float = j.sonda_no.eventos.interferencia() if j.sonda_no and j.sonda_no.eventos else 0.0
+	rumo += ruido * 0.3 * sin(_t * 11.0) * sin(_t * 3.7)
 	var eu := j.onde()
 	var cx := size.x * 0.5
 	var y0 := BUSSOLA_Y
@@ -542,6 +546,10 @@ func _bussola(partida: Partida) -> void:
 		var xn := cx + off_n * escala
 		draw_line(Vector2(xn, y0 - 6.0), Vector2(xn, y0 + 6.0), LAR, 2.0)
 	draw_line(Vector2(cx, y0 + 4.0), Vector2(cx, y0 + 12.0), BRANCO, 2.0)
+	if ruido > 0.0:
+		_chuvisco(cx, y0, ruido)
+		if 0.5 * sin(_t * 7.3) + 0.5 * sin(_t * 2.3 + 1.0) < lerpf(-1.1, 0.8, ruido):
+			return
 	# os pontos: a base, os ninhos, os destroços, os coletores, o corpo caído
 	var base: Base = j.base
 	if base and is_instance_valid(base.modulo) and not base.modulo.caido:
@@ -644,6 +652,16 @@ func _bussola(partida: Partida) -> void:
 		var pe := Vector2(cx + BUSSOLA_LADO + 30.0, y0)
 		Icones.desenhar(self, "desconhecido", pe, 22.0, Color(BRANCO, 0.75), 1.6)
 		_texto(pe + Vector2(16.0, 6.0), str(desc), 16, Color(BRANCO, 0.8))
+
+
+## O chuvisco da bússola na tempestade elétrica (relatório §357): riscos curtos que pulam pela linha.
+func _chuvisco(cx: float, y0: float, f: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(_t * 20.0)
+	for i in int(4.0 + 16.0 * f):
+		var x := cx + rng.randf_range(-BUSSOLA_LADO, BUSSOLA_LADO)
+		var dy := rng.randf_range(-6.0, 6.0)
+		draw_line(Vector2(x, y0 + dy), Vector2(x + rng.randf_range(3.0, 16.0), y0 + dy), Color(BRANCO, rng.randf_range(0.15, 0.6) * f), 1.0)
 
 
 ## O losango cheio da bússola (os lugares), com a sombra.

@@ -562,6 +562,17 @@ func _cor_chao(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)
 	return cor_plano
 
 
+## O sol no céu (`ceu.gdshader`, relatório §354): a direção, a cor e a força da luz `luz`, que o céu não lê sozinho.
+## Chamar quando a luz muda (a `DiaNoite` chama a cada `PASSO` s): cada chamada refaz o reflexo do céu.
+static func ceu_sol(mat: Material, luz: DirectionalLight3D) -> void:
+	if not (mat is ShaderMaterial) or luz == null:
+		return
+	var sm := mat as ShaderMaterial
+	sm.set_shader_parameter("sol_dir", luz.global_basis.z.normalized())
+	sm.set_shader_parameter("sol_cor", luz.light_color)
+	sm.set_shader_parameter("sol_energia", luz.light_energy if luz.is_visible_in_tree() else 0.0)
+
+
 ## O material do céu (`ceu.gdshader`) com as cores, as luas e o anel deste planeta. `espaco` tira o ar (a órbita
 ## e o alto da descida).
 func material_ceu(espaco := 0.0) -> ShaderMaterial:
@@ -1179,6 +1190,12 @@ const GRUTA_FOLGA_GRADE := 6.0  # m da borda da grade do enxame
 const GRUTA_CAMINHO: Array[Vector2] = [Vector2(0.0, -GRUTA_ANTES), Vector2(0.0, 0.0), Vector2(0.0, 9.0),
 	Vector2(3.0, 17.0), Vector2(11.0, 22.0), Vector2(23.0, 25.0), Vector2(36.0, 23.0), Vector2(49.0, 26.0),
 	Vector2(61.0, 30.0), Vector2(70.0, 36.0), Vector2(75.0, 44.0), Vector2(77.0, 66.0)]
+## O caminho de quando o de cima não cabe em lugar nenhum (relatório §352): para a serra que sobe devagar (a do
+## alagado), com o pé quase na água. A vala começa 4 m serra acima, entra reta até 31 m e corre uns 14 m mais funda;
+## o salão fica a 80 m do pé. Só cabe perto das diagonais do mapa, onde a grade do enxame tem folga.
+const GRUTA_CAMINHO_FUNDO: Array[Vector2] = [Vector2(0.0, 4.0), Vector2(0.0, 13.0), Vector2(0.0, 22.0),
+	Vector2(3.0, 31.0), Vector2(11.0, 37.0), Vector2(23.0, 40.0), Vector2(36.0, 39.0), Vector2(49.0, 41.0),
+	Vector2(61.0, 45.0), Vector2(70.0, 51.0), Vector2(75.0, 59.0), Vector2(77.0, 80.0)]
 ## {c: o meio do salão (Vector2), fundo (a altura do chão), s_boca e s_fim (o corredor coberto, em metros pelo
 ## caminho), s_total, cofre: o índice do lugar, a e lado}. Vazio sem gruta.
 var gruta := {}
@@ -1204,15 +1221,16 @@ func _preparar_gruta() -> void:
 	if kc < 0:
 		return
 	var ac := atan2(float(lugares[kc][1]), float(lugares[kc][0]))
-	for passo in 721:
-		var a := ac + deg_to_rad(0.5 * ceilf(passo * 0.5)) * (1.0 if passo % 2 == 0 else -1.0)
-		for lado: float in [1.0, -1.0]:
-			if _gruta_tentar(a, lado, kc):
-				var c: Vector2 = gruta["c"]
-				lugares[kc][0] = c.x
-				lugares[kc][1] = c.y
-				_preparar_pontos()
-				return
+	for caminho: Array[Vector2] in [GRUTA_CAMINHO, GRUTA_CAMINHO_FUNDO]:
+		for passo in 721:
+			var a := ac + deg_to_rad(0.5 * ceilf(passo * 0.5)) * (1.0 if passo % 2 == 0 else -1.0)
+			for lado: float in [1.0, -1.0]:
+				if _gruta_tentar(a, lado, kc, caminho):
+					var c: Vector2 = gruta["c"]
+					lugares[kc][0] = c.x
+					lugares[kc][1] = c.y
+					_preparar_pontos()
+					return
 	print("MUNDO: sem lugar para a gruta do cofre")
 
 
@@ -1222,10 +1240,10 @@ static func gruta_cupula(r: float) -> float:
 	return GRUTA_CUPULA - (GRUTA_CUPULA - GRUTA_CUPULA_BEIRA) * t * t
 
 
-## Monta a gruta na direção `a`, virando para o lado `lado` (1: o ângulo cresce), se ela couber ali.
-func _gruta_tentar(a: float, lado: float, kc: int) -> bool:
+## Monta a gruta na direção `a`, virando para o lado `lado` (1: o ângulo cresce) pelo `caminho`, se ela couber ali.
+func _gruta_tentar(a: float, lado: float, kc: int, caminho: Array[Vector2]) -> bool:
 	var pts: Array[Vector2] = []
-	for cp in GRUTA_CAMINHO:
+	for cp in caminho:
 		var r0 := raio_serra(cos(a), sin(a)) + cp.y
 		var ang := a + lado * cp.x / maxf(r0, 100.0)
 		var r := raio_serra(cos(ang), sin(ang)) + cp.y
