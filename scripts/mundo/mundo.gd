@@ -1162,6 +1162,9 @@ const GRUTA_MONTE_R := 7.0  # e o raio
 const GRUTA_CORTES: Array[float] = [0.36, 0.7]  # onde ficam os cortes, na fração do corredor coberto
 const GRUTA_CORTE_LARGO := 3.0  # meia largura do chão do túnel do corte (6 m: a grade de 2 m do enxame o vê)
 const GRUTA_CORTE_PAREDE := 2.0
+const GRUTA_CORTE_BOCA := 2.5  # a boca do corte abre em funil: tanto a mais de meia largura na parede do corredor (§351)
+const GRUTA_CORTE_BOCA_FUNDO := 4.5  # m da beira do chão do corredor até onde o funil fecha no túnel
+const GRUTA_UNIAO := 1.2  # o arredondamento (em rampas) na união do corredor com os cortes
 const GRUTA_CORTE_FUNDO := 8.0  # m do túnel, da beira do chão do corredor até o fundo
 const GRUTA_CORTE_TETO := 5.5  # o teto do túnel, no meio
 const GRUTA_CORPO := 1.9  # a sonda anda até tanto antes da beira do chão
@@ -1472,9 +1475,21 @@ func _gruta_corte_k(q: Vector2) -> float:
 		var de_lado := absf(rel.cross(d))
 		# (o chão segue plano 1 m além do fundo que se vê, o escuro de `Gruta`: a grade de 2 m do enxame não pega a
 		# rampa do fim, que fazia os insetos nascerem no alto e escorregarem, relatório §350)
-		k = maxf(k, (1.0 - _suave(GRUTA_CORTE_LARGO, GRUTA_CORTE_LARGO + GRUTA_CORTE_PAREDE, de_lado))
+		var meia := gruta_corte_meia(ao_longo)
+		k = maxf(k, (1.0 - _suave(meia, meia + gruta_corte_rampa(ao_longo), de_lado))
 			* (1.0 - _suave(fim + 1.0, fim + 2.5, ao_longo)))
 	return k
+
+
+## A meia largura do chão do túnel de um corte a `ao_longo` m do meio do corredor: na boca, em funil (relatório §351;
+## em 90°, as quinas entre o corredor e o túnel só pegavam o farol de raspão e ficavam pretas).
+static func gruta_corte_meia(ao_longo: float) -> float:
+	return GRUTA_CORTE_LARGO + GRUTA_CORTE_BOCA * (1.0 - _suave(GRUTA_LARGO - 0.5, GRUTA_LARGO + GRUTA_CORTE_BOCA_FUNDO, ao_longo))
+
+
+## Da beira do chão do túnel ao alto da parede dele, a `ao_longo` m do meio do corredor (na boca, mais deitada).
+static func gruta_corte_rampa(ao_longo: float) -> float:
+	return GRUTA_CORTE_PAREDE + 1.0 - _suave(GRUTA_LARGO - 0.5, GRUTA_LARGO + GRUTA_CORTE_BOCA_FUNDO, ao_longo)
 
 
 ## (x, z) é o chão de um túnel de corte por onde os insetos andam (longe da rampa do fundo e das paredes)?
@@ -1494,9 +1509,36 @@ func _gruta_k(x: float, z: float) -> float:
 	var q := Vector2(x, z)
 	var perto := _gruta_perto(q)
 	var lg := gruta_largo(perto.y)
-	var kt := 1.0 - _suave(lg, lg + gruta_parede(perto.y), perto.x)
-	var kc := 1.0 - _suave(GRUTA_CAMARA, GRUTA_CAMARA + GRUTA_PAREDE + 1.0, q.distance_to(gruta["c"]))
-	return maxf(maxf(kt, kc), _gruta_corte_k(q))
+	# o corredor, os cortes e o salão em "rampas" (0 na beira do chão, 1 no alto da parede), unidos com
+	# arredondamento: na boca de um corte onde o corredor faz curva e na entrada do salão, o maior dos dois deixava
+	# uma lâmina fina de pedra entre eles (relatório §351)
+	var xt := (perto.x - lg) / gruta_parede(perto.y)
+	var xc := (q.distance_to(gruta["c"]) - GRUTA_CAMARA) / (GRUTA_PAREDE + 1.0)  # (o salão)
+	var xr := _smin(_smin(xt, _gruta_corte_x(q), GRUTA_UNIAO), xc, GRUTA_UNIAO)
+	return 1.0 - _suave(0.0, 1.0, xr)
+
+
+## O menor de `a` e `b`, arredondado em `r` (a união suave de dois relevos).
+static func _smin(a: float, b: float, r: float) -> float:
+	var h := clampf(0.5 + 0.5 * (b - a) / r, 0.0, 1.0)
+	return lerpf(b, a, h) - r * h * (1.0 - h)
+
+
+## Em (x, z), a distância à beira do chão do túnel de corte mais perto, em rampas (0 na beira, 1 no alto da parede;
+## muito, longe de todos): o `_gruta_corte_k` como distância, para a união suave com o corredor.
+func _gruta_corte_x(q: Vector2) -> float:
+	var x := 99.0
+	var fim := GRUTA_LARGO + GRUTA_CORTE_FUNDO
+	for ct in _gr_cortes:
+		var d: Vector2 = ct["dir"]
+		var rel := q - (ct["base"] as Vector2)
+		var ao_longo := rel.dot(d)
+		if ao_longo < GRUTA_LARGO - 1.0 or ao_longo > fim + 3.0:
+			continue
+		var de_lado := absf(rel.cross(d))
+		var xl := (de_lado - gruta_corte_meia(ao_longo)) / gruta_corte_rampa(ao_longo)
+		x = minf(x, maxf(xl, (ao_longo - fim - 1.0) / 1.5))
+	return x
 
 
 func _gruta_altura(x: float, z: float, h: float) -> float:
@@ -1582,7 +1624,7 @@ func gruta_chao_enxame(x: float, z: float, h: float) -> float:
 		var d: Vector2 = ct["dir"]
 		var rel := q - (ct["base"] as Vector2)
 		var ao_longo := rel.dot(d)
-		if ao_longo >= GRUTA_LARGO - 1.0 and ao_longo <= fim + 3.0 and absf(rel.cross(d)) <= GRUTA_CORTE_LARGO + GRUTA_CORTE_PAREDE + 2.0:
+		if ao_longo >= GRUTA_LARGO - 1.0 and ao_longo <= fim + 3.0 and absf(rel.cross(d)) <= gruta_corte_meia(ao_longo) + gruta_corte_rampa(ao_longo) + 2.0:
 			return chao
 	var perto := _gruta_perto(q)
 	if perto.y >= GRUTA_ANTES and perto.x <= gruta_largo(perto.y) + gruta_parede(perto.y) + 2.0:

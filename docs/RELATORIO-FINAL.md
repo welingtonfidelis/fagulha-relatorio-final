@@ -18702,3 +18702,85 @@ parede, até 11 m acima do chão, e escorregavam de volta. Foram três consertos
 - Uma vez, na volta da cena desse bot, saiu um `Parameter "scenario" is null`. Não voltou na segunda vez nem nas lutas.
 
 A build do Mac foi exportada. Não houve commit: ele testa antes de enviar.
+
+## §351 O acabamento de dentro da gruta (2026-12-17)
+
+Outro modelo tinha refeito o visual da gruta: arcos de resina com brilho laranja pelo corredor, crostas, cachos de
+casulos por toda parte, veios amarelos no chão e um material novo de pedra. O pedido dele, depois de ver:
+- tirar os "anéis", que pareciam "apenas um meio cilindro com pouco detalhe";
+- tirar também os ovos e as linhas amarelas do chão, deixando alguns ovos só dentro dos cortes, de onde saem os
+  insetos;
+- dar "um acabamento mais cuidadoso no interior da caverna", com o teto "não tão perfeitamente reto".
+
+**O que saiu:**
+- Os arcos, as crostas e as pilastras de resina, com o `gruta_resina.gdshader`. Os modelos saíram de
+  `assets/lugares/gruta/`, e o `tools/gruta_blender.py` não os gera mais.
+- Os veios do chão, com o `gruta_veio.gdshader`.
+- Os casulos do corredor e do salão.
+- Os contrafortes de arenito de dentro do corredor.
+
+**O que ficou do trabalho do outro modelo:**
+- O material de pedra (`gruta_pedra.gdshader`): triplanar, com a textura e o relevo da rocha do chão e um brilho
+  bem fraco, para a pedra se ler no escuro.
+- Os blocos de arenito da fenda, a testa sobre a boca, as carapaças e os arbustos de fora.
+
+**Os ovos:**
+- Só nos túneis dos cortes: 3 cachos ao pé de cada parede, mais juntos para o fundo. São 12 no todo; antes eram 40.
+- O ninho de resina ficou escuro e fosco. O brilho dos ovos caiu para menos da metade e só cresce quando a colônia
+  acorda.
+
+**O teto** deixou de ser um arco liso:
+- ondas largas, com o alto do arco fora do meio;
+- degraus de camadas de arenito de 0,9 m;
+- pingentes de pedra de até 1,8 m perto das paredes;
+- fraturas miúdas por cima de tudo.
+
+As alturas livres ficaram assim:
+- no meio do corredor, nunca menos de 7,2 m;
+- nos túneis dos cortes, nunca menos de 4,3 m;
+- a cúpula do salão tem o mesmo relevo, mais forte perto das paredes.
+
+Nas emendas o teto sobe sem degrau:
+- na boca de cada corte, até o teto do corredor (um funil);
+- na entrada do salão, entre o corredor e a cúpula.
+
+**As paredes:**
+- Uma casca de pedra (`Paredes`, em `Gruta._paredes`) cobre o relevo em pé do corredor, do salão e dos túneis.
+- São colunas a cada 0,6 m, com 16 linhas do chão ao teto. Cada uma acha a parede do relevo e sai dela com bojos de
+  ruído e com as camadas do arenito.
+- Não tem colisão nem faz sombra. Quem anda e quem pisa continua no relevo.
+- Onde a casca cruza uma abertura, ela para. Nas pontas, volta a encostar na parede.
+
+**As lâminas pretas nas aberturas:**
+- **O que eram:** o relevo do Terrain3D não tem o brilho fraco da pedra da gruta. No escuro, todo pedaço dele que
+  ficava à mostra parecia uma lâmina preta: nas quinas da boca dos cortes e na entrada do salão.
+- **De onde vinham:** num corte onde o corredor faz curva, e na entrada do salão, sobrava uma lâmina fina de pedra
+  entre as duas escavações. A gruta usava a maior das duas.
+- **Os consertos:**
+  - o corredor, os cortes e o salão agora se unem arredondados (`Mundo._gruta_k`, com `GRUTA_UNIAO`);
+  - a boca de cada corte abre em funil: 2,5 m mais larga de cada lado na parede do corredor, fechando em 4,5 m
+    (`Mundo.gruta_corte_meia`);
+  - em cada quina em ângulo para fora, a casca dá a volta (`Gruta._quina`), por cima das pontas das cascas das duas
+    paredes: 4 quinas nos cortes e 2 na entrada do salão.
+- **O que sobrou:** frestas finas nas quinas, que se leem como rachaduras.
+
+**Medidas no planeta dele** (deserto 796042759):
+- **A montagem:** 57 mil triângulos de teto e 13,8 mil de casca. A gruta toda leva cerca de 1 s ao carregar.
+- **A caminhada:** da vala ao salão em 41 s, com 5,3 m de folga até o teto. O pior fps foi 59.
+- **A luta do cofre:**
+  - 3 a 4 ondas, até 106 insetos no salão e até 40 nos túneis;
+  - nenhum voando e nenhum acima do chão dos túneis;
+  - na primeira luta, o fps ficou entre 57 e 66, como no §350;
+  - nas lutas seguintes, entre 43 e 55, inclusive num teste sem as mudanças do salão. Era o Mac mais lento naquela
+    hora, não a gruta.
+- **O chão do enxame nos túneis:** 0 m acima do chão da gruta. Há 1,1 m só no fim do corte 1, atrás do fundo escuro.
+
+**No gelo 4242:**
+- 73 m de corredor coberto, com os cortes a 69 e 94 m;
+- 61 mil triângulos de teto e 15,4 mil de casca, em 1,1 s;
+- da vala ao salão em 41 s, com 5,3 m de folga até o teto;
+- o chão do enxame plano nos túneis. Há 2,5 m só no fim do corte 1, atrás do fundo escuro.
+
+O bot ganhou `--gruta-quinas`: três fotos da boca do corte 1 (de lado, de lado sem a casca e de dentro do túnel).
+
+A build do Mac foi exportada. A sonda do save dele continua na fenda, que não mudou.

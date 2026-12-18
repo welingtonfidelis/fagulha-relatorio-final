@@ -2675,8 +2675,7 @@ func _gruta() -> void:
 		s_agora = perto.y
 		fora_max = maxf(fora_max, perto.x if q.distance_to(c2) > R else 0.0)
 		if s_agora > s_boca and s_agora < s_fim:
-			var u := perto.x / (m.gruta_largo(s_agora) + m.gruta_parede(s_agora) + 1.5)
-			var teto := fundo + Mundo.GRUTA_TETO - Mundo.GRUTA_ARCO * u * u - Gruta.RUIDO
+			var teto := gn.teto_no_corredor(q)
 			folga_min = minf(folga_min, teto - (an.casco.global_position.y + 1.9))
 			if s_agora > s_boca + 8.0:
 				escuro_min = minf(escuro_min, so.dia_noite.gruta)
@@ -2708,6 +2707,20 @@ func _gruta() -> void:
 			corte_foto += 1
 			await _segundos(1.0)
 			await _tela_olhando("gruta_corte_%d" % corte_foto, Vector3(ninho.x, fundo + 1.0, ninho.y))
+			if corte_foto == 1 and "--gruta-quinas" in OS.get_cmdline_user_args():
+				# de lado, a boca do corte (as quinas de pedra e o funil do teto), e de dentro do túnel para fora
+				var bd: Vector2 = ct["base"]
+				var dd: Vector2 = ct["dir"]
+				var rm := m.gruta_rumo(float(ct["s"]))
+				var de := bd - dd * 1.5 + rm * 7.0
+				await _vista("gruta_corte_de_lado", Vector3(de.x, fundo + 2.6, de.y), Vector3(bd.x + dd.x * 7.5, fundo + 2.5, bd.y + dd.y * 7.5))
+				var casca := gn.get_node_or_null("Paredes") as Node3D
+				if casca:
+					casca.visible = false
+					await _vista("gruta_corte_de_lado_sem_casca", Vector3(de.x, fundo + 2.6, de.y), Vector3(bd.x + dd.x * 7.5, fundo + 2.5, bd.y + dd.y * 7.5))
+					casca.visible = true
+				var no_tunel := bd + dd * (Mundo.GRUTA_LARGO + 6.0)
+				await _vista("gruta_corte_de_dentro", Vector3(no_tunel.x, fundo + 2.2, no_tunel.y), Vector3(bd.x, fundo + 3.0, bd.y))
 			t_fps = Time.get_ticks_usec()
 			quadros = 0
 		if foto != "":
