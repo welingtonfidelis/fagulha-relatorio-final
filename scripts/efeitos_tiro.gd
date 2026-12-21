@@ -122,6 +122,28 @@ static func fumaca_boca(pai: Node, onde: Vector3, dir: Vector3, tam := 1.0) -> v
 			Vector2(0.5, 1.6), Vector3(0, 0.7, 0), 14.0, 2.6, dir.normalized())
 
 
+## O vapor do pistão do joelho (relatório §360; a garra da folha da §271): um sopro branco curto que sai do pistão para
+## fora e sobe, mais forte com `forca` (0 a 1).
+static func vapor(pai: Node, onde: Vector3, dir: Vector3, forca := 1.0) -> void:
+	if pai == null or not pai.is_inside_tree() or not onde.is_finite() or dir.length() < 0.01:
+		return
+	_contar("vapor")
+	_leva(pai, onde, "smoke_07", Color(0.96, 0.97, 0.99, 0.6 + 0.25 * forca), false, 3 + roundi(2.0 * forca), 0.95,
+			0.5 + 0.25 * forca, Vector2(1.6, 3.2) * (0.7 + 0.3 * forca), Vector3(0, 1.1, 0), 14.0, 2.6, dir.normalized())
+
+
+## O chão que espirra do pé cravando no morro (relatório §360): torrões na cor do chão `cor`, para fora e morro abaixo
+## (`dir`), que caem.
+static func espirro(pai: Node, onde: Vector3, dir: Vector3, cor: Color, forca := 1.0) -> void:
+	if pai == null or not pai.is_inside_tree() or not onde.is_finite() or dir.length() < 0.01:
+		return
+	_contar("espirro")
+	_leva(pai, onde + Vector3.UP * 0.08, "dirt_02", Color(cor.r, cor.g, cor.b, 0.85), false, 3 + roundi(4.0 * forca), 0.6,
+			0.16, Vector2(1.6, 3.4), Vector3(0, -9.0, 0), 38.0, 0.8, dir.normalized())
+	_leva(pai, onde + Vector3.UP * 0.1, "smoke_07", Color(cor.r, cor.g, cor.b, 0.3), false, 2, 0.9, 0.5 * (0.6 + 0.4 * forca),
+			Vector2(0.4, 1.0), Vector3(0, 0.3, 0), 40.0, 2.2, dir.normalized())
+
+
 ## O risco de luz que o tiro deixa no ar, da boca da arma até onde vai bater: aparece e some num instante.
 static func risco(pai: Node, de: Vector3, ate: Vector3, cor: Color, grosso := 1.0) -> void:
 	var comp := minf(de.distance_to(ate), 110.0)  # até a bala mais longe (a da sonda vai a 100 m, relatório §338)

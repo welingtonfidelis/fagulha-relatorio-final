@@ -91,6 +91,13 @@ const NIVEL_FRENTE := 0.6  # o quanto do morro o casco copia, para a frente e de
 const NIVEL_LADO := 0.7  # patas esticam; de lado o vão das patas é menor e ele precisa copiar mais)
 ## Os pés acompanham a inclinação do chão (relatório §308): cada pé deita na normal do chão embaixo dele, medida num
 ## palmo de `PE_PALMO` m para cada lado, até `PE_DEITA` do casco; no ar, ele vai virando para a do chão onde vai pisar.
+## De lado, o casco não deita com o morro (pedido dele, 2026-12-18; bot `--descida`): descendo na diagonal ou
+## atravessando a encosta, deitar com o chão tombava o casco até 48° para o lado, "como quem perde o equilíbrio". O
+## rolar fica em até `rola_max` graus enquanto a encosta de lado não passa de `rola_de`; daí até `rola_ate` ele volta
+## a deitar de todo (nas paredes as patas de baixo não alcançam o chão com o casco de nível). Para a frente, igual.
+var rola_max := 12.0
+var rola_de := 30.0
+var rola_ate := 55.0
 const PE_PALMO := 0.25
 const PE_DEITA := deg_to_rad(30.0)
 const PE_VIRA := 12.0  # por segundo: o quanto o pé vira para a normal nova
@@ -167,6 +174,7 @@ var _vez := 0  # o tripé que pode dar o próximo passo
 var rampa := 0.0  # graus do chão em volta da sonda (suavizado)
 var deita := 0.0  # 0: o casco quase de nível; 1: deitado com o morro, os pés pela normal do chão (relatório §316.2)
 var _n_chao := Vector3.UP  # a normal do chão em volta, no mundo (suavizada)
+var _n_corpo := Vector3.UP  # a mesma, com o lado limitado (`rola_max`): a que o casco e o desenho dos pés seguem
 var _vel_quer := 0.0  # m/s e rad/s que o comando pede agora (`_tempo_passo`)
 var _giro_quer := 0.0
 var _avanco_agora := 0.0  # o passo de agora (`_avanco`); 0: ainda não medido
@@ -615,6 +623,18 @@ func cravar() -> void:
 	reset_physics_interpolation()  # (cravada num lugar novo: sem deslizar de onde estava, relatório §320)
 
 
+## A ponta do pistão da coxa no joelho de `pata` (o `Pistao_XX_0_B` do tools/sonda_refino.py), por onde sai o vapor
+## (relatório §360); sem ele no modelo, o joelho.
+func pistao_joelho(pata: String) -> Node3D:
+	if not _pistao_joelho.has(pata):
+		var n := casco.find_child("Pistao_%s_0_B" % pata, true, false) as Node3D
+		_pistao_joelho[pata] = n if n else canelas.get(pata)
+	return _pistao_joelho[pata]
+
+
+var _pistao_joelho := {}
+
+
 ## A altura do chão no mundo (o relevo do planeta; 0 fora dele).
 func _chao(x: float, z: float) -> float:
 	return TerrenoTeste.altura_rapida(x, z)
@@ -637,6 +657,21 @@ func _medir_rampa(delta: float) -> void:
 	_n_chao = _n_chao.lerp(n, 1.0 - exp(-8.0 * delta)).normalized()  # (lerp: o slerp reclama com as duas quase iguais)
 	rampa = rad_to_deg(_n_chao.angle_to(Vector3.UP))
 	deita = 0.0 if morro_antigo else move_toward(deita, smoothstep(DEITA_DE, DEITA_ATE, rampa), 3.0 * delta)
+	_n_corpo = _n_chao if morro_antigo else global_basis * _de_lado(global_basis.inverse() * _n_chao)
+
+
+## O quanto o casco pode tombar de lado (graus) numa encosta que cai `lado` graus para o lado.
+func _rola_max(lado: float) -> float:
+	return minf(lado, lerpf(rola_max, lado, smoothstep(rola_de, rola_ate, lado)))
+
+
+## A normal `nl` (no andador) com o tombo de lado limitado por `_rola_max`; o nariz fica como está.
+func _de_lado(nl: Vector3) -> Vector3:
+	var lado := rad_to_deg(atan2(-nl.x, nl.y))
+	var lim := _rola_max(absf(lado))
+	if absf(lado) <= lim + 0.01 or nl.y < 0.05:
+		return nl
+	return Vector3(-tan(deg_to_rad(signf(lado) * lim)) * nl.y, nl.y, nl.z).normalized()
 
 
 ## O quanto a encosta forte pesa: 0 até `RAMPA_DE`, 1 de `RAMPA_ATE` para cima.
@@ -669,7 +704,7 @@ func _cos_subida() -> float:
 
 ## A normal por onde os pés descem e o casco sobe: a vertical no plano, a do chão com o casco deitado.
 func _normal_pes() -> Vector3:
-	return Vector3.UP.slerp(_n_chao, deita).normalized() if deita > 0.001 else Vector3.UP
+	return Vector3.UP.slerp(_n_corpo, deita).normalized() if deita > 0.001 else Vector3.UP
 
 
 ## Onde o pé de `p` pisa: o descanso levado `anda` m (no mundo) e girado `gira` rad em volta do meio. No plano, o pé
@@ -980,10 +1015,13 @@ func _corpo(delta: float) -> void:
 	var vao_x := absf(patas[0].casa.x) * 2.0
 	# a frente mais alta: o nariz sobe. Até `DEITA_DE` o casco copia só uma parte do morro (quase de nível, o
 	# caminho C da §271); deitado, a normal do chão inteira
-	var nl := global_basis.inverse() * _n_chao
+	var nl := global_basis.inverse() * _n_corpo
 	var nivel := Vector2(1.0, 1.0) if morro_antigo else Vector2(NIVEL_FRENTE, NIVEL_LADO)
 	var pitch := lerpf(atan2(frente - tras, vao_z) * nivel.x, atan2(nl.z, nl.y), deita)
 	var roll := lerpf(atan2(dir - esq, vao_x) * nivel.y, atan2(-nl.x, nl.y), deita)
+	if not morro_antigo:  # (de lado, nem os pés mandam tombar além do limite)
+		var lim := deg_to_rad(_rola_max(absf(rad_to_deg(atan2(-(global_basis.inverse() * _n_chao).x, (global_basis.inverse() * _n_chao).y)))))
+		roll = clampf(roll, -lim, lim)
 	var acel := clampf(vel.length() / vel_frente, 0.0, 1.0) * 0.03 * signf(comando.y)
 	acel += clampf(potencia, 0.0, 1.0) * 0.05  # no máximo, ele corre de nariz baixo
 	var alvo := Basis.from_euler(Vector3(pitch - acel, 0.0, roll))

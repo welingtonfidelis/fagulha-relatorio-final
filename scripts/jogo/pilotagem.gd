@@ -182,6 +182,9 @@ static var _malha_chama: Mesh
 static var _malha_obus: Mesh
 
 
+var pegadas: Pegadas  # as marcas dos pés no chão (relatório §359)
+
+
 func montar(j: Jogo) -> void:
 	jogo = j
 	process_physics_priority = -1  # antes da câmera (ela guarda o ponto que segue, `CameraSonda.seguir`)
@@ -200,6 +203,10 @@ func montar(j: Jogo) -> void:
 	add_child(andador)
 	andador.mordido.connect(_mordido)
 	andador.pisou.connect(_pisou)
+	pegadas = Pegadas.new()
+	pegadas.name = "Pegadas"
+	pegadas.sol = jogo.sol
+	add_child(pegadas)
 	estacionar()
 	andador.presa_ativa = true  # o enxame vem nele, com o raio dele
 	jogo.camera.seguir(_foco(), Vector3.ZERO)
@@ -586,8 +593,9 @@ func _estourar(p: Vector3, qual := "foguete") -> void:
 
 
 ## O pé que cai crava no chão e esmaga o que estiver embaixo; um baque grave e a poeira.
-func _pisou(_pata: String, onde: Vector3) -> void:
+func _pisou(pata: String, onde: Vector3) -> void:
 	pisoes += 1
+	pegadas.pisou(pata, onde, onde - andador.quadris[pata].global_position)
 	var chao := Vector3(onde.x, TerrenoTeste.altura_rapida(onde.x, onde.z), onde.z)
 	var sim := _sim()
 	if sim != null:
@@ -601,8 +609,46 @@ func _pisou(_pata: String, onde: Vector3) -> void:
 	if s:
 		s.pitch_scale = randf_range(0.55, 0.68)
 	EfeitosTiro.fumaca_boca(self, chao + Vector3.UP * 0.05, Vector3.UP, 1.5)
+	_esforco(pata, chao)
 	if not destruido:
 		jogo.camera.tremer(0.06)
+
+
+## O esforço no morro (relatório §360; a garra da folha da §271): de `VAPOR_DE` graus para cima, o pé que crava solta
+## um sopro de vapor do pistão do joelho e espirra o chão (onde ele marca: areia, neve, lama), mais forte até
+## `VAPOR_ATE`. No plano, nada.
+const VAPOR_DE := 25.0
+const VAPOR_ATE := 50.0
+const VAPOR_PAUSA := 1.2  # s: o mesmo joelho não sopra de novo antes disto (no morro os pés cravam a cada meio segundo)
+var vapores := 0  # testes
+var _vapor_t := {}  # a pata -> quando soprou
+
+
+func _esforco(pata: String, chao: Vector3) -> void:
+	if destruido or andador.rampa < VAPOR_DE:
+		return
+	var forca := clampf((andador.rampa - VAPOR_DE) / (VAPOR_ATE - VAPOR_DE), 0.0, 1.0)
+	var pistao := andador.pistao_joelho(pata)
+	var agora := Time.get_ticks_msec() / 1000.0
+	if pistao and agora - float(_vapor_t.get(pata, -9.0)) >= VAPOR_PAUSA:
+		_vapor_t[pata] = agora
+		var p := pistao.global_position
+		var fora := p - andador.casco.global_position
+		fora.y = 0.0
+		EfeitosTiro.vapor(self, p, fora.normalized() + Vector3.UP * 0.6, 0.4 + 0.6 * forca)
+		vapores += 1
+	var m := TerrenoTeste.mundo()
+	var fundo := m.pegada(chao.x, chao.z)
+	if fundo > Pegadas.MIN_FUNDO:
+		# morro abaixo e para fora da pata
+		var d := 0.6
+		var desce := Vector3(TerrenoTeste.altura_rapida(chao.x - d, chao.z) - TerrenoTeste.altura_rapida(chao.x + d, chao.z), 0.0,
+			TerrenoTeste.altura_rapida(chao.x, chao.z - d) - TerrenoTeste.altura_rapida(chao.x, chao.z + d))
+		var fora_pe := chao - andador.global_position
+		fora_pe.y = 0.0
+		var dir := desce.normalized() + fora_pe.normalized() * 0.5 + Vector3.UP * 0.8
+		var cor := m.cor(chao.x, chao.z, chao.y, 0.7)
+		EfeitosTiro.espirro(self, chao, dir, cor, fundo * (0.5 + 0.5 * forca))
 
 
 ## A sonda se suja (relatório §227, P6): o barro sobe com o que ela anda (o bioma e a corrida mudam o quanto), a gosma

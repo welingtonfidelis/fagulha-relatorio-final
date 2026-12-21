@@ -370,6 +370,12 @@ func fotografar(jogo: Jogo) -> void:
 	if "--descida" in OS.get_cmdline_user_args():
 		await _descida()
 		return
+	if "--pegadas" in OS.get_cmdline_user_args():
+		await _pegadas()
+		return
+	if "--vapor" in OS.get_cmdline_user_args():
+		await _vapor()
+		return
 	if "--sucata" in OS.get_cmdline_user_args():
 		await _sucata_mexe()
 		return
@@ -3210,11 +3216,21 @@ func _descida() -> void:
 	c.auto_foguete = false
 	so.bando._espera = 9999.0
 	_sim.limpar()
+	# (`--descida-antes`: o casco deitando de lado como antes de 2026-12-18; `--rola=12,30,55`: o limite a experimentar)
+	if "--descida-antes" in OS.get_cmdline_user_args():
+		an.rola_max = 180.0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rola="):
+			var v := arg.trim_prefix("--rola=").split(",")
+			an.rola_max = float(v[0])
+			an.rola_de = float(v[1])
+			an.rola_ate = float(v[2])
+	print("SONDA DESCIDA: o casco tomba de lado até %.0f° (encosta de lado até %.0f°, deita de todo a %.0f°)" % [an.rola_max, an.rola_de, an.rola_ate])
 	var grad := func(x: float, z: float) -> Vector2:
 		var d := 1.5
 		return Vector2((TerrenoTeste.altura_rapida(x + d, z) - TerrenoTeste.altura_rapida(x - d, z)) / (2.0 * d),
 			(TerrenoTeste.altura_rapida(x, z + d) - TerrenoTeste.altura_rapida(x, z - d)) / (2.0 * d))
-	for alvo_graus: float in [20.0, 33.0, 45.0]:
+	for alvo_graus: float in [20.0, 33.0, 45.0, 55.0]:
 		# um ponto com a encosta perto de `alvo_graus` e que segue assim 6 m morro abaixo
 		var achou := Vector3.INF
 		var r := 30.0
@@ -3251,6 +3267,8 @@ func _descida() -> void:
 			an.cravar()
 			c._livre = Vector3.INF
 			c.auto_comando = Vector2.ZERO
+			j.camera.yaw = rumo  # (a câmera atrás dela, olhando morro abaixo: o tombo de lado fica de frente)
+			j.camera.pitch = -0.3
 			await _segundos(1.0)
 			c.auto_comando = Vector2(0, 1)
 			var rolar_max := 0.0
@@ -3261,9 +3279,21 @@ func _descida() -> void:
 			var muda_max := 0.0
 			var antes := 0.0
 			var nq := 0
+			var erro_max := 0.0  # o pé cravado mais longe da ponta da pata (a pata não alcança)
+			var soltos := 0  # quadros com algum pé cravado a mais de 15 cm dela
+			var falhou0 := an.alcance_falhou
+			var socorros0 := an.socorros
+			var p0 := an.global_position
 			var t0 := Time.get_ticks_msec()
 			while Time.get_ticks_msec() - t0 < 5000:
 				await get_tree().physics_frame
+				var solto := false
+				for pa in an.patas:
+					if pa.t < 0.0:
+						var er := pa.pe.global_position.distance_to(pa.pe_mundo)
+						erro_max = maxf(erro_max, er)
+						solto = solto or er > 0.15
+				soltos += 1 if solto else 0
 				var e := an.casco.basis.get_euler()
 				var rolar := rad_to_deg(e.z)
 				if nq > 0:
@@ -3275,13 +3305,272 @@ func _descida() -> void:
 				deita_max = maxf(deita_max, an.deita)
 				rampa_max = maxf(rampa_max, an.rampa)
 				nq += 1
+				if nq == 150 and "--descida-foto" in OS.get_cmdline_user_args() and desvio == 45.0 and alvo_graus >= 33.0:
+					await _foto_ja("descida_%d_diagonal_%s" % [roundi(alvo_graus), "antes" if an.rola_max > 90.0 else "agora"])
 			c.auto_comando = Vector2.ZERO
-			print("SONDA DESCIDA: encosta %d°, %s: tomba de lado até %.0f° (média %.0f°, gira até %.0f°/s), de frente até %.0f°; deita até %.2f, rampa até %.0f°" % [
+			print("SONDA DESCIDA: encosta %d°, %s: tomba de lado até %.0f° (média %.0f°, gira até %.0f°/s), de frente até %.0f°; deita até %.2f, rampa até %.0f°; pé longe da pata até %.0f cm (%d%% dos quadros a mais de 15 cm), alcance falhou %d, socorros %d, andou %.1f m" % [
 				roundi(alvo_graus), "reto" if desvio == 0.0 else ("na diagonal" if desvio == 45.0 else "de lado"), rolar_max,
-				rolar_soma / maxf(nq, 1), muda_max, frente_max, deita_max, rampa_max])
+				rolar_soma / maxf(nq, 1), muda_max, frente_max, deita_max, rampa_max, erro_max * 100.0, roundi(100.0 * soltos / maxf(nq, 1)),
+				an.alcance_falhou - falhou0, an.socorros - socorros0, Vector2(an.global_position.x - p0.x, an.global_position.z - p0.z).length()])
 	c.auto = false
 	print("SONDA DESCIDA OK")
 	j.fechar(0)
+
+
+## `--pegadas --em=x,z`: o chão em volta de um ponto (o da sonda de um save) e a sonda andando 8 s dali.
+func _pegadas_em(em: Vector2) -> void:
+	var c := so.corpo
+	var an := c.andador
+	var peg := c.pegadas
+	var m := TerrenoTeste.mundo()
+	print("SONDA PEGADAS EM: %s, água %.2f, lagos de gelo %s" % [em, m.agua_nivel, m.lagos_de_gelo])
+	for raio in [10.0, 40.0, 150.0, 600.0]:
+		var n := 0
+		var marca := 0
+		var lago := 0
+		var soma := 0.0
+		for i in 41:
+			for k in 41:
+				var x: float = em.x + (i - 20) * raio / 20.0
+				var z: float = em.y + (k - 20) * raio / 20.0
+				var h := TerrenoTeste.altura(x, z)
+				var g := m.pegada(x, z)
+				n += 1
+				soma += g
+				if g >= Pegadas.MIN_FUNDO:
+					marca += 1
+				if m.agua_nivel != -INF and h < m.agua_nivel + 0.1:
+					lago += 1
+		print("SONDA PEGADAS EM: até %3.0f m: marca em %3.0f%%, fundo médio %.2f, abaixo da água/lago %3.0f%%" % [raio, 100.0 * marca / n, soma / n, 100.0 * lago / n])
+	var q := Vector3(em.x, TerrenoTeste.altura(em.x, em.y), em.y)
+	an.global_transform = Transform3D(Basis(Vector3.UP, 0.0), q)
+	an.vel = Vector3.ZERO
+	an.cravar()
+	c._livre = Vector3.INF
+	print("SONDA PEGADAS EM: chão %.2f m, camadas %s, fundo %.2f" % [q.y, m.camadas(q.x, q.z, q.y, 1.0), m.pegada(q.x, q.z)])
+	await _segundos(1.0)
+	var t0 := peg.total
+	var p0 := c.pisoes
+	c.auto_comando = Vector2(0.25, 1)
+	await _segundos(8.0)
+	c.auto_comando = Vector2.ZERO
+	print("SONDA PEGADAS EM: %d pisões, %d marcas" % [c.pisoes - p0, peg.total - t0])
+	j.camera.yaw = an.global_rotation.y + PI
+	j.camera.pitch = -0.45
+	var horas := "0.3"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--horas="):
+			horas = arg.split("=")[1]
+	for h in horas.split(","):
+		await _hora(float(h))
+		await _segundos(0.5)
+		print("SONDA PEGADAS EM: hora %s, a luz para %s, força %.2f" % [h, peg.sol.global_basis.z, peg.sol.light_energy])
+		await _foto_ja("pegadas_em_" + h)
+	j.fechar(0)
+
+
+## `--vapor` (relatório §360): o esforço no morro. A sonda sobe 6 s uma encosta de uns 38° e anda 4 s no plano:
+## no morro, cada pé que crava solta o vapor do joelho (e o chão espirra onde marca); no plano, nada. Fotos de trás e
+## de lado, logo depois de um pé cravar.
+func _vapor() -> void:
+	var c := so.corpo
+	var an := c.andador
+	c.auto = true
+	c.auto_metralha = false
+	c.auto_foguete = false
+	so.bando._espera = 9999.0
+	_sim.limpar()
+	await _hora(0.3)
+	so.dia_noite.velocidade = 0.001
+	var erros: Array[String] = []
+	var pist := an.pistao_joelho("FE")
+	print("SONDA VAPOR: o vapor sai de %s" % (pist.name if pist else "nada"))
+	if pist == null or not String(pist.name).begins_with("Pistao_"):
+		erros.append("sem o pistão do joelho no modelo")
+	var grad := func(x: float, z: float) -> Vector2:
+		var d := 1.5
+		return Vector2((TerrenoTeste.altura_rapida(x + d, z) - TerrenoTeste.altura_rapida(x - d, z)) / (2.0 * d),
+			(TerrenoTeste.altura_rapida(x, z + d) - TerrenoTeste.altura_rapida(x, z - d)) / (2.0 * d))
+	# uma encosta de uns 38° que segue assim 8 m morro acima
+	var achou := Vector3.INF
+	var r := 30.0
+	while r < 600.0 and not achou.is_finite():
+		for k in 48:
+			var a := TAU * k / 48.0
+			var q := Vector3(cos(a) * r, 0.0, sin(a) * r)
+			var g: Vector2 = grad.call(q.x, q.z)
+			if absf(rad_to_deg(atan(g.length())) - 38.0) > 4.0:
+				continue
+			var cima := g.normalized()
+			var ok := true
+			for m in [3.0, 6.0, 9.0]:
+				var g2: Vector2 = grad.call(q.x + cima.x * m, q.z + cima.y * m)
+				ok = ok and absf(rad_to_deg(atan(g2.length())) - 38.0) < 9.0
+			if ok:
+				achou = q
+				break
+		r += 6.0
+	if not achou.is_finite():
+		print("SONDA VAPOR: sem encosta de 38°")
+		j.fechar(1)
+		return
+	var cima0: Vector2 = (grad.call(achou.x, achou.z) as Vector2).normalized()
+	var rumo := atan2(-cima0.x, -cima0.y)
+	achou.y = TerrenoTeste.altura(achou.x, achou.z)
+	an.global_transform = Transform3D(Basis(Vector3.UP, rumo), achou)
+	an.vel = Vector3.ZERO
+	an.cravar()
+	c._livre = Vector3.INF
+	j.camera.yaw = rumo
+	j.camera.pitch = -0.2
+	await _segundos(1.0)
+	var v0 := c.vapores
+	var e0 := int(EfeitosTiro.contagem.get("espirro", 0))
+	c.auto_comando = Vector2(0, 1)
+	var fotos := 0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 6000:
+		var antes := c.vapores
+		await get_tree().physics_frame
+		if c.vapores > antes and Time.get_ticks_msec() - t0 > 2000 and fotos < 2:
+			await _segundos(0.15)
+			if fotos == 0:
+				await _foto_ja("vapor_de_tras")
+			else:
+				var lado := an.global_basis.x * 4.2 + Vector3.UP * 1.4 - an.global_basis.z * 1.0
+				await _vista_ja("vapor_de_lado", an.global_position + lado, an.global_position + Vector3.UP * 0.9)
+			fotos += 1
+			await _segundos(0.6)
+	c.auto_comando = Vector2.ZERO
+	var no_morro := c.vapores - v0
+	var espirros := int(EfeitosTiro.contagem.get("espirro", 0)) - e0
+	print("SONDA VAPOR: no morro (rampa %.0f°): %d sopros de vapor e %d espirros em 6 s" % [an.rampa, no_morro, espirros])
+	if no_morro < 6:
+		erros.append("poucos sopros no morro (%d)" % no_morro)
+	# no plano: nada
+	var plano := Vector3.INF
+	for tenta in 2000:
+		var q := Vector3(randf_range(-300.0, 300.0), 0.0, randf_range(-300.0, 300.0))
+		var ok := true
+		for k in [0.0, 5.0, 10.0, 15.0]:
+			var g: Vector2 = grad.call(q.x, q.z + k)
+			ok = ok and rad_to_deg(atan(g.length())) < 8.0
+		if ok and q.length() > 40.0:
+			plano = q
+			break
+	if plano.is_finite():
+		plano.y = TerrenoTeste.altura(plano.x, plano.z)
+		an.global_transform = Transform3D(Basis(Vector3.UP, PI), plano)
+		an.vel = Vector3.ZERO
+		an.cravar()
+		c._livre = Vector3.INF
+		await _segundos(1.0)
+		var v1 := c.vapores
+		c.auto_comando = Vector2(0, 1)
+		await _segundos(4.0)
+		c.auto_comando = Vector2.ZERO
+		print("SONDA VAPOR: no plano: %d sopros em 4 s" % (c.vapores - v1))
+		if c.vapores - v1 > 0:
+			erros.append("vapor no plano")
+	for e in erros:
+		print("SONDA VAPOR: ERRO: " + e)
+	print("SONDA VAPOR " + ("OK" if erros.is_empty() else "ERRADO"))
+	j.fechar(0 if erros.is_empty() else 1)
+
+
+## `--pegadas` (relatório §359): as marcas dos pés. Num chão plano de cada tipo (fundo: areia, neve, lama; raso:
+## cascalho, terra rachada, folhas; rocha), a sonda anda 7 s e vira para olhar o caminho, com uma foto. Confere que o
+## fundo marca, o raso marca mais fraco, a rocha não marca, e o quadro sem vsync com as marcas na tela.
+func _pegadas() -> void:
+	var c := so.corpo
+	var an := c.andador
+	var peg := c.pegadas
+	c.auto = true
+	c.auto_metralha = false
+	c.auto_foguete = false
+	so.bando._espera = 9999.0
+	_sim.limpar()
+	var m := TerrenoTeste.mundo()
+	var erros: Array[String] = []
+	await _hora(0.3)  # (de manhã: o sol de lado, a sombra dentro da marca)
+	so.dia_noite.velocidade = 0.001
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--em="):
+			await _pegadas_em(Vector2(float(arg.split("=")[1].split(",")[0]), float(arg.split("=")[1].split(",")[1])))
+			return
+	var plano := func(q: Vector3) -> bool:
+		var d := 2.0
+		var gx := (TerrenoTeste.altura_rapida(q.x + d, q.z) - TerrenoTeste.altura_rapida(q.x - d, q.z)) / (2.0 * d)
+		var gz := (TerrenoTeste.altura_rapida(q.x, q.z + d) - TerrenoTeste.altura_rapida(q.x, q.z - d)) / (2.0 * d)
+		return rad_to_deg(atan(Vector2(gx, gz).length())) < 9.0
+	# (na floresta o chão mais fundo é a terra de 0,65; as folhas, 0,5)
+	var fundo_de := 0.55 if m.bioma == "floresta" else 0.75
+	for tipo: Array in [["fundo", fundo_de, 1.01], ["raso", 0.14, 0.45], ["rocha", -1.0, 0.05]]:
+		# um ponto plano com o chão do tipo e mais 10 m dele para a frente, de 40 a 500 m da base
+		var achou := Vector3.INF
+		var rumo := 0.0
+		for tenta in 4000:
+			var r := 40.0 + 460.0 * sqrt(randf())
+			var a := randf() * TAU
+			var q := Vector3(cos(a) * r, 0.0, sin(a) * r)
+			var f := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+			var ok := m.agua(q.x, q.z) == -INF
+			for k in [0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 24.0, 28.0]:
+				var p: Vector3 = q + f * float(k)
+				var g := m.pegada(p.x, p.z)
+				if not ok or g < float(tipo[1]) or g >= float(tipo[2]) or (tipo[0] != "rocha" and not plano.call(p)):
+					ok = false
+					break
+			if ok and m.gruta_perto(Vector2(q.x, q.z)).x >= 30.0:
+				achou = q
+				rumo = atan2(-f.x, -f.z)
+				break
+		if not achou.is_finite():
+			print("SONDA PEGADAS: sem chão %s plano neste planeta" % tipo[0])
+			continue
+		achou.y = TerrenoTeste.altura(achou.x, achou.z)
+		an.global_transform = Transform3D(Basis(Vector3.UP, rumo), achou)
+		an.vel = Vector3.ZERO
+		an.cravar()
+		c._livre = Vector3.INF
+		c.auto_comando = Vector2.ZERO
+		await _segundos(1.0)
+		var n0 := peg.total
+		var f0 := peg.fundo_soma
+		var pisoes0 := c.pisoes
+		c.auto_comando = Vector2(0, 1)
+		await _segundos(7.0)
+		c.auto_comando = Vector2.ZERO
+		await _segundos(1.0)
+		var n := peg.total - n0
+		var pisoes_aqui := c.pisoes - pisoes0
+		var medio := (peg.fundo_soma - f0) / maxf(1.0, n)
+		print("SONDA PEGADAS: chão %s (%.0f, %.0f): %d marcas de %d pisões em 7 s andando, o fundo médio %.2f" % [
+			tipo[0], achou.x, achou.z, n, pisoes_aqui, medio])
+		if tipo[0] == "rocha":
+			# (a rocha achada é encosta: a sonda escorrega um pouco do rumo e uns pés caem no chão de fora)
+			if n > pisoes_aqui * 0.15:
+				erros.append("a rocha marcou %d de %d pisões" % [n, pisoes_aqui])
+		elif n < 20:
+			erros.append("o chão %s marcou só %d vezes" % [tipo[0], n])
+		elif tipo[0] == "fundo" and medio < fundo_de - 0.05:
+			erros.append("o chão fundo marcou raso (%.2f)" % medio)
+		# o caminho: atrás da sonda, olhando para onde ela veio; e de perto, de cima, no meio dele
+		var fim := an.global_position
+		_olhar_para(achou)
+		j.camera.pitch = -0.42
+		await _segundos(1.2)
+		await _foto_ja("pegadas_" + str(tipo[0]))
+		var meio := peg.ultima if peg.ultima.is_finite() and tipo[0] != "rocha" else achou.lerp(fim, 0.55)
+		var lado := (fim - achou).normalized().cross(Vector3.UP) * 2.2
+		meio.y = TerrenoTeste.altura(meio.x, meio.z)
+		await _vista_ja("pegadas_%s_perto" % tipo[0], meio + lado + Vector3.UP * 2.6 - (fim - achou).normalized() * 2.5, meio)
+	var ms := await _quadro_sem_vsync(3.0)
+	print("SONDA PEGADAS: o quadro sem vsync com %d marcas: %.2f ms" % [mini(peg.total, Pegadas.MAX), ms])
+	for e in erros:
+		print("SONDA PEGADAS: ERRO: " + e)
+	print("SONDA PEGADAS " + ("OK" if erros.is_empty() else "ERRADO"))
+	j.fechar(0 if erros.is_empty() else 1)
 
 
 ## `--botao-menu` (relatório §346): o círculo que fecha um menu não acende o lança-chamas. Com o círculo do controle de

@@ -448,6 +448,73 @@ func cor(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) -> C
 ## `mv`: as `manchas` do ponto, quando quem chama já tirou (o relevo do Terrain3D passa as mesmas ao `cor` e aqui, e
 ## poupa um ruído por ponto na carga).
 func textura(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) -> int:
+	var rmc := camadas(x, z, h, ny, mv)
+	if rmc.x < 0.0:
+		return 1  # o autoshader
+	var r := rmc.x
+	var m := rmc.y
+	var c := rmc.z
+	# as duas mais fortes entre o chão (plano, mancha ou cascalho) e a rocha
+	var resto := 1.0 - r
+	var chao := 1 if m >= c else 2
+	var wc := resto * maxf(m, c)  # a mancha ou o cascalho
+	var wp := resto - wc  # o plano
+	var a := 0
+	var wa := wp
+	var b := chao
+	var wb := wc
+	if wc > wp:
+		a = chao
+		wa = wc
+		b = 0
+		wb = wp
+	if r > wb:  # a rocha entra no lugar da mais fraca
+		if r > wa:
+			b = a
+			wb = wa
+			a = 3
+			wa = r
+		else:
+			b = 3
+			wb = r
+	return (a << 27) | (b << 22) | (clampi(roundi(wb / maxf(wa + wb, 0.0001) * 255.0), 0, 255) << 14)
+
+
+## O quanto um pé pesado afunda em cada camada do chão (0 plano, 1 mancha, 2 cascalho, 3 rocha; relatório §359): a
+## areia, a neve e a lama marcam fundo; a terra seca rachada, as folhas e o musgo, menos; o cascalho, de leve; a
+## rocha, nada.
+const PEGADA := {
+	"deserto": [1.0, 0.4, 0.25, 0.0],
+	"gelo": [1.0, 0.85, 0.2, 0.0],
+	"floresta": [0.65, 0.5, 0.25, 0.05],
+	"alagado": [0.9, 1.0, 0.25, 0.0],
+}
+
+
+## O quanto um pé afunda no chão em (x, z): 0 (rocha, gelo liso, água) a 1 (areia, neve, lama), pelas mesmas camadas
+## que o Terrain3D pinta ali (`camadas`).
+func pegada(x: float, z: float) -> float:
+	var t: Array = PEGADA.get(bioma, [])
+	if t.is_empty():
+		return 0.0
+	var h := altura(x, z)
+	if agua_nivel != -INF and h < agua_nivel + (0.1 if lagos_de_gelo else -0.05):
+		return 0.0  # embaixo d'água, ou no gelo liso dos lagos
+	var d := 0.6
+	var nx := altura(x + d, z) - altura(x - d, z)
+	var nz := altura(x, z + d) - altura(x, z - d)
+	var ny := 2.0 * d / Vector3(nx, 2.0 * d, nz).length()
+	var rmc := camadas(x, z, h, ny)
+	if rmc.x < 0.0:
+		return 0.0
+	var resto := 1.0 - rmc.x
+	var wc := resto * maxf(rmc.y, rmc.z)
+	return (resto - wc) * float(t[0]) + wc * float(t[1] if rmc.y >= rmc.z else t[2]) + rmc.x * float(t[3])
+
+
+## O peso das camadas do chão em (x, z): x a rocha, y a mancha, z o cascalho (o resto é o plano); x < 0 num bioma sem
+## elas (o autoshader).
+func camadas(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) -> Vector3:
 	if mv.x < 0.0:
 		mv = manchas(x, z)
 	var mancha := mv.x
@@ -475,7 +542,7 @@ func textura(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) 
 			m = smoothstep(0.4, 0.8, mancha) * 0.8
 			c = maxf(smoothstep(0.65, 0.82, miuda) * 0.6, smoothstep(0.95, 0.85, ny) * 0.7)
 		_:
-			return 1  # o autoshader
+			return Vector3(-1.0, 0.0, 0.0)
 	var fd := fenda_degelo(x, z)
 	if fd > 0.0:  # o cascalho em volta da fenda (relatório §251); na floresta, a rocha de musgo (o cascalho são raízes)
 		if bioma == "floresta":
@@ -484,30 +551,7 @@ func textura(x: float, z: float, h: float, ny: float, mv := Vector2(-1.0, 0.0)) 
 			c = maxf(c, fd)
 			m *= 1.0 - fd
 	r = maxf(r, smoothstep(18.0, 34.0, h))  # a serra
-	# as duas mais fortes entre o chão (plano, mancha ou cascalho) e a rocha
-	var resto := 1.0 - r
-	var chao := 1 if m >= c else 2
-	var wc := resto * maxf(m, c)  # a mancha ou o cascalho
-	var wp := resto - wc  # o plano
-	var a := 0
-	var wa := wp
-	var b := chao
-	var wb := wc
-	if wc > wp:
-		a = chao
-		wa = wc
-		b = 0
-		wb = wp
-	if r > wb:  # a rocha entra no lugar da mais fraca
-		if r > wa:
-			b = a
-			wb = wa
-			a = 3
-			wa = r
-		else:
-			b = 3
-			wb = r
-	return (a << 27) | (b << 22) | (clampi(roundi(wb / maxf(wa + wb, 0.0001) * 255.0), 0, 255) << 14)
+	return Vector3(r, m, c)
 
 
 ## As manchas de um ponto, o ruído que o `cor` e o `textura` usam: x a mancha grande, y as folhas caídas da floresta.

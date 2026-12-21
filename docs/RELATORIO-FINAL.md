@@ -19250,3 +19250,169 @@ Na última versão, a horda passou nos 4 biomas. A sonda parada nunca foi mordid
 - O quadro com os raios seguiu de 11,8 a 13,0 ms.
 
 A build do Mac foi exportada. Não houve commit.
+
+## §359 O casco de nível de lado nos morros e as pegadas da sonda (2026-12-18)
+
+O pedido dele: "vamos pela marca dos pes e inclinação nos morros". Foram dois pontos da lista de melhorias:
+- a sonda descendo morro de lado "como quem perde o equilíbrio" (o bot `--descida`, de 2026-12-16);
+- as marcas dos pés no chão, guardadas para o acabamento.
+
+### §359.1 O casco não tomba de lado
+
+**A causa:** de 26° a 40° de encosta, o casco deita com o chão para a escalada alcançar (§316.2). Deitava nas duas
+direções, então descendo na diagonal ou atravessando o morro, a parte de lado da encosta virava um tombo de lado.
+
+**Agora** (`Andador.rola_max`, `rola_de`, `rola_ate`, `_de_lado`):
+- O casco segue uma normal do chão com o lado limitado (`_n_corpo`). O desenho dos pés deitado usa a mesma normal.
+- **Até 30° de encosta de lado,** o casco tomba no máximo 12°.
+- **De 30° a 55°,** volta aos poucos a deitar de todo. Nas paredes, as patas de baixo não alcançam o chão com o casco
+  de nível.
+- Antes de deitar, o rolar que vem dos pés também fica preso nesse limite.
+- **Para a frente** (o nariz), nada mudou.
+
+**A medida** (`--descida` no gelo, semente 4242):
+- A sonda desce 5 s reto, na diagonal e de lado, em encostas de 20°, 33°, 45° e 55°.
+- O bot agora mede também:
+  - o pé cravado mais longe da ponta da pata;
+  - o alcance que falhou;
+  - os socorros.
+- `--descida-antes` mostra o de antes; `--rola=a,b,c` experimenta outro limite; `--descida-foto` tira as fotos.
+
+| Encosta | Na diagonal: antes → agora | De lado: antes → agora |
+|---|---|---|
+| 20° | 11° → 11° | 19° → 12° |
+| 33° | 27° → 12° | 30° → 14° |
+| 45° | 36° → 16° | 48° → 40° (média 40° → 26°) |
+| 55° | 46° → 37° | 56° → 56° |
+
+- Em todos, o alcance não falhou e o pé ficou na ponta da pata (até 16 cm de lado a 45°, como antes).
+- **O limite foi pela medida.**
+  - Com 12° até 40° de lado, a 45° de lado o pé ficava até 34 cm fora da pata em 13% dos quadros.
+  - Com 12° até 48°, até 84 cm.
+  - Fiquei com 30° → 55°: atravessar um morro de 45° de lado ainda deita um pouco.
+- **Os outros bots** passaram: `--morro` (gelo e deserto), `--subida` (deserto 914154241 e gelo) e `--barranco`
+  (o casco a 1,12 m do chão no pior momento).
+
+### §359.2 As pegadas
+
+**Como ficou** (`scripts/jogo/pegadas.gd`, a classe `Pegadas`, criada pela `Pilotagem`):
+- Cada pé que crava (`Andador.pisou`) deixa a marca do pé tripé da §308:
+  - o cubo;
+  - o dedo grande para fora (do quadril para o pé);
+  - os dois dedos de trás abertos 130°.
+- A marca segue o chão em volta e gira um pouco a cada passo.
+
+**O quanto afunda** (`Mundo.pegada`, `Mundo.PEGADA`): pelas mesmas camadas que o Terrain3D pinta no ponto. Para isso,
+o peso das camadas saiu do `textura` para um `camadas` novo; o `textura` dá o mesmo de antes.
+
+| Bioma | Plano | Mancha | Cascalho | Rocha |
+|---|---|---|---|---|
+| deserto | areia 1,0 | terra rachada 0,4 | 0,25 | 0 |
+| gelo | neve 1,0 | neve 0,85 | 0,2 | 0 |
+| floresta | terra 0,65 | folhas 0,5 | raízes 0,25 | musgo 0,05 |
+| alagado | lama 0,9 | lama molhada 1,0 | seixos 0,25 | 0 |
+
+- **Sem marca:**
+  - abaixo de 0,12;
+  - embaixo d'água;
+  - no gelo liso dos lagos;
+  - quando o pé pisou em outra coisa (o tornozelo a mais de 20 cm do relevo: pedra, prédio).
+- O pé que crava de novo a menos de 12 cm do último (acertando, parado) não marca outra vez.
+
+**O desenho:**
+- **Uma MultiMesh** de até 900 marcas, das quais a mais velha dá lugar à nova. Andando, uns 10 pés cravam por segundo,
+  então cabe um minuto e meio de caminho.
+- **A marca multiplica a cor do chão** (`blend_mul`, sem luz, sem sombra, sem névoa), então serve de dia, de noite e
+  com os faróis.
+- **No shader, uma altura pela distância à borda:**
+  - o fundo a até 11 cm;
+  - a parede em 5 cm;
+  - a beira de chão empurrado.
+- **A luz do sol** (o `sol` do jogo) sobre essa altura, dividida pela do chão plano, dá a sombra na parede do lado do
+  sol e o claro na outra. Com o céu fechado, fica só a cor de chão pisado de cada bioma.
+- **Somem:** a rasa em 45 s, a funda em 150 s (começam na metade), e longe da câmera, de 40 a 65 m.
+
+**As tentativas:**
+1. **Um carimbo de cor:** na neve de noite, o tripé azul forte parecia tinta.
+2. **Uma cor fraca:** de dia, sumia na textura da neve.
+3. **Ficou a luz do sol sobre a altura.**
+
+**O bot `--pegadas`:**
+- Em cada bioma, acha um chão plano fundo, um raso e um de rocha, de 28 m.
+- A sonda anda 7 s, e o bot tira uma foto olhando o caminho e uma de perto da última marca.
+- **De dia (hora 0,3):**
+
+| Bioma | Fundo | Raso | Rocha | O quadro sem vsync |
+|---|---|---|---|---|
+| deserto | 90 marcas, fundo 0,97 | 64, 0,40 | 4 de 92 pisões (a encosta) | 10,6 ms |
+| gelo | 87, 0,93 | sem chão raso plano | 0 | 10,9 ms |
+| alagado | 96, 0,90 | 96, 0,42 | sem rocha plana | 12,7 ms |
+| floresta | 96, 0,61 | sem chão raso plano | sem rocha plana | 13,6 ms |
+
+- Na foto, a areia e a neve mostram as duas fileiras do caminho de longe. O alagado, na chuva, fica com a marca escura
+  de lama. A floresta, mais fraca.
+- O raso aparece só de perto.
+
+O peso das camadas fora do `textura` custa uns 25 ms a mais na carga (262 mil pontos; medido com
+`tempo_textura.gd`). A build do Mac foi exportada. Não houve commit.
+
+## §360 O vapor nos joelhos e a névoa da pintura (2026-12-18)
+
+Ele disse "pode seguir" para os dois itens do acabamento: o vapor nos joelhos (a garra da folha da §271, que a §272
+deixou para depois) e a névoa da pintura pelos drones (o cone simples da §307).
+
+**§360.1 O vapor nos joelhos.** Na subida e na descida, de 25° para cima, o pé que crava faz duas coisas:
+- solta um sopro branco do pistão da coxa no joelho (`Pistao_XX_0_B`), para fora e para cima;
+- espirra o chão na cor dele, morro abaixo, onde o chão marca (§359.2): areia, neve, lama. Na rocha, nada.
+
+Os detalhes:
+- A força cresce até 50°.
+- O mesmo joelho não sopra de novo antes de 1,2 s. Sem essa pausa, os pés cravando a cada meio segundo viravam uma
+  nuvem parada.
+- No plano, nada.
+- O código fica em `Pilotagem._esforco`, `EfeitosTiro.vapor` e `EfeitosTiro.espirro`, com o pistão achado por
+  `Andador.pistao_joelho`.
+
+O bot `--vapor` sobe 6 s uma encosta de uns 38° e depois anda 4 s no plano:
+
+| Bioma | Rampa | Sopros no morro | Espirros | No plano |
+|---|---|---|---|---|
+| gelo 4242 | 35° | 24 | 72 | 0 |
+| deserto 796042759 | 49° | 27 | 58 | 0 |
+
+A primeira versão (pequena e fraca) sumia na neve. O sopro dobrou de tamanho e ficou mais denso.
+
+**§360.2 A névoa da pintura.** O cone liso na cor da tinta virou partículas:
+- um jato de gotas que sai do bico do engate e abre até a peça, chegando nela no fim da vida;
+- uma nuvem que fica no ar em volta de onde bate.
+
+A cor é a da tinta clareada, porque a tinta escura sumia no chão. O cone saiu de vez, porque se via como uma cunha de
+borda reta. O bot `--pintura-drones` deu OK, com a sonda pintada em 28,2 s. As fotos estão em
+`tools/capturas/pintura_drones/`.
+
+`--sonda` sem tela rodou sem `SCRIPT ERROR` nem `SHADER ERROR`. A build do Mac foi exportada. Não houve commit.
+
+**§360.3 Os quadrados nas marcas do PC.** Ele mandou ao PC (§359 e §360) e viu "varios quadrados no lugar das
+marcas", que depois sumiram. A causa era a sombra do shader das pegadas (§359.2), e não o carregamento:
+- A luz sobre a marca era dividida pela do chão plano, com o divisor preso em 0,25.
+- Com o sol baixo (abaixo de uns 14°), o chão plano em volta do pé dava menos que 1, e o quadrado inteiro da marca
+  escurecia.
+- No save do PC a hora estava em 0,61, logo depois do pôr do sol (0,60). Quando a luz mudou, os quadrados sumiram.
+- As fotos do Mac tinham sido todas de manhã (hora 0,3), por isso não apareceu antes.
+
+A correção:
+- As duas luzes, a da marca e a do chão plano, levam um pouco de céu (0,2) e não têm piso. O chão plano dá 1
+  certinho, então fora do pé nada muda.
+- Com a luz perto do horizonte, a sombra some aos poucos e a marca fica só na cor.
+- Uma transição do perfil (`smoothstep`) estava com as bordas invertidas, o que a especificação deixa indefinido.
+  Foi escrita do jeito certo.
+- O quadrado de cada marca passou de 0,8 m para 1 m: a beira de neve empurrada na ponta do dedo passava de 0,4 m e
+  era cortada reta.
+
+O bot `--pegadas --em=x,z --horas=…` põe a sonda no ponto de um save, mede o chão em volta e anda 8 s. Depois tira
+uma foto a cada hora pedida. No mundo dele (gelo 1924541187, em −500, −359):
+- 111 pisões e 111 marcas;
+- antes, às 0,57: um quadrado escuro em cada marca;
+- agora, às 0,3, 0,5, 0,57, 0,6, 0,62 e 0,02: nenhum quadrado, e de dia o afundado continua visível.
+
+As marcas também apareceram no Mac em Vulkan (`--rendering-driver vulkan`), igual ao Metal.
